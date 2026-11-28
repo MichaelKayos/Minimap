@@ -1,12 +1,22 @@
-import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
+import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { installMenu } from './menu'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
-import { environmentSessions, sessionOverviews } from './sessions'
-import { environmentOf, showStartWindow } from './windows'
+import { attachIdOf, environmentSessions, schedulePush, sessionOverviews } from './sessions'
+import {
+  attachTerminal,
+  detachAllTerminals,
+  detachTerminalsOf,
+  onAttachmentsChanged,
+  resizeTerminal,
+  terminalOwner,
+  writeTerminal
+} from './terminals'
+import { environmentOf, focusWindowOf, showStartWindow } from './windows'
 
 let claudeCheck: Promise<ClaudeCheckResult> | undefined
 
@@ -39,10 +49,51 @@ function handleRequests(): void {
   )
 }
 
+function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean {
+  const owner = terminalOwner(sessionId)
+  if (!owner || owner === asking) return false
+  focusWindowOf(owner)
+  owner.send(channels.showTerminal, sessionId)
+  return true
+}
+
+function handleTerminalRequests(): void {
+  ipcMain.handle(channels.showTerminalElsewhere, (event, sessionId: string) =>
+    showTerminalElsewhere(sessionId, event.sender)
+  )
+  ipcMain.handle(channels.attachTerminal, (event, sessionId: string, size: TerminalSize) => {
+    const environment = environmentOf(event.sender)
+    const attachId = attachIdOf(sessionId)
+    if (!environment || !attachId) throw new Error('Die Session läuft nicht im Hintergrund.')
+    const session = { id: sessionId, attachId, cwd: environment.path }
+    attachTerminal(platform, session, size, event.sender)
+  })
+  ipcMain.on(channels.writeTerminal, (event, sessionId: string, data: string) =>
+    writeTerminal(sessionId, data, event.sender)
+  )
+  ipcMain.on(channels.resizeTerminal, (event, sessionId: string, size: TerminalSize) =>
+    resizeTerminal(sessionId, size, event.sender)
+  )
+  onAttachmentsChanged(schedulePush)
+}
+
 nativeTheme.themeSource = 'dark'
+
+// Ein Terminal gehört zu der Seite, die es geöffnet hat. Ist sie weg, weil das
+// Fenster schließt, neu lädt oder abstürzt, trennt die App.
+app.on('web-contents-created', (_event, contents) => {
+  const detach = (): void => detachTerminalsOf(contents)
+  contents.on('destroyed', detach)
+  contents.on('render-process-gone', detach)
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) detach()
+  })
+})
+app.on('will-quit', detachAllTerminals)
 
 app.whenReady().then(() => {
   handleRequests()
+  handleTerminalRequests()
   installMenu()
   showStartWindow()
   app.on('activate', () => {

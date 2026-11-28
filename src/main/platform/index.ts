@@ -13,6 +13,24 @@ export interface ShellResult {
   exitCode: number
 }
 
+export interface TerminalCommand {
+  file: string
+  args: string[]
+  env: Record<string, string | undefined>
+  /** Schneidet die Ausgabe der Startdateien weg. Den Rest gibt er an `forward`. */
+  outputFilter(forward: (data: string) => void): OutputFilter
+}
+
+export interface OutputFilter {
+  /** Für jedes Stück Ausgabe aus dem Terminal. */
+  receive(data: string): void
+  /**
+   * Gibt das Zurückgehaltene doch noch aus, falls der Befehl nie anfängt: Dann
+   * steht darin der Fehler oder eine Rückfrage der Shell.
+   */
+  release(): void
+}
+
 export interface Platform {
   /**
    * Führt einen Befehl in der Login-Shell des Nutzers aus, mit dessen `PATH`,
@@ -23,6 +41,8 @@ export interface Platform {
    * Zeitlimit überschreitet.
    */
   runInLoginShell(command: string, options?: { cwd?: string }): Promise<ShellResult>
+  /** Wie ein Befehl in der Login-Shell des Nutzers in einem Terminal läuft. */
+  loginShellTerminal(command: string): TerminalCommand
   /** Ordner, in dem Claude Code seine Daten ablegt. */
   claudeDir(): string
   /** Befehl, mit dem der Nutzer Claude Code installiert. */
@@ -48,12 +68,50 @@ function betweenMarkers(output: string, marker: string): string | undefined {
   return parts.length === 3 ? parts[1] : undefined
 }
 
+/** Eindeutig, damit die Marke in keiner Ausgabe vorkommt. */
+const newMarker = (): string => `__minimap_${randomUUID()}__`
+
+// -i, weil zsh nur dann ~/.zshrc lädt.
+const zshArgs = (script: string): string[] => ['-l', '-i', '-c', script]
+
+/** Hält die Ausgabe zurück, bis die Marke kommt, und verwirft alles bis dahin. */
+function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
+  /** `undefined`, sobald nichts mehr zurückgehalten wird. */
+  let held: string | undefined = ''
+  return {
+    receive(data) {
+      if (held === undefined) return forward(data)
+      held += data
+      const start = held.indexOf(marker)
+      if (start < 0) return
+      const rest = held.slice(start + marker.length)
+      held = undefined
+      if (rest) forward(rest)
+    },
+    release() {
+      if (held) forward(held)
+      held = undefined
+    }
+  }
+}
+
 const macPlatform: Platform = {
+  loginShellTerminal(command) {
+    const startMarker = newMarker()
+    const env: Record<string, string | undefined> = { ...process.env, COLORTERM: 'truecolor' }
+    // Aus dem Finder gestartet fehlt die Locale. Dann wären Umlaute kaputt.
+    if (!env['LANG'] && !env['LC_ALL'] && !env['LC_CTYPE']) env['LC_CTYPE'] = 'UTF-8'
+    return {
+      file: 'zsh',
+      args: zshArgs(`printf %s ${startMarker}\n${command}`),
+      env,
+      outputFilter: (forward) => afterMarker(startMarker, forward)
+    }
+  },
   runInLoginShell(command, options = {}) {
     return new Promise((resolve, reject) => {
-      const marker = `__minimap_${randomUUID()}__`
-      // -i, weil zsh nur dann ~/.zshrc lädt.
-      const child = spawn('zsh', ['-l', '-i', '-c', wrapInMarkers(command, marker)], {
+      const marker = newMarker()
+      const child = spawn('zsh', zshArgs(wrapInMarkers(command, marker)), {
         cwd: options.cwd,
         // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
         stdio: ['ignore', 'pipe', 'pipe'],

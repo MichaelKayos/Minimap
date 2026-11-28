@@ -3,6 +3,7 @@ import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
 import type { Session, SessionOverviews } from '../shared/session'
+import type { TerminalData, TerminalExit } from '../shared/terminal'
 
 /** Meldet jede Nachricht auf dem Kanal. Gibt eine Funktion zum Abmelden zurück. */
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
@@ -23,7 +24,15 @@ const api: MinimapApi = {
   onSessionsChanged: (listener) => subscribe<Session[]>(channels.sessionsChanged, listener),
   sessionOverviews: () => ipcRenderer.invoke(channels.sessionOverviews),
   onSessionOverviewsChanged: (listener) =>
-    subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener)
+    subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
+  showTerminalElsewhere: (sessionId) =>
+    ipcRenderer.invoke(channels.showTerminalElsewhere, sessionId),
+  onShowTerminal: (listener) => subscribe<string>(channels.showTerminal, listener),
+  attachTerminal: (sessionId, size) => ipcRenderer.invoke(channels.attachTerminal, sessionId, size),
+  writeTerminal: (sessionId, data) => ipcRenderer.send(channels.writeTerminal, sessionId, data),
+  resizeTerminal: (sessionId, size) => ipcRenderer.send(channels.resizeTerminal, sessionId, size),
+  onTerminalData: (listener) => subscribe<TerminalData>(channels.terminalData, listener),
+  onTerminalExit: (listener) => subscribe<TerminalExit>(channels.terminalExit, listener)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

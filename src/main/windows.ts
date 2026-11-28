@@ -1,6 +1,6 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { app, BrowserWindow, type WebContents } from 'electron'
+import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { Environment, RecentEnvironment } from '../shared/environment'
 
@@ -21,6 +21,11 @@ function createWindow(title: string): BrowserWindow {
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
   window.on('page-title-updated', (event) => event.preventDefault())
+  // Links aus dem Terminal öffnet der Browser, nie ein Fenster der App.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devServerUrl) {
@@ -35,6 +40,11 @@ function bringToFront(window: BrowserWindow): void {
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
+}
+
+export function focusWindowOf(contents: WebContents): void {
+  const window = BrowserWindow.fromWebContents(contents)
+  if (window) bringToFront(window)
 }
 
 export function showStartWindow(): void {

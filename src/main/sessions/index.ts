@@ -3,6 +3,7 @@ import { channels } from '../../shared/channels'
 import type { Session, SessionOverviews } from '../../shared/session'
 import { recentEnvironments } from '../open-environment'
 import { platform } from '../platform'
+import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
 import { watchActivity, type ActivityWatch } from './activity'
 import { listAllSessions, overviewOf, sessionsOf, type LocatedSession } from './session-list'
@@ -29,8 +30,12 @@ function hasOpenWindow(): boolean {
 
 // Ohne offenes Fenster ruht die Abfrage.
 function watchedActivity(): ActivityWatch {
-  activity ??= watchActivity(platform, hasOpenWindow, schedulePush)
+  activity ??= watchActivity(platform, hasOpenWindow, schedulePush, isAttached)
   return activity
+}
+
+export function attachIdOf(sessionId: string): string | undefined {
+  return watchedActivity().attachIdOf(sessionId)
 }
 
 export async function environmentSessions(environmentPath: string): Promise<Session[]> {
@@ -54,7 +59,7 @@ export async function sessionOverviews(): Promise<SessionOverviews> {
 
 // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
 // schreibt, käme sonst nie in der Oberfläche an.
-function schedulePush(): void {
+export function schedulePush(): void {
   if (pushing) changedAgain = true
   else pushTimer ??= setTimeout(push, PUSH_DELAY_MS)
 }

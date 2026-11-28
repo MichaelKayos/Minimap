@@ -8,6 +8,14 @@ files:
   # Das Agent SDK bringt ein eigenes claude mit (rund 370 MB). Minimap listet
   # damit nur Sessions auf und startet das claude aus der Login-Shell.
   - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+  # node-pty bringt fertige Binärdateien mit. Quellen, Windows und Intel braucht die App nicht.
+  - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+  - "!node_modules/node-pty/prebuilds/{win32-*,darwin-x64}/**"
+# Natives Modul samt spawn-helper: aus dem asar-Archiv heraus startet nichts.
+asarUnpack:
+  - node_modules/node-pty/**
+# node-pty nutzt Node-API. Die mitgelieferten Binärdateien passen so zu Electron.
+npmRebuild: false
 mac:
   target:
     - target: dir

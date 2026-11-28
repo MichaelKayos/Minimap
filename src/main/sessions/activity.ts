@@ -16,11 +16,14 @@ export interface Activity {
 
 interface ListedSession {
   sessionId: string
+  /** Die ID für `claude attach`, nur bei Sessions im Hintergrund. */
+  id?: unknown
   kind?: unknown
   status?: unknown
 }
 
 interface TrackedActivity extends Activity {
+  attachId?: string
   /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
   idleSince?: number
 }
@@ -31,6 +34,8 @@ export interface ActivityWatch {
    * über keine Session etwas bekannt.
    */
   activityOf(sessionId: string): Activity
+  /** Die ID, die `claude attach` annimmt. Die volle ID der Session nimmt es nicht. */
+  attachIdOf(sessionId: string): string | undefined
 }
 
 function isListedSession(value: unknown): value is ListedSession {
@@ -54,14 +59,17 @@ function track(
   previous: TrackedActivity | undefined,
   now: number
 ): TrackedActivity {
-  const location = locationOf(listed.kind)
-  if (listed.status === 'waiting') return { location, status: 'needs-you' }
-  if (listed.status === 'busy') return { location, status: 'running' }
-  if (listed.status !== 'idle') return { location }
+  const known = {
+    location: locationOf(listed.kind),
+    attachId: typeof listed.id === 'string' ? listed.id : undefined
+  }
+  if (listed.status === 'waiting') return { ...known, status: 'needs-you' }
+  if (listed.status === 'busy') return { ...known, status: 'running' }
+  if (listed.status !== 'idle') return known
   const idleSince = previous?.idleSince ?? now
   // Bis dahin bleibt der bisherige Status stehen. Gab es keinen, fehlt er.
   const status = now - idleSince >= FREE_AFTER_MS ? 'free' : previous?.status
-  return { location, status, idleSince }
+  return { ...known, status, idleSince }
 }
 
 /** Was die Oberfläche davon sieht, zum Vergleichen. */
@@ -77,12 +85,13 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
 /**
  * Fragt laufend ab, solange `wanted` das sagt, und meldet mit `changed` jede
  * Änderung an Status oder Ort. Die nächste Abfrage beginnt erst, wenn die
- * vorige fertig ist.
+ * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
   platform: Pick<Platform, 'runInLoginShell'>,
   wanted: () => boolean,
-  changed: () => void
+  changed: () => void,
+  openInApp: (sessionId: string) => boolean
 ): ActivityWatch {
   /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
   let sessions: Map<string, TrackedActivity> | undefined
@@ -129,10 +138,13 @@ export function watchActivity(
 
   return {
     activityOf(sessionId) {
-      if (!sessions) return {}
-      const activity = sessions.get(sessionId)
-      if (!activity) return { status: 'ended', location: 'nowhere' }
-      return { status: activity.status, location: activity.location }
-    }
+      const activity = sessions?.get(sessionId)
+      if (sessions && !activity) return { status: 'ended', location: 'nowhere' }
+      return {
+        status: activity?.status,
+        location: openInApp(sessionId) ? 'app' : activity?.location
+      }
+    },
+    attachIdOf: (sessionId) => sessions?.get(sessionId)?.attachId
   }
 }

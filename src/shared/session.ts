@@ -4,7 +4,7 @@ export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as cons
 export type SessionStatus = (typeof sessionStatuses)[number]
 
 /** Wo die Session gerade läuft. */
-export type SessionLocation = 'terminal' | 'background' | 'nowhere'
+export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
 
 /** Was die Startseite über die Sessions einer Umgebung zeigt. */
 export interface SessionOverview {
@@ -29,4 +29,5 @@ export interface Session {
   title?: string
   model?: string
   lastMessage?: string
+  subagentCount?: number
 }

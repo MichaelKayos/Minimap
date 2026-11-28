@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Session } from '../../../shared/session'
+import { statusClass, statusLabels } from '../status'
+import { canOpen } from '../stores/terminals'
+
+/** Die Kopfzeile des Vollbilds mit Statusstreifen. */
+const props = defineProps<{ sessionId: string; sessions: Session[] }>()
+defineEmits<{ back: []; open: [sessionId: string] }>()
+
+const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const others = computed(() => props.sessions.filter(({ id }) => id !== props.sessionId))
+
+function statusWord({ status }: Session): string {
+  return status ? statusLabels[status] : '–'
+}
+
+function subagents(count: number | undefined): string {
+  return count === 1 ? '1 Subagent' : `${count ?? '–'} Subagents`
+}
+
+/** Der Status steht auch hier als Wort, nicht nur als Farbe. */
+function switchLabel(other: Session): string {
+  const hint = canOpen(other) ? '' : ', lässt sich noch nicht öffnen'
+  return `${other.title ?? '–'} (${statusWord(other)}${hint})`
+}
+</script>
+
+<template>
+  <header class="bar" :class="statusClass(session?.status)">
+    <button
+      type="button"
+      class="back"
+      title="Zurück zum Raster (Esc). Umschalt+Esc schickt Esc an die Session."
+      @click="$emit('back')"
+    >
+      ◀ Raster
+    </button>
+    <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
+    <span class="status-word" title="Status">{{ session ? statusWord(session) : '–' }}</span>
+    <span class="fact" title="Model">{{ session?.model ?? '–' }}</span>
+    <span class="fact">{{ subagents(session?.subagentCount) }}</span>
+    <nav v-if="others.length" class="switches" aria-label="Zu einer anderen Session wechseln">
+      <button
+        v-for="other in others"
+        :key="other.id"
+        type="button"
+        class="switch"
+        :class="statusClass(other.status)"
+        :title="switchLabel(other)"
+        :aria-label="switchLabel(other)"
+        :disabled="!canOpen(other)"
+        @click="$emit('open', other.id)"
+      ></button>
+    </nav>
+  </header>
+</template>
+
+<style scoped>
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--status-color, #252526) 12%, #252526);
+  border-top: 4px solid var(--status-color, #3c3c3c);
+}
+
+.back {
+  padding: 3px 10px;
+  font: inherit;
+  color: inherit;
+  background: #3c3c3c;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.title {
+  min-width: 0;
+  max-width: 40ch;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fact {
+  color: #9d9d9d;
+  font-size: 12px;
+}
+
+/* Bei vielen Sessions scrollen die Kästchen, statt das Terminal zu verdrängen. */
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-height: 37px;
+  margin-left: auto;
+  overflow: auto;
+}
+
+.switch {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: var(--status-color, transparent);
+  border: 1px solid var(--status-color, #6e7681);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* Die Farbe bleibt: Sie zeigt auch hier den Status. */
+.switch:disabled {
+  cursor: default;
+}
+</style>

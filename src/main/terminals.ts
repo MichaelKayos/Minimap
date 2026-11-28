@@ -1,0 +1,131 @@
+/**
+ * Baustein „Terminal“: je offener Session ein `claude attach` in einer eigenen
+ * PTY. Jede Session ist in der ganzen App höchstens einmal offen. Die Sessions
+ * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet.
+ */
+import type { WebContents } from 'electron'
+import { spawn, type IPty } from 'node-pty'
+import { channels } from '../shared/channels'
+import type { TerminalData, TerminalExit, TerminalSize } from '../shared/terminal'
+import type { Platform } from './platform'
+
+/** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
+const SHOW_ALL_AFTER_MS = 10_000
+
+interface Attachment {
+  pty: IPty
+  /** Das Fenster, das dieses Terminal zeigt. */
+  owner: WebContents
+}
+
+/** Die offenen Terminals, nach der ID der Session. */
+const attachments = new Map<string, Attachment>()
+let changed: () => void = () => {}
+
+/** `listener` hört, wenn eine Session in der App auf- oder zugeht. */
+export function onAttachmentsChanged(listener: () => void): void {
+  changed = listener
+}
+
+export function isAttached(sessionId: string): boolean {
+  return attachments.has(sessionId)
+}
+
+/** Das Fenster, in dem die Session offen ist. */
+export function terminalOwner(sessionId: string): WebContents | undefined {
+  return attachments.get(sessionId)?.owner
+}
+
+/**
+ * Startet `claude attach <attachId>` für die Session. Hat dieses Fenster sie
+ * schon offen, passiert nichts.
+ */
+export function attachTerminal(
+  platform: Pick<Platform, 'loginShellTerminal'>,
+  session: { id: string; attachId: string; cwd: string },
+  size: TerminalSize,
+  owner: WebContents
+): void {
+  const open = attachments.get(session.id)
+  if (open?.owner === owner) return
+  if (open) throw new Error('Die Session ist schon in einem anderen Fenster offen.')
+  // Die ID steht in einem Shell-Befehl.
+  if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
+
+  const command = platform.loginShellTerminal(`claude attach ${session.attachId}`)
+  const pty = spawn(command.file, command.args, {
+    name: 'xterm-256color',
+    cols: size.cols,
+    rows: size.rows,
+    cwd: session.cwd,
+    env: command.env
+  })
+  const attachment: Attachment = { pty, owner }
+  attachments.set(session.id, attachment)
+
+  /** `false`, sobald die App diesen Prozess selbst beendet hat. */
+  const isCurrent = (): boolean => attachments.get(session.id) === attachment
+  const send = (channel: string, value: TerminalData | TerminalExit): void => {
+    if (!owner.isDestroyed()) owner.send(channel, value)
+  }
+  const output = command.outputFilter((data) =>
+    send(channels.terminalData, { sessionId: session.id, data })
+  )
+  const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
+  pty.onData((data) => {
+    if (isCurrent()) output.receive(data)
+  })
+  pty.onExit((exit) => {
+    clearTimeout(showAllTimeout)
+    if (!isCurrent()) return
+    // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
+    output.release()
+    attachments.delete(session.id)
+    // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
+    const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
+    send(channels.terminalExit, { sessionId: session.id, exitCode })
+    changed()
+  })
+  changed()
+}
+
+/** Das Terminal der Session, wenn dieses Fenster es zeigt. */
+function ownPty(sessionId: string, owner: WebContents): IPty | undefined {
+  const attachment = attachments.get(sessionId)
+  return attachment?.owner === owner ? attachment.pty : undefined
+}
+
+export function writeTerminal(sessionId: string, data: string, owner: WebContents): void {
+  ownPty(sessionId, owner)?.write(data)
+}
+
+export function resizeTerminal(sessionId: string, size: TerminalSize, owner: WebContents): void {
+  try {
+    ownPty(sessionId, owner)?.resize(size.cols, size.rows)
+  } catch (error) {
+    // Der Prozess kann gerade zu Ende gegangen sein.
+    console.error('Größe des Terminals ändern:', error)
+  }
+}
+
+/** Beendet nur den `attach`-Prozess, nie die Session. */
+function detach(sessionId: string, { pty }: Attachment): void {
+  attachments.delete(sessionId)
+  try {
+    // Ohne Angabe schickt node-pty SIGHUP. Eine Angabe gäbe es unter Windows nicht.
+    pty.kill()
+  } catch (error) {
+    console.error('attach beenden:', error)
+  }
+}
+
+/** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */
+export function detachTerminalsOf(owner: WebContents): void {
+  const own = [...attachments].filter(([, attachment]) => attachment.owner === owner)
+  for (const [sessionId, attachment] of own) detach(sessionId, attachment)
+  if (own.length) changed()
+}
+
+export function detachAllTerminals(): void {
+  for (const [sessionId, attachment] of attachments) detach(sessionId, attachment)
+}

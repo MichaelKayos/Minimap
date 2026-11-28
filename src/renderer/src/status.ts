@@ -14,6 +14,7 @@ export function statusClass(status: SessionStatus | undefined): string | undefin
 }
 
 export const locationLabels: Record<SessionLocation, string> = {
+  app: 'App',
   terminal: 'Terminal',
   background: 'Hintergrund',
   nowhere: 'nirgends'

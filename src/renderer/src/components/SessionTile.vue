@@ -2,12 +2,26 @@
 import type { Session } from '../../../shared/session'
 import { timeFormat } from '../format'
 import { locationLabels, statusClass, statusLabels } from '../status'
+import { canOpen } from '../stores/terminals'
 
-defineProps<{ session: Session }>()
+const props = defineProps<{ session: Session }>()
+const emit = defineEmits<{ open: [] }>()
+
+function open(): void {
+  if (canOpen(props.session)) emit('open')
+}
 </script>
 
 <template>
-  <article class="tile session" :class="statusClass(session.status)">
+  <article
+    class="tile session"
+    :class="[statusClass(session.status), { openable: canOpen(session) }]"
+    :role="canOpen(session) ? 'button' : undefined"
+    :tabindex="canOpen(session) ? 0 : undefined"
+    @click="open"
+    @keydown.enter.prevent="open"
+    @keydown.space.prevent="open"
+  >
     <h2 class="title" :title="session.title">{{ session.title ?? '–' }}</h2>
     <p class="facts">
       <span class="status-word" title="Status">
@@ -34,6 +48,10 @@ defineProps<{ session: Session }>()
   background: #252526;
   border: 1px solid var(--status-color, #3c3c3c);
   border-radius: 6px;
+}
+
+.session.openable {
+  cursor: pointer;
 }
 
 /* Leuchtet, Hintergrund leicht getönt. */

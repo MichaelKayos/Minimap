@@ -9,5 +9,12 @@ export const channels = {
   sessions: 'sessions:list',
   sessionsChanged: 'sessions:changed',
   sessionOverviews: 'sessions:overviews',
-  sessionOverviewsChanged: 'sessions:overviews-changed'
+  sessionOverviewsChanged: 'sessions:overviews-changed',
+  showTerminalElsewhere: 'terminal:show-elsewhere',
+  showTerminal: 'terminal:show',
+  attachTerminal: 'terminal:attach',
+  writeTerminal: 'terminal:write',
+  resizeTerminal: 'terminal:resize',
+  terminalData: 'terminal:data',
+  terminalExit: 'terminal:exit'
 } as const
