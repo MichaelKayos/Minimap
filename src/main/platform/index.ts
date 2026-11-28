@@ -25,6 +25,8 @@ export interface Platform {
   runInLoginShell(command: string, options?: { cwd?: string }): Promise<ShellResult>
   /** Ordner, in dem Claude Code seine Daten ablegt. */
   claudeDir(): string
+  /** Befehl, mit dem der Nutzer Claude Code installiert. */
+  claudeInstallCommand: string
   /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
   shortcutModifier: 'metaKey' | 'ctrlKey'
 }
@@ -96,6 +98,7 @@ const macPlatform: Platform = {
     })
   },
   claudeDir: () => join(homedir(), '.claude'),
+  claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
   shortcutModifier: 'metaKey'
 }
 

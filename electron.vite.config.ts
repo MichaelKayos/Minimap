@@ -3,6 +3,14 @@ import { defineConfig } from 'electron-vite'
 
 export default defineConfig({
   main: {},
+  // CommonJS, weil ein Preload-Skript in der Sandbox kein ES-Modul sein darf.
+  preload: {
+    build: {
+      rollupOptions: {
+        output: { format: 'cjs', entryFileNames: '[name].cjs' }
+      }
+    }
+  },
   renderer: {
     plugins: [vue()]
   }
