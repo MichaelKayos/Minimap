@@ -1,0 +1,415 @@
+# Minimap – Spezifikation v1
+
+Stand: 2026-11-28. Zusammengesetzt aus den Tickets der Karte [Session-App (Minimap)](map.md). Die Begriffe kommen aus [GLOSSARY.md](../../GLOSSARY.md). Jeder Abschnitt nennt das Ticket, in dem die Entscheidung steht.
+
+> **Vollständig:** Alle Entscheidungen für v1 sind getroffen. Was beim ersten Bauschritt noch ausprobiert werden muss, steht in Abschnitt 11.
+
+---
+
+## 1. Was Minimap ist
+
+- Minimap ist eine **private Desktop-App**, nicht kommerziell.
+- Sie zeigt die lokalen Claude-Code-**Sessions** und ihre **Subagents** in einer **Umgebung** (ein Projektordner).
+- Sie startet neue Sessions und zeigt jede Session in einem **eingebetteten Terminal**, in dem das normale `claude`-Programm läuft.
+- Dazu kommt ein **Datei-Explorer**, nur zum Ansehen.
+- **Plattform:** macOS (Apple Silicon) in v1. Windows muss später ohne Neuschreiben möglich sein. Linux wird nicht verlangt.
+
+## 2. Begriffe
+
+Kurzfassung; maßgeblich ist [GLOSSARY.md](../../GLOSSARY.md).
+
+| Begriff | Bedeutung |
+|---|---|
+| Umgebung | Ein Projektordner. Ein Fenster zeigt genau eine Umgebung. |
+| Session | Eine lokale Claude-Code-Unterhaltung in der Umgebung, egal wo gestartet. |
+| Subagent | Ein Helfer einer Session; gehört zu genau einer Session. |
+| Fremde Session | Außerhalb der App gestartet. |
+| Status | *braucht dich*, *frei*, *läuft*, *beendet*. Unabhängig vom Ort. |
+| Ort | *App*, *Terminal*, *Hintergrund*, *nirgends*. Unabhängig vom Status. |
+| Übernehmen | Eine laufende fremde Session in die App holen (dieselbe Session). |
+| Fortsetzen | Eine beendete Session weiterführen. |
+| Beenden | Eine laufende Session aufhören lassen; die Unterhaltung bleibt. |
+
+**Welche Sessions zählen:** nur Sessions, deren Arbeitsordner in der Umgebung liegt, einschließlich Unterordnern.
+
+## 3. Technik
+
+Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Electron oder Terminal-App?](issues/12-electron-oder-terminal-app.md). Warum nicht Tauri: [ADR 0001](../../docs/adr/0001-electron-statt-tauri.md).
+
+| Bereich | Wahl |
+|---|---|
+| Framework | Electron, gebaut und gestartet mit electron-vite |
+| Sprache | TypeScript überall (Hauptprozess und Oberfläche) |
+| Oberfläche | Vue, Zustand mit Pinia |
+| Terminal | xterm.js (Zusätze: WebGL, anklickbare Links, Größenanpassung) + node-pty |
+| Explorer | chokidar (Datei-Wächter), Shiki (Code), markdown-it (Markdown) |
+| Tests | Vitest nur für den JSONL-Leser, mit echten Beispielzeilen; Oberfläche von Hand |
+
+- **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l`), damit `PATH`, Aliase und Umgebungsvariablen stimmen.
+- **Keine Hooks:** Die App verändert nichts an der Claude-Konfiguration.
+
+### 3.1 Bausteine
+
+- **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`) und die Tastenkürzel (Cmd/Strg). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
+- **Session-Daten** (siehe 3.2).
+- **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“. Einziger Baustein mit automatischen Tests.
+- **Terminal:** node-pty-Prozess pro offener Session, angezeigt mit xterm.js.
+- **Explorer:** Dateibaum, Vorschau, Suche.
+
+### 3.2 Woher die Daten kommen
+
+| Angabe | Quelle |
+|---|---|
+| Titel, Arbeitsordner, letzte Aktivität | Agent SDK `listSessions` |
+| Status und Ort | `claude agents --json`, alle 2 Sekunden abgefragt; nicht gelistet heißt *beendet* / *nirgends* |
+| Model, Anzahl der Subagents | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |
+| Verlauf für die Leseansicht | JSONL-Leser |
+| Status eines Subagents | `agent-*.meta.json` (chokidar): `"finished": true` heißt fertig, fehlt das Feld, läuft er. Gegenprobe: `<task-notification>` mit `<status>` im Eltern-Transkript. Undokumentiert, daher im JSONL-Leser. `claude agents --json` listet keine Subagents. Quelle: [Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md). Angezeigt als Subagent-Status *läuft*, *fertig* oder *unbekannt* (Abschnitt 5.3) |
+| Name eines Subagents | `agentType` · `description` aus `meta.json`, oder `name`, wenn vergeben |
+
+**Status-Zuordnung** ([Benachrichtigungen](issues/09-benachrichtigungen.md)):
+
+| Status | Wert aus `claude agents --json` |
+|---|---|
+| *braucht dich* | `status: waiting` (jeder `waitingFor`-Grund) |
+| *frei* | `status: idle`, aber erst nach mindestens 5 Sekunden am Stück (drei Abfragen) |
+| *läuft* | `status: busy` |
+| *beendet* | nicht gelistet |
+
+*braucht dich* und *läuft* gelten sofort. Die Verzögerung bei *frei* verhindert Flackern.
+
+**Ort-Zuordnung** ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)):
+
+| Ort | Bedeutung |
+|---|---|
+| *App* | in Minimap offen (per `claude attach`) |
+| *Terminal* | `kind: interactive`, in einem fremden Terminal |
+| *Hintergrund* | `kind: background`, von keinem Terminal angezeigt |
+| *nirgends* | nicht gelistet, also beendet |
+
+## 4. Installation und Start
+
+Quelle: [Installation und Start auf dem eigenen Mac](issues/10-installation-und-start.md).
+
+- **Name:** Minimap, in `/Applications` und im Dock. Vorerst das Standard-Symbol von Electron.
+- **Paketierung:** electron-builder baut eine `.app` nur für arm64. Keine `.dmg`.
+- **Installation und Update:** `npm run install-app` baut neu und ersetzt die App in `/Applications`. Updates nur von Hand (`git pull`, dann `npm run install-app`). Kein Auto-Update.
+- **Signierung:** nur ad-hoc. Kein Apple-Entwicklerkonto, keine Notarisierung. Lokal gebaut, daher keine Quarantäne-Markierung.
+- **Prüfung beim Start:** kein Versionsvergleich. Die App probiert in der Login-Shell aus:
+  1. `command -v claude`
+  2. `claude agents --json`
+  3. `claude attach --help`
+- Schlägt etwas fehl, zeigt die App eine **Hinweisseite**: was fehlt, der Befehl zum Installieren oder Aktualisieren und der Knopf „Erneut prüfen“. Bis dahin ist die App gesperrt.
+- **Windows:** in v1 kein Build, nur der Baustein „Plattform“.
+
+## 5. Fenster und Ansichten
+
+Quelle: [Fenster-Layout](issues/04-fenster-layout.md) (Variante F im [Prototyp](prototype/PROTOTYPE-fenster-layout.html)), korrigiert durch [Benachrichtigungen](issues/09-benachrichtigungen.md).
+
+- Die App ist durchgehend im **Darkmode**.
+- **Ein Fenster pro Umgebung.**
+- **Keine Tabs.** Mehrere Sessions laufen über das Raster und die Wechsel-Kästchen.
+
+### 5.1 Startseite
+
+- Die zuletzt geöffneten Umgebungen erscheinen als **Karten**: Name, Pfad, Zahl der Sessions, Zeitpunkt.
+- Die Karte bekommt die **dringendste Statusfarbe** ihrer Sessions: Orange vor Grün vor Blau.
+- Oben rechts: Knopf „＋ Ordner öffnen“.
+
+### 5.2 Umgebungs-Fenster
+
+- **Links, immer sichtbar:** der Datei-Explorer (Abschnitt 8).
+- **Rechts, Hauptbereich:** das **Raster** aller Sessions als Kacheln.
+  - Mehrere Spalten; die Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px).
+  - Darüber eine **Zählzeile** mit vier Zahlen, eine je Status, in den Statusfarben.
+  - **Reihenfolge nach Startzeit**, älteste zuerst. Der Status ändert die Reihenfolge nicht. Neue Sessions kommen hinten dazu, direkt vor „＋ Neue Session“. Beendete behalten ihren Platz.
+  - Letzte Kachel: „＋ Neue Session“ (Abschnitt 7).
+
+### 5.3 Kachel
+
+Quelle: [Was zeigt eine Kachel?](issues/16-kachel-inhalt.md).
+
+Von oben nach unten:
+
+1. Titel und ✎ Umbenennen (Abschnitt 9.5)
+2. Status als Wort, Model, letzte Aktivität
+3. letzte Nachricht
+4. Live-Terminal oder Ersatz (siehe unten)
+5. Subagents als eingerückte Liste, mit Subagent-Status; sonst „keine Subagents“
+6. Ort als kleines Wort unten
+
+- **Rahmenfarbe** zeigt den Status (Abschnitt 6).
+- **Kein Kennzeichen „extern“ oder „fremd“.** Die Ort-Angabe ersetzt es.
+- **Nur ✎ steht direkt auf der Kachel.** „Beenden“ gibt es im Rechtsklick-Menü und in der Kopfzeile des Vollbilds.
+- **Rechtsklick-Menü** zeigt nur, was gerade geht: Öffnen, Umbenennen, Fortsetzen (nur bei *beendet*), Beenden (nicht bei *beendet*; bei Ort *Terminal* ausgegraut, Abschnitt 9.4).
+- Ein Klick öffnet die Session je nach Ort (Abschnitt 9.1).
+
+**Live-Terminal in jeder Kachel**
+
+- Öffnet ein Fenster eine Umgebung, hängt sich die App an **jede laufende Session mit Ort *Hintergrund*** an (`claude attach <id>`). Neue Sessions sind ohnehin angehängt (Abschnitt 7.1).
+- In der Kachel kann man **nur zusehen, nicht tippen.** Ein Klick öffnet das Vollbild; dort bedient man die Session wie im Terminal.
+- Das Terminal läuft **immer in voller Größe**. Die Kachel zeigt davon nur die unteren Zeilen in kleiner, lesbarer Schrift, rechts abgeschnitten. Beim Wechsel ins Vollbild baut sich nichts neu auf.
+- **Keine Obergrenze** für angehängte Sessions. Ein `claude attach` kostet etwa 135 MB und im Leerlauf keine CPU; die Session selbst kostet etwa 415 MB. Zehn angehängte Sessions brauchen also etwa 1,35 GB zusätzlich. Gemessen in [Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?](issues/17-speicher-beim-anhaengen-messen.md). Wird es später knapp, lässt sich eine Grenze nachrüsten.
+- Hängt eine Session schon woanders (zum Beispiel `claude attach` in iTerm), hängt sich die App trotzdem an.
+  > ⚠️ **In Kauf genommen:** Eine Session hat nur eine Terminal-Größe; die zuletzt angehängte gewinnt. Die Anzeige kann dann im anderen Terminal oder in der App verzerrt sein.
+
+**Ersatz je Ort, wenn kein Live-Terminal da ist**
+
+| Ort | Kachel zeigt |
+|---|---|
+| *App* | Live-Terminal |
+| *Hintergrund* | nur kurz, bis die App angehängt ist; danach *App* |
+| *Terminal* | Hinweis „Im Terminal `/bg` tippen, dann erscheint sie hier live.“ Nach `/bg` hängt sich die App automatisch an. |
+| *nirgends* | letzte Zeilen aus dem Transkript als grauer Text; Klick öffnet die Leseansicht mit „Fortsetzen“ |
+
+**Subagent-Status**
+
+| Wort | Farbe | Bedeutung |
+|---|---|---|
+| *läuft* | Blau | `finished` fehlt in `meta.json` |
+| *fertig* | Grau | `"finished": true` |
+| *unbekannt* | keine, kursiv | Eltern-Session ist weg und `finished` fehlt |
+
+Bewusst andere Wörter als die vier Session-Status (Glossar: Subagent-Status).
+
+### 5.4 Vollbild einer Session
+
+Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
+
+- Das Terminal füllt den Hauptbereich; der Explorer bleibt links.
+- **Kopfzeile** mit farbigem Statusstreifen:
+  - ◀ Raster (auch Esc)
+  - Titel, Status, Model, Zahl der Subagents
+  - kleine farbige **Wechsel-Kästchen** für die anderen Sessions
+  - ✎ Umbenennen
+  - ■ Beenden; bei beendeten Sessions ▶ Fortsetzen
+- **Kein „Schließen“.** ◀ und Esc führen zurück ins Raster; die Session bleibt angehängt (Abschnitt 9.4).
+- Darunter eine Zeile mit den Subagents und ihrem Status.
+
+### 5.5 Datei ansehen
+
+- Klick auf eine Datei zeigt sie **nur lesend** im Hauptbereich, mit Name und Pfad.
+- ◀ Raster oder Esc führt zurück.
+
+### 5.6 Leseansicht
+
+Für Sessions mit Ort *Terminal* oder *nirgends* ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
+
+- Verlauf als Chat, Nachrichten im Klartext.
+- Werkzeug-Aufrufe und jeder Subagent als **eingeklappte Zeile** mit Name.
+- Live aktualisiert.
+- **Kein Eingabefeld.**
+- Ort *Terminal*: Knopf „Übernehmen“. Ort *nirgends*: Knopf „Fortsetzen“.
+
+## 6. Statusfarben
+
+Quelle: [Benachrichtigungen, wenn eine Session wartet](issues/09-benachrichtigungen.md).
+
+| Status | Farbe | Zusatz |
+|---|---|---|
+| *braucht dich* | Orange `#f0a03c` | Rahmen leuchtet, Hintergrund leicht getönt |
+| *frei* | Grün `#89d185` | ruhiger Rahmen |
+| *läuft* | Blau `#3794ff` | Rahmen pulsiert langsam |
+| *beendet* | Grau `#6e7681` | ganze Kachel blasser |
+
+- Rot ist bewusst nicht vergeben. Die Töne folgen den VS-Code-Standardfarben im Darkmode.
+- Der Status steht **immer zusätzlich als Wort** da, nie nur als Farbe.
+- **Überall dieselben Farben:** Kachelrahmen, Statusstreifen, Wechsel-Kästchen, Zählzeile, Startseiten-Karte.
+- **Fremde Sessions** werden genauso eingefärbt.
+- **Subagents** bekommen keine Rahmenfarbe, nur ihr Status als Wort.
+- **Nur im Fenster:** keine macOS-Mitteilung, keine Dock-Zahl, kein Ton.
+
+## 7. Neue Session
+
+Quelle: [Dialog „Neue Session“](issues/08-dialog-neue-session.md).
+
+### 7.1 Startart
+
+1. Die App startet `claude --bg` mit den gewählten Schaltern in der Login-Shell.
+2. Sie liest die ausgegebene Session-ID.
+3. Sie hängt sich mit `claude attach <id>` an.
+
+Damit verhalten sich Trennen und „Beenden“ wie bei übernommenen Sessions. Bewusst in Kauf genommen: Nach dem Schließen des Fensters arbeiten Sessions unbeaufsichtigt weiter, und der Hintergrund-Dienst stoppt untätige Sessions nach etwa einer Stunde.
+
+### 7.2 Schnellstart und Dialog
+
+| Aktion | Wirkung |
+|---|---|
+| Klick auf „＋ Neue Session“ oder Cmd+N | startet sofort mit den gemerkten Werten |
+| Alt+Klick oder Cmd+Shift+N | öffnet den Dialog |
+
+- Der Dialog erscheint als Fenster über dem Raster. Cmd+Enter startet, Esc bricht ab.
+- Die neue Session öffnet sich **sofort im Vollbild**. Ihre Kachel steht hinten im Raster (Startzeit).
+
+### 7.3 Felder
+
+| # | Feld | Schalter | Werte |
+|---|---|---|---|
+| 1 | Startordner | (Arbeitsordner) | Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. Nichts außerhalb der Umgebung. |
+| 2 | Model | `--model` | Standard, `fable`, `opus`, `sonnet`, `haiku` |
+| 3 | Effort | `--effort` | Standard, `low`, `medium`, `high`, `xhigh`, `max` |
+| 4 | Berechtigungsmodus | `--permission-mode` | Standard, `manual`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions` (unten, rot markiert) |
+| 5 | Name | `-n` | optional |
+| 6 | Erste Nachricht | `[prompt]` | optional, mehrzeilig |
+
+- `--agent` bietet der Dialog nicht an.
+- **„Standard“:** Findet die App in den Claude-Einstellungen (Firma, Benutzer, Projekt, lokal, Umgebungsvariablen) einen Wert, zeigt sie „Standard (Wert)“, sonst nur „Standard“. Bei „Standard“ setzt die App **keinen** Schalter. Das wirklich laufende Model zeigt die Kachel aus dem Transkript.
+- **Merken pro Umgebung:** Model, Effort, Berechtigungsmodus und Startordner. `bypassPermissions` wird nie gemerkt. Name und erste Nachricht sind jedes Mal leer. Bei der ersten Session einer Umgebung steht überall „Standard“.
+
+### 7.4 Fehler beim Start
+
+Läuft der Hintergrund-Dienst nicht oder fehlt `claude`, öffnet sich das Vollbild trotzdem: Fehlermeldung im Terminal und Knopf „Erneut versuchen“. Es entsteht **keine Kachel**.
+
+## 8. Datei-Explorer
+
+Quellen: [Fenster-Layout](issues/04-fenster-layout.md), [Wie verhält sich der Datei-Explorer?](issues/05-datei-explorer.md).
+
+### 8.1 Baum
+
+- Stil wie in VS Code. Kopf „EXPLORER“ mit dem Namen der Umgebung, Lupe für die Suche, Knopf „Alle zuklappen“.
+- Ordner auf- und zuklappbar, Ordner vor Dateien, Hilfslinien für die Einrückung, Symbol je Dateityp.
+- **Nur zum Lesen.**
+- **Alles sichtbar**, auch `.git`, `.DS_Store` und `node_modules`. `.gitignore` spielt keine Rolle.
+- Versteckte Dateien (Name beginnt mit Punkt) sind **blass**.
+- **Live:** neue, gelöschte und umbenannte Dateien erscheinen sofort. Keine Markierung für geänderte Dateien.
+
+### 8.2 Vorschau
+
+| Dateiart | Anzeige |
+|---|---|
+| Code und Text | mit Syntaxfarben (Shiki) |
+| Markdown | gerendert, Umschalter auf Quelltext |
+| Bilder (png, jpg, gif, svg, webp) | als Bild |
+| alles andere, auch PDF | „Keine Vorschau“ und Knopf „Im Standardprogramm öffnen“ |
+| ab etwa 1 MB | nur der Anfang, Hinweis und Knopf „Im Standardprogramm öffnen“ |
+
+Eine offene Vorschau lädt neu, wenn sich die Datei ändert.
+
+### 8.3 Rechtsklick auf Datei oder Ordner
+
+- „Im Standardprogramm öffnen“
+- „Im Finder zeigen“ (Windows später: im Explorer)
+- „Pfad kopieren“, relativ zur Umgebung
+
+### 8.4 Datei an eine Session übergeben
+
+- Datei aus dem Baum auf das Terminal im Vollbild ziehen: Die App fügt `@relativer/pfad` in die Eingabe ein, **ohne abzuschicken**.
+- Ziehen auf eine Kachel im Raster gibt es nicht.
+
+### 8.5 Suche nach Dateinamen
+
+- Cmd+P (Windows später Strg+P) oder die Lupe.
+- Unscharfe Treffer wie in VS Code, über die ganze Umgebung, ohne Ausnahmen.
+- Bei gleichen Namen steht der Pfad dabei.
+- Enter öffnet die Vorschau; im Baum wird die Datei aufgeklappt, markiert und sichtbar gescrollt.
+- Keine Volltextsuche.
+
+## 9. Sessions bedienen
+
+Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md), ergänzt durch [Dialog „Neue Session“](issues/08-dialog-neue-session.md).
+
+### 9.1 Klick auf eine Kachel, je nach Ort
+
+| Ort | Wirkung |
+|---|---|
+| *App* | springt ins Vollbild der offenen Session |
+| *Hintergrund* | springt ins Vollbild; die App hängt sich beim Öffnen der Umgebung ohnehin an (Abschnitt 5.3). Ist sie noch nicht angehängt, sofort `claude attach <id>`, ohne Zwischendialog |
+| *Terminal* | Leseansicht mit Knopf „Übernehmen“ |
+| *nirgends* | Leseansicht mit Knopf „Fortsetzen“ |
+
+### 9.2 Übernehmen (Ort *Terminal*)
+
+1. Knopf „Übernehmen“ öffnet einen Hinweis: im anderen Terminal `/bg` tippen oder `←` bei leerer Eingabe drücken. Mit Kopier-Knopf und „Abbrechen“.
+2. Sobald der Ort *Hintergrund* meldet, hängt sich die App automatisch mit `claude attach <id>` an.
+
+**Sessions aus der Claude-Desktop-App oder aus VS Code:** nur lesen und nach dem Ende fortsetzen. Kein „Übernehmen“, dafür ein kurzer Hinweis, warum.
+
+### 9.3 Fortsetzen (Ort *nirgends*)
+
+- Die App wählt den Befehl selbst:
+  - `claude attach <id>` für eine im Hintergrund gestoppte Session
+  - `claude --resume <id>` sonst
+- Keine Kopie mit `--fork-session` in v1.
+
+### 9.4 Trennen und Beenden
+
+- **Kein Knopf „Schließen“** ([Was zeigt eine Kachel?](issues/16-kachel-inhalt.md)). ◀ und Esc führen aus dem Vollbild zurück ins Raster; die Session bleibt angehängt.
+- **Getrennt wird erst**, wenn das Umgebungs-Fenster schließt oder die App beendet wird. Die App beendet dabei nur ihre eigenen `attach`-Prozesse, ohne Rückfrage; die Sessions laufen im Hintergrund weiter (Ort *Hintergrund*). Hartes Beenden von `attach` lässt die Session laufen ([Messung](issues/17-speicher-beim-anhaengen-messen.md)).
+- **Beenden:**
+  - Knopf in der Kopfzeile des Vollbilds und im Rechtsklick-Menü jeder Kachel, auch bei Sessions im Hintergrund. Nicht direkt auf der Kachel.
+  - Für Hintergrund-Sessions per `claude stop <id>`.
+  - Rückfrage nur, wenn der Status *läuft* ist.
+  - Bei Ort *Terminal* fehlt der Knopf; im Menü steht ausgegraut „Erst übernehmen, dann beenden“.
+- **Nach dem Beenden** bleibt die Kachel mit Status *beendet* an ihrem Platz und zeigt die Leseansicht mit „Fortsetzen“.
+
+### 9.5 Umbenennen
+
+- ✎ auf der Kachel und in der Kopfzeile des Vollbilds.
+- **Technische Wege** ([Wie benennt die App eine Session um?](issues/14-umbenennen.md)):
+  - Agent SDK `renameSession(id, titel, { dir })` hängt eine `custom-title`-Zeile ans Transkript; `listSessions` zeigt sie als `customTitle`. Nur für Sessions, die *nirgends* laufen, sonst schreibt ein zweiter Prozess.
+  - In einer laufenden Session schreibt nur sie selbst: `/rename <name>` in ihrem Terminal.
+  - Einen CLI-Unterbefehl zum Umbenennen gibt es nicht.
+- **Was ✎ je Ort tut** ([Was zeigt eine Kachel?](issues/16-kachel-inhalt.md)), auf der Kachel und im Vollbild gleich:
+
+| Ort | ✎ |
+|---|---|
+| *App* | tippt `/rename <name>` in die eigene PTY, nur bei Status *frei*. Sonst gesperrt mit „Geht, sobald die Session frei ist.“ (sonst landet der Text etwa in einer Erlaubnis-Abfrage) |
+| *nirgends* | SDK `renameSession()` |
+| *Terminal* | gesperrt mit „Im Terminal `/rename` tippen.“ |
+| *Hintergrund* | gesperrt, nur kurz bis zum Anhängen. Kein „kurz anhängen und umbenennen“ |
+
+### 9.6 Schutz vor zwei Schreibern
+
+1. `--resume` nur, wenn die Session *nirgends* läuft. Der Ort wird direkt vor dem Start noch einmal geprüft.
+2. Eine Session im fremden Terminal öffnet die App nur über den Weg mit `/bg`.
+3. Jede Session ist in der App höchstens einmal offen; ein zweiter Klick springt zur offenen Session.
+
+### 9.7 App beenden (Cmd+Q)
+
+- Mindestens eine Session *läuft*: Rückfrage „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen].
+- Sonst beendet sich die App ohne Rückfrage; die Sessions bleiben im Hintergrund.
+
+## 10. Tastenkürzel
+
+| Kürzel | Wirkung |
+|---|---|
+| Cmd+N | Neue Session mit gemerkten Werten |
+| Cmd+Shift+N | Dialog „Neue Session“ |
+| Cmd+Enter / Esc | im Dialog: starten / abbrechen |
+| Cmd+P | Suche nach Dateinamen |
+| Esc | zurück zum Raster (aus Vollbild oder Dateivorschau) |
+| Cmd+Q | App beenden (Abschnitt 9.7) |
+
+Auf Windows später jeweils Strg statt Cmd, gekapselt im Baustein „Plattform“.
+
+## 11. Vor dem Bau prüfen
+
+Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind keine offenen Entscheidungen, sondern müssen beim ersten Bauschritt ausprobiert werden.
+
+- **Zweites Terminal:** Kann sich ein zweites Terminal gleichzeitig an eine Session hängen, die in der App offen ist? Nicht dokumentiert ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
+- **Desktop- und VS-Code-Sessions:** Erscheinen sie in `claude agents --json` als `interactive`? ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
+- **`claude attach` im Terminal:** Verhält es sich in jeder Hinsicht wie ein direktes `claude` (Scrollen, Größenänderung)? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)).
+- **Einstellungs-Schlüssel:** Wie heißen die Schlüssel für Model, Effort und Berechtigungsmodus genau, und in welcher Reihenfolge gelten die Quellen? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)).
+- **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md)).
+- **Umbenennen** ([Wie benennt die App eine Session um?](issues/14-umbenennen.md)): Überschreibt eine laufende Session einen von außen gesetzten Titel wieder? Läuft `/rename` in einer angehängten Session sofort oder erst nach dem Turn? Testablauf in [research/14-umbenennen.md](research/14-umbenennen.md).
+- **Stand beim Planen:** `claude` 2.1.326 aus `/opt/homebrew/bin` ([Installation und Start](issues/10-installation-und-start.md)).
+
+## 12. Nicht in v1
+
+Übernommen aus dem Abschnitt „Out of scope“ der [Karte](map.md).
+
+- Benachrichtigungen außerhalb des Fensters (macOS-Mitteilung, Dock-Zahl, Ton).
+- Dateien bearbeiten; der Explorer ist nur zum Ansehen da.
+- Volltextsuche in Dateien.
+- Git-Oberfläche.
+- Cloud-Sessions (claude.ai/code).
+- Mehrere Benutzer, Verkauf und Verteilung an andere.
+- Anzeige von Kosten und Token-Verbrauch.
+- Sessions löschen oder archivieren.
+- Sessions außerhalb der geöffneten Umgebung.
+- Linux-Unterstützung.
+- Live mitschreiben in einer fremden Session, die im Terminal läuft (geht nur über Remote Control). Es bleibt beim Übernehmen nach `/bg`.
+- Terminal-App als Oberfläche; zurückgestellt als Idee für später.
+- Kopie einer Session mit `--fork-session`.
+- Auswahl einer Agent-Definition (`--agent`) im Dialog.
+- Windows-Build (nur vorbereitet über den Baustein „Plattform“).
