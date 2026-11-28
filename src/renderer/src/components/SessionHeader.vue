@@ -31,7 +31,7 @@ function switchLabel(other: Session): string {
     <button
       type="button"
       class="back"
-      title="Zurück zum Raster (Esc). Umschalt+Esc schickt Esc an die Session."
+      title="Zurück zum Raster"
       @click="$emit('back')"
     >
       ◀ Raster

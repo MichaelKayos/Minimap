@@ -178,12 +178,13 @@ Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
 
 - Das Terminal füllt den Hauptbereich; der Explorer bleibt links.
 - **Kopfzeile** mit farbigem Statusstreifen:
-  - ◀ Raster (auch Esc)
+  - ◀ Raster
   - Titel, Status, Model, Zahl der Subagents
   - kleine farbige **Wechsel-Kästchen** für die anderen Sessions
   - ✎ Umbenennen
   - ■ Beenden; bei beendeten Sessions ▶ Fortsetzen
-- **Kein „Schließen“.** ◀ und Esc führen zurück ins Raster; die Session bleibt angehängt (Abschnitt 9.4).
+- **Kein „Schließen“.** ◀ führt zurück ins Raster; die Session bleibt angehängt (Abschnitt 9.4).
+- **Esc gehört der Session.** Im Vollbild geht Esc an das Terminal, wie bei `claude` selbst. Zurück führt in v1 nur der Button „◀ Raster“.
 - Darunter eine Zeile mit den Subagents und ihrem Status.
 
 ### 5.5 Datei ansehen
@@ -333,7 +334,7 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 
 ### 9.4 Trennen und Beenden
 
-- **Kein Knopf „Schließen“** ([Was zeigt eine Kachel?](issues/16-kachel-inhalt.md)). ◀ und Esc führen aus dem Vollbild zurück ins Raster; die Session bleibt angehängt.
+- **Kein Knopf „Schließen“** ([Was zeigt eine Kachel?](issues/16-kachel-inhalt.md)). ◀ führt aus dem Vollbild zurück ins Raster, Esc nicht (Abschnitt 5.4); die Session bleibt angehängt.
 - **Getrennt wird erst**, wenn das Umgebungs-Fenster schließt oder die App beendet wird. Die App beendet dabei nur ihre eigenen `attach`-Prozesse, ohne Rückfrage; die Sessions laufen im Hintergrund weiter (Ort *Hintergrund*). Hartes Beenden von `attach` lässt die Session laufen ([Messung](issues/17-speicher-beim-anhaengen-messen.md)).
 - **Beenden:**
   - Knopf in der Kopfzeile des Vollbilds und im Rechtsklick-Menü jeder Kachel, auch bei Sessions im Hintergrund. Nicht direkt auf der Kachel.
@@ -377,7 +378,7 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 | Cmd+Shift+N | Dialog „Neue Session“ |
 | Cmd+Enter / Esc | im Dialog: starten / abbrechen |
 | Cmd+P | Suche nach Dateinamen |
-| Esc | zurück zum Raster (aus Vollbild oder Dateivorschau) |
+| Esc | zurück zum Raster (aus der Dateivorschau; im Vollbild geht Esc an die Session) |
 | Cmd+Q | App beenden (Abschnitt 9.7) |
 
 Auf Windows später jeweils Strg statt Cmd, gekapselt im Baustein „Plattform“.

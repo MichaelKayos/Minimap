@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
@@ -11,24 +11,10 @@ import TerminalPane from './TerminalPane.vue'
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 
-/**
- * Esc führt aus dem Vollbild zurück. Es kommt hier vor dem Terminal an und geht
- * nicht an die Session. Mit Umschalttaste schickt das Terminal es weiter.
- */
-function backOnEscape(event: KeyboardEvent): void {
-  if (!terminals.activeId || event.key !== 'Escape' || event.isComposing) return
-  if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
-  event.preventDefault()
-  event.stopPropagation()
-  terminals.back()
-}
-
 onMounted(() => {
   terminals.follow()
-  window.addEventListener('keydown', backOnEscape, true)
   void store.follow()
 })
-onUnmounted(() => window.removeEventListener('keydown', backOnEscape, true))
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */
 const counts = computed(() => {

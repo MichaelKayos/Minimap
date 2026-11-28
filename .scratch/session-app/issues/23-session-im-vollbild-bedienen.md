@@ -9,7 +9,7 @@
 - [ ] Klick startet `claude attach <id>` in einem node-pty-Prozess (Login-Shell), angezeigt mit xterm.js (WebGL, anklickbare Links, Größenanpassung); kein Zwischendialog
 - [ ] Das Terminal füllt den Hauptbereich, der Explorer bleibt links
 - [ ] Kopfzeile mit Statusstreifen: ◀ Raster, Titel, Status, Model, Zahl der Subagents, Wechsel-Kästchen für die anderen Sessions
-- [ ] ◀ und Esc führen zurück ins Raster; die Session bleibt angehängt; kein Knopf „Schließen“
+- [ ] ◀ führt zurück ins Raster (Esc geht an die Session); die Session bleibt angehängt; kein Knopf „Schließen“
 - [ ] Jede Session ist höchstens einmal offen; ein zweiter Klick springt zur offenen Session
 - [ ] Schließt das Fenster oder die App, beendet die App nur ihre eigenen `attach`-Prozesse, ohne Rückfrage; die Sessions laufen weiter (Ort *Hintergrund*)
 - [ ] Abschnitt 11 ausprobiert und im Ticket notiert: Verhält sich `claude attach` wie direktes `claude` (Scrollen, Größenänderung)? Kann sich ein zweites Terminal gleichzeitig anhängen?
@@ -37,7 +37,7 @@ Unterschiede zu direktem `claude`:
 
 ### Beim Bauen festgelegt
 
-- **Esc** führt zurück ins Raster und geht nicht an die Session (Abschnitt 5.4). In `claude` bricht Esc aber ab und schließt Menüs. Darum gibt **Umschalt+Esc** Esc an die Session weiter.
+- **Esc** geht im Vollbild an die Session, wie bei `claude` selbst. Zurück ins Raster führt in v1 nur der Button „◀ Raster“. Das hat der Nutzer so entschieden; vorher sah die Spezifikation auch Esc als Weg zurück vor. Dateivorschau und Leseansicht (ohne Terminal) sind davon nicht berührt.
 - **`attach` endet von selbst:** Bei Code 0 geht es zurück ins Raster. Sonst bleibt die Meldung stehen, bis man das Vollbild verlässt.
 - **Anklickbare Links** öffnen mit einfachem Klick im Browser. Claude Code selbst öffnet bei diesem Klick nichts, die Links gehen also nicht doppelt auf.
 - **Wechsel-Kästchen** zu Sessions mit Ort *Terminal* oder *nirgends* sind ausgegraut, bis es die Leseansicht gibt (Ticket 27). Dasselbe gilt für den Klick auf ihre Kacheln.
