@@ -1,3 +1,21 @@
+/** Die vier Status, der dringendste zuerst. */
+export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
+
+export type SessionStatus = (typeof sessionStatuses)[number]
+
+/** Wo die Session gerade läuft. */
+export type SessionLocation = 'terminal' | 'background' | 'nowhere'
+
+/** Was die Startseite über die Sessions einer Umgebung zeigt. */
+export interface SessionOverview {
+  count: number
+  /** Der dringendste Status. Fehlt ohne Sessions oder wenn er noch offen ist. */
+  status?: SessionStatus
+}
+
+/** Nach dem Pfad der Umgebung. */
+export type SessionOverviews = Record<string, SessionOverview>
+
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
   id: string
@@ -6,6 +24,8 @@ export interface Session {
   /** Zeitpunkt der letzten Aktivität in Millisekunden seit 1970. */
   lastActivity: number
   // Was sich nicht feststellen lässt, fehlt.
+  status?: SessionStatus
+  location?: SessionLocation
   title?: string
   model?: string
   lastMessage?: string

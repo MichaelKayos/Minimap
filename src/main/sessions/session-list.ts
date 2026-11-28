@@ -4,10 +4,11 @@
  */
 import { isAbsolute, relative, sep } from 'node:path'
 import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
-import type { Session } from '../../shared/session'
+import { sessionStatuses, type Session, type SessionOverview } from '../../shared/session'
+import type { ActivityWatch } from './activity'
 import type { TranscriptIndex } from './transcripts'
 
-type LocatedSession = SDKSessionInfo & { cwd: string }
+export type LocatedSession = SDKSessionInfo & { cwd: string }
 
 /** Liegt der Ordner in der Umgebung, auch in einem Unterordner? */
 function isInside(environmentPath: string, folder: string): boolean {
@@ -22,23 +23,45 @@ export async function listAllSessions(): Promise<LocatedSession[]> {
   return all.filter((info): info is LocatedSession => !!info.cwd)
 }
 
-/** Nach Startzeit, älteste zuerst. */
+function sessionsInside(environmentPath: string, all: LocatedSession[]): LocatedSession[] {
+  return all.filter((info) => isInside(environmentPath, info.cwd))
+}
+
+export function overviewOf(
+  environmentPath: string,
+  all: LocatedSession[],
+  activity: ActivityWatch
+): SessionOverview {
+  const inside = sessionsInside(environmentPath, all)
+  const present = new Set(inside.map((info) => activity.activityOf(info.sessionId).status))
+  const urgent = sessionStatuses.find((status) => present.has(status))
+  // *beendet* hieße: Nichts läuft mehr. Das steht nicht fest, solange ein Status fehlt.
+  const undetermined = urgent === 'ended' && present.has(undefined)
+  return { count: inside.length, status: undetermined ? undefined : urgent }
+}
+
+/** Nach Startzeit, älteste zuerst. Der Status ändert daran nichts. */
 export function sessionsOf(
   environmentPath: string,
   all: LocatedSession[],
-  transcripts: TranscriptIndex
+  transcripts: TranscriptIndex,
+  activity: ActivityWatch
 ): Promise<Session[]> {
   const startOf = (info: LocatedSession): number => info.createdAt ?? info.lastModified
   return Promise.all(
-    all
-      .filter((info) => isInside(environmentPath, info.cwd))
+    sessionsInside(environmentPath, all)
       .sort((a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId))
-      .map(async (info) => ({
-        id: info.sessionId,
-        cwd: info.cwd,
-        lastActivity: info.lastModified,
-        title: info.summary || undefined,
-        ...(await transcripts.summaryOf(info.sessionId))
-      }))
+      .map(async (info) => {
+        const summary = await transcripts.summaryOf(info.sessionId)
+        return {
+          id: info.sessionId,
+          cwd: info.cwd,
+          lastActivity: info.lastModified,
+          title: info.summary || undefined,
+          ...summary,
+          // Erst nach dem Warten: So ist es der neueste Stand.
+          ...activity.activityOf(info.sessionId)
+        }
+      })
   )
 }

@@ -1,24 +1,60 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
+import type { SessionOverviews } from '../../../shared/session'
 import { timeFormat } from '../format'
+import { statusClass, statusLabels } from '../status'
 
 const environments = ref<RecentEnvironment[]>()
 const failure = ref('')
-let unsubscribe: (() => void) | undefined
+const overviews = ref<SessionOverviews>({})
+let reports = 0
+/** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
+const cards = computed(() =>
+  environments.value?.map((environment) => ({
+    environment,
+    overview: overviews.value[environment.path]
+  }))
+)
+const unsubscribe: (() => void)[] = []
+
+async function loadOverviews(): Promise<void> {
+  const reportsBefore = reports
+  try {
+    const loaded = await window.minimap.sessionOverviews()
+    // Ein inzwischen gemeldeter Stand ist neuer.
+    if (reports === reportsBefore) overviews.value = loaded
+  } catch (error) {
+    // Die Karten bleiben ohne Zahl, bis ein neuer Stand gemeldet wird.
+    console.error('Sessions je Umgebung laden:', error)
+  }
+}
+
+function sessionCount(count: number): string {
+  return count === 1 ? '1 Session' : `${count} Sessions`
+}
 
 onMounted(async () => {
-  unsubscribe = window.minimap.onRecentEnvironmentsChanged((list) => {
-    environments.value = list
-    failure.value = ''
-  })
+  unsubscribe.push(
+    window.minimap.onRecentEnvironmentsChanged((list) => {
+      environments.value = list
+      failure.value = ''
+      // Eine neue Umgebung hat noch keine Zahl.
+      void loadOverviews()
+    }),
+    window.minimap.onSessionOverviewsChanged((latest) => {
+      reports += 1
+      overviews.value = latest
+    })
+  )
+  void loadOverviews()
   try {
     environments.value = await window.minimap.recentEnvironments()
   } catch (error) {
     failure.value = String(error)
   }
 })
-onUnmounted(() => unsubscribe?.())
+onUnmounted(() => unsubscribe.forEach((stop) => stop()))
 
 // Im Template gibt es `window` nicht.
 const { chooseEnvironment, openEnvironment } = window.minimap
@@ -35,14 +71,22 @@ const { chooseEnvironment, openEnvironment } = window.minimap
     <p v-if="failure" class="muted">Die Liste ließ sich nicht laden: {{ failure }}</p>
     <p v-else-if="environments?.length === 0" class="muted">Noch keine Umgebung geöffnet.</p>
     <ul v-else class="cards">
-      <li v-for="environment in environments" :key="environment.path">
+      <li v-for="{ environment, overview } in cards" :key="environment.path">
         <button
           type="button"
           class="card"
+          :class="statusClass(overview?.status)"
           @click="openEnvironment(environment.path)"
         >
           <span class="name">{{ environment.name }}</span>
           <span class="muted path">{{ environment.path }}</span>
+          <span v-if="overview">
+            {{ sessionCount(overview.count) }}
+            <template v-if="overview.status">
+              · <span class="status-word">{{ statusLabels[overview.status] }}</span>
+            </template>
+          </span>
+          <span v-else class="muted">– Sessions</span>
           <span class="muted">{{ timeFormat.format(environment.openedAt) }}</span>
         </button>
       </li>
@@ -99,7 +143,7 @@ h1 {
   color: inherit;
   text-align: left;
   background: #252526;
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--status-color, #3c3c3c);
   border-radius: 6px;
   cursor: pointer;
 }

@@ -1,28 +1,55 @@
-/** Die Sessions-Daten für die Umgebungs-Fenster: abfragen und live melden. */
+/** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { channels } from '../../shared/channels'
-import type { Session } from '../../shared/session'
+import type { Session, SessionOverviews } from '../../shared/session'
+import { recentEnvironments } from '../open-environment'
 import { platform } from '../platform'
-import { environmentWindowContents } from '../windows'
-import { listAllSessions, sessionsOf } from './session-list'
+import { environmentWindowContents, startWindowContents } from '../windows'
+import { watchActivity, type ActivityWatch } from './activity'
+import { listAllSessions, overviewOf, sessionsOf, type LocatedSession } from './session-list'
 import { watchTranscripts, type TranscriptIndex } from './transcripts'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
 
 let transcripts: Promise<TranscriptIndex> | undefined
+let activity: ActivityWatch | undefined
 let pushTimer: NodeJS.Timeout | undefined
 let pushing = false
 let changedAgain = false
 
-// Beobachtet wird erst, wenn ein Umgebungs-Fenster nach Sessions fragt.
+// Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
 function watchedTranscripts(): Promise<TranscriptIndex> {
   transcripts ??= watchTranscripts(platform.claudeDir(), schedulePush)
   return transcripts
 }
 
+function hasOpenWindow(): boolean {
+  return !!startWindowContents() || environmentWindowContents().length > 0
+}
+
+// Ohne offenes Fenster ruht die Abfrage.
+function watchedActivity(): ActivityWatch {
+  activity ??= watchActivity(platform, hasOpenWindow, schedulePush)
+  return activity
+}
+
 export async function environmentSessions(environmentPath: string): Promise<Session[]> {
+  const liveActivity = watchedActivity()
   const watched = await watchedTranscripts()
-  return sessionsOf(environmentPath, await listAllSessions(), watched)
+  return sessionsOf(environmentPath, await listAllSessions(), watched, liveActivity)
+}
+
+function overviewsOf(all: LocatedSession[]): SessionOverviews {
+  const liveActivity = watchedActivity()
+  return Object.fromEntries(
+    recentEnvironments().map(({ path }) => [path, overviewOf(path, all, liveActivity)])
+  )
+}
+
+export async function sessionOverviews(): Promise<SessionOverviews> {
+  // Neue Sessions ändern die Zahl auf der Startseite.
+  await watchedTranscripts()
+  return overviewsOf(await listAllSessions())
 }
 
 // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
@@ -32,19 +59,23 @@ function schedulePush(): void {
   else pushTimer ??= setTimeout(push, PUSH_DELAY_MS)
 }
 
-/** Schickt jedem Umgebungs-Fenster seine neue Liste. Nie zwei Läufe zugleich. */
+/** Schickt jedem Fenster seinen neuen Stand. Nie zwei Läufe zugleich. */
 async function push(): Promise<void> {
   pushTimer = undefined
   pushing = true
   try {
     const targets = environmentWindowContents()
-    if (targets.length === 0) return
+    if (!hasOpenWindow()) return
     const watched = await watchedTranscripts()
     const all = await listAllSessions()
     for (const { environment, contents } of targets) {
-      const sessions = await sessionsOf(environment.path, all, watched)
+      const sessions = await sessionsOf(environment.path, all, watched, watchedActivity())
       // Das Fenster kann inzwischen zu sein.
       if (!contents.isDestroyed()) contents.send(channels.sessionsChanged, sessions)
+    }
+    const start = startWindowContents()
+    if (start && !start.isDestroyed()) {
+      start.send(channels.sessionOverviewsChanged, overviewsOf(all))
     }
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.

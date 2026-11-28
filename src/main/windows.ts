@@ -70,6 +70,11 @@ export function environmentWindowContents(): { environment: Environment; content
   }))
 }
 
+/** `undefined`, wenn das Fenster mit der Startseite nicht offen ist. */
+export function startWindowContents(): WebContents | undefined {
+  return startWindow?.webContents
+}
+
 export function updateStartWindow(environments: RecentEnvironment[]): void {
   startWindow?.webContents.send(channels.recentEnvironmentsChanged, environments)
 }

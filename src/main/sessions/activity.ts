@@ -1,0 +1,138 @@
+/** Status und Ort der Sessions, alle 2 Sekunden aus `claude agents --json`. */
+import type { SessionLocation, SessionStatus } from '../../shared/session'
+import type { Platform } from '../platform'
+
+const POLL_INTERVAL_MS = 2_000
+/** So lange muss `idle` am Stück gemeldet werden, bis *frei* gilt. */
+const FREE_AFTER_MS = 5_000
+/** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
+const MAX_FAILURES = 5
+
+export interface Activity {
+  // Was sich nicht feststellen lässt, fehlt.
+  status?: SessionStatus
+  location?: SessionLocation
+}
+
+interface ListedSession {
+  sessionId: string
+  kind?: unknown
+  status?: unknown
+}
+
+interface TrackedActivity extends Activity {
+  /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
+  idleSince?: number
+}
+
+export interface ActivityWatch {
+  /**
+   * Eine nicht gelistete Session ist beendet. Ohne eine gelungene Abfrage ist
+   * über keine Session etwas bekannt.
+   */
+  activityOf(sessionId: string): Activity
+}
+
+function isListedSession(value: unknown): value is ListedSession {
+  return typeof (value as Partial<ListedSession> | null)?.sessionId === 'string'
+}
+
+function parseList(output: string): ListedSession[] {
+  const data: unknown = JSON.parse(output)
+  if (!Array.isArray(data)) throw new Error('„claude agents --json“ lieferte keine Liste.')
+  return data.filter(isListedSession)
+}
+
+function locationOf(kind: unknown): SessionLocation | undefined {
+  if (kind === 'interactive') return 'terminal'
+  if (kind === 'background') return 'background'
+  return undefined
+}
+
+function track(
+  listed: ListedSession,
+  previous: TrackedActivity | undefined,
+  now: number
+): TrackedActivity {
+  const location = locationOf(listed.kind)
+  if (listed.status === 'waiting') return { location, status: 'needs-you' }
+  if (listed.status === 'busy') return { location, status: 'running' }
+  if (listed.status !== 'idle') return { location }
+  const idleSince = previous?.idleSince ?? now
+  // Bis dahin bleibt der bisherige Status stehen. Gab es keinen, fehlt er.
+  const status = now - idleSince >= FREE_AFTER_MS ? 'free' : previous?.status
+  return { location, status, idleSince }
+}
+
+/** Was die Oberfläche davon sieht, zum Vergleichen. */
+function visibleState(sessions: Map<string, TrackedActivity> | undefined): string {
+  if (!sessions) return ''
+  return JSON.stringify(
+    [...sessions]
+      .map(([id, { status, location }]) => [id, status, location])
+      .sort(([a], [b]) => String(a).localeCompare(String(b)))
+  )
+}
+
+/**
+ * Fragt laufend ab, solange `wanted` das sagt, und meldet mit `changed` jede
+ * Änderung an Status oder Ort. Die nächste Abfrage beginnt erst, wenn die
+ * vorige fertig ist.
+ */
+export function watchActivity(
+  platform: Pick<Platform, 'runInLoginShell'>,
+  wanted: () => boolean,
+  changed: () => void
+): ActivityWatch {
+  /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
+  let sessions: Map<string, TrackedActivity> | undefined
+  /** Fehlgeschlagene Abfragen am Stück. */
+  let failures = 0
+
+  async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
+    const result = await platform.runInLoginShell('claude agents --json')
+    if (result.exitCode !== 0) {
+      throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
+    }
+    return new Map(
+      parseList(result.stdout).map((listed) => [
+        listed.sessionId,
+        track(listed, sessions?.get(listed.sessionId), startedAt)
+      ])
+    )
+  }
+
+  async function poll(): Promise<void> {
+    const startedAt = Date.now()
+    const before = visibleState(sessions)
+    if (!wanted()) {
+      // Nach einer Pause wäre der alte Stand falsch.
+      sessions = undefined
+    } else {
+      try {
+        sessions = await query(startedAt)
+        failures = 0
+      } catch (error) {
+        failures += 1
+        // Nur der erste Fehler einer Reihe, sonst alle 2 Sekunden einer.
+        if (failures === 1) console.error('Status der Sessions abfragen:', error)
+        if (failures >= MAX_FAILURES) sessions = undefined
+        // Bis dahin bleibt der alte Stand. Die Zeit für *frei* beginnt neu.
+        for (const activity of sessions?.values() ?? []) delete activity.idleSince
+      }
+      if (visibleState(sessions) !== before) changed()
+    }
+    setTimeout(poll, Math.max(0, startedAt + POLL_INTERVAL_MS - Date.now()))
+  }
+
+  void poll()
+
+  return {
+    activityOf(sessionId) {
+      if (!sessions) return {}
+      const activity = sessions.get(sessionId)
+      if (!activity) return { status: 'ended', location: 'nowhere' }
+      return { status: activity.status, location: activity.location }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+/*
+ * Die Statusfarben, überall dieselben. Ein Element mit der Klasse
+ * `status-<status>` bekommt seine Farbe in `--status-color`.
+ */
+.status-needs-you {
+  --status-color: #f0a03c;
+}
+
+.status-free {
+  --status-color: #89d185;
+}
+
+.status-running {
+  --status-color: #3794ff;
+}
+
+.status-ended {
+  --status-color: #6e7681;
+}
+
+.status-word {
+  color: var(--status-color, inherit);
+  font-weight: 600;
+}
