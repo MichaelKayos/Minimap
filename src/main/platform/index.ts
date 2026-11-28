@@ -2,7 +2,8 @@
  * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner und Kürzel-Taste.
  * Windows bekommt später eine zweite Umsetzung von `Platform`.
  */
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,9 +15,12 @@ export interface ShellResult {
 
 export interface Platform {
   /**
-   * Führt einen Befehl in der Login-Shell des Nutzers aus.
+   * Führt einen Befehl in der Login-Shell des Nutzers aus, mit dessen `PATH`,
+   * Aliasen und Umgebungsvariablen. Das Ergebnis enthält nur die Ausgabe des
+   * Befehls, nicht die der Startdateien.
    * Ein Exit-Code ungleich 0 ist ein normales Ergebnis. Das Promise schlägt
-   * nur fehl, wenn die Shell keinen Exit-Code liefert.
+   * fehl, wenn die Shell nicht startet, den Befehl nicht ausführt oder das
+   * Zeitlimit überschreitet.
    */
   runInLoginShell(command: string, options?: { cwd?: string }): Promise<ShellResult>
   /** Ordner, in dem Claude Code seine Daten ablegt. */
@@ -25,21 +29,70 @@ export interface Platform {
   shortcutModifier: 'metaKey' | 'ctrlKey'
 }
 
+const SHELL_TIMEOUT_MS = 30_000
+
+/**
+ * Setzt Marken um die Ausgabe des Befehls, auf stdout und stderr. Der Befehl
+ * läuft in einer Unter-Shell, damit auch nach `exit` die Endmarke kommt.
+ */
+function wrapInMarkers(command: string, marker: string): string {
+  const mark = `printf %s ${marker}; printf %s ${marker} >&2`
+  return `${mark}\n(\n${command}\n)\nminimap_status=$?\n${mark}\nexit $minimap_status`
+}
+
+/** Der Teil zwischen den beiden Marken, sonst `undefined`. */
+function betweenMarkers(output: string, marker: string): string | undefined {
+  const parts = output.split(marker)
+  return parts.length === 3 ? parts[1] : undefined
+}
+
 const macPlatform: Platform = {
   runInLoginShell(command, options = {}) {
     return new Promise((resolve, reject) => {
-      const child = execFile(
-        'zsh',
-        ['-l', '-c', command],
-        { cwd: options.cwd, maxBuffer: 16 * 1024 * 1024 },
-        (error, stdout, stderr) => {
-          if (!error) resolve({ stdout, stderr, exitCode: 0 })
-          else if (typeof error.code === 'number') resolve({ stdout, stderr, exitCode: error.code })
-          else reject(error)
+      const marker = `__minimap_${randomUUID()}__`
+      // -i, weil zsh nur dann ~/.zshrc lädt.
+      const child = spawn('zsh', ['-l', '-i', '-c', wrapInMarkers(command, marker)], {
+        cwd: options.cwd,
+        // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
+        // `npm run dev` nicht das Terminal an sich ziehen.
+        detached: true
+      })
+
+      let stdout = ''
+      let stderr = ''
+      child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
+      child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
+
+      const timeout = setTimeout(() => {
+        // Die ganze Prozessgruppe beenden, nicht nur die Shell.
+        if (child.pid) {
+          try {
+            process.kill(-child.pid, 'SIGKILL')
+          } catch {
+            // Die Gruppe ist schon weg.
+          }
         }
-      )
-      // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-      child.stdin?.end()
+        child.stdout.destroy()
+        child.stderr.destroy()
+        reject(new Error(`Zeitlimit der Login-Shell überschritten: ${command}`))
+      }, SHELL_TIMEOUT_MS)
+
+      child.on('error', (error) => {
+        clearTimeout(timeout)
+        reject(error)
+      })
+      child.on('close', (exitCode) => {
+        clearTimeout(timeout)
+        const out = betweenMarkers(stdout, marker)
+        const err = betweenMarkers(stderr, marker)
+        if (exitCode === null || out === undefined || err === undefined) {
+          reject(new Error(`Die Login-Shell hat den Befehl nicht ausgeführt: ${command}\n${stderr}`))
+        } else {
+          resolve({ stdout: out, stderr: err, exitCode })
+        }
+      })
     })
   },
   claudeDir: () => join(homedir(), '.claude'),

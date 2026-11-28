@@ -45,12 +45,12 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 | Explorer | chokidar (Datei-Wächter), Shiki (Code), markdown-it (Markdown) |
 | Tests | Vitest nur für den JSONL-Leser, mit echten Beispielzeilen; Oberfläche von Hand |
 
-- **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l`), damit `PATH`, Aliase und Umgebungsvariablen stimmen.
+- **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l -i`), damit `PATH`, Aliase und Umgebungsvariablen stimmen. `-i` ist nötig, weil zsh nur dann `~/.zshrc` lädt (ergänzt beim Bau von [Gerüst und Installation](issues/18-geruest-und-installation.md)). Ausgaben der Startdateien schneidet der Baustein „Plattform“ weg.
 - **Keine Hooks:** Die App verändert nichts an der Claude-Konfiguration.
 
 ### 3.1 Bausteine
 
-- **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`) und die Tastenkürzel (Cmd/Strg). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
+- **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`) und die Tastenkürzel (Cmd/Strg). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
 - **Session-Daten** (siehe 3.2).
 - **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“. Einziger Baustein mit automatischen Tests.
 - **Terminal:** node-pty-Prozess pro offener Session, angezeigt mit xterm.js.
