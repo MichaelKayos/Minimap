@@ -1,5 +1,6 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
+import type { Session } from './session'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export interface MinimapApi {
@@ -14,4 +15,8 @@ export interface MinimapApi {
   chooseEnvironment(): Promise<void>
   /** Öffnet die Umgebung oder holt ihr Fenster nach vorn. */
   openEnvironment(path: string): Promise<void>
+  /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
+  sessions(): Promise<Session[]>
+  /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
+  onSessionsChanged(listener: (sessions: Session[]) => void): () => void
 }

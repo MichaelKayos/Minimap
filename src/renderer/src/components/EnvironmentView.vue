@@ -1,8 +1,22 @@
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { useSessionsStore } from '../stores/sessions'
+import SessionTile from './SessionTile.vue'
+
+const store = useSessionsStore()
+onMounted(store.follow)
+</script>
+
 <template>
   <div class="environment">
     <!-- Platz für den Explorer -->
     <aside class="explorer" aria-label="Explorer"></aside>
     <main class="raster">
+      <p v-if="store.failure" class="notice">
+        Die Sessions ließen sich nicht laden: {{ store.failure }}
+      </p>
+      <p v-else-if="!store.sessions" class="notice">Sessions werden geladen …</p>
+      <SessionTile v-for="session in store.sessions" :key="session.id" :session="session" />
       <button type="button" class="tile new-session">＋ Neue Session</button>
     </main>
   </div>
@@ -29,6 +43,12 @@
   gap: 12px;
   padding: 16px;
   overflow: auto;
+}
+
+.notice {
+  margin: 0;
+  color: #9d9d9d;
+  overflow-wrap: anywhere;
 }
 
 .new-session {

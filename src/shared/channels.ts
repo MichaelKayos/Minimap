@@ -5,5 +5,7 @@ export const channels = {
   recentEnvironments: 'environments:recent',
   recentEnvironmentsChanged: 'environments:recent-changed',
   chooseEnvironment: 'environments:choose',
-  openEnvironment: 'environments:open'
+  openEnvironment: 'environments:open',
+  sessions: 'sessions:list',
+  sessionsChanged: 'sessions:changed'
 } as const

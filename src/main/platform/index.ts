@@ -97,7 +97,8 @@ const macPlatform: Platform = {
       })
     })
   },
-  claudeDir: () => join(homedir(), '.claude'),
+  // Wie Claude Code selbst und das Agent SDK.
+  claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
   claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
   shortcutModifier: 'metaKey'
 }

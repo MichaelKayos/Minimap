@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
+import { timeFormat } from '../format'
 
 const environments = ref<RecentEnvironment[]>()
 const failure = ref('')
@@ -21,8 +22,6 @@ onUnmounted(() => unsubscribe?.())
 
 // Im Template gibt es `window` nicht.
 const { chooseEnvironment, openEnvironment } = window.minimap
-
-const timeFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
 </script>
 
 <template>

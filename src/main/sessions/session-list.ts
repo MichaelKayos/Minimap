@@ -1,0 +1,44 @@
+/**
+ * Welche Sessions zu einer Umgebung gehören. Titel, Arbeitsordner und Zeiten
+ * kommen aus dem Agent SDK, Model und letzte Nachricht aus den Transkripten.
+ */
+import { isAbsolute, relative, sep } from 'node:path'
+import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
+import type { Session } from '../../shared/session'
+import type { TranscriptIndex } from './transcripts'
+
+type LocatedSession = SDKSessionInfo & { cwd: string }
+
+/** Liegt der Ordner in der Umgebung, auch in einem Unterordner? */
+function isInside(environmentPath: string, folder: string): boolean {
+  // Das SDK liefert Pfade in NFC, die Festplatte nicht unbedingt.
+  const path = relative(environmentPath.normalize('NFC'), folder.normalize('NFC'))
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)
+}
+
+/** Die Sessions aller Projekte, für die ein Arbeitsordner bekannt ist. */
+export async function listAllSessions(): Promise<LocatedSession[]> {
+  const all = await listSessions()
+  return all.filter((info): info is LocatedSession => !!info.cwd)
+}
+
+/** Nach Startzeit, älteste zuerst. */
+export function sessionsOf(
+  environmentPath: string,
+  all: LocatedSession[],
+  transcripts: TranscriptIndex
+): Promise<Session[]> {
+  const startOf = (info: LocatedSession): number => info.createdAt ?? info.lastModified
+  return Promise.all(
+    all
+      .filter((info) => isInside(environmentPath, info.cwd))
+      .sort((a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId))
+      .map(async (info) => ({
+        id: info.sessionId,
+        cwd: info.cwd,
+        lastActivity: info.lastModified,
+        title: info.summary || undefined,
+        ...(await transcripts.summaryOf(info.sessionId))
+      }))
+  )
+}

@@ -5,6 +5,7 @@ import { checkClaude } from './claude-check'
 import { installMenu } from './menu'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
+import { environmentSessions } from './sessions'
 import { environmentOf, showStartWindow } from './windows'
 
 let claudeCheck: Promise<ClaudeCheckResult> | undefined
@@ -24,6 +25,10 @@ function checkClaudeOnce(): Promise<ClaudeCheckResult> {
 function handleRequests(): void {
   ipcMain.handle(channels.checkClaude, checkClaudeOnce)
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
+  ipcMain.handle(channels.sessions, (event) => {
+    const environment = environmentOf(event.sender)
+    return environment ? environmentSessions(environment.path) : []
+  })
   ipcMain.handle(channels.recentEnvironments, recentEnvironments)
   ipcMain.handle(channels.chooseEnvironment, (event) =>
     chooseEnvironment(BrowserWindow.fromWebContents(event.sender))

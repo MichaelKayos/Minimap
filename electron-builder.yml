@@ -5,6 +5,9 @@ directories:
 files:
   - out/**
   - package.json
+  # Das Agent SDK bringt ein eigenes claude mit (rund 370 MB). Minimap listet
+  # damit nur Sessions auf und startet das claude aus der Login-Shell.
+  - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
 mac:
   target:
     - target: dir

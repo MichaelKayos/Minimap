@@ -63,6 +63,13 @@ export function environmentOf(contents: WebContents): Environment | null {
   return null
 }
 
+export function environmentWindowContents(): { environment: Environment; contents: WebContents }[] {
+  return [...environmentWindows.values()].map(({ window, environment }) => ({
+    environment,
+    contents: window.webContents
+  }))
+}
+
 export function updateStartWindow(environments: RecentEnvironment[]): void {
   startWindow?.webContents.send(channels.recentEnvironmentsChanged, environments)
 }
