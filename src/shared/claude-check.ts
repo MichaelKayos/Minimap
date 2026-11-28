@@ -9,8 +9,3 @@ export interface ClaudeProblem {
   /** Meldung des fehlgeschlagenen Schritts, falls es eine gibt. */
   details: string
 }
-
-/** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
-export interface MinimapApi {
-  checkClaude(): Promise<ClaudeCheckResult>
-}

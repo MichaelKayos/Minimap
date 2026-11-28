@@ -1,0 +1,68 @@
+/** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
+import { join } from 'node:path'
+import { app, BrowserWindow, type WebContents } from 'electron'
+import { channels } from '../shared/channels'
+import type { Environment, RecentEnvironment } from '../shared/environment'
+
+let startWindow: BrowserWindow | undefined
+/** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
+const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
+
+function createWindow(title: string): BrowserWindow {
+  const window = new BrowserWindow({
+    title,
+    width: 1200,
+    height: 800,
+    // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
+    backgroundColor: '#1e1e1e',
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs')
+    }
+  })
+  // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
+  window.on('page-title-updated', (event) => event.preventDefault())
+
+  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+  if (!app.isPackaged && devServerUrl) {
+    window.loadURL(devServerUrl)
+  } else {
+    window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+  }
+  return window
+}
+
+function bringToFront(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+export function showStartWindow(): void {
+  if (startWindow) return bringToFront(startWindow)
+  startWindow = createWindow('Minimap')
+  startWindow.on('closed', () => (startWindow = undefined))
+}
+
+/** Öffnet das Fenster der Umgebung. Ist sie schon offen, kommt es nur nach vorn. */
+export function showEnvironmentWindow(environment: Environment): 'opened' | 'focused' {
+  const open = environmentWindows.get(environment.path)
+  if (open) {
+    bringToFront(open.window)
+    return 'focused'
+  }
+  const window = createWindow(environment.name)
+  environmentWindows.set(environment.path, { window, environment })
+  window.on('closed', () => environmentWindows.delete(environment.path))
+  return 'opened'
+}
+
+export function environmentOf(contents: WebContents): Environment | null {
+  for (const { window, environment } of environmentWindows.values()) {
+    if (window.webContents === contents) return environment
+  }
+  return null
+}
+
+export function updateStartWindow(environments: RecentEnvironment[]): void {
+  startWindow?.webContents.send(channels.recentEnvironmentsChanged, environments)
+}

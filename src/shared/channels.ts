@@ -1,0 +1,9 @@
+/** Namen der IPC-Kanäle zwischen Hauptprozess und Preload-Skript. */
+export const channels = {
+  checkClaude: 'claude:check',
+  windowEnvironment: 'window:environment',
+  recentEnvironments: 'environments:recent',
+  recentEnvironmentsChanged: 'environments:recent-changed',
+  chooseEnvironment: 'environments:choose',
+  openEnvironment: 'environments:open'
+} as const

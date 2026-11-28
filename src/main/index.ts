@@ -1,8 +1,11 @@
-import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
 import { checkClaude } from './claude-check'
+import { installMenu } from './menu'
+import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
+import { environmentOf, showStartWindow } from './windows'
 
 let claudeCheck: Promise<ClaudeCheckResult> | undefined
 
@@ -18,32 +21,26 @@ function checkClaudeOnce(): Promise<ClaudeCheckResult> {
   return claudeCheck
 }
 
-function createWindow(): void {
-  const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
-    backgroundColor: '#1e1e1e',
-    webPreferences: {
-      preload: join(import.meta.dirname, '../preload/index.cjs')
-    }
-  })
-
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devServerUrl) {
-    window.loadURL(devServerUrl)
-  } else {
-    window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
-  }
+function handleRequests(): void {
+  ipcMain.handle(channels.checkClaude, checkClaudeOnce)
+  ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
+  ipcMain.handle(channels.recentEnvironments, recentEnvironments)
+  ipcMain.handle(channels.chooseEnvironment, (event) =>
+    chooseEnvironment(BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle(channels.openEnvironment, (event, path: string) =>
+    openEnvironment(path, BrowserWindow.fromWebContents(event.sender))
+  )
 }
 
 nativeTheme.themeSource = 'dark'
 
 app.whenReady().then(() => {
-  ipcMain.handle('claude:check', checkClaudeOnce)
-  createWindow()
+  handleRequests()
+  installMenu()
+  showStartWindow()
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) showStartWindow()
   })
 })
 
