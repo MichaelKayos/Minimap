@@ -11,7 +11,8 @@ describe('Model und letzte Nachricht', () => {
   it('liest beides aus einer Antwort des Models', () => {
     expect(summarizeTranscript(transcript(lines.userString, lines.assistantText))).toEqual({
       model: 'claude-opus-5-5',
-      lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.'
+      lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+      recent: ['Bitte lies die Datei.', 'Ich habe die Datei gelesen. Der Test ist grün.']
     })
   })
 })
@@ -38,14 +39,16 @@ describe('Fehlertoleranz', () => {
 
     expect(summarizeTranscript(text)).toEqual({
       model: 'claude-opus-5-5',
-      lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.'
+      lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+      recent: ['Ich habe die Datei gelesen. Der Test ist grün.']
     })
   })
 
   it('lässt fehlende Angaben weg', () => {
     expect(summarizeTranscript('')).toEqual({})
     expect(summarizeTranscript(transcript(lines.userString))).toEqual({
-      lastMessage: 'Bitte lies die Datei.'
+      lastMessage: 'Bitte lies die Datei.',
+      recent: ['Bitte lies die Datei.']
     })
     expect(summarizeTranscript(transcript(lines.assistantToolUse))).toEqual({
       model: 'claude-opus-5-5'
@@ -121,7 +124,8 @@ describe('Model', () => {
     })
     expect(summarizeTranscript(transcript(lines.assistantText, synthetic))).toEqual({
       model: 'claude-opus-5-5',
-      lastMessage: 'API Error: 500'
+      lastMessage: 'API Error: 500',
+      recent: ['Ich habe die Datei gelesen. Der Test ist grün.', 'API Error: 500']
     })
   })
 
@@ -147,7 +151,8 @@ describe('Aus der Datei lesen', () => {
   }
   const expected = {
     model: 'claude-opus-5-5',
-    lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.'
+    lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+    recent: ['Ich habe die Datei gelesen. Der Test ist grün.']
   }
 
   it('liest eine kurze Datei', async () => {

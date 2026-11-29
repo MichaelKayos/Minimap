@@ -8,6 +8,7 @@ export const channels = {
   openEnvironment: 'environments:open',
   sessions: 'sessions:list',
   sessionsChanged: 'sessions:changed',
+  conversation: 'sessions:conversation',
   sessionOverviews: 'sessions:overviews',
   sessionOverviewsChanged: 'sessions:overviews-changed',
   showTerminalElsewhere: 'terminal:show-elsewhere',

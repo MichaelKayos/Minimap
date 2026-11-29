@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import type { ChatEntry, Session } from '../../../shared/session'
+import { locationLabels, statusClass, statusLabels } from '../status'
+
+/** Die Leseansicht: der Verlauf einer Session als Chat, ohne Eingabe. */
+const props = defineProps<{ sessionId: string; sessions: Session[] }>()
+const emit = defineEmits<{ back: [] }>()
+
+const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const chat = shallowRef<ChatEntry[]>()
+const failure = ref('')
+const scroller = ref<HTMLElement>()
+
+let requested = 0
+async function load(): Promise<void> {
+  const mine = ++requested
+  try {
+    const entries = await window.minimap.conversation(props.sessionId)
+    // Eine spätere Abfrage ist neuer.
+    if (mine !== requested) return
+    const el = scroller.value
+    // Wer unten liest, folgt dem Ende; wer weiter oben liest, bleibt dort.
+    const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    chat.value = entries
+    failure.value = ''
+    if (atEnd) {
+      await nextTick()
+      if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+    }
+  } catch (error) {
+    if (mine === requested) failure.value = String(error)
+  }
+}
+
+// Das Transkript ändert sich mit der Aktivität der Session.
+watch(() => [props.sessionId, session.value?.lastActivity], load, { immediate: true })
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') emit('back')
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+</script>
+
+<template>
+  <div class="reading" :class="statusClass(session?.status)">
+    <header class="bar">
+      <button type="button" class="button back" title="Zurück zum Raster" @click="emit('back')">
+        ◀ Raster
+      </button>
+      <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
+      <span class="status-word" title="Status">
+        {{ session?.status ? statusLabels[session.status] : '–' }}
+      </span>
+      <span class="fact" title="Ort">{{ session?.location ? locationLabels[session.location] : '–' }}</span>
+      <!-- Hier kommen „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28) hin. -->
+      <div class="actions"></div>
+    </header>
+    <div ref="scroller" class="chat" tabindex="0" aria-label="Verlauf">
+      <p v-if="failure" class="notice">Der Verlauf ließ sich nicht laden: {{ failure }}</p>
+      <p v-else-if="!chat" class="notice">Verlauf wird geladen …</p>
+      <p v-else-if="!chat.length" class="notice">Noch keine Nachrichten.</p>
+      <template v-else>
+        <template v-for="(entry, index) in chat" :key="index">
+          <p v-if="entry.kind === 'message'" class="message" :class="entry.role">
+            {{ entry.text }}
+          </p>
+          <p v-else class="tool" :class="{ subagent: entry.subagent }">
+            {{ entry.subagent ? 'Subagent' : 'Werkzeug' }}: {{ entry.name }}
+          </p>
+        </template>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.reading {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14px;
+  height: var(--header-height);
+  box-sizing: border-box;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--status-color, #252526) 12%, #252526);
+  border-top: 4px solid var(--status-color, #3c3c3c);
+}
+
+.back,
+.status-word {
+  flex-shrink: 0;
+}
+
+.title {
+  min-width: 0;
+  max-width: 40ch;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.fact {
+  color: #9d9d9d;
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.notice,
+.message,
+.tool {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  color: #9d9d9d;
+}
+
+.message {
+  max-width: 80ch;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  border-radius: 6px;
+}
+
+.message.user {
+  align-self: flex-end;
+  background: #264f78;
+}
+
+.message.assistant {
+  align-self: flex-start;
+  background: #2d2d2d;
+}
+
+/* Eingeklappt: nur der Name, in einer Zeile. */
+.tool {
+  align-self: flex-start;
+  max-width: 80ch;
+  overflow: hidden;
+  color: #9d9d9d;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tool::before {
+  content: '▸ ';
+}
+</style>

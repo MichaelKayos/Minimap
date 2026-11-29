@@ -46,6 +46,12 @@ function open(): void {
     <!-- Hierher zieht das Live-Terminal der Session. -->
     <div v-if="hasTerminal" ref="slot" class="live"></div>
     <p v-else-if="session.location === 'app'" class="elsewhere">In einem anderen Fenster offen.</p>
+    <p v-else-if="session.location === 'terminal'" class="elsewhere">
+      Im Terminal <code>/bg</code> tippen, dann erscheint sie hier live.
+    </p>
+    <p v-else-if="session.location === 'nowhere' && session.recent?.length" class="transcript">
+      {{ session.recent.join('\n') }}
+    </p>
     <p class="location" title="Ort">
       {{ session.location ? locationLabels[session.location] : '–' }}
     </p>
@@ -153,6 +159,21 @@ function open(): void {
 .elsewhere {
   color: #9d9d9d;
   font-size: 12px;
+}
+
+/* Die letzten Zeilen unten, grau; was nicht passt, fällt oben weg. */
+.transcript {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #7a7a7a;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 /* Immer unten auf der Kachel. */

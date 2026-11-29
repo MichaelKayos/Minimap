@@ -26,6 +26,7 @@ const api: MinimapApi = {
   openEnvironment: (path) => ipcRenderer.invoke(channels.openEnvironment, path),
   sessions: () => ipcRenderer.invoke(channels.sessions),
   onSessionsChanged: (listener) => subscribe<Session[]>(channels.sessionsChanged, listener),
+  conversation: (sessionId) => ipcRenderer.invoke(channels.conversation, sessionId),
   sessionOverviews: () => ipcRenderer.invoke(channels.sessionOverviews),
   onSessionOverviewsChanged: (listener) =>
     subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),

@@ -3,11 +3,14 @@
  * ist intern und kann sich mit jedem Release ändern. Darum liest er nur wenige
  * Felder, prüft jedes davon und übergeht alles, was er nicht versteht.
  */
-import { open } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
+import type { ChatEntry } from '../../shared/session'
 
 export interface TranscriptSummary {
   model?: string
   lastMessage?: string
+  /** Die letzten Nachrichten, die älteste zuerst. */
+  recent?: string[]
 }
 
 type Json = Record<string, unknown>
@@ -78,12 +81,15 @@ function shorten(text: string): string {
   return line.length > MAX_MESSAGE_LENGTH ? `${line.slice(0, MAX_MESSAGE_LENGTH)}…` : line
 }
 
+const RECENT_COUNT = 6
+
 export function summarizeTranscript(text: string): TranscriptSummary {
   const summary: TranscriptSummary = {}
+  const recent: string[] = []
   // Von hinten, denn gesucht ist jeweils das Letzte.
   const lines = text.split('\n')
   for (let i = lines.length - 1; i >= 0; i--) {
-    if (summary.model && summary.lastMessage) break
+    if (summary.model && summary.lastMessage && recent.length >= RECENT_COUNT) break
     const entry = parseLine(lines[i]!)
     if (!entry || (entry.type !== 'user' && entry.type !== 'assistant') || isHidden(entry)) continue
     const message = isObject(entry.message) ? entry.message : {}
@@ -94,9 +100,61 @@ export function summarizeTranscript(text: string): TranscriptSummary {
     }
     const raw = textOf(message.content)
     const messageText = shorten(entry.type === 'user' ? asTyped(raw) : raw)
-    if (messageText && !MARKERS.test(messageText)) summary.lastMessage ??= messageText
+    if (messageText && !MARKERS.test(messageText)) {
+      summary.lastMessage ??= messageText
+      if (recent.length < RECENT_COUNT) recent.unshift(messageText)
+    }
   }
+  if (recent.length) summary.recent = recent
   return summary
+}
+
+/** Namen der Werkzeuge, die einen Subagent starten. */
+const SUBAGENT_TOOLS = new Set(['Agent', 'Task'])
+
+function toolEntry(block: Json): ChatEntry | undefined {
+  if (block.type !== 'tool_use' || typeof block.name !== 'string' || !block.name) return undefined
+  const subagent = SUBAGENT_TOOLS.has(block.name)
+  const input = isObject(block.input) ? block.input : {}
+  const label = [input.description, input.subagent_type].find(
+    (value): value is string => typeof value === 'string' && value !== ''
+  )
+  return { kind: 'tool', name: subagent && label ? label : block.name, subagent }
+}
+
+/** Der ganze Verlauf als Chat. Gedanken und Ergebnisse von Werkzeugen fehlen. */
+export function readConversation(text: string): ChatEntry[] {
+  const chat: ChatEntry[] = []
+  for (const line of text.split('\n')) {
+    const entry = parseLine(line)
+    if (!entry || (entry.type !== 'user' && entry.type !== 'assistant') || isHidden(entry)) continue
+    const message = isObject(entry.message) ? entry.message : {}
+    const role = entry.type
+    if (role === 'user') {
+      const typed = asTyped(textOf(message.content)).trim()
+      if (typed && !MARKERS.test(typed)) chat.push({ kind: 'message', role, text: typed })
+      continue
+    }
+    const blocks: unknown[] = Array.isArray(message.content) ? message.content : [message.content]
+    for (const block of blocks) {
+      const blockText = textOf(isObject(block) ? [block] : block).trim()
+      if (blockText && !MARKERS.test(blockText)) chat.push({ kind: 'message', role, text: blockText })
+      else if (isObject(block)) {
+        const tool = toolEntry(block)
+        if (tool) chat.push(tool)
+      }
+    }
+  }
+  return chat
+}
+
+/** Liest den Verlauf aus einer Datei. Ist sie nicht lesbar, ist er leer. */
+export async function readConversationFile(file: string): Promise<ChatEntry[]> {
+  try {
+    return readConversation(await readFile(file, 'utf8'))
+  } catch {
+    return []
+  }
 }
 
 const FIRST_TAIL_BYTES = 64 * 1024
@@ -116,7 +174,9 @@ export async function readTranscriptSummary(file: string): Promise<TranscriptSum
         const { bytesRead } = await handle.read(buffer, 0, buffer.length, start)
         // Eine angeschnittene erste Zeile ist kein JSON und wird übergangen.
         const summary = summarizeTranscript(buffer.toString('utf8', 0, bytesRead))
-        if (start === 0 || (summary.model && summary.lastMessage)) return summary
+        const complete =
+          summary.model && summary.lastMessage && (summary.recent?.length ?? 0) >= RECENT_COUNT
+        if (start === 0 || complete) return summary
       }
     } finally {
       await handle.close()

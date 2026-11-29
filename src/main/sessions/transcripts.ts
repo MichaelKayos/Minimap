@@ -5,7 +5,12 @@
  * das Agent SDK.
  */
 import { basename, join } from 'node:path'
-import { readTranscriptSummary, type TranscriptSummary } from '../transcript/jsonl-reader'
+import type { ChatEntry } from '../../shared/session'
+import {
+  readConversationFile,
+  readTranscriptSummary,
+  type TranscriptSummary
+} from '../transcript/jsonl-reader'
 import { watchFolder } from './watch-folder'
 
 export interface SessionSummary extends TranscriptSummary {
@@ -15,6 +20,8 @@ export interface SessionSummary extends TranscriptSummary {
 export interface TranscriptIndex {
   /** Was die Dateien über eine Session sagen. Ohne Transkript fehlt alles. */
   summaryOf(sessionId: string): Promise<SessionSummary>
+  /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
+  conversationOf(sessionId: string): Promise<ChatEntry[]>
 }
 
 interface SessionFile {
@@ -90,6 +97,10 @@ export async function watchTranscripts(
   )
 
   return {
+    async conversationOf(sessionId) {
+      const file = files.get(sessionId)
+      return file ? readConversationFile(file) : []
+    },
     async summaryOf(sessionId) {
       const file = files.get(sessionId)
       if (!file) return {}

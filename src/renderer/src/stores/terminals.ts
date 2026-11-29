@@ -3,9 +3,14 @@ import { ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { Session } from '../../../shared/session'
 
-/** Vorerst nur, was im Hintergrund läuft oder schon in der App offen ist. */
+/** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
-  return session.location === 'background' || session.location === 'app'
+  return session.location !== undefined
+}
+
+/** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
+export function isReadOnly(session: Session): boolean {
+  return session.location === 'terminal' || session.location === 'nowhere'
 }
 
 interface NewSessionState {
@@ -22,6 +27,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const openIds = shallowRef<string[]>([])
   /** Die Session im Vollbild. `undefined` heißt: Das Raster ist zu sehen. */
   const activeId = ref<string>()
+  /** Die Session in der Leseansicht. Dann sind `activeId` und das Raster leer. */
+  const readingId = ref<string>()
   /**
    * Eine neue Session, die gerade startet oder nicht starten konnte. Sie hat
    * noch keine ID und darum weder Kachel noch Terminal einer Session. Die
@@ -52,6 +59,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function activate(sessionId: string | undefined): void {
     const left = activeId.value
     activeId.value = sessionId
+    readingId.value = undefined
     newSessionShown.value = false
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
@@ -103,6 +111,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function back(): void {
     activate(undefined)
+  }
+
+  /** Zeigt den Verlauf der Session als Chat, ohne ein Terminal anzuhängen. */
+  function read(sessionId: string): void {
+    activate(undefined)
+    readingId.value = sessionId
   }
 
   function showNewSession(state: NewSessionState): void {
@@ -184,6 +198,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     activeId,
+    readingId,
+    read,
     newSession,
     newSessionShown,
     startNewSession,

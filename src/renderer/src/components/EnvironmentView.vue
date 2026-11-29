@@ -4,7 +4,8 @@ import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
-import { useTerminalsStore } from '../stores/terminals'
+import { isReadOnly, useTerminalsStore } from '../stores/terminals'
+import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import FileExplorer from './FileExplorer.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
@@ -37,7 +38,16 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
-const fullscreen = computed(() => !!terminals.activeId || terminals.newSessionShown)
+const fullscreen = computed(
+  () => !!terminals.activeId || !!terminals.readingId || terminals.newSessionShown
+)
+
+/** Sessions außerhalb der App öffnen die Leseansicht, die anderen ihr Terminal. */
+function openSession(sessionId: string): void {
+  const session = store.sessions?.find(({ id }) => id === sessionId)
+  if (session && isReadOnly(session)) terminals.read(sessionId)
+  else void terminals.open(sessionId)
+}
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
 // des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
@@ -131,7 +141,7 @@ const counts = computed(() => {
             v-for="session in store.inRaster"
             :key="session.id"
             :session="session"
-            @open="terminals.open(session.id)"
+            @open="openSession(session.id)"
           />
         </div>
       </div>
@@ -143,10 +153,16 @@ const counts = computed(() => {
           :sessions="store.sessions ?? []"
           :raster="store.inRaster ?? []"
           @back="terminals.back"
-          @open="terminals.open"
+          @open="openSession"
         />
         <div ref="stage" class="stage"></div>
       </div>
+      <ReadingView
+        v-if="terminals.readingId"
+        :session-id="terminals.readingId"
+        :sessions="store.sessions ?? []"
+        @back="terminals.back"
+      />
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"

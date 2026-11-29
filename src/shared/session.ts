@@ -31,8 +31,16 @@ export interface Session {
   title?: string
   model?: string
   lastMessage?: string
+  /** Die letzten Nachrichten, die älteste zuerst. Für Kacheln ohne Terminal. */
+  recent?: string[]
   subagentCount?: number
 }
+
+/** Ein Eintrag im Verlauf der Leseansicht. */
+export type ChatEntry =
+  | { kind: 'message'; role: 'user' | 'assistant'; text: string }
+  /** Ein Werkzeug-Aufruf oder ein Subagent, eingeklappt mit seinem Namen. */
+  | { kind: 'tool'; name: string; subagent: boolean }
 
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }
