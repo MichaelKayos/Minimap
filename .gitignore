@@ -1,6 +1,8 @@
 node_modules/
 out/
+out-e2e/
 dist/
+artifacts/e2e/
 .DS_Store
 *.tsbuildinfo
 

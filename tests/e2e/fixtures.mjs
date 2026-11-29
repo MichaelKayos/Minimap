@@ -1,0 +1,92 @@
+import { mkdir, utimes, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+export const projectName = 'Nordlicht'
+export const sessionTitles = {
+  review: 'Navigation abstimmen',
+  active: 'Dateiliste überarbeiten',
+  finished: 'Startseite entwerfen',
+  archived: 'Erstes Konzept skizzieren'
+}
+export const lastReply =
+  'Die Startseite ist fertig. Zuletzt geöffnete Projekte stehen jetzt direkt im Überblick.'
+export const liveFilename = 'Live-Notiz.md'
+
+const firstMessageAt = Date.UTC(2026, 10, 18, 13, 20)
+const sessions = [
+  {
+    title: sessionTitles.review,
+    prompt: 'Prüfe, wie wir die zuletzt geöffneten Projekte gruppieren können.',
+    reply: 'Die Gruppierung steht. Sollen angeheftete Projekte zuerst erscheinen?',
+    status: 'waiting'
+  },
+  {
+    title: sessionTitles.active,
+    prompt: 'Überarbeite die Dateiliste und prüfe die Tastaturnavigation.',
+    reply: 'Ich prüfe gerade, ob sich Unterordner auch mit der Tastatur öffnen lassen.',
+    status: 'busy'
+  },
+  {
+    title: sessionTitles.finished,
+    prompt: 'Entwirf eine Startseite mit den zuletzt geöffneten Projekten.',
+    reply: lastReply
+  },
+  {
+    title: sessionTitles.archived,
+    prompt: 'Skizziere das erste Konzept für Nordlicht.',
+    reply: 'Die Skizze hält die Ansichten für Startseite und Projektübersicht fest.',
+    archived: true
+  }
+]
+
+const writeJson = (path, data) => writeFile(path, JSON.stringify(data))
+
+export async function seedFixtures(root) {
+  const cwd = join(root, projectName)
+  const profile = join(root, 'profile')
+  // Claude Code legt je Projekt einen Ordner mit dem bereinigten Pfad an.
+  const transcripts = join(root, 'claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
+  const archive = join(root, 'desktop-sessions', 'demo-account', 'demo-project')
+
+  await Promise.all([
+    mkdir(join(cwd, 'docs'), { recursive: true }),
+    mkdir(join(cwd, 'src'), { recursive: true }),
+    mkdir(profile),
+    mkdir(transcripts, { recursive: true }),
+    mkdir(archive, { recursive: true })
+  ])
+  await Promise.all([
+    writeFile(join(cwd, 'README.md'), '# Nordlicht\n\nBeispielprojekt für Minimap.\n'),
+    writeFile(join(cwd, 'docs', 'Konzept.md'), '# Konzept\n\nEntwurf für die Startseite.\n'),
+    writeFile(join(cwd, 'src', 'navigation.ts'), 'export const views = ["Start", "Projekt"]\n'),
+    writeJson(join(profile, 'environments.json'), [{ path: cwd, openedAt: firstMessageAt }])
+  ])
+
+  const agents = []
+  for (const [index, { title, prompt, reply, status, archived }] of sessions.entries()) {
+    const sessionId = `00000000-0000-4000-8000-00000000000${index + 1}`
+    const startedAt = firstMessageAt + index * 60_000
+    const origin = { sessionId, cwd, timestamp: new Date(startedAt).toISOString() }
+    const lines = [
+      { ...origin, type: 'user', message: { role: 'user', content: prompt } },
+      {
+        ...origin,
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          model: 'claude-sonnet-5-5',
+          content: [{ type: 'text', text: reply }]
+        }
+      },
+      { type: 'custom-title', sessionId, customTitle: title }
+    ]
+    const file = join(transcripts, `${sessionId}.jsonl`)
+    await writeFile(file, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
+    await utimes(file, new Date(startedAt), new Date(startedAt))
+    if (status) agents.push({ sessionId, kind: 'interactive', status, cwd, startedAt })
+    if (archived) {
+      await writeJson(join(archive, 'local_demo.json'), { cliSessionId: sessionId, isArchived: true })
+    }
+  }
+  await writeJson(join(root, 'agents.json'), agents)
+}

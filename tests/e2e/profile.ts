@@ -1,0 +1,7 @@
+import { app } from 'electron'
+import { join } from 'node:path'
+import { fixtureRoot } from './platform'
+
+const profile = join(fixtureRoot, 'profile')
+app.setPath('userData', profile)
+app.setPath('sessionData', profile)
