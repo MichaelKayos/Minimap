@@ -42,7 +42,7 @@ interface NewSessionState {
 
 /**
  * Die Terminals dieses Fensters: wo ihre Kacheln sie zeigen und welches davon
- * im Vollbild ist.
+ * im Vollbild ist. Auch was sonst den Hauptbereich statt des Rasters füllt.
  */
 export const useTerminalsStore = defineStore('terminals', () => {
   /** Sessions mit einem Terminal in diesem Fenster. */
@@ -51,6 +51,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const activeId = ref<string>()
   /** Die Session in der Leseansicht. Dann sind `activeId` und das Raster leer. */
   const readingId = ref<string>()
+  /**
+   * Die Datei in der Vorschau, relativ zur Umgebung. Dann sind `activeId` und
+   * das Raster leer.
+   */
+  const previewPath = ref<string>()
   /**
    * Eine neue Session, die gerade startet oder nicht starten konnte. Sie hat
    * noch keine ID und darum weder Kachel noch Terminal einer Session. Die
@@ -90,6 +95,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (readingId.value) resumeFailures.delete(readingId.value)
     activeId.value = sessionId
     readingId.value = undefined
+    previewPath.value = undefined
     newSessionShown.value = false
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
@@ -182,6 +188,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function read(sessionId: string): void {
     activate(undefined)
     readingId.value = sessionId
+  }
+
+  /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
+  function showFile(path: string): void {
+    activate(undefined)
+    previewPath.value = path
   }
 
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
@@ -340,6 +352,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openIds,
     activeId,
     readingId,
+    previewPath,
+    showFile,
     openSession,
     stop,
     showMenu,

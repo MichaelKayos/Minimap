@@ -1,0 +1,109 @@
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FilePreview } from '../../shared/explorer'
+import { watchPreview } from './preview-watch'
+
+let environment: string
+let seen: FilePreview[]
+let close: () => void
+
+beforeEach(async () => {
+  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-')))
+  seen = []
+})
+
+afterEach(async () => {
+  close()
+  await rm(environment, { recursive: true, force: true })
+})
+
+function watch(path: string): void {
+  close = watchPreview(environment, path, (preview) => seen.push(preview), 20)
+}
+
+/** Wartet, bis als Letztes dieser Text oder Grund kam. */
+async function shows(expected: string): Promise<void> {
+  await vi.waitFor(() => {
+    const last = seen.at(-1)
+    expect(
+      last?.kind === 'text' ? last.text : last?.kind === 'unavailable' ? last.reason : last?.kind
+    ).toBe(expected)
+  })
+}
+
+const pause = (): Promise<void> => new Promise((done) => setTimeout(done, 100))
+
+describe('watchPreview', () => {
+  it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
+    await writeFile(join(environment, 'a.txt'), 'eins')
+    watch('a.txt')
+    await shows('eins')
+    await pause()
+    expect(seen).toHaveLength(1)
+
+    // Gleiche Größe.
+    await writeFile(join(environment, 'a.txt'), 'zwei')
+    await shows('zwei')
+  })
+
+  it('folgt der Datei über Ersetzen, Löschen und Neuanlegen', async () => {
+    const folder = join(environment, 'docs')
+    await mkdir(folder)
+    await writeFile(join(folder, 'a.txt'), 'alt')
+    watch('docs/a.txt')
+    await shows('alt')
+
+    // So speichern viele Editoren.
+    await writeFile(join(folder, 'entwurf'), 'neu')
+    await rename(join(folder, 'entwurf'), join(folder, 'a.txt'))
+    await shows('neu')
+
+    await rm(folder, { recursive: true })
+    await shows('missing')
+    await mkdir(folder)
+    await writeFile(join(folder, 'a.txt'), 'wieder da')
+    await shows('wieder da')
+  })
+
+  it('merkt, wenn ein Verweis woanders hinzeigt', async () => {
+    await writeFile(join(environment, 'eins.txt'), 'eins')
+    await writeFile(join(environment, 'zwei.txt'), 'zwei')
+    await symlink(join(environment, 'eins.txt'), join(environment, 'verweis'))
+    watch('verweis')
+    await shows('eins')
+    await rm(join(environment, 'verweis'))
+    await symlink(join(environment, 'zwei.txt'), join(environment, 'verweis'))
+    await shows('zwei')
+    await rm(join(environment, 'verweis'))
+    await symlink(tmpdir(), join(environment, 'verweis'))
+    await shows('outside')
+  })
+
+  it('merkt, wenn das Ziel eines Verweises nach außen verschwindet', async () => {
+    const away = await realpath(await mkdtemp(join(tmpdir(), 'minimap-away-')))
+    try {
+      await writeFile(join(away, 'ziel'), 'draußen')
+      await symlink(join(away, 'ziel'), join(environment, 'verweis'))
+      watch('verweis')
+      await shows('outside')
+      await rm(join(away, 'ziel'))
+      await shows('missing')
+      await writeFile(join(away, 'ziel'), 'wieder')
+      await shows('outside')
+    } finally {
+      await rm(away, { recursive: true, force: true })
+    }
+  })
+
+  it('meldet nach dem Schließen nichts mehr', async () => {
+    await writeFile(join(environment, 'a.txt'), 'eins')
+    watch('a.txt')
+    await shows('eins')
+    close()
+    await writeFile(join(environment, 'a.txt'), 'zwei')
+    await pause()
+    expect(seen).toHaveLength(1)
+  })
+})

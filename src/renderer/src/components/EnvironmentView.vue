@@ -8,6 +8,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import FileExplorer from './FileExplorer.vue'
+import FilePreview from './FilePreview.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -38,8 +39,13 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
+/** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(
-  () => !!terminals.activeId || !!terminals.readingId || terminals.newSessionShown
+  () =>
+    !!terminals.activeId ||
+    !!terminals.readingId ||
+    !!terminals.previewPath ||
+    terminals.newSessionShown
 )
 
 /** Für die Wechsel-Kästchen, die nur die ID kennen. */
@@ -160,6 +166,12 @@ const counts = computed(() => {
         v-if="terminals.readingId"
         :session-id="terminals.readingId"
         :sessions="store.sessions ?? []"
+        @back="terminals.back"
+      />
+      <FilePreview
+        v-if="terminals.previewPath"
+        :key="terminals.previewPath"
+        :path="terminals.previewPath"
         @back="terminals.back"
       />
       <NewSessionView

@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { rm, writeFile } from 'node:fs/promises'
+import { rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
@@ -171,5 +171,133 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await capture('neue-session')
     await browser.keys(Key.Escape)
     await expect(form).not.toBeDisplayed()
+  })
+
+  const preview = () => $('[aria-label="Inhalt der Datei"]')
+  const coloredCode = () => preview().$('.code span[style*="color"]')
+
+  async function expectGrid() {
+    await expect(preview()).not.toBeExisting()
+    await expect(sessionHeading(sessionTitles.finished)).toBeDisplayed()
+  }
+
+  it('zeigt Markdown und Code in der Vorschau und führt zurück ins Raster', async () => {
+    await openProject()
+    await explorerRow('README.md').click()
+    await expect($('h1=README.md')).toBeDisplayed()
+    await expect(preview().$('article h1')).toHaveText('Nordlicht')
+    await $('button=Quelltext').click()
+    await expect(preview()).toHaveText(expect.stringContaining('# Nordlicht'))
+    await expect(coloredCode()).toBeDisplayed()
+    await $('button=Gerendert').click()
+    await expect(preview().$('article h1')).toHaveText('Nordlicht')
+    await browser.keys(Key.Escape)
+    await expectGrid()
+
+    await explorerRow('src').click()
+    await explorerRow('navigation.ts').click()
+    await expect($('header .path')).toHaveText('src/navigation.ts')
+    await expect(coloredCode()).toBeDisplayed()
+    await expect(preview().$('.code')).toHaveText('export const views = ["Start", "Projekt"]')
+    await backToGrid().click()
+    await expectGrid()
+  })
+
+  it('führt aus Markdown und SVG nichts aus und bleibt in der App', async () => {
+    const markdown = join(project, 'Fremd.md')
+    const svg = join(project, 'fremd.svg')
+    const script = 'window.top.fremd = true'
+    await writeFile(markdown, [
+      `<script>${script}</script>`,
+      `<img src="x" onerror="${script}">`,
+      '![Bild aus dem Netz](https://example.invalid/pixel.png)',
+      '[Netzlink](https://example.invalid/seite)',
+      '[Dateilink](README.md)'
+    ].join('\n\n'))
+    await writeFile(svg, `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" onload="${script}"><script>${script}</script><image href="https://example.invalid/pixel.png"/><rect width="40" height="30" fill="red"/></svg>`)
+    const external = await browser.electron.mock('shell', 'openExternal')
+    try {
+      await external.mockResolvedValue()
+      const windowHandle = await openProject()
+      const address = await browser.getUrl()
+
+      await explorerRow('Fremd.md').click()
+      await expect(preview().$('article')).toHaveText(expect.stringContaining('<script>'))
+      await expect(preview().$('article img')).not.toBeExisting()
+      await preview().$('a=Dateilink').click()
+      await preview().$('a=Netzlink').click()
+      await browser.waitUntil(async () => {
+        await external.update()
+        return external.mock.calls.length > 0
+      }, { timeoutMsg: 'Der Netzlink ging nicht an den Browser.' })
+      expect(external.mock.calls).toEqual([['https://example.invalid/seite']])
+
+      // Auch ein Versuch der Seite selbst führt nicht weg.
+      await browser.execute(() => { window.location.href = 'woanders.html' })
+      // Dass nichts geschieht, lässt sich nur abwarten.
+      await browser.pause(500)
+      expect(await browser.getUrl()).toBe(address)
+      // Das Fenster bleibt dabei verbunden: Die Vorschau lädt weiter neu.
+      await writeFile(markdown, 'Danach noch verbunden')
+      await expect(preview().$('article')).toHaveText('Danach noch verbunden')
+
+      // Ein Selektor, der auf `.svg` endet, gälte als Bilddatei.
+      await $('[role="treeitem"][title="fremd.svg"]').click()
+      const image = preview().$('img')
+      await expect(image).toBeDisplayed()
+      await browser.waitUntil(async () => (await image.getProperty('naturalWidth')) === 40)
+      expect(await browser.execute(() => window.fremd)).toBe(null)
+      expect(await browser.execute(() => performance.getEntriesByType('resource')
+        .filter((entry) => entry.name.startsWith('http')).length)).toBe(0)
+      expect((await browser.getWindowHandles()).sort()).toEqual([startWindow, windowHandle].sort())
+    } finally {
+      await external.mockRestore()
+      await Promise.all([rm(markdown, { force: true }), rm(svg, { force: true })])
+    }
+  })
+
+  it('lädt die Vorschau neu und öffnet anderes im Standardprogramm', async () => {
+    const note = join(project, 'Notiz.txt')
+    const binary = join(project, 'daten.pdf')
+    const large = join(project, 'gross.log')
+    const outside = join(project, 'draussen.txt')
+    await writeFile(note, 'erste Fassung')
+    await writeFile(binary, '%PDF-1.7')
+    await writeFile(large, 'Zeile aus dem Protokoll\n'.repeat(60_000))
+    await symlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
+    // Es startet kein Programm.
+    const openPath = await browser.electron.mock('shell', 'openPath')
+    try {
+      await openPath.mockResolvedValue('')
+      await openProject()
+      await explorerRow('Notiz.txt').click()
+      await expect(preview()).toHaveText('erste Fassung')
+      await writeFile(note, 'zweite Fassung')
+      await expect(preview()).toHaveText('zweite Fassung')
+      await rm(note)
+      await expect(preview()).toHaveText(expect.stringContaining('gibt es nicht'))
+
+      await explorerRow('daten.pdf').click()
+      await expect(preview()).toHaveText(expect.stringContaining('Keine Vorschau'))
+      await $('button=Im Standardprogramm öffnen').click()
+      await browser.waitUntil(async () => {
+        await openPath.update()
+        return openPath.mock.calls.length === 1
+      })
+      expect(openPath.mock.calls).toEqual([[binary]])
+
+      await explorerRow('gross.log').click()
+      await expect($('p*=nur der Anfang')).toBeDisplayed()
+      await expect($('button=Im Standardprogramm öffnen')).toBeDisplayed()
+
+      await explorerRow('draussen.txt').click()
+      await expect(preview()).toHaveText(expect.stringContaining('außerhalb der Umgebung'))
+      await expect($('button=Im Standardprogramm öffnen')).not.toBeExisting()
+      await browser.keys(Key.Escape)
+      await expectGrid()
+    } finally {
+      await openPath.mockRestore()
+      await Promise.all([note, binary, large, outside].map((file) => rm(file, { force: true })))
+    }
   })
 })

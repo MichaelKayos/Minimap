@@ -30,5 +30,8 @@ export const channels = {
   claudeDefaults: 'new-session:defaults',
   showExplorerFolders: 'explorer:show-folders',
   explorerListing: 'explorer:listing',
-  showExplorerMenu: 'explorer:show-menu'
+  showExplorerMenu: 'explorer:show-menu',
+  showPreview: 'preview:show',
+  previewUpdate: 'preview:update',
+  openFile: 'preview:open-file'
 } as const

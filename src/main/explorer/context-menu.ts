@@ -3,6 +3,7 @@ import { join, relative } from 'node:path'
 import { BrowserWindow, clipboard, dialog, Menu, shell, type WebContents } from 'electron'
 import { platform } from '../platform'
 import { resolveEntry, type EntryPaths } from './entries'
+import { openEntry } from './open-entry'
 
 export async function showEntryMenu(
   environmentPath: string,
@@ -29,8 +30,8 @@ export async function showEntryMenu(
       // Das Ziel eines Verweises nach außen öffnet die App nicht.
       enabled: !!found.target,
       click: () =>
-        void withEntry(async ({ target }) => {
-          const failure = target ? await shell.openPath(target) : 'Das Ziel fehlt.'
+        void withEntry(async () => {
+          const failure = await openEntry(environmentPath, entry)
           if (failure) showError(`Ließ sich nicht öffnen: ${failure}`)
         })
     },

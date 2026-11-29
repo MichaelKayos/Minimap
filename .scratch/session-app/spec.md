@@ -43,7 +43,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 | Oberfläche | Vue, Zustand mit Pinia |
 | Terminal | xterm.js (Zusätze: WebGL, anklickbare Links, Größenanpassung) + node-pty |
 | Explorer | chokidar (Datei-Wächter), Shiki (Code), markdown-it (Markdown) |
-| Tests | Vitest nur für den JSONL-Leser, mit echten Beispielzeilen; Oberfläche von Hand |
+| Tests | Vitest für den JSONL-Leser, mit echten Beispielzeilen, sowie für Zustandslogik ohne Fenster, etwa das Lesen für die Vorschau; wichtige Abläufe der Oberfläche Ende zu Ende in Electron ([Electron automatisiert testen](../../docs/electron-testing.md)), der Rest von Hand. Erweitert bei [Datei-Vorschau](issues/34-datei-vorschau.md) |
 
 - **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l -i`), damit `PATH`, Aliase und Umgebungsvariablen stimmen. `-i` ist nötig, weil zsh nur dann `~/.zshrc` lädt (ergänzt beim Bau von [Gerüst und Installation](issues/18-geruest-und-installation.md)). Ausgaben der Startdateien schneidet der Baustein „Plattform“ weg.
 - **Keine Hooks:** Die App verändert nichts an der Claude-Konfiguration.
@@ -52,7 +52,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 
 - **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`), den Ordner mit den Datensätzen der Claude-Desktop-App (Abschnitt 3.2), die Tastenkürzel (Cmd/Strg) und den Namen des Dateimanagers im Explorer (ergänzt beim Bau von [Explorer-Baum](issues/33-explorer-baum.md)). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
 - **Session-Daten** (siehe 3.2).
-- **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“. Einziger Baustein mit automatischen Tests.
+- **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“.
 - **Terminal:** node-pty-Prozess pro offener Session, angezeigt mit xterm.js.
 - **Explorer:** Dateibaum, Vorschau, Suche.
 
@@ -299,6 +299,15 @@ Quellen: [Fenster-Layout](issues/04-fenster-layout.md), [Wie verhält sich der D
 | ab etwa 1 MB | nur der Anfang, Hinweis und Knopf „Im Standardprogramm öffnen“ |
 
 Eine offene Vorschau lädt neu, wenn sich die Datei ändert.
+
+Ergänzt beim Bau von [Datei-Vorschau](issues/34-datei-vorschau.md):
+
+- Die Grenze von 1 MB gilt für Text. Ein Bild lässt sich nicht anreißen; es erscheint bis 20 MB ganz, darüber „Keine Vorschau“.
+- Text ist, was sich als UTF-8 ohne Nullbyte lesen lässt; anders Kodiertes hat „Keine Vorschau“. Zeilen über 5000 Zeichen bleiben ohne Farben.
+- Dateiinhalte sind nicht vertrauenswürdig. HTML im Markdown erscheint als Text. Bilder im Markdown lädt die App nicht, sie nennt sie nur. Links auf Adressen mit `http(s)` öffnet der Browser, alle anderen tun nichts. Das App-Fenster lässt sich nicht wegnavigieren.
+- Ein SVG erscheint nur als Bild, darin läuft kein Skript.
+- Ein Verweis auf ein Ziel außerhalb der Umgebung zeigt keinen Inhalt und keinen Knopf zum Öffnen.
+- Die App sieht zweimal je Sekunde nach der offenen Datei. So merkt sie auch Ersetzen, Neuanlegen und umgebogene Verweise.
 
 ### 8.3 Rechtsklick auf Datei oder Ordner
 

@@ -12,6 +12,8 @@ import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
 import { showEntryMenu } from './explorer/context-menu'
+import { openEntry } from './explorer/open-entry'
+import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
@@ -258,6 +260,14 @@ function handleExplorerRequests(): void {
   ipcMain.handle(channels.showExplorerMenu, (event, path: string) =>
     showEntryMenu(environmentPathOf(event.sender), path, event.sender)
   )
+  ipcMain.on(channels.showPreview, (event, path: unknown) => {
+    const environment = environmentOf(event.sender)
+    if (!environment) return
+    showPreview(environment.path, typeof path === 'string' ? path : undefined, event.sender)
+  })
+  ipcMain.handle(channels.openFile, (event, path: unknown) =>
+    openEntry(environmentPathOf(event.sender), path)
+  )
 }
 
 nativeTheme.themeSource = 'dark'
@@ -270,12 +280,13 @@ app.on('web-contents-created', (_event, contents) => {
     releaseResumesOf(contents)
     detachTerminalsOf(contents)
     closeExplorerOf(contents)
+    closePreviewOf(contents)
   }
   contents.on('destroyed', detach)
   contents.on('render-process-gone', detach)
-  contents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) detach()
-  })
+  // Erst wenn wirklich eine neue Seite da ist. `did-start-navigation` käme auch
+  // bei einer Navigation, die das Fenster gleich verhindert.
+  contents.on('did-navigate', detach)
 })
 askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
 app.on('will-quit', detachAllTerminals)

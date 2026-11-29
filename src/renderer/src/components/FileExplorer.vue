@@ -2,11 +2,13 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { fileIcon } from '../file-icon'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
+import { useTerminalsStore } from '../stores/terminals'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
 defineProps<{ environmentName: string }>()
 
 const store = useExplorerStore()
+const terminals = useTerminalsStore()
 
 /** Höhe jeder Zeile in Pixeln. */
 const ROW_HEIGHT = 22
@@ -58,6 +60,7 @@ function titleOf(row: EntryRow): string {
 
 function clicked(row: EntryRow): void {
   if (row.expandable) store.toggle(row.path)
+  else if (row.kind === 'file') terminals.showFile(row.path)
 }
 
 function showMenu(path: string): void {
@@ -102,7 +105,11 @@ function showMenu(path: string): void {
           <li
             v-else
             class="row"
-            :class="{ dotfile: row.name.startsWith('.') }"
+            :class="{
+              dotfile: row.name.startsWith('.'),
+              selected: row.path === terminals.previewPath
+            }"
+            :aria-selected="row.path === terminals.previewPath"
             role="treeitem"
             tabindex="0"
             :aria-level="row.depth + 1"
@@ -223,6 +230,11 @@ ul {
 
 .row:hover {
   background: #2a2d2e;
+}
+
+/* Die Datei in der Vorschau. */
+.row.selected {
+  background: #37373d;
 }
 
 .row:focus-visible {

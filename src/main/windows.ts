@@ -21,7 +21,12 @@ function createWindow(title: string): BrowserWindow {
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
   window.on('page-title-updated', (event) => event.preventDefault())
-  // Links aus dem Terminal öffnet der Browser, nie ein Fenster der App.
+  // Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
+  // einer Vorschau. Neu laden darf die Seite sich selbst.
+  window.webContents.on('will-navigate', (event) => {
+    if (event.url !== window.webContents.getURL()) event.preventDefault()
+  })
+  // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
