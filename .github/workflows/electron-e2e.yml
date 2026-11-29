@@ -7,7 +7,16 @@ permissions:
 
 jobs:
   electron:
-    runs-on: macos-15
+    name: Electron (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            runner: macos-15
+          - platform: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
       TZ: Etc/UTC
@@ -29,13 +38,16 @@ jobs:
       - name: Lade README-Screenshots hoch
         uses: actions/upload-artifact@v7
         with:
-          name: readme-screenshots-macos
+          name: readme-screenshots-${{ matrix.platform }}
           path: ${{ runner.temp }}/minimap-readme-screenshots/*.png
           if-no-files-found: error
       - name: Lade E2E-Protokolle und Fehlerbilder hoch
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: electron-e2e-diagnostics
+          name: electron-e2e-diagnostics-${{ matrix.platform }}
           path: artifacts/e2e/
           if-no-files-found: ignore
+      - name: Paket für Windows x64 bauen
+        if: runner.os == 'Windows'
+        run: npm run build:win

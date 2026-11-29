@@ -1,5 +1,5 @@
 /**
- * Baustein „Neue Session“: startet mit `claude --bg` in der Login-Shell eine
+ * Baustein „Neue Session“: startet mit `claude --bg` eine
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
 import { stripVTControlCharacters } from 'node:util'
@@ -21,23 +21,19 @@ const reserved = new Map<string, WebContents>()
 /** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
 export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
 
-type StartPlatform = Pick<Platform, 'runInLoginShell' | 'quoteForShell'>
+type StartPlatform = Pick<Platform, 'runClaude'>
 
 /**
- * `claude --bg` mit den gewählten Schaltern. Ohne Wahl fehlt der Schalter. Die
- * Werte stehen in einem Befehl der Login-Shell, darum ist jeder gequotet.
+ * Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter.
  */
-export function newSessionCommand(
-  platform: Pick<Platform, 'quoteForShell'>,
-  input: StartInput
-): string {
+export function newSessionArguments(input: StartInput): string[] {
   // Ein Nullzeichen passt in keinen Befehl.
   const clean = (text = ''): string => text.replaceAll('\0', '')
   const option = (flag: string, value: string | undefined): string[] =>
-    value ? [`${flag}=${platform.quoteForShell(value)}`] : []
+    value ? [`${flag}=${value}`] : []
   const prompt = clean(input.prompt)
-  const words = [
-    'claude --bg',
+  const args = [
+    '--bg',
     ...option('--model', input.model),
     ...option('--effort', input.effort),
     ...option('--permission-mode', input.permissionMode),
@@ -49,10 +45,9 @@ export function newSessionCommand(
     // Unterbefehl wäre ein einzelnes Wort wie „update“ trotzdem: `claude -- mcp`
     // ruft `mcp` auf. Mit dem Leerzeichen ist es keiner.
     const text = /\s/.test(prompt) ? prompt : `${prompt} `
-    // Auch „--“ gequotet: Ein globaler Alias des Nutzers könnte es ersetzen.
-    words.push(platform.quoteForShell('--'), platform.quoteForShell(text))
+    args.push('--', text)
   }
-  return words.join(' ')
+  return args
 }
 
 /** Die kurze ID aus der Zeile „backgrounded · <ID> …“. */
@@ -70,8 +65,7 @@ async function start(
   if (!cwd) {
     throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
-  const command = newSessionCommand(platform, input)
-  const { stdout, stderr, exitCode } = await platform.runInLoginShell(command, { cwd })
+  const { stdout, stderr, exitCode } = await platform.runClaude(newSessionArguments(input), { cwd })
   const output = `${stderr}${stdout}`.trim()
   const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
   if (!attachId) {
