@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import type { Platform } from '../../src/main/platform'
@@ -29,6 +30,16 @@ export const platform: Platform = {
   loginShellTerminal(command) {
     const attachId = /^claude attach ([\w-]+)$/.exec(command)?.[1]
     if (!attachId) throw new Error(`Kein Testdatensatz für Terminal-Befehl: ${command}`)
+    // `eingabe…` zeigt eine Eingabe wie claude. Den Aufruf schreibt der Test.
+    if (attachId.startsWith('eingabe')) {
+      const call: string[] = JSON.parse(readFileSync(join(fixtureRoot, `${attachId}.json`), 'utf8'))
+      return {
+        file: process.execPath,
+        args: [join(import.meta.dirname, '../../tests/e2e/fake-claude-prompt.cjs'), ...call],
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        outputFilter: (forward) => ({ receive: forward, release() {} })
+      }
+    }
     const script = attachId.startsWith('kaputt')
       ? // Scheitert erst, wenn der Test die Datei löscht.
         ': > "$0"; printf "Gleich Schluss."; while [ -e "$0" ]; do sleep 0.05; done; exit 1'

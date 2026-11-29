@@ -60,6 +60,9 @@ export type Whereabouts =
 export interface ListedNow {
   status?: SessionStatus
   location?: SessionLocation
+  hostApp?: HostApp
+  /** Nur ein vergebener, wie in `ListedDetails`. */
+  name?: string
   /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
   attachId?: string
 }
@@ -77,6 +80,11 @@ export interface ActivityWatch {
    * hier.
    */
   listedNow(sessionId: string): Promise<ListedNow | undefined>
+  /**
+   * Wie `listedNow`, aber mit einer Abfrage, die erst jetzt beginnt. Nötig,
+   * bevor die App etwas tut, was nur bei genau diesem Stand sicher ist.
+   */
+  listedAfresh(sessionId: string): Promise<ListedNow | undefined>
   /** Fragt dafür neu ab, die laufenden Sessions zuletzt. */
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Die volle ID zur ID für `claude attach`. Fragt dafür neu ab. */
@@ -228,8 +236,8 @@ export function watchActivity(
     }
     const listed = (await shared).get(sessionId)
     if (!listed) return undefined
-    const { status, location, attachId } = listed
-    return { status, location, attachId }
+    const { status, location, hostApp, name, attachId } = listed
+    return { status, location, hostApp, name, attachId }
   }
 
   function detailsOf(sessionId: string): ListedDetails {
@@ -285,6 +293,10 @@ export function watchActivity(
       return { ...known, location: undefined, hostApp: undefined }
     },
     listedNow,
+    listedAfresh(sessionId) {
+      attachQuery = undefined
+      return listedNow(sessionId)
+    },
     async whereabouts(sessionId) {
       // `--all` nennt auch beendete Sessions im Hintergrund. Der Eintrag bleibt
       // dort, während dieselbe Session woanders wieder läuft. Ob sie läuft, sagt

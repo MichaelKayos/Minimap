@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { HistoryEntry, Session } from '../../../shared/session'
-import { hostAppPhrases, locationWord, statusClass, statusWord } from '../status'
+import { hostAppPhrases, type HistoryEntry, type Session } from '../../../shared/session'
+import { locationWord, statusClass, statusWord } from '../status'
 import { useTerminalsStore } from '../stores/terminals'
 import ResumeButton from './ResumeButton.vue'
 import TakeOverHint from './TakeOverHint.vue'

@@ -85,6 +85,11 @@ function remove(sessionId: string, claim: Claim): void {
   if (claims.get(sessionId) === claim) claims.delete(sessionId)
 }
 
+/** Die Session wird gerade fortgesetzt, oder ihr Fenster hängt sie gleich an. */
+export function isResuming(sessionId: string): boolean {
+  return claims.has(sessionId)
+}
+
 /** Das Fenster, das die Session fortsetzt und noch nicht angehängt hat. */
 export function resumingWindow(sessionId: string): WebContents | undefined {
   const owner = claims.get(sessionId)?.owner

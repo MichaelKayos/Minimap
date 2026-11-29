@@ -2,12 +2,13 @@ import { defineStore } from 'pinia'
 import { nextTick, ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import {
+  hostAppPhrases,
+  renameBlock,
   runsInBackground,
   type Session,
   type SessionMenuChoice,
   type SessionMenuEntry
 } from '../../../shared/session'
-import { hostAppPhrases } from '../status'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -65,6 +66,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const newSession = shallowRef<NewSessionState>()
   /** Der Dialog „Neue Session“ ist offen. */
   const dialogOpen = ref(false)
+  /** Die Session im Dialog „Umbenennen“. */
+  const renameId = ref<string>()
   /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
@@ -245,6 +248,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (openIds.value.includes(id)) showStopped(id)
   }
 
+  /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
+  function openRename(session: Session): void {
+    if (!dialogOpen.value && !renameBlock(session)) renameId.value = session.id
+  }
+
+  function closeRename(): void {
+    renameId.value = undefined
+  }
+
   /** Zeigt das Rechtsklick-Menü der Kachel, nur mit dem, was gerade geht. */
   function showMenu(session: Session): void {
     const entries: SessionMenuEntry[] = []
@@ -252,10 +264,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
       entries.push({ action, label, enabled })
     }
     if (canOpen(session) || openIds.value.includes(session.id)) add('open', 'Öffnen')
+    // Wie ✎: gesperrt steht der Grund dabei.
+    const blocked = renameBlock(session)
+    add('rename', blocked ? `Umbenennen: ${blocked}` : 'Umbenennen', !blocked)
     if (session.location === 'nowhere') add('resume', 'Fortsetzen', !resuming.has(session.id))
     const stoppable = stopOption(session)
     if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked)
-    if (entries.length) window.minimap.showSessionMenu(session.id, entries)
+    window.minimap.showSessionMenu(session.id, entries)
   }
 
   /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
@@ -263,6 +278,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const session = lastSessions.find(({ id }) => id === sessionId)
     if (!session) return
     if (action === 'stop') void stop(session)
+    else if (action === 'rename') openRename(session)
     else if (action === 'resume') {
       // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
       read(sessionId)
@@ -286,8 +302,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * nach vorn.
    */
   async function startNewSession(request?: NewSessionRequest): Promise<void> {
-    // Der offene Dialog startet nur über sich selbst.
-    if (dialogOpen.value) return
+    // Der offene Dialog startet nur über sich selbst. Während „Umbenennen“
+    // offen ist, wechselt nichts darunter.
+    if (dialogOpen.value || renameId.value) return
     if (isStarting()) return showNewSession(newSession.value!)
     showNewSession({ request })
     const result = await window.minimap
@@ -312,7 +329,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
   function openDialog(): void {
-    if (dialogOpen.value) return
+    if (dialogOpen.value || renameId.value) return
     if (isStarting()) return showNewSession(newSession.value!)
     back()
     dialogOpen.value = true
@@ -368,6 +385,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openDialog,
     closeDialog,
     submitDialog,
+    renameId,
+    openRename,
+    closeRename,
     tileSlots,
     open,
     back,

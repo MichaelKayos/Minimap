@@ -17,3 +17,24 @@ export interface TerminalExit {
   /** Die App hat es selbst beendet, weil sie die Session beendet. */
   stopping?: boolean
 }
+
+/** Der Hauptprozess fragt, was das Terminal einer Session gerade zeigt. */
+export interface TerminalScreenRequest {
+  requestId: number
+  sessionId: string
+}
+
+/** Eine Zeile auf dem Bildschirm eines Terminals. */
+export interface ScreenRow {
+  text: string
+  /** Dieselbe Zeile, schwach Gedrucktes durch Leerzeichen ersetzt. */
+  solid: string
+}
+
+/** Was ein Terminal gerade zeigt, ohne Verlauf. */
+export interface TerminalScreen {
+  rows: ScreenRow[]
+  /** Zeile und Spalte der Schreibmarke, von 0 an. */
+  cursorRow: number
+  cursorColumn: number
+}

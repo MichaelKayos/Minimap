@@ -8,6 +8,7 @@ import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
 import { terminalLook } from '../terminal-look'
+import { screenOf } from '../terminal-screen'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -82,6 +83,11 @@ async function attach(): Promise<void> {
       if (attachState === 'starting') attachState = 'running'
       terminal.write(output.data)
     }),
+    window.minimap.onReadTerminalScreen(({ requestId, sessionId: asked }) => {
+      if (asked !== sessionId) return
+      // Erst wenn alle Ausgabe von davor gezeichnet ist.
+      terminal.write('', () => window.minimap.sendTerminalScreen(requestId, screenOf(terminal)))
+    }),
     window.minimap.onTerminalExit((exit) => {
       if (exit.sessionId !== sessionId) return
       attachState = 'ended'
@@ -106,7 +112,8 @@ function activate(): void {
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
-  terminal.focus()
+  // Unter dem Dialog „Umbenennen“ bleibt die Tastatur bei ihm.
+  if (!store.renameId) terminal.focus()
 }
 
 /** Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an. */
@@ -158,7 +165,8 @@ onMounted(async () => {
 
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
-  () => [props.fullscreen, props.target],
+  // Nach „Umbenennen“ geht die Tastatur zurück an das Terminal.
+  () => [props.fullscreen, props.target, store.renameId],
   async () => {
     await nextTick()
     activate()

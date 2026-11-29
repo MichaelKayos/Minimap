@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { statusClass, statusWord } from '../status'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
+import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 
 /** Die Kopfzeile des Vollbilds mit Statusstreifen. */
@@ -64,6 +65,7 @@ function switchLabel(other: Session): string {
       ></button>
     </nav>
     <div class="actions">
+      <RenameButton v-if="session" :session="session" />
       <button
         v-if="stoppable"
         type="button"

@@ -4,7 +4,7 @@ import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
 import type { ExplorerListing, PreviewUpdate } from '../shared/explorer'
 import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
-import type { TerminalData, TerminalExit } from '../shared/terminal'
+import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
 
 // Jedes Terminal hört selbst zu, und ihre Zahl hat keine Obergrenze.
 ipcRenderer.setMaxListeners(0)
@@ -33,6 +33,8 @@ const api: MinimapApi = {
   startSession: (request) => ipcRenderer.invoke(channels.startSession, request),
   resumeSession: (sessionId) => ipcRenderer.invoke(channels.resumeSession, sessionId),
   stopSession: (sessionId, title) => ipcRenderer.invoke(channels.stopSession, sessionId, title),
+  renameSession: (sessionId, name) =>
+    ipcRenderer.invoke(channels.renameSession, sessionId, name),
   showSessionMenu: (sessionId, entries) =>
     ipcRenderer.send(channels.showSessionMenu, sessionId, entries),
   onSessionMenuChosen: (listener) =>
@@ -51,6 +53,10 @@ const api: MinimapApi = {
   resizeTerminal: (sessionId, size) => ipcRenderer.send(channels.resizeTerminal, sessionId, size),
   onTerminalData: (listener) => subscribe<TerminalData>(channels.terminalData, listener),
   onTerminalExit: (listener) => subscribe<TerminalExit>(channels.terminalExit, listener),
+  onReadTerminalScreen: (listener) =>
+    subscribe<TerminalScreenRequest>(channels.readTerminalScreen, listener),
+  sendTerminalScreen: (requestId, screen) =>
+    ipcRenderer.send(channels.terminalScreen, requestId, screen),
   showExplorerFolders: (folders) => ipcRenderer.send(channels.showExplorerFolders, folders),
   onExplorerListing: (listener) => subscribe<ExplorerListing>(channels.explorerListing, listener),
   showExplorerMenu: (path) => ipcRenderer.invoke(channels.showExplorerMenu, path),

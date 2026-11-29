@@ -110,6 +110,8 @@ Startet die App selbst eine Session (`claude --bg …` oder im eigenen Terminal)
 
 ## Offene Punkte / Risiken
 
+> Beim Bau teils geklärt: [Ticket 31](../issues/31-umbenennen.md), Kommentare. Dort steht auch, was oben nur vermutet war.
+
 - Nicht getestet: Ob ein von außen angehängter Titel bei einer laufenden Session wirklich überschrieben wird. Test in einem Wegwerf-Projekt: Session starten, `/rename A`, dann `renameSession(id, "B")`, ein paar Turns, dann `getSessionInfo` lesen.
 - Nicht getestet: der Weg „kurz anhängen, `/rename` tippen, lösen“ für Hintergrund-Sessions. Insbesondere, ob `/rename` sofort läuft, wenn die Session arbeitet (für das Peek-Panel dokumentiert, für die angehängte TUI nicht ausdrücklich).
 - Ob mehrere Terminals gleichzeitig an eine Hintergrund-Session attachen dürfen, ist nicht dokumentiert (siehe Recherche 02). Ist die Session schon in der App angehängt, nur dort tippen.

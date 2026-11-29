@@ -11,6 +11,7 @@ import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
+import RenameDialog from './RenameDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionTile from './SessionTile.vue'
 import TerminalPane from './TerminalPane.vue'
@@ -190,6 +191,13 @@ const counts = computed(() => {
         v-if="terminals.dialogOpen"
         @cancel="terminals.closeDialog"
         @start="terminals.submitDialog"
+      />
+      <RenameDialog
+        v-if="terminals.renameId"
+        :key="terminals.renameId"
+        :session-id="terminals.renameId"
+        :sessions="store.sessions ?? []"
+        @close="terminals.closeRename"
       />
       <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
       <div class="parking" inert>
