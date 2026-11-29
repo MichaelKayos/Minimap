@@ -3,3 +3,11 @@ out/
 dist/
 .DS_Store
 *.tsbuildinfo
+
+# Geheimnisse und lokale Einstellungen
+.env
+.env.*
+.claude/settings.local.json
+
+# Protokolle
+*.log
