@@ -50,12 +50,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   after(async () => {
     // ChromeDriver wartet auf das Ende von Electron. Der Node-Inspector muss
     // vorher getrennt sein, sonst kann Electron beim Beenden auf ihn warten.
-    const inspectorUrl = await browser.electron.execute(() => {
-      const inspector = process.getBuiltinModule('node:inspector')
-      setImmediate(() => inspector.close())
-      return inspector.url()
-    })
+    const inspectorUrl = await browser.electron.execute(() => process.getBuiltinModule('node:inspector').url())
     if (!inspectorUrl) return
+    try {
+      await browser.electron.execute(() => {
+        setImmediate(() => process.getBuiltinModule('node:inspector').close())
+      })
+    } catch (error) {
+      // Das Schließen kann dem letzten CDP-Antwortpaket zuvorkommen.
+      if (error.message !== 'WebSocket connection has been closed') throw error
+    }
     const endpoint = new URL('/json/list', inspectorUrl.replace(/^ws:/, 'http:'))
     await browser.waitUntil(async () => {
       try {

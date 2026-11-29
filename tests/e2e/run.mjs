@@ -35,9 +35,9 @@ try {
   // WDIO muss den Lauf einschließlich Session-Abbau abgeschlossen haben.
   const { exitCode: runCode, passed, failed } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8'))
   if (runCode !== 0 || passed < 1 || failed !== 0) {
-    throw new Error(`E2E fehlgeschlagen (${passed} bestanden, ${failed} fehlgeschlagen, Exit-Code ${runCode}).`)
+    throw new Error(`E2E fehlgeschlagen (${passed} Specs bestanden, ${failed} fehlgeschlagen, Exit-Code ${runCode}).`)
   }
-  console.log(`E2E abgeschlossen: ${passed} Tests bestanden.`)
+  console.log(`E2E abgeschlossen: ${passed} Specs bestanden.`)
 
   if (screenshots) {
     const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png']
