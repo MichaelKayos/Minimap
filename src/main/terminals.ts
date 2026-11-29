@@ -45,17 +45,17 @@ export function terminalOwner(sessionId: string): WebContents | undefined {
  * Ergebnis ist `false`.
  */
 export function attachTerminal(
-  platform: Pick<Platform, 'loginShellTerminal'>,
+  platform: Pick<Platform, 'claudeTerminal'>,
   session: { id: string; attachId: string; cwd: string },
   size: TerminalSize,
   owner: WebContents
 ): boolean {
   const open = attachments.get(session.id)
   if (open) return open.owner === owner
-  // Die ID steht in einem Shell-Befehl.
+  // Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen.
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
-  const command = platform.loginShellTerminal(`claude attach ${session.attachId}`)
+  const command = platform.claudeTerminal(['attach', session.attachId])
   const pty = spawn(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,

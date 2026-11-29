@@ -129,7 +129,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
-  platform: Pick<Platform, 'runInLoginShell'>,
+  platform: Pick<Platform, 'runClaude'>,
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean
@@ -154,7 +154,7 @@ export function watchActivity(
   }
 
   async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
-    const result = await platform.runInLoginShell('claude agents --json')
+    const result = await platform.runClaude(['agents', '--json'])
     if (result.exitCode !== 0) {
       throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
     }
