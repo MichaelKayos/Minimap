@@ -56,6 +56,14 @@ export type Whereabouts =
   /** Sie läuft nicht. `stoppedAttachId` hat sie, wenn sie im Hintergrund gestoppt wurde. */
   | { running: false; stoppedAttachId?: string }
 
+/** Was eine neue Abfrage über eine laufende Session sagt. */
+export interface ListedNow {
+  status?: SessionStatus
+  location?: SessionLocation
+  /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
+  attachId?: string
+}
+
 export interface ActivityWatch {
   /**
    * Eine nicht gelistete Session ist beendet. Ohne eine gelungene Abfrage ist
@@ -63,11 +71,12 @@ export interface ActivityWatch {
    */
   activityOf(sessionId: string): Activity
   /**
-   * Die ID, die `claude attach` annimmt. Die volle ID der Session nimmt es
-   * nicht. Fragt dafür neu ab und liefert sie nur, wenn die Session jetzt noch
-   * läuft: `claude attach` würde eine beendete fortsetzen.
+   * Fragt dafür neu ab; gleichzeitige Anfragen teilen sich eine Abfrage.
+   * `undefined`: Die Session läuft nicht. Die volle ID nimmt `claude attach`
+   * nicht, und eine beendete würde es fortsetzen. Darum gilt `attachId` von
+   * hier.
    */
-  currentAttachId(sessionId: string): Promise<string | undefined>
+  listedNow(sessionId: string): Promise<ListedNow | undefined>
   /** Fragt dafür neu ab, die laufenden Sessions zuletzt. */
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Die volle ID zur ID für `claude attach`. Fragt dafür neu ab. */
@@ -147,7 +156,8 @@ export function watchActivity(
   platform: Pick<Platform, 'runInLoginShell' | 'claudeDir'>,
   wanted: () => boolean,
   changed: () => void,
-  openInApp: (sessionId: string) => boolean
+  openInApp: (sessionId: string) => boolean,
+  isStopping: (sessionId: string) => boolean
 ): ActivityWatch {
   /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
   let sessions: Map<string, TrackedActivity> | undefined
@@ -158,7 +168,7 @@ export function watchActivity(
   /** Sessions, deren Ort veraltet ist, mit dem Zeitpunkt, seit dem er das ist. */
   const forgotten = new Map<string, number>()
 
-  /** Die laufende Abfrage vor dem Anhängen. Gleichzeitige Anfragen teilen sie. */
+  /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
   let attachQuery: Promise<Map<string, TrackedActivity>> | undefined
 
   /** Klärt, was diese Abfrage neu weiß. `true`, wenn etwas davon veraltet war. */
@@ -193,7 +203,7 @@ export function watchActivity(
   }
 
   async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
-    const listedNow = new Map(
+    const found = new Map(
       await Promise.all(
         (await list('claude agents --json')).map(async (listed) => {
           const previous = sessions?.get(listed.sessionId)
@@ -202,11 +212,24 @@ export function watchActivity(
         })
       )
     )
-    for (const [sessionId, { runningSince }] of listedNow) {
+    for (const [sessionId, { runningSince }] of found) {
       if (runningSince === undefined) continue
       firstStarts.set(sessionId, Math.min(runningSince, firstStarts.get(sessionId) ?? Infinity))
     }
-    return listedNow
+    return found
+  }
+
+  async function listedNow(sessionId: string): Promise<ListedNow | undefined> {
+    let shared = attachQuery
+    if (!shared) {
+      shared = attachQuery = query(Date.now()).finally(() => {
+        if (attachQuery === shared) attachQuery = undefined
+      })
+    }
+    const listed = (await shared).get(sessionId)
+    if (!listed) return undefined
+    const { status, location, attachId } = listed
+    return { status, location, attachId }
   }
 
   function detailsOf(sessionId: string): ListedDetails {
@@ -254,15 +277,14 @@ export function watchActivity(
               location: activity?.location,
               hostApp: activity?.hostApp
             }
+      // Während des Beendens fehlt der Ort: So hängt sich kein Fenster an.
+      if (isStopping(sessionId)) return { ...known, location: undefined, hostApp: undefined }
       // Die Host-App gehört zum Ort *Terminal*. Mit einem anderen Ort fällt sie weg.
       if (openInApp(sessionId)) return { ...known, location: 'app', hostApp: undefined }
       if (!forgotten.has(sessionId)) return known
       return { ...known, location: undefined, hostApp: undefined }
     },
-    async currentAttachId(sessionId) {
-      attachQuery ??= query(Date.now()).finally(() => (attachQuery = undefined))
-      return (await attachQuery).get(sessionId)?.attachId
-    },
+    listedNow,
     async whereabouts(sessionId) {
       // `--all` nennt auch beendete Sessions im Hintergrund. Der Eintrag bleibt
       // dort, während dieselbe Session woanders wieder läuft. Ob sie läuft, sagt
@@ -294,6 +316,8 @@ export function watchActivity(
         .filter(([, { location }]) => location === 'background')
         .map(([sessionId]) => [sessionId, detailsOf(sessionId)]),
     forgetLocation(sessionId) {
+      // Auch das Anhängen danach darf keine ältere Abfrage mitbenutzen.
+      attachQuery = undefined
       forgotten.set(sessionId, Date.now())
     }
   }

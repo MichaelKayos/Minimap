@@ -20,6 +20,8 @@ interface Attachment {
 
 /** Die offenen Terminals, nach der ID der Session. */
 const attachments = new Map<string, Attachment>()
+/** Die getrennten `attach`-Prozesse, die noch nicht zu Ende sind. */
+const ending = new Map<string, Promise<void>>()
 let changed: (exitedId?: string) => void = () => {}
 
 /**
@@ -112,15 +114,59 @@ export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Web
   }
 }
 
-/** Beendet nur den `attach`-Prozess, nie die Session. */
-function detach(sessionId: string, { pty }: Attachment): void {
-  attachments.delete(sessionId)
+/** So lange darf ein `attach` zum Enden brauchen, bevor die App ihn abschießt. */
+const KILL_AFTER_MS = 3_000
+/** So lange wartet sie danach noch auf sein Ende. */
+const GIVE_UP_AFTER_MS = 1_000
+
+function kill(pty: IPty, signal?: string): void {
   try {
     // Ohne Angabe schickt node-pty SIGHUP. Eine Angabe gäbe es unter Windows nicht.
-    pty.kill()
+    pty.kill(signal)
   } catch (error) {
     console.error('attach beenden:', error)
   }
+}
+
+function exitOf(pty: IPty): Promise<void> {
+  return new Promise((resolve) => {
+    let timer = setTimeout(() => {
+      kill(pty, 'SIGKILL')
+      timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
+    }, KILL_AFTER_MS)
+    pty.onExit(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+/** Beendet nur den `attach`-Prozess, nie die Session. */
+function detach(sessionId: string, { pty }: Attachment): void {
+  attachments.delete(sessionId)
+  const exited: Promise<void> = Promise.all([ending.get(sessionId), exitOf(pty)]).then(() => {
+    if (ending.get(sessionId) === exited) ending.delete(sessionId)
+  })
+  ending.set(sessionId, exited)
+  kill(pty)
+}
+
+/**
+ * Beendet vor dem Beenden der Session ihr `attach`, in welchem Fenster es auch
+ * ist, und wartet auf sein Ende, auch wenn die App es schon vorher getrennt hat:
+ * Fängt `claude attach` erst danach an, weckt es die Session wieder auf.
+ */
+export async function closeTerminal(sessionId: string): Promise<void> {
+  const attachment = attachments.get(sessionId)
+  if (attachment) {
+    const { owner } = attachment
+    detach(sessionId, attachment)
+    if (!owner.isDestroyed()) {
+      owner.send(channels.terminalExit, { sessionId, exitCode: 0, stopping: true })
+    }
+    changed()
+  }
+  await ending.get(sessionId)
 }
 
 /** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */

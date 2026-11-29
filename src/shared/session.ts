@@ -6,6 +6,11 @@ export type SessionStatus = (typeof sessionStatuses)[number]
 /** Wo die Session gerade läuft. */
 export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
 
+/** Läuft sie im Hintergrund? Beim Ort *App* ist die App dort angehängt. */
+export function runsInBackground(location: SessionLocation | undefined): boolean {
+  return location === 'app' || location === 'background'
+}
+
 /** Ein Programm, in dem eine Session ohne Terminal läuft. */
 export type HostApp = 'desktop' | 'vscode'
 
@@ -51,6 +56,21 @@ export type HistoryEntry =
 
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }
+
+export type SessionMenuAction = 'open' | 'resume' | 'stop'
+
+/** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
+export interface SessionMenuEntry {
+  action: SessionMenuAction
+  label: string
+  enabled: boolean
+}
+
+/** Was im Rechtsklick-Menü einer Kachel gewählt wurde. */
+export interface SessionMenuChoice {
+  sessionId: string
+  action: SessionMenuAction
+}
 
 /** Ergebnis von „Fortsetzen“. */
 export type ResumeSessionResult =

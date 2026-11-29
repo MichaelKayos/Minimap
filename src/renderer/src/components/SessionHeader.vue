@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { statusClass, statusWord } from '../status'
-import { canOpen } from '../stores/terminals'
+import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import ResumeButton from './ResumeButton.vue'
 
 /** Die Kopfzeile des Vollbilds mit Statusstreifen. */
@@ -14,7 +14,13 @@ const props = defineProps<{
 }>()
 defineEmits<{ back: []; open: [sessionId: string] }>()
 
+const terminals = useTerminalsStore()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+// Bei Ort *Terminal* fehlt der Knopf; ein gesperrter steht nur im Menü.
+const stoppable = computed(() => {
+  const option = session.value && stopOption(session.value)
+  return !!option && !option.blocked
+})
 // Archivierte fehlen im Raster. Die Session im Vollbild darf selbst eine sein.
 const others = computed(() => props.raster.filter(({ id }) => id !== props.sessionId))
 
@@ -57,7 +63,17 @@ function switchLabel(other: Session): string {
         @click="$emit('open', other.id)"
       ></button>
     </nav>
-    <ResumeButton :session="session" class="resume" />
+    <div class="actions">
+      <button
+        v-if="stoppable"
+        type="button"
+        class="button"
+        @click="terminals.stop(session!)"
+      >
+        ■ Beenden
+      </button>
+      <ResumeButton :session="session" />
+    </div>
   </header>
 </template>
 
@@ -117,12 +133,14 @@ function switchLabel(other: Session): string {
 }
 
 /* Ganz rechts, auch ohne Wechsel-Kästchen. */
-.resume {
+.actions {
+  display: flex;
   flex-shrink: 0;
+  gap: 8px;
   margin-left: auto;
 }
 
-.switches + .resume {
+.switches + .actions {
   margin-left: 0;
 }
 

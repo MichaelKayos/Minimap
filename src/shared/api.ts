@@ -12,6 +12,8 @@ import type {
   HistoryEntry,
   ResumeSessionResult,
   Session,
+  SessionMenuChoice,
+  SessionMenuEntry,
   SessionOverviews,
   StartSessionResult
 } from './session'
@@ -52,6 +54,15 @@ export interface MinimapApi {
    * ist das Ergebnis ebenfalls `resumed`.
    */
   resumeSession(sessionId: string): Promise<ResumeSessionResult>
+  /**
+   * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
+   * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
+   * Session läuft nicht mehr.
+   */
+  stopSession(sessionId: string, title: string): Promise<boolean>
+  /** Zeigt das Rechtsklick-Menü einer Kachel. */
+  showSessionMenu(sessionId: string, entries: SessionMenuEntry[]): void
+  onSessionMenuChosen(listener: (choice: SessionMenuChoice) => void): () => void
   /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
   onNewSessionRequested(listener: () => void): () => void
   /** Meldet, dass im Menü der Dialog „Neue Session“ gewählt wurde. */

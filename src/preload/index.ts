@@ -3,7 +3,7 @@ import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
 import type { ExplorerListing } from '../shared/explorer'
-import type { Session, SessionOverviews } from '../shared/session'
+import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
 import type { TerminalData, TerminalExit } from '../shared/terminal'
 
 // Jedes Terminal hört selbst zu, und ihre Zahl hat keine Obergrenze.
@@ -32,6 +32,11 @@ const api: MinimapApi = {
     subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
   startSession: (request) => ipcRenderer.invoke(channels.startSession, request),
   resumeSession: (sessionId) => ipcRenderer.invoke(channels.resumeSession, sessionId),
+  stopSession: (sessionId, title) => ipcRenderer.invoke(channels.stopSession, sessionId, title),
+  showSessionMenu: (sessionId, entries) =>
+    ipcRenderer.send(channels.showSessionMenu, sessionId, entries),
+  onSessionMenuChosen: (listener) =>
+    subscribe<SessionMenuChoice>(channels.sessionMenuChosen, listener),
   onNewSessionRequested: (listener) => subscribe<void>(channels.newSessionRequested, listener),
   onNewSessionDialogRequested: (listener) =>
     subscribe<void>(channels.newSessionDialogRequested, listener),

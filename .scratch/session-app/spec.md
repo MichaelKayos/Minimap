@@ -357,7 +357,8 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
   - Knopf in der Kopfzeile des Vollbilds und im Rechtsklick-Menü jeder Kachel, auch bei Sessions im Hintergrund. Nicht direkt auf der Kachel.
   - Für Hintergrund-Sessions per `claude stop <id>`.
   - Rückfrage nur, wenn der Status *läuft* ist.
-  - Bei Ort *Terminal* fehlt der Knopf; im Menü steht ausgegraut „Erst übernehmen, dann beenden“.
+  - Bei Ort *Terminal* fehlt der Knopf; im Menü steht ausgegraut „Erst übernehmen, dann beenden“. Bei einer Session aus der Claude-Desktop-App oder aus VS Code steht dort stattdessen, dass man sie dort beendet.
+  - Vor `claude stop` trennt die App ihr eigenes `attach` und hängt sich währenddessen nicht neu an, sonst weckte es die Session wieder auf. Scheitert `claude stop`, zeigt die App eine Meldung und hängt sich wieder an. Ergänzt beim Bau von [Beenden](issues/30-beenden-menue-und-app-beenden.md).
 - **Nach dem Beenden** bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt (Abschnitt 5.2), und zeigt die Leseansicht mit „Fortsetzen“.
 
 ### 9.5 Umbenennen
@@ -386,6 +387,10 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 
 - Mindestens eine Session *läuft*: Rückfrage „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen].
 - Sonst beendet sich die App ohne Rückfrage; die Sessions bleiben im Hintergrund.
+- Auf Entscheidung des Nutzers beim Bau von [Beenden](issues/30-beenden-menue-und-app-beenden.md):
+  - **Gezählt** werden Sessions mit *läuft* und Ort *App* oder *Hintergrund* im Raster der gerade offenen Umgebungs-Fenster. Nicht archivierte, nicht die geschlossener Fenster, nie Sessions mit Ort *Terminal*.
+  - **„Alle beenden“** stoppt nur diese gezählten. Sessions mit *frei* oder *braucht dich* laufen weiter.
+  - Scheitert dabei ein `claude stop`, werden die anderen trotzdem gestoppt. Eine Meldung nennt, was nicht ging, und die App bleibt offen.
 
 ## 10. Tastenkürzel
 

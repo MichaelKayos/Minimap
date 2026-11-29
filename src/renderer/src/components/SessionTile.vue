@@ -31,6 +31,7 @@ function open(): void {
     :role="openable ? 'button' : undefined"
     :tabindex="openable ? 0 : undefined"
     @click="open"
+    @contextmenu.prevent="terminals.showMenu(session)"
     @keydown.enter.prevent="open"
     @keydown.space.prevent="open"
   >
