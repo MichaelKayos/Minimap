@@ -44,6 +44,8 @@ const counts = computed(() => {
           </li>
         </ul>
         <div class="raster">
+          <!-- Vorne, damit man nicht erst hinscrollen muss. -->
+          <button type="button" class="tile new-session">＋ Neue Session</button>
           <p v-if="store.failure" class="notice">
             Die Sessions ließen sich nicht laden: {{ store.failure }}
           </p>
@@ -54,7 +56,6 @@ const counts = computed(() => {
             :session="session"
             @open="terminals.open(session.id)"
           />
-          <button type="button" class="tile new-session">＋ Neue Session</button>
         </div>
       </div>
       <div v-show="terminals.activeId" class="fullscreen">

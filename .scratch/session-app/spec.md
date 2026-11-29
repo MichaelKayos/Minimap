@@ -62,6 +62,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 |---|---|
 | Titel, Arbeitsordner, letzte Aktivität | Agent SDK `listSessions` |
 | Status und Ort | `claude agents --json`, alle 2 Sekunden abgefragt; nicht gelistet heißt *beendet* / *nirgends* |
+| Archiviert | Agent SDK `listSessions` (`archived`) oder die Datensätze der Claude-Desktop-App; eine der beiden Quellen genügt. Das Format der Desktop-App ist undokumentiert. Quelle: [Recherche archivierte Sessions](research/archivierte-sessions.md) |
 | Model, Anzahl der Subagents | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |
 | Verlauf für die Leseansicht | JSONL-Leser |
 | Status eines Subagents | `agent-*.meta.json` (chokidar): `"finished": true` heißt fertig, fehlt das Feld, läuft er. Gegenprobe: `<task-notification>` mit `<status>` im Eltern-Transkript. Undokumentiert, daher im JSONL-Leser. `claude agents --json` listet keine Subagents. Quelle: [Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md). Angezeigt als Subagent-Status *läuft*, *fertig* oder *unbekannt* (Abschnitt 5.3) |
@@ -122,8 +123,8 @@ Quelle: [Fenster-Layout](issues/04-fenster-layout.md) (Variante F im [Prototyp](
 - **Rechts, Hauptbereich:** das **Raster** aller Sessions als Kacheln.
   - Mehrere Spalten; die Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px).
   - Darüber eine **Zählzeile** mit vier Zahlen, eine je Status, in den Statusfarben.
-  - **Reihenfolge nach Startzeit**, älteste zuerst. Der Status ändert die Reihenfolge nicht. Neue Sessions kommen hinten dazu, direkt vor „＋ Neue Session“. Beendete behalten ihren Platz.
-  - Letzte Kachel: „＋ Neue Session“ (Abschnitt 7).
+  - **Reihenfolge nach Startzeit**, älteste zuerst. Der Status ändert die Reihenfolge nicht. Neue Sessions kommen hinten dazu. Beendete behalten ihren Platz.
+  - Erste Kachel, oben links: „＋ Neue Session“ (Abschnitt 7).
 
 ### 5.3 Kachel
 
@@ -201,6 +202,16 @@ Für Sessions mit Ort *Terminal* oder *nirgends* ([Regeln für fremde, laufende 
 - Live aktualisiert.
 - **Kein Eingabefeld.**
 - Ort *Terminal*: Knopf „Übernehmen“. Ort *nirgends*: Knopf „Fortsetzen“.
+
+### 5.7 Archiv
+
+Quelle: [Archivierte Sessions in eigener Liste](issues/37-archivierte-sessions-in-eigener-liste.md).
+
+- **Archivierte Sessions** stehen nicht im Raster. Das gilt auch, wenn sie noch laufen.
+- Ein Button **„Archiv“** im Umgebungs-Fenster öffnet eine einfache **Liste ihrer Namen** (kein Raster, keine Kacheln).
+- Sie zählen weder in der Zählzeile noch auf der Startseiten-Karte.
+- Die App erkennt Archivierung nur. Sie archiviert selbst nicht und holt nichts zurück (Abschnitt 12).
+  > ⚠️ **In Kauf genommen:** Braucht dich eine laufende archivierte Session, ist das in der App nicht zu sehen.
 
 ## 6. Statusfarben
 
@@ -406,7 +417,7 @@ Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind
 - Cloud-Sessions (claude.ai/code).
 - Mehrere Benutzer, Verkauf und Verteilung an andere.
 - Anzeige von Kosten und Token-Verbrauch.
-- Sessions löschen oder archivieren.
+- Sessions löschen oder archivieren (außerhalb der App Archiviertes erkennt und listet sie, Abschnitt 5.7).
 - Sessions außerhalb der geöffneten Umgebung.
 - Linux-Unterstützung.
 - Live mitschreiben in einer fremden Session, die im Terminal läuft (geht nur über Remote Control). Es bleibt beim Übernehmen nach `/bg`.
