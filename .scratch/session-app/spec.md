@@ -322,6 +322,14 @@ Ergänzt beim Bau von [Datei-Vorschau](issues/34-datei-vorschau.md):
 - Datei aus dem Baum auf das Terminal im Vollbild ziehen: Die App fügt `@relativer/pfad` in die Eingabe ein, **ohne abzuschicken**.
 - Ziehen auf eine Kachel im Raster gibt es nicht.
 
+Ergänzt beim Bau von [Datei aufs Terminal ziehen](issues/36-datei-aufs-terminal-ziehen.md):
+
+- Eingefügt wird wie beim Einfügen aus der Zwischenablage, mit einem Leerzeichen dahinter. Danach hat das Terminal die Tastatur.
+- `@pfad` steht in Anführungszeichen (`@"pfad"`), wenn der Pfad Leerraum enthält oder nicht auf einen ASCII-Buchstaben, eine Ziffer oder `_` endet. Sonst läse `claude` 2.1.326 nur einen Teil. Beginnt der Pfad mit `~` oder `agent-`, steht `./` davor: Sonst meinte er den Home-Ordner oder einen Agenten.
+- Ziehen lassen sich nur Dateien und Verweise auf Dateien in der Umgebung, keine Ordner und keine Verweise nach außen oder ohne Ziel.
+- Dateinamen sind nicht vertrauenswürdig. Mit Steuerzeichen (auch Zeilenumbruch und Escape), Zeilen- oder Absatztrennern oder Zeichen, die die Schreibrichtung drehen, lässt sich eine Datei nicht ziehen. Ebenso, wenn `claude` für den Namen keine Schreibweise kennt (`"` zusammen mit der Pflicht zu Anführungszeichen, ein `"` am Anfang, `… (agent)` am Ende) oder auch beziehungsweise nur eine andere Datei läse: `@` nach Leerraum oder nach `。、？！`, Leerraum am Rand des Pfads, ein `#`, ab dem der Rest wegfällt (etwa `C# Notizen.md`). Der Hinweis zur Zeile sagt das. Gefilterte Zeichen ergäben den Pfad einer anderen Datei.
+- Nur ein Zug aus dem Baum desselben Fensters fügt etwas ein, und nur ins Vollbild, solange `claude attach` läuft, also ab seiner ersten Ausgabe.
+
 ### 8.5 Suche nach Dateinamen
 
 - Cmd+P (Windows später Strg+P) oder die Lupe.

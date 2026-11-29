@@ -24,8 +24,22 @@ export const platform: Platform = {
         throw new Error(`Kein Testdatensatz für Shell-Befehl: ${command}`)
     }
   },
-  loginShellTerminal() {
-    throw new Error('Dieser Testdatensatz enthält keine PTY-Session.')
+  // Statt `claude attach` hält eine Shell die PTY offen und schreibt jedes Byte
+  // ihrer Eingabe mit. `kaputt…` steht für ein `attach`, das scheitert.
+  loginShellTerminal(command) {
+    const attachId = /^claude attach ([\w-]+)$/.exec(command)?.[1]
+    if (!attachId) throw new Error(`Kein Testdatensatz für Terminal-Befehl: ${command}`)
+    const script = attachId.startsWith('kaputt')
+      ? // Scheitert erst, wenn der Test die Datei löscht.
+        ': > "$0"; printf "Gleich Schluss."; while [ -e "$0" ]; do sleep 0.05; done; exit 1'
+      : // `?2004h` wie claude: Eingefügtes kommt dann zwischen Marken an.
+        'stty raw -echo; : > "$0"; printf "\\033[?2004hBereit."; exec cat > "$0"'
+    return {
+      file: '/bin/sh',
+      args: ['-c', script, join(fixtureRoot, `eingabe-${attachId}`)],
+      env: process.env,
+      outputFilter: (forward) => ({ receive: forward, release() {} })
+    }
   },
   quoteForShell() {
     throw new Error('Dieser Testdatensatz startet keine Claude-Session.')

@@ -5,6 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
 import { terminalLook } from '../terminal-look'
 
@@ -42,6 +43,11 @@ const cleanups: (() => void)[] = []
 const toBottomLine = '\x1b[0m\x1b[999;1H\r\n'
 
 let unmounted = false
+/**
+ * Wie weit `claude attach` ist. Bis zur ersten Ausgabe läuft noch die
+ * Login-Shell. `ended`: Es ist zu Ende oder gar nicht erst entstanden.
+ */
+let attachState: 'starting' | 'running' | 'ended' = 'starting'
 let webgl: WebglAddon | undefined
 
 /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
@@ -72,10 +78,14 @@ async function attach(): Promise<void> {
   const { sessionId } = props
   cleanups.push(
     window.minimap.onTerminalData((output) => {
-      if (output.sessionId === sessionId) terminal.write(output.data)
+      if (output.sessionId !== sessionId) return
+      if (attachState === 'starting') attachState = 'running'
+      terminal.write(output.data)
     }),
     window.minimap.onTerminalExit((exit) => {
-      if (exit.sessionId !== sessionId || exit.exitCode === 0) return
+      if (exit.sessionId !== sessionId) return
+      attachState = 'ended'
+      if (exit.exitCode === 0) return
       terminal.write(`${toBottomLine}„claude attach“ wurde beendet (Code ${exit.exitCode}).`)
     })
   )
@@ -85,6 +95,7 @@ async function attach(): Promise<void> {
       await store.leaveToOtherWindow(sessionId)
     }
   } catch (error) {
+    attachState = 'ended'
     terminal.write(`${toBottomLine}Öffnen nicht möglich: ${String(error)}`)
     store.fail(sessionId)
   }
@@ -95,6 +106,32 @@ function activate(): void {
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
+  terminal.focus()
+}
+
+/** Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an. */
+function takes(event: DragEvent): boolean {
+  return props.fullscreen && attachState === 'running' && isFileDrag(event.dataTransfer)
+}
+
+/** Erst das Abfangen erlaubt das Loslassen. */
+function dragOver(event: DragEvent): void {
+  if (!takes(event)) return
+  event.preventDefault()
+  event.dataTransfer!.dropEffect = 'copy'
+}
+
+/**
+ * Fügt die Datei in die Eingabe der Session ein, ohne abzuschicken. Wie beim
+ * Einfügen aus der Zwischenablage: So sieht claude den Text als Eingefügtes und
+ * nicht als einzelne Tasten. Das Leerzeichen dahinter trennt, was folgt.
+ */
+function drop(event: DragEvent): void {
+  if (!takes(event)) return
+  event.preventDefault()
+  const mention = droppedMention(event.dataTransfer)
+  if (mention === undefined) return
+  terminal.paste(`${mention} `)
   terminal.focus()
 }
 
@@ -137,7 +174,13 @@ onUnmounted(() => {
 
 <template>
   <Teleport :to="target" :disabled="!target">
-    <div class="pane" :class="{ preview: !fullscreen }" :inert="!fullscreen">
+    <div
+      class="pane"
+      :class="{ preview: !fullscreen }"
+      :inert="!fullscreen"
+      @dragover="dragOver"
+      @drop="drop"
+    >
       <div ref="host" class="host"></div>
     </div>
   </Teleport>

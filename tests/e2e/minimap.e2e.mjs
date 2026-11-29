@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
@@ -392,6 +392,130 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openPath.mockRestore()
       await Promise.all([note, binary, large, outside].map((file) => rm(file, { force: true })))
     }
+  })
+
+  describe('Datei aufs Terminal ziehen', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const spaced = 'Meine Notiz (alt).md'
+    const hostile = 'boese\rrm -rf x.md'
+    const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
+    const terminal = () => $('.pane:not(.preview)')
+    const tile = () => $('article.has-live')
+    let agents
+
+    /** Die beendete Session läuft für diesen Fall im Hintergrund. */
+    async function runInBackground(attachId) {
+      const agent = {
+        sessionId: '00000000-0000-4000-8000-000000000003',
+        id: attachId,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+    }
+
+    // Dass nichts geschieht, lässt sich nur abwarten.
+    const settle = () => browser.pause(500)
+
+    /** Sobald es die Datei gibt, läuft das nachgebaute `attach`. */
+    const attachStarted = (attachId) =>
+      browser.waitUntil(() => received(attachId).then(() => true, () => false))
+
+    /** Ohne Abfangen von `dragover` ließe der Browser das Loslassen nicht zu. */
+    const acceptsDrag = () => browser.execute(() => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('application/x-minimap-file', 'x')
+      const over = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true })
+      document.querySelector('.pane:not(.preview) .host').dispatchEvent(over)
+      return over.defaultPrevented
+    })
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+      await writeFile(join(project, spaced), 'alt')
+      await writeFile(join(project, hostile), 'böse')
+      await symlink(agentsFile, join(project, 'nach-draussen.json'))
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+      await Promise.all([spaced, hostile, 'nach-draussen.json']
+        .map((name) => rm(join(project, name), { force: true })))
+    })
+
+    it('fügt den Pfad ins Terminal im Vollbild ein, ohne abzuschicken', async () => {
+      await runInBackground('demo0003')
+      await openProject()
+      await expect(tile()).toBeDisplayed()
+      await attachStarted('demo0003')
+
+      // Auf die Kachel im Raster: nichts.
+      await fileRow('README.md').dragAndDrop(tile())
+      await settle()
+      expect(await received('demo0003')).toBe('')
+
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      expect(await acceptsDrag()).toBe(true)
+      await fileRow('README.md').dragAndDrop(terminal())
+      const first = '\x1b[200~@README.md \x1b[201~'
+      await browser.waitUntil(async () => (await received('demo0003')).includes('README'))
+      expect(await received('demo0003')).toBe(first)
+      // Danach lässt sich gleich weitertippen.
+      expect(await browser.execute(() => document.activeElement.className))
+        .toBe('xterm-helper-textarea')
+
+      await fileRow(spaced).dragAndDrop(terminal())
+      await browser.waitUntil(async () => (await received('demo0003')).includes('Notiz'))
+      const both = `${first}\x1b[200~@"${spaced}" \x1b[201~`
+      expect(await received('demo0003')).toBe(both)
+
+      // Ordner, Verweise nach außen und gefährliche Namen lassen sich nicht ziehen.
+      await expect(explorerRow('docs')).toHaveAttribute('draggable', 'false')
+      await expect(explorerRow('nach-draussen.json')).toHaveAttribute('draggable', 'false')
+      const evil = explorerRow('rm -rf x.md')
+      await expect(evil).toHaveAttribute('draggable', 'false')
+      await evil.dragAndDrop(terminal())
+
+      // Fremdes beim Loslassen: Text, der etwas abschicken würde, ein
+      // nachgemachter Zug aus dem Baum und eine Adresse.
+      await browser.execute(() => {
+        for (const data of [
+          { 'text/plain': 'echo fremd\r' },
+          { 'application/x-minimap-file': 'echo fremd\r' },
+          { 'text/uri-list': 'file:///etc/hosts' }
+        ]) {
+          const dataTransfer = new DataTransfer()
+          for (const [type, value] of Object.entries(data)) dataTransfer.setData(type, value)
+          for (const type of ['dragover', 'drop']) {
+            for (const target of ['.pane:not(.preview) .xterm-screen', '.explorer']) {
+              document.querySelector(target)
+                .dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
+            }
+          }
+        }
+      })
+      await settle()
+      expect(await received('demo0003')).toBe(both)
+    })
+
+    it('nimmt nach einem gescheiterten attach keine Datei an', async () => {
+      await runInBackground('kaputt03')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('kaputt03')
+      // Solange es läuft, nimmt das Terminal Dateien an.
+      await browser.waitUntil(acceptsDrag)
+      await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-kaputt03'))
+      await browser.waitUntil(async () => !(await acceptsDrag()), {
+        timeoutMsg: 'Nach dem Ende von attach nimmt das Terminal noch Dateien an.'
+      })
+    })
   })
 
   describe('Ordner öffnen und wechseln', () => {
