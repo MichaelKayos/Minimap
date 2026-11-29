@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, truncate, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { tryFileSymlink } from '../../../tests/file-symlink'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES } from '../../shared/explorer'
 import { readPreview } from './preview'
 
@@ -79,27 +80,32 @@ describe('readPreview', () => {
     expect(await readPreview(environment, await file(name, content))).toEqual({ kind: 'none' })
   })
 
-  it('wartet nicht auf eine Pipe', async () => {
+  it.skipIf(process.platform === 'win32')('wartet nicht auf eine FIFO-Datei', async () => {
     execFileSync('mkfifo', [join(environment, 'pipe')])
     expect(await readPreview(environment, 'pipe')).toEqual({ kind: 'none' })
   })
 
-  it('folgt einem Verweis innerhalb der Umgebung', async () => {
-    await symlink(join(environment, 'docs', 'notiz.txt'), join(environment, 'innen'))
+  it('folgt einem Verweis innerhalb der Umgebung', async ({ skip }) => {
+    if (!(await tryFileSymlink(join(environment, 'docs', 'notiz.txt'), join(environment, 'innen')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
     expect(await readPreview(environment, 'innen')).toMatchObject({ text: 'Grüße\n' })
   })
 
-  it('nimmt die Bildart vom Namen im Baum', async () => {
+  it('nimmt die Bildart vom Namen im Baum', async ({ skip }) => {
     await file('rohdaten', 'inhalt')
-    await symlink(join(environment, 'rohdaten'), join(environment, 'verweis.png'))
+    if (!(await tryFileSymlink(join(environment, 'rohdaten'), join(environment, 'verweis.png')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
     expect(await readPreview(environment, 'verweis.png')).toMatchObject({ mimeType: 'image/png' })
   })
 
   it('liest nichts über einen Verweis nach außen', async () => {
-    await symlink(join(root, 'geheim.txt'), join(environment, 'raus.txt'))
-    await symlink(root, join(environment, 'raus-ordner'))
-    const outside = { kind: 'unavailable', reason: 'outside' }
-    expect(await readPreview(environment, 'raus.txt')).toEqual(outside)
+    const fileLinked = await tryFileSymlink(join(root, 'geheim.txt'), join(environment, 'raus.txt'))
+    await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
+    if (fileLinked) {
+      expect(await readPreview(environment, 'raus.txt')).toEqual({ kind: 'unavailable', reason: 'outside' })
+    }
     expect(await readPreview(environment, 'raus-ordner/geheim.txt')).toEqual({
       kind: 'unavailable',
       reason: 'missing'
@@ -116,8 +122,10 @@ describe('readPreview', () => {
     }
   )
 
-  it('meldet einen Verweis ohne Ziel als fehlend', async () => {
-    await symlink(join(environment, 'weg'), join(environment, 'kaputt'))
+  it('meldet einen Verweis ohne Ziel als fehlend', async ({ skip }) => {
+    if (!(await tryFileSymlink(join(environment, 'weg'), join(environment, 'kaputt')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
     expect(await readPreview(environment, 'kaputt')).toEqual({
       kind: 'unavailable',
       reason: 'missing'

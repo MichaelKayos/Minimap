@@ -2,20 +2,22 @@ import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { tryFileSymlink } from '../../../tests/file-symlink'
 import type { FilePreview } from '../../shared/explorer'
 import { watchPreview } from './preview-watch'
 
 let environment: string
 let seen: FilePreview[]
-let close: () => void
+let close: (() => void) | undefined
 
 beforeEach(async () => {
   environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-')))
   seen = []
+  close = undefined
 })
 
 afterEach(async () => {
-  close()
+  close?.()
   await rm(environment, { recursive: true, force: true })
 })
 
@@ -67,10 +69,12 @@ describe('watchPreview', () => {
     await shows('wieder da')
   })
 
-  it('merkt, wenn ein Verweis woanders hinzeigt', async () => {
+  it('merkt, wenn ein Verweis woanders hinzeigt', async ({ skip }) => {
     await writeFile(join(environment, 'eins.txt'), 'eins')
     await writeFile(join(environment, 'zwei.txt'), 'zwei')
-    await symlink(join(environment, 'eins.txt'), join(environment, 'verweis'))
+    if (!(await tryFileSymlink(join(environment, 'eins.txt'), join(environment, 'verweis')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
     watch('verweis')
     await shows('eins')
     await rm(join(environment, 'verweis'))
@@ -81,11 +85,13 @@ describe('watchPreview', () => {
     await shows('outside')
   })
 
-  it('merkt, wenn das Ziel eines Verweises nach außen verschwindet', async () => {
+  it('merkt, wenn das Ziel eines Verweises nach außen verschwindet', async ({ skip }) => {
     const away = await realpath(await mkdtemp(join(tmpdir(), 'minimap-away-')))
     try {
       await writeFile(join(away, 'ziel'), 'draußen')
-      await symlink(join(away, 'ziel'), join(environment, 'verweis'))
+      if (!(await tryFileSymlink(join(away, 'ziel'), join(environment, 'verweis')))) {
+        skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+      }
       watch('verweis')
       await shows('outside')
       await rm(join(away, 'ziel'))
@@ -101,7 +107,7 @@ describe('watchPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     watch('a.txt')
     await shows('eins')
-    close()
+    close?.()
     await writeFile(join(environment, 'a.txt'), 'zwei')
     await pause()
     expect(seen).toHaveLength(1)

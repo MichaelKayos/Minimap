@@ -1,7 +1,8 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
 const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
@@ -13,17 +14,6 @@ const switchFolder = () => $('button=Ordner wechseln')
 const openFolder = () => $('button*=Ordner öffnen')
 const startTitle = 'Minimap'
 const isWindows = process.platform === 'win32'
-
-async function fileSymlink(target, path) {
-  try {
-    await symlink(target, path, 'file')
-    return true
-  } catch (error) {
-    // Windows braucht für Datei-Symlinks den Entwicklermodus oder Systemrechte.
-    if (isWindows && error.code === 'EPERM') return false
-    throw error
-  }
-}
 
 /** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
 const windowTitles = () => browser.electron.execute((electron) =>
@@ -388,7 +378,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await writeFile(note, 'erste Fassung')
     await writeFile(binary, '%PDF-1.7')
     await writeFile(large, 'Zeile aus dem Protokoll\n'.repeat(60_000))
-    const hasOutsideLink = await fileSymlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
+    const hasOutsideLink = await tryFileSymlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
     // Es startet kein Programm.
     const openPath = await browser.electron.mock('shell', 'openPath')
     try {
@@ -474,7 +464,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       agents = await readFile(agentsFile, 'utf8')
       await writeFile(join(project, spaced), 'alt')
       if (hostile) await writeFile(join(project, hostile), 'böse')
-      hasOutsideLink = await fileSymlink(agentsFile, join(project, outside))
+      hasOutsideLink = await tryFileSymlink(agentsFile, join(project, outside))
     })
 
     after(async () => {
