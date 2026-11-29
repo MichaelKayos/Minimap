@@ -41,8 +41,12 @@ function watchedActivity(): ActivityWatch {
   return activity
 }
 
-export function attachIdOf(sessionId: string): string | undefined {
-  return watchedActivity().attachIdOf(sessionId)
+export function currentAttachId(sessionId: string): Promise<string | undefined> {
+  return watchedActivity().currentAttachId(sessionId)
+}
+
+export function forgetLocation(sessionId: string): void {
+  watchedActivity().forgetLocation(sessionId)
 }
 
 export async function environmentSessions(environmentPath: string): Promise<Session[]> {

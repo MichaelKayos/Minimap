@@ -20,10 +20,13 @@ interface Attachment {
 
 /** Die offenen Terminals, nach der ID der Session. */
 const attachments = new Map<string, Attachment>()
-let changed: () => void = () => {}
+let changed: (exitedId?: string) => void = () => {}
 
-/** `listener` hört, wenn eine Session in der App auf- oder zugeht. */
-export function onAttachmentsChanged(listener: () => void): void {
+/**
+ * `listener` hört, wenn eine Session in der App auf- oder zugeht. Hat sich ihr
+ * `attach` von selbst beendet, bekommt er ihre ID.
+ */
+export function onAttachmentsChanged(listener: (exitedId?: string) => void): void {
   changed = listener
 }
 
@@ -38,17 +41,17 @@ export function terminalOwner(sessionId: string): WebContents | undefined {
 
 /**
  * Startet `claude attach <attachId>` für die Session. Hat dieses Fenster sie
- * schon offen, passiert nichts.
+ * schon offen, passiert nichts. Hat ein anderes sie offen, ebenso, aber das
+ * Ergebnis ist `false`.
  */
 export function attachTerminal(
   platform: Pick<Platform, 'loginShellTerminal'>,
   session: { id: string; attachId: string; cwd: string },
   size: TerminalSize,
   owner: WebContents
-): void {
+): boolean {
   const open = attachments.get(session.id)
-  if (open?.owner === owner) return
-  if (open) throw new Error('Die Session ist schon in einem anderen Fenster offen.')
+  if (open) return open.owner === owner
   // Die ID steht in einem Shell-Befehl.
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
@@ -84,9 +87,10 @@ export function attachTerminal(
     // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
     const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
     send(channels.terminalExit, { sessionId: session.id, exitCode })
-    changed()
+    changed(session.id)
   })
   changed()
+  return true
 }
 
 /** Das Terminal der Session, wenn dieses Fenster es zeigt. */

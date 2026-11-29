@@ -5,6 +5,9 @@ import type { RecentEnvironment } from '../shared/environment'
 import type { Session, SessionOverviews } from '../shared/session'
 import type { TerminalData, TerminalExit } from '../shared/terminal'
 
+// Jedes Terminal hört selbst zu, und ihre Zahl hat keine Obergrenze.
+ipcRenderer.setMaxListeners(0)
+
 /** Meldet jede Nachricht auf dem Kanal. Gibt eine Funktion zum Abmelden zurück. */
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
   const handler = (_event: IpcRendererEvent, value: T): void => listener(value)

@@ -60,14 +60,30 @@ function switchLabel(other: Session): string {
 </template>
 
 <style scoped>
+/* Immer gleich hoch: Davon hängt die Größe aller Terminals ab. */
 .bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-shrink: 0;
   align-items: center;
-  gap: 6px 14px;
-  padding: 8px 12px;
+  gap: 14px;
+  height: var(--header-height);
+  box-sizing: border-box;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
   background: color-mix(in srgb, var(--status-color, #252526) 12%, #252526);
   border-top: 4px solid var(--status-color, #3c3c3c);
+}
+
+.back,
+.status-word {
+  flex-shrink: 0;
+}
+
+.fact {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title {
@@ -88,7 +104,9 @@ function switchLabel(other: Session): string {
 /* Bei vielen Sessions scrollen die Kästchen, statt das Terminal zu verdrängen. */
 .switches {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
+  min-width: 37px;
   justify-content: flex-end;
   gap: 5px;
   max-height: 37px;

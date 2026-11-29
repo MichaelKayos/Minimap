@@ -7,8 +7,18 @@ import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useTerminalsStore } from '../stores/terminals'
 
-/** Das Terminal einer Session. Es bleibt bestehen, auch wenn es nicht zu sehen ist. */
-const props = defineProps<{ sessionId: string; visible: boolean }>()
+/**
+ * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
+ * Vollbild um und hat an beiden Orten dieselbe, volle Größe. Die Kachel zeigt
+ * davon verkleinert die unteren Zeilen und lässt nur zusehen.
+ */
+const props = defineProps<{
+  sessionId: string
+  /** Im Vollbild, also bedienbar. */
+  fullscreen: boolean
+  /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
+  target?: HTMLElement
+}>()
 const store = useTerminalsStore()
 const host = ref<HTMLElement>()
 
@@ -29,19 +39,31 @@ const terminal = new Terminal({
 const fitAddon = new FitAddon()
 const cleanups: (() => void)[] = []
 
-let unmounted = false
+/** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
+const toBottomLine = '\x1b[0m\x1b[999;1H\r\n'
 
-/** Passt die Zeichenzahl an. Unsichtbar hat das Terminal keine Größe. */
+let unmounted = false
+let webgl: WebglAddon | undefined
+
+/** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
 function fit(): void {
   if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
 }
 
+// Auch in der Kachel mit WebGL, soweit der Browser es zulässt: Ohne ist ein
+// Zeichen etwas breiter, und das Terminal bekäme eine andere Spaltenzahl.
 function useWebgl(): void {
+  if (webgl) return
   try {
-    const webgl = new WebglAddon()
-    // Der Browser kann den Kontext entziehen. Dann zeichnet xterm.js ohne WebGL.
-    webgl.onContextLoss(() => webgl.dispose())
-    terminal.loadAddon(webgl)
+    const addon = new WebglAddon()
+    // Der Browser erlaubt nur eine begrenzte Zahl an Kontexten und entzieht
+    // dann alte. Bis zum nächsten Vollbild zeichnet xterm.js ohne WebGL.
+    addon.onContextLoss(() => {
+      addon.dispose()
+      webgl = undefined
+    })
+    terminal.loadAddon(addon)
+    webgl = addon
   } catch (error) {
     console.error('Terminal ohne WebGL:', error)
   }
@@ -55,28 +77,30 @@ async function attach(): Promise<void> {
     }),
     window.minimap.onTerminalExit((exit) => {
       if (exit.sessionId !== sessionId || exit.exitCode === 0) return
-      // Ganz unten in einer neuen Zeile: Sonst stünde die Meldung mitten im Bild.
-      const toNewLine = '\x1b[0m\x1b[999;1H\r\n'
-      terminal.write(`${toNewLine}„claude attach“ wurde beendet (Code ${exit.exitCode}).`)
+      terminal.write(`${toBottomLine}„claude attach“ wurde beendet (Code ${exit.exitCode}).`)
     })
   )
   try {
-    await window.minimap.attachTerminal(sessionId, { cols: terminal.cols, rows: terminal.rows })
+    const size = { cols: terminal.cols, rows: terminal.rows }
+    if (!(await window.minimap.attachTerminal(sessionId, size))) {
+      await store.leaveToOtherWindow(sessionId)
+    }
   } catch (error) {
-    terminal.write(`Öffnen nicht möglich: ${String(error)}\r\n`)
+    terminal.write(`${toBottomLine}Öffnen nicht möglich: ${String(error)}`)
     store.fail(sessionId)
   }
 }
 
-/** Größe und Tastatur für das Terminal, das jetzt zu sehen ist. */
+/** Tastatur nur im Vollbild. */
 function activate(): void {
-  if (!props.visible) return terminal.blur()
+  if (!props.fullscreen) return terminal.blur()
+  useWebgl()
   fit()
   terminal.focus()
 }
 
 onMounted(async () => {
-  // Erst danach gilt auch das `v-show` um das Terminal herum.
+  // Erst danach ist das Terminal an seinem Ziel.
   await nextTick()
   if (unmounted) return
   const element = host.value!
@@ -84,6 +108,7 @@ onMounted(async () => {
   terminal.loadAddon(new WebLinksAddon(openLink))
   terminal.open(element)
   useWebgl()
+  fit()
   activate()
   terminal.onData((data) => window.minimap.writeTerminal(props.sessionId, data))
   terminal.onResize(({ cols, rows }) =>
@@ -95,8 +120,9 @@ onMounted(async () => {
   void attach()
 })
 
+// Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
-  () => props.visible,
+  () => [props.fullscreen, props.target],
   async () => {
     await nextTick()
     activate()
@@ -111,21 +137,43 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="pane">
-    <div ref="host" class="host"></div>
-  </div>
+  <Teleport :to="target" :disabled="!target">
+    <div class="pane" :class="{ preview: !fullscreen }" :inert="!fullscreen">
+      <div ref="host" class="host"></div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
 .pane {
   position: absolute;
   inset: 0;
-  padding: 6px 0 4px 8px;
+  overflow: hidden;
 }
 
+/*
+ * Immer so groß wie im Vollbild, egal wo das Terminal gerade ist: die Maße des
+ * Hauptbereichs (Container-Einheiten) ohne die Kopfzeile und ohne Rand.
+ */
 .host {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  width: calc(100cqw - 8px);
+  height: calc(100cqh - var(--header-height) - 10px);
   overflow: hidden;
+}
+
+/* Aus 13px werden etwa 9px. Unten links bündig, der Rest ist abgeschnitten. */
+.preview {
+  pointer-events: none;
+}
+
+.preview .host {
+  top: auto;
+  bottom: 4px;
+  left: 6px;
+  transform: scale(0.7);
+  transform-origin: left bottom;
 }
 </style>

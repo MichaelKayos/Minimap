@@ -1,23 +1,35 @@
 <script setup lang="ts">
+import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { timeFormat } from '../format'
 import { locationLabels, statusClass, statusLabels } from '../status'
-import { canOpen } from '../stores/terminals'
+import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{ session: Session }>()
 const emit = defineEmits<{ open: [] }>()
 
+const terminals = useTerminalsStore()
+const hasTerminal = computed(() => terminals.openIds.includes(props.session.id))
+// Auch die Meldung eines gescheiterten Terminals soll man öffnen können.
+const openable = computed(() => hasTerminal.value || canOpen(props.session))
+
+const slot = useTemplateRef('slot')
+watch(slot, (element) => terminals.setTileSlot(props.session.id, element ?? undefined), {
+  flush: 'post'
+})
+onUnmounted(() => terminals.setTileSlot(props.session.id, undefined))
+
 function open(): void {
-  if (canOpen(props.session)) emit('open')
+  if (openable.value) emit('open')
 }
 </script>
 
 <template>
   <article
     class="tile session"
-    :class="[statusClass(session.status), { openable: canOpen(session) }]"
-    :role="canOpen(session) ? 'button' : undefined"
-    :tabindex="canOpen(session) ? 0 : undefined"
+    :class="[statusClass(session.status), { openable, 'has-live': hasTerminal }]"
+    :role="openable ? 'button' : undefined"
+    :tabindex="openable ? 0 : undefined"
     @click="open"
     @keydown.enter.prevent="open"
     @keydown.space.prevent="open"
@@ -31,6 +43,9 @@ function open(): void {
       <time title="Letzte Aktivität">{{ timeFormat.format(session.lastActivity) }}</time>
     </p>
     <p class="message">{{ session.lastMessage ?? '–' }}</p>
+    <!-- Hierher zieht das Live-Terminal der Session. -->
+    <div v-if="hasTerminal" ref="slot" class="live"></div>
+    <p v-else-if="session.location === 'app'" class="elsewhere">In einem anderen Fenster offen.</p>
     <p class="location" title="Ort">
       {{ session.location ? locationLabels[session.location] : '–' }}
     </p>
@@ -85,6 +100,7 @@ function open(): void {
 .title,
 .facts,
 .message,
+.elsewhere,
 .location {
   margin: 0;
   overflow-wrap: anywhere;
@@ -117,6 +133,26 @@ function open(): void {
   min-height: 0;
   font-size: 13px;
   -webkit-line-clamp: 4;
+}
+
+/* Neben dem Terminal reichen zwei Zeilen Nachricht. */
+.has-live .message {
+  flex-shrink: 0;
+  -webkit-line-clamp: 2;
+}
+
+/* Von Rand zu Rand, in der Farbe des Terminals. */
+.live {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -12px;
+  background: #1e1e1e;
+}
+
+.elsewhere {
+  color: #9d9d9d;
+  font-size: 12px;
 }
 
 /* Immer unten auf der Kachel. */

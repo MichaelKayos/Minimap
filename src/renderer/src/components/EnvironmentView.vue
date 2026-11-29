@@ -13,6 +13,23 @@ const store = useSessionsStore()
 const terminals = useTerminalsStore()
 /** Zeigt statt des Rasters die archivierten Sessions. */
 const archiveOpen = ref(false)
+/** Die Stelle für das Terminal im Vollbild. */
+const stage = ref<HTMLElement>()
+
+function targetOf(sessionId: string): HTMLElement | undefined {
+  return sessionId === terminals.activeId ? stage.value : terminals.tileSlots.get(sessionId)
+}
+
+// Auch beim Verlassen des Vollbilds: Ein gescheitertes Terminal ist dann weg,
+// und die App versucht es einmal neu. Erst nach dem Zeichnen, sonst behielte
+// Vue das alte Terminal ohne Prozess.
+watch(
+  [() => store.sessions, () => terminals.activeId],
+  ([sessions]) => {
+    if (sessions) terminals.syncWithSessions(sessions)
+  },
+  { immediate: true, flush: 'post' }
+)
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn die Session
 // von einem anderen Fenster aus geöffnet wurde, während das Archiv zu sehen war.
@@ -49,8 +66,11 @@ const counts = computed(() => {
     <!-- Platz für den Explorer -->
     <aside class="explorer" aria-label="Explorer"></aside>
     <main class="content">
-      <!-- v-show, damit das Raster seinen Stand behält. -->
-      <div v-show="!terminals.activeId && !archiveOpen" class="overview">
+      <!--
+        Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
+        und die Kacheln samt Terminals behalten Platz und Größe.
+      -->
+      <div class="overview" :class="{ hidden: terminals.activeId || archiveOpen }">
         <div class="top">
           <ul class="counts" aria-label="Sessions je Status">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
@@ -74,8 +94,8 @@ const counts = computed(() => {
           />
         </div>
       </div>
-      <ArchiveList v-if="archiveOpen" @back="archiveOpen = false" />
-      <div v-show="terminals.activeId" class="fullscreen">
+      <ArchiveList v-if="archiveOpen" v-show="!terminals.activeId" @back="archiveOpen = false" />
+      <div class="fullscreen" :class="{ hidden: !terminals.activeId }">
         <SessionHeader
           v-if="terminals.activeId"
           :session-id="terminals.activeId"
@@ -83,15 +103,17 @@ const counts = computed(() => {
           @back="terminals.back"
           @open="terminals.open"
         />
-        <div class="terminals">
-          <TerminalPane
-            v-for="id in terminals.openIds"
-            v-show="id === terminals.activeId"
-            :key="id"
-            :session-id="id"
-            :visible="id === terminals.activeId"
-          />
-        </div>
+        <div ref="stage" class="stage"></div>
+      </div>
+      <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
+      <div class="parking" inert>
+        <TerminalPane
+          v-for="id in terminals.openIds"
+          :key="id"
+          :session-id="id"
+          :fullscreen="id === terminals.activeId"
+          :target="targetOf(id)"
+        />
       </div>
     </main>
   </div>
@@ -111,9 +133,18 @@ const counts = computed(() => {
 }
 
 .content {
+  --header-height: 52px;
+  position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-height: 0;
+  /* Daraus berechnen die Terminals ihre Größe. */
+  container-type: size;
+}
+
+/* Alle Ansichten liegen übereinander. */
+.content > :not(.parking) {
+  grid-area: 1 / 1;
 }
 
 .overview,
@@ -123,7 +154,19 @@ const counts = computed(() => {
   min-height: 0;
 }
 
-.terminals {
+.hidden,
+.parking {
+  visibility: hidden;
+}
+
+.parking {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.stage {
   position: relative;
   flex: 1;
   min-height: 0;
@@ -155,7 +198,7 @@ const counts = computed(() => {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  grid-auto-rows: 220px;
+  grid-auto-rows: 340px;
   align-content: start;
   gap: 12px;
   padding: 16px;

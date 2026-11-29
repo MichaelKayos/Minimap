@@ -34,8 +34,19 @@ export interface ActivityWatch {
    * über keine Session etwas bekannt.
    */
   activityOf(sessionId: string): Activity
-  /** Die ID, die `claude attach` annimmt. Die volle ID der Session nimmt es nicht. */
-  attachIdOf(sessionId: string): string | undefined
+  /**
+   * Die ID, die `claude attach` annimmt. Die volle ID der Session nimmt es
+   * nicht. Fragt dafür neu ab und liefert sie nur, wenn die Session jetzt noch
+   * läuft: `claude attach` würde eine beendete fortsetzen.
+   */
+  currentAttachId(sessionId: string): Promise<string | undefined>
+  /**
+   * Nach dem Ende eines `attach` zeigt der bisherige Stand vielleicht noch eine
+   * Session, die gerade beendet wurde. Darum fehlt ihr Ort, bis eine Abfrage
+   * gelingt, die erst danach begonnen hat. So hängt sich kein Fenster nach
+   * altem Stand neu an.
+   */
+  forgetLocation(sessionId: string): void
 }
 
 function isListedSession(value: unknown): value is ListedSession {
@@ -97,6 +108,18 @@ export function watchActivity(
   let sessions: Map<string, TrackedActivity> | undefined
   /** Fehlgeschlagene Abfragen am Stück. */
   let failures = 0
+  /** Sessions, deren Ort veraltet ist, mit dem Zeitpunkt, seit dem er das ist. */
+  const forgotten = new Map<string, number>()
+
+  /** Die laufende Abfrage vor dem Anhängen. Gleichzeitige Anfragen teilen sie. */
+  let attachQuery: Promise<Map<string, TrackedActivity>> | undefined
+
+  /** Klärt, was diese Abfrage neu weiß. `true`, wenn etwas davon veraltet war. */
+  function settle(startedAt: number): boolean {
+    const settled = [...forgotten].filter(([, since]) => since < startedAt)
+    for (const [sessionId] of settled) forgotten.delete(sessionId)
+    return settled.length > 0
+  }
 
   async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
     const result = await platform.runInLoginShell('claude agents --json')
@@ -117,10 +140,13 @@ export function watchActivity(
     if (!wanted()) {
       // Nach einer Pause wäre der alte Stand falsch.
       sessions = undefined
+      forgotten.clear()
     } else {
+      let settled = false
       try {
         sessions = await query(startedAt)
         failures = 0
+        settled = settle(startedAt)
       } catch (error) {
         failures += 1
         // Nur der erste Fehler einer Reihe, sonst alle 2 Sekunden einer.
@@ -129,7 +155,8 @@ export function watchActivity(
         // Bis dahin bleibt der alte Stand. Die Zeit für *frei* beginnt neu.
         for (const activity of sessions?.values() ?? []) delete activity.idleSince
       }
-      if (visibleState(sessions) !== before) changed()
+      // Auch bei gleichem Stand: Der vergessene Ort gilt wieder.
+      if (settled || visibleState(sessions) !== before) changed()
     }
     setTimeout(poll, Math.max(0, startedAt + POLL_INTERVAL_MS - Date.now()))
   }
@@ -139,12 +166,19 @@ export function watchActivity(
   return {
     activityOf(sessionId) {
       const activity = sessions?.get(sessionId)
-      if (sessions && !activity) return { status: 'ended', location: 'nowhere' }
-      return {
-        status: activity?.status,
-        location: openInApp(sessionId) ? 'app' : activity?.location
-      }
+      const known: Activity =
+        sessions && !activity
+          ? { status: 'ended', location: 'nowhere' }
+          : { status: activity?.status, location: activity?.location }
+      if (openInApp(sessionId)) return { ...known, location: 'app' }
+      return forgotten.has(sessionId) ? { ...known, location: undefined } : known
     },
-    attachIdOf: (sessionId) => sessions?.get(sessionId)?.attachId
+    async currentAttachId(sessionId) {
+      attachQuery ??= query(Date.now()).finally(() => (attachQuery = undefined))
+      return (await attachQuery).get(sessionId)?.attachId
+    },
+    forgetLocation(sessionId) {
+      forgotten.set(sessionId, Date.now())
+    }
   }
 }

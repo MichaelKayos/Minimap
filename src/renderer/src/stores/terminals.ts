@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { ref, shallowReactive, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
 
 /** Vorerst nur, was im Hintergrund läuft oder schon in der App offen ist. */
@@ -7,13 +7,21 @@ export function canOpen(session: Session): boolean {
   return session.location === 'background' || session.location === 'app'
 }
 
-/** Die Terminals dieses Fensters und welches davon im Vollbild ist. */
+/**
+ * Die Terminals dieses Fensters: wo ihre Kacheln sie zeigen und welches davon
+ * im Vollbild ist.
+ */
 export const useTerminalsStore = defineStore('terminals', () => {
   /** Sessions mit einem Terminal in diesem Fenster. */
   const openIds = shallowRef<string[]>([])
   /** Die Session im Vollbild. `undefined` heißt: Das Raster ist zu sehen. */
   const activeId = ref<string>()
-  /** Terminals ohne Prozess. Sie bleiben, bis ihre Meldung einmal zu sehen war. */
+  /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
+  const tileSlots = shallowReactive(new Map<string, HTMLElement>())
+  /**
+   * Terminals ohne Prozess. Sie zeigen ihre Meldung, bis man ihr Vollbild
+   * verlässt oder die Session nicht mehr hier läuft.
+   */
   const failed = new Set<string>()
   let following = false
 
@@ -30,9 +38,40 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (left && left !== sessionId && failed.has(left)) remove(left)
   }
 
-  function show(sessionId: string): void {
+  function add(sessionId: string): void {
     if (!openIds.value.includes(sessionId)) openIds.value = [...openIds.value, sessionId]
+  }
+
+  function show(sessionId: string): void {
+    add(sessionId)
     activate(sessionId)
+  }
+
+  /**
+   * Was im Hintergrund läuft, bekommt hier ein Terminal, ohne ins Vollbild zu
+   * wechseln. Archivierte haben keine Kachel und werden nicht angehängt.
+   */
+  function syncWithSessions(sessions: Session[]): void {
+    for (const { id, archived, location } of sessions) {
+      if (location === 'background' && !archived) add(id)
+      // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
+      // nicht mehr. Wechselt sie wieder in den Hintergrund, hängt sich die App
+      // neu an.
+      const gone = location === 'nowhere' || location === 'terminal'
+      if (gone && failed.has(id) && activeId.value !== id) remove(id)
+    }
+  }
+
+  /** Ein anderes Fenster hat die Session zuerst geöffnet. */
+  async function leaveToOtherWindow(sessionId: string): Promise<void> {
+    const wanted = activeId.value === sessionId
+    remove(sessionId)
+    if (wanted) await window.minimap.showTerminalElsewhere(sessionId)
+  }
+
+  function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
+    if (slot) tileSlots.set(sessionId, slot)
+    else tileSlots.delete(sessionId)
   }
 
   /** Jede Session ist in der App höchstens einmal offen. */
@@ -62,5 +101,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
     })
   }
 
-  return { openIds, activeId, open, back, fail, follow }
+  return {
+    openIds,
+    activeId,
+    tileSlots,
+    open,
+    back,
+    fail,
+    follow,
+    syncWithSessions,
+    leaveToOtherWindow,
+    setTileSlot
+  }
 })

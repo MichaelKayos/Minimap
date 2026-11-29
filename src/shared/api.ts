@@ -33,9 +33,10 @@ export interface MinimapApi {
   onShowTerminal(listener: (sessionId: string) => void): () => void
   /**
    * Hängt die App an die Session an. Die Ausgabe kommt über `onTerminalData`,
-   * darum vorher dort anmelden.
+   * darum vorher dort anmelden. `false` heißt: Ein anderes Fenster hat sie
+   * schon offen.
    */
-  attachTerminal(sessionId: string, size: TerminalSize): Promise<void>
+  attachTerminal(sessionId: string, size: TerminalSize): Promise<boolean>
   writeTerminal(sessionId: string, data: string): void
   resizeTerminal(sessionId: string, size: TerminalSize): void
   onTerminalData(listener: (output: TerminalData) => void): () => void

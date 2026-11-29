@@ -6,7 +6,13 @@ import { checkClaude } from './claude-check'
 import { installMenu } from './menu'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
-import { attachIdOf, environmentSessions, schedulePush, sessionOverviews } from './sessions'
+import {
+  currentAttachId,
+  environmentSessions,
+  forgetLocation,
+  schedulePush,
+  sessionOverviews
+} from './sessions'
 import {
   attachTerminal,
   detachAllTerminals,
@@ -57,24 +63,37 @@ function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean 
   return true
 }
 
+/** `false`: Ein anderes Fenster hat die Session schon offen. */
+async function attach(sessionId: string, size: TerminalSize, asking: WebContents): Promise<boolean> {
+  const attachId = await currentAttachId(sessionId)
+  // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
+  const environment = asking.isDestroyed() ? null : environmentOf(asking)
+  // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
+  const owner = terminalOwner(sessionId)
+  if (owner && owner !== asking) return false
+  if (!environment || !attachId) throw new Error('Die Session läuft nicht im Hintergrund.')
+  const session = { id: sessionId, attachId, cwd: environment.path }
+  return attachTerminal(platform, session, size, asking)
+}
+
 function handleTerminalRequests(): void {
   ipcMain.handle(channels.showTerminalElsewhere, (event, sessionId: string) =>
     showTerminalElsewhere(sessionId, event.sender)
   )
-  ipcMain.handle(channels.attachTerminal, (event, sessionId: string, size: TerminalSize) => {
-    const environment = environmentOf(event.sender)
-    const attachId = attachIdOf(sessionId)
-    if (!environment || !attachId) throw new Error('Die Session läuft nicht im Hintergrund.')
-    const session = { id: sessionId, attachId, cwd: environment.path }
-    attachTerminal(platform, session, size, event.sender)
-  })
+  ipcMain.handle(channels.attachTerminal, (event, sessionId: string, size: TerminalSize) =>
+    attach(sessionId, size, event.sender)
+  )
   ipcMain.on(channels.writeTerminal, (event, sessionId: string, data: string) =>
     writeTerminal(sessionId, data, event.sender)
   )
   ipcMain.on(channels.resizeTerminal, (event, sessionId: string, size: TerminalSize) =>
     resizeTerminal(sessionId, size, event.sender)
   )
-  onAttachmentsChanged(schedulePush)
+  onAttachmentsChanged((exitedId) => {
+    // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
+    if (exitedId) forgetLocation(exitedId)
+    schedulePush()
+  })
 }
 
 nativeTheme.themeSource = 'dark'
