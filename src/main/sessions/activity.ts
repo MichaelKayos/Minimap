@@ -43,6 +43,13 @@ interface TrackedActivity extends Activity, ListedDetails {
   idleSince?: number
 }
 
+/** Wo eine Session für das Fortsetzen steht. */
+export type Whereabouts =
+  /** Sie läuft. Ohne `location` ist ihre Art unbekannt. */
+  | { running: true; location?: SessionLocation }
+  /** Sie läuft nicht. `stoppedAttachId` hat sie, wenn sie im Hintergrund gestoppt wurde. */
+  | { running: false; stoppedAttachId?: string }
+
 export interface ActivityWatch {
   /**
    * Eine nicht gelistete Session ist beendet. Ohne eine gelungene Abfrage ist
@@ -55,6 +62,8 @@ export interface ActivityWatch {
    * läuft: `claude attach` würde eine beendete fortsetzen.
    */
   currentAttachId(sessionId: string): Promise<string | undefined>
+  /** Fragt dafür neu ab, die laufenden Sessions zuletzt. */
+  whereabouts(sessionId: string): Promise<Whereabouts>
   /** Die volle ID zur ID für `claude attach`. Fragt dafür neu ab. */
   sessionIdOf(attachId: string): Promise<string | undefined>
   detailsOf(sessionId: string): ListedDetails
@@ -153,13 +162,17 @@ export function watchActivity(
     return settled.length > 0
   }
 
-  async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
-    const result = await platform.runInLoginShell('claude agents --json')
+  async function list(command: string): Promise<ListedSession[]> {
+    const result = await platform.runInLoginShell(command)
     if (result.exitCode !== 0) {
       throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
     }
+    return parseList(result.stdout)
+  }
+
+  async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
     const listedNow = new Map(
-      parseList(result.stdout).map((listed) => [
+      (await list('claude agents --json')).map((listed) => [
         listed.sessionId,
         track(listed, sessions?.get(listed.sessionId), startedAt)
       ])
@@ -218,6 +231,23 @@ export function watchActivity(
     async currentAttachId(sessionId) {
       attachQuery ??= query(Date.now()).finally(() => (attachQuery = undefined))
       return (await attachQuery).get(sessionId)?.attachId
+    },
+    async whereabouts(sessionId) {
+      // `--all` nennt auch beendete Sessions im Hintergrund. Der Eintrag bleibt
+      // dort, während dieselbe Session woanders wieder läuft. Ob sie läuft, sagt
+      // darum nur die Liste ohne `--all`.
+      const all = await list('claude agents --json --all')
+      const running = (await query(Date.now())).get(sessionId)
+      // Das Anhängen danach darf keine ältere Abfrage mitbenutzen.
+      attachQuery = undefined
+      if (running) return { running: true, location: running.location }
+      const stopped = all.find(
+        (listed) =>
+          listed.sessionId === sessionId &&
+          listed.kind === 'background' &&
+          typeof listed.id === 'string'
+      )
+      return { running: false, stoppedAttachId: stopped?.id as string | undefined }
     },
     async sessionIdOf(attachId) {
       // Nicht die laufende Abfrage: Sie kann älter als die Session sein.

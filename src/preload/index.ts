@@ -31,6 +31,7 @@ const api: MinimapApi = {
   onSessionOverviewsChanged: (listener) =>
     subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
   startSession: (request) => ipcRenderer.invoke(channels.startSession, request),
+  resumeSession: (sessionId) => ipcRenderer.invoke(channels.resumeSession, sessionId),
   onNewSessionRequested: (listener) => subscribe<void>(channels.newSessionRequested, listener),
   onNewSessionDialogRequested: (listener) =>
     subscribe<void>(channels.newSessionDialogRequested, listener),

@@ -1,0 +1,25 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Session } from '../../../shared/session'
+import { useTerminalsStore } from '../stores/terminals'
+
+/** „Fortsetzen“. Es steht nur bei einer Session da, die nirgends läuft. */
+const props = defineProps<{ session?: Session }>()
+const terminals = useTerminalsStore()
+
+// Während des Fortsetzens bleibt der Knopf, auch wenn der Ort schon wechselt.
+const resuming = computed(() => !!props.session && terminals.resuming.has(props.session.id))
+const shown = computed(() => resuming.value || props.session?.location === 'nowhere')
+</script>
+
+<template>
+  <button
+    v-if="session && shown"
+    type="button"
+    class="button"
+    :disabled="resuming"
+    @click="terminals.resume(session.id)"
+  >
+    {{ resuming ? 'Wird fortgesetzt …' : '▶ Fortsetzen' }}
+  </button>
+</template>

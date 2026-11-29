@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, shallowReactive, shallowRef } from 'vue'
+import { nextTick, ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { Session } from '../../../shared/session'
 
@@ -47,6 +47,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * verlässt oder die Session nicht mehr hier läuft.
    */
   const failed = new Set<string>()
+  /** Sessions, die gerade fortgesetzt werden. */
+  const resuming = shallowReactive(new Set<string>())
+  /** Nach der ID der Session, warum das Fortsetzen scheiterte. */
+  const resumeFailures = shallowReactive(new Map<string, string>())
   let following = false
 
   function remove(sessionId: string): void {
@@ -58,6 +62,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Wechselt ins Vollbild einer Session oder mit `undefined` ins Raster. */
   function activate(sessionId: string | undefined): void {
     const left = activeId.value
+    // Wer die Leseansicht verlässt, verwirft ihre Meldung.
+    if (readingId.value) resumeFailures.delete(readingId.value)
     activeId.value = sessionId
     readingId.value = undefined
     newSessionShown.value = false
@@ -123,6 +129,35 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function openSession(session: Session): void {
     if (isReadOnly(session)) read(session.id)
     else void open(session.id)
+  }
+
+  /**
+   * Setzt eine beendete Session fort und zeigt sie im Vollbild. Scheitert das,
+   * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
+   */
+  async function resume(sessionId: string): Promise<void> {
+    if (resuming.has(sessionId)) return
+    resuming.add(sessionId)
+    resumeFailures.delete(sessionId)
+    const result = await window.minimap
+      .resumeSession(sessionId)
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: String(error) }))
+    resuming.delete(sessionId)
+    if (result.outcome === 'elsewhere') return
+    if (result.outcome === 'failed') {
+      // Das Vollbild hat für die Meldung keinen Platz.
+      if (activeId.value === sessionId) read(sessionId)
+      resumeFailures.set(sessionId, result.failure)
+      return
+    }
+    const wanted = readingId.value === sessionId || activeId.value === sessionId
+    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu.
+    if (failed.has(sessionId)) {
+      remove(sessionId)
+      await nextTick()
+    }
+    add(sessionId)
+    if (wanted) activate(sessionId)
   }
 
   function showNewSession(state: NewSessionState): void {
@@ -206,6 +241,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     activeId,
     readingId,
     openSession,
+    resume,
+    resuming,
+    resumeFailures,
     newSession,
     newSessionShown,
     startNewSession,

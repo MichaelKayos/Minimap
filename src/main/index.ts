@@ -7,6 +7,7 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from '../shared/new-session'
+import type { ResumeSessionResult } from '../shared/session'
 import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
@@ -19,13 +20,24 @@ import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
 import {
+  releaseResume,
+  releaseResumesOf,
+  resumeClaimFor,
+  resumeSession,
+  resumingWindow,
+  type ResumeClaim,
+  type ResumeDependencies
+} from './resume'
+import {
   currentAttachId,
+  cwdInEnvironment,
   environmentSessions,
   forgetLocation,
   schedulePush,
   sessionHistory,
   sessionIdOfAttachId,
-  sessionOverviews
+  sessionOverviews,
+  whereabouts
 } from './sessions'
 import {
   attachTerminal,
@@ -136,7 +148,23 @@ function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean 
 /** `false`: Ein anderes Fenster hat die Session schon offen. */
 async function attach(sessionId: string, size: TerminalSize, asking: WebContents): Promise<boolean> {
   if (!(await mayAttach(sessionId, asking))) return false
-  const attachId = await currentAttachId(sessionId)
+  const claim = await resumeClaimFor(sessionId, asking)
+  if (!claim) return false
+  try {
+    return await attachNow(sessionId, size, asking, claim)
+  } finally {
+    releaseResume(sessionId, asking)
+  }
+}
+
+async function attachNow(
+  sessionId: string,
+  size: TerminalSize,
+  asking: WebContents,
+  claim: ResumeClaim
+): Promise<boolean> {
+  // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
+  const attachId = claim.attachId ?? (await currentAttachId(sessionId))
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
   const environment = asking.isDestroyed() ? null : environmentOf(asking)
   // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
@@ -147,7 +175,33 @@ async function attach(sessionId: string, size: TerminalSize, asking: WebContents
   return attachTerminal(platform, session, size, asking)
 }
 
+const resumeDependencies: ResumeDependencies = {
+  platform,
+  whereabouts,
+  cwdInEnvironment,
+  sessionIdOf: sessionIdOfAttachId
+}
+
+/** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
+async function resumeFrom(sessionId: string, asking: WebContents): Promise<ResumeSessionResult> {
+  if (showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
+  if (terminalOwner(sessionId)) return { outcome: 'resumed' }
+  const path = environmentPathOf(asking)
+  const result = await resumeSession(resumeDependencies, path, sessionId, asking)
+  if (result.outcome === 'elsewhere') {
+    // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
+    const other = resumingWindow(sessionId)
+    if (other) focusWindowOf(other)
+  }
+  // Die Liste kann vom Stand vor dem Fortsetzen sein.
+  schedulePush()
+  return result
+}
+
 function handleTerminalRequests(): void {
+  ipcMain.handle(channels.resumeSession, (event, sessionId: string) =>
+    resumeFrom(String(sessionId), event.sender)
+  )
   ipcMain.handle(channels.showTerminalElsewhere, (event, sessionId: string) =>
     showTerminalElsewhere(sessionId, event.sender)
   )
@@ -186,6 +240,7 @@ nativeTheme.themeSource = 'dark'
 app.on('web-contents-created', (_event, contents) => {
   const detach = (): void => {
     releaseNewSessionsOf(contents)
+    releaseResumesOf(contents)
     detachTerminalsOf(contents)
     closeExplorerOf(contents)
   }

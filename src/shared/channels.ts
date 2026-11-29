@@ -19,6 +19,7 @@ export const channels = {
   terminalData: 'terminal:data',
   terminalExit: 'terminal:exit',
   startSession: 'sessions:start',
+  resumeSession: 'sessions:resume',
   newSessionRequested: 'sessions:new-requested',
   newSessionDialogRequested: 'sessions:new-dialog-requested',
   newSessionForm: 'new-session:form',

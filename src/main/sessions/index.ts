@@ -1,11 +1,12 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { channels } from '../../shared/channels'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
+import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
 import { platform } from '../platform'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
-import { watchActivity, type ActivityWatch } from './activity'
+import { watchActivity, type ActivityWatch, type Whereabouts } from './activity'
 import { watchDesktopArchive, type DesktopArchive } from './desktop-archive'
 import { listAllSessions, overviewOf, sessionsOf, type LocatedSession } from './session-list'
 import { watchTranscripts, type TranscriptIndex } from './transcripts'
@@ -43,6 +44,19 @@ function watchedActivity(): ActivityWatch {
 
 export function currentAttachId(sessionId: string): Promise<string | undefined> {
   return watchedActivity().currentAttachId(sessionId)
+}
+
+export function whereabouts(sessionId: string): Promise<Whereabouts> {
+  return watchedActivity().whereabouts(sessionId)
+}
+
+/** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
+export async function cwdInEnvironment(
+  environmentPath: string,
+  sessionId: string
+): Promise<string | undefined> {
+  const info = (await listAllSessions()).find((listed) => listed.sessionId === sessionId)
+  return info && isInside(environmentPath, info.cwd) ? info.cwd : undefined
 }
 
 export function sessionIdOfAttachId(attachId: string): Promise<string | undefined> {

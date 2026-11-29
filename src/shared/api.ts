@@ -8,7 +8,13 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from './new-session'
-import type { HistoryEntry, Session, SessionOverviews, StartSessionResult } from './session'
+import type {
+  HistoryEntry,
+  ResumeSessionResult,
+  Session,
+  SessionOverviews,
+  StartSessionResult
+} from './session'
 import type { TerminalData, TerminalExit, TerminalSize } from './terminal'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
@@ -40,6 +46,12 @@ export interface MinimapApi {
    * der Schnellstart mit den gemerkten Werten.
    */
   startSession(request?: NewSessionRequest): Promise<StartSessionResult>
+  /**
+   * Setzt eine Session fort, die nirgends läuft. Bei `resumed` hängt dieses
+   * Fenster sie danach mit `attachTerminal` an. Läuft sie schon im Hintergrund,
+   * ist das Ergebnis ebenfalls `resumed`.
+   */
+  resumeSession(sessionId: string): Promise<ResumeSessionResult>
   /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
   onNewSessionRequested(listener: () => void): () => void
   /** Meldet, dass im Menü der Dialog „Neue Session“ gewählt wurde. */

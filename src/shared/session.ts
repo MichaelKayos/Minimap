@@ -44,3 +44,11 @@ export type HistoryEntry =
 
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }
+
+/** Ergebnis von „Fortsetzen“. */
+export type ResumeSessionResult =
+  /** Die Session kann jetzt in diesem Fenster angehängt werden. */
+  | { outcome: 'resumed' }
+  /** Ein anderes Fenster hat sie schon oder setzt sie gerade fort. */
+  | { outcome: 'elsewhere' }
+  | { outcome: 'failed'; failure: string }

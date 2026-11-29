@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { statusClass, statusWord } from '../status'
 import { canOpen } from '../stores/terminals'
+import ResumeButton from './ResumeButton.vue'
 
 /** Die Kopfzeile des Vollbilds mit Statusstreifen. */
 const props = defineProps<{
@@ -56,6 +57,7 @@ function switchLabel(other: Session): string {
         @click="$emit('open', other.id)"
       ></button>
     </nav>
+    <ResumeButton :session="session" class="resume" />
   </header>
 </template>
 
@@ -112,6 +114,16 @@ function switchLabel(other: Session): string {
   max-height: 37px;
   margin-left: auto;
   overflow: auto;
+}
+
+/* Ganz rechts, auch ohne Wechsel-Kästchen. */
+.resume {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.switches + .resume {
+  margin-left: 0;
 }
 
 .switch {

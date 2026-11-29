@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import type { HistoryEntry, Session } from '../../../shared/session'
 import { locationWord, statusClass, statusWord } from '../status'
 import { useTerminalsStore } from '../stores/terminals'
+import ResumeButton from './ResumeButton.vue'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
@@ -13,6 +14,7 @@ const session = computed(() => props.sessions.find(({ id }) => id === props.sess
 const history = shallowRef<HistoryEntry[]>()
 const failure = ref('')
 const scroller = ref<HTMLElement>()
+const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
 
 let requested = 0
 async function load(): Promise<void> {
@@ -55,9 +57,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
       <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
       <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
-      <!-- Hier kommen „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28) hin. -->
-      <div class="actions"></div>
+      <!-- Hier kommt auch „Übernehmen“ (Ticket 29) hin. -->
+      <div class="actions">
+        <ResumeButton :session="session" />
+      </div>
     </header>
+    <p v-if="resumeFailure" class="resume-failure" role="alert">
+      Fortsetzen nicht möglich: {{ resumeFailure }}
+    </p>
     <div ref="scroller" class="chat" tabindex="0" aria-label="Verlauf">
       <p v-if="failure" class="notice">Der Verlauf ließ sich nicht laden: {{ failure }}</p>
       <p v-else-if="!history" class="notice">Verlauf wird geladen …</p>
@@ -120,6 +127,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+.resume-failure {
+  flex-shrink: 0;
+  max-height: 40%;
+  margin: 0;
+  padding: 10px 16px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #3c3c3c;
 }
 
 .chat {

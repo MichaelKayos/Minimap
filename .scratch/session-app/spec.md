@@ -340,9 +340,10 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 ### 9.3 Fortsetzen (Ort *nirgends*)
 
 - Die App wählt den Befehl selbst:
-  - `claude attach <id>` für eine im Hintergrund gestoppte Session
-  - `claude --resume <id>` sonst
-- Keine Kopie mit `--fork-session` in v1.
+  - `claude attach <id>` für eine im Hintergrund gestoppte Session. Daran erkennt sie die App: Sie fehlt in `claude agents --json`, steht aber in `claude agents --json --all` als `kind: background` mit kurzer `id`.
+  - sonst `claude --bg --resume <id>` im Arbeitsordner der Session, danach `claude attach <id>`. Geändert beim Bau von [Fortsetzen](issues/28-fortsetzen.md) (vorher `claude --resume <id>`): So überlebt auch diese Session das Schließen des Fensters (Abschnitt 9.4).
+- Läuft die Session beim Prüfen schon im Hintergrund, hängt sich die App nur an. Läuft sie in einem Terminal, bricht sie mit einer Meldung ab.
+- Keine Kopie mit `--fork-session` in v1. Startet `claude --bg --resume` trotzdem eine Kopie, weil die Session inzwischen woanders läuft, stoppt und entfernt die App die Kopie und zeigt eine Meldung.
 
 ### 9.4 Trennen und Beenden
 
@@ -373,7 +374,7 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 
 ### 9.6 Schutz vor zwei Schreibern
 
-1. `--resume` nur, wenn die Session *nirgends* läuft. Der Ort wird direkt vor dem Start noch einmal geprüft.
+1. `--resume` nur, wenn die Session *nirgends* läuft. Der Ort wird direkt vor dem Start noch einmal geprüft. Je Session läuft in der App höchstens ein Fortsetzen.
 2. Eine Session im fremden Terminal öffnet die App nur über den Weg mit `/bg`.
 3. Jede Session ist in der App höchstens einmal offen; ein zweiter Klick springt zur offenen Session.
 
