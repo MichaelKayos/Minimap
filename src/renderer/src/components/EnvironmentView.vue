@@ -8,6 +8,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import FileExplorer from './FileExplorer.vue'
+import FilePreview from './FilePreview.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -38,8 +39,13 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
+/** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(
-  () => !!terminals.activeId || !!terminals.readingId || terminals.newSessionShown
+  () =>
+    !!terminals.activeId ||
+    !!terminals.readingId ||
+    !!terminals.previewPath ||
+    terminals.newSessionShown
 )
 
 /** Für die Wechsel-Kästchen, die nur die ID kennen. */
@@ -82,6 +88,9 @@ watch(
   }
 )
 
+// Im Template gibt es `window` nicht.
+const { chooseEnvironment } = window.minimap
+
 onMounted(() => {
   terminals.follow()
   void store.follow()
@@ -106,6 +115,9 @@ const counts = computed(() => {
 <template>
   <div class="environment">
     <aside class="explorer" aria-label="Explorer">
+      <button type="button" class="button switch-folder" @click="chooseEnvironment()">
+        Ordner wechseln
+      </button>
       <FileExplorer :environment-name="environment.name" />
     </aside>
     <main class="content">
@@ -162,6 +174,12 @@ const counts = computed(() => {
         :sessions="store.sessions ?? []"
         @back="terminals.back"
       />
+      <FilePreview
+        v-if="terminals.previewPath"
+        :key="terminals.previewPath"
+        :path="terminals.previewPath"
+        @back="terminals.back"
+      />
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"
@@ -201,6 +219,11 @@ const counts = computed(() => {
   min-height: 0;
   background: #252526;
   border-right: 1px solid #3c3c3c;
+}
+
+.switch-folder {
+  flex-shrink: 0;
+  margin: 8px 12px 0;
 }
 
 .content {

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { HistoryEntry, Session } from '../../../shared/session'
-import { locationWord, statusClass, statusWord } from '../status'
+import { hostAppPhrases, locationWord, statusClass, statusWord } from '../status'
 import { useTerminalsStore } from '../stores/terminals'
+import ResumeButton from './ResumeButton.vue'
+import TakeOverHint from './TakeOverHint.vue'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
@@ -13,6 +15,13 @@ const session = computed(() => props.sessions.find(({ id }) => id === props.sess
 const history = shallowRef<HistoryEntry[]>()
 const failure = ref('')
 const scroller = ref<HTMLElement>()
+const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
+// Übernehmen geht nur aus einem Terminal: Dort lässt sich `/bg` tippen.
+const hostApp = computed(() => session.value?.hostApp)
+const canTakeOver = computed(() => session.value?.location === 'terminal' && !hostApp.value)
+const hintOpen = ref(false)
+// Läuft die Session nicht mehr im Terminal, ist der Hinweis überholt.
+watch([() => props.sessionId, canTakeOver], () => (hintOpen.value = false))
 
 let requested = 0
 async function load(): Promise<void> {
@@ -39,8 +48,9 @@ async function load(): Promise<void> {
 watch(() => [props.sessionId, session.value?.lastActivity], load, { immediate: true })
 
 function onKeydown(event: KeyboardEvent): void {
-  // Der Dialog „Neue Session“ liegt über dieser Ansicht: Esc gehört dann ihm.
-  if (event.key === 'Escape' && !event.defaultPrevented && !terminals.dialogOpen) emit('back')
+  // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (!terminals.dialogOpen && !hintOpen.value) emit('back')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
@@ -55,9 +65,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
       <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
       <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
-      <!-- Hier kommen „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28) hin. -->
-      <div class="actions"></div>
+      <div class="actions">
+        <button v-if="canTakeOver" type="button" class="button" @click="hintOpen = true">
+          Übernehmen
+        </button>
+        <ResumeButton :session="session" />
+      </div>
     </header>
+    <p v-if="hostApp" class="banner">
+      Läuft {{ hostAppPhrases[hostApp] }}. Kein „Übernehmen“: Das geht nur aus einem Terminal mit
+      <code>/bg</code>. Du kannst hier mitlesen und die Session fortsetzen, sobald sie beendet ist.
+    </p>
+    <p v-if="resumeFailure" class="banner failure" role="alert">
+      Fortsetzen nicht möglich: {{ resumeFailure }}
+    </p>
     <div ref="scroller" class="chat" tabindex="0" aria-label="Verlauf">
       <p v-if="failure" class="notice">Der Verlauf ließ sich nicht laden: {{ failure }}</p>
       <p v-else-if="!history" class="notice">Verlauf wird geladen …</p>
@@ -73,6 +94,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </template>
       </template>
     </div>
+    <TakeOverHint v-if="hintOpen" @cancel="hintOpen = false" />
   </div>
 </template>
 
@@ -120,6 +142,21 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+.banner {
+  flex-shrink: 0;
+  max-height: 40%;
+  margin: 0;
+  padding: 10px 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #3c3c3c;
+}
+
+/* Die Meldung von `claude` hat eigene Zeilen. */
+.failure {
+  white-space: pre-wrap;
 }
 
 .chat {

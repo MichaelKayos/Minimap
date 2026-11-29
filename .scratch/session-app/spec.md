@@ -43,7 +43,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 | Oberfläche | Vue, Zustand mit Pinia |
 | Terminal | xterm.js (Zusätze: WebGL, anklickbare Links, Größenanpassung) + node-pty |
 | Explorer | chokidar (Datei-Wächter), Shiki (Code), markdown-it (Markdown) |
-| Tests | Vitest nur für den JSONL-Leser, mit echten Beispielzeilen; Oberfläche von Hand |
+| Tests | Vitest für den JSONL-Leser, mit echten Beispielzeilen, sowie für Zustandslogik ohne Fenster, etwa das Lesen für die Vorschau; wichtige Abläufe der Oberfläche Ende zu Ende in Electron ([Electron automatisiert testen](../../docs/electron-testing.md)), der Rest von Hand. Erweitert bei [Datei-Vorschau](issues/34-datei-vorschau.md) |
 
 - **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l -i`), damit `PATH`, Aliase und Umgebungsvariablen stimmen. `-i` ist nötig, weil zsh nur dann `~/.zshrc` lädt (ergänzt beim Bau von [Gerüst und Installation](issues/18-geruest-und-installation.md)). Ausgaben der Startdateien schneidet der Baustein „Plattform“ weg.
 - **Keine Hooks:** Die App verändert nichts an der Claude-Konfiguration.
@@ -52,7 +52,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 
 - **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`), den Ordner mit den Datensätzen der Claude-Desktop-App (Abschnitt 3.2), die Tastenkürzel (Cmd/Strg) und den Namen des Dateimanagers im Explorer (ergänzt beim Bau von [Explorer-Baum](issues/33-explorer-baum.md)). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
 - **Session-Daten** (siehe 3.2).
-- **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“. Einziger Baustein mit automatischen Tests.
+- **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“.
 - **Terminal:** node-pty-Prozess pro offener Session, angezeigt mit xterm.js.
 - **Explorer:** Dateibaum, Vorschau, Suche.
 
@@ -62,6 +62,8 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 |---|---|
 | Titel, Arbeitsordner, letzte Aktivität | Agent SDK `listSessions`. Eine Session ohne Nachricht kennt es nicht; läuft sie im Hintergrund, kommen Name, Arbeitsordner und Startzeit aus `claude agents --json` (ergänzt beim Bau von [Neue Session per Schnellstart](issues/25-neue-session-schnellstart.md)) |
 | Status und Ort | `claude agents --json`, alle 2 Sekunden abgefragt; nicht gelistet heißt *beendet* / *nirgends* |
+| Aus welcher App eine interaktive Session kommt | `~/.claude/sessions/<PID>.json`, nur `sessionId` und `entrypoint`. Undokumentiert (ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md)) |
+| Neue ID nach `/bg` | Zeile `continued-in` im alten Transkript (JSONL-Leser). Die alte ID zählt dann nicht mehr als eigene Session (ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md)) |
 | Archiviert | Agent SDK `listSessions` (`archived`) oder die Datensätze der Claude-Desktop-App; eine der beiden Quellen genügt. Das Format der Desktop-App ist undokumentiert. Quelle: [Recherche archivierte Sessions](research/archivierte-sessions.md) |
 | Model, Anzahl der Subagents | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |
 | Verlauf für die Leseansicht | JSONL-Leser |
@@ -116,9 +118,11 @@ Quelle: [Fenster-Layout](issues/04-fenster-layout.md) (Variante F im [Prototyp](
 - Die zuletzt geöffneten Umgebungen erscheinen als **Karten**: Name, Pfad, Zahl der Sessions, Zeitpunkt.
 - Die Karte bekommt die **dringendste Statusfarbe** ihrer Sessions: Orange vor Grün vor Blau.
 - Oben rechts: Knopf „＋ Ordner öffnen“.
+- **Die Startseite schließt sich,** sobald eine Umgebung offen ist, nach der Ordnerwahl ebenso wie nach dem Klick auf eine Karte ([Ordner öffnen und wechseln](issues/39-ordner-oeffnen-und-wechseln.md)). Bei Abbruch oder Fehler bleibt sie offen. Zurück führt File → Startseite oder, wenn kein Fenster offen ist, das Dock. Nach dem Schließen der letzten Umgebung öffnet sie sich nicht von selbst.
 
 ### 5.2 Umgebungs-Fenster
 
+- **Button „Ordner wechseln“** ([Ordner öffnen und wechseln](issues/39-ordner-oeffnen-und-wechseln.md)): öffnet direkt die Ordnerauswahl des Systems. Danach öffnet sich die neue Umgebung, und das bisherige Fenster schließt sich, ohne Rückfrage. Seine Sessions laufen im Hintergrund weiter (Abschnitt 9.4). Bei Abbruch, Fehler oder Wahl desselben Ordners bleibt es offen. Ist die gewählte Umgebung schon offen, kommt ihr Fenster nach vorn, und das Fenster, von dem man kommt, schließt sich (auch die Startseite).
 - **Links, immer sichtbar:** der Datei-Explorer (Abschnitt 8).
 - **Rechts, Hauptbereich:** das **Raster** aller Sessions als Kacheln.
   - Mehrere Spalten; die Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px).
@@ -298,6 +302,15 @@ Quellen: [Fenster-Layout](issues/04-fenster-layout.md), [Wie verhält sich der D
 
 Eine offene Vorschau lädt neu, wenn sich die Datei ändert.
 
+Ergänzt beim Bau von [Datei-Vorschau](issues/34-datei-vorschau.md):
+
+- Die Grenze von 1 MB gilt für Text. Ein Bild lässt sich nicht anreißen; es erscheint bis 20 MB ganz, darüber „Keine Vorschau“.
+- Text ist, was sich als UTF-8 ohne Nullbyte lesen lässt; anders Kodiertes hat „Keine Vorschau“. Zeilen über 5000 Zeichen bleiben ohne Farben.
+- Dateiinhalte sind nicht vertrauenswürdig. HTML im Markdown erscheint als Text. Bilder im Markdown lädt die App nicht, sie nennt sie nur. Links auf Adressen mit `http(s)` öffnet der Browser, alle anderen tun nichts. Das App-Fenster lässt sich nicht wegnavigieren.
+- Ein SVG erscheint nur als Bild, darin läuft kein Skript.
+- Ein Verweis auf ein Ziel außerhalb der Umgebung zeigt keinen Inhalt und keinen Knopf zum Öffnen.
+- Die App sieht zweimal je Sekunde nach der offenen Datei. So merkt sie auch Ersetzen, Neuanlegen und umgebogene Verweise.
+
 ### 8.3 Rechtsklick auf Datei oder Ordner
 
 - „Im Standardprogramm öffnen“
@@ -308,6 +321,14 @@ Eine offene Vorschau lädt neu, wenn sich die Datei ändert.
 
 - Datei aus dem Baum auf das Terminal im Vollbild ziehen: Die App fügt `@relativer/pfad` in die Eingabe ein, **ohne abzuschicken**.
 - Ziehen auf eine Kachel im Raster gibt es nicht.
+
+Ergänzt beim Bau von [Datei aufs Terminal ziehen](issues/36-datei-aufs-terminal-ziehen.md):
+
+- Eingefügt wird wie beim Einfügen aus der Zwischenablage, mit einem Leerzeichen dahinter. Danach hat das Terminal die Tastatur.
+- `@pfad` steht in Anführungszeichen (`@"pfad"`), wenn der Pfad Leerraum enthält oder nicht auf einen ASCII-Buchstaben, eine Ziffer oder `_` endet. Sonst läse `claude` 2.1.326 nur einen Teil. Beginnt der Pfad mit `~` oder `agent-`, steht `./` davor: Sonst meinte er den Home-Ordner oder einen Agenten.
+- Ziehen lassen sich nur Dateien und Verweise auf Dateien in der Umgebung, keine Ordner und keine Verweise nach außen oder ohne Ziel.
+- Dateinamen sind nicht vertrauenswürdig. Mit Steuerzeichen (auch Zeilenumbruch und Escape), Zeilen- oder Absatztrennern oder Zeichen, die die Schreibrichtung drehen, lässt sich eine Datei nicht ziehen. Ebenso, wenn `claude` für den Namen keine Schreibweise kennt (`"` zusammen mit der Pflicht zu Anführungszeichen, ein `"` am Anfang, `… (agent)` am Ende) oder auch beziehungsweise nur eine andere Datei läse: `@` nach Leerraum oder nach `。、？！`, Leerraum am Rand des Pfads, ein `#`, ab dem der Rest wegfällt (etwa `C# Notizen.md`). Der Hinweis zur Zeile sagt das. Gefilterte Zeichen ergäben den Pfad einer anderen Datei.
+- Nur ein Zug aus dem Baum desselben Fensters fügt etwas ein, und nur ins Vollbild, solange `claude attach` läuft, also ab seiner ersten Ausgabe.
 
 ### 8.5 Suche nach Dateinamen
 
@@ -335,14 +356,17 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 1. Knopf „Übernehmen“ öffnet einen Hinweis: im anderen Terminal `/bg` tippen oder `←` bei leerer Eingabe drücken. Mit Kopier-Knopf und „Abbrechen“.
 2. Sobald der Ort *Hintergrund* meldet, hängt sich die App automatisch mit `claude attach <id>` an.
 
+`/bg` und `←` geben der Session technisch eine neue ID. Für den Nutzer bleibt es dieselbe Session: eine Kachel, und eine offene Leseansicht wechselt ins Vollbild. Ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md).
+
 **Sessions aus der Claude-Desktop-App oder aus VS Code:** nur lesen und nach dem Ende fortsetzen. Kein „Übernehmen“, dafür ein kurzer Hinweis, warum.
 
 ### 9.3 Fortsetzen (Ort *nirgends*)
 
 - Die App wählt den Befehl selbst:
-  - `claude attach <id>` für eine im Hintergrund gestoppte Session
-  - `claude --resume <id>` sonst
-- Keine Kopie mit `--fork-session` in v1.
+  - `claude attach <id>` für eine im Hintergrund gestoppte Session. Daran erkennt sie die App: Sie fehlt in `claude agents --json`, steht aber in `claude agents --json --all` als `kind: background` mit kurzer `id`.
+  - sonst `claude --bg --resume <id>` im Arbeitsordner der Session, danach `claude attach <id>`. Geändert beim Bau von [Fortsetzen](issues/28-fortsetzen.md) (vorher `claude --resume <id>`): So überlebt auch diese Session das Schließen des Fensters (Abschnitt 9.4).
+- Läuft die Session beim Prüfen schon im Hintergrund, hängt sich die App nur an. Läuft sie in einem Terminal, bricht sie mit einer Meldung ab.
+- Keine Kopie mit `--fork-session` in v1. Startet `claude --bg --resume` trotzdem eine Kopie, weil die Session inzwischen woanders läuft, stoppt und entfernt die App die Kopie und zeigt eine Meldung.
 
 ### 9.4 Trennen und Beenden
 
@@ -352,7 +376,8 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
   - Knopf in der Kopfzeile des Vollbilds und im Rechtsklick-Menü jeder Kachel, auch bei Sessions im Hintergrund. Nicht direkt auf der Kachel.
   - Für Hintergrund-Sessions per `claude stop <id>`.
   - Rückfrage nur, wenn der Status *läuft* ist.
-  - Bei Ort *Terminal* fehlt der Knopf; im Menü steht ausgegraut „Erst übernehmen, dann beenden“.
+  - Bei Ort *Terminal* fehlt der Knopf; im Menü steht ausgegraut „Erst übernehmen, dann beenden“. Bei einer Session aus der Claude-Desktop-App oder aus VS Code steht dort stattdessen, dass man sie dort beendet.
+  - Vor `claude stop` trennt die App ihr eigenes `attach` und hängt sich währenddessen nicht neu an, sonst weckte es die Session wieder auf. Scheitert `claude stop`, zeigt die App eine Meldung und hängt sich wieder an. Ergänzt beim Bau von [Beenden](issues/30-beenden-menue-und-app-beenden.md).
 - **Nach dem Beenden** bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt (Abschnitt 5.2), und zeigt die Leseansicht mit „Fortsetzen“.
 
 ### 9.5 Umbenennen
@@ -373,7 +398,7 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 
 ### 9.6 Schutz vor zwei Schreibern
 
-1. `--resume` nur, wenn die Session *nirgends* läuft. Der Ort wird direkt vor dem Start noch einmal geprüft.
+1. `--resume` nur, wenn die Session *nirgends* läuft. Der Ort wird direkt vor dem Start noch einmal geprüft. Je Session läuft in der App höchstens ein Fortsetzen.
 2. Eine Session im fremden Terminal öffnet die App nur über den Weg mit `/bg`.
 3. Jede Session ist in der App höchstens einmal offen; ein zweiter Klick springt zur offenen Session.
 
@@ -381,6 +406,10 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 
 - Mindestens eine Session *läuft*: Rückfrage „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen].
 - Sonst beendet sich die App ohne Rückfrage; die Sessions bleiben im Hintergrund.
+- Auf Entscheidung des Nutzers beim Bau von [Beenden](issues/30-beenden-menue-und-app-beenden.md):
+  - **Gezählt** werden Sessions mit *läuft* und Ort *App* oder *Hintergrund* im Raster der gerade offenen Umgebungs-Fenster. Nicht archivierte, nicht die geschlossener Fenster, nie Sessions mit Ort *Terminal*.
+  - **„Alle beenden“** stoppt nur diese gezählten. Sessions mit *frei* oder *braucht dich* laufen weiter.
+  - Scheitert dabei ein `claude stop`, werden die anderen trotzdem gestoppt. Eine Meldung nennt, was nicht ging, und die App bleibt offen.
 
 ## 10. Tastenkürzel
 
@@ -400,7 +429,7 @@ Auf Windows später jeweils Strg statt Cmd, gekapselt im Baustein „Plattform�
 Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind keine offenen Entscheidungen, sondern müssen beim ersten Bauschritt ausprobiert werden.
 
 - **Zweites Terminal:** Kann sich ein zweites Terminal gleichzeitig an eine Session hängen, die in der App offen ist? Nicht dokumentiert ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
-- **Desktop- und VS-Code-Sessions:** Erscheinen sie in `claude agents --json` als `interactive`? ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
+- **Desktop- und VS-Code-Sessions:** Erscheinen sie in `claude agents --json` als `interactive`? ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)). **Geklärt** beim Bau von [Übernehmen](issues/29-uebernehmen.md), dort in den Kommentaren: ja; die echte VS-Code-Erweiterung ist ungeprüft.
 - **`claude attach` im Terminal:** Verhält es sich in jeder Hinsicht wie ein direktes `claude` (Scrollen, Größenänderung)? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)).
 - **Einstellungs-Schlüssel:** Wie heißen die Schlüssel für Model, Effort und Berechtigungsmodus genau, und in welcher Reihenfolge gelten die Quellen? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)). **Geklärt** beim Bau von [Dialog „Neue Session“](issues/26-dialog-neue-session.md), dort in den Kommentaren.
 - **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md)).

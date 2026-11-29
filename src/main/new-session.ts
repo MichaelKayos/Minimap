@@ -56,8 +56,8 @@ function shortIdOf(output: string): string | undefined {
 }
 
 class WorkspaceTrustRequired extends Error {
-  constructor(readonly directory: string) {
-    super('Claude Code verlangt eine Bestätigung für diesen Ordner.')
+  constructor(readonly directory: string, message: string) {
+    super(message)
   }
 
   command(): string {
@@ -66,6 +66,29 @@ class WorkspaceTrustRequired extends Error {
     }
     return `cd -- '${this.directory.replaceAll("'", "'\\''")}' && claude`
   }
+}
+
+/**
+ * Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name`
+ * nennt den Befehl in der Fehlermeldung.
+ */
+export async function runInBackground(
+  platform: StartPlatform,
+  args: readonly string[],
+  cwd: string,
+  name: string
+): Promise<{ attachId: string; output: string }> {
+  const { stdout, stderr, exitCode } = await platform.runClaude(args, { cwd })
+  const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
+  const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
+  if (!attachId) {
+    const failure = `„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`
+    if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
+      throw new WorkspaceTrustRequired(cwd, failure)
+    }
+    throw new Error(failure)
+  }
+  return { attachId, output }
 }
 
 async function start(
@@ -78,15 +101,7 @@ async function start(
   if (!cwd) {
     throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
-  const { stdout, stderr, exitCode } = await platform.runClaude(newSessionArguments(input), { cwd })
-  const output = [stderr.trim(), stdout.trim()].filter(Boolean).join('\n')
-  if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(stripVTControlCharacters(output))) {
-    throw new WorkspaceTrustRequired(cwd)
-  }
-  const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
-  if (!attachId) {
-    throw new Error(`„claude --bg“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
-  }
+  const { attachId, output } = await runInBackground(platform, newSessionArguments(input), cwd, 'claude --bg')
   // Die App führt jede Session unter ihrer vollen ID.
   const started = `Die Session ${attachId} ist gestartet, aber`
   const sessionId = await sessionIdOf(attachId).catch((error: unknown) => {
@@ -113,7 +128,9 @@ export function startNewSession(
       },
       (error: unknown): StartSessionResult => ({
         ok: false,
-        failure: error instanceof Error ? error.message : String(error),
+        failure: error instanceof WorkspaceTrustRequired
+          ? 'Claude Code verlangt eine Bestätigung für diesen Ordner.'
+          : error instanceof Error ? error.message : String(error),
         workspaceTrustCommand: error instanceof WorkspaceTrustRequired ? error.command() : undefined
       })
     )

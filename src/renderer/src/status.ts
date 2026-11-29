@@ -1,5 +1,5 @@
 /** Die Wörter für Status und Ort. Die Farben stehen in `status.css`. */
-import type { SessionLocation, SessionStatus } from '../../shared/session'
+import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
 
 export const statusLabels: Record<SessionStatus, string> = {
   'needs-you': 'braucht dich',
@@ -18,6 +18,12 @@ export const locationLabels: Record<SessionLocation, string> = {
   terminal: 'Terminal',
   background: 'Hintergrund',
   nowhere: 'nirgends'
+}
+
+/** Wo eine Session ohne Terminal läuft, als Teil eines Satzes. */
+export const hostAppPhrases: Record<HostApp, string> = {
+  desktop: 'in der Claude-Desktop-App',
+  vscode: 'in VS Code'
 }
 
 /** Das Wort für den Status, oder „–“, wenn er fehlt. */

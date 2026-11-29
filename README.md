@@ -2,9 +2,18 @@
 
 ## Produktvision
 
-**Alle Claude-Code-Sessions eines Projekts auf einen Blick: Du siehst sofort, wer dich braucht, und machst genau dort weiter.**
+**Minimap soll eine neue Art von AI-IDE werden: Du entwickelst dein Projekt gemeinsam mit deinen Agenten, und alles, was du dafür brauchst, liegt in einem Fenster.**
 
-Minimap ist eine private Desktop-App für alle lokalen Claude-Code-Sessions in einem Projektordner, einer **Umgebung**. Dabei ist egal, ob eine Session in der App oder außerhalb gestartet wurde.
+Du öffnest ein Projektverzeichnis, in Minimap eine **Umgebung**. Dort hast du zweierlei nebeneinander:
+
+- **Dein Projekt.** Im Datei-Explorer bewegst du dich durch die Dateien und liest sie direkt in der App, etwa die Projektdokumentation in Markdown.
+- **Deine Agenten.** Du siehst alle Claude-Code-**Sessions** in diesem Verzeichnis, egal ob sie in der App oder außerhalb gestartet wurden. Mit ihnen entwickelst du das Projekt weiter.
+
+Beides greift ineinander: Soll ein Agent mit einer Datei arbeiten, ziehst du sie aus dem Explorer einfach in den Chat. Du musst dafür nicht mehrere Werkzeuge offen haben und zwischen ihnen wechseln.
+
+Der Mittelpunkt ist dabei nicht der Code-Editor, sondern die Zusammenarbeit mit den Agenten. Du siehst sofort, wer dich braucht, und machst genau dort weiter.
+
+Minimap ist eine private Desktop-App.
 
 ### Was Minimap leisten soll
 
@@ -13,7 +22,7 @@ Minimap ist eine private Desktop-App für alle lokalen Claude-Code-Sessions in e
 - **Live zusehen.** Sessions im Hintergrund laufen sichtbar in ihrer Kachel mit. Ein Klick öffnet das Vollbild.
 - **Arbeiten wie gewohnt.** Im eingebetteten Terminal läuft das normale `claude`-Programm. Minimap baut Claude Code nicht nach.
 - **Sessions steuern.** Neue Sessions starten, fremde Sessions lesen oder übernehmen, Sessions beenden, fortsetzen und umbenennen.
-- **Das Projekt im Blick.** Ein Datei-Explorer zum Ansehen steht neben den Sessions.
+- **Das Projekt im Blick.** Der Datei-Explorer steht neben den Sessions: Dateien finden, ansehen und in den Chat einer Session ziehen.
 
 ### Grundsätze
 

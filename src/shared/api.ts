@@ -1,6 +1,6 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
-import type { ExplorerListing } from './explorer'
+import type { ExplorerListing, PreviewUpdate } from './explorer'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -8,7 +8,15 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from './new-session'
-import type { HistoryEntry, Session, SessionOverviews, StartSessionResult } from './session'
+import type {
+  HistoryEntry,
+  ResumeSessionResult,
+  Session,
+  SessionMenuChoice,
+  SessionMenuEntry,
+  SessionOverviews,
+  StartSessionResult
+} from './session'
 import type { TerminalData, TerminalExit, TerminalSize } from './terminal'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
@@ -20,9 +28,12 @@ export interface MinimapApi {
   recentEnvironments(): Promise<RecentEnvironment[]>
   /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
   onRecentEnvironmentsChanged(listener: (environments: RecentEnvironment[]) => void): () => void
-  /** Lässt einen Ordner wählen und öffnet ihn als Umgebung. */
+  /** Lässt einen Ordner wählen und öffnet ihn wie `openEnvironment`. */
   chooseEnvironment(): Promise<void>
-  /** Öffnet die Umgebung oder holt ihr Fenster nach vorn. */
+  /**
+   * Öffnet die Umgebung oder holt ihr Fenster nach vorn. Danach schließt sich
+   * dieses Fenster, außer es zeigt die Umgebung selbst.
+   */
   openEnvironment(path: string): Promise<void>
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
   sessions(): Promise<Session[]>
@@ -40,6 +51,21 @@ export interface MinimapApi {
    * der Schnellstart mit den gemerkten Werten.
    */
   startSession(request?: NewSessionRequest): Promise<StartSessionResult>
+  /**
+   * Setzt eine Session fort, die nirgends läuft. Bei `resumed` hängt dieses
+   * Fenster sie danach mit `attachTerminal` an. Läuft sie schon im Hintergrund,
+   * ist das Ergebnis ebenfalls `resumed`.
+   */
+  resumeSession(sessionId: string): Promise<ResumeSessionResult>
+  /**
+   * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
+   * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
+   * Session läuft nicht mehr.
+   */
+  stopSession(sessionId: string, title: string): Promise<boolean>
+  /** Zeigt das Rechtsklick-Menü einer Kachel. */
+  showSessionMenu(sessionId: string, entries: SessionMenuEntry[]): void
+  onSessionMenuChosen(listener: (choice: SessionMenuChoice) => void): () => void
   /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
   onNewSessionRequested(listener: () => void): () => void
   /** Meldet, dass im Menü der Dialog „Neue Session“ gewählt wurde. */
@@ -79,4 +105,13 @@ export interface MinimapApi {
   onExplorerListing(listener: (listing: ExplorerListing) => void): () => void
   /** Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. */
   showExplorerMenu(path: string): Promise<void>
+  /**
+   * Die Datei in der Vorschau, relativ zur Umgebung, oder keine. Ihr Inhalt
+   * kommt über `onPreviewUpdate`, danach bei jeder Änderung. Dort vorher
+   * anmelden.
+   */
+  showPreview(path?: string): void
+  onPreviewUpdate(listener: (update: PreviewUpdate) => void): () => void
+  /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
+  openFile(path: string): Promise<string | undefined>
 }

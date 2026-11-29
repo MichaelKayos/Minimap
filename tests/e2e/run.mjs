@@ -10,6 +10,7 @@ const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-e2e-')))
 try {
   await seedFixtures(root)
   process.env.MINIMAP_E2E_ROOT = root
+  process.env.MINIMAP_E2E_NODE = process.execPath
   process.env.CLAUDE_CONFIG_DIR = join(root, 'claude')
   delete process.env.ELECTRON_RENDERER_URL
 

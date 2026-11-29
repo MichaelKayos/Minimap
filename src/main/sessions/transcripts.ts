@@ -4,7 +4,7 @@
  * Dateien. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut sie
  * das Agent SDK.
  */
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../shared/session'
 import { readHistoryFile } from '../transcript/history'
 import { readTranscriptSummary, type TranscriptSummary } from '../transcript/jsonl-reader'
@@ -17,6 +17,8 @@ export interface SessionSummary extends TranscriptSummary {
 export interface TranscriptIndex {
   /** Was die Dateien über eine Session sagen. Ohne Transkript fehlt alles. */
   summaryOf(sessionId: string): Promise<SessionSummary>
+  /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
+  neighboursOf(sessionIds: string[]): string[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
   historyOf(sessionId: string): Promise<HistoryEntry[]>
 }
@@ -97,6 +99,14 @@ export async function watchTranscripts(
   )
 
   return {
+    neighboursOf(sessionIds) {
+      const folders = new Set<string>()
+      for (const id of sessionIds) {
+        const file = files.get(id)
+        if (file) folders.add(dirname(file))
+      }
+      return [...files].filter(([, file]) => folders.has(dirname(file))).map(([id]) => id)
+    },
     async historyOf(sessionId) {
       const file = files.get(sessionId)
       if (!file) return []

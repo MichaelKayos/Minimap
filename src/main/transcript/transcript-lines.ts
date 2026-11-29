@@ -64,6 +64,19 @@ function isHidden(entry: Json): boolean {
   return typeof kind === 'string' && kind !== 'human'
 }
 
+/**
+ * Die ID, unter der die Unterhaltung weitergeführt wird, wenn die Zeile das
+ * sagt. `/bg` und `←` hängen so eine Zeile an das alte Transkript.
+ */
+export function continuationLine(line: string): string | undefined {
+  // Fast keine Zeile ist eine solche. So bleiben die großen ungeparst.
+  if (!line.includes('"continued-in"')) return undefined
+  const entry = parseLine(line)
+  if (entry?.type !== 'continued-in') return undefined
+  const id = entry.continuedInSessionId
+  return typeof id === 'string' && id ? id : undefined
+}
+
 /** Eine Zeile des Gesprächs: wer sprach, und die Nachricht darin. */
 export interface MessageLine {
   role: 'user' | 'assistant'

@@ -10,8 +10,10 @@ export interface TerminalData {
   data: string
 }
 
-/** Der `attach`-Prozess einer Session hat sich selbst beendet. */
+/** Das Terminal einer Session hat keinen `attach`-Prozess mehr. */
 export interface TerminalExit {
   sessionId: string
   exitCode: number
+  /** Die App hat es selbst beendet, weil sie die Session beendet. */
+  stopping?: boolean
 }

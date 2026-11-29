@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { startFileDrag } from '../file-drag'
 import { fileIcon } from '../file-icon'
+import { fileMention } from '../mention'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
+import { useTerminalsStore } from '../stores/terminals'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
 defineProps<{ environmentName: string }>()
 
 const store = useExplorerStore()
+const terminals = useTerminalsStore()
 
 /** Höhe jeder Zeile in Pixeln. */
 const ROW_HEIGHT = 22
@@ -52,12 +56,33 @@ const linkHints = {
 
 type EntryRow = Exclude<ExplorerRow, { kind: 'unreadable' }>
 
+/**
+ * Was die Zeile beim Ziehen aufs Terminal einfügt. Nur Dateien lassen sich
+ * ziehen. Bei einem Verweis nach außen läse claude ein Ziel, dem die App selbst
+ * nicht folgt.
+ */
+function mentionOf(row: EntryRow): string | undefined {
+  if (row.kind !== 'file' || row.link === 'outside' || row.link === 'broken') return undefined
+  return fileMention(row.path)
+}
+
 function titleOf(row: EntryRow): string {
-  return row.link ? `${row.path}\n${linkHints[row.link]}` : row.path
+  const lines = [row.path]
+  if (row.link) lines.push(linkHints[row.link])
+  if (row.kind === 'file' && fileMention(row.path) === undefined) {
+    lines.push('Der Name lässt sich nicht ans Terminal übergeben.')
+  }
+  return lines.join('\n')
+}
+
+function dragStarted(event: DragEvent, row: EntryRow): void {
+  const mention = mentionOf(row)
+  if (mention !== undefined && event.dataTransfer) startFileDrag(event.dataTransfer, mention)
 }
 
 function clicked(row: EntryRow): void {
   if (row.expandable) store.toggle(row.path)
+  else if (row.kind === 'file') terminals.showFile(row.path)
 }
 
 function showMenu(path: string): void {
@@ -102,13 +127,19 @@ function showMenu(path: string): void {
           <li
             v-else
             class="row"
-            :class="{ dotfile: row.name.startsWith('.') }"
+            :class="{
+              dotfile: row.name.startsWith('.'),
+              selected: row.path === terminals.previewPath
+            }"
+            :aria-selected="row.path === terminals.previewPath"
             role="treeitem"
             tabindex="0"
             :aria-level="row.depth + 1"
             :aria-expanded="row.expandable ? row.expanded : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px` }"
+            :draggable="mentionOf(row) !== undefined"
+            @dragstart="dragStarted($event, row)"
             @click="clicked(row)"
             @keydown.enter.prevent="clicked(row)"
             @keydown.space.prevent="clicked(row)"
@@ -223,6 +254,11 @@ ul {
 
 .row:hover {
   background: #2a2d2e;
+}
+
+/* Die Datei in der Vorschau. */
+.row.selected {
+  background: #37373d;
 }
 
 .row:focus-visible {

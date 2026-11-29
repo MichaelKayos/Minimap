@@ -12,6 +12,8 @@ export default defineConfig({
     }
   },
   renderer: {
-    plugins: [vue()]
+    plugins: [vue()],
+    // Der Arbeits-Thread der Vorschau lädt Sprachen erst bei Bedarf.
+    worker: { format: 'es' }
   }
 })

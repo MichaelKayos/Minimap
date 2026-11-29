@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import type { Platform } from '../../src/main/platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
@@ -22,6 +22,7 @@ export const platform: Platform = {
     }
     switch (JSON.stringify(args)) {
       case '["agents","--json"]':
+      case '["agents","--json","--all"]':
         return {
           stdout: await readFile(join(fixtureRoot, 'agents.json'), 'utf8'),
           stderr: '',
@@ -33,8 +34,22 @@ export const platform: Platform = {
         throw new Error(`Kein Testdatensatz für Claude Code: ${args.join(' ')}`)
     }
   },
-  claudeTerminal() {
-    throw new Error('Dieser Testdatensatz enthält keine PTY-Session.')
+  claudeTerminal([command, attachId]) {
+    if (command !== 'attach' || !attachId || !/^[\w-]+$/.test(attachId)) {
+      throw new Error('Kein Testdatensatz für diesen Terminal-Befehl.')
+    }
+    const node = process.env['MINIMAP_E2E_NODE']
+    if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
+    return {
+      file: node,
+      args: [
+        resolve(import.meta.dirname, '../../tests/e2e/terminal-fixture.cjs'),
+        join(fixtureRoot, `eingabe-${attachId}`),
+        attachId
+      ],
+      env: process.env,
+      outputFilter: (forward) => ({ receive: forward, release() {} })
+    }
   },
   async shellVariables() {
     return {}
