@@ -47,6 +47,27 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await browser.switchToWindow(startWindow)
   })
 
+  after(async () => {
+    // ChromeDriver wartet auf das Ende von Electron. Der Node-Inspector muss
+    // vorher getrennt sein, sonst kann Electron beim Beenden auf ihn warten.
+    const inspectorUrl = await browser.electron.execute(() => {
+      const inspector = process.getBuiltinModule('node:inspector')
+      setImmediate(() => inspector.close())
+      return inspector.url()
+    })
+    if (!inspectorUrl) return
+    const endpoint = new URL('/json/list', inspectorUrl.replace(/^ws:/, 'http:'))
+    await browser.waitUntil(async () => {
+      try {
+        await (await fetch(endpoint, { signal: AbortSignal.timeout(1000) })).body?.cancel()
+        return false
+      } catch (error) {
+        if (error.cause?.code !== 'ECONNREFUSED') throw error
+        return true
+      }
+    }, { timeoutMsg: 'Der Electron-Main-Inspector hat sich nicht beendet.' })
+  })
+
   async function switchToProjectWindow() {
     await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2, {
       timeoutMsg: 'Das Umgebungsfenster wurde nicht geöffnet.'

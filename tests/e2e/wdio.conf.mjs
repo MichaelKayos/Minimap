@@ -1,4 +1,5 @@
 import { browser } from '@wdio/globals'
+import { writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 const root = process.env.MINIMAP_E2E_ROOT
@@ -29,6 +30,9 @@ export const config = {
       rendererLogLevel: 'warn'
     }
   }],
+  async onComplete(exitCode, _config, _capabilities, { passed, failed }) {
+    await writeFile(join(root, 'result.json'), JSON.stringify({ exitCode, passed, failed }))
+  },
   async afterTest(test, _context, { passed }) {
     if (passed) return
     const name = test.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')

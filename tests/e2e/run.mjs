@@ -1,11 +1,12 @@
-import { Launcher } from '@wdio/cli'
-import { access, copyFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { access, copyFile, mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { seedFixtures } from './fixtures.mjs'
 
 const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-e2e-')))
-let exitCode
 try {
   await seedFixtures(root)
   process.env.MINIMAP_E2E_ROOT = root
@@ -25,12 +26,24 @@ try {
     process.env.MINIMAP_E2E_SCREENSHOTS = staging
   }
 
-  const launcher = new Launcher(join(import.meta.dirname, 'wdio.conf.mjs'))
-  exitCode = await launcher.run()
-  if (exitCode === 0 && screenshots) {
+  const cli = fileURLToPath(new URL('../bin/wdio.js', import.meta.resolve('@wdio/cli')))
+  const config = join(import.meta.dirname, 'wdio.conf.mjs')
+  const worker = spawn(process.execPath, [cli, 'run', config], { stdio: 'inherit' })
+  const [exitCode, signal] = await once(worker, 'close')
+  if (exitCode !== 0) throw new Error(`WebdriverIO wurde mit ${signal ?? `Exit-Code ${exitCode}`} beendet.`)
+
+  // WDIO muss den Lauf einschließlich Session-Abbau abgeschlossen haben.
+  const { exitCode: runCode, passed, failed } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8'))
+  if (runCode !== 0 || passed < 1 || failed !== 0) {
+    throw new Error(`E2E fehlgeschlagen (${passed} bestanden, ${failed} fehlgeschlagen, Exit-Code ${runCode}).`)
+  }
+  console.log(`E2E abgeschlossen: ${passed} Tests bestanden.`)
+
+  if (screenshots) {
     const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png']
     await Promise.all(files.map((file) => access(join(staging, file))))
-    const destination = resolve(import.meta.dirname, '../../docs/screenshots')
+    const destination = process.env.MINIMAP_SCREENSHOT_OUTPUT_DIR
+      ?? resolve(import.meta.dirname, '../../docs/screenshots')
     await mkdir(destination, { recursive: true })
     await Promise.all(files.map((file) => copyFile(join(staging, file), join(destination, file))))
     console.log(`README-Screenshots: ${destination}`)
@@ -38,4 +51,3 @@ try {
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
-process.exitCode = exitCode

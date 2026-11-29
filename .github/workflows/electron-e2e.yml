@@ -28,11 +28,13 @@ jobs:
       - run: npm test
       - name: Prüfe Electron und erzeuge README-Screenshots
         run: npm run screenshots
+        env:
+          MINIMAP_SCREENSHOT_OUTPUT_DIR: ${{ runner.temp }}/minimap-readme-screenshots
       - name: Lade README-Screenshots hoch
         uses: actions/upload-artifact@v7
         with:
           name: readme-screenshots-macos
-          path: docs/screenshots/*.png
+          path: ${{ runner.temp }}/minimap-readme-screenshots/*.png
           if-no-files-found: error
       - name: Lade E2E-Protokolle und Fehlerbilder hoch
         if: always()
