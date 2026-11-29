@@ -4,21 +4,14 @@
  * und letzte Nachricht kommen aus den Transkripten.
  * Archiviert ist, was das SDK oder die Desktop-App so nennt.
  */
-import { isAbsolute, relative, sep } from 'node:path'
 import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
 import { sessionStatuses, type Session, type SessionOverview } from '../../shared/session'
+import { isInside } from '../folders'
 import type { ActivityWatch } from './activity'
 import type { DesktopArchive } from './desktop-archive'
 import type { TranscriptIndex } from './transcripts'
 
 export type LocatedSession = SDKSessionInfo & { cwd: string }
-
-/** Liegt der Ordner in der Umgebung, auch in einem Unterordner? */
-function isInside(environmentPath: string, folder: string): boolean {
-  // Das SDK liefert Pfade in NFC, die Festplatte nicht unbedingt.
-  const path = relative(environmentPath.normalize('NFC'), folder.normalize('NFC'))
-  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)
-}
 
 /** Die Sessions aller Projekte, für die ein Arbeitsordner bekannt ist. */
 export async function listAllSessions(): Promise<LocatedSession[]> {

@@ -18,5 +18,9 @@ export const channels = {
   terminalData: 'terminal:data',
   terminalExit: 'terminal:exit',
   startSession: 'sessions:start',
-  newSessionRequested: 'sessions:new-requested'
+  newSessionRequested: 'sessions:new-requested',
+  newSessionDialogRequested: 'sessions:new-dialog-requested',
+  newSessionForm: 'new-session:form',
+  newSessionFolders: 'new-session:folders',
+  claudeDefaults: 'new-session:defaults'
 } as const

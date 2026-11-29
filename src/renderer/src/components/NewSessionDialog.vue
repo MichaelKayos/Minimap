@@ -1,0 +1,325 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import {
+  efforts,
+  models,
+  permissionModes,
+  type ClaudeDefaults,
+  type Effort,
+  type FolderList,
+  type Model,
+  type NewSessionForm,
+  type NewSessionRequest,
+  type PermissionMode
+} from '../../../shared/new-session'
+import FolderSearch from './FolderSearch.vue'
+
+/** Der Dialog „Neue Session“, als Fenster über dem Raster. */
+const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest] }>()
+
+const dialog = useTemplateRef('dialog')
+const folderSearch = useTemplateRef('folderSearch')
+
+/** `''` steht in jeder Auswahl für „Standard“. */
+const input = reactive({
+  folder: '',
+  model: '' as Model | '',
+  effort: '' as Effort | '',
+  permissionMode: '' as PermissionMode | '',
+  // Jedes Mal leer.
+  name: '',
+  prompt: ''
+})
+const environmentName = ref('')
+const folders = ref<FolderList>()
+const defaults = ref<ClaudeDefaults>({})
+/** Erst mit den gemerkten Werten darf der Dialog starten. */
+const ready = ref(false)
+const failure = ref('')
+const shortcut = ref<Pick<NewSessionForm, 'shortcutModifier' | 'startShortcut'>>()
+
+function standard(value: string | undefined): string {
+  return value ? `Standard (${value})` : 'Standard'
+}
+
+// Die Einstellungen eines Projekts hängen am Startordner, der Effort auch am
+// Model. Erst wenn die gemerkte Wahl da ist, steht beides fest.
+watch(
+  [ready, () => input.folder, () => input.model],
+  async ([isReady, folder, model], _previous, onCleanup) => {
+    if (!isReady) return
+    let outdated = false
+    onCleanup(() => (outdated = true))
+    defaults.value = {}
+    const found = await window.minimap
+      .claudeDefaults(folder, model || undefined)
+      .catch((error: unknown) => {
+        console.error('Claude-Einstellungen lesen:', error)
+        return {}
+      })
+    if (!outdated) defaults.value = found
+  }
+)
+
+async function load(): Promise<void> {
+  const [form, environment] = await Promise.all([
+    window.minimap.newSessionForm(),
+    window.minimap.windowEnvironment()
+  ])
+  environmentName.value = environment?.name ?? ''
+  shortcut.value = form
+  input.folder = form.choices.folder
+  input.model = form.choices.model ?? ''
+  input.effort = form.choices.effort ?? ''
+  input.permissionMode = form.choices.permissionMode ?? ''
+  ready.value = true
+}
+
+onMounted(() => {
+  dialog.value!.showModal()
+  load().catch((error: unknown) => (failure.value = String(error)))
+  window.minimap
+    .newSessionFolders()
+    .then((list) => (folders.value = list))
+    .catch((error: unknown) => (failure.value = String(error)))
+})
+
+function submit(): void {
+  if (!ready.value || !folderSearch.value?.settle()) return
+  emit('start', {
+    folder: input.folder,
+    model: input.model || undefined,
+    effort: input.effort || undefined,
+    permissionMode: input.permissionMode || undefined,
+    name: input.name,
+    prompt: input.prompt
+  })
+}
+
+function keydown(event: KeyboardEvent): void {
+  const modifier = shortcut.value?.shortcutModifier
+  if (event.key !== 'Enter' || !modifier || !event[modifier]) return
+  event.preventDefault()
+  if (!event.repeat && !event.isComposing) submit()
+}
+</script>
+
+<template>
+  <!--
+    Ein modales <dialog>: Das Raster dahinter ist so lange nicht bedienbar.
+    Esc löst „cancel“ aus. Schließt der Browser ohne dieses Ereignis, zählt
+    „close“. Ein Klick daneben schließt nicht, sonst ginge der Text verloren.
+  -->
+  <dialog
+    ref="dialog"
+    class="new-session-dialog"
+    aria-labelledby="new-session-title"
+    @cancel.prevent="$emit('cancel')"
+    @close="$emit('cancel')"
+    @keydown="keydown"
+  >
+    <h1 id="new-session-title">Neue Session</h1>
+    <p v-if="failure" class="failure">{{ failure }}</p>
+
+    <div class="field">
+      <span class="caption">Startordner</span>
+      <FolderSearch
+        ref="folderSearch"
+        v-model="input.folder"
+        :list="folders"
+        :environment-name="environmentName"
+      />
+    </div>
+
+    <div class="pair">
+      <label class="field">
+        <span class="caption">Model</span>
+        <select v-model="input.model">
+          <option value="">{{ standard(defaults.model) }}</option>
+          <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="caption">Effort</span>
+        <select v-model="input.effort">
+          <option value="">{{ standard(defaults.effort) }}</option>
+          <option v-for="effort in efforts" :key="effort" :value="effort">{{ effort }}</option>
+        </select>
+      </label>
+    </div>
+
+    <!--
+      Keine Auswahlliste: Die zeichnet macOS selbst, und ein Eintrag ließe sich
+      darin nicht rot markieren.
+    -->
+    <fieldset class="field">
+      <legend class="caption">Berechtigungsmodus</legend>
+      <div class="modes">
+        <label>
+          <input v-model="input.permissionMode" type="radio" name="permission-mode" value="" />
+          {{ standard(defaults.permissionMode) }}
+        </label>
+        <label
+          v-for="mode in permissionModes"
+          :key="mode"
+          :class="{ danger: mode === 'bypassPermissions' }"
+        >
+          <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="mode" />
+          {{ mode }}
+          <span v-if="mode === 'bypassPermissions'">– ohne jede Rückfrage</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <label class="field">
+      <span class="caption">Name <small>(optional)</small></span>
+      <input v-model="input.name" type="text" autocomplete="off" />
+    </label>
+
+    <label class="field">
+      <span class="caption">Erste Nachricht <small>(optional)</small></span>
+      <textarea v-model="input.prompt" rows="4" autofocus></textarea>
+    </label>
+
+    <div class="actions">
+      <button type="button" class="button" @click="$emit('cancel')">Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button start" :disabled="!ready" @click="submit">
+        Starten <kbd>{{ shortcut?.startShortcut }}</kbd>
+      </button>
+    </div>
+  </dialog>
+</template>
+
+<style scoped>
+.new-session-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 16px 20px;
+  color: #cccccc;
+  background: #252526;
+  border: 1px solid #5a5a5a;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px #000c;
+}
+
+.new-session-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Das Raster bleibt dahinter zu erkennen. */
+.new-session-dialog::backdrop {
+  background: #0008;
+}
+
+h1 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.failure {
+  margin: 0;
+  color: #f48771;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  min-width: 0;
+}
+
+.caption {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+small {
+  color: #9d9d9d;
+  font-weight: 400;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 4px;
+}
+
+.modes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.modes label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.modes input {
+  margin: 0;
+}
+
+.modes .danger {
+  color: #f14c4c;
+  font-weight: 600;
+}
+
+.danger input {
+  accent-color: #f14c4c;
+}
+
+select,
+textarea,
+.new-session-dialog :deep(input[type='text']) {
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: #3c3c3c;
+  border: 1px solid #5a5a5a;
+  border-radius: 4px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.start {
+  color: #ffffff;
+  background: #0e639c;
+}
+
+.start:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+kbd {
+  margin-left: 6px;
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.7;
+}
+</style>

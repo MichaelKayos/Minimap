@@ -1,10 +1,19 @@
+import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeTheme, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
+import type {
+  Model,
+  NewSessionForm,
+  NewSessionRequest
+} from '../shared/new-session'
 import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
+import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
+import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
-import { mayAttach, releaseNewSessionsOf, startNewSession } from './new-session'
+import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } from './new-session'
+import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
 import {
@@ -47,11 +56,6 @@ function handleRequests(): void {
     const environment = environmentOf(event.sender)
     return environment ? environmentSessions(environment.path) : []
   })
-  ipcMain.handle(channels.startSession, (event) => {
-    const environment = environmentOf(event.sender)
-    if (!environment) throw new Error('Dieses Fenster zeigt keine Umgebung.')
-    return startNewSession(platform, sessionIdOfAttachId, environment.path, event.sender)
-  })
   ipcMain.handle(channels.sessionOverviews, sessionOverviews)
   ipcMain.handle(channels.recentEnvironments, recentEnvironments)
   ipcMain.handle(channels.chooseEnvironment, (event) =>
@@ -59,6 +63,59 @@ function handleRequests(): void {
   )
   ipcMain.handle(channels.openEnvironment, (event, path: string) =>
     openEnvironment(path, BrowserWindow.fromWebContents(event.sender))
+  )
+}
+
+function environmentPathOf(contents: WebContents): string {
+  const environment = environmentOf(contents)
+  if (!environment) throw new Error('Dieses Fenster zeigt keine Umgebung.')
+  return environment.path
+}
+
+const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
+
+/** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
+function dialogInput(environmentPath: string, request: NewSessionRequest): StartInput {
+  const choices = toChoices(request)
+  try {
+    rememberChoices(choicesFilePath(), environmentPath, choices)
+  } catch (error) {
+    // Der Start geht vor.
+    console.error('Wahl für den Schnellstart merken:', error)
+  }
+  return { ...choices, name: String(request.name), prompt: String(request.prompt) }
+}
+
+function handleNewSessionRequests(): void {
+  ipcMain.handle(channels.startSession, async (event, request?: NewSessionRequest) => {
+    const path = environmentPathOf(event.sender)
+    // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
+    const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
+    return startNewSession(platform, sessionIdOfAttachId, path, input, event.sender)
+  })
+  // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
+  // spürbar lange, und jeder Wechsel im Dialog fragt neu.
+  let shellVariables: Promise<Variables> | undefined
+  ipcMain.handle(channels.newSessionForm, async (event): Promise<NewSessionForm> => {
+    shellVariables = undefined
+    return {
+      // Wie beim Schnellstart.
+      choices: await startChoices(choicesFilePath(), environmentPathOf(event.sender)),
+      shortcutModifier: platform.shortcutModifier,
+      startShortcut: platform.menuShortcut('Enter')
+    }
+  })
+  ipcMain.handle(channels.claudeDefaults, async (event, folder: string, model?: Model) => {
+    const startFolder = await resolveFolder(environmentPathOf(event.sender), folder)
+    if (!startFolder) return {}
+    shellVariables ??= readShellVariables(platform).catch((error: unknown) => {
+      shellVariables = undefined
+      throw error
+    })
+    return defaultsFrom(startFolder, settingsPlaces(platform), await shellVariables, model)
+  })
+  ipcMain.handle(channels.newSessionFolders, (event) =>
+    listFolders(environmentPathOf(event.sender))
   )
 }
 
@@ -123,6 +180,7 @@ app.on('will-quit', detachAllTerminals)
 
 app.whenReady().then(() => {
   handleRequests()
+  handleNewSessionRequests()
   handleTerminalRequests()
   installMenu()
   showStartWindow()

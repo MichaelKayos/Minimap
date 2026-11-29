@@ -28,8 +28,13 @@ const api: MinimapApi = {
   sessionOverviews: () => ipcRenderer.invoke(channels.sessionOverviews),
   onSessionOverviewsChanged: (listener) =>
     subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
-  startSession: () => ipcRenderer.invoke(channels.startSession),
+  startSession: (request) => ipcRenderer.invoke(channels.startSession, request),
   onNewSessionRequested: (listener) => subscribe<void>(channels.newSessionRequested, listener),
+  onNewSessionDialogRequested: (listener) =>
+    subscribe<void>(channels.newSessionDialogRequested, listener),
+  newSessionForm: () => ipcRenderer.invoke(channels.newSessionForm),
+  newSessionFolders: () => ipcRenderer.invoke(channels.newSessionFolders),
+  claudeDefaults: (folder, model) => ipcRenderer.invoke(channels.claudeDefaults, folder, model),
   showTerminalElsewhere: (sessionId) =>
     ipcRenderer.invoke(channels.showTerminalElsewhere, sessionId),
   onShowTerminal: (listener) => subscribe<string>(channels.showTerminal, listener),

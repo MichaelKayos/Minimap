@@ -4,7 +4,9 @@
  */
 import { stripVTControlCharacters } from 'node:util'
 import type { WebContents } from 'electron'
+import type { NewSessionChoices, NewSessionRequest } from '../shared/new-session'
 import type { StartSessionResult } from '../shared/session'
+import { resolveFolder } from './folders'
 import type { Platform } from './platform'
 import { isAttached } from './terminals'
 
@@ -16,17 +18,60 @@ const pending = new Map<Promise<StartSessionResult>, WebContents>()
  */
 const reserved = new Map<string, WebContents>()
 
+/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
+export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
+
+type StartPlatform = Pick<Platform, 'runInLoginShell' | 'quoteForShell'>
+
+/**
+ * `claude --bg` mit den gewählten Schaltern. Ohne Wahl fehlt der Schalter. Die
+ * Werte stehen in einem Befehl der Login-Shell, darum ist jeder gequotet.
+ */
+export function newSessionCommand(
+  platform: Pick<Platform, 'quoteForShell'>,
+  input: StartInput
+): string {
+  // Ein Nullzeichen passt in keinen Befehl.
+  const clean = (text = ''): string => text.replaceAll('\0', '')
+  const option = (flag: string, value: string | undefined): string[] =>
+    value ? [`${flag}=${platform.quoteForShell(value)}`] : []
+  const prompt = clean(input.prompt)
+  const words = [
+    'claude --bg',
+    ...option('--model', input.model),
+    ...option('--effort', input.effort),
+    ...option('--permission-mode', input.permissionMode),
+    // `-n` in der Langform: Mit „=“ gilt auch ein Name mit „-“ am Anfang als Name.
+    ...option('--name', clean(input.name).trim())
+  ]
+  if (prompt.trim()) {
+    // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein
+    // Unterbefehl wäre ein einzelnes Wort wie „update“ trotzdem: `claude -- mcp`
+    // ruft `mcp` auf. Mit dem Leerzeichen ist es keiner.
+    const text = /\s/.test(prompt) ? prompt : `${prompt} `
+    // Auch „--“ gequotet: Ein globaler Alias des Nutzers könnte es ersetzen.
+    words.push(platform.quoteForShell('--'), platform.quoteForShell(text))
+  }
+  return words.join(' ')
+}
+
 /** Die kurze ID aus der Zeile „backgrounded · <ID> …“. */
 function shortIdOf(output: string): string | undefined {
   return /^backgrounded\W+([\w-]+)/m.exec(stripVTControlCharacters(output))?.[1]
 }
 
 async function start(
-  platform: Pick<Platform, 'runInLoginShell'>,
+  platform: StartPlatform,
   sessionIdOf: (attachId: string) => Promise<string | undefined>,
-  cwd: string
+  environmentPath: string,
+  input: StartInput
 ): Promise<string> {
-  const { stdout, stderr, exitCode } = await platform.runInLoginShell('claude --bg', { cwd })
+  const cwd = await resolveFolder(environmentPath, input.folder)
+  if (!cwd) {
+    throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
+  }
+  const command = newSessionCommand(platform, input)
+  const { stdout, stderr, exitCode } = await platform.runInLoginShell(command, { cwd })
   const output = `${stderr}${stdout}`.trim()
   const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
   if (!attachId) {
@@ -43,12 +88,13 @@ async function start(
 
 /** Ein Fehler ist ein normales Ergebnis: Die Oberfläche zeigt seine Meldung. */
 export function startNewSession(
-  platform: Pick<Platform, 'runInLoginShell'>,
+  platform: StartPlatform,
   sessionIdOf: (attachId: string) => Promise<string | undefined>,
-  cwd: string,
+  environmentPath: string,
+  input: StartInput,
   owner: WebContents
 ): Promise<StartSessionResult> {
-  const result: Promise<StartSessionResult> = start(platform, sessionIdOf, cwd)
+  const result: Promise<StartSessionResult> = start(platform, sessionIdOf, environmentPath, input)
     .then(
       (sessionId): StartSessionResult => {
         // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.

@@ -1,6 +1,7 @@
 /**
- * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner, die Datensätze der
- * Claude-Desktop-App und Kürzel-Taste.
+ * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner, die Ordner mit den
+ * Vorgaben einer Firma und den Datensätzen der Claude-Desktop-App und die
+ * Kürzel-Taste.
  * Windows bekommt später eine zweite Umsetzung von `Platform`.
  */
 import { spawn } from 'node:child_process'
@@ -44,6 +45,18 @@ export interface Platform {
   runInLoginShell(command: string, options?: { cwd?: string }): Promise<ShellResult>
   /** Wie ein Befehl in der Login-Shell des Nutzers in einem Terminal läuft. */
   loginShellTerminal(command: string): TerminalCommand
+  /**
+   * Macht aus einem beliebigen Text genau ein Wort eines Befehls für die
+   * Login-Shell: Nichts darin wird ersetzt oder ausgeführt.
+   */
+  quoteForShell(text: string): string
+  /**
+   * Die Werte genau dieser Variablen, so wie ein Programm in der Login-Shell
+   * sie bekommt. Was nicht gesetzt ist, fehlt.
+   */
+  shellVariables<Name extends string>(names: readonly Name[]): Promise<Partial<Record<Name, string>>>
+  /** Ordner mit den Einstellungen, die eine Firma für Claude Code vorgibt. */
+  managedSettingsDir(): string
   /** Ordner, in dem Claude Code seine Daten ablegt. */
   claudeDir(): string
   /** Ordner, in dem die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
@@ -160,6 +173,32 @@ const macPlatform: Platform = {
       })
     })
   },
+  // In einfachen Anführungszeichen ersetzt zsh nichts. Nur das Anführungszeichen
+  // selbst steht außerhalb. Nie stehen dort zwei nebeneinander: Mit der Option
+  // RC_QUOTES des Nutzers wären sie sonst ein Zeichen im Text.
+  quoteForShell: (text) =>
+    text
+      .split("'")
+      .map((part) => (part ? `'${part}'` : ''))
+      .join("\\'") || '""',
+  async shellVariables<Name extends string>(names: readonly Name[]) {
+    // `printenv` zeigt nur, was exportiert ist. Das Nullzeichen trennt auch
+    // Werte mit mehreren Zeilen.
+    const command = names.map((name) => `printenv ${name}\nprintf '\\0'`).join('\n')
+    // Die Meldung der Shell kann Werte enthalten, etwa mit `set -x`. Darum
+    // kommt sie nicht weiter.
+    const result = await macPlatform.runInLoginShell(command).catch(() => {
+      throw new Error('Die Variablen der Login-Shell ließen sich nicht lesen.')
+    })
+    const values = result.stdout.split('\0')
+    const found: Partial<Record<Name, string>> = {}
+    names.forEach((name, index) => {
+      const value = values[index]?.replace(/\n$/, '')
+      if (value) found[name] = value
+    })
+    return found
+  },
+  managedSettingsDir: () => '/Library/Application Support/ClaudeCode',
   // Wie Claude Code selbst und das Agent SDK.
   claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
   desktopSessionsDir: () =>

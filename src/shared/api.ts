@@ -1,5 +1,12 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
+import type {
+  ClaudeDefaults,
+  FolderList,
+  Model,
+  NewSessionForm,
+  NewSessionRequest
+} from './new-session'
 import type { Session, SessionOverviews, StartSessionResult } from './session'
 import type { TerminalData, TerminalExit, TerminalSize } from './terminal'
 
@@ -24,10 +31,25 @@ export interface MinimapApi {
   sessionOverviews(): Promise<SessionOverviews>
   /** Meldet jeden neuen Stand. Gibt eine Funktion zum Abmelden zurück. */
   onSessionOverviewsChanged(listener: (overviews: SessionOverviews) => void): () => void
-  /** Startet eine neue Session im Ordner der Umgebung dieses Fensters. */
-  startSession(): Promise<StartSessionResult>
+  /**
+   * Startet eine neue Session in der Umgebung dieses Fensters. Mit `request`
+   * gilt die Eingabe aus dem Dialog, und die App merkt sie sich. Ohne ist es
+   * der Schnellstart mit den gemerkten Werten.
+   */
+  startSession(request?: NewSessionRequest): Promise<StartSessionResult>
   /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
   onNewSessionRequested(listener: () => void): () => void
+  /** Meldet, dass im Menü der Dialog „Neue Session“ gewählt wurde. */
+  onNewSessionDialogRequested(listener: () => void): () => void
+  /** Womit der Dialog beginnt. */
+  newSessionForm(): Promise<NewSessionForm>
+  /** Die wählbaren Startordner der Umgebung. */
+  newSessionFolders(): Promise<FolderList>
+  /**
+   * Was bei diesem Startordner ohne Schalter nach den Claude-Einstellungen
+   * gälte. `model` ist die Wahl im Dialog: Der Effort kann davon abhängen.
+   */
+  claudeDefaults(folder: string, model?: Model): Promise<ClaudeDefaults>
   /**
    * Ist die Session in einem anderen Fenster offen, kommt dieses nach vorn und
    * zeigt sie. Dann ist das Ergebnis `true`.

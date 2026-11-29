@@ -1,7 +1,7 @@
 /** Merkt sich in einer JSON-Datei, welche Umgebungen zuletzt geöffnet wurden. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
+import { basename } from 'node:path'
 import type { Environment, RecentEnvironment } from '../shared/environment'
+import { readJsonFile, writeJsonFile } from './json-file'
 
 /** In der Datei steht je Eintrag nur das, was sich nicht ableiten lässt. */
 type StoredEntry = Pick<RecentEnvironment, 'path' | 'openedAt'>
@@ -16,22 +16,9 @@ function isStoredEntry(value: unknown): value is StoredEntry {
   return typeof entry?.path === 'string' && typeof entry.openedAt === 'number'
 }
 
-// Alle Zugriffe laufen synchron, damit sich zwei Änderungen nicht überholen.
 function readEntries(file: string): StoredEntry[] {
-  let text: string
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    // Nicht lesbar heißt nicht leer: sonst würde die Liste überschrieben.
-    throw error
-  }
-  try {
-    const data: unknown = JSON.parse(text)
-    return Array.isArray(data) ? data.filter(isStoredEntry) : []
-  } catch {
-    return []
-  }
+  const data = readJsonFile(file)
+  return Array.isArray(data) ? data.filter(isStoredEntry) : []
 }
 
 /** Neueste zuerst. */
@@ -46,9 +33,5 @@ export function rememberEnvironment(file: string, path: string): void {
     { path, openedAt: Date.now() },
     ...readEntries(file).filter((entry) => entry.path !== path)
   ]
-  mkdirSync(dirname(file), { recursive: true })
-  // Erst daneben schreiben: Ein Abbruch lässt die alte Liste heil.
-  const draft = `${file}.tmp`
-  writeFileSync(draft, JSON.stringify(entries, null, 2))
-  renameSync(draft, file)
+  writeJsonFile(file, entries)
 }

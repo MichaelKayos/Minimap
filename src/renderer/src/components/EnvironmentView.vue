@@ -5,6 +5,7 @@ import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import ArchiveList from './ArchiveList.vue'
+import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionTile from './SessionTile.vue'
@@ -40,6 +41,20 @@ const fullscreen = computed(() => !!terminals.activeId || terminals.newSessionSh
 watch(fullscreen, (shown) => {
   if (shown) archiveOpen.value = false
 })
+
+// Der Dialog liegt über dem Raster.
+watch(
+  () => terminals.dialogOpen,
+  (open) => {
+    if (open) archiveOpen.value = false
+  }
+)
+
+/** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
+function newSessionClicked(event: MouseEvent): void {
+  if (event.altKey) terminals.openDialog()
+  else void terminals.startNewSession()
+}
 
 // Rückt eine Kachel oder ein Wechsel-Kästchen an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
@@ -95,7 +110,12 @@ const counts = computed(() => {
         </div>
         <div class="raster">
           <!-- Vorne, damit man nicht erst hinscrollen muss. -->
-          <button type="button" class="tile new-session" @click="terminals.startNewSession">
+          <button
+            type="button"
+            class="tile new-session"
+            title="Mit Alt+Klick erst die Optionen wählen"
+            @click="newSessionClicked"
+          >
             ＋ Neue Session
           </button>
           <p v-if="store.failure" class="notice">
@@ -126,7 +146,12 @@ const counts = computed(() => {
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"
         @back="terminals.back"
-        @retry="terminals.startNewSession"
+        @retry="terminals.retryNewSession"
+      />
+      <NewSessionDialog
+        v-if="terminals.dialogOpen"
+        @cancel="terminals.closeDialog"
+        @start="terminals.submitDialog"
       />
       <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
       <div class="parking" inert>

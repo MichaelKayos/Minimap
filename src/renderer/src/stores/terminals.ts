@@ -1,10 +1,16 @@
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
+import type { NewSessionRequest } from '../../../shared/new-session'
 import type { Session } from '../../../shared/session'
 
 /** Vorerst nur, was im Hintergrund läuft oder schon in der App offen ist. */
 export function canOpen(session: Session): boolean {
   return session.location === 'background' || session.location === 'app'
+}
+
+interface NewSessionState {
+  request?: NewSessionRequest
+  failure?: string
 }
 
 /**
@@ -18,9 +24,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const activeId = ref<string>()
   /**
    * Eine neue Session, die gerade startet oder nicht starten konnte. Sie hat
-   * noch keine ID und darum weder Kachel noch Terminal einer Session.
+   * noch keine ID und darum weder Kachel noch Terminal einer Session. Die
+   * Eingabe aus dem Dialog bleibt für „Erneut versuchen“; beim Schnellstart
+   * fehlt sie.
    */
-  const newSession = shallowRef<{ failure?: string }>()
+  const newSession = shallowRef<NewSessionState>()
+  /** Der Dialog „Neue Session“ ist offen. */
+  const dialogOpen = ref(false)
   /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
@@ -95,30 +105,62 @@ export const useTerminalsStore = defineStore('terminals', () => {
     activate(undefined)
   }
 
-  function showNewSession(state: { failure?: string }): void {
+  function showNewSession(state: NewSessionState): void {
     activate(undefined)
     newSession.value = state
     newSessionShown.value = true
   }
 
+  function isStarting(): boolean {
+    return !!newSession.value && newSession.value.failure === undefined
+  }
+
   /**
-   * Startet eine neue Session und zeigt sie im Vollbild. Auch für „Erneut
-   * versuchen“. Läuft schon ein Start, kommt nur er wieder nach vorn.
+   * Startet eine neue Session und zeigt sie im Vollbild, mit `request` aus dem
+   * Dialog, ohne als Schnellstart. Läuft schon ein Start, kommt nur er wieder
+   * nach vorn.
    */
-  async function startNewSession(): Promise<void> {
-    const starting = !!newSession.value && newSession.value.failure === undefined
-    showNewSession(starting ? newSession.value! : {})
-    if (starting) return
+  async function startNewSession(request?: NewSessionRequest): Promise<void> {
+    // Der offene Dialog startet nur über sich selbst.
+    if (dialogOpen.value) return
+    if (isStarting()) return showNewSession(newSession.value!)
+    showNewSession({ request })
     const result = await window.minimap
-      .startSession()
+      .startSession(request)
       .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ failure: result.failure })
+    if (!result.ok) return showNewSession({ request, failure: result.failure })
     const wanted = newSessionShown.value
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     add(result.sessionId)
     if (wanted) activate(result.sessionId)
+  }
+
+  /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
+  function retryNewSession(): Promise<void> {
+    return startNewSession(newSession.value?.request)
+  }
+
+  /**
+   * Öffnet den Dialog über dem Raster. Während eines Starts zeigt die App nur
+   * diesen: Eine Eingabe ließe sich dann nicht abschicken.
+   */
+  function openDialog(): void {
+    if (dialogOpen.value) return
+    if (isStarting()) return showNewSession(newSession.value!)
+    back()
+    dialogOpen.value = true
+  }
+
+  function closeDialog(): void {
+    dialogOpen.value = false
+  }
+
+  /** Startet mit der Eingabe aus dem Dialog. */
+  function submitDialog(request: NewSessionRequest): void {
+    closeDialog()
+    void startNewSession(request)
   }
 
   function fail(sessionId: string): void {
@@ -131,6 +173,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     following = true
     window.minimap.onShowTerminal(show)
     window.minimap.onNewSessionRequested(() => void startNewSession())
+    window.minimap.onNewSessionDialogRequested(openDialog)
     window.minimap.onTerminalExit(({ sessionId, exitCode }) => {
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
       if (exitCode === 0) remove(sessionId)
@@ -144,6 +187,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     newSession,
     newSessionShown,
     startNewSession,
+    retryNewSession,
+    dialogOpen,
+    openDialog,
+    closeDialog,
+    submitDialog,
     tileSlots,
     open,
     back,
