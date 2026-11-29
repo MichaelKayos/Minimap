@@ -30,7 +30,7 @@ onMounted(async () => {
 <template>
   <p v-if="!result || environment === undefined" class="checking">claude wird geprüft …</p>
   <StartupHint v-else-if="!result.ok" :problem="result" :checking="checking" @retry="check" />
-  <EnvironmentView v-else-if="environment" />
+  <EnvironmentView v-else-if="environment" :environment="environment" />
   <StartPage v-else />
 </template>
 

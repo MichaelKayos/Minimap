@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
+import type { ExplorerListing } from '../shared/explorer'
 import type { Session, SessionOverviews } from '../shared/session'
 import type { TerminalData, TerminalExit } from '../shared/terminal'
 
@@ -42,7 +43,10 @@ const api: MinimapApi = {
   writeTerminal: (sessionId, data) => ipcRenderer.send(channels.writeTerminal, sessionId, data),
   resizeTerminal: (sessionId, size) => ipcRenderer.send(channels.resizeTerminal, sessionId, size),
   onTerminalData: (listener) => subscribe<TerminalData>(channels.terminalData, listener),
-  onTerminalExit: (listener) => subscribe<TerminalExit>(channels.terminalExit, listener)
+  onTerminalExit: (listener) => subscribe<TerminalExit>(channels.terminalExit, listener),
+  showExplorerFolders: (folders) => ipcRenderer.send(channels.showExplorerFolders, folders),
+  onExplorerListing: (listener) => subscribe<ExplorerListing>(channels.explorerListing, listener),
+  showExplorerMenu: (path) => ipcRenderer.invoke(channels.showExplorerMenu, path)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

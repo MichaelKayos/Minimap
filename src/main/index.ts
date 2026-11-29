@@ -10,6 +10,8 @@ import type {
 import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
+import { showEntryMenu } from './explorer/context-menu'
+import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
 import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } from './new-session'
@@ -161,14 +163,27 @@ function handleTerminalRequests(): void {
   })
 }
 
+function handleExplorerRequests(): void {
+  ipcMain.on(channels.showExplorerFolders, (event, folders: unknown) => {
+    const environment = environmentOf(event.sender)
+    if (!environment || !Array.isArray(folders)) return
+    const paths = folders.filter((folder) => typeof folder === 'string')
+    showExplorerFolders(environment.path, paths, event.sender)
+  })
+  ipcMain.handle(channels.showExplorerMenu, (event, path: string) =>
+    showEntryMenu(environmentPathOf(event.sender), path, event.sender)
+  )
+}
+
 nativeTheme.themeSource = 'dark'
 
-// Ein Terminal gehört zu der Seite, die es geöffnet hat. Ist sie weg, weil das
-// Fenster schließt, neu lädt oder abstürzt, trennt die App.
+// Terminals und Datei-Wächter gehören zu der Seite, die sie geöffnet hat. Ist
+// sie weg, weil das Fenster schließt, neu lädt oder abstürzt, trennt die App.
 app.on('web-contents-created', (_event, contents) => {
   const detach = (): void => {
     releaseNewSessionsOf(contents)
     detachTerminalsOf(contents)
+    closeExplorerOf(contents)
   }
   contents.on('destroyed', detach)
   contents.on('render-process-gone', detach)
@@ -182,6 +197,7 @@ app.whenReady().then(() => {
   handleRequests()
   handleNewSessionRequests()
   handleTerminalRequests()
+  handleExplorerRequests()
   installMenu()
   showStartWindow()
   app.on('activate', () => {

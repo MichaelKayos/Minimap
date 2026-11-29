@@ -22,5 +22,8 @@ export const channels = {
   newSessionDialogRequested: 'sessions:new-dialog-requested',
   newSessionForm: 'new-session:form',
   newSessionFolders: 'new-session:folders',
-  claudeDefaults: 'new-session:defaults'
+  claudeDefaults: 'new-session:defaults',
+  showExplorerFolders: 'explorer:show-folders',
+  explorerListing: 'explorer:listing',
+  showExplorerMenu: 'explorer:show-menu'
 } as const

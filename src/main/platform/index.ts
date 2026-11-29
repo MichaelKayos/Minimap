@@ -1,7 +1,7 @@
 /**
  * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner, die Ordner mit den
- * Vorgaben einer Firma und den Datensätzen der Claude-Desktop-App und die
- * Kürzel-Taste.
+ * Vorgaben einer Firma und den Datensätzen der Claude-Desktop-App, die
+ * Kürzel-Taste und den Namen des Dateimanagers.
  * Windows bekommt später eine zweite Umsetzung von `Platform`.
  */
 import { spawn } from 'node:child_process'
@@ -61,6 +61,8 @@ export interface Platform {
   claudeDir(): string
   /** Ordner, in dem die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
   desktopSessionsDir(): string
+  /** Menüeintrag, der eine Datei im Dateimanager des Systems zeigt. */
+  showInFolderLabel: string
   /** Befehl, mit dem der Nutzer Claude Code installiert. */
   claudeInstallCommand: string
   /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
@@ -203,6 +205,7 @@ const macPlatform: Platform = {
   claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
   desktopSessionsDir: () =>
     join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions'),
+  showInFolderLabel: 'Im Finder zeigen',
   claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
   shortcutModifier: 'metaKey',
   menuShortcut: (key) => `Cmd+${key}`

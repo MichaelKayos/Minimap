@@ -1,5 +1,6 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
+import type { ExplorerListing } from './explorer'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -67,4 +68,13 @@ export interface MinimapApi {
   resizeTerminal(sessionId: string, size: TerminalSize): void
   onTerminalData(listener: (output: TerminalData) => void): () => void
   onTerminalExit(listener: (exit: TerminalExit) => void): () => void
+  /**
+   * Die Ordner, die der Explorer gerade zeigt, relativ zur Umgebung. Für jeden
+   * neuen kommt sein Inhalt über `onExplorerListing`, danach bei jeder
+   * Änderung. Dort vorher anmelden.
+   */
+  showExplorerFolders(folders: string[]): void
+  onExplorerListing(listener: (listing: ExplorerListing) => void): () => void
+  /** Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. */
+  showExplorerMenu(path: string): Promise<void>
 }

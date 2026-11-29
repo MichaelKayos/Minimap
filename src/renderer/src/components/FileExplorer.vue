@@ -1,0 +1,277 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { fileIcon } from '../file-icon'
+import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
+
+/** Der Datei-Baum der Umgebung, nur zum Lesen. */
+defineProps<{ environmentName: string }>()
+
+const store = useExplorerStore()
+
+/** Höhe jeder Zeile in Pixeln. */
+const ROW_HEIGHT = 22
+/** So viele Zeilen zeichnet die App über und unter dem Sichtbaren mit. */
+const SPARE_ROWS = 10
+
+const scroller = useTemplateRef('scroller')
+const scrollTop = ref(0)
+const height = ref(0)
+
+// Nur die sichtbaren Zeilen entstehen im Dokument: Ein Ordner wie
+// `node_modules` hat leicht Tausende.
+const first = computed(() => {
+  // Nach dem Zuklappen kann die alte Stelle hinter dem Ende liegen.
+  const last = Math.max(0, store.rows.length - Math.ceil(height.value / ROW_HEIGHT))
+  return Math.max(0, Math.min(Math.floor(scrollTop.value / ROW_HEIGHT), last) - SPARE_ROWS)
+})
+const visible = computed(() =>
+  store.rows.slice(first.value, first.value + Math.ceil(height.value / ROW_HEIGHT) + 2 * SPARE_ROWS)
+)
+
+// Wird der Baum kürzer, schiebt der Browser die Stelle nach oben, ohne das
+// immer zu melden.
+watch(
+  () => store.rows.length,
+  () => (scrollTop.value = scroller.value?.scrollTop ?? 0),
+  { flush: 'post' }
+)
+
+let resizes: ResizeObserver | undefined
+onMounted(() => {
+  resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
+  if (scroller.value) resizes.observe(scroller.value)
+  store.follow()
+})
+onUnmounted(() => resizes?.disconnect())
+
+const linkHints = {
+  inside: 'Verweis',
+  outside: 'Verweis auf ein Ziel außerhalb der Umgebung',
+  broken: 'Verweis ohne Ziel'
+}
+
+type EntryRow = Exclude<ExplorerRow, { kind: 'unreadable' }>
+
+function titleOf(row: EntryRow): string {
+  return row.link ? `${row.path}\n${linkHints[row.link]}` : row.path
+}
+
+function clicked(row: EntryRow): void {
+  if (row.expandable) store.toggle(row.path)
+}
+
+function showMenu(path: string): void {
+  void window.minimap.showExplorerMenu(path)
+}
+</script>
+
+<template>
+  <header>
+    <div class="heading">
+      <h2>EXPLORER</h2>
+      <!-- Die Suche kommt mit Ticket 35. -->
+      <button type="button" aria-label="Datei suchen" title="Die Suche gibt es noch nicht." disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="6.5" cy="6.5" r="4" />
+          <path d="M9.5 9.5 14 14" />
+        </svg>
+      </button>
+      <button type="button" aria-label="Alle zuklappen" title="Alle zuklappen" @click="store.collapseAll">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M5 4.5V2.500h8.500V11h-2" />
+          <path d="M2.500 5h8.500v8.500H2.500zM4.500 9.250h4.500" />
+        </svg>
+      </button>
+    </div>
+    <p class="environment-name" :title="environmentName">{{ environmentName }}</p>
+  </header>
+  <div ref="scroller" class="scroller" @scroll="scrollTop = ($event.target as HTMLElement).scrollTop">
+    <!-- So hoch wie alle Zeilen, damit der Rollbalken stimmt. -->
+    <div class="all-rows" :style="{ height: `${store.rows.length * ROW_HEIGHT}px` }">
+      <ul role="tree" :aria-label="environmentName" :style="{ top: `${first * ROW_HEIGHT}px` }">
+        <template v-for="row in visible" :key="`${row.kind}:${row.path}`">
+          <li
+            v-if="row.kind === 'unreadable'"
+            class="row unreadable"
+            role="none"
+            :style="{ height: `${ROW_HEIGHT}px` }"
+          >
+            <span v-for="level in row.depth" :key="level" class="guide"></span>
+            <span class="name">Ordner nicht lesbar</span>
+          </li>
+          <li
+            v-else
+            class="row"
+            :class="{ dotfile: row.name.startsWith('.') }"
+            role="treeitem"
+            tabindex="0"
+            :aria-level="row.depth + 1"
+            :aria-expanded="row.expandable ? row.expanded : undefined"
+            :title="titleOf(row)"
+            :style="{ height: `${ROW_HEIGHT}px` }"
+            @click="clicked(row)"
+            @keydown.enter.prevent="clicked(row)"
+            @keydown.space.prevent="clicked(row)"
+            @contextmenu.prevent="showMenu(row.path)"
+          >
+            <span v-for="level in row.depth" :key="level" class="guide"></span>
+            <span v-if="row.kind === 'folder'" class="icon chevron">
+              <svg v-if="row.expandable" viewBox="0 0 16 16" aria-hidden="true">
+                <path :d="row.expanded ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'" />
+              </svg>
+            </span>
+            <span v-else class="icon" :style="{ color: fileIcon(row.name).color }" aria-hidden="true">
+              {{ fileIcon(row.name).label }}
+            </span>
+            <span class="name">{{ row.name }}</span>
+            <span v-if="row.link" class="link" aria-label="Verweis">↗</span>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+header {
+  flex-shrink: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 8px 4px 12px;
+}
+
+h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+button {
+  display: flex;
+  padding: 3px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button:disabled {
+  color: #6e6e6e;
+  cursor: default;
+}
+
+button:not(:disabled):hover {
+  background: #3c3c3c;
+}
+
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+.environment-name {
+  margin: 0;
+  padding: 0 12px 4px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.all-rows {
+  position: relative;
+  overflow: hidden;
+}
+
+ul {
+  position: absolute;
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.row:hover {
+  background: #2a2d2e;
+}
+
+.row:focus-visible {
+  outline: 1px solid #007fd4;
+  outline-offset: -1px;
+}
+
+/* Die Hilfslinie sitzt unter dem Pfeil des Ordners darüber. */
+.guide {
+  align-self: stretch;
+  flex-shrink: 0;
+  width: 7px;
+  margin-right: 3px;
+  border-right: 1px solid #4b4b4b;
+}
+
+.icon {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 18px;
+  margin-right: 4px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link {
+  flex-shrink: 0;
+  margin-left: 6px;
+  color: #9d9d9d;
+  font-size: 11px;
+}
+
+/* Name beginnt mit einem Punkt. */
+.dotfile .icon,
+.dotfile .name {
+  opacity: 0.5;
+}
+
+.unreadable {
+  color: #9d9d9d;
+  font-style: italic;
+  cursor: default;
+}
+</style>

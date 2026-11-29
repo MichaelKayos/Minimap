@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import ArchiveList from './ArchiveList.vue'
+import FileExplorer from './FileExplorer.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionTile from './SessionTile.vue'
 import TerminalPane from './TerminalPane.vue'
+
+defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
@@ -92,8 +96,9 @@ const counts = computed(() => {
 
 <template>
   <div class="environment">
-    <!-- Platz für den Explorer -->
-    <aside class="explorer" aria-label="Explorer"></aside>
+    <aside class="explorer" aria-label="Explorer">
+      <FileExplorer :environment-name="environment.name" />
+    </aside>
     <main class="content">
       <!--
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
@@ -175,7 +180,10 @@ const counts = computed(() => {
 }
 
 .explorer {
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   background: #252526;
   border-right: 1px solid #3c3c3c;
 }
