@@ -33,3 +33,34 @@ Version 1 ist für macOS auf Apple Silicon gedacht. Windows soll später ohne Ne
 ## Stand und Details
 
 Die Vision beschreibt das Ziel für Version 1. **Noch nicht alles davon ist gebaut.** Den geplanten Umfang beschreibt die [Spezifikation](.scratch/session-app/spec.md), die einzelnen Schritte stehen in den [Tickets](.scratch/session-app/issues/). Die Begriffe erklärt das [Glossar](GLOSSARY.md).
+
+## Einblick in die App
+
+Die Screenshots zeigen das fiktive Projekt Nordlicht im Electron-Testbuild.
+
+### Session-Raster und Explorer
+
+![Session-Raster mit drei Sessions, Status und Explorer](docs/screenshots/session-raster.png)
+
+<details>
+<summary>Startseite, Leseansicht und Dialog für neue Sessions</summary>
+
+![Startseite mit dem zuletzt geöffneten Beispielprojekt Nordlicht](docs/screenshots/startseite.png)
+
+![Leseansicht mit dem Verlauf einer beendeten Session](docs/screenshots/leseansicht.png)
+
+![Dialog zum Einrichten einer neuen Session](docs/screenshots/neue-session.png)
+
+</details>
+
+## Automatisiert testen
+
+Mit Node.js 24 im Projektordner ausführen.
+
+```sh
+npm ci
+npm run test:e2e
+npm run screenshots
+```
+
+`npm run test:e2e` prüft die wichtigsten Abläufe in Electron mit synthetischen Daten. `npm run screenshots` aktualisiert die vier README-Bilder nach einem erfolgreichen Testlauf. Werkzeugvergleich, CI und weitere Testfälle stehen in der [Electron-Testdokumentation](docs/electron-testing.md).

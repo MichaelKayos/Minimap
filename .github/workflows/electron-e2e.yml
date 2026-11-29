@@ -1,0 +1,45 @@
+name: Electron E2E
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  electron:
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Prüfe Electron und erzeuge README-Screenshots
+        run: npm run screenshots
+        env:
+          MINIMAP_SCREENSHOT_OUTPUT_DIR: ${{ runner.temp }}/minimap-readme-screenshots
+      - name: Lade README-Screenshots hoch
+        uses: actions/upload-artifact@v7
+        with:
+          name: readme-screenshots-macos
+          path: ${{ runner.temp }}/minimap-readme-screenshots/*.png
+          if-no-files-found: error
+      - name: Lade E2E-Protokolle und Fehlerbilder hoch
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: electron-e2e-diagnostics
+          path: artifacts/e2e/
+          if-no-files-found: ignore
