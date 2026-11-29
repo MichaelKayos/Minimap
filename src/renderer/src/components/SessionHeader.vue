@@ -5,14 +5,17 @@ import { statusClass, statusLabels } from '../status'
 import { canOpen } from '../stores/terminals'
 
 /** Die Kopfzeile des Vollbilds mit Statusstreifen. */
-const props = defineProps<{ sessionId: string; sessions: Session[] }>()
+const props = defineProps<{
+  sessionId: string
+  sessions: Session[]
+  /** Gibt den Wechsel-Kästchen ihre Reihenfolge. */
+  raster: Session[]
+}>()
 defineEmits<{ back: []; open: [sessionId: string] }>()
 
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
-// Archivierte stehen nur im Archiv. Die Session im Vollbild darf selbst eine sein.
-const others = computed(() =>
-  props.sessions.filter(({ id, archived }) => id !== props.sessionId && !archived)
-)
+// Archivierte fehlen im Raster. Die Session im Vollbild darf selbst eine sein.
+const others = computed(() => props.raster.filter(({ id }) => id !== props.sessionId))
 
 function statusWord({ status }: Session): string {
   return status ? statusLabels[status] : '–'

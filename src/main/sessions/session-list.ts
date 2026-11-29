@@ -70,7 +70,7 @@ export function overviewOf(
   return { count: inside.length, status: undetermined ? undefined : urgent }
 }
 
-/** Nach Startzeit, älteste zuerst. Der Status ändert daran nichts. */
+/** Nach Startzeit, älteste zuerst. Das Raster sortiert danach noch nach Status. */
 export function sessionsOf(
   environmentPath: string,
   all: LocatedSession[],

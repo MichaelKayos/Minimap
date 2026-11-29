@@ -123,7 +123,8 @@ Quelle: [Fenster-Layout](issues/04-fenster-layout.md) (Variante F im [Prototyp](
 - **Rechts, Hauptbereich:** das **Raster** aller Sessions als Kacheln.
   - Mehrere Spalten; die Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px).
   - Darüber eine **Zählzeile** mit vier Zahlen, eine je Status, in den Statusfarben.
-  - **Reihenfolge nach Startzeit**, älteste zuerst. Der Status ändert die Reihenfolge nicht. Neue Sessions kommen hinten dazu. Beendete behalten ihren Platz.
+  - **Reihenfolge nach Status** ([Raster nach Status sortieren](issues/38-raster-nach-status-sortieren.md)): *braucht dich*, *frei*, *läuft*, *beendet*. Ohne bekannten Status („–“) steht eine Session vor den beendeten. Innerhalb eines Status die älteste zuerst (Startzeit). Bei einem Statuswechsel rückt die Kachel an ihre neue Stelle. Die Wechsel-Kästchen im Vollbild folgen derselben Reihenfolge.
+    > ⚠️ **In Kauf genommen:** Kacheln können sich verschieben, während man hinschaut oder klicken will.
   - Erste Kachel, oben links: „＋ Neue Session“ (Abschnitt 7).
 
 ### 5.3 Kachel
@@ -251,7 +252,7 @@ Damit verhalten sich Trennen und „Beenden“ wie bei übernommenen Sessions. B
 | Alt+Klick oder Cmd+Shift+N | öffnet den Dialog |
 
 - Der Dialog erscheint als Fenster über dem Raster. Cmd+Enter startet, Esc bricht ab.
-- Die neue Session öffnet sich **sofort im Vollbild**. Ihre Kachel steht hinten im Raster (Startzeit).
+- Die neue Session öffnet sich **sofort im Vollbild**. Ihre Kachel steht im Raster an der Stelle, die ihr Status vorgibt (Abschnitt 5.2).
 
 ### 7.3 Felder
 
@@ -352,7 +353,7 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
   - Für Hintergrund-Sessions per `claude stop <id>`.
   - Rückfrage nur, wenn der Status *läuft* ist.
   - Bei Ort *Terminal* fehlt der Knopf; im Menü steht ausgegraut „Erst übernehmen, dann beenden“.
-- **Nach dem Beenden** bleibt die Kachel mit Status *beendet* an ihrem Platz und zeigt die Leseansicht mit „Fortsetzen“.
+- **Nach dem Beenden** bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt (Abschnitt 5.2), und zeigt die Leseansicht mit „Fortsetzen“.
 
 ### 9.5 Umbenennen
 

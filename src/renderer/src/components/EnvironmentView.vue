@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
@@ -40,6 +40,19 @@ const fullscreen = computed(() => !!terminals.activeId || terminals.newSessionSh
 watch(fullscreen, (shown) => {
   if (shown) archiveOpen.value = false
 })
+
+// Rückt eine Kachel oder ein Wechsel-Kästchen an eine neue Stelle, nimmt ihm der
+// Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
+watch(
+  () => store.inRaster,
+  async () => {
+    const focused = document.activeElement
+    if (!(focused instanceof HTMLElement) || focused === document.body) return
+    await nextTick()
+    // Ohne Scrollen: Das Raster bleibt, wo es ist.
+    if (document.activeElement === document.body) focused.focus({ preventScroll: true })
+  }
+)
 
 onMounted(() => {
   terminals.follow()
@@ -103,6 +116,7 @@ const counts = computed(() => {
           v-if="terminals.activeId"
           :session-id="terminals.activeId"
           :sessions="store.sessions ?? []"
+          :raster="store.inRaster ?? []"
           @back="terminals.back"
           @open="terminals.open"
         />
