@@ -43,4 +43,11 @@ export type HistoryEntry =
   | { kind: 'tool'; name: string; subagent: boolean }
 
 /** Ergebnis von „Neue Session“. */
-export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }
+export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
+
+export interface StartSessionFailure {
+  ok: false
+  failure: string
+  /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
+  workspaceTrustCommand?: string
+}

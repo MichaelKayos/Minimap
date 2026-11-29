@@ -55,6 +55,19 @@ function shortIdOf(output: string): string | undefined {
   return /^backgrounded\W+([\w-]+)/m.exec(stripVTControlCharacters(output))?.[1]
 }
 
+class WorkspaceTrustRequired extends Error {
+  constructor(readonly directory: string) {
+    super('Claude Code verlangt eine Bestätigung für diesen Ordner.')
+  }
+
+  command(): string {
+    if (process.platform === 'win32') {
+      return `Set-Location -LiteralPath '${this.directory.replaceAll("'", "''")}'; if ($?) { claude }`
+    }
+    return `cd -- '${this.directory.replaceAll("'", "'\\''")}' && claude`
+  }
+}
+
 async function start(
   platform: StartPlatform,
   sessionIdOf: (attachId: string) => Promise<string | undefined>,
@@ -66,7 +79,10 @@ async function start(
     throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
   const { stdout, stderr, exitCode } = await platform.runClaude(newSessionArguments(input), { cwd })
-  const output = `${stderr}${stdout}`.trim()
+  const output = [stderr.trim(), stdout.trim()].filter(Boolean).join('\n')
+  if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(stripVTControlCharacters(output))) {
+    throw new WorkspaceTrustRequired(cwd)
+  }
   const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
   if (!attachId) {
     throw new Error(`„claude --bg“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
@@ -97,7 +113,8 @@ export function startNewSession(
       },
       (error: unknown): StartSessionResult => ({
         ok: false,
-        failure: error instanceof Error ? error.message : String(error)
+        failure: error instanceof Error ? error.message : String(error),
+        workspaceTrustCommand: error instanceof WorkspaceTrustRequired ? error.command() : undefined
       })
     )
     .finally(() => pending.delete(result))

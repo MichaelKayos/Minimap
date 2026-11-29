@@ -172,4 +172,23 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await browser.keys(Key.Escape)
     await expect(form).not.toBeDisplayed()
   })
+
+  it('zeigt einen konkreten Befehl für die fehlende Workspace-Bestätigung', async () => {
+    await openProject()
+    await $('button*=Neue Session').click()
+    await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
+
+    const command = process.platform === 'win32'
+      ? `Set-Location -LiteralPath '${project.replaceAll("'", "''")}'; if ($?) { claude }`
+      : `cd -- '${project.replaceAll("'", "'\\''")}' && claude`
+    await expect($('pre code')).toHaveText(command)
+    // Die Testsession schreibt dabei nichts in die Zwischenablage des Nutzers.
+    await browser.execute(() => {
+      navigator.clipboard.writeText = async (text) => { document.body.dataset.copiedCommand = text }
+    })
+    await $('button=Befehl kopieren').click()
+    await expect($('[role="status"]')).toHaveText('Befehl kopiert.')
+    await expect($('body')).toHaveAttribute('data-copied-command', command)
+    await expect($('button=Erneut versuchen')).toBeDisplayed()
+  })
 })

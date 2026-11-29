@@ -2,17 +2,19 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import type { StartSessionFailure } from '../../../shared/session'
 import { terminalLook } from '../terminal-look'
 
 /**
  * Das Vollbild einer neuen Session, solange sie keine ID hat: während des
  * Starts und, wenn er scheitert, mit der Meldung.
  */
-const props = defineProps<{ failure?: string }>()
+const props = defineProps<{ failure?: StartSessionFailure }>()
 defineEmits<{ back: []; retry: [] }>()
 
 const host = useTemplateRef('host')
+const copyStatus = ref('')
 const terminal = new Terminal({
   ...terminalLook,
   // Nur Anzeige. Die Meldung trennt ihre Zeilen ohne Wagenrücklauf.
@@ -31,7 +33,7 @@ function show(): void {
   terminal.write(
     props.failure === undefined
       ? 'Neue Session wird gestartet …'
-      : `Die neue Session ließ sich nicht starten.\n\n${props.failure}`
+      : `Die neue Session ließ sich nicht starten.\n\n${props.failure.failure}`
   )
 }
 
@@ -45,7 +47,19 @@ onMounted(() => {
   observer.observe(host.value!)
 })
 
-watch(() => props.failure, show)
+watch(() => props.failure, () => {
+  copyStatus.value = ''
+  show()
+})
+
+async function copyCommand(command: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(command)
+    copyStatus.value = 'Befehl kopiert.'
+  } catch {
+    copyStatus.value = 'Du kannst den Befehl unten markieren und kopieren.'
+  }
+}
 
 onUnmounted(() => {
   observer?.disconnect()
@@ -64,7 +78,17 @@ onUnmounted(() => {
         Erneut versuchen
       </button>
     </header>
-    <div class="stage">
+    <section v-if="failure?.workspaceTrustCommand" class="workspace-trust" aria-labelledby="trust-title">
+      <h2 id="trust-title">Ordner in Claude Code bestätigen</h2>
+      <p>Öffne ein Terminal (unter Windows PowerShell) und führe den Befehl aus.</p>
+      <pre><code>{{ failure.workspaceTrustCommand }}</code></pre>
+      <button type="button" class="button" @click="copyCommand(failure.workspaceTrustCommand)">
+        Befehl kopieren
+      </button>
+      <p v-if="copyStatus" role="status">{{ copyStatus }}</p>
+      <p>Bestätige den Ordner in Claude Code, wenn du ihm vertraust. Klicke danach auf „Erneut versuchen“.</p>
+    </section>
+    <div v-show="!failure?.workspaceTrustCommand" class="stage">
       <div ref="host" class="host"></div>
     </div>
   </div>
@@ -93,6 +117,23 @@ onUnmounted(() => {
 .title {
   margin: 0;
   font-size: 14px;
+}
+
+.workspace-trust {
+  padding: 16px;
+  overflow: auto;
+}
+
+.workspace-trust h2 {
+  margin-top: 0;
+  font-size: 16px;
+}
+
+.workspace-trust pre {
+  padding: 10px;
+  background: #252526;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .stage {

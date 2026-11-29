@@ -45,6 +45,8 @@ npm run dev
 
 Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE.
 
+Vor dem ersten Hintergrundstart kann Claude Code die Bestätigung des Startordners verlangen. Minimap zeigt den passenden Terminalbefehl an. Bestätige den Ordner in Claude Code, wenn du ihm vertraust, und starte die Session danach über **Erneut versuchen**.
+
 ## Einblick in die App
 
 Die Screenshots zeigen das fiktive Projekt Nordlicht im Electron-Testbuild.

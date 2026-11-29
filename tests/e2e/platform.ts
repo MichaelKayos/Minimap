@@ -13,6 +13,13 @@ export const platform: Platform = {
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
   async runClaude(args) {
+    if (args[0] === '--bg') {
+      return {
+        stdout: '',
+        stderr: 'Workspace not trusted. Run `claude` once and accept the trust prompt.',
+        exitCode: 1
+      }
+    }
     switch (JSON.stringify(args)) {
       case '["agents","--json"]':
         return {
