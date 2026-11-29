@@ -1,11 +1,13 @@
 /**
  * Welche Sessions zu einer Umgebung gehören. Titel, Arbeitsordner und Zeiten
  * kommen aus dem Agent SDK, Model und letzte Nachricht aus den Transkripten.
+ * Archiviert ist, was das SDK oder die Desktop-App so nennt.
  */
 import { isAbsolute, relative, sep } from 'node:path'
 import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
 import { sessionStatuses, type Session, type SessionOverview } from '../../shared/session'
 import type { ActivityWatch } from './activity'
+import type { DesktopArchive } from './desktop-archive'
 import type { TranscriptIndex } from './transcripts'
 
 export type LocatedSession = SDKSessionInfo & { cwd: string }
@@ -27,12 +29,19 @@ function sessionsInside(environmentPath: string, all: LocatedSession[]): Located
   return all.filter((info) => isInside(environmentPath, info.cwd))
 }
 
+/** Eine der beiden Quellen genügt, auch wenn die andere widerspricht. */
+function isArchived(info: LocatedSession, desktop: DesktopArchive): boolean {
+  return info.archived === true || desktop.isArchived(info.sessionId)
+}
+
+/** Archivierte Sessions zählen nicht, auch nicht für die Farbe. */
 export function overviewOf(
   environmentPath: string,
   all: LocatedSession[],
+  desktop: DesktopArchive,
   activity: ActivityWatch
 ): SessionOverview {
-  const inside = sessionsInside(environmentPath, all)
+  const inside = sessionsInside(environmentPath, all).filter((info) => !isArchived(info, desktop))
   const present = new Set(inside.map((info) => activity.activityOf(info.sessionId).status))
   const urgent = sessionStatuses.find((status) => present.has(status))
   // *beendet* hieße: Nichts läuft mehr. Das steht nicht fest, solange ein Status fehlt.
@@ -45,6 +54,7 @@ export function sessionsOf(
   environmentPath: string,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
+  desktop: DesktopArchive,
   activity: ActivityWatch
 ): Promise<Session[]> {
   const startOf = (info: LocatedSession): number => info.createdAt ?? info.lastModified
@@ -58,6 +68,7 @@ export function sessionsOf(
           cwd: info.cwd,
           lastActivity: info.lastModified,
           title: info.summary || undefined,
+          archived: isArchived(info, desktop),
           ...summary,
           // Erst nach dem Warten: So ist es der neueste Stand.
           ...activity.activityOf(info.sessionId)

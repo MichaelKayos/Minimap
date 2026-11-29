@@ -1,5 +1,6 @@
 /**
- * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner und Kürzel-Taste.
+ * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner, die Datensätze der
+ * Claude-Desktop-App und Kürzel-Taste.
  * Windows bekommt später eine zweite Umsetzung von `Platform`.
  */
 import { spawn } from 'node:child_process'
@@ -45,6 +46,8 @@ export interface Platform {
   loginShellTerminal(command: string): TerminalCommand
   /** Ordner, in dem Claude Code seine Daten ablegt. */
   claudeDir(): string
+  /** Ordner, in dem die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
+  desktopSessionsDir(): string
   /** Befehl, mit dem der Nutzer Claude Code installiert. */
   claudeInstallCommand: string
   /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
@@ -157,6 +160,8 @@ const macPlatform: Platform = {
   },
   // Wie Claude Code selbst und das Agent SDK.
   claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
+  desktopSessionsDir: () =>
+    join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions'),
   claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
   shortcutModifier: 'metaKey'
 }

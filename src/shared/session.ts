@@ -23,6 +23,8 @@ export interface Session {
   cwd: string
   /** Zeitpunkt der letzten Aktivität in Millisekunden seit 1970. */
   lastActivity: number
+  /** Archivierte Sessions stehen nicht im Raster, sondern nur im Archiv. */
+  archived: boolean
   // Was sich nicht feststellen lässt, fehlt.
   status?: SessionStatus
   location?: SessionLocation

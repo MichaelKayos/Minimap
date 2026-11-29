@@ -1,15 +1,12 @@
 /**
  * Beobachtet die Transkripte unter `~/.claude/projects/` und hält je Datei
  * fest, was der JSONL-Leser darin gefunden hat. Von den Subagents zählt es die
- * Dateien.
+ * Dateien. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut sie
+ * das Agent SDK.
  */
-import { existsSync } from 'node:fs'
-import { basename, join, relative, sep } from 'node:path'
-import { watch } from 'chokidar'
+import { basename, join } from 'node:path'
 import { readTranscriptSummary, type TranscriptSummary } from '../transcript/jsonl-reader'
-
-/** So oft sieht die App nach, ob es den Ordner inzwischen gibt. */
-const FOLDER_CHECK_MS = 2_000
+import { watchFolder } from './watch-folder'
 
 export interface SessionSummary extends TranscriptSummary {
   subagentCount?: number
@@ -21,20 +18,24 @@ export interface TranscriptIndex {
 }
 
 interface SessionFile {
-  kind: 'transcript' | 'subagent'
+  kind: 'transcript' | 'subagent' | 'archive-mark'
   sessionId: string
 }
 
 /** `parts` ist der Pfad ab `projects/`, in Teile zerlegt. */
 function sessionFileOf(parts: string[]): SessionFile | undefined {
-  const [, second = '', folder, name = ''] = parts
+  const [, second = '', third, name = ''] = parts
   // <Projekt>/<Session>.jsonl
   if (parts.length === 2 && second.endsWith('.jsonl')) {
     return { kind: 'transcript', sessionId: basename(second, '.jsonl') }
   }
+  // <Projekt>/<Session>/archived.json
+  if (parts.length === 3 && third === 'archived.json') {
+    return { kind: 'archive-mark', sessionId: second }
+  }
   // <Projekt>/<Session>/subagents/agent-<ID>.meta.json
   const isMeta = name.startsWith('agent-') && name.endsWith('.meta.json')
-  if (parts.length === 4 && folder === 'subagents' && isMeta) {
+  if (parts.length === 4 && third === 'subagents' && isMeta) {
     return { kind: 'subagent', sessionId: second }
   }
   return undefined
@@ -49,14 +50,46 @@ function isWatchedFolder(parts: string[]): boolean {
  * Beginnt zu beobachten. Das Promise ist erfüllt, sobald die vorhandenen
  * Dateien erfasst sind. Danach meldet `changed` jede Änderung.
  */
-export function watchTranscripts(claudeDir: string, changed: () => void): Promise<TranscriptIndex> {
-  const root = join(claudeDir, 'projects')
+export async function watchTranscripts(
+  claudeDir: string,
+  changed: () => void
+): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /** Die Dateien der Subagents, nach der ID der Session. */
   const subagents = new Map<string, Set<string>>()
-  const index: TranscriptIndex = {
+
+  function update(parts: string[], file: string, removed: boolean): boolean {
+    const found = sessionFileOf(parts)
+    if (!found) return false
+    const { kind, sessionId } = found
+    if (kind === 'transcript') {
+      summaries.delete(file)
+      if (!removed) files.set(sessionId, file)
+      else if (files.get(sessionId) === file) files.delete(sessionId)
+    } else if (kind === 'subagent') {
+      const known = subagents.get(sessionId) ?? new Set<string>()
+      // Eine Änderung an einer bekannten Datei ändert die Zahl nicht.
+      if (removed ? !known.delete(file) : known.has(file)) return false
+      if (!removed) subagents.set(sessionId, known.add(file))
+    }
+    return true
+  }
+
+  await watchFolder(
+    join(claudeDir, 'projects'),
+    {
+      depth: 3,
+      ignored: (parts, stats) =>
+        (stats.isFile() && !sessionFileOf(parts)) ||
+        (stats.isDirectory() && !isWatchedFolder(parts)),
+      update
+    },
+    changed
+  )
+
+  return {
     async summaryOf(sessionId) {
       const file = files.get(sessionId)
       if (!file) return {}
@@ -68,55 +101,4 @@ export function watchTranscripts(claudeDir: string, changed: () => void): Promis
       return { ...(await summary), subagentCount: subagents.get(sessionId)?.size ?? 0 }
     }
   }
-
-  return new Promise((resolve) => {
-    let ready = false
-    const finish = (): void => {
-      ready = true
-      resolve(index)
-    }
-    const startWatching = (): void => {
-      const partsOf = (path: string): string[] => relative(root, path).split(sep)
-      const watcher = watch(root, {
-        depth: 3,
-        ignored: (path, stats) =>
-          (stats?.isFile() === true && !sessionFileOf(partsOf(path))) ||
-          (stats?.isDirectory() === true && !isWatchedFolder(partsOf(path)))
-      })
-      const update = (file: string, removed: boolean): void => {
-        const found = sessionFileOf(partsOf(file))
-        if (!found) return
-        const { kind, sessionId } = found
-        if (kind === 'transcript') {
-          summaries.delete(file)
-          if (!removed) files.set(sessionId, file)
-          else if (files.get(sessionId) === file) files.delete(sessionId)
-        } else {
-          const known = subagents.get(sessionId) ?? new Set<string>()
-          // Eine Änderung an einer bekannten Datei ändert die Zahl nicht.
-          if (removed ? !known.delete(file) : known.has(file)) return
-          if (!removed) subagents.set(sessionId, known.add(file))
-        }
-        if (ready) changed()
-      }
-      watcher.on('add', (file) => update(file, false))
-      watcher.on('change', (file) => update(file, false))
-      watcher.on('unlink', (file) => update(file, true))
-      watcher.on('error', (error) => console.error('Beobachten der Transkripte:', error))
-      watcher.on('ready', () => {
-        // Entstand der Ordner erst jetzt, ist alles darin neu.
-        if (ready) changed()
-        else finish()
-      })
-    }
-
-    if (existsSync(root)) return startWatching()
-    // chokidar meldet in einem Ordner, der erst später entsteht, keine Dateien.
-    finish()
-    const check = setInterval(() => {
-      if (!existsSync(root)) return
-      clearInterval(check)
-      startWatching()
-    }, FOLDER_CHECK_MS)
-  })
 }

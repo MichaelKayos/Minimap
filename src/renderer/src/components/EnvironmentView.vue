@@ -1,15 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
+import ArchiveList from './ArchiveList.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionTile from './SessionTile.vue'
 import TerminalPane from './TerminalPane.vue'
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+/** Zeigt statt des Rasters die archivierten Sessions. */
+const archiveOpen = ref(false)
+
+// Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn die Session
+// von einem anderen Fenster aus geöffnet wurde, während das Archiv zu sehen war.
+watch(
+  () => terminals.activeId,
+  (activeId) => {
+    if (activeId) archiveOpen.value = false
+  }
+)
 
 onMounted(() => {
   terminals.follow()
@@ -18,15 +30,16 @@ onMounted(() => {
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */
 const counts = computed(() => {
-  const sessions = store.sessions
+  // Alle, auch archivierte: Auch ihr Status zeigt, dass die Abfrage gelang.
+  const all = store.sessions
   // Ohne gelungene Abfrage fehlen bei allen Sessions Status und Ort. Den Ort
   // *App* kennt die App auch ohne Abfrage.
   const known =
-    sessions &&
-    (!sessions.length || sessions.some((s) => s.status || (s.location && s.location !== 'app')))
+    all &&
+    (!all.length || all.some((s) => s.status || (s.location && s.location !== 'app')))
   return sessionStatuses.map((status) => ({
     status,
-    count: known ? sessions.filter((session) => session.status === status).length : undefined
+    count: known ? store.inRaster?.filter((session) => session.status === status).length : undefined
   }))
 })
 </script>
@@ -37,12 +50,15 @@ const counts = computed(() => {
     <aside class="explorer" aria-label="Explorer"></aside>
     <main class="content">
       <!-- v-show, damit das Raster seinen Stand behält. -->
-      <div v-show="!terminals.activeId" class="overview">
-        <ul class="counts" aria-label="Sessions je Status">
-          <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
-            <span class="status-word">{{ count ?? '–' }} {{ statusLabels[status] }}</span>
-          </li>
-        </ul>
+      <div v-show="!terminals.activeId && !archiveOpen" class="overview">
+        <div class="top">
+          <ul class="counts" aria-label="Sessions je Status">
+            <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
+              <span class="status-word">{{ count ?? '–' }} {{ statusLabels[status] }}</span>
+            </li>
+          </ul>
+          <button type="button" class="button archive-button" @click="archiveOpen = true">Archiv</button>
+        </div>
         <div class="raster">
           <!-- Vorne, damit man nicht erst hinscrollen muss. -->
           <button type="button" class="tile new-session">＋ Neue Session</button>
@@ -51,13 +67,14 @@ const counts = computed(() => {
           </p>
           <p v-else-if="!store.sessions" class="notice">Sessions werden geladen …</p>
           <SessionTile
-            v-for="session in store.sessions"
+            v-for="session in store.inRaster"
             :key="session.id"
             :session="session"
             @open="terminals.open(session.id)"
           />
         </div>
       </div>
+      <ArchiveList v-if="archiveOpen" @back="archiveOpen = false" />
       <div v-show="terminals.activeId" class="fullscreen">
         <SessionHeader
           v-if="terminals.activeId"
@@ -112,13 +129,25 @@ const counts = computed(() => {
   min-height: 0;
 }
 
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px 0;
+}
+
 .counts {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 20px;
   margin: 0;
-  padding: 12px 16px 0;
+  padding: 0;
   list-style: none;
+}
+
+.archive-button {
+  flex-shrink: 0;
 }
 
 .raster {

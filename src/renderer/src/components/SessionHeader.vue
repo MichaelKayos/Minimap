@@ -9,7 +9,10 @@ const props = defineProps<{ sessionId: string; sessions: Session[] }>()
 defineEmits<{ back: []; open: [sessionId: string] }>()
 
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
-const others = computed(() => props.sessions.filter(({ id }) => id !== props.sessionId))
+// Archivierte stehen nur im Archiv. Die Session im Vollbild darf selbst eine sein.
+const others = computed(() =>
+  props.sessions.filter(({ id, archived }) => id !== props.sessionId && !archived)
+)
 
 function statusWord({ status }: Session): string {
   return status ? statusLabels[status] : '–'
@@ -30,7 +33,7 @@ function switchLabel(other: Session): string {
   <header class="bar" :class="statusClass(session?.status)">
     <button
       type="button"
-      class="back"
+      class="button back"
       title="Zurück zum Raster"
       @click="$emit('back')"
     >
@@ -65,16 +68,6 @@ function switchLabel(other: Session): string {
   padding: 8px 12px;
   background: color-mix(in srgb, var(--status-color, #252526) 12%, #252526);
   border-top: 4px solid var(--status-color, #3c3c3c);
-}
-
-.back {
-  padding: 3px 10px;
-  font: inherit;
-  color: inherit;
-  background: #3c3c3c;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
 }
 
 .title {

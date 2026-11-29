@@ -50,7 +50,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 
 ### 3.1 Bausteine
 
-- **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`) und die Tastenkürzel (Cmd/Strg). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
+- **Plattform** ([Installation und Start](issues/10-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`), den Ordner mit den Datensätzen der Claude-Desktop-App (Abschnitt 3.2) und die Tastenkürzel (Cmd/Strg). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
 - **Session-Daten** (siehe 3.2).
 - **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“. Einziger Baustein mit automatischen Tests.
 - **Terminal:** node-pty-Prozess pro offener Session, angezeigt mit xterm.js.

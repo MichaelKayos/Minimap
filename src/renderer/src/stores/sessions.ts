@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
 
 /** Die Sessions der Umgebung dieses Fensters. */
@@ -7,6 +7,9 @@ export const useSessionsStore = defineStore('sessions', () => {
   /** `undefined`, solange noch keine Liste da ist. */
   const sessions = shallowRef<Session[]>()
   const failure = ref('')
+  /** Die Sessions für das Raster. */
+  const inRaster = computed(() => sessions.value?.filter(({ archived }) => !archived))
+  const archived = computed(() => sessions.value?.filter(({ archived }) => archived))
   let following = false
 
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
@@ -29,5 +32,5 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  return { sessions, failure, follow }
+  return { sessions, inRaster, archived, failure, follow }
 })

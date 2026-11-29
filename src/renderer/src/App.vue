@@ -46,6 +46,17 @@ body {
   font: 14px/1.5 system-ui, sans-serif;
 }
 
+/* Der schlichte Knopf in den Leisten des Umgebungs-Fensters. */
+.button {
+  padding: 3px 10px;
+  font: inherit;
+  color: inherit;
+  background: #3c3c3c;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 .checking {
   padding: 64px 24px;
   text-align: center;

@@ -6,6 +6,7 @@ import { platform } from '../platform'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
 import { watchActivity, type ActivityWatch } from './activity'
+import { watchDesktopArchive, type DesktopArchive } from './desktop-archive'
 import { listAllSessions, overviewOf, sessionsOf, type LocatedSession } from './session-list'
 import { watchTranscripts, type TranscriptIndex } from './transcripts'
 
@@ -13,6 +14,7 @@ import { watchTranscripts, type TranscriptIndex } from './transcripts'
 const PUSH_DELAY_MS = 250
 
 let transcripts: Promise<TranscriptIndex> | undefined
+let desktopArchive: Promise<DesktopArchive> | undefined
 let activity: ActivityWatch | undefined
 let pushTimer: NodeJS.Timeout | undefined
 let pushing = false
@@ -22,6 +24,11 @@ let changedAgain = false
 function watchedTranscripts(): Promise<TranscriptIndex> {
   transcripts ??= watchTranscripts(platform.claudeDir(), schedulePush)
   return transcripts
+}
+
+function watchedDesktopArchive(): Promise<DesktopArchive> {
+  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDir(), schedulePush)
+  return desktopArchive
 }
 
 function hasOpenWindow(): boolean {
@@ -41,20 +48,22 @@ export function attachIdOf(sessionId: string): string | undefined {
 export async function environmentSessions(environmentPath: string): Promise<Session[]> {
   const liveActivity = watchedActivity()
   const watched = await watchedTranscripts()
-  return sessionsOf(environmentPath, await listAllSessions(), watched, liveActivity)
+  const desktop = await watchedDesktopArchive()
+  return sessionsOf(environmentPath, await listAllSessions(), watched, desktop, liveActivity)
 }
 
-function overviewsOf(all: LocatedSession[]): SessionOverviews {
+function overviewsOf(all: LocatedSession[], desktop: DesktopArchive): SessionOverviews {
   const liveActivity = watchedActivity()
   return Object.fromEntries(
-    recentEnvironments().map(({ path }) => [path, overviewOf(path, all, liveActivity)])
+    recentEnvironments().map(({ path }) => [path, overviewOf(path, all, desktop, liveActivity)])
   )
 }
 
 export async function sessionOverviews(): Promise<SessionOverviews> {
   // Neue Sessions ändern die Zahl auf der Startseite.
   await watchedTranscripts()
-  return overviewsOf(await listAllSessions())
+  const desktop = await watchedDesktopArchive()
+  return overviewsOf(await listAllSessions(), desktop)
 }
 
 // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
@@ -72,15 +81,17 @@ async function push(): Promise<void> {
     const targets = environmentWindowContents()
     if (!hasOpenWindow()) return
     const watched = await watchedTranscripts()
+    const desktop = await watchedDesktopArchive()
     const all = await listAllSessions()
     for (const { environment, contents } of targets) {
-      const sessions = await sessionsOf(environment.path, all, watched, watchedActivity())
+      const live = watchedActivity()
+      const sessions = await sessionsOf(environment.path, all, watched, desktop, live)
       // Das Fenster kann inzwischen zu sein.
       if (!contents.isDestroyed()) contents.send(channels.sessionsChanged, sessions)
     }
     const start = startWindowContents()
     if (start && !start.isDestroyed()) {
-      start.send(channels.sessionOverviewsChanged, overviewsOf(all))
+      start.send(channels.sessionOverviewsChanged, overviewsOf(all, desktop))
     }
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
