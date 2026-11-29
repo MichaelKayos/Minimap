@@ -1,35 +1,37 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { ChatEntry, Session } from '../../../shared/session'
-import { locationLabels, statusClass, statusLabels } from '../status'
+import type { HistoryEntry, Session } from '../../../shared/session'
+import { locationWord, statusClass, statusWord } from '../status'
+import { useTerminalsStore } from '../stores/terminals'
 
-/** Die Leseansicht: der Verlauf einer Session als Chat, ohne Eingabe. */
+/** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
 const emit = defineEmits<{ back: [] }>()
 
+const terminals = useTerminalsStore()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
-const chat = shallowRef<ChatEntry[]>()
+const history = shallowRef<HistoryEntry[]>()
 const failure = ref('')
 const scroller = ref<HTMLElement>()
 
 let requested = 0
 async function load(): Promise<void> {
-  const mine = ++requested
+  const thisRequest = ++requested
   try {
-    const entries = await window.minimap.conversation(props.sessionId)
+    const entries = await window.minimap.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
-    if (mine !== requested) return
+    if (thisRequest !== requested) return
     const el = scroller.value
     // Wer unten liest, folgt dem Ende; wer weiter oben liest, bleibt dort.
     const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40
-    chat.value = entries
+    history.value = entries
     failure.value = ''
     if (atEnd) {
       await nextTick()
       if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
     }
   } catch (error) {
-    if (mine === requested) failure.value = String(error)
+    if (thisRequest === requested) failure.value = String(error)
   }
 }
 
@@ -37,7 +39,8 @@ async function load(): Promise<void> {
 watch(() => [props.sessionId, session.value?.lastActivity], load, { immediate: true })
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') emit('back')
+  // Der Dialog „Neue Session“ liegt über dieser Ansicht: Esc gehört dann ihm.
+  if (event.key === 'Escape' && !event.defaultPrevented && !terminals.dialogOpen) emit('back')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
@@ -50,19 +53,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         ◀ Raster
       </button>
       <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
-      <span class="status-word" title="Status">
-        {{ session?.status ? statusLabels[session.status] : '–' }}
-      </span>
-      <span class="fact" title="Ort">{{ session?.location ? locationLabels[session.location] : '–' }}</span>
+      <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
+      <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
       <!-- Hier kommen „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28) hin. -->
       <div class="actions"></div>
     </header>
     <div ref="scroller" class="chat" tabindex="0" aria-label="Verlauf">
       <p v-if="failure" class="notice">Der Verlauf ließ sich nicht laden: {{ failure }}</p>
-      <p v-else-if="!chat" class="notice">Verlauf wird geladen …</p>
-      <p v-else-if="!chat.length" class="notice">Noch keine Nachrichten.</p>
+      <p v-else-if="!history" class="notice">Verlauf wird geladen …</p>
+      <p v-else-if="!history.length" class="notice">Noch keine Nachrichten.</p>
       <template v-else>
-        <template v-for="(entry, index) in chat" :key="index">
+        <template v-for="(entry, index) in history" :key="index">
           <p v-if="entry.kind === 'message'" class="message" :class="entry.role">
             {{ entry.text }}
           </p>

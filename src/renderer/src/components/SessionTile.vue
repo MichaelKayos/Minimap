@@ -2,7 +2,7 @@
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { timeFormat } from '../format'
-import { locationLabels, statusClass, statusLabels } from '../status'
+import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{ session: Session }>()
@@ -37,7 +37,7 @@ function open(): void {
     <h2 class="title" :title="session.title">{{ session.title ?? '–' }}</h2>
     <p class="facts">
       <span class="status-word" title="Status">
-        {{ session.status ? statusLabels[session.status] : '–' }}
+        {{ statusWord(session.status) }}
       </span>
       <span class="model" title="Model">{{ session.model ?? '–' }}</span>
       <time title="Letzte Aktivität">{{ timeFormat.format(session.lastActivity) }}</time>
@@ -49,11 +49,11 @@ function open(): void {
     <p v-else-if="session.location === 'terminal'" class="elsewhere">
       Im Terminal <code>/bg</code> tippen, dann erscheint sie hier live.
     </p>
-    <p v-else-if="session.location === 'nowhere' && session.recent?.length" class="transcript">
-      {{ session.recent.join('\n') }}
+    <p v-else-if="session.location === 'nowhere'" class="transcript">
+      {{ session.recentMessages?.join('\n') ?? 'Kein Verlauf vorhanden.' }}
     </p>
     <p class="location" title="Ort">
-      {{ session.location ? locationLabels[session.location] : '–' }}
+      {{ locationWord(session.location) }}
     </p>
   </article>
 </template>

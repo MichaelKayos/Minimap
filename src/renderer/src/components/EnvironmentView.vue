@@ -4,7 +4,7 @@ import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
-import { isReadOnly, useTerminalsStore } from '../stores/terminals'
+import { useTerminalsStore } from '../stores/terminals'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import FileExplorer from './FileExplorer.vue'
@@ -42,11 +42,10 @@ const fullscreen = computed(
   () => !!terminals.activeId || !!terminals.readingId || terminals.newSessionShown
 )
 
-/** Sessions außerhalb der App öffnen die Leseansicht, die anderen ihr Terminal. */
-function openSession(sessionId: string): void {
+/** Für die Wechsel-Kästchen, die nur die ID kennen. */
+function openById(sessionId: string): void {
   const session = store.sessions?.find(({ id }) => id === sessionId)
-  if (session && isReadOnly(session)) terminals.read(sessionId)
-  else void terminals.open(sessionId)
+  if (session) terminals.openSession(session)
 }
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
@@ -141,7 +140,7 @@ const counts = computed(() => {
             v-for="session in store.inRaster"
             :key="session.id"
             :session="session"
-            @open="openSession(session.id)"
+            @open="terminals.openSession(session)"
           />
         </div>
       </div>
@@ -153,7 +152,7 @@ const counts = computed(() => {
           :sessions="store.sessions ?? []"
           :raster="store.inRaster ?? []"
           @back="terminals.back"
-          @open="openSession"
+          @open="openById"
         />
         <div ref="stage" class="stage"></div>
       </div>

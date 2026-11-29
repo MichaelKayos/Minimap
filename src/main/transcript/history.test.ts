@@ -3,17 +3,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import lines from './fixtures/lines.json'
-import { readConversation, readConversationFile, summarizeTranscript } from './jsonl-reader'
+import { readHistory, readHistoryFile } from './history'
+import { summarizeTranscript } from './jsonl-reader'
 
 const transcript = (...entries: string[]): string => entries.join('\n') + '\n'
-const asChat = (...entries: string[]): ReturnType<typeof readConversation> =>
-  readConversation(transcript(...entries))
+const historyOf = (...entries: string[]): ReturnType<typeof readHistory> =>
+  readHistory(transcript(...entries))
 const withBlocks = (blocks: unknown[]): string =>
   JSON.stringify({ type: 'assistant', message: { model: 'm', content: blocks } })
 
-describe('Verlauf als Chat', () => {
+describe('Verlauf', () => {
   it('zeigt Eingaben und Antworten im Klartext, in der Reihenfolge der Datei', () => {
-    expect(asChat(lines.userString, lines.assistantText, lines.userTextBlock)).toEqual([
+    expect(historyOf(lines.userString, lines.assistantText, lines.userTextBlock)).toEqual([
       { kind: 'message', role: 'user', text: 'Bitte lies die Datei.' },
       {
         kind: 'message',
@@ -25,7 +26,7 @@ describe('Verlauf als Chat', () => {
   })
 
   it('zeigt einen Werkzeug-Aufruf als Zeile mit dem Namen des Werkzeugs', () => {
-    expect(asChat(lines.assistantToolUse)).toEqual([
+    expect(historyOf(lines.assistantToolUse)).toEqual([
       { kind: 'tool', name: 'Read', subagent: false }
     ])
   })
@@ -36,10 +37,23 @@ describe('Verlauf als Chat', () => {
       { type: 'tool_use', name: 'Grep', input: {} },
       { type: 'text', text: 'Gefunden.' }
     ])
-    expect(asChat(line).map((entry) => entry.kind)).toEqual(['message', 'tool', 'message'])
+    expect(historyOf(line).map((entry) => entry.kind)).toEqual(['message', 'tool', 'message'])
   })
 
-  it('zeigt einen Subagent als Zeile mit seinem Namen', () => {
+  it('zeigt einen Subagent aus einer echten Zeile mit seinem Namen', () => {
+    expect(historyOf(lines.assistantSubagentCall)).toEqual([
+      { kind: 'tool', name: 'Tests schreiben', subagent: true }
+    ])
+  })
+
+  it('erkennt einen Subagent auch an seinem Typ, wenn das Werkzeug anders heißt', () => {
+    const line = withBlocks([
+      { type: 'tool_use', name: 'Delegate', input: { subagent_type: 'Explore' } }
+    ])
+    expect(historyOf(line)).toEqual([{ kind: 'tool', name: 'Explore', subagent: true }])
+  })
+
+  it('zeigt einen Subagent ohne Beschreibung mit Typ oder Werkzeugnamen', () => {
     const line = withBlocks([
       {
         type: 'tool_use',
@@ -49,7 +63,7 @@ describe('Verlauf als Chat', () => {
       { type: 'tool_use', name: 'Task', input: { subagent_type: 'Explore' } },
       { type: 'tool_use', name: 'Agent', input: {} }
     ])
-    expect(asChat(line)).toEqual([
+    expect(historyOf(line)).toEqual([
       { kind: 'tool', name: 'Tests schreiben', subagent: true },
       { kind: 'tool', name: 'Explore', subagent: true },
       { kind: 'tool', name: 'Agent', subagent: true }
@@ -69,29 +83,29 @@ describe('Verlauf als Chat', () => {
     'customTitle',
     'queueOperation'
   ] as const)('lässt aus: %s', (name) => {
-    expect(asChat(lines[name])).toEqual([])
+    expect(historyOf(lines[name])).toEqual([])
   })
 
   it('zeigt einen Slash-Befehl so, wie er getippt wurde', () => {
-    expect(asChat(lines.slashCommand)).toEqual([
+    expect(historyOf(lines.slashCommand)).toEqual([
       { kind: 'message', role: 'user', text: '/mein-plugin:planen das Raster' }
     ])
   })
 
   it('übergeht kaputte Zeilen und Werkzeug-Blöcke ohne Namen', () => {
     const line = withBlocks([null, 5, { type: 'tool_use' }, { type: 'tool_use', name: 7 }])
-    expect(asChat('kein JSON', line, '{"type":"user","message":null}')).toEqual([])
+    expect(historyOf('kein JSON', line, '{"type":"user","message":null}')).toEqual([])
   })
 
   it('kürzt nichts', () => {
     const line = JSON.stringify({ type: 'user', message: { content: 'a'.repeat(5000) } })
-    expect(asChat(line)[0]).toEqual({ kind: 'message', role: 'user', text: 'a'.repeat(5000) })
+    expect(historyOf(line)[0]).toEqual({ kind: 'message', role: 'user', text: 'a'.repeat(5000) })
   })
 })
 
 describe('Letzte Zeilen für die Kachel', () => {
   it('sind die letzten Nachrichten, die älteste zuerst', () => {
-    const { recent } = summarizeTranscript(
+    const { recentMessages } = summarizeTranscript(
       transcript(
         lines.userString,
         lines.assistantText,
@@ -99,7 +113,7 @@ describe('Letzte Zeilen für die Kachel', () => {
         lines.userTextBlock
       )
     )
-    expect(recent).toEqual([
+    expect(recentMessages).toEqual([
       'Bitte lies die Datei.',
       'Ich habe die Datei gelesen. Der Test ist grün.',
       'Und jetzt die Tests.'
@@ -110,9 +124,9 @@ describe('Letzte Zeilen für die Kachel', () => {
     const many = Array.from({ length: 10 }, (_, i) =>
       JSON.stringify({ type: 'user', message: { content: `Nachricht ${i}` } })
     )
-    const { recent } = summarizeTranscript(transcript(...many))
-    expect(recent).toHaveLength(6)
-    expect(recent?.at(-1)).toBe('Nachricht 9')
+    const { recentMessages } = summarizeTranscript(transcript(...many))
+    expect(recentMessages).toHaveLength(6)
+    expect(recentMessages?.at(-1)).toBe('Nachricht 9')
   })
 })
 
@@ -123,7 +137,7 @@ describe('Verlauf aus der Datei', () => {
   it('liest die ganze Datei, und nichts bei einer fehlenden', async () => {
     const file = join(folder, 'chat.jsonl')
     writeFileSync(file, transcript(lines.userString, lines.assistantText))
-    expect(await readConversationFile(file)).toHaveLength(2)
-    expect(await readConversationFile(join(folder, 'fehlt.jsonl'))).toEqual([])
+    expect(await readHistoryFile(file)).toHaveLength(2)
+    expect(await readHistoryFile(join(folder, 'fehlt.jsonl'))).toEqual([])
   })
 })

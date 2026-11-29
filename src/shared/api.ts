@@ -8,7 +8,7 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from './new-session'
-import type { ChatEntry, Session, SessionOverviews, StartSessionResult } from './session'
+import type { HistoryEntry, Session, SessionOverviews, StartSessionResult } from './session'
 import type { TerminalData, TerminalExit, TerminalSize } from './terminal'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
@@ -29,7 +29,7 @@ export interface MinimapApi {
   /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
   onSessionsChanged(listener: (sessions: Session[]) => void): () => void
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
-  conversation(sessionId: string): Promise<ChatEntry[]>
+  history(sessionId: string): Promise<HistoryEntry[]>
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
   sessionOverviews(): Promise<SessionOverviews>
   /** Meldet jeden neuen Stand. Gibt eine Funktion zum Abmelden zurück. */

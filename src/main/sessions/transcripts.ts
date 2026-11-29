@@ -5,12 +5,9 @@
  * das Agent SDK.
  */
 import { basename, join } from 'node:path'
-import type { ChatEntry } from '../../shared/session'
-import {
-  readConversationFile,
-  readTranscriptSummary,
-  type TranscriptSummary
-} from '../transcript/jsonl-reader'
+import type { HistoryEntry } from '../../shared/session'
+import { readHistoryFile } from '../transcript/history'
+import { readTranscriptSummary, type TranscriptSummary } from '../transcript/jsonl-reader'
 import { watchFolder } from './watch-folder'
 
 export interface SessionSummary extends TranscriptSummary {
@@ -21,7 +18,7 @@ export interface TranscriptIndex {
   /** Was die Dateien über eine Session sagen. Ohne Transkript fehlt alles. */
   summaryOf(sessionId: string): Promise<SessionSummary>
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
-  conversationOf(sessionId: string): Promise<ChatEntry[]>
+  historyOf(sessionId: string): Promise<HistoryEntry[]>
 }
 
 interface SessionFile {
@@ -64,6 +61,8 @@ export async function watchTranscripts(
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
+  /** Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn. */
+  const histories = new Map<string, Promise<HistoryEntry[]>>()
   /** Die Dateien der Subagents, nach der ID der Session. */
   const subagents = new Map<string, Set<string>>()
 
@@ -73,6 +72,7 @@ export async function watchTranscripts(
     const { kind, sessionId } = found
     if (kind === 'transcript') {
       summaries.delete(file)
+      histories.delete(file)
       if (!removed) files.set(sessionId, file)
       else if (files.get(sessionId) === file) files.delete(sessionId)
     } else if (kind === 'subagent') {
@@ -97,9 +97,15 @@ export async function watchTranscripts(
   )
 
   return {
-    async conversationOf(sessionId) {
+    async historyOf(sessionId) {
       const file = files.get(sessionId)
-      return file ? readConversationFile(file) : []
+      if (!file) return []
+      let history = histories.get(file)
+      if (!history) {
+        history = readHistoryFile(file)
+        histories.set(file, history)
+      }
+      return history
     },
     async summaryOf(sessionId) {
       const file = files.get(sessionId)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
-import { statusClass, statusLabels } from '../status'
+import { statusClass, statusWord } from '../status'
 import { canOpen } from '../stores/terminals'
 
 /** Die Kopfzeile des Vollbilds mit Statusstreifen. */
@@ -17,18 +17,15 @@ const session = computed(() => props.sessions.find(({ id }) => id === props.sess
 // Archivierte fehlen im Raster. Die Session im Vollbild darf selbst eine sein.
 const others = computed(() => props.raster.filter(({ id }) => id !== props.sessionId))
 
-function statusWord({ status }: Session): string {
-  return status ? statusLabels[status] : '–'
-}
-
 function subagents(count: number | undefined): string {
   return count === 1 ? '1 Subagent' : `${count ?? '–'} Subagents`
 }
 
 /** Der Status steht auch hier als Wort, nicht nur als Farbe. */
 function switchLabel(other: Session): string {
-  const hint = canOpen(other) ? '' : ', lässt sich noch nicht öffnen'
-  return `${other.title ?? '–'} (${statusWord(other)}${hint})`
+  // Ohne bekannten Ort weiß die App nicht, wie sie die Session zeigen soll.
+  const hint = canOpen(other) ? '' : ', Ort noch unbekannt, lässt sich nicht öffnen'
+  return `${other.title ?? '–'} (${statusWord(other.status)}${hint})`
 }
 </script>
 
@@ -43,7 +40,7 @@ function switchLabel(other: Session): string {
       ◀ Raster
     </button>
     <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
-    <span class="status-word" title="Status">{{ session ? statusWord(session) : '–' }}</span>
+    <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
     <span class="fact" title="Model">{{ session?.model ?? '–' }}</span>
     <span class="fact">{{ subagents(session?.subagentCount) }}</span>
     <nav v-if="others.length" class="switches" aria-label="Zu einer anderen Session wechseln">

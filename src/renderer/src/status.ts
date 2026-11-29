@@ -19,3 +19,13 @@ export const locationLabels: Record<SessionLocation, string> = {
   background: 'Hintergrund',
   nowhere: 'nirgends'
 }
+
+/** Das Wort für den Status, oder „–“, wenn er fehlt. */
+export function statusWord(status: SessionStatus | undefined): string {
+  return status ? statusLabels[status] : '–'
+}
+
+/** Das Wort für den Ort, oder „–“, wenn er fehlt. */
+export function locationWord(location: SessionLocation | undefined): string {
+  return location ? locationLabels[location] : '–'
+}

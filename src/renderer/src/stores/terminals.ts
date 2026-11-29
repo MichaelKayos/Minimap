@@ -113,10 +113,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
     activate(undefined)
   }
 
-  /** Zeigt den Verlauf der Session als Chat, ohne ein Terminal anzuhängen. */
+  /** Zeigt den Verlauf der Session zum Lesen, ohne ein Terminal anzuhängen. */
   function read(sessionId: string): void {
     activate(undefined)
     readingId.value = sessionId
+  }
+
+  /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
+  function openSession(session: Session): void {
+    if (isReadOnly(session)) read(session.id)
+    else void open(session.id)
   }
 
   function showNewSession(state: NewSessionState): void {
@@ -199,7 +205,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openIds,
     activeId,
     readingId,
-    read,
+    openSession,
     newSession,
     newSessionShown,
     startNewSession,

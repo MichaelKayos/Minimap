@@ -23,7 +23,7 @@ import {
   environmentSessions,
   forgetLocation,
   schedulePush,
-  sessionConversation,
+  sessionHistory,
   sessionIdOfAttachId,
   sessionOverviews
 } from './sessions'
@@ -59,8 +59,8 @@ function handleRequests(): void {
     const environment = environmentOf(event.sender)
     return environment ? environmentSessions(environment.path) : []
   })
-  ipcMain.handle(channels.conversation, (_event, sessionId: string) =>
-    sessionConversation(String(sessionId))
+  ipcMain.handle(channels.history, (_event, sessionId: string) =>
+    sessionHistory(String(sessionId))
   )
   ipcMain.handle(channels.sessionOverviews, sessionOverviews)
   ipcMain.handle(channels.recentEnvironments, recentEnvironments)

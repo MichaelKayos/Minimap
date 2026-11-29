@@ -1,6 +1,6 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { channels } from '../../shared/channels'
-import type { ChatEntry, Session, SessionOverviews } from '../../shared/session'
+import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { recentEnvironments } from '../open-environment'
 import { platform } from '../platform'
 import { isAttached } from '../terminals'
@@ -53,8 +53,8 @@ export function forgetLocation(sessionId: string): void {
   watchedActivity().forgetLocation(sessionId)
 }
 
-export async function sessionConversation(sessionId: string): Promise<ChatEntry[]> {
-  return (await watchedTranscripts()).conversationOf(sessionId)
+export async function sessionHistory(sessionId: string): Promise<HistoryEntry[]> {
+  return (await watchedTranscripts()).historyOf(sessionId)
 }
 
 export async function environmentSessions(environmentPath: string): Promise<Session[]> {
