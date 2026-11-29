@@ -7,6 +7,6 @@
 **Status:** ready-for-agent
 
 - [ ] Die App startet `claude --bg` in der Login-Shell im Ordner der Umgebung, liest die ausgegebene Session-ID und hängt sich mit `claude attach <id>` an
-- [ ] Die neue Session öffnet sich sofort im Vollbild; ihre Kachel steht hinten im Raster, direkt vor „＋ Neue Session“
+- [ ] Die neue Session öffnet sich sofort im Vollbild; ihre Kachel steht hinten im Raster („＋ Neue Session“ ist die erste Kachel)
 - [ ] Gemerkte Werte werden genutzt, sobald es sie gibt (Ticket 26); bis dahin ohne Schalter
 - [ ] Läuft der Hintergrund-Dienst nicht oder fehlt `claude`: Vollbild mit Fehlermeldung im Terminal und Knopf „Erneut versuchen“, keine Kachel
