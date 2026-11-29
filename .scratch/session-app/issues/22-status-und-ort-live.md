@@ -14,3 +14,4 @@
 - [ ] Zählzeile über dem Raster mit vier Zahlen in den Statusfarben
 - [ ] Startseiten-Karte zeigt die Zahl der Sessions und die dringendste Statusfarbe (Orange vor Grün vor Blau)
 - [ ] Ein Statuswechsel ändert die Reihenfolge im Raster nicht
+  > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Ein Statuswechsel rückt die Kachel jetzt an ihre neue Stelle.

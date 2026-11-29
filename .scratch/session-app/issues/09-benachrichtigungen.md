@@ -32,6 +32,7 @@ Die App gibt **nur über Farben im Fenster** Bescheid. Ziel ist, auf einen Blick
 - Der Status steht immer zusätzlich als Wort auf der Kachel (nicht nur Farbe).
 - **Kein Flackern:** *frei* gilt erst, wenn es mindestens 5 Sekunden am Stück gemeldet wird (bei 2 s Abfrage: drei Abfragen hintereinander). *braucht dich* und *läuft* gelten sofort.
 - **Reihenfolge im Raster ändert sich nicht durch den Status.** Kacheln stehen nach Startzeit, älteste zuerst; neue Sessions kommen hinten dazu, direkt vor „＋ Neue Session“. Beendete behalten ihren Platz.
+  > **Korrigiert durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Das Raster ist nach Status sortiert: *braucht dich*, *frei*, *läuft*, *beendet*. Die Startzeit entscheidet nur innerhalb eines Status.
 - **Überall dieselben Farben:** Kachelrahmen, Statusstreifen und Wechsel-Kästchen in der Vollbild-Ansicht, Zählzeile über dem Raster (vier Zahlen). Auf der Startseite bekommt die Karte einer Umgebung die dringendste Farbe ihrer Sessions (Orange vor Grün vor Blau).
 - **Fremde Sessions** werden genauso eingefärbt.
 - **Subagents** bekommen keine eigenen Rahmenfarben; ihr Status steht nur als Wort in der Liste.

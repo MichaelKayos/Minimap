@@ -12,4 +12,5 @@
 - [ ] Der JSONL-Leser ist fehlertolerant: kaputte oder unbekannte Zeilen brechen nichts ab, fehlende Felder zeigt die Oberfläche als „–“
 - [ ] Vitest-Tests für den JSONL-Leser mit echten Beispielzeilen
 - [ ] Reihenfolge nach Startzeit, älteste zuerst; „＋ Neue Session“ bleibt hinten
+  > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Die Reihenfolge richtet sich jetzt nach dem Status, die Startzeit entscheidet nur innerhalb eines Status.
 - [ ] Mehrere Spalten, Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px)

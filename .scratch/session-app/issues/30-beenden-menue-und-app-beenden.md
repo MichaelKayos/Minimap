@@ -10,5 +10,5 @@
 - [ ] Bei Ort *Terminal* steht ausgegraut „Erst übernehmen, dann beenden“
 - [ ] ■ Beenden in der Kopfzeile des Vollbilds; nicht direkt auf der Kachel
 - [ ] Beenden per `claude stop <id>`, auch für Sessions im Hintergrund; Rückfrage nur bei Status *läuft*
-- [ ] Danach bleibt die Kachel mit Status *beendet* an ihrem Platz und öffnet die Leseansicht mit „Fortsetzen“
+- [ ] Danach bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt ([Spezifikation](../spec.md) Abschnitt 5.2), und öffnet die Leseansicht mit „Fortsetzen“
 - [ ] Cmd+Q bei mindestens einer Session mit *läuft*: „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen]; sonst ohne Rückfrage

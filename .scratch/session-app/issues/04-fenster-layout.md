@@ -23,6 +23,8 @@ Ergebnis ist eine grobe, klickbare Skizze, auf die der Nutzer reagieren kann.
 ## Answer
 
 > **Korrigiert durch [Benachrichtigungen, wenn eine Session wartet](09-benachrichtigungen.md):** Es gibt vier Status (*braucht dich* Orange, *frei* Grün, *läuft* Blau, *beendet* Grau). Die Reihenfolge im Raster richtet sich nach der Startzeit (älteste zuerst), nicht nach dem Status. Die Startseiten-Karte zeigt die dringendste Farbe.
+>
+> **Korrigiert durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Das Raster ist wieder nach Status sortiert: *braucht dich*, *frei*, *läuft*, *beendet*. Die Startzeit entscheidet nur innerhalb eines Status.
 
 Gewählt ist **Variante F** im [Prototyp](../prototype/PROTOTYPE-fenster-layout.html) (`?variant=F`). Die App ist durchgehend im **Darkmode**.
 
