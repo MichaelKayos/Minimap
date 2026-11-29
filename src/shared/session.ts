@@ -61,7 +61,7 @@ export interface StartSessionFailure {
   ok: false
   failure: string
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  workspaceTrustCommand?: string
+  workspaceTrust?: { directory: string; terminalId: string }
 }
 
 export type SessionMenuAction = 'open' | 'resume' | 'stop'

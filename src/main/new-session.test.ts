@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WebContents } from 'electron'
-import { newSessionArguments, startNewSession } from './new-session'
+import { clearWorkspaceTrust, newSessionArguments, pendingWorkspaceTrust, startNewSession } from './new-session'
 
 describe('Argumente für eine neue Claude-Session', () => {
   it('übergibt Beschriftung und mehrzeilige Nachricht als einzelne Argumente', () => {
@@ -22,7 +22,7 @@ describe('Argumente für eine neue Claude-Session', () => {
 
 describe('Fehler beim Start einer Claude-Session', () => {
   const folder = import.meta.dirname
-  const owner = {} as WebContents
+  const owner = { id: 10, isDestroyed: () => false } as WebContents
 
   it('ordnet den Vertrauensfehler dem geprüften Startordner zu', async () => {
     const start = startNewSession({
@@ -38,8 +38,11 @@ describe('Fehler beim Start einer Claude-Session', () => {
     expect(await start).toMatchObject({
       ok: false,
       failure: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
-      workspaceTrustCommand: expect.stringContaining(folder)
+      workspaceTrust: { directory: folder, terminalId: 'workspace-trust:10' }
     })
+    expect(pendingWorkspaceTrust(owner)).toMatchObject({ directory: folder })
+    clearWorkspaceTrust(owner)
+    expect(pendingWorkspaceTrust(owner)).toBeUndefined()
   })
 
   it('behält die Diagnose für andere Startfehler bei', async () => {
@@ -49,10 +52,11 @@ describe('Fehler beim Start einer Claude-Session', () => {
       }
     }, async () => undefined, folder, { folder: '' }, owner)
 
-    expect(await start).toMatchObject({
+    const result = await start
+    expect(result).toMatchObject({
       ok: false,
-      failure: expect.stringContaining('Could not start the daemon.'),
-      workspaceTrustCommand: undefined
+      failure: expect.stringContaining('Could not start the daemon.')
     })
+    expect(result).not.toHaveProperty('workspaceTrust')
   })
 })

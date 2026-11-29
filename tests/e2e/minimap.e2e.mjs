@@ -268,23 +268,36 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
-  it('zeigt einen konkreten Befehl für die fehlende Workspace-Bestätigung', async () => {
-    await openProject()
-    await $('button*=Neue Session').click()
-    await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
-
-    const command = process.platform === 'win32'
-      ? `Set-Location -LiteralPath '${project.replaceAll("'", "''")}'; if ($?) { claude }`
-      : `cd -- '${project.replaceAll("'", "'\\''")}' && claude`
-    await expect($('pre code')).toHaveText(command)
-    // Die Testsession schreibt dabei nichts in die Zwischenablage des Nutzers.
-    await browser.execute(() => {
-      navigator.clipboard.writeText = async (text) => { document.body.dataset.copiedCommand = text }
-    })
-    await $('button=Befehl kopieren').click()
-    await expect($('[role="status"]')).toHaveText('Befehl kopiert.')
-    await expect($('body')).toHaveAttribute('data-copied-command', command)
-    await expect($('button=Erneut versuchen')).toBeDisplayed()
+  it('bestätigt den Ordner im Terminal und wiederholt den ursprünglichen Start', async () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const name = 'Test nach der Bestätigung'
+    try {
+      await openProject()
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      const form = $('dialog[open]')
+      await form.$('.//label[span[contains(., "Name")]]/input').setValue(name)
+      await form.$('button*=Starten').click()
+      await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
+      await expect($('.workspace-trust code')).toHaveText(project)
+      await $('button=Claude-Vertrauensabfrage öffnen').click()
+      await expect($('.new-session-view .xterm-rows')).toHaveText(expect.stringContaining('Diesem Testordner vertrauen?'))
+      await browser.keys(Key.Enter)
+      await browser.waitUntil(async () => (await readFile(join(root, 'eingabe-workspace-trust'), 'utf8')).includes('\r'))
+      await $('button=Erneut versuchen').click()
+      await expect($(`h1=${sessionTitles.finished}`)).toBeDisplayed()
+      const args = JSON.parse(await readFile(join(root, 'workspace-start.json'), 'utf8'))
+      expect(args).toContain(`--name=${name}`)
+    } finally {
+      await writeFile(agentsFile, agents)
+      await rm(join(root, 'eingabe-workspace-trust'), { force: true })
+    }
   })
 
   const preview = () => $('[aria-label="Inhalt der Datei"]')
