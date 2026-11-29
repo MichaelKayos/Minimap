@@ -62,6 +62,8 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 |---|---|
 | Titel, Arbeitsordner, letzte Aktivität | Agent SDK `listSessions`. Eine Session ohne Nachricht kennt es nicht; läuft sie im Hintergrund, kommen Name, Arbeitsordner und Startzeit aus `claude agents --json` (ergänzt beim Bau von [Neue Session per Schnellstart](issues/25-neue-session-schnellstart.md)) |
 | Status und Ort | `claude agents --json`, alle 2 Sekunden abgefragt; nicht gelistet heißt *beendet* / *nirgends* |
+| Aus welcher App eine interaktive Session kommt | `~/.claude/sessions/<PID>.json`, nur `sessionId` und `entrypoint`. Undokumentiert (ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md)) |
+| Neue ID nach `/bg` | Zeile `continued-in` im alten Transkript (JSONL-Leser). Die alte ID zählt dann nicht mehr als eigene Session (ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md)) |
 | Archiviert | Agent SDK `listSessions` (`archived`) oder die Datensätze der Claude-Desktop-App; eine der beiden Quellen genügt. Das Format der Desktop-App ist undokumentiert. Quelle: [Recherche archivierte Sessions](research/archivierte-sessions.md) |
 | Model, Anzahl der Subagents | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |
 | Verlauf für die Leseansicht | JSONL-Leser |
@@ -335,6 +337,8 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 1. Knopf „Übernehmen“ öffnet einen Hinweis: im anderen Terminal `/bg` tippen oder `←` bei leerer Eingabe drücken. Mit Kopier-Knopf und „Abbrechen“.
 2. Sobald der Ort *Hintergrund* meldet, hängt sich die App automatisch mit `claude attach <id>` an.
 
+`/bg` und `←` geben der Session technisch eine neue ID. Für den Nutzer bleibt es dieselbe Session: eine Kachel, und eine offene Leseansicht wechselt ins Vollbild. Ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md).
+
 **Sessions aus der Claude-Desktop-App oder aus VS Code:** nur lesen und nach dem Ende fortsetzen. Kein „Übernehmen“, dafür ein kurzer Hinweis, warum.
 
 ### 9.3 Fortsetzen (Ort *nirgends*)
@@ -401,7 +405,7 @@ Auf Windows später jeweils Strg statt Cmd, gekapselt im Baustein „Plattform�
 Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind keine offenen Entscheidungen, sondern müssen beim ersten Bauschritt ausprobiert werden.
 
 - **Zweites Terminal:** Kann sich ein zweites Terminal gleichzeitig an eine Session hängen, die in der App offen ist? Nicht dokumentiert ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
-- **Desktop- und VS-Code-Sessions:** Erscheinen sie in `claude agents --json` als `interactive`? ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
+- **Desktop- und VS-Code-Sessions:** Erscheinen sie in `claude agents --json` als `interactive`? ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)). **Geklärt** beim Bau von [Übernehmen](issues/29-uebernehmen.md), dort in den Kommentaren: ja; die echte VS-Code-Erweiterung ist ungeprüft.
 - **`claude attach` im Terminal:** Verhält es sich in jeder Hinsicht wie ein direktes `claude` (Scrollen, Größenänderung)? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)).
 - **Einstellungs-Schlüssel:** Wie heißen die Schlüssel für Model, Effort und Berechtigungsmodus genau, und in welcher Reihenfolge gelten die Quellen? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)). **Geklärt** beim Bau von [Dialog „Neue Session“](issues/26-dialog-neue-session.md), dort in den Kommentaren.
 - **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md)).

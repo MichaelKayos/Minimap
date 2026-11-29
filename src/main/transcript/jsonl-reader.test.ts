@@ -56,6 +56,47 @@ describe('Fehlertoleranz', () => {
   })
 })
 
+describe('Weitergeführt unter neuer ID', () => {
+  // So endet ein Transkript nach `/bg` oder `←`.
+  const successor = '00000000-0000-4000-8000-000000000002'
+  const continuedIn = (...entries: string[]): string | undefined =>
+    summarizeTranscript(transcript(...entries)).continuedIn
+
+  it('nennt die neue ID, auch wenn danach noch Verwaltungszeilen folgen', () => {
+    expect(
+      continuedIn(lines.userString, lines.assistantText, lines.continuedIn, lines.customTitle)
+    ).toBe(successor)
+  })
+
+  it('fehlt ohne diese Zeile', () => {
+    expect(continuedIn(lines.userString, lines.assistantText)).toBeUndefined()
+  })
+
+  it('gilt nicht mehr, sobald danach wieder jemand spricht', () => {
+    expect(continuedIn(lines.continuedIn, lines.userString)).toBeUndefined()
+    expect(continuedIn(lines.continuedIn, lines.assistantToolUse)).toBeUndefined()
+  })
+
+  it('gilt weiter nach Zeilen, die niemand gesprochen hat', () => {
+    expect(
+      continuedIn(
+        lines.continuedIn,
+        lines.metaLine,
+        lines.userToolResult,
+        lines.localCommandStdout,
+        lines.interrupted,
+        lines.systemLine
+      )
+    ).toBe(successor)
+  })
+
+  it('übergeht eine kaputte Angabe', () => {
+    expect(continuedIn('{"type":"continued-in"}')).toBeUndefined()
+    expect(continuedIn('{"type":"continued-in","continuedInSessionId":7}')).toBeUndefined()
+    expect(continuedIn('{"type":"continued-in","continuedInSessionId":""}')).toBeUndefined()
+  })
+})
+
 describe('Was als letzte Nachricht zählt', () => {
   const messageAfterAnswer = (line: string): string | undefined =>
     summarizeTranscript(transcript(lines.assistantText, line)).lastMessage

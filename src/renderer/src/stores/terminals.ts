@@ -94,6 +94,26 @@ export const useTerminalsStore = defineStore('terminals', () => {
       const gone = location === 'nowhere' || location === 'terminal'
       if (gone && failed.has(id) && activeId.value !== id) remove(id)
     }
+    followReading(sessions)
+  }
+
+  /**
+   * Hält die Leseansicht bei ihrer Session. Läuft diese jetzt im Hintergrund,
+   * etwa nach `/bg`, kommt ihr Terminal ins Vollbild. `/bg` gibt ihr dabei eine
+   * neue ID.
+   */
+  function followReading(sessions: Session[]): void {
+    const reading = readingId.value
+    if (!reading) return
+    const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
+    const session = renamed ?? sessions.find(({ id }) => id === reading)
+    if (!session) return
+    // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
+    if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
+    // *App* heißt hier: Sie war angehängt, bevor ihre alte ID wegfiel, oder ein
+    // anderes Fenster war schneller. Dann führt `show` dorthin.
+    if (session.location === 'background' || session.location === 'app') show(session.id)
+    else if (renamed) read(session.id)
   }
 
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */

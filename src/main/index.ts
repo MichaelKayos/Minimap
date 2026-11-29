@@ -29,6 +29,7 @@ import {
   type ResumeDependencies
 } from './resume'
 import {
+  continuationOf,
   currentAttachId,
   cwdInEnvironment,
   environmentSessions,
@@ -179,7 +180,8 @@ const resumeDependencies: ResumeDependencies = {
   platform,
   whereabouts,
   cwdInEnvironment,
-  sessionIdOf: sessionIdOfAttachId
+  sessionIdOf: sessionIdOfAttachId,
+  continuationOf
 }
 
 /** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */

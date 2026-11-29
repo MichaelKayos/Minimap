@@ -6,6 +6,9 @@ export type SessionStatus = (typeof sessionStatuses)[number]
 /** Wo die Session gerade läuft. */
 export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
 
+/** Ein Programm, in dem eine Session ohne Terminal läuft. */
+export type HostApp = 'desktop' | 'vscode'
+
 /** Was die Startseite über die Sessions einer Umgebung zeigt. */
 export interface SessionOverview {
   count: number
@@ -28,6 +31,10 @@ export interface Session {
   // Was sich nicht feststellen lässt, fehlt.
   status?: SessionStatus
   location?: SessionLocation
+  /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
+  hostApp?: HostApp
+  /** Frühere IDs derselben Session, die jüngste zuerst. */
+  replaces?: string[]
   title?: string
   model?: string
   lastMessage?: string

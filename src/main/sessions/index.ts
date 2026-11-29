@@ -59,6 +59,11 @@ export async function cwdInEnvironment(
   return info && isInside(environmentPath, info.cwd) ? info.cwd : undefined
 }
 
+/** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
+export async function continuationOf(sessionId: string): Promise<string | undefined> {
+  return (await (await watchedTranscripts()).summaryOf(sessionId)).continuedIn
+}
+
 export function sessionIdOfAttachId(attachId: string): Promise<string | undefined> {
   return watchedActivity().sessionIdOf(attachId)
 }
@@ -78,18 +83,27 @@ export async function environmentSessions(environmentPath: string): Promise<Sess
   return sessionsOf(environmentPath, await listAllSessions(), watched, desktop, liveActivity)
 }
 
-function overviewsOf(all: LocatedSession[], desktop: DesktopArchive): SessionOverviews {
+async function overviewsOf(
+  all: LocatedSession[],
+  watched: TranscriptIndex,
+  desktop: DesktopArchive
+): Promise<SessionOverviews> {
   const liveActivity = watchedActivity()
   return Object.fromEntries(
-    recentEnvironments().map(({ path }) => [path, overviewOf(path, all, desktop, liveActivity)])
+    await Promise.all(
+      recentEnvironments().map(async ({ path }) => {
+        const overview = await overviewOf(path, all, watched, desktop, liveActivity)
+        return [path, overview] as const
+      })
+    )
   )
 }
 
 export async function sessionOverviews(): Promise<SessionOverviews> {
   // Neue Sessions ändern die Zahl auf der Startseite.
-  await watchedTranscripts()
+  const watched = await watchedTranscripts()
   const desktop = await watchedDesktopArchive()
-  return overviewsOf(await listAllSessions(), desktop)
+  return overviewsOf(await listAllSessions(), watched, desktop)
 }
 
 // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
@@ -117,7 +131,8 @@ async function push(): Promise<void> {
     }
     const start = startWindowContents()
     if (start && !start.isDestroyed()) {
-      start.send(channels.sessionOverviewsChanged, overviewsOf(all, desktop))
+      const overviews = await overviewsOf(all, watched, desktop)
+      if (!start.isDestroyed()) start.send(channels.sessionOverviewsChanged, overviews)
     }
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.

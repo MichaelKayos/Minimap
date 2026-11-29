@@ -23,6 +23,8 @@ export interface ResumeDependencies {
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
   sessionIdOf(attachId: string): Promise<string | undefined>
+  /** Die ID, unter der `/bg` die Session weitergeführt hat. */
+  continuationOf(sessionId: string): Promise<string | undefined>
 }
 
 /** Was beim Anhängen nach dem Fortsetzen gilt. */
@@ -151,9 +153,29 @@ async function resume(
         : 'Die Session läuft inzwischen woanders.'
     )
   }
+  // Läuft sie unter einer neuen ID, entstünde aus der alten eine zweite. Die
+  // Liste eines Fensters kann dafür noch zu alt sein. Erst nach der Abfrage
+  // oben: So fällt auch ein `/bg` auf, das bis dahin kam.
+  if (await runsUnderNewId(deps, sessionId)) {
+    throw new Error('Die Session läuft inzwischen unter einer neuen ID weiter.')
+  }
   if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
   await resumeInBackground(deps, sessionId, cwd)
   return {}
+}
+
+async function runsUnderNewId(
+  { continuationOf, whereabouts }: ResumeDependencies,
+  sessionId: string
+): Promise<boolean> {
+  const seen = new Set([sessionId])
+  let next = await continuationOf(sessionId)
+  while (next && !seen.has(next)) {
+    seen.add(next)
+    if ((await whereabouts(next)).running) return true
+    next = await continuationOf(next)
+  }
+  return false
 }
 
 async function isFolder(path: string): Promise<boolean> {

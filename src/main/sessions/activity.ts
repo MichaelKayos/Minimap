@@ -1,9 +1,11 @@
 /**
  * Status und Ort der Sessions, alle 2 Sekunden aus `claude agents --json`. Dazu,
- * was über Sessions ohne Transkript nur dort steht.
+ * was über Sessions ohne Transkript nur dort steht. Woher eine interaktive
+ * Session kommt, sagt die Datei zu ihrem Prozess.
  */
-import type { SessionLocation, SessionStatus } from '../../shared/session'
+import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
 import type { Platform } from '../platform'
+import { readHostApp } from './host-app'
 
 const POLL_INTERVAL_MS = 2_000
 /** So lange muss `idle` am Stück gemeldet werden, bis *frei* gilt. */
@@ -15,6 +17,7 @@ export interface Activity {
   // Was sich nicht feststellen lässt, fehlt.
   status?: SessionStatus
   location?: SessionLocation
+  hostApp?: HostApp
 }
 
 interface ListedSession {
@@ -24,6 +27,7 @@ interface ListedSession {
   cwd?: unknown
   name?: unknown
   startedAt?: unknown
+  pid?: unknown
   kind?: unknown
   status?: unknown
 }
@@ -39,6 +43,8 @@ export interface ListedDetails {
 
 interface TrackedActivity extends Activity, ListedDetails {
   attachId?: string
+  /** Der Prozess, für den `hostApp` gilt. Fehlt, solange es nicht zu lesen war. */
+  hostAppOfPid?: number
   /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
   idleSince?: number
 }
@@ -127,7 +133,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
   if (!sessions) return ''
   return JSON.stringify(
     [...sessions]
-      .map(([id, { status, location, name }]) => [id, status, location, name])
+      .map(([id, { status, location, hostApp, name }]) => [id, status, location, hostApp, name])
       .sort(([a], [b]) => String(a).localeCompare(String(b)))
   )
 }
@@ -138,7 +144,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
-  platform: Pick<Platform, 'runInLoginShell'>,
+  platform: Pick<Platform, 'runInLoginShell' | 'claudeDir'>,
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean
@@ -170,12 +176,31 @@ export function watchActivity(
     return parseList(result.stdout)
   }
 
+  /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
+  async function withHostApp(
+    listed: ListedSession,
+    tracked: TrackedActivity,
+    previous: TrackedActivity | undefined
+  ): Promise<TrackedActivity> {
+    const { pid } = listed
+    if (tracked.location !== 'terminal' || typeof pid !== 'number') return tracked
+    if (previous?.hostAppOfPid === pid) {
+      return { ...tracked, hostApp: previous.hostApp, hostAppOfPid: pid }
+    }
+    const hostApp = await readHostApp(platform.claudeDir(), pid, listed.sessionId)
+    if (hostApp === undefined) return tracked
+    return { ...tracked, hostApp: hostApp ?? undefined, hostAppOfPid: pid }
+  }
+
   async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
     const listedNow = new Map(
-      (await list('claude agents --json')).map((listed) => [
-        listed.sessionId,
-        track(listed, sessions?.get(listed.sessionId), startedAt)
-      ])
+      await Promise.all(
+        (await list('claude agents --json')).map(async (listed) => {
+          const previous = sessions?.get(listed.sessionId)
+          const tracked = track(listed, previous, startedAt)
+          return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
+        })
+      )
     )
     for (const [sessionId, { runningSince }] of listedNow) {
       if (runningSince === undefined) continue
@@ -224,9 +249,15 @@ export function watchActivity(
       const known: Activity =
         sessions && !activity
           ? { status: 'ended', location: 'nowhere' }
-          : { status: activity?.status, location: activity?.location }
-      if (openInApp(sessionId)) return { ...known, location: 'app' }
-      return forgotten.has(sessionId) ? { ...known, location: undefined } : known
+          : {
+              status: activity?.status,
+              location: activity?.location,
+              hostApp: activity?.hostApp
+            }
+      // Die Host-App gehört zum Ort *Terminal*. Mit einem anderen Ort fällt sie weg.
+      if (openInApp(sessionId)) return { ...known, location: 'app', hostApp: undefined }
+      if (!forgotten.has(sessionId)) return known
+      return { ...known, location: undefined, hostApp: undefined }
     },
     async currentAttachId(sessionId) {
       attachQuery ??= query(Date.now()).finally(() => (attachQuery = undefined))
