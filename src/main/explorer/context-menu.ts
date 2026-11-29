@@ -1,6 +1,7 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
 import { join, relative } from 'node:path'
-import { BrowserWindow, clipboard, dialog, Menu, shell, type WebContents } from 'electron'
+import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electron'
+import { showMessage } from '../message-box'
 import { platform } from '../platform'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
@@ -15,7 +16,9 @@ export async function showEntryMenu(
   if (!found || !window) return
 
   const showError = (message: string): void => {
-    void dialog.showMessageBox(window, { type: 'error', message, detail: entry })
+    // Das Fenster kann inzwischen zu sein, etwa nach „Ordner wechseln“.
+    const parent = window.isDestroyed() ? null : window
+    void showMessage(parent, { type: 'error', message, detail: entry })
   }
   // Beim Klick neu geprüft: Das Menü kann lange offen sein.
   const withEntry = async (action: (paths: EntryPaths) => void | Promise<void>): Promise<void> => {

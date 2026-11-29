@@ -118,9 +118,11 @@ Quelle: [Fenster-Layout](issues/04-fenster-layout.md) (Variante F im [Prototyp](
 - Die zuletzt geöffneten Umgebungen erscheinen als **Karten**: Name, Pfad, Zahl der Sessions, Zeitpunkt.
 - Die Karte bekommt die **dringendste Statusfarbe** ihrer Sessions: Orange vor Grün vor Blau.
 - Oben rechts: Knopf „＋ Ordner öffnen“.
+- **Die Startseite schließt sich,** sobald eine Umgebung offen ist, nach der Ordnerwahl ebenso wie nach dem Klick auf eine Karte ([Ordner öffnen und wechseln](issues/39-ordner-oeffnen-und-wechseln.md)). Bei Abbruch oder Fehler bleibt sie offen. Zurück führt File → Startseite oder, wenn kein Fenster offen ist, das Dock. Nach dem Schließen der letzten Umgebung öffnet sie sich nicht von selbst.
 
 ### 5.2 Umgebungs-Fenster
 
+- **Button „Ordner wechseln“** ([Ordner öffnen und wechseln](issues/39-ordner-oeffnen-und-wechseln.md)): öffnet direkt die Ordnerauswahl des Systems. Danach öffnet sich die neue Umgebung, und das bisherige Fenster schließt sich, ohne Rückfrage. Seine Sessions laufen im Hintergrund weiter (Abschnitt 9.4). Bei Abbruch, Fehler oder Wahl desselben Ordners bleibt es offen. Ist die gewählte Umgebung schon offen, kommt ihr Fenster nach vorn, und das Fenster, von dem man kommt, schließt sich (auch die Startseite).
 - **Links, immer sichtbar:** der Datei-Explorer (Abschnitt 8).
 - **Rechts, Hauptbereich:** das **Raster** aller Sessions als Kacheln.
   - Mehrere Spalten; die Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px).

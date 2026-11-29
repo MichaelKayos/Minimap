@@ -10,8 +10,8 @@ function send(window: BaseWindow | undefined, channel: string): void {
 
 /**
  * Das Standard-Menü, ergänzt um „Neue Session“, mit und ohne Dialog, und
- * „Startseite“. Ohne den letzten Eintrag käme man nicht zurück, wenn die
- * Startseite zu ist und noch eine Umgebung offen ist.
+ * „Startseite“. Sie schließt sich, sobald eine Umgebung offen ist. Ohne den
+ * letzten Eintrag käme man dann nicht zu ihr zurück.
  */
 export function installMenu(): void {
   Menu.setApplicationMenu(

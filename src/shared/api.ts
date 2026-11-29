@@ -28,9 +28,12 @@ export interface MinimapApi {
   recentEnvironments(): Promise<RecentEnvironment[]>
   /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
   onRecentEnvironmentsChanged(listener: (environments: RecentEnvironment[]) => void): () => void
-  /** Lässt einen Ordner wählen und öffnet ihn als Umgebung. */
+  /** Lässt einen Ordner wählen und öffnet ihn wie `openEnvironment`. */
   chooseEnvironment(): Promise<void>
-  /** Öffnet die Umgebung oder holt ihr Fenster nach vorn. */
+  /**
+   * Öffnet die Umgebung oder holt ihr Fenster nach vorn. Danach schließt sich
+   * dieses Fenster, außer es zeigt die Umgebung selbst.
+   */
   openEnvironment(path: string): Promise<void>
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
   sessions(): Promise<Session[]>

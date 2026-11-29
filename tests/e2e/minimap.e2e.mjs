@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
@@ -9,6 +9,93 @@ const projectCard = () => $(`button*=${projectName}`)
 const explorerRow = (name) => $(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => $(`h2=${title}`)
 const backToGrid = () => $('button=◀ Raster')
+const switchFolder = () => $('button=Ordner wechseln')
+const openFolder = () => $('button*=Ordner öffnen')
+const startTitle = 'Minimap'
+
+/** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
+const windowTitles = () => browser.electron.execute((electron) =>
+  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort()
+)
+
+async function expectWindows(...titles) {
+  const expected = JSON.stringify(titles.sort())
+  let seen
+  await browser.waitUntil(async () => {
+    seen = JSON.stringify(await windowTitles())
+    return seen === expected
+  }, { timeoutMsg: `Erwartete Fenster: ${expected}` }).catch((error) => {
+    throw new Error(`${error.message}, offen: ${seen}`)
+  })
+}
+
+/**
+ * Zählt, wie oft die App das Fenster nach vorn holt. Ob es danach den Fokus hat,
+ * hängt davon ab, welches Programm gerade vorn ist. Die gelieferte Funktion
+ * wartet auf den ersten Aufruf.
+ */
+async function watchFocus(title) {
+  await browser.electron.execute((electron, wanted) => {
+    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === wanted)
+    const focus = window.focus.bind(window)
+    globalThis.minimapFocusCalls = 0
+    window.focus = () => {
+      globalThis.minimapFocusCalls += 1
+      focus()
+    }
+  }, title)
+  return () => browser.waitUntil(
+    async () => (await browser.electron.execute(() => globalThis.minimapFocusCalls)) > 0,
+    { timeoutMsg: `Das Fenster „${title}“ wurde nicht nach vorn geholt.` }
+  )
+}
+
+/** Wechselt in das Fenster, das nicht zu `known` gehört, und wartet auf `ready`. */
+async function switchToNewWindow(known, ready) {
+  let handle
+  await browser.waitUntil(async () => {
+    handle = (await browser.getWindowHandles()).find((candidate) => !known.includes(candidate))
+    return !!handle
+  }, { timeoutMsg: 'Es wurde kein neues Fenster geöffnet.' })
+  await browser.switchToWindow(handle)
+  await expect($(ready)).toBeDisplayed()
+  return handle
+}
+
+const environmentReady = '[aria-label="Sessions je Status"]'
+
+/** File → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
+async function showStartPage() {
+  const known = await browser.getWindowHandles()
+  await browser.electron.execute((electron) => {
+    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+    file.submenu.items.find((item) => item.label === 'Startseite').click()
+  })
+  return switchToNewWindow(known, 'h1=Minimap')
+}
+
+/** Führt `run` mit ersetzter Ordnerauswahl und ersetzten Meldungen aus. */
+async function withDialogs(run) {
+  const choose = await browser.electron.mock('dialog', 'showOpenDialog')
+  const message = await browser.electron.mock('dialog', 'showMessageBox')
+  try {
+    await choose.mockResolvedValue({ canceled: true, filePaths: [] })
+    await message.mockResolvedValue({ response: 0 })
+    await run({ choose, message })
+  } finally {
+    await choose.mockRestore()
+    await message.mockRestore()
+  }
+}
+
+const pick = (choose, path) => choose.mockResolvedValue({ canceled: false, filePaths: [path] })
+
+async function waitForCalls(mock, count) {
+  await browser.waitUntil(async () => {
+    await mock.update()
+    return mock.mock.calls.length >= count
+  }, { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
+}
 
 async function capture(name) {
   const directory = process.env.MINIMAP_E2E_SCREENSHOTS
@@ -38,7 +125,19 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     startWindow = await browser.getWindowHandle()
   })
 
+  async function findStartWindow() {
+    for (const handle of await browser.getWindowHandles()) {
+      await browser.switchToWindow(handle)
+      if (await $('h1=Minimap').isExisting()) return handle
+    }
+    throw new Error('Das Fenster mit der Startseite fehlt.')
+  }
+
+  // Jeder Fall beginnt mit der Startseite als einzigem Fenster.
   afterEach(async () => {
+    if (!(await windowTitles()).includes(startTitle)) await showStartPage()
+    // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
+    startWindow = await findStartWindow()
     for (const handle of await browser.getWindowHandles()) {
       if (handle === startWindow) continue
       await browser.switchToWindow(handle)
@@ -72,13 +171,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }, { timeoutMsg: 'Der Electron-Main-Inspector hat sich nicht beendet.' })
   })
 
+  /** Die Umgebung ist offen, und die Startseite hat sich geschlossen. */
   async function switchToProjectWindow() {
-    await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2, {
-      timeoutMsg: 'Das Umgebungsfenster wurde nicht geöffnet.'
-    })
-    const projectWindow = (await browser.getWindowHandles()).find((handle) => handle !== startWindow)
-    await browser.switchToWindow(projectWindow)
-    await expect($('[aria-label="Sessions je Status"]')).toBeDisplayed()
+    const projectWindow = await switchToNewWindow([startWindow], environmentReady)
+    await expectWindows(projectName)
     return projectWindow
   }
 
@@ -111,20 +207,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(explorerRow('README.md')).toBeDisplayed()
     await capture('session-raster')
 
-    await browser.switchToWindow(startWindow)
+    startWindow = await showStartPage()
+    await expectWindows(startTitle, projectName)
     // Die echte IPC-Verarbeitung läuft weiter. Nur der native Finder-Dialog liefert einen Testordner.
-    const dialog = await browser.electron.mock('dialog', 'showOpenDialog')
-    try {
-      await dialog.mockResolvedValue({ canceled: false, filePaths: [project] })
-      await $('button*=Ordner öffnen').click()
-      await browser.waitUntil(async () => (await dialog.calls).length === 1)
-      await browser.waitUntil(async () => browser.electron.execute((electron, title) =>
-        electron.BrowserWindow.getFocusedWindow()?.getTitle() === title, projectName
-      ), { timeoutMsg: 'Das bestehende Umgebungsfenster wurde nicht in den Vordergrund geholt.' })
-      expect((await browser.getWindowHandles()).sort()).toEqual([startWindow, projectWindow].sort())
-    } finally {
-      await dialog.mockRestore()
-    }
+    await withDialogs(async ({ choose }) => {
+      await pick(choose, project)
+      const expectFocused = await watchFocus(projectName)
+      await openFolder().click()
+      await expectFocused()
+      await expectWindows(projectName)
+    })
+    expect(await browser.getWindowHandles()).toEqual([projectWindow])
   })
 
   it('zeigt das Transkript und führt archivierte Sessions im Archiv', async () => {
@@ -249,7 +342,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await browser.execute(() => window.fremd)).toBe(null)
       expect(await browser.execute(() => performance.getEntriesByType('resource')
         .filter((entry) => entry.name.startsWith('http')).length)).toBe(0)
-      expect((await browser.getWindowHandles()).sort()).toEqual([startWindow, windowHandle].sort())
+      expect(await browser.getWindowHandles()).toEqual([windowHandle])
     } finally {
       await external.mockRestore()
       await Promise.all([rm(markdown, { force: true }), rm(svg, { force: true })])
@@ -299,5 +392,149 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openPath.mockRestore()
       await Promise.all([note, binary, large, outside].map((file) => rm(file, { force: true })))
     }
+  })
+
+  describe('Ordner öffnen und wechseln', () => {
+    const otherName = 'Suedlicht'
+    const other = join(process.env.MINIMAP_E2E_ROOT, otherName)
+    const missing = join(process.env.MINIMAP_E2E_ROOT, 'gibt-es-nicht')
+    const cannotOpen = 'Dieser Ordner lässt sich nicht öffnen.'
+
+    before(() => mkdir(other, { recursive: true }))
+
+    /** Je Meldung ihr Text und ob sie an einem Fenster hängt. */
+    const messages = (mock) => mock.mock.calls.map((call) =>
+      ({ message: call.at(-1).message, overWindow: call.length === 2 })
+    )
+
+    // Dass nichts geschieht, lässt sich nur abwarten. Bis dahin ist die Wahl
+    // auch verarbeitet, und der nächste Klick öffnet die Auswahl wieder.
+    const settle = () => browser.pause(500)
+
+    it('öffnet nach der Ordnerwahl die Umgebung und schließt die Startseite', async () => {
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, project)
+        await openFolder().click()
+        await switchToProjectWindow()
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+      })
+    })
+
+    it('lässt die Startseite bei Abbruch und Fehler offen', async () => {
+      await withDialogs(async ({ choose, message }) => {
+        await openFolder().click()
+        await waitForCalls(choose, 1)
+        await settle()
+        await expectWindows(startTitle)
+
+        await pick(choose, missing)
+        await openFolder().click()
+        await waitForCalls(message, 1)
+        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        await expectWindows(startTitle)
+        await expect($('h1=Minimap')).toBeDisplayed()
+      })
+    })
+
+    it('wechselt den Ordner ohne Rückfrage und schließt das alte Fenster', async () => {
+      const first = await openProject()
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, other)
+        await switchFolder().click()
+        await switchToNewWindow([first, startWindow], environmentReady)
+        await expectWindows(otherName)
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+      })
+    })
+
+    it('behält das Fenster bei Abbruch, Fehler und demselben Ordner', async () => {
+      const first = await openProject()
+      await withDialogs(async ({ choose, message }) => {
+        await switchFolder().click()
+        await waitForCalls(choose, 1)
+        await settle()
+        expect(await browser.getWindowHandles()).toEqual([first])
+
+        await pick(choose, project)
+        await switchFolder().click()
+        await waitForCalls(choose, 2)
+        await settle()
+        expect(await browser.getWindowHandles()).toEqual([first])
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+
+        await pick(choose, missing)
+        await switchFolder().click()
+        await waitForCalls(message, 1)
+        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        expect(await browser.getWindowHandles()).toEqual([first])
+        await expectWindows(projectName)
+      })
+    })
+
+    it('holt eine offene Umgebung nach vorn und schließt das Herkunftsfenster', async () => {
+      const first = await openProject()
+      startWindow = await showStartPage()
+      await withDialogs(async ({ choose }) => {
+        await pick(choose, other)
+        await openFolder().click()
+        // Über die Startseite bleibt die erste Umgebung offen.
+        await switchToNewWindow([first, startWindow], environmentReady)
+        await expectWindows(projectName, otherName)
+
+        await pick(choose, project)
+        const expectFocused = await watchFocus(projectName)
+        await switchFolder().click()
+        await expectFocused()
+        await expectWindows(projectName)
+      })
+      await browser.switchToWindow(first)
+      expect(await browser.getWindowHandles()).toEqual([first])
+    })
+
+    it('öffnet auch bei schnellen Doppelklicks nur ein Fenster', async () => {
+      await browser.execute((path) => {
+        void window.minimap.openEnvironment(path)
+        void window.minimap.openEnvironment(path)
+      }, project)
+      const first = await switchToProjectWindow()
+
+      await withDialogs(async ({ choose }) => {
+        // Die Auswahl bleibt kurz offen, wie beim echten Dialog.
+        await choose.mockImplementation(async () => {
+          await new Promise((done) => setTimeout(done, 500))
+          return { canceled: true, filePaths: [] }
+        })
+        await browser.execute(() => {
+          void window.minimap.chooseEnvironment()
+          void window.minimap.chooseEnvironment()
+        })
+        // Länger als der Dialog offen ist: Ein zweiter wäre bis dahin gezählt.
+        await browser.pause(1000)
+        await choose.update()
+        expect(choose.mock.calls.length).toBe(1)
+        // Danach geht die Auswahl wieder auf.
+        await switchFolder().click()
+        await waitForCalls(choose, 2)
+      })
+      expect(await browser.getWindowHandles()).toEqual([first])
+    })
+
+    it('zeigt die Startseite nach der letzten Umgebung erst auf Verlangen', async () => {
+      await openProject()
+      await browser.electron.execute((electron) => {
+        for (const window of electron.BrowserWindow.getAllWindows()) window.close()
+      })
+      await expectWindows()
+      // Dass nichts geschieht, lässt sich nur abwarten.
+      await browser.pause(500)
+      await expectWindows()
+      // So meldet macOS den Klick auf das Symbol im Dock.
+      await browser.electron.execute((electron) => electron.app.emit('activate'))
+      await expectWindows(startTitle)
+      startWindow = await switchToNewWindow([], 'h1=Minimap')
+    })
   })
 })

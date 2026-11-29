@@ -88,6 +88,9 @@ watch(
   }
 )
 
+// Im Template gibt es `window` nicht.
+const { chooseEnvironment } = window.minimap
+
 onMounted(() => {
   terminals.follow()
   void store.follow()
@@ -112,6 +115,9 @@ const counts = computed(() => {
 <template>
   <div class="environment">
     <aside class="explorer" aria-label="Explorer">
+      <button type="button" class="button switch-folder" @click="chooseEnvironment()">
+        Ordner wechseln
+      </button>
       <FileExplorer :environment-name="environment.name" />
     </aside>
     <main class="content">
@@ -213,6 +219,11 @@ const counts = computed(() => {
   min-height: 0;
   background: #252526;
   border-right: 1px solid #3c3c3c;
+}
+
+.switch-folder {
+  flex-shrink: 0;
+  margin: 8px 12px 0;
 }
 
 .content {

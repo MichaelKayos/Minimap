@@ -1,8 +1,13 @@
-/** Eine Umgebung öffnen: Ordner prüfen, Fenster zeigen, Öffnen merken. */
-import { realpath, stat } from 'node:fs/promises'
+/**
+ * Eine Umgebung öffnen: Ordner prüfen, Fenster zeigen, Öffnen merken und das
+ * Fenster schließen, von dem man kommt.
+ */
+import { constants } from 'node:fs'
+import { access, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
+import { showMessage } from './message-box'
 import { listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
@@ -12,40 +17,68 @@ export function recentEnvironments(): RecentEnvironment[] {
   return listRecentEnvironments(recentFilePath())
 }
 
+/** Über dem Fenster, solange es offen ist. */
 function showError(parent: BrowserWindow | null, message: string, error: unknown): void {
-  const options = {
-    type: 'error' as const,
+  void showMessage(parent?.isDestroyed() ? null : parent, {
+    type: 'error',
     message,
     detail: error instanceof Error ? error.message : String(error)
-  }
-  void (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options))
+  })
 }
 
-export async function openEnvironment(path: string, parent: BrowserWindow | null): Promise<void> {
+/**
+ * `origin` ist das Fenster, von dem man kommt, die Startseite oder eine
+ * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
+ * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
+ */
+export async function openEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
   let resolved: string
   try {
     // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
     resolved = await realpath(path)
     if (!(await stat(resolved)).isDirectory()) throw new Error(`Kein Ordner: ${path}`)
+    // Ohne diese Rechte bliebe der Explorer leer.
+    await access(resolved, constants.R_OK | constants.X_OK)
   } catch (error) {
-    showError(parent, 'Dieser Ordner lässt sich nicht öffnen.', error)
+    showError(origin, 'Dieser Ordner lässt sich nicht öffnen.', error)
     return
   }
   // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
-  if (showEnvironmentWindow(toEnvironment(resolved)) === 'focused') return
-  try {
-    rememberEnvironment(recentFilePath(), resolved)
-    updateStartWindow(recentEnvironments())
-  } catch (error) {
-    showError(parent, 'Die Liste der Umgebungen ließ sich nicht speichern.', error)
+  const { window, opened } = showEnvironmentWindow(toEnvironment(resolved))
+  // Der Ordner des eigenen Fensters: Es bleibt, wie es ist.
+  if (window === origin) return
+  let notSaved: { error: unknown } | undefined
+  if (opened) {
+    try {
+      rememberEnvironment(recentFilePath(), resolved)
+      updateStartWindow(recentEnvironments())
+    } catch (error) {
+      notSaved = { error }
+    }
+  }
+  // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
+  if (origin && !origin.isDestroyed()) origin.close()
+  // An dem Fenster, das bleibt.
+  if (notSaved) {
+    showError(window, 'Die Liste der Umgebungen ließ sich nicht speichern.', notSaved.error)
   }
 }
 
-export async function chooseEnvironment(parent: BrowserWindow | null): Promise<void> {
-  const options = { properties: ['openDirectory' as const, 'createDirectory' as const] }
-  const { canceled, filePaths } = await (parent
-    ? dialog.showOpenDialog(parent, options)
-    : dialog.showOpenDialog(options))
-  const [path] = filePaths
-  if (!canceled && path) await openEnvironment(path, parent)
+/** Fenster, deren Ordnerauswahl noch läuft. */
+const choosing = new Set<BrowserWindow | null>()
+
+/** Je Fenster gibt es nur eine Ordnerauswahl, auch nach einem Doppelklick. */
+export async function chooseEnvironment(origin: BrowserWindow | null): Promise<void> {
+  if (choosing.has(origin)) return
+  choosing.add(origin)
+  try {
+    const options = { properties: ['openDirectory' as const, 'createDirectory' as const] }
+    const { canceled, filePaths } = await (origin
+      ? dialog.showOpenDialog(origin, options)
+      : dialog.showOpenDialog(options))
+    const [path] = filePaths
+    if (!canceled && path) await openEnvironment(path, origin)
+  } finally {
+    choosing.delete(origin)
+  }
 }
