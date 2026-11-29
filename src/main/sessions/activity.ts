@@ -1,4 +1,7 @@
-/** Status und Ort der Sessions, alle 2 Sekunden aus `claude agents --json`. */
+/**
+ * Status und Ort der Sessions, alle 2 Sekunden aus `claude agents --json`. Dazu,
+ * was über Sessions ohne Transkript nur dort steht.
+ */
 import type { SessionLocation, SessionStatus } from '../../shared/session'
 import type { Platform } from '../platform'
 
@@ -18,11 +21,23 @@ interface ListedSession {
   sessionId: string
   /** Die ID für `claude attach`, nur bei Sessions im Hintergrund. */
   id?: unknown
+  cwd?: unknown
+  name?: unknown
+  startedAt?: unknown
   kind?: unknown
   status?: unknown
 }
 
-interface TrackedActivity extends Activity {
+/** Was die Liste außer Status und Ort über eine Session sagt. */
+export interface ListedDetails {
+  cwd?: string
+  /** Seit wann sie läuft, in Millisekunden seit 1970. */
+  runningSince?: number
+  /** Nur ein vergebener, nicht die kurze ID als Ersatz. */
+  name?: string
+}
+
+interface TrackedActivity extends Activity, ListedDetails {
   attachId?: string
   /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
   idleSince?: number
@@ -40,6 +55,16 @@ export interface ActivityWatch {
    * läuft: `claude attach` würde eine beendete fortsetzen.
    */
   currentAttachId(sessionId: string): Promise<string | undefined>
+  /** Die volle ID zur ID für `claude attach`. Fragt dafür neu ab. */
+  sessionIdOf(attachId: string): Promise<string | undefined>
+  detailsOf(sessionId: string): ListedDetails
+  /**
+   * Der früheste Start, den eine Abfrage seit dem Start der App genannt hat.
+   * Er bleibt auch nach dem Ende der Session.
+   */
+  firstStartOf(sessionId: string): number | undefined
+  /** Die gelisteten Sessions im Hintergrund, nach der ID der Session. */
+  inBackground(): [string, ListedDetails][]
   /**
    * Nach dem Ende eines `attach` zeigt der bisherige Stand vielleicht noch eine
    * Session, die gerade beendet wurde. Darum fehlt ihr Ort, bis eine Abfrage
@@ -70,9 +95,14 @@ function track(
   previous: TrackedActivity | undefined,
   now: number
 ): TrackedActivity {
+  const attachId = typeof listed.id === 'string' ? listed.id : undefined
+  const named = typeof listed.name === 'string' && listed.name !== attachId
   const known = {
     location: locationOf(listed.kind),
-    attachId: typeof listed.id === 'string' ? listed.id : undefined
+    attachId,
+    cwd: typeof listed.cwd === 'string' ? listed.cwd : undefined,
+    runningSince: typeof listed.startedAt === 'number' ? listed.startedAt : undefined,
+    name: named ? (listed.name as string) : undefined
   }
   if (listed.status === 'waiting') return { ...known, status: 'needs-you' }
   if (listed.status === 'busy') return { ...known, status: 'running' }
@@ -88,7 +118,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
   if (!sessions) return ''
   return JSON.stringify(
     [...sessions]
-      .map(([id, { status, location }]) => [id, status, location])
+      .map(([id, { status, location, name }]) => [id, status, location, name])
       .sort(([a], [b]) => String(a).localeCompare(String(b)))
   )
 }
@@ -106,6 +136,8 @@ export function watchActivity(
 ): ActivityWatch {
   /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
   let sessions: Map<string, TrackedActivity> | undefined
+  /** Nach der ID der Session ihr frühester bekannter Start. */
+  const firstStarts = new Map<string, number>()
   /** Fehlgeschlagene Abfragen am Stück. */
   let failures = 0
   /** Sessions, deren Ort veraltet ist, mit dem Zeitpunkt, seit dem er das ist. */
@@ -126,12 +158,22 @@ export function watchActivity(
     if (result.exitCode !== 0) {
       throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
     }
-    return new Map(
+    const listedNow = new Map(
       parseList(result.stdout).map((listed) => [
         listed.sessionId,
         track(listed, sessions?.get(listed.sessionId), startedAt)
       ])
     )
+    for (const [sessionId, { runningSince }] of listedNow) {
+      if (runningSince === undefined) continue
+      firstStarts.set(sessionId, Math.min(runningSince, firstStarts.get(sessionId) ?? Infinity))
+    }
+    return listedNow
+  }
+
+  function detailsOf(sessionId: string): ListedDetails {
+    const { cwd, runningSince, name } = sessions?.get(sessionId) ?? {}
+    return { cwd, runningSince, name }
   }
 
   async function poll(): Promise<void> {
@@ -177,6 +219,19 @@ export function watchActivity(
       attachQuery ??= query(Date.now()).finally(() => (attachQuery = undefined))
       return (await attachQuery).get(sessionId)?.attachId
     },
+    async sessionIdOf(attachId) {
+      // Nicht die laufende Abfrage: Sie kann älter als die Session sein.
+      const listed = await query(Date.now())
+      // Auch das Anhängen danach darf keine ältere Abfrage mehr mitbenutzen.
+      attachQuery = undefined
+      return [...listed].find(([, activity]) => activity.attachId === attachId)?.[0]
+    },
+    detailsOf,
+    firstStartOf: (sessionId) => firstStarts.get(sessionId),
+    inBackground: () =>
+      [...(sessions ?? [])]
+        .filter(([, { location }]) => location === 'background')
+        .map(([sessionId]) => [sessionId, detailsOf(sessionId)]),
     forgetLocation(sessionId) {
       forgotten.set(sessionId, Date.now())
     }

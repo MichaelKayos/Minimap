@@ -33,3 +33,6 @@ export interface Session {
   lastMessage?: string
   subagentCount?: number
 }
+
+/** Ergebnis von „Neue Session“. */
+export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }

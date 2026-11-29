@@ -28,6 +28,8 @@ const api: MinimapApi = {
   sessionOverviews: () => ipcRenderer.invoke(channels.sessionOverviews),
   onSessionOverviewsChanged: (listener) =>
     subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
+  startSession: () => ipcRenderer.invoke(channels.startSession),
+  onNewSessionRequested: (listener) => subscribe<void>(channels.newSessionRequested, listener),
   showTerminalElsewhere: (sessionId) =>
     ipcRenderer.invoke(channels.showTerminalElsewhere, sessionId),
   onShowTerminal: (listener) => subscribe<string>(channels.showTerminal, listener),

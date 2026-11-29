@@ -1,6 +1,7 @@
 /**
  * Welche Sessions zu einer Umgebung gehören. Titel, Arbeitsordner und Zeiten
- * kommen aus dem Agent SDK, Model und letzte Nachricht aus den Transkripten.
+ * kommen aus dem Agent SDK, ohne Transkript aus `claude agents --json`. Model
+ * und letzte Nachricht kommen aus den Transkripten.
  * Archiviert ist, was das SDK oder die Desktop-App so nennt.
  */
 import { isAbsolute, relative, sep } from 'node:path'
@@ -25,8 +26,26 @@ export async function listAllSessions(): Promise<LocatedSession[]> {
   return all.filter((info): info is LocatedSession => !!info.cwd)
 }
 
-function sessionsInside(environmentPath: string, all: LocatedSession[]): LocatedSession[] {
-  return all.filter((info) => isInside(environmentPath, info.cwd))
+/**
+ * Ohne Nachricht hat eine Session noch kein Transkript, und das SDK kennt sie
+ * nicht. Läuft sie im Hintergrund, kommt sie darum aus der Abfrage dazu.
+ */
+function unrecorded(all: LocatedSession[], activity: ActivityWatch): LocatedSession[] {
+  const recorded = new Set(all.map((info) => info.sessionId))
+  return activity.inBackground().flatMap(([sessionId, { cwd, runningSince: since, name }]) => {
+    if (recorded.has(sessionId) || !cwd || since === undefined) return []
+    return [{ sessionId, cwd, summary: name ?? '', createdAt: since, lastModified: since }]
+  })
+}
+
+function sessionsInside(
+  environmentPath: string,
+  all: LocatedSession[],
+  activity: ActivityWatch
+): LocatedSession[] {
+  return [...all, ...unrecorded(all, activity)].filter((info) =>
+    isInside(environmentPath, info.cwd)
+  )
 }
 
 /** Eine der beiden Quellen genügt, auch wenn die andere widerspricht. */
@@ -41,7 +60,9 @@ export function overviewOf(
   desktop: DesktopArchive,
   activity: ActivityWatch
 ): SessionOverview {
-  const inside = sessionsInside(environmentPath, all).filter((info) => !isArchived(info, desktop))
+  const inside = sessionsInside(environmentPath, all, activity).filter(
+    (info) => !isArchived(info, desktop)
+  )
   const present = new Set(inside.map((info) => activity.activityOf(info.sessionId).status))
   const urgent = sessionStatuses.find((status) => present.has(status))
   // *beendet* hieße: Nichts läuft mehr. Das steht nicht fest, solange ein Status fehlt.
@@ -57,9 +78,15 @@ export function sessionsOf(
   desktop: DesktopArchive,
   activity: ActivityWatch
 ): Promise<Session[]> {
-  const startOf = (info: LocatedSession): number => info.createdAt ?? info.lastModified
+  // Das Transkript kann erst mit der ersten Nachricht beginnen, lange nach dem
+  // Start. War der Start schon einmal zu sehen, zählt darum der frühere Zeitpunkt.
+  const startOf = (info: LocatedSession): number =>
+    Math.min(
+      info.createdAt ?? info.lastModified,
+      activity.firstStartOf(info.sessionId) ?? Infinity
+    )
   return Promise.all(
-    sessionsInside(environmentPath, all)
+    sessionsInside(environmentPath, all, activity)
       .sort((a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId))
       .map(async (info) => {
         const summary = await transcripts.summaryOf(info.sessionId)

@@ -4,6 +4,7 @@ import type { ClaudeCheckResult } from '../shared/claude-check'
 import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { installMenu } from './menu'
+import { mayAttach, releaseNewSessionsOf, startNewSession } from './new-session'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
 import {
@@ -11,6 +12,7 @@ import {
   environmentSessions,
   forgetLocation,
   schedulePush,
+  sessionIdOfAttachId,
   sessionOverviews
 } from './sessions'
 import {
@@ -45,6 +47,11 @@ function handleRequests(): void {
     const environment = environmentOf(event.sender)
     return environment ? environmentSessions(environment.path) : []
   })
+  ipcMain.handle(channels.startSession, (event) => {
+    const environment = environmentOf(event.sender)
+    if (!environment) throw new Error('Dieses Fenster zeigt keine Umgebung.')
+    return startNewSession(platform, sessionIdOfAttachId, environment.path, event.sender)
+  })
   ipcMain.handle(channels.sessionOverviews, sessionOverviews)
   ipcMain.handle(channels.recentEnvironments, recentEnvironments)
   ipcMain.handle(channels.chooseEnvironment, (event) =>
@@ -65,6 +72,7 @@ function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean 
 
 /** `false`: Ein anderes Fenster hat die Session schon offen. */
 async function attach(sessionId: string, size: TerminalSize, asking: WebContents): Promise<boolean> {
+  if (!(await mayAttach(sessionId, asking))) return false
   const attachId = await currentAttachId(sessionId)
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
   const environment = asking.isDestroyed() ? null : environmentOf(asking)
@@ -101,7 +109,10 @@ nativeTheme.themeSource = 'dark'
 // Ein Terminal gehört zu der Seite, die es geöffnet hat. Ist sie weg, weil das
 // Fenster schließt, neu lädt oder abstürzt, trennt die App.
 app.on('web-contents-created', (_event, contents) => {
-  const detach = (): void => detachTerminalsOf(contents)
+  const detach = (): void => {
+    releaseNewSessionsOf(contents)
+    detachTerminalsOf(contents)
+  }
   contents.on('destroyed', detach)
   contents.on('render-process-gone', detach)
   contents.on('did-start-navigation', (details) => {

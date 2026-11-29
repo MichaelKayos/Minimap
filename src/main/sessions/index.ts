@@ -45,6 +45,10 @@ export function currentAttachId(sessionId: string): Promise<string | undefined> 
   return watchedActivity().currentAttachId(sessionId)
 }
 
+export function sessionIdOfAttachId(attachId: string): Promise<string | undefined> {
+  return watchedActivity().sessionIdOf(attachId)
+}
+
 export function forgetLocation(sessionId: string): void {
   watchedActivity().forgetLocation(sessionId)
 }

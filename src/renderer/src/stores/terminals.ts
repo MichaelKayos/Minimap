@@ -16,6 +16,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const openIds = shallowRef<string[]>([])
   /** Die Session im Vollbild. `undefined` heißt: Das Raster ist zu sehen. */
   const activeId = ref<string>()
+  /**
+   * Eine neue Session, die gerade startet oder nicht starten konnte. Sie hat
+   * noch keine ID und darum weder Kachel noch Terminal einer Session.
+   */
+  const newSession = shallowRef<{ failure?: string }>()
+  /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
+  const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
   const tileSlots = shallowReactive(new Map<string, HTMLElement>())
   /**
@@ -35,6 +42,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function activate(sessionId: string | undefined): void {
     const left = activeId.value
     activeId.value = sessionId
+    newSessionShown.value = false
+    // Wer die Fehlermeldung verlässt, verwirft sie.
+    if (newSession.value?.failure !== undefined) newSession.value = undefined
     if (left && left !== sessionId && failed.has(left)) remove(left)
   }
 
@@ -85,6 +95,32 @@ export const useTerminalsStore = defineStore('terminals', () => {
     activate(undefined)
   }
 
+  function showNewSession(state: { failure?: string }): void {
+    activate(undefined)
+    newSession.value = state
+    newSessionShown.value = true
+  }
+
+  /**
+   * Startet eine neue Session und zeigt sie im Vollbild. Auch für „Erneut
+   * versuchen“. Läuft schon ein Start, kommt nur er wieder nach vorn.
+   */
+  async function startNewSession(): Promise<void> {
+    const starting = !!newSession.value && newSession.value.failure === undefined
+    showNewSession(starting ? newSession.value! : {})
+    if (starting) return
+    const result = await window.minimap
+      .startSession()
+      .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
+    // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
+    if (!result.ok) return showNewSession({ failure: result.failure })
+    const wanted = newSessionShown.value
+    newSession.value = undefined
+    // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
+    add(result.sessionId)
+    if (wanted) activate(result.sessionId)
+  }
+
   function fail(sessionId: string): void {
     failed.add(sessionId)
   }
@@ -94,6 +130,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (following) return
     following = true
     window.minimap.onShowTerminal(show)
+    window.minimap.onNewSessionRequested(() => void startNewSession())
     window.minimap.onTerminalExit(({ sessionId, exitCode }) => {
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
       if (exitCode === 0) remove(sessionId)
@@ -104,6 +141,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     activeId,
+    newSession,
+    newSessionShown,
+    startNewSession,
     tileSlots,
     open,
     back,

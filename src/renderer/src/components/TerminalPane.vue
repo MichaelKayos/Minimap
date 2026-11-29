@@ -6,6 +6,7 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useTerminalsStore } from '../stores/terminals'
+import { terminalLook } from '../terminal-look'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -28,9 +29,7 @@ function openLink(_event: MouseEvent, uri: string): void {
 }
 
 const terminal = new Terminal({
-  fontFamily: 'Menlo, monospace',
-  fontSize: 13,
-  theme: { background: '#1e1e1e' },
+  ...terminalLook,
   // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
   macOptionClickForcesSelection: true,
   // Für Links, die das Programm selbst als Link ausgibt.

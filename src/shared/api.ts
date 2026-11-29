@@ -1,6 +1,6 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
-import type { Session, SessionOverviews } from './session'
+import type { Session, SessionOverviews, StartSessionResult } from './session'
 import type { TerminalData, TerminalExit, TerminalSize } from './terminal'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
@@ -24,6 +24,10 @@ export interface MinimapApi {
   sessionOverviews(): Promise<SessionOverviews>
   /** Meldet jeden neuen Stand. Gibt eine Funktion zum Abmelden zurück. */
   onSessionOverviewsChanged(listener: (overviews: SessionOverviews) => void): () => void
+  /** Startet eine neue Session im Ordner der Umgebung dieses Fensters. */
+  startSession(): Promise<StartSessionResult>
+  /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
+  onNewSessionRequested(listener: () => void): () => void
   /**
    * Ist die Session in einem anderen Fenster offen, kommt dieses nach vorn und
    * zeigt sie. Dann ist das Ergebnis `true`.

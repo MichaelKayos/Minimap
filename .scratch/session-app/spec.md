@@ -60,7 +60,7 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 
 | Angabe | Quelle |
 |---|---|
-| Titel, Arbeitsordner, letzte Aktivität | Agent SDK `listSessions` |
+| Titel, Arbeitsordner, letzte Aktivität | Agent SDK `listSessions`. Eine Session ohne Nachricht kennt es nicht; läuft sie im Hintergrund, kommen Name, Arbeitsordner und Startzeit aus `claude agents --json` (ergänzt beim Bau von [Neue Session per Schnellstart](issues/25-neue-session-schnellstart.md)) |
 | Status und Ort | `claude agents --json`, alle 2 Sekunden abgefragt; nicht gelistet heißt *beendet* / *nirgends* |
 | Archiviert | Agent SDK `listSessions` (`archived`) oder die Datensätze der Claude-Desktop-App; eine der beiden Quellen genügt. Das Format der Desktop-App ist undokumentiert. Quelle: [Recherche archivierte Sessions](research/archivierte-sessions.md) |
 | Model, Anzahl der Subagents | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |

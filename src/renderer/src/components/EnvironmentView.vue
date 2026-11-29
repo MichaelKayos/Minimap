@@ -5,6 +5,7 @@ import { statusClass, statusLabels } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import ArchiveList from './ArchiveList.vue'
+import NewSessionView from './NewSessionView.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionTile from './SessionTile.vue'
 import TerminalPane from './TerminalPane.vue'
@@ -31,14 +32,14 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
-// Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn die Session
-// von einem anderen Fenster aus geöffnet wurde, während das Archiv zu sehen war.
-watch(
-  () => terminals.activeId,
-  (activeId) => {
-    if (activeId) archiveOpen.value = false
-  }
-)
+const fullscreen = computed(() => !!terminals.activeId || terminals.newSessionShown)
+
+// Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
+// des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
+// oder über Cmd+N.
+watch(fullscreen, (shown) => {
+  if (shown) archiveOpen.value = false
+})
 
 onMounted(() => {
   terminals.follow()
@@ -70,7 +71,7 @@ const counts = computed(() => {
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div class="overview" :class="{ hidden: terminals.activeId || archiveOpen }">
+      <div class="overview" :class="{ hidden: fullscreen || archiveOpen }">
         <div class="top">
           <ul class="counts" aria-label="Sessions je Status">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
@@ -81,7 +82,9 @@ const counts = computed(() => {
         </div>
         <div class="raster">
           <!-- Vorne, damit man nicht erst hinscrollen muss. -->
-          <button type="button" class="tile new-session">＋ Neue Session</button>
+          <button type="button" class="tile new-session" @click="terminals.startNewSession">
+            ＋ Neue Session
+          </button>
           <p v-if="store.failure" class="notice">
             Die Sessions ließen sich nicht laden: {{ store.failure }}
           </p>
@@ -94,7 +97,7 @@ const counts = computed(() => {
           />
         </div>
       </div>
-      <ArchiveList v-if="archiveOpen" v-show="!terminals.activeId" @back="archiveOpen = false" />
+      <ArchiveList v-if="archiveOpen" v-show="!fullscreen" @back="archiveOpen = false" />
       <div class="fullscreen" :class="{ hidden: !terminals.activeId }">
         <SessionHeader
           v-if="terminals.activeId"
@@ -105,6 +108,12 @@ const counts = computed(() => {
         />
         <div ref="stage" class="stage"></div>
       </div>
+      <NewSessionView
+        v-if="terminals.newSession && terminals.newSessionShown"
+        :failure="terminals.newSession.failure"
+        @back="terminals.back"
+        @retry="terminals.startNewSession"
+      />
       <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
       <div class="parking" inert>
         <TerminalPane

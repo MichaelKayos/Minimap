@@ -52,6 +52,8 @@ export interface Platform {
   claudeInstallCommand: string
   /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
   shortcutModifier: 'metaKey' | 'ctrlKey'
+  /** Kürzel mit dieser Taste, so wie das Menü es schreibt. */
+  menuShortcut(key: string): string
 }
 
 const SHELL_TIMEOUT_MS = 30_000
@@ -163,7 +165,8 @@ const macPlatform: Platform = {
   desktopSessionsDir: () =>
     join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions'),
   claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
-  shortcutModifier: 'metaKey'
+  shortcutModifier: 'metaKey',
+  menuShortcut: (key) => `Cmd+${key}`
 }
 
 export const platform: Platform = macPlatform

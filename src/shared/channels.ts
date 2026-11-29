@@ -16,5 +16,7 @@ export const channels = {
   writeTerminal: 'terminal:write',
   resizeTerminal: 'terminal:resize',
   terminalData: 'terminal:data',
-  terminalExit: 'terminal:exit'
+  terminalExit: 'terminal:exit',
+  startSession: 'sessions:start',
+  newSessionRequested: 'sessions:new-requested'
 } as const
