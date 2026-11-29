@@ -55,6 +55,23 @@ function shortIdOf(output: string): string | undefined {
   return /^backgrounded\W+([\w-]+)/m.exec(stripVTControlCharacters(output))?.[1]
 }
 
+/**
+ * Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name`
+ * nennt den Befehl in der Fehlermeldung.
+ */
+export async function runInBackground(
+  platform: StartPlatform,
+  args: readonly string[],
+  cwd: string,
+  name: string
+): Promise<{ attachId: string; output: string }> {
+  const { stdout, stderr, exitCode } = await platform.runClaude(args, { cwd })
+  const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
+  const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
+  if (!attachId) throw new Error(`„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
+  return { attachId, output }
+}
+
 async function start(
   platform: StartPlatform,
   sessionIdOf: (attachId: string) => Promise<string | undefined>,
@@ -65,12 +82,7 @@ async function start(
   if (!cwd) {
     throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
-  const { stdout, stderr, exitCode } = await platform.runClaude(newSessionArguments(input), { cwd })
-  const output = `${stderr}${stdout}`.trim()
-  const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
-  if (!attachId) {
-    throw new Error(`„claude --bg“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
-  }
+  const { attachId, output } = await runInBackground(platform, newSessionArguments(input), cwd, 'claude --bg')
   // Die App führt jede Session unter ihrer vollen ID.
   const started = `Die Session ${attachId} ist gestartet, aber`
   const sessionId = await sessionIdOf(attachId).catch((error: unknown) => {

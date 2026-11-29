@@ -19,6 +19,10 @@ export const channels = {
   terminalData: 'terminal:data',
   terminalExit: 'terminal:exit',
   startSession: 'sessions:start',
+  resumeSession: 'sessions:resume',
+  stopSession: 'sessions:stop',
+  showSessionMenu: 'sessions:show-menu',
+  sessionMenuChosen: 'sessions:menu-chosen',
   newSessionRequested: 'sessions:new-requested',
   newSessionDialogRequested: 'sessions:new-dialog-requested',
   newSessionForm: 'new-session:form',
@@ -26,5 +30,8 @@ export const channels = {
   claudeDefaults: 'new-session:defaults',
   showExplorerFolders: 'explorer:show-folders',
   explorerListing: 'explorer:listing',
-  showExplorerMenu: 'explorer:show-menu'
+  showExplorerMenu: 'explorer:show-menu',
+  showPreview: 'preview:show',
+  previewUpdate: 'preview:update',
+  openFile: 'preview:open-file'
 } as const

@@ -57,6 +57,11 @@ body {
   cursor: pointer;
 }
 
+.button:disabled {
+  color: #9d9d9d;
+  cursor: default;
+}
+
 .checking {
   padding: 64px 24px;
   text-align: center;

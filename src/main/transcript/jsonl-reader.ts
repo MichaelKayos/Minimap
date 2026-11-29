@@ -4,13 +4,15 @@
  * Felder, prüft jedes davon und übergeht alles, was er nicht versteht.
  */
 import { open } from 'node:fs/promises'
-import { asTyped, MARKERS, messageLine, textOf } from './transcript-lines'
+import { asTyped, continuationLine, MARKERS, messageLine, textOf } from './transcript-lines'
 
 export interface TranscriptSummary {
   model?: string
   lastMessage?: string
   /** Die letzten Nachrichten, die älteste zuerst. */
   recentMessages?: string[]
+  /** Die ID, unter der die Unterhaltung weiterläuft. Danach sprach hier niemand mehr. */
+  continuedIn?: string
 }
 
 const MAX_MESSAGE_LENGTH = 300
@@ -27,12 +29,15 @@ const RECENT_MESSAGE_COUNT = 6
 export function summarizeTranscript(text: string): TranscriptSummary {
   const summary: TranscriptSummary = {}
   const recentMessages: string[] = []
+  /** Es kam schon ein Beitrag. Was davor steht, ist überholt. */
+  let spoken = false
   // Von hinten, denn gesucht ist jeweils das Letzte.
   const lines = text.split('\n')
   for (let i = lines.length - 1; i >= 0; i--) {
     if (summary.model && summary.lastMessage && recentMessages.length >= RECENT_MESSAGE_COUNT) {
       break
     }
+    if (!spoken) summary.continuedIn ??= continuationLine(lines[i]!)
     const found = messageLine(lines[i]!)
     if (!found) continue
     const { role, message } = found
@@ -43,7 +48,10 @@ export function summarizeTranscript(text: string): TranscriptSummary {
     }
     const raw = textOf(message.content)
     const messageText = shorten(role === 'user' ? asTyped(raw) : raw)
-    if (messageText && !MARKERS.test(messageText)) {
+    const isMessage = !!messageText && !MARKERS.test(messageText)
+    // Eine Antwort zählt auch ohne Text, etwa nur mit einem Werkzeug-Aufruf.
+    spoken ||= role === 'assistant' || isMessage
+    if (isMessage) {
       summary.lastMessage ??= messageText
       if (recentMessages.length < RECENT_MESSAGE_COUNT) recentMessages.unshift(messageText)
     }

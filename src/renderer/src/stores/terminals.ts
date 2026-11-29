@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia'
-import { ref, shallowReactive, shallowRef } from 'vue'
+import { nextTick, ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
-import type { Session } from '../../../shared/session'
+import {
+  runsInBackground,
+  type Session,
+  type SessionMenuChoice,
+  type SessionMenuEntry
+} from '../../../shared/session'
+import { hostAppPhrases } from '../status'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -13,6 +19,22 @@ export function isReadOnly(session: Session): boolean {
   return session.location === 'terminal' || session.location === 'nowhere'
 }
 
+/**
+ * Ob „Beenden“ geht. `blocked` sagt, warum nicht, obwohl die Session läuft.
+ * `undefined`: Sie ist beendet oder ihr Ort unbekannt.
+ */
+export function stopOption(session: Session): { blocked?: string } | undefined {
+  if (runsInBackground(session.location)) return {}
+  if (session.location !== 'terminal') return undefined
+  // Aus diesen Programmen lässt sich nichts übernehmen.
+  const { hostApp } = session
+  return {
+    blocked: hostApp
+      ? `Läuft ${hostAppPhrases[hostApp]}, dort beenden`
+      : 'Erst übernehmen, dann beenden'
+  }
+}
+
 interface NewSessionState {
   request?: NewSessionRequest
   failure?: string
@@ -20,7 +42,7 @@ interface NewSessionState {
 
 /**
  * Die Terminals dieses Fensters: wo ihre Kacheln sie zeigen und welches davon
- * im Vollbild ist.
+ * im Vollbild ist. Auch was sonst den Hauptbereich statt des Rasters füllt.
  */
 export const useTerminalsStore = defineStore('terminals', () => {
   /** Sessions mit einem Terminal in diesem Fenster. */
@@ -29,6 +51,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const activeId = ref<string>()
   /** Die Session in der Leseansicht. Dann sind `activeId` und das Raster leer. */
   const readingId = ref<string>()
+  /**
+   * Die Datei in der Vorschau, relativ zur Umgebung. Dann sind `activeId` und
+   * das Raster leer.
+   */
+  const previewPath = ref<string>()
   /**
    * Eine neue Session, die gerade startet oder nicht starten konnte. Sie hat
    * noch keine ID und darum weder Kachel noch Terminal einer Session. Die
@@ -47,6 +74,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * verlässt oder die Session nicht mehr hier läuft.
    */
   const failed = new Set<string>()
+  /** Sessions, die gerade fortgesetzt werden. */
+  const resuming = shallowReactive(new Set<string>())
+  /** Nach der ID der Session, warum das Fortsetzen scheiterte. */
+  const resumeFailures = shallowReactive(new Map<string, string>())
+  /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
+  let lastSessions: Session[] = []
   let following = false
 
   function remove(sessionId: string): void {
@@ -58,8 +91,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Wechselt ins Vollbild einer Session oder mit `undefined` ins Raster. */
   function activate(sessionId: string | undefined): void {
     const left = activeId.value
+    // Wer die Leseansicht verlässt, verwirft ihre Meldung.
+    if (readingId.value) resumeFailures.delete(readingId.value)
     activeId.value = sessionId
     readingId.value = undefined
+    previewPath.value = undefined
     newSessionShown.value = false
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
@@ -88,6 +124,41 @@ export const useTerminalsStore = defineStore('terminals', () => {
       const gone = location === 'nowhere' || location === 'terminal'
       if (gone && failed.has(id) && activeId.value !== id) remove(id)
     }
+    followReading(sessions, lastSessions)
+    lastSessions = sessions
+  }
+
+  /**
+   * Hält die Leseansicht bei ihrer Session. Läuft diese jetzt im Hintergrund,
+   * etwa nach `/bg`, kommt ihr Terminal ins Vollbild. `/bg` gibt ihr dabei eine
+   * neue ID.
+   */
+  function followReading(sessions: Session[], previous: Session[]): void {
+    const reading = readingId.value
+    if (!reading) return
+    const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
+    const session = renamed ?? sessions.find(({ id }) => id === reading)
+    if (!session) return leaveGone(reading, sessions, previous)
+    // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
+    if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
+    // *App* heißt hier: Sie war angehängt, bevor ihre alte ID wegfiel, oder ein
+    // anderes Fenster war schneller. Dann führt `show` dorthin.
+    if (session.location === 'background' || session.location === 'app') show(session.id)
+    else if (renamed) read(session.id)
+  }
+
+  /**
+   * Die Session der Leseansicht ist aus der Liste verschwunden: Endet eine
+   * übernommene ohne neuen Turn, gilt wieder ihre frühere ID. Eine Session ganz
+   * ohne Nachricht hinterlässt nichts.
+   */
+  function leaveGone(sessionId: string, sessions: Session[], previous: Session[]): void {
+    const gone = previous.find(({ id }) => id === sessionId)
+    // Ohne Eintrag davor ist sie nur noch nicht angekommen.
+    if (!gone) return
+    const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
+    if (earlier) read(earlier.id)
+    else back()
   }
 
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */
@@ -119,10 +190,84 @@ export const useTerminalsStore = defineStore('terminals', () => {
     readingId.value = sessionId
   }
 
+  /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
+  function showFile(path: string): void {
+    activate(undefined)
+    previewPath.value = path
+  }
+
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
   function openSession(session: Session): void {
     if (isReadOnly(session)) read(session.id)
     else void open(session.id)
+  }
+
+  /**
+   * Setzt eine beendete Session fort und zeigt sie im Vollbild. Scheitert das,
+   * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
+   */
+  async function resume(sessionId: string): Promise<void> {
+    if (resuming.has(sessionId)) return
+    resuming.add(sessionId)
+    resumeFailures.delete(sessionId)
+    const result = await window.minimap
+      .resumeSession(sessionId)
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: String(error) }))
+    resuming.delete(sessionId)
+    if (result.outcome === 'elsewhere') return
+    if (result.outcome === 'failed') {
+      // Das Vollbild hat für die Meldung keinen Platz.
+      if (activeId.value === sessionId) read(sessionId)
+      resumeFailures.set(sessionId, result.failure)
+      return
+    }
+    const wanted = readingId.value === sessionId || activeId.value === sessionId
+    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu.
+    if (failed.has(sessionId)) {
+      remove(sessionId)
+      await nextTick()
+    }
+    add(sessionId)
+    if (wanted) activate(sessionId)
+  }
+
+  /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
+  function showStopped(sessionId: string): void {
+    const shown = activeId.value === sessionId
+    remove(sessionId)
+    if (shown) read(sessionId)
+  }
+
+  /** Rückfrage und Meldungen kommen vom Hauptprozess. */
+  async function stop({ id, title }: Session): Promise<void> {
+    if (!(await window.minimap.stopSession(id, title ?? '–'))) return
+    // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
+    if (openIds.value.includes(id)) showStopped(id)
+  }
+
+  /** Zeigt das Rechtsklick-Menü der Kachel, nur mit dem, was gerade geht. */
+  function showMenu(session: Session): void {
+    const entries: SessionMenuEntry[] = []
+    const add = (action: SessionMenuEntry['action'], label: string, enabled = true): void => {
+      entries.push({ action, label, enabled })
+    }
+    if (canOpen(session) || openIds.value.includes(session.id)) add('open', 'Öffnen')
+    if (session.location === 'nowhere') add('resume', 'Fortsetzen', !resuming.has(session.id))
+    const stoppable = stopOption(session)
+    if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked)
+    if (entries.length) window.minimap.showSessionMenu(session.id, entries)
+  }
+
+  /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
+  function choose({ sessionId, action }: SessionMenuChoice): void {
+    const session = lastSessions.find(({ id }) => id === sessionId)
+    if (!session) return
+    if (action === 'stop') void stop(session)
+    else if (action === 'resume') {
+      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
+      read(sessionId)
+      void resume(sessionId)
+    } else openSession(session)
   }
 
   function showNewSession(state: NewSessionState): void {
@@ -194,9 +339,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     window.minimap.onShowTerminal(show)
     window.minimap.onNewSessionRequested(() => void startNewSession())
     window.minimap.onNewSessionDialogRequested(openDialog)
-    window.minimap.onTerminalExit(({ sessionId, exitCode }) => {
+    window.minimap.onSessionMenuChosen(choose)
+    window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
+      if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
-      if (exitCode === 0) remove(sessionId)
+      else if (exitCode === 0) remove(sessionId)
       else fail(sessionId)
     })
   }
@@ -205,7 +352,14 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openIds,
     activeId,
     readingId,
+    previewPath,
+    showFile,
     openSession,
+    stop,
+    showMenu,
+    resume,
+    resuming,
+    resumeFailures,
     newSession,
     newSessionShown,
     startNewSession,

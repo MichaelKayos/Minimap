@@ -2,7 +2,7 @@
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { timeFormat } from '../format'
-import { locationWord, statusClass, statusWord } from '../status'
+import { hostAppPhrases, locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{ session: Session }>()
@@ -31,6 +31,7 @@ function open(): void {
     :role="openable ? 'button' : undefined"
     :tabindex="openable ? 0 : undefined"
     @click="open"
+    @contextmenu.prevent="terminals.showMenu(session)"
     @keydown.enter.prevent="open"
     @keydown.space.prevent="open"
   >
@@ -46,6 +47,9 @@ function open(): void {
     <!-- Hierher zieht das Live-Terminal der Session. -->
     <div v-if="hasTerminal" ref="slot" class="live"></div>
     <p v-else-if="session.location === 'app'" class="elsewhere">In einem anderen Fenster offen.</p>
+    <p v-else-if="session.hostApp" class="elsewhere">
+      Läuft {{ hostAppPhrases[session.hostApp] }}. Hier nur zum Lesen.
+    </p>
     <p v-else-if="session.location === 'terminal'" class="elsewhere">
       Im Terminal <code>/bg</code> tippen, dann erscheint sie hier live.
     </p>

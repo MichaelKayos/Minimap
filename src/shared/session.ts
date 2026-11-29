@@ -6,6 +6,14 @@ export type SessionStatus = (typeof sessionStatuses)[number]
 /** Wo die Session gerade läuft. */
 export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
 
+/** Läuft sie im Hintergrund? Beim Ort *App* ist die App dort angehängt. */
+export function runsInBackground(location: SessionLocation | undefined): boolean {
+  return location === 'app' || location === 'background'
+}
+
+/** Ein Programm, in dem eine Session ohne Terminal läuft. */
+export type HostApp = 'desktop' | 'vscode'
+
 /** Was die Startseite über die Sessions einer Umgebung zeigt. */
 export interface SessionOverview {
   count: number
@@ -28,6 +36,10 @@ export interface Session {
   // Was sich nicht feststellen lässt, fehlt.
   status?: SessionStatus
   location?: SessionLocation
+  /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
+  hostApp?: HostApp
+  /** Frühere IDs derselben Session, die jüngste zuerst. */
+  replaces?: string[]
   title?: string
   model?: string
   lastMessage?: string
@@ -44,3 +56,26 @@ export type HistoryEntry =
 
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }
+
+export type SessionMenuAction = 'open' | 'resume' | 'stop'
+
+/** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
+export interface SessionMenuEntry {
+  action: SessionMenuAction
+  label: string
+  enabled: boolean
+}
+
+/** Was im Rechtsklick-Menü einer Kachel gewählt wurde. */
+export interface SessionMenuChoice {
+  sessionId: string
+  action: SessionMenuAction
+}
+
+/** Ergebnis von „Fortsetzen“. */
+export type ResumeSessionResult =
+  /** Die Session kann jetzt in diesem Fenster angehängt werden. */
+  | { outcome: 'resumed' }
+  /** Ein anderes Fenster hat sie schon oder setzt sie gerade fort. */
+  | { outcome: 'elsewhere' }
+  | { outcome: 'failed'; failure: string }

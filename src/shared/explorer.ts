@@ -23,3 +23,27 @@ export interface ExplorerListing {
   /** `undefined`: Der Ordner ließ sich nicht lesen. */
   entries?: ExplorerEntry[]
 }
+
+/** Von größeren Dateien liest die Vorschau nur den Anfang. */
+export const PREVIEW_TEXT_BYTES = 1024 * 1024
+/** Ein Bild lässt sich nicht anreißen. Bis zu dieser Größe zeigt die App es ganz. */
+export const PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024
+
+/** Was die Vorschau von einer Datei zeigt. */
+export type FilePreview =
+  /** `truncated`: Das ist nur der Anfang. */
+  | { kind: 'text'; text: string; truncated: boolean }
+  | { kind: 'image'; mimeType: string; data: Uint8Array }
+  /** „Keine Vorschau“; das Standardprogramm kann die Datei trotzdem öffnen. */
+  | { kind: 'none'; tooLarge?: boolean }
+  /**
+   * Es gibt nichts zu lesen und nichts zu öffnen. `outside`: ein Verweis auf ein
+   * Ziel außerhalb der Umgebung.
+   */
+  | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
+
+/** Der Stand der offenen Vorschau. */
+export interface PreviewUpdate {
+  path: string
+  preview: FilePreview
+}

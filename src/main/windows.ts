@@ -21,7 +21,12 @@ function createWindow(title: string): BrowserWindow {
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
   window.on('page-title-updated', (event) => event.preventDefault())
-  // Links aus dem Terminal öffnet der Browser, nie ein Fenster der App.
+  // Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
+  // einer Vorschau. Neu laden darf die Seite sich selbst.
+  window.webContents.on('will-navigate', (event) => {
+    if (event.url !== window.webContents.getURL()) event.preventDefault()
+  })
+  // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
@@ -53,17 +58,23 @@ export function showStartWindow(): void {
   startWindow.on('closed', () => (startWindow = undefined))
 }
 
-/** Öffnet das Fenster der Umgebung. Ist sie schon offen, kommt es nur nach vorn. */
-export function showEnvironmentWindow(environment: Environment): 'opened' | 'focused' {
+/**
+ * Öffnet das Fenster der Umgebung. Ist sie schon offen, kommt es nur nach vorn,
+ * und `opened` ist `false`.
+ */
+export function showEnvironmentWindow(environment: Environment): {
+  window: BrowserWindow
+  opened: boolean
+} {
   const open = environmentWindows.get(environment.path)
   if (open) {
     bringToFront(open.window)
-    return 'focused'
+    return { window: open.window, opened: false }
   }
   const window = createWindow(environment.name)
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
-  return 'opened'
+  return { window, opened: true }
 }
 
 export function environmentOf(contents: WebContents): Environment | null {

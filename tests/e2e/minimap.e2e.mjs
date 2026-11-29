@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
@@ -9,6 +9,105 @@ const projectCard = () => $(`button*=${projectName}`)
 const explorerRow = (name) => $(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => $(`h2=${title}`)
 const backToGrid = () => $('button=◀ Raster')
+const switchFolder = () => $('button=Ordner wechseln')
+const openFolder = () => $('button*=Ordner öffnen')
+const startTitle = 'Minimap'
+const isWindows = process.platform === 'win32'
+
+async function fileSymlink(target, path) {
+  try {
+    await symlink(target, path, 'file')
+    return true
+  } catch (error) {
+    // Windows braucht für Datei-Symlinks den Entwicklermodus oder Systemrechte.
+    if (isWindows && error.code === 'EPERM') return false
+    throw error
+  }
+}
+
+/** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
+const windowTitles = () => browser.electron.execute((electron) =>
+  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort()
+)
+
+async function expectWindows(...titles) {
+  const expected = JSON.stringify(titles.sort())
+  let seen
+  await browser.waitUntil(async () => {
+    seen = JSON.stringify(await windowTitles())
+    return seen === expected
+  }, { timeoutMsg: `Erwartete Fenster: ${expected}` }).catch((error) => {
+    throw new Error(`${error.message}, offen: ${seen}`)
+  })
+}
+
+/**
+ * Zählt, wie oft die App das Fenster nach vorn holt. Ob es danach den Fokus hat,
+ * hängt davon ab, welches Programm gerade vorn ist. Die gelieferte Funktion
+ * wartet auf den ersten Aufruf.
+ */
+async function watchFocus(title) {
+  await browser.electron.execute((electron, wanted) => {
+    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === wanted)
+    const focus = window.focus.bind(window)
+    globalThis.minimapFocusCalls = 0
+    window.focus = () => {
+      globalThis.minimapFocusCalls += 1
+      focus()
+    }
+  }, title)
+  return () => browser.waitUntil(
+    async () => (await browser.electron.execute(() => globalThis.minimapFocusCalls)) > 0,
+    { timeoutMsg: `Das Fenster „${title}“ wurde nicht nach vorn geholt.` }
+  )
+}
+
+/** Wechselt in das Fenster, das nicht zu `known` gehört, und wartet auf `ready`. */
+async function switchToNewWindow(known, ready) {
+  let handle
+  await browser.waitUntil(async () => {
+    handle = (await browser.getWindowHandles()).find((candidate) => !known.includes(candidate))
+    return !!handle
+  }, { timeoutMsg: 'Es wurde kein neues Fenster geöffnet.' })
+  await browser.switchToWindow(handle)
+  await expect($(ready)).toBeDisplayed()
+  return handle
+}
+
+const environmentReady = '[aria-label="Sessions je Status"]'
+
+/** File → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
+async function showStartPage() {
+  const known = await browser.getWindowHandles()
+  await browser.electron.execute((electron) => {
+    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+    file.submenu.items.find((item) => item.label === 'Startseite').click()
+  })
+  return switchToNewWindow(known, 'h1=Minimap')
+}
+
+/** Führt `run` mit ersetzter Ordnerauswahl und ersetzten Meldungen aus. */
+async function withDialogs(run) {
+  const choose = await browser.electron.mock('dialog', 'showOpenDialog')
+  const message = await browser.electron.mock('dialog', 'showMessageBox')
+  try {
+    await choose.mockResolvedValue({ canceled: true, filePaths: [] })
+    await message.mockResolvedValue({ response: 0 })
+    await run({ choose, message })
+  } finally {
+    await choose.mockRestore()
+    await message.mockRestore()
+  }
+}
+
+const pick = (choose, path) => choose.mockResolvedValue({ canceled: false, filePaths: [path] })
+
+async function waitForCalls(mock, count) {
+  await browser.waitUntil(async () => {
+    await mock.update()
+    return mock.mock.calls.length >= count
+  }, { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
+}
 
 async function capture(name) {
   const directory = process.env.MINIMAP_E2E_SCREENSHOTS
@@ -38,7 +137,19 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     startWindow = await browser.getWindowHandle()
   })
 
+  async function findStartWindow() {
+    for (const handle of await browser.getWindowHandles()) {
+      await browser.switchToWindow(handle)
+      if (await $('h1=Minimap').isExisting()) return handle
+    }
+    throw new Error('Das Fenster mit der Startseite fehlt.')
+  }
+
+  // Jeder Fall beginnt mit der Startseite als einzigem Fenster.
   afterEach(async () => {
+    if (!(await windowTitles()).includes(startTitle)) await showStartPage()
+    // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
+    startWindow = await findStartWindow()
     for (const handle of await browser.getWindowHandles()) {
       if (handle === startWindow) continue
       await browser.switchToWindow(handle)
@@ -72,13 +183,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }, { timeoutMsg: 'Der Electron-Main-Inspector hat sich nicht beendet.' })
   })
 
+  /** Die Umgebung ist offen, und die Startseite hat sich geschlossen. */
   async function switchToProjectWindow() {
-    await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2, {
-      timeoutMsg: 'Das Umgebungsfenster wurde nicht geöffnet.'
-    })
-    const projectWindow = (await browser.getWindowHandles()).find((handle) => handle !== startWindow)
-    await browser.switchToWindow(projectWindow)
-    await expect($('[aria-label="Sessions je Status"]')).toBeDisplayed()
+    const projectWindow = await switchToNewWindow([startWindow], environmentReady)
+    await expectWindows(projectName)
     return projectWindow
   }
 
@@ -111,20 +219,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(explorerRow('README.md')).toBeDisplayed()
     await capture('session-raster')
 
-    await browser.switchToWindow(startWindow)
+    startWindow = await showStartPage()
+    await expectWindows(startTitle, projectName)
     // Die echte IPC-Verarbeitung läuft weiter. Nur der native Finder-Dialog liefert einen Testordner.
-    const dialog = await browser.electron.mock('dialog', 'showOpenDialog')
-    try {
-      await dialog.mockResolvedValue({ canceled: false, filePaths: [project] })
-      await $('button*=Ordner öffnen').click()
-      await browser.waitUntil(async () => (await dialog.calls).length === 1)
-      await browser.waitUntil(async () => browser.electron.execute((electron, title) =>
-        electron.BrowserWindow.getFocusedWindow()?.getTitle() === title, projectName
-      ), { timeoutMsg: 'Das bestehende Umgebungsfenster wurde nicht in den Vordergrund geholt.' })
-      expect((await browser.getWindowHandles()).sort()).toEqual([startWindow, projectWindow].sort())
-    } finally {
-      await dialog.mockRestore()
-    }
+    await withDialogs(async ({ choose }) => {
+      await pick(choose, project)
+      const expectFocused = await watchFocus(projectName)
+      await openFolder().click()
+      await expectFocused()
+      await expectWindows(projectName)
+    })
+    expect(await browser.getWindowHandles()).toEqual([projectWindow])
   })
 
   it('zeigt das Transkript und führt archivierte Sessions im Archiv', async () => {
@@ -171,5 +276,409 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await capture('neue-session')
     await browser.keys(Key.Escape)
     await expect(form).not.toBeDisplayed()
+  })
+
+  const preview = () => $('[aria-label="Inhalt der Datei"]')
+  const coloredCode = () => preview().$('.code span[style*="color"]')
+
+  async function expectGrid() {
+    await expect(preview()).not.toBeExisting()
+    await expect(sessionHeading(sessionTitles.finished)).toBeDisplayed()
+  }
+
+  it('zeigt Markdown und Code in der Vorschau und führt zurück ins Raster', async () => {
+    await openProject()
+    await explorerRow('README.md').click()
+    await expect($('h1=README.md')).toBeDisplayed()
+    await expect(preview().$('article h1')).toHaveText('Nordlicht')
+    await $('button=Quelltext').click()
+    await expect(preview()).toHaveText(expect.stringContaining('# Nordlicht'))
+    await expect(coloredCode()).toBeDisplayed()
+    await $('button=Gerendert').click()
+    await expect(preview().$('article h1')).toHaveText('Nordlicht')
+    await browser.keys(Key.Escape)
+    await expectGrid()
+
+    await explorerRow('src').click()
+    await explorerRow('navigation.ts').click()
+    await expect($('header .path')).toHaveText('src/navigation.ts')
+    await expect(coloredCode()).toBeDisplayed()
+    await expect(preview().$('.code')).toHaveText('export const views = ["Start", "Projekt"]')
+    await backToGrid().click()
+    await expectGrid()
+  })
+
+  it('führt aus Markdown und SVG nichts aus und bleibt in der App', async () => {
+    const markdown = join(project, 'Fremd.md')
+    const svg = join(project, 'fremd.svg')
+    const script = 'window.top.fremd = true'
+    await writeFile(markdown, [
+      `<script>${script}</script>`,
+      `<img src="x" onerror="${script}">`,
+      '![Bild aus dem Netz](https://example.invalid/pixel.png)',
+      '[Netzlink](https://example.invalid/seite)',
+      '[Dateilink](README.md)'
+    ].join('\n\n'))
+    await writeFile(svg, `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" onload="${script}"><script>${script}</script><image href="https://example.invalid/pixel.png"/><rect width="40" height="30" fill="red"/></svg>`)
+    const external = await browser.electron.mock('shell', 'openExternal')
+    try {
+      await external.mockResolvedValue()
+      const windowHandle = await openProject()
+      const address = await browser.getUrl()
+
+      await explorerRow('Fremd.md').click()
+      await expect(preview().$('article')).toHaveText(expect.stringContaining('<script>'))
+      await expect(preview().$('article img')).not.toBeExisting()
+      await preview().$('a=Dateilink').click()
+      await preview().$('a=Netzlink').click()
+      await browser.waitUntil(async () => {
+        await external.update()
+        return external.mock.calls.length > 0
+      }, { timeoutMsg: 'Der Netzlink ging nicht an den Browser.' })
+      expect(external.mock.calls).toEqual([['https://example.invalid/seite']])
+
+      // Auch ein Versuch der Seite selbst führt nicht weg.
+      await browser.execute(() => { window.location.href = 'woanders.html' })
+      // Dass nichts geschieht, lässt sich nur abwarten.
+      await browser.pause(500)
+      expect(await browser.getUrl()).toBe(address)
+      // Das Fenster bleibt dabei verbunden: Die Vorschau lädt weiter neu.
+      await writeFile(markdown, 'Danach noch verbunden')
+      await expect(preview().$('article')).toHaveText('Danach noch verbunden')
+
+      // Ein Selektor, der auf `.svg` endet, gälte als Bilddatei.
+      await $('[role="treeitem"][title="fremd.svg"]').click()
+      const image = preview().$('img')
+      await expect(image).toBeDisplayed()
+      await browser.waitUntil(async () => (await image.getProperty('naturalWidth')) === 40)
+      expect(await browser.execute(() => window.fremd)).toBe(null)
+      expect(await browser.execute(() => performance.getEntriesByType('resource')
+        .filter((entry) => entry.name.startsWith('http')).length)).toBe(0)
+      expect(await browser.getWindowHandles()).toEqual([windowHandle])
+    } finally {
+      await external.mockRestore()
+      await Promise.all([rm(markdown, { force: true }), rm(svg, { force: true })])
+    }
+  })
+
+  it('lädt die Vorschau neu und öffnet anderes im Standardprogramm', async () => {
+    const note = join(project, 'Notiz.txt')
+    const binary = join(project, 'daten.pdf')
+    const large = join(project, 'gross.log')
+    const outside = join(project, 'draussen.txt')
+    await writeFile(note, 'erste Fassung')
+    await writeFile(binary, '%PDF-1.7')
+    await writeFile(large, 'Zeile aus dem Protokoll\n'.repeat(60_000))
+    const hasOutsideLink = await fileSymlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
+    // Es startet kein Programm.
+    const openPath = await browser.electron.mock('shell', 'openPath')
+    try {
+      await openPath.mockResolvedValue('')
+      await openProject()
+      await explorerRow('Notiz.txt').click()
+      await expect(preview()).toHaveText('erste Fassung')
+      await writeFile(note, 'zweite Fassung')
+      await expect(preview()).toHaveText('zweite Fassung')
+      await rm(note)
+      await expect(preview()).toHaveText(expect.stringContaining('gibt es nicht'))
+
+      await explorerRow('daten.pdf').click()
+      await expect(preview()).toHaveText(expect.stringContaining('Keine Vorschau'))
+      await $('button=Im Standardprogramm öffnen').click()
+      await browser.waitUntil(async () => {
+        await openPath.update()
+        return openPath.mock.calls.length === 1
+      })
+      expect(openPath.mock.calls).toEqual([[binary]])
+
+      await explorerRow('gross.log').click()
+      await expect($('p*=nur der Anfang')).toBeDisplayed()
+      await expect($('button=Im Standardprogramm öffnen')).toBeDisplayed()
+
+      if (hasOutsideLink) {
+        await explorerRow('draussen.txt').click()
+        await expect(preview()).toHaveText(expect.stringContaining('außerhalb der Umgebung'))
+        await expect($('button=Im Standardprogramm öffnen')).not.toBeExisting()
+      }
+      await browser.keys(Key.Escape)
+      await expectGrid()
+    } finally {
+      await openPath.mockRestore()
+      await Promise.all([note, binary, large, outside].map((file) => rm(file, { force: true })))
+    }
+  })
+
+  describe('Datei aufs Terminal ziehen', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const spaced = 'Meine Notiz (alt).md'
+    // Windows lässt Steuerzeichen im Dateinamen schon beim Anlegen nicht zu.
+    const hostile = isWindows ? undefined : 'boese\rrm -rf x.md'
+    const outside = 'nach-draussen.json'
+    const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
+    const terminal = () => $('.pane:not(.preview)')
+    const tile = () => $('article.has-live')
+    let agents
+    let hasOutsideLink
+
+    /** Die beendete Session läuft für diesen Fall im Hintergrund. */
+    async function runInBackground(attachId) {
+      const agent = {
+        sessionId: '00000000-0000-4000-8000-000000000003',
+        id: attachId,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+    }
+
+    // Dass nichts geschieht, lässt sich nur abwarten.
+    const settle = () => browser.pause(500)
+
+    /** Sobald es die Datei gibt, läuft das nachgebaute `attach`. */
+    const attachStarted = (attachId) =>
+      browser.waitUntil(() => received(attachId).then(() => true, () => false))
+
+    /** Ohne Abfangen von `dragover` ließe der Browser das Loslassen nicht zu. */
+    const acceptsDrag = () => browser.execute(() => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('application/x-minimap-file', 'x')
+      const over = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true })
+      document.querySelector('.pane:not(.preview) .host').dispatchEvent(over)
+      return over.defaultPrevented
+    })
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+      await writeFile(join(project, spaced), 'alt')
+      if (hostile) await writeFile(join(project, hostile), 'böse')
+      hasOutsideLink = await fileSymlink(agentsFile, join(project, outside))
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+      await Promise.all([spaced, hostile, outside].filter(Boolean)
+        .map((name) => rm(join(project, name), { force: true })))
+    })
+
+    it('fügt den Pfad ins Terminal im Vollbild ein, ohne abzuschicken', async () => {
+      await runInBackground('demo0003')
+      await openProject()
+      await expect(tile()).toBeDisplayed()
+      await attachStarted('demo0003')
+
+      // Auf die Kachel im Raster: nichts.
+      await fileRow('README.md').dragAndDrop(tile())
+      await settle()
+      expect(await received('demo0003')).toBe('')
+
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      expect(await acceptsDrag()).toBe(true)
+      await fileRow('README.md').dragAndDrop(terminal())
+      const first = '\x1b[200~@README.md \x1b[201~'
+      await browser.waitUntil(async () => (await received('demo0003')).includes('README'))
+      expect(await received('demo0003')).toBe(first)
+      // Danach lässt sich gleich weitertippen.
+      expect(await browser.execute(() => document.activeElement.className))
+        .toBe('xterm-helper-textarea')
+
+      await fileRow(spaced).dragAndDrop(terminal())
+      await browser.waitUntil(async () => (await received('demo0003')).includes('Notiz'))
+      const both = `${first}\x1b[200~@"${spaced}" \x1b[201~`
+      expect(await received('demo0003')).toBe(both)
+
+      // Ordner, Verweise nach außen und gefährliche Namen lassen sich nicht ziehen.
+      await expect(explorerRow('docs')).toHaveAttribute('draggable', 'false')
+      if (hasOutsideLink) await expect(explorerRow(outside)).toHaveAttribute('draggable', 'false')
+      if (hostile) {
+        const evil = explorerRow('rm -rf x.md')
+        await expect(evil).toHaveAttribute('draggable', 'false')
+        await evil.dragAndDrop(terminal())
+      }
+
+      // Fremdes beim Loslassen: Text, der etwas abschicken würde, ein
+      // nachgemachter Zug aus dem Baum und eine Adresse.
+      await browser.execute(() => {
+        for (const data of [
+          { 'text/plain': 'echo fremd\r' },
+          { 'application/x-minimap-file': 'echo fremd\r' },
+          { 'text/uri-list': 'file:///etc/hosts' }
+        ]) {
+          const dataTransfer = new DataTransfer()
+          for (const [type, value] of Object.entries(data)) dataTransfer.setData(type, value)
+          for (const type of ['dragover', 'drop']) {
+            for (const target of ['.pane:not(.preview) .xterm-screen', '.explorer']) {
+              document.querySelector(target)
+                .dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
+            }
+          }
+        }
+      })
+      await settle()
+      expect(await received('demo0003')).toBe(both)
+    })
+
+    it('nimmt nach einem gescheiterten attach keine Datei an', async () => {
+      await runInBackground('kaputt03')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('kaputt03')
+      // Solange es läuft, nimmt das Terminal Dateien an.
+      await browser.waitUntil(acceptsDrag)
+      await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-kaputt03'))
+      await browser.waitUntil(async () => !(await acceptsDrag()), {
+        timeoutMsg: 'Nach dem Ende von attach nimmt das Terminal noch Dateien an.'
+      })
+    })
+  })
+
+  describe('Ordner öffnen und wechseln', () => {
+    const otherName = 'Suedlicht'
+    const other = join(process.env.MINIMAP_E2E_ROOT, otherName)
+    const missing = join(process.env.MINIMAP_E2E_ROOT, 'gibt-es-nicht')
+    const cannotOpen = 'Dieser Ordner lässt sich nicht öffnen.'
+
+    before(() => mkdir(other, { recursive: true }))
+
+    /** Je Meldung ihr Text und ob sie an einem Fenster hängt. */
+    const messages = (mock) => mock.mock.calls.map((call) =>
+      ({ message: call.at(-1).message, overWindow: call.length === 2 })
+    )
+
+    // Dass nichts geschieht, lässt sich nur abwarten. Bis dahin ist die Wahl
+    // auch verarbeitet, und der nächste Klick öffnet die Auswahl wieder.
+    const settle = () => browser.pause(500)
+
+    it('öffnet nach der Ordnerwahl die Umgebung und schließt die Startseite', async () => {
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, project)
+        await openFolder().click()
+        await switchToProjectWindow()
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+      })
+    })
+
+    it('lässt die Startseite bei Abbruch und Fehler offen', async () => {
+      await withDialogs(async ({ choose, message }) => {
+        await openFolder().click()
+        await waitForCalls(choose, 1)
+        await settle()
+        await expectWindows(startTitle)
+
+        await pick(choose, missing)
+        await openFolder().click()
+        await waitForCalls(message, 1)
+        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        await expectWindows(startTitle)
+        await expect($('h1=Minimap')).toBeDisplayed()
+      })
+    })
+
+    it('wechselt den Ordner ohne Rückfrage und schließt das alte Fenster', async () => {
+      const first = await openProject()
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, other)
+        await switchFolder().click()
+        await switchToNewWindow([first, startWindow], environmentReady)
+        await expectWindows(otherName)
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+      })
+    })
+
+    it('behält das Fenster bei Abbruch, Fehler und demselben Ordner', async () => {
+      const first = await openProject()
+      await withDialogs(async ({ choose, message }) => {
+        await switchFolder().click()
+        await waitForCalls(choose, 1)
+        await settle()
+        expect(await browser.getWindowHandles()).toEqual([first])
+
+        await pick(choose, project)
+        await switchFolder().click()
+        await waitForCalls(choose, 2)
+        await settle()
+        expect(await browser.getWindowHandles()).toEqual([first])
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+
+        await pick(choose, missing)
+        await switchFolder().click()
+        await waitForCalls(message, 1)
+        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        expect(await browser.getWindowHandles()).toEqual([first])
+        await expectWindows(projectName)
+      })
+    })
+
+    it('holt eine offene Umgebung nach vorn und schließt das Herkunftsfenster', async () => {
+      const first = await openProject()
+      startWindow = await showStartPage()
+      await withDialogs(async ({ choose }) => {
+        await pick(choose, other)
+        await openFolder().click()
+        // Über die Startseite bleibt die erste Umgebung offen.
+        await switchToNewWindow([first, startWindow], environmentReady)
+        await expectWindows(projectName, otherName)
+
+        await pick(choose, project)
+        const expectFocused = await watchFocus(projectName)
+        await switchFolder().click()
+        await expectFocused()
+        await expectWindows(projectName)
+      })
+      await browser.switchToWindow(first)
+      expect(await browser.getWindowHandles()).toEqual([first])
+    })
+
+    it('öffnet auch bei schnellen Doppelklicks nur ein Fenster', async () => {
+      await browser.execute((path) => {
+        void window.minimap.openEnvironment(path)
+        void window.minimap.openEnvironment(path)
+      }, project)
+      const first = await switchToProjectWindow()
+
+      await withDialogs(async ({ choose }) => {
+        // Die Auswahl bleibt kurz offen, wie beim echten Dialog.
+        await choose.mockImplementation(async () => {
+          await new Promise((done) => setTimeout(done, 500))
+          return { canceled: true, filePaths: [] }
+        })
+        await browser.execute(() => {
+          void window.minimap.chooseEnvironment()
+          void window.minimap.chooseEnvironment()
+        })
+        // Länger als der Dialog offen ist: Ein zweiter wäre bis dahin gezählt.
+        await browser.pause(1000)
+        await choose.update()
+        expect(choose.mock.calls.length).toBe(1)
+        // Danach geht die Auswahl wieder auf.
+        await switchFolder().click()
+        await waitForCalls(choose, 2)
+      })
+      expect(await browser.getWindowHandles()).toEqual([first])
+    })
+
+    it('zeigt unter macOS die Startseite nach der letzten Umgebung erst auf Verlangen', async function () {
+      if (process.platform !== 'darwin') this.skip()
+      await openProject()
+      await browser.electron.execute((electron) => {
+        for (const window of electron.BrowserWindow.getAllWindows()) window.close()
+      })
+      await expectWindows()
+      // Dass nichts geschieht, lässt sich nur abwarten.
+      await browser.pause(500)
+      await expectWindows()
+      // So meldet macOS den Klick auf das Symbol im Dock.
+      await browser.electron.execute((electron) => electron.app.emit('activate'))
+      await expectWindows(startTitle)
+      startWindow = await switchToNewWindow([], 'h1=Minimap')
+    })
   })
 })

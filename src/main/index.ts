@@ -7,10 +7,13 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from '../shared/new-session'
+import type { ResumeSessionResult, SessionMenuEntry } from '../shared/session'
 import type { TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
 import { showEntryMenu } from './explorer/context-menu'
+import { openEntry } from './explorer/open-entry'
+import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
@@ -18,15 +21,33 @@ import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } fro
 import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
+import { askBeforeQuit } from './quit'
 import {
-  currentAttachId,
+  releaseResume,
+  releaseResumesOf,
+  resumeClaimFor,
+  resumeSession,
+  resumingWindow,
+  type ResumeClaim,
+  type ResumeDependencies
+} from './resume'
+import { showSessionMenu } from './session-menu'
+import {
+  continuationOf,
+  cwdInEnvironment,
   environmentSessions,
   forgetLocation,
+  listedNow,
+  openWindowSessions,
+  pushNow,
   schedulePush,
   sessionHistory,
   sessionIdOfAttachId,
-  sessionOverviews
+  sessionOverviews,
+  whereabouts
 } from './sessions'
+import { undisturbedByStop, type StopDependencies } from './stop'
+import { stopFromWindow } from './stop-from-window'
 import {
   attachTerminal,
   detachAllTerminals,
@@ -136,7 +157,27 @@ function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean 
 /** `false`: Ein anderes Fenster hat die Session schon offen. */
 async function attach(sessionId: string, size: TerminalSize, asking: WebContents): Promise<boolean> {
   if (!(await mayAttach(sessionId, asking))) return false
-  const attachId = await currentAttachId(sessionId)
+  const claim = await resumeClaimFor(sessionId, asking)
+  if (!claim) return false
+  try {
+    return await attachNow(sessionId, size, asking, claim)
+  } finally {
+    releaseResume(sessionId, asking)
+  }
+}
+
+async function attachNow(
+  sessionId: string,
+  size: TerminalSize,
+  asking: WebContents,
+  claim: ResumeClaim
+): Promise<boolean> {
+  // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
+  // Bis zum Start darf kein Beenden dazwischenkommen: `attach` weckte sie wieder.
+  const attachId = await undisturbedByStop(
+    sessionId,
+    async () => claim.attachId ?? (await listedNow(sessionId))?.attachId
+  )
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
   const environment = asking.isDestroyed() ? null : environmentOf(asking)
   // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
@@ -147,7 +188,49 @@ async function attach(sessionId: string, size: TerminalSize, asking: WebContents
   return attachTerminal(platform, session, size, asking)
 }
 
+const resumeDependencies: ResumeDependencies = {
+  platform,
+  whereabouts,
+  cwdInEnvironment,
+  sessionIdOf: sessionIdOfAttachId,
+  continuationOf
+}
+
+const stopDependencies: StopDependencies = {
+  platform,
+  listedNow,
+  continuationOf,
+  pushNow,
+  forgetLocation,
+  schedulePush
+}
+
+/** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
+async function resumeFrom(sessionId: string, asking: WebContents): Promise<ResumeSessionResult> {
+  if (showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
+  if (terminalOwner(sessionId)) return { outcome: 'resumed' }
+  const path = environmentPathOf(asking)
+  const result = await resumeSession(resumeDependencies, path, sessionId, asking)
+  if (result.outcome === 'elsewhere') {
+    // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
+    const other = resumingWindow(sessionId)
+    if (other) focusWindowOf(other)
+  }
+  // Die Liste kann vom Stand vor dem Fortsetzen sein.
+  schedulePush()
+  return result
+}
+
 function handleTerminalRequests(): void {
+  ipcMain.handle(channels.resumeSession, (event, sessionId: string) =>
+    resumeFrom(String(sessionId), event.sender)
+  )
+  ipcMain.handle(channels.stopSession, (event, sessionId: string, title: string) =>
+    stopFromWindow(stopDependencies, String(sessionId), String(title), event.sender)
+  )
+  ipcMain.on(channels.showSessionMenu, (event, sessionId: string, entries: SessionMenuEntry[]) =>
+    showSessionMenu(String(sessionId), entries, event.sender)
+  )
   ipcMain.handle(channels.showTerminalElsewhere, (event, sessionId: string) =>
     showTerminalElsewhere(sessionId, event.sender)
   )
@@ -177,6 +260,14 @@ function handleExplorerRequests(): void {
   ipcMain.handle(channels.showExplorerMenu, (event, path: string) =>
     showEntryMenu(environmentPathOf(event.sender), path, event.sender)
   )
+  ipcMain.on(channels.showPreview, (event, path: unknown) => {
+    const environment = environmentOf(event.sender)
+    if (!environment) return
+    showPreview(environment.path, typeof path === 'string' ? path : undefined, event.sender)
+  })
+  ipcMain.handle(channels.openFile, (event, path: unknown) =>
+    openEntry(environmentPathOf(event.sender), path)
+  )
 }
 
 nativeTheme.themeSource = 'dark'
@@ -186,15 +277,18 @@ nativeTheme.themeSource = 'dark'
 app.on('web-contents-created', (_event, contents) => {
   const detach = (): void => {
     releaseNewSessionsOf(contents)
+    releaseResumesOf(contents)
     detachTerminalsOf(contents)
     closeExplorerOf(contents)
+    closePreviewOf(contents)
   }
   contents.on('destroyed', detach)
   contents.on('render-process-gone', detach)
-  contents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) detach()
-  })
+  // Erst wenn wirklich eine neue Seite da ist. `did-start-navigation` käme auch
+  // bei einer Navigation, die das Fenster gleich verhindert.
+  contents.on('did-navigate', detach)
 })
+askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
 app.on('will-quit', detachAllTerminals)
 
 app.whenReady().then(() => {

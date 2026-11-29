@@ -1,0 +1,37 @@
+# 39: Ordner öffnen und wechseln
+
+**What to build:** Die Startseite schließt sich, sobald eine **Umgebung** offen ist. Im Umgebungs-Fenster wechselt der Nutzer den Ordner über den Button „Ordner wechseln“. [Spezifikation](../spec.md) Abschnitt 5.1 und 5.2.
+
+**Blocked by:** None (can start immediately)
+
+**Status:** ready-for-agent
+
+- [ ] Nach der Wahl eines Ordners auf der Startseite öffnet sich das Umgebungs-Fenster, und die Startseite schließt sich
+- [ ] Dasselbe gilt für den Klick auf eine Karte
+- [ ] Bricht der Nutzer die Wahl ab oder lässt sich der Ordner nicht öffnen, bleibt die Startseite offen; bei einem Fehler erscheint eine Meldung
+- [ ] Das Umgebungs-Fenster hat einen Button „Ordner wechseln“; er öffnet direkt die Ordnerauswahl des Systems, nicht die Startseite
+- [ ] Nach der Wahl öffnet sich die neue Umgebung, und das bisherige Fenster schließt sich
+- [ ] Bei Abbruch oder wenn sich der Ordner nicht öffnen lässt, bleibt das bisherige Fenster offen; bei einem Fehler erscheint eine Meldung
+- [ ] Wird der Ordner des eigenen Fensters erneut gewählt, passiert nichts
+- [ ] Ist die gewählte Umgebung schon offen, kommt ihr Fenster nach vorn, und das Fenster, von dem man kommt (Startseite oder Umgebung), schließt sich
+- [ ] Kein Wechsel beendet Sessions: Die App trennt nur ihre eigenen `attach`-Prozesse, die Sessions laufen im Hintergrund weiter; keine Rückfrage
+- [ ] File → Startseite führt weiterhin zur Startseite; von dort lässt sich eine weitere Umgebung öffnen, ohne offene Umgebungen zu schließen
+- [ ] Nach dem Schließen der letzten Umgebung öffnet sich die Startseite nicht von selbst; über das Dock oder das Menü kommt sie zurück
+- [ ] Betroffene Ende-zu-Ende-Tests sind angepasst
+
+## Comments
+
+**Beim Bau entschieden:**
+
+- „Lässt sich nicht öffnen“ gilt auch für Ordner ohne Lese- oder Zugriffsrecht.
+- Je Fenster gibt es nur eine Ordnerauswahl zugleich.
+- „Ordner wechseln“ steht links über dem Explorer und ist so auch im Vollbild zu sehen.
+
+**Geprüft** mit nachgebautem `claude`: Beim Wechsel endet das eigene `attach`, ohne `claude stop`. Ein laufender Start läuft nach dem Wechsel zu Ende.
+
+**Offene Fälle beim Wechsel mitten in einem Vorgang.** Das Schließen von Hand verhielt sich schon vorher so, der Wechsel macht es nur leichter erreichbar. Außer beim Start sind die Fälle nur am Code geprüft.
+
+- **Start:** Scheitert er nach dem Wechsel, erfährt man es nicht, und die Eingabe aus dem Dialog ist weg. Das neue Fenster hängt seine Terminals erst an, wenn der Start zu Ende ist (`mayAttach`).
+- **Fortsetzen:** Ein Fehler geht ebenso verloren. Bis es fertig ist, hängt auch das neue Fenster nichts an. Wer die alte Umgebung gleich wieder öffnet, sieht bei „Fortsetzen“ so lange keine Wirkung.
+- **Beenden:** Ein laufendes `claude stop` läuft weiter. Kam die Rückfrage noch nicht, erscheint sie danach ohne Fenster, und „Beenden“ gilt weiterhin. Auch eine Fehlermeldung erscheint ohne Fenster.
+- **Cmd+Q:** Nach dem Wechsel zählen die Sessions der alten Umgebung nicht mehr, wie in Spezifikation 9.7. Ein noch laufender Start zählt nicht.
