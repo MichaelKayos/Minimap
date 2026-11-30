@@ -18,7 +18,7 @@ import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
 
 export interface ResumeDependencies {
-  platform: Pick<Platform, 'runInLoginShell'>
+  platform: Pick<Platform, 'runClaude'>
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
@@ -138,8 +138,7 @@ async function resume(
   environmentPath: string,
   sessionId: string
 ): Promise<ResumeClaim> {
-  // Die ID steht in einem Shell-Befehl. Bei einer unbekannten ID legte
-  // `claude --bg --resume` eine leere Session an.
+  // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
   const cwd = /^[\w-]+$/.test(sessionId)
     ? await deps.cwdInEnvironment(environmentPath, sessionId)
     : undefined
@@ -197,7 +196,7 @@ async function resumeInBackground(
 ): Promise<void> {
   const { attachId, output } = await runInBackground(
     platform,
-    `claude --bg --resume ${sessionId}`,
+    ['--bg', '--resume', sessionId],
     cwd,
     'claude --bg --resume'
   )
@@ -219,14 +218,14 @@ async function resumeInBackground(
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */
 async function rejectCopy(
-  platform: Pick<Platform, 'runInLoginShell'>,
+  platform: Pick<Platform, 'runClaude'>,
   attachId: string,
   output: string
 ): Promise<never> {
   // `rm` ohne Zwang: Es verwirft nichts, was nicht gesichert ist.
   const removed = await platform
-    .runInLoginShell(`claude stop ${attachId} && claude rm ${attachId}`)
-    .then(({ exitCode }) => exitCode === 0)
+    .runClaude(['stop', attachId])
+    .then(async ({ exitCode }) => exitCode === 0 && (await platform.runClaude(['rm', attachId])).exitCode === 0)
     .catch(() => false)
   const fate = removed
     ? 'Die App hat die Kopie beendet und entfernt.'

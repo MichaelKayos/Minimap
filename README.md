@@ -37,11 +37,24 @@ Minimap ist eine private Desktop-App.
 - keine Anzeige von Kosten oder Token-Verbrauch
 - kein Werkzeug für mehrere Benutzer, kein Produkt zum Verkauf oder Verteilen
 
-Version 1 ist für macOS auf Apple Silicon gedacht. Windows soll später ohne Neuschreiben möglich sein; Linux wird nicht verlangt.
+Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Linux ist außerhalb des geplanten Umfangs.
 
 ## Stand und Details
 
 Die Vision beschreibt das Ziel für Version 1. **Noch nicht alles davon ist gebaut.** Den geplanten Umfang beschreibt die [Spezifikation](.scratch/session-app/spec.md), die einzelnen Schritte stehen in den [Tickets](.scratch/session-app/issues/). Die Begriffe erklärt das [Glossar](GLOSSARY.md).
+
+## Lokal starten
+
+Du brauchst Node.js 24 und ein lokal installiertes Claude Code mit `claude agents` und `claude attach`. Unter Windows verwendet Minimap `claude.exe` aus dem `PATH` oder aus `%USERPROFILE%\.local\bin`. Melde dich bei Claude Code im Terminal an, wenn du dort noch kein Konto verbunden hast. [Claude Code installieren](https://code.claude.com/docs/en/setup#install-claude-code)
+
+```sh
+npm ci
+npm run dev
+```
+
+Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE.
+
+Vor dem ersten Hintergrundstart kann Claude Code die Bestätigung des Startordners verlangen. Klicke auf **Claude-Vertrauensabfrage öffnen**. Bestätige den Ordner direkt im eingebetteten Terminal, wenn du ihm vertraust, und starte die Session danach über **Erneut versuchen**.
 
 ## Einblick in die App
 

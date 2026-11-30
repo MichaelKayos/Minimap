@@ -2,8 +2,11 @@
 import type { ClaudeCheckResult, ClaudeProblem } from '../shared/claude-check'
 import type { Platform, ShellResult } from './platform'
 
+type CheckPlatform = Pick<Platform, 'findClaude' | 'runClaude' | 'claudeInstallCommand'>
+
 interface Step {
   command: string
+  run(platform: CheckPlatform): Promise<ShellResult>
   passed(result: ShellResult): boolean
   missing: string
   fix: 'install' | 'update'
@@ -11,19 +14,22 @@ interface Step {
 
 const steps: Step[] = [
   {
-    command: 'command -v claude',
+    command: 'claude',
+    run: (platform) => platform.findClaude(),
     passed: () => true,
     missing: 'Der Befehl „claude“ wurde nicht gefunden.',
     fix: 'install'
   },
   {
     command: 'claude agents --json',
+    run: (platform) => platform.runClaude(['agents', '--json']),
     passed: ({ stdout }) => isJsonArray(stdout),
     missing: '„claude agents --json“ liefert keine Liste der Sessions.',
     fix: 'update'
   },
   {
     command: 'claude attach --help',
+    run: (platform) => platform.runClaude(['attach', '--help']),
     // Bei einem unbekannten Unterbefehl zeigt claude die allgemeine Hilfe und
     // endet trotzdem mit 0. Darum muss die Hilfe zu „attach“ gehören.
     passed: ({ stdout }) => /^Usage: claude attach\b/m.test(stdout),
@@ -41,9 +47,7 @@ function isJsonArray(text: string): boolean {
 }
 
 /** Führt die Schritte nacheinander aus und hört beim ersten Fehler auf. */
-export async function checkClaude(
-  platform: Pick<Platform, 'runInLoginShell' | 'claudeInstallCommand'>
-): Promise<ClaudeCheckResult> {
+export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckResult> {
   const fixes: Record<Step['fix'], ClaudeProblem['fix']> = {
     install: { action: 'Installieren', command: platform.claudeInstallCommand },
     update: { action: 'Aktualisieren', command: 'claude update' }
@@ -56,14 +60,13 @@ export async function checkClaude(
       details: details.trim()
     })
     try {
-      const result = await platform.runInLoginShell(step.command)
+      const result = await step.run(platform)
       if (result.exitCode !== 0 || !step.passed(result)) {
         return problem(step.missing, result.stderr || result.stdout)
       }
     } catch (error) {
-      // Die Shell selbst ist gescheitert. Ob claude passt, ist damit offen.
       return problem(
-        `Die Login-Shell konnte „${step.command}“ nicht ausführen.`,
+        `Minimap konnte „${step.command}“ nicht ausführen.`,
         error instanceof Error ? error.message : String(error)
       )
     }

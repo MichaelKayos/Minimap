@@ -30,7 +30,7 @@ function watchedTranscripts(): Promise<TranscriptIndex> {
 }
 
 function watchedDesktopArchive(): Promise<DesktopArchive> {
-  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDir(), schedulePush)
+  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDirs(), schedulePush)
   return desktopArchive
 }
 

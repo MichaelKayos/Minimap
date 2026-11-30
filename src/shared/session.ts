@@ -94,7 +94,14 @@ export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
 }
 
 /** Ergebnis von „Neue Session“. */
-export type StartSessionResult = { ok: true; sessionId: string } | { ok: false; failure: string }
+export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
+
+export interface StartSessionFailure {
+  ok: false
+  failure: string
+  /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
+  workspaceTrust?: { directory: string; terminalId: string }
+}
 
 export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
 

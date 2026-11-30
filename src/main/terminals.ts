@@ -6,14 +6,15 @@
 import type { WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { channels } from '../shared/channels'
-import type {
-  TerminalData,
-  TerminalExit,
-  TerminalScreen,
-  TerminalScreenRequest,
-  TerminalSize
+import {
+  workspaceTrustTerminalPrefix,
+  type TerminalData,
+  type TerminalExit,
+  type TerminalScreen,
+  type TerminalScreenRequest,
+  type TerminalSize
 } from '../shared/terminal'
-import type { Platform } from './platform'
+import type { Platform, TerminalCommand } from './platform'
 import type { RenameTerminal } from './rename/rename'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
@@ -45,6 +46,7 @@ export function isAttached(sessionId: string): boolean {
 
 /** Das Fenster, in dem die Session offen ist. */
 export function terminalOwner(sessionId: string): WebContents | undefined {
+  if (sessionId.startsWith(workspaceTrustTerminalPrefix)) return undefined
   return attachments.get(sessionId)?.owner
 }
 
@@ -54,34 +56,58 @@ export function terminalOwner(sessionId: string): WebContents | undefined {
  * Ergebnis ist `false`.
  */
 export function attachTerminal(
-  platform: Pick<Platform, 'loginShellTerminal'>,
+  platform: Pick<Platform, 'claudeTerminal'>,
   session: { id: string; attachId: string; cwd: string },
   size: TerminalSize,
   owner: WebContents
 ): boolean {
   const open = attachments.get(session.id)
   if (open) return open.owner === owner
-  // Die ID steht in einem Shell-Befehl.
+  // Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen.
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
-  const command = platform.loginShellTerminal(`claude attach ${session.attachId}`)
+  startTerminal(platform.claudeTerminal(['attach', session.attachId]), session.id, session.cwd, size, owner)
+  return true
+}
+
+export const workspaceTrustTerminalId = (owner: WebContents): string =>
+  `${workspaceTrustTerminalPrefix}${owner.id}`
+
+export function openWorkspaceTrustTerminal(
+  platform: Pick<Platform, 'claudeTerminal'>, cwd: string, size: TerminalSize, owner: WebContents
+): void {
+  const id = workspaceTrustTerminalId(owner)
+  if (!attachments.has(id)) startTerminal(platform.claudeTerminal([]), id, cwd, size, owner)
+}
+
+export function closeWorkspaceTrustTerminal(owner: WebContents): Promise<void> | undefined {
+  const id = workspaceTrustTerminalId(owner)
+  const attachment = attachments.get(id)
+  if (attachment?.owner === owner) detach(id, attachment)
+  return ending.get(id)
+}
+
+function startTerminal(
+  command: TerminalCommand, id: string, cwd: string, size: TerminalSize, owner: WebContents
+): void {
+  const isSession = !id.startsWith(workspaceTrustTerminalPrefix)
   const pty = spawn(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,
     rows: size.rows,
-    cwd: session.cwd,
+    cwd,
     env: command.env
   })
   const attachment: Attachment = { pty, owner }
-  attachments.set(session.id, attachment)
+  attachments.set(id, attachment)
 
   /** `false`, sobald die App diesen Prozess selbst beendet hat. */
-  const isCurrent = (): boolean => attachments.get(session.id) === attachment
+  const isCurrent = (): boolean => attachments.get(id) === attachment
   const send = (channel: string, value: TerminalData | TerminalExit): void => {
     if (!owner.isDestroyed()) owner.send(channel, value)
   }
   const output = command.outputFilter((data) =>
-    send(channels.terminalData, { sessionId: session.id, data })
+    send(channels.terminalData, { sessionId: id, data })
   )
   const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
   pty.onData((data) => {
@@ -92,14 +118,13 @@ export function attachTerminal(
     if (!isCurrent()) return
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
-    attachments.delete(session.id)
+    attachments.delete(id)
     // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
     const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
-    send(channels.terminalExit, { sessionId: session.id, exitCode })
-    changed(session.id)
+    send(channels.terminalExit, { sessionId: id, exitCode })
+    if (isSession) changed(id)
   })
-  changed()
-  return true
+  if (isSession) changed()
 }
 
 /** Das Terminal der Session, wenn dieses Fenster es zeigt. */
@@ -187,7 +212,7 @@ const GIVE_UP_AFTER_MS = 1_000
 function kill(pty: IPty, signal?: string): void {
   try {
     // Ohne Angabe schickt node-pty SIGHUP. Eine Angabe gäbe es unter Windows nicht.
-    pty.kill(signal)
+    pty.kill(process.platform === 'win32' ? undefined : signal)
   } catch (error) {
     console.error('attach beenden:', error)
   }

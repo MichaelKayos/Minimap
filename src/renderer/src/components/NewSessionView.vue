@@ -2,36 +2,50 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import type { StartSessionFailure } from '../../../shared/session'
 import { terminalLook } from '../terminal-look'
 
 /**
  * Das Vollbild einer neuen Session, solange sie keine ID hat: während des
  * Starts und, wenn er scheitert, mit der Meldung.
  */
-const props = defineProps<{ failure?: string }>()
+const props = defineProps<{ failure?: StartSessionFailure }>()
 defineEmits<{ back: []; retry: [] }>()
 
 const host = useTemplateRef('host')
+const workspaceTrust = computed(() => props.failure?.workspaceTrust)
+const trustVisible = ref(false)
+const trustRunning = ref(false)
 const terminal = new Terminal({
   ...terminalLook,
-  // Nur Anzeige. Die Meldung trennt ihre Zeilen ohne Wagenrücklauf.
+  // Während des Starts zeigt das Terminal nur Meldungen.
   disableStdin: true,
   convertEol: true,
   // Ohne laufendes Programm gibt es keine Eingabe.
   cursorInactiveStyle: 'none'
 })
 const fitAddon = new FitAddon()
+const unsubscribe: (() => void)[] = []
 let observer: ResizeObserver | undefined
+let disposed = false
+
+function fit(): void {
+  if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
+}
 
 function show(): void {
+  trustVisible.value = false
+  trustRunning.value = false
+  terminal.options.disableStdin = true
+  terminal.options.convertEol = true
   terminal.reset()
   // Ohne Cursor.
   terminal.write('\x1b[?25l')
   terminal.write(
     props.failure === undefined
       ? 'Neue Session wird gestartet …'
-      : `Die neue Session ließ sich nicht starten.\n\n${props.failure}`
+      : `Die neue Session ließ sich nicht starten.\n\n${props.failure.failure}`
   )
 }
 
@@ -39,16 +53,62 @@ onMounted(() => {
   terminal.loadAddon(fitAddon)
   terminal.open(host.value!)
   // Erst in voller Größe, sonst bricht die Meldung falsch um.
-  fitAddon.fit()
+  fit()
   show()
-  observer = new ResizeObserver(() => fitAddon.fit())
+  observer = new ResizeObserver(fit)
   observer.observe(host.value!)
+  unsubscribe.push(
+    window.minimap.onTerminalData(({ sessionId, data }) => {
+      if (trustVisible.value && sessionId === workspaceTrust.value?.terminalId) terminal.write(data)
+    }),
+    window.minimap.onTerminalExit(({ sessionId, exitCode }) => {
+      if (!trustVisible.value || sessionId !== workspaceTrust.value?.terminalId) return
+      trustRunning.value = false
+      terminal.options.disableStdin = true
+      if (exitCode !== 0) terminal.writeln(`\r\nClaude Code wurde beendet (Code ${exitCode}).`)
+    })
+  )
+  terminal.onData((data) => {
+    if (trustRunning.value && workspaceTrust.value) {
+      window.minimap.writeTerminal(workspaceTrust.value.terminalId, data)
+    }
+  })
+  terminal.onResize((size) => {
+    if (trustRunning.value && workspaceTrust.value) {
+      window.minimap.resizeTerminal(workspaceTrust.value.terminalId, size)
+    }
+  })
 })
 
 watch(() => props.failure, show)
 
+async function openWorkspaceTrust(): Promise<void> {
+  const request = workspaceTrust.value
+  if (!request || trustRunning.value) return
+  trustVisible.value = true
+  trustRunning.value = true
+  await nextTick()
+  if (disposed || workspaceTrust.value !== request) return
+  terminal.reset()
+  terminal.options.disableStdin = false
+  terminal.options.convertEol = false
+  fit()
+  terminal.focus()
+  try {
+    await window.minimap.openWorkspaceTrust({ cols: terminal.cols, rows: terminal.rows })
+  } catch (error) {
+    if (disposed || workspaceTrust.value !== request) return
+    trustRunning.value = false
+    terminal.options.disableStdin = true
+    terminal.writeln(`Vertrauensabfrage konnte nicht geöffnet werden.\r\n${String(error)}`)
+  }
+}
+
 onUnmounted(() => {
+  disposed = true
   observer?.disconnect()
+  for (const stop of unsubscribe) stop()
+  if (workspaceTrust.value) void window.minimap.closeWorkspaceTrust().catch(console.error)
   terminal.dispose()
 })
 </script>
@@ -64,7 +124,15 @@ onUnmounted(() => {
         Erneut versuchen
       </button>
     </header>
-    <div class="stage">
+    <section v-if="workspaceTrust" class="workspace-trust" aria-labelledby="trust-title">
+      <h2 id="trust-title">Ordner in Claude Code bestätigen</h2>
+      <p><code>{{ workspaceTrust.directory }}</code></p>
+      <button v-if="!trustRunning" type="button" class="button" @click="openWorkspaceTrust()">
+        Claude-Vertrauensabfrage öffnen
+      </button>
+      <p>Bestätige den Ordner im Terminal, wenn du ihm vertraust. Klicke danach auf „Erneut versuchen“.</p>
+    </section>
+    <div v-show="!workspaceTrust || trustVisible" class="stage">
       <div ref="host" class="host"></div>
     </div>
   </div>
@@ -93,6 +161,20 @@ onUnmounted(() => {
 .title {
   margin: 0;
   font-size: 14px;
+}
+
+.workspace-trust {
+  padding: 16px;
+  overflow: auto;
+}
+
+.workspace-trust h2 {
+  margin-top: 0;
+  font-size: 16px;
+}
+
+.workspace-trust code {
+  overflow-wrap: anywhere;
 }
 
 .stage {

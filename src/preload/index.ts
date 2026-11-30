@@ -49,6 +49,8 @@ const api: MinimapApi = {
     ipcRenderer.invoke(channels.showTerminalElsewhere, sessionId),
   onShowTerminal: (listener) => subscribe<string>(channels.showTerminal, listener),
   attachTerminal: (sessionId, size) => ipcRenderer.invoke(channels.attachTerminal, sessionId, size),
+  openWorkspaceTrust: (size) => ipcRenderer.invoke(channels.openWorkspaceTrust, size),
+  closeWorkspaceTrust: () => ipcRenderer.invoke(channels.closeWorkspaceTrust),
   writeTerminal: (sessionId, data) => ipcRenderer.send(channels.writeTerminal, sessionId, data),
   resizeTerminal: (sessionId, size) => ipcRenderer.send(channels.resizeTerminal, sessionId, size),
   onTerminalData: (listener) => subscribe<TerminalData>(channels.terminalData, listener),

@@ -9,7 +9,7 @@ import type { ListedNow } from './sessions/activity'
 import { closeTerminal } from './terminals'
 
 export interface StopDependencies {
-  platform: Pick<Platform, 'runInLoginShell'>
+  platform: Pick<Platform, 'runClaude'>
   /** Fragt dafür neu ab. `undefined`: Die Session läuft nicht. */
   listedNow(sessionId: string): Promise<ListedNow | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
@@ -103,11 +103,9 @@ async function halt(deps: StopDependencies, sessionId: string): Promise<void> {
   if (location !== 'background' || !attachId) {
     throw new Error('Die Session läuft nicht im Hintergrund.')
   }
-  // Die ID steht in einem Shell-Befehl.
+  // Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen.
   if (!/^[\w-]+$/.test(attachId)) throw new Error(`Unerwartete ID: ${attachId}`)
-  const { stdout, stderr, exitCode } = await deps.platform.runInLoginShell(
-    `claude stop ${attachId}`
-  )
+  const { stdout, stderr, exitCode } = await deps.platform.runClaude(['stop', attachId])
   if (exitCode !== 0) {
     const output = `${stderr}${stdout}`.trim()
     throw new Error(`„claude stop“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)

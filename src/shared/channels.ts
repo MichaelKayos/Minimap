@@ -14,6 +14,8 @@ export const channels = {
   showTerminalElsewhere: 'terminal:show-elsewhere',
   showTerminal: 'terminal:show',
   attachTerminal: 'terminal:attach',
+  openWorkspaceTrust: 'terminal:open-workspace-trust',
+  closeWorkspaceTrust: 'terminal:close-workspace-trust',
   writeTerminal: 'terminal:write',
   resizeTerminal: 'terminal:resize',
   terminalData: 'terminal:data',

@@ -122,7 +122,7 @@ function repositoryRoot(folder: string): string | undefined {
  * an der Wurzel geht vor.
  */
 function localSettingsFiles(startFolder: string, home: string): string[] {
-  const root = repositoryRoot(startFolder)
+  const root = process.platform === 'win32' ? undefined : repositoryRoot(startFolder)
   const folders = root && root !== home && root !== startFolder ? [root, startFolder] : [startFolder]
   return folders.map((folder) => join(folder, '.claude', 'settings.local.json'))
 }
@@ -263,7 +263,7 @@ export function defaultsFrom(
   }
 }
 
-/** Die nötigen Variablen, so wie `claude` sie aus der Login-Shell bekäme. */
+/** Die nötigen Variablen, so wie Claude Code sie bekommt. */
 export function readShellVariables(
   platform: Pick<Platform, 'shellVariables'>
 ): Promise<Variables> {

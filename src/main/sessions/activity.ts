@@ -161,7 +161,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
-  platform: Pick<Platform, 'runInLoginShell' | 'claudeDir'>,
+  platform: Pick<Platform, 'runClaude' | 'claudeDir'>,
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
@@ -186,8 +186,8 @@ export function watchActivity(
     return settled.length > 0
   }
 
-  async function list(command: string): Promise<ListedSession[]> {
-    const result = await platform.runInLoginShell(command)
+  async function list(args: readonly string[]): Promise<ListedSession[]> {
+    const result = await platform.runClaude(args)
     if (result.exitCode !== 0) {
       throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
     }
@@ -213,7 +213,7 @@ export function watchActivity(
   async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
     const found = new Map(
       await Promise.all(
-        (await list('claude agents --json')).map(async (listed) => {
+        (await list(['agents', '--json'])).map(async (listed) => {
           const previous = sessions?.get(listed.sessionId)
           const tracked = track(listed, previous, startedAt)
           return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
@@ -301,7 +301,7 @@ export function watchActivity(
       // `--all` nennt auch beendete Sessions im Hintergrund. Der Eintrag bleibt
       // dort, während dieselbe Session woanders wieder läuft. Ob sie läuft, sagt
       // darum nur die Liste ohne `--all`.
-      const all = await list('claude agents --json --all')
+      const all = await list(['agents', '--json', '--all'])
       const running = (await query(Date.now())).get(sessionId)
       // Das Anhängen danach darf keine ältere Abfrage mitbenutzen.
       attachQuery = undefined

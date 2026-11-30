@@ -1,7 +1,8 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
 const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
@@ -12,6 +13,7 @@ const backToGrid = () => $('button=◀ Raster')
 const switchFolder = () => $('button=Ordner wechseln')
 const openFolder = () => $('button*=Ordner öffnen')
 const startTitle = 'Minimap'
+const isWindows = process.platform === 'win32'
 
 /** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
 const windowTitles = () => browser.electron.execute((electron) =>
@@ -156,8 +158,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         setImmediate(() => process.getBuiltinModule('node:inspector').close())
       })
     } catch (error) {
-      // Das Schließen kann dem letzten CDP-Antwortpaket zuvorkommen.
-      if (error.message !== 'WebSocket connection has been closed') throw error
+      // Der Inspector kann vor der letzten Antwort oder beim Abgleich der Mocks schließen.
+      const disconnected = error.message === 'WebSocket connection has been closed' ||
+        error.message === "WebSocket is not connected. Call 'connect()' before using this method"
+      if (!disconnected) throw error
     }
     const endpoint = new URL('/json/list', inspectorUrl.replace(/^ws:/, 'http:'))
     await browser.waitUntil(async () => {
@@ -266,6 +270,38 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
+  it('bestätigt den Ordner im Terminal und wiederholt den ursprünglichen Start', async () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const name = 'Test nach der Bestätigung'
+    try {
+      await openProject()
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      const form = $('dialog[open]')
+      await form.$('.//label[span[contains(., "Name")]]/input').setValue(name)
+      await form.$('button*=Starten').click()
+      await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
+      await expect($('.workspace-trust code')).toHaveText(project)
+      await $('button=Claude-Vertrauensabfrage öffnen').click()
+      await expect($('.new-session-view .xterm-rows')).toHaveText(expect.stringContaining('Diesem Testordner vertrauen?'))
+      await browser.keys(Key.Enter)
+      await browser.waitUntil(async () => (await readFile(join(root, 'eingabe-workspace-trust'), 'utf8')).includes('\r'))
+      await $('button=Erneut versuchen').click()
+      await expect($(`h1=${sessionTitles.finished}`)).toBeDisplayed()
+      const args = JSON.parse(await readFile(join(root, 'workspace-start.json'), 'utf8'))
+      expect(args).toContain(`--name=${name}`)
+    } finally {
+      await writeFile(agentsFile, agents)
+      await rm(join(root, 'eingabe-workspace-trust'), { force: true })
+    }
+  })
+
   const preview = () => $('[aria-label="Inhalt der Datei"]')
   const coloredCode = () => preview().$('.code span[style*="color"]')
 
@@ -357,7 +393,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await writeFile(note, 'erste Fassung')
     await writeFile(binary, '%PDF-1.7')
     await writeFile(large, 'Zeile aus dem Protokoll\n'.repeat(60_000))
-    await symlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
+    const hasOutsideLink = await tryFileSymlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
     // Es startet kein Programm.
     const openPath = await browser.electron.mock('shell', 'openPath')
     try {
@@ -383,9 +419,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('p*=nur der Anfang')).toBeDisplayed()
       await expect($('button=Im Standardprogramm öffnen')).toBeDisplayed()
 
-      await explorerRow('draussen.txt').click()
-      await expect(preview()).toHaveText(expect.stringContaining('außerhalb der Umgebung'))
-      await expect($('button=Im Standardprogramm öffnen')).not.toBeExisting()
+      if (hasOutsideLink) {
+        await explorerRow('draussen.txt').click()
+        await expect(preview()).toHaveText(expect.stringContaining('außerhalb der Umgebung'))
+        await expect($('button=Im Standardprogramm öffnen')).not.toBeExisting()
+      }
       await browser.keys(Key.Escape)
       await expectGrid()
     } finally {
@@ -399,11 +437,14 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const received = (attachId) =>
       readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
     const spaced = 'Meine Notiz (alt).md'
-    const hostile = 'boese\rrm -rf x.md'
+    // Windows lässt Steuerzeichen im Dateinamen schon beim Anlegen nicht zu.
+    const hostile = isWindows ? undefined : 'boese\rrm -rf x.md'
+    const outside = 'nach-draussen.json'
     const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
     const terminal = () => $('.pane:not(.preview)')
     const tile = () => $('article.has-live')
     let agents
+    let hasOutsideLink
 
     /** Die beendete Session läuft für diesen Fall im Hintergrund. */
     async function runInBackground(attachId) {
@@ -437,13 +478,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     before(async () => {
       agents = await readFile(agentsFile, 'utf8')
       await writeFile(join(project, spaced), 'alt')
-      await writeFile(join(project, hostile), 'böse')
-      await symlink(agentsFile, join(project, 'nach-draussen.json'))
+      if (hostile) await writeFile(join(project, hostile), 'böse')
+      hasOutsideLink = await tryFileSymlink(agentsFile, join(project, outside))
     })
 
     after(async () => {
       await writeFile(agentsFile, agents)
-      await Promise.all([spaced, hostile, 'nach-draussen.json']
+      await Promise.all([spaced, hostile, outside].filter(Boolean)
         .map((name) => rm(join(project, name), { force: true })))
     })
 
@@ -476,10 +517,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       // Ordner, Verweise nach außen und gefährliche Namen lassen sich nicht ziehen.
       await expect(explorerRow('docs')).toHaveAttribute('draggable', 'false')
-      await expect(explorerRow('nach-draussen.json')).toHaveAttribute('draggable', 'false')
-      const evil = explorerRow('rm -rf x.md')
-      await expect(evil).toHaveAttribute('draggable', 'false')
-      await evil.dragAndDrop(terminal())
+      if (hasOutsideLink) await expect(explorerRow(outside)).toHaveAttribute('draggable', 'false')
+      if (hostile) {
+        const evil = explorerRow('rm -rf x.md')
+        await expect(evil).toHaveAttribute('draggable', 'false')
+        await evil.dragAndDrop(terminal())
+      }
 
       // Fremdes beim Loslassen: Text, der etwas abschicken würde, ein
       // nachgemachter Zug aus dem Baum und eine Adresse.
@@ -762,7 +805,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await browser.getWindowHandles()).toEqual([first])
     })
 
-    it('zeigt die Startseite nach der letzten Umgebung erst auf Verlangen', async () => {
+    it('zeigt unter macOS die Startseite nach der letzten Umgebung erst auf Verlangen', async function () {
+      if (process.platform !== 'darwin') this.skip()
       await openProject()
       await browser.electron.execute((electron) => {
         for (const window of electron.BrowserWindow.getAllWindows()) window.close()

@@ -1,0 +1,76 @@
+import { copyFile, link, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { spawn } from 'node-pty'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { windowsPlatform } from './windows'
+
+describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
+  let root: string
+  let executable: string
+  let project: string
+
+  beforeAll(async () => {
+    root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-win-')))
+    const bin = join(root, 'Test Programme')
+    project = join(root, 'Ordner mit Umlaut ä')
+    await Promise.all([mkdir(bin), mkdir(project)])
+    // Der Testprozess steht an der Stelle der nativen CLI und gibt die Argumente aus.
+    executable = join(bin, 'claude.exe')
+    await link(process.execPath, executable).catch(() => copyFile(process.execPath, executable))
+  })
+
+  beforeEach(() => {
+    vi.stubEnv('PATH', [
+      'relativer-ordner',
+      `"${join(root, 'Test Programme')}"`,
+      process.env.PATH
+    ].join(delimiter))
+  })
+
+  afterEach(() => vi.unstubAllEnvs())
+  afterAll(async () => {
+    if (root) await rm(root, { recursive: true, force: true })
+  })
+
+  it('findet die EXE und übergibt Argumente unverändert im gewählten Ordner', async () => {
+    expect(await windowsPlatform.findClaude()).toMatchObject({ stdout: executable, exitCode: 0 })
+    const args = ['--name=-Entwurf "A"', 'Zeile 1\nZeile 2 & %PATH% \\']
+    const script = 'console.log(JSON.stringify({cwd: process.cwd(), args: process.argv.slice(1)}))'
+    const result = await windowsPlatform.runClaude(['-e', script, '--', ...args], { cwd: project })
+    expect(result.exitCode).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(JSON.parse(result.stdout)).toEqual({ cwd: project, args })
+  })
+
+  it('liefert den Exit-Code und stderr des CLI-Prozesses', async () => {
+    const script = 'console.error("Beispielfehler"); process.exitCode = 7'
+    const result = await windowsPlatform.runClaude(['-e', script])
+    expect(result).toEqual({
+      stdout: '',
+      stderr: expect.stringContaining('Beispielfehler'),
+      exitCode: 7
+    })
+  })
+
+  it('startet die gefundene EXE in einer ConPTY im Projektordner', async () => {
+    const command = windowsPlatform.claudeTerminal(['-e', 'console.log(process.cwd())'])
+    const pty = spawn(command.file, command.args, { cwd: project, env: command.env, cols: 160 })
+    let output = ''
+    const filter = command.outputFilter((data) => (output += data))
+    pty.onData(filter.receive)
+    const { exitCode } = await new Promise<{ exitCode: number }>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        pty.kill()
+        reject(new Error('Die ConPTY wurde nicht beendet.'))
+      }, 5_000)
+      pty.onExit((event) => {
+        clearTimeout(timeout)
+        resolve(event)
+      })
+    })
+    filter.release()
+    expect(exitCode).toBe(0)
+    expect(output).toContain(project)
+  }, 10_000)
+})

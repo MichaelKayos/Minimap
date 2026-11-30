@@ -44,6 +44,14 @@ function archivedSessionOf(file: string): string | undefined {
  * archiviert ist.
  */
 export async function watchDesktopArchive(
+  roots: string[],
+  changed: () => void
+): Promise<DesktopArchive> {
+  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed)))
+  return { isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)) }
+}
+
+async function watchArchiveFolder(
   root: string,
   changed: () => void
 ): Promise<DesktopArchive> {
