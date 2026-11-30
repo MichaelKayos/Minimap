@@ -8,7 +8,7 @@ import type { NewSessionChoices, NewSessionRequest } from '../shared/new-session
 import type { StartSessionResult } from '../shared/session'
 import { resolveFolder } from './folders'
 import type { Platform } from './platform'
-import { isAttached } from './terminals'
+import { isAttached, workspaceTrustTerminalId } from './terminals'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
 const pending = new Map<Promise<StartSessionResult>, WebContents>()
@@ -17,6 +17,7 @@ const pending = new Map<Promise<StartSessionResult>, WebContents>()
  * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor.
  */
 const reserved = new Map<string, WebContents>()
+const trustRequests = new WeakMap<WebContents, { directory: string; terminalId: string }>()
 
 /** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
 export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
@@ -55,6 +56,19 @@ function shortIdOf(output: string): string | undefined {
   return /^backgrounded\W+([\w-]+)/m.exec(stripVTControlCharacters(output))?.[1]
 }
 
+class WorkspaceTrustRequired extends Error {
+  constructor(readonly directory: string, message: string) {
+    super(message)
+  }
+}
+
+export const pendingWorkspaceTrust = (owner: WebContents): { directory: string } | undefined =>
+  trustRequests.get(owner)
+
+export function clearWorkspaceTrust(owner: WebContents): void {
+  trustRequests.delete(owner)
+}
+
 /**
  * Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name`
  * nennt den Befehl in der Fehlermeldung.
@@ -68,7 +82,13 @@ export async function runInBackground(
   const { stdout, stderr, exitCode } = await platform.runClaude(args, { cwd })
   const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
   const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
-  if (!attachId) throw new Error(`„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
+  if (!attachId) {
+    const failure = `„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`
+    if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
+      throw new WorkspaceTrustRequired(cwd, failure)
+    }
+    throw new Error(failure)
+  }
   return { attachId, output }
 }
 
@@ -107,10 +127,14 @@ export function startNewSession(
         if (!owner.isDestroyed() && !isAttached(sessionId)) reserved.set(sessionId, owner)
         return { ok: true, sessionId }
       },
-      (error: unknown): StartSessionResult => ({
-        ok: false,
-        failure: error instanceof Error ? error.message : String(error)
-      })
+      (error: unknown): StartSessionResult => {
+        if (error instanceof WorkspaceTrustRequired && !owner.isDestroyed()) {
+          const workspaceTrust = { directory: error.directory, terminalId: workspaceTrustTerminalId(owner) }
+          trustRequests.set(owner, workspaceTrust)
+          return { ok: false, failure: 'Claude Code verlangt eine Bestätigung für diesen Ordner.', workspaceTrust }
+        }
+        return { ok: false, failure: error instanceof Error ? error.message : String(error) }
+      }
     )
     .finally(() => pending.delete(result))
   pending.set(result, owner)
@@ -131,6 +155,7 @@ export async function mayAttach(sessionId: string, asking: WebContents): Promise
 
 /** Gibt frei, was ein Fenster noch nicht angehängt hat. */
 export function releaseNewSessionsOf(owner: WebContents): void {
+  clearWorkspaceTrust(owner)
   for (const [sessionId, reservedFor] of reserved) {
     if (reservedFor === owner) reserved.delete(sessionId)
   }

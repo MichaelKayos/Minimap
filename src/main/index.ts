@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeTheme, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
@@ -17,7 +17,14 @@ import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
-import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } from './new-session'
+import {
+  clearWorkspaceTrust,
+  mayAttach,
+  pendingWorkspaceTrust,
+  releaseNewSessionsOf,
+  startNewSession,
+  type StartInput
+} from './new-session'
 import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
@@ -50,9 +57,11 @@ import { undisturbedByStop, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
 import {
   attachTerminal,
+  closeWorkspaceTrustTerminal,
   detachAllTerminals,
   detachTerminalsOf,
   onAttachmentsChanged,
+  openWorkspaceTrustTerminal,
   resizeTerminal,
   terminalOwner,
   writeTerminal
@@ -116,6 +125,10 @@ function dialogInput(environmentPath: string, request: NewSessionRequest): Start
 function handleNewSessionRequests(): void {
   ipcMain.handle(channels.startSession, async (event, request?: NewSessionRequest) => {
     const path = environmentPathOf(event.sender)
+    clearWorkspaceTrust(event.sender)
+    const closingTrust = closeWorkspaceTrustTerminal(event.sender)
+    if (closingTrust) await closingTrust
+    if (event.sender.isDestroyed()) throw new Error('Das Fenster wurde inzwischen geschlossen.')
     // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
     const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
     return startNewSession(platform, sessionIdOfAttachId, path, input, event.sender)
@@ -222,6 +235,23 @@ async function resumeFrom(sessionId: string, asking: WebContents): Promise<Resum
 }
 
 function handleTerminalRequests(): void {
+  ipcMain.handle(channels.openWorkspaceTrust, async ({ sender }, size: TerminalSize) => {
+    const pending = pendingWorkspaceTrust(sender)
+    if (!pending) throw new Error('Für dieses Fenster steht keine Ordnerbestätigung aus.')
+    if (!Number.isInteger(size?.cols) || !Number.isInteger(size?.rows) || size.cols < 1 || size.rows < 1) {
+      throw new Error('Ungültige Terminalgröße.')
+    }
+    const environment = environmentPathOf(sender)
+    const directory = await resolveFolder(environment, relative(environment, pending.directory))
+    if (directory !== pending.directory || sender.isDestroyed() || pendingWorkspaceTrust(sender) !== pending) {
+      throw new Error('Der Startordner ist inzwischen nicht mehr verfügbar.')
+    }
+    openWorkspaceTrustTerminal(platform, directory, size, sender)
+  })
+  ipcMain.handle(channels.closeWorkspaceTrust, ({ sender }) => {
+    clearWorkspaceTrust(sender)
+    return closeWorkspaceTrustTerminal(sender)
+  })
   ipcMain.handle(channels.resumeSession, (event, sessionId: string) =>
     resumeFrom(String(sessionId), event.sender)
   )

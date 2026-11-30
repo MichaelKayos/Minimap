@@ -5,9 +5,11 @@ import {
   runsInBackground,
   type Session,
   type SessionMenuChoice,
-  type SessionMenuEntry
+  type SessionMenuEntry,
+  type StartSessionFailure
 } from '../../../shared/session'
 import { hostAppPhrases } from '../status'
+import { workspaceTrustTerminalPrefix } from '../../../shared/terminal'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -37,7 +39,7 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
 
 interface NewSessionState {
   request?: NewSessionRequest
-  failure?: string
+  failure?: StartSessionFailure
 }
 
 /**
@@ -294,7 +296,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       .startSession(request)
       .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ request, failure: result.failure })
+    if (!result.ok) return showNewSession({ request, failure: result })
     const wanted = newSessionShown.value
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
@@ -341,6 +343,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     window.minimap.onNewSessionDialogRequested(openDialog)
     window.minimap.onSessionMenuChosen(choose)
     window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
+      if (sessionId.startsWith(workspaceTrustTerminalPrefix)) return
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
       else if (exitCode === 0) remove(sessionId)
