@@ -1,5 +1,3 @@
-export const workspaceTrustTerminalPrefix = 'workspace-trust:'
-
 /** Größe eines Terminals in Zeichen. */
 export interface TerminalSize {
   cols: number

@@ -73,6 +73,10 @@ export const windowsPlatform: Platform = {
       outputFilter: (forward) => ({ receive: forward, release() {} })
     }
   },
+  claudeInFolderCommand: (folder) =>
+    `Set-Location -LiteralPath '${folder.replaceAll("'", "''")}'; if ($?) { claude }`,
+  readsLocalSettingsAtRepositoryRoot: false,
+  canSignalTerminalProcess: false,
   async shellVariables<Name extends string>(names: readonly Name[]) {
     const found: Partial<Record<Name, string>> = {}
     for (const name of names) {

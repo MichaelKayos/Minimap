@@ -104,9 +104,6 @@ export interface MinimapApi {
    * schon offen.
    */
   attachTerminal(sessionId: string, size: TerminalSize): Promise<boolean>
-  /** Öffnet Claude interaktiv für den zuletzt abgelehnten Startordner dieses Fensters. */
-  openWorkspaceTrust(size: TerminalSize): Promise<void>
-  closeWorkspaceTrust(): Promise<void>
   writeTerminal(sessionId: string, data: string): void
   resizeTerminal(sessionId: string, size: TerminalSize): void
   onTerminalData(listener: (output: TerminalData) => void): () => void

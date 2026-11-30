@@ -6,15 +6,14 @@
 import type { WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { channels } from '../shared/channels'
-import {
-  workspaceTrustTerminalPrefix,
-  type TerminalData,
-  type TerminalExit,
-  type TerminalScreen,
-  type TerminalScreenRequest,
-  type TerminalSize
+import type {
+  TerminalData,
+  TerminalExit,
+  TerminalScreen,
+  TerminalScreenRequest,
+  TerminalSize
 } from '../shared/terminal'
-import type { Platform, TerminalCommand } from './platform'
+import type { Platform } from './platform'
 import type { RenameTerminal } from './rename/rename'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
@@ -24,6 +23,8 @@ interface Attachment {
   pty: IPty
   /** Das Fenster, das dieses Terminal zeigt. */
   owner: WebContents
+  /** Ob sich dem Prozess ein Signal schicken lässt. */
+  canSignal: boolean
 }
 
 /** Die offenen Terminals, nach der ID der Session. */
@@ -46,7 +47,6 @@ export function isAttached(sessionId: string): boolean {
 
 /** Das Fenster, in dem die Session offen ist. */
 export function terminalOwner(sessionId: string): WebContents | undefined {
-  if (sessionId.startsWith(workspaceTrustTerminalPrefix)) return undefined
   return attachments.get(sessionId)?.owner
 }
 
@@ -56,7 +56,7 @@ export function terminalOwner(sessionId: string): WebContents | undefined {
  * Ergebnis ist `false`.
  */
 export function attachTerminal(
-  platform: Pick<Platform, 'claudeTerminal'>,
+  platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
   session: { id: string; attachId: string; cwd: string },
   size: TerminalSize,
   owner: WebContents
@@ -66,48 +66,24 @@ export function attachTerminal(
   // Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen.
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
-  startTerminal(platform.claudeTerminal(['attach', session.attachId]), session.id, session.cwd, size, owner)
-  return true
-}
-
-export const workspaceTrustTerminalId = (owner: WebContents): string =>
-  `${workspaceTrustTerminalPrefix}${owner.id}`
-
-export function openWorkspaceTrustTerminal(
-  platform: Pick<Platform, 'claudeTerminal'>, cwd: string, size: TerminalSize, owner: WebContents
-): void {
-  const id = workspaceTrustTerminalId(owner)
-  if (!attachments.has(id)) startTerminal(platform.claudeTerminal([]), id, cwd, size, owner)
-}
-
-export function closeWorkspaceTrustTerminal(owner: WebContents): Promise<void> | undefined {
-  const id = workspaceTrustTerminalId(owner)
-  const attachment = attachments.get(id)
-  if (attachment?.owner === owner) detach(id, attachment)
-  return ending.get(id)
-}
-
-function startTerminal(
-  command: TerminalCommand, id: string, cwd: string, size: TerminalSize, owner: WebContents
-): void {
-  const isSession = !id.startsWith(workspaceTrustTerminalPrefix)
+  const command = platform.claudeTerminal(['attach', session.attachId])
   const pty = spawn(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,
     rows: size.rows,
-    cwd,
+    cwd: session.cwd,
     env: command.env
   })
-  const attachment: Attachment = { pty, owner }
-  attachments.set(id, attachment)
+  const attachment: Attachment = { pty, owner, canSignal: platform.canSignalTerminalProcess }
+  attachments.set(session.id, attachment)
 
   /** `false`, sobald die App diesen Prozess selbst beendet hat. */
-  const isCurrent = (): boolean => attachments.get(id) === attachment
+  const isCurrent = (): boolean => attachments.get(session.id) === attachment
   const send = (channel: string, value: TerminalData | TerminalExit): void => {
     if (!owner.isDestroyed()) owner.send(channel, value)
   }
   const output = command.outputFilter((data) =>
-    send(channels.terminalData, { sessionId: id, data })
+    send(channels.terminalData, { sessionId: session.id, data })
   )
   const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
   pty.onData((data) => {
@@ -118,13 +94,14 @@ function startTerminal(
     if (!isCurrent()) return
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
-    attachments.delete(id)
+    attachments.delete(session.id)
     // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
     const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
-    send(channels.terminalExit, { sessionId: id, exitCode })
-    if (isSession) changed(id)
+    send(channels.terminalExit, { sessionId: session.id, exitCode })
+    changed(session.id)
   })
-  if (isSession) changed()
+  changed()
+  return true
 }
 
 /** Das Terminal der Session, wenn dieses Fenster es zeigt. */
@@ -209,22 +186,22 @@ const KILL_AFTER_MS = 3_000
 /** So lange wartet sie danach noch auf sein Ende. */
 const GIVE_UP_AFTER_MS = 1_000
 
-function kill(pty: IPty, signal?: string): void {
+function kill({ pty, canSignal }: Attachment, signal?: string): void {
   try {
-    // Ohne Angabe schickt node-pty SIGHUP. Eine Angabe gäbe es unter Windows nicht.
-    pty.kill(process.platform === 'win32' ? undefined : signal)
+    // Ohne Angabe schickt node-pty SIGHUP.
+    pty.kill(canSignal ? signal : undefined)
   } catch (error) {
     console.error('attach beenden:', error)
   }
 }
 
-function exitOf(pty: IPty): Promise<void> {
+function exitOf(attachment: Attachment): Promise<void> {
   return new Promise((resolve) => {
     let timer = setTimeout(() => {
-      kill(pty, 'SIGKILL')
+      kill(attachment, 'SIGKILL')
       timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
     }, KILL_AFTER_MS)
-    pty.onExit(() => {
+    attachment.pty.onExit(() => {
       clearTimeout(timer)
       resolve()
     })
@@ -232,13 +209,13 @@ function exitOf(pty: IPty): Promise<void> {
 }
 
 /** Beendet nur den `attach`-Prozess, nie die Session. */
-function detach(sessionId: string, { pty }: Attachment): void {
+function detach(sessionId: string, attachment: Attachment): void {
   attachments.delete(sessionId)
-  const exited: Promise<void> = Promise.all([ending.get(sessionId), exitOf(pty)]).then(() => {
+  const exited: Promise<void> = Promise.all([ending.get(sessionId), exitOf(attachment)]).then(() => {
     if (ending.get(sessionId) === exited) ending.delete(sessionId)
   })
   ending.set(sessionId, exited)
-  kill(pty)
+  kill(attachment)
 }
 
 /**

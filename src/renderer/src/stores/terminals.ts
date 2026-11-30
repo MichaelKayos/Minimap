@@ -10,7 +10,6 @@ import {
   type SessionMenuEntry,
   type StartSessionFailure
 } from '../../../shared/session'
-import { workspaceTrustTerminalPrefix } from '../../../shared/terminal'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -382,7 +381,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     window.minimap.onNewSessionDialogRequested(openDialog)
     window.minimap.onSessionMenuChosen(choose)
     window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
-      if (sessionId.startsWith(workspaceTrustTerminalPrefix)) return
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
       else if (exitCode === 0) remove(sessionId)

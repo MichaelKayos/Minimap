@@ -121,9 +121,10 @@ function repositoryRoot(folder: string): string | undefined {
  * Benutzerordner. Eine ältere Datei im Startordner liest Claude weiter mit; die
  * an der Wurzel geht vor.
  */
-function localSettingsFiles(startFolder: string, home: string): string[] {
-  const root = process.platform === 'win32' ? undefined : repositoryRoot(startFolder)
-  const folders = root && root !== home && root !== startFolder ? [root, startFolder] : [startFolder]
+function localSettingsFiles(startFolder: string, places: SettingsPlaces): string[] {
+  const root = places.atRepositoryRoot ? repositoryRoot(startFolder) : undefined
+  const folders =
+    root && root !== places.home && root !== startFolder ? [root, startFolder] : [startFolder]
   return folders.map((folder) => join(folder, '.claude', 'settings.local.json'))
 }
 
@@ -132,6 +133,8 @@ export interface SettingsPlaces {
   userFolder: string
   managedFolder: string
   home: string
+  /** Ob die lokale Datei an der Wurzel des Repositorys liegen kann. */
+  atRepositoryRoot: boolean
 }
 
 /** Alle Dateien, die höchste zuerst: Firma, lokal, Projekt, Benutzer. */
@@ -142,7 +145,7 @@ function settingsFiles(startFolder: string, places: SettingsPlaces): SettingsFil
   })
   return [
     { scope: 'managed', content: managedSettings(places.userFolder, places.managedFolder) },
-    ...localSettingsFiles(startFolder, places.home).map((path) => file('local', path)),
+    ...localSettingsFiles(startFolder, places).map((path) => file('local', path)),
     // Nur im Startordner, nicht in den Ordnern darüber.
     file('project', join(startFolder, '.claude', 'settings.json')),
     file('user', join(places.userFolder, 'settings.json'))
@@ -271,11 +274,12 @@ export function readShellVariables(
 }
 
 export function settingsPlaces(
-  platform: Pick<Platform, 'claudeDir' | 'managedSettingsDir'>
+  platform: Pick<Platform, 'claudeDir' | 'managedSettingsDir' | 'readsLocalSettingsAtRepositoryRoot'>
 ): SettingsPlaces {
   return {
     userFolder: platform.claudeDir(),
     managedFolder: platform.managedSettingsDir(),
-    home: homedir()
+    home: homedir(),
+    atRepositoryRoot: platform.readsLocalSettingsAtRepositoryRoot
   }
 }

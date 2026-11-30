@@ -14,10 +14,6 @@ if (attachId.startsWith('kaputt')) {
 } else {
   process.stdin.setRawMode(true)
   process.stdin.on('data', (data) => appendFileSync(file, data))
-  if (attachId === 'workspace-trust') {
-    process.stdout.write('Diesem Testordner vertrauen? Druecke Enter.')
-  } else {
-    // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
-    process.stdout.write('\x1b[?2004hBereit.')
-  }
+  // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
+  process.stdout.write('\x1b[?2004hBereit.')
 }
