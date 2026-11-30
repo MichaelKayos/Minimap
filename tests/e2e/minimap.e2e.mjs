@@ -561,6 +561,179 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Datei suchen', () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const search = () => $('dialog.file-search')
+    const field = () => search().$('input')
+    const hits = () => search().$$('[role="option"]')
+    const firstHit = () => search().$('[role="option"][aria-selected="true"]')
+
+    /** „Datei suchen“ im Menü. Echte Tasten erreichen das Menü von macOS nicht. */
+    const chooseInMenu = () => browser.electron.execute((electron, title) => {
+      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+      const item = file.submenu.items.find(({ label }) => label === 'Datei suchen …')
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      item.click(undefined, window)
+      return item.accelerator
+    }, projectName)
+
+    /** Die markierte Zeile des Baums, wenn sie ganz im sichtbaren Teil liegt. */
+    const markedRowInView = () => browser.execute(() => {
+      const row = document.querySelector('[role="treeitem"][aria-selected="true"]')
+      if (!row) return undefined
+      const view = row.closest('[role="tree"]').parentElement.parentElement.getBoundingClientRect()
+      const { top, bottom } = row.getBoundingClientRect()
+      return top >= view.top && bottom <= view.bottom ? row.title : undefined
+    })
+
+    const waitForMarkedRow = (path) =>
+      browser.waitUntil(async () => (await markedRowInView()) === path, {
+        timeoutMsg: `„${path}“ ist im Baum nicht markiert zu sehen.`
+      })
+
+    // Die Dateien bleiben liegen. Der Testordner verschwindet nach dem Lauf.
+    before(async () => {
+      for (const folder of ['viele/unter', 'node_modules/paket', '.git']) {
+        await mkdir(join(project, folder), { recursive: true })
+      }
+      await Promise.all([
+        ...Array.from({ length: 150 }, (_, n) =>
+          writeFile(join(project, 'viele', `eintrag-${n}.txt`), '')),
+        writeFile(join(project, 'viele', 'zuletzt-ziel.txt'), 'Ziel'),
+        writeFile(join(project, 'viele', 'unter', 'README.md'), '# Unten'),
+        writeFile(join(project, 'node_modules', 'paket', 'tief-im-paket.js'), ''),
+        writeFile(join(project, '.git', 'HEAD'), 'ref')
+      ])
+    })
+
+    it('öffnet mit der Lupe, zeigt bei Enter die Datei und scrollt im Baum zu ihr', async () => {
+      await openProject()
+      await $('button[aria-label="Datei suchen"]').click()
+      await expect(field()).toBeFocused()
+      await field().setValue('zulziel')
+      await expect(firstHit()).toHaveText('zuletzt-ziel.txt')
+      await browser.keys(Key.Enter)
+      await expect(search()).not.toBeExisting()
+      await expect($('header .path')).toHaveText('viele/zuletzt-ziel.txt')
+      await waitForMarkedRow('viele/zuletzt-ziel.txt')
+    })
+
+    it('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
+      await openProject()
+      expect(await chooseInMenu()).toBe('Cmd+P')
+      await field().setValue('tiefimpaket')
+      await expect(firstHit()).toHaveText('tief-im-paket.js')
+      await field().setValue('HEAD')
+      await expect(firstHit()).toHaveText('HEAD')
+      await field().setValue('readme')
+      await expect(hits()).toBeElementsArrayOfSize(2)
+      const texts = []
+      for (const hit of await hits()) texts.push((await hit.getText()).replace(/\s+/g, ' '))
+      expect(texts).toEqual(['README.md ./', 'README.md viele/unter'])
+      // Pfeil und Enter wählen den zweiten Treffer.
+      await browser.keys(Key.ArrowDown)
+      await browser.keys(Key.Enter)
+      await expect($('header .path')).toHaveText('viele/unter/README.md')
+      await waitForMarkedRow('viele/unter/README.md')
+      // Der Inhalt der Dateien zählt nicht.
+      await chooseInMenu()
+      await field().setValue('Beispielprojekt')
+      await expect(search()).toHaveText(expect.stringContaining('Keine Datei passt.'))
+    })
+
+    it('schließt mit Esc nur die Suche', async () => {
+      await openProject()
+      await explorerRow('README.md').click()
+      await expect($('h1=README.md')).toBeDisplayed()
+      await chooseInMenu()
+      await expect(field()).toBeFocused()
+      // Auch ein Klick auf den Hinweis nimmt dem Feld nicht den Fokus.
+      await search().$('.hint').click()
+      await expect(field()).toBeFocused()
+      await browser.keys(Key.Escape)
+      await expect(search()).not.toBeExisting()
+      await expect($('h1=README.md')).toBeDisplayed()
+      await browser.keys(Key.Escape)
+      await expect($('h1=README.md')).not.toBeExisting()
+    })
+
+    it('öffnet sich nicht über einem Dialog', async () => {
+      await openProject()
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      await expect($('dialog[open] h1')).toHaveText('Neue Session')
+      await chooseInMenu()
+      // Dass nichts geschieht, lässt sich nur abwarten.
+      await browser.pause(500)
+      await expect(search()).not.toBeExisting()
+      await browser.keys(Key.Escape)
+    })
+
+    it('hält die Markierung in der Trefferliste sichtbar', async () => {
+      const selectedInView = () => browser.execute(() => {
+        const view = document.querySelector('dialog.file-search .results').getBoundingClientRect()
+        const { top, bottom } = document
+          .querySelector('dialog.file-search [aria-selected="true"]').getBoundingClientRect()
+        return top >= view.top - 1 && bottom <= view.bottom + 1
+      })
+      await openProject()
+      await chooseInMenu()
+      await field().setValue('eintrag')
+      await expect(firstHit()).toHaveText('eintrag-0.txt')
+      // Einmal nach oben ist der letzte Treffer.
+      await browser.keys(Key.ArrowUp)
+      await browser.waitUntil(selectedInView)
+      // Eine neue Eingabe markiert wieder den ersten.
+      await browser.keys('.')
+      await expect(firstHit()).toHaveText('eintrag-0.txt')
+      await browser.waitUntil(selectedInView)
+      await browser.keys(Key.Escape)
+    })
+
+    it('liegt über dem Terminal, das Esc erst nach dem Schließen wieder bekommt', async () => {
+      const agents = await readFile(agentsFile, 'utf8')
+      const received = () => readFile(join(root, 'eingabe-demo0035'), 'utf8')
+      const focusedClass = () => browser.execute(() => document.activeElement.className)
+      try {
+        await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
+          sessionId: '00000000-0000-4000-8000-000000000003',
+          id: 'demo0035',
+          kind: 'background',
+          status: 'idle',
+          cwd: project,
+          startedAt: Date.now()
+        }]))
+        await openProject()
+        await expect($('article.has-live')).toBeDisplayed()
+        await browser.waitUntil(() => received().then(() => true, () => false))
+        await $('article.has-live').click()
+        await browser.waitUntil(async () => (await focusedClass()) === 'xterm-helper-textarea')
+
+        await chooseInMenu()
+        await expect(field()).toBeFocused()
+        await browser.keys('nav')
+        await expect(firstHit()).toHaveText('navigation.ts')
+        await browser.keys(Key.Escape)
+        await expect(search()).not.toBeExisting()
+        await browser.waitUntil(async () => (await focusedClass()) === 'xterm-helper-textarea')
+        await browser.pause(300)
+        expect(await received()).toBe('')
+
+        await browser.keys(Key.Escape)
+        await browser.waitUntil(async () => (await received()) !== '')
+        expect(await received()).toBe('\x1b')
+        await expect($('.pane:not(.preview)')).toBeDisplayed()
+      } finally {
+        await writeFile(agentsFile, agents)
+      }
+    })
+  })
+
   describe('Umbenennen', () => {
     const root = process.env.MINIMAP_E2E_ROOT
     const agentsFile = join(root, 'agents.json')

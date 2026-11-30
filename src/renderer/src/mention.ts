@@ -1,4 +1,7 @@
-/** Wie ein Pfad in der Eingabe von claude stehen muss, damit er die Datei liest. */
+/**
+ * Wie ein Pfad in der Eingabe von claude stehen muss, damit er die Datei liest.
+ * Und wie die App einen Namen mit Zeichen zeigt, die dort nicht hindürfen.
+ */
 
 /**
  * Zeichen, die im Terminal etwas abschicken oder auslösen könnten (Steuerzeichen
@@ -6,6 +9,11 @@
  * Schreibrichtung drehen und so etwas anderes zeigen, als dasteht.
  */
 const UNSAFE = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u
+
+/** Für die Anzeige eines Dateinamens: Solche Zeichen stehen als „�“ da. */
+export function visibleName(text: string): string {
+  return text.replace(new RegExp(UNSAFE, 'gu'), '\ufffd')
+}
 
 // Die Regeln darunter stammen aus claude 2.1.326.
 

@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
-import type { ExplorerListing, PreviewUpdate } from '../shared/explorer'
+import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
 
@@ -64,7 +64,11 @@ const api: MinimapApi = {
   showExplorerMenu: (path) => ipcRenderer.invoke(channels.showExplorerMenu, path),
   showPreview: (path) => ipcRenderer.send(channels.showPreview, path),
   onPreviewUpdate: (listener) => subscribe<PreviewUpdate>(channels.previewUpdate, listener),
-  openFile: (path) => ipcRenderer.invoke(channels.openFile, path)
+  openFile: (path) => ipcRenderer.invoke(channels.openFile, path),
+  onFileSearchRequested: (listener) => subscribe<void>(channels.fileSearchRequested, listener),
+  startFileSearch: (searchId) => ipcRenderer.send(channels.startFileSearch, searchId),
+  stopFileSearch: () => ipcRenderer.send(channels.stopFileSearch),
+  onFileList: (listener) => subscribe<FileSearchChunk>(channels.fileList, listener)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

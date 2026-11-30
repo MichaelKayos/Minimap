@@ -40,6 +40,35 @@ watch(
   { flush: 'post' }
 )
 
+// Erst wenn alle Ordner gelesen sind: Später eintreffende Listen darüber
+// schöben die Zeile sonst wieder aus dem Blick.
+watch(
+  () => [store.revealPath, store.rows, store.complete, height.value] as const,
+  ([path, rows, complete]) => {
+    const element = scroller.value
+    if (path === undefined || !complete || !element?.clientHeight) return
+    const index = rows.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
+    if (index < 0) return
+    const top = index * ROW_HEIGHT
+    const above = top < element.scrollTop
+    if (above || top + ROW_HEIGHT > element.scrollTop + element.clientHeight) {
+      element.scrollTop = top - (element.clientHeight - ROW_HEIGHT) / 2
+      scrollTop.value = element.scrollTop
+    }
+    store.endReveal()
+  },
+  { flush: 'post' }
+)
+
+// Wer die Vorschau der Datei verlässt, bevor sie im Baum ankommt, will nicht
+// mehr dorthin.
+watch(
+  () => terminals.previewPath,
+  (path) => {
+    if (path !== store.revealPath) store.endReveal()
+  }
+)
+
 let resizes: ResizeObserver | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
@@ -94,8 +123,7 @@ function showMenu(path: string): void {
   <header>
     <div class="heading">
       <h2>EXPLORER</h2>
-      <!-- Die Suche kommt mit Ticket 35. -->
-      <button type="button" aria-label="Datei suchen" title="Die Suche gibt es noch nicht." disabled>
+      <button type="button" aria-label="Datei suchen" title="Datei suchen" @click="terminals.openSearch">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="6.5" cy="6.5" r="4" />
           <path d="M9.5 9.5 14 14" />
@@ -110,7 +138,14 @@ function showMenu(path: string): void {
     </div>
     <p class="environment-name" :title="environmentName">{{ environmentName }}</p>
   </header>
-  <div ref="scroller" class="scroller" @scroll="scrollTop = ($event.target as HTMLElement).scrollTop">
+  <div
+    ref="scroller"
+    class="scroller"
+    @scroll="scrollTop = ($event.target as HTMLElement).scrollTop"
+    @wheel.passive="store.endReveal"
+    @pointerdown="store.endReveal"
+    @keydown="store.endReveal"
+  >
     <!-- So hoch wie alle Zeilen, damit der Rollbalken stimmt. -->
     <div class="all-rows" :style="{ height: `${store.rows.length * ROW_HEIGHT}px` }">
       <ul role="tree" :aria-label="environmentName" :style="{ top: `${first * ROW_HEIGHT}px` }">
@@ -193,12 +228,7 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
-  color: #6e6e6e;
-  cursor: default;
-}
-
-button:not(:disabled):hover {
+button:hover {
   background: #3c3c3c;
 }
 

@@ -14,6 +14,7 @@ import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
 import { showEntryMenu } from './explorer/context-menu'
+import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
 import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
@@ -323,11 +324,17 @@ function handleExplorerRequests(): void {
   ipcMain.handle(channels.openFile, (event, path: unknown) =>
     openEntry(environmentPathOf(event.sender), path)
   )
+  ipcMain.on(channels.startFileSearch, (event, searchId: unknown) => {
+    const environment = environmentOf(event.sender)
+    if (environment) startFileSearch(environment.path, Number(searchId), event.sender)
+  })
+  ipcMain.on(channels.stopFileSearch, (event) => stopFileSearch(event.sender))
 }
 
 nativeTheme.themeSource = 'dark'
 
-// Terminals und Datei-Wächter gehören zu der Seite, die sie geöffnet hat. Ist
+// Terminals, Datei-Wächter und die Dateiliste der Suche gehören zu der Seite,
+// die sie geöffnet hat. Ist
 // sie weg, weil das Fenster schließt, neu lädt oder abstürzt, trennt die App.
 app.on('web-contents-created', (_event, contents) => {
   const detach = (): void => {
@@ -336,6 +343,7 @@ app.on('web-contents-created', (_event, contents) => {
     detachTerminalsOf(contents)
     closeExplorerOf(contents)
     closePreviewOf(contents)
+    stopFileSearch(contents)
   }
   contents.on('destroyed', detach)
   contents.on('render-process-gone', detach)

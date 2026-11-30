@@ -1,6 +1,6 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
-import type { ExplorerListing, PreviewUpdate } from './explorer'
+import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from './explorer'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -133,4 +133,13 @@ export interface MinimapApi {
   onPreviewUpdate(listener: (update: PreviewUpdate) => void): () => void
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
   openFile(path: string): Promise<string | undefined>
+  /** Meldet, dass im Menü „Datei suchen“ gewählt wurde, auch mit dem Kürzel. */
+  onFileSearchRequested(listener: () => void): () => void
+  /**
+   * Liest alle Dateien der Umgebung. Sie kommen in Stücken über `onFileList`,
+   * darum vorher dort anmelden. Eine frühere Liste dieses Fensters endet.
+   */
+  startFileSearch(searchId: number): void
+  stopFileSearch(): void
+  onFileList(listener: (chunk: FileSearchChunk) => void): () => void
 }

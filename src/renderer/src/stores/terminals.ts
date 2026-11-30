@@ -70,6 +70,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const dialogOpen = ref(false)
   /** Die Session im Dialog „Umbenennen“. */
   const renameId = ref<string>()
+  /** Die Suche nach Dateinamen ist offen. Sie liegt über allem, was zu sehen ist. */
+  const searchOpen = ref(false)
   /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
@@ -307,6 +309,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Der offene Dialog startet nur über sich selbst. Während „Umbenennen“
     // offen ist, wechselt nichts darunter.
     if (dialogOpen.value || renameId.value) return
+    closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     showNewSession({ request })
     const result = await window.minimap
@@ -332,9 +335,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   function openDialog(): void {
     if (dialogOpen.value || renameId.value) return
+    closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     back()
     dialogOpen.value = true
+  }
+
+  /**
+   * Über einem Dialog öffnet sich die Suche nicht. Nicht jeden kennt dieser
+   * Stand, etwa den Hinweis zum Übernehmen. Darum zählt, was im Dokument steht.
+   */
+  function openSearch(): void {
+    if (dialogOpen.value || renameId.value || document.querySelector('dialog:modal')) return
+    searchOpen.value = true
+  }
+
+  function closeSearch(): void {
+    searchOpen.value = false
   }
 
   function closeDialog(): void {
@@ -355,7 +372,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function follow(): void {
     if (following) return
     following = true
-    window.minimap.onShowTerminal(show)
+    // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
+    window.minimap.onShowTerminal((sessionId) => {
+      closeSearch()
+      show(sessionId)
+    })
+    window.minimap.onFileSearchRequested(openSearch)
     window.minimap.onNewSessionRequested(() => void startNewSession())
     window.minimap.onNewSessionDialogRequested(openDialog)
     window.minimap.onSessionMenuChosen(choose)
@@ -388,6 +410,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openDialog,
     closeDialog,
     submitDialog,
+    searchOpen,
+    openSearch,
+    closeSearch,
     renameId,
     openRename,
     closeRename,

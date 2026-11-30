@@ -338,6 +338,19 @@ Ergänzt beim Bau von [Datei aufs Terminal ziehen](issues/36-datei-aufs-terminal
 - Enter öffnet die Vorschau; im Baum wird die Datei aufgeklappt, markiert und sichtbar gescrollt.
 - Keine Volltextsuche.
 
+Ergänzt beim Bau von [Suche nach Dateinamen](issues/35-suche-nach-dateinamen.md):
+
+- Cmd+P steht im Menü als File → „Datei suchen …“. Es wirkt auch im Vollbild eines Terminals. Über einem Dialog öffnet sich die Suche nicht; Cmd+N und Cmd+Shift+N schließen sie.
+- Esc schließt nur die Suche. Danach hat im Vollbild wieder das Terminal die Tastatur, und erst ein weiteres Esc geht an die Session.
+- Wie in VS Code zählen Treffer im Namen, zusammenhängende Stücke und Wortanfänge (auch CamelCase) mehr. Durch Leerzeichen getrennte Teile dürfen in beliebiger Reihenfolge stehen. Das gilt auch für die Ordnersuche im Dialog „Neue Session“.
+- Der Pfad steht bei einem Treffer, wenn irgendeine weitere Datei der Umgebung genau so heißt, auch wenn sie nicht zur Eingabe passt. Für die Umgebung selbst steht dort `./`.
+- Gesucht werden Dateien, keine Ordner. Verweisen auf Ordner folgt die App nicht, auch nicht nach innen: Was in der Umgebung liegt, findet sie an seiner eigenen Stelle. Jeder andere Verweis zählt als Datei, auch einer nach außen oder ohne Ziel; die Vorschau zeigt dann keinen Inhalt.
+- Bei jedem Öffnen liest die App die Dateinamen neu. Treffer erscheinen schon währenddessen. Während die Suche offen ist, kommen neue Dateien nicht dazu.
+- **Obergrenzen,** jeweils mit Hinweis in der Suche: 1 000 000 Dateien (darüber fehlen die tiefsten) und 100 angezeigte Treffer. Auch Ordner, die sich nicht lesen lassen, meldet die Suche mit ihrer Zahl.
+- Im Baum wartet die App höchstens 10 s auf die Ordnerlisten. Scrollt, klickt oder tippt der Nutzer vorher dort, springt der Baum nicht mehr.
+- Dateinamen sind nicht vertrauenswürdig. Steuerzeichen, Zeilentrenner und Zeichen, die die Schreibrichtung drehen, erscheinen in den Treffern als „�“.
+- Gemessen mit 620 000 Dateien in der Test-App, bei warmem Dateicache: erste Treffer nach etwa 0,06 s, vollständig nach etwa 0,4 s. Die Oberfläche zeichnete dabei ohne Aussetzer, der Hauptprozess antwortete spätestens nach 4 ms.
+
 ## 9. Sessions bedienen
 
 Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md), ergänzt durch [Dialog „Neue Session“](issues/08-dialog-neue-session.md).

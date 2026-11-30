@@ -112,8 +112,8 @@ function activate(): void {
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
-  // Unter dem Dialog „Umbenennen“ bleibt die Tastatur bei ihm.
-  if (!store.renameId) terminal.focus()
+  // Unter dem Dialog „Umbenennen“ und der Suche bleibt die Tastatur bei ihnen.
+  if (!store.renameId && !store.searchOpen) terminal.focus()
 }
 
 /** Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an. */
@@ -165,8 +165,8 @@ onMounted(async () => {
 
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
-  // Nach „Umbenennen“ geht die Tastatur zurück an das Terminal.
-  () => [props.fullscreen, props.target, store.renameId],
+  // Nach „Umbenennen“ und der Suche geht die Tastatur zurück an das Terminal.
+  () => [props.fullscreen, props.target, store.renameId, store.searchOpen],
   async () => {
     await nextTick()
     activate()

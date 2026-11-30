@@ -3,6 +3,9 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import { childPath, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
 
+/** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
+const REVEAL_MS = 10_000
+
 /** Eine Zeile des Baums. */
 export type ExplorerRow =
   | (ExplorerEntry & {
@@ -20,6 +23,10 @@ export const useExplorerStore = defineStore('explorer', () => {
   /** Bleibt auch unter einem zugeklappten Ordner erhalten, wie in VS Code. */
   const expanded = ref(new Set<string>())
   const listings = shallowRef(new Map<string, ExplorerListing>())
+
+  /** Diese Datei soll der Baum noch sichtbar scrollen. */
+  const revealPath = ref<string>()
+  let revealTimer: ReturnType<typeof setTimeout> | undefined
 
   const tree = computed(() => {
     const rows: ExplorerRow[] = []
@@ -44,14 +51,35 @@ export const useExplorerStore = defineStore('explorer', () => {
       }
     }
     addFolder('', 0)
-    return { rows, folders }
+    const complete = folders.every((folder) => listings.value.has(folder))
+    return { rows, folders, complete }
   })
 
+  /** Klappt die Ordner über der Datei auf. Danach scrollt der Baum zu ihr. */
+  function reveal(path: string): void {
+    for (let end = path.indexOf('/'); end >= 0; end = path.indexOf('/', end + 1)) {
+      expanded.value.add(path.slice(0, end))
+    }
+    revealPath.value = path
+    // Viel später spränge der Baum unerwartet, etwa wenn die Datei erst nach
+    // dem Löschen neu entsteht.
+    clearTimeout(revealTimer)
+    revealTimer = setTimeout(endReveal, REVEAL_MS)
+  }
+
+  /** Erledigt, oder der Nutzer will inzwischen etwas anderes sehen. */
+  function endReveal(): void {
+    clearTimeout(revealTimer)
+    revealPath.value = undefined
+  }
+
   function toggle(path: string): void {
+    endReveal()
     if (!expanded.value.delete(path)) expanded.value.add(path)
   }
 
   function collapseAll(): void {
+    endReveal()
     expanded.value.clear()
   }
 
@@ -83,5 +111,15 @@ export const useExplorerStore = defineStore('explorer', () => {
     )
   }
 
-  return { rows: computed(() => tree.value.rows), toggle, collapseAll, follow }
+  return {
+    rows: computed(() => tree.value.rows),
+    /** Alle gezeigten Ordner sind gelesen. Vorher rücken Zeilen noch nach unten. */
+    complete: computed(() => tree.value.complete),
+    revealPath,
+    reveal,
+    endReveal,
+    toggle,
+    collapseAll,
+    follow
+  }
 })

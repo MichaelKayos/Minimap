@@ -3,12 +3,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
+import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
+import FileSearch from './FileSearch.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
@@ -20,6 +22,7 @@ defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+const explorer = useExplorerStore()
 /** Zeigt statt des Rasters die archivierten Sessions. */
 const archiveOpen = ref(false)
 /** Die Stelle für das Terminal im Vollbild. */
@@ -48,6 +51,13 @@ const fullscreen = computed(
     !!terminals.previewPath ||
     terminals.newSessionShown
 )
+
+/** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
+function openFound(path: string): void {
+  terminals.closeSearch()
+  terminals.showFile(path)
+  explorer.reveal(path)
+}
 
 /** Für die Wechsel-Kästchen, die nur die ID kennen. */
 function openById(sessionId: string): void {
@@ -198,6 +208,11 @@ const counts = computed(() => {
         :session-id="terminals.renameId"
         :sessions="store.sessions ?? []"
         @close="terminals.closeRename"
+      />
+      <FileSearch
+        v-if="terminals.searchOpen"
+        @close="terminals.closeSearch"
+        @open="openFound"
       />
       <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
       <div class="parking" inert>

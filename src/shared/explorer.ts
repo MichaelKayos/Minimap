@@ -47,3 +47,26 @@ export interface PreviewUpdate {
   path: string
   preview: FilePreview
 }
+
+/**
+ * Mehr Dateien durchsucht die Suche nicht, etwa wenn die Umgebung der
+ * Benutzerordner ist.
+ */
+export const MAX_SEARCH_FILES = 1_000_000
+
+/** Ein Stück der Dateiliste für die Suche nach Dateinamen. */
+export interface FileListChunk {
+  /** Pfade relativ zur Umgebung. */
+  files: string[]
+  /** Das letzte Stück: Die Liste ist vollständig, bis auf `truncated`. */
+  done: boolean
+  /** Es waren mehr als `MAX_SEARCH_FILES`. Die tiefsten fehlen. */
+  truncated: boolean
+  /** So viele Ordner ließen sich bisher nicht lesen. Ihre Dateien fehlen. */
+  unreadable: number
+}
+
+/** `searchId` ordnet das Stück seiner Suche zu. */
+export interface FileSearchChunk extends FileListChunk {
+  searchId: number
+}

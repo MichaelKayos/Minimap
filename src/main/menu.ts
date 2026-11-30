@@ -9,8 +9,8 @@ function send(window: BaseWindow | undefined, channel: string): void {
 }
 
 /**
- * Das Standard-Menü, ergänzt um „Neue Session“, mit und ohne Dialog, und
- * „Startseite“. Sie schließt sich, sobald eine Umgebung offen ist. Ohne den
+ * Das Standard-Menü, ergänzt um „Neue Session“, mit und ohne Dialog, „Datei
+ * suchen“ und „Startseite“. Diese schließt sich, sobald eine Umgebung offen ist. Ohne den
  * letzten Eintrag käme man dann nicht zu ihr zurück.
  */
 export function installMenu(): void {
@@ -29,6 +29,11 @@ export function installMenu(): void {
             label: 'Neue Session mit Optionen …',
             accelerator: platform.menuShortcut('Shift+N'),
             click: (_item, window) => send(window, channels.newSessionDialogRequested)
+          },
+          {
+            label: 'Datei suchen …',
+            accelerator: platform.menuShortcut('P'),
+            click: (_item, window) => send(window, channels.fileSearchRequested)
           },
           { label: 'Startseite', click: showStartWindow },
           { type: 'separator' },

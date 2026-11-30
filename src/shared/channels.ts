@@ -38,5 +38,9 @@ export const channels = {
   showExplorerMenu: 'explorer:show-menu',
   showPreview: 'preview:show',
   previewUpdate: 'preview:update',
-  openFile: 'preview:open-file'
+  openFile: 'preview:open-file',
+  fileSearchRequested: 'search:requested',
+  startFileSearch: 'search:start',
+  stopFileSearch: 'search:stop',
+  fileList: 'search:files'
 } as const
