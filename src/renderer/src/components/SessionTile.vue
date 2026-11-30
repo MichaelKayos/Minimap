@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
-import type { Session } from '../../../shared/session'
+import { hostAppPhrases, type Session } from '../../../shared/session'
 import { timeFormat } from '../format'
-import { hostAppPhrases, locationWord, statusClass, statusWord } from '../status'
+import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import RenameButton from './RenameButton.vue'
 
 const props = defineProps<{ session: Session }>()
 const emit = defineEmits<{ open: [] }>()
@@ -35,7 +36,10 @@ function open(): void {
     @keydown.enter.prevent="open"
     @keydown.space.prevent="open"
   >
-    <h2 class="title" :title="session.title">{{ session.title ?? '–' }}</h2>
+    <div class="heading">
+      <h2 class="title" :title="session.title">{{ session.title ?? '–' }}</h2>
+      <RenameButton :session="session" />
+    </div>
     <p class="facts">
       <span class="status-word" title="Status">
         {{ statusWord(session.status) }}
@@ -124,8 +128,17 @@ function open(): void {
   -webkit-box-orient: vertical;
 }
 
-.title {
+/* ✎ steht oben rechts neben dem Titel. */
+.heading {
+  display: flex;
   flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.title {
+  min-width: 0;
   font-size: 14px;
   -webkit-line-clamp: 2;
 }

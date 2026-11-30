@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { Platform } from '../../src/main/platform'
@@ -60,6 +61,16 @@ export const platform: Platform = {
     }
     const node = process.env['MINIMAP_E2E_NODE']
     if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
+    // `eingabe…` zeigt eine Eingabe wie claude. Den Aufruf schreibt der Test.
+    if (id.startsWith('eingabe')) {
+      const call: string[] = JSON.parse(readFileSync(join(fixtureRoot, `${id}.json`), 'utf8'))
+      return {
+        file: node,
+        args: [resolve(import.meta.dirname, '../../tests/e2e/fake-claude-prompt.cjs'), ...call],
+        env: process.env,
+        outputFilter: (forward) => ({ receive: forward, release() {} })
+      }
+    }
     return {
       file: node,
       args: [

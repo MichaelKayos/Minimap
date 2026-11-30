@@ -396,6 +396,13 @@ Quelle: [Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md),
 | *Terminal* | gesperrt mit „Im Terminal `/rename` tippen.“ |
 | *Hintergrund* | gesperrt, nur kurz bis zum Anhängen. Kein „kurz anhängen und umbenennen“ |
 
+Ergänzt beim Bau von [Umbenennen](issues/31-umbenennen.md):
+
+- ✎ gibt es auch im Rechtsklick-Menü. Es öffnet einen Dialog. Bei einer Session aus der Claude-Desktop-App oder aus VS Code sagt die Sperre, dass man sie dort umbenennt.
+- *frei* allein genügt nicht: Auch mit angefangenem Text, im Shell-Modus oder in der Agent-Ansicht meldet `claude agents --json` die Session als untätig. Die App tippt darum nur, wenn das Terminal die leere Eingabe mit dem Namen dieser Session zeigt, und drückt Enter erst, wenn dort genau der Befehl steht.
+- Zeilenumbrüche, Steuerzeichen und unsichtbare Zeichen im Namen werden zu Leerzeichen.
+  > ⚠️ **Offen:** Bei einer gestoppten Hintergrund-Session, deren Namen jemand selbst gesetzt hat, springt der Titel aus `renameSession()` beim Wecken zurück.
+
 ### 9.6 Schutz vor zwei Schreibern
 
 1. `--resume` nur, wenn die Session *nirgends* läuft. Der Ort wird direkt vor dem Start noch einmal geprüft. Je Session läuft in der App höchstens ein Fortsetzen.
@@ -433,7 +440,7 @@ Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind
 - **`claude attach` im Terminal:** Verhält es sich in jeder Hinsicht wie ein direktes `claude` (Scrollen, Größenänderung)? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)).
 - **Einstellungs-Schlüssel:** Wie heißen die Schlüssel für Model, Effort und Berechtigungsmodus genau, und in welcher Reihenfolge gelten die Quellen? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)). **Geklärt** beim Bau von [Dialog „Neue Session“](issues/26-dialog-neue-session.md), dort in den Kommentaren.
 - **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md)).
-- **Umbenennen** ([Wie benennt die App eine Session um?](issues/14-umbenennen.md)): Überschreibt eine laufende Session einen von außen gesetzten Titel wieder? Läuft `/rename` in einer angehängten Session sofort oder erst nach dem Turn? Testablauf in [research/14-umbenennen.md](research/14-umbenennen.md).
+- **Umbenennen** ([Wie benennt die App eine Session um?](issues/14-umbenennen.md)): Überschreibt eine laufende Session einen von außen gesetzten Titel wieder? Läuft `/rename` in einer angehängten Session sofort oder erst nach dem Turn? Testablauf in [research/14-umbenennen.md](research/14-umbenennen.md). **Geklärt** beim Bau von [Umbenennen](issues/31-umbenennen.md), dort in den Kommentaren: ja, spätestens nach dem nächsten Start ihres Prozesses; `/rename` läuft sofort.
 - **Stand beim Planen:** `claude` 2.1.326 aus `/opt/homebrew/bin` ([Installation und Start](issues/10-installation-und-start.md)).
 
 ## 12. Nicht in v1

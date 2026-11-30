@@ -158,8 +158,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         setImmediate(() => process.getBuiltinModule('node:inspector').close())
       })
     } catch (error) {
-      // Das Schließen kann dem letzten CDP-Antwortpaket zuvorkommen.
-      if (error.message !== 'WebSocket connection has been closed') throw error
+      // Der Inspector kann vor der letzten Antwort oder beim Abgleich der Mocks schließen.
+      const disconnected = error.message === 'WebSocket connection has been closed' ||
+        error.message === "WebSocket is not connected. Call 'connect()' before using this method"
+      if (!disconnected) throw error
     }
     const endpoint = new URL('/json/list', inspectorUrl.replace(/^ws:/, 'http:'))
     await browser.waitUntil(async () => {
@@ -556,6 +558,122 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await browser.waitUntil(async () => !(await acceptsDrag()), {
         timeoutMsg: 'Nach dem Ende von attach nimmt das Terminal noch Dateien an.'
       })
+    })
+  })
+
+  describe('Umbenennen', () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const sessionId = '00000000-0000-4000-8000-000000000003'
+    const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'),
+      `${sessionId}.jsonl`)
+    const tileOf = (title) => $(`//article[.//h2[text()="${title}"]]`)
+    const pencilOf = (title) => tileOf(title).$('.rename')
+    const nameField = () => $('.rename-dialog input')
+    const received = () => readFile(join(root, 'eingabe-umbenennen'), 'utf8')
+    let agents
+    let history
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+      history = await readFile(transcript, 'utf8')
+    })
+
+    afterEach(async () => {
+      await writeFile(agentsFile, agents)
+      await writeFile(transcript, history)
+    })
+
+    async function enterName(name) {
+      await expect(nameField()).toBeFocused()
+      // Der alte Titel ist markiert. Tippen ersetzt ihn.
+      await browser.keys(name)
+      await browser.keys(Key.Enter)
+      await expect($('.rename-dialog')).not.toExist()
+    }
+
+    it('sperrt ✎ bei einer Session im Terminal mit Hinweis', async () => {
+      await openProject()
+      const pencil = pencilOf(sessionTitles.review)
+      await expect(pencil).toHaveAttribute('title', 'Im Terminal /rename tippen.')
+      await expect(pencil).toHaveAttribute('aria-disabled', 'true')
+      await pencil.click()
+      // Dass nichts geschieht, lässt sich nur abwarten.
+      await browser.pause(500)
+      // Weder der Dialog noch die Session darunter geht auf.
+      await expect($('.rename-dialog')).not.toExist()
+      await expect($(environmentReady)).toBeDisplayed()
+    })
+
+    it('zeigt „Umbenennen“ im Rechtsklick-Menü wie ✎', async () => {
+      await openProject()
+      await expect(pencilOf(sessionTitles.finished)).toHaveAttribute('aria-disabled', 'false')
+      // Das native Menü lässt sich nicht bedienen: Der Hauptprozess merkt es sich.
+      await browser.electron.execute((electron) => {
+        globalThis.minimapPopup ??= electron.Menu.prototype.popup
+        electron.Menu.prototype.popup = function () { globalThis.minimapMenu = this }
+      })
+      const menuOf = async (title) => {
+        await browser.electron.execute(() => { globalThis.minimapMenu = undefined })
+        await tileOf(title).click({ button: 'right' })
+        await browser.waitUntil(() => browser.electron.execute(() => !!globalThis.minimapMenu))
+        return browser.electron.execute(() =>
+          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+      }
+      try {
+        expect(await menuOf(sessionTitles.review))
+          .toContainEqual(['Umbenennen: Im Terminal /rename tippen.', false])
+        expect(await menuOf(sessionTitles.finished)).toContainEqual(['Umbenennen', true])
+        await browser.electron.execute(() => {
+          globalThis.minimapMenu.items.find(({ label }) => label === 'Umbenennen').click()
+        })
+        await expect(nameField()).toHaveValue(sessionTitles.finished)
+        await browser.keys(Key.Escape)
+        await expect($('.rename-dialog')).not.toExist()
+      } finally {
+        await browser.electron.execute((electron) => {
+          electron.Menu.prototype.popup = globalThis.minimapPopup
+        })
+      }
+    })
+
+    it('schreibt den Titel einer beendeten Session über das Agent SDK', async () => {
+      await openProject()
+      // Erst die Abfrage sagt, dass sie nirgends läuft.
+      await expect(pencilOf(sessionTitles.finished)).toHaveAttribute('aria-disabled', 'false')
+      await pencilOf(sessionTitles.finished).click()
+      await expect(nameField()).toHaveValue(sessionTitles.finished)
+      await enterName('Startseite fertig')
+      await expect(sessionHeading('Startseite fertig')).toBeDisplayed()
+      expect(await readFile(transcript, 'utf8'))
+        .toContain('"customTitle":"Startseite fertig"')
+    })
+
+    it('tippt /rename in das Terminal der App, aus Kopfzeile und Kachel', async () => {
+      const label = 'Startseite entwerfen'
+      await writeFile(join(root, 'eingabeumbenennen.json'),
+        JSON.stringify([join(root, 'eingabe-umbenennen'), transcript, agentsFile, label]))
+      const agent = { sessionId, id: 'eingabeumbenennen', name: label, kind: 'background',
+        status: 'idle', cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+      await openProject()
+      await tileOf(sessionTitles.finished).$('.live').click()
+      const pencil = $('header .rename')
+      // *frei* gilt erst nach fünf Sekunden.
+      await expect(pencil).toHaveAttribute('aria-disabled', 'false', { wait: 15_000 })
+      await pencil.click()
+      await enterName('Aus der Kopfzeile')
+      await expect($('h1=Aus der Kopfzeile')).toBeDisplayed()
+      expect(await received()).toBe('/rename Aus der Kopfzeile\r')
+
+      await backToGrid().click()
+      await expect(pencilOf('Aus der Kopfzeile'))
+        .toHaveAttribute('aria-disabled', 'false', { wait: 15_000 })
+      await pencilOf('Aus der Kopfzeile').click()
+      await enterName('Aus der Kachel')
+      await expect(sessionHeading('Aus der Kachel')).toBeDisplayed()
+      expect(await received())
+        .toBe('/rename Aus der Kopfzeile\r/rename Aus der Kachel\r')
     })
   })
 

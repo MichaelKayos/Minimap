@@ -1,4 +1,6 @@
 import { join, relative } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import { renameSession as writeSessionTitle } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain, nativeTheme, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
@@ -8,7 +10,7 @@ import type {
   NewSessionRequest
 } from '../shared/new-session'
 import type { ResumeSessionResult, SessionMenuEntry } from '../shared/session'
-import type { TerminalSize } from '../shared/terminal'
+import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
 import { showEntryMenu } from './explorer/context-menu'
@@ -29,7 +31,9 @@ import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
+import { renameSession, type RenameDependencies } from './rename/rename'
 import {
+  isResuming,
   releaseResume,
   releaseResumesOf,
   resumeClaimFor,
@@ -44,6 +48,7 @@ import {
   cwdInEnvironment,
   environmentSessions,
   forgetLocation,
+  listedAfresh,
   listedNow,
   openWindowSessions,
   pushNow,
@@ -53,7 +58,7 @@ import {
   sessionOverviews,
   whereabouts
 } from './sessions'
-import { undisturbedByStop, type StopDependencies } from './stop'
+import { isStopping, undisturbedByStop, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
 import {
   attachTerminal,
@@ -63,7 +68,9 @@ import {
   onAttachmentsChanged,
   openWorkspaceTrustTerminal,
   resizeTerminal,
+  terminalForRenaming,
   terminalOwner,
+  terminalScreenReceived,
   writeTerminal
 } from './terminals'
 import { environmentOf, focusWindowOf, showStartWindow } from './windows'
@@ -218,6 +225,17 @@ const stopDependencies: StopDependencies = {
   schedulePush
 }
 
+const renameDependencies: RenameDependencies = {
+  sessionsOf: environmentSessions,
+  listedAfresh,
+  continuationOf,
+  isChanging: (sessionId) => isResuming(sessionId) || isStopping(sessionId),
+  terminalOf: terminalForRenaming,
+  writeTitle: (sessionId, title, dir) => writeSessionTitle(sessionId, title, { dir }),
+  schedulePush,
+  pause: (milliseconds) => pause(milliseconds)
+}
+
 /** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
 async function resumeFrom(sessionId: string, asking: WebContents): Promise<ResumeSessionResult> {
   if (showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
@@ -257,6 +275,13 @@ function handleTerminalRequests(): void {
   )
   ipcMain.handle(channels.stopSession, (event, sessionId: string, title: string) =>
     stopFromWindow(stopDependencies, String(sessionId), String(title), event.sender)
+  )
+  ipcMain.handle(channels.renameSession, (event, sessionId: string, name: string) => {
+    const path = environmentPathOf(event.sender)
+    return renameSession(renameDependencies, path, String(sessionId), String(name))
+  })
+  ipcMain.on(channels.terminalScreen, (event, requestId: number, screen: TerminalScreen) =>
+    terminalScreenReceived(requestId, screen, event.sender)
   )
   ipcMain.on(channels.showSessionMenu, (event, sessionId: string, entries: SessionMenuEntry[]) =>
     showSessionMenu(String(sessionId), entries, event.sender)

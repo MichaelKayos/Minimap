@@ -10,6 +10,7 @@ import type {
 } from './new-session'
 import type {
   HistoryEntry,
+  RenameSessionResult,
   ResumeSessionResult,
   Session,
   SessionMenuChoice,
@@ -17,7 +18,13 @@ import type {
   SessionOverviews,
   StartSessionResult
 } from './session'
-import type { TerminalData, TerminalExit, TerminalSize } from './terminal'
+import type {
+  TerminalData,
+  TerminalExit,
+  TerminalScreen,
+  TerminalScreenRequest,
+  TerminalSize
+} from './terminal'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export interface MinimapApi {
@@ -63,6 +70,11 @@ export interface MinimapApi {
    * Session läuft nicht mehr.
    */
   stopSession(sessionId: string, title: string): Promise<boolean>
+  /**
+   * Gibt der Session einen neuen Namen: in ihrem Terminal in der App mit
+   * `/rename`, oder, wenn sie nirgends läuft, über das Agent SDK.
+   */
+  renameSession(sessionId: string, name: string): Promise<RenameSessionResult>
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
   showSessionMenu(sessionId: string, entries: SessionMenuEntry[]): void
   onSessionMenuChosen(listener: (choice: SessionMenuChoice) => void): () => void
@@ -99,6 +111,10 @@ export interface MinimapApi {
   resizeTerminal(sessionId: string, size: TerminalSize): void
   onTerminalData(listener: (output: TerminalData) => void): () => void
   onTerminalExit(listener: (exit: TerminalExit) => void): () => void
+  /** Meldet, wenn der Hauptprozess wissen will, was ein Terminal zeigt. */
+  onReadTerminalScreen(listener: (request: TerminalScreenRequest) => void): () => void
+  /** Die Antwort darauf. */
+  sendTerminalScreen(requestId: number, screen: TerminalScreen): void
   /**
    * Die Ordner, die der Explorer gerade zeigt, relativ zur Umgebung. Für jeden
    * neuen kommt sein Inhalt über `onExplorerListing`, danach bei jeder

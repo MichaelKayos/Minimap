@@ -48,6 +48,10 @@ export function listedNow(sessionId: string): Promise<ListedNow | undefined> {
   return watchedActivity().listedNow(sessionId)
 }
 
+export function listedAfresh(sessionId: string): Promise<ListedNow | undefined> {
+  return watchedActivity().listedAfresh(sessionId)
+}
+
 export function whereabouts(sessionId: string): Promise<Whereabouts> {
   return watchedActivity().whereabouts(sessionId)
 }

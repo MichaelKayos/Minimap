@@ -7,9 +7,15 @@ import type { WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { channels } from '../shared/channels'
 import {
-  workspaceTrustTerminalPrefix, type TerminalData, type TerminalExit, type TerminalSize
+  workspaceTrustTerminalPrefix,
+  type TerminalData,
+  type TerminalExit,
+  type TerminalScreen,
+  type TerminalScreenRequest,
+  type TerminalSize
 } from '../shared/terminal'
 import type { Platform, TerminalCommand } from './platform'
+import type { RenameTerminal } from './rename/rename'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 const SHOW_ALL_AFTER_MS = 10_000
@@ -137,6 +143,64 @@ export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Web
   } catch (error) {
     // Der Prozess kann gerade zu Ende gegangen sein.
     console.error('Größe des Terminals ändern:', error)
+  }
+}
+
+/** So lange darf ein Fenster brauchen, um zu sagen, was ein Terminal zeigt. */
+const SCREEN_TIMEOUT_MS = 1_000
+
+interface ScreenRequest {
+  owner: WebContents
+  answer(screen: TerminalScreen): void
+}
+
+/** Die offenen Fragen nach einem Bildschirm, nach ihrer Nummer. */
+const screenRequests = new Map<number, ScreenRequest>()
+let lastScreenRequest = 0
+
+/** Nur das Fenster, das gefragt wurde, darf antworten. */
+export function terminalScreenReceived(
+  requestId: number,
+  screen: TerminalScreen,
+  from: WebContents
+): void {
+  const request = screenRequests.get(requestId)
+  if (request?.owner === from) request.answer(screen)
+}
+
+/** Den Bildschirm kennt nur das Fenster: Dort läuft xterm.js. */
+function askScreen(owner: WebContents, sessionId: string): Promise<TerminalScreen | undefined> {
+  if (owner.isDestroyed()) return Promise.resolve(undefined)
+  const requestId = ++lastScreenRequest
+  return new Promise((resolve) => {
+    const done = (screen?: TerminalScreen): void => {
+      clearTimeout(timer)
+      screenRequests.delete(requestId)
+      resolve(screen)
+    }
+    const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
+    screenRequests.set(requestId, { owner, answer: done })
+    const request: TerminalScreenRequest = { requestId, sessionId }
+    owner.send(channels.readTerminalScreen, request)
+  })
+}
+
+/**
+ * Das `attach` der Session zum Umbenennen. Lesen und Tippen gelten nur diesem:
+ * Ist es durch ein anderes ersetzt, geschieht nichts mehr.
+ */
+export function terminalForRenaming(sessionId: string): RenameTerminal | undefined {
+  const attachment = attachments.get(sessionId)
+  if (!attachment) return undefined
+  const isCurrent = (): boolean => attachments.get(sessionId) === attachment
+  return {
+    screen: async () =>
+      isCurrent() ? askScreen(attachment.owner, sessionId) : undefined,
+    write(data) {
+      if (!isCurrent()) return false
+      attachment.pty.write(data)
+      return true
+    }
   }
 }
 

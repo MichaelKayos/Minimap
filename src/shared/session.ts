@@ -14,6 +14,34 @@ export function runsInBackground(location: SessionLocation | undefined): boolean
 /** Ein Programm, in dem eine Session ohne Terminal läuft. */
 export type HostApp = 'desktop' | 'vscode'
 
+/** Wo eine Session ohne Terminal läuft, als Teil eines Satzes. */
+export const hostAppPhrases: Record<HostApp, string> = {
+  desktop: 'in der Claude-Desktop-App',
+  vscode: 'in VS Code'
+}
+
+/**
+ * Warum sich eine Session gerade nicht umbenennen lässt, sonst `undefined`.
+ * Laufend benennt sie sich nur selbst um, über `/rename` im Terminal der App.
+ * Das tippt die App nur bei *frei*: Sonst landete es etwa in einer
+ * Erlaubnis-Abfrage. Von außen darf sie nur schreiben, wenn nichts läuft.
+ */
+export function renameBlock({
+  location,
+  status,
+  hostApp
+}: Pick<Session, 'location' | 'status' | 'hostApp'>): string | undefined {
+  if (location === 'nowhere') return undefined
+  if (location === 'app') {
+    return status === 'free' ? undefined : 'Geht, sobald die Session frei ist.'
+  }
+  if (location === 'background') return 'Geht, sobald die App angehängt ist.'
+  if (location !== 'terminal') return 'Der Ort der Session ist noch unbekannt.'
+  return hostApp
+    ? `Läuft ${hostAppPhrases[hostApp]}, dort umbenennen.`
+    : 'Im Terminal /rename tippen.'
+}
+
 /** Was die Startseite über die Sessions einer Umgebung zeigt. */
 export interface SessionOverview {
   count: number
@@ -54,6 +82,17 @@ export type HistoryEntry =
   /** Ein Werkzeug-Aufruf oder ein Subagent, eingeklappt mit seinem Namen. */
   | { kind: 'tool'; name: string; subagent: boolean }
 
+/** Die Session mit dieser ID. Nach `/bg` kann es ihre frühere sein. */
+export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
+  sessions: T[],
+  sessionId: string
+): T | undefined {
+  return (
+    sessions.find(({ id }) => id === sessionId) ??
+    sessions.find(({ replaces }) => replaces?.includes(sessionId))
+  )
+}
+
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
 
@@ -64,7 +103,7 @@ export interface StartSessionFailure {
   workspaceTrust?: { directory: string; terminalId: string }
 }
 
-export type SessionMenuAction = 'open' | 'resume' | 'stop'
+export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
 
 /** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
 export interface SessionMenuEntry {
@@ -86,3 +125,6 @@ export type ResumeSessionResult =
   /** Ein anderes Fenster hat sie schon oder setzt sie gerade fort. */
   | { outcome: 'elsewhere' }
   | { outcome: 'failed'; failure: string }
+
+/** Ergebnis von „Umbenennen“. */
+export type RenameSessionResult = { ok: true } | { ok: false; failure: string }
