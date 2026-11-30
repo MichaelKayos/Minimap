@@ -41,7 +41,9 @@ Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Linux ist außer
 
 ## Stand und Details
 
-Die Vision beschreibt das Ziel für Version 1. **Noch nicht alles davon ist gebaut.** Den geplanten Umfang beschreibt die [Spezifikation](.scratch/session-app/spec.md), die einzelnen Schritte stehen in den [Tickets](.scratch/session-app/issues/). Die Begriffe erklärt das [Glossar](GLOSSARY.md).
+**Die Bau-Tickets für Version 1 (18 bis 39) sind umgesetzt.** Noch nicht alles ist unter echten Bedingungen geprüft: Manche Abläufe wurden nur mit einem nachgebauten `claude` oder nachgestellten Daten getestet, etwa die Anzeige der Subagents in der App und das Ziehen einer Datei ins Terminal. Auch die echte VS-Code-Erweiterung ist ungeprüft. Was offen ist und welche Grenzen bekannt sind, steht vor allem in den Kommentaren der jeweiligen Tickets.
+
+Den Umfang beschreibt die [Spezifikation](.scratch/session-app/spec.md), die einzelnen Schritte stehen in den [Tickets](.scratch/session-app/issues/). Die Begriffe erklärt das [Glossar](GLOSSARY.md).
 
 ## Lokal starten
 
