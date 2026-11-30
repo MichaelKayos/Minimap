@@ -73,7 +73,19 @@ export interface Session {
   lastMessage?: string
   /** Die letzten Nachrichten, die älteste zuerst. Für Kacheln ohne Terminal. */
   recentMessages?: string[]
-  subagentCount?: number
+  /** Fehlt ohne Transkript: Dann lässt sich nichts über sie sagen. */
+  subagents?: Subagent[]
+}
+
+/** Was ein Subagent gerade tut. */
+export type SubagentStatus = 'running' | 'finished' | 'unknown'
+
+/** Ein Helfer einer Session. */
+export interface Subagent {
+  id: string
+  /** Nicht vertrauenswürdiger Text vom Model, nur als Text anzeigen. */
+  name: string
+  status: SubagentStatus
 }
 
 /** Ein Eintrag im Verlauf der Leseansicht. */

@@ -1,11 +1,17 @@
-/** Die Wörter für Status und Ort. Die Farben stehen in `status.css`. */
-import type { SessionLocation, SessionStatus } from '../../shared/session'
+/** Die Wörter für Status, Subagent-Status und Ort. Die Farben stehen in `status.css`. */
+import type { SessionLocation, SessionStatus, SubagentStatus } from '../../shared/session'
 
 export const statusLabels: Record<SessionStatus, string> = {
   'needs-you': 'braucht dich',
   free: 'frei',
   running: 'läuft',
   ended: 'beendet'
+}
+
+export const subagentLabels: Record<SubagentStatus, string> = {
+  running: 'läuft',
+  finished: 'fertig',
+  unknown: 'unbekannt'
 }
 
 /** Die Klasse, die einem Element die Statusfarbe gibt. */

@@ -18,6 +18,7 @@ Spectron wurde 2022 offiziell eingestellt. [Spectron-Repository](https://github.
 
 - Die Startseite zeigt das vorbereitete Beispielprojekt. Ein Klick öffnet sein Fenster. Die Sessions erscheinen in Statusreihenfolge. Dabei schließt sich die Startseite. Eine weitere Ordnerauswahl für denselben Pfad verwendet das bestehende Fenster.
 - Ordner öffnen und wechseln: Abbruch und Fehler lassen das Fenster offen. „Ordner wechseln“ schließt das alte Fenster, auch wenn die gewählte Umgebung schon offen ist. Doppelklicks ergeben nur ein Fenster und eine Ordnerauswahl. Nach der letzten Umgebung kommt die Startseite erst über das Dock zurück.
+- Subagents stehen mit Name und Subagent-Status in Kachel und Vollbild und ändern sich über den echten Dateiwächter. Ein Name mit HTML bleibt Text. 30 Subagents lassen das Live-Terminal der Kachel dasselbe Element in gleicher Größe.
 - Eine beendete Session öffnet den tatsächlichen JSONL-Verlauf. Das Archiv zeigt die synthetisch archivierte Session.
 - Im Explorer erscheint eine neu angelegte Datei über den echten Dateiwächter. Der Dialog „Neue Session“ lässt sich per Alt-Klick öffnen und per Escape schließen.
 - Die Dateivorschau zeigt Markdown und Code mit Syntaxfarben aus dem Arbeits-Thread. Markdown und SVG mit Skripten führen nichts aus, laden nichts aus dem Netz, und das Fenster bleibt bei der App. Die Vorschau lädt bei Änderungen neu. `shell.openPath` und `shell.openExternal` sind ersetzt, es startet kein anderes Programm.

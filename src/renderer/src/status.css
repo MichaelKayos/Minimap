@@ -2,6 +2,11 @@
  * Die Statusfarben, überall dieselben. Ein Element mit der Klasse
  * `status-<status>` bekommt seine Farbe in `--status-color`.
  */
+:root {
+  --blue: #3794ff;
+  --grey: #6e7681;
+}
+
 .status-needs-you {
   --status-color: #f0a03c;
 }
@@ -11,14 +16,27 @@
 }
 
 .status-running {
-  --status-color: #3794ff;
+  --status-color: var(--blue);
 }
 
 .status-ended {
-  --status-color: #6e7681;
+  --status-color: var(--grey);
 }
 
 .status-word {
   color: var(--status-color, inherit);
   font-weight: 600;
+}
+
+/* Subagents bekommen keine Rahmenfarbe, nur ihr Status-Wort eine Farbe. */
+.subagent-running {
+  color: var(--blue);
+}
+
+.subagent-finished {
+  color: var(--grey);
+}
+
+.subagent-unknown {
+  font-style: italic;
 }

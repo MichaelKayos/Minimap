@@ -65,10 +65,11 @@ Quelle: [Technik festlegen](issues/06-technik-festlegen.md), bestätigt in [Elec
 | Aus welcher App eine interaktive Session kommt | `~/.claude/sessions/<PID>.json`, nur `sessionId` und `entrypoint`. Undokumentiert (ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md)) |
 | Neue ID nach `/bg` | Zeile `continued-in` im alten Transkript (JSONL-Leser). Die alte ID zählt dann nicht mehr als eigene Session (ergänzt beim Bau von [Übernehmen](issues/29-uebernehmen.md)) |
 | Archiviert | Agent SDK `listSessions` (`archived`) oder die Datensätze der Claude-Desktop-App; eine der beiden Quellen genügt. Das Format der Desktop-App ist undokumentiert. Quelle: [Recherche archivierte Sessions](research/archivierte-sessions.md) |
-| Model, Anzahl der Subagents | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |
+| Model | JSONL-Dateien in `~/.claude/projects/`, beobachtet mit chokidar |
+| Anzahl der Subagents | Zahl der `agent-*.meta.json` unter der heutigen und den früheren IDs der Session. Nach `/bg` bleiben die Dateien unter der alten ID (ergänzt beim Bau von [Subagents anzeigen](issues/32-subagents-anzeigen.md)) |
 | Verlauf für die Leseansicht | JSONL-Leser |
-| Status eines Subagents | `agent-*.meta.json` (chokidar): `"finished": true` heißt fertig, fehlt das Feld, läuft er. Gegenprobe: `<task-notification>` mit `<status>` im Eltern-Transkript. Undokumentiert, daher im JSONL-Leser. `claude agents --json` listet keine Subagents. Quelle: [Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md). Angezeigt als Subagent-Status *läuft*, *fertig* oder *unbekannt* (Abschnitt 5.3) |
-| Name eines Subagents | `agentType` · `description` aus `meta.json`, oder `name`, wenn vergeben |
+| Status eines Subagents | `agent-*.meta.json` (chokidar): `"finished": true` heißt fertig, fehlt das Feld, läuft er. `"stoppedByUser": true` heißt ebenfalls zu Ende. Gegenprobe: `<task-notification>` mit `<status>` im Eltern-Transkript. Undokumentiert, daher im JSONL-Leser. `claude agents --json` listet keine Subagents. Quelle: [Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md). Angezeigt als Subagent-Status *läuft*, *fertig* oder *unbekannt* (Abschnitt 5.3) |
+| Name eines Subagents | `agentType` · `description` aus `meta.json`, oder `name`, wenn vergeben. Der Text stammt vom Model: eine Zeile ohne Steuerzeichen, nur als Text gezeigt |
 
 **Status-Zuordnung** ([Benachrichtigungen](issues/09-benachrichtigungen.md)):
 
@@ -172,11 +173,18 @@ Von oben nach unten:
 
 | Wort | Farbe | Bedeutung |
 |---|---|---|
-| *läuft* | Blau | `finished` fehlt in `meta.json` |
-| *fertig* | Grau | `"finished": true` |
-| *unbekannt* | keine, kursiv | Eltern-Session ist weg und `finished` fehlt |
+| *läuft* | Blau | `finished` fehlt in `meta.json`, nichts nennt ein Ende, und die Eltern-Session läuft |
+| *fertig* | Grau | zu Ende: `"finished": true`, `"stoppedByUser": true` oder die Gegenprobe |
+| *unbekannt* | keine, kursiv | Eltern-Session ist weg oder ihr Ort unbekannt, und nichts nennt ein Ende |
 
 Bewusst andere Wörter als die vier Session-Status (Glossar: Subagent-Status).
+
+Ergänzt beim Bau von [Subagents anzeigen](issues/32-subagents-anzeigen.md):
+
+- *fertig* heißt: Er ist zu Ende, auch nach einem Fehler oder Stopp. Für diese Fälle gibt es kein eigenes Wort.
+- **Gegenprobe:** Je Subagent zählt nach Zeitpunkt das Letzte aus den Transkripten der heutigen und früheren IDs. Ein Ende ist `<status>` `completed`, `failed`, `killed` oder `stopped`, oder das Ergebnis `completed` eines Vordergrund-Aufrufs. Ein späterer Start oder ein Fortsetzen hebt es auf.
+- Die laufenden Subagents stehen oben, sonst die ältesten zuerst.
+- Die Liste der Kachel ist höchstens dreieinhalb Zeilen hoch und scrollt. Viele Subagents ändern weder Größe noch Inhalt des Terminals. Ohne Transkript steht „–“.
 
 ### 5.4 Vollbild einer Session
 
@@ -191,7 +199,7 @@ Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
   - ■ Beenden; bei beendeten Sessions ▶ Fortsetzen
 - **Kein „Schließen“.** ◀ führt zurück ins Raster; die Session bleibt angehängt (Abschnitt 9.4).
 - **Esc gehört der Session.** Im Vollbild geht Esc an das Terminal, wie bei `claude` selbst. Zurück führt in v1 nur der Button „◀ Raster“.
-- Darunter eine Zeile mit den Subagents und ihrem Status.
+- Darunter eine Zeile mit den Subagents und ihrem Status. Sie ist immer da, gleich hoch und scrollt seitlich, sonst änderte sich die Größe aller Terminals.
 
 ### 5.5 Datei ansehen
 
@@ -452,7 +460,7 @@ Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind
 - **Desktop- und VS-Code-Sessions:** Erscheinen sie in `claude agents --json` als `interactive`? ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)). **Geklärt** beim Bau von [Übernehmen](issues/29-uebernehmen.md), dort in den Kommentaren: ja; die echte VS-Code-Erweiterung ist ungeprüft.
 - **`claude attach` im Terminal:** Verhält es sich in jeder Hinsicht wie ein direktes `claude` (Scrollen, Größenänderung)? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)).
 - **Einstellungs-Schlüssel:** Wie heißen die Schlüssel für Model, Effort und Berechtigungsmodus genau, und in welcher Reihenfolge gelten die Quellen? ([Dialog „Neue Session“](issues/08-dialog-neue-session.md)). **Geklärt** beim Bau von [Dialog „Neue Session“](issues/26-dialog-neue-session.md), dort in den Kommentaren.
-- **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md)).
+- **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](issues/15-subagent-status.md)). **Geklärt** beim Bau von [Subagents anzeigen](issues/32-subagents-anzeigen.md), dort in den Kommentaren.
 - **Umbenennen** ([Wie benennt die App eine Session um?](issues/14-umbenennen.md)): Überschreibt eine laufende Session einen von außen gesetzten Titel wieder? Läuft `/rename` in einer angehängten Session sofort oder erst nach dem Turn? Testablauf in [research/14-umbenennen.md](research/14-umbenennen.md). **Geklärt** beim Bau von [Umbenennen](issues/31-umbenennen.md), dort in den Kommentaren: ja, spätestens nach dem nächsten Start ihres Prozesses; `/rename` läuft sofort.
 - **Stand beim Planen:** `claude` 2.1.326 aus `/opt/homebrew/bin` ([Installation und Start](issues/10-installation-und-start.md)).
 

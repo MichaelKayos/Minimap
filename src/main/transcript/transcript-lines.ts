@@ -10,7 +10,7 @@ export function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseLine(line: string): Json | undefined {
+export function parseLine(line: string): Json | undefined {
   try {
     const value: unknown = JSON.parse(line)
     return isObject(value) ? value : undefined

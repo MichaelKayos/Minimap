@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import type { Subagent } from '../../../shared/session'
+import { subagentLabels } from '../status'
+
+/**
+ * Die Subagents einer Session mit Name und Subagent-Status: in der Kachel als
+ * Liste, im Vollbild als Zeile. Beides ist begrenzt hoch und scrollt, damit
+ * viele Subagents dem Terminal keinen Platz nehmen.
+ */
+defineProps<{
+  /** Fehlt, wenn sich nichts über sie sagen lässt. */
+  subagents?: Subagent[]
+  row?: boolean
+}>()
+</script>
+
+<template>
+  <ul v-if="subagents?.length" class="subagents" :class="{ row }" aria-label="Subagents">
+    <li v-for="subagent in subagents" :key="subagent.id">
+      <!-- Der Name stammt vom Model: nur als Text. -->
+      <bdi class="name" :title="subagent.name">{{ subagent.name }}</bdi>
+      <span class="state" :class="`subagent-${subagent.status}`" title="Subagent-Status">
+        {{ subagentLabels[subagent.status] }}
+      </span>
+    </li>
+  </ul>
+  <p v-else class="subagents" :class="{ row }">{{ subagents ? 'keine Subagents' : '–' }}</p>
+</template>
+
+<style scoped>
+.subagents {
+  margin: 0;
+  color: #9d9d9d;
+  font-size: 12px;
+  line-height: 16px;
+  list-style: none;
+}
+
+/* In der Kachel: eingerückt, dreieinhalb Zeilen. Die angeschnittene zeigt, dass mehr folgt. */
+ul.subagents:not(.row) {
+  flex-shrink: 0;
+  max-height: 56px;
+  padding: 0 0 0 10px;
+  overflow: hidden auto;
+}
+
+p.subagents:not(.row) {
+  flex-shrink: 0;
+  padding-left: 10px;
+}
+
+li {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.state {
+  flex-shrink: 0;
+}
+
+/* Im Vollbild: immer genau eine Zeile. Davon hängt die Größe aller Terminals ab. */
+.subagents.row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 18px;
+  box-sizing: border-box;
+  height: var(--subagent-row-height);
+  padding: 0 12px;
+  overflow: auto hidden;
+  white-space: nowrap;
+  background: #252526;
+  border-bottom: 1px solid #3c3c3c;
+  scrollbar-width: thin;
+}
+
+.row li {
+  flex-shrink: 0;
+}
+
+.row .name {
+  max-width: 40ch;
+}
+</style>

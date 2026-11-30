@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
@@ -558,6 +558,139 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await browser.waitUntil(async () => !(await acceptsDrag()), {
         timeoutMsg: 'Nach dem Ende von attach nimmt das Terminal noch Dateien an.'
       })
+    })
+  })
+
+  describe('Subagents', () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const sessionId = '00000000-0000-4000-8000-000000000003'
+    const projectFolder = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))
+    const folder = join(projectFolder, sessionId, 'subagents')
+    const transcript = join(projectFolder, `${sessionId}.jsonl`)
+    const hostile = '<img src=x onerror="document.title=1">'
+    const tile = () => $(`//article[.//h2[text()="${sessionTitles.finished}"]]`)
+    const tileList = () => tile().$('.subagents')
+    const fullscreenRow = () => $('.subagents.row')
+    const header = () => $('header.bar')
+    let agents
+    let original
+
+    const writeMeta = (id, meta) =>
+      writeFile(join(folder, `agent-${id}.meta.json`), JSON.stringify(meta))
+
+    /** Jede Zeile als „Name | Status | Farbe | Schrift“. */
+    const lines = (selector) => browser.execute((wanted) =>
+      Array.from(document.querySelectorAll(`${wanted} li`), (li) => {
+        const state = li.querySelector('.state')
+        const { color, fontStyle } = getComputedStyle(state)
+        return [li.querySelector('.name').textContent, state.textContent.trim(), color, fontStyle]
+          .join(' | ')
+      }), selector)
+
+    const waitForText = (element, text) =>
+      expect(element()).toHaveText(expect.stringContaining(text))
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+      original = await readFile(transcript, 'utf8')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+      await writeFile(transcript, original)
+      await rm(join(projectFolder, sessionId), { recursive: true, force: true })
+    })
+
+    it('zeigt Name und Status in Kachel und Vollbild, live', async () => {
+      await openProject()
+      await expect(tileList()).toHaveText('keine Subagents')
+
+      await mkdir(folder, { recursive: true })
+      await writeMeta('a1', { agentType: 'Explore', description: 'Dateien suchen' })
+      await writeMeta('a2', { agentType: 'general-purpose', name: hostile, finished: true })
+      // Die Session ist beendet: Ohne „finished“ lässt sich nichts sagen.
+      await waitForText(tileList, 'unbekannt')
+      expect(await lines('article .subagents')).toEqual([
+        'Explore · Dateien suchen | unbekannt | rgb(157, 157, 157) | italic',
+        `${hostile} | fertig | rgb(110, 118, 129) | normal`
+      ])
+      await expect(tile().$('img')).not.toBeExisting()
+
+      // Gegenprobe: Das Eltern-Transkript nennt das Ende, meta.json nicht.
+      await appendFile(transcript, `${JSON.stringify({
+        type: 'queue-operation',
+        operation: 'enqueue',
+        timestamp: new Date().toISOString(),
+        content: '<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n' +
+          '<summary>x</summary>\n</task-notification>'
+      })}\n`)
+      await browser.waitUntil(async () => !(await tileList().getText()).includes('unbekannt'))
+    })
+
+    it('verändert mit vielen Subagents weder Terminal noch seine Größe', async () => {
+      await rm(folder, { recursive: true, force: true })
+      await mkdir(folder, { recursive: true })
+      await writeFile(transcript, original)
+      const agent = { sessionId, id: 'demo0032', kind: 'background', status: 'busy',
+        cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+      await openProject()
+      await expect(tile().$('.live .xterm-screen')).toBeExisting()
+      await expect(tileList()).toHaveText('keine Subagents')
+
+      /** Das Terminal der Kachel: seine Größe und ob es noch dasselbe Element ist. */
+      const terminalState = () => browser.execute(() => {
+        const host = document.querySelector('.pane .host')
+        const screen = host.querySelector('.xterm-screen')
+        const same = !!screen.minimapSeen
+        screen.minimapSeen = true
+        return { host: [host.offsetWidth, host.offsetHeight],
+          screen: [screen.offsetWidth, screen.offsetHeight], same }
+      })
+      const liveHeight = () => browser.execute(() =>
+        document.querySelector('article.has-live .live').offsetHeight)
+      await browser.pause(500)
+      const before = await terminalState()
+      const roomBefore = await liveHeight()
+
+      await Promise.all(Array.from({ length: 30 }, (_, n) => writeMeta(`b${n}`,
+        { agentType: 'general-purpose', description: `Aufgabe ${n} ${'lang '.repeat(40)}`,
+          ...(n === 29 ? {} : { finished: true }) })))
+      await browser.waitUntil(async () => (await lines('article.has-live')).length === 30)
+      // Die laufenden stehen oben.
+      expect((await lines('article.has-live'))[0]).toContain('| läuft | rgb(55, 148, 255)')
+      expect(await terminalState()).toEqual({ ...before, same: true })
+      // Die Liste ist begrenzt, dem Terminal bleibt Platz.
+      expect(roomBefore - await liveHeight()).toBeLessThanOrEqual(48)
+      expect(await liveHeight()).toBeGreaterThan(80)
+      const overflow = await browser.execute(() => {
+        const card = document.querySelector('article.has-live')
+        const location = card.querySelector('.location').getBoundingClientRect()
+        return location.bottom - card.getBoundingClientRect().bottom
+      })
+      expect(overflow).toBeLessThanOrEqual(0)
+
+      await tile().$('.live').click()
+      await expect(fullscreenRow()).toBeDisplayed()
+      await waitForText(header, '30 Subagents')
+      expect(await lines('.subagents.row')).toHaveLength(30)
+      expect(await terminalState()).toEqual({ ...before, same: true })
+      const layout = await browser.execute(() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const row = box('.subagents.row')
+        const pane = box('.pane:not(.preview)')
+        const host = box('.pane:not(.preview) .host')
+        return { rowHeight: row.height, underHeader: row.top - box('header.bar').bottom,
+          terminalBelow: pane.top >= row.bottom, terminalFits: host.bottom <= pane.bottom }
+      })
+      expect(layout).toEqual(
+        { rowHeight: 28, underHeader: 0, terminalBelow: true, terminalFits: true })
+
+      await rm(folder, { recursive: true, force: true })
+      await expect(fullscreenRow()).toHaveText('keine Subagents')
+      await waitForText(header, '0 Subagents')
+      expect(await terminalState()).toEqual({ ...before, same: true })
     })
   })
 

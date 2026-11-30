@@ -50,7 +50,7 @@ function switchLabel(other: Session): string {
     <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
     <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
     <span class="fact" title="Model">{{ session?.model ?? '–' }}</span>
-    <span class="fact">{{ subagents(session?.subagentCount) }}</span>
+    <span class="fact">{{ subagents(session?.subagents?.length) }}</span>
     <nav v-if="others.length" class="switches" aria-label="Zu einer anderen Session wechseln">
       <button
         v-for="other in others"

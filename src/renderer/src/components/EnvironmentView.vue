@@ -16,6 +16,7 @@ import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionTile from './SessionTile.vue'
+import SubagentList from './SubagentList.vue'
 import TerminalPane from './TerminalPane.vue'
 
 defineProps<{ environment: Environment }>()
@@ -25,6 +26,9 @@ const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
 /** Zeigt statt des Rasters die archivierten Sessions. */
 const archiveOpen = ref(false)
+const activeSession = computed(() =>
+  store.sessions?.find(({ id }) => id === terminals.activeId)
+)
 /** Die Stelle für das Terminal im Vollbild. */
 const stage = ref<HTMLElement>()
 
@@ -177,6 +181,7 @@ const counts = computed(() => {
           @back="terminals.back"
           @open="openById"
         />
+        <SubagentList v-if="terminals.activeId" row :subagents="activeSession?.subagents" />
         <div ref="stage" class="stage"></div>
       </div>
       <ReadingView
@@ -251,6 +256,7 @@ const counts = computed(() => {
 
 .content {
   --header-height: 52px;
+  --subagent-row-height: 28px;
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);

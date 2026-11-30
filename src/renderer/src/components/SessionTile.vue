@@ -5,6 +5,7 @@ import { timeFormat } from '../format'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import RenameButton from './RenameButton.vue'
+import SubagentList from './SubagentList.vue'
 
 const props = defineProps<{ session: Session }>()
 const emit = defineEmits<{ open: [] }>()
@@ -60,6 +61,7 @@ function open(): void {
     <p v-else-if="session.location === 'nowhere'" class="transcript">
       {{ session.recentMessages?.join('\n') ?? 'Kein Verlauf vorhanden.' }}
     </p>
+    <SubagentList :subagents="session.subagents" />
     <p class="location" title="Ort">
       {{ locationWord(session.location) }}
     </p>

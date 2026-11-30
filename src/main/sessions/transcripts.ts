@@ -1,26 +1,63 @@
 /**
- * Beobachtet die Transkripte unter `~/.claude/projects/` und hält je Datei
- * fest, was der JSONL-Leser darin gefunden hat. Von den Subagents zählt es die
- * Dateien. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut sie
- * das Agent SDK.
+ * Beobachtet die Transkripte und die Dateien der Subagents unter
+ * `~/.claude/projects/` und hält je Datei fest, was der JSONL-Leser darin
+ * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
+ * sie das Agent SDK.
  */
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../shared/session'
 import { readHistoryFile } from '../transcript/history'
 import { readTranscriptSummary, type TranscriptSummary } from '../transcript/jsonl-reader'
+import {
+  addEnding,
+  followEndings,
+  isSubagentMetaName,
+  readSubagentMetaFile,
+  subagentIdOf,
+  subagentStart,
+  UNREAD_META,
+  type Ending,
+  type Endings,
+  type SubagentMeta
+} from '../transcript/subagents'
 import { watchFolder } from './watch-folder'
 
-export interface SessionSummary extends TranscriptSummary {
-  subagentCount?: number
+/** Ein Subagent, wie die Dateien ihn beschreiben. Ob er läuft, zeigt erst die Session. */
+export interface FoundSubagent {
+  id: string
+  meta: SubagentMeta
+  /** Die Gegenprobe aus dem Eltern-Transkript. Fehlt, wenn sie nicht nötig ist. */
+  ending?: Ending
 }
 
 export interface TranscriptIndex {
-  /** Was die Dateien über eine Session sagen. Ohne Transkript fehlt alles. */
-  summaryOf(sessionId: string): Promise<SessionSummary>
+  /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
+  summaryOf(sessionId: string): Promise<TranscriptSummary>
+  /**
+   * Die Subagents einer Session, die ältesten zuerst. `ids` sind ihre heutige und
+   * ihre früheren IDs: Nach `/bg` bleiben die Dateien unter der alten.
+   * `undefined`, wenn es zu keiner ein Transkript gibt.
+   */
+  subagentsOf(ids: string[]): Promise<FoundSubagent[] | undefined>
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: string[]): string[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
   historyOf(sessionId: string): Promise<HistoryEntry[]>
+}
+
+interface SubagentFile {
+  /** Der jüngste Stand, der sich lesen ließ, und welcher Lesevorgang ihn brachte. */
+  last?: { meta: SubagentMeta; readNo: number }
+  /** So viele Lesevorgänge haben begonnen. */
+  reads?: number
+  /** Fehlt nach jeder Änderung. */
+  read?: Promise<StartedSubagent>
+}
+
+interface StartedSubagent {
+  id: string
+  meta: SubagentMeta
+  startedAt: number
 }
 
 interface SessionFile {
@@ -40,8 +77,7 @@ function sessionFileOf(parts: string[]): SessionFile | undefined {
     return { kind: 'archive-mark', sessionId: second }
   }
   // <Projekt>/<Session>/subagents/agent-<ID>.meta.json
-  const isMeta = name.startsWith('agent-') && name.endsWith('.meta.json')
-  if (parts.length === 4 && third === 'subagents' && isMeta) {
+  if (parts.length === 4 && third === 'subagents' && isSubagentMetaName(name)) {
     return { kind: 'subagent', sessionId: second }
   }
   return undefined
@@ -65,8 +101,10 @@ export async function watchTranscripts(
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /** Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn. */
   const histories = new Map<string, Promise<HistoryEntry[]>>()
-  /** Die Dateien der Subagents, nach der ID der Session. */
-  const subagents = new Map<string, Set<string>>()
+  /** Die Dateien der Subagents mit dem, was zuletzt zu lesen war, nach der ID der Session. */
+  const subagents = new Map<string, Map<string, SubagentFile>>()
+  /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
+  const endingReaders = new Map<string, () => Promise<Endings>>()
 
   function update(parts: string[], file: string, removed: boolean): boolean {
     const found = sessionFileOf(parts)
@@ -75,15 +113,47 @@ export async function watchTranscripts(
     if (kind === 'transcript') {
       summaries.delete(file)
       histories.delete(file)
+      if (removed) endingReaders.delete(file)
       if (!removed) files.set(sessionId, file)
       else if (files.get(sessionId) === file) files.delete(sessionId)
     } else if (kind === 'subagent') {
-      const known = subagents.get(sessionId) ?? new Set<string>()
-      // Eine Änderung an einer bekannten Datei ändert die Zahl nicht.
-      if (removed ? !known.delete(file) : known.has(file)) return false
-      if (!removed) subagents.set(sessionId, known.add(file))
+      const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
+      if (removed) return known.delete(file)
+      const entry = known.get(file) ?? {}
+      entry.read = undefined
+      subagents.set(sessionId, known.set(file, entry))
     }
     return true
+  }
+
+  function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {
+    if (entry.read) return entry.read
+    const readNo = (entry.reads = (entry.reads ?? 0) + 1)
+    const read: Promise<StartedSubagent> = Promise.all([
+      readSubagentMetaFile(file),
+      subagentStart(file)
+    ]).then(([meta, startedAt]) => {
+      // Halb geschrieben: Dann gilt weiter, was davor dastand.
+      // Ein früher begonnener Lesevorgang kann zuletzt fertig werden.
+      if (meta && readNo > (entry.last?.readNo ?? 0)) entry.last = { meta, readNo }
+      else if (!meta && entry.read === read) entry.read = undefined
+      return { id: subagentIdOf(file), meta: entry.last?.meta ?? UNREAD_META, startedAt }
+    })
+    entry.read = read
+    return read
+  }
+
+  async function endingsIn(transcriptFiles: string[]): Promise<Endings> {
+    const merged: Endings = new Map()
+    const read = transcriptFiles.map((file) => {
+      const readEndings = endingReaders.get(file) ?? followEndings(file)
+      endingReaders.set(file, readEndings)
+      return readEndings()
+    })
+    for (const endings of await Promise.all(read)) {
+      for (const [id, ending] of endings) addEnding(merged, id, ending)
+    }
+    return merged
   }
 
   await watchFolder(
@@ -125,7 +195,22 @@ export async function watchTranscripts(
         summary = readTranscriptSummary(file)
         summaries.set(file, summary)
       }
-      return { ...(await summary), subagentCount: subagents.get(sessionId)?.size ?? 0 }
+      return summary
+    },
+    async subagentsOf(ids) {
+      const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])
+      if (!transcriptFiles.length) return undefined
+      const read = ids.flatMap((id) =>
+        [...(subagents.get(id) ?? [])].map(([file, entry]) => readSubagent(file, entry))
+      )
+      const found = (await Promise.all(read)).sort(
+        (a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)
+      )
+      // Das ganze Transkript liest die App nur, wenn eine Datei offen lässt, ob
+      // ihr Subagent zu Ende ist.
+      const someWithoutEnd = found.some(({ meta }) => !meta.ended)
+      const endings: Endings = someWithoutEnd ? await endingsIn(transcriptFiles) : new Map()
+      return found.map(({ id, meta }) => ({ id, meta, ending: endings.get(id) }))
     }
   }
 }

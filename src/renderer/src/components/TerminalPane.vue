@@ -203,14 +203,15 @@ onUnmounted(() => {
 
 /*
  * Immer so groß wie im Vollbild, egal wo das Terminal gerade ist: die Maße des
- * Hauptbereichs (Container-Einheiten) ohne die Kopfzeile und ohne Rand.
+ * Hauptbereichs (Container-Einheiten) ohne die Kopfzeile, die Zeile der
+ * Subagents und den Rand.
  */
 .host {
   position: absolute;
   top: 6px;
   left: 8px;
   width: calc(100cqw - 8px);
-  height: calc(100cqh - var(--header-height) - 10px);
+  height: calc(100cqh - var(--header-height) - var(--subagent-row-height) - 10px);
   overflow: hidden;
 }
 

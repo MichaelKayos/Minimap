@@ -6,12 +6,20 @@
  * Archiviert ist, was das SDK oder die Desktop-App so nennt.
  */
 import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
-import { sessionStatuses, type Session, type SessionOverview } from '../../shared/session'
+import {
+  sessionStatuses,
+  type Session,
+  type SessionLocation,
+  type SessionOverview,
+  type Subagent
+} from '../../shared/session'
 import { isInside } from '../folders'
+import type { TranscriptSummary } from '../transcript/jsonl-reader'
+import { subagentStatus } from '../transcript/subagents'
 import type { ActivityWatch } from './activity'
 import { continuationsAmong } from './continuations'
 import type { DesktopArchive } from './desktop-archive'
-import type { SessionSummary, TranscriptIndex } from './transcripts'
+import type { FoundSubagent, TranscriptIndex } from './transcripts'
 
 export type LocatedSession = SDKSessionInfo & { cwd: string }
 
@@ -103,13 +111,29 @@ export async function overviewOf(
 async function summaryAcrossIds(
   ids: string[],
   transcripts: TranscriptIndex
-): Promise<Omit<SessionSummary, 'continuedIn'>> {
+): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
   const { continuedIn: _own, ...summary } = own!
   const before = summary.lastMessage ? undefined : earlier.find((found) => found.lastMessage)
   if (!before) return summary
   const { model, lastMessage, recentMessages } = before
   return { ...summary, model: summary.model ?? model, lastMessage, recentMessages }
+}
+
+/** Die laufenden zuerst: Die Kachel hat nur für wenige Zeilen Platz. */
+function subagentsWithStatus(
+  found: FoundSubagent[],
+  location: SessionLocation | undefined
+): Subagent[] {
+  const parentRuns = location !== undefined && location !== 'nowhere'
+  const subagents = found.map(({ id, meta, ending }) => ({
+    id,
+    name: meta.name,
+    status: subagentStatus(meta, ending, parentRuns)
+  }))
+  return subagents.sort(
+    (a, b) => Number(b.status === 'running') - Number(a.status === 'running')
+  )
 }
 
 /** Nach Startzeit, älteste zuerst. Das Raster sortiert danach noch nach Status. */
@@ -141,7 +165,11 @@ export async function sessionsOf(
     current.sessions
       .sort((a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId))
       .map(async (info) => {
-        const summary = await summaryAcrossIds(idsOf(info.sessionId), transcripts)
+        const ids = idsOf(info.sessionId)
+        const summary = await summaryAcrossIds(ids, transcripts)
+        const found = await transcripts.subagentsOf(ids)
+        // Erst nach dem Warten: So ist es der neueste Stand.
+        const live = activity.activityOf(info.sessionId)
         return {
           id: info.sessionId,
           cwd: info.cwd,
@@ -150,8 +178,8 @@ export async function sessionsOf(
           archived: isArchived(info, desktop),
           replaces: current.predecessors.get(info.sessionId),
           ...summary,
-          // Erst nach dem Warten: So ist es der neueste Stand.
-          ...activity.activityOf(info.sessionId)
+          subagents: found && subagentsWithStatus(found, live.location),
+          ...live
         }
       })
   )
