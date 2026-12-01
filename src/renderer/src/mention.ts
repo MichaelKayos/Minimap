@@ -49,3 +49,17 @@ export function fileMention(path: string): string | undefined {
   if (target.includes('"') || target.endsWith(' (agent)')) return undefined
   return `@"${target}"`
 }
+
+/**
+ * Was beim Ziehen oder Einfügen eines Eintrags aus dem Baum ins Terminal kommt.
+ * Dateien und Ordner schreibt claude gleich: Bei einem Ordner liest er seinen
+ * Inhalt, ein Schrägstrich am Ende ist nicht nötig. Bei einem Verweis nach
+ * außen oder ohne Ziel läse claude ein Ziel, dem die App selbst nicht folgt.
+ */
+export function entryMention(
+  link: 'inside' | 'outside' | 'broken' | undefined,
+  path: string
+): string | undefined {
+  if (link === 'outside' || link === 'broken') return undefined
+  return fileMention(path)
+}

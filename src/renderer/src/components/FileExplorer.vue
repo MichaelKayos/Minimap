@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
 import { fileIcon } from '../file-icon'
-import { fileMention } from '../mention'
+import { entryMention, fileMention } from '../mention'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
 
@@ -85,20 +85,15 @@ const linkHints = {
 
 type EntryRow = Exclude<ExplorerRow, { kind: 'unreadable' }>
 
-/**
- * Was die Zeile beim Ziehen aufs Terminal einfügt. Nur Dateien lassen sich
- * ziehen. Bei einem Verweis nach außen läse claude ein Ziel, dem die App selbst
- * nicht folgt.
- */
+/** Was die Zeile beim Ziehen aufs Terminal einfügt. */
 function mentionOf(row: EntryRow): string | undefined {
-  if (row.kind !== 'file' || row.link === 'outside' || row.link === 'broken') return undefined
-  return fileMention(row.path)
+  return entryMention(row.link, row.path)
 }
 
 function titleOf(row: EntryRow): string {
   const lines = [row.path]
   if (row.link) lines.push(linkHints[row.link])
-  if (row.kind === 'file' && fileMention(row.path) === undefined) {
+  if (fileMention(row.path) === undefined) {
     lines.push('Der Name lässt sich nicht ans Terminal übergeben.')
   }
   return lines.join('\n')
@@ -107,8 +102,9 @@ function titleOf(row: EntryRow): string {
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
   if (mention === undefined || !event.dataTransfer) return
-  startFileDrag(event.dataTransfer, mention, row.path)
-  terminals.fileDragStarted()
+  startFileDrag(event.dataTransfer, mention, row.path, row.kind)
+  // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
+  if (row.kind === 'file') terminals.fileDragStarted()
 }
 
 function clicked(row: EntryRow): void {

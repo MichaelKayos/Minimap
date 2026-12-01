@@ -1,17 +1,26 @@
 /**
- * Das Ziehen einer Datei aus dem Baum aufs Terminal. In den gezogenen Daten
+ * Das Ziehen einer Datei oder eines Ordners aus dem Baum aufs Terminal. In den gezogenen Daten
  * liegt nur eine zufällige Marke. Was eingefügt wird, merkt sich das Fenster
  * selbst: Daten von außen kann jedes Programm beliebig füllen.
  */
 const DRAG_TYPE = 'application/x-minimap-file'
 
 /** Der neueste Zug. Er darf stehen bleiben: Seine Marke trägt nichts anderes. */
-let latest: { token: string; mention: string; path: string } | undefined
+let latest: { token: string; mention: string; path: string; folder: boolean } | undefined
+
+/** Zusätzlich bei einem Ordner: Er geht nur ins Terminal, nicht an den Rand. */
+const FOLDER_TYPE = 'application/x-minimap-folder'
 
 /** `path`: relativ zur Umgebung, für die Vorschau. */
-export function startFileDrag(data: DataTransfer, mention: string, path: string): void {
-  latest = { token: crypto.randomUUID(), mention, path }
+export function startFileDrag(
+  data: DataTransfer,
+  mention: string,
+  path: string,
+  kind: 'file' | 'folder' = 'file'
+): void {
+  latest = { token: crypto.randomUUID(), mention, path, folder: kind === 'folder' }
   data.setData(DRAG_TYPE, latest.token)
+  if (latest.folder) data.setData(FOLDER_TYPE, latest.token)
   data.effectAllowed = 'copy'
 }
 
@@ -33,7 +42,8 @@ export function droppedMention(data: DataTransfer | null): string | undefined {
 
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus dem Baum dieses Fensters. */
 export function droppedPath(data: DataTransfer | null): string | undefined {
-  return ownDrag(data)?.path
+  const drag = ownDrag(data)
+  return drag && !drag.folder ? drag.path : undefined
 }
 
 const SESSION_TYPE = 'application/x-minimap-session'
@@ -47,9 +57,11 @@ export function startSessionDrag(data: DataTransfer, sessionId: string): void {
   data.effectAllowed = 'move'
 }
 
-/** Datei oder Session: beides nehmen die Randzonen an. */
+/** Datei oder Session: beides nehmen die Randzonen an, einen Ordner nicht. */
 export function isEdgeDrag(data: DataTransfer | null): boolean {
-  return isFileDrag(data) || !!data?.types.includes(SESSION_TYPE)
+  return (
+    (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) || !!data?.types.includes(SESSION_TYPE)
+  )
 }
 
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */

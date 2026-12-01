@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileMention } from './mention'
+import { entryMention, fileMention } from './mention'
 
 describe('fileMention', () => {
   it.each([
@@ -84,4 +84,26 @@ describe('fileMention', () => {
       expect(fileMention(path)).toBeUndefined()
     }
   )
+})
+
+describe('entryMention', () => {
+  it('schreibt Dateien und Ordner gleich', () => {
+    expect(entryMention(undefined, 'docs/Konzept.md')).toBe('@docs/Konzept.md')
+    expect(entryMention(undefined, 'docs/Entwürfe')).toBe('@docs/Entwürfe')
+    expect(entryMention(undefined, 'Meine Notizen')).toBe('@"Meine Notizen"')
+  })
+
+  it('übergibt Verweise innerhalb der Umgebung', () => {
+    expect(entryMention('inside', 'kurz')).toBe('@kurz')
+  })
+
+  // claude läse ein Ziel, dem die App selbst nicht folgt.
+  it.each(['outside', 'broken'] as const)('verweigert Verweise mit Ziel %s', (link) => {
+    expect(entryMention(link, 'x')).toBeUndefined()
+  })
+
+  it('verweigert einen Namen, den claude nicht richtig läse', () => {
+    expect(entryMention(undefined, 'a\nb')).toBeUndefined()
+    expect(entryMention(undefined, 'C# Notizen')).toBeUndefined()
+  })
 })

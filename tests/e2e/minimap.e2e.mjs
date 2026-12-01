@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { appendFile, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
@@ -475,6 +475,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const spaced = 'Meine Notiz (alt).md'
     // Windows lässt Steuerzeichen im Dateinamen schon beim Anlegen nicht zu.
     const hostile = isWindows ? undefined : 'boese\rrm -rf x.md'
+    const hostileFolder = isWindows ? undefined : 'boeser\rordner'
     const outside = 'nach-draussen.json'
     const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
     const terminal = () => $('.pane:not(.preview)')
@@ -515,6 +516,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       agents = await readFile(agentsFile, 'utf8')
       await writeFile(join(project, spaced), 'alt')
       if (hostile) await writeFile(join(project, hostile), 'böse')
+      if (hostileFolder) await mkdir(join(project, hostileFolder))
       hasOutsideLink = await tryFileSymlink(agentsFile, join(project, outside))
     })
 
@@ -522,6 +524,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(agentsFile, agents)
       await Promise.all([spaced, hostile, outside].filter(Boolean)
         .map((name) => rm(join(project, name), { force: true })))
+      // Der Ordner ist leer: `rmdir` löscht nur so einen.
+      if (hostileFolder) await rmdir(join(project, hostileFolder))
     })
 
     it('fügt den Pfad ins Terminal im Vollbild ein, ohne abzuschicken', async () => {
@@ -551,13 +555,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const both = `${first}\x1b[200~@"${spaced}" \x1b[201~`
       expect(await received('demo0003')).toBe(both)
 
-      // Ordner, Verweise nach außen und gefährliche Namen lassen sich nicht ziehen.
-      await expect(explorerRow('docs')).toHaveAttribute('draggable', 'false')
+      // Ein Ordner lässt sich ziehen und fügt seinen Pfad ein, wie eine Datei.
+      await expect(fileRow('docs')).toHaveAttribute('draggable', 'true')
+      await fileRow('docs').dragAndDrop(terminal())
+      const withFolder = `${both}\x1b[200~@docs \x1b[201~`
+      await browser.waitUntil(async () => (await received('demo0003')) === withFolder)
+
+      // Verweise nach außen und gefährliche Namen lassen sich nicht ziehen.
       if (hasOutsideLink) await expect(explorerRow(outside)).toHaveAttribute('draggable', 'false')
       if (hostile) {
         const evil = explorerRow('rm -rf x.md')
         await expect(evil).toHaveAttribute('draggable', 'false')
         await evil.dragAndDrop(terminal())
+      }
+      if (hostileFolder) {
+        await expect($(`[role="treeitem"][title^="boeser"]`)).toHaveAttribute('draggable', 'false')
       }
 
       // Fremdes beim Loslassen: Text, der etwas abschicken würde, ein
@@ -579,7 +591,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         }
       })
       await settle()
-      expect(await received('demo0003')).toBe(both)
+      expect(await received('demo0003')).toBe(withFolder)
+
+      // Ein Ordner am Rand: keine Randzone, keine Teilung.
+      const content = await browser.execute(() => {
+        const rect = document.querySelector('.content').getBoundingClientRect()
+        return { x: rect.x, width: rect.width }
+      })
+      await browser.action('pointer')
+        .move({ origin: fileRow('docs') })
+        .down()
+        .move({ origin: 'pointer', x: 12, y: 0 })
+        .move({ origin: 'viewport', x: content.x + content.width - 20, y: 300 })
+        .pause(300)
+        .perform(true)
+      await expect($('[data-zone="right"]')).not.toExist()
+      await browser.releaseActions()
+      await settle()
+      await expect($$('.file-preview')).toBeElementsArrayOfSize(0)
+      expect(await received('demo0003')).toBe(withFolder)
     })
 
     it('nimmt nach einem gescheiterten attach keine Datei an', async () => {
