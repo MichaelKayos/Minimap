@@ -5,6 +5,8 @@ import { statusClass, statusWord } from '../status'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
+import SplitSessionButton from './SplitSessionButton.vue'
+import type { Half } from '../split-view'
 
 /** Die Kopfzeile des Vollbilds mit Statusstreifen. */
 const props = defineProps<{
@@ -12,6 +14,8 @@ const props = defineProps<{
   sessions: Session[]
   /** Gibt den Wechsel-Kästchen ihre Reihenfolge. */
   raster: Session[]
+  /** In welcher Hälfte des Hauptbereichs die Kopfzeile steht. */
+  half?: Half
 }>()
 defineEmits<{ back: []; open: [sessionId: string] }>()
 
@@ -24,6 +28,11 @@ const stoppable = computed(() => {
 })
 // Archivierte fehlen im Raster. Die Session im Vollbild darf selbst eine sein.
 const others = computed(() => props.raster.filter(({ id }) => id !== props.sessionId))
+/** Jede Session ist höchstens einmal offen: Die der anderen Hälfte lässt sich hier nicht öffnen. */
+const otherHalfId = computed(() =>
+  props.half === 'secondary' ? terminals.activeId : terminals.secondSession?.id
+)
+const cannotOpen = (other: Session): boolean => !canOpen(other) || other.id === otherHalfId.value
 
 function subagents(count: number | undefined): string {
   return count === 1 ? '1 Subagent' : `${count ?? '–'} Subagents`
@@ -32,7 +41,7 @@ function subagents(count: number | undefined): string {
 /** Der Status steht auch hier als Wort, nicht nur als Farbe. */
 function switchLabel(other: Session): string {
   // Ohne bekannten Ort weiß die App nicht, wie sie die Session zeigen soll.
-  const hint = canOpen(other) ? '' : ', Ort noch unbekannt, lässt sich nicht öffnen'
+  const hint = other.id === otherHalfId.value ? ', in der anderen Hälfte offen' : canOpen(other) ? '' : ', Ort noch unbekannt, lässt sich nicht öffnen'
   return `${other.title ?? '–'} (${statusWord(other.status)}${hint})`
 }
 </script>
@@ -60,7 +69,7 @@ function switchLabel(other: Session): string {
         :class="statusClass(other.status)"
         :title="switchLabel(other)"
         :aria-label="switchLabel(other)"
-        :disabled="!canOpen(other)"
+        :disabled="cannotOpen(other)"
         @click="$emit('open', other.id)"
       ></button>
     </nav>
@@ -75,13 +84,14 @@ function switchLabel(other: Session): string {
         ■ Beenden
       </button>
       <ResumeButton :session="session" />
+      <SplitSessionButton />
       <button
         v-if="terminals.splitView.second"
         type="button"
         class="button close-half"
         title="Diese Hälfte schließen"
         aria-label="Diese Hälfte schließen"
-        @click="terminals.closeHalf('primary')"
+        @click="terminals.closeHalf(half ?? 'primary')"
       >
         ✕
       </button>

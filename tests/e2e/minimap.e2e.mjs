@@ -768,6 +768,194 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Session aus dem Raster-Popup daneben ziehen', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
+    const tileOf = (title) => $(`//article[.//h2[text()="${title}"]]`)
+    const card = (number) => $(`[data-session="${idOf(number)}"]`)
+    const popup = () => $('[role="dialog"][aria-label="Session daneben öffnen"]')
+    const pickerButtons = () => $$('button.split-session')
+    const first = () => $('.fullscreen:not(.second-half):not(.hidden)')
+    const secondHalf = () => $('.second-half')
+    const zone = (side) => $(`[data-zone="${side}"]`)
+    const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
+    let agents
+
+    /** Die Sessions 1 und 3 laufen im Hintergrund, 2 bleibt in einem fremden Terminal. */
+    async function runInBackground() {
+      const background = (number, id) => ({
+        sessionId: idOf(number),
+        id,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      })
+      const others = JSON.parse(agents).filter(
+        ({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3)
+      )
+      await writeFile(
+        agentsFile,
+        JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')])
+      )
+    }
+
+    const attachStarted = (attachId) =>
+      browser.waitUntil(() => received(attachId).then(() => true, () => false))
+
+    const rects = () => browser.execute(() => {
+      const box = (element) => {
+        const rect = element?.getBoundingClientRect()
+        return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
+      }
+      return {
+        content: box(document.querySelector('.content')),
+        first: box(document.querySelector('.fullscreen:not(.second-half):not(.hidden)')),
+        second: box(document.querySelector('.second-half')),
+        reading: box(document.querySelector('.reading')),
+        preview: box(document.querySelector('.file-preview'))
+      }
+    })
+
+    const isHalf = (box, content, side) =>
+      Math.abs(box.width * 2 - content.width) <= 2 &&
+      Math.abs(box.x - (side === 'left' ? content.x : content.x + content.width / 2)) <= 2
+
+    /** Beginnt, die Kachel zu ziehen, und bleibt über dem Rand stehen. */
+    async function dragCardToEdge(number, side) {
+      const { content } = await rects()
+      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      await browser.action('pointer')
+        .move({ origin: card(number) })
+        .down()
+        .move({ origin: 'pointer', x: 12, y: 0 })
+        .move({ origin: 'viewport', x, y: 300 })
+        .pause(100)
+        .perform(true)
+    }
+
+    const release = () => browser.releaseActions()
+
+    async function openFirst() {
+      await runInBackground()
+      await openProject()
+      await tileOf(sessionTitles.finished).click()
+      await expect($('.pane:not(.preview) .host')).toBeDisplayed()
+      await attachStarted('popup03')
+    }
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+    })
+
+    it('öffnet das Popup über den Knopf; Esc und Klick daneben schließen es', async () => {
+      await openFirst()
+      await pickerButtons()[0].click()
+      await expect(popup()).toBeDisplayed()
+      await browser.keys(Key.Escape)
+      await expect(popup()).not.toExist()
+      // Esc ging nicht an die Session.
+      expect(await received('popup03')).toBe('')
+
+      await pickerButtons()[0].click()
+      await expect(popup()).toBeDisplayed()
+      await browser.execute(() => document.querySelector('.backdrop').click())
+      await expect(popup()).not.toExist()
+    })
+
+    it('graut die offene Session aus und lässt sie nicht ziehen', async () => {
+      await openFirst()
+      await pickerButtons()[0].click()
+      await expect(card(3)).toHaveAttribute('aria-disabled', 'true')
+      await expect(card(3)).toHaveAttribute('draggable', 'false')
+      await expect(card(1)).toHaveAttribute('aria-disabled', 'false')
+
+      await dragCardToEdge(3, 'right')
+      await expect(zone('right')).not.toExist()
+      const now = await rects()
+      expect(now.first.width).toBe(now.content.width)
+      await release()
+      await expect(secondHalf()).not.toExist()
+      await browser.keys(Key.Escape)
+    })
+
+    it('teilt Session + Session: Zug schließt das Popup, Eingabe nur an die aktive', async () => {
+      await openFirst()
+      await pickerButtons()[0].click()
+      await dragCardToEdge(1, 'right')
+      // Das Popup ist weg, die offene Ansicht schon halbiert und die freie Hälfte das Ziel.
+      await expect(popup()).not.toBeDisplayed()
+      await expect(zone('right')).toBeDisplayed()
+      const hovering = await rects()
+      expect(isHalf(hovering.first, hovering.content, 'left')).toBe(true)
+      await release()
+
+      await expect(secondHalf()).toBeDisplayed()
+      await expect(popup()).not.toExist()
+      await attachStarted('popup01')
+      const split = await rects()
+      expect(isHalf(split.first, split.content, 'left')).toBe(true)
+      expect(isHalf(split.second, split.content, 'right')).toBe(true)
+      // Der Knopf ist in beiden Kopfzeilen ausgegraut.
+      const buttons = await pickerButtons()
+      expect(buttons).toHaveLength(2)
+      for (const button of buttons) await expect(button).toBeDisabled()
+
+      // Die neue Hälfte ist aktiv.
+      await expect($('.second-half.current')).toExist()
+      await browser.keys('x')
+      await browser.waitUntil(async () => (await received('popup01')).includes('x'))
+      expect(await received('popup03')).toBe('')
+      // Ein Klick in die erste Hälfte wechselt die Eingabe.
+      await first().$('.host').click()
+      await expect($('.fullscreen.current:not(.second-half)')).toExist()
+      await browser.keys('k')
+      await browser.waitUntil(async () => (await received('popup03')).includes('k'))
+      expect(await received('popup01')).not.toContain('k')
+
+      // ✕ der zweiten Hälfte: Die erste ist wieder Vollbild, die andere bleibt angehängt.
+      await $$('button[aria-label="Diese Hälfte schließen"]')[1].click()
+      await expect(secondHalf()).not.toExist()
+      const whole = await rects()
+      expect(whole.first.width).toBe(whole.content.width)
+      await backToGrid().click()
+      await expect(tileOf(sessionTitles.review).$('.live')).toExist()
+    })
+
+    it('teilt Datei + Session und öffnet eine Session außerhalb des Hintergrunds als Leseansicht', async () => {
+      await runInBackground()
+      await openProject()
+      await fileRow('README.md').click()
+      await expect($('.file-preview')).toBeDisplayed()
+      await pickerButtons()[0].click()
+      await dragCardToEdge(3, 'left')
+      await release()
+      await expect(secondHalf()).toBeDisplayed()
+      await attachStarted('popup03')
+      let now = await rects()
+      expect(isHalf(now.preview, now.content, 'right')).toBe(true)
+      expect(isHalf(now.second, now.content, 'left')).toBe(true)
+      await backToGrid().click()
+
+      // Session 2 läuft in einem fremden Terminal: Leseansicht.
+      await tileOf(sessionTitles.finished).click()
+      await expect($('.pane:not(.preview) .host')).toBeDisplayed()
+      await pickerButtons()[0].click()
+      await dragCardToEdge(2, 'right')
+      await release()
+      await expect($('.reading')).toBeDisplayed()
+      now = await rects()
+      expect(isHalf(now.reading, now.content, 'right')).toBe(true)
+      expect(isHalf(now.first, now.content, 'left')).toBe(true)
+    })
+  })
+
   describe('Subagents', () => {
     const root = process.env.MINIMAP_E2E_ROOT
     const agentsFile = join(root, 'agents.json')

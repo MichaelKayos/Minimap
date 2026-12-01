@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { activate, close, drop, hover, openInActive, placement, whole } from './split-view'
+import { activate, type Content, close, drop, hover, openInActive, placement, replaceSecond, secondSessionId, whole } from './split-view'
+
+const file = (path: string): Content => ({ kind: 'file', path })
+const session = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
 
 describe('Datei an den Rand des Vollbilds ziehen', () => {
   it('zeigt ohne Ziehen die eine Ansicht im Vollbild', () => {
@@ -27,24 +30,24 @@ describe('Datei an den Rand des Vollbilds ziehen', () => {
   })
 
   it('öffnet die Datei beim Loslassen in der freien Hälfte, nicht mehr als Ziel', () => {
-    const split = drop(hover(whole, 'right'), 'right', 'docs/a.md')
-    expect(split.second).toEqual({ side: 'right', path: 'docs/a.md' })
+    const split = drop(hover(whole, 'right'), 'right', file('docs/a.md'))
+    expect(split.second).toEqual({ side: 'right', content: file('docs/a.md') })
     expect(placement(split)).toEqual({ primary: 'left', secondary: 'right', target: false })
   })
 
   it('macht die neu geöffnete Hälfte aktiv', () => {
-    expect(drop(whole, 'left', 'a.md').active).toBe('secondary')
+    expect(drop(whole, 'left', file('a.md')).active).toBe('secondary')
   })
 
   it('ist bereits geteilt, gibt es keine Randzonen: Eintritt und Loslassen ändern nichts', () => {
-    const split = drop(whole, 'right', 'a.md')
+    const split = drop(whole, 'right', file('a.md'))
     expect(hover(split, 'left')).toBe(split)
-    expect(drop(split, 'left', 'b.md')).toBe(split)
+    expect(drop(split, 'left', file('b.md'))).toBe(split)
   })
 })
 
 describe('Geteilte Ansicht', () => {
-  const split = drop(whole, 'right', 'b.md')
+  const split = drop(whole, 'right', file('b.md'))
 
   it('macht eine Hälfte per Klick aktiv, immer genau eine', () => {
     expect(activate(split, 'primary').active).toBe('primary')
@@ -60,19 +63,48 @@ describe('Geteilte Ansicht', () => {
   it('wird mit ✕ auf der ersten Hälfte zum Vollbild der zweiten Datei', () => {
     const closed = close(split, 'primary')
     expect(closed.view).toEqual(whole)
-    expect(closed.promote).toBe('b.md')
+    expect(closed.promote).toEqual(file('b.md'))
   })
 
   it('ersetzt bei einem Klick im Explorer nur die aktive Hälfte', () => {
     const second = openInActive(split, 'c.md')
-    expect(second).toEqual({ view: { ...split, second: { side: 'right', path: 'c.md' } }, primary: false })
+    expect(second).toEqual({ view: { ...split, second: { side: 'right', content: file('c.md') } }, primary: false })
 
     const first = openInActive(activate(split, 'primary'), 'c.md')
     expect(first.primary).toBe(true)
-    expect(first.view.second?.path).toBe('b.md')
+    expect(first.view.second?.content).toEqual(file('b.md'))
   })
 
   it('ersetzt ohne Teilung die einzige Ansicht', () => {
     expect(openInActive(whole, 'c.md')).toEqual({ view: whole, primary: true })
+  })
+})
+
+describe('Session an den Rand ziehen', () => {
+  const split = drop(whole, 'left', session('s1'))
+
+  it('öffnet die Session beim Loslassen in der freien Hälfte, Datei und Session gleich', () => {
+    expect(split.second).toEqual({ side: 'left', content: session('s1', false) })
+    expect(placement(split)).toEqual({ primary: 'right', secondary: 'left', target: false })
+    expect(drop(split, 'right', session('s2'))).toBe(split)
+  })
+
+  it('ersetzt bei einem Klick im Explorer die aktive zweite Session durch die Datei', () => {
+    expect(openInActive(split, 'c.md').view.second?.content).toEqual(file('c.md'))
+  })
+
+  it('wird mit ✕ auf der ersten Hälfte zum Vollbild der zweiten Session', () => {
+    expect(close(split, 'primary').promote).toEqual(session('s1'))
+  })
+
+  it('kennt die offenen Sessions beider Hälften', () => {
+    expect(secondSessionId(split)).toBe('s1')
+    expect(secondSessionId(drop(whole, 'left', file('a.md')))).toBeUndefined()
+    expect(secondSessionId(whole)).toBeUndefined()
+  })
+
+  it('ersetzt die aktive zweite Hälfte durch eine andere Session', () => {
+    expect(replaceSecond(split, session('s2')).second?.content).toEqual(session('s2'))
+    expect(replaceSecond(whole, session('s2'))).toBe(whole)
   })
 })

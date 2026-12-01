@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { droppedMention, droppedPath, isFileDrag, startFileDrag } from './file-drag'
+import {
+  droppedMention,
+  droppedPath,
+  droppedTarget,
+  isEdgeDrag,
+  isFileDrag,
+  startFileDrag,
+  startSessionDrag
+} from './file-drag'
 
 /** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
 function transfer(initial: Record<string, string> = {}): DataTransfer {
@@ -72,5 +80,30 @@ describe('Datei aus dem Baum ziehen', () => {
     startFileDrag(second, '@zwei.txt', 'zwei.txt')
     expect(droppedMention(first)).toBeUndefined()
     expect(droppedMention(second)).toBe('@zwei.txt')
+  })
+})
+
+describe('Session aus dem Popup ziehen', () => {
+  it('gibt beim Loslassen die Session zurück und gilt als Zug an den Rand, nicht fürs Terminal', () => {
+    const data = transfer()
+    startSessionDrag(data, 'abc')
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(isFileDrag(data)).toBe(false)
+    expect(droppedTarget(data)).toEqual({ sessionId: 'abc' })
+    expect(droppedPath(data)).toBeUndefined()
+  })
+
+  it('gibt bei einer Datei den Pfad zurück', () => {
+    const data = transfer()
+    startFileDrag(data, '@a.md', 'a.md')
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(droppedTarget(data)).toEqual({ path: 'a.md' })
+  })
+
+  it('nimmt keine Session von außen an, auch mit gleichem Typ', () => {
+    const fake = transfer({ 'application/x-minimap-session': 'erfunden' })
+    expect(isEdgeDrag(fake)).toBe(true)
+    expect(droppedTarget(fake)).toBeUndefined()
+    expect(droppedTarget(null)).toBeUndefined()
   })
 })

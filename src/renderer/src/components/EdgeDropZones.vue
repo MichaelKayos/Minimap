@@ -1,37 +1,37 @@
 <script setup lang="ts">
-import { droppedPath, isFileDrag } from '../file-drag'
+import { droppedTarget, isEdgeDrag } from '../file-drag'
 import type { Side } from '../split-view'
 import { useTerminalsStore } from '../stores/terminals'
 
 /**
  * Die Randzonen links und rechts im Hauptbereich. Sie gibt es nur, während man
- * eine Datei zieht. Über einer Zone halbiert sich die offene Ansicht, und die
+ * eine Datei oder eine Session aus dem Popup zieht. Über einer Zone halbiert sich die offene Ansicht, und die
  * Zone selbst wird zur freien Hälfte, die das Ziel markiert. Sie nehmen nur den
- * Zug aus dem Baum an und melden den Pfad, was darin offen ist, kennen sie nicht.
+ * Zug aus diesem Fenster an und melden Pfad oder Session, was darin offen ist, kennen sie nicht.
  */
 const terminals = useTerminalsStore()
 const sides: Side[] = ['left', 'right']
 
 /** Erst das Abfangen erlaubt das Loslassen. */
 function over(event: DragEvent, side: Side): void {
-  if (!isFileDrag(event.dataTransfer)) return
+  if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  event.dataTransfer!.dropEffect = 'copy'
+  event.dataTransfer!.dropEffect = terminals.dragging === 'session' ? 'move' : 'copy'
   terminals.hoverEdge(side)
 }
 
 function leave(event: DragEvent, side: Side): void {
-  if (isFileDrag(event.dataTransfer) && terminals.splitView.hovering === side) {
+  if (isEdgeDrag(event.dataTransfer) && terminals.splitView.hovering === side) {
     terminals.hoverEdge(undefined)
   }
 }
 
 function dropped(event: DragEvent, side: Side): void {
-  if (!isFileDrag(event.dataTransfer)) return
+  if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  const path = droppedPath(event.dataTransfer)
-  if (path === undefined) return terminals.fileDragEnded()
-  terminals.dropAtEdge(side, path)
+  const target = droppedTarget(event.dataTransfer)
+  if (target === undefined) return terminals.fileDragEnded()
+  terminals.dropAtEdge(side, target)
 }
 
 </script>

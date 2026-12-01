@@ -113,9 +113,9 @@ function activate(): void {
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
-  if (!store.primaryHasKeys) return terminal.blur()
-  // Unter dem Dialog „Umbenennen“ und der Suche bleibt die Tastatur bei ihnen.
-  if (!store.renameId && !store.searchOpen) terminal.focus()
+  if (!store.hasKeys(props.sessionId)) return terminal.blur()
+  // Unter dem Dialog „Umbenennen“, der Suche und dem Popup bleibt die Tastatur bei ihnen.
+  if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
 }
 
 /** Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an. */
@@ -168,7 +168,14 @@ onMounted(async () => {
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
   // Nach „Umbenennen“ und der Suche geht die Tastatur zurück an das Terminal.
-  () => [props.fullscreen, props.target, store.renameId, store.searchOpen, store.primaryHasKeys],
+  () => [
+    props.fullscreen,
+    props.target,
+    store.renameId,
+    store.searchOpen,
+    store.pickerOpen,
+    store.hasKeys(props.sessionId)
+  ],
   async () => {
     await nextTick()
     activate()

@@ -35,3 +35,30 @@ export function droppedMention(data: DataTransfer | null): string | undefined {
 export function droppedPath(data: DataTransfer | null): string | undefined {
   return ownDrag(data)?.path
 }
+
+const SESSION_TYPE = 'application/x-minimap-session'
+
+/** Der neueste Zug einer Session aus dem Popup, mit eigener Marke. */
+let latestSession: { token: string; sessionId: string } | undefined
+
+export function startSessionDrag(data: DataTransfer, sessionId: string): void {
+  latestSession = { token: crypto.randomUUID(), sessionId }
+  data.setData(SESSION_TYPE, latestSession.token)
+  data.effectAllowed = 'move'
+}
+
+/** Datei oder Session: beides nehmen die Randzonen an. */
+export function isEdgeDrag(data: DataTransfer | null): boolean {
+  return isFileDrag(data) || !!data?.types.includes(SESSION_TYPE)
+}
+
+/** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */
+export function droppedTarget(
+  data: DataTransfer | null
+): { path: string } | { sessionId: string } | undefined {
+  const path = droppedPath(data)
+  if (path !== undefined) return { path }
+  const token = data?.getData(SESSION_TYPE)
+  if (token && token === latestSession?.token) return { sessionId: latestSession.sessionId }
+  return undefined
+}

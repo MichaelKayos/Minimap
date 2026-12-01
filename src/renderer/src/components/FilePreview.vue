@@ -9,6 +9,7 @@ import { languageOf } from '../preview/language'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
+import SplitSessionButton from './SplitSessionButton.vue'
 
 /**
  * Eine Datei der Umgebung, nur zum Lesen. Für jede Datei entsteht die Ansicht
@@ -130,7 +131,7 @@ function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
   if (event.key !== 'Escape' || event.defaultPrevented || !props.active) return
   // In der geteilten Ansicht schließt Esc nur diese Hälfte.
-  if (terminals.dialogOpen) return
+  if (terminals.dialogOpen || terminals.pickerOpen) return
   if (props.split) emit('close')
   else emit('back')
 }
@@ -172,6 +173,7 @@ onBeforeUnmount(() => {
           Quelltext
         </button>
       </div>
+      <SplitSessionButton class="split-end" />
       <button
         v-if="split"
         type="button"
@@ -249,12 +251,8 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.close {
+.split-end {
   margin-left: auto;
-}
-
-.modes + .close {
-  margin-left: 0;
 }
 
 .name {

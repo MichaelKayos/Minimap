@@ -76,15 +76,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * von `activeId` und `previewPath`, die zweite eine Datei. Wird nicht gemerkt.
    */
   const splitView = ref<split.SplitView>(split.whole)
-  /** Eine Datei aus dem Baum wird gerade gezogen. */
-  const fileDragging = ref(false)
+  /** Was gerade zum Rand gezogen wird: eine Datei aus dem Baum oder eine Session aus dem Popup. */
+  const dragging = ref<'file' | 'session'>()
+  /** Das Popup mit dem Raster. Beim Ziehen bleibt es unsichtbar im Dokument, bis das Ziehen endet. */
+  const picker = ref<'closed' | 'open' | 'dragging'>('closed')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
   /** Die Suche nach Dateinamen ist offen. Sie liegt über allem, was zu sehen ist. */
   const searchOpen = ref(false)
   /** Randzonen gibt es nur, wenn genau eine Session oder Datei den Hauptbereich füllt. */
   const zonesShown = computed(
     () =>
-      fileDragging.value &&
+      !!dragging.value &&
       (!!activeId.value || !!previewPath.value) &&
       !splitView.value.second
   )
@@ -92,6 +94,27 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const layout = computed(() => split.placement(splitView.value))
   /** Das Terminal der ersten Hälfte bekommt die Tastatur. */
   const primaryHasKeys = computed(() => splitView.value.active === 'primary')
+  /** Die Datei in der zweiten Hälfte. */
+  const secondPath = computed(() => {
+    const content = splitView.value.second?.content
+    return content?.kind === 'file' ? content.path : undefined
+  })
+  /** Die Session in der zweiten Hälfte, als Terminal oder als Leseansicht. */
+  const secondSession = computed(() => {
+    const content = splitView.value.second?.content
+    return content?.kind === 'session' ? content : undefined
+  })
+  /** Das Terminal der zweiten Hälfte. */
+  const secondTerminalId = computed(() =>
+    secondSession.value?.reading ? undefined : secondSession.value?.id
+  )
+  const pickerOpen = computed(() => picker.value !== 'closed')
+
+  /** Ob das Terminal der Session die Tastatur bekommt: ungeteilt immer, sonst die aktive Hälfte. */
+  function hasKeys(sessionId: string): boolean {
+    if (!splitView.value.second) return true
+    return splitView.value.active === (secondTerminalId.value === sessionId ? 'secondary' : 'primary')
+  }
   /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
@@ -112,12 +135,29 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function remove(sessionId: string): void {
     failed.delete(sessionId)
     openIds.value = openIds.value.filter((id) => id !== sessionId)
+    // Endet die Session der zweiten Hälfte, bleibt die erste als Vollbild.
+    if (secondTerminalId.value === sessionId) {
+      splitView.value = split.whole
+      return
+    }
     if (activeId.value !== sessionId) return
     activeId.value = undefined
-    // Endet die Session einer Hälfte, bleibt die andere als Vollbild.
+    // Endet die Session der ersten Hälfte, bleibt die andere als Vollbild.
     const second = splitView.value.second
     splitView.value = split.whole
-    if (second) previewPath.value = second.path
+    if (second) promoteContent(second.content)
+  }
+
+  /** Die zweite Hälfte wird zur einzigen Ansicht. Ohne Teilung, die erste ist schon frei. */
+  function promoteContent(content: split.Content): void {
+    if (content.kind === 'file') previewPath.value = content.path
+    else if (content.reading) readingId.value = content.id
+    else activeId.value = content.id
+  }
+
+  /** Eine Session, die eine Hälfte verlassen hat, verwirft ihre Fehlermeldung. */
+  function dropFailed(sessionId: string | undefined): void {
+    if (sessionId && failed.has(sessionId) && activeId.value !== sessionId) remove(sessionId)
   }
 
   /**
@@ -126,6 +166,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   function activate(sessionId: string | undefined, keepSplit = false): void {
     const left = activeId.value
+    const leftSecond = keepSplit ? undefined : split.secondSessionId(splitView.value)
     if (!keepSplit) splitView.value = split.whole
     // Wer die Leseansicht verlässt, verwirft ihre Meldung.
     if (readingId.value) resumeFailures.delete(readingId.value)
@@ -136,6 +177,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
     if (left && left !== sessionId && failed.has(left)) remove(left)
+    if (leftSecond !== sessionId) dropFailed(leftSecond)
   }
 
   function add(sessionId: string): void {
@@ -144,8 +186,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function show(sessionId: string): void {
     add(sessionId)
-    // Nur die aktive Hälfte wechselt. Die zweite zeigt immer eine Datei.
-    activate(sessionId, !!splitView.value.second && splitView.value.active === 'primary')
+    const view = splitView.value
+    if (!view.second) return activate(sessionId)
+    // Jede Session ist höchstens einmal offen: Ist sie schon in einer Hälfte, wird diese aktiv.
+    if (secondSession.value?.id === sessionId) return activateHalf('secondary')
+    if (activeId.value === sessionId) return activateHalf('primary')
+    // Nur die aktive Hälfte wechselt.
+    if (view.active === 'secondary') {
+      const previous = split.secondSessionId(view)
+      splitView.value = split.replaceSecond(view, { kind: 'session', id: sessionId, reading: false })
+      dropFailed(previous)
+    } else activate(sessionId, true)
   }
 
   /**
@@ -162,6 +213,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       if (gone && failed.has(id) && activeId.value !== id) remove(id)
     }
     followReading(sessions, lastSessions)
+    followSecondReading(sessions)
     lastSessions = sessions
   }
 
@@ -184,6 +236,25 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else if (renamed) read(session.id)
   }
 
+  /** Wie `followReading`, für die Leseansicht in der zweiten Hälfte. */
+  function followSecondReading(sessions: Session[]): void {
+    const second = secondSession.value
+    if (!second?.reading) return
+    const renamed = sessions.find(({ replaces }) => replaces?.includes(second.id))
+    const session = renamed ?? sessions.find(({ id }) => id === second.id)
+    if (!session) return
+    if (!renamed && (resuming.has(second.id) || resumeFailures.has(second.id))) return
+    const running = session.location === 'background' || session.location === 'app'
+    if (running) add(session.id)
+    if (running || renamed) {
+      splitView.value = split.replaceSecond(splitView.value, {
+        kind: 'session',
+        id: session.id,
+        reading: !running
+      })
+    }
+  }
+
   /**
    * Die Session der Leseansicht ist aus der Liste verschwunden: Endet eine
    * übernommene ohne neuen Turn, gilt wieder ihre frühere ID. Eine Session ganz
@@ -200,7 +271,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */
   async function leaveToOtherWindow(sessionId: string): Promise<void> {
-    const wanted = activeId.value === sessionId
+    const wanted = activeId.value === sessionId || secondTerminalId.value === sessionId
     remove(sessionId)
     if (wanted) await window.minimap.showTerminalElsewhere(sessionId)
   }
@@ -231,7 +302,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function showFile(path: string): void {
     const opened = split.openInActive(splitView.value, path)
     if (!opened.primary) {
+      const previous = split.secondSessionId(splitView.value)
       splitView.value = opened.view
+      dropFailed(previous)
       return
     }
     // Die erste Hälfte wechselt zur Datei, die zweite bleibt.
@@ -242,13 +315,35 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
   function fileDragStarted(): void {
     // Im selben Zug Zonen einzublenden, bricht das Ziehen im Browser ab.
-    dragTimer = setTimeout(() => (fileDragging.value = true), 0)
+    dragTimer = setTimeout(() => (dragging.value = 'file'), 0)
+  }
+
+  /**
+   * Eine Session aus dem Popup wird gezogen. Das Popup verschwindet erst danach
+   * und bleibt im Dokument: Verschwände die Quelle, käme ihr Ende nicht an.
+   */
+  function sessionDragStarted(): void {
+    dragTimer = setTimeout(() => {
+      dragging.value = 'session'
+      picker.value = 'dragging'
+    }, 0)
   }
 
   function fileDragEnded(): void {
     clearTimeout(dragTimer)
-    fileDragging.value = false
+    dragging.value = undefined
+    if (picker.value === 'dragging') picker.value = 'closed'
     splitView.value = split.hover(splitView.value, undefined)
+  }
+
+  /** Das Popup mit dem Raster öffnet sich, solange nichts geteilt ist. */
+  function openPicker(): void {
+    if (splitView.value.second || dialogOpen.value || renameId.value || searchOpen.value) return
+    if (activeId.value || previewPath.value) picker.value = 'open'
+  }
+
+  function closePicker(): void {
+    if (picker.value === 'open') picker.value = 'closed'
   }
 
   /** Eine Datei schwebt über einer Randzone, oder `undefined`: über keiner mehr. */
@@ -257,9 +352,24 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Loslassen in einer Randzone: Die Datei öffnet sich in der freien Hälfte. */
-  function dropAtEdge(side: Side, path: string): void {
-    if (zonesShown.value) splitView.value = split.drop(splitView.value, side, path)
+  function dropAtEdge(side: Side, dropped: { path: string } | { sessionId: string }): void {
+    if (zonesShown.value) {
+      if ('path' in dropped) {
+        splitView.value = split.drop(splitView.value, side, { kind: 'file', path: dropped.path })
+      } else openSessionAtEdge(side, dropped.sessionId)
+    }
     fileDragEnded()
+  }
+
+  /** Eine Session aus dem Popup: wie beim Klick auf die Kachel, Leseansicht oder Terminal. */
+  function openSessionAtEdge(side: Side, sessionId: string): void {
+    const session = lastSessions.find(({ id }) => id === sessionId)
+    if (!session || sessionId === activeId.value || !(canOpen(session) || openIds.value.includes(sessionId))) {
+      return
+    }
+    const reading = isReadOnly(session)
+    if (!reading) add(sessionId)
+    splitView.value = split.drop(splitView.value, side, { kind: 'session', id: sessionId, reading })
   }
 
   function activateHalf(half: Half): void {
@@ -269,8 +379,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** ✕ einer Hälfte: Die andere wird wieder Vollbild. */
   function closeHalf(half: Half): void {
     const closed = split.close(splitView.value, half)
+    // Rückt die zweite Hälfte nach, behält sie ihre Meldung.
+    const previous = half === 'secondary' ? split.secondSessionId(splitView.value) : undefined
     splitView.value = closed.view
-    if (closed.promote !== undefined) showFile(closed.promote)
+    dropFailed(previous)
+    if (closed.promote?.kind === 'file') showFile(closed.promote.path)
+    else if (closed.promote) {
+      if (closed.promote.reading) read(closed.promote.id)
+      else activate(closed.promote.id)
+    }
   }
 
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
@@ -298,6 +415,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       resumeFailures.set(sessionId, result.failure)
       return
     }
+    const secondReading = secondSession.value?.reading && secondSession.value.id === sessionId
     const wanted = readingId.value === sessionId || activeId.value === sessionId
     // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu.
     if (failed.has(sessionId)) {
@@ -305,6 +423,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
       await nextTick()
     }
     add(sessionId)
+    if (secondReading) {
+      splitView.value = split.replaceSecond(splitView.value, {
+        kind: 'session',
+        id: sessionId,
+        reading: false
+      })
+    }
     if (wanted) activate(sessionId)
   }
 
@@ -462,6 +587,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     activeId,
+    secondPath,
+    secondSession,
+    secondTerminalId,
+    hasKeys,
+    dragging,
+    picker,
+    pickerOpen,
+    openPicker,
+    closePicker,
+    sessionDragStarted,
     readingId,
     previewPath,
     showFile,

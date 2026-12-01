@@ -7,8 +7,16 @@ import ResumeButton from './ResumeButton.vue'
 import TakeOverHint from './TakeOverHint.vue'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
-const props = defineProps<{ sessionId: string; sessions: Session[] }>()
-const emit = defineEmits<{ back: [] }>()
+const props = withDefaults(
+  defineProps<{
+    sessionId: string
+    sessions: Session[]
+    /** Die zweite Hälfte der geteilten Ansicht: Esc und ✕ schließen nur sie. */
+    secondary?: boolean
+  }>(),
+  { secondary: false }
+)
+const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
@@ -50,7 +58,11 @@ watch(() => [props.sessionId, session.value?.lastActivity], load, { immediate: t
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
   if (event.key !== 'Escape' || event.defaultPrevented) return
-  if (!terminals.dialogOpen && !hintOpen.value) emit('back')
+  if (terminals.dialogOpen || terminals.pickerOpen || hintOpen.value) return
+  // Nur die aktive Hälfte reagiert.
+  if (props.secondary) {
+    if (terminals.splitView.active === 'secondary') emit('close')
+  } else if (!terminals.splitView.second || terminals.splitView.active === 'primary') emit('back')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
@@ -70,6 +82,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           Übernehmen
         </button>
         <ResumeButton :session="session" />
+        <button
+          v-if="secondary"
+          type="button"
+          class="button close-half"
+          title="Diese Hälfte schließen"
+          aria-label="Diese Hälfte schließen"
+          @click="emit('close')"
+        >
+          ✕
+        </button>
       </div>
     </header>
     <p v-if="hostApp" class="banner">

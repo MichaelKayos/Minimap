@@ -7,11 +7,16 @@
 export type Side = 'left' | 'right'
 export type Half = 'primary' | 'secondary'
 
+/** Was eine Hälfte zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
+export type Content =
+  | { kind: 'file'; path: string }
+  | { kind: 'session'; id: string; reading: boolean }
+
 export interface SplitView {
   /** Über dieser Randzone schwebt gerade eine Datei. Noch ist nichts geöffnet. */
   hovering?: Side
   /** Geteilt: Wo die zweite Hälfte liegt und was sie zeigt. */
-  second?: { side: Side; path: string }
+  second?: { side: Side; content: Content }
   /** Nur eine Hälfte bekommt die Tastatur. */
   active: Half
 }
@@ -28,10 +33,10 @@ export function hover(view: SplitView, side: Side | undefined): SplitView {
   return { ...view, hovering: side }
 }
 
-/** Loslassen in der Randzone: Die Datei öffnet sich in der freien Hälfte. */
-export function drop(view: SplitView, side: Side, path: string): SplitView {
+/** Loslassen in der Randzone: Datei oder Session öffnet sich in der freien Hälfte. */
+export function drop(view: SplitView, side: Side, content: Content): SplitView {
   if (view.second) return view
-  return { active: 'secondary', second: { side, path } }
+  return { active: 'secondary', second: { side, content } }
 }
 
 /** Wo die Hälften liegen. `target`: Die freie Hälfte ist erst das Ziel. */
@@ -53,11 +58,11 @@ export function activate(view: SplitView, half: Half): SplitView {
 
 /**
  * ✕ einer Hälfte: Die andere wird wieder Vollbild. Schließt man die erste, ist
- * die zweite Datei jetzt die einzige Ansicht; `promote` nennt sie.
+ * die zweite Hälfte jetzt die einzige Ansicht; `promote` nennt sie.
  */
-export function close(view: SplitView, half: Half): { view: SplitView; promote?: string } {
+export function close(view: SplitView, half: Half): { view: SplitView; promote?: Content } {
   if (!view.second) return { view }
-  return { view: whole, promote: half === 'primary' ? view.second.path : undefined }
+  return { view: whole, promote: half === 'primary' ? view.second.content : undefined }
 }
 
 /**
@@ -69,5 +74,16 @@ export function openInActive(
   path: string
 ): { view: SplitView; primary: boolean } {
   if (!view.second || view.active === 'primary') return { view, primary: true }
-  return { view: { ...view, second: { ...view.second, path } }, primary: false }
+  return { view: { ...view, second: { ...view.second, content: { kind: 'file', path } } }, primary: false }
+}
+
+/** Die Session in der zweiten Hälfte, ob als Terminal oder zum Lesen. */
+export function secondSessionId(view: SplitView): string | undefined {
+  const content = view.second?.content
+  return content?.kind === 'session' ? content.id : undefined
+}
+
+/** Die zweite Hälfte zeigt etwas anderes. Ohne Teilung bleibt alles. */
+export function replaceSecond(view: SplitView, content: Content): SplitView {
+  return view.second ? { ...view, second: { ...view.second, content } } : view
 }

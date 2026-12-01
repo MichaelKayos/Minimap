@@ -16,6 +16,7 @@ import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
 import SessionHeader from './SessionHeader.vue'
+import SessionPicker from './SessionPicker.vue'
 import SessionTile from './SessionTile.vue'
 import SubagentList from './SubagentList.vue'
 import TerminalPane from './TerminalPane.vue'
@@ -32,9 +33,17 @@ const activeSession = computed(() =>
 )
 /** Die Stelle für das Terminal im Vollbild. */
 const stage = ref<HTMLElement>()
+/** Die Stelle für das Terminal in der zweiten Hälfte. */
+const secondStage = ref<HTMLElement>()
+const secondSessionShown = computed(() => terminals.secondTerminalId)
+const secondSessionData = computed(() =>
+  store.sessions?.find(({ id }) => id === terminals.secondSession?.id)
+)
 
 function targetOf(sessionId: string): HTMLElement | undefined {
-  return sessionId === terminals.activeId ? stage.value : terminals.tileSlots.get(sessionId)
+  if (sessionId === terminals.activeId) return stage.value
+  if (sessionId === secondSessionShown.value) return secondStage.value
+  return terminals.tileSlots.get(sessionId)
 }
 
 // Auch beim Verlassen des Vollbilds: Ein gescheitertes Terminal ist dann weg,
@@ -237,9 +246,9 @@ const counts = computed(() => {
         @close="terminals.closeHalf('primary')"
       />
       <FilePreview
-        v-if="terminals.splitView.second"
-        :key="`second:${terminals.splitView.second.path}`"
-        :path="terminals.splitView.second.path"
+        v-if="terminals.secondPath"
+        :key="`second:${terminals.secondPath}`"
+        :path="terminals.secondPath"
         half="secondary"
         :class="secondaryClass"
         split
@@ -248,7 +257,36 @@ const counts = computed(() => {
         @back="terminals.back"
         @close="terminals.closeHalf('secondary')"
       />
+      <div
+        v-if="secondSessionShown"
+        class="fullscreen second-half"
+        :class="secondaryClass"
+        @pointerdown.capture="terminals.activateHalf('secondary')"
+      >
+        <SessionHeader
+          :session-id="secondSessionShown"
+          :sessions="store.sessions ?? []"
+          :raster="store.inRaster ?? []"
+          half="secondary"
+          @back="terminals.back"
+          @open="openById"
+        />
+        <SubagentList row :subagents="secondSessionData?.subagents" />
+        <div ref="secondStage" class="stage"></div>
+      </div>
+      <ReadingView
+        v-if="terminals.secondSession?.reading"
+        :key="`second:${terminals.secondSession.id}`"
+        :session-id="terminals.secondSession.id"
+        :sessions="store.sessions ?? []"
+        secondary
+        :class="secondaryClass"
+        @pointerdown.capture="terminals.activateHalf('secondary')"
+        @back="terminals.back"
+        @close="terminals.closeHalf('secondary')"
+      />
       <EdgeDropZones v-if="terminals.zonesShown" />
+      <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"
@@ -278,7 +316,7 @@ const counts = computed(() => {
           v-for="id in terminals.openIds"
           :key="id"
           :session-id="id"
-          :fullscreen="id === terminals.activeId"
+          :fullscreen="id === terminals.activeId || id === secondSessionShown"
           :target="targetOf(id)"
         />
       </div>
