@@ -4,7 +4,7 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] ✎ auf der Kachel, in der Kopfzeile und im Rechtsklick-Menü, überall gleiches Verhalten
 - [x] Ort *App*: tippt `/rename <name>` in die eigene PTY, nur bei Status *frei*; sonst gesperrt mit „Geht, sobald die Session frei ist.“

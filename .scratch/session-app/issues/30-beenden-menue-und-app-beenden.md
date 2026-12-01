@@ -4,13 +4,14 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Rechtsklick-Menü der Kachel zeigt nur, was gerade geht: Öffnen, Umbenennen, Fortsetzen (nur bei *beendet*), Beenden (nicht bei *beendet*)
 - [x] Bei Ort *Terminal* steht ausgegraut „Erst übernehmen, dann beenden“
 - [x] ■ Beenden in der Kopfzeile des Vollbilds; nicht direkt auf der Kachel
 - [x] Beenden per `claude stop <id>`, auch für Sessions im Hintergrund; Rückfrage nur bei Status *läuft*
 - [x] Danach bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt ([Spezifikation](../spec.md) Abschnitt 5.2), und öffnet die Leseansicht mit „Fortsetzen“
+  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](42-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
 - [x] Cmd+Q bei mindestens einer Session mit *läuft*: „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen]; sonst ohne Rückfrage
   > „Umbenennen“ fehlt im Menü noch: Es kommt mit Ticket 31. Bis dahin geht es nicht, und das Menü zeigt nur, was geht.
 

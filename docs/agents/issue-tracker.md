@@ -10,6 +10,17 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
+## Closing implementation tickets
+
+Closing is part of implementing a ticket, including via `/implement`. Update the ticket file in the same commit as the work, or in a follow-up commit.
+
+- Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
+- All criteria ticked: set `**Status:** resolved`.
+- Otherwise keep the current status and add a note under `## Comments` saying what is missing and why.
+- Record deviations, known limits and anything not verified (for example only tested against a fake `claude`) under `## Comments`. Ticking a criterion does not hide them.
+
+`resolved` is the only "finished" status; do not use `done`.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).

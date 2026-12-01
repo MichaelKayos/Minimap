@@ -4,7 +4,7 @@
 
 **Blocked by:** 43 (Ordner aufs Terminal ziehen)
 
-**Status:** done
+**Status:** resolved
 
 - [x] Das Menü einer Datei und das eines Ordners zeigt „In Session einfügen“, die übrigen Einträge bleiben
 - [x] Klick fügt `@relativer/pfad ` in die Eingabe der Session im Vollbild ein, ohne abzuschicken; bei geteilter Ansicht in die aktive Hälfte, deren Session bedienbar ist

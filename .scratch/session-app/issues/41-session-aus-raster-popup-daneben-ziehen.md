@@ -4,7 +4,7 @@
 
 **Blocked by:** 40 (Datei neben das Vollbild ziehen)
 
-**Status:** done
+**Status:** resolved
 
 - [x] Button in der Kopfzeile des Vollbilds öffnet ein Popup mit dem Raster; Esc oder Klick daneben schließt es
 - [x] Ziehbeginn auf einer Kachel schließt das Popup; die Session bleibt am Mauszeiger

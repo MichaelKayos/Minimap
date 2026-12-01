@@ -4,15 +4,15 @@
 
 **Blocked by:** 22 (Status und Ort live)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Klick startet `claude attach <id>` in einem node-pty-Prozess (Login-Shell), angezeigt mit xterm.js (WebGL, anklickbare Links, Größenanpassung); kein Zwischendialog
-- [ ] Das Terminal füllt den Hauptbereich, der Explorer bleibt links
-- [ ] Kopfzeile mit Statusstreifen: ◀ Raster, Titel, Status, Model, Zahl der Subagents, Wechsel-Kästchen für die anderen Sessions
-- [ ] ◀ führt zurück ins Raster (Esc geht an die Session); die Session bleibt angehängt; kein Knopf „Schließen“
-- [ ] Jede Session ist höchstens einmal offen; ein zweiter Klick springt zur offenen Session
-- [ ] Schließt das Fenster oder die App, beendet die App nur ihre eigenen `attach`-Prozesse, ohne Rückfrage; die Sessions laufen weiter (Ort *Hintergrund*)
-- [ ] Abschnitt 11 ausprobiert und im Ticket notiert: Verhält sich `claude attach` wie direktes `claude` (Scrollen, Größenänderung)? Kann sich ein zweites Terminal gleichzeitig anhängen?
+- [x] Klick startet `claude attach <id>` in einem node-pty-Prozess (Login-Shell), angezeigt mit xterm.js (WebGL, anklickbare Links, Größenanpassung); kein Zwischendialog
+- [x] Das Terminal füllt den Hauptbereich, der Explorer bleibt links
+- [x] Kopfzeile mit Statusstreifen: ◀ Raster, Titel, Status, Model, Zahl der Subagents, Wechsel-Kästchen für die anderen Sessions
+- [x] ◀ führt zurück ins Raster (Esc geht an die Session); die Session bleibt angehängt; kein Knopf „Schließen“
+- [x] Jede Session ist höchstens einmal offen; ein zweiter Klick springt zur offenen Session
+- [x] Schließt das Fenster oder die App, beendet die App nur ihre eigenen `attach`-Prozesse, ohne Rückfrage; die Sessions laufen weiter (Ort *Hintergrund*)
+- [x] Abschnitt 11 ausprobiert und im Ticket notiert: Verhält sich `claude attach` wie direktes `claude` (Scrollen, Größenänderung)? Kann sich ein zweites Terminal gleichzeitig anhängen?
 
 ## Comments
 

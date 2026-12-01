@@ -4,9 +4,15 @@
 
 **Blocked by:** 18 (Gerüst und Installation)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] In der Login-Shell laufen nacheinander `command -v claude`, `claude agents --json` und `claude attach --help`; kein Versionsvergleich
-- [ ] Schlägt ein Schritt fehl, zeigt die App die Hinweisseite: was fehlt und der Befehl zum Installieren oder Aktualisieren
-- [ ] Knopf „Erneut prüfen“ wiederholt die Prüfung; bis sie klappt, ist die App gesperrt
-- [ ] Klappt alles, geht es direkt weiter zur Startseite
+- [x] In der Login-Shell laufen nacheinander `command -v claude`, `claude agents --json` und `claude attach --help`; kein Versionsvergleich
+- [x] Schlägt ein Schritt fehl, zeigt die App die Hinweisseite: was fehlt und der Befehl zum Installieren oder Aktualisieren
+- [x] Knopf „Erneut prüfen“ wiederholt die Prüfung; bis sie klappt, ist die App gesperrt
+- [x] Klappt alles, geht es direkt weiter zur Startseite
+
+## Comments
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Geprüft beim Bau in der gebauten App. Die Fehlerfälle liefen mit nachgebautem `claude`; die angezeigten Befehle zum Installieren und Aktualisieren wurden nicht ausgeführt.

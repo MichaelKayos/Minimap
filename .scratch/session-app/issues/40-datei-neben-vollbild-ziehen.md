@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done
+**Status:** resolved
 
 - [x] Randzonen links und rechts erscheinen nur, während eine Datei gezogen wird und genau eine Ansicht im Vollbild offen ist
 - [x] Beim Eintritt in eine Randzone halbiert sich die offene Ansicht sofort und rückt an den anderen Rand; die freie Hälfte ist als Ziel markiert

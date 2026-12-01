@@ -4,13 +4,13 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Beim Öffnen einer Umgebung hängt sich die App an jede laufende Session mit Ort *Hintergrund* an, auch wenn sie schon woanders angehängt ist; keine Obergrenze
-- [ ] Wechselt eine Session später auf *Hintergrund*, hängt sich die App ebenfalls an
-- [ ] Das Terminal läuft immer in voller Größe; die Kachel zeigt nur die unteren Zeilen in kleiner, lesbarer Schrift, rechts abgeschnitten
-- [ ] In der Kachel kann man nur zusehen, nicht tippen; Klick öffnet das Vollbild
-- [ ] Beim Wechsel ins Vollbild und zurück baut sich nichts neu auf
+- [x] Beim Öffnen einer Umgebung hängt sich die App an jede laufende Session mit Ort *Hintergrund* an, auch wenn sie schon woanders angehängt ist; keine Obergrenze
+- [x] Wechselt eine Session später auf *Hintergrund*, hängt sich die App ebenfalls an
+- [x] Das Terminal läuft immer in voller Größe; die Kachel zeigt nur die unteren Zeilen in kleiner, lesbarer Schrift, rechts abgeschnitten
+- [x] In der Kachel kann man nur zusehen, nicht tippen; Klick öffnet das Vollbild
+- [x] Beim Wechsel ins Vollbild und zurück baut sich nichts neu auf
 
 ## Comments
 

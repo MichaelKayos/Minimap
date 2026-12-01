@@ -4,13 +4,13 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Die App startet `claude --bg` in der Login-Shell im Ordner der Umgebung, liest die ausgegebene Session-ID und hängt sich mit `claude attach <id>` an
-- [ ] Die neue Session öffnet sich sofort im Vollbild; ihre Kachel steht hinten im Raster („＋ Neue Session“ ist die erste Kachel)
+- [x] Die App startet `claude --bg` in der Login-Shell im Ordner der Umgebung, liest die ausgegebene Session-ID und hängt sich mit `claude attach <id>` an
+- [x] Die neue Session öffnet sich sofort im Vollbild; ihre Kachel steht hinten im Raster („＋ Neue Session“ ist die erste Kachel)
   > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Die neue Kachel steht nicht mehr fest hinten, sondern dort, wo ihr Status sie einordnet.
-- [ ] Gemerkte Werte werden genutzt, sobald es sie gibt (Ticket 26); bis dahin ohne Schalter
-- [ ] Läuft der Hintergrund-Dienst nicht oder fehlt `claude`: Vollbild mit Fehlermeldung im Terminal und Knopf „Erneut versuchen“, keine Kachel
+- [x] Gemerkte Werte werden genutzt, sobald es sie gibt (Ticket 26); bis dahin ohne Schalter
+- [x] Läuft der Hintergrund-Dienst nicht oder fehlt `claude`: Vollbild mit Fehlermeldung im Terminal und Knopf „Erneut versuchen“, keine Kachel
 
 ## Comments
 

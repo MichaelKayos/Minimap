@@ -4,10 +4,10 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen), 33 (Explorer-Baum)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Loslassen auf dem Terminal fügt `@relativer/pfad` (relativ zur Umgebung) ein, ohne abzuschicken
-- [ ] Ziehen auf eine Kachel im Raster tut nichts
+- [x] Loslassen auf dem Terminal fügt `@relativer/pfad` (relativ zur Umgebung) ein, ohne abzuschicken
+- [x] Ziehen auf eine Kachel im Raster tut nichts
 
 ## Comments
 

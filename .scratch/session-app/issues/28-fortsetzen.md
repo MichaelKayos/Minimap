@@ -4,14 +4,14 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen), 27 (Leseansicht)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Knopf „Fortsetzen“ in der Leseansicht und in der Kopfzeile bei beendeten Sessions
-- [ ] Die App wählt den Befehl selbst: `claude attach <id>` für eine im Hintergrund gestoppte Session, sonst `claude --resume <id>`
+- [x] Knopf „Fortsetzen“ in der Leseansicht und in der Kopfzeile bei beendeten Sessions
+- [x] Die App wählt den Befehl selbst: `claude attach <id>` für eine im Hintergrund gestoppte Session, sonst `claude --resume <id>`
   > **Geändert am 2026-11-29 auf Entscheidung des Nutzers:** sonst `claude --bg --resume <id>`, danach `claude attach <id>`. Siehe Kommentare.
-- [ ] Direkt vor dem Start prüft die App den Ort noch einmal; `--resume` nur, wenn die Session *nirgends* läuft
-- [ ] Danach erscheint die Session im Vollbild, Ort *App*; die Kachel steht im Raster an der Stelle, die ihr Status vorgibt ([Spezifikation](../spec.md) Abschnitt 5.2)
-- [ ] Keine Kopie mit `--fork-session`
+- [x] Direkt vor dem Start prüft die App den Ort noch einmal; `--resume` nur, wenn die Session *nirgends* läuft
+- [x] Danach erscheint die Session im Vollbild, Ort *App*; die Kachel steht im Raster an der Stelle, die ihr Status vorgibt ([Spezifikation](../spec.md) Abschnitt 5.2)
+- [x] Keine Kopie mit `--fork-session`
 
 ## Comments
 

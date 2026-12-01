@@ -4,20 +4,20 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Nach der Wahl eines Ordners auf der Startseite öffnet sich das Umgebungs-Fenster, und die Startseite schließt sich
-- [ ] Dasselbe gilt für den Klick auf eine Karte
-- [ ] Bricht der Nutzer die Wahl ab oder lässt sich der Ordner nicht öffnen, bleibt die Startseite offen; bei einem Fehler erscheint eine Meldung
-- [ ] Das Umgebungs-Fenster hat einen Button „Ordner wechseln“; er öffnet direkt die Ordnerauswahl des Systems, nicht die Startseite
-- [ ] Nach der Wahl öffnet sich die neue Umgebung, und das bisherige Fenster schließt sich
-- [ ] Bei Abbruch oder wenn sich der Ordner nicht öffnen lässt, bleibt das bisherige Fenster offen; bei einem Fehler erscheint eine Meldung
-- [ ] Wird der Ordner des eigenen Fensters erneut gewählt, passiert nichts
-- [ ] Ist die gewählte Umgebung schon offen, kommt ihr Fenster nach vorn, und das Fenster, von dem man kommt (Startseite oder Umgebung), schließt sich
-- [ ] Kein Wechsel beendet Sessions: Die App trennt nur ihre eigenen `attach`-Prozesse, die Sessions laufen im Hintergrund weiter; keine Rückfrage
-- [ ] File → Startseite führt weiterhin zur Startseite; von dort lässt sich eine weitere Umgebung öffnen, ohne offene Umgebungen zu schließen
-- [ ] Nach dem Schließen der letzten Umgebung öffnet sich die Startseite nicht von selbst; über das Dock oder das Menü kommt sie zurück
-- [ ] Betroffene Ende-zu-Ende-Tests sind angepasst
+- [x] Nach der Wahl eines Ordners auf der Startseite öffnet sich das Umgebungs-Fenster, und die Startseite schließt sich
+- [x] Dasselbe gilt für den Klick auf eine Karte
+- [x] Bricht der Nutzer die Wahl ab oder lässt sich der Ordner nicht öffnen, bleibt die Startseite offen; bei einem Fehler erscheint eine Meldung
+- [x] Das Umgebungs-Fenster hat einen Button „Ordner wechseln“; er öffnet direkt die Ordnerauswahl des Systems, nicht die Startseite
+- [x] Nach der Wahl öffnet sich die neue Umgebung, und das bisherige Fenster schließt sich
+- [x] Bei Abbruch oder wenn sich der Ordner nicht öffnen lässt, bleibt das bisherige Fenster offen; bei einem Fehler erscheint eine Meldung
+- [x] Wird der Ordner des eigenen Fensters erneut gewählt, passiert nichts
+- [x] Ist die gewählte Umgebung schon offen, kommt ihr Fenster nach vorn, und das Fenster, von dem man kommt (Startseite oder Umgebung), schließt sich
+- [x] Kein Wechsel beendet Sessions: Die App trennt nur ihre eigenen `attach`-Prozesse, die Sessions laufen im Hintergrund weiter; keine Rückfrage
+- [x] File → Startseite führt weiterhin zur Startseite; von dort lässt sich eine weitere Umgebung öffnen, ohne offene Umgebungen zu schließen
+- [x] Nach dem Schließen der letzten Umgebung öffnet sich die Startseite nicht von selbst; über das Dock oder das Menü kommt sie zurück
+- [x] Betroffene Ende-zu-Ende-Tests sind angepasst
 
 ## Comments
 
@@ -35,3 +35,7 @@
 - **Fortsetzen:** Ein Fehler geht ebenso verloren. Bis es fertig ist, hängt auch das neue Fenster nichts an. Wer die alte Umgebung gleich wieder öffnet, sieht bei „Fortsetzen“ so lange keine Wirkung.
 - **Beenden:** Ein laufendes `claude stop` läuft weiter. Kam die Rückfrage noch nicht, erscheint sie danach ohne Fenster, und „Beenden“ gilt weiterhin. Auch eine Fehlermeldung erscheint ohne Fenster.
 - **Cmd+Q:** Nach dem Wechsel zählen die Sessions der alten Umgebung nicht mehr, wie in Spezifikation 9.7. Ein noch laufender Start zählt nicht.
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Der echte Ordner-Dialog ist ungeprüft; die Tests ersetzen ihn.

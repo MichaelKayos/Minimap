@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done
+**Status:** resolved
 
 - [x] Ein Ordner im Baum lässt sich ziehen; Loslassen auf dem bedienbaren Terminal im Vollbild fügt `@relativer/ordner/pfad` ein, ohne abzuschicken, mit Leerzeichen dahinter und Tastatur im Terminal
 - [x] Die Schreibweise des Ordnerpfads stimmt mit dem überein, was `claude` für Ordner liest. Beim Bau gegen den Parser der installierten Programmdatei prüfen (Schrägstrich am Ende ja oder nein) und die Entscheidung im Ticket festhalten

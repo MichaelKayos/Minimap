@@ -4,10 +4,16 @@
 
 **Blocked by:** 18 (Gerüst und Installation)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Knopf „＋ Ordner öffnen“ oben rechts wählt einen Ordner und öffnet ihn als Umgebung
-- [ ] Karten zeigen Name, Pfad und Zeitpunkt; die Liste bleibt nach einem Neustart erhalten
-- [ ] Klick auf eine Karte öffnet die Umgebung
-- [ ] Ein Fenster pro Umgebung; eine schon offene Umgebung wird nur nach vorn geholt
-- [ ] Das Umgebungs-Fenster hat links eine Spalte für den Explorer und rechts das Raster; die letzte Kachel ist „＋ Neue Session“ (noch ohne Funktion)
+- [x] Knopf „＋ Ordner öffnen“ oben rechts wählt einen Ordner und öffnet ihn als Umgebung
+- [x] Karten zeigen Name, Pfad und Zeitpunkt; die Liste bleibt nach einem Neustart erhalten
+- [x] Klick auf eine Karte öffnet die Umgebung
+- [x] Ein Fenster pro Umgebung; eine schon offene Umgebung wird nur nach vorn geholt
+- [x] Das Umgebungs-Fenster hat links eine Spalte für den Explorer und rechts das Raster; die letzte Kachel ist „＋ Neue Session“ (noch ohne Funktion)
+
+## Comments
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Geprüft beim Bau in der gebauten App. Den nativen Ordner-Dialog hat ein Skript ersetzt.

@@ -4,12 +4,19 @@
 
 **Blocked by:** 22 (Status und Ort live)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Klick auf eine Kachel mit Ort *Terminal* oder *nirgends* öffnet die Leseansicht; ◀ und Esc führen zurück
-- [ ] Verlauf als Chat, Nachrichten im Klartext; Werkzeug-Aufrufe und Subagents als eingeklappte Zeile mit Name
-- [ ] Live aktualisiert; kein Eingabefeld
-- [ ] Der JSONL-Leser liefert den Verlauf; neue Fälle bekommen Vitest-Tests mit echten Zeilen
-- [ ] Kachel bei *nirgends*: letzte Zeilen aus dem Transkript als grauer Text
-- [ ] Kachel bei *Terminal*: Hinweis „Im Terminal `/bg` tippen, dann erscheint sie hier live.“
-- [ ] Platz für die Knöpfe „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28)
+- [x] Klick auf eine Kachel mit Ort *Terminal* oder *nirgends* öffnet die Leseansicht; ◀ und Esc führen zurück
+- [x] Verlauf als Chat, Nachrichten im Klartext; Werkzeug-Aufrufe und Subagents als eingeklappte Zeile mit Name
+- [x] Live aktualisiert; kein Eingabefeld
+- [x] Der JSONL-Leser liefert den Verlauf; neue Fälle bekommen Vitest-Tests mit echten Zeilen
+- [x] Kachel bei *nirgends*: letzte Zeilen aus dem Transkript als grauer Text
+  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](42-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
+- [x] Kachel bei *Terminal*: Hinweis „Im Terminal `/bg` tippen, dann erscheint sie hier live.“
+- [x] Platz für die Knöpfe „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28)
+
+## Comments
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Zum Abschluss ist kein Bericht aus dem Bau herangezogen worden. Abgehakt nach Prüfung am heutigen Stand: Code, Unit-Tests und Ende-zu-Ende-Tests. Die Kachel-Ersatztexte sind nur im Code geprüft.

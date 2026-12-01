@@ -4,13 +4,20 @@
 
 **Blocked by:** 20 (Startseite und Umgebung öffnen)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Titel, Arbeitsordner und letzte Aktivität kommen aus Agent SDK `listSessions`
-- [ ] Es zählen nur Sessions, deren Arbeitsordner in der Umgebung liegt, auch in Unterordnern
-- [ ] Model und letzte Nachricht kommen aus dem JSONL-Leser; die Dateien in `~/.claude/projects/` werden mit chokidar beobachtet, Änderungen erscheinen live
-- [ ] Der JSONL-Leser ist fehlertolerant: kaputte oder unbekannte Zeilen brechen nichts ab, fehlende Felder zeigt die Oberfläche als „–“
-- [ ] Vitest-Tests für den JSONL-Leser mit echten Beispielzeilen
-- [ ] Reihenfolge nach Startzeit, älteste zuerst; „＋ Neue Session“ bleibt hinten
+- [x] Titel, Arbeitsordner und letzte Aktivität kommen aus Agent SDK `listSessions`
+- [x] Es zählen nur Sessions, deren Arbeitsordner in der Umgebung liegt, auch in Unterordnern
+- [x] Model und letzte Nachricht kommen aus dem JSONL-Leser; die Dateien in `~/.claude/projects/` werden mit chokidar beobachtet, Änderungen erscheinen live
+- [x] Der JSONL-Leser ist fehlertolerant: kaputte oder unbekannte Zeilen brechen nichts ab, fehlende Felder zeigt die Oberfläche als „–“
+- [x] Vitest-Tests für den JSONL-Leser mit echten Beispielzeilen
+- [x] Reihenfolge nach Startzeit, älteste zuerst; „＋ Neue Session“ bleibt hinten
   > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Die Reihenfolge richtet sich jetzt nach dem Status, die Startzeit entscheidet nur innerhalb eines Status.
-- [ ] Mehrere Spalten, Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px)
+- [x] Mehrere Spalten, Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px)
+
+## Comments
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Geprüft beim Bau mit Unit-Tests und in der gebauten App; Live-Änderungen mit getrenntem Test-Home.
+- Bekannte Grenze: Wird `~/.claude/projects/` bei laufender App gelöscht und neu angelegt, kommen neue Angaben zu Model und letzter Nachricht erst nach einem Neustart an.

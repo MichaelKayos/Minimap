@@ -4,15 +4,15 @@
 
 **Blocked by:** 33 (Explorer-Baum)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Anzeige mit Name und Pfad; ◀ Raster oder Esc führt zurück
-- [ ] Code und Text mit Syntaxfarben (Shiki)
-- [ ] Markdown gerendert (markdown-it), mit Umschalter auf Quelltext
-- [ ] Bilder (png, jpg, gif, svg, webp) als Bild
-- [ ] Alles andere, auch PDF: „Keine Vorschau“ und „Im Standardprogramm öffnen“
-- [ ] Ab etwa 1 MB nur der Anfang, mit Hinweis und „Im Standardprogramm öffnen“
-- [ ] Ändert sich die Datei, lädt die Vorschau neu
+- [x] Anzeige mit Name und Pfad; ◀ Raster oder Esc führt zurück
+- [x] Code und Text mit Syntaxfarben (Shiki)
+- [x] Markdown gerendert (markdown-it), mit Umschalter auf Quelltext
+- [x] Bilder (png, jpg, gif, svg, webp) als Bild
+- [x] Alles andere, auch PDF: „Keine Vorschau“ und „Im Standardprogramm öffnen“
+- [x] Ab etwa 1 MB nur der Anfang, mit Hinweis und „Im Standardprogramm öffnen“
+- [x] Ändert sich die Datei, lädt die Vorschau neu
 
 ## Comments
 
@@ -26,3 +26,7 @@
 **Geprüft:** `npm run test:e2e` mit drei neuen Fällen. Einmalig mit einem nachgebauten PTY (nicht eingecheckt): Beim Öffnen der Vorschau bleibt das Terminal dasselbe, und Esc geht im Vollbild an die Session. Nicht geprüft: die installierte, paketierte App.
 
 **Lokaler Hinweis:** Unter Node 26 entpackte WDIO seinen ChromeDriver nicht zu Ende. Von Hand mit `unzip` entpackt lief die Suite. Die Doku und CI nutzen Node 24.
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Die Abweichung bei großen Bildern (ganz bis 20 MB) hat der Nutzer bestätigt.

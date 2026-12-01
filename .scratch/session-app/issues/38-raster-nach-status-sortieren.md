@@ -4,13 +4,20 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Reihenfolge im Raster: „＋ Neue Session“, dann *braucht dich*, *frei*, *läuft*, *beendet*
-- [ ] Innerhalb eines Status steht die älteste Session vorn (nach Startzeit)
-- [ ] Eine Session ohne bekannten Status („–“) steht nach denen, die *läuft* sind, und vor den *beendeten*
-- [ ] Wechselt eine Session den Status, rückt ihre Kachel ohne Neustart an die neue Stelle
-- [ ] Eine neu gestartete Session wird wie jede andere nach ihrem Status eingeordnet
-- [ ] Die Wechsel-Kästchen im Vollbild haben dieselbe Reihenfolge wie das Raster
-- [ ] Beim Umsortieren bleiben die Live-Terminals erhalten und bauen sich nicht neu auf
-- [ ] Die Startseite (Reihenfolge der Karten) und die Archiv-Liste bleiben unverändert
+- [x] Reihenfolge im Raster: „＋ Neue Session“, dann *braucht dich*, *frei*, *läuft*, *beendet*
+  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](42-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
+- [x] Innerhalb eines Status steht die älteste Session vorn (nach Startzeit)
+- [x] Eine Session ohne bekannten Status („–“) steht nach denen, die *läuft* sind, und vor den *beendeten*
+- [x] Wechselt eine Session den Status, rückt ihre Kachel ohne Neustart an die neue Stelle
+- [x] Eine neu gestartete Session wird wie jede andere nach ihrem Status eingeordnet
+- [x] Die Wechsel-Kästchen im Vollbild haben dieselbe Reihenfolge wie das Raster
+- [x] Beim Umsortieren bleiben die Live-Terminals erhalten und bauen sich nicht neu auf
+- [x] Die Startseite (Reihenfolge der Karten) und die Archiv-Liste bleiben unverändert
+
+## Comments
+
+### Beim Abschluss nachgetragen (2026-12-01)
+
+- Geprüft beim Bau mit nachgestellten Daten. Die Startseite wurde nicht in der App geprüft; ihr Code blieb in diesem Ticket unverändert.

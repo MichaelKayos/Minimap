@@ -4,7 +4,7 @@
 
 **Blocked by:** 23 (Session im Vollbild bedienen), 27 (Leseansicht)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Knopf „Übernehmen“ in der Leseansicht bei Ort *Terminal*
 - [x] Der Knopf öffnet einen Hinweis: im anderen Terminal `/bg` tippen oder `←` bei leerer Eingabe; mit Kopier-Knopf und „Abbrechen“

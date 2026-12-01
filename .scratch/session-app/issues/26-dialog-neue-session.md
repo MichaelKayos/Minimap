@@ -4,14 +4,14 @@
 
 **Blocked by:** 25 (Neue Session per Schnellstart)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Dialog als Fenster über dem Raster; Cmd+Enter startet, Esc bricht ab
-- [ ] Felder und Schalter wie in Abschnitt 7.3; `bypassPermissions` steht unten und ist rot markiert; kein `--agent`
-- [ ] Startordner: Suchfeld wie Cmd+P, nur Ordner, nichts außerhalb der Umgebung
-- [ ] „Standard“: Findet die App einen Wert in den Claude-Einstellungen, steht „Standard (Wert)“, sonst „Standard“; bei „Standard“ wird kein Schalter gesetzt
-- [ ] Gemerkt pro Umgebung: Model, Effort, Berechtigungsmodus, Startordner; nie `bypassPermissions`; Name und erste Nachricht sind jedes Mal leer
-- [ ] Abschnitt 11 geklärt und im Ticket notiert: genaue Einstellungs-Schlüssel und Reihenfolge der Quellen
+- [x] Dialog als Fenster über dem Raster; Cmd+Enter startet, Esc bricht ab
+- [x] Felder und Schalter wie in Abschnitt 7.3; `bypassPermissions` steht unten und ist rot markiert; kein `--agent`
+- [x] Startordner: Suchfeld wie Cmd+P, nur Ordner, nichts außerhalb der Umgebung
+- [x] „Standard“: Findet die App einen Wert in den Claude-Einstellungen, steht „Standard (Wert)“, sonst „Standard“; bei „Standard“ wird kein Schalter gesetzt
+- [x] Gemerkt pro Umgebung: Model, Effort, Berechtigungsmodus, Startordner; nie `bypassPermissions`; Name und erste Nachricht sind jedes Mal leer
+- [x] Abschnitt 11 geklärt und im Ticket notiert: genaue Einstellungs-Schlüssel und Reihenfolge der Quellen
 
 ## Comments
 
