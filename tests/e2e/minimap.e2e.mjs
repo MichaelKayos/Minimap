@@ -548,6 +548,226 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Datei neben das Vollbild ziehen', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const second = 'zweite-notiz.md'
+    const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
+    const terminalHost = () => $('.pane:not(.preview) .host')
+    const tile = () => $('article.has-live')
+    const closeButtons = () => $$('button[aria-label="Diese Hälfte schließen"]')
+    const zone = (side) => $(`[data-zone="${side}"]`)
+    const previews = () => $$('.file-preview')
+    let agents
+
+    async function runInBackground(attachId) {
+      const agent = {
+        sessionId: '00000000-0000-4000-8000-000000000003',
+        id: attachId,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+    }
+
+    const attachStarted = (attachId) =>
+      browser.waitUntil(() => received(attachId).then(() => true, () => false))
+
+    /** Breite und Lage des Hauptbereichs, damit „halbiert“ messbar ist. */
+    const rects = () => browser.execute(() => {
+      const box = (element) => {
+        const rect = element?.getBoundingClientRect()
+        return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
+      }
+      return {
+        content: box(document.querySelector('.content')),
+        session: box(document.querySelector('.fullscreen:not(.hidden)')),
+        previews: [...document.querySelectorAll('.file-preview')].map(box),
+        terminal: box(document.querySelector('.pane:not(.preview) .host'))
+      }
+    })
+
+    /** Die Hälfte liegt links oder rechts und ist halb so breit wie der Hauptbereich. */
+    const isHalf = (box, content, side) =>
+      Math.abs(box.width * 2 - content.width) <= 2 &&
+      Math.abs(box.x - (side === 'left' ? content.x : content.x + content.width / 2)) <= 2
+
+    /** Beginnt, `row` zu ziehen, und bleibt über dem Rand stehen. Loslassen kommt später. */
+    async function dragToEdge(row, side) {
+      const { content } = await rects()
+      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      await browser.action('pointer')
+        .move({ origin: row })
+        .down()
+        .move({ origin: 'pointer', x: 12, y: 0 })
+        .move({ origin: 'viewport', x, y: 300 })
+        .pause(100)
+        .perform(true)
+    }
+
+    const release = () => browser.releaseActions()
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+      await writeFile(join(project, second), 'zweite')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+      await rm(join(project, second), { force: true })
+    })
+
+    it('teilt beim Ziehen an den Rand und stellt das Vollbild bei Abbruch wieder her', async () => {
+      await runInBackground('geteilt3')
+      await openProject()
+      await tile().click()
+      await expect(terminalHost()).toBeDisplayed()
+      await attachStarted('geteilt3')
+      // Ohne Ziehen gibt es keine Randzonen.
+      await expect(zone('right')).not.toExist()
+      const before = await rects()
+      expect(before.session.width).toBe(before.content.width)
+
+      await dragToEdge(fileRow('README.md'), 'right')
+      // Schon beim Ziehen: Die Session ist halb und links, die freie Hälfte rechts das Ziel.
+      await expect(zone('right')).toBeDisplayed()
+      const now = await rects()
+      expect(isHalf(now.session, now.content, 'left')).toBe(true)
+      expect(await zone('right').getText()).toContain('Hier öffnen')
+      expect(await previews()).toHaveLength(0)
+
+      // Zone verlassen: wieder Vollbild.
+      await browser.action('pointer')
+        .move({ origin: 'viewport', x: before.content.x + before.content.width / 4, y: 300 })
+        .perform(true)
+      await browser.waitUntil(async () => (await rects()).session.width === before.content.width)
+      // Auf die linke Seite: halbiert nach rechts.
+      await browser.action('pointer')
+        .move({ origin: 'viewport', x: before.content.x + 20, y: 300 })
+        .perform(true)
+      await browser.waitUntil(async () => {
+        const { session, content } = await rects()
+        return isHalf(session, content, 'right')
+      })
+      // Abbruch: außerhalb loslassen, im Baum, der nichts annimmt.
+      await browser.action('pointer').move({ origin: await $('.explorer') }).perform(true)
+      await release()
+      await browser.waitUntil(async () => (await rects()).session.width === before.content.width)
+      await expect(zone('left')).not.toExist()
+      expect(await previews()).toHaveLength(0)
+      // Auch die Eingabe des Terminals ist unberührt.
+      expect(await received('geteilt3')).toBe('')
+    })
+
+    it('öffnet die Datei beim Loslassen, hält genau eine Hälfte aktiv und schreibt nur dorthin', async () => {
+      await runInBackground('geteilt4')
+      await openProject()
+      await tile().click()
+      await expect(terminalHost()).toBeDisplayed()
+      await attachStarted('geteilt4')
+
+      await dragToEdge(fileRow('README.md'), 'right')
+      await release()
+      await expect($('.file-preview')).toBeDisplayed()
+      const split = await rects()
+      expect(isHalf(split.session, split.content, 'left')).toBe(true)
+      expect(isHalf(split.previews[0], split.content, 'right')).toBe(true)
+      // Das Terminal hat seine Größe an die Hälfte angepasst.
+      expect(split.terminal.width).toBeLessThan(split.content.width / 2)
+      // Jede Hälfte hat ein ✕. Die Datei ist aktiv, nicht die Session.
+      expect(await closeButtons()).toHaveLength(2)
+      await expect($('.file-preview.current')).toExist()
+      await expect($('.fullscreen.current')).not.toExist()
+      // Der Pfad wurde nicht ins Terminal eingefügt.
+      expect(await received('geteilt4')).toBe('')
+
+      // Ist schon geteilt, bewirkt das Ziehen an den Rand nichts.
+      await dragToEdge(fileRow(second), 'left')
+      await expect(zone('left')).not.toExist()
+      await release()
+      expect(await previews()).toHaveLength(1)
+
+      // Tastatur nur an die aktive Hälfte: erst die Datei, dann die Session.
+      await browser.keys('abc')
+      await browser.pause(300)
+      expect(await received('geteilt4')).toBe('')
+      await terminalHost().click()
+      await expect($('.fullscreen.current')).toExist()
+      await browser.keys('x')
+      await browser.waitUntil(async () => (await received('geteilt4')).includes('x'))
+      expect(await received('geteilt4')).not.toContain('abc')
+
+      // Ein Klick im Baum ersetzt nur die aktive Hälfte, hier die Session: Datei + Datei.
+      await fileRow(second).click()
+      await browser.waitUntil(async () => (await previews()).length === 2)
+      await expect($('.fullscreen:not(.hidden)')).not.toExist()
+    })
+
+    it('schließt eine Hälfte mit ✕, und die andere wird wieder Vollbild', async () => {
+      await runInBackground('geteilt5')
+      await openProject()
+      await tile().click()
+      await attachStarted('geteilt5')
+
+      await dragToEdge(fileRow('README.md'), 'left')
+      await release()
+      await expect($('.file-preview')).toBeDisplayed()
+      // ✕ der Datei: Die Session ist wieder Vollbild, auch das Terminal ist wieder voll.
+      await (await closeButtons())[1].click()
+      await browser.waitUntil(async () => (await rects()).previews.length === 0)
+      let now = await rects()
+      expect(now.session.width).toBe(now.content.width)
+      expect(await closeButtons()).toHaveLength(0)
+
+      // ✕ der Session: Die Datei wird Vollbild, die Session bleibt angehängt.
+      await dragToEdge(fileRow('README.md'), 'left')
+      await release()
+      await expect($('.file-preview')).toBeDisplayed()
+      await (await closeButtons())[0].click()
+      await browser.waitUntil(async () => (await rects()).previews.length === 1)
+      now = await rects()
+      expect(now.previews[0].width).toBe(now.content.width)
+      await backToGrid().click()
+      await expect(tile()).toBeDisplayed()
+    })
+
+    it('verlässt mit ◀ Raster beide Hälften und lässt die Session angehängt', async () => {
+      await runInBackground('geteilt6')
+      await openProject()
+      await tile().click()
+      await attachStarted('geteilt6')
+      await dragToEdge(fileRow('README.md'), 'right')
+      await release()
+      await expect($('.file-preview')).toBeDisplayed()
+
+      await backToGrid().click()
+      await expect(tile()).toBeDisplayed()
+      expect(await previews()).toHaveLength(0)
+      // Dieselbe Session öffnet sich wieder im Vollbild, ohne Teilung.
+      await tile().click()
+      await expect(terminalHost()).toBeDisplayed()
+      const now = await rects()
+      expect(now.session.width).toBe(now.content.width)
+      expect(await previews()).toHaveLength(0)
+    })
+
+    it('teilt auch Datei + Datei', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await expect($('.file-preview')).toBeDisplayed()
+      await dragToEdge(fileRow(second), 'right')
+      await release()
+      await browser.waitUntil(async () => (await previews()).length === 2)
+      const now = await rects()
+      expect(isHalf(now.previews[0], now.content, 'left')).toBe(true)
+      expect(isHalf(now.previews[1], now.content, 'right')).toBe(true)
+      expect(await closeButtons()).toHaveLength(2)
+    })
+  })
+
   describe('Subagents', () => {
     const root = process.env.MINIMAP_E2E_ROOT
     const agentsFile = join(root, 'agents.json')

@@ -75,6 +75,16 @@ function switchLabel(other: Session): string {
         ■ Beenden
       </button>
       <ResumeButton :session="session" />
+      <button
+        v-if="terminals.splitView.second"
+        type="button"
+        class="button close-half"
+        title="Diese Hälfte schließen"
+        aria-label="Diese Hälfte schließen"
+        @click="terminals.closeHalf('primary')"
+      >
+        ✕
+      </button>
     </div>
   </header>
 </template>

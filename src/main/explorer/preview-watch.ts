@@ -6,7 +6,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import { channels } from '../../shared/channels'
-import type { FilePreview, PreviewUpdate } from '../../shared/explorer'
+import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { resolveEntry } from './entries'
 import { readPreview } from './preview'
 
@@ -68,29 +68,34 @@ export function watchPreview(
   }
 }
 
-const closeByContents = new Map<WebContents, () => void>()
+/** Je Fenster und Hälfte läuft höchstens ein Wächter. */
+const closeByContents = new Map<WebContents, Map<PreviewSlot, () => void>>()
 
 export function closePreviewOf(contents: WebContents): void {
-  closeByContents.get(contents)?.()
+  for (const close of closeByContents.get(contents)?.values() ?? []) close()
   closeByContents.delete(contents)
 }
 
 /**
- * Ab jetzt zeigt das Fenster die Vorschau dieser Datei, ohne `entry` keine. Ihr
- * Inhalt kommt sofort, danach bei jeder Änderung.
+ * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
+ * keine. Ihr Inhalt kommt sofort, danach bei jeder Änderung.
  */
 export function showPreview(
   environmentPath: string,
+  slot: PreviewSlot,
   entry: string | undefined,
   contents: WebContents
 ): void {
-  closePreviewOf(contents)
+  const slots = closeByContents.get(contents) ?? new Map<PreviewSlot, () => void>()
+  slots.get(slot)?.()
+  slots.delete(slot)
   if (entry === undefined) return
-  closeByContents.set(
-    contents,
+  slots.set(
+    slot,
     watchPreview(environmentPath, entry, (preview) => {
-      const update: PreviewUpdate = { path: entry, preview }
+      const update: PreviewUpdate = { slot, path: entry, preview }
       contents.send(channels.previewUpdate, update)
     })
   )
+  closeByContents.set(contents, slots)
 }

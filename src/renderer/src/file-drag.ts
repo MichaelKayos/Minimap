@@ -6,10 +6,11 @@
 const DRAG_TYPE = 'application/x-minimap-file'
 
 /** Der neueste Zug. Er darf stehen bleiben: Seine Marke trägt nichts anderes. */
-let latest: { token: string; mention: string } | undefined
+let latest: { token: string; mention: string; path: string } | undefined
 
-export function startFileDrag(data: DataTransfer, mention: string): void {
-  latest = { token: crypto.randomUUID(), mention }
+/** `path`: relativ zur Umgebung, für die Vorschau. */
+export function startFileDrag(data: DataTransfer, mention: string, path: string): void {
+  latest = { token: crypto.randomUUID(), mention, path }
   data.setData(DRAG_TYPE, latest.token)
   data.effectAllowed = 'copy'
 }
@@ -19,8 +20,18 @@ export function isFileDrag(data: DataTransfer | null): boolean {
   return !!data?.types.includes(DRAG_TYPE)
 }
 
+/** Der Zug aus dem Baum dieses Fensters, dessen Marke `data` trägt. */
+function ownDrag(data: DataTransfer | null): typeof latest {
+  const token = data?.getData(DRAG_TYPE)
+  return token && token === latest?.token ? latest : undefined
+}
+
 /** Beim Loslassen. `undefined`: Das kommt nicht aus dem Baum dieses Fensters. */
 export function droppedMention(data: DataTransfer | null): string | undefined {
-  const token = data?.getData(DRAG_TYPE)
-  return token && token === latest?.token ? latest.mention : undefined
+  return ownDrag(data)?.mention
+}
+
+/** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus dem Baum dieses Fensters. */
+export function droppedPath(data: DataTransfer | null): string | undefined {
+  return ownDrag(data)?.path
 }

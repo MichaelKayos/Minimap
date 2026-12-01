@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { droppedMention, isFileDrag, startFileDrag } from './file-drag'
+import { droppedMention, droppedPath, isFileDrag, startFileDrag } from './file-drag'
 
 /** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
 function transfer(initial: Record<string, string> = {}): DataTransfer {
@@ -19,16 +19,24 @@ const asObject = (data: DataTransfer): Record<string, string> =>
 describe('Datei aus dem Baum ziehen', () => {
   it('gibt beim Loslassen die Erwähnung der gezogenen Datei zurück', () => {
     const data = transfer()
-    startFileDrag(data, '@docs/Konzept.md')
+    startFileDrag(data, '@docs/Konzept.md', 'docs/Konzept.md')
     expect(isFileDrag(data)).toBe(true)
     expect(droppedMention(data)).toBe('@docs/Konzept.md')
+  })
+
+  it('gibt beim Loslassen auch den Pfad der gezogenen Datei zurück', () => {
+    const data = transfer()
+    startFileDrag(data, '@"docs/Mein Konzept.md"', 'docs/Mein Konzept.md')
+    expect(droppedPath(data)).toBe('docs/Mein Konzept.md')
+    expect(droppedPath(transfer({ 'text/plain': 'x' }))).toBeUndefined()
+    expect(droppedPath(null)).toBeUndefined()
   })
 
   // Andere Programme dürfen beim Loslassen darauf nichts einfügen, etwa in ein
   // Textfeld.
   it('legt den Pfad nicht in den gezogenen Daten ab', () => {
     const data = transfer()
-    startFileDrag(data, '@geheim.txt')
+    startFileDrag(data, '@geheim.txt', 'geheim.txt')
     expect(data.types).not.toContain('text/plain')
     expect(JSON.stringify(asObject(data))).not.toContain('geheim')
   })
@@ -49,7 +57,7 @@ describe('Datei aus dem Baum ziehen', () => {
   // Eine Webseite oder ein anderes Fenster der App kann denselben Typ benutzen.
   it('glaubt nicht allein dem Typ der Daten', () => {
     const own = transfer()
-    startFileDrag(own, '@README.md')
+    startFileDrag(own, '@README.md', 'README.md')
     const [type] = own.types
     for (const value of ['', 'README.md', '@README.md', 'ende\r']) {
       expect(droppedMention(transfer({ [type!]: value }))).toBeUndefined()
@@ -60,8 +68,8 @@ describe('Datei aus dem Baum ziehen', () => {
   it('kennt nur den neuesten Zug', () => {
     const first = transfer()
     const second = transfer()
-    startFileDrag(first, '@eins.txt')
-    startFileDrag(second, '@zwei.txt')
+    startFileDrag(first, '@eins.txt', 'eins.txt')
+    startFileDrag(second, '@zwei.txt', 'zwei.txt')
     expect(droppedMention(first)).toBeUndefined()
     expect(droppedMention(second)).toBe('@zwei.txt')
   })

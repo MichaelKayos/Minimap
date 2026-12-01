@@ -106,7 +106,9 @@ function titleOf(row: EntryRow): string {
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention !== undefined && event.dataTransfer) startFileDrag(event.dataTransfer, mention)
+  if (mention === undefined || !event.dataTransfer) return
+  startFileDrag(event.dataTransfer, mention, row.path)
+  terminals.fileDragStarted()
 }
 
 function clicked(row: EntryRow): void {
@@ -175,6 +177,7 @@ function showMenu(path: string): void {
             :style="{ height: `${ROW_HEIGHT}px` }"
             :draggable="mentionOf(row) !== undefined"
             @dragstart="dragStarted($event, row)"
+            @dragend="terminals.fileDragEnded"
             @click="clicked(row)"
             @keydown.enter.prevent="clicked(row)"
             @keydown.space.prevent="clicked(row)"

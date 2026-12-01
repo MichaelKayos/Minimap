@@ -286,10 +286,10 @@ function handleExplorerRequests(): void {
   ipcMain.handle(channels.showExplorerMenu, (event, path: string) =>
     showEntryMenu(environmentPathOf(event.sender), path, event.sender)
   )
-  ipcMain.on(channels.showPreview, (event, path: unknown) => {
+  ipcMain.on(channels.showPreview, (event, slot: unknown, path: unknown) => {
     const environment = environmentOf(event.sender)
-    if (!environment) return
-    showPreview(environment.path, typeof path === 'string' ? path : undefined, event.sender)
+    if (!environment || (slot !== 'primary' && slot !== 'secondary')) return
+    showPreview(environment.path, slot, typeof path === 'string' ? path : undefined, event.sender)
   })
   ipcMain.handle(channels.openFile, (event, path: unknown) =>
     openEntry(environmentPathOf(event.sender), path)

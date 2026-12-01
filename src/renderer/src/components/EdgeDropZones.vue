@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { droppedPath, isFileDrag } from '../file-drag'
+import type { Side } from '../split-view'
+import { useTerminalsStore } from '../stores/terminals'
+
+/**
+ * Die Randzonen links und rechts im Hauptbereich. Sie gibt es nur, während man
+ * eine Datei zieht. Über einer Zone halbiert sich die offene Ansicht, und die
+ * Zone selbst wird zur freien Hälfte, die das Ziel markiert. Sie nehmen nur den
+ * Zug aus dem Baum an und melden den Pfad, was darin offen ist, kennen sie nicht.
+ */
+const terminals = useTerminalsStore()
+const sides: Side[] = ['left', 'right']
+
+/** Erst das Abfangen erlaubt das Loslassen. */
+function over(event: DragEvent, side: Side): void {
+  if (!isFileDrag(event.dataTransfer)) return
+  event.preventDefault()
+  event.dataTransfer!.dropEffect = 'copy'
+  terminals.hoverEdge(side)
+}
+
+function leave(event: DragEvent, side: Side): void {
+  if (isFileDrag(event.dataTransfer) && terminals.splitView.hovering === side) {
+    terminals.hoverEdge(undefined)
+  }
+}
+
+function dropped(event: DragEvent, side: Side): void {
+  if (!isFileDrag(event.dataTransfer)) return
+  event.preventDefault()
+  const path = droppedPath(event.dataTransfer)
+  if (path === undefined) return terminals.fileDragEnded()
+  terminals.dropAtEdge(side, path)
+}
+
+</script>
+
+<template>
+  <div class="zones">
+    <div
+      v-for="side in sides"
+      :key="side"
+      class="zone"
+      :class="[side, { target: terminals.splitView.hovering === side }]"
+      :data-zone="side"
+      @dragenter="over($event, side)"
+      @dragover="over($event, side)"
+      @dragleave="leave($event, side)"
+      @drop="dropped($event, side)"
+    >
+      <span v-if="terminals.splitView.hovering === side" class="label">Hier öffnen</span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.zones {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 96px;
+  pointer-events: auto;
+}
+
+.left {
+  left: 0;
+}
+
+.right {
+  right: 0;
+}
+
+/* Die freie Hälfte: Sie hält die Ansicht halbiert, solange man darüber bleibt. */
+.target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50%;
+  box-sizing: border-box;
+  background: rgb(38 79 120 / 35%);
+  border: 2px dashed #4daafc;
+}
+
+.label {
+  color: #cccccc;
+  pointer-events: none;
+}
+</style>

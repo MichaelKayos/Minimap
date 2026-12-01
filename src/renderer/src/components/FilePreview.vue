@@ -14,8 +14,19 @@ import { useTerminalsStore } from '../stores/terminals'
  * Eine Datei der Umgebung, nur zum Lesen. Für jede Datei entsteht die Ansicht
  * neu. Der Inhalt ist nicht vertrauenswürdig.
  */
-const props = defineProps<{ path: string }>()
-const emit = defineEmits<{ back: [] }>()
+const props = withDefaults(
+  defineProps<{
+    path: string
+    /** In welcher Hälfte des Hauptbereichs die Datei steht. */
+    half?: 'primary' | 'secondary'
+    /** Der Hauptbereich ist geteilt: Die Kopfzeile bekommt ein ✕. */
+    split?: boolean
+    /** Nur die aktive Hälfte reagiert auf die Tastatur. */
+    active?: boolean
+  }>(),
+  { half: 'primary', split: false, active: true }
+)
+const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
@@ -117,26 +128,29 @@ function followLink(event: MouseEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
-  if (event.key !== 'Escape' || event.defaultPrevented) return
-  if (!terminals.dialogOpen) emit('back')
+  if (event.key !== 'Escape' || event.defaultPrevented || !props.active) return
+  // In der geteilten Ansicht schließt Esc nur diese Hälfte.
+  if (terminals.dialogOpen) return
+  if (props.split) emit('close')
+  else emit('back')
 }
 
 let unsubscribe: (() => void) | undefined
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   unsubscribe = window.minimap.onPreviewUpdate((update) => {
-    // Kann noch zur vorigen Datei gehören.
-    if (update.path !== props.path) return
+    // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
+    if (update.slot !== props.half || update.path !== props.path) return
     preview.value = update.preview
     openFailure.value = ''
   })
-  window.minimap.showPreview(props.path)
+  window.minimap.showPreview(props.half, props.path)
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
-  window.minimap.showPreview()
+  window.minimap.showPreview(props.half)
   renderer.close()
   dropImage()
 })
@@ -158,6 +172,16 @@ onBeforeUnmount(() => {
           Quelltext
         </button>
       </div>
+      <button
+        v-if="split"
+        type="button"
+        class="button close"
+        title="Diese Hälfte schließen"
+        aria-label="Diese Hälfte schließen"
+        @click="emit('close')"
+      >
+        ✕
+      </button>
     </header>
     <p v-if="truncated" class="banner">
       Die Datei ist groß. Hier steht nur der Anfang ({{ megabytes(PREVIEW_TEXT_BYTES) }}).
@@ -220,8 +244,17 @@ onBeforeUnmount(() => {
 }
 
 .back,
+.close,
 .modes {
   flex-shrink: 0;
+}
+
+.close {
+  margin-left: auto;
+}
+
+.modes + .close {
+  margin-left: 0;
 }
 
 .name {

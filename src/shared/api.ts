@@ -1,6 +1,6 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
-import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from './explorer'
+import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -122,11 +122,11 @@ export interface MinimapApi {
   /** Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. */
   showExplorerMenu(path: string): Promise<void>
   /**
-   * Die Datei in der Vorschau, relativ zur Umgebung, oder keine. Ihr Inhalt
-   * kommt über `onPreviewUpdate`, danach bei jeder Änderung. Dort vorher
-   * anmelden.
+   * Die Datei in der Vorschau einer Hälfte, relativ zur Umgebung, oder keine.
+   * Ihr Inhalt kommt über `onPreviewUpdate`, danach bei jeder Änderung. Dort
+   * vorher anmelden.
    */
-  showPreview(path?: string): void
+  showPreview(slot: PreviewSlot, path?: string): void
   onPreviewUpdate(listener: (update: PreviewUpdate) => void): () => void
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
   openFile(path: string): Promise<string | undefined>

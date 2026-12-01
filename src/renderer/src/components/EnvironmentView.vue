@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
@@ -8,6 +8,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
+import EdgeDropZones from './EdgeDropZones.vue'
 import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
 import FileSearch from './FileSearch.vue'
@@ -46,6 +47,22 @@ watch(
   },
   { immediate: true, flush: 'post' }
 )
+
+/** Ist der Hauptbereich geteilt, oder halbiert er sich schon beim Ziehen? */
+const halved = computed(() => terminals.layout.primary !== 'full')
+/** Wohin die erste Hälfte rückt und ob sie die aktive ist. */
+const primaryClass = computed(() => ({
+  half: halved.value,
+  'at-left': terminals.layout.primary === 'left',
+  'at-right': terminals.layout.primary === 'right',
+  current: !!terminals.splitView.second && terminals.splitView.active === 'primary'
+}))
+const secondaryClass = computed(() => ({
+  half: true,
+  'at-left': terminals.layout.secondary === 'left',
+  'at-right': terminals.layout.secondary === 'right',
+  current: terminals.splitView.active === 'secondary'
+}))
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(
@@ -105,6 +122,20 @@ watch(
 
 // Im Template gibt es `window` nicht.
 const { chooseEnvironment } = window.minimap
+
+// Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
+// Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
+// nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
+// solange keine Randzonen da sind.
+const endFileDrag = (): void => terminals.fileDragEnded()
+onMounted(() => {
+  window.addEventListener('dragend', endFileDrag)
+  window.addEventListener('drop', endFileDrag)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('dragend', endFileDrag)
+  window.removeEventListener('drop', endFileDrag)
+})
 
 onMounted(() => {
   terminals.follow()
@@ -172,7 +203,11 @@ const counts = computed(() => {
         </div>
       </div>
       <ArchiveList v-if="archiveOpen" v-show="!fullscreen" @back="archiveOpen = false" />
-      <div class="fullscreen" :class="{ hidden: !terminals.activeId }">
+      <div
+        class="fullscreen"
+        :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
+        @pointerdown.capture="terminals.activateHalf('primary')"
+      >
         <SessionHeader
           v-if="terminals.activeId"
           :session-id="terminals.activeId"
@@ -194,8 +229,26 @@ const counts = computed(() => {
         v-if="terminals.previewPath"
         :key="terminals.previewPath"
         :path="terminals.previewPath"
+        :class="primaryClass"
+        :split="!!terminals.splitView.second"
+        :active="terminals.primaryHasKeys"
+        @pointerdown.capture="terminals.activateHalf('primary')"
         @back="terminals.back"
+        @close="terminals.closeHalf('primary')"
       />
+      <FilePreview
+        v-if="terminals.splitView.second"
+        :key="`second:${terminals.splitView.second.path}`"
+        :path="terminals.splitView.second.path"
+        half="secondary"
+        :class="secondaryClass"
+        split
+        :active="!terminals.primaryHasKeys"
+        @pointerdown.capture="terminals.activateHalf('secondary')"
+        @back="terminals.back"
+        @close="terminals.closeHalf('secondary')"
+      />
+      <EdgeDropZones v-if="terminals.zonesShown" />
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"
@@ -275,6 +328,30 @@ const counts = computed(() => {
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+/*
+ * Geteilt oder beim Ziehen halbiert: Jede Hälfte nimmt die Hälfte der Breite,
+ * die erste an dem Rand, der der freien Hälfte gegenüberliegt. Die Terminals
+ * rechnen ihre Breite aus `--main-width`.
+ */
+.half {
+  --main-width: 50cqw;
+  width: 50%;
+}
+
+.at-left {
+  justify-self: start;
+}
+
+.at-right {
+  justify-self: end;
+}
+
+/* Nur wenn geteilt ist: Genau eine Hälfte ist aktiv. */
+.current {
+  outline: 2px solid #264f78;
+  outline-offset: -2px;
 }
 
 .hidden,

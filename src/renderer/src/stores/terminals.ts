@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { nextTick, ref, shallowReactive, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import {
   hostAppPhrases,
@@ -10,6 +10,8 @@ import {
   type SessionMenuEntry,
   type StartSessionFailure
 } from '../../../shared/session'
+import * as split from '../split-view'
+import type { Half, Side } from '../split-view'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -69,8 +71,27 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const dialogOpen = ref(false)
   /** Die Session im Dialog „Umbenennen“. */
   const renameId = ref<string>()
+  /**
+   * Die Teilung des Hauptbereichs: Die erste Hälfte ist die Session oder Datei
+   * von `activeId` und `previewPath`, die zweite eine Datei. Wird nicht gemerkt.
+   */
+  const splitView = ref<split.SplitView>(split.whole)
+  /** Eine Datei aus dem Baum wird gerade gezogen. */
+  const fileDragging = ref(false)
+  let dragTimer: ReturnType<typeof setTimeout> | undefined
   /** Die Suche nach Dateinamen ist offen. Sie liegt über allem, was zu sehen ist. */
   const searchOpen = ref(false)
+  /** Randzonen gibt es nur, wenn genau eine Session oder Datei den Hauptbereich füllt. */
+  const zonesShown = computed(
+    () =>
+      fileDragging.value &&
+      (!!activeId.value || !!previewPath.value) &&
+      !splitView.value.second
+  )
+  /** Wo die Hälften liegen und ob die freie erst das Ziel ist. */
+  const layout = computed(() => split.placement(splitView.value))
+  /** Das Terminal der ersten Hälfte bekommt die Tastatur. */
+  const primaryHasKeys = computed(() => splitView.value.active === 'primary')
   /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
@@ -91,12 +112,21 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function remove(sessionId: string): void {
     failed.delete(sessionId)
     openIds.value = openIds.value.filter((id) => id !== sessionId)
-    if (activeId.value === sessionId) activeId.value = undefined
+    if (activeId.value !== sessionId) return
+    activeId.value = undefined
+    // Endet die Session einer Hälfte, bleibt die andere als Vollbild.
+    const second = splitView.value.second
+    splitView.value = split.whole
+    if (second) previewPath.value = second.path
   }
 
-  /** Wechselt ins Vollbild einer Session oder mit `undefined` ins Raster. */
-  function activate(sessionId: string | undefined): void {
+  /**
+   * Wechselt ins Vollbild einer Session oder mit `undefined` ins Raster. Das
+   * hebt eine Teilung auf, außer `keepSplit`: Dann ersetzt es die erste Hälfte.
+   */
+  function activate(sessionId: string | undefined, keepSplit = false): void {
     const left = activeId.value
+    if (!keepSplit) splitView.value = split.whole
     // Wer die Leseansicht verlässt, verwirft ihre Meldung.
     if (readingId.value) resumeFailures.delete(readingId.value)
     activeId.value = sessionId
@@ -114,7 +144,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function show(sessionId: string): void {
     add(sessionId)
-    activate(sessionId)
+    // Nur die aktive Hälfte wechselt. Die zweite zeigt immer eine Datei.
+    activate(sessionId, !!splitView.value.second && splitView.value.active === 'primary')
   }
 
   /**
@@ -198,8 +229,48 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
   function showFile(path: string): void {
-    activate(undefined)
+    const opened = split.openInActive(splitView.value, path)
+    if (!opened.primary) {
+      splitView.value = opened.view
+      return
+    }
+    // Die erste Hälfte wechselt zur Datei, die zweite bleibt.
+    activate(undefined, !!opened.view.second)
     previewPath.value = path
+  }
+
+  /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
+  function fileDragStarted(): void {
+    // Im selben Zug Zonen einzublenden, bricht das Ziehen im Browser ab.
+    dragTimer = setTimeout(() => (fileDragging.value = true), 0)
+  }
+
+  function fileDragEnded(): void {
+    clearTimeout(dragTimer)
+    fileDragging.value = false
+    splitView.value = split.hover(splitView.value, undefined)
+  }
+
+  /** Eine Datei schwebt über einer Randzone, oder `undefined`: über keiner mehr. */
+  function hoverEdge(side: Side | undefined): void {
+    if (zonesShown.value) splitView.value = split.hover(splitView.value, side)
+  }
+
+  /** Loslassen in einer Randzone: Die Datei öffnet sich in der freien Hälfte. */
+  function dropAtEdge(side: Side, path: string): void {
+    if (zonesShown.value) splitView.value = split.drop(splitView.value, side, path)
+    fileDragEnded()
+  }
+
+  function activateHalf(half: Half): void {
+    splitView.value = split.activate(splitView.value, half)
+  }
+
+  /** ✕ einer Hälfte: Die andere wird wieder Vollbild. */
+  function closeHalf(half: Half): void {
+    const closed = split.close(splitView.value, half)
+    splitView.value = closed.view
+    if (closed.promote !== undefined) showFile(closed.promote)
   }
 
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
@@ -394,6 +465,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
     readingId,
     previewPath,
     showFile,
+    splitView,
+    layout,
+    zonesShown,
+    primaryHasKeys,
+    fileDragStarted,
+    fileDragEnded,
+    hoverEdge,
+    dropAtEdge,
+    activateHalf,
+    closeHalf,
     openSession,
     stop,
     showMenu,

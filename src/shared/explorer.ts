@@ -42,8 +42,13 @@ export type FilePreview =
    */
   | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
 
+/** Die Hälften des Hauptbereichs: Jede hat ihre eigene Vorschau. */
+export type PreviewSlot = 'primary' | 'secondary'
+
 /** Der Stand der offenen Vorschau. */
 export interface PreviewUpdate {
+  /** In welcher Hälfte die Vorschau steht. */
+  slot: PreviewSlot
   path: string
   preview: FilePreview
 }
