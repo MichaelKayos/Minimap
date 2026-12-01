@@ -10,6 +10,7 @@ const projectCard = () => $(`button*=${projectName}`)
 const explorerRow = (name) => $(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => $(`h2=${title}`)
 const backToGrid = () => $('button=◀ Raster')
+const endedButton = () => $('button*=Beendet (')
 const switchFolder = () => $('button=Ordner wechseln')
 const openFolder = () => $('button*=Ordner öffnen')
 const startTitle = 'Minimap'
@@ -204,10 +205,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const counts = $('[aria-label="Sessions je Status"]')
     await expect(counts).toHaveText(expect.stringContaining('1 braucht dich'))
     await expect(counts).toHaveText(expect.stringContaining('1 läuft'))
-    await expect(counts).toHaveText(expect.stringContaining('1 beendet'))
-    await expect(sessionHeading(sessionTitles.finished)).toBeDisplayed()
+    await expect(counts).not.toHaveText(expect.stringContaining('beendet'))
+    await expect(sessionHeading(sessionTitles.active)).toBeDisplayed()
+    await expect(sessionHeading(sessionTitles.finished)).not.toBeExisting()
+    await expect(endedButton()).toHaveText('Beendet (1)')
     const titles = await $$('main h2').map((heading) => heading.getText())
-    expect(titles).toEqual([sessionTitles.review, sessionTitles.active, sessionTitles.finished])
+    expect(titles).toEqual([sessionTitles.review, sessionTitles.active])
     await expect(explorerRow('README.md')).toBeDisplayed()
     await capture('session-raster')
 
@@ -226,7 +229,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
   it('zeigt das Transkript und führt archivierte Sessions im Archiv', async () => {
     await openProject()
-    await sessionHeading(sessionTitles.finished).click()
+    await endedButton().click()
+    await $(`button=${sessionTitles.finished}`).click()
     const history = $('[aria-label="Verlauf"]')
     await expect(history).toHaveText(expect.stringContaining(lastReply))
     await expect($(`h1=${sessionTitles.finished}`)).toBeDisplayed()
@@ -237,7 +241,52 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect($('h1=Archiv')).toBeDisplayed()
     await expect($(`li=${sessionTitles.archived}`)).toBeDisplayed()
     await backToGrid().click()
-    await expect(sessionHeading(sessionTitles.finished)).toBeDisplayed()
+    await expect(sessionHeading(sessionTitles.active)).toBeDisplayed()
+  })
+
+  it('führt beendete Sessions hinter „Beendet“ und bringt eine fortgesetzte ins Raster', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const finishedId = '00000000-0000-4000-8000-000000000003'
+    try {
+      // Ins Vollbild kommt nur eine Session im Hintergrund.
+      const background = { sessionId: '00000000-0000-4000-8000-000000000002', id: 'demo0021',
+        kind: 'background', status: 'busy', cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background]))
+      await openProject()
+      // Weder im Raster noch unter den Wechsel-Kästchen des Vollbilds.
+      await expect(sessionHeading(sessionTitles.finished)).not.toBeExisting()
+      await expect(endedButton()).toHaveText('Beendet (1)')
+      await sessionHeading(sessionTitles.active).click()
+      await expect($('header.bar')).toBeDisplayed()
+      const switches = $$('nav.switches button')
+      await expect(switches).toBeElementsArrayOfSize(1)
+      await expect(switches[0]).toHaveAttribute('title', expect.stringContaining(sessionTitles.review))
+      await backToGrid().click()
+
+      // Die Liste: nur beendete, nicht archivierte.
+      await endedButton().click()
+      await expect($('h1=Beendet')).toBeDisplayed()
+      await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
+      await expect($(`*=${sessionTitles.archived}`)).not.toBeExisting()
+
+      // Scheitert das Fortsetzen, bleibt der Eintrag samt Meldung.
+      await $('button=▶ Fortsetzen').click()
+      await expect($('[role="alert"]')).toHaveText(expect.stringContaining('Fortsetzen nicht möglich'))
+      await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
+
+      // Läuft sie danach, verschwindet sie aus der Liste und steht im Raster.
+      const agent = { sessionId: finishedId, id: 'fortgesetzt', kind: 'background', status: 'idle',
+        cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background, agent]))
+      await expect($('p=Keine beendeten Sessions.')).toBeDisplayed()
+      await backToGrid().click()
+      await expect(sessionHeading(sessionTitles.finished)).toBeDisplayed()
+      await expect(endedButton()).toHaveText('Beendet (0)')
+      await expect(endedButton()).toBeDisabled()
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
   })
 
   it('aktualisiert den Explorer und öffnet den Dialog für eine neue Session', async () => {
@@ -294,7 +343,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
   async function expectGrid() {
     await expect(preview()).not.toBeExisting()
-    await expect(sessionHeading(sessionTitles.finished)).toBeDisplayed()
+    await expect(sessionHeading(sessionTitles.active)).toBeDisplayed()
   }
 
   it('zeigt Markdown und Code in der Vorschau und führt zurück ins Raster', async () => {
@@ -998,16 +1047,20 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
 
     it('zeigt Name und Status in Kachel und Vollbild, live', async () => {
+      // Beendete Sessions haben keine Kachel: Die Session läuft im Hintergrund.
+      const running = { sessionId, id: 'demo0031', kind: 'background', status: 'busy',
+        cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
       await expect(tileList()).toHaveText('keine Subagents')
 
       await mkdir(folder, { recursive: true })
       await writeMeta('a1', { agentType: 'Explore', description: 'Dateien suchen' })
       await writeMeta('a2', { agentType: 'general-purpose', name: hostile, finished: true })
-      // Die Session ist beendet: Ohne „finished“ lässt sich nichts sagen.
-      await waitForText(tileList, 'unbekannt')
+      // Ohne „finished“ gilt der Subagent als laufend, solange das Transkript kein Ende nennt.
+      await waitForText(tileList, 'läuft')
       expect(await lines('article .subagents')).toEqual([
-        'Explore · Dateien suchen | unbekannt | rgb(157, 157, 157) | italic',
+        'Explore · Dateien suchen | läuft | rgb(55, 148, 255) | normal',
         `${hostile} | fertig | rgb(110, 118, 129) | normal`
       ])
       await expect(tile().$('img')).not.toBeExisting()
@@ -1020,7 +1073,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         content: '<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n' +
           '<summary>x</summary>\n</task-notification>'
       })}\n`)
-      await browser.waitUntil(async () => !(await tileList().getText()).includes('unbekannt'))
+      await browser.waitUntil(async () => !(await tileList().getText()).includes('läuft'))
     })
 
     it('verändert mit vielen Subagents weder Terminal noch seine Größe', async () => {
@@ -1308,7 +1361,6 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('zeigt „Umbenennen“ im Rechtsklick-Menü wie ✎', async () => {
       await openProject()
-      await expect(pencilOf(sessionTitles.finished)).toHaveAttribute('aria-disabled', 'false')
       // Das native Menü lässt sich nicht bedienen: Der Hauptprozess merkt es sich.
       await browser.electron.execute((electron) => {
         globalThis.minimapPopup ??= electron.Menu.prototype.popup
@@ -1324,13 +1376,6 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       try {
         expect(await menuOf(sessionTitles.review))
           .toContainEqual(['Umbenennen: Im Terminal /rename tippen.', false])
-        expect(await menuOf(sessionTitles.finished)).toContainEqual(['Umbenennen', true])
-        await browser.electron.execute(() => {
-          globalThis.minimapMenu.items.find(({ label }) => label === 'Umbenennen').click()
-        })
-        await expect(nameField()).toHaveValue(sessionTitles.finished)
-        await browser.keys(Key.Escape)
-        await expect($('.rename-dialog')).not.toExist()
       } finally {
         await browser.electron.execute((electron) => {
           electron.Menu.prototype.popup = globalThis.minimapPopup
@@ -1340,12 +1385,14 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('schreibt den Titel einer beendeten Session über das Agent SDK', async () => {
       await openProject()
-      // Erst die Abfrage sagt, dass sie nirgends läuft.
-      await expect(pencilOf(sessionTitles.finished)).toHaveAttribute('aria-disabled', 'false')
-      await pencilOf(sessionTitles.finished).click()
+      // Sie steht in der Liste „Beendet“. Erst die Abfrage sagt, dass sie nirgends läuft.
+      await endedButton().click()
+      const pencil = $(`//li[.//button[text()="${sessionTitles.finished}"]]//button[contains(@class, "rename")]`)
+      await expect(pencil).toHaveAttribute('aria-disabled', 'false')
+      await pencil.click()
       await expect(nameField()).toHaveValue(sessionTitles.finished)
       await enterName('Startseite fertig')
-      await expect(sessionHeading('Startseite fertig')).toBeDisplayed()
+      await expect($('button=Startseite fertig')).toBeDisplayed()
       expect(await readFile(transcript, 'utf8'))
         .toContain('"customTitle":"Startseite fertig"')
     })

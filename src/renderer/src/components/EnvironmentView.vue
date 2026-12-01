@@ -8,6 +8,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
+import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
 import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
@@ -26,8 +27,8 @@ defineProps<{ environment: Environment }>()
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
-/** Zeigt statt des Rasters die archivierten Sessions. */
-const archiveOpen = ref(false)
+/** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
+const list = ref<'archive' | 'ended'>()
 const activeSession = computed(() =>
   store.sessions?.find(({ id }) => id === terminals.activeId)
 )
@@ -99,14 +100,14 @@ function openById(sessionId: string): void {
 // des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
 // oder über Cmd+N.
 watch(fullscreen, (shown) => {
-  if (shown) archiveOpen.value = false
+  if (shown) list.value = undefined
 })
 
 // Der Dialog liegt über dem Raster.
 watch(
   () => terminals.dialogOpen,
   (open) => {
-    if (open) archiveOpen.value = false
+    if (open) list.value = undefined
   }
 )
 
@@ -160,7 +161,8 @@ const counts = computed(() => {
   const known =
     all &&
     (!all.length || all.some((s) => s.status || (s.location && s.location !== 'app')))
-  return sessionStatuses.map((status) => ({
+  // Die beendeten stehen hinter ihrem Button.
+  return sessionStatuses.filter((status) => status !== 'ended').map((status) => ({
     status,
     count: known ? store.inRaster?.filter((session) => session.status === status).length : undefined
   }))
@@ -180,14 +182,24 @@ const counts = computed(() => {
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div class="overview" :class="{ hidden: fullscreen || archiveOpen }">
+      <div class="overview" :class="{ hidden: fullscreen || !!list }">
         <div class="top">
           <ul class="counts" aria-label="Sessions je Status">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
               <span class="status-word">{{ count ?? '–' }} {{ statusLabels[status] }}</span>
             </li>
           </ul>
-          <button type="button" class="button archive-button" @click="archiveOpen = true">Archiv</button>
+          <div class="list-buttons">
+            <button
+              type="button"
+              class="button"
+              :disabled="!store.ended?.length"
+              @click="list = 'ended'"
+            >
+              Beendet ({{ store.ended?.length ?? 0 }})
+            </button>
+            <button type="button" class="button" @click="list = 'archive'">Archiv</button>
+          </div>
         </div>
         <div class="raster">
           <!-- Vorne, damit man nicht erst hinscrollen muss. -->
@@ -211,7 +223,8 @@ const counts = computed(() => {
           />
         </div>
       </div>
-      <ArchiveList v-if="archiveOpen" v-show="!fullscreen" @back="archiveOpen = false" />
+      <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="list = undefined" />
+      <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="list = undefined" />
       <div
         class="fullscreen"
         :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
@@ -427,8 +440,10 @@ const counts = computed(() => {
   list-style: none;
 }
 
-.archive-button {
+.list-buttons {
+  display: flex;
   flex-shrink: 0;
+  gap: 8px;
 }
 
 .raster {

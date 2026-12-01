@@ -7,6 +7,11 @@ function rasterRank({ status }: Session): number {
   return status ? sessionStatuses.indexOf(status) : sessionStatuses.indexOf('ended') - 0.5
 }
 
+/** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
+function isEnded({ status, location }: Session): boolean {
+  return status === 'ended' && location === 'nowhere'
+}
+
 /** Die Sessions der Umgebung dieses Fensters. */
 export const useSessionsStore = defineStore('sessions', () => {
   /** `undefined`, solange noch keine Liste da ist. */
@@ -14,13 +19,16 @@ export const useSessionsStore = defineStore('sessions', () => {
   const failure = ref('')
   /**
    * Die Sessions für das Raster, nach Status. Die Liste kommt nach Startzeit,
-   * und diese Folge bleibt innerhalb eines Status erhalten.
+   * und diese Folge bleibt innerhalb eines Status erhalten. Archivierte und
+   * beendete stehen nicht darin.
    */
   const inRaster = computed(() =>
     sessions.value
-      ?.filter(({ archived }) => !archived)
+      ?.filter((session) => !session.archived && !isEnded(session))
       .sort((a, b) => rasterRank(a) - rasterRank(b))
   )
+  /** Beendete, die nicht archiviert sind. */
+  const ended = computed(() => sessions.value?.filter((s) => !s.archived && isEnded(s)))
   const archived = computed(() => sessions.value?.filter(({ archived }) => archived))
   let following = false
 
@@ -44,5 +52,5 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  return { sessions, inRaster, archived, failure, follow }
+  return { sessions, inRaster, ended, archived, failure, follow }
 })
