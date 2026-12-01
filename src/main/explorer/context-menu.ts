@@ -1,6 +1,7 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
 import { join, relative } from 'node:path'
 import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electron'
+import { channels } from '../../shared/channels'
 import { showMessage } from '../message-box'
 import { platform } from '../platform'
 import { resolveEntry, type EntryPaths } from './entries'
@@ -9,6 +10,7 @@ import { openEntry } from './open-entry'
 export async function showEntryMenu(
   environmentPath: string,
   entry: string,
+  canInsert: boolean,
   contents: WebContents
 ): Promise<void> {
   const found = await resolveEntry(environmentPath, entry)
@@ -28,6 +30,16 @@ export async function showEntryMenu(
   }
 
   Menu.buildFromTemplate([
+    {
+      // Was sich einfügen lässt und wohin, weiß die Oberfläche: Sie kennt das
+      // Terminal und prüft beim Eintreffen der Wahl noch einmal.
+      label: 'In Session einfügen',
+      enabled: canInsert,
+      click: () =>
+        void withEntry(() => {
+          if (!contents.isDestroyed()) contents.send(channels.explorerInsertChosen, entry)
+        })
+    },
     {
       label: 'Im Standardprogramm öffnen',
       // Das Ziel eines Verweises nach außen öffnet die App nicht.

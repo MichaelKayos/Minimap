@@ -324,6 +324,7 @@ Ergänzt beim Bau von [Datei-Vorschau](issues/34-datei-vorschau.md):
 - „Im Standardprogramm öffnen“
 - „Im Finder zeigen“ (Windows später: im Explorer)
 - „Pfad kopieren“, relativ zur Umgebung
+- „In Session einfügen“ gibt es zusätzlich zum Ziehen aufs Terminal (Abschnitt 8.4)
 
 ### 8.4 Datei an eine Session übergeben
 
@@ -340,8 +341,15 @@ Ergänzt beim Bau von [Ordner aufs Terminal ziehen](issues/43-ordner-aufs-termin
 
 - Bei einem Ordner fügt die App `@ordner/pfad` ein, ohne Schrägstrich am Ende und mit denselben Regeln zu Anführungszeichen und Namen wie bei einer Datei. `claude` 2.1.326 liest einen Ordner über sein aufgelöstes Ziel, ein Schrägstrich ist dafür nicht nötig.
 - Ein Ordner lässt sich nur aufs Terminal ziehen. An den Rand des Hauptbereichs gezogen, zeigt die App keine Randzonen und teilt nichts, denn die Vorschau zeigt keine Ordner.
+
 - Dateinamen sind nicht vertrauenswürdig. Mit Steuerzeichen (auch Zeilenumbruch und Escape), Zeilen- oder Absatztrennern oder Zeichen, die die Schreibrichtung drehen, lässt sich eine Datei oder ein Ordner nicht ziehen. Ebenso, wenn `claude` für den Namen keine Schreibweise kennt (`"` zusammen mit der Pflicht zu Anführungszeichen, ein `"` am Anfang, `… (agent)` am Ende) oder auch beziehungsweise nur eine andere Datei läse: `@` nach Leerraum oder nach `。、？！`, Leerraum am Rand des Pfads, ein `#`, ab dem der Rest wegfällt (etwa `C# Notizen.md`). Der Hinweis zur Zeile sagt das. Gefilterte Zeichen ergäben den Pfad einer anderen Datei.
-- Nur ein Zug aus dem Baum desselben Fensters fügt etwas ein, und nur ins Vollbild, solange `claude attach` läuft, also ab seiner ersten Ausgabe.
+- Beim Ziehen fügt nur ein Zug aus dem Baum desselben Fensters etwas ein, und nur ins Vollbild, solange `claude attach` läuft, also ab seiner ersten Ausgabe.
+
+Ergänzt beim Bau von [Rechtsklick: In Session einfügen](issues/44-rechtsklick-in-session-einfuegen.md):
+
+- Das Rechtsklick-Menü einer Datei oder eines Ordners hat „In Session einfügen“. Es fügt denselben Text ein wie das Ziehen, mit Leerzeichen dahinter und ohne abzuschicken, und gibt dem Terminal die Tastatur. Schreibweise, Anführungszeichen und Namensregeln sind dieselben wie beim Ziehen.
+- Ziel ist das bedienbare Terminal im Vollbild, bei geteilter Ansicht das der aktiven Hälfte. Ohne ein solches ist der Eintrag ausgegraut: im Raster, bei einer Datei-Vorschau, in der Leseansicht, solange `claude attach` noch nicht läuft und wenn die aktive Hälfte eine Datei zeigt. Ebenso bei allem, was sich nicht ziehen lässt.
+- Das Menü sagt nur, was gewählt wurde: den Pfad. Der Text kommt aus dem Fenster. Ist das Terminal beim Wählen nicht mehr bedienbar, etwa weil das Menü lange offen war, fügt die App nichts ein und meldet nichts.
 
 ### 8.5 Suche nach Dateinamen
 

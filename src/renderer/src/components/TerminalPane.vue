@@ -49,6 +49,28 @@ let unmounted = false
  * Login-Shell. `ended`: Es ist zu Ende oder gar nicht erst entstanden.
  */
 let attachState: 'starting' | 'running' | 'ended' = 'starting'
+
+function setAttachState(state: typeof attachState): void {
+  attachState = state
+  syncInsertable()
+}
+
+/**
+ * Meldet dem Store, ob dieses Terminal Eingaben annimmt, auch für „In Session
+ * einfügen“ im Rechtsklick-Menü des Baums. Das gilt wie beim Ziehen nur im
+ * Vollbild und solange `claude attach` läuft.
+ */
+function syncInsertable(): void {
+  const takesInput = !unmounted && props.fullscreen && attachState === 'running'
+  if (takesInput) store.setInsertable(props.sessionId, paste)
+  else store.clearInsertable(props.sessionId, paste)
+}
+
+/** Fügt den Text ein wie aus der Zwischenablage, danach hat das Terminal die Tastatur. */
+function paste(text: string): void {
+  terminal.paste(text)
+  terminal.focus()
+}
 let webgl: WebglAddon | undefined
 
 /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
@@ -80,7 +102,7 @@ async function attach(): Promise<void> {
   cleanups.push(
     window.minimap.onTerminalData((output) => {
       if (output.sessionId !== sessionId) return
-      if (attachState === 'starting') attachState = 'running'
+      if (attachState === 'starting') setAttachState('running')
       terminal.write(output.data)
     }),
     window.minimap.onReadTerminalScreen(({ requestId, sessionId: asked }) => {
@@ -90,7 +112,7 @@ async function attach(): Promise<void> {
     }),
     window.minimap.onTerminalExit((exit) => {
       if (exit.sessionId !== sessionId) return
-      attachState = 'ended'
+      setAttachState('ended')
       if (exit.exitCode === 0) return
       terminal.write(`${toBottomLine}„claude attach“ wurde beendet (Code ${exit.exitCode}).`)
     })
@@ -101,7 +123,7 @@ async function attach(): Promise<void> {
       await store.leaveToOtherWindow(sessionId)
     }
   } catch (error) {
-    attachState = 'ended'
+    setAttachState('ended')
     terminal.write(`${toBottomLine}Öffnen nicht möglich: ${String(error)}`)
     store.fail(sessionId)
   }
@@ -140,8 +162,7 @@ function drop(event: DragEvent): void {
   event.preventDefault()
   const mention = droppedMention(event.dataTransfer)
   if (mention === undefined) return
-  terminal.paste(`${mention} `)
-  terminal.focus()
+  paste(`${mention} `)
 }
 
 onMounted(async () => {
@@ -182,8 +203,12 @@ watch(
   }
 )
 
+// Außerhalb des Vollbilds nimmt das Terminal nichts an.
+watch(() => props.fullscreen, syncInsertable)
+
 onUnmounted(() => {
   unmounted = true
+  syncInsertable()
   cleanups.forEach((cleanup) => cleanup())
   terminal.dispose()
 })

@@ -119,8 +119,13 @@ export interface MinimapApi {
    */
   showExplorerFolders(folders: string[]): void
   onExplorerListing(listener: (listing: ExplorerListing) => void): () => void
-  /** Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. */
-  showExplorerMenu(path: string): Promise<void>
+  /**
+   * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. `canInsert`:
+   * „In Session einfügen“ ist wählbar. Wählt man es, kommt der Pfad über
+   * `onExplorerInsertChosen` zurück, sofern es den Eintrag noch gibt.
+   */
+  showExplorerMenu(path: string, canInsert: boolean): Promise<void>
+  onExplorerInsertChosen(listener: (path: string) => void): () => void
   /**
    * Die Datei in der Vorschau einer Hälfte, relativ zur Umgebung, oder keine.
    * Ihr Inhalt kommt über `onPreviewUpdate`, danach bei jeder Änderung. Dort

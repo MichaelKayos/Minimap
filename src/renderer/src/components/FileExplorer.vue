@@ -70,12 +70,17 @@ watch(
 )
 
 let resizes: ResizeObserver | undefined
+let stopInsertListening: (() => void) | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
   store.follow()
+  stopInsertListening = window.minimap.onExplorerInsertChosen(insertChosen)
 })
-onUnmounted(() => resizes?.disconnect())
+onUnmounted(() => {
+  resizes?.disconnect()
+  stopInsertListening?.()
+})
 
 const linkHints = {
   inside: 'Verweis',
@@ -112,8 +117,27 @@ function clicked(row: EntryRow): void {
   else if (row.kind === 'file') terminals.showFile(row.path)
 }
 
-function showMenu(path: string): void {
-  void window.minimap.showExplorerMenu(path)
+/**
+ * Was „In Session einfügen“ für das gerade gezeigte Menü einfügt. Das Menü
+ * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
+ */
+let pendingInsert: { path: string; mention: string } | undefined
+
+function showMenu(row: EntryRow): void {
+  const mention = mentionOf(row)
+  pendingInsert = mention === undefined ? undefined : { path: row.path, mention }
+  void window.minimap.showExplorerMenu(
+    row.path,
+    mention !== undefined && terminals.insertTargetId !== undefined
+  )
+}
+
+/** Dieselbe Prüfung wie beim Ziehen: Beim Wählen kann das Terminal schon weg sein. */
+function insertChosen(path: string): void {
+  if (pendingInsert?.path !== path) return
+  const { mention } = pendingInsert
+  pendingInsert = undefined
+  terminals.insertText(`${mention} `)
 }
 </script>
 
@@ -177,7 +201,7 @@ function showMenu(path: string): void {
             @click="clicked(row)"
             @keydown.enter.prevent="clicked(row)"
             @keydown.space.prevent="clicked(row)"
-            @contextmenu.prevent="showMenu(row.path)"
+            @contextmenu.prevent="showMenu(row)"
           >
             <span v-for="level in row.depth" :key="level" class="guide"></span>
             <span v-if="row.kind === 'folder'" class="icon chevron">

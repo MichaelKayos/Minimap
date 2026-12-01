@@ -16,6 +16,30 @@ const openFolder = () => $('button*=Ordner öffnen')
 const startTitle = 'Minimap'
 const isWindows = process.platform === 'win32'
 
+/**
+ * Das Rechtsklick-Menü einer Zeile im Baum. Das Menü steht im Hauptprozess und
+ * lässt sich nicht anklicken; darum fängt der Test `popup` ab und liest die
+ * Einträge. Danach `restoreMenus` aufrufen.
+ */
+const insertLabel = 'In Session einfügen'
+async function menuOf(row) {
+  await browser.electron.execute((electron) => {
+    globalThis.minimapPopup ??= electron.Menu.prototype.popup
+    electron.Menu.prototype.popup = function () { globalThis.minimapMenu = this }
+    globalThis.minimapMenu = undefined
+  })
+  await row.click({ button: 'right' })
+  await browser.waitUntil(() => browser.electron.execute(() => !!globalThis.minimapMenu))
+  return browser.electron.execute(() =>
+    globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+}
+/** Wählt im zuletzt abgefangenen Menü einen Eintrag. */
+const chooseInEntryMenu = (label) => browser.electron.execute((_electron, wanted) =>
+  globalThis.minimapMenu.items.find((item) => item.label === wanted).click(), label)
+const restoreMenus = () => browser.electron.execute((electron) => {
+  if (globalThis.minimapPopup) electron.Menu.prototype.popup = globalThis.minimapPopup
+})
+
 /** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
 const windowTitles = () => browser.electron.execute((electron) =>
   electron.BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort()
@@ -612,6 +636,76 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await received('demo0003')).toBe(withFolder)
     })
 
+    it('fügt über „In Session einfügen“ im Rechtsklick-Menü ein', async () => {
+      await runInBackground('menue003')
+      await openProject()
+      await expect(tile()).toBeDisplayed()
+      await attachStarted('menue003')
+      try {
+        // Im Raster gibt es kein Terminal, das Eintrag und Menü bleiben sonst.
+        const grid = await menuOf(fileRow('README.md'))
+        expect(grid).toContainEqual([insertLabel, false])
+        expect(grid.map(([label]) => label)).toContain('Pfad kopieren')
+
+        await tile().click()
+        await expect(terminal()).toBeDisplayed()
+        await browser.waitUntil(async () =>
+          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled))
+        await chooseInEntryMenu(insertLabel)
+        const first = '\x1b[200~@README.md \x1b[201~'
+        await browser.waitUntil(async () => (await received('menue003')) === first)
+        // Danach lässt sich gleich weitertippen.
+        expect(await browser.execute(() => document.activeElement.className))
+          .toBe('xterm-helper-textarea')
+
+        // Ein Ordner geht wie beim Ziehen mit seinem Pfad.
+        expect(await menuOf(fileRow('docs'))).toContainEqual([insertLabel, true])
+        await chooseInEntryMenu(insertLabel)
+        const both = `${first}\x1b[200~@docs \x1b[201~`
+        await browser.waitUntil(async () => (await received('menue003')) === both)
+
+        // Verweise nach außen und gefährliche Namen: wie beim Ziehen gesperrt.
+        if (hasOutsideLink) {
+          expect(await menuOf(explorerRow(outside))).toContainEqual([insertLabel, false])
+        }
+        if (hostile) {
+          expect(await menuOf(explorerRow('rm -rf x.md'))).toContainEqual([insertLabel, false])
+        }
+
+        // Eine Datei-Vorschau im Vollbild nimmt nichts an.
+        await fileRow('README.md').click()
+        await expect($('.file-preview')).toBeDisplayed()
+        expect(await menuOf(fileRow(spaced))).toContainEqual([insertLabel, false])
+        await settle()
+        expect(await received('menue003')).toBe(both)
+      } finally {
+        await restoreMenus()
+      }
+    })
+
+    it('fügt über das Menü nichts ein, wenn das Terminal beim Wählen nicht mehr bedienbar ist', async () => {
+      await runInBackground('kaputt05')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('kaputt05')
+      try {
+        await browser.waitUntil(async () =>
+          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled))
+        // Das Menü bleibt offen, währenddessen endet attach.
+        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-kaputt05'))
+        await browser.waitUntil(async () => !(await acceptsDrag()))
+        await chooseInEntryMenu(insertLabel)
+        await settle()
+        // Es entstand keine Eingabe mehr: nichts wurde eingefügt.
+        let exists = true
+        await received('kaputt05').catch(() => { exists = false })
+        expect(exists).toBe(false)
+      } finally {
+        await restoreMenus()
+      }
+    })
+
     it('nimmt nach einem gescheiterten attach keine Datei an', async () => {
       await runInBackground('kaputt03')
       await openProject()
@@ -697,6 +791,30 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     after(async () => {
       await writeFile(agentsFile, agents)
       await rm(join(project, second), { force: true })
+    })
+
+    it('fügt über das Menü nur in die aktive Hälfte ein', async () => {
+      await runInBackground('geteilt4')
+      await openProject()
+      await tile().click()
+      await expect(terminalHost()).toBeDisplayed()
+      await attachStarted('geteilt4')
+      await dragToEdge(fileRow('README.md'), 'right')
+      await release()
+      await expect(previews()).toBeElementsArrayOfSize(1)
+      try {
+        // Aktiv ist die Datei in der zweiten Hälfte: kein Terminal, ausgegraut.
+        expect(await menuOf(fileRow(second))).toContainEqual(['In Session einfügen', false])
+        // Ein Klick in die Session macht sie aktiv.
+        await terminalHost().click()
+        await browser.waitUntil(async () =>
+          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled))
+        await chooseInEntryMenu('In Session einfügen')
+        await browser.waitUntil(async () => (await received('geteilt4')).includes(second))
+        expect(await received('geteilt4')).toBe(`\x1b[200~@${second} \x1b[201~`)
+      } finally {
+        await restoreMenus()
+      }
     })
 
     it('teilt beim Ziehen an den Rand und stellt das Vollbild bei Abbruch wieder her', async () => {

@@ -10,6 +10,7 @@ import {
   type SessionMenuEntry,
   type StartSessionFailure
 } from '../../../shared/session'
+import { insertTarget } from '../insert-target'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
 
@@ -114,6 +115,35 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function hasKeys(sessionId: string): boolean {
     if (!splitView.value.second) return true
     return splitView.value.active === (secondTerminalId.value === sessionId ? 'secondary' : 'primary')
+  }
+  /**
+   * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
+   * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
+   */
+  const insertables = shallowReactive(new Map<string, (text: string) => void>())
+  /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
+  const insertTargetId = computed(() =>
+    insertTarget(
+      splitView.value,
+      { primary: activeId.value, secondary: secondTerminalId.value },
+      new Set(insertables.keys())
+    )
+  )
+  /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
+  function insertText(text: string): boolean {
+    const id = insertTargetId.value
+    const insert = id === undefined ? undefined : insertables.get(id)
+    if (!insert) return false
+    insert(text)
+    return true
+  }
+  /** Das Terminal der Session nimmt Eingaben an. */
+  function setInsertable(sessionId: string, insert: (text: string) => void): void {
+    insertables.set(sessionId, insert)
+  }
+  /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
+  function clearInsertable(sessionId: string, insert: (text: string) => void): void {
+    if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
   }
   /** Das Vollbild zeigt die neue Session. Dann ist `activeId` leer. */
   const newSessionShown = ref(false)
@@ -591,6 +621,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     secondSession,
     secondTerminalId,
     hasKeys,
+    insertTargetId,
+    insertText,
+    setInsertable,
+    clearInsertable,
     dragging,
     picker,
     pickerOpen,

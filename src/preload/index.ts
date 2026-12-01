@@ -59,7 +59,9 @@ const api: MinimapApi = {
     ipcRenderer.send(channels.terminalScreen, requestId, screen),
   showExplorerFolders: (folders) => ipcRenderer.send(channels.showExplorerFolders, folders),
   onExplorerListing: (listener) => subscribe<ExplorerListing>(channels.explorerListing, listener),
-  showExplorerMenu: (path) => ipcRenderer.invoke(channels.showExplorerMenu, path),
+  showExplorerMenu: (path, canInsert) =>
+    ipcRenderer.invoke(channels.showExplorerMenu, path, canInsert),
+  onExplorerInsertChosen: (listener) => subscribe<string>(channels.explorerInsertChosen, listener),
   showPreview: (slot, path) => ipcRenderer.send(channels.showPreview, slot, path),
   onPreviewUpdate: (listener) => subscribe<PreviewUpdate>(channels.previewUpdate, listener),
   openFile: (path) => ipcRenderer.invoke(channels.openFile, path),

@@ -283,8 +283,8 @@ function handleExplorerRequests(): void {
     const paths = folders.filter((folder) => typeof folder === 'string')
     showExplorerFolders(environment.path, paths, event.sender)
   })
-  ipcMain.handle(channels.showExplorerMenu, (event, path: string) =>
-    showEntryMenu(environmentPathOf(event.sender), path, event.sender)
+  ipcMain.handle(channels.showExplorerMenu, (event, path: string, canInsert: unknown) =>
+    showEntryMenu(environmentPathOf(event.sender), path, canInsert === true, event.sender)
   )
   ipcMain.on(channels.showPreview, (event, slot: unknown, path: unknown) => {
     const environment = environmentOf(event.sender)

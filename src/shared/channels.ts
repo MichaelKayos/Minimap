@@ -34,6 +34,7 @@ export const channels = {
   showExplorerFolders: 'explorer:show-folders',
   explorerListing: 'explorer:listing',
   showExplorerMenu: 'explorer:show-menu',
+  explorerInsertChosen: 'explorer:insert-chosen',
   showPreview: 'preview:show',
   previewUpdate: 'preview:update',
   openFile: 'preview:open-file',
