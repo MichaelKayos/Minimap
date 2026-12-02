@@ -10,6 +10,19 @@ export const sessionTitles = {
 }
 export const lastReply =
   'Die Startseite ist fertig. Zuletzt geöffnete Projekte stehen jetzt direkt im Überblick.'
+/** Eine Zwischenantwort mit Markdown in der beendeten Session. */
+export const markdownReply = [
+  '## Plan für die Startseite',
+  '',
+  '- Zuletzt geöffnete Projekte',
+  '- Angeheftete Projekte',
+  '',
+  '```ts',
+  'export const recent = []',
+  '```',
+  '',
+  'Mehr dazu in der [Doku](https://example.invalid/startseite).'
+].join('\n')
 export const liveFilename = 'Live-Notiz.md'
 
 const firstMessageAt = Date.UTC(2026, 10, 18, 13, 20)
@@ -28,7 +41,8 @@ const sessions = [
   },
   {
     title: sessionTitles.finished,
-    prompt: 'Entwirf eine Startseite mit den zuletzt geöffneten Projekten.',
+    prompt: 'Entwirf eine Startseite mit den **zuletzt geöffneten** Projekten.',
+    between: markdownReply,
     reply: lastReply
   },
   {
@@ -63,21 +77,19 @@ export async function seedFixtures(root) {
   ])
 
   const agents = []
-  for (const [index, { title, prompt, reply, status, archived }] of sessions.entries()) {
+  for (const [index, { title, prompt, between, reply, status, archived }] of sessions.entries()) {
     const sessionId = `00000000-0000-4000-8000-00000000000${index + 1}`
     const startedAt = firstMessageAt + index * 60_000
     const origin = { sessionId, cwd, timestamp: new Date(startedAt).toISOString() }
+    const answer = (text) => ({
+      ...origin,
+      type: 'assistant',
+      message: { role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text }] }
+    })
     const lines = [
       { ...origin, type: 'user', message: { role: 'user', content: prompt } },
-      {
-        ...origin,
-        type: 'assistant',
-        message: {
-          role: 'assistant',
-          model: 'claude-sonnet-5-5',
-          content: [{ type: 'text', text: reply }]
-        }
-      },
+      ...(between ? [answer(between)] : []),
+      answer(reply),
       { type: 'custom-title', sessionId, customTitle: title }
     ]
     const file = join(transcripts, `${sessionId}.jsonl`)

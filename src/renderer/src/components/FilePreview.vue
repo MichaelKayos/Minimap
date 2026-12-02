@@ -9,6 +9,7 @@ import { languageOf } from '../preview/language'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
+import MarkdownView from './MarkdownView.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 
 /**
@@ -83,7 +84,9 @@ function dropImage(): void {
 watch(preview, (current) => {
   dropImage()
   if (current?.kind !== 'image') return
-  const blob = new Blob([current.data as Uint8Array<ArrayBuffer>], { type: current.mimeType })
+  const blob = new Blob([current.data as Uint8Array<ArrayBuffer>], {
+    type: current.mimeType
+  })
   imageUrl.value = URL.createObjectURL(blob)
 })
 
@@ -115,16 +118,6 @@ async function openFile(): Promise<void> {
   openFailure.value = ''
   const failure = await window.minimap.openFile(props.path).catch(String)
   if (failure) openFailure.value = `Ließ sich nicht öffnen: ${failure}`
-}
-
-// Ein Link darf das Fenster nie wegführen. Nur Adressen aus dem Netz haben ein
-// Ziel; die gibt der Hauptprozess nach eigener Prüfung an den Browser.
-function followLink(event: MouseEvent): void {
-  const link = (event.target as Element).closest('a')
-  if (!link) return
-  event.preventDefault()
-  const address = link.getAttribute('href')
-  if (event.type === 'click' && address) window.open(address)
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -166,7 +159,12 @@ onBeforeUnmount(() => {
       <h1 class="name" :title="name">{{ name }}</h1>
       <span class="path" :title="path">{{ path }}</span>
       <div v-if="isMarkdown && text !== undefined" class="modes" role="group" aria-label="Ansicht">
-        <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
+        <button
+          type="button"
+          class="button"
+          :aria-pressed="!showSource"
+          @click="showSource = false"
+        >
           Gerendert
         </button>
         <button type="button" class="button" :aria-pressed="showSource" @click="showSource = true">
@@ -208,15 +206,9 @@ onBeforeUnmount(() => {
           @error="imageBroken = true"
         />
       </div>
-      <!-- Das HTML ist maskiert, siehe `preview/markdown.ts` und `preview/highlight.ts`. -->
-      <article
-        v-else-if="asMarkdown && html !== undefined"
-        class="markdown"
-        @click="followLink"
-        @auxclick="followLink"
-        v-html="html"
-      ></article>
+      <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
       <p v-else-if="asMarkdown && pending" class="notice">Wird dargestellt …</p>
+      <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->
       <div v-else-if="html !== undefined" class="code" v-html="html"></div>
       <pre v-else class="code">{{ text }}</pre>
     </div>
@@ -335,8 +327,7 @@ onBeforeUnmount(() => {
 }
 
 .code,
-.code :deep(pre),
-.markdown :deep(code) {
+.code :deep(pre) {
   font-family: Menlo, monospace;
   font-size: 12px;
 }
@@ -359,62 +350,5 @@ pre.code,
 .markdown {
   max-width: 90ch;
   padding: 8px 24px 32px;
-  overflow-wrap: break-word;
-  line-height: 1.6;
-}
-
-.markdown :deep(a) {
-  color: #4daafc;
-}
-
-/* Ohne Ziel: Diesem Link folgt die App nicht. */
-.markdown :deep(a:not([href])) {
-  text-decoration: underline dotted;
-}
-
-.markdown :deep(h1),
-.markdown :deep(h2) {
-  padding-bottom: 4px;
-  border-bottom: 1px solid #3c3c3c;
-}
-
-.markdown :deep(pre) {
-  padding: 10px 12px;
-  overflow: auto;
-  background: #181818 !important;
-  border-radius: 6px;
-}
-
-.markdown :deep(:not(pre) > code) {
-  padding: 1px 4px;
-  background: #2d2d2d;
-  border-radius: 4px;
-}
-
-.markdown :deep(table) {
-  display: block;
-  overflow: auto;
-  border-collapse: collapse;
-}
-
-.markdown :deep(th),
-.markdown :deep(td) {
-  padding: 4px 10px;
-  border: 1px solid #3c3c3c;
-}
-
-.markdown :deep(blockquote) {
-  margin-left: 0;
-  padding-left: 12px;
-  color: #9d9d9d;
-  border-left: 3px solid #4b4b4b;
-}
-
-.markdown :deep(.image-note) {
-  padding: 1px 6px;
-  color: #9d9d9d;
-  font-size: 12px;
-  border: 1px dashed #5a5a5a;
-  border-radius: 4px;
 }
 </style>

@@ -1,0 +1,30 @@
+import { highlightCode } from './highlight'
+import { renderMarkdown } from './markdown'
+import type { RenderJob, RenderResult } from './render-job'
+
+/** Was der Arbeits-Thread mit einem Auftrag tut. Scheitert ein Text, fehlt nur sein Ergebnis. */
+export async function runJob(job: RenderJob): Promise<RenderResult> {
+  try {
+    switch (job.kind) {
+      case 'markdown':
+        return { html: await renderMarkdown(job.text) }
+      case 'code':
+        return { html: await highlightCode(job.text, job.language) }
+      case 'markdowns': {
+        const htmls: (string | undefined)[] = []
+        for (const text of job.texts) {
+          htmls.push(
+            await renderMarkdown(text).catch((error) => {
+              console.error('Nachricht darstellen:', error)
+              return undefined
+            })
+          )
+        }
+        return { htmls }
+      }
+    }
+  } catch (error) {
+    console.error('Vorschau darstellen:', error)
+    return {}
+  }
+}

@@ -1,18 +1,6 @@
-import { highlightCode } from './highlight'
-import { renderMarkdown } from './markdown'
-import type { RenderJob, RenderResult } from './render-job'
+import type { RenderJob } from './render-job'
+import { runJob } from './run-job'
 
 addEventListener('message', async ({ data: job }: MessageEvent<RenderJob>) => {
-  let result: RenderResult = {}
-  try {
-    result = {
-      html:
-        job.kind === 'markdown'
-          ? await renderMarkdown(job.text)
-          : await highlightCode(job.text, job.language)
-    }
-  } catch (error) {
-    console.error('Vorschau darstellen:', error)
-  }
-  postMessage(result)
+  postMessage(await runJob(job))
 })

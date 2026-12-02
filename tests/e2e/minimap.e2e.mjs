@@ -258,6 +258,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const history = $('[aria-label="Verlauf"]')
     await expect(history).toHaveText(expect.stringContaining(lastReply))
     await expect($(`h1=${sessionTitles.finished}`)).toBeDisplayed()
+    // Nachrichten beider Seiten erscheinen als Markdown.
+    await expect(history.$('.message.user strong')).toHaveText('zuletzt geöffneten')
+    await expect(history.$('.message.assistant h2')).toHaveText('Plan für die Startseite')
+    await expect(history.$$('.message.assistant li')).toBeElementsArrayOfSize(2)
+    await expect(history.$('.message.assistant pre span[style*="color"]')).toBeDisplayed()
+    const external = await browser.electron.mock('shell', 'openExternal')
+    try {
+      await external.mockResolvedValue()
+      const address = await browser.getUrl()
+      await history.$('a=Doku').click()
+      await browser.waitUntil(async () => {
+        await external.update()
+        return external.mock.calls.length > 0
+      }, { timeoutMsg: 'Der Link ging nicht an den Browser.' })
+      expect(external.mock.calls).toEqual([['https://example.invalid/startseite']])
+      expect(await browser.getUrl()).toBe(address)
+    } finally {
+      await external.mockRestore()
+    }
     await capture('leseansicht')
 
     await backToGrid().click()

@@ -20,3 +20,7 @@
 ### Beim Abschluss nachgetragen (2026-12-01)
 
 - Zum Abschluss ist kein Bericht aus dem Bau herangezogen worden. Abgehakt nach Prüfung am heutigen Stand: Code, Unit-Tests und Ende-zu-Ende-Tests. Die Kachel-Ersatztexte sind nur im Code geprüft.
+
+### Nachrichten als Markdown (2026-12-02)
+
+- „Nachrichten im Klartext“ ist überholt durch [Leseansicht rendert Nachrichten als Markdown](46-leseansicht-rendert-markdown.md): Nachrichten beider Seiten erscheinen jetzt als Markdown.

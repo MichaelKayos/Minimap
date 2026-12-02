@@ -210,7 +210,7 @@ Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
 
 Für Sessions mit Ort *Terminal* oder *nirgends* ([Regeln für fremde, laufende Sessions](issues/07-uebernahme-regeln.md)).
 
-- Verlauf als Chat, Nachrichten im Klartext.
+- Verlauf als Chat, Nachrichten beider Seiten als Markdown (wie in der Dateivorschau). Quelle: [Leseansicht rendert Nachrichten als Markdown](issues/46-leseansicht-rendert-markdown.md).
 - Werkzeug-Aufrufe und jeder Subagent als **eingeklappte Zeile** mit Name.
 - Live aktualisiert.
 - **Kein Eingabefeld.**

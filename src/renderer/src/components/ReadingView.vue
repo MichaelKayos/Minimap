@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { hostAppPhrases, type HistoryEntry, type Session } from '../../../shared/session'
+import { textsToRender } from '../message-markdown'
+import { createRenderer } from '../preview/renderer'
 import { locationWord, statusClass, statusWord } from '../status'
 import { useTerminalsStore } from '../stores/terminals'
+import MarkdownView from './MarkdownView.vue'
 import ResumeButton from './ResumeButton.vue'
 import TakeOverHint from './TakeOverHint.vue'
 
@@ -31,6 +34,49 @@ const hintOpen = ref(false)
 // Läuft die Session nicht mehr im Terminal, ist der Hinweis überholt.
 watch([() => props.sessionId, canTakeOver], () => (hintOpen.value = false))
 
+/** Wer unten liest, folgt dem Ende; wer weiter oben liest, bleibt dort. */
+async function keepingEnd(change: () => void): Promise<void> {
+  const el = scroller.value
+  const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40
+  change()
+  if (atEnd) {
+    await nextTick()
+    if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+  }
+}
+
+/**
+ * Die Nachrichten als Markdown, je Text das HTML oder `null`, wenn es nicht
+ * ging. Bis dahin stehen sie als Klartext da.
+ */
+const rendered = shallowRef(new Map<string, string | null>())
+/**
+ * So viele Nachrichten stellt der Arbeits-Thread auf einmal dar. Wenige: Läuft
+ * ein Auftrag in die Zeitgrenze, bleiben nur sie Klartext.
+ */
+const BATCH_SIZE = 5
+let rendering = false
+const renderer = createRenderer((job, result) => {
+  rendering = false
+  if (job.kind !== 'markdowns') return
+  // Nur was die Session noch zeigt: Sonst wüchse die Ablage mit jedem Wechsel.
+  const shown = new Set(
+    history.value?.flatMap((entry) => (entry.kind === 'message' ? [entry.text] : []))
+  )
+  const next = new Map([...rendered.value].filter(([text]) => shown.has(text)))
+  job.texts.forEach((text, index) => next.set(text, result.htmls?.[index] ?? null))
+  void keepingEnd(() => (rendered.value = next))
+  renderMore()
+})
+// Immer nur ein Auftrag zugleich: So stellt ein Live-Update nichts doppelt dar.
+function renderMore(): void {
+  if (rendering || !history.value) return
+  const texts = textsToRender(history.value, rendered.value, BATCH_SIZE)
+  if (!texts.length) return
+  rendering = true
+  renderer.render({ kind: 'markdowns', texts })
+}
+
 let requested = 0
 async function load(): Promise<void> {
   const thisRequest = ++requested
@@ -38,15 +84,11 @@ async function load(): Promise<void> {
     const entries = await window.minimap.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
     if (thisRequest !== requested) return
-    const el = scroller.value
-    // Wer unten liest, folgt dem Ende; wer weiter oben liest, bleibt dort.
-    const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40
-    history.value = entries
-    failure.value = ''
-    if (atEnd) {
-      await nextTick()
-      if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
-    }
+    await keepingEnd(() => {
+      history.value = entries
+      failure.value = ''
+    })
+    renderMore()
   } catch (error) {
     if (thisRequest === requested) failure.value = String(error)
   }
@@ -65,7 +107,10 @@ function onKeydown(event: KeyboardEvent): void {
   } else if (!terminals.splitView.second || terminals.splitView.active === 'primary') emit('back')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  renderer.close()
+})
 </script>
 
 <template>
@@ -107,9 +152,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <p v-else-if="!history.length" class="notice">Noch keine Nachrichten.</p>
       <template v-else>
         <template v-for="(entry, index) in history" :key="index">
-          <p v-if="entry.kind === 'message'" class="message" :class="entry.role">
-            {{ entry.text }}
-          </p>
+          <template v-if="entry.kind === 'message'">
+            <MarkdownView
+              v-if="rendered.get(entry.text)"
+              class="message"
+              :class="entry.role"
+              :html="rendered.get(entry.text)!"
+            />
+            <p v-else class="message plain" :class="entry.role">
+              {{ entry.text }}
+            </p>
+          </template>
           <p v-else class="tool" :class="{ subagent: entry.subagent }">
             {{ entry.subagent ? 'Subagent' : 'Werkzeug' }}: {{ entry.name }}
           </p>
@@ -205,8 +258,21 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .message {
   max-width: 80ch;
   padding: 8px 12px;
-  white-space: pre-wrap;
   border-radius: 6px;
+}
+
+/* Klartext, solange das Markdown noch aussteht oder nicht ging. */
+.message.plain {
+  white-space: pre-wrap;
+}
+
+/* Kein Rand über der ersten und unter der letzten Zeile der Blase. */
+.message :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.message :deep(> :last-child) {
+  margin-bottom: 0;
 }
 
 .message.user {
