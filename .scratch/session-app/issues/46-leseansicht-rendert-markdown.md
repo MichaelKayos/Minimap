@@ -21,5 +21,5 @@
 
 - Geprüft mit Typecheck, Vitest (Auswahl der noch darzustellenden Nachrichten) und der ganzen Ende-zu-Ende-Suite (41 grün). Die Leseansicht im Screenshot `docs/screenshots/leseansicht.png` ist neu erzeugt.
 - Die Leseansicht stellt höchstens 5 Nachrichten pro Auftrag dar, die neueste zuerst. Läuft ein Auftrag in die Zeitgrenze von 20 s, bleiben diese 5 Nachrichten Klartext, solange die Ansicht offen ist.
-- „Die Ansicht springt nicht“ ist für Lesende am Ende abgesichert (sie folgen dem Ende). Wer weiter oben liest, verlässt sich auf die Scroll-Verankerung von Chromium; das prüft kein Test.
+- „Die Ansicht springt nicht“: Wer am Ende liest, folgt dem Ende. Wer weiter oben liest, behält seine Stelle; die Leseansicht hält dafür die oberste sichtbare Zeile selbst fest. Die Scroll-Verankerung von Chromium reichte nicht: Der neue Ende-zu-Ende-Test „lässt die Stelle stehen …“ zeigte damit noch 32 px Sprung (ganz ohne Verankerung 213 px).
 - Nur mit dem synthetischen Transkript der Testumgebung geprüft, nicht an einer echten Session aus der Claude-Desktop-App.

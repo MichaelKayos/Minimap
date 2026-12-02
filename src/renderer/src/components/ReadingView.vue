@@ -34,15 +34,33 @@ const hintOpen = ref(false)
 // Läuft die Session nicht mehr im Terminal, ist der Hinweis überholt.
 watch([() => props.sessionId, canTakeOver], () => (hintOpen.value = false))
 
-/** Wer unten liest, folgt dem Ende; wer weiter oben liest, bleibt dort. */
-async function keepingEnd(change: () => void): Promise<void> {
+/** Die erste Zeile des Verlaufs, die oben im Bild steht, mit ihrem Abstand zum Rand. */
+function topLine(el: HTMLElement): { index: number; offset: number } | undefined {
+  const top = el.getBoundingClientRect().top
+  const lines = Array.from(el.children)
+  const index = lines.findIndex((line) => line.getBoundingClientRect().bottom > top)
+  return index < 0 ? undefined : { index, offset: lines[index]!.getBoundingClientRect().top - top }
+}
+
+/**
+ * Wer unten liest, folgt dem Ende. Wer weiter oben liest, behält seine Stelle,
+ * auch wenn darüber Nachrichten als Markdown erscheinen und ihre Höhe ändern.
+ */
+async function keepingPlace(change: () => void): Promise<void> {
   const el = scroller.value
   const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40
+  const place = !atEnd && el ? topLine(el) : undefined
   change()
+  await nextTick()
+  const now = scroller.value
+  if (!now) return
   if (atEnd) {
-    await nextTick()
-    if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+    now.scrollTop = now.scrollHeight
+    return
   }
+  const line = place && now.children[place.index]
+  if (!line) return
+  now.scrollTop += line.getBoundingClientRect().top - now.getBoundingClientRect().top - place.offset
 }
 
 /**
@@ -65,7 +83,7 @@ const renderer = createRenderer((job, result) => {
   )
   const next = new Map([...rendered.value].filter(([text]) => shown.has(text)))
   job.texts.forEach((text, index) => next.set(text, result.htmls?.[index] ?? null))
-  void keepingEnd(() => (rendered.value = next))
+  void keepingPlace(() => (rendered.value = next))
   renderMore()
 })
 // Immer nur ein Auftrag zugleich: So stellt ein Live-Update nichts doppelt dar.
@@ -84,7 +102,7 @@ async function load(): Promise<void> {
     const entries = await window.minimap.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
     if (thisRequest !== requested) return
-    await keepingEnd(() => {
+    await keepingPlace(() => {
       history.value = entries
       failure.value = ''
     })
@@ -235,6 +253,8 @@ onUnmounted(() => {
 }
 
 .chat {
+  /* Die Stelle hält `keepingPlace`; Chromium soll nicht zusätzlich verschieben. */
+  overflow-anchor: none;
   display: flex;
   flex: 1;
   flex-direction: column;

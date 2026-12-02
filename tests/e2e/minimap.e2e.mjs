@@ -287,6 +287,76 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(sessionHeading(sessionTitles.active)).toBeDisplayed()
   })
 
+  it('lässt die Stelle stehen, wenn darüber Nachrichten als Markdown erscheinen', async () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const sessionId = '00000000-0000-4000-8000-000000000003'
+    const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'),
+      `${sessionId}.jsonl`)
+    const original = await readFile(transcript, 'utf8')
+    const count = 20
+    const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
+    // Als Markdown ist jede Nachricht anders hoch als im Klartext.
+    const lines = Array.from({ length: count }, (_, index) => ({
+      ...origin,
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        model: 'claude-sonnet-5-5',
+        content: [{ type: 'text', text: `## Abschnitt ${index + 1}\n\nText\n\n- eins\n- zwei\n\n` +
+          '```ts\nconst wert = 1\n```' }]
+      }
+    }))
+    lines.push({ type: 'custom-title', sessionId, customTitle: sessionTitles.finished })
+    const plain = () => browser.execute(() => document.querySelectorAll('.message.plain').length)
+    const held = () => browser.execute(() => window.heldRendering.length)
+    try {
+      await writeFile(transcript, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
+      await openProject()
+      // Die Antworten des Arbeits-Threads warten, bis der Test sie freigibt.
+      await browser.execute(() => {
+        const Original = window.Worker
+        window.originalWorker = Original
+        window.heldRendering = []
+        window.Worker = class extends Original {
+          set onmessage(handler) {
+            super.onmessage = (event) => window.heldRendering.push(() => handler.call(this, event))
+          }
+        }
+      })
+      await endedButton().click()
+      await $(`button=${sessionTitles.finished}`).click()
+      await browser.waitUntil(async () => (await plain()) === count && (await held()) === 1)
+
+      // Die neuesten fünf sind dargestellt, die älteren noch Klartext.
+      await browser.execute(() => window.heldRendering.shift()())
+      await browser.waitUntil(async () => (await plain()) === count - 5 && (await held()) === 1)
+      // Gelesen wird die älteste dargestellte, mit Klartext darüber.
+      const before = await browser.execute(() => {
+        const chat = document.querySelector('[aria-label="Verlauf"]')
+        const anchor = document.querySelectorAll('.message')[15]
+        chat.scrollTop += anchor.getBoundingClientRect().top - chat.getBoundingClientRect().top - 10
+        return { top: anchor.getBoundingClientRect().top,
+          fromEnd: chat.scrollHeight - chat.scrollTop - chat.clientHeight }
+      })
+      // Sonst folgte die Ansicht dem Ende.
+      expect(before.fromEnd).toBeGreaterThan(40)
+
+      await browser.waitUntil(async () => {
+        await browser.execute(() => window.heldRendering.splice(0).forEach((deliver) => deliver()))
+        return (await plain()) === 0
+      })
+      const after = await browser.execute(() =>
+        document.querySelectorAll('.message')[15].getBoundingClientRect().top)
+      expect(Math.abs(after - before.top)).toBeLessThan(2)
+    } finally {
+      await browser.execute(() => {
+        window.heldRendering?.splice(0).forEach((deliver) => deliver())
+        if (window.originalWorker) window.Worker = window.originalWorker
+      })
+      await writeFile(transcript, original)
+    }
+  })
+
   it('führt beendete Sessions hinter „Beendet“ und bringt eine fortgesetzte ins Raster', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
