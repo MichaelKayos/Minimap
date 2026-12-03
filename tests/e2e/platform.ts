@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import type { Platform } from '../../src/main/platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
@@ -15,11 +16,19 @@ export const platform: Platform = {
   },
   async runClaude(args) {
     if (args[0] === '--bg') {
+      await pause(2000)
       return {
         stdout: '',
         stderr: 'Workspace not trusted. Run `claude` once and accept the trust prompt.',
         exitCode: 1
       }
+    }
+    if (args[0] === 'stop') {
+      await pause(1500)
+      const file = join(fixtureRoot, 'agents.json')
+      const agents: { id: string }[] = JSON.parse(await readFile(file, 'utf8'))
+      await writeFile(file, JSON.stringify(agents.filter(({ id }) => id !== args[1])))
+      return { stdout: '', stderr: '', exitCode: 0 }
     }
     switch (JSON.stringify(args)) {
       case '["agents","--json"]':

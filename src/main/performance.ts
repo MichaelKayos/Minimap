@@ -12,6 +12,15 @@ export function collectTimings(writer: typeof writeTiming): void {
   writeTiming = writer
 }
 
+/** Die Messwerte eines Workers gehören zu der Aufzeichnung, die ihn gestartet hat. */
+export function timingSink(): typeof writeTiming {
+  const writer = writeTiming
+  if (!writer) return
+  return (operation) => {
+    if (writer === writeTiming) writer(operation)
+  }
+}
+
 export async function timeOperation<T>(operation: string, run: () => T | Promise<T>): Promise<T> {
   const writer = writeTiming
   if (!writer) return run()

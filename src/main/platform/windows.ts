@@ -2,6 +2,7 @@ import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
+import { timingSink } from '../performance'
 import commandWorker from './windows-command?modulePath'
 import type { WindowsCommand, WindowsCommandResult } from './windows-command'
 import type { Platform, ShellResult } from './index'
@@ -30,12 +31,15 @@ function executable(): string {
 }
 
 function run(file: string, args: readonly string[], cwd?: string): Promise<ShellResult> {
+  const command = args[0] === '--bg' ? 'bg' : args[0]
+  const timing = command === 'bg' || command === 'agents' || command === 'stop' ? timingSink() : undefined
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
     const worker = new Worker(commandWorker, {
-      workerData: { kind: 'minimap.windows-command', file, args, cwd } satisfies WindowsCommand
+      workerData: { kind: 'minimap.windows-command', file, args, cwd, timing: timing ? command : undefined } satisfies WindowsCommand
     })
     worker.once('message', (message: WindowsCommandResult) => {
+      if (timing) message.timings.forEach(timing)
       if ('error' in message) reject(new Error(message.error))
       else resolve(message.result)
     })

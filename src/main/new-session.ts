@@ -3,10 +3,14 @@
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
 import { stripVTControlCharacters } from 'node:util'
+import { open } from 'node:fs/promises'
+import { isAbsolute, join, relative } from 'node:path'
 import type { WebContents } from 'electron'
 import type { NewSessionChoices, NewSessionRequest } from '../shared/new-session'
 import type { StartSessionResult } from '../shared/session'
+import type { StartPhase } from '../shared/session-progress'
 import { resolveFolder } from './folders'
+import { timeOperation } from './performance'
 import type { Platform } from './platform'
 import { isAttached } from './terminals'
 
@@ -22,6 +26,38 @@ const reserved = new Map<string, WebContents>()
 export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
 
 type StartPlatform = Pick<Platform, 'runClaude'>
+type NewSessionPlatform = StartPlatform & Pick<Platform, 'claudeDir' | 'claudeInFolderCommand'>
+
+/** Die Windows-CLI hinterlegt die volle ID im Datensatz des soeben gestarteten Jobs. */
+async function windowsStartedSessionId(
+  claudeDir: string,
+  cwd: string,
+  attachId: string,
+  launchedAt: number
+): Promise<string | undefined> {
+  if (!/^[\da-f]{8}$/i.test(attachId)) return
+  try {
+    const file = await open(join(claudeDir, 'jobs', attachId, 'state.json'), 'r')
+    try {
+      const buffer = Buffer.alloc(64 * 1024)
+      const { bytesRead } = await file.read(buffer)
+      if (bytesRead === buffer.length) return
+      const { sessionId, cwd: directory, createdAt, state } = JSON.parse(buffer.toString('utf8', 0, bytesRead))
+      if (typeof sessionId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sessionId)) return
+      if (sessionId.slice(0, 8).toLowerCase() !== attachId.toLowerCase()) return
+      if (typeof directory !== 'string' || !isAbsolute(directory) || relative(cwd, directory) !== '') return
+      const created = typeof createdAt === 'string' ? Date.parse(createdAt) : NaN
+      if (!(created >= launchedAt && created <= Date.now())) return
+      if (state !== 'working' && state !== 'idle') return
+      return sessionId
+    } finally {
+      await file.close()
+    }
+  } catch {
+    // Andere CLI-Versionen und nicht verfügbare Daten gehen über `agents`.
+    return undefined
+  }
+}
 
 /**
  * Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter.
@@ -85,34 +121,48 @@ export async function runInBackground(
 }
 
 async function start(
-  platform: StartPlatform,
+  platform: NewSessionPlatform,
   sessionIdOf: (attachId: string) => Promise<string | undefined>,
   environmentPath: string,
-  input: StartInput
+  input: StartInput,
+  progress: (phase: StartPhase) => void
 ): Promise<string> {
   const cwd = await resolveFolder(environmentPath, input.folder)
   if (!cwd) {
     throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
-  const { attachId, output } = await runInBackground(platform, newSessionArguments(input), cwd, 'claude --bg')
+  progress('launching')
+  const launchedAt = Date.now()
+  const { attachId, output } = await timeOperation('sessions:start.cli', () =>
+    runInBackground(platform, newSessionArguments(input), cwd, 'claude --bg')
+  )
   // Die App führt jede Session unter ihrer vollen ID.
   const started = `Die Session ${attachId} ist gestartet, aber`
-  const sessionId = await sessionIdOf(attachId).catch((error: unknown) => {
-    throw new Error(`${started} „claude agents --json“ ist gescheitert.\n${String(error)}`)
-  })
+  progress('discovering')
+  if (process.platform === 'win32') {
+    const found = await timeOperation('sessions:start.job-state', () =>
+      windowsStartedSessionId(platform.claudeDir(), cwd, attachId, launchedAt)
+    )
+    if (found) return found
+  }
+  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
+    .catch((error: unknown) => {
+      throw new Error(`${started} „claude agents --json“ ist gescheitert.\n${String(error)}`)
+    })
   if (!sessionId) throw new Error(`${started} „claude agents --json“ nennt sie nicht.\n${output}`)
   return sessionId
 }
 
 /** Ein Fehler ist ein normales Ergebnis: Die Oberfläche zeigt seine Meldung. */
 export function startNewSession(
-  platform: StartPlatform & Pick<Platform, 'claudeInFolderCommand'>,
+  platform: NewSessionPlatform,
   sessionIdOf: (attachId: string) => Promise<string | undefined>,
   environmentPath: string,
   input: StartInput,
-  owner: WebContents
+  owner: WebContents,
+  progress: (phase: StartPhase) => void = () => {}
 ): Promise<StartSessionResult> {
-  const result: Promise<StartSessionResult> = start(platform, sessionIdOf, environmentPath, input)
+  const result: Promise<StartSessionResult> = start(platform, sessionIdOf, environmentPath, input, progress)
     .then(
       (sessionId): StartSessionResult => {
         // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.

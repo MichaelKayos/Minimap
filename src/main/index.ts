@@ -10,6 +10,7 @@ import type {
   NewSessionRequest
 } from '../shared/new-session'
 import type { ResumeSessionResult, SessionMenuEntry } from '../shared/session'
+import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
@@ -121,6 +122,12 @@ function environmentPathOf(contents: WebContents): string {
 
 const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
 
+function reportSessionProgress(window: WebContents, progress: SessionProgress): void {
+  if (Number.isSafeInteger(progress.requestId) && !window.isDestroyed()) {
+    window.send(channels.sessionProgress, progress)
+  }
+}
+
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
 function dialogInput(environmentPath: string, request: NewSessionRequest): StartInput {
   const choices = toChoices(request)
@@ -134,12 +141,16 @@ function dialogInput(environmentPath: string, request: NewSessionRequest): Start
 }
 
 function handleNewSessionRequests(): void {
-  ipcMain.handle(channels.startSession, async (event, request?: NewSessionRequest) => {
-    const path = environmentPathOf(event.sender)
-    // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-    const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
-    return startNewSession(platform, sessionIdOfAttachId, path, input, event.sender)
-  })
+  ipcMain.handle(channels.startSession, (event, request: NewSessionRequest | undefined, requestId: number) =>
+    timeOperation('sessions:start', async () => {
+      const path = environmentPathOf(event.sender)
+      // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
+      const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
+      return startNewSession(platform, sessionIdOfAttachId, path, input, event.sender, (phase) =>
+        reportSessionProgress(event.sender, { kind: 'start', requestId, phase })
+      )
+    })
+  )
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
   let shellVariables: Promise<Variables> | undefined
@@ -219,6 +230,7 @@ const resumeDependencies: ResumeDependencies = {
 const stopDependencies: StopDependencies = {
   platform,
   listedNow,
+  listedAfresh,
   continuationOf,
   pushNow,
   forgetLocation,
@@ -256,8 +268,12 @@ function handleTerminalRequests(): void {
   ipcMain.handle(channels.resumeSession, (event, sessionId: string) =>
     resumeFrom(String(sessionId), event.sender)
   )
-  ipcMain.handle(channels.stopSession, (event, sessionId: string, title: string) =>
-    stopFromWindow(stopDependencies, String(sessionId), String(title), event.sender)
+  ipcMain.handle(channels.stopSession, (event, sessionId: string, title: string, requestId: number) =>
+    timeOperation('sessions:stop', () =>
+      stopFromWindow(stopDependencies, String(sessionId), String(title), event.sender, (phase) =>
+        reportSessionProgress(event.sender, { kind: 'stop', requestId, sessionId: String(sessionId), phase })
+      )
+    )
   )
   ipcMain.handle(channels.renameSession, (event, sessionId: string, name: string) => {
     const path = environmentPathOf(event.sender)

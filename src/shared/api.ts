@@ -1,6 +1,7 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
 import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
+import type { SessionProgress } from './session-progress'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -59,7 +60,7 @@ export interface MinimapApi {
    * gilt die Eingabe aus dem Dialog, und die App merkt sie sich. Ohne ist es
    * der Schnellstart mit den gemerkten Werten.
    */
-  startSession(request?: NewSessionRequest): Promise<StartSessionResult>
+  startSession(request?: NewSessionRequest, requestId?: number): Promise<StartSessionResult>
   /**
    * Setzt eine Session fort, die nirgends läuft. Bei `resumed` hängt dieses
    * Fenster sie danach mit `attachTerminal` an. Läuft sie schon im Hintergrund,
@@ -71,7 +72,8 @@ export interface MinimapApi {
    * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
    * Session läuft nicht mehr.
    */
-  stopSession(sessionId: string, title: string): Promise<boolean>
+  stopSession(sessionId: string, title: string, requestId?: number): Promise<boolean>
+  onSessionProgress(listener: (progress: SessionProgress) => void): () => void
   /**
    * Gibt der Session einen neuen Namen: in ihrem Terminal in der App mit
    * `/rename`, oder, wenn sie nirgends läuft, über das Agent SDK.

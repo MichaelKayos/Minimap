@@ -38,7 +38,7 @@ export type TerminalSpawner = (file: string, args: string[] | string, options: I
 /** Die offenen Terminals, nach der ID der Session. */
 const attachments = new Map<string, Attachment>()
 /** Die getrennten `attach`-Prozesse, die noch nicht zu Ende sind. */
-const ending = new Map<string, Promise<void>>()
+const ending = new Map<string, Set<Promise<void>>>()
 let changed: (exitedId?: string) => void = () => {}
 
 /**
@@ -51,6 +51,11 @@ export function onAttachmentsChanged(listener: (exitedId?: string) => void): voi
 
 export function isAttached(sessionId: string): boolean {
   return attachments.has(sessionId)
+}
+
+/** Auch ein schon getrenntes `attach` kann noch im Anlaufen sein. */
+export function hasTerminalWork(sessionId: string): boolean {
+  return attachments.has(sessionId) || ending.has(sessionId)
 }
 
 /** Das Fenster, in dem die Session offen ist. */
@@ -204,20 +209,21 @@ function kill({ pty, canSignal }: Attachment, signal?: string): void {
   }
 }
 
-function exitOf(attachment: Attachment): Promise<void> {
+function waitForExit(attachment: Attachment, onExit: () => void): Promise<void> {
   return new Promise((resolve) => {
     let timer: NodeJS.Timeout | undefined
-    let exited = false
+    let done = false
     const schedule = (): void => {
-      if (exited) return
+      if (done) return
       timer = setTimeout(() => {
         kill(attachment, 'SIGKILL')
         timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
       }, KILL_AFTER_MS)
     }
     attachment.pty.onExit(() => {
-      exited = true
+      done = true
       clearTimeout(timer)
+      onExit()
       resolve()
     })
     // Ein anlaufendes attach kann die Kill-Nachricht erst nach ConPTY-Start lesen.
@@ -230,10 +236,13 @@ function exitOf(attachment: Attachment): Promise<void> {
 /** Beendet nur den `attach`-Prozess, nie die Session. */
 function detach(sessionId: string, attachment: Attachment): void {
   attachments.delete(sessionId)
-  const exited: Promise<void> = Promise.all([ending.get(sessionId), exitOf(attachment)]).then(() => {
-    if (ending.get(sessionId) === exited) ending.delete(sessionId)
+  const pending = ending.get(sessionId) ?? new Set<Promise<void>>()
+  const wait = waitForExit(attachment, () => {
+    pending.delete(wait)
+    if (!pending.size) ending.delete(sessionId)
   })
-  ending.set(sessionId, exited)
+  pending.add(wait)
+  ending.set(sessionId, pending)
   kill(attachment)
 }
 
@@ -252,7 +261,8 @@ export async function closeTerminal(sessionId: string): Promise<void> {
     }
     changed()
   }
-  await ending.get(sessionId)
+  await Promise.all(ending.get(sessionId) ?? [])
+  if (ending.has(sessionId)) throw new Error('Die Terminalverbindung ließ sich nicht vollständig trennen.')
 }
 
 /** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */
@@ -267,5 +277,5 @@ export function detachAllTerminals(): void {
 }
 
 export function pendingTerminalExits(): Promise<void>[] {
-  return [...ending.values()]
+  return [...ending.values()].flatMap((pending) => [...pending])
 }

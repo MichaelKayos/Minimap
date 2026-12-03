@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { StartSessionFailure } from '../../../shared/session'
+import type { StartPhase } from '../../../shared/session-progress'
+import { startPhaseLabel } from '../status'
 import AppIcon from './AppIcon.vue'
+import LoadingNotice from './LoadingNotice.vue'
 
 /**
  * Das Vollbild einer neuen Session, solange sie keine ID hat: während des
  * Starts und, wenn er scheitert, mit der Meldung.
  */
-const props = defineProps<{ failure?: StartSessionFailure }>()
+const props = defineProps<{ phase: StartPhase; failure?: StartSessionFailure }>()
 defineEmits<{ back: []; retry: [] }>()
 
 const copyStatus = ref('')
@@ -55,8 +58,10 @@ async function copyCommand(command: string): Promise<void> {
       </div>
       <p v-if="copyStatus" role="status">{{ copyStatus }}</p>
     </div>
-    <div v-else class="state" role="status">
-      <h1 class="title">Neue Session wird gestartet …</h1>
+    <div v-else class="state">
+      <h1 class="title">Neue Session wird gestartet</h1>
+      <LoadingNotice class="progress" :label="startPhaseLabel[phase]" />
+      <p>Der Start läuft weiter, wenn du zum Raster zurückkehrst.</p>
     </div>
   </div>
 </template>
@@ -103,6 +108,10 @@ async function copyCommand(command: string): Promise<void> {
 
 .failure {
   overflow-wrap: anywhere;
+}
+
+.progress {
+  margin: 14px 0 0;
 }
 
 .workspace-trust h2 {

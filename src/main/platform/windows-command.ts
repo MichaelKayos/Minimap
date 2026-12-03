@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parentPort, workerData } from 'node:worker_threads'
+import type { TimedOperation } from '../performance'
 import type { ShellResult } from './index'
 
 export interface WindowsCommand {
@@ -8,20 +9,37 @@ export interface WindowsCommand {
   file: string
   args: readonly string[]
   cwd?: string
+  timing?: string
 }
 
-export type WindowsCommandResult = { result: ShellResult } | { error: string }
+export type WindowsCommandResult = ({ result: ShellResult } | { error: string }) & { timings: TimedOperation[] }
 
 const CLAUDE_TIMEOUT_MS = 30_000
 
-function run({ file, args, cwd }: WindowsCommand): Promise<ShellResult> {
+function run({ file, args, cwd, timing }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
+  function record(phase: string, start: number, end: number, failed = false): void {
+    if (timing) timings.push({
+      operation: `windows.claude.${timing}.${phase}`,
+      startedAt: Math.round(performance.timeOrigin + start),
+      durationMs: end - start,
+      failed
+    })
+  }
   return new Promise((resolve, reject) => {
+    const start = performance.now()
     const child = spawn(file, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const spawned = performance.now()
+    record('spawn', start, spawned)
     let stdout = ''
     let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (data) => (stdout += data))
+    let exitedAt: number | undefined
+    child.stdout.setEncoding('utf8').on('data', (data) => {
+      if (!stdout && timing) record('first-stdout', spawned, performance.now())
+      stdout += data
+    })
     child.stderr.setEncoding('utf8').on('data', (data) => (stderr += data))
     const timeout = setTimeout(() => {
+      record('timeout', spawned, performance.now(), true)
       child.kill()
       child.stdout.destroy()
       child.stderr.destroy()
@@ -32,8 +50,13 @@ function run({ file, args, cwd }: WindowsCommand): Promise<ShellResult> {
       clearTimeout(timeout)
       reject(error)
     })
+    child.on('exit', (code) => {
+      exitedAt = performance.now()
+      record('exit', spawned, exitedAt, code !== 0)
+    })
     child.on('close', (exitCode) => {
       clearTimeout(timeout)
+      if (exitedAt !== undefined) record('stdio-close', exitedAt, performance.now())
       if (exitCode === null) reject(new Error('Claude Code wurde vorzeitig beendet.'))
       else resolve({ stdout, stderr, exitCode })
     })
@@ -42,9 +65,10 @@ function run({ file, args, cwd }: WindowsCommand): Promise<ShellResult> {
 
 const port = parentPort
 if (port && workerData?.kind === 'minimap.windows-command') {
-  void run(workerData).then(
-    (result) => port.postMessage({ result } satisfies WindowsCommandResult),
-    (error: unknown) => port.postMessage({ error: error instanceof Error ? error.message : String(error) } satisfies WindowsCommandResult)
+  const timings: TimedOperation[] = []
+  void run(workerData, timings).then(
+    (result) => port.postMessage({ result, timings } satisfies WindowsCommandResult),
+    (error: unknown) => port.postMessage({ error: error instanceof Error ? error.message : String(error), timings } satisfies WindowsCommandResult)
   )
 }
 

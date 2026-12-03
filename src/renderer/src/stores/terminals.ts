@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
+import type { SessionProgress, StartPhase, StopPhase } from '../../../shared/session-progress'
 import {
   hostAppPhrases,
   renameBlock,
@@ -41,8 +42,16 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
 }
 
 interface NewSessionState {
+  requestId: number
+  phase: StartPhase
   request?: NewSessionRequest
   failure?: StartSessionFailure
+}
+
+interface PendingStop {
+  requestId: number
+  title: string
+  phase: StopPhase
 }
 
 /**
@@ -68,6 +77,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * fehlt sie.
    */
   const newSession = shallowRef<NewSessionState>()
+  const pendingStops = shallowReactive(new Map<string, PendingStop>())
+  const stopNotice = shallowRef<{ title: string; success: boolean }>()
+  let requestId = 0
+  let stopNoticeTimer: ReturnType<typeof setTimeout> | undefined
   /** Der Dialog „Neue Session“ ist offen. */
   const dialogOpen = ref(false)
   /** Die Session im Dialog „Umbenennen“. */
@@ -531,9 +544,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
   async function stop({ id, title }: Session): Promise<void> {
-    if (!(await window.minimap.stopSession(id, title ?? '–'))) return
-    // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
-    if (openIds.value.includes(id)) showStopped(id)
+    if (pendingStops.has(id)) return
+    const pending: PendingStop = { requestId: ++requestId, title: title || 'Unbenannte Session', phase: 'checking' }
+    pendingStops.set(id, pending)
+    let success: boolean
+    try {
+      if (!(await window.minimap.stopSession(id, pending.title, pending.requestId))) return
+      // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
+      if (openIds.value.includes(id)) showStopped(id)
+      success = true
+    } catch {
+      success = false
+    } finally {
+      pendingStops.delete(id)
+    }
+    stopNotice.value = { title: pending.title, success }
+    clearTimeout(stopNoticeTimer)
+    stopNoticeTimer = setTimeout(() => (stopNotice.value = undefined), 5_000)
   }
 
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
@@ -557,7 +584,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     add('rename', blocked ? `Umbenennen: ${blocked}` : 'Umbenennen', !blocked)
     if (session.location === 'nowhere') add('resume', 'Fortsetzen', !resuming.has(session.id))
     const stoppable = stopOption(session)
-    if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked)
+    if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked && !pendingStops.has(session.id))
     window.minimap.showSessionMenu(session.id, entries)
   }
 
@@ -595,12 +622,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (dialogOpen.value || renameId.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
-    showNewSession({ request })
+    const state: NewSessionState = { requestId: ++requestId, phase: 'preparing', request }
+    showNewSession(state)
     const result = await window.minimap
-      .startSession(request)
+      .startSession(request, state.requestId)
       .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ request, failure: result })
+    if (!result.ok) return showNewSession({ ...state, failure: result })
     const wanted = newSessionShown.value
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
@@ -652,6 +680,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
     failed.add(sessionId)
   }
 
+  function showProgress(progress: SessionProgress): void {
+    if (progress.kind === 'start') {
+      const state = newSession.value
+      if (state?.requestId === progress.requestId && !state.failure) {
+        newSession.value = { ...state, phase: progress.phase }
+      }
+    } else {
+      const state = pendingStops.get(progress.sessionId)
+      if (state?.requestId === progress.requestId) {
+        pendingStops.set(progress.sessionId, { ...state, phase: progress.phase })
+      }
+    }
+  }
+
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   function follow(): void {
     if (following) return
@@ -665,6 +707,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     window.minimap.onNewSessionRequested(() => void startNewSession())
     window.minimap.onNewSessionDialogRequested(openDialog)
     window.minimap.onSessionMenuChosen(choose)
+    window.minimap.onSessionProgress(showProgress)
     window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
@@ -711,6 +754,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openSession,
     switchSession,
     stop,
+    pendingStops,
+    stopNotice,
     showMenu,
     resume,
     resuming,

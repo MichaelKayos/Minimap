@@ -1,8 +1,9 @@
-import { copyFile, link, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { copyFile, link, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { collectTimings, type TimedOperation } from '../performance'
 import { windowsPlatform } from './windows'
 
 describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
@@ -51,6 +52,27 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
       stderr: expect.stringContaining('Beispielfehler'),
       exitCode: 7
     })
+  })
+
+  it('misst Windows-Prozessstart, erste Ausgabe und Prozessende im Worker', async () => {
+    const timings: TimedOperation[] = []
+    // Die Test-EXE ist Node und behandelt „agents“ im Arbeitsordner als Skript.
+    await writeFile(join(project, 'agents'), "console.log('[]')")
+    collectTimings((timing) => timings.push(timing))
+    try {
+      const result = await windowsPlatform.runClaude(['agents', '--json'], { cwd: project })
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout.trim()).toBe('[]')
+      expect(timings.map(({ operation }) => operation).sort()).toEqual([
+        'windows.claude.agents.exit',
+        'windows.claude.agents.first-stdout',
+        'windows.claude.agents.spawn',
+        'windows.claude.agents.stdio-close'
+      ])
+      expect(timings.every(({ durationMs, failed }) => durationMs >= 0 && !failed)).toBe(true)
+    } finally {
+      collectTimings(undefined)
+    }
   })
 
   it('startet die gefundene EXE in einer ConPTY im Projektordner', async () => {

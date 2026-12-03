@@ -4,6 +4,7 @@ import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
+import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
 
 // Terminalende und Bildschirmabfragen haben je Terminal einen Empfänger.
@@ -50,9 +51,11 @@ const api: MinimapApi = {
   sessionOverviews: () => ipcRenderer.invoke(channels.sessionOverviews),
   onSessionOverviewsChanged: (listener) =>
     subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
-  startSession: (request) => ipcRenderer.invoke(channels.startSession, request),
+  startSession: (request, requestId) => ipcRenderer.invoke(channels.startSession, request, requestId),
   resumeSession: (sessionId) => ipcRenderer.invoke(channels.resumeSession, sessionId),
-  stopSession: (sessionId, title) => ipcRenderer.invoke(channels.stopSession, sessionId, title),
+  stopSession: (sessionId, title, requestId) =>
+    ipcRenderer.invoke(channels.stopSession, sessionId, title, requestId),
+  onSessionProgress: (listener) => subscribe<SessionProgress>(channels.sessionProgress, listener),
   renameSession: (sessionId, name) =>
     ipcRenderer.invoke(channels.renameSession, sessionId, name),
   showSessionMenu: (sessionId, entries) =>

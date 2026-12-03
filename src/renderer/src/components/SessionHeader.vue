@@ -70,6 +70,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           class="button stop"
           title="Beenden"
           aria-label="Beenden"
+          :disabled="terminals.pendingStops.has(sessionId)"
           @click="terminals.stop(session!)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>

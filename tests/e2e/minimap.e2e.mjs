@@ -150,6 +150,28 @@ async function waitForCalls(mock, count) {
   }, { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
 }
 
+const diagnosticsReady = (action) => browser.electron.execute((electron, id) =>
+  electron.Menu.getApplicationMenu().getMenuItemById(id).enabled, action)
+
+async function recordDiagnostics() {
+  const directory = await browser.electron.execute((electron) => {
+    electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-start').click()
+    return electron.app.getPath('userData')
+  })
+  await browser.waitUntil(() => diagnosticsReady('diagnostics-stop'))
+  return directory
+}
+
+async function saveDiagnostics(directory) {
+  await browser.electron.execute((electron) => electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-stop').click())
+  await browser.waitUntil(() => diagnosticsReady('diagnostics-start'))
+  const root = join(directory, 'diagnostics')
+  const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
+  const trace = join(root, folders.map((item) => item.name).sort().at(-1))
+  const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  return { trace, events }
+}
+
 async function capture(name) {
   const directory = process.env.MINIMAP_E2E_SCREENSHOTS
   if (!directory) return
@@ -526,6 +548,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   it('zeigt einen konkreten Befehl für die fehlende Workspace-Bestätigung', async () => {
     await openProject()
     await $('button*=Neue Session').click()
+    const launching = expect.stringContaining('Claude Code startet die Session im Hintergrund')
+    await expect($('.new-session-view [role="status"]')).toHaveText(launching)
+    await backToGrid().click()
+    await expect($('.operation-stack [role="status"]')).toHaveText(launching)
     await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
 
     const command = process.platform === 'win32'
@@ -540,6 +566,46 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect($('[role="status"]')).toHaveText('Befehl kopiert.')
     await expect($('body')).toHaveAttribute('data-copied-command', command)
     await expect($('button=Erneut versuchen')).toBeDisplayed()
+  })
+
+  it('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'feedback-stop', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await withDialogs(async ({ message }) => {
+        await openProject()
+        await sessionHeading(sessionTitles.finished).click()
+        const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
+        await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+        const stop = $('button[aria-label="Beenden"]')
+        await expect(stop).toBeEnabled()
+        const directory = await recordDiagnostics()
+        if (isWindows) {
+          await message.mockResolvedValue({ response: 1 })
+          await stop.click()
+          await waitForCalls(message, 1)
+          await expect(stop).toBeEnabled()
+          await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+          await message.mockResolvedValue({ response: 0 })
+        }
+        await stop.click()
+        await expect($('.operation-stack')).toHaveText(expect.stringContaining('Claude Code beendet die Session'))
+        await expect($('.operation-stack')).toHaveText(expect.stringContaining('Session beendet'))
+        const { events } = await saveDiagnostics(directory)
+        const operations = events.filter(({ operation }) => operation?.startsWith('sessions:stop.'))
+          .map(({ operation }) => operation)
+        expect(operations).toEqual(isWindows
+          ? ['sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli']
+          : ['sessions:stop.lookup', 'sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli'])
+      })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
   })
 
   const preview = () => $('[aria-label="Inhalt der Datei"]')
@@ -597,25 +663,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   })
 
   it('speichert eine Diagnoseaufzeichnung mit Prozesswerten und Session-Zeitmessungen', async () => {
-    const directory = await browser.electron.execute((electron) => {
-      const menu = electron.Menu.getApplicationMenu()
-      const start = menu.getMenuItemById('diagnostics-start')
-      start.click()
-      return electron.app.getPath('userData')
-    })
-    const ready = (action) => browser.electron.execute((electron, id) =>
-      electron.Menu.getApplicationMenu().getMenuItemById(id).enabled, action)
-    await browser.waitUntil(() => ready('diagnostics-stop'))
+    const directory = await recordDiagnostics()
     await openProject()
     await expect(sessionHeading(sessionTitles.review)).toBeDisplayed()
-    await browser.electron.execute((electron) => electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-stop').click())
-    await browser.waitUntil(() => ready('diagnostics-start'))
-
-    const root = join(directory, 'diagnostics')
-    const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
-    const latest = folders.map((item) => item.name).sort().at(-1)
-    const trace = join(root, latest)
-    const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+    const { trace, events } = await saveDiagnostics(directory)
     expect(events.some(event => event.kind === 'sample' && event.processes.length > 0)).toBe(true)
     expect(events.some(event => event.kind === 'span' && event.operation === 'sessions:list')).toBe(true)
     const chromium = await readFile(join(trace, 'chromium.pftrace'))

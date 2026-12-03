@@ -24,6 +24,7 @@ export const channels = {
   startSession: 'sessions:start',
   resumeSession: 'sessions:resume',
   stopSession: 'sessions:stop',
+  sessionProgress: 'sessions:progress',
   renameSession: 'sessions:rename',
   showSessionMenu: 'sessions:show-menu',
   sessionMenuChosen: 'sessions:menu-chosen',

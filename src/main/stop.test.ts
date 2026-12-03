@@ -1,0 +1,105 @@
+import type { WebContents } from 'electron'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { showMessage } from './message-box'
+import type { ListedNow } from './sessions/activity'
+import { isStopping, runningOf, stopRunning, type StopDependencies } from './stop'
+import { stopFromWindow } from './stop-from-window'
+import { closeTerminal, hasTerminalWork } from './terminals'
+
+vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
+vi.mock('./message-box', () => ({ showMessage: vi.fn() }))
+vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
+
+const id = 'test-session'
+const background: ListedNow = { location: 'background', attachId: '1234abcd' }
+
+function dependencies() {
+  return {
+    platform: { runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
+    listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
+    listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
+    continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),
+    pushNow: vi.fn(async () => {}),
+    forgetLocation: vi.fn(),
+    schedulePush: vi.fn()
+  } satisfies StopDependencies
+}
+
+describe('Session stoppen', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('fragt ohne Terminal einmal frisch ab und blockiert ein neues Attach vor dem Stop', async () => {
+    const deps = dependencies()
+    const progress = vi.fn()
+    const running = await runningOf(deps, id, true)
+    expect(running).toBeDefined()
+    const stop = stopRunning(deps, id, progress, running)
+    expect(isStopping(id)).toBe(true)
+    await stop
+    expect(deps.listedAfresh).toHaveBeenCalledTimes(1)
+    expect(deps.listedNow).not.toHaveBeenCalled()
+    expect(closeTerminal).not.toHaveBeenCalled()
+    expect(progress.mock.calls).toEqual([['stopping']])
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'])
+  })
+
+  it('prüft nach dem Trennen erneut und lässt eine inzwischen externe Session laufen', async () => {
+    const deps = dependencies()
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
+    await expect(stopRunning(deps, id, undefined, background)).rejects.toThrow('nicht im Hintergrund')
+    expect(closeTerminal).toHaveBeenCalledWith(id)
+    expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(deps.listedAfresh.mock.invocationCallOrder[0]!)
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+  })
+
+  describe.runIf(process.platform === 'win32')('Beenden aus einem Fenster mit offenem Terminal', () => {
+    const owner = { isDestroyed: () => false } as WebContents
+
+    beforeEach(() => {
+      vi.mocked(hasTerminalWork).mockImplementation((sessionId) => sessionId === id)
+    })
+
+    it('bestätigt vor dem Trennen und fragt den Status erst danach genau einmal frisch ab', async () => {
+      const deps = dependencies()
+      const progress = vi.fn()
+      vi.mocked(showMessage).mockResolvedValue(0)
+      vi.mocked(closeTerminal).mockImplementation(async () => { expect(isStopping(id)).toBe(true) })
+      deps.listedAfresh.mockImplementation(async () => {
+        expect(closeTerminal).toHaveBeenCalledOnce()
+        return background
+      })
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+      expect(showMessage).toHaveBeenCalledOnce()
+      expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
+      expect(deps.listedNow).not.toHaveBeenCalled()
+      expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'stopping'])
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'])
+    })
+
+    it('lässt beim Abbrechen das Terminal offen und fragt die CLI nicht ab', async () => {
+      const deps = dependencies()
+      vi.mocked(showMessage).mockResolvedValue(1)
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
+      expect(showMessage).toHaveBeenCalledOnce()
+      expect(closeTerminal).not.toHaveBeenCalled()
+      expect(deps.listedAfresh).not.toHaveBeenCalled()
+      expect(deps.platform.runClaude).not.toHaveBeenCalled()
+    })
+
+    it('prüft eine neue Session-ID, wenn die bisherige nach dem Trennen fehlt', async () => {
+      const deps = dependencies()
+      vi.mocked(showMessage).mockResolvedValue(0)
+      deps.listedAfresh.mockResolvedValueOnce(undefined)
+      deps.continuationOf.mockResolvedValueOnce('continuation')
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(true)
+      expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'])
+    })
+  })
+})

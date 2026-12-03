@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { measureAfterPaint } from '../performance'
-import { statusClass, statusLabels } from '../status'
+import { startPhaseLabel, statusClass, statusLabels, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
@@ -106,6 +106,9 @@ const fullscreen = computed(
     terminals.newSessionShown
 )
 const contextToolbar = computed(() => fullscreen.value && !terminals.newSessionShown)
+const backgroundStart = computed(() =>
+  terminals.newSessionShown || terminals.newSession?.failure ? undefined : terminals.newSession?.phase
+)
 const primarySessionId = computed(() => terminals.activeId ?? terminals.readingId)
 const activeContextSessionId = computed(() =>
   terminals.primaryHasKeys ? primarySessionId.value : terminals.secondSession?.id
@@ -471,6 +474,7 @@ const counts = computed(() => {
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
+        :phase="terminals.newSession.phase"
         :failure="terminals.newSession.failure"
         @back="backToGrid"
         @retry="terminals.retryNewSession"
@@ -505,6 +509,20 @@ const counts = computed(() => {
       </div>
     </main>
     <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
+    <aside v-if="backgroundStart || terminals.pendingStops.size || terminals.stopNotice" class="operation-stack" aria-label="Session-Vorgänge">
+      <section v-if="backgroundStart" class="operation">
+        <strong>Neue Session</strong>
+        <LoadingNotice :label="startPhaseLabel[backgroundStart]" />
+      </section>
+      <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
+        <strong>{{ pending.title }}</strong>
+        <LoadingNotice :label="stopPhaseLabel[pending.phase]" />
+      </section>
+      <section v-if="terminals.stopNotice" class="operation" role="status">
+        <strong>{{ terminals.stopNotice.title }}</strong>
+        <p>{{ terminals.stopNotice.success ? 'Session beendet' : 'Die Session ließ sich nicht beenden.' }}</p>
+      </section>
+    </aside>
   </div>
 </template>
 
@@ -629,6 +647,32 @@ const counts = computed(() => {
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
+}
+
+.operation-stack {
+  position: absolute;
+  right: 12px;
+  bottom: 42px;
+  z-index: 24;
+  display: grid;
+  gap: 6px;
+  width: min(340px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.operation {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.operation p {
+  margin: 0;
+  color: var(--muted);
 }
 
 .statusbar .ui-icon {

@@ -186,7 +186,7 @@ Nur für eine beendete Session (Ort *nirgends*).
 Nur für Sessions mit Ort *App* oder *Hintergrund*.
 
 1. **■ Beenden** in der Kopfzeile oder im Rechtsklick-Menü.
-2. Bei Status *läuft* fragt die App „„…“ läuft noch. Beenden?“. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.
+2. Bei Status *läuft* fragt die App nach. Unter Windows erscheint auch bei offener Minimap-Terminalverbindung eine Rückfrage vor dem Trennen. „Abbrechen“ lässt die Verbindung offen. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.
 3. War die Session im Vollbild offen, tritt die Leseansicht an ihre Stelle. Die Session wandert in **Beendet**.
 
 Eine Session im fremden Terminal beendest du erst nach dem Übernehmen.
@@ -277,7 +277,7 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 
 | Ort | Öffnet als | Übernehmen | Fortsetzen | Beenden | Umbenennen |
 | --- | --- | --- | --- | --- | --- |
-| *App* | Vollbild-Terminal (oder das andere Fenster) | – | – | ja, Rückfrage bei *läuft* | nur bei *frei* |
+| *App* | Vollbild-Terminal (oder das andere Fenster) | – | – | ja, unter Windows mit Rückfrage, sonst bei *läuft* | nur bei *frei* |
 | *Hintergrund* | Vollbild-Terminal | – | – | ja, Rückfrage bei *läuft* | nein: „Geht, sobald die App angehängt ist.“ |
 | *Terminal* | Leseansicht | ja | – | nein: „Erst übernehmen, dann beenden“ | nein: „Im Terminal /rename tippen.“ |
 | *Terminal*, in Desktop-App oder VS Code | Leseansicht mit Hinweis | nein | – | nein, dort beenden | nein, dort umbenennen |
