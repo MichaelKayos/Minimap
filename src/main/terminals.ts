@@ -5,14 +5,10 @@
  */
 import type { WebContents } from 'electron'
 import { spawn, type IPty, type IPtyForkOptions } from 'node-pty'
-import { channels } from '../shared/channels'
-import type {
-  TerminalData,
-  TerminalExit,
-  TerminalScreen,
-  TerminalScreenRequest,
-  TerminalSize
-} from '../shared/terminal'
+import { terminal, terminalData } from '../shared/contract/terminal'
+import type { EventEntry } from '../shared/contract/define'
+import { publish } from './ipc/publish'
+import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
 import type { Platform } from './platform'
 import type { RenameTerminal } from './rename/rename'
 import { logError } from './logger'
@@ -97,11 +93,11 @@ export function attachTerminal(
 
   /** `false`, sobald die App diesen Prozess selbst beendet hat. */
   const isCurrent = (): boolean => attachments.get(session.id) === attachment
-  const send = (channel: string, value: TerminalData | TerminalExit): void => {
-    if (!owner.isDestroyed()) owner.send(channel, value)
+  const send = <T>(entry: EventEntry<T>, value: T): void => {
+    if (!owner.isDestroyed()) publish(owner, entry, value)
   }
   const output = command.outputFilter((data) =>
-    send(channels.terminalData, { sessionId: session.id, data })
+    send(terminalData, { sessionId: session.id, data })
   )
   const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
   pty.onData((data) => {
@@ -115,7 +111,7 @@ export function attachTerminal(
     attachments.delete(session.id)
     // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
     const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
-    send(channels.terminalExit, { sessionId: session.id, exitCode })
+    send(terminal.exit, { sessionId: session.id, exitCode })
     changed(session.id)
   })
   changed()
@@ -177,7 +173,7 @@ function askScreen(owner: WebContents, sessionId: string): Promise<TerminalScree
     const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
     screenRequests.set(requestId, { owner, answer: done })
     const request: TerminalScreenRequest = { requestId, sessionId }
-    owner.send(channels.readTerminalScreen, request)
+    publish(owner, terminal.readScreen, request)
   })
 }
 
@@ -262,7 +258,7 @@ export async function closeTerminal(sessionId: string): Promise<void> {
     const { owner } = attachment
     detach(sessionId, attachment)
     if (!owner.isDestroyed()) {
-      owner.send(channels.terminalExit, { sessionId, exitCode: 0, stopping: true })
+      publish(owner, terminal.exit, { sessionId, exitCode: 0, stopping: true })
     }
     changed()
   }

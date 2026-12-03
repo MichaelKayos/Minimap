@@ -1,9 +1,14 @@
 import { setTimeout as pause } from 'node:timers/promises'
 import { renameSession as writeSessionTitle } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, ipcMain, nativeTheme, session, type WebContents } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  session
+} from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
-import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { finishDiagnosticsOnQuit } from './diagnostics'
 import { showEntryMenu } from './explorer/context-menu'
@@ -12,18 +17,10 @@ import { openEntry } from './explorer/open-entry'
 import { showPreview } from './explorer/preview-watch'
 import { showExplorerFolders } from './explorer/watch'
 import { installMenu } from './menu'
-import { mayAttach } from './new-session'
-import { timeOperation } from './performance'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
 import type { RenameDependencies } from './rename/rename'
-import {
-  isResuming,
-  releaseResume,
-  resumeClaimFor,
-  type ResumeClaim,
-  type ResumeDependencies
-} from './resume'
+import { isResuming, type ResumeDependencies } from './resume'
 import {
   continuationOf,
   cwdInEnvironment,
@@ -38,17 +35,12 @@ import {
   sessionIdOfAttachId,
   whereabouts
 } from './sessions'
-import { isStopping, undisturbedByStop, type StopDependencies } from './stop'
+import { isStopping, type StopDependencies } from './stop'
 import {
-  attachTerminal,
   detachAllTerminals,
   onAttachmentsChanged,
   pendingTerminalExits,
-  resizeTerminal,
-  terminalForRenaming,
-  terminalOwner,
-  terminalScreenReceived,
-  writeTerminal
+  terminalForRenaming
 } from './terminals'
 import { environmentOf, showStartWindow } from './windows'
 import { spawnWindowsPty } from './windows-pty'
@@ -60,7 +52,7 @@ import { trackWindowScopes } from './ipc/window-scope'
 import { routeEnvironments } from './ipc/routes/environments'
 import { routeNewSession } from './ipc/routes/new-session'
 import { routeSessions } from './ipc/routes/sessions'
-import { showTerminalElsewhere } from './ipc/routes/terminal'
+import { routeTerminal } from './ipc/routes/terminal'
 import { environmentPathOf } from './ipc/routes/window'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
@@ -89,46 +81,16 @@ function handleRequests(): void {
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
   ipcMain.handle(channels.showStartPage, showStartWindow)
   routeEnvironments(router)
-  routeNewSession(router)
+  routeNewSession(router, platform)
+  routeTerminal(router, {
+    platform,
+    spawnPty: process.platform === 'win32' ? spawnWindowsPty : undefined
+  })
   routeSessions(router, {
     resume: resumeDependencies,
     stop: stopDependencies,
     rename: renameDependencies
   })
-}
-
-/** `false`: Ein anderes Fenster hat die Session schon offen. */
-async function attach(sessionId: string, size: TerminalSize, asking: WebContents): Promise<boolean> {
-  if (!(await mayAttach(sessionId, asking))) return false
-  const claim = await resumeClaimFor(sessionId, asking)
-  if (!claim) return false
-  try {
-    return await attachNow(sessionId, size, asking, claim)
-  } finally {
-    releaseResume(sessionId, asking)
-  }
-}
-
-async function attachNow(
-  sessionId: string,
-  size: TerminalSize,
-  asking: WebContents,
-  claim: ResumeClaim
-): Promise<boolean> {
-  // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
-  // Bis zum Start darf kein Beenden dazwischenkommen: `attach` weckte sie wieder.
-  const attachId = await undisturbedByStop(
-    sessionId,
-    async () => claim.attachId ?? (await listedNow(sessionId))?.attachId
-  )
-  // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-  const environment = asking.isDestroyed() ? null : environmentOf(asking)
-  // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
-  const owner = terminalOwner(sessionId)
-  if (owner && owner !== asking) return false
-  if (!environment || !attachId) throw new Error('Die Session läuft nicht im Hintergrund.')
-  const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(platform, session, size, asking, process.platform === 'win32' ? spawnWindowsPty : undefined)
 }
 
 const resumeDependencies: ResumeDependencies = {
@@ -161,21 +123,6 @@ const renameDependencies: RenameDependencies = {
 }
 
 function handleTerminalRequests(): void {
-  ipcMain.on(channels.terminalScreen, (event, requestId: number, screen: TerminalScreen) =>
-    terminalScreenReceived(requestId, screen, event.sender)
-  )
-  ipcMain.handle(channels.showTerminalElsewhere, (event, sessionId: string) =>
-    showTerminalElsewhere(sessionId, event.sender)
-  )
-  ipcMain.handle(channels.attachTerminal, (event, sessionId: string, size: TerminalSize) =>
-    timeOperation('terminal:attach', () => attach(sessionId, size, event.sender))
-  )
-  ipcMain.on(channels.writeTerminal, (event, sessionId: string, data: string) =>
-    writeTerminal(sessionId, data, event.sender)
-  )
-  ipcMain.on(channels.resizeTerminal, (event, sessionId: string, size: TerminalSize) =>
-    resizeTerminal(sessionId, size, event.sender)
-  )
   onAttachmentsChanged((exitedId) => {
     // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
     if (exitedId) forgetLocation(exitedId)

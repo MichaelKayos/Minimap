@@ -4,10 +4,11 @@ import { channels } from '../shared/channels'
 import { environments } from '../shared/contract/environments'
 import { newSession } from '../shared/contract/new-session'
 import { sessions } from '../shared/contract/sessions'
+import { terminal, terminalData } from '../shared/contract/terminal'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
 import { apiOf } from './contract'
-import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
+import type { TerminalData } from '../shared/terminal'
 
 // Terminalende und Bildschirmabfragen haben je Terminal einen Empfänger.
 ipcRenderer.setMaxListeners(0)
@@ -21,7 +22,7 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 // Die häufige Ausgabe wird vor dem Übergang in den Renderer zugeordnet.
 const terminalDataListeners = new Map<string, (output: TerminalData) => void>()
-ipcRenderer.on(channels.terminalData, (_event: IpcRendererEvent, output: TerminalData) => {
+ipcRenderer.on(terminalData.channel, (_event: IpcRendererEvent, output: TerminalData) => {
   terminalDataListeners.get(output.sessionId)?.(output)
 })
 
@@ -48,18 +49,7 @@ const api: MinimapApi = {
   environments: apiOf(environments),
   sessions: apiOf(sessions),
   newSession: apiOf(newSession),
-  showTerminalElsewhere: (sessionId) =>
-    ipcRenderer.invoke(channels.showTerminalElsewhere, sessionId),
-  onShowTerminal: (listener) => subscribe<string>(channels.showTerminal, listener),
-  attachTerminal: (sessionId, size) => ipcRenderer.invoke(channels.attachTerminal, sessionId, size),
-  writeTerminal: (sessionId, data) => ipcRenderer.send(channels.writeTerminal, sessionId, data),
-  resizeTerminal: (sessionId, size) => ipcRenderer.send(channels.resizeTerminal, sessionId, size),
-  onTerminalData: subscribeTerminalData,
-  onTerminalExit: (listener) => subscribe<TerminalExit>(channels.terminalExit, listener),
-  onReadTerminalScreen: (listener) =>
-    subscribe<TerminalScreenRequest>(channels.readTerminalScreen, listener),
-  sendTerminalScreen: (requestId, screen) =>
-    ipcRenderer.send(channels.terminalScreen, requestId, screen),
+  terminal: { ...apiOf(terminal), onData: subscribeTerminalData },
   showExplorerFolders: (folders) => ipcRenderer.send(channels.showExplorerFolders, folders),
   onExplorerListing: (listener) => subscribe<ExplorerListing>(channels.explorerListing, listener),
   showExplorerMenu: (path, canInsert) =>

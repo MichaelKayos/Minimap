@@ -9,7 +9,7 @@ import { logError } from '../../logger'
 import { startNewSession, type StartInput } from '../../new-session'
 import { rememberChoices, startChoices, toChoices } from '../../new-session-choices'
 import { timeOperation } from '../../performance'
-import { platform } from '../../platform'
+import type { Platform } from '../../platform'
 import { sessionIdOfAttachId } from '../../sessions'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -30,7 +30,7 @@ function dialogInput(environmentPath: string, request: NewSessionRequest): Start
   return { ...choices, name: request.name, prompt: request.prompt }
 }
 
-export function routeNewSession(router: AppRouter): Disposable {
+export function routeNewSession(router: AppRouter, platform: Platform): Disposable {
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
   let shellVariables: Promise<Variables> | undefined

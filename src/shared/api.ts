@@ -3,16 +3,11 @@ import type { ApiOf } from './contract/define'
 import type { environments } from './contract/environments'
 import type { newSession } from './contract/new-session'
 import type { sessions } from './contract/sessions'
+import type { terminal } from './contract/terminal'
 import type { Environment } from './environment'
 import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
 import type { HostInfo } from './host'
-import type {
-  TerminalData,
-  TerminalExit,
-  TerminalScreen,
-  TerminalScreenRequest,
-  TerminalSize
-} from './terminal'
+import type { TerminalData } from './terminal'
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export interface MinimapApi {
@@ -26,28 +21,10 @@ export interface MinimapApi {
   readonly environments: ApiOf<typeof environments>
   readonly sessions: ApiOf<typeof sessions>
   readonly newSession: ApiOf<typeof newSession>
-  /**
-   * Ist die Session in einem anderen Fenster offen, kommt dieses nach vorn und
-   * zeigt sie. Dann ist das Ergebnis `true`.
-   */
-  showTerminalElsewhere(sessionId: string): Promise<boolean>
-  /** Meldet, dass dieses Fenster die offene Session zeigen soll. */
-  onShowTerminal(listener: (sessionId: string) => void): () => void
-  /**
-   * Hängt die App an die Session an. Die Ausgabe kommt über `onTerminalData`,
-   * darum vorher dort anmelden. `false` heißt: Ein anderes Fenster hat sie
-   * schon offen.
-   */
-  attachTerminal(sessionId: string, size: TerminalSize): Promise<boolean>
-  writeTerminal(sessionId: string, data: string): void
-  resizeTerminal(sessionId: string, size: TerminalSize): void
-  /** Meldet nur die Ausgabe dieser Session. */
-  onTerminalData(sessionId: string, listener: (output: TerminalData) => void): () => void
-  onTerminalExit(listener: (exit: TerminalExit) => void): () => void
-  /** Meldet, wenn der Hauptprozess wissen will, was ein Terminal zeigt. */
-  onReadTerminalScreen(listener: (request: TerminalScreenRequest) => void): () => void
-  /** Die Antwort darauf. */
-  sendTerminalScreen(requestId: number, screen: TerminalScreen): void
+  readonly terminal: ApiOf<typeof terminal> & {
+    /** Meldet nur die Ausgabe dieser Session. */
+    onData(sessionId: string, listener: (output: TerminalData) => void): () => void
+  }
   /**
    * Die Ordner, die der Explorer gerade zeigt, relativ zur Umgebung. Für jeden
    * neuen kommt sein Inhalt über `onExplorerListing`, danach bei jeder

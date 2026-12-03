@@ -130,16 +130,16 @@ function useWebgl(): void {
 async function attach(): Promise<void> {
   const { sessionId } = props
   cleanups.push(
-    window.minimap.onTerminalData(sessionId, (output) => {
+    window.minimap.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') setAttachState('running')
       terminal.write(output.data)
     }),
-    window.minimap.onReadTerminalScreen(({ requestId, sessionId: asked }) => {
+    window.minimap.terminal.onReadScreen(({ requestId, sessionId: asked }) => {
       if (asked !== sessionId) return
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
-      terminal.write('', () => window.minimap.sendTerminalScreen(requestId, screenOf(terminal)))
+      terminal.write('', () => window.minimap.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
     }),
-    window.minimap.onTerminalExit((exit) => {
+    window.minimap.terminal.onExit((exit) => {
       if (exit.sessionId !== sessionId) return
       setAttachState('ended')
       if (exit.exitCode === 0) return
@@ -148,7 +148,7 @@ async function attach(): Promise<void> {
   )
   try {
     const size = { cols: terminal.cols, rows: terminal.rows }
-    if (!(await window.minimap.attachTerminal(sessionId, size))) {
+    if (!(await window.minimap.terminal.attach({ sessionId, size }))) {
       await store.leaveToOtherWindow(sessionId)
     }
   } catch (error) {
@@ -217,9 +217,9 @@ onMounted(async () => {
   useWebgl()
   fit()
   activate()
-  terminal.onData((data) => window.minimap.writeTerminal(props.sessionId, data))
+  terminal.onData((data) => window.minimap.terminal.write({ sessionId: props.sessionId, data }))
   terminal.onResize(({ cols, rows }) =>
-    window.minimap.resizeTerminal(props.sessionId, { cols, rows })
+    window.minimap.terminal.resize({ sessionId: props.sessionId, size: { cols, rows } })
   )
   const observer = new ResizeObserver(resized)
   observer.observe(element)

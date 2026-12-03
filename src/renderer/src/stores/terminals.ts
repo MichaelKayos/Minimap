@@ -332,7 +332,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   async function leaveToOtherWindow(sessionId: string): Promise<void> {
     const wanted = activeId.value === sessionId || secondTerminalId.value === sessionId
     remove(sessionId)
-    if (wanted) await window.minimap.showTerminalElsewhere(sessionId)
+    if (wanted) await window.minimap.terminal.showElsewhere(sessionId)
   }
 
   function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
@@ -343,7 +343,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: string, stillWanted = (): boolean => true): Promise<void> {
     const here = openIds.value.includes(sessionId)
-    if (!here && (await window.minimap.showTerminalElsewhere(sessionId))) return
+    if (!here && (await window.minimap.terminal.showElsewhere(sessionId))) return
     if (stillWanted()) show(sessionId)
   }
 
@@ -712,7 +712,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (following) return
     following = true
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
-    window.minimap.onShowTerminal((sessionId) => {
+    window.minimap.terminal.onShow((sessionId) => {
       closeSearch()
       show(sessionId)
     })
@@ -725,7 +725,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       closeSearch()
       stopQuestions.value = [...stopQuestions.value, question]
     })
-    window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
+    window.minimap.terminal.onExit(({ sessionId, exitCode, stopping }) => {
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
       else if (exitCode === 0) remove(sessionId)
