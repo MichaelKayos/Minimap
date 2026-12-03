@@ -31,3 +31,8 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
 
 - Die Zeilenangaben im Review gelten für Commit `0b6253e`. Auf dem Branch `codex/windows-diagnostics` startet die PTY unter Windows inzwischen in einem eigenen Prozess (`windows-pty.ts`).
 - Die Schritte 3 bis 5 fließen später in 2.2, 2.3 und 6.2 ein und werden dort nicht noch einmal gebaut.
+- **Eingrenzung, Maschine 1 (3. Dezember 2026, Windows 10.0.26300, `claude` 2.1.322, node-pty 1.1.0):** Fehler nicht nachstellbar.
+  - Rohe PTY-Ausgabe von `claude attach` (node-pty, Name `xterm-256color`, Umgebung ohne `TERM` wie aus dem Explorer, nur `COLORTERM=truecolor`): über 100 Truecolor-Folgen (`ESC[38;2;215;119;87m` usw.). Gleich mit `TERM`, gleich bei Start der Session über Pipes ohne `TERM`/`COLORTERM`, gleich bei kaltem Start ohne laufenden Hintergrund-Dienst, gleich mit `TERM=dumb`, `NO_COLOR=1` oder `FORCE_COLOR=0`.
+  - In Minimap (Dev-Build und gepackte App `build:win` dieses Branches) mit mitgeschriebener PTY-Ausgabe: Farbfolgen kommen an, xterm.js zeigt Kopfzeile und Antworten farbig. Windows Terminal mit `claude attach` zeigt dieselbe Session gleich.
+  - Der Nutzer hat Schwarz-Weiß auf einer **anderen** Windows-11-Maschine gesehen. Dort zu prüfen: [d0-diagnose-prompt.md](../d0-diagnose-prompt.md) mit `scripts/diagnose-terminal-colors.mjs`.
+  - Nebenbefunde: Text, den Windows über die Zwischenablage mit Strg+V einfügt, kommt im Terminal nicht an (passt zu D2). Laufwerk D: dieser Maschine ist exFAT: Verknüpfungen gehen nicht, darum scheitert `file-list.test.ts` hier mit `EPERM: symlink`.
