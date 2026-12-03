@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import type { ClaudeCheckResult } from '../../shared/claude-check'
 import type { Environment } from '../../shared/environment'
 import EnvironmentView from './components/EnvironmentView.vue'
+import LoadingNotice from './components/LoadingNotice.vue'
 import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
 
@@ -28,7 +29,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <p v-if="!result || environment === undefined" class="checking">claude wird geprüft …</p>
+  <LoadingNotice v-if="!result || environment === undefined" class="checking"
+    :label="environment === undefined ? 'Minimap wird geöffnet …' : 'Claude Code wird geprüft …'" />
   <StartupHint v-else-if="!result.ok" :problem="result" :checking="checking" @retry="check" />
   <EnvironmentView v-else-if="environment" :environment="environment" />
   <StartPage v-else />
@@ -146,6 +148,7 @@ textarea,
 }
 
 .checking {
+  justify-content: center;
   padding: 64px 24px;
   text-align: center;
   color: var(--muted);

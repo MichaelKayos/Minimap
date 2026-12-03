@@ -62,6 +62,7 @@ import {
   detachAllTerminals,
   detachTerminalsOf,
   onAttachmentsChanged,
+  pendingTerminalExits,
   resizeTerminal,
   terminalForRenaming,
   terminalOwner,
@@ -69,6 +70,7 @@ import {
   writeTerminal
 } from './terminals'
 import { environmentOf, focusWindowOf, showStartWindow } from './windows'
+import { spawnWindowsPty } from './windows-pty'
 
 let claudeCheck: Promise<ClaudeCheckResult> | undefined
 
@@ -203,7 +205,7 @@ async function attachNow(
   if (owner && owner !== asking) return false
   if (!environment || !attachId) throw new Error('Die Session läuft nicht im Hintergrund.')
   const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(platform, session, size, asking)
+  return attachTerminal(platform, session, size, asking, process.platform === 'win32' ? spawnWindowsPty : undefined)
 }
 
 const resumeDependencies: ResumeDependencies = {
@@ -332,7 +334,17 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('did-navigate', detach)
 })
 askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
-app.on('will-quit', detachAllTerminals)
+let drainingTerminals = false
+app.on('will-quit', (event) => {
+  detachAllTerminals()
+  if (process.platform !== 'win32') return
+  const exits = pendingTerminalExits()
+  if (!exits.length) return
+  event.preventDefault()
+  if (drainingTerminals) return
+  drainingTerminals = true
+  void Promise.allSettled(exits).then(() => app.quit())
+})
 finishDiagnosticsOnQuit()
 
 app.whenReady().then(() => {

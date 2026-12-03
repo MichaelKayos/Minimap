@@ -14,6 +14,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import MarkdownView from './MarkdownView.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 
 /**
@@ -205,7 +206,7 @@ onBeforeUnmount(() => {
     </p>
     <p v-if="openFailure" class="banner" role="alert">{{ openFailure }}</p>
     <div class="body" tabindex="0" aria-label="Inhalt der Datei">
-      <p v-if="!preview" class="notice">Datei wird gelesen …</p>
+      <LoadingNotice v-if="!preview" class="notice" label="Datei wird gelesen …" />
       <div v-else-if="nothing" class="nothing">
         <h2>Keine Vorschau</h2>
         <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
@@ -223,7 +224,7 @@ onBeforeUnmount(() => {
         />
       </div>
       <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
-      <p v-else-if="asMarkdown && pending" class="notice">Wird dargestellt …</p>
+      <LoadingNotice v-else-if="asMarkdown && pending" class="notice" label="Markdown wird dargestellt …" />
       <div v-else class="numbered" :style="{ '--digits': digits }">
         <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
         <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { measureAfterPaint } from '../performance'
+import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
 import { entryMention, fileMention, visibleName } from '../mention'
@@ -254,6 +255,7 @@ function insertChosen(path: string): void {
       <FileGlyph :name="environmentName" folder expanded />
       <bdi class="name">{{ environmentName }}</bdi>
     </p>
+    <LoadingNotice v-if="!store.complete" class="tree-loading" label="Ordner werden gelesen …" />
   </header>
   <div
     ref="scroller"
@@ -269,6 +271,7 @@ function insertChosen(path: string): void {
         role="tree"
         tabindex="0"
         :aria-label="environmentName"
+        :aria-busy="!store.complete"
         :aria-activedescendant="cursorIndex === undefined ? undefined : `explorer-row-${cursorIndex}`"
         :style="{ top: `${first * ROW_HEIGHT}px` }"
         @keydown="navigate"
@@ -430,6 +433,11 @@ h2 {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+.tree-loading {
+  padding: 3px 8px;
+  font-size: 12px;
 }
 
 .all-rows {

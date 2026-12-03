@@ -15,6 +15,7 @@ import EdgeDropZones from './EdgeDropZones.vue'
 import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
 import FileSearch from './FileSearch.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
@@ -365,7 +366,7 @@ const counts = computed(() => {
           <p v-if="store.failure" class="notice" role="alert">
             Die Sessions ließen sich nicht laden: {{ store.failure }}
           </p>
-          <p v-else-if="!store.sessions" class="notice" role="status">Sessions werden geladen …</p>
+          <LoadingNotice v-else-if="!store.sessions" label="Sessions werden geladen …" />
           <SessionTile
             v-for="session in store.inRaster"
             :key="session.id"

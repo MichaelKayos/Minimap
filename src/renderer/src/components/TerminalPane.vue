@@ -9,6 +9,7 @@ import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
 import { terminalLook } from '../terminal-look'
 import { screenOf } from '../terminal-screen'
+import LoadingNotice from './LoadingNotice.vue'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -49,10 +50,10 @@ let unmounted = false
  * Wie weit `claude attach` ist. Bis zur ersten Ausgabe läuft noch die
  * Login-Shell. `ended`: Es ist zu Ende oder gar nicht erst entstanden.
  */
-let attachState: 'starting' | 'running' | 'ended' = 'starting'
+const attachState = ref<'starting' | 'running' | 'ended'>('starting')
 
-function setAttachState(state: typeof attachState): void {
-  attachState = state
+function setAttachState(state: typeof attachState.value): void {
+  attachState.value = state
   syncInsertable()
 }
 
@@ -62,7 +63,7 @@ function setAttachState(state: typeof attachState): void {
  * Vollbild und solange `claude attach` läuft.
  */
 function syncInsertable(): void {
-  const takesInput = !unmounted && props.fullscreen && attachState === 'running'
+  const takesInput = !unmounted && props.fullscreen && attachState.value === 'running'
   if (takesInput) store.setInsertable(props.sessionId, paste)
   else store.clearInsertable(props.sessionId, paste)
 }
@@ -130,7 +131,7 @@ async function attach(): Promise<void> {
   const { sessionId } = props
   cleanups.push(
     window.minimap.onTerminalData(sessionId, (output) => {
-      if (attachState === 'starting') setAttachState('running')
+      if (attachState.value === 'starting') setAttachState('running')
       terminal.write(output.data)
     }),
     window.minimap.onReadTerminalScreen(({ requestId, sessionId: asked }) => {
@@ -172,7 +173,7 @@ function activate(): void {
 
 /** Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an. */
 function takes(event: DragEvent): boolean {
-  return props.fullscreen && attachState === 'running' && isFileDrag(event.dataTransfer)
+  return props.fullscreen && attachState.value === 'running' && isFileDrag(event.dataTransfer)
 }
 
 /** Erst das Abfangen erlaubt das Loslassen. */
@@ -270,6 +271,8 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host"></div>
+      <LoadingNotice v-if="attachState === 'starting'" class="connection-status"
+        label="Terminal wird verbunden …" />
     </div>
   </Teleport>
 </template>
@@ -285,6 +288,16 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   overflow: hidden;
+}
+
+.connection-status {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--inset);
+  pointer-events: none;
 }
 
 /* Aus 13px werden etwa 9px. Unten links bündig, der Rest ist abgeschnitten. */

@@ -1,10 +1,10 @@
-import { spawn } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
+import { Worker } from 'node:worker_threads'
+import commandWorker from './windows-command?modulePath'
+import type { WindowsCommand, WindowsCommandResult } from './windows-command'
 import type { Platform, ShellResult } from './index'
-
-const CLAUDE_TIMEOUT_MS = 30_000
 
 function findExecutable(): string | undefined {
   const pathEntries = (process.env['PATH'] ?? '').split(delimiter)
@@ -31,28 +31,16 @@ function executable(): string {
 
 function run(file: string, args: readonly string[], cwd?: string): Promise<ShellResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (data) => (stdout += data))
-    child.stderr.setEncoding('utf8').on('data', (data) => (stderr += data))
-
-    const timeout = setTimeout(() => {
-      child.kill()
-      child.stdout.destroy()
-      child.stderr.destroy()
-      reject(new Error('Zeitlimit für Claude Code überschritten.'))
-    }, CLAUDE_TIMEOUT_MS)
-
-    child.on('error', (error) => {
-      clearTimeout(timeout)
-      reject(error)
+    // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
+    const worker = new Worker(commandWorker, {
+      workerData: { kind: 'minimap.windows-command', file, args, cwd } satisfies WindowsCommand
     })
-    child.on('close', (exitCode) => {
-      clearTimeout(timeout)
-      if (exitCode === null) reject(new Error('Claude Code wurde vorzeitig beendet.'))
-      else resolve({ stdout, stderr, exitCode })
+    worker.once('message', (message: WindowsCommandResult) => {
+      if ('error' in message) reject(new Error(message.error))
+      else resolve(message.result)
     })
+    worker.once('error', reject)
+    worker.once('exit', (code) => reject(new Error(`CLI-Arbeits-Thread wurde beendet (Code ${code}).`)))
   })
 }
 

@@ -4,7 +4,7 @@
  * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet.
  */
 import type { WebContents } from 'electron'
-import { spawn, type IPty } from 'node-pty'
+import { spawn, type IPty, type IPtyForkOptions } from 'node-pty'
 import { channels } from '../shared/channels'
 import type {
   TerminalData,
@@ -20,12 +20,20 @@ import type { RenameTerminal } from './rename/rename'
 const SHOW_ALL_AFTER_MS = 10_000
 
 interface Attachment {
-  pty: IPty
+  pty: TerminalProcess
   /** Das Fenster, das dieses Terminal zeigt. */
   owner: WebContents
   /** Ob sich dem Prozess ein Signal schicken lässt. */
   canSignal: boolean
 }
+
+type TerminalProcess = Pick<IPty, 'resize' | 'kill' | 'onData' | 'onExit'> & {
+  write(data: string): void
+  /** Ein ausgelagerter Start kann nach der Rückgabe des Handles noch laufen. */
+  ready?: Promise<void>
+}
+
+export type TerminalSpawner = (file: string, args: string[] | string, options: IPtyForkOptions) => TerminalProcess
 
 /** Die offenen Terminals, nach der ID der Session. */
 const attachments = new Map<string, Attachment>()
@@ -59,7 +67,8 @@ export function attachTerminal(
   platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
   session: { id: string; attachId: string; cwd: string },
   size: TerminalSize,
-  owner: WebContents
+  owner: WebContents,
+  spawnPty: TerminalSpawner = spawn
 ): boolean {
   const open = attachments.get(session.id)
   if (open) return open.owner === owner
@@ -67,7 +76,7 @@ export function attachTerminal(
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
   const command = platform.claudeTerminal(['attach', session.attachId])
-  const pty = spawn(command.file, command.args, {
+  const pty = spawnPty(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,
     rows: size.rows,
@@ -105,7 +114,7 @@ export function attachTerminal(
 }
 
 /** Das Terminal der Session, wenn dieses Fenster es zeigt. */
-function ownPty(sessionId: string, owner: WebContents): IPty | undefined {
+function ownPty(sessionId: string, owner: WebContents): TerminalProcess | undefined {
   const attachment = attachments.get(sessionId)
   return attachment?.owner === owner ? attachment.pty : undefined
 }
@@ -197,14 +206,24 @@ function kill({ pty, canSignal }: Attachment, signal?: string): void {
 
 function exitOf(attachment: Attachment): Promise<void> {
   return new Promise((resolve) => {
-    let timer = setTimeout(() => {
-      kill(attachment, 'SIGKILL')
-      timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
-    }, KILL_AFTER_MS)
+    let timer: NodeJS.Timeout | undefined
+    let exited = false
+    const schedule = (): void => {
+      if (exited) return
+      timer = setTimeout(() => {
+        kill(attachment, 'SIGKILL')
+        timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
+      }, KILL_AFTER_MS)
+    }
     attachment.pty.onExit(() => {
+      exited = true
       clearTimeout(timer)
       resolve()
     })
+    // Ein anlaufendes attach kann die Kill-Nachricht erst nach ConPTY-Start lesen.
+    // Vorher darf ein Stop die Session nicht beenden und dadurch wieder aufwecken.
+    if (attachment.pty.ready) void attachment.pty.ready.then(schedule)
+    else schedule()
   })
 }
 
@@ -245,4 +264,8 @@ export function detachTerminalsOf(owner: WebContents): void {
 
 export function detachAllTerminals(): void {
   for (const [sessionId, attachment] of attachments) detach(sessionId, attachment)
+}
+
+export function pendingTerminalExits(): Promise<void>[] {
+  return [...ending.values()]
 }

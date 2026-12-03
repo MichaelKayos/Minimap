@@ -5,11 +5,13 @@ import type { SessionOverviews } from '../../../shared/session'
 import { timeFormat } from '../format'
 import { statusClass, statusLabels } from '../status'
 import AppIcon from './AppIcon.vue'
+import LoadingNotice from './LoadingNotice.vue'
 
 const environments = ref<RecentEnvironment[]>()
 const failure = ref('')
 const overviews = ref<SessionOverviews>({})
 const overviewUnavailable = ref(false)
+const opening = ref<string>()
 let overviewRevision = 0
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() =>
@@ -65,7 +67,17 @@ onMounted(async () => {
 onUnmounted(() => unsubscribe.forEach((stop) => stop()))
 
 // Im Template gibt es `window` nicht.
-const { chooseEnvironment, openEnvironment } = window.minimap
+const { chooseEnvironment } = window.minimap
+
+async function openRecent(path: string): Promise<void> {
+  if (opening.value) return
+  opening.value = path
+  try {
+    await window.minimap.openEnvironment(path)
+  } finally {
+    opening.value = undefined
+  }
+}
 </script>
 
 <template>
@@ -80,14 +92,15 @@ const { chooseEnvironment, openEnvironment } = window.minimap
     <h2>Zuletzt geöffnet</h2>
     <p v-if="failure" class="muted" role="alert">Die Liste ließ sich nicht laden: {{ failure }}</p>
     <p v-else-if="environments?.length === 0" class="muted">Noch keine Umgebung geöffnet.</p>
-    <p v-else-if="!environments" class="muted" role="status">Umgebungen werden geladen …</p>
+    <LoadingNotice v-else-if="!environments" label="Umgebungen werden geladen …" />
     <ul v-else class="cards">
       <li v-for="{ environment, overview } in cards" :key="environment.path">
         <button
           type="button"
           class="card"
           :class="statusClass(overview?.status)"
-          @click="openEnvironment(environment.path)"
+          :disabled="opening !== undefined"
+          @click="openRecent(environment.path)"
         >
           <AppIcon name="folder" class="folder" />
           <span class="card-label">
@@ -108,6 +121,7 @@ const { chooseEnvironment, openEnvironment } = window.minimap
         </button>
       </li>
     </ul>
+    <LoadingNotice v-if="opening" class="opening" label="Umgebung wird geöffnet …" />
     <p v-if="overviewUnavailable && cards?.length" class="muted" role="status">
       Die Session-Übersicht konnte nicht aktualisiert werden.
     </p>
@@ -170,6 +184,14 @@ h2 {
 .card:hover {
   background: var(--hover);
   border-color: #46546a;
+}
+
+.card:disabled {
+  cursor: wait;
+}
+
+.opening {
+  margin-top: 12px;
 }
 
 .card-label {
