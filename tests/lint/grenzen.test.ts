@@ -8,7 +8,7 @@ const eslint = new ESLint({ cwd: process.cwd() })
 
 async function findings(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath })
-  return result.messages.map((message) => `${message.ruleId}: ${message.message}`)
+  return (result?.messages ?? []).map((message) => `${message.ruleId}: ${message.message}`)
 }
 
 describe('Grenzen zwischen den Schichten', () => {
