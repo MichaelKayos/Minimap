@@ -87,15 +87,15 @@ flowchart LR
 
 Gemessen mit der Aufzeichnung aus Ticket 01 auf Maschine 1. „Heute“ füllt Ticket 01.
 
-| Messgröße | Ziel |
-|---|---|
-| Klick auf „Neue Session“ bis die Session-Ansicht steht | unter 100 ms |
-| Wechsel der Ansicht zwischen Klick und fertigem Terminal | keiner: ein Rahmen, der sich füllt |
-| Start der PTY bis zur ersten Ausgabe (späteres Anhängen) | unter 300 ms, nie die 3 s Wartezeit auf DA1 |
-| Größenänderungen an die PTY je Ziehen am Fensterrand | höchstens eine je 100 ms, eine am Ende |
-| Größenänderung direkt nach dem Anhängen | keine |
-| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | 99 % der Schleifen unter 50 ms |
-| Hilfsprozesse für Terminals | einer, nicht einer je Session |
+| Messgröße | Heute | Ziel |
+|---|---|---|
+| Klick auf „Neue Session“ bis die Session-Ansicht steht | nicht gemessen (Oberfläche, Ticket 06) | unter 100 ms |
+| Wechsel der Ansicht zwischen Klick und fertigem Terminal | drei (Start-Seite, „Terminal wird verbunden …“, „Attaching…“) | keiner: ein Rahmen, der sich füllt |
+| Start der PTY bis zur ersten Ausgabe (späteres Anhängen) | 550 bis 670 ms in der App (davon Helfer und ConPTY 480 bis 600 ms), 80 ms im Skript | unter 300 ms, nie die 3 s Wartezeit auf DA1 |
+| Größenänderungen an die PTY je Ziehen am Fensterrand | 5 bis 8 je Sekunde und Terminal | höchstens eine je 100 ms, eine am Ende |
+| Größenänderung direkt nach dem Anhängen | nicht gemessen | keine |
+| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | fünf Sessions: p99 im Median 35 ms, schlimmste Sekunde 257 ms | 99 % der Schleifen unter 50 ms |
+| Hilfsprozesse für Terminals | einer je Session, je rund 60 MB (36 MB privat) | einer, nicht einer je Session |
 
 Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claude Code. Minimap macht sie nicht kürzer, nur erträglich.
 

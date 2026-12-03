@@ -4,6 +4,10 @@ export interface TimedOperation {
   startedAt: number
   durationMs: number
   failed: boolean
+  /** Bei Zählungen: wie oft es in dieser Zeit geschah. */
+  count?: number
+  /** Menge der Daten, nie die Daten selbst. */
+  bytes?: number
 }
 
 let writeTiming: ((operation: TimedOperation) => void) | undefined

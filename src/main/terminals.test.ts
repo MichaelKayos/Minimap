@@ -1,7 +1,10 @@
 import type { WebContents } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { endScopeOf } from './ipc/window-scope'
-import { attachTerminal, closeTerminal, hasTerminalWork, isAttached, type TerminalSpawner } from './terminals'
+import { collectTimings, type TimedOperation } from './performance'
+import {
+  attachTerminal, closeTerminal, hasTerminalWork, isAttached, resizeTerminal, type TerminalSpawner
+} from './terminals'
 
 it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
   vi.useFakeTimers()
@@ -34,6 +37,50 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
     await expect(closeTerminal(sessionId)).resolves.toBeUndefined()
     expect(hasTerminalWork(sessionId)).toBe(false)
   } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () => {
+  vi.useFakeTimers()
+  const recorded: TimedOperation[] = []
+  collectTimings((timing) => recorded.push(timing))
+  let data: (data: string) => void = () => {}
+  let exit: (event: { exitCode: number }) => void = () => {}
+  const spawnPty: TerminalSpawner = () => ({
+    write() {},
+    kill: () => exit({ exitCode: 0 }),
+    resize() {},
+    onData: (listener) => {
+      data = listener
+      return { dispose() {} }
+    },
+    onExit: (listener) => {
+      const previous = exit
+      exit = (event) => {
+        previous(event)
+        listener(event)
+      }
+      return { dispose() {} }
+    }
+  })
+  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  try {
+    attachTerminal({
+      canSignalTerminalProcess: true,
+      claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
+    }, { id: 'zeiten-test', attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
+    data('Inhalt')
+    resizeTerminal('zeiten-test', { cols: 100, rows: 30 }, owner)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await closeTerminal('zeiten-test')
+
+    expect(recorded.map(({ operation }) => operation).sort()).toEqual(
+      ['terminal:first-output', 'terminal:kill', 'terminal:resize', 'terminal:settled']
+    )
+    expect(JSON.stringify(recorded)).not.toContain('Inhalt')
+  } finally {
+    collectTimings(undefined)
     vi.useRealTimers()
   }
 })

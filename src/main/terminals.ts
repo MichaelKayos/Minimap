@@ -13,6 +13,7 @@ import type { Platform } from './platform'
 import type { RenameTerminal } from './rename/rename'
 import { logError } from './logger'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
+import { terminalTimings, type TerminalTimings } from './terminal-timings'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 const SHOW_ALL_AFTER_MS = 10_000
@@ -23,6 +24,7 @@ interface Attachment {
   owner: WebContents
   /** Ob sich dem Prozess ein Signal schicken lässt. */
   canSignal: boolean
+  timings: TerminalTimings
 }
 
 type TerminalProcess = Pick<IPty, 'resize' | 'kill' | 'onData' | 'onExit'> & {
@@ -81,6 +83,7 @@ export function attachTerminal(
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
   const command = platform.claudeTerminal(['attach', session.attachId])
+  const timings = terminalTimings()
   const pty = spawnPty(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,
@@ -88,7 +91,7 @@ export function attachTerminal(
     cwd: session.cwd,
     env: command.env
   })
-  const attachment: Attachment = { pty, owner, canSignal: platform.canSignalTerminalProcess }
+  const attachment: Attachment = { pty, owner, canSignal: platform.canSignalTerminalProcess, timings }
   attachments.set(session.id, attachment)
 
   /** `false`, sobald die App diesen Prozess selbst beendet hat. */
@@ -101,9 +104,11 @@ export function attachTerminal(
   )
   const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
   pty.onData((data) => {
+    timings.output(data)
     if (isCurrent()) output.receive(data)
   })
   pty.onExit((exit) => {
+    timings.exited()
     clearTimeout(showAllTimeout)
     if (!isCurrent()) return
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
@@ -130,8 +135,11 @@ export function writeTerminal(sessionId: string, data: string, owner: WebContent
 }
 
 export function resizeTerminal(sessionId: string, size: TerminalSize, owner: WebContents): void {
+  const attachment = attachments.get(sessionId)
+  if (attachment?.owner !== owner) return
   try {
-    ownPty(sessionId, owner)?.resize(size.cols, size.rows)
+    attachment.timings.resized()
+    attachment.pty.resize(size.cols, size.rows)
   } catch (error) {
     // Der Prozess kann gerade zu Ende gegangen sein.
     logError('Größe des Terminals ändern', error)
@@ -201,7 +209,8 @@ const KILL_AFTER_MS = 3_000
 /** So lange wartet sie danach noch auf sein Ende. */
 const GIVE_UP_AFTER_MS = 1_000
 
-function kill({ pty, canSignal }: Attachment, signal?: string): void {
+function kill({ pty, canSignal, timings }: Attachment, signal?: string): void {
+  timings.killing()
   try {
     // Ohne Angabe schickt node-pty SIGHUP.
     pty.kill(canSignal ? signal : undefined)
