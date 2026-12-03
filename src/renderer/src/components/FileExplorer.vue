@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { measureAfterPaint } from '../performance'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
 import { entryMention, fileMention, visibleName } from '../mention'
@@ -132,8 +133,11 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
 function clicked(row: EntryRow): void {
   cursorPath.value = row.path
   tree.value?.focus({ preventScroll: true })
-  if (row.expandable) store.toggle(row.path)
-  else if (row.kind === 'file') {
+  if (row.expandable) {
+    measureAfterPaint('minimap.explorer.toggle-folder')
+    store.toggle(row.path)
+  } else if (row.kind === 'file') {
+    measureAfterPaint('minimap.explorer.open-file')
     terminals.showFile(row.path)
     emit('open-file', row.path)
   }

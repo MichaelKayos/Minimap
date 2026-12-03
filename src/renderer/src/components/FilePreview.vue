@@ -467,8 +467,12 @@ pre.code,
 }
 
 .markdown {
-  max-width: 75ch;
+  max-width: 116ch;
   padding: 16px clamp(16px, 4vw, 40px) 24px;
+}
+
+.markdown :deep(> :not(table, pre)) {
+  max-width: 75ch;
 }
 
 @container (max-width: 280px) {

@@ -10,6 +10,7 @@ import type { WebContents } from 'electron'
 import { channels } from '../../shared/channels'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
+import { timeOperation } from '../performance'
 import { readEntries } from './entries'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
@@ -106,9 +107,11 @@ class FolderView {
     const listing: ExplorerListing = { folder: this.folder }
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
-      const path = await resolveFolder(this.environmentPath, this.folder)
-      await this.follow(path)
-      if (path) listing.entries = await readEntries(this.environmentPath, path)
+      await timeOperation('explorer.read-folder', async () => {
+        const path = await resolveFolder(this.environmentPath, this.folder)
+        await this.follow(path)
+        if (path) listing.entries = await readEntries(this.environmentPath, path)
+      })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
       if (!this.sentState) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { measureAfterPaint } from '../performance'
 import {
   computed,
   onBeforeUnmount,
@@ -39,6 +40,7 @@ const highlighted = computed(() =>
 )
 /** Enter kam, bevor die Treffer zur Eingabe da waren. */
 let enterPending = false
+let queryStartedAt: number | undefined
 
 const dialog = useTemplateRef('dialog')
 const field = useTemplateRef('field')
@@ -57,6 +59,7 @@ let worker: Worker | undefined
 const ask = (request: SearchRequest): void => worker?.postMessage(request)
 
 watch(query, (input) => {
+  queryStartedAt = performance.now()
   chosen.value = undefined
   enterPending = false
   ask({ kind: 'query', input })
@@ -75,6 +78,10 @@ function enter(): void {
 
 function received(next: SearchState): void {
   state.value = next
+  if (next.input === query.value && queryStartedAt !== undefined && (next.done || next.hits.length)) {
+    measureAfterPaint('minimap.search.results', queryStartedAt)
+    queryStartedAt = undefined
+  }
   if (!enterPending || next.input !== query.value) return
   if (next.hits.length) {
     enterPending = false

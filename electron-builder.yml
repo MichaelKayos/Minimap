@@ -25,5 +25,10 @@ mac:
   identity: "-"
   hardenedRuntime: false
 win:
+  # Die plattformspezifische Liste ersetzt die allgemeine Dateiauswahl.
   files:
+    - out/**
+    - package.json
+    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
     - "!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**"

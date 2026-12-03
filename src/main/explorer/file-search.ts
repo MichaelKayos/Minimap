@@ -2,6 +2,7 @@
 import type { WebContents } from 'electron'
 import { channels } from '../../shared/channels'
 import type { FileSearchChunk } from '../../shared/explorer'
+import { timeOperation } from '../performance'
 import { listFiles } from './file-list'
 
 const running = new Map<WebContents, AbortController>()
@@ -21,9 +22,9 @@ export function startFileSearch(
   const controller = new AbortController()
   running.set(contents, controller)
   const send = (chunk: FileSearchChunk): void => contents.send(channels.fileList, chunk)
-  listFiles(environmentPath, (chunk) => send({ searchId, ...chunk }), {
+  timeOperation('explorer.search-index', () => listFiles(environmentPath, (chunk) => send({ searchId, ...chunk }), {
     signal: controller.signal
-  })
+  }))
     .catch((error: unknown) => console.error(`Dateien von ${environmentPath}:`, error))
     .finally(() => {
       if (running.get(contents) === controller) running.delete(contents)

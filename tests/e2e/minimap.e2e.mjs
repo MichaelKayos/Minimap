@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { appendFile, mkdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
@@ -573,6 +573,55 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   })
 
   const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')
+
+  it('bricht lange Inhalte in Markdown-Tabellen um', async () => {
+    const file = 'breite-tabelle.md'
+    const path = join(project, file)
+    const value = 'langer-pfad/'.repeat(55)
+    await writeFile(path, `| Pfad | Inhalt |\n| --- | --- |\n| Quelle | \`${value}\` |\n`)
+    try {
+      await openProject()
+      await explorerRow(file).click()
+      const cell = $('.file-preview article td:last-child')
+      await expect(cell).toHaveText(value)
+      expect(await browser.execute(() => {
+        const cell = document.querySelector('.file-preview article td:last-child')
+        const table = cell.closest('table')
+        const body = table.closest('.body')
+        return cell.scrollWidth <= cell.clientWidth + 1 &&
+          table.scrollWidth <= table.clientWidth + 1 && body.scrollWidth <= body.clientWidth + 1
+      })).toBe(true)
+    } finally {
+      await rm(path, { force: true })
+    }
+  })
+
+  it('speichert eine Diagnoseaufzeichnung mit Prozesswerten und Session-Zeitmessungen', async () => {
+    const directory = await browser.electron.execute((electron) => {
+      const menu = electron.Menu.getApplicationMenu()
+      const start = menu.getMenuItemById('diagnostics-start')
+      start.click()
+      return electron.app.getPath('userData')
+    })
+    const ready = (action) => browser.electron.execute((electron, id) =>
+      electron.Menu.getApplicationMenu().getMenuItemById(id).enabled, action)
+    await browser.waitUntil(() => ready('diagnostics-stop'))
+    await openProject()
+    await expect(sessionHeading(sessionTitles.review)).toBeDisplayed()
+    await browser.electron.execute((electron) => electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-stop').click())
+    await browser.waitUntil(() => ready('diagnostics-start'))
+
+    const root = join(directory, 'diagnostics')
+    const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
+    const latest = folders.map((item) => item.name).sort().at(-1)
+    const trace = join(root, latest)
+    const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+    expect(events.some(event => event.kind === 'sample' && event.processes.length > 0)).toBe(true)
+    expect(events.some(event => event.kind === 'span' && event.operation === 'sessions:list')).toBe(true)
+    const chromium = await readFile(join(trace, 'chromium.pftrace'))
+    expect(chromium.length).toBeGreaterThan(100)
+    expect(chromium[0]).toBe(0x0a)
+  })
 
   it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
     const plain = join(project, 'zeilen.txt')

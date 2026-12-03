@@ -461,7 +461,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Der Wechsel in der Leiste behält die zweite Hälfte und den Teiler. */
-  function switchSession(session: Session): void {
+  async function switchSession(session: Session): Promise<void> {
     const request = ++switchRequest
     const view = splitView.value
     if (session.id === (activeId.value ?? readingId.value)) return activateHalf('primary')
@@ -469,7 +469,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!isReadOnly(session)) {
       const currentSession = activeId.value ?? readingId.value
       const currentFile = previewPath.value
-      void open(session.id, () =>
+      await open(session.id, () =>
         request === switchRequest &&
         splitView.value === view &&
         (activeId.value ?? readingId.value) === currentSession &&

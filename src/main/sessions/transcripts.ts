@@ -4,7 +4,6 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
-import type { Stats } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../shared/session'
 import { readHistoryFile } from '../transcript/history'
@@ -21,7 +20,7 @@ import {
   type Endings,
   type SubagentMeta
 } from '../transcript/subagents'
-import { watchFolder } from './watch-folder'
+import { watchFolder, type WatchedStats } from './watch-folder'
 
 /** Ein Subagent, wie die Dateien ihn beschreiben. Ob er läuft, zeigt erst die Session. */
 export interface FoundSubagent {
@@ -103,7 +102,7 @@ export async function watchTranscripts(
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
-  const fileStats = new Map<string, Stats>()
+  const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /** Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn. */
   const histories = new Map<string, Promise<HistoryEntry[]>>()
@@ -112,7 +111,7 @@ export async function watchTranscripts(
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
   const endingReaders = new Map<string, () => Promise<Endings>>()
 
-  function update(parts: string[], file: string, removed: boolean, stats?: Stats): TranscriptChange | false {
+  function update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): TranscriptChange | false {
     const found = sessionFileOf(parts)
     if (!found) return false
     const { kind, sessionId } = found
@@ -184,7 +183,11 @@ export async function watchTranscripts(
   return {
     modifiedAt(sessionId) {
       const file = files.get(sessionId)
-      return file ? fileStats.get(file)?.mtimeMs : undefined
+      const stats = file ? fileStats.get(file) : undefined
+      if (!stats || !('mtimeNs' in stats)) return stats?.mtimeMs
+      // Dieselbe Umrechnung wie bei der Zahl aus fs.stat, samt Bruchteilen.
+      const ns = stats.mtimeNs
+      return Number(ns / 1_000_000_000n) * 1_000 + Number(ns % 1_000_000_000n) / 1_000_000
     },
     neighboursOf(sessionIds) {
       const folders = new Set<string>()

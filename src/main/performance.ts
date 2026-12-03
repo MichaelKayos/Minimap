@@ -1,0 +1,29 @@
+/** Zeitmessungen aus dem Hauptprozess. Die Aufzeichnung ist standardmäßig aus. */
+export interface TimedOperation {
+  operation: string
+  startedAt: number
+  durationMs: number
+  failed: boolean
+}
+
+let writeTiming: ((operation: TimedOperation) => void) | undefined
+
+export function collectTimings(writer: typeof writeTiming): void {
+  writeTiming = writer
+}
+
+export async function timeOperation<T>(operation: string, run: () => T | Promise<T>): Promise<T> {
+  const writer = writeTiming
+  if (!writer) return run()
+  const startedAt = Date.now()
+  const start = performance.now()
+  let failed = false
+  try {
+    return await run()
+  } catch (error) {
+    failed = true
+    throw error
+  } finally {
+    if (writeTiming === writer) writer({ operation, startedAt, durationMs: performance.now() - start, failed })
+  }
+}

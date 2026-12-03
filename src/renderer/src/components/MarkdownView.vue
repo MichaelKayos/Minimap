@@ -95,8 +95,7 @@ function followLink(event: MouseEvent): void {
 }
 
 .markdown-view :deep(table) {
-  display: block;
-  overflow: auto;
+  width: 100%;
   border-collapse: collapse;
 }
 
@@ -104,6 +103,7 @@ function followLink(event: MouseEvent): void {
 .markdown-view :deep(td) {
   padding: 4px 10px;
   border: 1px solid #3c3c3c;
+  overflow-wrap: anywhere;
 }
 
 .markdown-view :deep(blockquote) {

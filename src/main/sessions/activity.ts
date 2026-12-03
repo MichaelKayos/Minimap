@@ -5,6 +5,7 @@
  */
 import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
 import type { Platform } from '../platform'
+import { timeOperation } from '../performance'
 import { readHostApp } from './host-app'
 
 const POLL_INTERVAL_MS = 2_000
@@ -187,7 +188,7 @@ export function watchActivity(
   }
 
   async function list(args: readonly string[]): Promise<ListedSession[]> {
-    const result = await platform.runClaude(args)
+    const result = await timeOperation('claude.agents', () => platform.runClaude(args))
     if (result.exitCode !== 0) {
       throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
     }

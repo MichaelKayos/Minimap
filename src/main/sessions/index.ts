@@ -1,9 +1,11 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { channels } from '../../shared/channels'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
+import { logDiagnosticError } from '../diagnostics'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
 import { platform } from '../platform'
+import { timeOperation } from '../performance'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
@@ -196,7 +198,9 @@ async function push(): Promise<void> {
     const all = await sessionList.read()
     for (const { environment, contents } of targets) {
       const live = watchedActivity()
-      const sessions = await sessionsOf(environment.path, all, watched, desktop, live)
+      const sessions = await timeOperation('sessions.project', () =>
+        sessionsOf(environment.path, all, watched, desktop, live)
+      )
       // Das Fenster kann inzwischen zu sein.
       if (!contents.isDestroyed()) contents.send(channels.sessionsChanged, sessions)
     }
@@ -208,5 +212,6 @@ async function push(): Promise<void> {
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
     console.error('Sessions neu lesen:', error)
+    logDiagnosticError('sessions.push', error)
   }
 }

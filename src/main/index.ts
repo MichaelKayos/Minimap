@@ -13,6 +13,7 @@ import type { ResumeSessionResult, SessionMenuEntry } from '../shared/session'
 import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
+import { finishDiagnosticsOnQuit, logDiagnosticError } from './diagnostics'
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
@@ -23,6 +24,7 @@ import { installMenu } from './menu'
 import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } from './new-session'
 import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
+import { timeOperation } from './performance'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
 import { renameSession, type RenameDependencies } from './rename/rename'
@@ -86,12 +88,18 @@ function handleRequests(): void {
   ipcMain.handle(channels.checkClaude, checkClaudeOnce)
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
   ipcMain.handle(channels.showStartPage, showStartWindow)
-  ipcMain.handle(channels.sessions, (event) => {
+  ipcMain.handle(channels.sessions, async (event) => {
     const environment = environmentOf(event.sender)
-    return environment ? environmentSessions(environment.path) : []
+    if (!environment) return []
+    try {
+      return await timeOperation('sessions:list', () => environmentSessions(environment.path))
+    } catch (error) {
+      logDiagnosticError('sessions:list', error)
+      throw error
+    }
   })
   ipcMain.handle(channels.history, (_event, sessionId: string) =>
-    sessionHistory(String(sessionId))
+    timeOperation('sessions:history', () => sessionHistory(String(sessionId)))
   )
   ipcMain.handle(channels.sessionOverviews, sessionOverviews)
   ipcMain.handle(channels.recentEnvironments, recentEnvironments)
@@ -263,7 +271,7 @@ function handleTerminalRequests(): void {
     showTerminalElsewhere(sessionId, event.sender)
   )
   ipcMain.handle(channels.attachTerminal, (event, sessionId: string, size: TerminalSize) =>
-    attach(sessionId, size, event.sender)
+    timeOperation('terminal:attach', () => attach(sessionId, size, event.sender))
   )
   ipcMain.on(channels.writeTerminal, (event, sessionId: string, data: string) =>
     writeTerminal(sessionId, data, event.sender)
@@ -325,6 +333,7 @@ app.on('web-contents-created', (_event, contents) => {
 })
 askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
 app.on('will-quit', detachAllTerminals)
+finishDiagnosticsOnQuit()
 
 app.whenReady().then(() => {
   handleRequests()

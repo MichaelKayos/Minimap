@@ -14,6 +14,7 @@ import {
   type Subagent
 } from '../../shared/session'
 import { isInside } from '../folders'
+import { timeOperation } from '../performance'
 import type { TranscriptSummary } from '../transcript/jsonl-reader'
 import { subagentStatus } from '../transcript/subagents'
 import type { ActivityWatch } from './activity'
@@ -25,7 +26,7 @@ export type LocatedSession = SDKSessionInfo & { cwd: string }
 
 /** Die Sessions aller Projekte, für die ein Arbeitsordner bekannt ist. */
 export async function listAllSessions(): Promise<LocatedSession[]> {
-  const all = await listSessions()
+  const all = await timeOperation('sdk.listSessions', () => listSessions())
   return all.filter((info): info is LocatedSession => !!info.cwd)
 }
 

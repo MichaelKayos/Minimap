@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
+import { measureAfterPaint } from '../performance'
 import { statusClass, statusLabels } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
@@ -122,9 +123,12 @@ async function openFound(path: string): Promise<void> {
 }
 
 /** Die gemeinsame Leiste wechselt die aktive Hälfte. */
-function openById(sessionId: string): void {
+async function openById(sessionId: string): Promise<void> {
   const session = store.sessions?.find(({ id }) => id === sessionId)
-  if (session) terminals.switchSession(session)
+  if (!session) return
+  const startedAt = performance.now()
+  await terminals.switchSession(session)
+  measureAfterPaint('minimap.sessions.switch', startedAt)
 }
 
 async function toggleSidebar(): Promise<void> {

@@ -1,17 +1,20 @@
 /** Beobachtet einen Ordner von Claude, auch wenn es ihn noch nicht gibt. */
-import { existsSync, type Stats } from 'node:fs'
+import { existsSync, type BigIntStats, type Stats } from 'node:fs'
 import { relative, sep } from 'node:path'
 import { watch } from 'chokidar'
 
 /** So oft sieht die App nach, ob es den Ordner inzwischen gibt. */
 const FOLDER_CHECK_MS = 2_000
 
+/** Beim ersten Scan kann Chokidar unter Windows BigIntStats melden. */
+export type WatchedStats = Stats | BigIntStats
+
 export interface FolderWatch<Change> {
   depth: number
   /** Was gar nicht erst beobachtet wird. `parts` ist der Pfad ab dem Ordner, in Teile zerlegt. */
-  ignored(parts: string[], stats: Stats): boolean
+  ignored(parts: string[], stats: WatchedStats): boolean
   /** Nimmt eine Datei auf. `false`: Der beobachtete Stand bleibt gleich. */
-  update(parts: string[], file: string, removed: boolean, stats?: Stats): Change | false
+  update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): Change | false
 }
 
 /**
@@ -35,7 +38,7 @@ export function watchFolder<Change>(
         depth: folder.depth,
         ignored: (path, stats) => !!stats && folder.ignored(partsOf(path), stats)
       })
-      const update = (file: string, removed: boolean, stats?: Stats): void => {
+      const update = (file: string, removed: boolean, stats?: WatchedStats): void => {
         const change = folder.update(partsOf(file), file, removed, stats)
         if (change !== false && ready) changed(change)
       }

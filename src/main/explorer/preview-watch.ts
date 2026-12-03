@@ -7,6 +7,7 @@ import { realpath, stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import { channels } from '../../shared/channels'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
+import { timeOperation } from '../performance'
 import { resolveEntry } from './entries'
 import { readPreview } from './preview'
 
@@ -49,7 +50,7 @@ export function watchPreview(
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
       const state = await stateOf(environmentPath, entry)
       if (!closed && state !== shown) {
-        const preview = await readPreview(environmentPath, entry)
+        const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
         if (closed) return
         shown = state
         show(preview)
