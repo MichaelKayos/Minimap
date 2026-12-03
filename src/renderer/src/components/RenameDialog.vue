@@ -44,7 +44,7 @@ async function submit(): Promise<void> {
   pending.value = true
   failure.value = ''
   const result = await window.minimap
-    .renameSession(target.id, name.value)
+    .sessions.rename({ sessionId: target.id, name: name.value })
     .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
   pending.value = false
   if (result.ok) emit('close')

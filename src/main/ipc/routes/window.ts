@@ -1,0 +1,18 @@
+/** Was die Handler über das fragende Fenster wissen müssen. */
+import type { WebContents } from 'electron'
+import { sessions } from '../../../shared/contract/sessions'
+import type { SessionProgress } from '../../../shared/session-progress'
+import { environmentOf } from '../../windows'
+import { publish } from '../publish'
+
+export function environmentPathOf(contents: WebContents): string {
+  const environment = environmentOf(contents)
+  if (!environment) throw new Error('Dieses Fenster zeigt keine Umgebung.')
+  return environment.path
+}
+
+export function reportSessionProgress(window: WebContents, progress: SessionProgress): void {
+  if (Number.isSafeInteger(progress.requestId) && !window.isDestroyed()) {
+    publish(window, sessions.progress, progress)
+  }
+}

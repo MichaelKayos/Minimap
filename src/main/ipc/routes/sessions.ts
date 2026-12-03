@@ -1,0 +1,84 @@
+/** Anfragen des Bereichs Sessions. */
+import type { WebContents } from 'electron'
+import { sessions } from '../../../shared/contract/sessions'
+import type { ResumeSessionResult } from '../../../shared/session'
+import { logError } from '../../logger'
+import { timeOperation } from '../../performance'
+import { renameSession, type RenameDependencies } from '../../rename/rename'
+import { resumeSession, resumingWindow, type ResumeDependencies } from '../../resume'
+import { showSessionMenu } from '../../session-menu'
+import { environmentSessions, schedulePush, sessionHistory, sessionOverviews } from '../../sessions'
+import type { StopDependencies } from '../../stop'
+import { stopFromWindow } from '../../stop-from-window'
+import { stopAnswerReceived } from '../../stop-question'
+import { terminalOwner } from '../../terminals'
+import { environmentOf, focusWindowOf } from '../../windows'
+import type { AppRouter } from '../sender'
+import type { Disposable } from '../window-scope'
+import { disposeAll } from './dispose-all'
+import { showTerminalElsewhere } from './terminal'
+import { environmentPathOf, reportSessionProgress } from './window'
+
+export interface SessionsDependencies {
+  resume: ResumeDependencies
+  stop: StopDependencies
+  rename: RenameDependencies
+}
+
+/** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
+async function resumeFrom(
+  dependencies: ResumeDependencies,
+  sessionId: string,
+  asking: WebContents
+): Promise<ResumeSessionResult> {
+  if (showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
+  if (terminalOwner(sessionId)) return { outcome: 'resumed' }
+  const path = environmentPathOf(asking)
+  const result = await resumeSession(dependencies, path, sessionId, asking)
+  if (result.outcome === 'elsewhere') {
+    // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
+    const other = resumingWindow(sessionId)
+    if (other) focusWindowOf(other)
+  }
+  // Die Liste kann vom Stand vor dem Fortsetzen sein.
+  schedulePush()
+  return result
+}
+
+export function routeSessions(router: AppRouter, dependencies: SessionsDependencies): Disposable {
+  return disposeAll([
+    router.handle(sessions.list, async (_input, sender) => {
+      const environment = environmentOf(sender)
+      if (!environment) return []
+      try {
+        return await timeOperation('sessions:list', () => environmentSessions(environment.path))
+      } catch (error) {
+        logError('sessions:list', error)
+        throw error
+      }
+    }),
+    router.handle(sessions.history, (sessionId) =>
+      timeOperation('sessions:history', () => sessionHistory(sessionId))
+    ),
+    router.handle(sessions.overviews, () => sessionOverviews()),
+    router.handle(sessions.resume, (sessionId, sender) =>
+      resumeFrom(dependencies.resume, sessionId, sender)
+    ),
+    router.on(sessions.answerStop, ({ requestId, confirmed }, sender) =>
+      stopAnswerReceived(requestId, confirmed, sender)
+    ),
+    router.handle(sessions.stop, ({ sessionId, title, requestId }, sender) =>
+      timeOperation('sessions:stop', () =>
+        stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
+          reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
+        )
+      )
+    ),
+    router.handle(sessions.rename, ({ sessionId, name }, sender) =>
+      renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name)
+    ),
+    router.on(sessions.showMenu, ({ sessionId, entries }, sender) =>
+      showSessionMenu(sessionId, entries, sender)
+    )
+  ])
+}

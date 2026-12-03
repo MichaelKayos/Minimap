@@ -9,8 +9,6 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from '../shared/new-session'
-import type { ResumeSessionResult, SessionMenuEntry } from '../shared/session'
-import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
@@ -27,17 +25,14 @@ import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { timeOperation } from './performance'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
-import { renameSession, type RenameDependencies } from './rename/rename'
+import type { RenameDependencies } from './rename/rename'
 import {
   isResuming,
   releaseResume,
   resumeClaimFor,
-  resumeSession,
-  resumingWindow,
   type ResumeClaim,
   type ResumeDependencies
 } from './resume'
-import { showSessionMenu } from './session-menu'
 import {
   continuationOf,
   cwdInEnvironment,
@@ -49,14 +44,10 @@ import {
   openWindowSessions,
   pushNow,
   schedulePush,
-  sessionHistory,
   sessionIdOfAttachId,
-  sessionOverviews,
   whereabouts
 } from './sessions'
 import { isStopping, undisturbedByStop, type StopDependencies } from './stop'
-import { stopFromWindow } from './stop-from-window'
-import { stopAnswerReceived } from './stop-question'
 import {
   attachTerminal,
   detachAllTerminals,
@@ -68,7 +59,7 @@ import {
   terminalScreenReceived,
   writeTerminal
 } from './terminals'
-import { environmentOf, focusWindowOf, showStartWindow } from './windows'
+import { environmentOf, showStartWindow } from './windows'
 import { spawnWindowsPty } from './windows-pty'
 import { logError, logToFolder, logUncaught } from './logger'
 import { allowsPermission } from './permissions'
@@ -76,6 +67,9 @@ import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
 import { routeEnvironments } from './ipc/routes/environments'
+import { routeSessions } from './ipc/routes/sessions'
+import { showTerminalElsewhere } from './ipc/routes/terminal'
+import { environmentPathOf, reportSessionProgress } from './ipc/routes/window'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
 logToFolder(app.getPath('logs'))
@@ -102,36 +96,15 @@ function handleRequests(): void {
   ipcMain.handle(channels.checkClaude, checkClaudeOnce)
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
   ipcMain.handle(channels.showStartPage, showStartWindow)
-  ipcMain.handle(channels.sessions, async (event) => {
-    const environment = environmentOf(event.sender)
-    if (!environment) return []
-    try {
-      return await timeOperation('sessions:list', () => environmentSessions(environment.path))
-    } catch (error) {
-      logError('sessions:list', error)
-      throw error
-    }
-  })
-  ipcMain.handle(channels.history, (_event, sessionId: string) =>
-    timeOperation('sessions:history', () => sessionHistory(String(sessionId)))
-  )
-  ipcMain.handle(channels.sessionOverviews, sessionOverviews)
   routeEnvironments(router)
-}
-
-function environmentPathOf(contents: WebContents): string {
-  const environment = environmentOf(contents)
-  if (!environment) throw new Error('Dieses Fenster zeigt keine Umgebung.')
-  return environment.path
+  routeSessions(router, {
+    resume: resumeDependencies,
+    stop: stopDependencies,
+    rename: renameDependencies
+  })
 }
 
 const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
-
-function reportSessionProgress(window: WebContents, progress: SessionProgress): void {
-  if (Number.isSafeInteger(progress.requestId) && !window.isDestroyed()) {
-    window.send(channels.sessionProgress, progress)
-  }
-}
 
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
 function dialogInput(environmentPath: string, request: NewSessionRequest): StartInput {
@@ -180,14 +153,6 @@ function handleNewSessionRequests(): void {
   ipcMain.handle(channels.newSessionFolders, (event) =>
     listFolders(environmentPathOf(event.sender))
   )
-}
-
-function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean {
-  const owner = terminalOwner(sessionId)
-  if (!owner || owner === asking) return false
-  focusWindowOf(owner)
-  owner.send(channels.showTerminal, sessionId)
-  return true
 }
 
 /** `false`: Ein anderes Fenster hat die Session schon offen. */
@@ -253,45 +218,9 @@ const renameDependencies: RenameDependencies = {
   pause: (milliseconds) => pause(milliseconds)
 }
 
-/** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
-async function resumeFrom(sessionId: string, asking: WebContents): Promise<ResumeSessionResult> {
-  if (showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
-  if (terminalOwner(sessionId)) return { outcome: 'resumed' }
-  const path = environmentPathOf(asking)
-  const result = await resumeSession(resumeDependencies, path, sessionId, asking)
-  if (result.outcome === 'elsewhere') {
-    // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
-    const other = resumingWindow(sessionId)
-    if (other) focusWindowOf(other)
-  }
-  // Die Liste kann vom Stand vor dem Fortsetzen sein.
-  schedulePush()
-  return result
-}
-
 function handleTerminalRequests(): void {
-  ipcMain.handle(channels.resumeSession, (event, sessionId: string) =>
-    resumeFrom(String(sessionId), event.sender)
-  )
-  ipcMain.on(channels.stopAnswer, (event, requestId: number, confirmed: boolean) =>
-    stopAnswerReceived(Number(requestId), confirmed === true, event.sender)
-  )
-  ipcMain.handle(channels.stopSession, (event, sessionId: string, title: string, requestId: number) =>
-    timeOperation('sessions:stop', () =>
-      stopFromWindow(stopDependencies, String(sessionId), String(title), event.sender, (phase) =>
-        reportSessionProgress(event.sender, { kind: 'stop', requestId, sessionId: String(sessionId), phase })
-      )
-    )
-  )
-  ipcMain.handle(channels.renameSession, (event, sessionId: string, name: string) => {
-    const path = environmentPathOf(event.sender)
-    return renameSession(renameDependencies, path, String(sessionId), String(name))
-  })
   ipcMain.on(channels.terminalScreen, (event, requestId: number, screen: TerminalScreen) =>
     terminalScreenReceived(requestId, screen, event.sender)
-  )
-  ipcMain.on(channels.showSessionMenu, (event, sessionId: string, entries: SessionMenuEntry[]) =>
-    showSessionMenu(String(sessionId), entries, event.sender)
   )
   ipcMain.handle(channels.showTerminalElsewhere, (event, sessionId: string) =>
     showTerminalElsewhere(sessionId, event.sender)

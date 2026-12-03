@@ -1,5 +1,6 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
-import { channels } from '../../shared/channels'
+import { sessions as contract } from '../../shared/contract/sessions'
+import { publish } from '../ipc/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
@@ -202,12 +203,12 @@ async function push(): Promise<void> {
         sessionsOf(environment.path, all, watched, desktop, live)
       )
       // Das Fenster kann inzwischen zu sein.
-      if (!contents.isDestroyed()) contents.send(channels.sessionsChanged, sessions)
+      if (!contents.isDestroyed()) publish(contents, contract.changed, sessions)
     }
     const start = startWindowContents()
     if (start && !start.isDestroyed()) {
       const overviews = await overviewsOf(all, watched, desktop)
-      if (!start.isDestroyed()) start.send(channels.sessionOverviewsChanged, overviews)
+      if (!start.isDestroyed()) publish(start, contract.overviewsChanged, overviews)
     }
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.

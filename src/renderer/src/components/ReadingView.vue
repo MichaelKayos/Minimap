@@ -103,7 +103,7 @@ let requested = 0
 async function load(): Promise<void> {
   const thisRequest = ++requested
   try {
-    const entries = await window.minimap.history(props.sessionId)
+    const entries = await window.minimap.sessions.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
     if (thisRequest !== requested) return
     await keepingPlace(() => {

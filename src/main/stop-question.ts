@@ -4,7 +4,8 @@
  * stürzt oder lädt das Fenster neu, gilt sie als abgebrochen.
  */
 import type { WebContents } from 'electron'
-import { channels } from '../shared/channels'
+import { sessions } from '../shared/contract/sessions'
+import { publish } from './ipc/publish'
 import type { StopQuestion } from '../shared/session'
 
 interface OpenQuestion {
@@ -40,6 +41,6 @@ export function askStop(owner: WebContents, question: Omit<StopQuestion, 'reques
     owner.once('render-process-gone', cancel)
     // Nach dem Neuladen kennt das Fenster die Frage nicht mehr.
     owner.once('did-navigate', cancel)
-    owner.send(channels.askStop, { requestId, ...question } satisfies StopQuestion)
+    publish(owner, sessions.stopQuestion, { requestId, ...question })
   })
 }

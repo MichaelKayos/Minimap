@@ -38,13 +38,13 @@ export const useSessionsStore = defineStore('sessions', () => {
     following = true
     // Erst anmelden, dann fragen: So geht keine Änderung verloren.
     let reported = false
-    window.minimap.onSessionsChanged((list) => {
+    window.minimap.sessions.onChanged((list) => {
       reported = true
       sessions.value = list
       failure.value = ''
     })
     try {
-      const list = await window.minimap.sessions()
+      const list = await window.minimap.sessions.list()
       // Eine inzwischen gemeldete Liste ist neuer.
       if (!reported) sessions.value = list
     } catch (error) {

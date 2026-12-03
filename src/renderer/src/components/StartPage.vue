@@ -25,7 +25,7 @@ const unsubscribe: (() => void)[] = []
 async function loadOverviews(): Promise<void> {
   const revision = ++overviewRevision
   try {
-    const loaded = await window.minimap.sessionOverviews()
+    const loaded = await window.minimap.sessions.overviews()
     // Eine spätere Anfrage oder Meldung kann schneller gewesen sein.
     if (revision !== overviewRevision) return
     overviews.value = loaded
@@ -50,7 +50,7 @@ onMounted(async () => {
       // Eine neue Umgebung hat noch keine Zahl.
       void loadOverviews()
     }),
-    window.minimap.onSessionOverviewsChanged((latest) => {
+    window.minimap.sessions.onOverviewsChanged((latest) => {
       overviewRevision += 1
       overviews.value = latest
       overviewUnavailable.value = false

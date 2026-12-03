@@ -2,11 +2,10 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import { environments } from '../shared/contract/environments'
+import { sessions } from '../shared/contract/sessions'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
 import { apiOf } from './contract'
-import type { Session, SessionMenuChoice, SessionOverviews, StopQuestion } from '../shared/session'
-import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
 
 // Terminalende und Bildschirmabfragen haben je Terminal einen Empfänger.
@@ -46,25 +45,8 @@ const api: MinimapApi = {
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
   environments: apiOf(environments),
-  sessions: () => ipcRenderer.invoke(channels.sessions),
-  onSessionsChanged: (listener) => subscribe<Session[]>(channels.sessionsChanged, listener),
-  history: (sessionId) => ipcRenderer.invoke(channels.history, sessionId),
-  sessionOverviews: () => ipcRenderer.invoke(channels.sessionOverviews),
-  onSessionOverviewsChanged: (listener) =>
-    subscribe<SessionOverviews>(channels.sessionOverviewsChanged, listener),
+  sessions: apiOf(sessions),
   startSession: (request, requestId) => ipcRenderer.invoke(channels.startSession, request, requestId),
-  resumeSession: (sessionId) => ipcRenderer.invoke(channels.resumeSession, sessionId),
-  stopSession: (sessionId, title, requestId) =>
-    ipcRenderer.invoke(channels.stopSession, sessionId, title, requestId),
-  onStopQuestion: (listener) => subscribe<StopQuestion>(channels.askStop, listener),
-  answerStop: (requestId, confirmed) => ipcRenderer.send(channels.stopAnswer, requestId, confirmed),
-  onSessionProgress: (listener) => subscribe<SessionProgress>(channels.sessionProgress, listener),
-  renameSession: (sessionId, name) =>
-    ipcRenderer.invoke(channels.renameSession, sessionId, name),
-  showSessionMenu: (sessionId, entries) =>
-    ipcRenderer.send(channels.showSessionMenu, sessionId, entries),
-  onSessionMenuChosen: (listener) =>
-    subscribe<SessionMenuChoice>(channels.sessionMenuChosen, listener),
   onNewSessionRequested: (listener) => subscribe<void>(channels.newSessionRequested, listener),
   onNewSessionDialogRequested: (listener) =>
     subscribe<void>(channels.newSessionDialogRequested, listener),

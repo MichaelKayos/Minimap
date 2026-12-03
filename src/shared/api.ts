@@ -1,10 +1,10 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { ApiOf } from './contract/define'
 import type { environments } from './contract/environments'
+import type { sessions } from './contract/sessions'
 import type { Environment } from './environment'
 import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
 import type { HostInfo } from './host'
-import type { SessionProgress } from './session-progress'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -12,17 +12,7 @@ import type {
   NewSessionForm,
   NewSessionRequest
 } from './new-session'
-import type {
-  HistoryEntry,
-  RenameSessionResult,
-  ResumeSessionResult,
-  Session,
-  SessionMenuChoice,
-  SessionMenuEntry,
-  SessionOverviews,
-  StartSessionResult,
-  StopQuestion
-} from './session'
+import type { StartSessionResult } from './session'
 import type {
   TerminalData,
   TerminalExit,
@@ -41,47 +31,13 @@ export interface MinimapApi {
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
   showStartPage(): Promise<void>
   readonly environments: ApiOf<typeof environments>
-  /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
-  sessions(): Promise<Session[]>
-  /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
-  onSessionsChanged(listener: (sessions: Session[]) => void): () => void
-  /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
-  history(sessionId: string): Promise<HistoryEntry[]>
-  /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
-  sessionOverviews(): Promise<SessionOverviews>
-  /** Meldet jeden neuen Stand. Gibt eine Funktion zum Abmelden zurück. */
-  onSessionOverviewsChanged(listener: (overviews: SessionOverviews) => void): () => void
+  readonly sessions: ApiOf<typeof sessions>
   /**
    * Startet eine neue Session in der Umgebung dieses Fensters. Mit `request`
    * gilt die Eingabe aus dem Dialog, und die App merkt sie sich. Ohne ist es
    * der Schnellstart mit den gemerkten Werten.
    */
   startSession(request?: NewSessionRequest, requestId?: number): Promise<StartSessionResult>
-  /**
-   * Setzt eine Session fort, die nirgends läuft. Bei `resumed` hängt dieses
-   * Fenster sie danach mit `attachTerminal` an. Läuft sie schon im Hintergrund,
-   * ist das Ergebnis ebenfalls `resumed`.
-   */
-  resumeSession(sessionId: string): Promise<ResumeSessionResult>
-  /**
-   * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
-   * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
-   * Session läuft nicht mehr.
-   */
-  stopSession(sessionId: string, title: string, requestId?: number): Promise<boolean>
-  /** Meldet die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
-  onStopQuestion(listener: (question: StopQuestion) => void): () => void
-  /** Die Antwort darauf. `true`: Beenden. */
-  answerStop(requestId: number, confirmed: boolean): void
-  onSessionProgress(listener: (progress: SessionProgress) => void): () => void
-  /**
-   * Gibt der Session einen neuen Namen: in ihrem Terminal in der App mit
-   * `/rename`, oder, wenn sie nirgends läuft, über das Agent SDK.
-   */
-  renameSession(sessionId: string, name: string): Promise<RenameSessionResult>
-  /** Zeigt das Rechtsklick-Menü einer Kachel. */
-  showSessionMenu(sessionId: string, entries: SessionMenuEntry[]): void
-  onSessionMenuChosen(listener: (choice: SessionMenuChoice) => void): () => void
   /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
   onNewSessionRequested(listener: () => void): () => void
   /** Meldet, dass im Menü der Dialog „Neue Session“ gewählt wurde. */

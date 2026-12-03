@@ -510,7 +510,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resuming.add(sessionId)
     resumeFailures.delete(sessionId)
     const result = await window.minimap
-      .resumeSession(sessionId)
+      .sessions.resume(sessionId)
       .catch((error: unknown) => ({ outcome: 'failed' as const, failure: String(error) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
@@ -554,7 +554,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     pendingStops.set(id, pending)
     let success: boolean
     try {
-      if (!(await window.minimap.stopSession(id, pending.title, pending.requestId))) return
+      if (!(await window.minimap.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
       // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
       if (openIds.value.includes(id)) showStopped(id)
       success = true
@@ -573,7 +573,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const [question, ...rest] = stopQuestions.value
     if (!question) return
     stopQuestions.value = rest
-    api.answerStop(question.requestId, confirmed)
+    api.sessions.answerStop({ requestId: question.requestId, confirmed })
   }
 
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
@@ -598,7 +598,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (session.location === 'nowhere') add('resume', 'Fortsetzen', !resuming.has(session.id))
     const stoppable = stopOption(session)
     if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked && !pendingStops.has(session.id))
-    window.minimap.showSessionMenu(session.id, entries)
+    window.minimap.sessions.showMenu({ sessionId: session.id, entries })
   }
 
   /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
@@ -719,9 +719,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     window.minimap.onFileSearchRequested(openSearch)
     window.minimap.onNewSessionRequested(() => void startNewSession())
     window.minimap.onNewSessionDialogRequested(openDialog)
-    window.minimap.onSessionMenuChosen(choose)
-    window.minimap.onSessionProgress(showProgress)
-    api.onStopQuestion((question) => {
+    window.minimap.sessions.onMenuChosen(choose)
+    window.minimap.sessions.onProgress(showProgress)
+    api.sessions.onStopQuestion((question) => {
       closeSearch()
       stopQuestions.value = [...stopQuestions.value, question]
     })
