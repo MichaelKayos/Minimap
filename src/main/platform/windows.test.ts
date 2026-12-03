@@ -4,7 +4,14 @@ import { delimiter, join } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../performance'
-import { windowsPlatform } from './windows'
+import { claudeEnvironment, windowsPlatform } from './windows'
+
+describe('Umgebung für claude unter Windows', () => {
+  it('setzt TERM und COLORTERM selbst: node-pty setzt TERM unter Windows nicht', () => {
+    const env = claudeEnvironment({ PATH: 'C:\\bin', TERM: 'dumb' })
+    expect(env).toEqual({ PATH: 'C:\\bin', TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+  })
+})
 
 describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
   let root: string
@@ -42,6 +49,16 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stderr).toBe('')
     expect(JSON.parse(result.stdout)).toEqual({ cwd: project, args })
+  })
+
+  it('gibt Terminal und Aufrufen über Pipes dieselbe Umgebung mit TERM', async () => {
+    vi.stubEnv('TERM', '')
+    vi.stubEnv('COLORTERM', '')
+    expect(windowsPlatform.claudeTerminal(['attach', 'abc']).env)
+      .toMatchObject({ TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+    const script = 'console.log(JSON.stringify([process.env.TERM, process.env.COLORTERM]))'
+    const result = await windowsPlatform.runClaude(['-e', script])
+    expect(JSON.parse(result.stdout)).toEqual(['xterm-256color', 'truecolor'])
   })
 
   it('liefert den Exit-Code und stderr des CLI-Prozesses', async () => {

@@ -9,6 +9,8 @@ export interface WindowsCommand {
   file: string
   args: readonly string[]
   cwd?: string
+  /** Aus `claudeEnvironment`, damit Terminal und Pipes dieselbe Umgebung haben. */
+  env: Record<string, string | undefined>
   timing?: string
 }
 
@@ -16,7 +18,7 @@ export type WindowsCommandResult = ({ result: ShellResult } | { error: string })
 
 const CLAUDE_TIMEOUT_MS = 30_000
 
-function run({ file, args, cwd, timing }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
+function run({ file, args, cwd, env, timing }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
   function record(phase: string, start: number, end: number, failed = false): void {
     if (timing) timings.push({
       operation: `windows.claude.${timing}.${phase}`,
@@ -27,7 +29,7 @@ function run({ file, args, cwd, timing }: WindowsCommand, timings: TimedOperatio
   }
   return new Promise((resolve, reject) => {
     const start = performance.now()
-    const child = spawn(file, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(file, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     const spawned = performance.now()
     record('spawn', start, spawned)
     let stdout = ''

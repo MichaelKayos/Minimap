@@ -30,13 +30,25 @@ function executable(): string {
   return file
 }
 
+/**
+ * Die eine Umgebung für jeden Aufruf von `claude`, im Terminal wie über Pipes.
+ * Unter macOS setzt node-pty `TERM` aus dem Namen des Terminals, unter Windows
+ * nicht. Eine aus dem Explorer gestartete App hat kein `TERM`, und ein fremdes
+ * wie `dumb` passt nicht zu xterm.js.
+ */
+export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
+  return { ...base, TERM: 'xterm-256color', COLORTERM: 'truecolor' }
+}
+
 function run(file: string, args: readonly string[], cwd?: string): Promise<ShellResult> {
   const command = args[0] === '--bg' ? 'bg' : args[0]
   const timing = command === 'bg' || command === 'agents' || command === 'stop' ? timingSink() : undefined
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
     const worker = new Worker(commandWorker, {
-      workerData: { kind: 'minimap.windows-command', file, args, cwd, timing: timing ? command : undefined } satisfies WindowsCommand
+      workerData: {
+        kind: 'minimap.windows-command', file, args, cwd, env: claudeEnvironment(), timing: timing ? command : undefined
+      } satisfies WindowsCommand
     })
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
@@ -60,7 +72,7 @@ export const windowsPlatform: Platform = {
     return {
       file: executable(),
       args: [...args],
-      env: { ...process.env, COLORTERM: 'truecolor' },
+      env: claudeEnvironment(),
       // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
       outputFilter: (forward) => ({ receive: forward, release() {} })
     }

@@ -3,6 +3,7 @@ import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import type { RecentEnvironment } from '../shared/environment'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
+import { hostInfo } from '../shared/host'
 import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
 import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
@@ -37,6 +38,9 @@ function subscribeTerminalData(
 }
 
 const api: MinimapApi = {
+  // Auch in der Sandbox kennt das Preload-Skript beides, ohne zu warten: Das
+  // Terminal braucht es schon beim Anlegen.
+  host: hostInfo(process.platform, process.getSystemVersion()),
   checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),

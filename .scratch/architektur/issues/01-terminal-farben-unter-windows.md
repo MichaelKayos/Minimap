@@ -20,10 +20,10 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
 
 - [ ] Die Ursache ist auf Windows mit echtem `claude` eingegrenzt und unter „Comments“ festgehalten (rohe PTY-Ausgabe, Vergleich mit Windows Terminal)
 - [ ] Die zur Ursache passende Abhilfe aus der Tabelle im Plan ist umgesetzt
-- [ ] xterm.js bekommt unter Windows `windowsPty` mit `backend: 'conpty'` und der Build-Nummer aus dem Hauptprozess
-- [ ] `terminal-look.ts` legt Vordergrund, Schreibmarke, Auswahl und die 16 Grundfarben fest, passend zu den Farben der App; die Schrift ist je Plattform gewählt
-- [ ] Die Umgebung für `claude` entsteht an einer Stelle, für die PTY wie für Aufrufe über Pipes
-- [ ] Unit-Test: Die Umgebung unter Windows enthält `TERM`
+- [x] xterm.js bekommt unter Windows `windowsPty` mit `backend: 'conpty'` und der Build-Nummer aus dem Hauptprozess
+- [x] `terminal-look.ts` legt Vordergrund, Schreibmarke, Auswahl und die 16 Grundfarben fest, passend zu den Farben der App; die Schrift ist je Plattform gewählt
+- [x] Die Umgebung für `claude` entsteht an einer Stelle, für die PTY wie für Aufrufe über Pipes
+- [x] Unit-Test: Die Umgebung unter Windows enthält `TERM`
 - [ ] Das nachgebaute `attach` gibt eine farbige Zeile aus; ein E2E-Fall prüft auf macOS und Windows, dass die Zelle in xterm.js die Farbe trägt, und ist grün
 - [ ] Eine Session sieht in Minimap unter Windows so aus wie in Windows Terminal
 
@@ -36,3 +36,10 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
   - In Minimap (Dev-Build und gepackte App `build:win` dieses Branches) mit mitgeschriebener PTY-Ausgabe: Farbfolgen kommen an, xterm.js zeigt Kopfzeile und Antworten farbig. Windows Terminal mit `claude attach` zeigt dieselbe Session gleich.
   - Der Nutzer hat Schwarz-Weiß auf einer **anderen** Windows-11-Maschine gesehen. Dort zu prüfen: [d0-diagnose-prompt.md](../d0-diagnose-prompt.md) mit `scripts/diagnose-terminal-colors.mjs`.
   - Nebenbefunde: Text, den Windows über die Zwischenablage mit Strg+V einfügt, kommt im Terminal nicht an (passt zu D2). Laufwerk D: dieser Maschine ist exFAT: Verknüpfungen gehen nicht, darum scheitert `file-list.test.ts` hier mit `EPERM: symlink`.
+- **Schritte 3 bis 6 umgesetzt (3. Dezember 2026), unabhängig von der Ursache:**
+  - Umgebung: `claudeEnvironment` in `platform/windows.ts` setzt immer `TERM=xterm-256color` und `COLORTERM=truecolor`, auch über ein vorhandenes `TERM` wie `dumb`. Sie gilt für die PTY und für die Aufrufe über Pipes (`--bg`, `agents`, `stop`). Die macOS-Seite bleibt unverändert; dort setzt node-pty `TERM`. Beide Wege zusammenzuführen ist Teil von 2.2.
+  - Build-Nummer: kommt aus dem Preload-Skript (`process.getSystemVersion()`), nicht über IPC vom Hauptprozess. Abweichung vom Wortlaut „aus dem Hauptprozess“: Das Preload-Skript gehört zur Seite des Hauptprozesses, und das Terminal braucht den Wert schon beim Anlegen, ohne zu warten. Neu: `window.minimap.host` (`shared/host.ts`), passt zu `platform.id` aus 2.3.
+  - Aussehen: `terminalLookFor(host)` mit allen Farben, abgeleitet aus den Farben in `App.vue`. Hintergrund bleibt `#1e1e1e`. Schrift unter Windows `"Cascadia Mono", Consolas`, unter macOS weiter Menlo.
+  - Tests: Unit-Tests für Umgebung, Aussehen und Build-Nummer. Das nachgebaute `attach` gibt eine Truecolor-Zeile aus. Der E2E-Fall „zeigt die Farben aus claude attach …“ liest die Zelle über einen Zugang, den nur der E2E-Build hat (`__MINIMAP_E2E__`), weil xterm.js mit WebGL Farben nur im Canvas zeichnet.
+  - Geprüft auf Windows (Maschine 1): `npm run typecheck` grün; `npm test` 332 bestanden, `file-list.test.ts` scheitert an exFAT (siehe oben); `npm run test:e2e` 48 bestanden, 1 gescheitert: „speichert eine Diagnoseaufzeichnung …“ scheitert genauso ohne diese Änderungen (Gegenprobe mit `git stash`), ist also vorher schon rot. Sichtprüfung mit echtem `claude`: neue Schrift und Farben wie in Windows Terminal.
+  - **Nicht geprüft:** E2E und Aussehen auf macOS. Die zweite Windows-Maschine mit Schwarz-Weiß. Darum bleiben die Kriterien zu Ursache, Abhilfe, E2E auf beiden Systemen und „sieht aus wie Windows Terminal“ offen.

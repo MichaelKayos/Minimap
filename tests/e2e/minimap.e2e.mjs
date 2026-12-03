@@ -608,8 +608,57 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('zeigt die Farben aus claude attach und stellt xterm.js auf die Plattform ein', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'farbe01', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      // Erst wenn die Kachel ihr Terminal hat, läuft die Session aus Sicht der App.
+      await expect($('article.has-live')).toBeDisplayed()
+      await $('article.has-live').click()
+      await expect($('.pane:not(.preview)')).toBeDisplayed()
+      /** Die Zelle mit dem „F“ der farbigen Zeile und die Einstellungen des Terminals. */
+      const look = () => browser.execute(() => {
+        const terminal = document.querySelector('.pane:not(.preview) .host')?.minimapTerminal
+        if (!terminal) return undefined
+        const buffer = terminal.buffer.active
+        for (let row = 0; row < buffer.length; row += 1) {
+          const line = buffer.getLine(row)
+          const column = line?.translateToString().indexOf('Farbe') ?? -1
+          if (column < 0) continue
+          const cell = line.getCell(column)
+          return {
+            rgb: cell.isFgRGB(), color: cell.getFgColor(),
+            windowsPty: terminal.options.windowsPty ?? null,
+            font: terminal.options.fontFamily,
+            foreground: terminal.options.theme?.foreground
+          }
+        }
+        return undefined
+      })
+      await browser.waitUntil(async () => !!(await look()), { timeoutMsg: 'Die farbige Zeile kam nicht an.' })
+      const seen = await look()
+      expect(seen).toMatchObject({ rgb: true, color: 0xd77757, foreground: '#ebeff5' })
+      if (isWindows) {
+        expect(seen.windowsPty).toEqual({ backend: 'conpty', buildNumber: expect.any(Number) })
+        expect(seen.windowsPty.buildNumber).toBeGreaterThan(0)
+        expect(seen.font).toMatch(/^"Cascadia Mono"/)
+      } else {
+        expect(seen.windowsPty).toBeNull()
+        expect(seen.font).toMatch(/^Menlo/)
+      }
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   const preview = () => $('[aria-label="Inhalt der Datei"]')
-  const coloredCode = () => preview().$('.code span[style*="color"]')
+  const coloredCode =() => preview().$('.code span[style*="color"]')
 
   async function expectGrid() {
     await expect(preview()).not.toBeExisting()

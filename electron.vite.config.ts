@@ -13,6 +13,8 @@ export default defineConfig({
   },
   renderer: {
     plugins: [vue()],
+    // Nur der E2E-Build gibt Tests Zugriff auf xterm.js (tests/e2e/electron.vite.config.ts).
+    define: { __MINIMAP_E2E__: 'false' },
     // Der Arbeits-Thread der Vorschau lädt Sprachen erst bei Bedarf.
     worker: { format: 'es' }
   }

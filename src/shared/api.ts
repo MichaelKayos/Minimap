@@ -1,6 +1,7 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
 import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
+import type { HostInfo } from './host'
 import type { SessionProgress } from './session-progress'
 import type {
   ClaudeDefaults,
@@ -29,6 +30,8 @@ import type {
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export interface MinimapApi {
+  /** Das System, auf dem die App läuft. Steht beim Laden fest. */
+  readonly host: HostInfo
   checkClaude(): Promise<ClaudeCheckResult>
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   windowEnvironment(): Promise<Environment | null>

@@ -7,7 +7,7 @@ import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
-import { terminalLook } from '../terminal-look'
+import { terminalLookFor } from '../terminal-look'
 import { screenOf } from '../terminal-screen'
 import LoadingNotice from './LoadingNotice.vue'
 
@@ -33,7 +33,7 @@ function openLink(_event: MouseEvent, uri: string): void {
 }
 
 const terminal = new Terminal({
-  ...terminalLook,
+  ...terminalLookFor(window.minimap.host),
   // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
   macOptionClickForcesSelection: true,
   // Für Links, die das Programm selbst als Link ausgibt.
@@ -213,6 +213,7 @@ onMounted(async () => {
   terminal.loadAddon(fitAddon)
   terminal.loadAddon(new WebLinksAddon(openLink))
   terminal.open(element)
+  if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
   useWebgl()
   fit()
   activate()
