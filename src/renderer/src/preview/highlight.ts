@@ -20,18 +20,29 @@ function sharedHighlighter(): Promise<HighlighterCore> {
 
 /**
  * Lädt die Sprache und gibt eine Funktion zurück, die Text damit zu HTML macht.
- * Darin ist der Text maskiert. `language` ist eine Kennung von Shiki.
+ * Darin ist der Text maskiert. `language` ist eine Kennung von Shiki. Mit
+ * `digits` trägt der Block die Breite seiner Zeilennummern als `--digits`, falls
+ * eine Ansicht sie zeigt.
  */
 export async function highlighterFor(
   language: string | undefined
-): Promise<(code: string) => string> {
+): Promise<(code: string, digits?: number) => string> {
   const core = await sharedHighlighter()
   if (language) await core.loadLanguage(bundledLanguages[language as BundledLanguage])
-  return (code) =>
+  return (code, digits) =>
     core.codeToHtml(code, {
       lang: language ?? 'text',
       theme,
-      tokenizeMaxLineLength: MAX_COLORED_LINE
+      tokenizeMaxLineLength: MAX_COLORED_LINE,
+      transformers: digits
+        ? [
+            {
+              pre(node) {
+                node.properties['style'] = `--digits:${digits};${String(node.properties['style'] ?? '')}`
+              }
+            }
+          ]
+        : []
     })
 }
 

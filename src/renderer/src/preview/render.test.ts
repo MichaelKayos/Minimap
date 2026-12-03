@@ -83,6 +83,23 @@ describe('renderMarkdown', () => {
     expect(await renderMarkdown('[Link](javascript:alert(1))')).not.toContain('<a')
   })
 
+  /** Die Zeilen je Code-Block, wie die Leseansicht sie nummeriert. */
+  const linesPerBlock = (html: string): number[] =>
+    html.split('<pre').slice(1).map((block) => block.split('<span class="line">').length - 1)
+
+  it('teilt jeden Code-Block in Zeilen, ohne leere Zeile am Ende', async () => {
+    const html = await renderMarkdown(
+      [
+        '```ts\nconst a = 1\nconst b = 2\n```',
+        '```\nohne\nSprache\n\n```',
+        '```unbekannt\n<b>eins</b>\n```',
+        '```ts\n```'
+      ].join('\n\n')
+    )
+    expect(linesPerBlock(html)).toEqual([2, 3, 1, 0])
+    expect(html).not.toContain('<b>')
+  })
+
   it('übernimmt die Sprache eines Code-Blocks nicht ins HTML', async () => {
     const html = await renderMarkdown('```"><img/src=x>\ncode\n```')
     expect(html).not.toContain('<img')

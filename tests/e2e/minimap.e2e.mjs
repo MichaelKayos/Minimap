@@ -40,6 +40,29 @@ const restoreMenus = () => browser.electron.execute((electron) => {
   if (globalThis.minimapPopup) electron.Menu.prototype.popup = globalThis.minimapPopup
 })
 
+/**
+ * Markiert den Inhalt des ersten Elements zu `selector`, kopiert ihn über die
+ * echte Zwischenablage und gibt den Text zurück. Die Zwischenablage ist danach
+ * wieder wie vorher.
+ */
+async function copyContents(selector) {
+  const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+  try {
+    await browser.execute((wanted) => {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector(wanted))
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      document.execCommand('copy')
+      selection.removeAllRanges()
+    }, selector)
+    return await browser.electron.execute((electron) => electron.clipboard.readText())
+  } finally {
+    await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+  }
+}
+
 /** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
 const windowTitles = () => browser.electron.execute((electron) =>
   electron.BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort()
@@ -263,6 +286,22 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(history.$('.message.assistant h2')).toHaveText('Plan für die Startseite')
     await expect(history.$$('.message.assistant li')).toBeElementsArrayOfSize(2)
     await expect(history.$('.message.assistant pre span[style*="color"]')).toBeDisplayed()
+    // Code-Blöcke haben Zeilennummern, je Block ab 1; der Text daneben nicht.
+    expect(await browser.execute(() =>
+      [...document.querySelectorAll('[aria-label="Verlauf"] .message.assistant pre')].map((pre) => ({
+        reset: getComputedStyle(pre.querySelector('code')).counterReset,
+        numbers: [...pre.querySelectorAll('.line')]
+          .map((line) => getComputedStyle(line, '::before').content)
+      }))
+    )).toEqual([
+      { reset: 'line 0', numbers: ['counter(line)', 'counter(line)'] },
+      { reset: 'line 0', numbers: ['counter(line)'] }
+    ])
+    expect(await browser.execute(() => getComputedStyle(
+      document.querySelector('[aria-label="Verlauf"] .message.assistant li'), '::before').content
+    )).toBe('none')
+    const copied = await copyContents('[aria-label="Verlauf"] .message.assistant pre')
+    expect(copied.trimEnd()).toBe('export const recent = []\nexport const pinned = []')
     const external = await browser.electron.mock('shell', 'openExternal')
     try {
       await external.mockResolvedValue()
@@ -481,6 +520,67 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expectGrid()
   })
 
+  const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')
+
+  it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
+    const plain = join(project, 'zeilen.txt')
+    const code = join(project, 'lang.ts')
+    const markdown = join(project, 'block.md')
+    const longLine = `export const lang = "${'x'.repeat(400)}"`
+    await writeFile(plain, 'eins\n\ndrei\n')
+    await writeFile(markdown, '# Block\n\n```ts\nconst a = 1\nconst b = 2\n```\n')
+    await writeFile(code, ['// Kopf', longLine, ...Array.from({ length: 10 }, (_, i) => `const z${i} = ${i}`)].join('\n'))
+    const gutter = () => preview().$('.gutter')
+    try {
+      await openProject()
+
+      await explorerRow('zeilen.txt').click()
+      await expect(gutter()).toHaveText('1\n2\n3')
+      await expect(preview().$('.code')).toHaveText('eins\n\ndrei')
+      expect((await copyWholePreview()).trimEnd()).toBe('eins\n\ndrei')
+
+      await explorerRow('lang.ts').click()
+      await expect(coloredCode()).toBeDisplayed()
+      await expect(gutter()).toHaveText(Array.from({ length: 12 }, (_, i) => i + 1).join('\n'))
+      // Die letzte Nummer steht auf der Höhe der letzten Zeile.
+      expect(await browser.execute(() => {
+        const gutterText = document.querySelector('.gutter').firstChild
+        const range = document.createRange()
+        range.setStart(gutterText, gutterText.length - 2)
+        range.setEnd(gutterText, gutterText.length)
+        const lines = document.querySelectorAll('.code .line')
+        return Math.abs(range.getBoundingClientRect().top - lines[11].getBoundingClientRect().top)
+      })).toBeLessThan(1)
+      const copied = await copyWholePreview()
+      expect(copied).not.toMatch(/^\s*\d/m)
+      expect(copied).toContain(longLine)
+      // Waagerecht gescrollt, bleibt die Spalte am linken Rand.
+      const leftBefore = (await gutter().getLocation()).x
+      await browser.execute(() => {
+        document.querySelector('[aria-label="Inhalt der Datei"]').scrollLeft = 300
+      })
+      expect(await browser.execute(() =>
+        document.querySelector('[aria-label="Inhalt der Datei"]').scrollLeft)).toBeGreaterThan(0)
+      expect((await gutter().getLocation()).x).toBe(leftBefore)
+
+      await explorerRow('block.md').click()
+      await expect(preview().$('article pre span[style*="color"]')).toBeDisplayed()
+      await expect(gutter()).not.toBeExisting()
+      // Auch Code-Blöcke im gerenderten Markdown bleiben ohne Nummern.
+      expect(await browser.execute(() => getComputedStyle(
+        document.querySelector('[aria-label="Inhalt der Datei"] article .line'), '::before').content
+      )).toBe('none')
+
+      await explorerRow('README.md').click()
+      await expect(preview().$('article h1')).toHaveText('Nordlicht')
+      await expect(gutter()).not.toBeExisting()
+      await $('button=Quelltext').click()
+      await expect(gutter()).toHaveText('1\n2\n3')
+    } finally {
+      await Promise.all([plain, code, markdown].map((file) => rm(file, { force: true })))
+    }
+  })
+
   it('führt aus Markdown und SVG nichts aus und bleibt in der App', async () => {
     const markdown = join(project, 'Fremd.md')
     const svg = join(project, 'fremd.svg')
@@ -549,9 +649,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openPath.mockResolvedValue('')
       await openProject()
       await explorerRow('Notiz.txt').click()
-      await expect(preview()).toHaveText('erste Fassung')
+      await expect(preview().$('.code')).toHaveText('erste Fassung')
       await writeFile(note, 'zweite Fassung')
-      await expect(preview()).toHaveText('zweite Fassung')
+      await expect(preview().$('.code')).toHaveText('zweite Fassung')
       await rm(note)
       await expect(preview()).toHaveText(expect.stringContaining('gibt es nicht'))
 

@@ -176,6 +176,7 @@ onUnmounted(() => {
               class="message"
               :class="entry.role"
               :html="rendered.get(entry.text)!"
+              line-numbers
             />
             <p v-else class="message plain" :class="entry.role">
               {{ entry.text }}

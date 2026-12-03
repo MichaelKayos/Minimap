@@ -19,6 +19,11 @@ export const markdownReply = [
   '',
   '```ts',
   'export const recent = []',
+  'export const pinned = []',
+  '```',
+  '',
+  '```',
+  'npm start',
   '```',
   '',
   'Mehr dazu in der [Doku](https://example.invalid/startseite).'

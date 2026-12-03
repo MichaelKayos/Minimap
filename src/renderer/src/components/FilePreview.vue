@@ -6,6 +6,7 @@ import {
   type FilePreview
 } from '../../../shared/explorer'
 import { languageOf } from '../preview/language'
+import { lineCount, lineDigits } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
@@ -42,6 +43,15 @@ const openFailure = ref('')
 
 const text = computed(() => (preview.value?.kind === 'text' ? preview.value.text : undefined))
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
+
+/** Die Zeilennummern als ein Text, eine je Zeile. */
+const numbers = computed(() => {
+  if (text.value === undefined) return ''
+  const count = lineCount(text.value)
+  return Array.from({ length: count }, (_, index) => index + 1).join('\n')
+})
+/** So breit wie die längste Nummer, gleich ob die Farben schon da sind. */
+const digits = computed(() => lineDigits(text.value ?? ''))
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed<RenderJob | undefined>(() => {
@@ -208,9 +218,12 @@ onBeforeUnmount(() => {
       </div>
       <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
       <p v-else-if="asMarkdown && pending" class="notice">Wird dargestellt …</p>
-      <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->
-      <div v-else-if="html !== undefined" class="code" v-html="html"></div>
-      <pre v-else class="code">{{ text }}</pre>
+      <div v-else class="numbered" :style="{ '--digits': digits }">
+        <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
+        <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->
+        <div v-if="html !== undefined" class="code" v-html="html"></div>
+        <pre v-else class="code">{{ text }}</pre>
+      </div>
     </div>
   </div>
 </template>
@@ -326,25 +339,51 @@ onBeforeUnmount(() => {
   background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 16px 16px;
 }
 
+/* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
+.numbered {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  background: #1e1e1e;
+}
+
+.gutter,
 .code,
 .code :deep(pre) {
   font-family: Menlo, monospace;
   font-size: 12px;
+  line-height: 18px;
+}
+
+/* Bleibt beim waagerechten Scrollen stehen und kommt nicht mit in die Zwischenablage. */
+.gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  width: calc(var(--digits) * 1ch + 28px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 12px 12px 16px;
+  color: #6e7681;
+  text-align: right;
+  background: #1e1e1e;
+  border-right: 1px solid #333;
+  user-select: none;
+}
+
+.code {
+  flex: 1;
 }
 
 pre.code,
 .code :deep(pre) {
-  width: max-content;
-  min-width: 100%;
   min-height: 100%;
   box-sizing: border-box;
   margin: 0;
   padding: 12px 16px;
   tab-size: 4;
-}
-
-.code {
-  height: 100%;
 }
 
 .markdown {

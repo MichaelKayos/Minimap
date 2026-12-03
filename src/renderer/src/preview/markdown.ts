@@ -6,6 +6,7 @@
 import MarkdownIt from 'markdown-it'
 import { highlighterFor } from './highlight'
 import { languageOfAlias } from './language'
+import { lineDigits } from './line-count'
 
 export const isWebAddress = (address: string): boolean => /^https?:\/\//i.test(address)
 
@@ -37,21 +38,27 @@ const fenceLanguage = (info: string): string | undefined =>
 export async function renderMarkdown(source: string): Promise<string> {
   const env = {}
   const tokens = markdown.parse(source, env)
-  // Die Sprachen laden nach, darstellen muss markdown-it in einem Zug.
-  const highlighters = new Map<string, (code: string) => string>()
+  // Die Sprachen laden nach, darstellen muss markdown-it in einem Zug. Ohne
+  // bekannte Sprache bleibt der Code ohne Farben, ist aber in Zeilen geteilt.
+  const highlighters = new Map<string, Awaited<ReturnType<typeof highlighterFor>>>()
   for (const token of tokens) {
     if (token.type !== 'fence') continue
-    const language = fenceLanguage(token.info)
-    if (language && !highlighters.has(language)) {
-      highlighters.set(language, await highlighterFor(language))
+    const language = fenceLanguage(token.info) ?? ''
+    if (!highlighters.has(language)) {
+      highlighters.set(language, await highlighterFor(language || undefined))
     }
   }
   return markdown.renderer.render(
     tokens,
     {
       ...markdown.options,
-      // Leer heißt: markdown-it maskiert den Text selbst.
-      highlight: (code, info) => highlighters.get(fenceLanguage(info) ?? '')?.(code) ?? ''
+      highlight: (code, info) => {
+        // Leer heißt: markdown-it maskiert den Text selbst.
+        if (!code) return ''
+        // Nach dem letzten Zeilenumbruch beginnt keine Zeile mehr.
+        const lines = code.endsWith('\n') ? code.slice(0, -1) : code
+        return highlighters.get(fenceLanguage(info) ?? '')?.(lines, lineDigits(code)) ?? ''
+      }
     },
     env
   )
