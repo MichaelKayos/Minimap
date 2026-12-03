@@ -83,7 +83,6 @@ export function attachTerminal(
   if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
   const command = platform.claudeTerminal(['attach', session.attachId])
-  const timings = terminalTimings()
   const pty = spawnPty(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,
@@ -91,6 +90,7 @@ export function attachTerminal(
     cwd: session.cwd,
     env: command.env
   })
+  const timings = terminalTimings(pty.ready)
   const attachment: Attachment = { pty, owner, canSignal: platform.canSignalTerminalProcess, timings }
   attachments.set(session.id, attachment)
 

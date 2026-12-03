@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "build:win": "npm run build && electron-builder --win --x64 --dir --publish never",
+    "build:win": "npm run build && electron-builder --win --x64 --dir --publish never && node scripts/check-win-package.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",

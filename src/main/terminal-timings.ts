@@ -18,15 +18,21 @@ const NOTHING: TerminalTimings = { output() {}, resized() {}, killing() {}, exit
 /** Größenänderungen werden je Sekunde gezählt. */
 const RESIZE_WINDOW_MS = 1_000
 
-/** Beginnt mit dem Start der PTY. */
-export function terminalTimings(): TerminalTimings {
+/**
+ * Beginnt mit dem Start der PTY. Startet ein Helfer sie erst noch, zählt ab
+ * `ready`: Die Zeit des Helfers steht schon in `terminal:conpty-start`.
+ */
+export function terminalTimings(ready?: Promise<void>): TerminalTimings {
   const write = timingSink()
   if (!write) return NOTHING
 
   const span = (operation: string, from: number, extra: { bytes?: number; count?: number } = {}): void =>
     write({ operation, startedAt: Date.now() - (performance.now() - from), durationMs: performance.now() - from, failed: false, ...extra })
 
-  const start = performance.now()
+  let start = performance.now()
+  void ready?.then(() => {
+    if (!firstOutput) start = performance.now()
+  })
   let bytes = 0
   let firstOutput = false
   let ended = false

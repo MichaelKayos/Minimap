@@ -35,6 +35,17 @@ describe('Zeiten eines Terminals', () => {
     expect(JSON.stringify(recorded)).not.toContain('geheim')
   })
 
+  it('misst ab dem Start der PTY, wenn ein Helfer sie erst noch startet', async () => {
+    let started!: () => void
+    const timings = terminalTimings(new Promise<void>((resolve) => (started = resolve)))
+    vi.advanceTimersByTime(700)
+    started()
+    await vi.advanceTimersByTimeAsync(40)
+    timings.output('x')
+
+    expect(named('terminal:first-output').map(({ durationMs }) => durationMs)).toEqual([40])
+  })
+
   it('zählt Größenänderungen je Sekunde', () => {
     const timings = terminalTimings()
     timings.resized()

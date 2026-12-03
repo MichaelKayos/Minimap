@@ -1,9 +1,13 @@
 import { EventEmitter } from 'node:events'
 import { utilityProcess } from 'electron'
+import { logError } from './logger'
 import { timeOperation } from './performance'
 import type { TerminalSpawner } from './terminals'
 import helperPath from './windows-pty-process?modulePath'
 import type { PtyMessage, PtyRequest } from './windows-pty-process'
+
+/** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
+let reportedMissingConpty = false
 
 /** ConPTY lädt native Bibliotheken. Der Start läuft in einem eigenen Prozess. */
 export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
@@ -11,6 +15,7 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
   const events = new EventEmitter()
   let exited = false
   let started = false
+  let killed = false
   let markStarted!: () => void
   const ready = new Promise<void>((resolve) => (markStarted = resolve))
   void timeOperation('terminal:conpty-start', () => ready)
@@ -42,6 +47,10 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
       clearTimeout(starting)
       markStarted()
     } else if (message.kind === 'data') events.emit('data', message.data)
+    else if (message.kind === 'conpty-missing') {
+      if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
+      reportedMissingConpty = true
+    }
     else {
       finish(message)
       // Die Ausgabe inklusive Exit-Meldung ist angekommen. Der Helfer kann enden.
@@ -68,7 +77,13 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
     ready,
     write: (data) => send({ kind: 'write', data }),
     resize: (cols, rows) => send({ kind: 'resize', cols, rows }),
-    kill: () => send({ kind: 'kill' }),
+    kill() {
+      // Die zweite Stufe beim Beenden trifft den Helfer, nicht noch einmal die PTY:
+      // Ein zweites kill lässt node-pty mit dem mitgelieferten ConPTY abstürzen (#983).
+      if (killed) child.kill()
+      else send({ kind: 'kill' })
+      killed = true
+    },
     onData: (listener) => subscribe('data', listener),
     onExit: (listener) => subscribe('exit', listener)
   }

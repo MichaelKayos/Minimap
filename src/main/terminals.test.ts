@@ -85,6 +85,31 @@ it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () =
   }
 })
 
+it('schickt unter macOS nach 3 s SIGKILL hinterher', async () => {
+  vi.useFakeTimers()
+  const kill = vi.fn()
+  const spawnPty: TerminalSpawner = () => ({
+    write() {},
+    kill,
+    resize() {},
+    onData: () => ({ dispose() {} }),
+    onExit: () => ({ dispose() {} })
+  })
+  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  try {
+    attachTerminal({
+      canSignalTerminalProcess: true,
+      claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
+    }, { id: 'sigkill-test', attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
+    const closed = closeTerminal('sigkill-test').catch(() => {})
+    await vi.advanceTimersByTimeAsync(4_000)
+    await closed
+    expect(kill.mock.calls).toEqual([[undefined], ['SIGKILL']])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
   const kill = vi.fn()
   const spawnPty: TerminalSpawner = () => ({
