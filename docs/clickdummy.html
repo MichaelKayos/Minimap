@@ -34,7 +34,7 @@
   body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
   button, input, select { font: inherit; }
   button { color: inherit; border: 0; background: none; cursor: pointer; }
-  button:disabled { opacity: .48; cursor: default; }
+  button:disabled, button[aria-disabled="true"] { opacity: .48; cursor: default; }
   button, input, select, [tabindex] { outline-offset: 3px; }
   :focus-visible { outline: 2px solid var(--accent); }
   ::selection { color: white; background: #355484; }
@@ -43,12 +43,13 @@
   kbd { font: 11px/1.5 var(--sans); white-space: nowrap; border: 1px solid #3b4656; color: var(--muted); border-radius: 4px; padding: 1px 5px; }
   .icon { width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: middle; }
   .icon-button { inline-size: 30px; block-size: 30px; flex: none; border-radius: 6px; display: inline-grid; place-items: center; padding: 0; color: var(--muted); }
-  .icon-button:hover:not(:disabled), .quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  .icon-button:hover:not(:disabled, [aria-disabled="true"]), .quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   .button, .quiet { display: inline-flex; gap: 7px; align-items: center; justify-content: center; padding: 6px 11px; border-radius: 7px; min-height: 34px; white-space: nowrap; }
   .button { border: 1px solid var(--line); background: var(--surface); }
   .button:hover:not(:disabled) { background: var(--hover); border-color: #46546a; }
   .button.primary { background: #c3d6ff; color: #17233a; border-color: #c3d6ff; font-weight: 650; }
   .button.primary:hover:not(:disabled) { background: #d7e4ff; color: #17233a; }
+  .button.primary kbd { color: #293e61; border-color: #64799d; }
   .button.danger { color: var(--red); }
   .quiet { color: var(--muted); }
   .truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
@@ -95,8 +96,8 @@
   .file-icon.json { color: #e2c28e; }
   .file-icon.image { color: #d8b8ec; }
   .link-mark { color: var(--muted); width: 12px; height: 12px; margin-left: auto; }
-  .sidebar-footer { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-top: 1px solid var(--line); }
-  .sidebar-footer .quiet { font-size: 12px; min-height: 30px; }
+  .sidebar-actions { padding: 0 12px 7px; }
+  .sidebar-actions .quiet { font-size: 12px; min-height: 30px; padding-inline: 8px; }
   .statusbar { min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 15px; border-top: 1px solid var(--line); background: var(--sidebar); color: var(--muted); font-size: 11px; }
   .statusbar span { display: inline-flex; gap: 6px; align-items: center; }
   .statusbar .icon { width: 13px; height: 13px; }
@@ -105,16 +106,21 @@
   .overview { padding: 32px clamp(22px, 3.2vw, 48px) 36px; max-width: 1480px; margin-inline: auto; }
   .overview-title { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 17px; }
   h1 { font-size: 29px; font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
-  .overview-actions, .status-counts, .toolbar, .card-meta, .card-foot, .segmented, .switches { display: flex; align-items: center; gap: 8px; }
+  .overview-actions, .status-counts, .toolbar, .card-meta, .card-foot, .segmented { display: flex; align-items: center; gap: 8px; }
   .overview-actions { flex-wrap: wrap; }
   .status-counts { gap: 17px; border-bottom: 1px solid var(--line); padding: 0 0 17px; margin-bottom: 20px; flex-wrap: wrap; }
   .status-counts .tag { font-size: 12px; color: var(--muted); gap: 7px; }
   .status-counts strong { color: var(--status); font-variant-numeric: tabular-nums; }
   .session-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .session-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 15px; display: grid; gap: 10px; }
-  .session-card.waiting { border-color: #6b5436; background: #201f20; }
-  .session-card:hover { border-color: #51617b; }
-  .session-card.waiting:hover { border-color: #a68455; }
+  .session-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: 12px; padding: 15px; display: grid; gap: 10px; }
+  .session-card.waiting { --frame: #8d6a42; --frame-emphasis: var(--amber); background: #201f20; }
+  .session-card.running { --frame: #5876ad; --frame-emphasis: var(--blue); }
+  .session-card.ready { --frame: #5a8872; --frame-emphasis: var(--green); }
+  .session-card:hover { border-color: var(--frame-emphasis, #51617b); }
+  .session-card.waiting, .session-card.running { animation: session-frame-pulse 2.8s ease-in-out infinite; }
+  .session-card.waiting { animation-duration: 2s; }
+  .session-card.running .card-meta .dot { animation: none; }
+  @keyframes session-frame-pulse { 50% { border-color: var(--frame-emphasis); } }
   .card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .card-head h2 { min-width: 0; font-size: 15px; font-weight: 670; }
   .card-title { padding: 0; width: 100%; text-align: left; }
@@ -141,12 +147,27 @@
   .new-card .plus-icon { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--accent); background: #263650; }
   .new-options { position: relative; z-index: 1; font-size: 12px; margin-top: -12px; min-height: 26px; padding: 3px 8px; }
 
-  .context { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .context { height: 100%; min-height: 0; display: flex; flex-direction: column; container: work-context / inline-size; }
   .context-top { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
   .context-top .quiet { padding-inline: 8px; }
-  .context-top .switches { margin-left: auto; }
-  .switch-session { width: 19px; height: 22px; display: grid; place-items: center; border-radius: 4px; }
-  .switch-session:hover { background: var(--hover); }
+  .session-switcher { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: auto; }
+  .switch-shortcut, .switch-trigger { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 12px; }
+  .switch-shortcut { min-width: 0; max-width: 290px; background: var(--surface); }
+  .switch-shortcut.waiting { background: #282219; border-color: #655039; }
+  .switch-shortcut:hover { background: var(--hover); }
+  .switch-shortcut.waiting:hover { background: #362b1e; border-color: #9c764c; }
+  .switch-shortcut .status-text { flex: none; font-size: 11px; color: var(--status); }
+  .switch-trigger { flex: none; background: var(--surface); font-weight: 650; }
+  .switch-trigger:hover, .switch-trigger[aria-expanded="true"] { background: var(--hover); border-color: #52617a; }
+  .switch-trigger > .icon { width: 14px; height: 14px; color: var(--muted); }
+  .switch-trigger[aria-expanded="true"] > .icon:last-child { transform: rotate(180deg); }
+  .switch-count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .switch-attention { display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px; border-radius: 4px; background: #352a1e; color: var(--amber); font-size: 11px; font-weight: 650; white-space: nowrap; }
+  .switch-attention .icon { width: 13px; height: 13px; }
+  .switch-marker { display: inline-grid; place-items: center; flex: none; width: 14px; height: 14px; color: var(--status); }
+  .switch-marker .icon { width: 14px; height: 14px; }
+  @container work-context (max-width: 800px) { .switch-shortcut:nth-of-type(2) { display: none; } }
+  @container work-context (max-width: 545px) { .switch-shortcut { display: none; } }
   .panes { flex: 1; min-height: 0; display: flex; }
   .pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .pane.active .pane-head { background: #1c2635; box-shadow: inset 0 2px #8daeee; }
@@ -163,14 +184,26 @@
   .pane-scroll { min-height: 0; flex: 1; overflow: auto; }
   .agents { display: flex; padding: 7px 16px; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 11.5px; border-bottom: 1px solid var(--line); }
   .agents span { display: inline-flex; align-items: center; gap: 5px; }
-  .term { display: flex; flex: 1; min-height: 0; flex-direction: column; background: #101318; font: 13px/1.6 var(--mono); }
-  .term-body { padding: 20px 19px; color: #c9d4e4; overflow-wrap: anywhere; }
-  .term-body p + p { margin-top: 8px; }
-  .term-form { display: flex; gap: 9px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--accent); }
-  .term-form input { width: 100%; min-width: 0; border: 0; background: none; color: var(--text); min-height: 27px; padding: 0 3px; }
-  .term.drop-ready { background: #172132; }
+  .terminal-host { flex: 1; min-height: 0; display: flex; margin: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+  .terminal-host:focus-within { border-color: #667995; }
+  .terminal-host:has(.drop-ready) { outline: 2px solid var(--accent); }
+  /* The example terminal palettes only affect the embedded terminal surface. */
+  .term { flex: 1; min-width: 0; min-height: 0; display: flex; background: #1e1e1e; color: #e5e5e5; border-radius: inherit; font: 13px/1.5 Menlo, Consolas, monospace; }
+  .term[data-screen="light"] { color-scheme: light; background: #f3f0e9; color: #2f2c27; }
+  .term-body { padding: 6px 8px; scrollbar-color: auto; cursor: text; }
+  .term-output { margin: 0; min-height: 1.5em; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term-exit { display: flex; align-items: end; cursor: auto; }
+  .term-form { display: flex; align-items: baseline; gap: 1ch; min-height: 1.5em; margin-top: 1lh; }
+  .term-form input { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; padding: 0; }
+  .term-form input:focus-visible { outline: none; }
   .reading, .markdown { max-width: 75ch; padding: 24px clamp(16px, 4vw, 40px); overflow-wrap: anywhere; }
   .reading h2, .markdown h2 { font-size: 20px; margin: 18px 0 7px; line-height: 1.3; }
+  .reading .code { min-width: 100%; }
+  .transcript-code { overflow: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 7px; background: var(--inset); }
+  .reading .code-text { color: inherit; background: none; padding: 0 16px 0 9px; }
+  .activity-line { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; padding: 7px 0; }
+  .markdown a, .reading a { color: var(--accent); text-underline-offset: 3px; }
+  .remote-image { color: var(--muted); }
   .reading p + p, .markdown p + p { margin-top: 10px; }
   .markdown h1 { margin-bottom: 11px; font-size: 27px; }
   .markdown code, .reading code, .dialog-body code { font-family: var(--mono); color: var(--accent); background: var(--selected); border-radius: 4px; padding: 1px 4px; }
@@ -191,6 +224,8 @@
   .drop-edges { position: absolute; inset: 48px 0 0; display: flex; justify-content: space-between; pointer-events: none; }
   .drop-edge { pointer-events: auto; display: grid; width: 13%; place-content: center; background: #23344e8c; color: var(--accent); border: 1px dashed #7896ca; text-align: center; font-size: 12px; }
   .drop-edge.over { width: 50%; background: #283951ee; }
+  .panes[data-drag-edge="left"] { margin-inline-start: 50%; }
+  .panes[data-drag-edge="right"] { margin-inline-end: 50%; }
 
   .history-list { display: grid; border-top: 1px solid var(--line); }
   .history-row { min-height: 55px; display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -221,10 +256,23 @@
   .dialog-body { padding: 14px 16px; }
   .dialog-body p + p { margin-top: 10px; }
   .dialog-feedback { color: var(--accent); margin-top: 8px; }
+  .dialog-feedback:empty { display: none; }
   .fields { display: grid; gap: 11px; }
   .fields label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-  .fields input, .fields select { width: 100%; min-height: 34px; padding: 6px 8px; color: var(--text); border-radius: 6px; border: 1px solid #414c5f; background: var(--inset); }
+  .fields input, .fields select, .fields textarea { font: inherit; width: 100%; min-height: 34px; padding: 6px 8px; color: var(--text); border-radius: 6px; border: 1px solid #414c5f; background: var(--inset); }
+  .fields textarea { resize: vertical; }
   .fields input::placeholder { color: var(--muted); }
+  .fields .danger-text, .danger-text { color: var(--red); }
+  .permission-modes { min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px 8px; margin: 0; }
+  .permission-modes legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
+  .permission-modes label { display: flex; align-items: center; gap: 6px; width: fit-content; color: var(--text); min-height: 23px; }
+  .permission-modes input { width: auto; min-height: auto; accent-color: var(--accent); }
+  .folder-options { overflow: auto; max-height: 128px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--inset); }
+  .command-block { margin: 8px 0 12px; padding: 9px 11px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--accent); background: var(--inset); border: 1px solid var(--line); border-radius: 7px; font: 12px/1.5 var(--mono); user-select: all; }
+  .demo-groups { display: grid; gap: 14px; }
+  .demo-group { display: grid; gap: 4px; }
+  .demo-group h3 { margin: 0 0 2px; font-size: 12px; color: var(--muted); }
+  .demo-group .button { justify-content: flex-start; text-align: left; white-space: normal; }
   .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .search-input-line { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-bottom: 1px solid var(--line); color: var(--accent); }
   .search-input-line input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; outline: none; color: var(--text); }
@@ -239,9 +287,29 @@
   .search-empty { padding: 18px 11px; color: var(--muted); }
   .popover { position: fixed; z-index: 5; min-width: 190px; width: max-content; max-width: calc(100vw - 12px); border: 1px solid #46536a; border-radius: 8px; background: var(--surface); padding: 5px; box-shadow: 0 5px 12px #07090d90; }
   .popover h2 { font-size: 12px; padding: 6px 8px 3px; color: var(--muted); }
+  .popover .picker-hint { color: var(--muted); font-size: 11.5px; padding: 0 8px 6px; }
+  .picker-choices { padding: 4px 8px 6px; }
+  .picker-choices .button { display: inline-flex; width: auto; }
   .popover button { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; border-radius: 5px; padding: 7px 8px; }
   .popover button:hover:not(:disabled), .popover button:focus-visible { background: var(--selected); }
   .popover button .grip { margin-left: auto; color: var(--muted); }
+  .popover[data-kind="session-switcher"] { width: min(386px, calc(100vw - 16px)); max-height: calc(100dvh - 106px); padding: 0; overflow: auto; }
+  .switch-panel-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .switch-panel-head h2 { font-size: 14px; font-weight: 670; color: var(--text); padding: 0; }
+  .switch-panel-head > span { font-size: 11px; color: var(--muted); }
+  .switch-group { padding: 7px; }
+  .switch-group + .switch-group { border-top: 1px solid var(--line); }
+  .switch-group h3 { display: flex; align-items: center; gap: 7px; padding: 3px 7px 5px; margin: 0; color: var(--status); font-size: 11.5px; font-weight: 650; }
+  .popover .switch-row { justify-content: space-between; gap: 8px; min-height: 46px; padding: 6px 7px; scroll-margin-block: 40px 5px; }
+  .switch-row:hover .switch-arrow, .switch-row:focus-visible .switch-arrow { color: var(--accent); }
+  .popover .switch-row:focus-visible { outline-offset: -2px; }
+  .switch-row .switch-label { display: grid; min-width: 0; gap: 2px; }
+  .switch-label strong { font-size: 13px; font-weight: 640; }
+  .switch-label small { color: var(--muted); font-size: 11.5px; }
+  .switch-group.waiting .switch-label small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .switch-arrow, .switch-open { color: var(--muted); }
+  .switch-open { flex: none; font-size: 10.5px; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
+  .popover .switch-row[aria-current="true"] .switch-open { color: var(--accent); border-color: #506384; }
   .toast { position: fixed; z-index: 6; bottom: 42px; right: 14px; padding: 8px 12px; border-radius: 7px; border: 1px solid #526587; color: var(--text); background: #25334b; max-width: calc(100vw - 28px); }
   .screen-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -269,6 +337,9 @@
     .drop-edges { flex-direction: column; }
     .drop-edge { width: 100%; height: 14%; }
     .drop-edge.over { width: 100%; height: 50%; }
+    .panes[data-drag-edge] { margin-inline: 0; }
+    .panes[data-drag-edge="left"] { margin-block-start: var(--drag-space); }
+    .panes[data-drag-edge="right"] { margin-block-end: var(--drag-space); }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 </style>
@@ -291,10 +362,10 @@
         <button class="icon-button" id="collapse" data-action="collapse" aria-label="Alle zuklappen" title="Alle zuklappen"></button>
       </div>
       <button class="search-trigger" id="search-trigger" data-action="search"></button>
-      <nav class="tree" id="tree" aria-label="Dateibaum"></nav>
-      <div class="sidebar-footer">
+      <div class="sidebar-actions">
         <button class="quiet" id="switch-folder" data-action="folder"></button>
       </div>
+      <nav class="tree" id="tree" aria-label="Dateibaum"></nav>
     </aside>
     <main class="workspace" id="workspace" aria-label="Arbeitsbereich"></main>
   </div>
@@ -349,6 +420,7 @@ const icons = {
   play: '<path d="m7 4 8.5 6L7 16z"/>',
   close: '<path d="m5 5 10 10M15 5 5 15"/>',
   check: '<path d="m4.5 10 4 4 7-8"/>',
+  attention: '<circle cx="10" cy="10" r="7"/><path d="M10 6.5v4m0 2.8h.1"/>',
   grip: '<path d="M7 5h.1M7 10h.1M7 15h.1M13 5h.1M13 10h.1M13 15h.1" stroke-width="2.7"/>'
 };
 function icon(name, classes = '') {
@@ -370,7 +442,15 @@ const minimapFiles = {
   '.git': { HEAD: 'ref: refs/heads/main', config: '[core]\n\trepositoryformatversion = 0' },
   '.github': { workflows: { 'checks.yml': 'name: Checks\non: [push, pull_request]' } },
   'docs': {
-    'assets': { 'minimap-mark.svg': { kind: 'image' } },
+    'assets': { 'minimap-mark.svg': { kind: 'image' }, 'übersicht.png': { kind: 'large-image' } },
+    'beispiele': {
+      'access.log': { kind: 'truncated', text: '2026-12-03T14:00:00  Vorschau geöffnet\n2026-12-03T14:00:01  Index aktualisiert\n' },
+      'nicht-lesbar.txt': { kind: 'unreadable' },
+      'README.md': '# Beispieldateien\n\nHier liegen Beispiele für Vorschau-Sonderfälle.\n\n[Electron-Dokumentation](https://www.electronjs.org/docs/latest/)\n\n![Externes Beispielbild](https://example.com/preview.png)',
+      'README-Verweis.md': { kind: 'link', target: 'README.md' },
+      'Notiz mit Leerzeichen.md': '# Notiz\n\nDiese Datei kann als Pfad in die Terminaleingabe gezogen werden.',
+      'entwurf#alt.txt': 'Dieser Name lässt sich nicht als Erwähnung übergeben.'
+    },
     'user-flows.md': '# User Flows\n\nMinimap zeigt die Sessions einer Umgebung im Raster.\n\n## Explorer\n\nWähle eine Datei aus, um sie zu öffnen. Die Dateisuche ist mit `Ctrl+P` erreichbar.\n\nZiehe eine Datei an den Rand, um sie neben einer Session zu öffnen.'
   },
   'node_modules': { vue: { 'package.json': '{\n  "name": "vue"\n}' } },
@@ -408,7 +488,13 @@ const locationNames = { app: 'App', background: 'Hintergrund', terminal: 'Termin
 const locationIcons = { app: 'app', background: 'layers', terminal: 'terminal', none: 'stop', unknown: 'more' };
 const sessions = [
   { id: 'navigation', env: 'Minimap', title: 'Navigation abstimmen', status: 'waiting', place: 'terminal', model: 'Sonnet', time: '14:32',
-    prompt: 'Prüfe die Struktur der Navigation.', last: 'Die Gruppierung steht. Sollen angeheftete Projekte zuerst erscheinen?', agents: [] },
+    prompt: 'Prüfe die Struktur der Navigation.', last: 'Die Gruppierung steht. Sollen angeheftete Projekte zuerst erscheinen?', agents: [],
+    transcript: [
+      { author: 'Claude', text: '## Vorschlag für die Navigation\n\n- Zuletzt geöffnete Projekte\n- Angeheftete Projekte' },
+      { tool: 'Datei gelesen', detail: 'docs/user-flows.md' },
+      { agent: 'Navigation review', detail: 'fertig' },
+      { author: 'Claude', text: 'Die Gruppen lassen sich unabhängig sortieren.\n\n```ts\nexport const recent = []\nexport const pinned = []\n```' }
+    ] },
   { id: 'preview', env: 'Minimap', title: 'Dateivorschau prüfen', status: 'ready', place: 'app', model: 'Sonnet', time: '14:28',
     prompt: 'Öffne eine Markdown-Datei und prüfe beide Ansichten.', last: 'Markdown und Quelltext geprüft. Bereit für den nächsten Schritt.',
     line: '✓  README.md · Vorschau gerendert', agents: [] },
@@ -432,6 +518,10 @@ let active = 0;
 let splitRatio = 50;
 let pendingSession = null;
 let activeDrag = null;
+let startupProblem = '';
+let startProblem = '';
+let quitFailure = false;
+let countedForQuit = [];
 let startupTimer;
 let startTimer;
 let toastTimer;
@@ -441,6 +531,16 @@ let menuAnchor;
 let matches = [];
 let matchIndex = 0;
 let recent = [...environments];
+const openedAt = new Map(environments.map((env, index) => [env.name, index ? 'Heute, 12:20' : 'Heute, 14:25']));
+const windows = new Map([[environment.name, null]]);
+const choicesByEnvironment = new Map();
+const pendingRenames = new Set();
+const startupProblems = {
+  missing: ['Der Befehl „claude“ wurde nicht gefunden.', isMac ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex'],
+  agents: ['„claude agents --json“ liefert keine Liste der Sessions.', 'claude update'],
+  attach: ['„claude attach“ wird nicht unterstützt.', 'claude update']
+};
+const permissionModes = ['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'];
 
 function isDirectory(value) { return typeof value === 'object' && !value.kind; }
 function listEntries(records, parent = '', inheritedHidden = false) {
@@ -461,15 +561,20 @@ let entries = listEntries(environment.files);
 let indexed = flatten(entries);
 const findEntry = path => indexed.find(entry => entry.path === path);
 const getSession = id => sessions.find(session => session.id === id);
-const here = () => sessions.filter(session => session.env === environment.name);
+const here = () => sessions.filter(session => session.env === environment.name || session.ownerWindow === environment.name);
 const live = () => here().filter(session => !session.archived && session.place !== 'none')
   .sort((a, b) => Object.keys(statusNames).indexOf(a.status) - Object.keys(statusNames).indexOf(b.status));
 const ended = () => here().filter(session => session.place === 'none' && !session.archived);
 const terminal = session => session && ['app', 'background'].includes(session.place);
-const activeTerminal = () => panes[active]?.kind === 'session' && terminal(getSession(panes[active].id));
+const usableTerminal = session => terminal(session) && !session.attachFailure && !isElsewhere(session);
+const activeTerminal = () => panes[active]?.kind === 'session' && usableTerminal(getSession(panes[active].id));
+const isElsewhere = session => session.ownerWindow && session.ownerWindow !== environment.name && windows.has(session.ownerWindow);
+const blockedEntry = entry => ['external', 'broken'].includes(entry.value.kind);
 const canRename = session => session.place === 'none' || (session.place === 'app' && session.status === 'ready');
 function renameReason(session) {
   if (canRename(session)) return '';
+  if (session.host) return `In ${session.host} umbenennen.`;
+  if (session.place === 'unknown') return 'Der Ort der Session ist noch unbekannt.';
   if (session.place === 'terminal') return 'Im Terminal /rename tippen.';
   if (session.place === 'background') return 'Geht, sobald die App angehängt ist.';
   return 'Die Session muss frei sein.';
@@ -480,17 +585,22 @@ function fileIcon(entry, expanded = false) {
   if (/\.[tj]sx?$/i.test(entry.name)) return icon('code', 'file-icon typescript');
   if (/\.md$/i.test(entry.name)) return icon('markdown', 'file-icon markdown-icon');
   if (/\.json$/i.test(entry.name)) return icon('braces', 'file-icon json');
-  if (entry.value.kind === 'image') return icon('image', 'file-icon image');
+  if (['image', 'large-image'].includes(entry.value.kind)) return icon('image', 'file-icon image');
   return icon('file', 'file-icon');
 }
 function button(action, label, options = {}) {
-  const { glyph, cls = 'button', id, disabled, tip, index } = options;
+  const { glyph, cls = 'button', id, disabled, ariaDisabled, tip, index } = options;
   return `<button type="button" class="${cls}" data-action="${action}"
     ${id === undefined ? '' : `data-id="${escapeHtml(id)}"`}
     ${index === undefined ? '' : `data-index="${index}"`}
-    ${disabled ? 'disabled' : ''} ${tip ? `title="${escapeHtml(tip)}"` : ''}
+    ${disabled ? 'disabled' : ''} ${ariaDisabled ? 'aria-disabled="true"' : ''} ${tip ? `title="${escapeHtml(tip)}"` : ''}
     ${cls === 'icon-button' ? `aria-label="${escapeHtml(label)}"` : ''}>
     ${glyph ? icon(glyph) : ''}${cls === 'icon-button' ? '' : escapeHtml(label)}</button>`;
+}
+function renameButton(session) {
+  const reason = renameReason(session);
+  return button('rename', reason ? 'Umbenennen: ' + reason : 'Umbenennen',
+    { glyph: 'rename', cls: 'icon-button', id: session.id, ariaDisabled: Boolean(reason), tip: reason || 'Umbenennen' });
 }
 function statusTag(status) {
   return `<span class="tag ${status}"><i class="dot" aria-hidden="true"></i>${statusNames[status]}</span>`;
@@ -499,12 +609,12 @@ function treeRows(items, depth) {
   return `<ul class="tree-list">${items.map(entry => {
     const expanded = opened.has(entry.path);
     return `<li><button type="button" class="tree-row${entry.dim ? ' dim' : ''}" style="--depth:${depth}"
-      data-action="entry" data-id="${escapeHtml(entry.path)}" draggable="${entry.value.kind !== 'external'}"
+      data-action="entry" data-id="${escapeHtml(entry.path)}" draggable="${Boolean(entryMention(entry))}"
       ${entry.directory ? `aria-expanded="${expanded}"` : `aria-current="${panes[active]?.path === entry.path}"`}
       title="${escapeHtml(entry.path + (entry.value.kind === 'external' ? ' · Verweis außerhalb der Umgebung' : ''))}">
       ${entry.directory ? icon(expanded ? 'down' : 'right', 'disclosure') : '<span class="blank"></span>'}
       ${fileIcon(entry, expanded)}<span class="truncate">${escapeHtml(entry.name)}</span>
-      ${entry.value.kind === 'external' ? icon('link', 'link-mark') : ''}</button>
+      ${['external', 'broken', 'link'].includes(entry.value.kind) ? icon('link', 'link-mark') : ''}</button>
       ${entry.directory && expanded ? treeRows(entry.children, depth + 1) : ''}</li>`;
   }).join('')}</ul>`;
 }
@@ -529,17 +639,21 @@ function reveal(entry) {
 }
 function sessionCard(session) {
   const { id, title, status, place, model, time, last, line, agents } = session;
-  const note = terminal(session) ? '' : 'Im Terminal /bg tippen, dann erscheint sie hier live.';
+  const elsewhere = isElsewhere(session);
+  const isLive = usableTerminal(session);
+  const note = session.host ? `Läuft in ${session.host}. Hier nur zum Lesen.` :
+    place === 'terminal' ? 'Im Terminal /bg tippen, dann erscheint sie hier live.' : '';
   const agentNames = agents.map(agent => `<span class="${agent.status}"><i class="dot" aria-hidden="true"></i>
-    ${escapeHtml(agent.name)} · ${agent.status === 'running' ? 'läuft' : 'fertig'}</span>`).join('');
+    ${escapeHtml(agent.name)} · ${agentStatus(agent.status)}</span>`).join('');
   return `<article class="session-card ${status}" data-session="${id}">
     <div class="card-head"><h2><button class="card-title truncate" data-action="session" data-id="${id}"
       ${place === 'unknown' ? 'disabled' : ''}>${escapeHtml(title)}</button></h2>
-      ${button('rename', 'Umbenennen', { glyph: 'rename', cls: 'icon-button', id, disabled: !canRename(session), tip: renameReason(session) || 'Umbenennen' })}</div>
+      ${renameButton(session)}</div>
     <div class="card-meta">${statusTag(status)}<span>${escapeHtml(model)} · ${time}</span></div>
-    <div class="excerpt${terminal(session) ? ' terminal-mode' : ''}">
-      ${line ? `<p class="terminal-command">${escapeHtml(line)}</p>` : ''}
-      <p>${escapeHtml(last)}</p>${note ? `<p class="note">${note}</p>` : ''}</div>
+    <div class="excerpt${isLive ? ' terminal-mode' : ''}">
+      ${elsewhere ? '<p>In einem anderen Fenster offen.</p>' : `
+        ${isLive && line ? `<p class="terminal-command">${escapeHtml(line)}</p>` : ''}
+        <p>${escapeHtml(last || 'Kein Verlauf vorhanden.')}</p>${note ? `<p class="note">${escapeHtml(note)}</p>` : ''}`}</div>
     <div class="card-foot"><span>${icon(locationIcons[place])}${locationNames[place]}</span>
       ${agentNames ? `<div class="tile-agents" aria-label="Subagents">${agentNames}</div>`
         : `<span>${icon('agent')}Keine Subagents</span>`}</div>
@@ -564,49 +678,67 @@ function renderGrid() {
     </div>
   </section>`;
 }
+function resumeButton(session, cls = 'button') {
+  return button('resume', session.resuming ? 'Wird fortgesetzt …' : 'Fortsetzen',
+    { glyph: 'play', id: session.id, cls, disabled: session.resuming });
+}
 function renderHistory(archive) {
   const items = archive ? here().filter(session => session.archived) : ended();
   return `<section class="overview">
     ${button('grid', 'Raster', { cls: 'quiet', glyph: 'back' })}
     <div class="overview-title"><h1>${archive ? 'Archiv' : 'Beendet'}</h1></div>
-    <div class="history-list">${items.length ? items.map(session => `<div class="history-row">
+    <div class="history-list">${items.length ? items.map(session => `<div class="history-row"${archive ? '' : ` data-session="${session.id}"`}>
       ${archive ? `<span class="history-title">${escapeHtml(session.title)}</span>`
         : button('session', session.title, { cls: 'history-title', id: session.id })
-        + button('rename', 'Umbenennen', { cls: 'icon-button', glyph: 'rename', id: session.id, tip: 'Umbenennen' })
-        + button('resume', 'Fortsetzen', { glyph: 'play', id: session.id })}
-      </div>`).join('') : `<p class="search-empty">${archive ? 'Keine archivierten Sessions.' : 'Keine beendeten Sessions.'}</p>`}</div>
+        + renameButton(session)
+        + resumeButton(session)}
+      </div>${session.resumeError ? `<p class="notice" role="alert">Fortsetzen nicht möglich: ${escapeHtml(session.resumeError)}</p>` : ''}`).join('') : `<p class="search-empty">${archive ? 'Keine archivierten Sessions.' : 'Keine beendeten Sessions.'}</p>`}</div>
   </section>`;
 }
-function environmentCard(env, index) {
-  const running = sessions.filter(session => session.env === env.name && session.status === 'running').length;
-  const count = sessions.filter(session => session.env === env.name && !session.archived && session.place !== 'none').length;
-  const waiting = sessions.filter(session => session.env === env.name && session.status === 'waiting').length;
+function environmentCard(env) {
+  const activeSessions = sessions.filter(session => session.env === env.name && !session.archived && session.place !== 'none');
+  const status = ['waiting', 'ready', 'running'].find(item => activeSessions.some(session => session.status === item));
+  const count = activeSessions.length;
   return `<button type="button" class="environment-card" data-action="environment" data-id="${env.name}">
     ${icon('folder')}<span><strong>${env.name}</strong><small class="truncate">${env.path}</small>
-    <small>${count} ${count === 1 ? 'Session' : 'Sessions'}${waiting ? ` · ${waiting} braucht dich` : running ? ` · ${running} läuft` : ''} · ${index ? 'Heute, 12:20' : 'Zuletzt geöffnet'}</small></span>${icon('right')}</button>`;
+    <small>${count} ${count === 1 ? 'Session' : 'Sessions'}${status ? ' · ' + statusTag(status) : ''} · ${openedAt.get(env.name)}</small></span>${icon('right')}</button>`;
 }
 function renderHome() {
   if (view === 'checking') return '<section class="welcome"><h1>Minimap</h1><p role="status">claude wird geprüft …</p></section>';
-  if (view === 'startup-error') return `<section class="welcome state-box"><h1>Minimap kann noch nicht starten</h1>
-    <p>Diese Claude-Code-Version unterstützt das Anhängen an Sessions noch nicht.</p><p><code>claude update</code></p>
-    ${button('check', 'Erneut prüfen', { cls: 'button primary' })}</section>`;
+  if (view === 'startup-error') {
+    const [reason, command] = startupProblems[startupProblem];
+    return `<section class="welcome state-box"><h1>Minimap kann noch nicht starten</h1>
+      <p role="alert">${escapeHtml(reason)}</p><pre class="command-block">${escapeHtml(command)}</pre>
+      ${button('check', 'Erneut prüfen', { cls: 'button primary' })}</section>`;
+  }
+  if (view === 'window-closed') return `<section class="welcome state-box"><h1>Fenster geschlossen</h1>
+    ${button('home', 'Minimap öffnen', { cls: 'button primary' })}</section>`;
   if (view === 'quit') return `<section class="welcome state-box"><h1>Minimap wurde geschlossen</h1>
     ${button('check', 'Minimap starten', { cls: 'button primary' })}</section>`;
   return `<section class="welcome">
     <div class="overview-title"><h1>Startseite</h1>${button('folder', 'Ordner öffnen', { glyph: 'plus', cls: 'button primary' })}</div>
-    <h2>Zuletzt geöffnet</h2><div class="environment-list">${recent.map(environmentCard).join('')}</div>
+    <h2>Zuletzt geöffnet</h2><div class="environment-list">${recent.map(environmentCard).join('') || '<p class="search-empty">Noch keine Umgebung geöffnet.</p>'}</div>
   </section>`;
 }
 function inlineMarkdown(text) {
-  return escapeHtml(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const token = /(`[^`]+`|!?\[[^\]\n]+\]\(https?:\/\/[^\s)<]+\))/g;
+  return text.split(token).map((part, index) => {
+    if (!(index % 2)) return escapeHtml(part);
+    if (part.startsWith('`')) return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
+    const [, label, url] = part.match(/!?\[([^\]]+)\]\((.+)\)/);
+    if (part.startsWith('!')) return `<span class="remote-image">${escapeHtml(label)} · externes Bild</span>`;
+    return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+  }).join('');
 }
 function markdown(text) {
-  return text.split(/\n\n+/).map(block => {
+  const fence = /```[^\n]*\n([\s\S]*?)\n```/g;
+  return text.split(fence).map((part, index) => index % 2 ? `<div class="transcript-code">${numberedCode(part)}</div>` :
+    part.trim().split(/\n\n+/).map(block => {
     if (block.startsWith('## ')) return `<h2>${inlineMarkdown(block.slice(3))}</h2>`;
     if (block.startsWith('# ')) return `<h1>${inlineMarkdown(block.slice(2))}</h1>`;
     if (block.startsWith('- ')) return '<ul>' + block.split('\n').map(line => `<li>${inlineMarkdown(line.slice(2))}</li>`).join('') + '</ul>';
-    return `<p>${inlineMarkdown(block)}</p>`;
-  }).join('');
+      return block ? `<p>${inlineMarkdown(block)}</p>` : '';
+    }).join('')).join('');
 }
 function highlight(line) {
   const tokenPattern = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*|\b(?:import|from|const|export|function|return|interface|private|true|false)\b)/g;
@@ -615,6 +747,11 @@ function highlight(line) {
     const cls = token.startsWith('//') ? 'comment' : /^["']/.test(token) ? 'string' : 'key';
     return `<span class="syntax-${cls}">${escapeHtml(token)}</span>`;
   }).join('');
+}
+function numberedCode(text) {
+  return `<div class="code">${text.split('\n').map((line, i) =>
+    `<div class="code-line"><span class="line-number" aria-hidden="true">${i + 1}</span><code class="code-text">${highlight(line)}</code></div>`
+  ).join('')}</div>`;
 }
 function paneHeader(title, meta, glyph, actions, index) {
   return `<header class="pane-head"><div class="pane-label"><h1 class="truncate">${icon(glyph)}${escapeHtml(title)}</h1>
@@ -625,64 +762,150 @@ function paneHeader(title, meta, glyph, actions, index) {
 }
 function renderFile(pane, index) {
   const entry = findEntry(pane.path);
-  const isMarkdown = /\.md$/i.test(entry.name);
+  const name = pane.path.split('/').at(-1);
+  const storedValue = entry?.value;
+  const value = storedValue?.kind === 'link' ? findEntry(storedValue.target)?.value : storedValue;
+  const text = typeof value === 'string' ? value : value?.text;
+  const isMarkdown = /\.md$/i.test(name) && text !== undefined;
   const toggles = isMarkdown ? `<div class="segmented" role="group" aria-label="Markdown-Vorschau">
     <button data-action="markdown" data-id="rendered" data-index="${index}" aria-pressed="${!pane.source}">Gerendert</button>
     <button data-action="markdown" data-id="source" data-index="${index}" aria-pressed="${Boolean(pane.source)}">Quelltext</button></div>` : '';
+  const unavailable = !value ? 'Diese Datei gibt es nicht (mehr).' : {
+    unreadable: 'Die Datei ließ sich nicht lesen.',
+    external: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',
+    broken: 'Diese Datei gibt es nicht (mehr).'
+  }[value.kind];
+  const noPreview = unavailable || ['binary', 'large-image'].includes(value?.kind);
+  const openButton = button('default-app', 'Im Standardprogramm öffnen', { glyph: 'link', id: pane.path });
   let content;
-  if (entry.value.kind === 'image') {
+  if (noPreview) {
+    const reason = unavailable || (value.kind === 'large-image' ? 'Das Bild ist größer als 20 MB.' : 'Dieser Dateityp lässt sich hier nicht anzeigen.');
+    content = `<div class="state-box"><h2>Keine Vorschau</h2><p>${reason}</p>${unavailable ? '' : openButton}</div>`;
+  } else if (value.kind === 'image') {
     content = `<div class="image-preview" role="img" aria-label="Minimap-Symbol als Beispielbild">${icon('logo')}</div>`;
-  } else if (entry.value.kind === 'binary') {
-    content = `<div class="state-box"><h2>Keine Vorschau</h2><p>Dieser Dateityp lässt sich hier nicht anzeigen.</p>
-      ${button('default-app', 'Im Standardprogramm öffnen', { glyph: 'link', id: entry.path })}</div>`;
   } else if (isMarkdown && !pane.source) {
-    content = `<article class="markdown">${markdown(entry.value)}</article>`;
+    content = `<article class="markdown">${markdown(text)}</article>`;
   } else {
-    content = `<div class="code">${String(entry.value).split('\n').map((line, i) =>
-      `<div class="code-line"><span class="line-number" aria-hidden="true">${i + 1}</span><code class="code-text">${highlight(line)}</code></div>`
-    ).join('')}</div>`;
+    content = numberedCode(text || '');
   }
-  return paneHeader(entry.name, escapeHtml(entry.path), isMarkdown ? 'markdown' : 'file', toggles, index)
+  const truncated = value?.kind === 'truncated' ? `<div class="notice">Die Datei ist groß. Hier steht nur der Anfang (1 MB). ${openButton}</div>` : '';
+  return paneHeader(name, escapeHtml(pane.path), isMarkdown ? 'markdown' : 'file', toggles, index) + truncated
     + `<div class="pane-scroll" tabindex="0" aria-label="Dateiinhalt">${content}</div>`;
+}
+function transcriptEntry(item) {
+  if (item.tool || item.agent) {
+    return `<div class="activity-line">${icon(item.tool ? 'file' : 'agent')}
+      ${escapeHtml(item.tool || item.agent)} · ${escapeHtml(item.detail)}</div>`;
+  }
+  return `<div class="message"><strong>${escapeHtml(item.author)}</strong>${markdown(item.text)}</div>`;
+}
+function agentStatus(status) {
+  return { running: 'läuft', ready: 'fertig', unknown: 'unbekannt' }[status];
+}
+function renderTerminal(session, index) {
+  const { attachFailure, draft, line, last, log = [], screen = 'dark' } = session;
+  const output = attachFailure ? `Öffnen nicht möglich: ${attachFailure}` :
+    ['Claude Code', '', line, last, ...log.map(message => '\n> ' + message)].filter(row => row !== undefined).join('\n');
+  return `<div class="terminal-host"><div class="term" data-screen="${screen}" ${attachFailure ? '' : `data-terminal="${index}"`}>
+    <div class="pane-scroll term-body${attachFailure ? ' term-exit' : ''}" tabindex="0" aria-label="Terminal-Ausgabe">
+      <pre class="term-output"${attachFailure ? ' role="alert"' : ''}>${escapeHtml(output)}</pre>
+      ${attachFailure ? '' : `<form class="term-form" data-index="${index}">
+        <span aria-hidden="true">&gt;</span><input data-terminal-input="${index}"
+        aria-label="Terminaleingabe · ${escapeHtml(session.title)}" autocomplete="off" spellcheck="false"
+        value="${escapeHtml(draft || '')}"></form>`}
+    </div>
+  </div></div>`;
 }
 function renderSession(pane, index) {
   const session = getSession(pane.id);
   const isTerminal = terminal(session);
-  const rename = button('rename', 'Umbenennen', { cls: 'icon-button', glyph: 'rename', id: session.id,
-    disabled: !canRename(session), tip: renameReason(session) || 'Umbenennen' });
+  const rename = renameButton(session);
   let action = '';
   if (isTerminal) action = button('end', 'Beenden', { glyph: 'stop', id: session.id });
-  if (session.place === 'terminal') action = button('take', 'Übernehmen', { id: session.id });
-  if (session.place === 'none') action = button('resume', 'Fortsetzen', { glyph: 'play', id: session.id });
-  const head = paneHeader(session.title, `${statusTag(session.status)} · ${escapeHtml(session.model)} · ${locationNames[session.place]}`,
+  if (session.place === 'terminal' && !session.host) action = button('take', 'Übernehmen', { id: session.id });
+  if (session.place === 'none') action = resumeButton(session);
+  const totalAgents = session.agents.length;
+  const head = paneHeader(session.title, `${statusTag(session.status)} · ${escapeHtml(session.model)} · ${locationNames[session.place]}
+    ${totalAgents ? ` · ${totalAgents} ${totalAgents === 1 ? 'Subagent' : 'Subagents'}` : isTerminal ? ' · keine Subagents' : ''}`,
     isTerminal ? 'terminal' : 'history', rename + action, index);
   const agents = `<div class="agents">${icon('agent')}${session.agents.length ? session.agents.map(agent =>
-    `<span class="${agent.status}"><i class="dot" aria-hidden="true"></i>${escapeHtml(agent.name)} · ${agent.status === 'running' ? 'läuft' : 'fertig'}</span>`
+    `<span class="${agent.status}"><i class="dot" aria-hidden="true"></i>${escapeHtml(agent.name)} · ${agentStatus(agent.status)}</span>`
   ).join('') : 'Keine Subagents'}</div>`;
   if (isTerminal) {
-    return head + agents + `<div class="term" data-terminal="${index}">
-      <div class="pane-scroll term-body" tabindex="0" aria-label="Terminal-Ausgabe"><p class="terminal-command">Claude Code · ${escapeHtml(session.model)}</p>
-      <p>${escapeHtml(session.line || '✓  Session geöffnet')}</p><p>${escapeHtml(session.last)}</p>
-      ${(pane.log || []).map(line => `<p class="terminal-command">&gt; ${escapeHtml(line)}</p>`).join('')}</div>
-      <form class="term-form" data-index="${index}"><span aria-hidden="true">&gt;</span>
-      <input data-terminal-input="${index}" aria-label="Terminaleingabe" placeholder="Nachricht eingeben …" autocomplete="off" spellcheck="false"
-      value="${escapeHtml(pane.draft || '')}"></form></div>`;
+    return head + (totalAgents ? agents : '') + renderTerminal(session, index);
   }
+  const terminalNotice = session.host ? `Läuft in ${escapeHtml(session.host)}. Übernehmen geht nur aus einem Terminal mit <code>/bg</code>.` :
+    'Diese Session läuft in einem Terminal. Tippe dort <code>/bg</code>, um sie zu übernehmen.';
+  const transcript = [
+    { author: 'Du', text: session.prompt }, ...(session.transcript || []), { author: 'Claude', text: session.last },
+    ...(session.log || []).map(text => ({ author: 'Du', text })), ...(session.updates || [])
+  ];
   return head + agents + `<div class="pane-scroll" tabindex="0" aria-label="Session-Verlauf">
-    ${session.place === 'terminal' ? '<p class="notice">Diese Session läuft in einem Terminal. Tippe dort <code>/bg</code>, um sie zu übernehmen.</p>' : ''}
-    <article class="reading">
-      <div class="message"><strong>Du</strong><p>${escapeHtml(session.prompt)}</p></div>
-      <div class="message"><strong>Claude</strong><p>${escapeHtml(session.last)}</p></div>
-    </article></div>`;
+    ${session.place === 'terminal' ? `<p class="notice">${terminalNotice}</p>` : ''}
+    ${session.resumeError ? `<p class="notice" role="alert">Fortsetzen nicht möglich: ${escapeHtml(session.resumeError)}</p>` : ''}
+    <article class="reading">${transcript.filter(item => item.tool || item.agent || item.text).map(transcriptEntry).join('') || '<p>Kein Verlauf vorhanden.</p>'}</article></div>`;
+}
+const switchStatusOrder = ['waiting', 'running', 'ready', 'unknown'];
+function switchSessions() {
+  const available = live().filter(session => session.place !== 'unknown');
+  return switchStatusOrder.flatMap(status => available.filter(session => session.status === status));
+}
+function attentionLabel(count) {
+  return count === 1 ? '1 braucht dich' : `${count} brauchen dich`;
+}
+function switchMarker(status) {
+  return `<span class="switch-marker" aria-hidden="true">${status === 'waiting' ? icon('attention') : '<i class="dot"></i>'}</span>`;
+}
+function otherPaneHas(sessionId) {
+  return panes.some((pane, index) => index !== active && pane.id === sessionId);
+}
+function renderSessionSwitcher() {
+  const sessions = switchSessions();
+  const otherSessions = sessions.filter(session => session.id !== panes[active]?.id);
+  const waiting = otherSessions.filter(session => session.status === 'waiting').length;
+  const count = sessions.length === 1 ? '1 aktive Session' : `${sessions.length} aktive Sessions`;
+  const triggerLabel = `Session wechseln · ${count}${waiting ? ' · ' + attentionLabel(waiting) : ''}`;
+  return otherSessions.slice(0, 2).map(session => {
+    const label = `${session.title} · ${statusNames[session.status]}${otherPaneHas(session.id) ? ' · Nebenan geöffnet' : ''}`;
+    return `<button class="switch-shortcut ${session.status}" data-action="session" data-id="${session.id}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+      ${switchMarker(session.status)}<span class="truncate">${escapeHtml(session.title)}</span>
+      <span class="status-text">${statusNames[session.status]}</span></button>`;
+  }).join('') + `<button class="switch-trigger" type="button" data-action="session-switcher" aria-label="${triggerLabel}"
+    aria-haspopup="dialog" aria-controls="popover" aria-expanded="false">
+    ${icon('layers')}<span>Sessions</span>
+    ${waiting ? `<span class="switch-attention" aria-hidden="true">${icon('attention')}${attentionLabel(waiting)}</span>`
+      : `<span class="switch-count" aria-hidden="true">${sessions.length}</span>`}
+    ${icon('down')}</button>`;
+}
+function switchPanel() {
+  const sessions = switchSessions();
+  const activeId = panes[active]?.id;
+  const groups = switchStatusOrder.map(status => {
+    const entries = sessions.filter(session => session.status === status);
+    if (!entries.length) return '';
+    const label = statusNames[status];
+    return `<section class="switch-group ${status}" aria-label="${label}">
+      <h3>${switchMarker(status)}${label[0].toUpperCase() + label.slice(1)}</h3>
+      ${entries.map(session => {
+        const openedHere = session.id === activeId;
+        const alsoOpen = otherPaneHas(session.id);
+        const context = isElsewhere(session) ? 'Anderes Fenster' : locationNames[session.place];
+        const detail = status === 'waiting' && session.last ? session.last : [context, session.model].filter(Boolean).join(' · ');
+        return `<button type="button" class="switch-row" data-action="session" data-id="${session.id}" ${openedHere ? 'aria-current="true"' : ''}>
+          <span class="switch-label"><strong class="truncate">${escapeHtml(session.title)}</strong>
+          <small class="truncate">${escapeHtml(detail)}</small></span>
+          ${openedHere || alsoOpen ? `<span class="switch-open">${openedHere ? 'Aktuell' : 'Nebenan geöffnet'}</span>` : icon('right', 'switch-arrow')}
+        </button>`;
+      }).join('')}
+    </section>`;
+  }).join('');
+  return `<div class="switch-panel-head"><h2 id="session-switch-title">Session wechseln</h2>
+    <span>${sessions.length} aktiv</span></div>
+    ${groups || '<p class="search-empty">Keine aktiven Sessions in dieser Umgebung.</p>'}`;
 }
 function renderPanes() {
-  const visible = panes[active];
-  const switches = visible.kind === 'session' ? live().filter(session => session.id !== visible.id && session.place !== 'unknown').map(session =>
-    `<button class="switch-session ${session.status}" data-action="session" data-id="${session.id}"
-    aria-label="${escapeHtml(session.title)}" title="${escapeHtml(session.title)}"><span class="dot"></span></button>`
-  ).join('') : '';
   return `<section class="context"><div class="context-top">${button('grid', 'Raster', { glyph: 'back', cls: 'quiet' })}
-    <div class="switches">${switches}</div></div><div class="panes">
+    <nav class="session-switcher" aria-label="Session-Wechsel">${renderSessionSwitcher()}</nav></div><div class="panes">
     ${panes.map((pane, index) => {
       const activeClass = panes.length > 1 && index === active ? ' active' : '';
       return `<section class="pane${activeClass}" data-pane="${index}" aria-label="${panes.length === 1 ? 'Vollbild' : `Hälfte ${index + 1}`}"
@@ -693,13 +916,20 @@ function renderPanes() {
   </section>`;
 }
 function renderStarting() {
+  const command = pendingSession.trustCommand;
   return `<div class="context">
     <div class="context-top">${button('grid', 'Raster', { glyph: 'back', cls: 'quiet' })}</div>
-    <section class="state-box" role="status"><h1>Neue Session wird gestartet …</h1>
-    <p>${escapeHtml(pendingSession?.title || 'Neue Session')} · ${escapeHtml(pendingSession?.folder || environment.name)}</p></section>
+    ${pendingSession.failure ? `<section class="state-box"><h1>Die neue Session ließ sich nicht starten.</h1>
+      <p role="alert">${escapeHtml(pendingSession.failure)}</p>
+      ${command ? `<p>Führe den Befehl im Terminal aus und bestätige den Ordner in Claude Code.</p>
+        <pre class="command-block">${escapeHtml(command)}</pre>${button('copy-trust', 'Befehl kopieren')}` : ''}
+      ${button('retry-start', 'Erneut versuchen', { cls: 'button primary' })}</section>`
+    : `<section class="state-box" role="status"><h1>Neue Session wird gestartet …</h1>
+      <p>${escapeHtml(pendingSession.title)} · ${escapeHtml(pendingSession.folder || environment.name)}</p></section>`}
   </div>`;
 }
 function render() {
+  if (popover.dataset.kind === 'session-switcher') closeMenu();
   const inEnvironment = ['grid', 'ended', 'archive', 'panes', 'starting'].includes(view);
   $('layout').classList.toggle('single', !inEnvironment);
   $('sidebar').hidden = !inEnvironment;
@@ -723,6 +953,15 @@ function go(nextView) {
   closeSidebar();
   render();
 }
+function refresh() {
+  const positions = [...workspace.querySelectorAll('.pane-scroll')].map(el => [el.scrollLeft, el.scrollTop]);
+  const workspaceTop = workspace.scrollTop;
+  render();
+  workspace.scrollTop = workspaceTop;
+  workspace.querySelectorAll('.pane-scroll').forEach((el, index) => {
+    if (positions[index]) el.scrollTo(...positions[index]);
+  });
+}
 function openPane(pane) {
   if (view !== 'panes') {
     if (view === 'starting') clearTimeout(startTimer);
@@ -737,8 +976,8 @@ function openPane(pane) {
 }
 function openEntry(path, fromSearch = false) {
   const entry = findEntry(path);
-  if (!entry || entry.value.kind === 'external') {
-    if (entry) toast('Der Verweis zeigt auf ein Ziel außerhalb der Umgebung.');
+  if (!entry || blockedEntry(entry)) {
+    if (entry) toast(entry.value.kind === 'external' ? 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.' : 'Das Ziel des Verweises fehlt.');
     return;
   }
   if (entry.directory) {
@@ -757,17 +996,37 @@ function focusPaneTitle() {
   title?.setAttribute('tabindex', '-1');
   title?.focus({ preventScroll: true });
 }
+function focusPaneContent() {
+  const input = workspace.querySelector(`[data-terminal-input="${active}"]`);
+  if (input) input.focus({ preventScroll: true });
+  else focusPaneTitle();
+}
 function openSession(id) {
   const session = getSession(id);
   if (!session || session.place === 'unknown') return;
-  openPane({ kind: 'session', id });
-  focusPaneTitle();
+  if (isElsewhere(session)) {
+    rememberWindow();
+    showEnvironment(environments.find(env => env.name === session.ownerWindow));
+  }
+  const alreadyOpen = panes.findIndex(pane => pane.id === id);
+  attachInCurrentWindow(session);
+  if (alreadyOpen !== -1) {
+    activate(alreadyOpen);
+    refresh();
+  } else openPane({ kind: 'session', id });
+  focusPaneContent();
 }
-function activate(index, revealFile = true) {
+function attachInCurrentWindow(session) {
+  if (!usableTerminal(session)) return;
+  session.place = 'app';
+  session.ownerWindow = environment.name;
+}
+function activate(index) {
   if (index === active || !panes[index]) return;
   active = index;
   workspace.querySelectorAll('.pane').forEach((el, i) => el.classList.toggle('active', i === index && panes.length > 1));
-  if (revealFile) renderTree();
+  workspace.querySelector('.session-switcher').innerHTML = renderSessionSwitcher();
+  renderTree();
 }
 function closePane(index) {
   if (panes.length < 2) return go('grid');
@@ -778,10 +1037,17 @@ function closePane(index) {
 }
 function split(pane, edge) {
   if (view !== 'panes' || panes.length !== 1) return;
+  if (pane.kind === 'session') {
+    const session = getSession(pane.id);
+    if (!session || session.place === 'unknown' || panes[0].id === pane.id) return;
+    if (isElsewhere(session)) return openSession(session.id);
+    attachInCurrentWindow(session);
+  }
   active = edge === 'left' ? 0 : 1;
   panes.splice(active, 0, pane);
   splitRatio = 50;
   render();
+  focusPaneContent();
 }
 function applyRatio(ratio) {
   const divider = workspace.querySelector('.divider');
@@ -827,19 +1093,69 @@ function openEnvironment(name) {
   const next = environments.find(env => env.name === name);
   if (!next) return;
   if (modal.open) modal.close();
-  if (next === environment && ['grid', 'panes', 'ended', 'archive', 'starting'].includes(view)) return;
-  environment = next;
-  recent = [next, ...recent.filter(env => env !== next)];
-  entries = listEntries(next.files);
-  indexed = flatten(entries);
-  opened = new Set(next.initiallyOpen);
-  rootOpen = true;
-  go('grid');
+  if (inEnvironment() && next === environment) return;
+  if (inEnvironment()) releaseWindow(environment.name);
+  showEnvironment(next);
 }
-function checkStartup(fail = false) {
+function inEnvironment() {
+  return !$('sidebar').hidden;
+}
+function rememberWindow() {
+  if (!inEnvironment()) return;
+  windows.set(environment.name, {
+    view: view === 'starting' ? 'grid' : view, panes, active, splitRatio, opened, rootOpen
+  });
+}
+function releaseWindow(name) {
+  windows.delete(name);
+  sessions.filter(session => terminal(session) && (session.ownerWindow || session.env) === name).forEach(session => {
+    session.place = 'background';
+    delete session.ownerWindow;
+  });
+}
+function showEnvironment(next) {
+  const remembered = windows.get(next.name);
+  const wasOpen = windows.has(next.name);
+  if (!wasOpen) {
+    openedAt.set(next.name, 'Gerade eben');
+    recent = [next, ...recent.filter(env => env !== next)];
+  }
+  windows.delete(next.name);
+  windows.set(next.name, remembered ?? null);
+  environment = next;
+  reindex();
+  clearTimeout(startTimer);
+  view = remembered?.view || 'grid';
+  panes = remembered?.panes || [];
+  active = remembered?.active ?? 0;
+  splitRatio = remembered?.splitRatio ?? 50;
+  opened = remembered?.opened || new Set(next.initiallyOpen);
+  rootOpen = remembered?.rootOpen ?? true;
+  closeSidebar();
+  render();
+}
+function reindex() {
+  entries = listEntries(environment.files);
+  indexed = flatten(entries);
+}
+function showHome() {
+  rememberWindow();
+  go('home');
+}
+function closeWindow() {
+  if (inEnvironment()) releaseWindow(environment.name);
+  const last = [...windows.keys()].at(-1);
+  if (last) showEnvironment(environments.find(env => env.name === last));
+  else go(isMac ? 'window-closed' : 'quit');
+}
+function checkStartup(problem = '') {
   clearTimeout(startupTimer);
+  rememberWindow();
+  startupProblem = problem;
   go('checking');
-  startupTimer = setTimeout(() => go(fail ? 'startup-error' : 'home'), 450);
+  startupTimer = setTimeout(() => {
+    if (view === 'checking') go(problem ? 'startup-error' : 'home');
+  }, 450);
 }
 
 function termMatch(candidate, token) {
@@ -885,15 +1201,22 @@ function rank(entry, tokens) {
 }
 function renderSearch() {
   const tokens = searchInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  matches = indexed.filter(entry => !entry.directory && entry.value.kind !== 'external')
+  const candidates = indexed.filter(entry => !entry.directory && !blockedEntry(entry));
+  const counts = new Map();
+  candidates.forEach(entry => {
+    const name = entry.name.toLowerCase();
+    counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  matches = candidates
     .map(entry => rank(entry, tokens)).filter(Boolean)
-    .sort((a, b) => b.score - a.score || Number(a.entry.dim) - Number(b.entry.dim) || a.entry.path.localeCompare(b.entry.path, 'de'));
+    .sort((a, b) => b.score - a.score || Number(a.entry.dim) - Number(b.entry.dim) ||
+      (tokens.length ? a.entry.path.length - b.entry.path.length : 0) || a.entry.path.localeCompare(b.entry.path, 'de'));
   matchIndex = 0;
   $('search-results').innerHTML = matches.map(({ entry, marks }, i) => `<div class="search-result" id="result-${i}"
     data-result="${i}" role="option" aria-selected="false">
     ${fileIcon(entry)}<span><span class="truncate">${[...entry.name].map((char, index) =>
       marks.has(index) ? `<mark>${escapeHtml(char)}</mark>` : escapeHtml(char)).join('')}</span>
-    <span class="result-path truncate">${escapeHtml(entry.parent || environment.name)}</span></span></div>`
+    ${counts.get(entry.name.toLowerCase()) > 1 ? `<span class="result-path truncate">${escapeHtml(entry.parent || environment.name)}</span>` : ''}</span></div>`
   ).join('') || '<p class="search-empty">Keine passende Datei gefunden.</p>';
   $('search-count').textContent = `${matches.length} ${matches.length === 1 ? 'Datei' : 'Dateien'}`;
   selectResult(0);
@@ -904,7 +1227,7 @@ function selectResult(index, scroll = false) {
     return;
   }
   $('result-' + matchIndex)?.setAttribute('aria-selected', 'false');
-  matchIndex = (index + matches.length) % matches.length;
+  matchIndex = Math.max(0, Math.min(matches.length - 1, index));
   const selected = $('result-' + matchIndex);
   selected.setAttribute('aria-selected', 'true');
   searchInput.setAttribute('aria-activedescendant', selected.id);
@@ -940,32 +1263,101 @@ const cancelButton = () => button('close-modal', 'Abbrechen', { cls: 'quiet' });
 const submitButton = label => `<button type="submit" class="button primary">${label}</button>`;
 function folderDialog() {
   openDialog('folder', $('sidebar').hidden ? 'Ordner öffnen' : 'Ordner wechseln',
-    `<div class="environment-list">${environments.map(environmentCard).join('')}</div>`, cancelButton());
+    `<div class="environment-list">${environments.map(environmentCard).join('')}
+      ${button('folder-error', 'Fehlenden Ordner wählen (Demo)')}
+    </div>`, cancelButton());
+}
+let folderHits = [];
+let folderIndex = 0;
+function updateFolderHits(query = '') {
+  const options = ['', ...indexed.filter(entry => entry.directory).map(entry => entry.path)];
+  folderHits = options.filter(path => query.toLowerCase().trim().split(/\s+/).every(token => !token ||
+    termMatch(path || environment.name + ' ganze Umgebung', token)));
+  folderIndex = 0;
+  const input = $('start-folder');
+  $('folder-options').hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  $('folder-options').innerHTML = folderHits.map((path, index) =>
+    `<div class="search-result" id="folder-result-${index}" data-folder-option="${index}" role="option"
+      aria-selected="false">${icon('folder')}${escapeHtml(path || '(ganze Umgebung)')}</div>`
+  ).join('') || '<p class="search-empty">Keine passenden Ordner.</p>';
+  highlightFolder(0);
+}
+function highlightFolder(index, scroll = false) {
+  if (!folderHits.length) return $('start-folder').removeAttribute('aria-activedescendant');
+  $('folder-result-' + folderIndex)?.setAttribute('aria-selected', 'false');
+  folderIndex = Math.max(0, Math.min(index, folderHits.length - 1));
+  const row = $('folder-result-' + folderIndex);
+  row.setAttribute('aria-selected', 'true');
+  $('start-folder').setAttribute('aria-activedescendant', row.id);
+  if (scroll) row.scrollIntoView({ block: 'nearest' });
+}
+function closeFolderHits() {
+  $('folder-options').hidden = true;
+  $('start-folder').setAttribute('aria-expanded', 'false');
+  $('start-folder').removeAttribute('aria-activedescendant');
+}
+function selectFolder(index) {
+  if (folderHits[index] === undefined) return;
+  $('start-folder').value = folderHits[index];
+  closeFolderHits();
+  $('start-folder').focus();
+}
+function optionsMarkup(values, selected) {
+  return values.map(([value, name]) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${name}</option>`).join('');
 }
 function newOptions() {
-  const dirs = indexed.filter(entry => entry.directory).map(entry => `<option value="${escapeHtml(entry.path)}"></option>`).join('');
+  const previous = choicesByEnvironment.get(environment.name) || {};
+  const models = [['', 'Standard (Sonnet)'], ...['Fable', 'Opus', 'Sonnet', 'Haiku'].map(model => [model, model])];
+  const efforts = [['', 'Standard (medium)'], ...['low', 'medium', 'high', 'xhigh', 'max'].map(effort => [effort, effort])];
   openDialog('new', 'Neue Session', `<div class="fields">
-    <label>Startordner<input name="folder" list="folders" placeholder="(ganze Umgebung)" autocomplete="off" autofocus></label>
-    <datalist id="folders">${dirs}</datalist>
-    <div class="field-pair"><label>Modell<select name="model"><option value="Sonnet">Standard (Sonnet)</option><option>Opus</option><option>Haiku</option></select></label>
-    <label>Effort<select name="effort"><option>Standard (Mittel)</option><option>Niedrig</option><option>Hoch</option></select></label></div>
-    <label>Berechtigungsmodus<select name="permission"><option>Standard</option><option>Änderungen akzeptieren</option><option>Planen</option><option>Ohne Rückfragen</option></select></label>
+    <label>Startordner<input name="folder" id="start-folder" placeholder="(ganze Umgebung)" autocomplete="off"
+      role="combobox" aria-controls="folder-options" aria-autocomplete="list" aria-expanded="false" value="${escapeHtml(previous.folder || '')}"></label>
+    <div class="folder-options" id="folder-options" role="listbox" aria-label="Startordner" hidden></div>
+    <div class="field-pair"><label>Modell<select name="model">${optionsMarkup(models, previous.model)}</select></label>
+    <label>Effort<select name="effort">${optionsMarkup(efforts, previous.effort)}</select></label></div>
+    <fieldset class="permission-modes"><legend>Berechtigungsmodus</legend>
+    ${permissionModes.map(value => `<label class="${value === 'bypassPermissions' ? 'danger-text' : ''}">
+      <input type="radio" name="permission" value="${value}" ${value === (previous.permission || '') ? 'checked' : ''}>
+      ${value === 'bypassPermissions' ? 'bypassPermissions · ohne jede Rückfrage' : value || 'Standard'}</label>`).join('')}</fieldset>
     <label>Name (optional)<input name="name" maxlength="80"></label>
-    <label>Erste Nachricht (optional)<input name="prompt"></label>
+    <label>Erste Nachricht (optional)<textarea name="prompt" rows="3" autofocus></textarea></label>
     <p id="folder-error" class="notice" role="status" hidden>Wähle einen Startordner aus der Umgebung.</p>
-    </div>`, cancelButton() + submitButton('Starten'), true);
+    </div>`, cancelButton() + submitButton(`Starten <kbd>${modifier}+Enter</kbd>`), true);
 }
 function startSession(options) {
   const id = 'added-' + (++addedId);
+  const previous = choicesByEnvironment.get(environment.name) || {};
+  const selected = options ? Object.fromEntries(options) : previous;
+  const { folder, model, effort, permission } = selected;
+  if (options) choicesByEnvironment.set(environment.name,
+    { folder, model, effort, permission: permission === 'bypassPermissions' ? previous.permission : permission });
+  const prompt = options?.get('prompt')?.trim() || '';
   pendingSession = {
-    id, env: environment.name, title: options?.get('name')?.trim() || 'Neue Session', folder: options?.get('folder')?.trim(),
-    prompt: options?.get('prompt')?.trim() || 'Noch keine Nachricht.', model: options?.get('model') || 'Sonnet', status: 'ready',
-    place: 'app', time: 'Gerade eben', agents: [], last: options?.get('prompt')?.trim() ? 'Erste Nachricht erhalten.' : 'Bereit für deine Nachricht.'
+    id, env: environment.name, title: options?.get('name')?.trim() || 'Neue Session', folder: folder?.trim(),
+    prompt, model: model || 'Sonnet', status: 'ready', place: 'app', time: 'Gerade eben', agents: [],
+    log: prompt ? [prompt] : [], last: prompt ? 'Erste Nachricht erhalten.' : 'Bereit für deine Nachricht.'
   };
+  attemptStart(startProblem);
+  startProblem = '';
+}
+function attemptStart(problem = '') {
+  delete pendingSession.failure;
+  delete pendingSession.trustCommand;
   go('starting');
   startTimer = setTimeout(() => {
+    if (problem) {
+      pendingSession.failure = problem === 'trust' ? 'Claude Code verlangt eine Bestätigung für diesen Ordner.' : 'Claude Code konnte die Session nicht starten.';
+      if (problem === 'trust') {
+        const path = environment.path + (pendingSession.folder ? '/' + pendingSession.folder : '');
+        pendingSession.trustCommand = isMac ? `cd -- '${path.replaceAll("'", "'\\''")}' && claude` :
+          `Set-Location -LiteralPath '${path.replaceAll("'", "''")}'; if ($?) { claude }`;
+      }
+      render();
+      return;
+    }
     sessions.push(pendingSession);
-    openSession(id);
+    openSession(pendingSession.id);
   }, 420);
 }
 function renameDialog(id) {
@@ -973,20 +1365,48 @@ function renameDialog(id) {
   if (!canRename(session)) return;
   openDialog('rename', 'Session umbenennen', `<div class="fields"><label>Neuer Name
     <input name="name" data-session-id="${id}" maxlength="80" required autofocus value="${escapeHtml(session.title)}">
-    </label></div>`, cancelButton() + submitButton('Umbenennen'), true);
-  modal.querySelector('input').select();
+    </label><p class="notice" role="alert" hidden></p></div>`, cancelButton() + submitButton('Umbenennen'), true);
+  const field = modal.querySelector('input');
+  field.select();
+  modal.querySelector('form').addEventListener('input', () => {
+    modal.querySelector('[type="submit"]').disabled = !field.value.trim();
+  });
+}
+function markEnded(session) {
+  session.place = 'none';
+  session.status = 'ended';
+  delete session.ownerWindow;
 }
 function endSession(id) {
   const session = getSession(id);
-  session.place = 'none';
-  session.status = 'ended';
+  markEnded(session);
   if (modal.open) modal.close();
-  render();
+  refresh();
   toast('Session beendet.');
 }
 function takeDialog(id) {
   openDialog('take', 'Session übernehmen', '<p>Tippe im anderen Terminal <code>/bg</code> oder drücke bei leerer Eingabe die linke Pfeiltaste.</p>',
-    button('copy-bg', '/bg kopieren') + button('simulate-take', 'Wechsel simulieren', { cls: 'button primary', id }));
+    cancelButton() + button('copy-bg', '/bg kopieren') + button('simulate-take', 'Wechsel simulieren', { cls: 'button primary', id }));
+}
+function resume(id) {
+  const session = getSession(id);
+  if (session.place !== 'none' || session.resuming) return;
+  const owner = environment.name;
+  delete session.resumeError;
+  session.resuming = true;
+  refresh();
+  setTimeout(() => {
+    session.resuming = false;
+    if (session.resumeFailure) {
+      session.resumeError = session.resumeFailure;
+      delete session.resumeFailure;
+    } else {
+      session.place = windows.has(owner) ? 'app' : 'background';
+      session.status = 'ready';
+      if (session.place === 'app') session.ownerWindow = owner;
+    }
+    if (environment.name === owner && inEnvironment()) refresh();
+  }, 520);
 }
 function askEnd(id) {
   const session = getSession(id);
@@ -997,49 +1417,98 @@ function askEnd(id) {
   cancelButton() + button('confirm-end', 'Beenden', { cls: 'button danger', id }));
 }
 function quit() {
-  const running = sessions.filter(terminal);
-  if (!running.length) return go('quit');
-  openDialog('quit', 'Minimap beenden', `<p>${running.length} ${running.length === 1 ? 'Session läuft' : 'Sessions laufen'} weiter im Hintergrund.</p>`,
+  countedForQuit = sessions.filter(session => !session.archived && session.status === 'running' && terminal(session) &&
+    (windows.has(session.env) || windows.has(session.ownerWindow)));
+  if (!countedForQuit.length) return finishQuit();
+  const count = countedForQuit.length;
+  openDialog('quit', 'Minimap beenden', `<p>${count} ${count === 1 ? 'Session läuft' : 'Sessions laufen'} weiter im Hintergrund.</p>`,
     cancelButton() + button('quit-stop', 'Alle beenden', { cls: 'button danger' }) + button('quit-keep', 'Weiterlaufen lassen', { cls: 'button primary' }));
   modal.querySelector('[data-action="quit-keep"]').focus();
+}
+function finishQuit() {
+  if (modal.open) modal.close();
+  [...windows.keys()].forEach(releaseWindow);
+  go('quit');
+}
+function stopAndQuit() {
+  const failed = quitFailure ? countedForQuit.at(-1) : null;
+  quitFailure = false;
+  countedForQuit.filter(session => session !== failed).forEach(markEnded);
+  if (!failed) return finishQuit();
+  modal.close();
+  refresh();
+  openDialog('quit-failure', '1 Session ließ sich nicht beenden.',
+    `<p>Minimap bleibt offen.</p><p>„${escapeHtml(failed.title)}“ · Claude Code antwortet nicht.</p>`,
+    button('close-modal', 'OK', { cls: 'button primary' }));
 }
 
 function closeMenu(restore = false) {
   if (popover.hidden) return;
   popover.hidden = true;
+  if (popover.dataset.kind === 'session-switcher') menuAnchor?.setAttribute('aria-expanded', 'false');
   if (restore) menuAnchor?.focus();
 }
-function openMenu(anchor, markup, x, y) {
+function positionMenu(anchor, x, y) {
+  const anchorRect = anchor.getBoundingClientRect();
+  const left = popover.dataset.kind === 'session-switcher' ? anchorRect.right - popover.offsetWidth : anchorRect.left;
+  popover.style.left = `${Math.max(6, Math.min(x ?? left, innerWidth - popover.offsetWidth - 6))}px`;
+  popover.style.top = `${Math.max(6, Math.min(y ?? anchorRect.bottom + 5, innerHeight - popover.offsetHeight - 6))}px`;
+}
+function openMenu(anchor, markup, x, y, kind = '') {
+  closeMenu();
   menuAnchor = anchor;
+  popover.dataset.kind = kind;
   popover.innerHTML = markup;
   popover.hidden = false;
-  const anchorRect = anchor.getBoundingClientRect();
-  popover.style.left = `${Math.max(6, Math.min(x ?? anchorRect.left, innerWidth - popover.offsetWidth - 6))}px`;
-  popover.style.top = `${Math.max(6, Math.min(y ?? anchorRect.bottom + 5, innerHeight - popover.offsetHeight - 6))}px`;
+  positionMenu(anchor, x, y);
+  if (kind === 'session-switcher') {
+    anchor.setAttribute('aria-expanded', 'true');
+    popover.setAttribute('role', 'dialog');
+    popover.setAttribute('aria-labelledby', 'session-switch-title');
+    popover.tabIndex = -1;
+    (popover.querySelector('.switch-row:not([aria-current])') || popover.querySelector('.switch-row') || popover).focus();
+    return;
+  }
+  popover.removeAttribute('role');
+  popover.removeAttribute('aria-labelledby');
+  popover.removeAttribute('tabindex');
   popover.querySelector('button:not(:disabled)')?.focus();
+}
+function openSessionSwitcher(anchor) {
+  openMenu(anchor, switchPanel(), undefined, undefined, 'session-switcher');
 }
 function appMenu(anchor) {
   openMenu(anchor, button('home', 'Startseite', { glyph: 'logo' })
-    + button('check', 'Startprüfung simulieren', { glyph: 'check' })
-    + button('check-fail', 'Fehlgeschlagene Startprüfung simulieren')
+    + button('new', 'Neue Session', { glyph: 'plus', disabled: !inEnvironment() })
+    + button('new-options', 'Neue Session mit Optionen', { disabled: !inEnvironment() })
+    + button('search', 'Datei suchen', { glyph: 'search', disabled: !inEnvironment() })
+    + button('demos', 'Demo-Szenarien', { glyph: 'layers' })
+    + button('close-window', 'Fenster schließen', { disabled: ['quit', 'window-closed'].includes(view) })
     + button('quit', 'App beenden'));
 }
 function sessionPicker(anchor) {
   const current = panes[active]?.id;
   const options = live().map(session => {
     const disabled = session.id === current || session.place === 'unknown';
+    const reason = session.id === current ? 'Schon offen' : 'Ort noch unbekannt';
     return `<button type="button" class="${session.status}" data-action="picker-split" data-id="${session.id}"
-      draggable="${!disabled}" ${disabled ? 'disabled' : ''}><span class="dot"></span>
-      <span class="truncate">${escapeHtml(session.title)}</span>${icon('grip', 'grip')}</button>`;
+      draggable="${!disabled}" ${disabled ? `disabled title="${reason}"` : ''}><span class="dot"></span>
+      <span class="truncate">${escapeHtml(session.title)}</span>${disabled ? '' : icon('grip', 'grip')}</button>`;
   }).join('');
-  openMenu(anchor, '<h2>Session daneben öffnen</h2>' + (options || '<p class="search-empty">Keine weitere Session verfügbar.</p>'));
+  openMenu(anchor, '<h2>Session daneben öffnen</h2><p class="picker-hint">Session an den Rand ziehen oder eine Seite wählen.</p>'
+    + (options || '<p class="search-empty">Keine weitere Session verfügbar.</p>'));
+}
+function splitChoices(id, anchor) {
+  openMenu(anchor, '<h2>Hälfte wählen</h2><div class="picker-choices">' +
+    button('split-left', 'Links öffnen', { id, glyph: 'back' }) +
+    button('split-right', 'Rechts öffnen', { id, glyph: 'right' }) + '</div>');
 }
 function entryMenu(anchor, event) {
   const id = anchor.dataset.id;
   const entry = findEntry(id);
-  const blocked = entry.value.kind === 'external';
+  const blocked = blockedEntry(entry);
   openMenu(anchor,
-    button('insert', 'In Session einfügen', { id, disabled: !activeTerminal() || blocked })
+    button('insert', 'In Session einfügen', { id, disabled: !activeTerminal() || !entryMention(entry) })
     + button('default-app', 'Im Standardprogramm öffnen', { id, disabled: blocked })
     + button('show-file', isMac ? 'Im Finder zeigen' : 'Im Datei-Explorer zeigen', { id })
     + button('copy-path', 'Pfad kopieren', { id }), event.clientX || undefined, event.clientY || undefined);
@@ -1047,35 +1516,168 @@ function entryMenu(anchor, event) {
 function cardMenu(anchor, event) {
   const id = anchor.dataset.session;
   const session = getSession(id);
-  openMenu(anchor.querySelector('.card-title'), button('session', 'Öffnen', { id, disabled: session.place === 'unknown' })
-    + button('rename', 'Umbenennen', { id, disabled: !canRename(session), tip: renameReason(session) })
+  const rename = renameReason(session);
+  const stop = session.host ? `Läuft in ${session.host}, dort beenden` : 'Erst übernehmen, dann beenden';
+  openMenu(anchor.querySelector('.card-title') || anchor.querySelector('.history-title'),
+    (session.place === 'unknown' ? '' : button('session', 'Öffnen', { id }))
+    + button('rename', rename ? `Umbenennen: ${rename}` : 'Umbenennen', { id, disabled: Boolean(rename) })
     + (session.place === 'none' ? button('resume', 'Fortsetzen', { id }) : '')
-    + button('end', 'Beenden', { id, disabled: !terminal(session), tip: session.place === 'terminal' ? 'Erst übernehmen, dann beenden' : '' }),
+    + (terminal(session) ? button('end', 'Beenden', { id }) : session.place === 'terminal' ? button('end', stop, { id, disabled: true }) : ''),
   event.clientX || undefined, event.clientY || undefined);
+}
+function entryMention(entry) {
+  if (!entry || blockedEntry(entry)) return;
+  const { path } = entry;
+  const unsafe = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]|[\s。、？！]@/u;
+  if (unsafe.test(path) || path !== path.trim() || (path.includes('#') && /^[^#]+(#L\d+(-\d+)?)?(#[^#]*)?$/.test(path))) return;
+  const target = /^(~|agent-)/.test(path) ? `./${path}` : path;
+  if (!/\s/.test(target) && !target.startsWith('"') && /\w$/.test(target)) return `@${target}`;
+  if (!target.includes('"') && !target.endsWith(' (agent)')) return `@"${target}"`;
 }
 function insertPath(path, index) {
   const pane = panes[index];
   const input = workspace.querySelector(`[data-terminal-input="${index}"]`);
   if (!input || pane.kind !== 'session') return;
-  const mention = /\s/.test(path) ? `@"${path}"` : `@${path}`;
+  const mention = entryMention(findEntry(path));
+  if (!mention) return;
   const start = input.selectionStart ?? input.value.length;
   const end = input.selectionEnd ?? input.value.length;
   const before = input.value.slice(0, start);
   const prefix = before && !/\s$/.test(before) ? ' ' : '';
   input.setRangeText(prefix + mention + ' ', start, end, 'end');
-  pane.draft = input.value;
+  getSession(pane.id).draft = input.value;
   activate(index);
   input.focus();
 }
+function demoDialog() {
+  const section = (name, items) => `<section class="demo-group"><h3>${name}</h3>
+    ${items.map(([id, label, disabled]) => button('demo', label, { id, disabled })).join('')}</section>`;
+  openDialog('demos', 'Demo-Szenarien', `<div class="demo-groups">
+    ${section('App und Umgebung', [
+      ['startup', 'Erfolgreiche Startprüfung'], ['missing', 'Startprüfung · Claude fehlt'], ['agents', 'Startprüfung · Session-Liste fehlt'],
+      ['attach', 'Startprüfung · Anhängen fehlt'], ['empty', 'Startseite ohne Umgebungen'], ['quit-error', 'Beenden einer Session schlägt fehl']
+    ])}
+    ${section('Sessions', [
+      ['start-error', 'Startfehler mit erneutem Versuch'], ['trust', 'Startordner muss bestätigt werden'],
+      ['attach-error', 'Terminal kann nicht angehängt werden'], ['resume-error', 'Fortsetzen schlägt fehl'],
+      ['rename-error', 'Umbenennen schlägt fehl'], ['external-sessions', 'Desktop-App, VS Code und unbekannter Ort'],
+      ['other-window', 'Session in einem anderen Fenster'], ['session-attention', 'Andere Session braucht dich', !attentionCandidate()],
+      ['light-terminal', 'Beispiel mit heller Terminalausgabe'],
+      ['live-message', 'Neue Nachricht in der Leseansicht', !workspace.querySelector('.reading')],
+      ['live-agent', 'Subagent-Status aktualisieren', !inEnvironment() || !here().some(session => session.agents?.some(agent => agent.status !== 'ready'))]
+    ])}
+    ${section('Explorer', [
+      ['add-file', 'Datei erscheint', !inEnvironment() || Boolean(findEntry('docs/Live-Notiz.md'))],
+      ['update-file', 'Datei ändert sich', !inEnvironment() || !findEntry('docs/Live-Notiz.md')],
+      ['remove-file', 'Datei verschwindet', !inEnvironment() || !findEntry('docs/Live-Notiz.md')]
+    ])}
+  </div>`, button('close-modal', 'Schließen', { cls: 'button primary' }));
+}
+function attentionCandidate() {
+  if (!inEnvironment()) return;
+  return switchSessions().find(session => session.id !== panes[active]?.id && ['running', 'ready'].includes(session.status));
+}
+function demoSession(id, properties) {
+  const sample = {
+    id, env: 'Minimap', title: 'Vorschau überprüfen', status: 'ready', place: 'app', model: 'Sonnet', time: 'Gerade eben',
+    prompt: 'Prüfe die Dateivorschau.', last: 'Die Vorschau ist geprüft.', agents: [], ...properties
+  };
+  const existing = getSession(id);
+  if (existing) Object.assign(existing, sample);
+  else sessions.push(sample);
+  return id;
+}
+function liveFile(action) {
+  const docs = environment.files.docs;
+  const name = 'Live-Notiz.md';
+  const path = 'docs/' + name;
+  if (action === 'remove-file') delete docs[name];
+  else docs[name] = '# Live-Notiz\n\n' + (action === 'add-file' ? 'Diese Datei wurde gerade angelegt.' : 'Der Inhalt wurde gerade aktualisiert.');
+  reindex();
+  if (action === 'add-file') openEntry(path, true);
+  else refresh();
+}
+function appendLiveMessage() {
+  const index = panes[active]?.kind === 'session' && workspace.querySelector(`[data-pane="${active}"] .reading`) ?
+    active : panes.findIndex((pane, i) => workspace.querySelector(`[data-pane="${i}"] .reading`));
+  if (index < 0) return;
+  const session = getSession(panes[index].id);
+  const reading = workspace.querySelector(`[data-pane="${index}"] .reading`);
+  const scroller = reading.closest('.pane-scroll');
+  const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24;
+  const message = { author: 'Claude', text: '## Aktualisierung\n\nDie letzten Änderungen sind geprüft.\n\n```ts\nexport const checksPassed = true\n```' };
+  session.updates = [...(session.updates || []), message];
+  reading.insertAdjacentHTML('beforeend', transcriptEntry(message));
+  if (follow) scroller.scrollTop = scroller.scrollHeight;
+}
+function runDemo(id) {
+  modal.close();
+  if (id in startupProblems) return checkStartup(id);
+  if (id === 'startup') return checkStartup();
+  if (id === 'empty') {
+    recent = [];
+    return showHome();
+  }
+  if (id === 'live-message') return appendLiveMessage();
+  if (id === 'session-attention') {
+    const session = attentionCandidate();
+    if (!session) return;
+    session.status = 'waiting';
+    session.last = 'Die Prüfung ist fertig. Soll ich die Änderungen übernehmen?';
+    refresh();
+    return;
+  }
+  if (id === 'live-agent') {
+    const agent = here().flatMap(session => session.agents || []).find(item => item.status !== 'ready');
+    if (agent) agent.status = 'ready';
+    refresh();
+    return;
+  }
+  if (['add-file', 'update-file', 'remove-file'].includes(id)) return liveFile(id);
+  if (!inEnvironment()) showEnvironment(environments[0]);
+  if (id === 'start-error' || id === 'trust') {
+    startProblem = id;
+    return newOptions();
+  }
+  if (id === 'quit-error') {
+    demoSession('demo-quit', { env: environment.name, title: 'Export abschließen', status: 'running', place: 'background' });
+    quitFailure = true;
+    return quit();
+  }
+  if (environment !== environments[0]) openEnvironment('Minimap');
+  if (id === 'attach-error') return openSession(demoSession(id,
+    { title: 'Terminal wieder öffnen', place: 'background', attachFailure: '„claude attach“ wurde beendet (Code 1).' }));
+  if (id === 'light-terminal') return openSession(demoSession(id, {
+    title: 'Explorer prüfen', line: 'Datei gelesen: src/renderer/components/FileExplorer.vue',
+    last: 'Die Ordner und Dateisymbole sind geprüft.', screen: 'light', draft: ''
+  }));
+  if (id === 'resume-error') {
+    openSession(demoSession(id, { title: 'Dateiindex erneut prüfen', place: 'none', status: 'ended', resumeFailure: 'Der Arbeitsordner fehlt.' }));
+    return resume(id);
+  }
+  if (id === 'rename-error') return renameDialog(demoSession(id, { title: 'Explorer überarbeiten', renameFailure: 'Der neue Name wurde von Claude Code nicht übernommen.' }));
+  if (id === 'external-sessions') {
+    demoSession('demo-desktop', { title: 'Komponenten prüfen', place: 'terminal', host: 'der Claude-Desktop-App' });
+    demoSession('demo-vscode', { title: 'Dateibaum testen', place: 'terminal', host: 'VS Code' });
+    demoSession('demo-unknown', { title: 'Session wird erkannt', place: 'unknown', status: 'unknown', last: '' });
+    return go('grid');
+  }
+  if (id === 'other-window') {
+    demoSession(id, { title: 'Gemeinsame Komponenten prüfen', ownerWindow: 'Nordlicht' });
+    if (!windows.has('Nordlicht')) windows.set('Nordlicht', null);
+    go('grid');
+  }
+}
 
 document.addEventListener('click', event => {
-  const button = event.target.closest('button[data-action]');
+  const control = event.target.closest('button[data-action]');
   const pane = event.target.closest('[data-pane]');
   if (pane) activate(Number(pane.dataset.pane));
+  const closingSwitcher = control?.dataset.action === 'session-switcher' && control === menuAnchor && !popover.hidden;
   if (!popover.contains(event.target)) closeMenu();
-  if (!button || button.disabled) return;
-  const { action, id, index } = button.dataset;
-  if (popover.contains(button)) closeMenu(true);
+  if (!control || control.disabled || control.getAttribute('aria-disabled') === 'true') return;
+  const { action, id, index } = control.dataset;
+  if (popover.contains(control)) closeMenu(true);
   switch (action) {
     case 'sidebar': {
       const open = $('sidebar').classList.toggle('mobile-open');
@@ -1083,22 +1685,29 @@ document.addEventListener('click', event => {
       if (open && panes[active]?.kind === 'file') focusTree(panes[active].path);
       break;
     }
-    case 'app-menu': appMenu(button); break;
-    case 'grid': case 'ended': case 'archive': case 'home': go(action); break;
-    case 'check': checkStartup(); break;
-    case 'check-fail': checkStartup(true); break;
-    case 'quit': quit(); break;
-    case 'quit-keep': case 'quit-stop':
-      sessions.filter(terminal).forEach(session => {
-        session.place = action === 'quit-stop' ? 'none' : 'background';
-        if (action === 'quit-stop') session.status = 'ended';
-      });
-      modal.close();
-      go('quit');
+    case 'app-menu': appMenu(control); break;
+    case 'session-switcher':
+      if (closingSwitcher) control.focus();
+      else openSessionSwitcher(control);
       break;
+    case 'grid': case 'ended': case 'archive': go(action); break;
+    case 'home': showHome(); break;
+    case 'close-window': closeWindow(); break;
+    case 'check': checkStartup(); break;
+    case 'quit': quit(); break;
+    case 'quit-keep': quitFailure = false; finishQuit(); break;
+    case 'quit-stop': stopAndQuit(); break;
+    case 'demos': demoDialog(); break;
+    case 'demo': runDemo(id); break;
     case 'search': openSearch(); break;
     case 'close-search': searchDialog.close(); break;
     case 'folder': folderDialog(); break;
+    case 'folder-error': {
+      modal.close();
+      openDialog('folder-error', 'Dieser Ordner lässt sich nicht öffnen.',
+        '<p>Der gewählte Ordner wurde nicht gefunden.</p>', button('close-modal', 'OK', { cls: 'button primary' }));
+      break;
+    }
     case 'environment': openEnvironment(id); break;
     case 'collapse':
       opened.clear();
@@ -1115,10 +1724,13 @@ document.addEventListener('click', event => {
     case 'session': openSession(id); break;
     case 'new': event.altKey ? newOptions() : startSession(); break;
     case 'new-options': newOptions(); break;
+    case 'retry-start': attemptStart(); break;
+    case 'copy-trust': copyText(pendingSession.trustCommand, 'Befehl kopiert.'); break;
     case 'rename': renameDialog(id); break;
     case 'take': takeDialog(id); break;
     case 'copy-bg': copyText('/bg', '/bg kopiert.'); break;
-    case 'simulate-take': case 'resume': {
+    case 'resume': resume(id); break;
+    case 'simulate-take': {
       const session = getSession(id);
       session.place = 'app';
       session.status = 'ready';
@@ -1128,14 +1740,21 @@ document.addEventListener('click', event => {
     }
     case 'end': askEnd(id); break;
     case 'confirm-end': endSession(id); break;
-    case 'close-modal': modal.close(); break;
+    case 'close-modal':
+      if (modalKind === 'new') startProblem = '';
+      if (modalKind === 'quit') quitFailure = false;
+      modal.close();
+      break;
     case 'markdown':
       panes[Number(index)].source = id === 'source';
       render();
       workspace.querySelector(`[data-action="markdown"][data-index="${index}"][data-id="${id}"]`)?.focus();
       break;
-    case 'picker': sessionPicker(button); break;
-    case 'picker-split': split({ kind: 'session', id }, 'right'); break;
+    case 'picker': sessionPicker(control); break;
+    case 'picker-split': splitChoices(id, menuAnchor); break;
+    case 'split-left': case 'split-right':
+      split({ kind: 'session', id }, action.endsWith('left') ? 'left' : 'right');
+      break;
     case 'close-pane': closePane(Number(index)); break;
     case 'insert': insertPath(id, active); break;
     case 'default-app': toast('Im Standardprogramm öffnen · simuliert'); break;
@@ -1151,6 +1770,41 @@ document.addEventListener('contextmenu', event => {
   if (entry) entryMenu(entry, event);
   else cardMenu(card, event);
 });
+modal.addEventListener('cancel', event => {
+  if (modalKind === 'rename' && pendingRenames.size) event.preventDefault();
+  if (modalKind === 'new') startProblem = '';
+  if (modalKind === 'quit') quitFailure = false;
+});
+modal.addEventListener('input', event => {
+  if (event.target.id === 'start-folder') {
+    $('folder-error').hidden = true;
+    updateFolderHits(event.target.value);
+  }
+});
+modal.addEventListener('focusin', event => {
+  if (modalKind === 'new' && event.target.id !== 'start-folder') closeFolderHits();
+});
+modal.addEventListener('click', event => {
+  const option = event.target.closest('[data-folder-option]');
+  if (option) selectFolder(Number(option.dataset.folderOption));
+  if (event.target.id === 'start-folder' && $('folder-options').hidden) updateFolderHits();
+});
+modal.addEventListener('keydown', event => {
+  if (modalKind !== 'new') return;
+  const folderInput = event.target.id === 'start-folder';
+  const open = !$('folder-options').hidden;
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    event.preventDefault();
+    modal.querySelector('form').requestSubmit();
+  } else if (folderInput && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+    event.preventDefault();
+    if (!open) updateFolderHits(event.target.value);
+    else highlightFolder(folderIndex + (event.key === 'ArrowDown' ? 1 : -1), true);
+  } else if (folderInput && open && event.key === 'Enter') {
+    event.preventDefault();
+    selectFolder(folderIndex);
+  }
+});
 modal.addEventListener('submit', event => {
   event.preventDefault();
   const data = new FormData(event.target);
@@ -1161,30 +1815,56 @@ modal.addEventListener('submit', event => {
       event.target.elements.folder.focus();
       return;
     }
+    data.set('folder', folder);
     modal.close();
     startSession(data);
   } else if (modalKind === 'rename') {
-    const name = data.get('name').trim();
-    if (!name) return event.target.elements.name.focus();
-    getSession(event.target.elements.name.dataset.sessionId).title = name;
-    modal.close();
-    render();
+    submitRename(event.target, data.get('name').trim());
   }
 });
+function submitRename(form, name) {
+  const field = form.elements.name;
+  const session = getSession(field.dataset.sessionId);
+  if (!name || pendingRenames.has(session.id)) return;
+  const submit = form.querySelector('[type="submit"]');
+  const notice = form.querySelector('[role="alert"]');
+  const actions = [...form.querySelectorAll('button')];
+  notice.hidden = true;
+  pendingRenames.add(session.id);
+  field.disabled = true;
+  actions.forEach(action => { action.disabled = true; });
+  submit.textContent = 'Wird umbenannt …';
+  setTimeout(() => {
+    pendingRenames.delete(session.id);
+    if (session.renameFailure) {
+      notice.textContent = session.renameFailure;
+      notice.hidden = false;
+      delete session.renameFailure;
+      field.disabled = false;
+      actions.forEach(action => { action.disabled = false; });
+      submit.textContent = 'Umbenennen';
+      field.focus();
+      return;
+    }
+    session.title = name;
+    modal.close();
+    refresh();
+  }, 460);
+}
 workspace.addEventListener('input', event => {
   const index = event.target.dataset.terminalInput;
-  if (index !== undefined) panes[Number(index)].draft = event.target.value;
+  if (index !== undefined) getSession(panes[Number(index)].id).draft = event.target.value;
 });
 workspace.addEventListener('submit', event => {
   if (!event.target.matches('.term-form')) return;
   event.preventDefault();
   const index = Number(event.target.dataset.index);
-  const pane = panes[index];
-  const line = pane.draft?.trim();
+  const session = getSession(panes[index].id);
+  const line = session.draft?.trim();
   if (!line) return;
-  pane.log = [...(pane.log || []), line];
-  pane.draft = '';
-  render();
+  session.log = [...(session.log || []), line];
+  session.draft = '';
+  refresh();
   workspace.querySelector(`[data-terminal-input="${index}"]`)?.focus();
   const output = workspace.querySelector(`[data-terminal="${index}"] .term-body`);
   output.scrollTop = output.scrollHeight;
@@ -1226,21 +1906,39 @@ document.addEventListener('keydown', event => {
   }
   if (mod && key === 'w') {
     event.preventDefault();
-    go('home');
+    closeWindow();
   }
-  if (!popover.hidden && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+  const switcherOpen = !popover.hidden && popover.dataset.kind === 'session-switcher';
+  if (event.key === 'ArrowDown' && event.target.matches('[data-action="session-switcher"]') && !switcherOpen) {
+    event.preventDefault();
+    openSessionSwitcher(event.target);
+    return;
+  }
+  if (switcherOpen && event.key === 'Tab') {
+    closeMenu(true);
+    return;
+  }
+  const arrow = ['ArrowDown', 'ArrowUp'].includes(event.key);
+  const jump = switcherOpen && ['Home', 'End'].includes(event.key);
+  if (!popover.hidden && (arrow || jump)) {
     const items = [...popover.querySelectorAll('button:not(:disabled)')];
     if (!items.length) return;
-    const next = items.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
-    items[(next + items.length) % items.length].focus();
+    const current = items.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+      (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next].focus();
     event.preventDefault();
   }
   if (event.key === 'Escape') {
-    if (!popover.hidden) closeMenu(true);
+    if (activeDrag) resetDrag();
+    else if (!popover.hidden) {
+      closeMenu(true);
+      event.preventDefault();
+    }
     else if ($('sidebar').classList.contains('mobile-open')) {
       closeSidebar();
       $('sidebar-toggle').focus();
-    } else if (view === 'panes' && !activeTerminal()) closePane(active);
+    } else if (view === 'panes' && !terminal(getSession(panes[active].id))) closePane(active);
   }
   if (event.target.matches('.divider') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
     event.preventDefault();
@@ -1250,6 +1948,11 @@ document.addEventListener('keydown', event => {
 workspace.addEventListener('focusin', event => {
   const pane = event.target.closest('[data-pane]');
   if (pane) activate(Number(pane.dataset.pane));
+});
+workspace.addEventListener('click', event => {
+  const surface = event.target.closest('[data-terminal]');
+  if (!surface || event.target.closest('input') || !window.getSelection()?.isCollapsed) return;
+  surface.querySelector('input').focus({ preventScroll: true });
 });
 workspace.addEventListener('pointerdown', event => {
   if (!event.target.matches('.divider')) return;
@@ -1262,20 +1965,34 @@ workspace.addEventListener('pointermove', event => {
     (event.clientY - rect.top) / rect.height : (event.clientX - rect.left) / rect.width;
   applyRatio(100 * ratio);
 });
-window.addEventListener('resize', () => applyRatio(splitRatio));
+window.addEventListener('resize', () => {
+  applyRatio(splitRatio);
+  if (!popover.hidden && popover.dataset.kind === 'session-switcher') positionMenu(menuAnchor);
+});
 
 function resetDrag() {
   activeDrag = null;
   const edges = workspace.querySelector('.drop-edges');
   if (edges) edges.hidden = true;
+  clearDragEdge();
   workspace.querySelectorAll('.over, .drop-ready').forEach(el => el.classList.remove('over', 'drop-ready'));
+}
+function clearDragEdge() {
+  const stage = workspace.querySelector('.panes');
+  if (stage) delete stage.dataset.dragEdge;
+}
+function previewDragEdge(edge) {
+  const stage = workspace.querySelector('.panes');
+  const height = workspace.querySelector('.drop-edges').offsetHeight;
+  stage.style.setProperty('--drag-space', height / 2 + 'px');
+  stage.dataset.dragEdge = edge.dataset.edge;
 }
 document.addEventListener('dragstart', event => {
   const entryRow = event.target.closest('[data-action="entry"]');
   const card = event.target.closest('[data-action="picker-split"]');
   if (entryRow) {
     const entry = findEntry(entryRow.dataset.id);
-    if (!entry || entry.value.kind === 'external') return event.preventDefault();
+    if (!entryMention(entry)) return event.preventDefault();
     activeDrag = { kind: 'file', path: entry.path, directory: entry.directory };
   } else if (card && !card.disabled) {
     activeDrag = { kind: 'session', id: card.dataset.id };
@@ -1291,15 +2008,20 @@ workspace.addEventListener('dragover', event => {
   const edge = event.target.closest('[data-edge]');
   const target = event.target.closest('[data-terminal]');
   workspace.querySelectorAll('.over, .drop-ready').forEach(el => el.classList.remove('over', 'drop-ready'));
+  if (!edge) clearDragEdge();
   if (edge || (target && activeDrag.kind === 'file')) {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
-    if (edge) edge.classList.add('over');
+    if (edge) {
+      edge.classList.add('over');
+      previewDragEdge(edge);
+    }
     else target.classList.add('drop-ready');
   }
 });
 workspace.addEventListener('dragleave', event => {
   if (!workspace.contains(event.relatedTarget)) {
+    clearDragEdge();
     workspace.querySelectorAll('.over, .drop-ready').forEach(el => el.classList.remove('over', 'drop-ready'));
   }
 });
@@ -1309,7 +2031,11 @@ workspace.addEventListener('drop', event => {
   const edge = event.target.closest('[data-edge]');
   const target = event.target.closest('[data-terminal]');
   if (edge && !activeDrag.directory) {
-    if (activeDrag.kind === 'file') reveal(findEntry(activeDrag.path));
+    if (activeDrag.kind === 'file') {
+      const entry = findEntry(activeDrag.path);
+      if (!entry) return resetDrag();
+      reveal(entry);
+    }
     split(activeDrag, edge.dataset.edge);
   } else if (target && activeDrag.kind === 'file') insertPath(activeDrag.path, Number(target.dataset.terminal));
   resetDrag();
