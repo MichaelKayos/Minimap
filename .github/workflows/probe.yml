@@ -1,0 +1,16 @@
+name: Probe
+
+# Nur zum Prüfen, ob Actions in diesem Repository überhaupt Läufe startet.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Actions läuft."
