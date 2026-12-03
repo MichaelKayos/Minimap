@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Minimap">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2530"/><stop offset="1" stop-color="#111419"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4554"/><stop offset="1" stop-color="#1a1f27"/></linearGradient></defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)" stroke="url(#rim)" stroke-width="4"/>
+  <g stroke-linecap="round" stroke-width="22">
+    <path d="M128 134h170" stroke="#5d6a7c"/>
+    <path d="M128 176h230" stroke="#5d6a7c"/>
+    <path d="M160 218h150" stroke="#a2bfff"/>
+    <path d="M160 260h200" stroke="#f0bf78"/>
+    <path d="M160 302h110" stroke="#83d6af"/>
+    <path d="M128 344h250" stroke="#5d6a7c"/>
+    <path d="M128 386h140" stroke="#5d6a7c"/>
+  </g>
+  <!-- Sichtfenster: der Ausschnitt, den du gerade siehst -->
+  <rect x="104" y="192" width="304" height="136" rx="28" fill="#b7ceff" fill-opacity="0.10" stroke="#b7ceff" stroke-width="8"/>
+</svg>

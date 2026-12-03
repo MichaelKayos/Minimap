@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Minimap">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2631"/><stop offset="1" stop-color="#111419"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c4757"/><stop offset="1" stop-color="#191e26"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)" stroke="url(#rim)" stroke-width="4"/>
+  <!-- Die Übersicht: jede Zeile eine Session -->
+  <g stroke-linecap="round" stroke-width="24" stroke="#4a5566">
+    <path d="M126 128h168"/>
+    <path d="M126 172h228"/>
+    <path d="M126 340h244"/>
+    <path d="M126 384h136"/>
+  </g>
+  <!-- Im Sichtfenster: die drei Status -->
+  <g stroke-linecap="round" stroke-width="24">
+    <path d="M158 214h152" stroke="#a2bfff"/>
+    <path d="M158 256h200" stroke="#f0bf78"/>
+    <path d="M158 298h112" stroke="#83d6af"/>
+  </g>
+  <!-- Das Sichtfenster: was du gerade siehst -->
+  <rect x="100" y="182" width="312" height="148" rx="30" fill="#b7ceff" fill-opacity="0.10" stroke="#b7ceff" stroke-width="9"/>
+</svg>
