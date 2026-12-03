@@ -11,7 +11,9 @@ async function findings(filePath: string, code: string): Promise<string[]> {
   return (result?.messages ?? []).map((message) => `${message.ruleId}: ${message.message}`)
 }
 
-describe('Grenzen zwischen den Schichten', () => {
+// Der erste Aufruf lädt Konfiguration und Plugins; unter Last dauert das länger
+// als die üblichen 5 Sekunden.
+describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   it('verbietet electron in einer Funktion', async () => {
     const found = await findings('src/main/features/sessions/probe.ts', "import { app } from 'electron'\nexport const x = app\n")
 
