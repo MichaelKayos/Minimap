@@ -7,9 +7,6 @@ import {
   nativeTheme,
   session
 } from 'electron'
-import { channels } from '../shared/channels'
-import type { ClaudeCheckResult } from '../shared/claude-check'
-import { checkClaude } from './claude-check'
 import { finishDiagnosticsOnQuit } from './diagnostics'
 import { installMenu } from './menu'
 import { platform } from './platform'
@@ -37,13 +34,14 @@ import {
   pendingTerminalExits,
   terminalForRenaming
 } from './terminals'
-import { environmentOf, showStartWindow } from './windows'
+import { showStartWindow } from './windows'
 import { spawnWindowsPty } from './windows-pty'
 import { logError, logToFolder, logUncaught } from './logger'
 import { allowsPermission } from './permissions'
 import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
+import { routeApp } from './ipc/routes/app'
 import { routeEnvironments } from './ipc/routes/environments'
 import { routeExplorer } from './ipc/routes/explorer'
 import { routePreview } from './ipc/routes/preview'
@@ -56,27 +54,11 @@ import { routeTerminal } from './ipc/routes/terminal'
 logToFolder(app.getPath('logs'))
 logUncaught()
 
-/** Bereiche, die schon über den Vertrag laufen (Arbeitspaket 1.3 zieht die übrigen um). */
+/** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
 const router = createRouter(ipcMain, fromAppWindow, logError)
 
-let claudeCheck: Promise<ClaudeCheckResult> | undefined
-
-/**
- * Ein Erfolg gilt, bis die App beendet wird: Weitere Fenster prüfen nicht neu.
- * Nach einem Fehler prüft der nächste Aufruf wieder.
- */
-function checkClaudeOnce(): Promise<ClaudeCheckResult> {
-  claudeCheck ??= checkClaude(platform).then((result) => {
-    if (!result.ok) claudeCheck = undefined
-    return result
-  })
-  return claudeCheck
-}
-
 function handleRequests(): void {
-  ipcMain.handle(channels.checkClaude, checkClaudeOnce)
-  ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
-  ipcMain.handle(channels.showStartPage, showStartWindow)
+  routeApp(router, platform)
   routeEnvironments(router)
   routeNewSession(router, platform)
   routeExplorer(router)
@@ -122,7 +104,8 @@ const renameDependencies: RenameDependencies = {
   pause: (milliseconds) => pause(milliseconds)
 }
 
-function handleTerminalRequests(): void {
+/** Ändern sich die Terminals, ändern sich auch Ort und Status der Sessions. */
+function followAttachments(): void {
   onAttachmentsChanged((exitedId) => {
     // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
     if (exitedId) forgetLocation(exitedId)
@@ -153,7 +136,7 @@ app.whenReady().then(() => {
     decide(allowsPermission(permission))
   )
   handleRequests()
-  handleTerminalRequests()
+  followAttachments()
   installMenu()
   showStartWindow()
   app.on('activate', () => {

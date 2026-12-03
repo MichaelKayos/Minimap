@@ -65,7 +65,7 @@ watch(
 async function load(): Promise<void> {
   const [form, environment] = await Promise.all([
     window.minimap.newSession.form(),
-    window.minimap.windowEnvironment()
+    window.minimap.app.environment()
   ])
   environmentName.value = environment?.name ?? ''
   shortcut.value = form

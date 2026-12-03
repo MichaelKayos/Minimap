@@ -1,16 +1,9 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { MinimapApi } from '../shared/api'
-import { channels } from '../shared/channels'
-import { environments } from '../shared/contract/environments'
-import { explorer } from '../shared/contract/explorer'
-import { newSession } from '../shared/contract/new-session'
-import { preview } from '../shared/contract/preview'
-import { search } from '../shared/contract/search'
-import { sessions } from '../shared/contract/sessions'
-import { terminal, terminalData } from '../shared/contract/terminal'
+import { contract, type MinimapApi } from '../shared/contract'
+import { terminalData } from '../shared/contract/terminal'
 import { hostInfo } from '../shared/host'
-import { apiOf } from './contract'
 import type { TerminalData } from '../shared/terminal'
+import { apiOf } from './contract'
 
 // Terminalende und Bildschirmabfragen haben je Terminal einen Empfänger.
 ipcRenderer.setMaxListeners(0)
@@ -38,16 +31,14 @@ const api: MinimapApi = {
   // Auch in der Sandbox kennt das Preload-Skript beides, ohne zu warten: Das
   // Terminal braucht es schon beim Anlegen.
   host: hostInfo(process.platform, process.getSystemVersion()),
-  checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
-  windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
-  showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
-  environments: apiOf(environments),
-  explorer: apiOf(explorer),
-  sessions: apiOf(sessions),
-  newSession: apiOf(newSession),
-  preview: apiOf(preview),
-  search: apiOf(search),
-  terminal: { ...apiOf(terminal), onData: subscribeTerminalData },
+  app: apiOf(contract.app),
+  environments: apiOf(contract.environments),
+  sessions: apiOf(contract.sessions),
+  newSession: apiOf(contract.newSession),
+  terminal: { ...apiOf(contract.terminal), onData: subscribeTerminalData },
+  explorer: apiOf(contract.explorer),
+  preview: apiOf(contract.preview),
+  search: apiOf(contract.search)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

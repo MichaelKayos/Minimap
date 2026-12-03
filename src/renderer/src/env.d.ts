@@ -1,4 +1,4 @@
-import type { MinimapApi } from '../../shared/api'
+import type { MinimapApi } from '../../shared/contract'
 
 declare global {
   /** Nur im E2E-Build wahr. */

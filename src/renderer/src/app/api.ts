@@ -3,6 +3,6 @@
  * `provide`/`inject` (Arbeitspaket 5.1); bis dahin greifen ältere Stellen
  * weiter direkt zu, neue nehmen dieses Modul.
  */
-import type { MinimapApi } from '../../../shared/api'
+import type { MinimapApi } from '../../../shared/contract'
 
 export const api: MinimapApi = window.minimap

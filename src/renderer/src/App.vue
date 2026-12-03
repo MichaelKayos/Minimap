@@ -16,14 +16,14 @@ const environment = ref<Environment | null>()
 async function check(): Promise<void> {
   checking.value = true
   try {
-    result.value = await window.minimap.checkClaude()
+    result.value = await window.minimap.app.checkClaude()
   } finally {
     checking.value = false
   }
 }
 
 onMounted(async () => {
-  environment.value = await window.minimap.windowEnvironment()
+  environment.value = await window.minimap.app.environment()
   await check()
 })
 </script>

@@ -237,7 +237,7 @@ watch(
 )
 
 // Im Template gibt es `window` nicht.
-const { showStartPage } = api
+const { showStartPage } = api.app
 const { choose: chooseEnvironment } = api.environments
 
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
