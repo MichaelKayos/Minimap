@@ -4,7 +4,7 @@ import { channels } from '../shared/channels'
 import { environments } from '../shared/contract/environments'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
-import { invoker, listener } from './contract'
+import { apiOf } from './contract'
 import type { Session, SessionMenuChoice, SessionOverviews, StopQuestion } from '../shared/session'
 import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
@@ -45,10 +45,7 @@ const api: MinimapApi = {
   checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
-  recentEnvironments: invoker(environments.recent),
-  onRecentEnvironmentsChanged: listener(environments.recentChanged),
-  chooseEnvironment: invoker(environments.choose),
-  openEnvironment: invoker(environments.open),
+  environments: apiOf(environments),
   sessions: () => ipcRenderer.invoke(channels.sessions),
   onSessionsChanged: (listener) => subscribe<Session[]>(channels.sessionsChanged, listener),
   history: (sessionId) => ipcRenderer.invoke(channels.history, sessionId),

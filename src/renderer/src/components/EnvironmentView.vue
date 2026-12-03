@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
+import { api } from '../app/api'
 import { measureAfterPaint } from '../performance'
 import { startPhaseLabel, statusClass, statusLabels, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
@@ -236,7 +237,8 @@ watch(
 )
 
 // Im Template gibt es `window` nicht.
-const { chooseEnvironment, showStartPage } = window.minimap
+const { showStartPage } = api
+const { choose: chooseEnvironment } = api.environments
 
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es

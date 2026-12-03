@@ -24,7 +24,6 @@ import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
 import { mayAttach, startNewSession, type StartInput } from './new-session'
 import { rememberChoices, startChoices, toChoices } from './new-session-choices'
-import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { timeOperation } from './performance'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
@@ -76,7 +75,7 @@ import { allowsPermission } from './permissions'
 import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
-import { environments } from '../shared/contract/environments'
+import { routeEnvironments } from './ipc/routes/environments'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
 logToFolder(app.getPath('logs'))
@@ -117,13 +116,7 @@ function handleRequests(): void {
     timeOperation('sessions:history', () => sessionHistory(String(sessionId)))
   )
   ipcMain.handle(channels.sessionOverviews, sessionOverviews)
-  router.handle(environments.recent, () => recentEnvironments())
-  router.handle(environments.choose, (_input, sender) =>
-    chooseEnvironment(BrowserWindow.fromWebContents(sender))
-  )
-  router.handle(environments.open, (path, sender) =>
-    openEnvironment(path, BrowserWindow.fromWebContents(sender))
-  )
+  routeEnvironments(router)
 }
 
 function environmentPathOf(contents: WebContents): string {

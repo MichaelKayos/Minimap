@@ -2257,8 +2257,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('öffnet auch bei schnellen Doppelklicks nur ein Fenster', async () => {
       await browser.execute((path) => {
-        void window.minimap.openEnvironment(path)
-        void window.minimap.openEnvironment(path)
+        void window.minimap.environments.open(path)
+        void window.minimap.environments.open(path)
       }, project)
       const first = await switchToProjectWindow()
 
@@ -2269,8 +2269,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           return { canceled: true, filePaths: [] }
         })
         await browser.execute(() => {
-          void window.minimap.chooseEnvironment()
-          void window.minimap.chooseEnvironment()
+          void window.minimap.environments.choose()
+          void window.minimap.environments.choose()
         })
         // Länger als der Dialog offen ist: Ein zweiter wäre bis dahin gezählt.
         await browser.pause(1000)

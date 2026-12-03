@@ -49,11 +49,6 @@
       "count": 2
     }
   },
-  "src/renderer/src/components/EnvironmentView.vue": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
   "src/renderer/src/components/FileExplorer.vue": {
     "no-restricted-properties": {
       "count": 2

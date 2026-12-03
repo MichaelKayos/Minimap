@@ -66,3 +66,27 @@ export type InputOf<E> = E extends RequestEntry<infer In, unknown>
 export type OutputOf<E> = E extends RequestEntry<v.GenericSchema, infer Out> ? Out : never
 
 export type ValueOf<E> = E extends EventEntry<infer T> ? T : never
+
+/** Ohne Eingabe kein Argument, bei optionaler Eingabe ein optionales. */
+type Arguments<In extends v.GenericSchema> = [v.InferInput<In>] extends [undefined]
+  ? []
+  : undefined extends v.InferInput<In>
+    ? [input?: v.InferInput<In>]
+    : [input: v.InferInput<In>]
+
+type Call<E> = E extends RequestEntry<infer In, infer Out>
+  ? (...input: Arguments<In>) => Promise<Out>
+  : E extends MessageEntry<infer In>
+    ? (...input: Arguments<In>) => void
+    : E extends EventEntry<infer T>
+      ? (listener: (value: T) => void) => () => void
+      : never
+
+/**
+ * Was die Oberfläche von einem Bereich sieht: Anfragen und Nachrichten unter
+ * ihrem Namen, Ereignisse als `on…`. Eine Anmeldung gibt eine Funktion zum
+ * Abmelden zurück.
+ */
+export type ApiOf<C> = {
+  readonly [K in keyof C & string as C[K] extends EventEntry<unknown> ? `on${Capitalize<K>}` : K]: Call<C[K]>
+}

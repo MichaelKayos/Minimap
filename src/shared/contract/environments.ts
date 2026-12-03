@@ -8,7 +8,10 @@ export const environments = {
   recent: request('environments.recent', { in: none, out: type<RecentEnvironment[]>() }),
   /** Lässt einen Ordner wählen und öffnet ihn wie `open`. */
   choose: request('environments.choose', { in: none, out: type<void>() }),
-  /** Öffnet die Umgebung an diesem Pfad oder holt ihr Fenster nach vorn. */
+  /**
+   * Öffnet die Umgebung an diesem Pfad oder holt ihr Fenster nach vorn. Danach
+   * schließt sich das fragende Fenster, außer es zeigt die Umgebung selbst.
+   */
   open: request('environments.open', { in: v.pipe(v.string(), v.nonEmpty()), out: type<void>() }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */
   recentChanged: event('environments.recent-changed', type<RecentEnvironment[]>())

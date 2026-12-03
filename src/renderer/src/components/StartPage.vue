@@ -43,7 +43,7 @@ function sessionCount(count: number): string {
 onMounted(async () => {
   let environmentsReported = false
   unsubscribe.push(
-    window.minimap.onRecentEnvironmentsChanged((list) => {
+    window.minimap.environments.onRecentChanged((list) => {
       environmentsReported = true
       environments.value = list
       failure.value = ''
@@ -58,7 +58,7 @@ onMounted(async () => {
   )
   void loadOverviews()
   try {
-    const list = await window.minimap.recentEnvironments()
+    const list = await window.minimap.environments.recent()
     if (!environmentsReported) environments.value = list
   } catch (error) {
     if (!environmentsReported) failure.value = String(error)
@@ -67,13 +67,13 @@ onMounted(async () => {
 onUnmounted(() => unsubscribe.forEach((stop) => stop()))
 
 // Im Template gibt es `window` nicht.
-const { chooseEnvironment } = window.minimap
+const { choose: chooseEnvironment } = window.minimap.environments
 
 async function openRecent(path: string): Promise<void> {
   if (opening.value) return
   opening.value = path
   try {
-    await window.minimap.openEnvironment(path)
+    await window.minimap.environments.open(path)
   } finally {
     opening.value = undefined
   }
