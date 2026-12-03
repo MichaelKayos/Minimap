@@ -1,7 +1,7 @@
 /**
  * Welche Sessions zu einer Umgebung gehören. Titel, Arbeitsordner und Zeiten
- * kommen aus dem Agent SDK, ohne Transkript aus `claude agents --json`. Model
- * und letzte Nachricht kommen aus den Transkripten.
+ * kommen aus dem Agent SDK, ohne Transkript aus `claude agents --json`. Model,
+ * letzte Nachricht und die aktuelle Änderungszeit kommen aus den Transkripten.
  * Führt `/bg` eine Session unter neuer ID weiter, zählt nur noch diese.
  * Archiviert ist, was das SDK oder die Desktop-App so nennt.
  */
@@ -27,6 +27,54 @@ export type LocatedSession = SDKSessionInfo & { cwd: string }
 export async function listAllSessions(): Promise<LocatedSession[]> {
   const all = await listSessions()
   return all.filter((info): info is LocatedSession => !!info.cwd)
+}
+
+/** Teilt SDK-Abfragen und bewahrt den letzten Stand kurz für die Oberfläche auf. */
+export function cacheSessionList(reuseMs: number, load = listAllSessions) {
+  let version = 0
+  let cached: { version: number; startedAt: number; expiresAt: number; sessions: LocatedSession[] } | undefined
+  let pending: { version: number; startedAt: number; result: Promise<LocatedSession[]> } | undefined
+
+  function read(): Promise<LocatedSession[]> {
+    if (pending) {
+      // Nach einer Änderung darf ein früherer Lauf den Stand nicht festschreiben.
+      if (pending.version !== version) return pending.result.then(read, read)
+      return pending.result
+    }
+
+    const startedAt = performance.now()
+    if (cached?.version === version && startedAt < cached.expiresAt) {
+      return Promise.resolve(cached.sessions)
+    }
+
+    const readVersion = version
+    const result = load().then((sessions) => {
+      if (readVersion === version) {
+        cached = { version: readVersion, startedAt, expiresAt: performance.now() + reuseMs, sessions }
+      }
+      return sessions
+    }).finally(() => (pending = undefined))
+    pending = { version: readVersion, startedAt, result }
+    return result
+  }
+
+  function invalidate(): void {
+    version++
+  }
+
+  return {
+    read,
+    invalidate,
+    /** Für Entscheidungen, die einen gerade erst gelesenen Stand brauchen. */
+    fresh(): Promise<LocatedSession[]> {
+      invalidate()
+      return read()
+    },
+    beganSince(when: number): boolean {
+      return (pending?.version === version && pending.startedAt >= when) ||
+        (cached?.version === version && cached.startedAt >= when)
+    }
+  }
 }
 
 /**
@@ -173,7 +221,7 @@ export async function sessionsOf(
         return {
           id: info.sessionId,
           cwd: info.cwd,
-          lastActivity: info.lastModified,
+          lastActivity: Math.max(info.lastModified, transcripts.modifiedAt(info.sessionId) ?? 0),
           title: info.summary || undefined,
           archived: isArchived(info, desktop),
           replaces: current.predecessors.get(info.sessionId),

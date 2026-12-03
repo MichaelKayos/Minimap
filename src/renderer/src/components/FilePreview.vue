@@ -5,11 +5,14 @@ import {
   PREVIEW_TEXT_BYTES,
   type FilePreview
 } from '../../../shared/explorer'
+import { visibleName } from '../mention'
 import { languageOf } from '../preview/language'
 import { lineCount, lineDigits } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
+import AppIcon from './AppIcon.vue'
+import FileGlyph from './FileGlyph.vue'
 import MarkdownView from './MarkdownView.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 
@@ -26,6 +29,8 @@ const props = withDefaults(
     split?: boolean
     /** Nur die aktive Hälfte reagiert auf die Tastatur. */
     active?: boolean
+    /** Raster ist bereits in der gemeinsamen Kopfzeile erreichbar. */
+    sharedToolbar?: boolean
   }>(),
   { half: 'primary', split: false, active: true }
 )
@@ -33,6 +38,8 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
+const label = visibleName(name)
+const pathLabel = visibleName(props.path)
 const language = languageOf(name)
 const isMarkdown = language === 'markdown'
 
@@ -163,35 +170,34 @@ onBeforeUnmount(() => {
 <template>
   <div class="file-preview">
     <header class="bar">
-      <button type="button" class="button back" title="Zurück zum Raster" @click="emit('back')">
+      <button v-if="!sharedToolbar" type="button" class="button back" title="Zurück zum Raster" @click="emit('back')">
         ◀ Raster
       </button>
-      <h1 class="name" :title="name">{{ name }}</h1>
-      <span class="path" :title="path">{{ path }}</span>
-      <div v-if="isMarkdown && text !== undefined" class="modes" role="group" aria-label="Ansicht">
+      <div class="file-label">
+        <h1 class="name" :title="label"><FileGlyph :name="name" /><bdi>{{ label }}</bdi></h1>
+        <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
+      </div>
+      <div class="preview-actions">
+        <div v-if="isMarkdown && text !== undefined" class="modes" role="group" aria-label="Ansicht">
+          <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
+            Gerendert
+          </button>
+          <button type="button" class="button" :aria-pressed="showSource" @click="showSource = true">
+            Quelltext
+          </button>
+        </div>
+        <SplitSessionButton />
         <button
+          v-if="split"
           type="button"
-          class="button"
-          :aria-pressed="!showSource"
-          @click="showSource = false"
+          class="button close"
+          title="Diese Hälfte schließen"
+          aria-label="Diese Hälfte schließen"
+          @click="emit('close')"
         >
-          Gerendert
-        </button>
-        <button type="button" class="button" :aria-pressed="showSource" @click="showSource = true">
-          Quelltext
+          <AppIcon name="close" />
         </button>
       </div>
-      <SplitSessionButton class="split-end" />
-      <button
-        v-if="split"
-        type="button"
-        class="button close"
-        title="Diese Hälfte schließen"
-        aria-label="Diese Hälfte schließen"
-        @click="emit('close')"
-      >
-        ✕
-      </button>
     </header>
     <p v-if="truncated" class="banner">
       Die Datei ist groß. Hier steht nur der Anfang ({{ megabytes(PREVIEW_TEXT_BYTES) }}).
@@ -201,7 +207,7 @@ onBeforeUnmount(() => {
     <div class="body" tabindex="0" aria-label="Inhalt der Datei">
       <p v-if="!preview" class="notice">Datei wird gelesen …</p>
       <div v-else-if="nothing" class="nothing">
-        <p>Keine Vorschau</p>
+        <h2>Keine Vorschau</h2>
         <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
         <button v-if="canOpen" type="button" class="button" @click="openFile">
           Im Standardprogramm öffnen
@@ -211,7 +217,7 @@ onBeforeUnmount(() => {
         <img
           v-if="imageUrl"
           :src="imageUrl"
-          :alt="name"
+          :alt="label"
           draggable="false"
           @error="imageBroken = true"
         />
@@ -234,57 +240,114 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  container-type: inline-size;
+  background: var(--base);
 }
 
 .bar {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  height: var(--header-height);
+  justify-content: space-between;
+  gap: 7px 12px;
+  min-height: var(--header-height, 62px);
   box-sizing: border-box;
-  padding: 0 12px;
-  overflow: hidden;
+  padding: 9px 15px;
   white-space: nowrap;
-  background: #252526;
-  border-top: 4px solid #3c3c3c;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
 }
 
-.back,
-.close,
-.modes {
+.back {
   flex-shrink: 0;
 }
 
-.split-end {
-  margin-left: auto;
+.file-label {
+  flex: 1 1 125px;
+  min-width: 0;
 }
 
 .name {
-  max-width: 40ch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
+  font-size: 15px;
+  font-weight: 670;
+}
+
+.name bdi,
+.path {
+  min-width: 0;
   overflow: hidden;
-  font-size: 14px;
   text-overflow: ellipsis;
 }
 
 .path {
-  flex: 1;
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.preview-actions {
+  display: flex;
+  flex-wrap: wrap;
   min-width: 0;
-  overflow: hidden;
-  color: #9d9d9d;
-  font-size: 12px;
-  text-overflow: ellipsis;
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.preview-actions .button {
+  min-height: 29px;
+  padding: 4px 7px;
+  font-size: 11.5px;
 }
 
 .modes {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
-  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.modes .button {
+  min-height: 0;
+  padding: 3px 6px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.modes .button:hover {
+  color: var(--text);
+  background: var(--hover);
 }
 
 .modes .button[aria-pressed='true'] {
-  background: #264f78;
+  color: var(--accent);
+  background: var(--selected);
+}
+
+.preview-actions .close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.preview-actions .close:hover {
+  color: var(--text);
+  background: var(--hover);
 }
 
 .banner {
@@ -293,10 +356,13 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  margin: 0;
-  padding: 8px 16px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: #251f18;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid #3c3c3c;
+  border: 1px solid #685437;
+  border-radius: 7px;
 }
 
 .body {
@@ -307,7 +373,7 @@ onBeforeUnmount(() => {
 
 .notice {
   margin: 0;
-  color: #9d9d9d;
+  color: var(--muted);
 }
 
 .body > .notice {
@@ -317,14 +383,24 @@ onBeforeUnmount(() => {
 .nothing {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 64px 24px;
-  text-align: center;
+  padding: 28px 22px;
 }
 
+.nothing h2,
 .nothing p {
   margin: 0;
+}
+
+.nothing h2 {
+  font-size: 18px;
+  font-weight: 670;
+}
+
+.nothing .button,
+.banner .button {
+  white-space: normal;
 }
 
 .image {
@@ -345,15 +421,19 @@ onBeforeUnmount(() => {
   width: max-content;
   min-width: 100%;
   min-height: 100%;
-  background: #1e1e1e;
+  background: var(--base);
 }
 
 .gutter,
 .code,
 .code :deep(pre) {
-  font-family: Menlo, monospace;
-  font-size: 12px;
-  line-height: 18px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 22px;
+}
+
+.code :deep(code) {
+  font: inherit;
 }
 
 /* Bleibt beim waagerechten Scrollen stehen und kommt nicht mit in die Zwischenablage. */
@@ -366,10 +446,9 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   margin: 0;
   padding: 12px 12px 12px 16px;
-  color: #6e7681;
+  color: var(--hidden);
   text-align: right;
-  background: #1e1e1e;
-  border-right: 1px solid #333;
+  background: var(--base);
   user-select: none;
 }
 
@@ -383,11 +462,29 @@ pre.code,
   box-sizing: border-box;
   margin: 0;
   padding: 12px 16px;
+  background: var(--base) !important;
   tab-size: 4;
 }
 
 .markdown {
-  max-width: 90ch;
-  padding: 8px 24px 32px;
+  max-width: 75ch;
+  padding: 16px clamp(16px, 4vw, 40px) 24px;
+}
+
+@container (max-width: 280px) {
+  .bar {
+    gap: 5px 8px;
+    padding: 8px;
+  }
+
+  .banner {
+    margin-inline: 8px;
+    padding-inline: 8px;
+  }
+
+  .nothing {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
 }
 </style>

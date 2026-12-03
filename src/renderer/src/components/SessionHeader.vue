@@ -1,183 +1,235 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
-import { statusClass, statusWord } from '../status'
-import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
+import type { Half } from '../split-view'
+import { locationWord, statusClass, statusWord } from '../status'
+import { stopOption, useTerminalsStore } from '../stores/terminals'
+import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
-import type { Half } from '../split-view'
 
-/** Die Kopfzeile des Vollbilds mit Statusstreifen. */
+/** Minimap-Bedienelemente für eine geöffnete Session. */
 const props = defineProps<{
   sessionId: string
   sessions: Session[]
-  /** Gibt den Wechsel-Kästchen ihre Reihenfolge. */
-  raster: Session[]
   /** In welcher Hälfte des Hauptbereichs die Kopfzeile steht. */
   half?: Half
+  reading?: boolean
+  takeOver?: boolean
 }>()
-defineEmits<{ back: []; open: [sessionId: string] }>()
+defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
-// Bei Ort *Terminal* fehlt der Knopf; ein gesperrter steht nur im Menü.
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
   return !!option && !option.blocked
 })
-// Archivierte fehlen im Raster. Die Session im Vollbild darf selbst eine sein.
-const others = computed(() => props.raster.filter(({ id }) => id !== props.sessionId))
-/** Jede Session ist höchstens einmal offen: Die der anderen Hälfte lässt sich hier nicht öffnen. */
-const otherHalfId = computed(() =>
-  props.half === 'secondary' ? terminals.activeId : terminals.secondSession?.id
-)
-const cannotOpen = (other: Session): boolean => !canOpen(other) || other.id === otherHalfId.value
-
-function subagents(count: number | undefined): string {
-  return count === 1 ? '1 Subagent' : `${count ?? '–'} Subagents`
-}
-
-/** Der Status steht auch hier als Wort, nicht nur als Farbe. */
-function switchLabel(other: Session): string {
-  // Ohne bekannten Ort weiß die App nicht, wie sie die Session zeigen soll.
-  const hint = other.id === otherHalfId.value ? ', in der anderen Hälfte offen' : canOpen(other) ? '' : ', Ort noch unbekannt, lässt sich nicht öffnen'
-  return `${other.title ?? '–'} (${statusWord(other.status)}${hint})`
-}
+const agentCount = computed(() => {
+  const count = session.value?.subagents?.length
+  if (!count) return ''
+  return count === 1 ? '1 Subagent' : `${count} Subagents`
+})
+const activeHalf = computed(() => !!terminals.splitView.second &&
+  terminals.splitView.active === (props.half ?? 'primary'))
 </script>
 
 <template>
-  <header class="bar" :class="statusClass(session?.status)">
-    <button
-      type="button"
-      class="button back"
-      title="Zurück zum Raster"
-      @click="$emit('back')"
-    >
-      ◀ Raster
-    </button>
-    <h1 class="title" :title="session?.title">{{ session?.title ?? '–' }}</h1>
-    <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
-    <span class="fact" title="Model">{{ session?.model ?? '–' }}</span>
-    <span class="fact">{{ subagents(session?.subagents?.length) }}</span>
-    <nav v-if="others.length" class="switches" aria-label="Zu einer anderen Session wechseln">
-      <button
-        v-for="other in others"
-        :key="other.id"
-        type="button"
-        class="switch"
-        :class="statusClass(other.status)"
-        :title="switchLabel(other)"
-        :aria-label="switchLabel(other)"
-        :disabled="cannotOpen(other)"
-        @click="$emit('open', other.id)"
-      ></button>
-    </nav>
-    <div class="actions">
-      <RenameButton v-if="session" :session="session" />
-      <button
-        v-if="stoppable"
-        type="button"
-        class="button"
-        @click="terminals.stop(session!)"
-      >
-        ■ Beenden
-      </button>
-      <ResumeButton :session="session" />
-      <SplitSessionButton />
-      <button
-        v-if="terminals.splitView.second"
-        type="button"
-        class="button close-half"
-        title="Diese Hälfte schließen"
-        aria-label="Diese Hälfte schließen"
-        @click="terminals.closeHalf(half ?? 'primary')"
-      >
-        ✕
-      </button>
+  <header class="bar" :class="[statusClass(session?.status), { 'active-half': activeHalf }]">
+    <div class="bar-content">
+      <div class="identity">
+        <h1 class="title" :title="session?.title">
+          <AppIcon v-if="reading" name="history" />
+          <svg v-else class="title-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="10" rx="1.5" />
+            <path d="m4.5 6 2 2-2 2m4 0h3" />
+          </svg>
+          <bdi>{{ session?.title || 'Unbenannte Session' }}</bdi>
+        </h1>
+        <p class="facts">
+          <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
+          <span v-if="session?.model" class="fact" title="Modell">{{ session.model }}</span>
+          <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
+          <span v-if="agentCount" class="fact">{{ agentCount }}</span>
+        </p>
+      </div>
+      <div class="actions">
+        <RenameButton v-if="session" :session="session" />
+        <button
+          v-if="takeOver"
+          type="button"
+          class="button"
+          @click="$emit('take-over')"
+        >
+          Übernehmen
+        </button>
+        <button
+          v-if="stoppable && !reading"
+          type="button"
+          class="button stop"
+          title="Beenden"
+          aria-label="Beenden"
+          @click="terminals.stop(session!)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
+          <span>Beenden</span>
+        </button>
+        <ResumeButton :session="session" />
+        <SplitSessionButton />
+        <button
+          v-if="terminals.splitView.second"
+          type="button"
+          class="button close-half"
+          title="Diese Hälfte schließen"
+          aria-label="Diese Hälfte schließen"
+          @click="terminals.closeHalf(half ?? 'primary')"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
     </div>
   </header>
 </template>
 
 <style scoped>
-/* Immer gleich hoch: Davon hängt die Größe aller Terminals ab. */
+/* Die Vorschau im Raster nutzt für die Terminalgröße denselben Platzbedarf. */
 .bar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 14px;
-  height: var(--header-height);
   box-sizing: border-box;
+  flex: 0 0 var(--header-height);
+  min-width: 0;
   padding: 0 12px;
   overflow: hidden;
-  white-space: nowrap;
-  background: color-mix(in srgb, var(--status-color, #252526) 12%, #252526);
-  border-top: 4px solid var(--status-color, #3c3c3c);
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+  container-type: inline-size;
 }
 
-.back,
-.status-word {
-  flex-shrink: 0;
+.bar.active-half {
+  background: #1c2635;
+  box-shadow: inset 0 2px var(--accent);
 }
 
-.fact {
+.bar-content {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.identity,
+.title,
+.title bdi {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .title {
-  min-width: 0;
-  max-width: 40ch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
+  font-size: 15px;
+  font-weight: 670;
+  line-height: 1.3;
+}
+
+.title bdi {
   overflow: hidden;
-  font-size: 14px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.fact {
-  color: #9d9d9d;
-  font-size: 12px;
+.title-icon,
+.actions svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* Bei vielen Sessions scrollen die Kästchen, statt das Terminal zu verdrängen. */
-.switches {
+.facts {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  min-width: 37px;
-  justify-content: flex-end;
-  gap: 5px;
-  max-height: 37px;
-  margin-left: auto;
-  overflow: auto;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
-/* Ganz rechts, auch ohne Wechsel-Kästchen. */
+.facts > * {
+  flex: none;
+}
+
+.status-word::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  vertical-align: 1px;
+}
+
+.fact::before {
+  margin-inline-end: 6px;
+  color: var(--muted);
+  content: '·';
+}
+
 .actions {
   display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-  margin-left: auto;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 
-.switches + .actions {
-  margin-left: 0;
+.actions :deep(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 3px 7px;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
-.switch {
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  background: var(--status-color, transparent);
-  border: 1px solid var(--status-color, #6e7681);
-  border-radius: 3px;
-  cursor: pointer;
+@container (max-width: 390px) {
+  .bar-content { gap: 6px; }
+  .facts { overflow: hidden; }
+  .facts .fact { display: none; }
+  .actions .stop span { display: none; }
 }
 
-/* Die Farbe bleibt: Sie zeigt auch hier den Status. */
-.switch:disabled {
-  cursor: default;
+@container (max-width: 245px) {
+  .bar-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    align-content: center;
+  }
+  .identity {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .title { flex: 1; font-size: 13px; }
+  .facts { margin: 0; }
+  .actions {
+    max-width: 100%;
+    padding: 2px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .actions :deep(.button) {
+    flex-shrink: 0;
+    min-height: 24px;
+  }
 }
 </style>

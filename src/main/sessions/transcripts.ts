@@ -4,6 +4,7 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
+import type { Stats } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../shared/session'
 import { readHistoryFile } from '../transcript/history'
@@ -33,6 +34,8 @@ export interface FoundSubagent {
 export interface TranscriptIndex {
   /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
   summaryOf(sessionId: string): Promise<TranscriptSummary>
+  /** Änderungszeit aus dem Wächter, auch zwischen zwei Abfragen des Agent SDK. */
+  modifiedAt(sessionId: string): number | undefined
   /**
    * Die Subagents einer Session, die ältesten zuerst. `ids` sind ihre heutige und
    * ihre früheren IDs: Nach `/bg` bleiben die Dateien unter der alten.
@@ -65,6 +68,8 @@ interface SessionFile {
   sessionId: string
 }
 
+export type TranscriptChange = 'append' | 'metadata' | 'subagents'
+
 /** `parts` ist der Pfad ab `projects/`, in Teile zerlegt. */
 function sessionFileOf(parts: string[]): SessionFile | undefined {
   const [, second = '', third, name = ''] = parts
@@ -94,10 +99,11 @@ function isWatchedFolder(parts: string[]): boolean {
  */
 export async function watchTranscripts(
   claudeDir: string,
-  changed: () => void
+  changed: (change?: TranscriptChange) => void
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
+  const fileStats = new Map<string, Stats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /** Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn. */
   const histories = new Map<string, Promise<HistoryEntry[]>>()
@@ -106,24 +112,31 @@ export async function watchTranscripts(
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
   const endingReaders = new Map<string, () => Promise<Endings>>()
 
-  function update(parts: string[], file: string, removed: boolean): boolean {
+  function update(parts: string[], file: string, removed: boolean, stats?: Stats): TranscriptChange | false {
     const found = sessionFileOf(parts)
     if (!found) return false
     const { kind, sessionId } = found
     if (kind === 'transcript') {
+      const previous = fileStats.get(file)
+      const appended = !removed && previous && stats && files.get(sessionId) === file &&
+        previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
       summaries.delete(file)
       histories.delete(file)
       if (removed) endingReaders.delete(file)
       if (!removed) files.set(sessionId, file)
       else if (files.get(sessionId) === file) files.delete(sessionId)
+      if (!removed && stats) fileStats.set(file, stats)
+      else fileStats.delete(file)
+      return appended ? 'append' : 'metadata'
     } else if (kind === 'subagent') {
       const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
-      if (removed) return known.delete(file)
+      if (removed) return known.delete(file) ? 'subagents' : false
       const entry = known.get(file) ?? {}
       entry.read = undefined
       subagents.set(sessionId, known.set(file, entry))
+      return 'subagents'
     }
-    return true
+    return 'metadata'
   }
 
   function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {
@@ -169,6 +182,10 @@ export async function watchTranscripts(
   )
 
   return {
+    modifiedAt(sessionId) {
+      const file = files.get(sessionId)
+      return file ? fileStats.get(file)?.mtimeMs : undefined
+    },
     neighboursOf(sessionIds) {
       const folders = new Set<string>()
       for (const id of sessionIds) {

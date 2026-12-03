@@ -2,17 +2,12 @@
  * Die Statusfarben, überall dieselben. Ein Element mit der Klasse
  * `status-<status>` bekommt seine Farbe in `--status-color`.
  */
-:root {
-  --blue: #3794ff;
-  --grey: #6e7681;
-}
-
 .status-needs-you {
-  --status-color: #f0a03c;
+  --status-color: var(--amber);
 }
 
 .status-free {
-  --status-color: #89d185;
+  --status-color: var(--green);
 }
 
 .status-running {
@@ -20,7 +15,7 @@
 }
 
 .status-ended {
-  --status-color: var(--grey);
+  --status-color: var(--muted);
 }
 
 .status-word {
@@ -34,7 +29,7 @@
 }
 
 .subagent-finished {
-  color: var(--grey);
+  color: var(--green);
 }
 
 .subagent-unknown {

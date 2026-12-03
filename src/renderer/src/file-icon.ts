@@ -1,51 +1,51 @@
-/** Das Symbol einer Datei im Explorer: ein kurzes Zeichen in der Farbe des Typs. */
-export interface FileIcon {
-  label: string
-  color: string
+/** Kontur und Farbe der Dateityp-Symbole in Explorer, Suche und Vorschau. */
+const paths = {
+  file: 'M5 2.8h6l4 4v10.4H5zM11 3v4h4',
+  code: 'm7 6-4 4 4 4m6-8 4 4-4 4m-2-9-2 10',
+  markdown: 'M4 5h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 15H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 5Zm1 7V8l2 2 2-2v4m4-4v4m-1.6-1.4 1.6 1.5 1.6-1.5',
+  braces: 'M7.4 3.5H6c-1 0-1.5.5-1.5 1.5v2.8L2.8 10l1.7 2.2V15c0 1 .5 1.5 1.5 1.5h1.4m5.2-13H14c1 0 1.5.5 1.5 1.5v2.8l1.7 2.2-1.7 2.2V15c0 1-.5 1.5-1.5 1.5h-1.4',
+  image: 'M5 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 11 3-3 2.5 2.5 3-4L17 13M8.8 7.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0Z',
+  terminal: 'M4.5 4h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm1 4 2 2-2 2m4.5 0h4',
+  play: 'm7 4 8.5 6L7 16z',
+  lock: 'M6 9V7a4 4 0 1 1 8 0v2m-9 0h10v7H5zm5 3v1.5',
+  archive: 'M3 3.5h14v4H3zm1.5 4V16h11V7.5m-7 3h3'
 }
 
-const blue = '#519aba'
-const yellow = '#cbcb41'
-const green = '#8dc149'
-const orange = '#e37933'
-const purple = '#a074c4'
-const red = '#cc3e44'
-const gray = '#8a8f93'
-
-const types: [FileIcon, string[]][] = [
-  [{ label: 'TS', color: blue }, ['ts', 'tsx', 'mts', 'cts']],
-  [{ label: 'JS', color: yellow }, ['js', 'jsx', 'mjs', 'cjs']],
-  [{ label: 'V', color: green }, ['vue']],
-  [{ label: '{}', color: yellow }, ['json', 'jsonc', 'jsonl']],
-  [{ label: 'M↓', color: blue }, ['md', 'markdown', 'mdx']],
-  [{ label: '<>', color: orange }, ['html', 'htm', 'xml']],
-  [{ label: '#', color: blue }, ['css', 'scss', 'sass', 'less']],
-  [{ label: 'PY', color: blue }, ['py']],
-  [{ label: 'RS', color: orange }, ['rs']],
-  [{ label: 'GO', color: blue }, ['go']],
-  [{ label: 'SW', color: orange }, ['swift']],
-  [{ label: 'C', color: blue }, ['c', 'h', 'cpp', 'hpp', 'cc', 'm']],
-  [{ label: 'JV', color: red }, ['java', 'kt']],
-  [{ label: '$', color: green }, ['sh', 'zsh', 'bash', 'command', 'ps1']],
-  [{ label: '!', color: purple }, ['yml', 'yaml']],
-  [{ label: '⚙', color: gray }, ['toml', 'ini', 'conf', 'config', 'plist', 'env']],
-  [{ label: '▣', color: purple }, ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'icns']],
-  [{ label: '▶', color: orange }, ['mp3', 'mp4', 'mov', 'wav', 'm4a', 'webm']],
-  [{ label: 'PDF', color: red }, ['pdf']],
-  [{ label: 'ZIP', color: gray }, ['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'dmg']],
-  [{ label: '🔒︎', color: gray }, ['lock']],
-  [{ label: '◆', color: orange }, ['gitignore', 'gitattributes', 'gitmodules', 'gitkeep']]
+const types: [keyof typeof paths, string, string[]][] = [
+  ['code', '#93bcff', ['ts', 'tsx', 'mts', 'cts', 'py', 'go', 'c', 'h', 'cpp', 'hpp', 'cc', 'm']],
+  ['code', '#e2c28e', ['js', 'jsx', 'mjs', 'cjs']],
+  ['code', '#8ad1b3', ['vue']],
+  ['code', '#e5b295', ['html', 'htm', 'xml', 'rs', 'swift']],
+  ['code', '#d8b8ec', ['css', 'scss', 'sass', 'less']],
+  ['code', '#e8a7ae', ['java', 'kt']],
+  ['braces', '#e2c28e', ['json', 'jsonc', 'jsonl', 'yml', 'yaml', 'toml', 'ini', 'conf', 'config', 'plist', 'env']],
+  ['markdown', '#bac6ed', ['md', 'markdown', 'mdx']],
+  ['image', '#d8b8ec', ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'icns']],
+  ['terminal', '#8ad1b3', ['sh', 'zsh', 'bash', 'command', 'ps1']],
+  ['play', '#e5b295', ['mp3', 'mp4', 'mov', 'wav', 'm4a', 'webm']],
+  ['file', '#e8a7ae', ['pdf']],
+  ['archive', '#a4afbf', ['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'dmg']],
+  ['lock', '#a4afbf', ['lock']],
+  ['file', '#e5b295', ['gitignore', 'gitattributes', 'gitmodules', 'gitkeep']]
 ]
 
 const byExtension = new Map(
-  types.flatMap(([icon, extensions]) => extensions.map((extension) => [extension, icon] as const))
+  types.flatMap(([shape, color, extensions]) =>
+    extensions.map((extension) => [extension, { path: paths[shape], color }] as const)
+  )
 )
+const plainFile = { path: paths.file, color: '#a4afbf' }
 
-const other: FileIcon = { label: '≡', color: gray }
-
-export function fileIcon(name: string): FileIcon {
+export function fileIcon(name: string): { path: string; color: string } {
   // Bei `.gitignore` oder `.env` ist alles nach dem Punkt die Endung.
   const lower = name.toLowerCase()
   const extension = lower.startsWith('.env.') ? 'env' : lower.slice(lower.lastIndexOf('.') + 1)
-  return (lower.includes('.') ? byExtension.get(extension) : undefined) ?? other
+  return (lower.includes('.') ? byExtension.get(extension) : undefined) ?? plainFile
+}
+
+export function folderIcon(expanded: boolean): { path: string; color: string } {
+  const path = expanded
+    ? 'M3 16V5.8a1 1 0 0 1 1-1h4l1.5 1.8H16a1 1 0 0 1 1 1v1.3M3 16l2.4-6.1a1 1 0 0 1 .95-.7H18l-2.5 6.1a1 1 0 0 1-.95.7Z'
+    : 'M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z'
+  return { path, color: '#b5c7e4' }
 }

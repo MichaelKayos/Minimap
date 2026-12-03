@@ -1,25 +1,30 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
-import { fileIcon } from '../file-icon'
-import { entryMention, fileMention } from '../mention'
+import { entryMention, fileMention, visibleName } from '../mention'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
+import FileGlyph from './FileGlyph.vue'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
 defineProps<{ environmentName: string }>()
+const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
+const searchShortcut = navigator.userAgent.includes('Windows') ? 'Ctrl+P' : 'Cmd+P'
+const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
 /** Höhe jeder Zeile in Pixeln. */
-const ROW_HEIGHT = 22
+const ROW_HEIGHT = 28
 /** So viele Zeilen zeichnet die App über und unter dem Sichtbaren mit. */
 const SPARE_ROWS = 10
 
 const scroller = useTemplateRef('scroller')
+const tree = useTemplateRef('tree')
 const scrollTop = ref(0)
 const height = ref(0)
+const cursorPath = ref<string>()
 
 // Nur die sichtbaren Zeilen entstehen im Dokument: Ein Ordner wie
 // `node_modules` hat leicht Tausende.
@@ -31,6 +36,17 @@ const first = computed(() => {
 const visible = computed(() =>
   store.rows.slice(first.value, first.value + Math.ceil(height.value / ROW_HEIGHT) + 2 * SPARE_ROWS)
 )
+
+// Der Baum behält den Fokus beim Scrollen, auch wenn dabei einzelne Zeilen ersetzt werden.
+const cursorIndex = computed(() => {
+  const start = Math.max(0, Math.floor(scrollTop.value / ROW_HEIGHT) - first.value)
+  const end = Math.ceil((scrollTop.value + height.value) / ROW_HEIGHT) - first.value
+  const inView = visible.value.slice(start, end)
+  const path = cursorPath.value ?? activeFile.value
+  const preferred = inView.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
+  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'unreadable') : preferred
+  return offset < 0 ? undefined : first.value + start + offset
+})
 
 // Wird der Baum kürzer, schiebt der Browser die Stelle nach oben, ohne das
 // immer zu melden.
@@ -63,8 +79,9 @@ watch(
 // Wer die Vorschau der Datei verlässt, bevor sie im Baum ankommt, will nicht
 // mehr dorthin.
 watch(
-  () => terminals.previewPath,
+  activeFile,
   (path) => {
+    if (path !== undefined) cursorPath.value = path
     if (path !== store.revealPath) store.endReveal()
   }
 )
@@ -113,8 +130,75 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
 }
 
 function clicked(row: EntryRow): void {
+  cursorPath.value = row.path
+  tree.value?.focus({ preventScroll: true })
   if (row.expandable) store.toggle(row.path)
-  else if (row.kind === 'file') terminals.showFile(row.path)
+  else if (row.kind === 'file') {
+    terminals.showFile(row.path)
+    emit('open-file', row.path)
+  }
+}
+
+function moveCursor(index: number, step: number): void {
+  const element = scroller.value
+  if (!element) return
+  const rows = store.rows
+  for (let next = index; next >= 0 && next < rows.length; next += step) {
+    const row = rows[next]!
+    if (row.kind === 'unreadable') continue
+    cursorPath.value = row.path
+    const top = next * ROW_HEIGHT
+    element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
+    scrollTop.value = element.scrollTop
+    return
+  }
+}
+
+function navigate(event: KeyboardEvent): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+  const index = cursorIndex.value
+  const row = index === undefined ? undefined : store.rows[index]
+  if (index === undefined || !row || row.kind === 'unreadable') return
+
+  switch (event.key) {
+    case 'ArrowDown':
+      moveCursor(index + 1, 1)
+      break
+    case 'ArrowUp':
+      moveCursor(index - 1, -1)
+      break
+    case 'Home':
+      moveCursor(0, 1)
+      break
+    case 'End':
+      moveCursor(store.rows.length - 1, -1)
+      break
+    case 'ArrowRight':
+      if (row.expandable && !row.expanded) clicked(row)
+      else if (store.rows[index + 1]?.depth === row.depth + 1 &&
+        store.rows[index + 1]?.kind !== 'unreadable') moveCursor(index + 1, 1)
+      break
+    case 'ArrowLeft':
+      if (row.expandable && row.expanded) clicked(row)
+      else if (row.depth > 0) {
+        const parent = row.path.slice(0, row.path.lastIndexOf('/'))
+        moveCursor(store.rows.findIndex((entry) => entry.path === parent), -1)
+      }
+      break
+    case 'Enter':
+    case ' ':
+      if (!event.repeat) clicked(row)
+      break
+    case 'ContextMenu':
+    case 'F10':
+      if (event.key === 'F10' && !event.shiftKey) return
+      showMenu(row)
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  store.endReveal()
 }
 
 /**
@@ -144,21 +228,28 @@ function insertChosen(path: string): void {
 <template>
   <header>
     <div class="heading">
-      <h2>EXPLORER</h2>
-      <button type="button" aria-label="Datei suchen" title="Datei suchen" @click="terminals.openSearch">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="6.5" cy="6.5" r="4" />
-          <path d="M9.5 9.5 14 14" />
-        </svg>
-      </button>
-      <button type="button" aria-label="Alle zuklappen" title="Alle zuklappen" @click="store.collapseAll">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M5 4.5V2.500h8.500V11h-2" />
-          <path d="M2.500 5h8.500v8.500H2.500zM4.500 9.250h4.500" />
+      <h2>Explorer</h2>
+      <button class="collapse" type="button" aria-label="Alle zuklappen" title="Alle zuklappen" @click="store.collapseAll">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
         </svg>
       </button>
     </div>
-    <p class="environment-name" :title="environmentName">{{ environmentName }}</p>
+    <button class="search-trigger" type="button" aria-label="Datei suchen" :title="`Datei suchen (${searchShortcut})`" @click="terminals.openSearch">
+      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="4.7" />
+        <path d="m12 12 4 4" />
+      </svg>
+      <span>Datei suchen</span>
+      <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
+    </button>
+    <div v-if="$slots['folder-action']" class="folder-action">
+      <slot name="folder-action" />
+    </div>
+    <p class="environment-name" :title="environmentName">
+      <FileGlyph :name="environmentName" folder expanded />
+      <bdi class="name">{{ environmentName }}</bdi>
+    </p>
   </header>
   <div
     ref="scroller"
@@ -166,54 +257,58 @@ function insertChosen(path: string): void {
     @scroll="scrollTop = ($event.target as HTMLElement).scrollTop"
     @wheel.passive="store.endReveal"
     @pointerdown="store.endReveal"
-    @keydown="store.endReveal"
   >
     <!-- So hoch wie alle Zeilen, damit der Rollbalken stimmt. -->
     <div class="all-rows" :style="{ height: `${store.rows.length * ROW_HEIGHT}px` }">
-      <ul role="tree" :aria-label="environmentName" :style="{ top: `${first * ROW_HEIGHT}px` }">
-        <template v-for="row in visible" :key="`${row.kind}:${row.path}`">
+      <ul
+        ref="tree"
+        role="tree"
+        tabindex="0"
+        :aria-label="environmentName"
+        :aria-activedescendant="cursorIndex === undefined ? undefined : `explorer-row-${cursorIndex}`"
+        :style="{ top: `${first * ROW_HEIGHT}px` }"
+        @keydown="navigate"
+      >
+        <template v-for="(row, offset) in visible" :key="`${row.kind}:${row.path}`">
           <li
             v-if="row.kind === 'unreadable'"
             class="row unreadable"
             role="none"
-            :style="{ height: `${ROW_HEIGHT}px` }"
+            :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
           >
-            <span v-for="level in row.depth" :key="level" class="guide"></span>
             <span class="name">Ordner nicht lesbar</span>
           </li>
           <li
             v-else
+            :id="`explorer-row-${first + offset}`"
             class="row"
             :class="{
-              dotfile: row.name.startsWith('.'),
-              selected: row.path === terminals.previewPath
+              dotfile: /(^|\/)\./.test(row.path),
+              cursor: cursorIndex === first + offset,
+              selected: row.path === activeFile
             }"
-            :aria-selected="row.path === terminals.previewPath"
+            :aria-selected="row.path === activeFile"
             role="treeitem"
-            tabindex="0"
             :aria-level="row.depth + 1"
             :aria-expanded="row.expandable ? row.expanded : undefined"
             :title="titleOf(row)"
-            :style="{ height: `${ROW_HEIGHT}px` }"
+            :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
             :draggable="mentionOf(row) !== undefined"
             @dragstart="dragStarted($event, row)"
             @dragend="terminals.fileDragEnded"
             @click="clicked(row)"
-            @keydown.enter.prevent="clicked(row)"
-            @keydown.space.prevent="clicked(row)"
             @contextmenu.prevent="showMenu(row)"
           >
-            <span v-for="level in row.depth" :key="level" class="guide"></span>
-            <span v-if="row.kind === 'folder'" class="icon chevron">
-              <svg v-if="row.expandable" viewBox="0 0 16 16" aria-hidden="true">
-                <path :d="row.expanded ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'" />
+            <span class="disclosure" aria-hidden="true">
+              <svg v-if="row.expandable" class="icon" viewBox="0 0 20 20">
+                <path :d="row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
               </svg>
             </span>
-            <span v-else class="icon" :style="{ color: fileIcon(row.name).color }" aria-hidden="true">
-              {{ fileIcon(row.name).label }}
-            </span>
-            <span class="name">{{ row.name }}</span>
-            <span v-if="row.link" class="link" aria-label="Verweis">↗</span>
+            <FileGlyph :name="row.name" :folder="row.kind === 'folder'" :expanded="row.expanded" />
+            <bdi class="name">{{ visibleName(row.name) }}</bdi>
+            <svg v-if="row.link" class="icon link" viewBox="0 0 20 20" aria-label="Verweis" role="img">
+              <path d="M6 14 14 6M7 6h7v7" />
+            </svg>
           </li>
         </template>
       </ul>
@@ -224,54 +319,107 @@ function insertChosen(path: string): void {
 <style scoped>
 header {
   flex-shrink: 0;
+  padding-top: 12px;
 }
 
 .heading {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 8px 8px 4px 12px;
+  justify-content: space-between;
+  padding: 0 13px 10px 17px;
 }
 
 h2 {
-  flex: 1;
   margin: 0;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-size: 13px;
+  font-weight: 670;
 }
 
-button {
-  display: flex;
-  padding: 3px;
-  color: inherit;
+.collapse {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   background: none;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
+  color: var(--muted);
   cursor: pointer;
 }
 
-button:hover {
-  background: #3c3c3c;
+.collapse:hover {
+  color: var(--text);
+  background: var(--hover);
 }
 
-svg {
+.icon {
+  flex: none;
   width: 16px;
   height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.3;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 24px);
+  min-width: 0;
+  min-height: 35px;
+  margin: 0 12px 12px;
+  padding: 0 8px;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-trigger:hover {
+  color: var(--text);
+  border-color: #53647d;
+}
+
+.search-trigger span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search-trigger kbd {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid #3b4656;
+  border-radius: 4px;
+  font: 11px/1.5 var(--sans);
+}
+
+.folder-action {
+  padding: 0 12px 7px;
 }
 
 .environment-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 28px;
   margin: 0;
-  padding: 0 12px 4px;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
+  padding: 0 15px 3px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 680;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .scroller {
@@ -287,8 +435,8 @@ svg {
 
 ul {
   position: absolute;
-  right: 0;
-  left: 0;
+  right: 8px;
+  left: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -297,46 +445,49 @@ ul {
 .row {
   display: flex;
   align-items: center;
-  padding-left: 8px;
+  gap: 7px;
+  padding: 0 7px 0 min(calc(7px + var(--depth) * 13px), 56%);
   overflow: hidden;
-  font-size: 13px;
+  color: #c7d0de;
+  border-radius: 5px;
+  font-size: 12.5px;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
 }
 
 .row:hover {
-  background: #2a2d2e;
+  background: var(--hover);
 }
 
 /* Die Datei in der Vorschau. */
 .row.selected {
-  background: #37373d;
+  --file-glyph-color: var(--accent);
+  color: var(--text);
+  background: var(--selected);
 }
 
-.row:focus-visible {
-  outline: 1px solid #007fd4;
-  outline-offset: -1px;
+ul:focus-visible:has(.cursor) {
+  outline: none;
 }
 
-/* Die Hilfslinie sitzt unter dem Pfeil des Ordners darüber. */
-.guide {
-  align-self: stretch;
-  flex-shrink: 0;
-  width: 7px;
-  margin-right: 3px;
-  border-right: 1px solid #4b4b4b;
+ul:focus-visible .row.cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
-.icon {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: center;
-  align-items: center;
-  width: 18px;
-  margin-right: 4px;
-  font-size: 10px;
-  font-weight: 700;
+.disclosure {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 12px;
+  color: var(--hidden);
+}
+
+.disclosure .icon,
+.link {
+  width: 12px;
+  height: 12px;
 }
 
 .name {
@@ -346,20 +497,18 @@ ul {
 }
 
 .link {
-  flex-shrink: 0;
-  margin-left: 6px;
-  color: #9d9d9d;
-  font-size: 11px;
+  margin-left: auto;
+  color: var(--muted);
 }
 
-/* Name beginnt mit einem Punkt. */
-.dotfile .icon,
-.dotfile .name {
-  opacity: 0.5;
+/* Auch der Inhalt eines ausgeblendeten Ordners bleibt zurückgenommen. */
+.dotfile:not(.selected) {
+  --file-glyph-color: var(--hidden);
+  color: var(--hidden);
 }
 
 .unreadable {
-  color: #9d9d9d;
+  color: var(--muted);
   font-style: italic;
   cursor: default;
 }

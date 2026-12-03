@@ -9,9 +9,12 @@ import {
   watch
 } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../shared/explorer'
+import { queryPieces } from '../fuzzy'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import type { SearchRequest, SearchState } from '../search/search-messages'
+import AppIcon from './AppIcon.vue'
+import FileGlyph from './FileGlyph.vue'
 
 /**
  * Die Suche nach Dateinamen, wie Cmd+P in VS Code. Bei jedem Öffnen liest die
@@ -22,7 +25,10 @@ const emit = defineEmits<{ close: []; open: [path: string] }>()
 const query = ref('')
 const state = shallowRef<SearchState>()
 const failure = ref('')
-const hits = computed(() => state.value?.hits ?? [])
+const current = computed(() => state.value?.input === query.value ? state.value : undefined)
+const hits = computed(() => current.value?.hits ?? [])
+const pieces = computed(() => queryPieces(query.value))
+const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name) })))
 /**
  * Mit den Pfeiltasten gewählt. Kommen weitere Dateien dazu, bleibt die
  * Markierung bei dieser Datei, sonst beim besten Treffer.
@@ -57,15 +63,14 @@ watch(query, (input) => {
 })
 
 function pick(hit: FileHit): void {
-  emit('open', hit.path)
+  if (current.value) emit('open', hit.path)
 }
 
 /** Öffnet nur, was zur Eingabe passt, nicht einen Treffer von davor. */
 function enter(): void {
-  const current = state.value?.input === query.value
   const hit = hits.value[highlighted.value]
-  if (current && hit) pick(hit)
-  else enterPending = !current || !state.value?.done
+  if (hit) pick(hit)
+  else enterPending = !current.value?.done
 }
 
 function received(next: SearchState): void {
@@ -82,6 +87,41 @@ function move(step: number): void {
   if (count) chosen.value = hits.value[(highlighted.value + step + count) % count]!.path
 }
 
+function nameParts(filename: string): { text: string; match: boolean }[] {
+  const name = visibleName(filename).normalize('NFC')
+  const lower = name.toLowerCase()
+  // Ein Unicode-Zeichen kann beim Kleinschreiben länger werden.
+  if (!pieces.value.length || lower.length !== name.length) return [{ text: name, match: false }]
+  const positions = new Set<number>()
+  for (const piece of pieces.value) {
+    const contiguous = lower.indexOf(piece)
+    if (contiguous !== -1) {
+      for (let offset = 0; offset < piece.length; offset++) positions.add(contiguous + offset)
+      continue
+    }
+    // Ein Stück kann im Pfad passen. Nur Stücke markieren, die im Namen passen.
+    const found: number[] = []
+    let from = 0
+    for (let index = 0; index < piece.length; index++) {
+      const position = lower.indexOf(piece[index]!, from)
+      if (position === -1) break
+      found.push(position)
+      from = position + 1
+    }
+    if (found.length === piece.length) found.forEach((position) => positions.add(position))
+  }
+  const parts: { text: string; match: boolean }[] = []
+  let offset = 0
+  for (const character of name) {
+    const match = positions.has(offset)
+    const last = parts.at(-1)
+    if (last?.match === match) last.text += character
+    else parts.push({ text: character, match })
+    offset += character.length
+  }
+  return parts
+}
+
 function keydown(event: KeyboardEvent): void {
   if (event.isComposing) return
   if (event.key === 'Escape') {
@@ -89,7 +129,10 @@ function keydown(event: KeyboardEvent): void {
     event.stopPropagation()
     event.preventDefault()
     emit('close')
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    return
+  }
+  if (event.target !== field.value) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     move(event.key === 'ArrowDown' ? 1 : -1)
   } else if (event.key === 'Enter') {
@@ -120,6 +163,7 @@ onMounted(() => {
   worker.onmessage = ({ data }: MessageEvent<SearchState>) => received(data)
   worker.onerror = (event) => {
     console.error('Arbeits-Thread der Suche:', event.message)
+    enterPending = false
     failure.value = 'Die Suche ist ausgefallen.'
   }
   unsubscribe = window.minimap.onFileList((chunk) => {
@@ -152,23 +196,33 @@ onBeforeUnmount(() => {
     @keydown="keydown"
   >
     <div class="box">
-      <input
-        ref="field"
-        v-model="query"
-        type="text"
-        role="combobox"
-        aria-label="Dateiname"
-        aria-expanded="true"
-        aria-controls="file-hits"
-        :aria-activedescendant="hits.length ? `file-hit-${highlighted}` : undefined"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="Datei suchen …"
-      />
-      <div class="results">
+      <div class="search-input-line">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="4.7" />
+          <path d="m12 12 4 4" />
+        </svg>
+        <input
+          ref="field"
+          v-model="query"
+          type="text"
+          role="combobox"
+          aria-label="Dateiname oder Pfad"
+          aria-expanded="true"
+          aria-controls="file-hits"
+          aria-autocomplete="list"
+          :aria-activedescendant="hits.length ? `file-hit-${highlighted}` : undefined"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Dateiname oder Pfad …"
+        />
+        <button class="close" type="button" aria-label="Dateisuche schließen" @click="$emit('close')">
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <div class="results" :aria-busy="!failure && !current?.done">
         <ul id="file-hits" ref="list" role="listbox" aria-label="Treffer">
           <li
-            v-for="(hit, index) in hits"
+            v-for="({ hit, name }, index) in labeledHits"
             :id="`file-hit-${index}`"
             :key="hit.path"
             role="option"
@@ -177,19 +231,24 @@ onBeforeUnmount(() => {
             :title="visibleName(hit.path)"
             @click="pick(hit)"
           >
-            <bdi class="name">{{ visibleName(hit.name) }}</bdi>
-            <bdi v-if="hit.folder !== undefined" class="folder">{{
-              visibleName(hit.folder) || './'
-            }}</bdi>
+            <FileGlyph :name="hit.name" />
+            <span class="hit-label">
+              <bdi class="name">
+                <template v-for="({ text, match }, part) in name" :key="part">
+                  <mark v-if="match">{{ text }}</mark><template v-else>{{ text }}</template>
+                </template>
+              </bdi>
+              <bdi v-if="hit.folder !== undefined" class="folder">{{ visibleName(hit.folder) || './' }}</bdi>
+            </span>
           </li>
         </ul>
       </div>
       <p v-if="failure" class="hint" role="alert">{{ failure }}</p>
-      <p v-else-if="!state?.done" class="hint" role="status">Dateien werden gelesen …</p>
-      <p v-else-if="!hits.length && state.input === query" class="hint" role="status">
+      <p v-else-if="state && !current" class="hint" role="status">Treffer werden aktualisiert …</p>
+      <p v-else-if="!current?.done" class="hint" role="status">Dateien werden gelesen …</p>
+      <p v-else-if="!hits.length" class="hint" role="status">
         Keine Datei passt.
       </p>
-      <p v-if="state?.more" class="hint">Nur die ersten {{ SHOWN_FILE_HITS }} Treffer.</p>
       <p v-if="state?.unreadable" class="hint">
         Nicht lesbare Ordner: {{ state.unreadable }}. Ihre Dateien fehlen in der Suche.
       </p>
@@ -197,70 +256,122 @@ onBeforeUnmount(() => {
         Die Umgebung hat mehr als {{ MAX_SEARCH_FILES.toLocaleString('de') }} Dateien. Die tiefsten
         fehlen in der Suche.
       </p>
+      <footer class="search-footer">
+        <span v-if="current">{{ current.more ? `Erste ${SHOWN_FILE_HITS} Treffer` : `${hits.length} ${hits.length === 1 ? 'Datei' : 'Dateien'}` }}</span>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> wählen · <kbd>Enter</kbd> öffnen</span>
+      </footer>
     </div>
   </dialog>
 </template>
 
 <style scoped>
-/* Oben in der Mitte, wie in VS Code. */
 .file-search {
-  width: min(600px, calc(100vw - 32px));
-  margin-top: 48px;
+  width: min(580px, calc(100vw - 22px));
+  --offset-top: min(15dvh, 110px);
+  max-height: calc(100dvh - var(--offset-top) - 12px);
+  margin: var(--offset-top) auto auto;
   padding: 0;
-  color: #cccccc;
-  background: #252526;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #000c;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #45536b;
+  border-radius: 12px;
 }
 
 .file-search::backdrop {
-  background: #0004;
+  background: #0a0d13b8;
 }
 
-.box {
-  padding: 6px;
+.search-input-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--line);
+}
+
+.search-input-line:has(input:focus-visible) {
+  border-bottom-color: #53647d;
 }
 
 input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 5px 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
   font: inherit;
-  color: inherit;
-  background: #3c3c3c;
-  border: 1px solid #007fd4;
-  border-radius: 4px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
   outline: none;
 }
 
+input::placeholder {
+  color: var(--muted);
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
 .results {
-  max-height: min(440px, calc(100vh - 180px));
+  max-height: min(340px, 48vh);
+  padding: 5px;
   overflow: auto;
 }
 
 ul {
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 li {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 2px 8px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
   white-space: nowrap;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 li:hover {
-  background: #2a2d2e;
+  background: var(--hover);
 }
 
 li.highlighted {
-  color: #ffffff;
-  background: #04395e;
+  background: var(--selected);
+}
+
+.hit-label {
+  display: grid;
+  min-width: 0;
 }
 
 .name,
@@ -269,21 +380,43 @@ li.highlighted {
   text-overflow: ellipsis;
 }
 
-.name {
-  flex-shrink: 0;
-  max-width: 100%;
+.folder {
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
-.folder {
-  min-width: 0;
-  font-size: 12px;
-  opacity: 0.65;
+mark {
+  color: var(--accent);
+  background: transparent;
+  font-weight: 750;
 }
 
 .hint {
   margin: 0;
-  padding: 3px 8px;
-  color: #9d9d9d;
+  padding: 5px 13px 10px;
+  color: var(--muted);
   font-size: 12px;
+}
+
+.search-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.search-footer > :last-child {
+  margin-inline-start: auto;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid #3b4656;
+  border-radius: 4px;
+  font: inherit;
 }
 </style>

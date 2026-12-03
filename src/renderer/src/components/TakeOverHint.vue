@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue'
+import AppIcon from './AppIcon.vue'
 
 /**
  * Der Hinweis zum „Übernehmen“. Den Befehl tippt der Nutzer selbst im anderen
@@ -8,15 +9,17 @@ import { onMounted, ref, useTemplateRef } from 'vue'
 defineEmits<{ cancel: [] }>()
 
 const dialog = useTemplateRef('dialog')
-const copyLabel = ref('Kopieren')
+const copyStatus = ref<'copied' | 'failed'>()
 
 onMounted(() => dialog.value!.showModal())
 
 async function copy(): Promise<void> {
-  copyLabel.value = await navigator.clipboard.writeText('/bg').then(
-    () => 'Kopiert',
-    () => 'Ging nicht'
-  )
+  try {
+    await navigator.clipboard.writeText('/bg')
+    copyStatus.value = 'copied'
+  } catch {
+    copyStatus.value = 'failed'
+  }
 }
 </script>
 
@@ -28,52 +31,85 @@ async function copy(): Promise<void> {
     @cancel.prevent="$emit('cancel')"
     @close="$emit('cancel')"
   >
-    <h1 id="take-over-title">Session übernehmen</h1>
-    <p>
-      Tippe im anderen Terminal <code>/bg</code> ein oder drücke dort <kbd>←</kbd> bei leerer
-      Eingabe.
-    </p>
-    <div class="command">
-      <code>/bg</code>
-      <button type="button" class="button" autofocus @click="copy">{{ copyLabel }}</button>
+    <header class="dialog-heading">
+      <h1 id="take-over-title">Session übernehmen</h1>
+      <button type="button" class="button quiet close" aria-label="Dialog schließen" @click="$emit('cancel')">
+        <AppIcon name="close" />
+      </button>
+    </header>
+    <div class="instructions">
+      <p>
+        Tippe im anderen Terminal <code>/bg</code> ein oder drücke dort <kbd>←</kbd> bei leerer
+        Eingabe.
+      </p>
+      <div class="command">
+        <code>/bg</code>
+        <button type="button" class="button" autofocus @click="copy">Kopieren</button>
+      </div>
+      <p v-if="copyStatus" class="copy-status" :class="{ failed: copyStatus === 'failed' }" role="status">
+        {{ copyStatus === 'copied'
+          ? 'Befehl kopiert.'
+          : 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.' }}
+      </p>
+      <p class="after">Danach erscheint die Session hier von selbst.</p>
     </div>
-    <p class="after">Danach erscheint die Session hier von selbst.</p>
     <div class="actions">
-      <button type="button" class="button" @click="$emit('cancel')">Abbrechen</button>
+      <button type="button" class="button quiet" @click="$emit('cancel')">Abbrechen</button>
     </div>
   </dialog>
 </template>
 
 <style scoped>
 .take-over-hint {
-  width: min(420px, calc(100vw - 32px));
+  width: min(470px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
   box-sizing: border-box;
-  padding: 16px 20px;
-  color: #cccccc;
+  padding: 0;
+  color: var(--text);
   white-space: normal;
-  background: #252526;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #000c;
-}
-
-.take-over-hint[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  background: var(--surface);
+  border: 1px solid #45536b;
+  border-radius: 12px;
+  overflow: auto;
 }
 
 .take-over-hint::backdrop {
-  background: #0008;
+  background: #0a0d13b8;
 }
 
 h1 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 p {
   margin: 0;
+}
+
+.dialog-heading,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+}
+
+.dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.instructions {
+  display: grid;
+  gap: 11px;
+  padding: 14px 16px;
 }
 
 .command {
@@ -82,18 +118,28 @@ p {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
-  background: #1e1e1e;
-  border: 1px solid #3c3c3c;
-  border-radius: 4px;
+  color: var(--accent);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 7px;
 }
 
 .after {
-  color: #9d9d9d;
+  color: var(--muted);
   font-size: 12px;
 }
 
+.copy-status {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.copy-status.failed {
+  color: var(--red);
+}
+
 .actions {
-  display: flex;
   justify-content: flex-end;
+  border-top: 1px solid var(--line);
 }
 </style>

@@ -6,7 +6,7 @@ import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/
 import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
 
-// Jedes Terminal hört selbst zu, und ihre Zahl hat keine Obergrenze.
+// Terminalende und Bildschirmabfragen haben je Terminal einen Empfänger.
 ipcRenderer.setMaxListeners(0)
 
 /** Meldet jede Nachricht auf dem Kanal. Gibt eine Funktion zum Abmelden zurück. */
@@ -16,9 +16,29 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
   return () => ipcRenderer.removeListener(channel, handler)
 }
 
+// Die häufige Ausgabe wird vor dem Übergang in den Renderer zugeordnet.
+const terminalDataListeners = new Map<string, (output: TerminalData) => void>()
+ipcRenderer.on(channels.terminalData, (_event: IpcRendererEvent, output: TerminalData) => {
+  terminalDataListeners.get(output.sessionId)?.(output)
+})
+
+/** Pro Session gibt es in diesem Fenster genau ein Terminal. */
+function subscribeTerminalData(
+  sessionId: string,
+  listener: (output: TerminalData) => void
+): () => void {
+  const handler = (output: TerminalData): void => listener(output)
+  terminalDataListeners.set(sessionId, handler)
+  return () => {
+    // Beim Ersetzen eines Terminals darf die alte Abmeldung das neue nicht löschen.
+    if (terminalDataListeners.get(sessionId) === handler) terminalDataListeners.delete(sessionId)
+  }
+}
+
 const api: MinimapApi = {
   checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
+  showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
   recentEnvironments: () => ipcRenderer.invoke(channels.recentEnvironments),
   onRecentEnvironmentsChanged: (listener) =>
     subscribe<RecentEnvironment[]>(channels.recentEnvironmentsChanged, listener),
@@ -51,7 +71,7 @@ const api: MinimapApi = {
   attachTerminal: (sessionId, size) => ipcRenderer.invoke(channels.attachTerminal, sessionId, size),
   writeTerminal: (sessionId, data) => ipcRenderer.send(channels.writeTerminal, sessionId, data),
   resizeTerminal: (sessionId, size) => ipcRenderer.send(channels.resizeTerminal, sessionId, size),
-  onTerminalData: (listener) => subscribe<TerminalData>(channels.terminalData, listener),
+  onTerminalData: subscribeTerminalData,
   onTerminalExit: (listener) => subscribe<TerminalExit>(channels.terminalExit, listener),
   onReadTerminalScreen: (listener) =>
     subscribe<TerminalScreenRequest>(channels.readTerminalScreen, listener),

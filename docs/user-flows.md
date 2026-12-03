@@ -1,6 +1,6 @@
 # User Flows
 
-Stand: 3. Dezember 2026 (nach Ticket 49). Die Doku beschreibt, was die App heute tut, nicht was geplant ist. Die Begriffe *Umgebung*, *Session*, *Status*, *Ort*, *Übernehmen*, *Fortsetzen* und *Beenden* stehen im [Glossar](../GLOSSARY.md).
+Stand: 3. Dezember 2026 (nach dem UI-Redesign). Die Begriffe *Umgebung*, *Session*, *Status*, *Ort*, *Übernehmen*, *Fortsetzen* und *Beenden* stehen im [Glossar](../GLOSSARY.md).
 
 Die Tastenkürzel sind für macOS angegeben. Unter Windows gilt Ctrl statt Cmd.
 
@@ -14,7 +14,7 @@ flowchart TD
     check -- "ok" --> start["Startseite"]
 
     start -- "Karte, ＋ Ordner öffnen oder Ordner wechseln" --> env
-    env -. "Datei › Startseite" .-> start
+    env -. "Minimap in der Kopfzeile oder Datei › Startseite" .-> start
 
     subgraph env ["Umgebungsfenster"]
         direction TB
@@ -43,7 +43,8 @@ flowchart TD
         newview -- "gestartet" --> terminal
         explorer -- "Datei anklicken" --> preview
         search -- "Treffer" --> preview
-        terminal -- "◫ Daneben, Kachel an den Rand" --> split
+        terminal -- "Daneben, Seite wählen oder Kachel ziehen" --> split
+        reading -- "Daneben, Seite wählen oder Kachel ziehen" --> split
         preview -- "Datei oder Kachel an den Rand" --> split
         split -- "✕ an einer Hälfte" --> terminal
     end
@@ -63,7 +64,7 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 | --- | --- | --- |
 | Prüfung | Jedes Fenster zeigt sie zuerst | Wechselt von selbst |
 | Hinweis „Minimap kann noch nicht starten“ | Die Prüfung von `claude` schlägt fehl | **Erneut prüfen** oder Fenster schließen |
-| Startseite | App-Start, **Datei › Startseite**, Klick aufs Dock ohne offenes Fenster | Eine Umgebung öffnen |
+| Startseite | App-Start, **Minimap** in der Kopfzeile, **Datei › Startseite**, Klick aufs Dock ohne offenes Fenster | Eine Umgebung öffnen |
 | Umgebungsfenster | Karte auf der Startseite, **＋ Ordner öffnen**, **Ordner wechseln** | Fenster schließen oder Ordner wechseln |
 | Raster | Standard im Umgebungsfenster, **◀ Raster** | Etwas anderes öffnen |
 | Vollbild-Terminal | Kachel mit Ort *App* oder *Hintergrund* | **◀ Raster**. Esc geht hier ans Terminal, nicht an die App |
@@ -73,7 +74,7 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 | Liste „Archiv“ | **Archiv** im Raster | **◀ Raster** |
 | Datei-Vorschau | Datei im Explorer, Treffer der Dateisuche | **◀ Raster**, Esc, ✕ in einer Hälfte |
 | Geteilte Ansicht | Datei oder Kachel an den Rand ziehen | ✕ an einer Hälfte, **◀ Raster** |
-| Dialog „Neue Session“ | Alt-Klick auf **＋ Neue Session**, Cmd+Shift+N | **Abbrechen**, Esc, **Starten** |
+| Dialog „Neue Session“ | **Mit Optionen**, Alt-Klick auf **＋ Neue Session**, Cmd+Shift+N | **Abbrechen**, Esc, **Starten** |
 | Dialog „Session umbenennen“ | ✎ oder Rechtsklick › **Umbenennen** | **Abbrechen**, Esc, **Umbenennen** |
 | Dialog „Session übernehmen“ | **Übernehmen** in der Leseansicht | **Abbrechen**, Esc |
 | Popup „Session daneben öffnen“ | **◫ Daneben** | Esc, Klick daneben, Kachel herausziehen |
@@ -121,7 +122,7 @@ Ohne laufende Sessions endet die App ohne Rückfrage.
 1. Oben steht je Status eine Zahl: *braucht dich*, *frei*, *läuft*. Rechts davon **Beendet (n)** und **Archiv**.
 2. Die erste Kachel ist **＋ Neue Session**. Danach folgen die Sessions, sortiert nach Status: *braucht dich*, *frei*, *läuft*, dann Sessions mit unbekanntem Status. Innerhalb eines Status bleibt die Startreihenfolge.
 3. Archivierte Sessions und beendete Sessions ohne Ort stehen nicht im Raster, sondern in **Archiv** und **Beendet**.
-4. Jede Kachel zeigt Titel mit ✎, Status als Wort und Farbe, Modell, letzte Aktivität, die letzte Nachricht, ihre Subagents und unten den Ort (*App*, *Terminal*, *Hintergrund*, *nirgends*). *braucht dich* leuchtet, *läuft* pulsiert.
+4. Jede Kachel zeigt Titel mit ✎, Status als Wort und Farbe, Modell, letzte Aktivität, die letzte Nachricht, ihre Subagents und unten den Ort (*App*, *Terminal*, *Hintergrund*, *nirgends*). Bei *braucht dich* pulsiert der Rahmen in Amber, bei *läuft* in Blau. *Frei* hat einen ruhigen grünen Rahmen. Mit aktivierter Einstellung „Bewegung reduzieren“ bleiben die Rahmen statisch.
 5. In der Mitte der Kachel steht je nach Ort:
    - ein kleines Live-Terminal, nur zum Zusehen, bei Sessions, die in diesem Fenster angehängt sind. Sessions im *Hintergrund* hängt die App dafür von selbst an,
    - „In einem anderen Fenster offen.“,
@@ -134,8 +135,9 @@ Ohne laufende Sessions endet die App ohne Rückfrage.
 1. Klick, Enter oder Leertaste auf eine Kachel. Ist der Ort noch unbekannt („–“), lässt sie sich nicht öffnen.
 2. Ort *App* oder *Hintergrund*: Das Terminal der Session öffnet sich im Vollbild. Darin läuft das normale `claude`. Ist die Session in einem anderen Fenster offen, kommt jenes Fenster nach vorn.
 3. Ort *Terminal* oder *nirgends*: Die Leseansicht öffnet sich.
-4. Die Kopfzeile im Vollbild zeigt **◀ Raster**, Titel, Status, Modell, Zahl der Subagents und je ein farbiges Kästchen für jede andere Session im Raster, um direkt zu ihr zu wechseln. Dazu kommen ✎, **■ Beenden**, **▶ Fortsetzen** und **◫ Daneben**, soweit sie passen. Darunter stehen die Subagents.
-5. Scheitert das Anhängen, steht im Terminal „Öffnen nicht möglich: …“ oder „„claude attach“ wurde beendet (Code n).“
+4. Über der Session stehen **Raster** und der Session-Wechsel. Bei ausreichend Platz führen bis zu zwei benannte Schnellwechsel direkt zu anderen Sessions. Wartende Sessions stehen zuerst. **Sessions** zeigt, wie viele andere Sessions gerade deine Aufmerksamkeit brauchen. Im Menü sind die Sessions nach Status gruppiert und bei wartenden Sessions steht die letzte Nachricht. Der Wechsel bleibt auch in der Leseansicht und Datei-Vorschau verfügbar.
+5. Die Session-Kopfzeile zeigt Titel, Status, Modell, Ort, Subagents und die verfügbaren Aktionen. Das Terminal darunter behält seine eigene Darstellung.
+6. Scheitert das Anhängen, steht im Terminal „Öffnen nicht möglich: …“ oder „„claude attach“ wurde beendet (Code n).“
 
 ## 7. Leseansicht
 
@@ -151,7 +153,7 @@ Ohne laufende Sessions endet die App ohne Rückfrage.
 2. Die Ansicht „Neue Session wird gestartet …“ erscheint. Danach öffnet sich die Session im Vollbild.
 
 **Mit Optionen**
-1. Alt-Klick auf **＋ Neue Session** oder Cmd+Shift+N öffnet den Dialog.
+1. **Mit Optionen**, Alt-Klick auf **＋ Neue Session** oder Cmd+Shift+N öffnet den Dialog.
 2. Felder:
    - **Startordner**: Suche über alle Ordner der Umgebung, mit Pfeiltasten und Enter. Die ganze Umgebung steht als „(ganze Umgebung)“ in der Liste.
    - **Model** und **Effort**, je mit „Standard (…)“.
@@ -214,8 +216,8 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 
 ## 16. Explorer
 
-1. Der Explorer steht links neben dem Hauptbereich: Ordner zuerst, dann Dateien, nach Namen sortiert. Versteckte Dateien sind sichtbar.
-2. Klick, Enter oder Leertaste auf einen Ordner klappt ihn auf oder zu. **Alle zuklappen** schließt alle.
+1. Der Explorer steht links neben dem Hauptbereich: Ordner zuerst, dann Dateien, nach Namen sortiert. Symbole zeigen den Dateityp. Versteckte Dateien und Ordner bleiben sichtbar und sind ausgegraut. In einem schmalen Fenster öffnet der Explorer über die Kopfzeile.
+2. Klick, Enter oder Leertaste auf einen Ordner klappt ihn auf oder zu. Mit den Pfeiltasten, Pos1 und Ende bewegst du dich im Baum. **Alle zuklappen** schließt alle Ordner.
 3. Klick auf eine Datei öffnet die Datei-Vorschau, in einer geteilten Ansicht in der aktiven Hälfte.
 4. Verweise tragen „↗“. Ein Verweis auf ein Ziel außerhalb der Umgebung lässt sich weder öffnen noch ziehen.
 5. Neue, geänderte und gelöschte Einträge erscheinen von selbst.
@@ -255,18 +257,19 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 ## 20. Geteilte Ansicht
 
 **Teilen mit einer Datei**
-1. Eine Session oder Datei füllt den Hauptbereich.
+1. Eine Session, eine Leseansicht oder eine Datei füllt den Hauptbereich.
 2. Eine Datei (keinen Ordner) aus dem Explorer ziehen. Links und rechts erscheinen Randzonen. Über einer Zone halbiert sich die Ansicht schon beim Ziehen und zeigt „Hier öffnen“.
 3. Loslassen öffnet die Datei in der freien Hälfte. Loslassen anderswo oder Abbrechen stellt das Vollbild wieder her.
 
 **Teilen mit einer Session**
 1. **◫ Daneben** öffnet das Popup „Session daneben öffnen“ mit den Kacheln. Die schon offene Session und Sessions mit unbekanntem Ort sind abgeblendet.
-2. Eine Kachel an den linken oder rechten Rand ziehen. Das Popup verschwindet, die Randzonen erscheinen.
-3. Loslassen öffnet die Session in der freien Hälfte: als Terminal bei Ort *App* oder *Hintergrund*, sonst als Leseansicht.
+2. Wähle eine Kachel und dann die gewünschte Seite. Du kannst die Kachel auch an einen Rand ziehen. Beim Ziehen verschwindet das Popup und die Randzonen erscheinen.
+3. Die Session öffnet sich in der gewählten Hälfte als Terminal bei Ort *App* oder *Hintergrund*, sonst als Leseansicht.
 
 **In der geteilten Ansicht arbeiten**
 - Ein Klick in eine Hälfte macht sie aktiv. Nur die aktive Hälfte bekommt Tastatur, **In Session einfügen** und neu geöffnete Dateien.
-- Den Teiler zwischen den Hälften ziehst du stufenlos zwischen 15 % und 85 %. Jede neue Teilung beginnt bei 50/50.
+- Ziehe den Teiler stufenlos zwischen 15 % und 85 % oder verschiebe ihn mit den Pfeiltasten. Jede neue Teilung beginnt bei 50/50. In einem schmalen Fenster liegen die Hälften untereinander.
+- Der Session-Wechsel ersetzt die aktive Hälfte. Wenn die gewählte Session schon daneben geöffnet ist, wird diese Hälfte aktiv.
 - ✕ schließt eine Hälfte, die andere füllt wieder den Hauptbereich. **◀ Raster** schließt beide.
 - Mehr als zwei Hälften gibt es nicht: Bei geteilter Ansicht ist **◫ Daneben** abgeblendet, und Randzonen erscheinen nicht.
 

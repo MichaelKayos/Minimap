@@ -9,11 +9,14 @@ import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
 import { watchDesktopArchive, type DesktopArchive } from './desktop-archive'
-import { listAllSessions, overviewOf, sessionsOf, type LocatedSession } from './session-list'
-import { watchTranscripts, type TranscriptIndex } from './transcripts'
+import { cacheSessionList, overviewOf, sessionsOf, type LocatedSession } from './session-list'
+import { watchTranscripts, type TranscriptChange, type TranscriptIndex } from './transcripts'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
+/** Das vollständige SDK-Inventar ist unter Windows vergleichsweise teuer. */
+const SESSION_LIST_REUSE_MS = process.platform === 'win32' ? 2_500 : 0
+const sessionList = cacheSessionList(SESSION_LIST_REUSE_MS)
 
 let transcripts: Promise<TranscriptIndex> | undefined
 let desktopArchive: Promise<DesktopArchive> | undefined
@@ -22,16 +25,32 @@ let pushTimer: NodeJS.Timeout | undefined
 /** Der laufende Lauf von `push`. */
 let pushing: Promise<void> | undefined
 let changedAgain = false
+let metadataTimer: NodeJS.Timeout | undefined
+let lastAppendAt = -Infinity
 
 // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
 function watchedTranscripts(): Promise<TranscriptIndex> {
-  transcripts ??= watchTranscripts(platform.claudeDir(), schedulePush)
+  transcripts ??= watchTranscripts(platform.claudeDir(), transcriptChanged)
   return transcripts
 }
 
 function watchedDesktopArchive(): Promise<DesktopArchive> {
-  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDirs(), schedulePush)
+  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDirs(), invalidateSessionMetadata)
   return desktopArchive
+}
+
+function transcriptChanged(change?: TranscriptChange): void {
+  if (!change || change === 'metadata') return invalidateSessionMetadata()
+  if (change === 'append' && SESSION_LIST_REUSE_MS > 0) {
+    lastAppendAt = performance.now()
+    // Nach dem letzten Schreiben auch den Titel aus dem SDK nachziehen.
+    // Weitere Zeilen schieben den Termin nicht nach hinten.
+    metadataTimer ??= setTimeout(() => {
+      metadataTimer = undefined
+      if (!sessionList.beganSince(lastAppendAt)) invalidateSessionMetadata()
+    }, SESSION_LIST_REUSE_MS)
+  }
+  schedulePush()
 }
 
 function hasOpenWindow(): boolean {
@@ -61,7 +80,7 @@ export async function cwdInEnvironment(
   environmentPath: string,
   sessionId: string
 ): Promise<string | undefined> {
-  const info = (await listAllSessions()).find((listed) => listed.sessionId === sessionId)
+  const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
   return info && isInside(environmentPath, info.cwd) ? info.cwd : undefined
 }
 
@@ -82,17 +101,27 @@ export async function sessionHistory(sessionId: string): Promise<HistoryEntry[]>
   return (await watchedTranscripts()).historyOf(sessionId)
 }
 
-export async function environmentSessions(environmentPath: string): Promise<Session[]> {
+export async function environmentSessions(
+  environmentPath: string,
+  { fresh = false }: { fresh?: boolean } = {}
+): Promise<Session[]> {
   const liveActivity = watchedActivity()
   const watched = await watchedTranscripts()
   const desktop = await watchedDesktopArchive()
-  return sessionsOf(environmentPath, await listAllSessions(), watched, desktop, liveActivity)
+  const all = await (fresh ? sessionList.fresh() : sessionList.read())
+  return sessionsOf(environmentPath, all, watched, desktop, liveActivity)
 }
 
 /** Die Sessions aller offenen Umgebungs-Fenster. */
 export async function openWindowSessions(): Promise<Session[]> {
-  const lists = environmentWindowContents().map(({ environment }) =>
-    environmentSessions(environment.path)
+  const windows = environmentWindowContents()
+  if (!windows.length) return []
+  const liveActivity = watchedActivity()
+  const watched = await watchedTranscripts()
+  const desktop = await watchedDesktopArchive()
+  const all = await sessionList.fresh()
+  const lists = windows.map(({ environment }) =>
+    sessionsOf(environment.path, all, watched, desktop, liveActivity)
   )
   return (await Promise.all(lists)).flat()
 }
@@ -117,7 +146,7 @@ export async function sessionOverviews(): Promise<SessionOverviews> {
   // Neue Sessions ändern die Zahl auf der Startseite.
   const watched = await watchedTranscripts()
   const desktop = await watchedDesktopArchive()
-  return overviewsOf(await listAllSessions(), watched, desktop)
+  return overviewsOf(await sessionList.read(), watched, desktop)
 }
 
 // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
@@ -127,6 +156,12 @@ export function schedulePush(): void {
   else pushTimer ??= setTimeout(startPush, PUSH_DELAY_MS)
 }
 
+/** Änderungen am Inventar, nicht bloß an Status oder Terminal. */
+export function invalidateSessionMetadata(): void {
+  sessionList.invalidate()
+  schedulePush()
+}
+
 /**
  * Liest sofort neu, meldet jedem Fenster den Stand und wartet darauf. Scheitert
  * das Lesen, steht das nur im Protokoll.
@@ -134,6 +169,7 @@ export function schedulePush(): void {
 export async function pushNow(): Promise<void> {
   // Ein laufender Lauf kann vom Stand davor sein.
   while (pushing) await pushing
+  sessionList.invalidate()
   await startPush()
 }
 
@@ -157,7 +193,7 @@ async function push(): Promise<void> {
     if (!hasOpenWindow()) return
     const watched = await watchedTranscripts()
     const desktop = await watchedDesktopArchive()
-    const all = await listAllSessions()
+    const all = await sessionList.read()
     for (const { environment, contents } of targets) {
       const live = watchedActivity()
       const sessions = await sessionsOf(environment.path, all, watched, desktop, live)

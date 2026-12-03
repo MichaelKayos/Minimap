@@ -6,6 +6,7 @@ import { statusClass, statusLabels } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
+import AppIcon from './AppIcon.vue'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
@@ -18,6 +19,7 @@ import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionPicker from './SessionPicker.vue'
+import SessionSwitcher from './SessionSwitcher.vue'
 import SessionTile from './SessionTile.vue'
 import SplitDivider from './SplitDivider.vue'
 import SubagentList from './SubagentList.vue'
@@ -28,6 +30,16 @@ defineProps<{ environment: Environment }>()
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const drawerLayout = matchMedia('(max-width: 760px)')
+const narrow = ref(drawerLayout.matches)
+const sidebarOpen = ref(false)
+const drawerVisible = computed(() => narrow.value && sidebarOpen.value)
+const sidebar = ref<HTMLElement>()
+const sidebarToggle = ref<HTMLButtonElement>()
+const content = ref<HTMLElement>()
+const overview = ref<HTMLElement>()
+const overviewHeading = ref<HTMLHeadingElement>()
+let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
 const list = ref<'archive' | 'ended'>()
 const activeSession = computed(() =>
@@ -74,10 +86,10 @@ const secondaryClass = computed(() => ({
   'at-right': terminals.layout.secondary === 'right',
   current: terminals.splitView.active === 'secondary'
 }))
-/** So breit wie der Teiler es will, als `--main-width` für die Hälfte und ihr Terminal. */
+/** Anteil am Hauptbereich, neben- oder untereinander. */
 function widthOf(side: 'full' | 'left' | 'right' | undefined): Record<string, string> {
   if (side === undefined || side === 'full') return {}
-  return { '--main-width': `${terminals.shares[side]}cqw` }
+  return { '--main-share': `${terminals.shares[side]}%` }
 }
 const primaryStyle = computed(() => widthOf(terminals.layout.primary))
 const secondaryStyle = computed(() => widthOf(terminals.layout.secondary))
@@ -90,18 +102,93 @@ const fullscreen = computed(
     !!terminals.previewPath ||
     terminals.newSessionShown
 )
+const contextToolbar = computed(() => fullscreen.value && !terminals.newSessionShown)
+const primarySessionId = computed(() => terminals.activeId ?? terminals.readingId)
+const activeContextSessionId = computed(() =>
+  terminals.primaryHasKeys ? primarySessionId.value : terminals.secondSession?.id
+)
+const otherHalfSessionId = computed(() => {
+  if (!terminals.splitView.second) return undefined
+  return terminals.primaryHasKeys ? terminals.secondSession?.id : primarySessionId.value
+})
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
-function openFound(path: string): void {
+async function openFound(path: string): Promise<void> {
   terminals.closeSearch()
   terminals.showFile(path)
   explorer.reveal(path)
+  closeSidebar()
+  await focusFilePreview()
 }
 
-/** Für die Wechsel-Kästchen, die nur die ID kennen. */
+/** Die gemeinsame Leiste wechselt die aktive Hälfte. */
 function openById(sessionId: string): void {
   const session = store.sessions?.find(({ id }) => id === sessionId)
-  if (session) terminals.openSession(session)
+  if (session) terminals.switchSession(session)
+}
+
+async function toggleSidebar(): Promise<void> {
+  if (!narrow.value) return
+  if (drawerVisible.value) return closeSidebar(true)
+  sidebarOpen.value = true
+  await nextTick()
+  if (drawerVisible.value) sidebar.value?.focus()
+}
+
+function closeSidebar(restoreFocus = false): void {
+  if (!drawerVisible.value) return
+  sidebarOpen.value = false
+  if (restoreFocus) sidebarToggle.value?.focus()
+}
+
+function updateDrawerLayout(event: MediaQueryListEvent): void {
+  narrow.value = event.matches
+  if (!event.matches) sidebarOpen.value = false
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || !drawerVisible.value) return
+  if (document.querySelector('dialog:modal') || terminals.searchOpen || terminals.pickerOpen) return
+  event.preventDefault()
+  closeSidebar(true)
+}
+
+async function focusFilePreview(): Promise<void> {
+  await nextTick()
+  content.value?.querySelector<HTMLElement>(
+    '.file-preview.current .body, .file-preview:not(.half) .body'
+  )?.focus({ preventScroll: true })
+}
+
+function openFileFromDrawer(): void {
+  if (!drawerVisible.value) return
+  closeSidebar()
+  void focusFilePreview()
+}
+
+function rememberOverviewFocus(event: FocusEvent): void {
+  if (event.target instanceof HTMLElement) overviewFocus = event.target
+}
+
+async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
+  list.value = kind
+  await nextTick()
+  if (list.value !== kind || fullscreen.value) return
+  const heading = content.value?.querySelector<HTMLHeadingElement>(`.${kind} h1`)
+  if (heading) {
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+  }
+}
+
+async function backToGrid(): Promise<void> {
+  list.value = undefined
+  terminals.back()
+  await nextTick()
+  if (fullscreen.value || list.value || terminals.dialogOpen || drawerVisible.value) return
+  if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
+    overviewFocus.focus()
+  } else overviewHeading.value?.focus({ preventScroll: true })
 }
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
@@ -125,7 +212,7 @@ function newSessionClicked(event: MouseEvent): void {
   else void terminals.startNewSession()
 }
 
-// Rückt eine Kachel oder ein Wechsel-Kästchen an eine neue Stelle, nimmt ihm der
+// Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
 watch(
   () => store.inRaster,
@@ -139,7 +226,7 @@ watch(
 )
 
 // Im Template gibt es `window` nicht.
-const { chooseEnvironment } = window.minimap
+const { chooseEnvironment, showStartPage } = window.minimap
 
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
@@ -147,12 +234,16 @@ const { chooseEnvironment } = window.minimap
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => terminals.fileDragEnded()
 onMounted(() => {
+  drawerLayout.addEventListener('change', updateDrawerLayout)
   window.addEventListener('dragend', endFileDrag)
   window.addEventListener('drop', endFileDrag)
+  window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
+  window.removeEventListener('keydown', onKeydown, true)
 })
 
 onMounted(() => {
@@ -179,50 +270,98 @@ const counts = computed(() => {
 
 <template>
   <div class="environment">
-    <aside class="explorer" aria-label="Explorer">
-      <button type="button" class="button switch-folder" @click="chooseEnvironment()">
-        Ordner wechseln
+    <header class="app-header">
+      <button type="button" class="brand" title="Startseite" @click="showStartPage()">
+        <AppIcon name="logo" /> Minimap
       </button>
-      <FileExplorer :environment-name="environment.name" />
+      <span class="environment-label" :title="environment.path">
+        <AppIcon name="folder" /> <span>{{ environment.name }}</span>
+      </span>
+      <button
+        ref="sidebarToggle"
+        type="button"
+        class="button quiet sidebar-toggle"
+        aria-label="Explorer"
+        aria-controls="environment-explorer"
+        :aria-expanded="drawerVisible"
+        @click="toggleSidebar"
+      >
+        <AppIcon name="panel" />
+      </button>
+    </header>
+    <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
+      type="button" @click="closeSidebar(true)"></button>
+    <aside id="environment-explorer" ref="sidebar" class="explorer" :class="{ 'drawer-open': drawerVisible }"
+      aria-label="Explorer" tabindex="-1">
+      <FileExplorer :environment-name="environment.name" @open-file="openFileFromDrawer">
+        <template #folder-action>
+          <button type="button" class="button quiet switch-folder" @click="chooseEnvironment()">
+            <AppIcon name="folder" /> Ordner wechseln
+          </button>
+        </template>
+      </FileExplorer>
     </aside>
-    <main class="content">
+    <main class="workspace" aria-label="Arbeitsbereich" :inert="drawerVisible">
+      <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
+        <button type="button" class="button quiet back" title="Zurück zum Raster" @click="backToGrid">
+          <AppIcon name="back" /> Raster
+        </button>
+        <SessionSwitcher
+          :sessions="store.inRaster ?? []"
+          :active-id="activeContextSessionId"
+          :other-half-id="otherHalfSessionId"
+          @open="openById"
+        />
+      </div>
+      <div ref="content" class="content" :class="{ 'with-toolbar': contextToolbar }">
       <!--
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div class="overview" :class="{ hidden: fullscreen || !!list }">
+      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list }" @focusin="rememberOverviewFocus">
         <div class="top">
+          <div class="overview-title">
+            <h1 ref="overviewHeading" tabindex="-1">Sessions</h1>
+            <div class="list-buttons">
+              <button
+                type="button"
+                class="button"
+                :disabled="!store.ended?.length"
+                @click="showSessionList('ended')"
+              >
+                <AppIcon name="history" /> Beendet ({{ store.ended?.length ?? 0 }})
+              </button>
+              <button type="button" class="button" @click="showSessionList('archive')">
+                <AppIcon name="archive" /> Archiv
+              </button>
+            </div>
+          </div>
           <ul class="counts" aria-label="Sessions je Status">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
-              <span class="status-word">{{ count ?? '–' }} {{ statusLabels[status] }}</span>
+              <span class="status-dot" aria-hidden="true"></span>
+              <span><strong class="status-word">{{ count ?? '–' }}</strong> {{ statusLabels[status] }}</span>
             </li>
           </ul>
-          <div class="list-buttons">
-            <button
-              type="button"
-              class="button"
-              :disabled="!store.ended?.length"
-              @click="list = 'ended'"
-            >
-              Beendet ({{ store.ended?.length ?? 0 }})
-            </button>
-            <button type="button" class="button" @click="list = 'archive'">Archiv</button>
-          </div>
         </div>
         <div class="raster">
-          <!-- Vorne, damit man nicht erst hinscrollen muss. -->
-          <button
-            type="button"
-            class="tile new-session"
-            title="Mit Alt+Klick erst die Optionen wählen"
-            @click="newSessionClicked"
-          >
-            ＋ Neue Session
-          </button>
-          <p v-if="store.failure" class="notice">
+          <div class="new-card">
+            <button
+              type="button"
+              class="new-session"
+              title="Mit Alt+Klick erst die Optionen wählen"
+              @click="newSessionClicked"
+            >
+              <span class="new-icon"><AppIcon name="plus" /></span>
+              Neue Session
+            </button>
+            <button type="button" class="button quiet new-options" @click="terminals.openDialog">
+              Mit Optionen
+            </button>
+          </div>
+          <p v-if="store.failure" class="notice" role="alert">
             Die Sessions ließen sich nicht laden: {{ store.failure }}
           </p>
-          <p v-else-if="!store.sessions" class="notice">Sessions werden geladen …</p>
+          <p v-else-if="!store.sessions" class="notice" role="status">Sessions werden geladen …</p>
           <SessionTile
             v-for="session in store.inRaster"
             :key="session.id"
@@ -231,30 +370,35 @@ const counts = computed(() => {
           />
         </div>
       </div>
-      <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="list = undefined" />
-      <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="list = undefined" />
+      <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
+      <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
       <div
         class="fullscreen"
         :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
         :style="terminals.activeId ? primaryStyle : undefined"
         @pointerdown.capture="terminals.activateHalf('primary')"
+        @focusin="terminals.activateHalf('primary')"
       >
         <SessionHeader
           v-if="terminals.activeId"
           :session-id="terminals.activeId"
           :sessions="store.sessions ?? []"
-          :raster="store.inRaster ?? []"
-          @back="terminals.back"
-          @open="openById"
         />
         <SubagentList v-if="terminals.activeId" row :subagents="activeSession?.subagents" />
-        <div ref="stage" class="stage"></div>
+        <div class="terminal-frame"><div ref="stage" class="stage"></div></div>
       </div>
       <ReadingView
         v-if="terminals.readingId"
         :session-id="terminals.readingId"
         :sessions="store.sessions ?? []"
-        @back="terminals.back"
+        :class="primaryClass"
+        :style="primaryStyle"
+        :split="!!terminals.splitView.second"
+        :active="terminals.primaryHasKeys"
+        @pointerdown.capture="terminals.activateHalf('primary')"
+        @focusin="terminals.activateHalf('primary')"
+        @back="backToGrid"
+        @close="terminals.closeHalf('primary')"
       />
       <FilePreview
         v-if="terminals.previewPath"
@@ -264,8 +408,10 @@ const counts = computed(() => {
         :style="primaryStyle"
         :split="!!terminals.splitView.second"
         :active="terminals.primaryHasKeys"
+        shared-toolbar
         @pointerdown.capture="terminals.activateHalf('primary')"
-        @back="terminals.back"
+        @focusin="terminals.activateHalf('primary')"
+        @back="backToGrid"
         @close="terminals.closeHalf('primary')"
       />
       <FilePreview
@@ -277,8 +423,10 @@ const counts = computed(() => {
         :style="secondaryStyle"
         split
         :active="!terminals.primaryHasKeys"
+        shared-toolbar
         @pointerdown.capture="terminals.activateHalf('secondary')"
-        @back="terminals.back"
+        @focusin="terminals.activateHalf('secondary')"
+        @back="backToGrid"
         @close="terminals.closeHalf('secondary')"
       />
       <div
@@ -287,17 +435,15 @@ const counts = computed(() => {
         :class="secondaryClass"
         :style="secondaryStyle"
         @pointerdown.capture="terminals.activateHalf('secondary')"
+        @focusin="terminals.activateHalf('secondary')"
       >
         <SessionHeader
           :session-id="secondSessionShown"
           :sessions="store.sessions ?? []"
-          :raster="store.inRaster ?? []"
           half="secondary"
-          @back="terminals.back"
-          @open="openById"
         />
         <SubagentList row :subagents="secondSessionData?.subagents" />
-        <div ref="secondStage" class="stage"></div>
+        <div class="terminal-frame"><div ref="secondStage" class="stage"></div></div>
       </div>
       <ReadingView
         v-if="terminals.secondSession?.reading"
@@ -305,10 +451,13 @@ const counts = computed(() => {
         :session-id="terminals.secondSession.id"
         :sessions="store.sessions ?? []"
         secondary
+        split
+        :active="!terminals.primaryHasKeys"
         :class="secondaryClass"
         :style="secondaryStyle"
         @pointerdown.capture="terminals.activateHalf('secondary')"
-        @back="terminals.back"
+        @focusin="terminals.activateHalf('secondary')"
+        @back="backToGrid"
         @close="terminals.closeHalf('secondary')"
       />
       <SplitDivider v-if="terminals.splitView.second" />
@@ -317,7 +466,7 @@ const counts = computed(() => {
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"
-        @back="terminals.back"
+        @back="backToGrid"
         @retry="terminals.retryNewSession"
       />
       <NewSessionDialog
@@ -347,40 +496,156 @@ const counts = computed(() => {
           :target="targetOf(id)"
         />
       </div>
+      </div>
     </main>
+    <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
   </div>
 </template>
 
 <style scoped>
 .environment {
+  position: relative;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-rows: 53px minmax(0, 1fr) 30px;
+  grid-template-areas: 'header header' 'explorer workspace' 'status status';
   height: 100vh;
 }
 
+.app-header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 18px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 720;
+  letter-spacing: -.025em;
+  cursor: pointer;
+}
+
+.brand:hover {
+  color: var(--accent);
+}
+
+.brand .ui-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+
+.environment-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.environment-label span,
+.statusbar span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar-toggle,
+.sidebar-scrim {
+  display: none;
+}
+
 .explorer {
+  grid-area: explorer;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: #252526;
-  border-right: 1px solid #3c3c3c;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
 }
 
 .switch-folder {
-  flex-shrink: 0;
-  margin: 8px 12px 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.workspace {
+  --workspace-toolbar-height: 48px;
+  grid-area: workspace;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.context-top {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  flex: 0 0 var(--workspace-toolbar-height);
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.context-top .back {
+  padding-inline: 8px;
+}
+
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 15px;
+  background: var(--sidebar);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.statusbar .ui-icon {
+  width: 13px;
+  height: 13px;
 }
 
 .content {
-  --header-height: 52px;
+  --header-height: 62px;
   --subagent-row-height: 28px;
+  --preview-toolbar-reserve: var(--workspace-toolbar-height);
+  --terminal-frame-inset: 18px;
+  flex: 1;
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-height: 0;
   /* Daraus berechnen die Terminals ihre Größe. */
   container-type: size;
+}
+
+.content.with-toolbar {
+  --preview-toolbar-reserve: 0px;
 }
 
 /* Alle Ansichten liegen übereinander. */
@@ -395,13 +660,22 @@ const counts = computed(() => {
   min-height: 0;
 }
 
+.overview {
+  --overview-padding: clamp(22px, 3.2cqw, 48px);
+  overflow: auto;
+}
+
+.overview.hidden {
+  --status-motion: paused;
+}
+
 /*
  * Geteilt oder beim Ziehen halbiert: Jede Hälfte nimmt ihren Anteil der Breite,
  * die erste an dem Rand, der der freien Hälfte gegenüberliegt. Den Anteil setzt
- * `widthOf` als `--main-width`; daraus rechnen auch die Terminals ihre Breite.
+ * `widthOf` als `--main-share`.
  */
 .half {
-  width: var(--main-width);
+  width: var(--main-share);
 }
 
 .at-left {
@@ -414,8 +688,7 @@ const counts = computed(() => {
 
 /* Nur wenn geteilt ist: Genau eine Hälfte ist aktiv. */
 .current {
-  outline: 2px solid #264f78;
-  outline-offset: -2px;
+  box-shadow: inset 0 2px #8daeee;
 }
 
 .hidden,
@@ -430,64 +703,235 @@ const counts = computed(() => {
   overflow: hidden;
 }
 
-.stage {
+.terminal-frame {
   position: relative;
   flex: 1;
   min-height: 0;
+  display: grid;
+  margin: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.terminal-frame:focus-within {
+  border-color: #667995;
+}
+
+.terminal-frame:has(.drop-ready) {
+  outline: 2px solid var(--accent);
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.top,
+.raster {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: var(--overview-padding);
 }
 
 .top {
+  padding-top: 32px;
+}
+
+.overview-title {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px 0;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 17px;
+}
+
+.overview-title h1 {
+  margin: 0;
+  font-size: 29px;
+  font-weight: 690;
+  letter-spacing: -.035em;
+  line-height: 1.2;
 }
 
 .counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 0;
-  padding: 0;
+  gap: 4px 17px;
+  margin: 0 0 20px;
+  padding: 0 0 17px;
+  border-bottom: 1px solid var(--line);
   list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.counts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-color, var(--muted));
+}
+
+.counts strong {
+  font-variant-numeric: tabular-nums;
 }
 
 .list-buttons {
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .raster {
-  flex: 1;
-  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  grid-auto-rows: 340px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(205px, auto);
   align-content: start;
-  gap: 12px;
-  padding: 16px;
-  overflow: auto;
+  gap: 14px;
+  padding-bottom: 36px;
 }
 
 .notice {
   margin: 0;
-  color: #9d9d9d;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 178px;
+  border: 1px dashed #46546a;
+  border-radius: 12px;
+  background: #151b24;
+}
+
 .new-session {
-  font: inherit;
-  color: #9d9d9d;
-  background: none;
-  border: 1px dashed #5a5a5a;
-  border-radius: 6px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: 15px;
+  font-weight: 670;
   cursor: pointer;
 }
 
-.new-session:hover {
-  color: #cccccc;
-  border-color: #8a8a8a;
+.new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  content: '';
+}
+
+.new-session:focus-visible {
+  outline: 0;
+}
+
+.new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card:hover {
+  border-color: #7a92bc;
+  background: #1a2331;
+}
+
+.new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: #263650;
+}
+
+.new-options {
+  position: relative;
+  min-height: 26px;
+  padding: 3px 8px;
+  margin-top: -12px;
+  font-size: 12px;
+}
+
+@media (max-width: 1000px) {
+  .environment { grid-template-columns: 218px minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .environment {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'workspace' 'status';
+  }
+
+  .app-header {
+    gap: 11px;
+    padding-inline: 12px;
+  }
+
+  .environment-label { padding-left: 11px; }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    flex: none;
+    margin-left: auto;
+    padding-inline: 8px;
+  }
+
+  .explorer,
+  .sidebar-scrim {
+    position: absolute;
+    inset: 53px 0 30px;
+    z-index: 40;
+  }
+
+  .sidebar-scrim {
+    display: block;
+    background: #080a0e80;
+    border: 0;
+  }
+
+  .explorer {
+    display: none;
+    right: auto;
+    width: min(270px, 86vw);
+    z-index: 41;
+  }
+
+  .explorer.drawer-open { display: flex; }
+
+  .top { padding-top: 24px; }
+}
+
+@container (max-width: 560px) {
+  .overview { --overview-padding: 14px; }
+  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  .new-card { min-height: 116px; }
+  .context-top { padding-inline: 9px; }
+}
+
+@media (max-width: 560px) {
+  .half { width: auto; height: var(--main-share); justify-self: stretch; }
+  .at-left { align-self: start; }
+  .at-right { align-self: end; }
 }
 </style>

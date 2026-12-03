@@ -73,8 +73,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Die Session im Dialog „Umbenennen“. */
   const renameId = ref<string>()
   /**
-   * Die Teilung des Hauptbereichs: Die erste Hälfte ist die Session oder Datei
-   * von `activeId` und `previewPath`, die zweite eine Datei. Wird nicht gemerkt.
+   * Die erste Hälfte ist die Session oder Datei von `activeId`, `readingId`
+   * und `previewPath`. Die zweite liegt in `splitView.second`.
    */
   const splitView = ref<split.SplitView>(split.whole)
   /** Was gerade zum Rand gezogen wird: eine Datei aus dem Baum oder eine Session aus dem Popup. */
@@ -88,7 +88,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const zonesShown = computed(
     () =>
       !!dragging.value &&
-      (!!activeId.value || !!previewPath.value) &&
+      (!!activeId.value || !!readingId.value || !!previewPath.value) &&
       !splitView.value.second
   )
   /** Wo die Hälften liegen und ob die freie erst das Ziel ist. */
@@ -168,6 +168,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
   let following = false
+  let switchRequest = 0
 
   function remove(sessionId: string): void {
     failed.delete(sessionId)
@@ -269,8 +270,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
     // *App* heißt hier: Sie war angehängt, bevor ihre alte ID wegfiel, oder ein
     // anderes Fenster war schneller. Dann führt `show` dorthin.
-    if (session.location === 'background' || session.location === 'app') show(session.id)
-    else if (renamed) read(session.id)
+    if (runsInBackground(session.location)) {
+      add(session.id)
+      activate(session.id, !!splitView.value.second)
+    } else if (renamed) read(session.id, !!splitView.value.second)
   }
 
   /** Wie `followReading`, für die Leseansicht in der zweiten Hälfte. */
@@ -302,7 +305,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Ohne Eintrag davor ist sie nur noch nicht angekommen.
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
-    if (earlier) read(earlier.id)
+    if (earlier) read(earlier.id, !!splitView.value.second)
+    else if (splitView.value.second) closeHalf('primary')
     else back()
   }
 
@@ -319,10 +323,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Jede Session ist in der App höchstens einmal offen. */
-  async function open(sessionId: string): Promise<void> {
+  async function open(sessionId: string, stillWanted = (): boolean => true): Promise<void> {
     const here = openIds.value.includes(sessionId)
     if (!here && (await window.minimap.showTerminalElsewhere(sessionId))) return
-    show(sessionId)
+    if (stillWanted()) show(sessionId)
   }
 
   function back(): void {
@@ -330,8 +334,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Zeigt den Verlauf der Session zum Lesen, ohne ein Terminal anzuhängen. */
-  function read(sessionId: string): void {
-    activate(undefined)
+  function read(sessionId: string, keepSplit = false): void {
+    activate(undefined, keepSplit)
     readingId.value = sessionId
   }
 
@@ -376,7 +380,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Das Popup mit dem Raster öffnet sich, solange nichts geteilt ist. */
   function openPicker(): void {
     if (splitView.value.second || dialogOpen.value || renameId.value || searchOpen.value) return
-    if (activeId.value || previewPath.value) picker.value = 'open'
+    if (activeId.value || readingId.value || previewPath.value) picker.value = 'open'
   }
 
   function closePicker(): void {
@@ -401,12 +405,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Eine Session aus dem Popup: wie beim Klick auf die Kachel, Leseansicht oder Terminal. */
   function openSessionAtEdge(side: Side, sessionId: string): void {
     const session = lastSessions.find(({ id }) => id === sessionId)
-    if (!session || sessionId === activeId.value || !(canOpen(session) || openIds.value.includes(sessionId))) {
+    if (
+      !session ||
+      sessionId === (activeId.value ?? readingId.value) ||
+      !(canOpen(session) || openIds.value.includes(sessionId))
+    ) {
       return
     }
     const reading = isReadOnly(session)
     if (!reading) add(sessionId)
     splitView.value = split.drop(splitView.value, side, { kind: 'session', id: sessionId, reading })
+  }
+
+  /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
+  function chooseSessionAtEdge(side: Side, sessionId: string): void {
+    if (picker.value !== 'open' || splitView.value.second) return
+    closePicker()
+    openSessionAtEdge(side, sessionId)
   }
 
   function activateHalf(half: Half): void {
@@ -431,8 +446,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     dropFailed(previous)
     if (closed.promote?.kind === 'file') showFile(closed.promote.path)
     else if (closed.promote) {
-      if (closed.promote.reading) read(closed.promote.id)
-      else activate(closed.promote.id)
+      if (closed.promote.reading) {
+        const failure = resumeFailures.get(closed.promote.id)
+        read(closed.promote.id)
+        if (failure) resumeFailures.set(closed.promote.id, failure)
+      } else activate(closed.promote.id)
     }
   }
 
@@ -440,6 +458,29 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function openSession(session: Session): void {
     if (isReadOnly(session)) read(session.id)
     else void open(session.id)
+  }
+
+  /** Der Wechsel in der Leiste behält die zweite Hälfte und den Teiler. */
+  function switchSession(session: Session): void {
+    const request = ++switchRequest
+    const view = splitView.value
+    if (session.id === (activeId.value ?? readingId.value)) return activateHalf('primary')
+    if (session.id === secondSession.value?.id) return activateHalf('secondary')
+    if (!isReadOnly(session)) {
+      const currentSession = activeId.value ?? readingId.value
+      const currentFile = previewPath.value
+      void open(session.id, () =>
+        request === switchRequest &&
+        splitView.value === view &&
+        (activeId.value ?? readingId.value) === currentSession &&
+        previewPath.value === currentFile
+      )
+    } else if (view.active === 'secondary' && view.second) {
+      const previous = split.secondSessionId(view)
+      splitView.value = split.replaceSecond(view, { kind: 'session', id: session.id, reading: true })
+      if (previous) resumeFailures.delete(previous)
+      dropFailed(previous)
+    } else read(session.id, !!view.second)
   }
 
   /**
@@ -457,7 +498,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
       // Das Vollbild hat für die Meldung keinen Platz.
-      if (activeId.value === sessionId) read(sessionId)
+      if (activeId.value === sessionId) read(sessionId, !!splitView.value.second)
       resumeFailures.set(sessionId, result.failure)
       return
     }
@@ -476,14 +517,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
         reading: false
       })
     }
-    if (wanted) activate(sessionId)
+    if (wanted) activate(sessionId, !!splitView.value.second)
   }
 
   /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
   function showStopped(sessionId: string): void {
-    const shown = activeId.value === sessionId
+    if (activeId.value === sessionId) read(sessionId, !!splitView.value.second)
+    else if (secondTerminalId.value === sessionId) {
+      splitView.value = split.replaceSecond(splitView.value, { kind: 'session', id: sessionId, reading: true })
+    }
     remove(sessionId)
-    if (shown) read(sessionId)
   }
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
@@ -646,6 +689,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     pickerOpen,
     openPicker,
     closePicker,
+    chooseSessionAtEdge,
     sessionDragStarted,
     readingId,
     previewPath,
@@ -665,6 +709,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     activateHalf,
     closeHalf,
     openSession,
+    switchSession,
     stop,
     showMenu,
     resume,

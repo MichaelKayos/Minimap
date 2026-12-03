@@ -85,12 +85,18 @@ function dropped(event: DragEvent, side: Side): void {
   justify-content: center;
   width: 50%;
   box-sizing: border-box;
-  background: rgb(38 79 120 / 35%);
-  border: 2px dashed #4daafc;
+  background: color-mix(in srgb, var(--selected) 78%, transparent);
+  border: 1px dashed #7896ca;
 }
 
 .label {
-  color: #cccccc;
+  color: var(--accent);
   pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  .zone { width: 100%; height: 14%; }
+  .right { top: auto; bottom: 0; }
+  .target { height: 50%; }
 }
 </style>

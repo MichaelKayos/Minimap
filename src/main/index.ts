@@ -42,6 +42,7 @@ import {
   cwdInEnvironment,
   environmentSessions,
   forgetLocation,
+  invalidateSessionMetadata,
   listedAfresh,
   listedNow,
   openWindowSessions,
@@ -84,6 +85,7 @@ function checkClaudeOnce(): Promise<ClaudeCheckResult> {
 function handleRequests(): void {
   ipcMain.handle(channels.checkClaude, checkClaudeOnce)
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
+  ipcMain.handle(channels.showStartPage, showStartWindow)
   ipcMain.handle(channels.sessions, (event) => {
     const environment = environmentOf(event.sender)
     return environment ? environmentSessions(environment.path) : []
@@ -214,13 +216,13 @@ const stopDependencies: StopDependencies = {
 }
 
 const renameDependencies: RenameDependencies = {
-  sessionsOf: environmentSessions,
+  sessionsOf: (path) => environmentSessions(path, { fresh: true }),
   listedAfresh,
   continuationOf,
   isChanging: (sessionId) => isResuming(sessionId) || isStopping(sessionId),
   terminalOf: terminalForRenaming,
   writeTitle: (sessionId, title, dir) => writeSessionTitle(sessionId, title, { dir }),
-  schedulePush,
+  schedulePush: invalidateSessionMetadata,
   pause: (milliseconds) => pause(milliseconds)
 }
 

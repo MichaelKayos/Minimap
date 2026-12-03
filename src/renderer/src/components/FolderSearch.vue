@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
+import AppIcon from './AppIcon.vue'
 
 /** Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. */
 const props = defineProps<{
@@ -17,6 +18,7 @@ const SHOWN_HITS = 50
 /** Die Eingabe, solange man sucht. `undefined` heißt: Es wird nicht gesucht. */
 const query = ref<string>()
 const highlighted = ref(0)
+const invalid = ref(false)
 /** Mit den Pfeiltasten gewählt. Dann zählt der Treffer auch ohne Eingabe. */
 let moved = false
 const focused = ref(false)
@@ -37,6 +39,7 @@ const hits = computed(() =>
 watch(query, () => {
   highlighted.value = 0
   moved = false
+  invalid.value = false
 })
 
 function open(): void {
@@ -45,6 +48,13 @@ function open(): void {
 
 function close(): void {
   query.value = undefined
+}
+
+function escape(event: KeyboardEvent): void {
+  if (!listOpen.value || event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  close()
 }
 
 function pick(path: string): void {
@@ -94,6 +104,7 @@ function blur(): void {
 /** Vor dem Start. Bleibt die Suche offen, zeigt das Feld warum. */
 function settle(): boolean {
   const settled = resolve()
+  invalid.value = !settled
   if (!settled) field.value?.focus()
   return settled
 }
@@ -110,7 +121,11 @@ defineExpose({ settle })
       role="combobox"
       aria-label="Startordner"
       :aria-expanded="listOpen"
-      aria-controls="folder-hits"
+      :aria-controls="listOpen && list ? 'folder-hits' : undefined"
+      :aria-activedescendant="listOpen && hits.length ? `folder-hit-${highlighted}` : undefined"
+      :aria-describedby="listOpen && !hits.length ? 'folder-search-hint' : undefined"
+      :aria-invalid="invalid"
+      aria-autocomplete="list"
       autocomplete="off"
       spellcheck="false"
       :placeholder="query === undefined ? '' : 'Ordner suchen …'"
@@ -121,25 +136,27 @@ defineExpose({ settle })
       @keydown.down.prevent="move(1)"
       @keydown.up.prevent="move(-1)"
       @keydown.enter.exact.prevent="!$event.isComposing && enter()"
+      @keydown.esc="escape"
     />
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
     <div v-if="listOpen" class="results" @mousedown.prevent>
-      <p v-if="!list" class="hint">Ordner werden gelesen …</p>
+      <p v-if="!list" id="folder-search-hint" class="hint" role="status">Ordner werden gelesen …</p>
       <template v-else>
-        <ul id="folder-hits" role="listbox">
+        <ul id="folder-hits" role="listbox" aria-label="Passende Startordner">
           <li
             v-for="(hit, index) in hits"
             :key="hit"
             ref="options"
+            :id="`folder-hit-${index}`"
             role="option"
             :aria-selected="index === highlighted"
             :class="{ highlighted: index === highlighted }"
             @click="pick(hit)"
           >
-            {{ label(hit) }}
+            <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
           </li>
         </ul>
-        <p v-if="!hits.length" class="hint">Kein Ordner passt.</p>
+        <p v-if="!hits.length" id="folder-search-hint" class="hint" role="status">Kein Ordner passt.</p>
         <p v-else-if="hits.length === SHOWN_HITS" class="hint">
           Nur die ersten {{ SHOWN_HITS }} Treffer.
         </p>
@@ -168,39 +185,47 @@ input {
   top: 100%;
   right: 0;
   left: 0;
-  max-height: 220px;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
   overflow: auto;
-  background: #252526;
-  border: 1px solid #5a5a5a;
-  border-radius: 4px;
-  box-shadow: 0 6px 16px #000a;
+  background: var(--surface);
+  border: 1px solid #45536b;
+  border-radius: 7px;
 }
 
 ul {
   margin: 0;
-  padding: 0;
+  padding: 4px;
   list-style: none;
 }
 
 li {
-  padding: 3px 8px;
-  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
+.hit-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 li:hover {
-  background: #2a2d2e;
+  background: var(--hover);
 }
 
 li.highlighted {
-  color: #ffffff;
-  background: #04395e;
+  color: var(--accent);
+  background: var(--selected);
 }
 
 .hint {
   margin: 0;
   padding: 3px 8px;
-  color: #9d9d9d;
+  color: var(--muted);
   font-size: 12px;
 }
 </style>
