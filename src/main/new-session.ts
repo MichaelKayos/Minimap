@@ -9,6 +9,7 @@ import type { WebContents } from 'electron'
 import type { NewSessionChoices, NewSessionRequest } from '../shared/new-session'
 import type { StartSessionResult } from '../shared/session'
 import type { StartPhase } from '../shared/session-progress'
+import { Failed, failureOf } from './failed'
 import { resolveFolder } from './folders'
 import { timeOperation } from './performance'
 import type { Platform } from './platform'
@@ -125,7 +126,7 @@ export async function runInBackground(
     if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
       throw new BypassDisclaimerRequired(failure)
     }
-    throw new Error(failure)
+    throw new Failed('cli-failed', failure)
   }
   return { attachId, output }
 }
@@ -139,7 +140,7 @@ async function start(
 ): Promise<string> {
   const cwd = await resolveFolder(environmentPath, input.folder)
   if (!cwd) {
-    throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
+    throw new Failed('invalid-input', `Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
   progress('launching')
   const launchedAt = Date.now()
@@ -157,9 +158,9 @@ async function start(
   }
   const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
     .catch((error: unknown) => {
-      throw new Error(`${started} „claude agents --json“ ist gescheitert.\n${String(error)}`)
+      throw new Failed('cli-failed', `${started} „claude agents --json“ ist gescheitert.\n${String(error)}`)
     })
-  if (!sessionId) throw new Error(`${started} „claude agents --json“ nennt sie nicht.\n${output}`)
+  if (!sessionId) throw new Failed('cli-failed', `${started} „claude agents --json“ nennt sie nicht.\n${output}`)
   return sessionId
 }
 
@@ -185,14 +186,18 @@ export function startNewSession(
       (error: unknown): StartSessionResult => ({
         ok: false,
         failure: error instanceof WorkspaceTrustRequired
-          ? 'Claude Code verlangt eine Bestätigung für diesen Ordner.'
+          ? {
+              kind: 'workspace-trust',
+              message: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
+              command: platform.claudeInFolderCommand(error.directory)
+            }
           : error instanceof BypassDisclaimerRequired
-            ? 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.'
-            : error instanceof Error ? error.message : String(error),
-        workspaceTrustCommand: error instanceof WorkspaceTrustRequired
-          ? platform.claudeInFolderCommand(error.directory)
-          : undefined,
-        bypassDisclaimerCommand: error instanceof BypassDisclaimerRequired ? BYPASS_DISCLAIMER_COMMAND : undefined
+            ? {
+                kind: 'bypass-disclaimer',
+                message: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
+                command: BYPASS_DISCLAIMER_COMMAND
+              }
+            : failureOf(error)
       })
     )
     .finally(() => pending.delete(result))

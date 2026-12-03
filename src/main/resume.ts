@@ -12,6 +12,7 @@
 import { stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import type { ResumeSessionResult } from '../shared/session'
+import { Failed, failureOf } from './failed'
 import { runInBackground } from './new-session'
 import type { Platform } from './platform'
 import type { Whereabouts } from './sessions/activity'
@@ -75,8 +76,7 @@ export function resumeSession(
     (error: unknown): ResumeSessionResult => {
       claim.pending = false
       remove(sessionId, claim)
-      const failure = error instanceof Error ? error.message : String(error)
-      return { outcome: 'failed', failure }
+      return { outcome: 'failed', failure: failureOf(error) }
     }
   )
   const claim: Claim = { owner, result, pending: true }
@@ -146,16 +146,17 @@ async function resume(
   const cwd = /^[\w-]+$/.test(sessionId)
     ? await deps.cwdInEnvironment(environmentPath, sessionId)
     : undefined
-  if (!cwd) throw new Error('Zu dieser Session gibt es in der Umgebung keinen Verlauf.')
+  if (!cwd) throw new Failed('gone', 'Zu dieser Session gibt es in der Umgebung keinen Verlauf.')
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
-  if (!(await isFolder(cwd))) throw new Error(`Der Arbeitsordner „${cwd}“ fehlt.`)
+  if (!(await isFolder(cwd))) throw new Failed('gone', `Der Arbeitsordner „${cwd}“ fehlt.`)
 
   // Nach allem anderen Warten, damit bis zum Start wenig Zeit vergeht.
   const found = await deps.whereabouts(sessionId)
   if (found.running) {
     // Im Hintergrund genügt das Anhängen.
     if (found.location === 'background') return {}
-    throw new Error(
+    throw new Failed(
+      'elsewhere',
       found.location === 'terminal'
         ? 'Die Session läuft inzwischen in einem Terminal.'
         : 'Die Session läuft inzwischen woanders.'
@@ -165,7 +166,7 @@ async function resume(
   // Liste eines Fensters kann dafür noch zu alt sein. Erst nach der Abfrage
   // oben: So fällt auch ein `/bg` auf, das bis dahin kam.
   if (await runsUnderNewId(deps, sessionId)) {
-    throw new Error('Die Session läuft inzwischen unter einer neuen ID weiter.')
+    throw new Failed('elsewhere', 'Die Session läuft inzwischen unter einer neuen ID weiter.')
   }
   if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
   await resumeInBackground(deps, sessionId, cwd)
@@ -209,7 +210,8 @@ async function resumeInBackground(
   const announced = /started a copy as ([\w-]+)/.exec(output)?.[1]
   if (announced === attachId) await rejectCopy(platform, attachId, output)
   const unchecked = (why: string): Error =>
-    new Error(
+    new Failed(
+      'cli-failed',
       `Die Session ${attachId} läuft im Hintergrund, aber ${why}. ` +
         `Ob sie eine Kopie ist, ließ sich nicht prüfen.\n${output}`
     )
@@ -234,5 +236,5 @@ async function rejectCopy(
   const fate = removed
     ? 'Die App hat die Kopie beendet und entfernt.'
     : `Die Kopie ${attachId} ließ sich nicht entfernen.`
-  throw new Error(`Die Session läuft schon, „claude“ hat eine Kopie gestartet. ${fate}\n${output}`)
+  throw new Failed('cli-failed', `Die Session läuft schon, „claude“ hat eine Kopie gestartet. ${fate}\n${output}`)
 }

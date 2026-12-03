@@ -9,10 +9,10 @@ import {
   type Session,
   type SessionMenuChoice,
   type SessionMenuEntry,
-  type StartSessionFailure,
   type StopQuestion
 } from '../../../shared/session'
 import { api } from '../app/api'
+import { unexpected, type Failure } from '../../../shared/failure'
 import { insertTarget } from '../insert-target'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
@@ -47,7 +47,7 @@ interface NewSessionState {
   requestId: number
   phase: StartPhase
   request?: NewSessionRequest | undefined
-  failure?: StartSessionFailure
+  failure?: Failure
 }
 
 interface PendingStop {
@@ -511,13 +511,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resumeFailures.delete(sessionId)
     const result = await window.minimap
       .sessions.resume(sessionId)
-      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: String(error) }))
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(String(error)) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
       // Das Vollbild hat für die Meldung keinen Platz.
       if (activeId.value === sessionId) read(sessionId, !!splitView.value.second)
-      resumeFailures.set(sessionId, result.failure)
+      resumeFailures.set(sessionId, result.failure.message)
       return
     }
     const secondReading = secondSession.value?.reading && secondSession.value.id === sessionId
@@ -639,9 +639,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showNewSession(state)
     const result = await window.minimap
       .newSession.start({ request, requestId: state.requestId })
-      .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
+      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(String(error)) }))
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ ...state, failure: result })
+    if (!result.ok) return showNewSession({ ...state, failure: result.failure })
     const wanted = newSessionShown.value
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.

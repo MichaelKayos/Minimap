@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { unexpected } from '../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../shared/session'
 import { cleanSessionName } from '../../../shared/session-name'
 import AppIcon from './AppIcon.vue'
@@ -45,10 +46,10 @@ async function submit(): Promise<void> {
   failure.value = ''
   const result = await window.minimap
     .sessions.rename({ sessionId: target.id, name: name.value })
-    .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
+    .catch((error: unknown) => ({ ok: false as const, failure: unexpected(String(error)) }))
   pending.value = false
   if (result.ok) emit('close')
-  else failure.value = result.failure
+  else failure.value = result.failure.message
 }
 
 /** Während des Umbenennens bleibt der Dialog: Die App tippt vielleicht gerade. */

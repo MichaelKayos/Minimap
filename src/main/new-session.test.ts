@@ -80,8 +80,11 @@ describe('Fehler beim Start einer Claude-Session', () => {
 
     expect(await start).toMatchObject({
       ok: false,
-      failure: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
-      workspaceTrustCommand: claudeInFolderCommand(folder)
+      failure: {
+        kind: 'workspace-trust',
+        message: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
+        command: claudeInFolderCommand(folder)
+      }
     })
   })
 
@@ -101,9 +104,11 @@ describe('Fehler beim Start einer Claude-Session', () => {
 
     expect(await start).toMatchObject({
       ok: false,
-      failure: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
-      workspaceTrustCommand: undefined,
-      bypassDisclaimerCommand: 'claude --dangerously-skip-permissions'
+      failure: {
+        kind: 'bypass-disclaimer',
+        message: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
+        command: 'claude --dangerously-skip-permissions'
+      }
     })
   })
 
@@ -118,8 +123,7 @@ describe('Fehler beim Start einer Claude-Session', () => {
 
     expect(await start).toMatchObject({
       ok: false,
-      failure: expect.stringContaining('Could not start the daemon.'),
-      workspaceTrustCommand: undefined
+      failure: { kind: 'cli-failed', message: expect.stringContaining('Could not start the daemon.') }
     })
   })
 })

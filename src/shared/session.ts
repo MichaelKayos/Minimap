@@ -1,3 +1,5 @@
+import type { Failure } from './failure'
+
 /** Die vier Status, der dringendste zuerst. */
 export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
 
@@ -110,14 +112,7 @@ export type StartSessionResult = { ok: true; sessionId: string } | StartSessionF
 
 export interface StartSessionFailure {
   ok: false
-  failure: string
-  /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  workspaceTrustCommand?: string | undefined
-  /**
-   * Claude Code startet mit `bypassPermissions` erst im Hintergrund, wenn der
-   * Hinweis dazu einmal interaktiv bestätigt ist. Der Befehl dafür.
-   */
-  bypassDisclaimerCommand?: string | undefined
+  failure: Failure
 }
 
 /**
@@ -151,7 +146,7 @@ export type ResumeSessionResult =
   | { outcome: 'resumed' }
   /** Ein anderes Fenster hat sie schon oder setzt sie gerade fort. */
   | { outcome: 'elsewhere' }
-  | { outcome: 'failed'; failure: string }
+  | { outcome: 'failed'; failure: Failure }
 
 /** Ergebnis von „Umbenennen“. */
-export type RenameSessionResult = { ok: true } | { ok: false; failure: string }
+export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }

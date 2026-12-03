@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import type { StartSessionFailure } from '../../../shared/session'
+import { computed, ref, watch } from 'vue'
+import type { Failure } from '../../../shared/failure'
 import type { StartPhase } from '../../../shared/session-progress'
 import { startPhaseLabel } from '../status'
 import AppIcon from './AppIcon.vue'
@@ -10,10 +10,15 @@ import LoadingNotice from './LoadingNotice.vue'
  * Das Vollbild einer neuen Session, solange sie keine ID hat: während des
  * Starts und, wenn er scheitert, mit der Meldung.
  */
-const props = defineProps<{ phase: StartPhase; failure?: StartSessionFailure | undefined }>()
+const props = defineProps<{ phase: StartPhase; failure?: Failure | undefined }>()
 defineEmits<{ back: []; retry: [] }>()
 
 const copyStatus = ref('')
+
+/** Der Befehl, den man in einem Terminal selbst ausführen soll, falls es einen gibt. */
+const command = computed(() =>
+  props.failure && 'command' in props.failure ? props.failure.command : undefined
+)
 
 watch(() => props.failure, () => {
   copyStatus.value = ''
@@ -38,28 +43,28 @@ async function copyCommand(command: string): Promise<void> {
     </header>
     <div v-if="failure" class="state">
       <h1 class="title">Die neue Session ließ sich nicht starten.</h1>
-      <p class="failure" role="alert">{{ failure.failure }}</p>
-      <section v-if="failure.workspaceTrustCommand" class="workspace-trust" aria-labelledby="trust-title">
+      <p class="failure" role="alert">{{ failure.message }}</p>
+      <section v-if="failure.kind === 'workspace-trust'" class="workspace-trust" aria-labelledby="trust-title">
         <h2 id="trust-title">Ordner in Claude Code bestätigen</h2>
         <p>Öffne ein Terminal (unter Windows PowerShell) und führe den Befehl aus.</p>
-        <pre><code>{{ failure.workspaceTrustCommand }}</code></pre>
+        <pre><code>{{ command }}</code></pre>
         <p>Bestätige den Ordner in Claude Code, wenn du ihm vertraust. Klicke danach auf „Erneut versuchen“.</p>
       </section>
-      <section v-else-if="failure.bypassDisclaimerCommand" class="workspace-trust" aria-labelledby="bypass-title">
+      <section v-else-if="failure.kind === 'bypass-disclaimer'" class="workspace-trust" aria-labelledby="bypass-title">
         <h2 id="bypass-title">„Ohne jede Rückfrage“ in Claude Code bestätigen</h2>
         <p>
           Claude Code startet eine Session ohne Rückfragen erst im Hintergrund, wenn du den Hinweis dazu einmal
           selbst bestätigt hast. Öffne ein Terminal (unter Windows PowerShell) und führe den Befehl aus.
         </p>
-        <pre><code>{{ failure.bypassDisclaimerCommand }}</code></pre>
+        <pre><code>{{ command }}</code></pre>
         <p>Lies den Hinweis und bestätige ihn, wenn du einverstanden bist. Beende Claude Code danach und klicke auf „Erneut versuchen“.</p>
       </section>
       <div class="actions">
         <button
-          v-if="failure.workspaceTrustCommand ?? failure.bypassDisclaimerCommand"
+          v-if="command"
           type="button"
           class="button"
-          @click="copyCommand((failure.workspaceTrustCommand ?? failure.bypassDisclaimerCommand)!)"
+          @click="copyCommand(command)"
         >
           Befehl kopieren
         </button>
