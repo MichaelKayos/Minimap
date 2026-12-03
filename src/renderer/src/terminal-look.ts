@@ -6,10 +6,11 @@ import type { HostInfo } from '../../shared/host'
  * hier, damit nichts von den Vorgaben von xterm.js abhängt.
  */
 const theme = {
-  background: '#1e1e1e',
+  // Wie `--base` in App.vue: Das Terminal geht ohne Kante in die Fläche drumherum über.
+  background: '#111419',
   foreground: '#ebeff5',
   cursor: '#ebeff5',
-  cursorAccent: '#1e1e1e',
+  cursorAccent: '#111419',
   selectionBackground: '#3a4f72',
   black: '#2b333e',
   red: '#f0868a',

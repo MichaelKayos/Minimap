@@ -684,7 +684,8 @@ const counts = computed(() => {
   --header-height: 62px;
   --subagent-row-height: 28px;
   --preview-toolbar-reserve: var(--workspace-toolbar-height);
-  --terminal-frame-inset: 18px;
+  /* Rand des Rahmens (2 × 8px), Linie (2 × 1px) und Innenabstand (2 × 12px). */
+  --terminal-frame-inset: 42px;
   flex: 1;
   position: relative;
   display: grid;

@@ -285,9 +285,10 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
 .host {
   position: absolute;
-  inset: 0;
+  inset: 12px;
   overflow: hidden;
 }
 
@@ -312,8 +313,8 @@ onUnmounted(() => {
   bottom: 4px;
   left: 6px;
   /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
-  width: calc(100cqw - var(--terminal-frame-inset, 18px));
-  height: calc(100cqh - var(--preview-toolbar-reserve, 0px) - var(--header-height) - var(--subagent-row-height) - var(--terminal-frame-inset, 18px));
+  width: calc(100cqw - var(--terminal-frame-inset, 42px));
+  height: calc(100cqh - var(--preview-toolbar-reserve, 0px) - var(--header-height) - var(--subagent-row-height) - var(--terminal-frame-inset, 42px));
   transform: scale(0.7);
   transform-origin: left bottom;
 }

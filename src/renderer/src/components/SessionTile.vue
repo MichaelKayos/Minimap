@@ -266,7 +266,8 @@ function open(): void {
   flex: 1;
   min-height: 82px;
   overflow: hidden;
-  background: #1e1e1e;
+  /* Wie der Hintergrund in terminal-look.ts. */
+  background: var(--base);
   border-radius: 7px;
 }
 

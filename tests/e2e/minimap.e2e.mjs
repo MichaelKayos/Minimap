@@ -1384,10 +1384,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       let now = await rects()
       expect(share(now.previews[0], now.content)).toBe(70)
       expect(Math.abs(now.previews[0].x - (now.content.x + now.content.width * 0.3))).toBeLessThanOrEqual(2)
-      // Das Terminal passt seine Größe an.
+      // Das Terminal passt seine Größe an. Rahmen und Innenabstand nehmen 42px.
       await browser.waitUntil(async () => {
         const { terminal, session } = await rects()
-        return terminal.width < session.width && terminal.width > session.width - 20
+        return terminal.width < session.width && terminal.width > session.width - 50
       })
       // Der Teiler macht keine Hälfte aktiv, und nichts kam in der Session an.
       await expect($('.file-preview.current')).toExist()
