@@ -4,9 +4,10 @@ import { channels } from '../shared/channels'
 import { environments } from '../shared/contract/environments'
 import { explorer } from '../shared/contract/explorer'
 import { newSession } from '../shared/contract/new-session'
+import { preview } from '../shared/contract/preview'
 import { sessions } from '../shared/contract/sessions'
 import { terminal, terminalData } from '../shared/contract/terminal'
-import type { FileSearchChunk, PreviewUpdate } from '../shared/explorer'
+import type { FileSearchChunk } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
 import { apiOf } from './contract'
 import type { TerminalData } from '../shared/terminal'
@@ -51,10 +52,8 @@ const api: MinimapApi = {
   explorer: apiOf(explorer),
   sessions: apiOf(sessions),
   newSession: apiOf(newSession),
+  preview: apiOf(preview),
   terminal: { ...apiOf(terminal), onData: subscribeTerminalData },
-  showPreview: (slot, path) => ipcRenderer.send(channels.showPreview, slot, path),
-  onPreviewUpdate: (listener) => subscribe<PreviewUpdate>(channels.previewUpdate, listener),
-  openFile: (path) => ipcRenderer.invoke(channels.openFile, path),
   onFileSearchRequested: (listener) => subscribe<void>(channels.fileSearchRequested, listener),
   startFileSearch: (searchId) => ipcRenderer.send(channels.startFileSearch, searchId),
   stopFileSearch: () => ipcRenderer.send(channels.stopFileSearch),

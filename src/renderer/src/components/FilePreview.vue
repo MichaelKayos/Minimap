@@ -134,7 +134,7 @@ const truncated = computed(() => preview.value?.kind === 'text' && preview.value
 
 async function openFile(): Promise<void> {
   openFailure.value = ''
-  const failure = await window.minimap.openFile(props.path).catch(String)
+  const failure = await window.minimap.preview.openFile(props.path).catch(String)
   if (failure) openFailure.value = `Ließ sich nicht öffnen: ${failure}`
 }
 
@@ -150,19 +150,19 @@ function onKeydown(event: KeyboardEvent): void {
 let unsubscribe: (() => void) | undefined
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  unsubscribe = window.minimap.onPreviewUpdate((update) => {
+  unsubscribe = window.minimap.preview.onUpdate((update) => {
     // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
     if (update.slot !== props.half || update.path !== props.path) return
     preview.value = update.preview
     openFailure.value = ''
   })
-  window.minimap.showPreview(props.half, props.path)
+  window.minimap.preview.show({ slot: props.half, path: props.path })
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
-  window.minimap.showPreview(props.half)
+  window.minimap.preview.show({ slot: props.half })
   renderer.close()
   dropImage()
 })

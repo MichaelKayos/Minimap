@@ -5,7 +5,8 @@
  */
 import { realpath, stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { preview as contract } from '../../shared/contract/preview'
+import { publish } from '../ipc/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../performance'
 import { resolveEntry } from './entries'
@@ -101,7 +102,7 @@ export function showPreview(
     slot,
     watchPreview(environmentPath, entry, (preview) => {
       const update: PreviewUpdate = { slot, path: entry, preview }
-      contents.send(channels.previewUpdate, update)
+      publish(contents, contract.update, update)
     })
   )
 }

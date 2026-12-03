@@ -12,8 +12,6 @@ import type { ClaudeCheckResult } from '../shared/claude-check'
 import { checkClaude } from './claude-check'
 import { finishDiagnosticsOnQuit } from './diagnostics'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
-import { openEntry } from './explorer/open-entry'
-import { showPreview } from './explorer/preview-watch'
 import { installMenu } from './menu'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
@@ -49,10 +47,10 @@ import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
 import { routeEnvironments } from './ipc/routes/environments'
 import { routeExplorer } from './ipc/routes/explorer'
+import { routePreview } from './ipc/routes/preview'
 import { routeNewSession } from './ipc/routes/new-session'
 import { routeSessions } from './ipc/routes/sessions'
 import { routeTerminal } from './ipc/routes/terminal'
-import { environmentPathOf } from './ipc/routes/window'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
 logToFolder(app.getPath('logs'))
@@ -82,6 +80,7 @@ function handleRequests(): void {
   routeEnvironments(router)
   routeNewSession(router, platform)
   routeExplorer(router)
+  routePreview(router)
   routeTerminal(router, {
     platform,
     spawnPty: process.platform === 'win32' ? spawnWindowsPty : undefined
@@ -131,14 +130,6 @@ function handleTerminalRequests(): void {
 }
 
 function handleExplorerRequests(): void {
-  ipcMain.on(channels.showPreview, (event, slot: unknown, path: unknown) => {
-    const environment = environmentOf(event.sender)
-    if (!environment || (slot !== 'primary' && slot !== 'secondary')) return
-    showPreview(environment.path, slot, typeof path === 'string' ? path : undefined, event.sender)
-  })
-  ipcMain.handle(channels.openFile, (event, path: unknown) =>
-    openEntry(environmentPathOf(event.sender), path)
-  )
   ipcMain.on(channels.startFileSearch, (event, searchId: unknown) => {
     const environment = environmentOf(event.sender)
     if (environment) startFileSearch(environment.path, Number(searchId), event.sender)
