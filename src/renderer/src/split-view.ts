@@ -19,6 +19,8 @@ export interface SplitView {
   second?: { side: Side; content: Content }
   /** Nur eine Hälfte bekommt die Tastatur. */
   active: Half
+  /** Wo der Teiler steht, in Prozent der Breite von links. Ohne Angabe in der Mitte. */
+  divider?: number
 }
 
 /** Nichts ist geteilt. */
@@ -86,4 +88,23 @@ export function secondSessionId(view: SplitView): string | undefined {
 /** Die zweite Hälfte zeigt etwas anderes. Ohne Teilung bleibt alles. */
 export function replaceSecond(view: SplitView, content: Content): SplitView {
   return view.second ? { ...view, second: { ...view.second, content } } : view
+}
+
+/** Keine Hälfte wird schmaler als so viel Prozent der Breite. */
+export const minShare = 15
+
+/**
+ * Der Teiler steht jetzt bei `left` Prozent der Breite, von links gemessen.
+ * Zieht die Maus weiter, bleibt er an der Grenze stehen.
+ */
+export function resize(view: SplitView, left: number): SplitView {
+  // Ohne Teilung gibt es keinen Teiler, auch nicht in der Vorschau beim Ziehen.
+  if (!view.second) return view
+  return { ...view, divider: Math.min(100 - minShare, Math.max(minShare, left)) }
+}
+
+/** Wie breit die linke und die rechte Hälfte sind, in Prozent. */
+export function shares(view: SplitView): { left: number; right: number } {
+  const left = view.divider ?? 50
+  return { left, right: 100 - left }
 }

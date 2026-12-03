@@ -93,6 +93,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   )
   /** Wo die Hälften liegen und ob die freie erst das Ziel ist. */
   const layout = computed(() => split.placement(splitView.value))
+  /** Wie breit die linke und die rechte Hälfte sind, in Prozent. */
+  const shares = computed(() => split.shares(splitView.value))
+  /**
+   * Der Teiler wird gerade gezogen. Solange passen die Terminals ihre Größe nur
+   * gedrosselt an, damit die PTY nicht bei jedem Pixel eine neue bekommt.
+   */
+  const dividerMoving = ref(false)
   /** Das Terminal der ersten Hälfte bekommt die Tastatur. */
   const primaryHasKeys = computed(() => splitView.value.active === 'primary')
   /** Die Datei in der zweiten Hälfte. */
@@ -406,6 +413,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     splitView.value = split.activate(splitView.value, half)
   }
 
+  /** Der Teiler steht jetzt bei `left` Prozent der Breite, von links gemessen. */
+  function moveDivider(left: number): void {
+    splitView.value = split.resize(splitView.value, left)
+  }
+
+  function setDividerMoving(moving: boolean): void {
+    dividerMoving.value = moving
+  }
+
   /** ✕ einer Hälfte: Die andere wird wieder Vollbild. */
   function closeHalf(half: Half): void {
     const closed = split.close(splitView.value, half)
@@ -636,6 +652,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showFile,
     splitView,
     layout,
+    shares,
+    dividerMoving,
+    moveDivider,
+    setDividerMoving,
     zonesShown,
     primaryHasKeys,
     fileDragStarted,

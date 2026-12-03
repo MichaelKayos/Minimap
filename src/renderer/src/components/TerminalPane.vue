@@ -78,6 +78,34 @@ function fit(): void {
   if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
 }
 
+/** Beim Ziehen am Teiler höchstens so oft eine neue Größe für die PTY. */
+const fitWhileMovingMs = 100
+let fitTimer: ReturnType<typeof setTimeout> | undefined
+/** Die Größe änderte sich beim Ziehen am Teiler. Nur dann muss es beim Loslassen passen. */
+let resizedWhileMoving = false
+
+/** Die Größe änderte sich. Beim Ziehen am Teiler erst etwas später, sonst gleich. */
+function resized(): void {
+  if (!store.dividerMoving) return fit()
+  resizedWhileMoving = true
+  fitTimer ??= setTimeout(() => {
+    fitTimer = undefined
+    fit()
+  }, fitWhileMovingMs)
+}
+
+// Nach dem Loslassen stimmt die Größe sofort.
+watch(
+  () => store.dividerMoving,
+  (moving) => {
+    if (moving || !resizedWhileMoving) return
+    resizedWhileMoving = false
+    clearTimeout(fitTimer)
+    fitTimer = undefined
+    fit()
+  }
+)
+
 // Auch in der Kachel mit WebGL, soweit der Browser es zulässt: Ohne ist ein
 // Zeichen etwas breiter, und das Terminal bekäme eine andere Spaltenzahl.
 function useWebgl(): void {
@@ -180,9 +208,12 @@ onMounted(async () => {
   terminal.onResize(({ cols, rows }) =>
     window.minimap.resizeTerminal(props.sessionId, { cols, rows })
   )
-  const observer = new ResizeObserver(fit)
+  const observer = new ResizeObserver(resized)
   observer.observe(element)
-  cleanups.push(() => observer.disconnect())
+  cleanups.push(() => {
+    observer.disconnect()
+    clearTimeout(fitTimer)
+  })
   void attach()
 })
 

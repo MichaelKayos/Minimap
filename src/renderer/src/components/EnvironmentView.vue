@@ -19,6 +19,7 @@ import RenameDialog from './RenameDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionPicker from './SessionPicker.vue'
 import SessionTile from './SessionTile.vue'
+import SplitDivider from './SplitDivider.vue'
 import SubagentList from './SubagentList.vue'
 import TerminalPane from './TerminalPane.vue'
 
@@ -73,6 +74,13 @@ const secondaryClass = computed(() => ({
   'at-right': terminals.layout.secondary === 'right',
   current: terminals.splitView.active === 'secondary'
 }))
+/** So breit wie der Teiler es will, als `--main-width` für die Hälfte und ihr Terminal. */
+function widthOf(side: 'full' | 'left' | 'right' | undefined): Record<string, string> {
+  if (side === undefined || side === 'full') return {}
+  return { '--main-width': `${terminals.shares[side]}cqw` }
+}
+const primaryStyle = computed(() => widthOf(terminals.layout.primary))
+const secondaryStyle = computed(() => widthOf(terminals.layout.secondary))
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(
@@ -228,6 +236,7 @@ const counts = computed(() => {
       <div
         class="fullscreen"
         :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
+        :style="terminals.activeId ? primaryStyle : undefined"
         @pointerdown.capture="terminals.activateHalf('primary')"
       >
         <SessionHeader
@@ -252,6 +261,7 @@ const counts = computed(() => {
         :key="terminals.previewPath"
         :path="terminals.previewPath"
         :class="primaryClass"
+        :style="primaryStyle"
         :split="!!terminals.splitView.second"
         :active="terminals.primaryHasKeys"
         @pointerdown.capture="terminals.activateHalf('primary')"
@@ -264,6 +274,7 @@ const counts = computed(() => {
         :path="terminals.secondPath"
         half="secondary"
         :class="secondaryClass"
+        :style="secondaryStyle"
         split
         :active="!terminals.primaryHasKeys"
         @pointerdown.capture="terminals.activateHalf('secondary')"
@@ -274,6 +285,7 @@ const counts = computed(() => {
         v-if="secondSessionShown"
         class="fullscreen second-half"
         :class="secondaryClass"
+        :style="secondaryStyle"
         @pointerdown.capture="terminals.activateHalf('secondary')"
       >
         <SessionHeader
@@ -294,10 +306,12 @@ const counts = computed(() => {
         :sessions="store.sessions ?? []"
         secondary
         :class="secondaryClass"
+        :style="secondaryStyle"
         @pointerdown.capture="terminals.activateHalf('secondary')"
         @back="terminals.back"
         @close="terminals.closeHalf('secondary')"
       />
+      <SplitDivider v-if="terminals.splitView.second" />
       <EdgeDropZones v-if="terminals.zonesShown" />
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
       <NewSessionView
@@ -382,13 +396,12 @@ const counts = computed(() => {
 }
 
 /*
- * Geteilt oder beim Ziehen halbiert: Jede Hälfte nimmt die Hälfte der Breite,
- * die erste an dem Rand, der der freien Hälfte gegenüberliegt. Die Terminals
- * rechnen ihre Breite aus `--main-width`.
+ * Geteilt oder beim Ziehen halbiert: Jede Hälfte nimmt ihren Anteil der Breite,
+ * die erste an dem Rand, der der freien Hälfte gegenüberliegt. Den Anteil setzt
+ * `widthOf` als `--main-width`; daraus rechnen auch die Terminals ihre Breite.
  */
 .half {
-  --main-width: 50cqw;
-  width: 50%;
+  width: var(--main-width);
 }
 
 .at-left {

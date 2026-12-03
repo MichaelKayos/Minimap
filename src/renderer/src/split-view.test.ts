@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activate, type Content, close, drop, hover, openInActive, placement, replaceSecond, secondSessionId, whole } from './split-view'
+import { activate, type Content, close, drop, hover, openInActive, placement, replaceSecond, resize, secondSessionId, shares, whole } from './split-view'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const session = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
@@ -106,5 +106,42 @@ describe('Session an den Rand ziehen', () => {
   it('ersetzt die aktive zweite Hälfte durch eine andere Session', () => {
     expect(replaceSecond(split, session('s2')).second?.content).toEqual(session('s2'))
     expect(replaceSecond(whole, session('s2'))).toBe(whole)
+  })
+})
+
+describe('Teiler zwischen den Hälften verschieben', () => {
+  const split = drop(whole, 'right', file('b.md'))
+
+  it('beginnt jede Teilung bei 50/50', () => {
+    expect(shares(split)).toEqual({ left: 50, right: 50 })
+  })
+
+  it('verschiebt das Verhältnis stufenlos dorthin, wo der Teiler steht', () => {
+    expect(shares(resize(split, 30))).toEqual({ left: 30, right: 70 })
+    expect(shares(resize(split, 72.5))).toEqual({ left: 72.5, right: 27.5 })
+  })
+
+  it('lässt keine Hälfte schmaler als 15 % werden, auch wenn die Maus weiter geht', () => {
+    expect(shares(resize(split, 15))).toEqual({ left: 15, right: 85 })
+    expect(shares(resize(split, 3))).toEqual({ left: 15, right: 85 })
+    expect(shares(resize(split, 99))).toEqual({ left: 85, right: 15 })
+    expect(shares(resize(split, -20))).toEqual({ left: 15, right: 85 })
+  })
+  it('beginnt nach ✕ und neuer Teilung wieder bei 50/50', () => {
+    const moved = resize(split, 30)
+    const again = drop(hover(close(moved, 'secondary').view, 'left'), 'left', file('c.md'))
+    expect(shares(again)).toEqual({ left: 50, right: 50 })
+  })
+
+  it('behält das Verhältnis, wenn eine Hälfte etwas anderes zeigt', () => {
+    const moved = resize(split, 30)
+    expect(shares(openInActive(moved, 'c.md').view)).toEqual({ left: 30, right: 70 })
+    expect(shares(replaceSecond(moved, session('s2')))).toEqual({ left: 30, right: 70 })
+    expect(shares(activate(moved, 'primary'))).toEqual({ left: 30, right: 70 })
+  })
+
+  it('verschiebt ohne Teilung nichts', () => {
+    expect(resize(whole, 30)).toBe(whole)
+    expect(resize(hover(whole, 'right'), 30)).toEqual(hover(whole, 'right'))
   })
 })

@@ -1040,6 +1040,93 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await previews()).toHaveLength(0)
     })
 
+    it('verschiebt den Teiler bis höchstens 15 % und beginnt jede Teilung bei 50/50', async () => {
+      const divider = () => $('[role="separator"]')
+      /** Zieht den Teiler zu `share` der Breite des Hauptbereichs und lässt los. */
+      async function dragDivider(share) {
+        const { content } = await rects()
+        await browser.action('pointer')
+          .move({ origin: divider() })
+          .down()
+          .move({ origin: 'pointer', x: -10, y: 0 })
+          .move({ origin: 'viewport', x: Math.round(content.x + content.width * share), y: 300 })
+          .up()
+          .perform()
+      }
+      /** Die Breite im Verhältnis zum Hauptbereich, auf ein Prozent genau. */
+      const share = (box, content) => Math.round((box.width / content.width) * 100)
+
+      await runInBackground('geteilt7')
+      await openProject()
+      await tile().click()
+      await expect(terminalHost()).toBeDisplayed()
+      await attachStarted('geteilt7')
+      // Ohne Teilung gibt es keinen Teiler.
+      await expect(divider()).not.toExist()
+      await dragToEdge(fileRow('README.md'), 'right')
+      // Auch nicht, solange die freie Hälfte erst das Ziel ist.
+      await expect(divider()).not.toExist()
+      await release()
+      await expect($('.file-preview')).toBeDisplayed()
+      await expect(divider()).toBeDisplayed()
+
+      // Teiler auf 30 %: Die Session links schmaler, die Datei rechts breiter.
+      await dragDivider(0.3)
+      await browser.waitUntil(async () => {
+        const { session, content } = await rects()
+        return share(session, content) === 30
+      })
+      let now = await rects()
+      expect(share(now.previews[0], now.content)).toBe(70)
+      expect(Math.abs(now.previews[0].x - (now.content.x + now.content.width * 0.3))).toBeLessThanOrEqual(2)
+      // Das Terminal passt seine Größe an.
+      await browser.waitUntil(async () => {
+        const { terminal, session } = await rects()
+        return terminal.width < session.width && terminal.width > session.width - 20
+      })
+      // Der Teiler macht keine Hälfte aktiv, und nichts kam in der Session an.
+      await expect($('.file-preview.current')).toExist()
+      await expect($('.fullscreen.current')).not.toExist()
+      expect(await received('geteilt7')).toBe('')
+      // Hat die Session die Tastatur, behält sie sie nach dem Ziehen am Teiler.
+      await terminalHost().click()
+      await expect($('.fullscreen.current')).toExist()
+      await dragDivider(0.4)
+      await browser.waitUntil(async () => {
+        const { session, content } = await rects()
+        return share(session, content) === 40
+      })
+      // Eine Taste, die auf QWERTY und QWERTZ gleich liegt.
+      await browser.keys('w')
+      await browser.waitUntil(async () => (await received('geteilt7')).includes('w'), {
+        timeoutMsg: 'Nach dem Ziehen am Teiler kam die Eingabe nicht in der Session an.'
+      })
+
+      // Über die Grenze hinaus: Der Teiler bleibt bei 15 % stehen, auf beiden Seiten.
+      await dragDivider(0.02)
+      await browser.waitUntil(async () => {
+        const { session, content } = await rects()
+        return share(session, content) === 15
+      })
+      expect(share((await rects()).previews[0], now.content)).toBe(85)
+      await dragDivider(0.99)
+      await browser.waitUntil(async () => {
+        const { session, content } = await rects()
+        return share(session, content) === 85
+      })
+      expect(share((await rects()).previews[0], now.content)).toBe(15)
+
+      // Eine neue Teilung beginnt wieder bei 50/50.
+      await (await closeButtons())[1].click()
+      await expect(divider()).not.toExist()
+      await dragToEdge(fileRow('README.md'), 'left')
+      await release()
+      await expect($('.file-preview')).toBeDisplayed()
+      now = await rects()
+      expect(isHalf(now.session, now.content, 'right')).toBe(true)
+      expect(isHalf(now.previews[0], now.content, 'left')).toBe(true)
+    })
+
     it('teilt auch Datei + Datei', async () => {
       await openProject()
       await fileRow('README.md').click()
