@@ -11,3 +11,6 @@
 - [ ] Ein Pull Request mit einem Typfehler wird rot
 
 ## Comments
+- **Umgesetzt (3. Dezember 2026), nicht in GitHub geprüft.** Neuer Workflow `.github/workflows/checks.yml` („Prüfungen“): `npm ci`, `npm run typecheck`, `npm test` auf `macos-15` und `windows-2025` bei jedem Push, jedem Pull Request und von Hand. `electron-e2e.yml` läuft jetzt zusätzlich bei Pull Requests gegen `main`. Beide brechen den Lauf für einen überholten Stand derselben Referenz ab. `docs/electron-testing.md` beschreibt das.
+- **Blockiert:** Nach dem Push von `96d43fd` auf `codex/windows-diagnostics` startete GitHub keinen Lauf, und „Prüfungen“ taucht in `gh workflow list` nicht auf. Vier Läufe von „Electron E2E“ hängen seit dem 29. November auf `queued`. Das spricht dafür, dass Actions im Repository `MichaelKayos/Minimap` gesperrt oder blockiert ist (Einstellungen unter Settings → Actions oder Abrechnung des Kontos). Mit Schreibrechten ohne Admin lässt sich das nicht lesen (`actions/permissions` antwortet 403). Der Besitzer des Repositorys muss das prüfen.
+- Offen danach: einen Pull Request mit absichtlichem Typfehler öffnen und sehen, dass „Prüfungen“ rot wird. Der E2E-Fall „speichert eine Diagnoseaufzeichnung …“ war lokal unter Windows schon vor den Änderungen dieses Branches rot und könnte Pull Requests rot machen.
