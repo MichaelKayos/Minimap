@@ -35,10 +35,22 @@ function executable(): string {
  * Unter macOS setzt node-pty `TERM` aus dem Namen des Terminals, unter Windows
  * nicht. Eine aus dem Explorer gestartete App hat kein `TERM`, und ein fremdes
  * wie `dumb` passt nicht zu xterm.js.
+ *
+ * `NO_COLOR` und `FORCE_COLOR` fallen weg: Mit `NO_COLOR` zeichnet `claude attach`
+ * die Session ohne Farben (Ticket 01, Maschine 2). Shells von Claude Code setzen
+ * es, eine von dort gestartete App erbt es. Windows unterscheidet bei Namen von
+ * Variablen keine Groß- und Kleinschreibung, darum der Vergleich ohne sie; das
+ * gilt auch für ein vorhandenes `Term`, das sonst neben `TERM` stünde.
  */
 export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
-  return { ...base, TERM: 'xterm-256color', COLORTERM: 'truecolor' }
+  const env: Record<string, string | undefined> = {}
+  for (const [name, value] of Object.entries(base)) {
+    if (!REPLACED_FOR_CLAUDE.has(name.toUpperCase())) env[name] = value
+  }
+  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }
 }
+
+const REPLACED_FOR_CLAUDE = new Set(['NO_COLOR', 'FORCE_COLOR', 'TERM', 'COLORTERM'])
 
 function run(file: string, args: readonly string[], cwd?: string): Promise<ShellResult> {
   const command = args[0] === '--bg' ? 'bg' : args[0]

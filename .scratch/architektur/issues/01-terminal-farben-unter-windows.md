@@ -19,7 +19,7 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
 **Status:** ready-for-agent
 
 - [ ] Die Ursache ist auf Windows mit echtem `claude` eingegrenzt und unter „Comments“ festgehalten (rohe PTY-Ausgabe, Vergleich mit Windows Terminal)
-- [ ] Die zur Ursache passende Abhilfe aus der Tabelle im Plan ist umgesetzt
+- [x] Die zur Ursache passende Abhilfe aus der Tabelle im Plan ist umgesetzt (`NO_COLOR` heraus; die Tabelle selbst kennt diese Ursache noch nicht, siehe Comments)
 - [x] xterm.js bekommt unter Windows `windowsPty` mit `backend: 'conpty'` und der Build-Nummer aus dem Hauptprozess
 - [x] `terminal-look.ts` legt Vordergrund, Schreibmarke, Auswahl und die 16 Grundfarben fest, passend zu den Farben der App; die Schrift ist je Plattform gewählt
 - [x] Die Umgebung für `claude` entsteht an einer Stelle, für die PTY wie für Aufrufe über Pipes
@@ -54,3 +54,4 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
   - Zuordnung zur Tabelle in 0.0: am nächsten Zeile 2 (Umgebung von `claude attach`), aber die dortige Abhilfe trifft nicht: `TERM` zu setzen ändert nichts. Passende Abhilfe: `NO_COLOR` (und vorsorglich `FORCE_COLOR=0`) aus der Umgebung der PTY nehmen, wenn die Umgebung für `claude` an einer Stelle entsteht (Schritt 5). Die Tabelle im Plan sollte diese Zeile bekommen.
   - Offen: Der Nutzer hat das Schwarz-Weiß nach eigener Angabe bei Start aus dem Explorer gesehen. Dort ist `NO_COLOR` auf dieser Maschine nicht gesetzt; ob die App damals doch aus einer Umgebung mit `NO_COLOR` kam (etwa von Claude Code gestartet), ist nicht geklärt. Ebenfalls offen: Auf Maschine 1 (`claude` 2.1.322) blieben die Farben mit `NO_COLOR=1`; ob das an der Version liegt, ist nicht getrennt geprüft.
   - Nebenbefund: `claude --bg` in `C:\Projects\Minimap` meldet „Workspace not trusted“, obwohl `c:/Projects/Minimap` (kleines `c`) als vertraut eingetragen ist; in `C:\Projects` ging es.
+- **Abhilfe für Maschine 2 umgesetzt (3. Dezember 2026):** `claudeEnvironment` nimmt `NO_COLOR` und `FORCE_COLOR` heraus, ohne Rücksicht auf Groß- und Kleinschreibung, ebenso abweichend geschriebene `TERM`/`COLORTERM` (sonst stünde etwa `Term` neben `TERM`). Unit-Test dazu in `windows.test.ts`. Geprüft auf Maschine 2: Typprüfung grün, `npm test` 333 bestanden, nur `file-list.test.ts` scheitert an `EPERM: symlink` wie auf Maschine 1. Minimap (`npm run dev`) aus der Shell mit `NO_COLOR=1` gestartet: jetzt farbig, 136 Truecolor-Folgen in der mitgeschriebenen PTY-Ausgabe (vorher 7, nur erstes Bild); Sichtprüfung durch den Nutzer. Die Tabelle in 0.0 sollte noch eine Zeile für `NO_COLOR` bekommen.

@@ -11,6 +11,11 @@ describe('Umgebung für claude unter Windows', () => {
     const env = claudeEnvironment({ PATH: 'C:\\bin', TERM: 'dumb' })
     expect(env).toEqual({ PATH: 'C:\\bin', TERM: 'xterm-256color', COLORTERM: 'truecolor' })
   })
+
+  it('nimmt NO_COLOR und FORCE_COLOR heraus, in jeder Schreibweise: sonst zeigt claude attach keine Farben', () => {
+    const env = claudeEnvironment({ PATH: 'C:\\bin', NO_COLOR: '1', force_color: '0', Term: 'dumb' })
+    expect(env).toEqual({ PATH: 'C:\\bin', TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+  })
 })
 
 describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
