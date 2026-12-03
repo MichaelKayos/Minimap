@@ -12,6 +12,7 @@ import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../performance'
 import { readEntries } from './entries'
+import { logError } from '../logger'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -80,7 +81,7 @@ class FolderView {
       })
       // Was sich bis hierher geändert hat, hat chokidar nicht gemeldet.
       .on('ready', () => this.schedule())
-      .on('error', (error) => console.error(`Beobachten von ${path}:`, error))
+      .on('error', (error) => logError(`Beobachten von ${path}`, error))
   }
 
   schedule(): void {
@@ -115,7 +116,7 @@ class FolderView {
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
       if (!this.sentState) {
-        console.error(`Lesen von ${join(this.environmentPath, this.folder)}:`, error)
+        logError(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
     this.readMs = performance.now() - startedAt

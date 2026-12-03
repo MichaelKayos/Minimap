@@ -4,13 +4,13 @@ import { channels } from '../shared/channels'
 import {
   diagnosticFolder,
   diagnosticsRecording,
-  logDiagnosticError,
   startDiagnostics,
   stopDiagnostics
 } from './diagnostics'
 import { showMessage } from './message-box'
 import { platform } from './platform'
 import { showStartWindow } from './windows'
+import { logError } from './logger'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function send(window: BaseWindow | undefined, channel: string): void {
@@ -27,7 +27,7 @@ async function changeDiagnostics(record: boolean): Promise<void> {
     if (record) await startDiagnostics()
     else await stopDiagnostics()
   } catch (error) {
-    logDiagnosticError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
+    logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
     void showMessage(BrowserWindow.getFocusedWindow(), {
       type: 'error',
       message: record ? 'Die Aufzeichnung ließ sich nicht starten.' : 'Die Aufzeichnung ließ sich nicht vollständig speichern.'
@@ -45,7 +45,7 @@ async function showDiagnosticFolder(): Promise<void> {
     const error = await shell.openPath(directory)
     if (error) throw new Error(error)
   } catch (error) {
-    logDiagnosticError('diagnostics.open-folder', error)
+    logError('diagnostics.open-folder', error)
     void showMessage(BrowserWindow.getFocusedWindow(), {
       type: 'error',
       message: 'Der Diagnoseordner ließ sich nicht öffnen.'

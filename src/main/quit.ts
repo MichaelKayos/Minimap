@@ -7,6 +7,7 @@ import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
 import { showMessage } from './message-box'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
+import { logError } from './logger'
 
 export type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -77,7 +78,7 @@ async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   if (!(await stopsSucceeded())) return false
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
   const running = await runningSessions(deps).catch((error: unknown) => {
-    console.error('Laufende Sessions vor dem Beenden lesen:', error)
+    logError('Laufende Sessions vor dem Beenden lesen', error)
     return []
   })
   if (!running.length) return true
@@ -102,7 +103,7 @@ export function askBeforeQuit(deps: QuitDependencies): void {
         allowed = true
         app.quit()
       })
-      .catch((error: unknown) => console.error('App beenden:', error))
+      .catch((error: unknown) => logError('App beenden', error))
       .finally(() => (asking = false))
   })
 }

@@ -1,7 +1,6 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { channels } from '../../shared/channels'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
-import { logDiagnosticError } from '../diagnostics'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
 import { platform } from '../platform'
@@ -13,6 +12,7 @@ import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } f
 import { watchDesktopArchive, type DesktopArchive } from './desktop-archive'
 import { cacheSessionList, overviewOf, sessionsOf, type LocatedSession } from './session-list'
 import { watchTranscripts, type TranscriptChange, type TranscriptIndex } from './transcripts'
+import { logError } from '../logger'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
@@ -211,7 +211,6 @@ async function push(): Promise<void> {
     }
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
-    console.error('Sessions neu lesen:', error)
-    logDiagnosticError('sessions.push', error)
+    logError('Sessions neu lesen', error)
   }
 }

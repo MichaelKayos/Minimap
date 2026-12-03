@@ -2,6 +2,7 @@
 import { existsSync, type BigIntStats, type Stats } from 'node:fs'
 import { relative, sep } from 'node:path'
 import { watch } from 'chokidar'
+import { logError } from '../logger'
 
 /** So oft sieht die App nach, ob es den Ordner inzwischen gibt. */
 const FOLDER_CHECK_MS = 2_000
@@ -45,7 +46,7 @@ export function watchFolder<Change>(
       watcher.on('add', (file, stats) => update(file, false, stats))
       watcher.on('change', (file, stats) => update(file, false, stats))
       watcher.on('unlink', (file) => update(file, true))
-      watcher.on('error', (error) => console.error(`Beobachten von ${root}:`, error))
+      watcher.on('error', (error) => logError(`Beobachten von ${root}`, error))
       watcher.on('ready', () => {
         // Entstand der Ordner erst jetzt, ist alles darin neu.
         if (ready) changed()

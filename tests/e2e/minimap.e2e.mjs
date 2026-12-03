@@ -723,6 +723,24 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     expect(chromium[0]).toBe(0x0a)
   })
 
+  it('schreibt Fehler des Hauptprozesses ins Protokoll', async () => {
+    const logs = await browser.electron.execute((electron) => {
+      // Absichtlich ohne catch: Die App soll die Ablehnung selbst bemerken.
+      void Promise.reject(new Error('Probe für das Protokoll'))
+      return electron.app.getPath('logs')
+    })
+    const entries = async () => {
+      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
+      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+    }
+    await browser.waitUntil(async () => (await entries()).some((entry) => entry.message === 'Probe für das Protokoll'), {
+      timeoutMsg: 'Die Ablehnung fehlt in main.log.'
+    })
+    const entry = (await entries()).find((item) => item.message === 'Probe für das Protokoll')
+    expect(entry.operation).toBe('Unbehandelte Ablehnung')
+    expect(entry.type).toBe('Error')
+  })
+
   it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
     const plain = join(project, 'zeilen.txt')
     const code = join(project, 'lang.ts')

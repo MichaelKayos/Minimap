@@ -4,6 +4,7 @@ import { channels } from '../../shared/channels'
 import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../performance'
 import { listFiles } from './file-list'
+import { logError } from '../logger'
 
 const running = new Map<WebContents, AbortController>()
 
@@ -25,7 +26,7 @@ export function startFileSearch(
   timeOperation('explorer.search-index', () => listFiles(environmentPath, (chunk) => send({ searchId, ...chunk }), {
     signal: controller.signal
   }))
-    .catch((error: unknown) => console.error(`Dateien von ${environmentPath}:`, error))
+    .catch((error: unknown) => logError(`Dateien von ${environmentPath}`, error))
     .finally(() => {
       if (running.get(contents) === controller) running.delete(contents)
     })

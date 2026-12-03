@@ -10,6 +10,7 @@ import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explo
 import { timeOperation } from '../performance'
 import { resolveEntry } from './entries'
 import { readPreview } from './preview'
+import { logError } from '../logger'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
@@ -56,7 +57,7 @@ export function watchPreview(
         show(preview)
       }
     } catch (error) {
-      console.error(`Vorschau von ${entry}:`, error)
+      logError(`Vorschau von ${entry}`, error)
     }
     // Erst danach: So überholt kein Lesen das nächste.
     if (!closed) timer = setTimeout(() => void check(), checkMs)

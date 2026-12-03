@@ -15,6 +15,7 @@ import type {
 } from '../shared/terminal'
 import type { Platform } from './platform'
 import type { RenameTerminal } from './rename/rename'
+import { logError } from './logger'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 const SHOW_ALL_AFTER_MS = 10_000
@@ -133,7 +134,7 @@ export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Web
     ownPty(sessionId, owner)?.resize(size.cols, size.rows)
   } catch (error) {
     // Der Prozess kann gerade zu Ende gegangen sein.
-    console.error('Größe des Terminals ändern:', error)
+    logError('Größe des Terminals ändern', error)
   }
 }
 
@@ -205,7 +206,7 @@ function kill({ pty, canSignal }: Attachment, signal?: string): void {
     // Ohne Angabe schickt node-pty SIGHUP.
     pty.kill(canSignal ? signal : undefined)
   } catch (error) {
-    console.error('attach beenden:', error)
+    logError('attach beenden', error)
   }
 }
 

@@ -14,7 +14,7 @@ import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
-import { finishDiagnosticsOnQuit, logDiagnosticError } from './diagnostics'
+import { finishDiagnosticsOnQuit } from './diagnostics'
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
@@ -72,6 +72,11 @@ import {
 } from './terminals'
 import { environmentOf, focusWindowOf, showStartWindow } from './windows'
 import { spawnWindowsPty } from './windows-pty'
+import { logError, logToFolder, logUncaught } from './logger'
+
+// So früh wie möglich: Auch Fehler beim Start landen in der Datei.
+logToFolder(app.getPath('logs'))
+logUncaught()
 
 let claudeCheck: Promise<ClaudeCheckResult> | undefined
 
@@ -97,7 +102,7 @@ function handleRequests(): void {
     try {
       return await timeOperation('sessions:list', () => environmentSessions(environment.path))
     } catch (error) {
-      logDiagnosticError('sessions:list', error)
+      logError('sessions:list', error)
       throw error
     }
   })
@@ -135,7 +140,7 @@ function dialogInput(environmentPath: string, request: NewSessionRequest): Start
     rememberChoices(choicesFilePath(), environmentPath, choices)
   } catch (error) {
     // Der Start geht vor.
-    console.error('Wahl für den Schnellstart merken:', error)
+    logError('Wahl für den Schnellstart merken', error)
   }
   return { ...choices, name: String(request.name), prompt: String(request.prompt) }
 }

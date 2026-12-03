@@ -1,36 +1,12 @@
-import { appendFile, mkdir, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { app, contentTracing } from 'electron'
+import { logError } from './logger'
 import { collectTimings } from './performance'
 
-const ERROR_LOG_LIMIT = 1024 * 1024
 const EVENT_LIMIT = 8_000
 export const diagnosticFolder = (): string => join(app.getPath('userData'), 'diagnostics')
-
-let logQueue = Promise.resolve()
-
-/** Details bleiben lokal. Keine Nutzdaten aus Terminal, Editor oder IPC protokollieren. */
-export function logDiagnosticError(operation: string, error: unknown): void {
-  const line = JSON.stringify({
-    at: new Date().toISOString(),
-    operation,
-    type: error instanceof Error ? error.name : 'Error',
-    message: (error instanceof Error ? error.message : String(error)).slice(0, 1000),
-    frames: error instanceof Error ? error.stack?.split('\n').slice(1, 9) : undefined
-  }) + '\n'
-  logQueue = logQueue.then(async () => {
-    const directory = diagnosticFolder()
-    const path = join(directory, 'errors.jsonl')
-    await mkdir(directory, { recursive: true })
-    const size = await stat(path).then(({ size }) => size, (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') throw error
-      return 0
-    })
-    if (size >= ERROR_LOG_LIMIT) await rename(path, join(directory, 'errors.previous.jsonl'))
-    await appendFile(path, line)
-  }).catch((failure: unknown) => console.error('Diagnoseprotokoll schreiben:', failure))
-}
 
 interface Recording {
   directory: string
@@ -115,7 +91,7 @@ export function finishDiagnosticsOnQuit(): void {
   app.on('will-quit', (event) => {
     if (!recording && !transition) return
     event.preventDefault()
-    void stopDiagnostics().catch((error: unknown) => logDiagnosticError('diagnostics.stop', error))
+    void stopDiagnostics().catch((error: unknown) => logError('diagnostics.stop', error))
       .finally(() => app.quit())
   })
 }

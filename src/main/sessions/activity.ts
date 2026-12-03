@@ -7,6 +7,7 @@ import type { HostApp, SessionLocation, SessionStatus } from '../../shared/sessi
 import type { Platform } from '../platform'
 import { timeOperation } from '../performance'
 import { readHostApp } from './host-app'
+import { logError } from '../logger'
 
 const POLL_INTERVAL_MS = 2_000
 /** So lange muss `idle` am Stück gemeldet werden, bis *frei* gilt. */
@@ -262,7 +263,7 @@ export function watchActivity(
       } catch (error) {
         failures += 1
         // Nur der erste Fehler einer Reihe, sonst alle 2 Sekunden einer.
-        if (failures === 1) console.error('Status der Sessions abfragen:', error)
+        if (failures === 1) logError('Status der Sessions abfragen', error)
         if (failures >= MAX_FAILURES) sessions = undefined
         // Bis dahin bleibt der alte Stand. Die Zeit für *frei* beginnt neu.
         for (const activity of sessions?.values() ?? []) delete activity.idleSince
