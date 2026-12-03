@@ -16,9 +16,16 @@ Die Regeln:
 **Status:** ready-for-agent
 
 - [ ] `npm run lint` läuft lokal ohne Fehler und in CI
-- [ ] Die Regeln aus 2.1 sind eingerichtet; heutige Verstöße stehen in einer Ausnahmeliste
-- [ ] Ein neuer Import von `electron` in einer Funktion schlägt fehl
+- [x] Die Regeln aus 2.1 sind eingerichtet; heutige Verstöße stehen in einer Ausnahmeliste
+- [x] Ein neuer Import von `electron` in einer Funktion schlägt fehl
 
 ## Comments
 
 - Die Ordner `features`, `ports`, `adapters` und `app` gibt es noch nicht. Die Regeln müssen so geschrieben sein, dass sie greifen, sobald Dateien dorthin ziehen.
+- **Umgesetzt (3. Dezember 2026).** `eslint.config.js` mit ESLint 10, typescript-eslint (`recommended`), eslint-plugin-vue (`flat/essential`) und eslint-plugin-boundaries 7 (`boundaries/dependencies`). `npm run lint` führt `eslint .` aus und läuft in `checks.yml` nach der Typprüfung.
+- **Entscheidung Werkzeug:** eslint-plugin-boundaries statt dependency-cruiser. Zwei Regeln aus 2.1 betreffen keine Importe (`process.platform`, `window.minimap`) und brauchen ESLint ohnehin (`no-restricted-properties`). So gibt es ein Werkzeug und eine Ausnahmeliste.
+- **Ausnahmeliste:** `eslint-suppressions.json` (Massenunterdrückung von ESLint). Sie kann nur kürzer werden: Ein Eintrag, der nicht mehr gebraucht wird, lässt `npm run lint` mit Exit 2 scheitern (Hinweis auf `--prune-suppressions`), ein zusätzlicher Verstoß mit Exit 1. Beides geprüft. Heute stehen dort 58 Stellen mit `process.platform` außerhalb von `src/main/app` und `window.minimap` außerhalb des API-Zugangs, dazu sechs Altbefunde der Grundregeln (`no-control-regex` im Diagnoseskript, `no-misleading-character-class` in `prompt-screen.ts`, zwei ungenutzte Namen im E2E-Test).
+- **Geprüft:** `tests/lint/grenzen.test.ts` prüft mit der ESLint-API an ausgedachten Pfaden: `electron` und `node-pty` in einer Funktion schlagen fehl, `electron` in einem Adapter nicht; `shared` darf nicht aus `main` importieren; `process.platform` nur in `src/main/app`; `window.minimap` nur in `src/renderer/src/app`. Jeder Fall wurde rot, als die jeweilige Regel abgeschaltet war. Von Hand mit vorübergehend angelegten Dateien geprüft: Import aus dem Inneren einer anderen Funktion schlägt fehl, über `index.ts` nicht; Adapter → Funktion schlägt fehl.
+- **Abweichungen:** Zusätzlich dürfen `ports` nur `shared` importieren (folgt aus „nur `app/` kennt alles“). Namen mit führendem Unterstrich gelten als absichtlich ungenutzt. Der API-Zugang ist als Ordner `src/renderer/src/app` angenommen (Plan 2.2); heute greift jede Komponente direkt zu.
+- **Offen im Plan:** 2.2 nennt `adapters/platform/index.ts` als „Auswahl“ der Plattform, 2.1 erlaubt `process.platform` nur in `app/`. Die Regel folgt 2.1; die Auswahl bekommt den Wert dann aus `app/`.
+- **Fehlt:** Lauf in CI. GitHub Actions startet für dieses Repository keine Läufe (siehe [02](02-ci-bei-push-und-pull-request.md)). Lokal: `npm run typecheck` und `npm run lint` grün; `npm test` 338 bestanden, 11 übersprungen, `file-list.test.ts` scheitert wie zuvor an `EPERM: symlink`.

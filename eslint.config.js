@@ -1,0 +1,143 @@
+// ESLint mit den Grenzen aus docs/review/spec.md, Abschnitt 2.1.
+//
+// Heutige Verstöße stehen in eslint-suppressions.json. Die Liste darf nur
+// kürzer werden: ESLint bricht ab, wenn ein Eintrag nicht mehr gebraucht wird.
+// Danach `npm run lint -- --prune-suppressions` ausführen. Neue Einträge nur
+// mit Begründung im Pull Request.
+//
+// Die Ordner features, ports, adapters und app gibt es zum Teil noch nicht.
+// Die Regeln greifen, sobald Dateien dorthin ziehen.
+import { resolve } from 'node:path'
+import js from '@eslint/js'
+import boundaries from 'eslint-plugin-boundaries'
+import vue from 'eslint-plugin-vue'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
+
+const tests = ['**/*.test.ts', 'tests/**']
+
+/** Elemente der Zielarchitektur. Die genaueren Muster stehen vorn. */
+const elements = [
+  { type: 'shared', pattern: 'src/shared', partialMatch: false },
+  { type: 'main-app', pattern: 'src/main/app', partialMatch: false },
+  { type: 'main-ipc', pattern: 'src/main/ipc', partialMatch: false },
+  { type: 'ports', pattern: 'src/main/ports', partialMatch: false },
+  { type: 'adapters', pattern: 'src/main/adapters', partialMatch: false },
+  { type: 'feature', pattern: 'src/main/features/*', partialMatch: false, capture: ['name'] },
+  // Was noch nicht umgezogen ist.
+  { type: 'main', pattern: 'src/main', partialMatch: false },
+  { type: 'preload', pattern: 'src/preload', partialMatch: false },
+  { type: 'renderer', pattern: 'src/renderer', partialMatch: false }
+]
+
+const mainTypes = ['main-app', 'main-ipc', 'ports', 'adapters', 'feature', 'main']
+
+/** Spätere Regeln gewinnen (siehe Doku von boundaries/dependencies). */
+const policies = [
+  {
+    from: { element: { type: 'shared' } },
+    disallow: { to: { element: { type: [...mainTypes, 'preload', 'renderer'] } } },
+    message: 'shared importiert nichts aus main, preload oder renderer.'
+  },
+  {
+    from: { element: { type: 'feature' } },
+    disallow: { to: { element: { type: ['adapters', 'main-app', 'main-ipc', 'main'] } } },
+    message: 'Funktionen importieren nur ports und shared.'
+  },
+  {
+    from: { element: { type: 'feature' } },
+    disallow: { to: { module: { origin: 'external', source: ['electron', 'node-pty'] } } },
+    message: 'Funktionen importieren {{ to.module.source }} nicht. Der Zugang läuft über einen Port.'
+  },
+  {
+    from: { element: { type: 'feature' } },
+    disallow: {
+      to: { element: { type: 'feature', captured: { name: '!{{ from.element.captured.name }}' } } }
+    },
+    message: 'Eine Funktion importiert von einer anderen nur deren index.ts.'
+  },
+  {
+    from: { element: { type: 'feature' } },
+    allow: { to: { element: { type: 'feature', fileInternalPath: 'index.ts' } } }
+  },
+  {
+    from: { element: { type: 'adapters' } },
+    disallow: { to: { element: { type: ['feature', 'main-app', 'main-ipc', 'main'] } } },
+    message: 'Adapter importieren nur ports und shared.'
+  },
+  {
+    from: { element: { type: 'ports' } },
+    disallow: { to: { element: { type: ['feature', 'adapters', 'main-app', 'main-ipc', 'main'] } } },
+    message: 'Ports importieren nur shared.'
+  }
+]
+
+export default tseslint.config(
+  {
+    ignores: ['out/**', 'out-e2e/**', 'dist/**', 'release/**', 'artifacts/**', 'coverage/**', '.scratch/**']
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  ...vue.configs['flat/essential'],
+  {
+    files: ['**/*.vue'],
+    languageOptions: { parserOptions: { parser: tseslint.parser } }
+  },
+  {
+    languageOptions: { globals: { ...globals.node } },
+    rules: {
+      // Ein führender Unterstrich markiert absichtlich ungenutzte Namen.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }
+      ]
+    }
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' }
+  },
+  {
+    // Mocha-Tests; die Rückrufe von browser.execute laufen in der Seite.
+    files: ['tests/e2e/**/*.mjs'],
+    languageOptions: { globals: { ...globals.mocha, ...globals.browser } }
+  },
+  {
+    files: ['src/renderer/**'],
+    languageOptions: { globals: { ...globals.browser, __MINIMAP_E2E__: 'readonly' } }
+  },
+  {
+    files: ['src/**/*.{ts,vue}'],
+    plugins: { boundaries },
+    settings: {
+      'boundaries/root-path': resolve(import.meta.dirname),
+      'boundaries/elements': elements,
+      'boundaries/legacy-templates': false,
+      'import/resolver': { typescript: { project: ['tsconfig.node.json', 'tsconfig.web.json'], noWarnOnMultipleProjects: true } }
+    },
+    rules: {
+      'boundaries/dependencies': ['error', { default: 'allow', checkAllOrigins: true, policies }]
+    }
+  },
+  {
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/main/app/**', ...tests],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'process', property: 'platform', message: 'process.platform steht nur in src/main/app.' }
+      ]
+    }
+  },
+  {
+    files: ['src/renderer/**/*.{ts,vue}'],
+    ignores: ['src/renderer/src/app/**', ...tests],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'minimap', message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.' }
+      ]
+    }
+  }
+)

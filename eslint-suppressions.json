@@ -1,0 +1,117 @@
+{
+  "scripts/diagnose-terminal-colors.mjs": {
+    "no-control-regex": {
+      "count": 3
+    }
+  },
+  "src/main/diagnostics.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/main/index.ts": {
+    "no-restricted-properties": {
+      "count": 3
+    }
+  },
+  "src/main/new-session.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/main/platform/index.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/main/rename/prompt-screen.ts": {
+    "no-misleading-character-class": {
+      "count": 1
+    }
+  },
+  "src/main/sessions/index.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/main/stop-from-window.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/preload/index.ts": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/renderer/src/App.vue": {
+    "no-restricted-properties": {
+      "count": 2
+    }
+  },
+  "src/renderer/src/components/EnvironmentView.vue": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/renderer/src/components/FileExplorer.vue": {
+    "no-restricted-properties": {
+      "count": 2
+    }
+  },
+  "src/renderer/src/components/FilePreview.vue": {
+    "no-restricted-properties": {
+      "count": 4
+    }
+  },
+  "src/renderer/src/components/FileSearch.vue": {
+    "no-restricted-properties": {
+      "count": 3
+    }
+  },
+  "src/renderer/src/components/NewSessionDialog.vue": {
+    "no-restricted-properties": {
+      "count": 4
+    }
+  },
+  "src/renderer/src/components/ReadingView.vue": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/renderer/src/components/RenameDialog.vue": {
+    "no-restricted-properties": {
+      "count": 1
+    }
+  },
+  "src/renderer/src/components/StartPage.vue": {
+    "no-restricted-properties": {
+      "count": 6
+    }
+  },
+  "src/renderer/src/components/TerminalPane.vue": {
+    "no-restricted-properties": {
+      "count": 8
+    }
+  },
+  "src/renderer/src/stores/explorer.ts": {
+    "no-restricted-properties": {
+      "count": 2
+    }
+  },
+  "src/renderer/src/stores/sessions.ts": {
+    "no-restricted-properties": {
+      "count": 2
+    }
+  },
+  "src/renderer/src/stores/terminals.ts": {
+    "no-restricted-properties": {
+      "count": 13
+    }
+  },
+  "tests/e2e/minimap.e2e.mjs": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  }
+}

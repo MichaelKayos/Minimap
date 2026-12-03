@@ -1,0 +1,56 @@
+// Die Grenzen aus docs/review/spec.md, Abschnitt 2.1, greifen auch für Ordner,
+// die es noch nicht gibt. Die Dateinamen hier sind ausgedacht; ESLint prüft
+// den Text so, als stünde er dort.
+import { ESLint } from 'eslint'
+import { describe, expect, it } from 'vitest'
+
+const eslint = new ESLint({ cwd: process.cwd() })
+
+async function findings(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath })
+  return result.messages.map((message) => `${message.ruleId}: ${message.message}`)
+}
+
+describe('Grenzen zwischen den Schichten', () => {
+  it('verbietet electron in einer Funktion', async () => {
+    const found = await findings('src/main/features/sessions/probe.ts', "import { app } from 'electron'\nexport const x = app\n")
+
+    expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: .*electron/)])
+  })
+
+  it('verbietet node-pty in einer Funktion', async () => {
+    const found = await findings('src/main/features/terminals/probe.ts', "import { spawn } from 'node-pty'\nexport const x = spawn\n")
+
+    expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: .*node-pty/)])
+  })
+
+  it('erlaubt electron außerhalb der Funktionen', async () => {
+    const found = await findings('src/main/adapters/electron/probe.ts', "import { app } from 'electron'\nexport const x = app\n")
+
+    expect(found).toEqual([])
+  })
+
+  it('verbietet shared den Import aus main', async () => {
+    const found = await findings('src/shared/probe.ts', "import { platform } from '../main/platform'\nexport const x = platform\n")
+
+    expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: shared importiert nichts/)])
+  })
+
+  it('lässt process.platform nur in src/main/app zu', async () => {
+    const code = 'export const x = process.platform\n'
+
+    expect(await findings('src/main/features/sessions/probe.ts', code)).toEqual([
+      expect.stringMatching(/^no-restricted-properties: .*src\/main\/app/)
+    ])
+    expect(await findings('src/main/app/probe.ts', code)).toEqual([])
+  })
+
+  it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {
+    const code = 'export const x = window.minimap\n'
+
+    expect(await findings('src/renderer/src/features/sessions/probe.ts', code)).toEqual([
+      expect.stringMatching(/^no-restricted-properties: .*API-Zugang/)
+    ])
+    expect(await findings('src/renderer/src/app/probe.ts', code)).toEqual([])
+  })
+})

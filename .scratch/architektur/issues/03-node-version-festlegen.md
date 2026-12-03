@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done
+**Status:** resolved
 
 - [x] `engines` in `package.json` und `.nvmrc` nennen dieselbe Node-Version (24)
 - [x] `npm ci` mit falscher Version bricht mit klarer Meldung ab
