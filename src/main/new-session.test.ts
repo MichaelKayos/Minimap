@@ -85,6 +85,28 @@ describe('Fehler beim Start einer Claude-Session', () => {
     })
   })
 
+  it('erkennt den unbestätigten Hinweis zu bypassPermissions und nennt den Befehl dafür', async () => {
+    const start = startNewSession({
+      claudeInFolderCommand,
+      claudeDir: () => folder,
+      async runClaude() {
+        return {
+          stdout: '',
+          stderr: '--bg with bypassPermissions requires accepting the disclaimer first. ' +
+            'Run `claude --dangerously-skip-permissions` once interactively.\r\n',
+          exitCode: 1
+        }
+      }
+    }, async () => undefined, folder, { folder: '' }, owner)
+
+    expect(await start).toMatchObject({
+      ok: false,
+      failure: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
+      workspaceTrustCommand: undefined,
+      bypassDisclaimerCommand: 'claude --dangerously-skip-permissions'
+    })
+  })
+
   it('behält die Diagnose für andere Startfehler bei', async () => {
     const start = startNewSession({
       claudeInFolderCommand,

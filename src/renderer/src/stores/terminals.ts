@@ -9,8 +9,10 @@ import {
   type Session,
   type SessionMenuChoice,
   type SessionMenuEntry,
-  type StartSessionFailure
+  type StartSessionFailure,
+  type StopQuestion
 } from '../../../shared/session'
+import { api } from '../app/api'
 import { insertTarget } from '../insert-target'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
@@ -81,6 +83,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const stopNotice = shallowRef<{ title: string; success: boolean }>()
   let requestId = 0
   let stopNoticeTimer: ReturnType<typeof setTimeout> | undefined
+  /** Rückfragen vor dem Beenden, die erste ist zu sehen. */
+  const stopQuestions = shallowRef<StopQuestion[]>([])
+  const stopQuestion = computed(() => stopQuestions.value[0])
   /** Der Dialog „Neue Session“ ist offen. */
   const dialogOpen = ref(false)
   /** Die Session im Dialog „Umbenennen“. */
@@ -563,9 +568,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
     stopNoticeTimer = setTimeout(() => (stopNotice.value = undefined), 5_000)
   }
 
+  /** Beantwortet die sichtbare Rückfrage. Danach kommt die nächste. */
+  function answerStop(confirmed: boolean): void {
+    const [question, ...rest] = stopQuestions.value
+    if (!question) return
+    stopQuestions.value = rest
+    api.answerStop(question.requestId, confirmed)
+  }
+
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
   function openRename(session: Session): void {
-    if (!dialogOpen.value && !renameBlock(session)) renameId.value = session.id
+    if (!dialogOpen.value && !stopQuestion.value && !renameBlock(session)) renameId.value = session.id
   }
 
   function closeRename(): void {
@@ -646,7 +659,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
   function openDialog(): void {
-    if (dialogOpen.value || renameId.value) return
+    if (dialogOpen.value || renameId.value || stopQuestion.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     back()
@@ -708,6 +721,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     window.minimap.onNewSessionDialogRequested(openDialog)
     window.minimap.onSessionMenuChosen(choose)
     window.minimap.onSessionProgress(showProgress)
+    api.onStopQuestion((question) => {
+      closeSearch()
+      stopQuestions.value = [...stopQuestions.value, question]
+    })
     window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
@@ -755,6 +772,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     switchSession,
     stop,
     pendingStops,
+    stopQuestion,
+    answerStop,
     stopNotice,
     showMenu,
     resume,

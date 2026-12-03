@@ -20,6 +20,8 @@ export const channels = {
   startSession: 'sessions:start',
   resumeSession: 'sessions:resume',
   stopSession: 'sessions:stop',
+  askStop: 'sessions:ask-stop',
+  stopAnswer: 'sessions:stop-answer',
   sessionProgress: 'sessions:progress',
   renameSession: 'sessions:rename',
   showSessionMenu: 'sessions:show-menu',

@@ -45,12 +45,21 @@ async function copyCommand(command: string): Promise<void> {
         <pre><code>{{ failure.workspaceTrustCommand }}</code></pre>
         <p>Bestätige den Ordner in Claude Code, wenn du ihm vertraust. Klicke danach auf „Erneut versuchen“.</p>
       </section>
+      <section v-else-if="failure.bypassDisclaimerCommand" class="workspace-trust" aria-labelledby="bypass-title">
+        <h2 id="bypass-title">„Ohne jede Rückfrage“ in Claude Code bestätigen</h2>
+        <p>
+          Claude Code startet eine Session ohne Rückfragen erst im Hintergrund, wenn du den Hinweis dazu einmal
+          selbst bestätigt hast. Öffne ein Terminal (unter Windows PowerShell) und führe den Befehl aus.
+        </p>
+        <pre><code>{{ failure.bypassDisclaimerCommand }}</code></pre>
+        <p>Lies den Hinweis und bestätige ihn, wenn du einverstanden bist. Beende Claude Code danach und klicke auf „Erneut versuchen“.</p>
+      </section>
       <div class="actions">
         <button
-          v-if="failure.workspaceTrustCommand"
+          v-if="failure.workspaceTrustCommand ?? failure.bypassDisclaimerCommand"
           type="button"
           class="button"
-          @click="copyCommand(failure.workspaceTrustCommand)"
+          @click="copyCommand((failure.workspaceTrustCommand ?? failure.bypassDisclaimerCommand)!)"
         >
           Befehl kopieren
         </button>

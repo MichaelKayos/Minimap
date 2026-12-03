@@ -4,6 +4,7 @@ import type { StopPhase } from '../shared/session-progress'
 import { showMessage } from './message-box'
 import { timeOperation } from './performance'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
+import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'
 
 /** Sessions, für die eine Rückfrage oder das Beenden noch läuft. */
@@ -15,17 +16,13 @@ function showOver(contents: WebContents, options: MessageBoxOptions): Promise<nu
   return showMessage(window, options)
 }
 
-async function confirmed(contents: WebContents, title: string, attached = false): Promise<boolean> {
+/** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
+function confirmed(contents: WebContents, title: string, attached = false): Promise<boolean> {
   const canResume = 'Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
-  const response = await showOver(contents, {
-    type: 'warning',
+  return askStop(contents, {
     message: attached ? `„${title}“ beenden?` : `„${title}“ läuft noch. Beenden?`,
-    detail: attached ? `Die Terminalverbindung wird getrennt. ${canResume}` : canResume,
-    buttons: ['Beenden', 'Abbrechen'],
-    defaultId: 0,
-    cancelId: 1
+    detail: attached ? `Die Terminalverbindung wird getrennt. ${canResume}` : canResume
   })
-  return response === 0
 }
 
 /** `true`: Die Session läuft nicht mehr. */

@@ -1,13 +1,14 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { showMessage } from './message-box'
 import type { ListedNow } from './sessions/activity'
 import { isStopping, runningOf, stopRunning, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
+import { askStop } from './stop-question'
 import { closeTerminal, hasTerminalWork } from './terminals'
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('./message-box', () => ({ showMessage: vi.fn() }))
+vi.mock('./stop-question', () => ({ askStop: vi.fn() }))
 vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
 
 const id = 'test-session'
@@ -65,7 +66,7 @@ describe('Session stoppen', () => {
     it('bestätigt vor dem Trennen und fragt den Status erst danach genau einmal frisch ab', async () => {
       const deps = dependencies()
       const progress = vi.fn()
-      vi.mocked(showMessage).mockResolvedValue(0)
+      vi.mocked(askStop).mockResolvedValue(true)
       vi.mocked(closeTerminal).mockImplementation(async () => { expect(isStopping(id)).toBe(true) })
       deps.listedAfresh.mockImplementation(async () => {
         expect(closeTerminal).toHaveBeenCalledOnce()
@@ -73,7 +74,7 @@ describe('Session stoppen', () => {
       })
 
       await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
-      expect(showMessage).toHaveBeenCalledOnce()
+      expect(askStop).toHaveBeenCalledOnce()
       expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
       expect(deps.listedNow).not.toHaveBeenCalled()
       expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'stopping'])
@@ -82,10 +83,10 @@ describe('Session stoppen', () => {
 
     it('lässt beim Abbrechen das Terminal offen und fragt die CLI nicht ab', async () => {
       const deps = dependencies()
-      vi.mocked(showMessage).mockResolvedValue(1)
+      vi.mocked(askStop).mockResolvedValue(false)
 
       await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
-      expect(showMessage).toHaveBeenCalledOnce()
+      expect(askStop).toHaveBeenCalledOnce()
       expect(closeTerminal).not.toHaveBeenCalled()
       expect(deps.listedAfresh).not.toHaveBeenCalled()
       expect(deps.platform.runClaude).not.toHaveBeenCalled()
@@ -93,7 +94,7 @@ describe('Session stoppen', () => {
 
     it('prüft eine neue Session-ID, wenn die bisherige nach dem Trennen fehlt', async () => {
       const deps = dependencies()
-      vi.mocked(showMessage).mockResolvedValue(0)
+      vi.mocked(askStop).mockResolvedValue(true)
       deps.listedAfresh.mockResolvedValueOnce(undefined)
       deps.continuationOf.mockResolvedValueOnce('continuation')
 

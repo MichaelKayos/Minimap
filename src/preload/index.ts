@@ -5,7 +5,7 @@ import { environments } from '../shared/contract/environments'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
 import { invoker, listener } from './contract'
-import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
+import type { Session, SessionMenuChoice, SessionOverviews, StopQuestion } from '../shared/session'
 import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
 
@@ -59,6 +59,8 @@ const api: MinimapApi = {
   resumeSession: (sessionId) => ipcRenderer.invoke(channels.resumeSession, sessionId),
   stopSession: (sessionId, title, requestId) =>
     ipcRenderer.invoke(channels.stopSession, sessionId, title, requestId),
+  onStopQuestion: (listener) => subscribe<StopQuestion>(channels.askStop, listener),
+  answerStop: (requestId, confirmed) => ipcRenderer.send(channels.stopAnswer, requestId, confirmed),
   onSessionProgress: (listener) => subscribe<SessionProgress>(channels.sessionProgress, listener),
   renameSession: (sessionId, name) =>
     ipcRenderer.invoke(channels.renameSession, sessionId, name),

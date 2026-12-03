@@ -97,6 +97,12 @@ class WorkspaceTrustRequired extends Error {
   }
 }
 
+/** `--bg` mit `bypassPermissions`, bevor der Hinweis dazu bestätigt ist. */
+class BypassDisclaimerRequired extends Error {}
+
+/** Der Befehl, den Claude Code in seiner Meldung dafür nennt. */
+const BYPASS_DISCLAIMER_COMMAND = 'claude --dangerously-skip-permissions'
+
 /**
  * Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name`
  * nennt den Befehl in der Fehlermeldung.
@@ -114,6 +120,9 @@ export async function runInBackground(
     const failure = `„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`
     if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
       throw new WorkspaceTrustRequired(cwd, failure)
+    }
+    if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
+      throw new BypassDisclaimerRequired(failure)
     }
     throw new Error(failure)
   }
@@ -173,10 +182,13 @@ export function startNewSession(
         ok: false,
         failure: error instanceof WorkspaceTrustRequired
           ? 'Claude Code verlangt eine Bestätigung für diesen Ordner.'
-          : error instanceof Error ? error.message : String(error),
+          : error instanceof BypassDisclaimerRequired
+            ? 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.'
+            : error instanceof Error ? error.message : String(error),
         workspaceTrustCommand: error instanceof WorkspaceTrustRequired
           ? platform.claudeInFolderCommand(error.directory)
-          : undefined
+          : undefined,
+        bypassDisclaimerCommand: error instanceof BypassDisclaimerRequired ? BYPASS_DISCLAIMER_COMMAND : undefined
       })
     )
     .finally(() => pending.delete(result))

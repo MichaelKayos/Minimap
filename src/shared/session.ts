@@ -113,6 +113,21 @@ export interface StartSessionFailure {
   failure: string
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
   workspaceTrustCommand?: string | undefined
+  /**
+   * Claude Code startet mit `bypassPermissions` erst im Hintergrund, wenn der
+   * Hinweis dazu einmal interaktiv bestätigt ist. Der Befehl dafür.
+   */
+  bypassDisclaimerCommand?: string | undefined
+}
+
+/**
+ * Die Rückfrage vor dem Beenden. Der Hauptprozess entscheidet, ob sie nötig
+ * ist; das Fenster zeigt sie in seiner Oberfläche und antwortet mit der Nummer.
+ */
+export interface StopQuestion {
+  requestId: number
+  message: string
+  detail: string
 }
 
 export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'

@@ -20,7 +20,8 @@ import type {
   SessionMenuChoice,
   SessionMenuEntry,
   SessionOverviews,
-  StartSessionResult
+  StartSessionResult,
+  StopQuestion
 } from './session'
 import type {
   TerminalData,
@@ -80,6 +81,10 @@ export interface MinimapApi {
    * Session läuft nicht mehr.
    */
   stopSession(sessionId: string, title: string, requestId?: number): Promise<boolean>
+  /** Meldet die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
+  onStopQuestion(listener: (question: StopQuestion) => void): () => void
+  /** Die Antwort darauf. `true`: Beenden. */
+  answerStop(requestId: number, confirmed: boolean): void
   onSessionProgress(listener: (progress: SessionProgress) => void): () => void
   /**
    * Gibt der Session einen neuen Namen: in ihrem Terminal in der App mit

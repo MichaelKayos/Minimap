@@ -58,6 +58,7 @@ import {
 } from './sessions'
 import { isStopping, undisturbedByStop, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
+import { stopAnswerReceived } from './stop-question'
 import {
   attachTerminal,
   detachAllTerminals,
@@ -279,6 +280,9 @@ async function resumeFrom(sessionId: string, asking: WebContents): Promise<Resum
 function handleTerminalRequests(): void {
   ipcMain.handle(channels.resumeSession, (event, sessionId: string) =>
     resumeFrom(String(sessionId), event.sender)
+  )
+  ipcMain.on(channels.stopAnswer, (event, requestId: number, confirmed: boolean) =>
+    stopAnswerReceived(Number(requestId), confirmed === true, event.sender)
   )
   ipcMain.handle(channels.stopSession, (event, sessionId: string, title: string, requestId: number) =>
     timeOperation('sessions:stop', () =>

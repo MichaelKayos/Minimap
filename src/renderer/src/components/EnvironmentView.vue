@@ -20,6 +20,7 @@ import LoadingNotice from './LoadingNotice.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
+import StopQuestionDialog from './StopQuestionDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionPicker from './SessionPicker.vue'
 import SessionSwitcher from './SessionSwitcher.vue'
@@ -490,6 +491,12 @@ const counts = computed(() => {
         :session-id="terminals.renameId"
         :sessions="store.sessions ?? []"
         @close="terminals.closeRename"
+      />
+      <StopQuestionDialog
+        v-if="terminals.stopQuestion"
+        :key="terminals.stopQuestion.requestId"
+        :question="terminals.stopQuestion"
+        @answer="terminals.answerStop"
       />
       <FileSearch
         v-if="terminals.searchOpen"
