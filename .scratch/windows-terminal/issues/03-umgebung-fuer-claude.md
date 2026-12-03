@@ -14,8 +14,8 @@ Alles in `claudeEnvironment` (`platform/windows.ts`), für die PTY und für Aufr
 **Status:** ready-for-agent
 
 - [ ] Unit-Test: Aus einer Umgebung mit `TERM_PROGRAM=vscode`, `WT_SESSION` und `VSCODE_PID` wird eine ohne diese Variablen, mit `TERM`, `COLORTERM` und `FORCE_HYPERLINK`
-- [ ] Unit-Test: `NO_COLOR=1` und `FORCE_COLOR=0` in der Ausgangsumgebung kommen bei `claude` nicht an
-- [ ] Mit echtem `claude`: Minimap aus einer Shell mit `NO_COLOR=1` gestartet zeigt eine Session farbig, auch nach dem ersten Neuzeichnen
+- [x] Unit-Test: `NO_COLOR=1` und `FORCE_COLOR=0` in der Ausgangsumgebung kommen bei `claude` nicht an
+- [x] Mit echtem `claude`: Minimap aus einer Shell mit `NO_COLOR=1` gestartet zeigt eine Session farbig, auch nach dem ersten Neuzeichnen
 - [ ] Mit echtem `claude`: Aus dem Terminal von VS Code gestartet (`npm run dev`) verhält sich eine Session wie aus dem Explorer gestartet
 - [ ] Das Ergebnis der Prüfung zu `CLAUDE_CODE_SCROLL_SPEED` steht unter „Comments“, mit der Entscheidung
 - [ ] Unter macOS ändert sich nichts: `platform/index.ts` bleibt unberührt
@@ -25,3 +25,4 @@ Alles in `claudeEnvironment` (`platform/windows.ts`), für die PTY und für Aufr
 - Maschine 2 (3. Dezember 2026, `claude` 2.1.335): `NO_COLOR=1` kam aus der Shell von Claude Code, aus der Minimap gestartet wurde. Mit der Variable in der Umgebung von `claude attach` blieben höchstens die Farben des ersten Bildes, danach zeichnete `attach` ohne Farben neu. `TERM` zu setzen änderte nichts. Auf Maschine 1 (`claude` 2.1.322) blieben die Farben trotz `NO_COLOR=1`; ob das an der Version liegt, ist offen. Dieses Ticket schließt damit auch das Kriterium „Abhilfe“ in `architektur/01`.
 - Zu klären beim Umsetzen: ob `NO_COLOR` auch beim Start über Pipes (`claude --bg`) stört. Laut Befund kamen dort trotzdem Farben an. `claudeEnvironment` gilt für beide Wege, das Entfernen schadet also nicht.
 - `CLAUDECODE` und `CLAUDE_CODE_ENTRYPOINT` aus einer umgebenden Claude-Code-Session (Entwicklung mit `npm run dev` aus Claude Code heraus) können ebenfalls durchsickern. Prüfen, ob sie stören, und dann mit entfernen.
+- `NO_COLOR`/`FORCE_COLOR` schon umgesetzt in e69f336 (`claudeEnvironment`, ohne Rücksicht auf Groß- und Kleinschreibung, mit Unit-Test). Geprüft auf Maschine 2: Minimap aus einer Shell mit `NO_COLOR=1` zeigt die Session farbig, auch nach dem Neuzeichnen (136 Truecolor-Folgen in der PTY-Ausgabe). Der Rest dieses Tickets ist offen.
