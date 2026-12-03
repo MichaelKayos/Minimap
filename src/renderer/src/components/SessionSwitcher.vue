@@ -78,7 +78,9 @@ function togglePanel(): void {
 }
 
 function openSession(sessionId: string): void {
-  closePanel(true)
+  closePanel()
+  // Das gewählte Schnellziel verschwindet aus der Leiste, sobald es aktiv ist.
+  trigger.value?.focus({ preventScroll: true })
   emit('open', sessionId)
 }
 

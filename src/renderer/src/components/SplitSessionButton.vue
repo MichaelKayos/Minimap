@@ -9,8 +9,10 @@ const terminals = useTerminalsStore()
   <button
     type="button"
     class="button split-session"
-    title="Eine Session daneben öffnen"
+    :title="terminals.splitView.second ? 'Es sind bereits zwei Hälften geöffnet.' : 'Eine Session daneben öffnen'"
     aria-label="Daneben"
+    aria-haspopup="dialog"
+    :aria-expanded="terminals.picker === 'open'"
     :disabled="!!terminals.splitView.second"
     @click="terminals.openPicker()"
   >
@@ -42,5 +44,9 @@ svg {
 
 @container (max-width: 310px) {
   .split-session span { display: none; }
+}
+
+@container (max-width: 390px) {
+  .split-session:disabled span { display: none; }
 }
 </style>

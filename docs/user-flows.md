@@ -217,7 +217,7 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 ## 16. Explorer
 
 1. Der Explorer steht links neben dem Hauptbereich: Ordner zuerst, dann Dateien, nach Namen sortiert. Symbole zeigen den Dateityp. Versteckte Dateien und Ordner bleiben sichtbar und sind ausgegraut. In einem schmalen Fenster öffnet der Explorer über die Kopfzeile.
-2. Klick, Enter oder Leertaste auf einen Ordner klappt ihn auf oder zu. **Alle zuklappen** schließt alle.
+2. Klick, Enter oder Leertaste auf einen Ordner klappt ihn auf oder zu. Mit den Pfeiltasten, Pos1 und Ende bewegst du dich im Baum. **Alle zuklappen** schließt alle Ordner.
 3. Klick auf eine Datei öffnet die Datei-Vorschau, in einer geteilten Ansicht in der aktiven Hälfte.
 4. Verweise tragen „↗“. Ein Verweis auf ein Ziel außerhalb der Umgebung lässt sich weder öffnen noch ziehen.
 5. Neue, geänderte und gelöschte Einträge erscheinen von selbst.

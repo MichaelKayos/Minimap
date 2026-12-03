@@ -164,7 +164,9 @@ function activate(): void {
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
   if (!store.hasKeys(props.sessionId)) return terminal.blur()
-  // Unter dem Dialog „Umbenennen“, der Suche und dem Popup bleibt die Tastatur bei ihnen.
+  // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
+  const pane = props.target?.closest('.fullscreen')
+  if (pane?.contains(document.activeElement)) return
   if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
 }
 
@@ -228,7 +230,7 @@ onMounted(async () => {
 
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
-  // Nach „Umbenennen“ und der Suche geht die Tastatur zurück an das Terminal.
+  // Bei Dialogen ändert sich, ob das Terminal Tastaturfokus übernehmen darf.
   [
     () => props.fullscreen,
     () => props.target,

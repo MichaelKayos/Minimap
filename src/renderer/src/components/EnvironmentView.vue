@@ -30,9 +30,16 @@ defineProps<{ environment: Environment }>()
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const drawerLayout = matchMedia('(max-width: 760px)')
+const narrow = ref(drawerLayout.matches)
 const sidebarOpen = ref(false)
+const drawerVisible = computed(() => narrow.value && sidebarOpen.value)
 const sidebar = ref<HTMLElement>()
 const sidebarToggle = ref<HTMLButtonElement>()
+const content = ref<HTMLElement>()
+const overview = ref<HTMLElement>()
+const overviewHeading = ref<HTMLHeadingElement>()
+let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
 const list = ref<'archive' | 'ended'>()
 const activeSession = computed(() =>
@@ -106,10 +113,12 @@ const otherHalfSessionId = computed(() => {
 })
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
-function openFound(path: string): void {
+async function openFound(path: string): Promise<void> {
   terminals.closeSearch()
   terminals.showFile(path)
   explorer.reveal(path)
+  closeSidebar()
+  await focusFilePreview()
 }
 
 /** Die gemeinsame Leiste wechselt die aktive Hälfte. */
@@ -119,32 +128,68 @@ function openById(sessionId: string): void {
 }
 
 async function toggleSidebar(): Promise<void> {
-  if (sidebarOpen.value) return closeSidebar(true)
+  if (!narrow.value) return
+  if (drawerVisible.value) return closeSidebar(true)
   sidebarOpen.value = true
   await nextTick()
-  sidebar.value?.focus()
+  if (drawerVisible.value) sidebar.value?.focus()
 }
 
 function closeSidebar(restoreFocus = false): void {
-  if (!sidebarOpen.value) return
+  if (!drawerVisible.value) return
   sidebarOpen.value = false
   if (restoreFocus) sidebarToggle.value?.focus()
 }
 
+function updateDrawerLayout(event: MediaQueryListEvent): void {
+  narrow.value = event.matches
+  if (!event.matches) sidebarOpen.value = false
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !sidebarOpen.value || !matchMedia('(max-width: 760px)').matches) {
-    return
-  }
+  if (event.key !== 'Escape' || event.defaultPrevented || !drawerVisible.value) return
   if (document.querySelector('dialog:modal') || terminals.searchOpen || terminals.pickerOpen) return
   event.preventDefault()
   closeSidebar(true)
 }
 
-watch([() => terminals.previewPath, () => terminals.secondPath], () => {
-  if (!sidebarOpen.value) return
-  const focusWasInSidebar = sidebar.value?.contains(document.activeElement)
-  closeSidebar(focusWasInSidebar)
-})
+async function focusFilePreview(): Promise<void> {
+  await nextTick()
+  content.value?.querySelector<HTMLElement>(
+    '.file-preview.current .body, .file-preview:not(.half) .body'
+  )?.focus({ preventScroll: true })
+}
+
+function openFileFromDrawer(): void {
+  if (!drawerVisible.value) return
+  closeSidebar()
+  void focusFilePreview()
+}
+
+function rememberOverviewFocus(event: FocusEvent): void {
+  if (event.target instanceof HTMLElement) overviewFocus = event.target
+}
+
+async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
+  list.value = kind
+  await nextTick()
+  if (list.value !== kind || fullscreen.value) return
+  const heading = content.value?.querySelector<HTMLHeadingElement>(`.${kind} h1`)
+  if (heading) {
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+  }
+}
+
+async function backToGrid(): Promise<void> {
+  list.value = undefined
+  terminals.back()
+  await nextTick()
+  if (fullscreen.value || list.value || terminals.dialogOpen || drawerVisible.value) return
+  if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
+    overviewFocus.focus()
+  } else overviewHeading.value?.focus({ preventScroll: true })
+}
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
 // des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
@@ -189,11 +234,13 @@ const { chooseEnvironment, showStartPage } = window.minimap
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => terminals.fileDragEnded()
 onMounted(() => {
+  drawerLayout.addEventListener('change', updateDrawerLayout)
   window.addEventListener('dragend', endFileDrag)
   window.addEventListener('drop', endFileDrag)
   window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
   window.removeEventListener('keydown', onKeydown, true)
@@ -236,17 +283,17 @@ const counts = computed(() => {
         class="button quiet sidebar-toggle"
         aria-label="Explorer"
         aria-controls="environment-explorer"
-        :aria-expanded="sidebarOpen"
+        :aria-expanded="drawerVisible"
         @click="toggleSidebar"
       >
         <AppIcon name="panel" />
       </button>
     </header>
-    <button v-if="sidebarOpen" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
+    <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
-    <aside id="environment-explorer" ref="sidebar" class="explorer" :class="{ 'drawer-open': sidebarOpen }"
+    <aside id="environment-explorer" ref="sidebar" class="explorer" :class="{ 'drawer-open': drawerVisible }"
       aria-label="Explorer" tabindex="-1">
-      <FileExplorer :environment-name="environment.name">
+      <FileExplorer :environment-name="environment.name" @open-file="openFileFromDrawer">
         <template #folder-action>
           <button type="button" class="button quiet switch-folder" @click="chooseEnvironment()">
             <AppIcon name="folder" /> Ordner wechseln
@@ -254,9 +301,9 @@ const counts = computed(() => {
         </template>
       </FileExplorer>
     </aside>
-    <main class="workspace" aria-label="Arbeitsbereich">
+    <main class="workspace" aria-label="Arbeitsbereich" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" title="Zurück zum Raster" @click="terminals.back">
+        <button type="button" class="button quiet back" title="Zurück zum Raster" @click="backToGrid">
           <AppIcon name="back" /> Raster
         </button>
         <SessionSwitcher
@@ -266,25 +313,25 @@ const counts = computed(() => {
           @open="openById"
         />
       </div>
-      <div class="content" :class="{ 'with-toolbar': contextToolbar }">
+      <div ref="content" class="content" :class="{ 'with-toolbar': contextToolbar }">
       <!--
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div class="overview" :class="{ hidden: fullscreen || !!list }">
+      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list }" @focusin="rememberOverviewFocus">
         <div class="top">
           <div class="overview-title">
-            <h1>Sessions</h1>
+            <h1 ref="overviewHeading" tabindex="-1">Sessions</h1>
             <div class="list-buttons">
               <button
                 type="button"
                 class="button"
                 :disabled="!store.ended?.length"
-                @click="list = 'ended'"
+                @click="showSessionList('ended')"
               >
                 <AppIcon name="history" /> Beendet ({{ store.ended?.length ?? 0 }})
               </button>
-              <button type="button" class="button" @click="list = 'archive'">
+              <button type="button" class="button" @click="showSessionList('archive')">
                 <AppIcon name="archive" /> Archiv
               </button>
             </div>
@@ -311,10 +358,10 @@ const counts = computed(() => {
               Mit Optionen
             </button>
           </div>
-          <p v-if="store.failure" class="notice">
+          <p v-if="store.failure" class="notice" role="alert">
             Die Sessions ließen sich nicht laden: {{ store.failure }}
           </p>
-          <p v-else-if="!store.sessions" class="notice">Sessions werden geladen …</p>
+          <p v-else-if="!store.sessions" class="notice" role="status">Sessions werden geladen …</p>
           <SessionTile
             v-for="session in store.inRaster"
             :key="session.id"
@@ -323,8 +370,8 @@ const counts = computed(() => {
           />
         </div>
       </div>
-      <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="list = undefined" />
-      <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="list = undefined" />
+      <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
+      <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
       <div
         class="fullscreen"
         :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
@@ -350,7 +397,7 @@ const counts = computed(() => {
         :active="terminals.primaryHasKeys"
         @pointerdown.capture="terminals.activateHalf('primary')"
         @focusin="terminals.activateHalf('primary')"
-        @back="terminals.back"
+        @back="backToGrid"
         @close="terminals.closeHalf('primary')"
       />
       <FilePreview
@@ -364,7 +411,7 @@ const counts = computed(() => {
         shared-toolbar
         @pointerdown.capture="terminals.activateHalf('primary')"
         @focusin="terminals.activateHalf('primary')"
-        @back="terminals.back"
+        @back="backToGrid"
         @close="terminals.closeHalf('primary')"
       />
       <FilePreview
@@ -379,7 +426,7 @@ const counts = computed(() => {
         shared-toolbar
         @pointerdown.capture="terminals.activateHalf('secondary')"
         @focusin="terminals.activateHalf('secondary')"
-        @back="terminals.back"
+        @back="backToGrid"
         @close="terminals.closeHalf('secondary')"
       />
       <div
@@ -410,7 +457,7 @@ const counts = computed(() => {
         :style="secondaryStyle"
         @pointerdown.capture="terminals.activateHalf('secondary')"
         @focusin="terminals.activateHalf('secondary')"
-        @back="terminals.back"
+        @back="backToGrid"
         @close="terminals.closeHalf('secondary')"
       />
       <SplitDivider v-if="terminals.splitView.second" />
@@ -419,7 +466,7 @@ const counts = computed(() => {
       <NewSessionView
         v-if="terminals.newSession && terminals.newSessionShown"
         :failure="terminals.newSession.failure"
-        @back="terminals.back"
+        @back="backToGrid"
         @retry="terminals.retryNewSession"
       />
       <NewSessionDialog

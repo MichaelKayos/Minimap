@@ -16,6 +16,7 @@ const terminals = useTerminalsStore()
 const popup = useTemplateRef('popup')
 const openLeft = useTemplateRef('openLeft')
 const selectedId = ref<string>()
+let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen. */
 const openHere = computed(
@@ -49,13 +50,20 @@ function choose(side: Side): void {
   }
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || terminals.picker !== 'open') return
-  event.preventDefault()
+async function dismiss(): Promise<void> {
   terminals.closePicker()
+  await nextTick()
+  if (!terminals.pickerOpen && opener?.isConnected) opener.focus({ preventScroll: true })
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.key !== 'Escape' || terminals.picker !== 'open') return
+  event.preventDefault()
+  void dismiss()
 }
 onMounted(() => {
-  popup.value?.focus()
+  if (document.activeElement instanceof HTMLElement) opener = document.activeElement
+  popup.value?.focus({ preventScroll: true })
   window.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -65,7 +73,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   <div
     class="backdrop"
     :class="{ dragging: terminals.picker === 'dragging' }"
-    @click.self="terminals.closePicker()"
+    @click.self="dismiss"
   >
     <div ref="popup" class="popup" role="dialog" aria-label="Session daneben öffnen" tabindex="-1">
       <h2 class="heading">Session daneben öffnen</h2>

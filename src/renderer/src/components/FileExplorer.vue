@@ -8,6 +8,7 @@ import FileGlyph from './FileGlyph.vue'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
 defineProps<{ environmentName: string }>()
+const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
@@ -20,8 +21,10 @@ const ROW_HEIGHT = 28
 const SPARE_ROWS = 10
 
 const scroller = useTemplateRef('scroller')
+const tree = useTemplateRef('tree')
 const scrollTop = ref(0)
 const height = ref(0)
+const cursorPath = ref<string>()
 
 // Nur die sichtbaren Zeilen entstehen im Dokument: Ein Ordner wie
 // `node_modules` hat leicht Tausende.
@@ -33,6 +36,17 @@ const first = computed(() => {
 const visible = computed(() =>
   store.rows.slice(first.value, first.value + Math.ceil(height.value / ROW_HEIGHT) + 2 * SPARE_ROWS)
 )
+
+// Der Baum behält den Fokus beim Scrollen, auch wenn dabei einzelne Zeilen ersetzt werden.
+const cursorIndex = computed(() => {
+  const start = Math.max(0, Math.floor(scrollTop.value / ROW_HEIGHT) - first.value)
+  const end = Math.ceil((scrollTop.value + height.value) / ROW_HEIGHT) - first.value
+  const inView = visible.value.slice(start, end)
+  const path = cursorPath.value ?? activeFile.value
+  const preferred = inView.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
+  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'unreadable') : preferred
+  return offset < 0 ? undefined : first.value + start + offset
+})
 
 // Wird der Baum kürzer, schiebt der Browser die Stelle nach oben, ohne das
 // immer zu melden.
@@ -67,6 +81,7 @@ watch(
 watch(
   activeFile,
   (path) => {
+    if (path !== undefined) cursorPath.value = path
     if (path !== store.revealPath) store.endReveal()
   }
 )
@@ -115,8 +130,75 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
 }
 
 function clicked(row: EntryRow): void {
+  cursorPath.value = row.path
+  tree.value?.focus({ preventScroll: true })
   if (row.expandable) store.toggle(row.path)
-  else if (row.kind === 'file') terminals.showFile(row.path)
+  else if (row.kind === 'file') {
+    terminals.showFile(row.path)
+    emit('open-file', row.path)
+  }
+}
+
+function moveCursor(index: number, step: number): void {
+  const element = scroller.value
+  if (!element) return
+  const rows = store.rows
+  for (let next = index; next >= 0 && next < rows.length; next += step) {
+    const row = rows[next]!
+    if (row.kind === 'unreadable') continue
+    cursorPath.value = row.path
+    const top = next * ROW_HEIGHT
+    element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
+    scrollTop.value = element.scrollTop
+    return
+  }
+}
+
+function navigate(event: KeyboardEvent): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+  const index = cursorIndex.value
+  const row = index === undefined ? undefined : store.rows[index]
+  if (index === undefined || !row || row.kind === 'unreadable') return
+
+  switch (event.key) {
+    case 'ArrowDown':
+      moveCursor(index + 1, 1)
+      break
+    case 'ArrowUp':
+      moveCursor(index - 1, -1)
+      break
+    case 'Home':
+      moveCursor(0, 1)
+      break
+    case 'End':
+      moveCursor(store.rows.length - 1, -1)
+      break
+    case 'ArrowRight':
+      if (row.expandable && !row.expanded) clicked(row)
+      else if (store.rows[index + 1]?.depth === row.depth + 1 &&
+        store.rows[index + 1]?.kind !== 'unreadable') moveCursor(index + 1, 1)
+      break
+    case 'ArrowLeft':
+      if (row.expandable && row.expanded) clicked(row)
+      else if (row.depth > 0) {
+        const parent = row.path.slice(0, row.path.lastIndexOf('/'))
+        moveCursor(store.rows.findIndex((entry) => entry.path === parent), -1)
+      }
+      break
+    case 'Enter':
+    case ' ':
+      if (!event.repeat) clicked(row)
+      break
+    case 'ContextMenu':
+    case 'F10':
+      if (event.key === 'F10' && !event.shiftKey) return
+      showMenu(row)
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  store.endReveal()
 }
 
 /**
@@ -175,12 +257,19 @@ function insertChosen(path: string): void {
     @scroll="scrollTop = ($event.target as HTMLElement).scrollTop"
     @wheel.passive="store.endReveal"
     @pointerdown="store.endReveal"
-    @keydown="store.endReveal"
   >
     <!-- So hoch wie alle Zeilen, damit der Rollbalken stimmt. -->
     <div class="all-rows" :style="{ height: `${store.rows.length * ROW_HEIGHT}px` }">
-      <ul role="tree" :aria-label="environmentName" :style="{ top: `${first * ROW_HEIGHT}px` }">
-        <template v-for="row in visible" :key="`${row.kind}:${row.path}`">
+      <ul
+        ref="tree"
+        role="tree"
+        tabindex="0"
+        :aria-label="environmentName"
+        :aria-activedescendant="cursorIndex === undefined ? undefined : `explorer-row-${cursorIndex}`"
+        :style="{ top: `${first * ROW_HEIGHT}px` }"
+        @keydown="navigate"
+      >
+        <template v-for="(row, offset) in visible" :key="`${row.kind}:${row.path}`">
           <li
             v-if="row.kind === 'unreadable'"
             class="row unreadable"
@@ -191,14 +280,15 @@ function insertChosen(path: string): void {
           </li>
           <li
             v-else
+            :id="`explorer-row-${first + offset}`"
             class="row"
             :class="{
               dotfile: /(^|\/)\./.test(row.path),
+              cursor: cursorIndex === first + offset,
               selected: row.path === activeFile
             }"
             :aria-selected="row.path === activeFile"
             role="treeitem"
-            tabindex="0"
             :aria-level="row.depth + 1"
             :aria-expanded="row.expandable ? row.expanded : undefined"
             :title="titleOf(row)"
@@ -207,8 +297,6 @@ function insertChosen(path: string): void {
             @dragstart="dragStarted($event, row)"
             @dragend="terminals.fileDragEnded"
             @click="clicked(row)"
-            @keydown.enter.prevent="clicked(row)"
-            @keydown.space.prevent="clicked(row)"
             @contextmenu.prevent="showMenu(row)"
           >
             <span class="disclosure" aria-hidden="true">
@@ -358,7 +446,7 @@ ul {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 7px 0 calc(7px + var(--depth) * 13px);
+  padding: 0 7px 0 min(calc(7px + var(--depth) * 13px), 56%);
   overflow: hidden;
   color: #c7d0de;
   border-radius: 5px;
@@ -379,7 +467,11 @@ ul {
   background: var(--selected);
 }
 
-.row:focus-visible {
+ul:focus-visible:has(.cursor) {
+  outline: none;
+}
+
+ul:focus-visible .row.cursor {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

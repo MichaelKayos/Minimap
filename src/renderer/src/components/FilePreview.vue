@@ -5,6 +5,7 @@ import {
   PREVIEW_TEXT_BYTES,
   type FilePreview
 } from '../../../shared/explorer'
+import { visibleName } from '../mention'
 import { languageOf } from '../preview/language'
 import { lineCount, lineDigits } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
@@ -37,6 +38,8 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
+const label = visibleName(name)
+const pathLabel = visibleName(props.path)
 const language = languageOf(name)
 const isMarkdown = language === 'markdown'
 
@@ -171,8 +174,8 @@ onBeforeUnmount(() => {
         ◀ Raster
       </button>
       <div class="file-label">
-        <h1 class="name" :title="name"><FileGlyph :name="name" /><bdi>{{ name }}</bdi></h1>
-        <bdi class="path" :title="path">{{ path }}</bdi>
+        <h1 class="name" :title="label"><FileGlyph :name="name" /><bdi>{{ label }}</bdi></h1>
+        <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
       </div>
       <div class="preview-actions">
         <div v-if="isMarkdown && text !== undefined" class="modes" role="group" aria-label="Ansicht">
@@ -214,7 +217,7 @@ onBeforeUnmount(() => {
         <img
           v-if="imageUrl"
           :src="imageUrl"
-          :alt="name"
+          :alt="label"
           draggable="false"
           @error="imageBroken = true"
         />
@@ -237,6 +240,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  container-type: inline-size;
   background: var(--base);
 }
 
@@ -465,5 +469,22 @@ pre.code,
 .markdown {
   max-width: 75ch;
   padding: 16px clamp(16px, 4vw, 40px) 24px;
+}
+
+@container (max-width: 280px) {
+  .bar {
+    gap: 5px 8px;
+    padding: 8px;
+  }
+
+  .banner {
+    margin-inline: 8px;
+    padding-inline: 8px;
+  }
+
+  .nothing {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
 }
 </style>

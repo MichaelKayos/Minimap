@@ -9,15 +9,17 @@ import AppIcon from './AppIcon.vue'
 defineEmits<{ cancel: [] }>()
 
 const dialog = useTemplateRef('dialog')
-const copyLabel = ref('Kopieren')
+const copyStatus = ref<'copied' | 'failed'>()
 
 onMounted(() => dialog.value!.showModal())
 
 async function copy(): Promise<void> {
-  copyLabel.value = await navigator.clipboard.writeText('/bg').then(
-    () => 'Kopiert',
-    () => 'Ging nicht'
-  )
+  try {
+    await navigator.clipboard.writeText('/bg')
+    copyStatus.value = 'copied'
+  } catch {
+    copyStatus.value = 'failed'
+  }
 }
 </script>
 
@@ -42,8 +44,13 @@ async function copy(): Promise<void> {
       </p>
       <div class="command">
         <code>/bg</code>
-        <button type="button" class="button" autofocus @click="copy">{{ copyLabel }}</button>
+        <button type="button" class="button" autofocus @click="copy">Kopieren</button>
       </div>
+      <p v-if="copyStatus" class="copy-status" :class="{ failed: copyStatus === 'failed' }" role="status">
+        {{ copyStatus === 'copied'
+          ? 'Befehl kopiert.'
+          : 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.' }}
+      </p>
       <p class="after">Danach erscheint die Session hier von selbst.</p>
     </div>
     <div class="actions">
@@ -120,6 +127,15 @@ p {
 .after {
   color: var(--muted);
   font-size: 12px;
+}
+
+.copy-status {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.copy-status.failed {
+  color: var(--red);
 }
 
 .actions {

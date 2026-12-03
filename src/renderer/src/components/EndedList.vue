@@ -27,10 +27,10 @@ onUnmounted(() => {
       <h1>Beendet</h1>
     </header>
     <div class="body">
-      <p v-if="store.failure" class="notice">
+      <p v-if="store.failure" class="notice" role="alert">
         Die Sessions ließen sich nicht laden: {{ store.failure }}
       </p>
-      <p v-else-if="!store.ended" class="notice">Sessions werden geladen …</p>
+      <p v-else-if="!store.ended" class="notice" role="status">Sessions werden geladen …</p>
       <p v-else-if="!store.ended.length" class="notice">Keine beendeten Sessions.</p>
       <ul v-else>
         <li v-for="session in store.ended" :key="session.id">
@@ -124,6 +124,17 @@ li {
 
 .title:hover {
   color: var(--accent);
+}
+
+@container (max-width: 370px) {
+  .row {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .title {
+    flex-basis: 100%;
+  }
 }
 
 /* Die Meldung von `claude` hat eigene Zeilen. */

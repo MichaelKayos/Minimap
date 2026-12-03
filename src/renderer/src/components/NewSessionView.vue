@@ -21,7 +21,7 @@ async function copyCommand(command: string): Promise<void> {
     await navigator.clipboard.writeText(command)
     copyStatus.value = 'Befehl kopiert.'
   } catch {
-    copyStatus.value = 'Du kannst den Befehl markieren und kopieren.'
+    copyStatus.value = 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.'
   }
 }
 </script>

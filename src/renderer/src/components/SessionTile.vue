@@ -31,25 +31,32 @@ function open(): void {
   <article
     class="tile session"
     :class="[statusClass(session.status), { openable, 'has-live': hasTerminal }]"
-    :role="openable ? 'button' : undefined"
-    :tabindex="openable ? 0 : undefined"
     @click="open"
     @contextmenu.prevent="terminals.showMenu(session)"
-    @keydown.enter.self.prevent="open"
-    @keydown.space.self.prevent="open"
   >
     <div class="heading">
-      <h2 class="title" :title="session.title">{{ session.title ?? '–' }}</h2>
+      <h2 class="title" :title="session.title">
+        <button
+          v-if="openable"
+          type="button"
+          class="open-session"
+          :aria-label="session.title ? `Session öffnen: ${session.title}` : 'Session öffnen'"
+          @click.stop="open"
+        >
+          <span>{{ session.title ?? '–' }}</span>
+        </button>
+        <span v-else>{{ session.title ?? '–' }}</span>
+      </h2>
       <RenameButton :session="session" />
     </div>
     <p class="facts">
       <span class="status-word" title="Status">
         {{ statusWord(session.status) }}
       </span>
-      <span class="model" title="Model">{{ session.model ?? '–' }}</span>
+      <span class="model" :title="session.model">{{ session.model ?? '–' }}</span>
       <time title="Letzte Aktivität">{{ timeFormat.format(session.lastActivity) }}</time>
     </p>
-    <p v-if="hasTerminal && session.lastMessage" class="message">{{ session.lastMessage }}</p>
+    <p v-if="hasTerminal" class="message" :title="session.lastMessage">{{ session.lastMessage ?? '–' }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. -->
     <div v-if="hasTerminal" ref="slot" class="live"></div>
     <div v-else class="summary">
@@ -99,8 +106,7 @@ function open(): void {
   border-color: var(--status-color, #51617b);
 }
 
-.session:focus-visible,
-.session:focus-within {
+.session:has(.open-session:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -158,7 +164,7 @@ function open(): void {
   overflow-wrap: anywhere;
 }
 
-.title,
+.title span,
 .message {
   display: -webkit-box;
   overflow: hidden;
@@ -166,23 +172,38 @@ function open(): void {
 }
 
 .heading {
-  display: flex;
+  display: grid;
   flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
+}
+
+.open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
 }
 
 .title {
   min-width: 0;
   font-size: 15px;
   font-weight: 670;
+}
+
+.title span {
   -webkit-line-clamp: 2;
 }
 
 .facts {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 8px;
   align-items: baseline;
   color: var(--muted);
@@ -193,7 +214,6 @@ function open(): void {
   display: inline-flex;
   gap: 5px;
   align-items: center;
-  margin-right: auto;
 }
 
 .facts .status-word::before {
@@ -207,6 +227,15 @@ function open(): void {
 
 .facts time {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.facts .model {
+  max-width: 100%;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .summary {
@@ -228,6 +257,7 @@ function open(): void {
 
 .has-live .message {
   flex-shrink: 0;
+  -webkit-line-clamp: 1;
 }
 
 /* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel. */

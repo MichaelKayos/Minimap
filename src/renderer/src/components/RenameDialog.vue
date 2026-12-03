@@ -16,7 +16,9 @@ const blocked = computed(() => session.value && renameBlock(session.value))
 const name = ref(session.value?.title ?? '')
 const pending = ref(false)
 const failure = ref('')
-const possible = computed(() => !pending.value && !blocked.value && !!cleanSessionName(name.value))
+const possible = computed(() =>
+  !!session.value && !pending.value && !blocked.value && !!cleanSessionName(name.value)
+)
 
 const dialog = useTemplateRef('dialog')
 const field = useTemplateRef('field')
@@ -37,11 +39,12 @@ watch(
 )
 
 async function submit(): Promise<void> {
-  if (!possible.value) return
+  const target = session.value
+  if (!target || !possible.value) return
   pending.value = true
   failure.value = ''
   const result = await window.minimap
-    .renameSession(session.value!.id, name.value)
+    .renameSession(target.id, name.value)
     .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
   pending.value = false
   if (result.ok) emit('close')
@@ -84,10 +87,12 @@ function closed(): void {
             type="text"
             autocomplete="off"
             spellcheck="false"
+            autofocus
             :readonly="pending"
           />
         </label>
-        <p v-if="blocked && !pending" class="notice">{{ blocked }}</p>
+        <p v-if="!session && !pending" class="notice">Die Session ist nicht mehr verfügbar.</p>
+        <p v-else-if="blocked && !pending" class="notice">{{ blocked }}</p>
         <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
       </div>
       <div class="actions">

@@ -25,8 +25,9 @@ const emit = defineEmits<{ close: []; open: [path: string] }>()
 const query = ref('')
 const state = shallowRef<SearchState>()
 const failure = ref('')
-const hits = computed(() => state.value?.hits ?? [])
-const pieces = computed(() => queryPieces(state.value?.input ?? ''))
+const current = computed(() => state.value?.input === query.value ? state.value : undefined)
+const hits = computed(() => current.value?.hits ?? [])
+const pieces = computed(() => queryPieces(query.value))
 const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name) })))
 /**
  * Mit den Pfeiltasten gewählt. Kommen weitere Dateien dazu, bleibt die
@@ -62,15 +63,14 @@ watch(query, (input) => {
 })
 
 function pick(hit: FileHit): void {
-  emit('open', hit.path)
+  if (current.value) emit('open', hit.path)
 }
 
 /** Öffnet nur, was zur Eingabe passt, nicht einen Treffer von davor. */
 function enter(): void {
-  const current = state.value?.input === query.value
   const hit = hits.value[highlighted.value]
-  if (current && hit) pick(hit)
-  else enterPending = !current || !state.value?.done
+  if (hit) pick(hit)
+  else enterPending = !current.value?.done
 }
 
 function received(next: SearchState): void {
@@ -163,6 +163,7 @@ onMounted(() => {
   worker.onmessage = ({ data }: MessageEvent<SearchState>) => received(data)
   worker.onerror = (event) => {
     console.error('Arbeits-Thread der Suche:', event.message)
+    enterPending = false
     failure.value = 'Die Suche ist ausgefallen.'
   }
   unsubscribe = window.minimap.onFileList((chunk) => {
@@ -218,7 +219,7 @@ onBeforeUnmount(() => {
           <AppIcon name="close" />
         </button>
       </div>
-      <div class="results">
+      <div class="results" :aria-busy="!failure && !current?.done">
         <ul id="file-hits" ref="list" role="listbox" aria-label="Treffer">
           <li
             v-for="({ hit, name }, index) in labeledHits"
@@ -243,8 +244,9 @@ onBeforeUnmount(() => {
         </ul>
       </div>
       <p v-if="failure" class="hint" role="alert">{{ failure }}</p>
-      <p v-else-if="!state?.done" class="hint" role="status">Dateien werden gelesen …</p>
-      <p v-else-if="!hits.length && state.input === query" class="hint" role="status">
+      <p v-else-if="state && !current" class="hint" role="status">Treffer werden aktualisiert …</p>
+      <p v-else-if="!current?.done" class="hint" role="status">Dateien werden gelesen …</p>
+      <p v-else-if="!hits.length" class="hint" role="status">
         Keine Datei passt.
       </p>
       <p v-if="state?.unreadable" class="hint">
@@ -255,7 +257,7 @@ onBeforeUnmount(() => {
         fehlen in der Suche.
       </p>
       <footer class="search-footer">
-        <span>{{ state?.more ? `Erste ${SHOWN_FILE_HITS} Treffer` : `${hits.length} ${hits.length === 1 ? 'Datei' : 'Dateien'}` }}</span>
+        <span v-if="current">{{ current.more ? `Erste ${SHOWN_FILE_HITS} Treffer` : `${hits.length} ${hits.length === 1 ? 'Datei' : 'Dateien'}` }}</span>
         <span><kbd>↑</kbd> <kbd>↓</kbd> wählen · <kbd>Enter</kbd> öffnen</span>
       </footer>
     </div>
@@ -265,8 +267,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .file-search {
   width: min(580px, calc(100vw - 22px));
-  max-height: calc(100vh - 28px);
-  margin: min(15vh, 110px) auto auto;
+  --offset-top: min(15dvh, 110px);
+  max-height: calc(100dvh - var(--offset-top) - 12px);
+  margin: var(--offset-top) auto auto;
   padding: 0;
   color: var(--text);
   background: var(--surface);
@@ -285,6 +288,10 @@ onBeforeUnmount(() => {
   padding: 10px 13px;
   color: var(--accent);
   border-bottom: 1px solid var(--line);
+}
+
+.search-input-line:has(input:focus-visible) {
+  border-bottom-color: #53647d;
 }
 
 input {
@@ -400,6 +407,10 @@ mark {
   color: var(--muted);
   border-top: 1px solid var(--line);
   font-size: 11px;
+}
+
+.search-footer > :last-child {
+  margin-inline-start: auto;
 }
 
 kbd {

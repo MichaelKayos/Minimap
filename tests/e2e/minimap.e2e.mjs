@@ -277,6 +277,47 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     expect(await browser.getWindowHandles()).toEqual([projectWindow])
   })
 
+  it('hält den Tastaturfokus im schmalen Explorer und führt ihn beim Zurückgehen ins Raster', async () => {
+    await openProject()
+    await browser.sendCommand('Emulation.setDeviceMetricsOverride', {
+      width: 650,
+      height: 760,
+      deviceScaleFactor: 1,
+      mobile: false
+    })
+    const toggle = () => $('.sidebar-toggle')
+    const drawer = () => $('#environment-explorer')
+    const preview = () => $('.file-preview [aria-label="Inhalt der Datei"]')
+    try {
+      await toggle().click()
+      await expect(drawer()).toBeFocused()
+      await browser.execute(() => document.querySelector('.new-session').focus())
+      await expect(drawer()).toBeFocused()
+
+      await $('button[aria-label="Datei suchen"]').click()
+      await expect($('dialog.file-search input')).toBeFocused()
+      await browser.keys(Key.Escape)
+      await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+
+      await explorerRow('README.md').click()
+      await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      await expect(preview()).toBeFocused()
+      await toggle().click()
+      await explorerRow('README.md').click()
+      await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      await expect(preview()).toBeFocused()
+
+      await backToGrid().click()
+      const archive = () => $('button=Archiv')
+      await archive().click()
+      await expect($('.archive h1')).toBeFocused()
+      await backToGrid().click()
+      await expect(archive()).toBeFocused()
+    } finally {
+      await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+    }
+  })
+
   it('zeigt das Transkript und führt archivierte Sessions im Archiv', async () => {
     await openProject()
     await endedButton().click()
@@ -1269,7 +1310,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const received = (attachId) =>
       readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
-    const tileOf = (title) => $(`//article[.//h2[text()="${title}"]]`)
+    const tileOf = (title) => $(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const card = (number) => $(`[data-session="${idOf(number)}"]`)
     const popup = () => $('[role="dialog"][aria-label="Session daneben öffnen"]')
     const pickerButtons = () => $$('button.split-session')
@@ -1466,7 +1507,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const folder = join(projectFolder, sessionId, 'subagents')
     const transcript = join(projectFolder, `${sessionId}.jsonl`)
     const hostile = '<img src=x onerror="document.title=1">'
-    const tile = () => $(`//article[.//h2[text()="${sessionTitles.finished}"]]`)
+    const tile = () => $(`//article[.//h2[normalize-space(.)="${sessionTitles.finished}"]]`)
     const tileList = () => tile().$('.subagents')
     const fullscreenRow = () => $('.subagents.row')
     const header = () => $('header.bar')
@@ -1670,6 +1711,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           glyph: color(file.querySelector('.file-glyph')) === color(file)
         }
       })).toEqual({ folder: true, file: true, glyph: true })
+      await expect($('[role="tree"]')).toBeFocused()
+      await browser.keys(Key.ArrowRight)
+      await browser.keys(Key.Enter)
+      await expect($('header .path')).toHaveText('.git/HEAD')
       await $('button[aria-label="Alle zuklappen"]').click()
       await expect(explorerRow('HEAD')).not.toBeExisting()
     })
@@ -1795,7 +1840,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const sessionId = '00000000-0000-4000-8000-000000000003'
     const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'),
       `${sessionId}.jsonl`)
-    const tileOf = (title) => $(`//article[.//h2[text()="${title}"]]`)
+    const tileOf = (title) => $(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const pencilOf = (title) => tileOf(title).$('.rename')
     const nameField = () => $('.rename-dialog input')
     const received = () => readFile(join(root, 'eingabe-umbenennen'), 'utf8')

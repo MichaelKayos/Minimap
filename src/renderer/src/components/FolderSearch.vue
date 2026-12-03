@@ -18,6 +18,7 @@ const SHOWN_HITS = 50
 /** Die Eingabe, solange man sucht. `undefined` heißt: Es wird nicht gesucht. */
 const query = ref<string>()
 const highlighted = ref(0)
+const invalid = ref(false)
 /** Mit den Pfeiltasten gewählt. Dann zählt der Treffer auch ohne Eingabe. */
 let moved = false
 const focused = ref(false)
@@ -38,6 +39,7 @@ const hits = computed(() =>
 watch(query, () => {
   highlighted.value = 0
   moved = false
+  invalid.value = false
 })
 
 function open(): void {
@@ -46,6 +48,13 @@ function open(): void {
 
 function close(): void {
   query.value = undefined
+}
+
+function escape(event: KeyboardEvent): void {
+  if (!listOpen.value || event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  close()
 }
 
 function pick(path: string): void {
@@ -95,6 +104,7 @@ function blur(): void {
 /** Vor dem Start. Bleibt die Suche offen, zeigt das Feld warum. */
 function settle(): boolean {
   const settled = resolve()
+  invalid.value = !settled
   if (!settled) field.value?.focus()
   return settled
 }
@@ -113,6 +123,8 @@ defineExpose({ settle })
       :aria-expanded="listOpen"
       :aria-controls="listOpen && list ? 'folder-hits' : undefined"
       :aria-activedescendant="listOpen && hits.length ? `folder-hit-${highlighted}` : undefined"
+      :aria-describedby="listOpen && !hits.length ? 'folder-search-hint' : undefined"
+      :aria-invalid="invalid"
       aria-autocomplete="list"
       autocomplete="off"
       spellcheck="false"
@@ -124,12 +136,13 @@ defineExpose({ settle })
       @keydown.down.prevent="move(1)"
       @keydown.up.prevent="move(-1)"
       @keydown.enter.exact.prevent="!$event.isComposing && enter()"
+      @keydown.esc="escape"
     />
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
     <div v-if="listOpen" class="results" @mousedown.prevent>
-      <p v-if="!list" class="hint">Ordner werden gelesen …</p>
+      <p v-if="!list" id="folder-search-hint" class="hint" role="status">Ordner werden gelesen …</p>
       <template v-else>
-        <ul id="folder-hits" role="listbox">
+        <ul id="folder-hits" role="listbox" aria-label="Passende Startordner">
           <li
             v-for="(hit, index) in hits"
             :key="hit"
@@ -140,10 +153,10 @@ defineExpose({ settle })
             :class="{ highlighted: index === highlighted }"
             @click="pick(hit)"
           >
-            <AppIcon name="folder" /> {{ label(hit) }}
+            <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
           </li>
         </ul>
-        <p v-if="!hits.length" class="hint">Kein Ordner passt.</p>
+        <p v-if="!hits.length" id="folder-search-hint" class="hint" role="status">Kein Ordner passt.</p>
         <p v-else-if="hits.length === SHOWN_HITS" class="hint">
           Nur die ersten {{ SHOWN_HITS }} Treffer.
         </p>
@@ -192,8 +205,12 @@ li {
   gap: 7px;
   padding: 6px 8px;
   border-radius: 4px;
-  overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.hit-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 li:hover {

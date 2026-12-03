@@ -9,7 +9,8 @@ import AppIcon from './AppIcon.vue'
 const environments = ref<RecentEnvironment[]>()
 const failure = ref('')
 const overviews = ref<SessionOverviews>({})
-let reports = 0
+const overviewUnavailable = ref(false)
+let overviewRevision = 0
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() =>
   environments.value?.map((environment) => ({
@@ -20,14 +21,16 @@ const cards = computed(() =>
 const unsubscribe: (() => void)[] = []
 
 async function loadOverviews(): Promise<void> {
-  const reportsBefore = reports
+  const revision = ++overviewRevision
   try {
     const loaded = await window.minimap.sessionOverviews()
-    // Ein inzwischen gemeldeter Stand ist neuer.
-    if (reports === reportsBefore) overviews.value = loaded
-  } catch (error) {
-    // Die Karten bleiben ohne Zahl, bis ein neuer Stand gemeldet wird.
-    console.error('Sessions je Umgebung laden:', error)
+    // Eine spätere Anfrage oder Meldung kann schneller gewesen sein.
+    if (revision !== overviewRevision) return
+    overviews.value = loaded
+    overviewUnavailable.value = false
+  } catch {
+    if (revision !== overviewRevision) return
+    overviewUnavailable.value = true
   }
 }
 
@@ -36,23 +39,27 @@ function sessionCount(count: number): string {
 }
 
 onMounted(async () => {
+  let environmentsReported = false
   unsubscribe.push(
     window.minimap.onRecentEnvironmentsChanged((list) => {
+      environmentsReported = true
       environments.value = list
       failure.value = ''
       // Eine neue Umgebung hat noch keine Zahl.
       void loadOverviews()
     }),
     window.minimap.onSessionOverviewsChanged((latest) => {
-      reports += 1
+      overviewRevision += 1
       overviews.value = latest
+      overviewUnavailable.value = false
     })
   )
   void loadOverviews()
   try {
-    environments.value = await window.minimap.recentEnvironments()
+    const list = await window.minimap.recentEnvironments()
+    if (!environmentsReported) environments.value = list
   } catch (error) {
-    failure.value = String(error)
+    if (!environmentsReported) failure.value = String(error)
   }
 })
 onUnmounted(() => unsubscribe.forEach((stop) => stop()))
@@ -84,8 +91,8 @@ const { chooseEnvironment, openEnvironment } = window.minimap
         >
           <AppIcon name="folder" class="folder" />
           <span class="card-label">
-            <span class="name">{{ environment.name }}</span>
-            <span class="muted path">{{ environment.path }}</span>
+            <span class="name" :title="environment.name">{{ environment.name }}</span>
+            <span class="muted path" :title="environment.path">{{ environment.path }}</span>
             <span v-if="overview" class="muted card-details">
               {{ sessionCount(overview.count) }}
               <template v-if="overview.status">
@@ -101,6 +108,9 @@ const { chooseEnvironment, openEnvironment } = window.minimap
         </button>
       </li>
     </ul>
+    <p v-if="overviewUnavailable && cards?.length" class="muted" role="status">
+      Die Session-Übersicht konnte nicht aktualisiert werden.
+    </p>
   </main>
 </template>
 
@@ -180,6 +190,7 @@ h2 {
 
 .muted {
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .path,

@@ -17,10 +17,10 @@ const store = useSessionsStore()
       <h1>Archiv</h1>
     </header>
     <div class="body">
-      <p v-if="store.failure" class="notice">
+      <p v-if="store.failure" class="notice" role="alert">
         Die Sessions ließen sich nicht laden: {{ store.failure }}
       </p>
-      <p v-else-if="!store.archived" class="notice">Sessions werden geladen …</p>
+      <p v-else-if="!store.archived" class="notice" role="status">Sessions werden geladen …</p>
       <p v-else-if="!store.archived.length" class="notice">Keine archivierten Sessions.</p>
       <ul v-else>
         <li v-for="session in store.archived" :key="session.id">{{ session.title ?? '–' }}</li>
