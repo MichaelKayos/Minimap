@@ -10,7 +10,7 @@ import LoadingNotice from './LoadingNotice.vue'
  * Das Vollbild einer neuen Session, solange sie keine ID hat: während des
  * Starts und, wenn er scheitert, mit der Meldung.
  */
-const props = defineProps<{ phase: StartPhase; failure?: StartSessionFailure }>()
+const props = defineProps<{ phase: StartPhase; failure?: StartSessionFailure | undefined }>()
 defineEmits<{ back: []; retry: [] }>()
 
 const copyStatus = ref('')

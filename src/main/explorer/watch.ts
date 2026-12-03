@@ -30,10 +30,10 @@ const RETRY_MS = 2_000
 
 /** Ein gezeigter Ordner eines Fensters. */
 class FolderView {
-  private watcher?: FSWatcher
+  private watcher?: FSWatcher | undefined
   /** Inode und Pfad des beobachteten Ordners. */
-  private watchedKey?: string
-  private timer?: NodeJS.Timeout
+  private watchedKey?: string | undefined
+  private timer?: NodeJS.Timeout | undefined
   private retry?: NodeJS.Timeout
   private reading = false
   /** Während des Lesens hat sich vielleicht noch etwas geändert. */

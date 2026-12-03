@@ -7,12 +7,12 @@ import { open } from 'node:fs/promises'
 import { asTyped, continuationLine, MARKERS, messageLine, textOf } from './transcript-lines'
 
 export interface TranscriptSummary {
-  model?: string
-  lastMessage?: string
+  model?: string | undefined
+  lastMessage?: string | undefined
   /** Die letzten Nachrichten, die älteste zuerst. */
-  recentMessages?: string[]
+  recentMessages?: string[] | undefined
   /** Die ID, unter der die Unterhaltung weiterläuft. Danach sprach hier niemand mehr. */
-  continuedIn?: string
+  continuedIn?: string | undefined
 }
 
 const MAX_MESSAGE_LENGTH = 300

@@ -27,7 +27,7 @@ export interface FoundSubagent {
   id: string
   meta: SubagentMeta
   /** Die Gegenprobe aus dem Eltern-Transkript. Fehlt, wenn sie nicht nötig ist. */
-  ending?: Ending
+  ending?: Ending | undefined
 }
 
 export interface TranscriptIndex {
@@ -53,7 +53,7 @@ interface SubagentFile {
   /** So viele Lesevorgänge haben begonnen. */
   reads?: number
   /** Fehlt nach jeder Änderung. */
-  read?: Promise<StartedSubagent>
+  read?: Promise<StartedSubagent> | undefined
 }
 
 interface StartedSubagent {

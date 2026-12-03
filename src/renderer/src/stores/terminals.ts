@@ -44,7 +44,7 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
 interface NewSessionState {
   requestId: number
   phase: StartPhase
-  request?: NewSessionRequest
+  request?: NewSessionRequest | undefined
   failure?: StartSessionFailure
 }
 

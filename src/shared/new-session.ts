@@ -25,9 +25,9 @@ export type PermissionMode = (typeof permissionModes)[number]
 export interface NewSessionChoices {
   /** Startordner, relativ zur Umgebung. `''` ist die Umgebung selbst. */
   folder: string
-  model?: Model
-  effort?: Effort
-  permissionMode?: PermissionMode
+  model?: Model | undefined
+  effort?: Effort | undefined
+  permissionMode?: PermissionMode | undefined
 }
 
 /** Eine Eingabe im Dialog. Name und erste Nachricht merkt sich die App nie. */
@@ -57,7 +57,7 @@ export interface FolderList {
  * findet, fehlt.
  */
 export interface ClaudeDefaults {
-  model?: string
-  effort?: string
-  permissionMode?: string
+  model?: string | undefined
+  effort?: string | undefined
+  permissionMode?: string | undefined
 }

@@ -30,7 +30,7 @@ export interface ResumeDependencies {
 /** Was beim Anhängen nach dem Fortsetzen gilt. */
 export interface ResumeClaim {
   /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
-  attachId?: string
+  attachId?: string | undefined
 }
 
 interface Claim extends ResumeClaim {

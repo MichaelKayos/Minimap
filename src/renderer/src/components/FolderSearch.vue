@@ -7,7 +7,7 @@ import AppIcon from './AppIcon.vue'
 /** Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. */
 const props = defineProps<{
   /** `undefined`, solange die Ordner noch gelesen werden. */
-  list?: FolderList
+  list?: FolderList | undefined
   environmentName: string
 }>()
 /** Der gewählte Ordner, relativ zur Umgebung. `''` ist die Umgebung selbst. */

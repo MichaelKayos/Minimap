@@ -44,6 +44,9 @@ export function terminalLookFor(host: HostInfo): TerminalLook {
     fontSize: 13,
     theme,
     // Ohne diese Angabe rechnet xterm.js Umbruch und Größe wie für eine Unix-PTY.
-    windowsPty: { backend: 'conpty', buildNumber: host.windowsBuild }
+    windowsPty: {
+      backend: 'conpty',
+      ...(host.windowsBuild === undefined ? {} : { buildNumber: host.windowsBuild })
+    }
   }
 }

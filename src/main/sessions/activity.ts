@@ -17,9 +17,9 @@ const MAX_FAILURES = 5
 
 export interface Activity {
   // Was sich nicht feststellen lässt, fehlt.
-  status?: SessionStatus
-  location?: SessionLocation
-  hostApp?: HostApp
+  status?: SessionStatus | undefined
+  location?: SessionLocation | undefined
+  hostApp?: HostApp | undefined
 }
 
 interface ListedSession {
@@ -36,37 +36,37 @@ interface ListedSession {
 
 /** Was die Liste außer Status und Ort über eine Session sagt. */
 export interface ListedDetails {
-  cwd?: string
+  cwd?: string | undefined
   /** Seit wann sie läuft, in Millisekunden seit 1970. */
-  runningSince?: number
+  runningSince?: number | undefined
   /** Nur ein vergebener, nicht die kurze ID als Ersatz. */
-  name?: string
+  name?: string | undefined
 }
 
 interface TrackedActivity extends Activity, ListedDetails {
-  attachId?: string
+  attachId?: string | undefined
   /** Der Prozess, für den `hostApp` gilt. Fehlt, solange es nicht zu lesen war. */
   hostAppOfPid?: number
   /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
-  idleSince?: number
+  idleSince?: number | undefined
 }
 
 /** Wo eine Session für das Fortsetzen steht. */
 export type Whereabouts =
   /** Sie läuft. Ohne `location` ist ihre Art unbekannt. */
-  | { running: true; location?: SessionLocation }
+  | { running: true; location?: SessionLocation | undefined }
   /** Sie läuft nicht. `stoppedAttachId` hat sie, wenn sie im Hintergrund gestoppt wurde. */
-  | { running: false; stoppedAttachId?: string }
+  | { running: false; stoppedAttachId?: string | undefined }
 
 /** Was eine neue Abfrage über eine laufende Session sagt. */
 export interface ListedNow {
-  status?: SessionStatus
-  location?: SessionLocation
-  hostApp?: HostApp
+  status?: SessionStatus | undefined
+  location?: SessionLocation | undefined
+  hostApp?: HostApp | undefined
   /** Nur ein vergebener, wie in `ListedDetails`. */
-  name?: string
+  name?: string | undefined
   /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
-  attachId?: string
+  attachId?: string | undefined
 }
 
 export interface ActivityWatch {

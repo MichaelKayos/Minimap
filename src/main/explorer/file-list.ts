@@ -71,7 +71,7 @@ async function contentsOf(root: string, folder: string): Promise<Found> {
 export async function listFiles(
   environmentPath: string,
   report: (chunk: FileListChunk) => void,
-  { limit = MAX_SEARCH_FILES, signal }: { limit?: number; signal?: AbortSignal } = {}
+  { limit = MAX_SEARCH_FILES, signal }: { limit?: number | undefined; signal?: AbortSignal | undefined } = {}
 ): Promise<void> {
   const folders = ['']
   let chunk: string[] = []

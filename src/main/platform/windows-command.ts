@@ -8,10 +8,10 @@ export interface WindowsCommand {
   kind: 'minimap.windows-command'
   file: string
   args: readonly string[]
-  cwd?: string
+  cwd?: string | undefined
   /** Aus `claudeEnvironment`, damit Terminal und Pipes dieselbe Umgebung haben. */
   env: Record<string, string | undefined>
-  timing?: string
+  timing?: string | undefined
 }
 
 export type WindowsCommandResult = ({ result: ShellResult } | { error: string }) & { timings: TimedOperation[] }

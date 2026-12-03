@@ -57,7 +57,7 @@ export interface EntryPaths {
    */
   path: string
   /** Das aufgelöste Ziel. Fehlt, wenn es nicht existiert oder außerhalb liegt. */
-  target?: string
+  target?: string | undefined
 }
 
 /**

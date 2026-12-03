@@ -46,7 +46,7 @@ export function renameBlock({
 export interface SessionOverview {
   count: number
   /** Der dringendste Status. Fehlt ohne Sessions oder wenn er noch offen ist. */
-  status?: SessionStatus
+  status?: SessionStatus | undefined
 }
 
 /** Nach dem Pfad der Umgebung. */
@@ -62,19 +62,19 @@ export interface Session {
   /** Archivierte Sessions stehen nicht im Raster, sondern nur im Archiv. */
   archived: boolean
   // Was sich nicht feststellen lässt, fehlt.
-  status?: SessionStatus
-  location?: SessionLocation
+  status?: SessionStatus | undefined
+  location?: SessionLocation | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
-  hostApp?: HostApp
+  hostApp?: HostApp | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
-  replaces?: string[]
-  title?: string
-  model?: string
-  lastMessage?: string
+  replaces?: string[] | undefined
+  title?: string | undefined
+  model?: string | undefined
+  lastMessage?: string | undefined
   /** Die letzten Nachrichten, die älteste zuerst. Für Kacheln ohne Terminal. */
-  recentMessages?: string[]
+  recentMessages?: string[] | undefined
   /** Fehlt ohne Transkript: Dann lässt sich nichts über sie sagen. */
-  subagents?: Subagent[]
+  subagents?: Subagent[] | undefined
 }
 
 /** Was ein Subagent gerade tut. */
@@ -112,7 +112,7 @@ export interface StartSessionFailure {
   ok: false
   failure: string
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  workspaceTrustCommand?: string
+  workspaceTrustCommand?: string | undefined
 }
 
 export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'

@@ -5,7 +5,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 
 /** „Fortsetzen“. Es steht nur bei einer Session da, die nirgends läuft. */
-const props = defineProps<{ session?: Session }>()
+const props = defineProps<{ session?: Session | undefined }>()
 const terminals = useTerminalsStore()
 
 // Während des Fortsetzens bleibt der Knopf, auch wenn der Ort schon wechselt.

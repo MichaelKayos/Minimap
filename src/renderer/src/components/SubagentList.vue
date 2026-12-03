@@ -9,7 +9,7 @@ import { subagentLabels } from '../status'
  */
 defineProps<{
   /** Fehlt, wenn sich nichts über sie sagen lässt. */
-  subagents?: Subagent[]
+  subagents?: Subagent[] | undefined
   row?: boolean
 }>()
 </script>

@@ -56,7 +56,7 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
   })
   try {
     // process.env ist ein spezielles Node-Objekt und nicht per IPC klonbar.
-    send({ kind: 'start', file, args, options: { ...options, env: options.env && { ...options.env } } })
+    send({ kind: 'start', file, args, options: { ...options, ...(options.env === undefined ? {} : { env: { ...options.env } }) } })
   } catch (error) {
     clearTimeout(starting)
     markStarted()

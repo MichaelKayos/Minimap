@@ -6,8 +6,8 @@ import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
   sessions: Session[]
-  activeId?: string
-  otherHalfId?: string
+  activeId?: string | undefined
+  otherHalfId?: string | undefined
 }>()
 const emit = defineEmits<{ open: [sessionId: string] }>()
 

@@ -21,7 +21,7 @@ const props = defineProps<{
   /** Im Vollbild, also bedienbar. */
   fullscreen: boolean
   /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
-  target?: HTMLElement
+  target?: HTMLElement | undefined
 }>()
 const store = useTerminalsStore()
 const host = ref<HTMLElement>()
