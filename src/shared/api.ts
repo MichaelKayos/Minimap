@@ -31,6 +31,8 @@ export interface MinimapApi {
   checkClaude(): Promise<ClaudeCheckResult>
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   windowEnvironment(): Promise<Environment | null>
+  /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
+  showStartPage(): Promise<void>
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */
   recentEnvironments(): Promise<RecentEnvironment[]>
   /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
@@ -106,7 +108,8 @@ export interface MinimapApi {
   attachTerminal(sessionId: string, size: TerminalSize): Promise<boolean>
   writeTerminal(sessionId: string, data: string): void
   resizeTerminal(sessionId: string, size: TerminalSize): void
-  onTerminalData(listener: (output: TerminalData) => void): () => void
+  /** Meldet nur die Ausgabe dieser Session. */
+  onTerminalData(sessionId: string, listener: (output: TerminalData) => void): () => void
   onTerminalExit(listener: (exit: TerminalExit) => void): () => void
   /** Meldet, wenn der Hauptprozess wissen will, was ein Terminal zeigt. */
   onReadTerminalScreen(listener: (request: TerminalScreenRequest) => void): () => void

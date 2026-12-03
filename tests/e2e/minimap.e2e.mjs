@@ -9,7 +9,9 @@ const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
 const projectCard = () => $(`button*=${projectName}`)
 const explorerRow = (name) => $(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => $(`h2=${title}`)
-const backToGrid = () => $('button=◀ Raster')
+const backToGrid = () => $('main button.back')
+const switchTrigger = () => $('.context-top .switch-trigger')
+const switchPanel = () => $('.context-top .switch-panel')
 const endedButton = () => $('button*=Beendet (')
 const switchFolder = () => $('button=Ordner wechseln')
 const openFolder = () => $('button*=Ordner öffnen')
@@ -57,7 +59,8 @@ async function copyContents(selector) {
       document.execCommand('copy')
       selection.removeAllRanges()
     }, selector)
-    return await browser.electron.execute((electron) => electron.clipboard.readText())
+    const text = await browser.electron.execute((electron) => electron.clipboard.readText())
+    return isWindows ? text.replaceAll('\r\n', '\n') : text
   } finally {
     await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
   }
@@ -121,7 +124,7 @@ async function showStartPage() {
     const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
     file.submenu.items.find((item) => item.label === 'Startseite').click()
   })
-  return switchToNewWindow(known, 'h1=Minimap')
+  return switchToNewWindow(known, 'h1=Startseite')
 }
 
 /** Führt `run` mit ersetzter Ordnerauswahl und ersetzten Meldungen aus. */
@@ -171,14 +174,14 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   let startWindow
 
   before(async () => {
-    await expect($('h1=Minimap')).toBeDisplayed()
+    await expect($('h1=Startseite')).toBeDisplayed()
     startWindow = await browser.getWindowHandle()
   })
 
   async function findStartWindow() {
     for (const handle of await browser.getWindowHandles()) {
       await browser.switchToWindow(handle)
-      if (await $('h1=Minimap').isExisting()) return handle
+      if (await $('h1=Startseite').isExisting()) return handle
     }
     throw new Error('Das Fenster mit der Startseite fehlt.')
   }
@@ -406,14 +409,22 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         kind: 'background', status: 'busy', cwd: project, startedAt: Date.now() }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background]))
       await openProject()
-      // Weder im Raster noch unter den Wechsel-Kästchen des Vollbilds.
+      // Weder im Raster noch im Session-Wechsel der geöffneten Ansicht.
       await expect(sessionHeading(sessionTitles.finished)).not.toBeExisting()
       await expect(endedButton()).toHaveText('Beendet (1)')
       await sessionHeading(sessionTitles.active).click()
       await expect($('header.bar')).toBeDisplayed()
-      const switches = $$('nav.switches button')
+      const switches = $$('nav.switches .switch-shortcut')
       await expect(switches).toBeElementsArrayOfSize(1)
       await expect(switches[0]).toHaveAttribute('title', expect.stringContaining(sessionTitles.review))
+      await expect(switchTrigger()).toHaveText(expect.stringContaining('1 braucht dich'))
+      await switchTrigger().click()
+      const waiting = switchPanel().$('.switch-group.status-needs-you .switch-row')
+      await expect(waiting).toHaveText(expect.stringContaining('Sollen angeheftete Projekte zuerst erscheinen?'))
+      await expect(waiting).toBeFocused()
+      await browser.keys(Key.Enter)
+      await expect($(`h1=${sessionTitles.review}`)).toBeDisplayed()
+      await expect(switchPanel()).not.toBeDisplayed()
       await backToGrid().click()
 
       // Die Liste: nur beendete, nicht archivierte.
@@ -423,7 +434,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($(`*=${sessionTitles.archived}`)).not.toBeExisting()
 
       // Scheitert das Fortsetzen, bleibt der Eintrag samt Meldung.
-      await $('button=▶ Fortsetzen').click()
+      await $('button=Fortsetzen').click()
       await expect($('[role="alert"]')).toHaveText(expect.stringContaining('Fortsetzen nicht möglich'))
       await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
 
@@ -549,7 +560,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         range.setStart(gutterText, gutterText.length - 2)
         range.setEnd(gutterText, gutterText.length)
         const lines = document.querySelectorAll('.code .line')
-        return Math.abs(range.getBoundingClientRect().top - lines[11].getBoundingClientRect().top)
+        const code = document.createTreeWalker(lines[11], NodeFilter.SHOW_TEXT).nextNode()
+        const codeRange = document.createRange()
+        codeRange.setStart(code, 0)
+        codeRange.setEnd(code, 1)
+        return Math.abs(range.getBoundingClientRect().top - codeRange.getBoundingClientRect().top)
       })).toBeLessThan(1)
       const copied = await copyWholePreview()
       expect(copied).not.toMatch(/^\s*\d/m)
@@ -1216,6 +1231,14 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       })
       expect(share((await rects()).previews[0], now.content)).toBe(15)
 
+      // Tastatursteuerung behält den Fokus am Teiler, auch neben einem Terminal.
+      await browser.execute(() => document.querySelector('[role="separator"]').focus())
+      await browser.keys(Key.Home)
+      await expect(divider()).toHaveAttribute('aria-valuenow', '15')
+      await browser.keys(Key.ArrowRight)
+      await expect(divider()).toHaveAttribute('aria-valuenow', '18')
+      await expect(divider()).toBeFocused()
+
       // Eine neue Teilung beginnt wieder bei 50/50.
       await (await closeButtons())[1].click()
       await expect(divider()).not.toExist()
@@ -1358,7 +1381,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await browser.keys(Key.Escape)
     })
 
-    it('teilt Session + Session: Zug schließt das Popup, Eingabe nur an die aktive', async () => {
+    it('teilt zwei Sessions und aktiviert über den Session-Wechsel die andere Hälfte', async () => {
       await openFirst()
       await pickerButtons()[0].click()
       await dragCardToEdge(1, 'right')
@@ -1385,9 +1408,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await browser.keys('x')
       await browser.waitUntil(async () => (await received('popup01')).includes('x'))
       expect(await received('popup03')).toBe('')
-      // Ein Klick in die erste Hälfte wechselt die Eingabe.
-      await first().$('.host').click()
+      // Die bereits daneben geöffnete Session bleibt in ihrer Hälfte.
+      await switchTrigger().click()
+      const otherHalf = switchPanel().$('button*=Nebenan geöffnet')
+      await expect(otherHalf).toHaveText(expect.stringContaining(sessionTitles.finished))
+      await otherHalf.click()
       await expect($('.fullscreen.current:not(.second-half)')).toExist()
+      await expect(secondHalf()).toBeDisplayed()
+      await expect(switchPanel()).not.toBeDisplayed()
+      expect(await rects()).toEqual(split)
       await browser.keys('k')
       await browser.waitUntil(async () => (await received('popup03')).includes('k'))
       expect(await received('popup01')).not.toContain('k')
@@ -1484,8 +1513,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Ohne „finished“ gilt der Subagent als laufend, solange das Transkript kein Ende nennt.
       await waitForText(tileList, 'läuft')
       expect(await lines('article .subagents')).toEqual([
-        'Explore · Dateien suchen | läuft | rgb(55, 148, 255) | normal',
-        `${hostile} | fertig | rgb(110, 118, 129) | normal`
+        'Explore · Dateien suchen | läuft | rgb(162, 191, 255) | normal',
+        `${hostile} | fertig | rgb(131, 214, 175) | normal`
       ])
       await expect(tile().$('img')).not.toBeExisting()
 
@@ -1531,7 +1560,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           ...(n === 29 ? {} : { finished: true }) })))
       await browser.waitUntil(async () => (await lines('article.has-live')).length === 30)
       // Die laufenden stehen oben.
-      expect((await lines('article.has-live'))[0]).toContain('| läuft | rgb(55, 148, 255)')
+      expect((await lines('article.has-live'))[0]).toContain('| läuft | rgb(162, 191, 255)')
       expect(await terminalState()).toEqual({ ...before, same: true })
       // Die Liste ist begrenzt, dem Terminal bleibt Platz.
       expect(roomBefore - await liveHeight()).toBeLessThanOrEqual(48)
@@ -1561,7 +1590,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       await rm(folder, { recursive: true, force: true })
       await expect(fullscreenRow()).toHaveText('keine Subagents')
-      await waitForText(header, '0 Subagents')
+      await expect(header()).not.toHaveText(expect.stringContaining('Subagent'))
       expect(await terminalState()).toEqual({ ...before, same: true })
     })
   })
@@ -1624,9 +1653,30 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await waitForMarkedRow('viele/zuletzt-ziel.txt')
     })
 
+    it('graut einen versteckten Ordner und die Einträge darin aus', async () => {
+      await openProject()
+      await expect(explorerRow('.git')).toBeDisplayed()
+      await explorerRow('.git').click()
+      await expect(explorerRow('HEAD')).toBeDisplayed()
+      expect(await browser.execute(() => {
+        const row = (path) => document.querySelector(`[role="treeitem"][title="${path}"]`)
+        const color = (element) => getComputedStyle(element).color
+        const folder = row('.git')
+        const file = row('.git/HEAD')
+        const ordinaryFile = row('README.md')
+        return {
+          folder: color(folder) === color(file),
+          file: color(file) !== color(ordinaryFile),
+          glyph: color(file.querySelector('.file-glyph')) === color(file)
+        }
+      })).toEqual({ folder: true, file: true, glyph: true })
+      await $('button[aria-label="Alle zuklappen"]').click()
+      await expect(explorerRow('HEAD')).not.toBeExisting()
+    })
+
     it('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
       await openProject()
-      expect(await chooseInMenu()).toBe('Cmd+P')
+      expect(await chooseInMenu()).toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')
       await field().setValue('tiefimpaket')
       await expect(firstHit()).toHaveText('tief-im-paket.js')
       await field().setValue('HEAD')
@@ -1654,7 +1704,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await chooseInMenu()
       await expect(field()).toBeFocused()
       // Auch ein Klick auf den Hinweis nimmt dem Feld nicht den Fokus.
-      await search().$('.hint').click()
+      await search().$('.search-footer').click()
       await expect(field()).toBeFocused()
       await browser.keys(Key.Escape)
       await expect(search()).not.toBeExisting()
@@ -1888,7 +1938,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await waitForCalls(message, 1)
         expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
         await expectWindows(startTitle)
-        await expect($('h1=Minimap')).toBeDisplayed()
+        await expect($('h1=Startseite')).toBeDisplayed()
       })
     })
 
@@ -1990,7 +2040,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // So meldet macOS den Klick auf das Symbol im Dock.
       await browser.electron.execute((electron) => electron.app.emit('activate'))
       await expectWindows(startTitle)
-      startWindow = await switchToNewWindow([], 'h1=Minimap')
+      startWindow = await switchToNewWindow([], 'h1=Startseite')
     })
   })
 })

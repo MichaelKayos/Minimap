@@ -4,6 +4,7 @@ import { hostAppPhrases, type Session } from '../../../shared/session'
 import { timeFormat } from '../format'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
 import SubagentList from './SubagentList.vue'
 
@@ -34,8 +35,8 @@ function open(): void {
     :tabindex="openable ? 0 : undefined"
     @click="open"
     @contextmenu.prevent="terminals.showMenu(session)"
-    @keydown.enter.prevent="open"
-    @keydown.space.prevent="open"
+    @keydown.enter.self.prevent="open"
+    @keydown.space.self.prevent="open"
   >
     <div class="heading">
       <h2 class="title" :title="session.title">{{ session.title ?? '–' }}</h2>
@@ -48,69 +49,104 @@ function open(): void {
       <span class="model" title="Model">{{ session.model ?? '–' }}</span>
       <time title="Letzte Aktivität">{{ timeFormat.format(session.lastActivity) }}</time>
     </p>
-    <p class="message">{{ session.lastMessage ?? '–' }}</p>
+    <p v-if="hasTerminal && session.lastMessage" class="message">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. -->
     <div v-if="hasTerminal" ref="slot" class="live"></div>
-    <p v-else-if="session.location === 'app'" class="elsewhere">In einem anderen Fenster offen.</p>
-    <p v-else-if="session.hostApp" class="elsewhere">
-      Läuft {{ hostAppPhrases[session.hostApp] }}. Hier nur zum Lesen.
-    </p>
-    <p v-else-if="session.location === 'terminal'" class="elsewhere">
-      Im Terminal <code>/bg</code> tippen, dann erscheint sie hier live.
-    </p>
-    <p v-else-if="session.location === 'nowhere'" class="transcript">
-      {{ session.recentMessages?.join('\n') ?? 'Kein Verlauf vorhanden.' }}
-    </p>
-    <SubagentList :subagents="session.subagents" />
-    <p class="location" title="Ort">
-      {{ locationWord(session.location) }}
-    </p>
+    <div v-else class="summary">
+      <p class="message">{{ session.lastMessage ?? '–' }}</p>
+      <p v-if="session.location === 'app'" class="elsewhere">In einem anderen Fenster offen.</p>
+      <p v-else-if="session.hostApp" class="elsewhere">
+        Läuft {{ hostAppPhrases[session.hostApp] }}. Hier nur zum Lesen.
+      </p>
+      <p v-else-if="session.location === 'terminal'" class="elsewhere">
+        Im Terminal <code>/bg</code> tippen, dann erscheint sie hier live.
+      </p>
+      <p v-else-if="session.location === 'nowhere'" class="transcript">
+        {{ session.recentMessages?.join('\n') ?? 'Kein Verlauf vorhanden.' }}
+      </p>
+    </div>
+    <footer class="tile-meta">
+      <p class="location" title="Ort">
+        <AppIcon v-if="session.location === 'background'" name="layers" />
+        <AppIcon v-else-if="session.location === 'terminal'" name="terminal" />
+        <AppIcon v-else-if="session.location === 'app'" name="app" />
+        {{ locationWord(session.location) }}
+      </p>
+      <SubagentList :subagents="session.subagents" />
+    </footer>
   </article>
 </template>
 
 <style scoped>
 .session {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 14px;
   overflow: hidden;
-  background: #252526;
-  border: 1px solid var(--status-color, #3c3c3c);
-  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: 12px;
 }
 
 .session.openable {
   cursor: pointer;
 }
 
-/* Leuchtet, Hintergrund leicht getönt. */
+.session.openable:hover {
+  border-color: var(--status-color, #51617b);
+}
+
+.session:focus-visible,
+.session:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .session.status-needs-you {
-  background: color-mix(in srgb, var(--status-color) 10%, #252526);
-  box-shadow: 0 0 10px var(--status-color);
+  --frame: #8d6a42;
+  background: #201f20;
 }
 
-/* Pulsiert langsam. Nur Rahmen und Schein, der Text bleibt ruhig. */
 .session.status-running {
-  animation: pulse 3s ease-in-out infinite;
+  --frame: #5876ad;
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    border-color: color-mix(in srgb, var(--status-color) 35%, #252526);
-    box-shadow: 0 0 0 transparent;
-  }
+.session.status-free {
+  --frame: #5a8872;
+}
 
+.session.status-needs-you::after,
+.session.status-running::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--status-color);
+  border-radius: 11px;
+  opacity: 0;
+  pointer-events: none;
+  content: '';
+  animation: status-frame-pulse 2.8s ease-in-out infinite;
+  animation-play-state: var(--status-motion, running);
+}
+
+.session.status-needs-you::after {
+  animation-duration: 2s;
+}
+
+/* Nur Deckkraft ändern, damit Chromium nicht das Terminal in der Kachel neu zeichnet. */
+@keyframes status-frame-pulse {
   50% {
-    border-color: var(--status-color);
-    box-shadow: 0 0 8px var(--status-color);
+    opacity: 1;
   }
 }
 
-.session.status-ended {
-  opacity: 0.55;
+@media (prefers-reduced-motion: reduce) {
+  .session.status-needs-you::after,
+  .session.status-running::after {
+    animation: none;
+  }
 }
 
 .title,
@@ -122,7 +158,6 @@ function open(): void {
   overflow-wrap: anywhere;
 }
 
-/* Höchstens zwei bzw. fünf Zeilen, danach „…“. */
 .title,
 .message {
   display: -webkit-box;
@@ -130,76 +165,136 @@ function open(): void {
   -webkit-box-orient: vertical;
 }
 
-/* ✎ steht oben rechts neben dem Titel. */
 .heading {
   display: flex;
   flex-shrink: 0;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
 .title {
   min-width: 0;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 670;
   -webkit-line-clamp: 2;
 }
 
 .facts {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: 0 8px;
-  color: #9d9d9d;
-  font-size: 12px;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.facts .status-word {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin-right: auto;
+}
+
+.facts .status-word::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+.facts time {
+  font-variant-numeric: tabular-nums;
+}
+
+.summary {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  gap: 5px;
+  min-height: 74px;
+  padding: 9px 10px;
+  background: var(--inset);
+  border-radius: 7px;
 }
 
 .message {
   min-height: 0;
-  font-size: 13px;
-  -webkit-line-clamp: 4;
-}
-
-/* Neben dem Terminal reichen zwei Zeilen Nachricht. */
-.has-live .message {
-  flex-shrink: 0;
+  font-size: 12px;
   -webkit-line-clamp: 2;
 }
 
-/* Von Rand zu Rand, in der Farbe des Terminals. */
+.has-live .message {
+  flex-shrink: 0;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel. */
 .live {
   position: relative;
   flex: 1;
-  min-height: 0;
-  margin: 0 -12px;
+  min-height: 82px;
+  overflow: hidden;
   background: #1e1e1e;
+  border-radius: 7px;
 }
 
 .elsewhere {
-  color: #9d9d9d;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 11px;
 }
 
-/* Die letzten Zeilen unten, grau; was nicht passt, fällt oben weg. */
 .transcript {
-  flex: 1;
-  min-height: 0;
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  color: #7a7a7a;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 11px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-/* Immer unten auf der Kachel. */
-.location {
+.tile-meta {
+  display: flex;
   flex-shrink: 0;
-  margin-top: auto;
-  color: #9d9d9d;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px 12px;
+}
+
+.tile-meta :deep(.subagents:not(.row)) {
+  min-width: 0;
+  padding-left: 0;
   font-size: 11px;
+}
+
+.tile-meta :deep(ul.subagents) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  max-height: 46px;
+}
+
+.tile-meta :deep(li) {
+  max-width: 100%;
+}
+
+.location {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.location svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
 }
 </style>

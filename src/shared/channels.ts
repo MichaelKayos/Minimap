@@ -2,6 +2,7 @@
 export const channels = {
   checkClaude: 'claude:check',
   windowEnvironment: 'window:environment',
+  showStartPage: 'window:show-start-page',
   recentEnvironments: 'environments:recent',
   recentEnvironmentsChanged: 'environments:recent-changed',
   chooseEnvironment: 'environments:choose',

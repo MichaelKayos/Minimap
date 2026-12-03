@@ -1,0 +1,27 @@
+<script setup lang="ts">
+const paths = {
+  logo: 'M6 2.5h8a3.5 3.5 0 0 1 3.5 3.5v8a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 14V6A3.5 3.5 0 0 1 6 2.5ZM7.5 3v14m2-9h5m-5 3h3m-3 3h4.5',
+  folder: 'M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z',
+  history: 'M3 10a7 7 0 1 1 1.1 3.8M3 5.5V10h4.5M10 6v4l2.5 1.5',
+  archive: 'M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3',
+  plus: 'M10 4v12M4 10h12',
+  back: 'M16 10H4m5 5-5-5 5-5',
+  panel: 'M4.5 3.5h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM7 4v12',
+  close: 'm6 6 8 8m0-8-8 8',
+  right: 'm8 5 5 5-5 5',
+  rename: 'M4 13.5v2.8h2.8l8.4-8.4-2.8-2.8L4 13.5Zm7-7 2.8 2.8m-1.4-4.2 1.5-1.5 2.8 2.8-1.5 1.5',
+  play: 'm7 4 8.5 6L7 16z',
+  terminal: 'M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3',
+  app: 'M3 4.5h14v11H3zm0 3h14',
+  layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4'
+}
+
+defineProps<{ name: keyof typeof paths }>()
+</script>
+
+<template>
+  <svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path :d="paths[name]" />
+  </svg>
+</template>

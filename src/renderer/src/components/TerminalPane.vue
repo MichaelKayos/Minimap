@@ -24,6 +24,7 @@ const props = defineProps<{
 }>()
 const store = useTerminalsStore()
 const host = ref<HTMLElement>()
+const dragOverTerminal = ref(false)
 
 /** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App. */
 function openLink(_event: MouseEvent, uri: string): void {
@@ -128,8 +129,7 @@ function useWebgl(): void {
 async function attach(): Promise<void> {
   const { sessionId } = props
   cleanups.push(
-    window.minimap.onTerminalData((output) => {
-      if (output.sessionId !== sessionId) return
+    window.minimap.onTerminalData(sessionId, (output) => {
       if (attachState === 'starting') setAttachState('running')
       terminal.write(output.data)
     }),
@@ -178,6 +178,14 @@ function dragOver(event: DragEvent): void {
   if (!takes(event)) return
   event.preventDefault()
   event.dataTransfer!.dropEffect = 'copy'
+  dragOverTerminal.value = true
+}
+
+function dragLeave(event: DragEvent): void {
+  const surface = event.currentTarget
+  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node &&
+      surface.contains(event.relatedTarget)) return
+  dragOverTerminal.value = false
 }
 
 /**
@@ -186,6 +194,7 @@ function dragOver(event: DragEvent): void {
  * nicht als einzelne Tasten. Das Leerzeichen dahinter trennt, was folgt.
  */
 function drop(event: DragEvent): void {
+  dragOverTerminal.value = false
   if (!takes(event)) return
   event.preventDefault()
   const mention = droppedMention(event.dataTransfer)
@@ -220,13 +229,13 @@ onMounted(async () => {
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
   // Nach „Umbenennen“ und der Suche geht die Tastatur zurück an das Terminal.
-  () => [
-    props.fullscreen,
-    props.target,
-    store.renameId,
-    store.searchOpen,
-    store.pickerOpen,
-    store.hasKeys(props.sessionId)
+  [
+    () => props.fullscreen,
+    () => props.target,
+    () => store.renameId,
+    () => store.searchOpen,
+    () => store.pickerOpen,
+    () => store.hasKeys(props.sessionId)
   ],
   async () => {
     await nextTick()
@@ -236,6 +245,9 @@ watch(
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
+watch(() => store.dragging, (dragging) => {
+  if (!dragging) dragOverTerminal.value = false
+})
 
 onUnmounted(() => {
   unmounted = true
@@ -249,9 +261,10 @@ onUnmounted(() => {
   <Teleport :to="target" :disabled="!target">
     <div
       class="pane"
-      :class="{ preview: !fullscreen }"
+      :class="{ preview: !fullscreen, 'drop-ready': dragOverTerminal }"
       :inert="!fullscreen"
       @dragover="dragOver"
+      @dragleave="dragLeave"
       @drop="drop"
     >
       <div ref="host" class="host"></div>
@@ -266,18 +279,9 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-/*
- * Immer so groß wie im Vollbild, egal wo das Terminal gerade ist: die Maße des
- * Hauptbereichs (Container-Einheiten) ohne die Kopfzeile, die Zeile der
- * Subagents und den Rand.
- */
 .host {
   position: absolute;
-  top: 6px;
-  left: 8px;
-  /* Im Vollbild der ganze Hauptbereich, geteilt die Hälfte. */
-  width: calc(var(--main-width, 100cqw) - 8px);
-  height: calc(100cqh - var(--header-height) - var(--subagent-row-height) - 10px);
+  inset: 0;
   overflow: hidden;
 }
 
@@ -288,8 +292,12 @@ onUnmounted(() => {
 
 .preview .host {
   top: auto;
+  right: auto;
   bottom: 4px;
   left: 6px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 18px));
+  height: calc(100cqh - var(--preview-toolbar-reserve, 0px) - var(--header-height) - var(--subagent-row-height) - var(--terminal-frame-inset, 18px));
   transform: scale(0.7);
   transform-origin: left bottom;
 }

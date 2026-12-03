@@ -12,6 +12,7 @@ import {
   type NewSessionRequest,
   type PermissionMode
 } from '../../../shared/new-session'
+import AppIcon from './AppIcon.vue'
 import FolderSearch from './FolderSearch.vue'
 
 /** Der Dialog „Neue Session“, als Fenster über dem Raster. */
@@ -118,72 +119,76 @@ function keydown(event: KeyboardEvent): void {
     @close="$emit('cancel')"
     @keydown="keydown"
   >
-    <h1 id="new-session-title">Neue Session</h1>
-    <p v-if="failure" class="failure">{{ failure }}</p>
+    <header class="dialog-heading">
+      <h1 id="new-session-title">Neue Session</h1>
+      <button type="button" class="button quiet close" aria-label="Dialog schließen" @click="$emit('cancel')">
+        <AppIcon name="close" />
+      </button>
+    </header>
+    <div class="fields">
+      <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
 
-    <div class="field">
-      <span class="caption">Startordner</span>
-      <FolderSearch
-        ref="folderSearch"
-        v-model="input.folder"
-        :list="folders"
-        :environment-name="environmentName"
-      />
-    </div>
+      <div class="field">
+        <span class="caption">Startordner</span>
+        <FolderSearch
+          ref="folderSearch"
+          v-model="input.folder"
+          :list="folders"
+          :environment-name="environmentName"
+        />
+      </div>
 
-    <div class="pair">
-      <label class="field">
-        <span class="caption">Model</span>
-        <select v-model="input.model">
-          <option value="">{{ standard(defaults.model) }}</option>
-          <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
-        </select>
-      </label>
-      <label class="field">
-        <span class="caption">Effort</span>
-        <select v-model="input.effort">
-          <option value="">{{ standard(defaults.effort) }}</option>
-          <option v-for="effort in efforts" :key="effort" :value="effort">{{ effort }}</option>
-        </select>
-      </label>
-    </div>
-
-    <!--
-      Keine Auswahlliste: Die zeichnet macOS selbst, und ein Eintrag ließe sich
-      darin nicht rot markieren.
-    -->
-    <fieldset class="field">
-      <legend class="caption">Berechtigungsmodus</legend>
-      <div class="modes">
-        <label>
-          <input v-model="input.permissionMode" type="radio" name="permission-mode" value="" />
-          {{ standard(defaults.permissionMode) }}
+      <div class="pair">
+        <label class="field">
+          <span class="caption">Modell</span>
+          <select v-model="input.model">
+            <option value="">{{ standard(defaults.model) }}</option>
+            <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
+          </select>
         </label>
-        <label
-          v-for="mode in permissionModes"
-          :key="mode"
-          :class="{ danger: mode === 'bypassPermissions' }"
-        >
-          <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="mode" />
-          {{ mode }}
-          <span v-if="mode === 'bypassPermissions'">– ohne jede Rückfrage</span>
+        <label class="field">
+          <span class="caption">Effort</span>
+          <select v-model="input.effort">
+            <option value="">{{ standard(defaults.effort) }}</option>
+            <option v-for="effort in efforts" :key="effort" :value="effort">{{ effort }}</option>
+          </select>
         </label>
       </div>
-    </fieldset>
 
-    <label class="field">
-      <span class="caption">Name <small>(optional)</small></span>
-      <input v-model="input.name" type="text" autocomplete="off" />
-    </label>
+      <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
+      <fieldset class="field">
+        <legend class="caption">Berechtigungsmodus</legend>
+        <div class="modes">
+          <label>
+            <input v-model="input.permissionMode" type="radio" name="permission-mode" value="" />
+            {{ standard(defaults.permissionMode) }}
+          </label>
+          <label
+            v-for="mode in permissionModes"
+            :key="mode"
+            :class="{ danger: mode === 'bypassPermissions' }"
+          >
+            <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="mode" />
+            {{ mode }}
+            <span v-if="mode === 'bypassPermissions'">– ohne jede Rückfrage</span>
+          </label>
+        </div>
+      </fieldset>
 
-    <label class="field">
-      <span class="caption">Erste Nachricht <small>(optional)</small></span>
-      <textarea v-model="input.prompt" rows="4" autofocus></textarea>
-    </label>
+      <label class="field">
+        <span class="caption">Name <small>(optional)</small></span>
+        <input v-model="input.name" type="text" autocomplete="off" />
+      </label>
+
+      <label class="field">
+        <span class="caption">Erste Nachricht <small>(optional)</small></span>
+        <textarea v-model="input.prompt" rows="3" autofocus></textarea>
+      </label>
+    </div>
 
     <div class="actions">
-      <button type="button" class="button" @click="$emit('cancel')">Abbrechen <kbd>Esc</kbd></button>
-      <button type="button" class="button start" :disabled="!ready" @click="submit">
+      <button type="button" class="button quiet" @click="$emit('cancel')">Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button primary start" :disabled="!ready" @click="submit">
         Starten <kbd>{{ shortcut?.startShortcut }}</kbd>
       </button>
     </div>
@@ -192,36 +197,63 @@ function keydown(event: KeyboardEvent): void {
 
 <style scoped>
 .new-session-dialog {
-  width: min(520px, calc(100vw - 32px));
+  width: min(470px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
   box-sizing: border-box;
-  padding: 16px 20px;
-  color: #cccccc;
-  background: #252526;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #000c;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #45536b;
+  border-radius: 12px;
+  overflow: auto;
 }
 
 .new-session-dialog[open] {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-/* Das Raster bleibt dahinter zu erkennen. */
 .new-session-dialog::backdrop {
-  background: #0008;
+  background: #0a0d13b8;
+}
+
+.dialog-heading,
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 12px 16px;
+}
+
+.dialog-heading {
+  border-bottom: 1px solid var(--line);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 11px;
+  padding: 14px 16px;
 }
 
 h1 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+}
+
+.close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
 }
 
 .failure {
   margin: 0;
-  color: #f48771;
+  color: var(--red);
   overflow-wrap: anywhere;
 }
 
@@ -234,29 +266,30 @@ h1 {
 }
 
 .caption {
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
 
-small {
-  color: #9d9d9d;
+.caption small {
   font-weight: 400;
 }
 
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
 fieldset {
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 4px 9px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
 }
 
 legend {
-  padding: 0 0 4px;
+  padding: 0 4px;
 }
 
 .modes {
@@ -269,31 +302,37 @@ legend {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 23px;
+  font-size: 12px;
   cursor: pointer;
 }
 
 .modes input {
   margin: 0;
+  accent-color: var(--accent);
 }
 
 .modes .danger {
-  color: #f14c4c;
+  color: var(--red);
   font-weight: 600;
 }
 
 .danger input {
-  accent-color: #f14c4c;
+  accent-color: var(--red);
 }
 
 select,
 textarea,
 .new-session-dialog :deep(input[type='text']) {
-  padding: 5px 8px;
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
   font: inherit;
-  color: inherit;
-  background: #3c3c3c;
-  border: 1px solid #5a5a5a;
-  border-radius: 4px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid #414c5f;
+  border-radius: 6px;
 }
 
 textarea {
@@ -301,25 +340,16 @@ textarea {
 }
 
 .actions {
-  display: flex;
   justify-content: flex-end;
-  gap: 8px;
-}
-
-.start {
-  color: #ffffff;
-  background: #0e639c;
-}
-
-.start:disabled {
-  opacity: 0.5;
-  cursor: default;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
 }
 
 kbd {
-  margin-left: 6px;
-  font: inherit;
-  font-size: 11px;
-  opacity: 0.7;
+  padding: 1px 5px;
+  font: 11px/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 4px;
 }
 </style>

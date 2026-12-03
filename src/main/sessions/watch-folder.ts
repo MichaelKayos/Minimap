@@ -6,19 +6,23 @@ import { watch } from 'chokidar'
 /** So oft sieht die App nach, ob es den Ordner inzwischen gibt. */
 const FOLDER_CHECK_MS = 2_000
 
-export interface FolderWatch {
+export interface FolderWatch<Change> {
   depth: number
   /** Was gar nicht erst beobachtet wird. `parts` ist der Pfad ab dem Ordner, in Teile zerlegt. */
   ignored(parts: string[], stats: Stats): boolean
-  /** Nimmt eine neue, geänderte oder gelöschte Datei auf. `true`, wenn sich dadurch etwas ändert. */
-  update(parts: string[], file: string, removed: boolean): boolean
+  /** Nimmt eine Datei auf. `false`: Der beobachtete Stand bleibt gleich. */
+  update(parts: string[], file: string, removed: boolean, stats?: Stats): Change | false
 }
 
 /**
  * Beginnt zu beobachten. Das Promise ist erfüllt, sobald die vorhandenen
  * Dateien erfasst sind. Danach meldet `changed` jede Änderung.
  */
-export function watchFolder(root: string, folder: FolderWatch, changed: () => void): Promise<void> {
+export function watchFolder<Change>(
+  root: string,
+  folder: FolderWatch<Change>,
+  changed: (change?: Change) => void
+): Promise<void> {
   return new Promise((resolve) => {
     let ready = false
     const finish = (): void => {
@@ -31,11 +35,12 @@ export function watchFolder(root: string, folder: FolderWatch, changed: () => vo
         depth: folder.depth,
         ignored: (path, stats) => !!stats && folder.ignored(partsOf(path), stats)
       })
-      const update = (file: string, removed: boolean): void => {
-        if (folder.update(partsOf(file), file, removed) && ready) changed()
+      const update = (file: string, removed: boolean, stats?: Stats): void => {
+        const change = folder.update(partsOf(file), file, removed, stats)
+        if (change !== false && ready) changed(change)
       }
-      watcher.on('add', (file) => update(file, false))
-      watcher.on('change', (file) => update(file, false))
+      watcher.on('add', (file, stats) => update(file, false, stats))
+      watcher.on('change', (file, stats) => update(file, false, stats))
       watcher.on('unlink', (file) => update(file, true))
       watcher.on('error', (error) => console.error(`Beobachten von ${root}:`, error))
       watcher.on('ready', () => {

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import type { Side } from '../split-view'
 
 /**
  * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an den Rand des
@@ -13,13 +14,16 @@ import { canOpen, useTerminalsStore } from '../stores/terminals'
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
 const popup = useTemplateRef('popup')
+const openLeft = useTemplateRef('openLeft')
+const selectedId = ref<string>()
 
 /** Jede Session ist höchstens einmal offen. */
 const openHere = computed(
-  () => new Set([terminals.activeId, terminals.secondSession?.id].filter(Boolean))
+  () => new Set([terminals.activeId ?? terminals.readingId, terminals.secondSession?.id].filter(Boolean))
 )
 const unavailable = (session: Session): boolean =>
   openHere.value.has(session.id) || !(canOpen(session) || terminals.openIds.includes(session.id))
+const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 
 function reason(session: Session): string {
   if (openHere.value.has(session.id)) return ' (schon offen)'
@@ -30,6 +34,19 @@ function dragStart(event: DragEvent, session: Session): void {
   if (unavailable(session) || !event.dataTransfer) return event.preventDefault()
   startSessionDrag(event.dataTransfer, session.id)
   terminals.sessionDragStarted()
+}
+
+async function select(session: Session): Promise<void> {
+  if (unavailable(session)) return
+  selectedId.value = session.id
+  await nextTick()
+  openLeft.value?.focus({ preventScroll: true })
+}
+
+function choose(side: Side): void {
+  if (selected.value && !unavailable(selected.value)) {
+    terminals.chooseSessionAtEdge(side, selected.value.id)
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -52,7 +69,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   >
     <div ref="popup" class="popup" role="dialog" aria-label="Session daneben öffnen" tabindex="-1">
       <h2 class="heading">Session daneben öffnen</h2>
-      <p class="hint">Eine Kachel an den linken oder rechten Rand ziehen.</p>
+      <p class="hint">Ziehe eine Session an den Rand oder wähle eine Seite.</p>
       <div class="grid">
         <article
           v-for="session in props.sessions"
@@ -61,8 +78,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           :class="[statusClass(session.status), { disabled: unavailable(session) }]"
           :data-session="session.id"
           :draggable="!unavailable(session)"
+          role="button"
+          :tabindex="unavailable(session) ? -1 : 0"
           :aria-disabled="unavailable(session)"
+          :aria-pressed="selectedId === session.id"
           :title="`${session.title ?? '–'}${reason(session)}`"
+          @click="select(session)"
+          @keydown.enter.prevent="select(session)"
+          @keydown.space.prevent
+          @keyup.space.prevent="select(session)"
           @dragstart="dragStart($event, session)"
           @dragend="terminals.fileDragEnded()"
         >
@@ -72,6 +96,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <span>{{ locationWord(session.location) }}</span>
           </p>
         </article>
+        <p v-if="!sessions.length" class="hint">Keine Session verfügbar.</p>
+      </div>
+      <div v-if="selected" class="placement">
+        <span>{{ selected.title || 'Unbenannte Session' }}</span>
+        <button ref="openLeft" type="button" class="button" :disabled="unavailable(selected)" @click="choose('left')">
+          <span class="side-desktop">Links öffnen</span>
+          <span class="side-mobile">Oben öffnen</span>
+        </button>
+        <button type="button" class="button" :disabled="unavailable(selected)" @click="choose('right')">
+          <span class="side-desktop">Rechts öffnen</span>
+          <span class="side-mobile">Unten öffnen</span>
+        </button>
       </div>
     </div>
   </div>
@@ -85,7 +121,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 45%);
+  background: #0a0d13b8;
 }
 
 /* Unsichtbar, aber da: Das Ziehen läuft weiter, die Randzonen darunter bekommen es. */
@@ -97,11 +133,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   flex-direction: column;
   width: min(720px, 90%);
-  max-height: 80%;
+  max-height: calc(100% - 24px);
   padding: 16px;
-  background: #252526;
-  border: 1px solid #3c3c3c;
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid #46536a;
+  border-radius: 12px;
   outline: none;
 }
 
@@ -112,13 +148,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .hint {
   margin: 4px 0 12px;
-  color: #9d9d9d;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
   gap: 10px;
   overflow: auto;
 }
@@ -129,10 +165,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   gap: 6px;
   min-width: 0;
   padding: 8px 10px;
-  background: #1e1e1e;
-  border: 1px solid var(--status-color, #3c3c3c);
-  border-radius: 6px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 7px;
   cursor: grab;
+}
+
+.card:not(.disabled):hover,
+.card[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: #506384;
+}
+
+.card:focus-visible {
+  outline-offset: -2px;
 }
 
 .card.disabled {
@@ -153,7 +199,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   justify-content: space-between;
   gap: 8px;
   margin: 0;
-  color: #9d9d9d;
+  color: var(--muted);
   font-size: 11px;
+}
+
+.placement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.placement > span {
+  margin-right: auto;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.side-mobile {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .side-desktop { display: none; }
+  .side-mobile { display: inline; }
 }
 </style>

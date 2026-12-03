@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { renameBlock, sessionByAnyId, type Session } from '../../../shared/session'
 import { cleanSessionName } from '../../../shared/session-name'
+import AppIcon from './AppIcon.vue'
 
 /** Der Dialog „Umbenennen“. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
@@ -67,22 +68,31 @@ function closed(): void {
     @cancel.prevent="cancel"
     @close="closed"
   >
-    <h1 id="rename-title">Session umbenennen</h1>
+    <header class="dialog-heading">
+      <h1 id="rename-title">Session umbenennen</h1>
+      <button type="button" class="button quiet close" aria-label="Dialog schließen" :disabled="pending" @click="cancel">
+        <AppIcon name="close" />
+      </button>
+    </header>
     <form @submit.prevent="submit">
-      <input
-        ref="field"
-        v-model="name"
-        type="text"
-        aria-label="Neuer Name"
-        autocomplete="off"
-        spellcheck="false"
-        :readonly="pending"
-      />
-      <p v-if="blocked && !pending" class="notice">{{ blocked }}</p>
-      <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
+      <div class="fields">
+        <label>
+          Neuer Name
+          <input
+            ref="field"
+            v-model="name"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            :readonly="pending"
+          />
+        </label>
+        <p v-if="blocked && !pending" class="notice">{{ blocked }}</p>
+        <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
+      </div>
       <div class="actions">
-        <button type="button" class="button" :disabled="pending" @click="cancel">Abbrechen</button>
-        <button type="submit" class="button confirm" :disabled="!possible">
+        <button type="button" class="button quiet" :disabled="pending" @click="cancel">Abbrechen</button>
+        <button type="submit" class="button primary confirm" :disabled="!possible">
           {{ pending ? 'Wird umbenannt …' : 'Umbenennen' }}
         </button>
       </div>
@@ -92,38 +102,69 @@ function closed(): void {
 
 <style scoped>
 .rename-dialog {
-  width: min(440px, calc(100vw - 32px));
+  width: min(470px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
   box-sizing: border-box;
-  padding: 16px 20px;
-  color: #cccccc;
-  background: #252526;
-  border: 1px solid #5a5a5a;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #000c;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #45536b;
+  border-radius: 12px;
 }
 
 .rename-dialog::backdrop {
-  background: #0008;
+  background: #0a0d13b8;
 }
 
 h1 {
-  margin: 0 0 12px;
-  font-size: 15px;
+  margin: 0;
+  font-size: 16px;
 }
 
-form {
+.dialog-heading,
+.actions {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+}
+
+.dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.fields {
+  display: grid;
+  gap: 11px;
+  padding: 14px 16px;
+}
+
+.fields label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 input {
-  padding: 5px 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
   font: inherit;
-  color: inherit;
-  background: #3c3c3c;
-  border: 1px solid #5a5a5a;
-  border-radius: 4px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid #414c5f;
+  border-radius: 6px;
 }
 
 .notice,
@@ -133,25 +174,16 @@ input {
 }
 
 .notice {
-  color: #9d9d9d;
+  color: var(--muted);
 }
 
 .failure {
-  color: #f48771;
+  color: var(--red);
 }
 
 .actions {
-  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-}
-
-.confirm {
-  color: #ffffff;
-  background: #0e639c;
-}
-
-.confirm:disabled {
-  opacity: 0.5;
+  border-top: 1px solid var(--line);
 }
 </style>

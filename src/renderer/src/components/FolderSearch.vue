@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
+import AppIcon from './AppIcon.vue'
 
 /** Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. */
 const props = defineProps<{
@@ -110,7 +111,9 @@ defineExpose({ settle })
       role="combobox"
       aria-label="Startordner"
       :aria-expanded="listOpen"
-      aria-controls="folder-hits"
+      :aria-controls="listOpen && list ? 'folder-hits' : undefined"
+      :aria-activedescendant="listOpen && hits.length ? `folder-hit-${highlighted}` : undefined"
+      aria-autocomplete="list"
       autocomplete="off"
       spellcheck="false"
       :placeholder="query === undefined ? '' : 'Ordner suchen …'"
@@ -131,12 +134,13 @@ defineExpose({ settle })
             v-for="(hit, index) in hits"
             :key="hit"
             ref="options"
+            :id="`folder-hit-${index}`"
             role="option"
             :aria-selected="index === highlighted"
             :class="{ highlighted: index === highlighted }"
             @click="pick(hit)"
           >
-            {{ label(hit) }}
+            <AppIcon name="folder" /> {{ label(hit) }}
           </li>
         </ul>
         <p v-if="!hits.length" class="hint">Kein Ordner passt.</p>
@@ -168,39 +172,43 @@ input {
   top: 100%;
   right: 0;
   left: 0;
-  max-height: 220px;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
   overflow: auto;
-  background: #252526;
-  border: 1px solid #5a5a5a;
-  border-radius: 4px;
-  box-shadow: 0 6px 16px #000a;
+  background: var(--surface);
+  border: 1px solid #45536b;
+  border-radius: 7px;
 }
 
 ul {
   margin: 0;
-  padding: 0;
+  padding: 4px;
   list-style: none;
 }
 
 li {
-  padding: 3px 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 4px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
 li:hover {
-  background: #2a2d2e;
+  background: var(--hover);
 }
 
 li.highlighted {
-  color: #ffffff;
-  background: #04395e;
+  color: var(--accent);
+  background: var(--selected);
 }
 
 .hint {
   margin: 0;
   padding: 3px 8px;
-  color: #9d9d9d;
+  color: var(--muted);
   font-size: 12px;
 }
 </style>

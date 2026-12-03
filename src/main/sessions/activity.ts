@@ -1,5 +1,5 @@
 /**
- * Status und Ort der Sessions, alle 2 Sekunden aus `claude agents --json`. Dazu,
+ * Status und Ort der Sessions, normalerweise alle 2 Sekunden aus `claude agents --json`. Dazu,
  * was über Sessions ohne Transkript nur dort steht. Woher eine interaktive
  * Session kommt, sagt die Datei zu ihrem Prozess.
  */
@@ -269,7 +269,11 @@ export function watchActivity(
       // Auch bei gleichem Stand: Der vergessene Ort gilt wieder.
       if (settled || visibleState(sessions) !== before) changed()
     }
-    setTimeout(poll, Math.max(0, startedAt + POLL_INTERVAL_MS - Date.now()))
+    const elapsed = Date.now() - startedAt
+    // Nach langsamen Starts bekommt die CLI eine Pause. Sonst laufen auf Windows
+    // bei Abfragen über dem Intervall ständig neue Prozesse direkt hintereinander.
+    const rest = Math.min(POLL_INTERVAL_MS, Math.ceil(elapsed / 3))
+    setTimeout(poll, Math.max(POLL_INTERVAL_MS - elapsed, rest))
   }
 
   void poll()

@@ -14,7 +14,7 @@ function createWindow(title: string): BrowserWindow {
     width: 1200,
     height: 800,
     // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
-    backgroundColor: '#1e1e1e',
+    backgroundColor: '#111419',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs')
     }

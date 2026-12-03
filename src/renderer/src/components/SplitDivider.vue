@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { minShare } from '../split-view'
 import { useTerminalsStore } from '../stores/terminals'
 
@@ -11,6 +11,9 @@ import { useTerminalsStore } from '../stores/terminals'
  */
 const terminals = useTerminalsStore()
 const handle = ref<HTMLElement>()
+const stacked = matchMedia('(max-width: 560px)')
+const verticalDivider = ref(!stacked.matches)
+const syncOrientation = (): void => { verticalDivider.value = !stacked.matches }
 
 function start(event: PointerEvent): void {
   // Ctrl+Klick öffnet auf dem Mac das Kontextmenü, kein Ziehen.
@@ -23,15 +26,34 @@ function move(event: PointerEvent): void {
   if (!terminals.dividerMoving) return
   // Gemessen am Hauptbereich ohne Explorer.
   const area = handle.value!.parentElement!.getBoundingClientRect()
-  terminals.moveDivider(((event.clientX - area.left) / area.width) * 100)
+  const share = verticalDivider.value
+    ? (event.clientX - area.left) / area.width
+    : (event.clientY - area.top) / area.height
+  terminals.moveDivider(share * 100)
 }
 
 function end(): void {
   if (terminals.dividerMoving) terminals.setDividerMoving(false)
 }
 
-// Endet die Teilung mitten im Ziehen, kommt kein Loslassen mehr an.
-onBeforeUnmount(end)
+function onKeydown(event: KeyboardEvent): void {
+  const [decrease, increase] = verticalDivider.value
+    ? ['ArrowLeft', 'ArrowRight']
+    : ['ArrowUp', 'ArrowDown']
+  if (event.key === decrease) terminals.moveDivider(terminals.shares.left - 3)
+  else if (event.key === increase) terminals.moveDivider(terminals.shares.left + 3)
+  else if (event.key === 'Home') terminals.moveDivider(minShare)
+  else if (event.key === 'End') terminals.moveDivider(100 - minShare)
+  else return
+  event.preventDefault()
+}
+
+onMounted(() => stacked.addEventListener('change', syncOrientation))
+onBeforeUnmount(() => {
+  stacked.removeEventListener('change', syncOrientation)
+  // Endet die Teilung mitten im Ziehen, kommt kein Loslassen mehr an.
+  end()
+})
 </script>
 
 <template>
@@ -39,9 +61,10 @@ onBeforeUnmount(end)
     ref="handle"
     class="divider"
     :class="{ moving: terminals.dividerMoving }"
-    :style="{ left: `${terminals.shares.left}%` }"
+    :style="{ '--divider-position': `${terminals.shares.left}%` }"
     role="separator"
-    aria-orientation="vertical"
+    tabindex="0"
+    :aria-orientation="verticalDivider ? 'vertical' : 'horizontal'"
     aria-label="Teiler zwischen den Hälften"
     :aria-valuenow="Math.round(terminals.shares.left)"
     :aria-valuemin="minShare"
@@ -52,6 +75,7 @@ onBeforeUnmount(end)
     @pointerup="end"
     @pointercancel="end"
     @lostpointercapture="end"
+    @keydown="onKeydown"
   ></div>
   <!-- Beim Ziehen über Vorschau und Terminal: Der Mauszeiger bleibt der Teiler. -->
   <div v-if="terminals.dividerMoving" class="shield"></div>
@@ -60,6 +84,7 @@ onBeforeUnmount(end)
 <style scoped>
 .divider {
   position: absolute;
+  left: var(--divider-position);
   top: 0;
   bottom: 0;
   width: 8px;
@@ -76,19 +101,40 @@ onBeforeUnmount(end)
   bottom: 0;
   left: 50%;
   width: 1px;
-  background: #3c3c3c;
+  background: var(--line);
 }
 
 .divider:hover::after,
 .moving::after {
   width: 2px;
   margin-left: -0.5px;
-  background: #4daafc;
+  background: var(--accent);
 }
 
 .shield {
   position: fixed;
   inset: 0;
   cursor: col-resize;
+}
+
+@media (max-width: 560px) {
+  .divider {
+    inset: var(--divider-position) 0 auto;
+    width: auto;
+    height: 8px;
+    transform: translateY(-50%);
+  }
+
+  .divider,
+  .shield { cursor: row-resize; }
+
+  .divider::after,
+  .divider:hover::after,
+  .moving::after {
+    inset: 50% 0 auto;
+    width: auto;
+    height: 1px;
+    margin: 0;
+  }
 }
 </style>

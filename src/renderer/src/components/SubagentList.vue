@@ -30,8 +30,8 @@ defineProps<{
 <style scoped>
 .subagents {
   margin: 0;
-  color: #9d9d9d;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
   line-height: 16px;
   list-style: none;
 }
@@ -77,13 +77,24 @@ li {
   padding: 0 12px;
   overflow: auto hidden;
   white-space: nowrap;
-  background: #252526;
-  border-bottom: 1px solid #3c3c3c;
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
   scrollbar-width: thin;
 }
 
 .row li {
   flex-shrink: 0;
+}
+
+.row .state::before {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  vertical-align: 1px;
 }
 
 .row .name {

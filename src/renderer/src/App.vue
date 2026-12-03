@@ -37,34 +37,117 @@ onMounted(async () => {
 <style>
 :root {
   color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  scrollbar-color: #3c4656 transparent;
 }
 
 body {
   margin: 0;
-  background: #1e1e1e;
-  color: #cccccc;
-  font: 14px/1.5 system-ui, sans-serif;
+  background: var(--base);
+  color: var(--text);
+  font: 14px/1.5 var(--sans);
 }
 
-/* Der schlichte Knopf in den Leisten des Umgebungs-Fensters. */
-.button {
-  padding: 3px 10px;
+button,
+input,
+select,
+textarea {
   font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: white;
+  background: #355484;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
   color: inherit;
-  background: #3c3c3c;
-  border: 0;
-  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled) {
+  border-color: #46546a;
+  background: var(--hover);
 }
 
 .button:disabled {
-  color: #9d9d9d;
+  color: var(--muted);
+  opacity: .48;
   cursor: default;
+}
+
+.button.primary {
+  border-color: #c3d6ff;
+  background: #c3d6ff;
+  color: #17233a;
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled) {
+  border-color: #d7e4ff;
+  background: #d7e4ff;
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 
 .checking {
   padding: 64px 24px;
   text-align: center;
-  color: #9d9d9d;
+  color: var(--muted);
 }
 </style>
