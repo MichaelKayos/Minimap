@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Minimap">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2530"/><stop offset="1" stop-color="#111419"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4554"/><stop offset="1" stop-color="#1a1f27"/></linearGradient></defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)" stroke="url(#rim)" stroke-width="4"/>
+  <!-- Kachel, die dich braucht: vorn und hell -->
+  <rect x="112" y="112" width="132" height="132" rx="30" fill="#f0bf78"/>
+  <!-- läuft -->
+  <rect x="268" y="112" width="132" height="132" rx="30" fill="#232b37" stroke="#a2bfff" stroke-width="8"/>
+  <circle cx="334" cy="178" r="18" fill="#a2bfff"/>
+  <!-- frei -->
+  <rect x="112" y="268" width="132" height="132" rx="30" fill="#232b37" stroke="#83d6af" stroke-width="8"/>
+  <circle cx="178" cy="334" r="18" fill="#83d6af"/>
+  <!-- neue Session -->
+  <rect x="272" y="272" width="124" height="124" rx="26" fill="none" stroke="#5d6a7c" stroke-width="8" stroke-dasharray="18 14"/>
+  <path d="M334 314v40M314 334h40" stroke="#a4afbf" stroke-width="10" stroke-linecap="round"/>
+</svg>

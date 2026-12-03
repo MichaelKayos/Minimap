@@ -16,6 +16,8 @@ asarUnpack:
 # node-pty nutzt Node-API. Die mitgelieferten Binärdateien passen so zu Electron.
 npmRebuild: false
 mac:
+  # macOS-Raster: Logo auf 824 von 1024 Pixeln, Quelle docs/brand/minimap-logo.svg.
+  icon: build/icon-mac.png
   files:
     - "!node_modules/node-pty/prebuilds/{win32-*,darwin-x64}/**"
   target:
@@ -25,5 +27,6 @@ mac:
   identity: "-"
   hardenedRuntime: false
 win:
+  icon: build/icon.png
   files:
     - "!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**"

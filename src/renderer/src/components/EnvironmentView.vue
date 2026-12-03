@@ -7,6 +7,7 @@ import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
+import BrandLogo from './BrandLogo.vue'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
@@ -272,7 +273,7 @@ const counts = computed(() => {
   <div class="environment">
     <header class="app-header">
       <button type="button" class="brand" title="Startseite" @click="showStartPage()">
-        <AppIcon name="logo" /> Minimap
+        <BrandLogo /> Minimap
       </button>
       <span class="environment-label" :title="environment.path">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
@@ -541,10 +542,10 @@ const counts = computed(() => {
   color: var(--accent);
 }
 
-.brand .ui-icon {
+.brand .brand-logo {
   width: 24px;
   height: 24px;
-  color: var(--accent);
+  flex: none;
 }
 
 .environment-label {
