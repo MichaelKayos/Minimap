@@ -1,0 +1,126 @@
+# Terminal unter Windows: so glatt wie unter macOS
+
+Stand: 3. Dezember 2026. Grundlage: [research.md](research.md). Tickets: [issues/](issues/).
+
+## 1. Ziel
+
+Eine Session in Minimap zu starten und mit mehreren Sessions zu arbeiten, fühlt sich unter Windows sauber und nahtlos an. Die Ansicht baut sich schrittweise auf, sieht von Anfang an wie ein Terminal aus und sagt jederzeit, was gerade passiert.
+
+**Nicht-Ziele**
+
+- Kein Wechsel von Electron, xterm.js oder node-pty (ADR 0001).
+- Keine Fehler in Claude Code selbst beheben (zu häufiges Neuzeichnen, zweites ConPTY im Hintergrund-Dienst).
+- Kein Installationspaket, keine Signatur. Das bleibt Phase 6 im [Architektur-Plan](../../docs/review/spec.md).
+
+**Darf nicht passieren**
+
+- Die Terminal-Integration unter macOS ändert sich: PTY, Tastatur, Aussehen, Zeiten.
+- Eine neue Abhängigkeit kommt dazu, ohne dass eine Messung sie begründet.
+
+## 2. Befund in Kürze
+
+| Wo es hakt | Ursache | Ticket |
+|---|---|---|
+| Start einer Session wirkt zäh und springt | rund 10 s von Klick bis ruhigem Bild, fast alles in Claude Code. Die App wechselt dabei dreimal die Ansicht: Start-Seite, „Terminal wird verbunden …“, „Attaching…“, mehrfach neu gezeichnetes Bild | 06 |
+| Flackern, Reste beim Neuzeichnen | Das in Windows eingebaute ConPTY sortiert Ausgabe um, verschluckt Abfragen und zeichnet bei jeder Größenänderung alles neu | 02 |
+| Strg+V fügt nichts ein, Umschalt+Enter schickt ab | xterm.js macht aus Strg+V ein Steuerzeichen. Kein eigener Handler für Windows | 04 |
+| Ruckeln beim Ziehen am Fensterrand | jede Zwischengröße geht an die PTY, Claude Code zeichnet jedes Mal neu | 05 |
+| Öffnen einer Umgebung mit vielen Sessions | alle werden zugleich angehängt, je Terminal ein eigener Hilfsprozess, Ausgabe ohne Bündeln und Bremse | 07, 08 |
+| Fremde Terminal-Kennung | `TERM_PROGRAM`, `WT_SESSION`, `VSCODE_*` aus dem startenden Terminal erreichen `claude` | 03 |
+| Unscharfe Kacheln, Zeichen mit falscher Breite | noch nicht gemessen | 09 |
+
+## 3. Ansatz
+
+Drei Wege standen zur Wahl.
+
+| Weg | Was | Urteil |
+|---|---|---|
+| **A: Die vorhandenen Bausteine richtig einstellen** | mitgeliefertes ConPTY, Tastatur-Handler, Größe beruhigen, Start-Ansicht, gestaffelt anhängen, ein PTY-Prozess | **gewählt** |
+| B: Unterbau tauschen | eigener Zeichner wie herdr (libghostty) oder Betas von xterm.js 7 und node-pty 1.2 | zu groß, träfe macOS, ADR 0001 |
+| C: Kein `claude attach`, Oberfläche selbst zeichnen | Session über Agent SDK oder Transkript darstellen | andere App, verliert das echte Terminal |
+
+Weg A ist der von VS Code: dieselben Bausteine, dieselben Stellschrauben. Was VS Code und herdr unabhängig voneinander tun (eigenes ConPTY, ein PTY-Prozess, Strg+V selbst einfügen), ist erprobt.
+
+## 4. Die Grenze zu macOS
+
+Alles Neue hängt an der Plattform. Die Regel gilt für jedes Ticket.
+
+- Im Hauptprozess: nur `windows-pty*.ts`, `platform/windows.ts` oder ein neues Feld in `Platform`.
+- In der Oberfläche: nur über `window.minimap.host.id === 'win32'`, gebündelt in einer Datei je Thema (wie `terminal-look.ts`).
+- Geteilte Dateien (`terminals.ts`, `TerminalPane.vue`, der Store) bekommen Werte, keine Verzweigungen. Der Wert für macOS ist das heutige Verhalten.
+- Je Ticket ein Unit-Test, der die Werte für macOS festhält.
+- **Einzige Ausnahme:** die Start-Ansicht (Ticket 06). Sie ist Oberfläche, kein Terminal, und gilt für beide Systeme, siehe E-1.
+
+Prüfen lässt sich macOS aus der Windows-Session nicht. Ticket 10 ist darum für einen Menschen.
+
+## 5. Tickets und Reihenfolge
+
+| Nr. | Ticket | Größe | Hängt an |
+|---|---|---|---|
+| 01 | Messlatte: Zeiten und Rohdaten aufzeichnen | S | – |
+| 02 | Das mitgelieferte ConPTY verwenden | S | 01 |
+| 03 | Umgebung für `claude` bereinigen | S | – |
+| 04 | Einfügen, Kopieren und Umschalt+Enter | M | – |
+| 05 | Größe: richtig anhängen, ruhig ändern | M | 01 |
+| 06 | Start-Ansicht aus einem Guss | M bis L | – |
+| 07 | Sessions gestaffelt anhängen | S | 01 |
+| 08 | Ein PTY-Prozess für alle, mit Bündeln und Bremse | L | 01, 02 |
+| 09 | Schrift und Kacheln bei 125 % und 150 % | S bis M | 01 |
+| 10 | Abnahme auf beiden Systemen | S | alle |
+
+```mermaid
+flowchart LR
+  T01[01 Messlatte] --> T02[02 ConPTY]
+  T01 --> T05[05 Größe]
+  T01 --> T07[07 Staffeln]
+  T01 --> T09[09 Schrift, Kacheln]
+  T02 --> T08[08 Ein PTY-Prozess]
+  T03[03 Umgebung]
+  T04[04 Tastatur]
+  T06[06 Start-Ansicht]
+  T02 & T03 & T04 & T05 & T06 & T07 & T08 & T09 --> T10[10 Abnahme]
+```
+
+**Empfohlene Folge:** 01, dann 02, 03 und 04 (klein, sofort spürbar), dann 06 (der sichtbarste Gewinn), dann 05 und 07, zuletzt 08 und 09. 03, 04 und 06 hängen an nichts und können sofort beginnen.
+
+## 6. Zielwerte
+
+Gemessen mit der Aufzeichnung aus Ticket 01 auf Maschine 1. „Heute“ füllt Ticket 01.
+
+| Messgröße | Ziel |
+|---|---|
+| Klick auf „Neue Session“ bis die Session-Ansicht steht | unter 100 ms |
+| Wechsel der Ansicht zwischen Klick und fertigem Terminal | keiner: ein Rahmen, der sich füllt |
+| Start der PTY bis zur ersten Ausgabe (späteres Anhängen) | unter 300 ms, nie die 3 s Wartezeit auf DA1 |
+| Größenänderungen an die PTY je Ziehen am Fensterrand | höchstens eine je 100 ms, eine am Ende |
+| Größenänderung direkt nach dem Anhängen | keine |
+| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | 99 % der Schleifen unter 50 ms |
+| Hilfsprozesse für Terminals | einer, nicht einer je Session |
+
+Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claude Code. Minimap macht sie nicht kürzer, nur erträglich.
+
+## 7. Verhältnis zum Architektur-Plan
+
+| Dort | Hier |
+|---|---|
+| 0.0, Ticket `architektur/01` (Farben) | bleibt dort. Schritte 3 bis 6 sind umgesetzt, die zweite Maschine ist offen |
+| 6.1, D2 (Kopieren, Einfügen, Markieren) | Ticket 04 erledigt es. In 6.1 abhaken |
+| 7.1 (Bündeln und bremsen), 7.3 (PTYs in eigenem Prozess) | Ticket 08 zieht beides für Windows vor. macOS bleibt, bis 7.1 dort dran ist |
+| 2.2 (Umgebung an einer Stelle) | Ticket 03 ändert nur `claudeEnvironment` unter Windows |
+
+## 8. Entscheidungen
+
+| Nr. | Frage | Vorschlag |
+|---|---|---|
+| E-1 | Gilt die neue Start-Ansicht (Ticket 06) auch unter macOS? | **Entschieden (Nutzer, 3. Dezember 2026): Ja, beide Systeme.** Sie ist Oberfläche, nicht Terminal. Unter macOS sind die Schritte nur schneller durch |
+| E-2 | node-pty 1.1.0 behalten oder Beta 1.2 (ConPTY 1.25, mehrere Windows-Korrekturen)? | 1.1.0 behalten. Eine Beta träfe auch macOS. Neu bewerten, wenn Ticket 02 oder 08 an einem der bekannten Fehler hängt |
+| E-3 | Eigene Schrift mitliefern? | Erst nach Messung in Ticket 09. Wenn ja, nur unter Windows |
+| E-4 | Umschalt+Enter: welche Folge? | Ticket 04 prüft in dieser Reihenfolge: `\n` (dokumentiert), `ESC` + `\r`, win32-input-mode wie herdr. Die erste, die in `claude attach` eine neue Zeile ergibt |
+
+E-1 hat der Nutzer entschieden. E-2 bis E-4 sind Vorschläge dieses Plans.
+
+## 9. Nicht Teil dieses Plans
+
+- Der Bildschirm im Hauptprozess (`@xterm/headless`, Architektur-Plan 7.2).
+- Ein Wechsel auf die Betas von xterm.js (Kitty-Tastatur, win32-input-mode).
+- WebGL abschalten oder Kacheln als Standbild. Nur wenn Ticket 09 es zeigt.
