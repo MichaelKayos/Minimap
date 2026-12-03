@@ -88,7 +88,7 @@ export const useExplorerStore = defineStore('explorer', () => {
   function follow(): void {
     if (following) return
     following = true
-    window.minimap.onExplorerListing((listing) => {
+    window.minimap.explorer.onListing((listing) => {
       // Der Ordner kann inzwischen zugeklappt sein.
       if (!tree.value.folders.includes(listing.folder)) return
       listings.value.set(listing.folder, listing)
@@ -105,7 +105,7 @@ export const useExplorerStore = defineStore('explorer', () => {
         for (const folder of listings.value.keys()) {
           if (!shown.has(folder)) listings.value.delete(folder)
         }
-        window.minimap.showExplorerFolders(folders)
+        window.minimap.explorer.showFolders(folders)
       },
       { immediate: true }
     )

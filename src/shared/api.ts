@@ -1,11 +1,12 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { ApiOf } from './contract/define'
 import type { environments } from './contract/environments'
+import type { explorer } from './contract/explorer'
 import type { newSession } from './contract/new-session'
 import type { sessions } from './contract/sessions'
 import type { terminal } from './contract/terminal'
 import type { Environment } from './environment'
-import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
+import type { FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
 import type { HostInfo } from './host'
 import type { TerminalData } from './terminal'
 
@@ -25,20 +26,7 @@ export interface MinimapApi {
     /** Meldet nur die Ausgabe dieser Session. */
     onData(sessionId: string, listener: (output: TerminalData) => void): () => void
   }
-  /**
-   * Die Ordner, die der Explorer gerade zeigt, relativ zur Umgebung. Für jeden
-   * neuen kommt sein Inhalt über `onExplorerListing`, danach bei jeder
-   * Änderung. Dort vorher anmelden.
-   */
-  showExplorerFolders(folders: string[]): void
-  onExplorerListing(listener: (listing: ExplorerListing) => void): () => void
-  /**
-   * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. `canInsert`:
-   * „In Session einfügen“ ist wählbar. Wählt man es, kommt der Pfad über
-   * `onExplorerInsertChosen` zurück, sofern es den Eintrag noch gibt.
-   */
-  showExplorerMenu(path: string, canInsert: boolean): Promise<void>
-  onExplorerInsertChosen(listener: (path: string) => void): () => void
+  readonly explorer: ApiOf<typeof explorer>
   /**
    * Die Datei in der Vorschau einer Hälfte, relativ zur Umgebung, oder keine.
    * Ihr Inhalt kommt über `onPreviewUpdate`, danach bei jeder Änderung. Dort

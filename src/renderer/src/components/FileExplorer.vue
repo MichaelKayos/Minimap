@@ -94,7 +94,7 @@ onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
   store.follow()
-  stopInsertListening = window.minimap.onExplorerInsertChosen(insertChosen)
+  stopInsertListening = window.minimap.explorer.onInsertChosen(insertChosen)
 })
 onUnmounted(() => {
   resizes?.disconnect()
@@ -215,10 +215,10 @@ let pendingInsert: { path: string; mention: string } | undefined
 function showMenu(row: EntryRow): void {
   const mention = mentionOf(row)
   pendingInsert = mention === undefined ? undefined : { path: row.path, mention }
-  void window.minimap.showExplorerMenu(
-    row.path,
-    mention !== undefined && terminals.insertTargetId !== undefined
-  )
+  void window.minimap.explorer.showMenu({
+    path: row.path,
+    canInsert: mention !== undefined && terminals.insertTargetId !== undefined
+  })
 }
 
 /** Dieselbe Prüfung wie beim Ziehen: Beim Wählen kann das Terminal schon weg sein. */

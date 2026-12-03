@@ -11,11 +11,9 @@ import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
 import { checkClaude } from './claude-check'
 import { finishDiagnosticsOnQuit } from './diagnostics'
-import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
 import { showPreview } from './explorer/preview-watch'
-import { showExplorerFolders } from './explorer/watch'
 import { installMenu } from './menu'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
@@ -50,6 +48,7 @@ import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
 import { routeEnvironments } from './ipc/routes/environments'
+import { routeExplorer } from './ipc/routes/explorer'
 import { routeNewSession } from './ipc/routes/new-session'
 import { routeSessions } from './ipc/routes/sessions'
 import { routeTerminal } from './ipc/routes/terminal'
@@ -82,6 +81,7 @@ function handleRequests(): void {
   ipcMain.handle(channels.showStartPage, showStartWindow)
   routeEnvironments(router)
   routeNewSession(router, platform)
+  routeExplorer(router)
   routeTerminal(router, {
     platform,
     spawnPty: process.platform === 'win32' ? spawnWindowsPty : undefined
@@ -131,15 +131,6 @@ function handleTerminalRequests(): void {
 }
 
 function handleExplorerRequests(): void {
-  ipcMain.on(channels.showExplorerFolders, (event, folders: unknown) => {
-    const environment = environmentOf(event.sender)
-    if (!environment || !Array.isArray(folders)) return
-    const paths = folders.filter((folder) => typeof folder === 'string')
-    showExplorerFolders(environment.path, paths, event.sender)
-  })
-  ipcMain.handle(channels.showExplorerMenu, (event, path: string, canInsert: unknown) =>
-    showEntryMenu(environmentPathOf(event.sender), path, canInsert === true, event.sender)
-  )
   ipcMain.on(channels.showPreview, (event, slot: unknown, path: unknown) => {
     const environment = environmentOf(event.sender)
     if (!environment || (slot !== 'primary' && slot !== 'secondary')) return

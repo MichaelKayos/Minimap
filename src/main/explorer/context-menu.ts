@@ -1,7 +1,8 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
 import { join, relative } from 'node:path'
 import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { explorer } from '../../shared/contract/explorer'
+import { publish } from '../ipc/publish'
 import { showMessage } from '../message-box'
 import { platform } from '../platform'
 import { resolveEntry, type EntryPaths } from './entries'
@@ -37,7 +38,7 @@ export async function showEntryMenu(
       enabled: canInsert,
       click: () =>
         void withEntry(() => {
-          if (!contents.isDestroyed()) contents.send(channels.explorerInsertChosen, entry)
+          if (!contents.isDestroyed()) publish(contents, explorer.insertChosen, entry)
         })
     },
     {

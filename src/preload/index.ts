@@ -2,10 +2,11 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import { environments } from '../shared/contract/environments'
+import { explorer } from '../shared/contract/explorer'
 import { newSession } from '../shared/contract/new-session'
 import { sessions } from '../shared/contract/sessions'
 import { terminal, terminalData } from '../shared/contract/terminal'
-import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
+import type { FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
 import { apiOf } from './contract'
 import type { TerminalData } from '../shared/terminal'
@@ -47,14 +48,10 @@ const api: MinimapApi = {
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
   environments: apiOf(environments),
+  explorer: apiOf(explorer),
   sessions: apiOf(sessions),
   newSession: apiOf(newSession),
   terminal: { ...apiOf(terminal), onData: subscribeTerminalData },
-  showExplorerFolders: (folders) => ipcRenderer.send(channels.showExplorerFolders, folders),
-  onExplorerListing: (listener) => subscribe<ExplorerListing>(channels.explorerListing, listener),
-  showExplorerMenu: (path, canInsert) =>
-    ipcRenderer.invoke(channels.showExplorerMenu, path, canInsert),
-  onExplorerInsertChosen: (listener) => subscribe<string>(channels.explorerInsertChosen, listener),
   showPreview: (slot, path) => ipcRenderer.send(channels.showPreview, slot, path),
   onPreviewUpdate: (listener) => subscribe<PreviewUpdate>(channels.previewUpdate, listener),
   openFile: (path) => ipcRenderer.invoke(channels.openFile, path),

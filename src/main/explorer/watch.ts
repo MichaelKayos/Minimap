@@ -7,7 +7,8 @@ import { watch, type FSWatcher } from 'chokidar'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { explorer } from '../../shared/contract/explorer'
+import { publish } from '../ipc/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../performance'
@@ -126,7 +127,7 @@ class FolderView {
     const state = JSON.stringify(listing)
     if (state !== this.sentState) {
       this.sentState = state
-      this.contents.send(channels.explorerListing, listing)
+      publish(this.contents, explorer.listing, listing)
     }
     if (this.stale) {
       this.stale = false
