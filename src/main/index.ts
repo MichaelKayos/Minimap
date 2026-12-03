@@ -1,27 +1,18 @@
-import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { renameSession as writeSessionTitle } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, ipcMain, nativeTheme, session, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
-import type {
-  Model,
-  NewSessionForm,
-  NewSessionRequest
-} from '../shared/new-session'
 import type { TerminalScreen, TerminalSize } from '../shared/terminal'
 import { checkClaude } from './claude-check'
-import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
 import { finishDiagnosticsOnQuit } from './diagnostics'
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
 import { showPreview } from './explorer/preview-watch'
 import { showExplorerFolders } from './explorer/watch'
-import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
-import { mayAttach, startNewSession, type StartInput } from './new-session'
-import { rememberChoices, startChoices, toChoices } from './new-session-choices'
+import { mayAttach } from './new-session'
 import { timeOperation } from './performance'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
@@ -67,9 +58,10 @@ import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
 import { routeEnvironments } from './ipc/routes/environments'
+import { routeNewSession } from './ipc/routes/new-session'
 import { routeSessions } from './ipc/routes/sessions'
 import { showTerminalElsewhere } from './ipc/routes/terminal'
-import { environmentPathOf, reportSessionProgress } from './ipc/routes/window'
+import { environmentPathOf } from './ipc/routes/window'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
 logToFolder(app.getPath('logs'))
@@ -97,62 +89,12 @@ function handleRequests(): void {
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
   ipcMain.handle(channels.showStartPage, showStartWindow)
   routeEnvironments(router)
+  routeNewSession(router)
   routeSessions(router, {
     resume: resumeDependencies,
     stop: stopDependencies,
     rename: renameDependencies
   })
-}
-
-const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
-
-/** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
-function dialogInput(environmentPath: string, request: NewSessionRequest): StartInput {
-  const choices = toChoices(request)
-  try {
-    rememberChoices(choicesFilePath(), environmentPath, choices)
-  } catch (error) {
-    // Der Start geht vor.
-    logError('Wahl für den Schnellstart merken', error)
-  }
-  return { ...choices, name: String(request.name), prompt: String(request.prompt) }
-}
-
-function handleNewSessionRequests(): void {
-  ipcMain.handle(channels.startSession, (event, request: NewSessionRequest | undefined, requestId: number) =>
-    timeOperation('sessions:start', async () => {
-      const path = environmentPathOf(event.sender)
-      // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-      const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
-      return startNewSession(platform, sessionIdOfAttachId, path, input, event.sender, (phase) =>
-        reportSessionProgress(event.sender, { kind: 'start', requestId, phase })
-      )
-    })
-  )
-  // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
-  // spürbar lange, und jeder Wechsel im Dialog fragt neu.
-  let shellVariables: Promise<Variables> | undefined
-  ipcMain.handle(channels.newSessionForm, async (event): Promise<NewSessionForm> => {
-    shellVariables = undefined
-    return {
-      // Wie beim Schnellstart.
-      choices: await startChoices(choicesFilePath(), environmentPathOf(event.sender)),
-      shortcutModifier: platform.shortcutModifier,
-      startShortcut: platform.menuShortcut('Enter')
-    }
-  })
-  ipcMain.handle(channels.claudeDefaults, async (event, folder: string, model?: Model) => {
-    const startFolder = await resolveFolder(environmentPathOf(event.sender), folder)
-    if (!startFolder) return {}
-    shellVariables ??= readShellVariables(platform).catch((error: unknown) => {
-      shellVariables = undefined
-      throw error
-    })
-    return defaultsFrom(startFolder, settingsPlaces(platform), await shellVariables, model)
-  })
-  ipcMain.handle(channels.newSessionFolders, (event) =>
-    listFolders(environmentPathOf(event.sender))
-  )
 }
 
 /** `false`: Ein anderes Fenster hat die Session schon offen. */
@@ -289,7 +231,6 @@ app.whenReady().then(() => {
     decide(allowsPermission(permission))
   )
   handleRequests()
-  handleNewSessionRequests()
   handleTerminalRequests()
   handleExplorerRequests()
   installMenu()

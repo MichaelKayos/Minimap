@@ -1,18 +1,11 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { ApiOf } from './contract/define'
 import type { environments } from './contract/environments'
+import type { newSession } from './contract/new-session'
 import type { sessions } from './contract/sessions'
 import type { Environment } from './environment'
 import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
 import type { HostInfo } from './host'
-import type {
-  ClaudeDefaults,
-  FolderList,
-  Model,
-  NewSessionForm,
-  NewSessionRequest
-} from './new-session'
-import type { StartSessionResult } from './session'
 import type {
   TerminalData,
   TerminalExit,
@@ -32,25 +25,7 @@ export interface MinimapApi {
   showStartPage(): Promise<void>
   readonly environments: ApiOf<typeof environments>
   readonly sessions: ApiOf<typeof sessions>
-  /**
-   * Startet eine neue Session in der Umgebung dieses Fensters. Mit `request`
-   * gilt die Eingabe aus dem Dialog, und die App merkt sie sich. Ohne ist es
-   * der Schnellstart mit den gemerkten Werten.
-   */
-  startSession(request?: NewSessionRequest, requestId?: number): Promise<StartSessionResult>
-  /** Meldet, dass „Neue Session“ im Menü gewählt wurde. */
-  onNewSessionRequested(listener: () => void): () => void
-  /** Meldet, dass im Menü der Dialog „Neue Session“ gewählt wurde. */
-  onNewSessionDialogRequested(listener: () => void): () => void
-  /** Womit der Dialog beginnt. */
-  newSessionForm(): Promise<NewSessionForm>
-  /** Die wählbaren Startordner der Umgebung. */
-  newSessionFolders(): Promise<FolderList>
-  /**
-   * Was bei diesem Startordner ohne Schalter nach den Claude-Einstellungen
-   * gälte. `model` ist die Wahl im Dialog: Der Effort kann davon abhängen.
-   */
-  claudeDefaults(folder: string, model?: Model): Promise<ClaudeDefaults>
+  readonly newSession: ApiOf<typeof newSession>
   /**
    * Ist die Session in einem anderen Fenster offen, kommt dieses nach vorn und
    * zeigt sie. Dann ist das Ergebnis `true`.

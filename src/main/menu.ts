@@ -1,6 +1,9 @@
 import { mkdir } from 'node:fs/promises'
 import { BrowserWindow, Menu, shell, type BaseWindow } from 'electron'
 import { channels } from '../shared/channels'
+import type { EventEntry } from '../shared/contract/define'
+import { newSession } from '../shared/contract/new-session'
+import { publish } from './ipc/publish'
 import {
   diagnosticFolder,
   diagnosticsRecording,
@@ -16,6 +19,11 @@ import { menuTemplate } from './menu-template'
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function send(window: BaseWindow | undefined, channel: string): void {
   if (window instanceof BrowserWindow) window.webContents.send(channel)
+}
+
+/** Nur ein Umgebungs-Fenster hört darauf. */
+function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
+  if (window instanceof BrowserWindow) publish(window.webContents, entry, undefined)
 }
 
 async function changeDiagnostics(record: boolean): Promise<void> {
@@ -58,8 +66,8 @@ export function installMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(platform.id, (keys) => platform.menuShortcut(keys), {
-        newSession: (window) => send(window, channels.newSessionRequested),
-        newSessionDialog: (window) => send(window, channels.newSessionDialogRequested),
+        newSession: (window) => request(window, newSession.requested),
+        newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => send(window, channels.fileSearchRequested),
         startPage: showStartWindow,
         startDiagnostics: () => void changeDiagnostics(true),

@@ -53,7 +53,7 @@ watch(
     onCleanup(() => (outdated = true))
     defaults.value = {}
     const found = await window.minimap
-      .claudeDefaults(folder, model || undefined)
+      .newSession.claudeDefaults({ folder, model: model || undefined })
       .catch((error: unknown) => {
         console.error('Claude-Einstellungen lesen:', error)
         return {}
@@ -64,7 +64,7 @@ watch(
 
 async function load(): Promise<void> {
   const [form, environment] = await Promise.all([
-    window.minimap.newSessionForm(),
+    window.minimap.newSession.form(),
     window.minimap.windowEnvironment()
   ])
   environmentName.value = environment?.name ?? ''
@@ -80,7 +80,7 @@ onMounted(() => {
   dialog.value!.showModal()
   load().catch((error: unknown) => (failure.value = String(error)))
   window.minimap
-    .newSessionFolders()
+    .newSession.folders()
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = String(error)))
 })

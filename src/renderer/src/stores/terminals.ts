@@ -638,7 +638,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const state: NewSessionState = { requestId: ++requestId, phase: 'preparing', request }
     showNewSession(state)
     const result = await window.minimap
-      .startSession(request, state.requestId)
+      .newSession.start({ request, requestId: state.requestId })
       .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
     if (!result.ok) return showNewSession({ ...state, failure: result })
@@ -717,8 +717,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
       show(sessionId)
     })
     window.minimap.onFileSearchRequested(openSearch)
-    window.minimap.onNewSessionRequested(() => void startNewSession())
-    window.minimap.onNewSessionDialogRequested(openDialog)
+    window.minimap.newSession.onRequested(() => void startNewSession())
+    window.minimap.newSession.onDialogRequested(openDialog)
     window.minimap.sessions.onMenuChosen(choose)
     window.minimap.sessions.onProgress(showProgress)
     api.sessions.onStopQuestion((question) => {

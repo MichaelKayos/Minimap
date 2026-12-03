@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
 import { environments } from '../shared/contract/environments'
+import { newSession } from '../shared/contract/new-session'
 import { sessions } from '../shared/contract/sessions'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
@@ -46,13 +47,7 @@ const api: MinimapApi = {
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
   environments: apiOf(environments),
   sessions: apiOf(sessions),
-  startSession: (request, requestId) => ipcRenderer.invoke(channels.startSession, request, requestId),
-  onNewSessionRequested: (listener) => subscribe<void>(channels.newSessionRequested, listener),
-  onNewSessionDialogRequested: (listener) =>
-    subscribe<void>(channels.newSessionDialogRequested, listener),
-  newSessionForm: () => ipcRenderer.invoke(channels.newSessionForm),
-  newSessionFolders: () => ipcRenderer.invoke(channels.newSessionFolders),
-  claudeDefaults: (folder, model) => ipcRenderer.invoke(channels.claudeDefaults, folder, model),
+  newSession: apiOf(newSession),
   showTerminalElsewhere: (sessionId) =>
     ipcRenderer.invoke(channels.showTerminalElsewhere, sessionId),
   onShowTerminal: (listener) => subscribe<string>(channels.showTerminal, listener),
