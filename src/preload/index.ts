@@ -1,9 +1,10 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MinimapApi } from '../shared/api'
 import { channels } from '../shared/channels'
-import type { RecentEnvironment } from '../shared/environment'
+import { environments } from '../shared/contract/environments'
 import type { ExplorerListing, FileSearchChunk, PreviewUpdate } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
+import { invoker, listener } from './contract'
 import type { Session, SessionMenuChoice, SessionOverviews } from '../shared/session'
 import type { SessionProgress } from '../shared/session-progress'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../shared/terminal'
@@ -44,11 +45,10 @@ const api: MinimapApi = {
   checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
-  recentEnvironments: () => ipcRenderer.invoke(channels.recentEnvironments),
-  onRecentEnvironmentsChanged: (listener) =>
-    subscribe<RecentEnvironment[]>(channels.recentEnvironmentsChanged, listener),
-  chooseEnvironment: () => ipcRenderer.invoke(channels.chooseEnvironment),
-  openEnvironment: (path) => ipcRenderer.invoke(channels.openEnvironment, path),
+  recentEnvironments: invoker(environments.recent),
+  onRecentEnvironmentsChanged: listener(environments.recentChanged),
+  chooseEnvironment: invoker(environments.choose),
+  openEnvironment: invoker(environments.open),
   sessions: () => ipcRenderer.invoke(channels.sessions),
   onSessionsChanged: (listener) => subscribe<Session[]>(channels.sessionsChanged, listener),
   history: (sessionId) => ipcRenderer.invoke(channels.history, sessionId),

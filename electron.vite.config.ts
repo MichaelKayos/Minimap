@@ -6,6 +6,8 @@ export default defineConfig({
   // CommonJS, weil ein Preload-Skript in der Sandbox kein ES-Modul sein darf.
   preload: {
     build: {
+      // In der Sandbox gibt es kein require für Pakete: Valibot muss mit hinein.
+      externalizeDeps: { exclude: ['valibot'] },
       rollupOptions: {
         output: { format: 'cjs', entryFileNames: '[name].cjs' }
       }

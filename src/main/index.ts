@@ -74,10 +74,16 @@ import { environmentOf, focusWindowOf, showStartWindow } from './windows'
 import { spawnWindowsPty } from './windows-pty'
 import { logError, logToFolder, logUncaught } from './logger'
 import { allowsPermission } from './permissions'
+import { createRouter } from './ipc/router'
+import { fromAppWindow } from './ipc/sender'
+import { environments } from '../shared/contract/environments'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
 logToFolder(app.getPath('logs'))
 logUncaught()
+
+/** Bereiche, die schon über den Vertrag laufen (Arbeitspaket 1.3 zieht die übrigen um). */
+const router = createRouter(ipcMain, fromAppWindow, logError)
 
 let claudeCheck: Promise<ClaudeCheckResult> | undefined
 
@@ -111,12 +117,12 @@ function handleRequests(): void {
     timeOperation('sessions:history', () => sessionHistory(String(sessionId)))
   )
   ipcMain.handle(channels.sessionOverviews, sessionOverviews)
-  ipcMain.handle(channels.recentEnvironments, recentEnvironments)
-  ipcMain.handle(channels.chooseEnvironment, (event) =>
-    chooseEnvironment(BrowserWindow.fromWebContents(event.sender))
+  router.handle(environments.recent, () => recentEnvironments())
+  router.handle(environments.choose, (_input, sender) =>
+    chooseEnvironment(BrowserWindow.fromWebContents(sender))
   )
-  ipcMain.handle(channels.openEnvironment, (event, path: string) =>
-    openEnvironment(path, BrowserWindow.fromWebContents(event.sender))
+  router.handle(environments.open, (path, sender) =>
+    openEnvironment(path, BrowserWindow.fromWebContents(sender))
   )
 }
 

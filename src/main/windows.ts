@@ -1,8 +1,9 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
-import { channels } from '../shared/channels'
+import { environments as contract } from '../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../shared/environment'
+import { publish } from './ipc/publish'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
@@ -102,5 +103,5 @@ export function startWindowContents(): WebContents | undefined {
 }
 
 export function updateStartWindow(environments: RecentEnvironment[]): void {
-  startWindow?.webContents.send(channels.recentEnvironmentsChanged, environments)
+  if (startWindow) publish(startWindow.webContents, contract.recentChanged, environments)
 }

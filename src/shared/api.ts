@@ -1,5 +1,7 @@
 import type { ClaudeCheckResult } from './claude-check'
-import type { Environment, RecentEnvironment } from './environment'
+import type { InputOf, OutputOf, ValueOf } from './contract/define'
+import type { environments } from './contract/environments'
+import type { Environment } from './environment'
 import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
 import type { HostInfo } from './host'
 import type { SessionProgress } from './session-progress'
@@ -38,16 +40,18 @@ export interface MinimapApi {
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
   showStartPage(): Promise<void>
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */
-  recentEnvironments(): Promise<RecentEnvironment[]>
+  recentEnvironments(): Promise<OutputOf<typeof environments.recent>>
   /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */
-  onRecentEnvironmentsChanged(listener: (environments: RecentEnvironment[]) => void): () => void
+  onRecentEnvironmentsChanged(
+    listener: (list: ValueOf<typeof environments.recentChanged>) => void
+  ): () => void
   /** Lässt einen Ordner wählen und öffnet ihn wie `openEnvironment`. */
-  chooseEnvironment(): Promise<void>
+  chooseEnvironment(): Promise<OutputOf<typeof environments.choose>>
   /**
    * Öffnet die Umgebung oder holt ihr Fenster nach vorn. Danach schließt sich
    * dieses Fenster, außer es zeigt die Umgebung selbst.
    */
-  openEnvironment(path: string): Promise<void>
+  openEnvironment(path: InputOf<typeof environments.open>): Promise<OutputOf<typeof environments.open>>
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
   sessions(): Promise<Session[]>
   /** Meldet jede neue Liste. Gibt eine Funktion zum Abmelden zurück. */

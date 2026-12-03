@@ -1,0 +1,106 @@
+/**
+ * Nimmt Anfragen und Nachrichten der Oberfläche an. Vor dem Handler prüft der
+ * Router zwei Dinge: Kommt es aus dem Hauptrahmen eines Fensters der App? Passt
+ * die Eingabe zum Vertrag? Sonst läuft der Handler nicht.
+ */
+import * as v from 'valibot'
+import type {
+  MessageEntry,
+  OutputOf,
+  RequestEntry
+} from '../../shared/contract/define'
+
+export interface Disposable {
+  dispose(): void
+}
+
+export interface IpcEventLike {
+  readonly sender: unknown
+}
+
+/** Der Teil von `ipcMain`, den der Router braucht. */
+export interface RouterIpc<Event extends IpcEventLike> {
+  handle(channel: string, listener: (event: Event, ...args: unknown[]) => unknown): void
+  removeHandler(channel: string): void
+  on(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
+  removeListener(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
+}
+
+export interface Router<Event extends IpcEventLike> {
+  handle<E extends RequestEntry<v.GenericSchema, unknown>>(
+    entry: E,
+    handler: (input: v.InferOutput<E['input']>, sender: Event['sender']) => OutputOf<E> | Promise<OutputOf<E>>
+  ): Disposable
+  on<E extends MessageEntry<v.GenericSchema>>(
+    entry: E,
+    listener: (input: v.InferOutput<E['input']>, sender: Event['sender']) => void
+  ): Disposable
+}
+
+/** Die Eingabe steht im einzigen Argument. Ohne Argument ist sie `undefined`. */
+function checked<In extends v.GenericSchema>(
+  channel: string,
+  schema: In,
+  args: unknown[]
+): v.InferOutput<In> {
+  const result = v.safeParse(schema, args[0])
+  if (args.length > 1 || !result.success) {
+    // Ohne den empfangenen Wert: Die Meldung kommt ins Protokoll, und eine
+    // Eingabe kann Inhalt sein, etwa Text für ein Terminal.
+    const issue = result.success
+      ? 'mehr als ein Argument'
+      : result.issues.map((item) => `${v.getDotPath(item) ?? 'Eingabe'}: erwartet ${item.expected ?? item.type}`).join('; ')
+    throw new Error(`Ungültige Eingabe für ${channel}: ${issue}`)
+  }
+  return result.output
+}
+
+/** `log` bekommt jede abgewiesene Anfrage. Die Eingabe selbst steht nicht darin. */
+export function createRouter<Event extends IpcEventLike>(
+  ipc: RouterIpc<Event>,
+  isAppFrame: (event: Event) => boolean,
+  log: (operation: string, error: unknown) => void
+): Router<Event> {
+  function admit<In extends v.GenericSchema>(
+    channel: string,
+    schema: In,
+    event: Event,
+    args: unknown[]
+  ): v.InferOutput<In> {
+    if (!isAppFrame(event)) throw new Error(`Unbekannter Absender für ${channel}.`)
+    return checked(channel, schema, args)
+  }
+
+  return {
+    handle(entry, handler) {
+      const { channel } = entry
+      ipc.handle(channel, async (event, ...args) => {
+        let input
+        try {
+          input = admit(channel, entry.input, event, args)
+        } catch (error) {
+          log(`Anfrage ${channel}`, error)
+          throw error
+        }
+        return handler(input, event.sender)
+      })
+      return { dispose: () => ipc.removeHandler(channel) }
+    },
+    on(entry, listener) {
+      const { channel } = entry
+      const receive = (event: Event, ...args: unknown[]): void => {
+        let input
+        try {
+          input = admit(channel, entry.input, event, args)
+        } catch (error) {
+          // Eine Nachricht hat niemanden, der auf einen Fehler wartet.
+          log(`Nachricht ${channel}`, error)
+          return
+        }
+        listener(input, event.sender)
+      }
+      ipc.on(channel, receive)
+      return { dispose: () => ipc.removeListener(channel, receive) }
+    }
+  }
+}
