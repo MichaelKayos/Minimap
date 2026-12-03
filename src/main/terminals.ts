@@ -16,6 +16,7 @@ import type {
 import type { Platform } from './platform'
 import type { RenameTerminal } from './rename/rename'
 import { logError } from './logger'
+import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 const SHOW_ALL_AFTER_MS = 10_000
@@ -38,6 +39,8 @@ export type TerminalSpawner = (file: string, args: string[] | string, options: I
 
 /** Die offenen Terminals, nach der ID der Session. */
 const attachments = new Map<string, Attachment>()
+/** Die `attach`-Prozesse eines Fensters enden mit seinem Bereich. */
+const terminalsOfWindow = new WindowPart<Disposable>()
 /** Die getrennten `attach`-Prozesse, die noch nicht zu Ende sind. */
 const ending = new Map<string, Set<Promise<void>>>()
 let changed: (exitedId?: string) => void = () => {}
@@ -116,6 +119,7 @@ export function attachTerminal(
     changed(session.id)
   })
   changed()
+  terminalsOfWindow.of(scopeOf(owner), () => ({ dispose: () => detachTerminalsOf(owner) }))
   return true
 }
 
@@ -267,7 +271,7 @@ export async function closeTerminal(sessionId: string): Promise<void> {
 }
 
 /** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */
-export function detachTerminalsOf(owner: WebContents): void {
+function detachTerminalsOf(owner: WebContents): void {
   const own = [...attachments].filter(([, attachment]) => attachment.owner === owner)
   for (const [sessionId, attachment] of own) detach(sessionId, attachment)
   if (own.length) changed()

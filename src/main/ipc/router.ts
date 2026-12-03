@@ -9,10 +9,7 @@ import type {
   OutputOf,
   RequestEntry
 } from '../../shared/contract/define'
-
-export interface Disposable {
-  dispose(): void
-}
+import type { Disposable } from './window-scope'
 
 export interface IpcEventLike {
   readonly sender: unknown

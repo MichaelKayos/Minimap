@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { expect, it, vi } from 'vitest'
-import { attachTerminal, closeTerminal, hasTerminalWork, type TerminalSpawner } from './terminals'
+import { endScopeOf } from './ipc/window-scope'
+import { attachTerminal, closeTerminal, hasTerminalWork, isAttached, type TerminalSpawner } from './terminals'
 
 it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
   vi.useFakeTimers()
@@ -35,4 +36,26 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
+  const kill = vi.fn()
+  const spawnPty: TerminalSpawner = () => ({
+    write() {},
+    kill,
+    resize() {},
+    onData: () => ({ dispose() {} }),
+    onExit: () => ({ dispose() {} })
+  })
+  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  attachTerminal({
+    canSignalTerminalProcess: false,
+    claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
+  }, { id: 'bereich-test', attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
+  expect(isAttached('bereich-test')).toBe(true)
+
+  endScopeOf(owner)
+
+  expect(isAttached('bereich-test')).toBe(false)
+  expect(kill).toHaveBeenCalled()
 })

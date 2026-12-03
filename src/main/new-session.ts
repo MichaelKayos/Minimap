@@ -13,6 +13,7 @@ import { resolveFolder } from './folders'
 import { timeOperation } from './performance'
 import type { Platform } from './platform'
 import { isAttached } from './terminals'
+import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
 const pending = new Map<Promise<StartSessionResult>, WebContents>()
@@ -175,7 +176,10 @@ export function startNewSession(
     .then(
       (sessionId): StartSessionResult => {
         // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
-        if (!owner.isDestroyed() && !isAttached(sessionId)) reserved.set(sessionId, owner)
+        if (!owner.isDestroyed() && !isAttached(sessionId)) {
+          reserved.set(sessionId, owner)
+          reservedOfWindow.of(scopeOf(owner), () => ({ dispose: () => releaseNewSessionsOf(owner) }))
+        }
         return { ok: true, sessionId }
       },
       (error: unknown): StartSessionResult => ({
@@ -207,6 +211,9 @@ export async function mayAttach(sessionId: string, asking: WebContents): Promise
   reserved.delete(sessionId)
   return true
 }
+
+/** Was ein Fenster reserviert hat, endet mit seinem Bereich. */
+const reservedOfWindow = new WindowPart<Disposable>()
 
 /** Gibt frei, was ein Fenster noch nicht angehängt hat. */
 export function releaseNewSessionsOf(owner: WebContents): void {

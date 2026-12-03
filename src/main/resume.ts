@@ -16,6 +16,7 @@ import { runInBackground } from './new-session'
 import type { Platform } from './platform'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
+import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 export interface ResumeDependencies {
   platform: Pick<Platform, 'runClaude'>
@@ -47,6 +48,8 @@ interface Claim extends ResumeClaim {
  * angehängt hat, nach der ID. Je Session gibt es nur ein Fortsetzen.
  */
 const claims = new Map<string, Claim>()
+/** Was ein Fenster fortsetzt, endet mit seinem Bereich. */
+const claimsOfWindow = new WindowPart<Disposable>()
 
 /** Der Eintrag entsteht ohne Warten: So kommt kein zweiter Start dazwischen. */
 export function resumeSession(
@@ -78,6 +81,7 @@ export function resumeSession(
   )
   const claim: Claim = { owner, result, pending: true }
   claims.set(sessionId, claim)
+  claimsOfWindow.of(scopeOf(owner), () => ({ dispose: () => releaseResumesOf(owner) }))
   return result
 }
 
@@ -124,7 +128,7 @@ export function releaseResume(sessionId: string, owner: WebContents): void {
  * Gibt frei, was ein Fenster noch nicht angehängt hat. Ein laufendes
  * Fortsetzen bleibt reserviert, bis es fertig ist: Sonst begänne ein zweites.
  */
-export function releaseResumesOf(owner: WebContents): void {
+function releaseResumesOf(owner: WebContents): void {
   for (const [sessionId, claim] of claims) {
     if (claim.owner !== owner) continue
     if (claim.pending) claim.abandoned = true

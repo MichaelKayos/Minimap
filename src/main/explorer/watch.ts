@@ -13,6 +13,7 @@ import { resolveFolder } from '../folders'
 import { timeOperation } from '../performance'
 import { readEntries } from './entries'
 import { logError } from '../logger'
+import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -142,7 +143,17 @@ class FolderView {
   }
 }
 
-const viewsByContents = new Map<WebContents, Map<string, FolderView>>()
+/** Die Ordner, die ein Fenster gerade zeigt. Sie enden mit ihm. */
+class ExplorerOfWindow implements Disposable {
+  readonly views = new Map<string, FolderView>()
+
+  dispose(): void {
+    for (const view of this.views.values()) view.close()
+    this.views.clear()
+  }
+}
+
+const explorers = new WindowPart<ExplorerOfWindow>()
 
 /**
  * Ab jetzt zeigt das Fenster genau diese Ordner. Für jeden neuen kommt sein
@@ -153,8 +164,7 @@ export function showExplorerFolders(
   folders: readonly string[],
   contents: WebContents
 ): void {
-  const views = viewsByContents.get(contents) ?? new Map<string, FolderView>()
-  viewsByContents.set(contents, views)
+  const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.
   const entryTouched = (folder: string, name: string): void => {
     const touched = childPath(folder, name)
@@ -172,9 +182,4 @@ export function showExplorerFolders(
     if (views.has(folder)) continue
     views.set(folder, new FolderView(environmentPath, folder, contents, entryTouched))
   }
-}
-
-export function closeExplorerOf(contents: WebContents): void {
-  for (const view of viewsByContents.get(contents)?.values() ?? []) view.close()
-  viewsByContents.delete(contents)
 }

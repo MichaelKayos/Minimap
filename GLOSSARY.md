@@ -43,3 +43,9 @@ _Avoid_: Übernehmen, Resume
 **Beenden**:
 Eine laufende Session aufhören lassen. Ihre Unterhaltung bleibt erhalten und kann fortgesetzt werden.
 _Avoid_: Stoppen, Kill, Schließen
+
+## Für Entwickler
+
+**Fenster-Bereich**:
+Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin. Im Code `WindowScope`.
+_Avoid_: Fenster-Kontext, Session (die ist etwas anderes)

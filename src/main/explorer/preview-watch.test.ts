@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../tests/file-symlink'
 import type { FilePreview } from '../../shared/explorer'
-import { watchPreview } from './preview-watch'
+import type { WebContents } from 'electron'
+import { endScopeOf } from '../ipc/window-scope'
+import { showPreview, watchPreview } from './preview-watch'
 
 let environment: string
 let seen: FilePreview[]
@@ -111,5 +113,22 @@ describe('watchPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'zwei')
     await pause()
     expect(seen).toHaveLength(1)
+  })
+})
+
+describe('showPreview', () => {
+  it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
+    await writeFile(join(environment, 'a.txt'), 'eins')
+    const send = vi.fn()
+    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+    showPreview(environment, 'primary', 'a.txt', contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+
+    endScopeOf(contents)
+    await writeFile(join(environment, 'a.txt'), 'zwei, länger')
+    // Länger als ein Prüfabstand.
+    await new Promise((done) => setTimeout(done, 700))
+
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })

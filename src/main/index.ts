@@ -18,11 +18,11 @@ import { finishDiagnosticsOnQuit } from './diagnostics'
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
-import { closePreviewOf, showPreview } from './explorer/preview-watch'
-import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
+import { showPreview } from './explorer/preview-watch'
+import { showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
 import { installMenu } from './menu'
-import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } from './new-session'
+import { mayAttach, startNewSession, type StartInput } from './new-session'
 import { rememberChoices, startChoices, toChoices } from './new-session-choices'
 import { chooseEnvironment, openEnvironment, recentEnvironments } from './open-environment'
 import { timeOperation } from './performance'
@@ -32,7 +32,6 @@ import { renameSession, type RenameDependencies } from './rename/rename'
 import {
   isResuming,
   releaseResume,
-  releaseResumesOf,
   resumeClaimFor,
   resumeSession,
   resumingWindow,
@@ -62,7 +61,6 @@ import { stopAnswerReceived } from './stop-question'
 import {
   attachTerminal,
   detachAllTerminals,
-  detachTerminalsOf,
   onAttachmentsChanged,
   pendingTerminalExits,
   resizeTerminal,
@@ -77,6 +75,7 @@ import { logError, logToFolder, logUncaught } from './logger'
 import { allowsPermission } from './permissions'
 import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
+import { trackWindowScopes } from './ipc/window-scope'
 import { environments } from '../shared/contract/environments'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
@@ -347,24 +346,8 @@ function handleExplorerRequests(): void {
 
 nativeTheme.themeSource = 'dark'
 
-// Terminals, Datei-Wächter und die Dateiliste der Suche gehören zu der Seite,
-// die sie geöffnet hat. Ist
-// sie weg, weil das Fenster schließt, neu lädt oder abstürzt, trennt die App.
-app.on('web-contents-created', (_event, contents) => {
-  const detach = (): void => {
-    releaseNewSessionsOf(contents)
-    releaseResumesOf(contents)
-    detachTerminalsOf(contents)
-    closeExplorerOf(contents)
-    closePreviewOf(contents)
-    stopFileSearch(contents)
-  }
-  contents.on('destroyed', detach)
-  contents.on('render-process-gone', detach)
-  // Erst wenn wirklich eine neue Seite da ist. `did-start-navigation` käme auch
-  // bei einer Navigation, die das Fenster gleich verhindert.
-  contents.on('did-navigate', detach)
-})
+// Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
+trackWindowScopes(app, logError)
 askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
 let drainingTerminals = false
 app.on('will-quit', (event) => {

@@ -11,6 +11,7 @@ import { timeOperation } from '../performance'
 import { resolveEntry } from './entries'
 import { readPreview } from './preview'
 import { logError } from '../logger'
+import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
@@ -70,13 +71,17 @@ export function watchPreview(
   }
 }
 
-/** Je Fenster und Hälfte läuft höchstens ein Wächter. */
-const closeByContents = new Map<WebContents, Map<PreviewSlot, () => void>>()
+/** Je Fenster und Hälfte läuft höchstens ein Wächter. Sie enden mit dem Fenster. */
+class PreviewsOfWindow implements Disposable {
+  readonly slots = new Map<PreviewSlot, () => void>()
 
-export function closePreviewOf(contents: WebContents): void {
-  for (const close of closeByContents.get(contents)?.values() ?? []) close()
-  closeByContents.delete(contents)
+  dispose(): void {
+    for (const close of this.slots.values()) close()
+    this.slots.clear()
+  }
 }
+
+const previews = new WindowPart<PreviewsOfWindow>()
 
 /**
  * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
@@ -88,7 +93,7 @@ export function showPreview(
   entry: string | undefined,
   contents: WebContents
 ): void {
-  const slots = closeByContents.get(contents) ?? new Map<PreviewSlot, () => void>()
+  const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()
   slots.delete(slot)
   if (entry === undefined) return
@@ -99,5 +104,4 @@ export function showPreview(
       contents.send(channels.previewUpdate, update)
     })
   )
-  closeByContents.set(contents, slots)
 }
