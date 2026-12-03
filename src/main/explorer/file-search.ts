@@ -1,6 +1,7 @@
 /** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
 import type { WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { search as contract } from '../../shared/contract/search'
+import { publish } from '../ipc/publish'
 import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../performance'
 import { listFiles } from './file-list'
@@ -33,7 +34,7 @@ export function startFileSearch(
   search.dispose()
   const controller = new AbortController()
   search.running = controller
-  const send = (chunk: FileSearchChunk): void => contents.send(channels.fileList, chunk)
+  const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
   timeOperation('explorer.search-index', () => listFiles(environmentPath, (chunk) => send({ searchId, ...chunk }), {
     signal: controller.signal
   }))

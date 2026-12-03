@@ -173,14 +173,14 @@ onMounted(() => {
     enterPending = false
     failure.value = 'Die Suche ist ausgefallen.'
   }
-  unsubscribe = window.minimap.onFileList((chunk) => {
+  unsubscribe = window.minimap.search.onFiles((chunk) => {
     if (chunk.searchId !== searchId) return
     ask({ kind: 'files', ...chunk })
   })
-  window.minimap.startFileSearch(searchId)
+  window.minimap.search.start(searchId)
 })
 onBeforeUnmount(() => {
-  window.minimap.stopFileSearch()
+  window.minimap.search.stop()
   unsubscribe?.()
   worker?.terminate()
   // Gibt den Fokus dorthin zurück, wo er vorher war.

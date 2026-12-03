@@ -5,22 +5,15 @@ import { environments } from '../shared/contract/environments'
 import { explorer } from '../shared/contract/explorer'
 import { newSession } from '../shared/contract/new-session'
 import { preview } from '../shared/contract/preview'
+import { search } from '../shared/contract/search'
 import { sessions } from '../shared/contract/sessions'
 import { terminal, terminalData } from '../shared/contract/terminal'
-import type { FileSearchChunk } from '../shared/explorer'
 import { hostInfo } from '../shared/host'
 import { apiOf } from './contract'
 import type { TerminalData } from '../shared/terminal'
 
 // Terminalende und Bildschirmabfragen haben je Terminal einen Empfänger.
 ipcRenderer.setMaxListeners(0)
-
-/** Meldet jede Nachricht auf dem Kanal. Gibt eine Funktion zum Abmelden zurück. */
-function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
-  const handler = (_event: IpcRendererEvent, value: T): void => listener(value)
-  ipcRenderer.on(channel, handler)
-  return () => ipcRenderer.removeListener(channel, handler)
-}
 
 // Die häufige Ausgabe wird vor dem Übergang in den Renderer zugeordnet.
 const terminalDataListeners = new Map<string, (output: TerminalData) => void>()
@@ -53,11 +46,8 @@ const api: MinimapApi = {
   sessions: apiOf(sessions),
   newSession: apiOf(newSession),
   preview: apiOf(preview),
+  search: apiOf(search),
   terminal: { ...apiOf(terminal), onData: subscribeTerminalData },
-  onFileSearchRequested: (listener) => subscribe<void>(channels.fileSearchRequested, listener),
-  startFileSearch: (searchId) => ipcRenderer.send(channels.startFileSearch, searchId),
-  stopFileSearch: () => ipcRenderer.send(channels.stopFileSearch),
-  onFileList: (listener) => subscribe<FileSearchChunk>(channels.fileList, listener)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

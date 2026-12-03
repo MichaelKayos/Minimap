@@ -11,7 +11,6 @@ import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
 import { checkClaude } from './claude-check'
 import { finishDiagnosticsOnQuit } from './diagnostics'
-import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { installMenu } from './menu'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
@@ -48,6 +47,7 @@ import { trackWindowScopes } from './ipc/window-scope'
 import { routeEnvironments } from './ipc/routes/environments'
 import { routeExplorer } from './ipc/routes/explorer'
 import { routePreview } from './ipc/routes/preview'
+import { routeSearch } from './ipc/routes/search'
 import { routeNewSession } from './ipc/routes/new-session'
 import { routeSessions } from './ipc/routes/sessions'
 import { routeTerminal } from './ipc/routes/terminal'
@@ -81,6 +81,7 @@ function handleRequests(): void {
   routeNewSession(router, platform)
   routeExplorer(router)
   routePreview(router)
+  routeSearch(router)
   routeTerminal(router, {
     platform,
     spawnPty: process.platform === 'win32' ? spawnWindowsPty : undefined
@@ -129,14 +130,6 @@ function handleTerminalRequests(): void {
   })
 }
 
-function handleExplorerRequests(): void {
-  ipcMain.on(channels.startFileSearch, (event, searchId: unknown) => {
-    const environment = environmentOf(event.sender)
-    if (environment) startFileSearch(environment.path, Number(searchId), event.sender)
-  })
-  ipcMain.on(channels.stopFileSearch, (event) => stopFileSearch(event.sender))
-}
-
 nativeTheme.themeSource = 'dark'
 
 // Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
@@ -161,7 +154,6 @@ app.whenReady().then(() => {
   )
   handleRequests()
   handleTerminalRequests()
-  handleExplorerRequests()
   installMenu()
   showStartWindow()
   app.on('activate', () => {

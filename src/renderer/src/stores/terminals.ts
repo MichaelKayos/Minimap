@@ -716,7 +716,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       closeSearch()
       show(sessionId)
     })
-    window.minimap.onFileSearchRequested(openSearch)
+    window.minimap.search.onRequested(openSearch)
     window.minimap.newSession.onRequested(() => void startNewSession())
     window.minimap.newSession.onDialogRequested(openDialog)
     window.minimap.sessions.onMenuChosen(choose)

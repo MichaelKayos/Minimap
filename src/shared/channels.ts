@@ -3,8 +3,4 @@ export const channels = {
   checkClaude: 'claude:check',
   windowEnvironment: 'window:environment',
   showStartPage: 'window:show-start-page',
-  fileSearchRequested: 'search:requested',
-  startFileSearch: 'search:start',
-  stopFileSearch: 'search:stop',
-  fileList: 'search:files'
 } as const

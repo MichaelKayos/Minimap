@@ -4,10 +4,10 @@ import type { environments } from './contract/environments'
 import type { explorer } from './contract/explorer'
 import type { newSession } from './contract/new-session'
 import type { preview } from './contract/preview'
+import type { search } from './contract/search'
 import type { sessions } from './contract/sessions'
 import type { terminal } from './contract/terminal'
 import type { Environment } from './environment'
-import type { FileSearchChunk } from './explorer'
 import type { HostInfo } from './host'
 import type { TerminalData } from './terminal'
 
@@ -29,13 +29,5 @@ export interface MinimapApi {
   }
   readonly explorer: ApiOf<typeof explorer>
   readonly preview: ApiOf<typeof preview>
-  /** Meldet, dass im Menü „Datei suchen“ gewählt wurde, auch mit dem Kürzel. */
-  onFileSearchRequested(listener: () => void): () => void
-  /**
-   * Liest alle Dateien der Umgebung. Sie kommen in Stücken über `onFileList`,
-   * darum vorher dort anmelden. Eine frühere Liste dieses Fensters endet.
-   */
-  startFileSearch(searchId: number): void
-  stopFileSearch(): void
-  onFileList(listener: (chunk: FileSearchChunk) => void): () => void
+  readonly search: ApiOf<typeof search>
 }
