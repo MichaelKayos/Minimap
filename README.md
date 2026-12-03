@@ -64,7 +64,7 @@ Die Screenshots zeigen das fiktive Projekt Nordlicht im Electron-Testbuild.
 
 ### Session-Raster und Explorer
 
-![Session-Raster mit drei Sessions, Status und Explorer](docs/screenshots/session-raster.png)
+![Session-Raster mit Statusübersicht, Explorer und Aktionen](docs/screenshots/session-raster.png)
 
 <details>
 <summary>Startseite, Leseansicht und Dialog für neue Sessions</summary>
