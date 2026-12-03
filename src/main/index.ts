@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { renameSession as writeSessionTitle } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, ipcMain, nativeTheme, type WebContents } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, session, type WebContents } from 'electron'
 import { channels } from '../shared/channels'
 import type { ClaudeCheckResult } from '../shared/claude-check'
 import type {
@@ -73,6 +73,7 @@ import {
 import { environmentOf, focusWindowOf, showStartWindow } from './windows'
 import { spawnWindowsPty } from './windows-pty'
 import { logError, logToFolder, logUncaught } from './logger'
+import { allowsPermission } from './permissions'
 
 // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
 logToFolder(app.getPath('logs'))
@@ -369,6 +370,9 @@ app.on('will-quit', (event) => {
 finishDiagnosticsOnQuit()
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) =>
+    decide(allowsPermission(permission))
+  )
   handleRequests()
   handleNewSessionRequests()
   handleTerminalRequests()

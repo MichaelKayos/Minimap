@@ -73,6 +73,7 @@ function run(file: string, args: readonly string[], cwd?: string): Promise<Shell
 }
 
 export const windowsPlatform: Platform = {
+  id: 'win32',
   async findClaude() {
     const file = findExecutable()
     return { stdout: file ?? '', stderr: '', exitCode: file ? 0 : 1 }

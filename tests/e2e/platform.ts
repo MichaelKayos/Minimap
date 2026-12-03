@@ -11,6 +11,7 @@ const isWindows = process.platform === 'win32'
 
 // Nur dieser Build ersetzt die Grenze zum externen Claude-Prozess.
 export const platform: Platform = {
+  id: isWindows ? 'win32' : 'darwin',
   async findClaude() {
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },

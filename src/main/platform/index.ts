@@ -34,6 +34,8 @@ export interface OutputFilter {
 }
 
 export interface Platform {
+  /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */
+  readonly id: 'darwin' | 'win32'
   /** Prüft, ob Claude Code in der Benutzerumgebung erreichbar ist. */
   findClaude(): Promise<ShellResult>
   /** Führt Claude Code mit einzelnen Argumenten aus. Ein Exit-Code ungleich 0 ist ein Ergebnis. */
@@ -126,6 +128,7 @@ function afterMarker(marker: string, forward: (data: string) => void): OutputFil
 }
 
 const macPlatform: Platform = {
+  id: 'darwin',
   findClaude: () => runInLoginShell('command -v claude'),
   runClaude: (args, options) => runInLoginShell(claudeCommand(args), options),
   claudeTerminal(args) {
@@ -220,4 +223,11 @@ function runInLoginShell(command: string, options: { cwd?: string } = {}): Promi
   })
 }
 
-export const platform: Platform = process.platform === 'win32' ? windowsPlatform : macPlatform
+/** Andere Systeme bekämen sonst still die Variante für macOS. */
+export function platformFor(id: string): Platform {
+  if (id === 'win32') return windowsPlatform
+  if (id === 'darwin') return macPlatform
+  throw new Error(`Minimap läuft nur unter macOS und Windows, nicht unter „${id}“.`)
+}
+
+export const platform: Platform = platformFor(process.platform)

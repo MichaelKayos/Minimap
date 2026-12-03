@@ -16,7 +16,12 @@ function createWindow(title: string): BrowserWindow {
     // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
     backgroundColor: '#111419',
     webPreferences: {
-      preload: join(import.meta.dirname, '../preload/index.cjs')
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      // Die Standardwerte von Electron, ausdrücklich: Die Oberfläche kommt nur
+      // über die Brücke im Preload an den Hauptprozess.
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.

@@ -1,6 +1,6 @@
 # Minimap
 
-Minimap (working name: Session-App) is a private desktop app (macOS now, Windows later) for viewing, starting, and working with local Claude Code sessions inside one project folder.
+Minimap (working name: Session-App) is a private desktop app for macOS and Windows for viewing, starting, and working with local Claude Code sessions inside one project folder.
 
 ## Language
 

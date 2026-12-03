@@ -117,11 +117,11 @@ async function switchToNewWindow(known, ready) {
 
 const environmentReady = '[aria-label="Sessions je Status"]'
 
-/** File → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
+/** Datei → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
 async function showStartPage() {
   const known = await browser.getWindowHandles()
   await browser.electron.execute((electron) => {
-    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
     file.submenu.items.find((item) => item.label === 'Startseite').click()
   })
   return switchToNewWindow(known, 'h1=Startseite')
@@ -739,6 +739,44 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const entry = (await entries()).find((item) => item.message === 'Probe für das Protokoll')
     expect(entry.operation).toBe('Unbehandelte Ablehnung')
     expect(entry.type).toBe('Error')
+  })
+
+  it('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
+    const menu = await browser.electron.execute((electron) =>
+      electron.Menu.getApplicationMenu().items.map((item) => item.label))
+    const own = ['Datei', 'Bearbeiten', 'Darstellung', 'Diagnose', 'Fenster']
+    expect(menu).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
+
+    const preferences = await browser.electron.execute((electron) => {
+      const { sandbox, contextIsolation, nodeIntegration } =
+        electron.BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences()
+      return { sandbox, contextIsolation, nodeIntegration }
+    })
+    expect(preferences).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false })
+
+    expect(await browser.execute(() => Notification.requestPermission())).toBe('denied')
+
+    const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+    try {
+      // Wie die Knöpfe „Kopieren“: nach einem echten Klick.
+      await browser.execute(() => {
+        const button = document.createElement('button')
+        button.id = 'probe-kopieren'
+        button.textContent = 'Probe kopieren'
+        button.onclick = () => navigator.clipboard.writeText('Probe Zwischenablage').then(
+          () => { button.dataset.result = 'ok' },
+          (error) => { button.dataset.result = String(error) }
+        )
+        document.body.append(button)
+      })
+      await $('#probe-kopieren').click()
+      await browser.waitUntil(async () => (await $('#probe-kopieren').getAttribute('data-result')) !== null)
+      expect(await $('#probe-kopieren').getAttribute('data-result')).toBe('ok')
+      expect(await browser.electron.execute((electron) => electron.clipboard.readText())).toBe('Probe Zwischenablage')
+    } finally {
+      await browser.execute(() => document.getElementById('probe-kopieren')?.remove())
+      await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+    }
   })
 
   it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
@@ -1813,7 +1851,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     /** „Datei suchen“ im Menü. Echte Tasten erreichen das Menü von macOS nicht. */
     const chooseInMenu = () => browser.electron.execute((electron, title) => {
-      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
       const item = file.submenu.items.find(({ label }) => label === 'Datei suchen …')
       const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
       item.click(undefined, window)

@@ -11,6 +11,7 @@ import { showMessage } from './message-box'
 import { platform } from './platform'
 import { showStartWindow } from './windows'
 import { logError } from './logger'
+import { menuTemplate } from './menu-template'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function send(window: BaseWindow | undefined, channel: string): void {
@@ -53,50 +54,18 @@ async function showDiagnosticFolder(): Promise<void> {
   }
 }
 
-/**
- * Das Standard-Menü, ergänzt um „Neue Session“, mit und ohne Dialog, „Datei
- * suchen“ und „Startseite“. Diese schließt sich, sobald eine Umgebung offen ist. Ohne den
- * letzten Eintrag käme man dann nicht zu ihr zurück.
- */
 export function installMenu(): void {
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { role: 'appMenu' },
-      {
-        label: 'File',
-        submenu: [
-          {
-            label: 'Neue Session',
-            accelerator: platform.menuShortcut('N'),
-            click: (_item, window) => send(window, channels.newSessionRequested)
-          },
-          {
-            label: 'Neue Session mit Optionen …',
-            accelerator: platform.menuShortcut('Shift+N'),
-            click: (_item, window) => send(window, channels.newSessionDialogRequested)
-          },
-          {
-            label: 'Datei suchen …',
-            accelerator: platform.menuShortcut('P'),
-            click: (_item, window) => send(window, channels.fileSearchRequested)
-          },
-          { label: 'Startseite', click: showStartWindow },
-          { type: 'separator' },
-          { role: 'close' }
-        ]
-      },
-      { role: 'editMenu' },
-      { role: 'viewMenu' },
-      {
-        label: 'Diagnose',
-        submenu: [
-          { id: 'diagnostics-start', label: 'Performance-Aufzeichnung starten', click: () => void changeDiagnostics(true) },
-          { id: 'diagnostics-stop', label: 'Aufzeichnung speichern', enabled: false, click: () => void changeDiagnostics(false) },
-          { type: 'separator' },
-          { label: 'Diagnoseordner öffnen', click: () => void showDiagnosticFolder() }
-        ]
-      },
-      { role: 'windowMenu' }
-    ])
+    Menu.buildFromTemplate(
+      menuTemplate(platform.id, (keys) => platform.menuShortcut(keys), {
+        newSession: (window) => send(window, channels.newSessionRequested),
+        newSessionDialog: (window) => send(window, channels.newSessionDialogRequested),
+        fileSearch: (window) => send(window, channels.fileSearchRequested),
+        startPage: showStartWindow,
+        startDiagnostics: () => void changeDiagnostics(true),
+        stopDiagnostics: () => void changeDiagnostics(false),
+        openDiagnosticFolder: () => void showDiagnosticFolder()
+      })
+    )
   )
 }
