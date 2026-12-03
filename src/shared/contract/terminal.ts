@@ -35,15 +35,17 @@ export const terminal = {
   attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: type<boolean>() }),
   write: message('terminal.write', { in: v.object({ sessionId, data: v.string() }) }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }) }),
+  /** Jedes Ende eines Terminals dieses Fensters. Je Session: `onSessionExit`. */
   exit: event('terminal.exit', type<TerminalExit>()),
-  /** Der Hauptprozess will wissen, was ein Terminal zeigt. */
-  readScreen: event('terminal.read-screen', type<TerminalScreenRequest>()),
-  /** Die Antwort darauf. */
+  /** Die Antwort auf `terminalReadScreen`. */
   sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }) })
 }
 
-/**
- * Die Ausgabe eines Terminals. Nicht unter `terminal`: Das Preload-Skript ordnet
- * sie der Session zu, bevor sie in die Oberfläche geht.
- */
+// Nicht unter `terminal`: Das Preload-Skript ordnet diese Ereignisse der
+// Session zu, bevor sie in die Oberfläche gehen.
+
+/** Die Ausgabe eines Terminals. */
 export const terminalData = event('terminal.data', type<TerminalData>())
+
+/** Der Hauptprozess will wissen, was ein Terminal zeigt. */
+export const terminalReadScreen = event('terminal.read-screen', type<TerminalScreenRequest>())

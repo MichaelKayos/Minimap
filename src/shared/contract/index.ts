@@ -1,6 +1,6 @@
 /** Der ganze Vertrag zwischen Oberfläche und Hauptprozess, je Bereich. */
 import type { HostInfo } from '../host'
-import type { TerminalData } from '../terminal'
+import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../terminal'
 import { app } from './app'
 import type { ApiOf } from './define'
 import { environments } from './environments'
@@ -17,11 +17,14 @@ export const contract = { app, environments, sessions, newSession, terminal, exp
 export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {
   /** Das System, auf dem die App läuft. Steht beim Laden fest. */
   readonly host: HostInfo
+  /**
+   * Je Session: Das Preload-Skript ordnet diese Ereignisse zu, bevor sie in die
+   * Oberfläche gehen. Je Session gilt nur die letzte Anmeldung.
+   */
   readonly terminal: {
-    /**
-     * Meldet nur die Ausgabe dieser Session. Das Preload-Skript ordnet sie zu,
-     * bevor sie in die Oberfläche geht.
-     */
     onData(sessionId: string, listener: (output: TerminalData) => void): () => void
+    onSessionExit(sessionId: string, listener: (exit: TerminalExit) => void): () => void
+    /** Antwort mit `terminal.sendScreen`. */
+    onReadScreen(sessionId: string, listener: (request: TerminalScreenRequest) => void): () => void
   }
 }

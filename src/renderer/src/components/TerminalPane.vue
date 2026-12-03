@@ -134,13 +134,11 @@ async function attach(): Promise<void> {
       if (attachState.value === 'starting') setAttachState('running')
       terminal.write(output.data)
     }),
-    window.minimap.terminal.onReadScreen(({ requestId, sessionId: asked }) => {
-      if (asked !== sessionId) return
+    window.minimap.terminal.onReadScreen(sessionId, ({ requestId }) => {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
       terminal.write('', () => window.minimap.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
     }),
-    window.minimap.terminal.onExit((exit) => {
-      if (exit.sessionId !== sessionId) return
+    window.minimap.terminal.onSessionExit(sessionId, (exit) => {
       setAttachState('ended')
       if (exit.exitCode === 0) return
       terminal.write(`${toBottomLine}„claude attach“ wurde beendet (Code ${exit.exitCode}).`)

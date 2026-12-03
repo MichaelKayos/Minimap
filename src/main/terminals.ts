@@ -5,7 +5,7 @@
  */
 import type { WebContents } from 'electron'
 import { spawn, type IPty, type IPtyForkOptions } from 'node-pty'
-import { terminal, terminalData } from '../shared/contract/terminal'
+import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
 import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
@@ -173,7 +173,7 @@ function askScreen(owner: WebContents, sessionId: string): Promise<TerminalScree
     const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
     screenRequests.set(requestId, { owner, answer: done })
     const request: TerminalScreenRequest = { requestId, sessionId }
-    publish(owner, terminal.readScreen, request)
+    publish(owner, terminalReadScreen, request)
   })
 }
 
