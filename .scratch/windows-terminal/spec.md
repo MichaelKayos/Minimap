@@ -26,7 +26,7 @@ Eine Session in Minimap zu starten und mit mehreren Sessions zu arbeiten, fühlt
 | Strg+V fügt nichts ein, Umschalt+Enter schickt ab | xterm.js macht aus Strg+V ein Steuerzeichen. Kein eigener Handler für Windows | 04 |
 | Ruckeln beim Ziehen am Fensterrand | jede Zwischengröße geht an die PTY, Claude Code zeichnet jedes Mal neu | 05 |
 | Öffnen einer Umgebung mit vielen Sessions | alle werden zugleich angehängt, je Terminal ein eigener Hilfsprozess, Ausgabe ohne Bündeln und Bremse | 07, 08 |
-| Fremde Terminal-Kennung | `TERM_PROGRAM`, `WT_SESSION`, `VSCODE_*` aus dem startenden Terminal erreichen `claude` | 03 |
+| Fremde Terminal-Kennung, Schwarz-Weiß | `TERM_PROGRAM`, `WT_SESSION`, `VSCODE_*` und `NO_COLOR` aus der startenden Shell erreichen `claude` | 03 |
 | Unscharfe Kacheln, Zeichen mit falscher Breite | noch nicht gemessen | 09 |
 
 ## 3. Ansatz
