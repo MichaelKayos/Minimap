@@ -10,6 +10,7 @@ import {
   keyAction,
   moveSelection,
   parseLinkUrl,
+  sideAt,
   TEXT_NODE_SIZE,
   vaultFrom,
   type KeyContext,
@@ -200,5 +201,26 @@ describe('Hinweis auf Überschriebenes', () => {
   it('fällt auf die id zurück, bei Kanten auch', () => {
     expect(conflictLabel(d, { kind: 'node', id: 'weg', fields: [] })).toBe('weg')
     expect(conflictLabel(d, { kind: 'edge', id: 'e', fields: [] })).toBe('e')
+  })
+})
+
+describe('Kante auf einem Knoten loslassen', () => {
+  const box = { x: 100, y: 100, width: 200, height: 80 }
+
+  it('nimmt die Seite, deren Rand dem Zeiger am nächsten liegt', () => {
+    expect(sideAt(box, { x: 200, y: 105 })).toBe('top')
+    expect(sideAt(box, { x: 290, y: 140 })).toBe('right')
+    expect(sideAt(box, { x: 200, y: 175 })).toBe('bottom')
+    expect(sideAt(box, { x: 110, y: 140 })).toBe('left')
+  })
+
+  it('gilt auch knapp außerhalb des Knotens', () => {
+    expect(sideAt(box, { x: 200, y: 183 })).toBe('bottom')
+    expect(sideAt(box, { x: 95, y: 140 })).toBe('left')
+  })
+
+  it('entscheidet bei Gleichstand in der Reihenfolge oben, rechts, unten, links', () => {
+    expect(sideAt(box, { x: 200, y: 140 })).toBe('top')
+    expect(sideAt({ x: 0, y: 0, width: 100, height: 100 }, { x: 50, y: 50 })).toBe('top')
   })
 })

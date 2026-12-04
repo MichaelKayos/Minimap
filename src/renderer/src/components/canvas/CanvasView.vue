@@ -42,6 +42,7 @@ import {
   fileValueFor,
   keyAction,
   moveSelection,
+  sideAt,
   vaultFrom
 } from '../../canvas/interaction'
 import { createTextEdit } from '../../canvas/text-edit'
@@ -391,11 +392,36 @@ function onFlip(): void {
 }
 
 const SIDES: readonly string[] = ['top', 'right', 'bottom', 'left']
+function connect(fromNode: string, fromSide: Side, toNode: string, toSide: Side): void {
+  if (!editable.value || fromNode === toNode) return
+  canvas.apply((d) => addEdge(d, { fromNode, fromSide, toNode, toSide }).doc)
+}
+
+/** Die angefangene Kante, bis Vue Flow sie verbunden hat oder sie losgelassen ist. */
+let connecting: { node: string; side: Side } | undefined
+function onConnectStart({ nodeId, handleId }: { nodeId?: string; handleId?: string | null }): void {
+  connecting = nodeId !== undefined && SIDES.includes(handleId ?? '') ? { node: nodeId, side: handleId as Side } : undefined
+}
 function onConnect(connection: Connection): void {
+  connecting = undefined
   const { source, target, sourceHandle, targetHandle } = connection
-  if (!editable.value || source === target) return
   if (!SIDES.includes(sourceHandle ?? '') || !SIDES.includes(targetHandle ?? '')) return
-  canvas.apply((d) => addEdge(d, { fromNode: source, fromSide: sourceHandle as Side, toNode: target, toSide: targetHandle as Side }).doc)
+  connect(source, sourceHandle as Side, target, targetHandle as Side)
+}
+/**
+ * Wie in Obsidian reicht es, die Kante irgendwo auf dem Zielknoten loszulassen; Vue Flow verbindet nur in der
+ * Nähe eines Anschlusses. Die Seite ist die, deren Rand dem Zeiger am nächsten liegt.
+ */
+function onConnectEnd(event?: MouseEvent | TouchEvent): void {
+  const from = connecting
+  connecting = undefined
+  if (!from || !(event instanceof MouseEvent)) return
+  const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
+  const id = element && surface.value?.contains(element) ? element.dataset.id : undefined
+  const target = id === undefined ? undefined : findNode(id)
+  if (!target || target.hidden) return
+  const box = { ...target.computedPosition, ...target.dimensions }
+  connect(from.node, from.side, target.id, sideAt(box, screenToFlowCoordinate({ x: event.clientX, y: event.clientY })))
 }
 
 /** Doppelklick auf die leere Fläche legt einen Textknoten an der Mausposition an. */
@@ -627,7 +653,9 @@ onBeforeUnmount(() => {
           :max-zoom="4"
           @pane-ready="firstFit.paneReady(shown.nodes.length)"
           @nodes-initialized="onNodesInitialized"
+          @connect-start="onConnectStart"
           @connect="onConnect"
+          @connect-end="onConnectEnd"
           @node-double-click="onNodeDoubleClick"
           @node-drag-start="dragStart"
           @node-drag="dragMove"

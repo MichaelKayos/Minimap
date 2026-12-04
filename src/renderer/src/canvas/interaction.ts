@@ -2,7 +2,7 @@
 import type { Box, Point } from '../../../shared/canvas/geometry'
 import { groupContents } from '../../../shared/canvas/geometry'
 import { moveNodes, removeItems } from '../../../shared/canvas/edit'
-import type { CanvasDoc } from '../../../shared/canvas/model'
+import type { CanvasDoc, Side } from '../../../shared/canvas/model'
 import type { MergeConflict } from '../../../shared/canvas/merge'
 
 /** So weit verschiebt eine Pfeiltaste, mit Umschalt feiner (Canvas-Einheiten). */
@@ -112,6 +112,22 @@ export const GROUP_NODE_SIZE = { width: 400, height: 300 }
 /** Ein Rechteck dieser Größe um `center`. */
 export function centeredBox(size: { width: number; height: number }, center: Point): Box {
   return { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2), ...size }
+}
+
+/**
+ * Wo eine auf dem Knoten losgelassene Kante andockt: an der Seite, deren Rand dem Zeiger am nächsten liegt.
+ * Bei Gleichstand gilt die Reihenfolge oben, rechts, unten, links.
+ */
+export function sideAt(box: Box, point: Point): Side {
+  const distances: [Side, number][] = [
+    ['top', Math.abs(point.y - box.y)],
+    ['right', Math.abs(box.x + box.width - point.x)],
+    ['bottom', Math.abs(box.y + box.height - point.y)],
+    ['left', Math.abs(point.x - box.x)]
+  ]
+  let best = distances[0]!
+  for (const entry of distances) if (entry[1] < best[1]) best = entry
+  return best[0]
 }
 
 /**
