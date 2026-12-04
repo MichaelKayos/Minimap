@@ -201,7 +201,7 @@ describe('Kanten', () => {
     expect('styleAttributes' in back.edges[0]!).toBe(false)
   })
 
-  it('flipEdge tauscht Knoten, Seiten, Enden und Floating', () => {
+  it('flipEdge tauscht Knoten, Seiten und Floating, Enden bleiben', () => {
     const d = doc(
       [],
       [
@@ -225,19 +225,25 @@ describe('Kanten', () => {
       fromSide: 'left',
       toNode: 'a',
       toSide: 'right',
-      fromEnd: 'arrow',
-      toEnd: 'none',
+      fromEnd: 'none',
+      toEnd: 'arrow',
       fromFloating: false,
       toFloating: true,
     })
     expect(Object.keys(next.edges[0]!)).toEqual(Object.keys(d.edges[0]!))
   })
 
-  it('flipEdge bewahrt die Bedeutung der Standard-Enden', () => {
-    const d = doc([], [{ id: 'e', fromNode: 'a', toNode: 'b', fromEnd: 'arrow' }])
+  it('flipEdge ohne gespeicherte Enden lässt sie fehlen und dreht die Richtung', () => {
+    const d = doc([], [{ id: 'e', fromNode: 'a', toNode: 'b' }])
     const next = flipEdge(d, 'e')
-    expect(next.edges[0]!.fromEnd).toBe('arrow')
-    expect(next.edges[0]!.toEnd).toBe('arrow')
+    expect(next.edges[0]).toEqual({ id: 'e', fromNode: 'b', toNode: 'a' })
+    expect(next.metadata).toBeUndefined()
+  })
+
+  it('flipEdge mit ausdrücklichen Enden: Pfeil zeigt zum bisherigen Anfangsknoten', () => {
+    const d = doc([], [{ id: 'e', fromNode: 'a', toNode: 'b', fromEnd: 'none', toEnd: 'arrow' }])
+    const next = flipEdge(d, 'e')
+    expect(next.edges[0]).toMatchObject({ toNode: 'a', fromNode: 'b', fromEnd: 'none', toEnd: 'arrow' })
   })
 })
 

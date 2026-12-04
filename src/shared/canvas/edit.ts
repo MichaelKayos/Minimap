@@ -181,27 +181,22 @@ export function setEdgeStyle(doc: CanvasDoc, ids: string[], key: string, value: 
 const FLIP_PAIRS: [string, string][] = [
   ['fromNode', 'toNode'],
   ['fromSide', 'toSide'],
-  ['fromEnd', 'toEnd'],
   ['fromFloating', 'toFloating'],
 ]
 
 /**
- * Tauscht Anfang und Ende einer Kante. Die Schlüssel behalten ihre Stelle, nur die Werte wandern.
- * Fehlt ein Ende, gilt der Standard (`fromEnd` none, `toEnd` arrow); er wird beim Tauschen ausgeschrieben,
- * damit die Pfeilspitze an derselben Stelle der Linie bleibt.
+ * Dreht die Richtung einer Kante um: Knoten, Seiten und Floating tauschen, `fromEnd`/`toEnd` bleiben
+ * wie gespeichert (auch fehlend). So zeigt die Pfeilspitze danach zum bisherigen Anfangsknoten.
+ * Die Schlüssel behalten ihre Stelle, nur die Werte wandern; ein fehlender Partner löscht den Schlüssel.
  */
 export function flipEdge(doc: CanvasDoc, id: string): CanvasDoc {
   return mapEdges(doc, [id], (e) => {
-    const src: Rec = { ...e }
-    if (src.fromEnd !== undefined || src.toEnd !== undefined) {
-      src.fromEnd = src.fromEnd ?? 'none'
-      src.toEnd = src.toEnd ?? 'arrow'
-    }
     const swapped = new Map<string, string>()
     for (const [a, b] of FLIP_PAIRS) {
       swapped.set(a, b)
       swapped.set(b, a)
     }
+    const src: Rec = e
     const out: Rec = {}
     for (const k of Object.keys(src)) {
       const partner = swapped.get(k)
