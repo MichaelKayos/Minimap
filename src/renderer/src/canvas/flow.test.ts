@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CanvasDoc, CanvasNode } from '../../../shared/canvas/model'
-import { createFirstFit, toFlow } from './flow'
+import { MAX_PATH } from '../../../shared/contract/values'
+import { createFirstFit, toFlow, visiblePaths } from './flow'
 
 function node(id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode {
   return { id, type: 'text', x, y, width: 100, height: 60, text: id, ...extra }
@@ -71,5 +72,55 @@ describe('createFirstFit', () => {
     const fit = createFirstFit()
     fit.paneReady(0)
     expect(fit.nodesInitialized()).toBe(false)
+  })
+})
+
+describe('visiblePaths', () => {
+  const fileNode = (id: string, x: number, y: number, file: string, extra: Partial<CanvasNode> = {}): CanvasNode =>
+    node(id, x, y, { type: 'file', file, ...extra })
+  const flowOf = (nodes: CanvasNode[], collapsed: string[] = []) => toFlow({ nodes, edges: [] }, { collapsed: new Set(collapsed) }).nodes
+  const view = { x: 0, y: 0, width: 1000, height: 1000 }
+
+  it('nimmt Dateiknoten im Ausschnitt samt Rand, nicht die weit davon', () => {
+    const nodes = flowOf([fileNode('a', 10, 10, 'a.md'), fileNode('b', 1800, 0, 'b.md'), fileNode('c', 5000, 0, 'c.md')])
+    expect(visiblePaths(nodes, view, 50)).toEqual(['a.md', 'b.md'])
+  })
+
+  it('nimmt Gruppenhintergründe, aber keine Textknoten', () => {
+    const nodes = flowOf([node('t', 0, 0), node('g', 0, 0, { type: 'group', background: 'bg.png' })])
+    expect(visiblePaths(nodes, view, 50)).toEqual(['bg.png'])
+  })
+
+  it('lässt ausgeblendete Knoten aus und führt jeden Pfad einmal', () => {
+    const nodes = flowOf(
+      [node('g', 0, 0, { type: 'group', width: 400, height: 300 }), fileNode('in', 10, 10, 'in.md'), fileNode('x', 600, 20, 'x.md'), fileNode('y', 700, 30, 'x.md')],
+      ['g']
+    )
+    expect(visiblePaths(nodes, view, 50)).toEqual(['x.md'])
+  })
+
+  it('kennt ohne Ausschnitt keine Grenze, nur die Obergrenze', () => {
+    const nodes = flowOf(Array.from({ length: 80 }, (_, i) => fileNode(`n${i}`, i * 5000, 0, `f${i}.md`)))
+    expect(visiblePaths(nodes, undefined, 50)).toHaveLength(50)
+  })
+
+  it('wirft zu lange Pfade hinaus', () => {
+    const nodes = flowOf([fileNode('a', 0, 0, 'x'.repeat(MAX_PATH + 1)), fileNode('b', 0, 0, 'ok.md')])
+    expect(visiblePaths(nodes, view, 50)).toEqual(['ok.md'])
+  })
+})
+
+describe('Leistung', () => {
+  it.skipIf(!!import.meta.env.CI)('toFlow für 1.000 Knoten und 1.500 Kanten unter 50 ms', () => {
+    const nodes = Array.from({ length: 1000 }, (_, i) => node(`n${i}`, (i % 40) * 200, Math.floor(i / 40) * 120))
+    const edges = Array.from({ length: 1500 }, (_, i) => ({ id: `e${i}`, fromNode: `n${i % 1000}`, toNode: `n${(i * 7 + 1) % 1000}` }))
+    const doc: CanvasDoc = { nodes, edges }
+    toFlow(doc, { collapsed: new Set() })
+    const start = performance.now()
+    const flow = toFlow(doc, { collapsed: new Set() })
+    const took = performance.now() - start
+    expect(flow.nodes).toHaveLength(1000)
+    expect(flow.edges).toHaveLength(1500)
+    expect(took).toBeLessThan(50)
   })
 })

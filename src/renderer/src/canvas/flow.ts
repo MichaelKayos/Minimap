@@ -2,6 +2,7 @@
 import type { Edge, Node } from '@vue-flow/core'
 import type { CanvasDoc, CanvasEdge, CanvasNode, Side } from '../../../shared/canvas/model'
 import { groupContents, nearestSide } from '../../../shared/canvas/geometry'
+import { MAX_PATH } from '../../../shared/contract/values'
 
 /** So hoch ist eine eingeklappte Gruppe: nur die Kopfzeile. */
 export const COLLAPSED_HEIGHT = 40
@@ -81,4 +82,40 @@ export function createFirstFit(): {
       return true
     }
   }
+}
+
+/** Ein Rechteck in Canvas-Koordinaten. */
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
+ * Die Pfade der Dateiknoten und Gruppenhintergründe, deren Kasten den Ausschnitt trifft, in Reihenfolge der Knoten.
+ * Ringsum liegt je eine Ausschnittbreite und -höhe Rand, damit beim Schieben nichts erst nachlädt.
+ * Ohne Ausschnitt (noch nicht gemessen) zählt jeder sichtbare Knoten. Zu lange Pfade fallen weg:
+ * Einer allein ließe die ganze Nachricht an der Prüfung scheitern.
+ */
+export function visiblePaths(nodes: Node<CanvasNodeData>[], view: Rect | undefined, limit: number): string[] {
+  const paths = new Set<string>()
+  for (const flowNode of nodes) {
+    if (paths.size >= limit) break
+    if (flowNode.hidden) continue
+    const n = flowNode.data?.node
+    if (!n) continue
+    const path = n.type === 'file' ? n.file : n.type === 'group' ? n.background : undefined
+    if (!path || path.length > MAX_PATH) continue
+    if (view) {
+      const outside =
+        n.x + n.width < view.x - view.width ||
+        n.x > view.x + 2 * view.width ||
+        n.y + n.height < view.y - view.height ||
+        n.y > view.y + 2 * view.height
+      if (outside) continue
+    }
+    paths.add(path)
+  }
+  return [...paths]
 }

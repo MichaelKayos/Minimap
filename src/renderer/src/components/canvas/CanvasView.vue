@@ -21,14 +21,14 @@ import {
   setNodeStyle,
   type Patch
 } from '../../../../shared/canvas/edit'
-import type { CanvasDoc, CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Side } from '../../../../shared/canvas/model'
+import type { CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Side } from '../../../../shared/canvas/model'
 import type { PreviewSlot } from '../../../../shared/explorer'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
 import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
 import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
-import { createFirstFit, toFlow } from '../../canvas/flow'
+import { createFirstFit, toFlow, visiblePaths } from '../../canvas/flow'
 import {
   FILE_NODE_SIZE,
   GROUP_NODE_SIZE,
@@ -94,7 +94,9 @@ const {
   addSelectedNodes,
   addSelectedEdges,
   removeSelectedElements,
-  findNode
+  findNode,
+  viewport,
+  dimensions
 } = useVueFlow(uid)
 
 const usable = computed(() => canvas.mode.value === 'edit' || canvas.mode.value === 'readOnly')
@@ -156,27 +158,33 @@ watch(files, (current) => {
   if (changed) images.value = Object.fromEntries([...imageSources].map(([path, entry]) => [path, entry.url]))
 })
 
-/** Die Pfade der sichtbaren Dateiknoten und Gruppenhintergründe, wie sie im Knoten stehen. */
-function watchedPaths(doc: CanvasDoc | undefined): string[] {
-  if (!doc) return []
-  const hidden = new Set(flow.value.nodes.filter((n) => n.hidden).map((n) => n.id))
-  const paths = new Set<string>()
-  for (const n of doc.nodes) {
-    if (hidden.has(n.id)) continue
-    const path = n.type === 'file' ? n.file : n.type === 'group' ? n.background : undefined
-    if (path) paths.add(path)
-  }
-  return [...paths].slice(0, MAX_CANVAS_FILES)
+/** So lange wartet die Meldung der sichtbaren Dateien nach einer Änderung von Ausschnitt oder Dokument. */
+const WATCH_THROTTLE_MS = 200
+
+/** Die Pfade der Dateiknoten und Gruppenhintergründe im Ausschnitt samt Rand, wie sie im Knoten stehen. */
+function watchedPaths(): string[] {
+  const { x, y, zoom } = viewport.value
+  const { width, height } = dimensions.value
+  const view = width > 0 && height > 0 && zoom > 0 ? { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom } : undefined
+  return visiblePaths(flow.value.nodes, view, MAX_CANVAS_FILES)
 }
-const watched = computed(() => watchedPaths(canvas.doc.value))
-function sendWatched(): void {
-  api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files: watched.value })
+let lastSent: string | undefined
+function sendWatched(force = false): void {
+  const files = watchedPaths()
+  const key = files.join('\n')
+  if (!force && key === lastSent) return
+  lastSent = key
+  api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files })
 }
-// Nach jedem `show` neu: Der Hauptprozess beendet damit die alte Beobachtung.
-watch(
-  () => watched.value.join('\n'),
-  () => sendWatched()
-)
+let watchTimer: ReturnType<typeof setTimeout> | undefined
+// Nach jedem `show` neu (der Hauptprozess beendet damit die alte Beobachtung), sonst nur bei anderer Menge, gedrosselt.
+watch([flow, viewport, dimensions], () => {
+  if (watchTimer !== undefined) return
+  watchTimer = setTimeout(() => {
+    watchTimer = undefined
+    sendWatched()
+  }, WATCH_THROTTLE_MS)
+})
 
 // --- Markdown ---
 const htmls = shallowRef<Record<string, string | undefined>>({})
@@ -190,7 +198,10 @@ const renderer = createRenderer((job, result) => {
 /** Textknoten (`n:<id>`) und Markdown-Dateien (`f:<pfad>`) mit ihrem Quelltext. */
 const sources = computed<[string, string][]>(() => {
   const entries = new Map<string, string>()
+  // Was in eingeklappten Gruppen steckt, ist nicht zu sehen und wird nicht gesetzt.
+  const hidden = new Set(flow.value.nodes.filter((n) => n.hidden).map((n) => n.id))
   for (const n of canvas.doc.value?.nodes ?? []) {
+    if (hidden.has(n.id)) continue
     if (n.type === 'text') entries.set(`n:${n.id}`, n.text ?? '')
     else if (n.type === 'file' && n.file && /\.(md|markdown)$/i.test(n.file)) {
       const preview = files.value[n.file]?.preview
@@ -551,7 +562,7 @@ onMounted(() => {
     })
   )
   api.canvas.show({ slot: props.half, path: props.path })
-  sendWatched()
+  sendWatched(true)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
@@ -560,6 +571,7 @@ onBeforeUnmount(() => {
   for (const off of unsubscribe) off()
   // Vor der nächsten Canvas, sonst beendete diese deren Beobachtung.
   api.canvas.show({ slot: props.half })
+  if (watchTimer !== undefined) clearTimeout(watchTimer)
   renderer.close()
   void writeAll().finally(() => canvas.dispose())
   for (const { url } of imageSources.values()) URL.revokeObjectURL(url)
@@ -600,6 +612,7 @@ onBeforeUnmount(() => {
           :disable-keyboard-a11y="true"
           :zoom-on-double-click="false"
           :elevate-nodes-on-select="false"
+          :only-render-visible-elements="true"
           :min-zoom="0.05"
           :max-zoom="4"
           @pane-ready="firstFit.paneReady(shown.nodes.length)"
