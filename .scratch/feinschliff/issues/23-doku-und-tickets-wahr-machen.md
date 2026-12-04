@@ -19,10 +19,10 @@
 **Status:** ready-for-agent
 
 - [x] Suche in `.scratch/` und `docs/`: kein Verweis mehr auf `platform/windows.ts`, `platform/index.ts`, `NewSessionView` außer in Verlaufstext, der als solcher erkennbar ist
-- [ ] Kein Ticket, dessen Arbeit getan ist, steht auf `ready-for-agent`
+- [x] Kein Ticket, dessen Arbeit getan ist, steht auf `ready-for-agent`
 - [x] Jedes abgehakte Kriterium zu macOS sagt, wodurch es belegt ist
 - [ ] README, `user-flows.md`, `electron-testing.md` und Glossar gegen die laufende App gelesen: Jeder zitierte Text der Oberfläche kommt im Katalog vor (Suche)
-- [ ] `docs/screenshots/` ist neu, die Bilder zeigen den Stand nach diesem Plan
+- [x] `docs/screenshots/` ist neu, die Bilder zeigen den Stand nach diesem Plan
 - [ ] PR 7 hat die neue Beschreibung
 
 ## Comments
@@ -33,3 +33,7 @@
 - Kriterium 2 offen: `feinschliff/20` und `/22` stehen auf `ready-for-agent`, obwohl dort nur noch ein Lauf bzw. ein Schritt von Luis fehlt. Nicht Teil von Punkt 2, nicht angefasst.
 - Kriterium 4 offen: Jeder zitierte Text in README, `user-flows.md`, `electron-testing.md` und Glossar ist per Suche im Katalog (`src/shared/i18n/de/*.ts`, Namen der Sprachen in `i18n/index.ts`) gefunden, teils als Vorlage mit Wert (etwa „Name (ganzer Ordner)“). In der laufenden App nicht gelesen.
 - Neu: ADR 0008 (gemeinsamer PTY-Helfer). ADR 0006 nennt den Weg zurück auf eine stabile Fassung als offenen Punkt, ADR 0001 die gemessene Größe des Windows-Pakets.
+- Feinschliff 25 (4. Dezember 2026): Punkt 10 erledigt: `npm run screenshots` lief (91 Fälle grün beim zweiten Lauf; der erste scheiterte an einem Fokus-Wettlauf, behoben in diesem Commit), die vier Bilder zeigen Kacheln mit Quadrat statt Papierkorb, „Archiv (1)“, die Startseite mit Erklärung. Im Fuß der Bilder steht der Pfad des Testordners unter `%TEMP%` mit dem Windows-Benutzernamen, wie schon in den alten Bildern (`nachlauf/02`).
+- Kriterium 2 abgehakt: `feinschliff/20` ist `resolved`, `/22` `ready-for-human`; `windows-terminal/06` und `/07` jetzt `ready-for-human` (nur Mac bzw. Messung auf anderem Rechner). Auf `ready-for-agent` stehen nur Tickets mit offener Arbeit für einen Agenten und Grund unter „Comments“: `feinschliff/10`, `/23`, `windows-terminal/08`, `session-app/42` und 52 bis 55 (nicht begonnen), `nachlauf/01`, `/02`.
+- Punkt 11 (PR 7): Entwurf in [`pr7-beschreibung.md`](../pr7-beschreibung.md). Nicht eingesetzt: Das Repository gehört nicht diesem Agenten, Luis gibt frei oder setzt ihn ein.
+- Status bleibt `ready-for-agent`: Kriterium 4 (Doku gegen die laufende App lesen) ist offen; Kriterium 6 (PR 7) wartet auf Luis.

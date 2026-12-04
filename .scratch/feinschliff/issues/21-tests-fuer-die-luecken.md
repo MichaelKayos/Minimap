@@ -18,13 +18,13 @@
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Für jede der acht Stellen gibt es Tests, Zahl der Tests vorher und nachher unter „Comments“
 - [x] Die fünf E2E-Fälle sind da und grün
-- [ ] Der zeitweise rote Fall: Ursache unter „Comments“, zwanzig Läufe hintereinander grün
+- [x] Der zeitweise rote Fall: Ursache unter „Comments“, zwanzig Läufe hintereinander grün
 - [x] `npm run check` nennt die übersprungenen Tests
-- [ ] E2E dreimal hintereinander grün
+- [x] E2E dreimal hintereinander grün
 - [x] Offene Kriterien in `i18n/01` und `windows-terminal/06` (weniger Bewegung, vorhandene Session öffnen), die damit belegt sind, sind dort abgehakt
 
 ## Comments
@@ -43,3 +43,4 @@
 - **Der zeitweise rote Fall „beendet eine Session über das Quadrat auf der Kachel“:** Zwei belegte Ursachen aus der Geschichte, beide behoben: (1) Stand 7ad425a (architektur/10): „Die Kachel zeigt ihr Terminal nicht“ nach 30 s; installiert war damals node-pty 1.1.0, dessen Helfer abstürzte (behoben mit der Beta, Feinschliff 01). (2) Stand aa36932 (windows-terminal/06): Der Klick kam, bevor der Hauptprozess das Terminal der Kachel kannte (`hasTerminalWork` in `stop-from-window.ts` falsch), darum keine Rückfrage und der Test wartete vergeblich auf den Dialog; seit Feinschliff 16 wartet der Fall auf das Bild der Kachel. Nachgestellt habe ich keine der beiden: 8 Läufe einzeln, 20 Läufe zusammen mit dem Fall davor („filtert das Raster“, dieselbe Session …0003), und 8 Läufe ohne das Warten (Gegenprobe) waren grün. Die Gegenprobe zeigt, dass das Fenster für (2) heute klein ist; erzwungen habe ich es nicht.
 - `MINIMAP_E2E_GREP` (Titel als Muster) und `--stage=<fake|real|sprache|englisch>` in `tests/e2e/run.mjs` erlauben einzelne Fälle und Stufen.
 - Offen: E2E dreimal hintereinander (Schlussrunde). In `i18n/01` ist „Wahl bleibt nach Neustart“ abgehakt (Ticket damit `resolved`), in `windows-terminal/06` „vorhandene Session öffnen“ und „weniger Bewegung“.
+- Abschluss 4. Dezember 2026 (Feinschliff 25): `npm run check:full` grün (919 Unit-Tests, E2E aller vier Stufen, `build:win`, Rauchtest des Pakets), danach `npm run test:e2e` zweimal; alle drei E2E-Läufe grün mit je 96 Fällen (91 + 3 + 1 + 1), auf `706cac6`. Der zeitweise rote Fall „beendet eine Session über das Quadrat auf der Kachel“: Ursachen oben (Helfer von node-pty 1.1.0; Klick vor `hasTerminalWork`), 20 Läufe hintereinander zusammen mit dem Nachbarfall grün (siehe oben); in den drei vollen Läufen grün. Vorher waren in der vollen Suite zwei andere Fälle rot, beide abhängig vom Fall davor (eine Kachel der vorigen Session stand noch, eine Liste schloss sich durch späten Fokus); behoben in `706cac6`, danach die drei grünen Läufe.

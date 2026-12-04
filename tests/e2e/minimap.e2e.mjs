@@ -993,6 +993,27 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  it('lässt die offene Liste „Session wechseln“ im Fokus, wenn das Terminal dahinter fertig anhängt (Feinschliff 25)', async () => {
+    await withHeldAttaches(async ({ release }) => {
+      await browser.execute(() => [...document.querySelectorAll('article.has-live')]
+        .find((tile) => !tile.innerText.includes('Wartet auf Verbindung'))?.querySelector('button.open-session')?.click())
+      await expect($('.fullscreen:not(.hidden) .start-steps')).toExist()
+      await switchTrigger().click()
+      const inPanel = () => browser.execute(() => !!document.activeElement?.closest('.switch-panel'))
+      await browser.waitUntil(inPanel, { timeoutMsg: 'Die Liste hat nach dem Öffnen nicht den Fokus.' })
+      await release()
+      await browser.waitUntil(
+        () => browser.execute(() => !!document.querySelector('.fullscreen:not(.hidden) .host:not(.waiting) .xterm-screen') &&
+          !document.querySelector('.fullscreen:not(.hidden) .start-steps')),
+        { timeout: 20_000, timeoutMsg: 'Das Terminal im Vollbild hängt nicht an.' })
+      // Ein Takt für das Aktivieren des Terminals nach dem ersten Bild.
+      await browser.pause(300)
+      expect(await inPanel()).toBe(true)
+      await expect(switchPanel()).toBeDisplayed()
+      await browser.keys(Key.Escape)
+    })
+  })
+
   it('rechnet beim Ziehen am Fensterrand die Kacheln erst am Ende neu', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')

@@ -12,7 +12,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-human
+**Status:** ready-for-human — Luis fügt ein Bild aus dem Snipping Tool mit Strg+V und Alt+V in eine echte Session ein
 
 - [x] Unit-Tests: Strg+Umschalt+C ohne Markierung, `KeyV` auf fremdem Layout, Umgebung ohne `GIT_ASKPASS` und `TERMINAL_EMULATOR`
 - [ ] Mit echtem `claude`: Bild aus dem Snipping Tool mit Strg+V und Alt+V eingefügt, Ergebnis unter „Comments“

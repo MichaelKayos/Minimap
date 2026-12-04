@@ -53,7 +53,7 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 
 **Blocked by:** None (can start immediately). Profitiert von 02 und 05, hängt aber nicht daran.
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — Luis: auf einem Mac die Start-Ansicht ansehen (Schnellstart kalt und warm) und prüfen, dass PTY, Tastatur und Aussehen des Terminals wie vorher sind (`windows-terminal/10`, Abschnitt macOS).
 
 - [x] Vom Klick bis zum fertigen Terminal bleibt ein Rahmen stehen. Größe und Lage von Rahmen und Kopfzeile ändern sich nicht (E2E misst die Rechtecke vor und nach)
 - [x] Der Rahmen steht unter 100 ms nach dem Klick (Aufzeichnung)
@@ -65,7 +65,7 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 - [x] Die Kachel der neuen Session steht sofort im Raster, mit Status „startet“
 - [x] Vor dem ersten Bild Getipptes kommt in der Session an
 - [x] `prefers-reduced-motion`: kein Überblenden, kein drehender Kreis
-- [ ] E2E auf Windows grün, die vorhandenen Fälle zum Start sind angepasst. Screenshots der Schritte liegen bei (`npm run screenshots`)
+- [x] E2E auf Windows grün, die vorhandenen Fälle zum Start sind angepasst. Screenshots der Schritte liegen bei (`npm run screenshots`)
 - [ ] Die Ansicht gilt auf beiden Systemen (E-1 im [Plan](../spec.md)): ein Code-Pfad, keine Verzweigung nach Plattform. Unter macOS bleiben PTY, Tastatur und Aussehen des Terminals unverändert
 
 ## Comments
@@ -89,3 +89,4 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 - Feinschliff 23 (4. Dezember 2026): Status bleibt `ready-for-agent`, weil noch Arbeit für einen Agenten offen ist. Rahmen unter 100 ms misst `feinschliff/24`. Weniger Bewegung und „vorhandene Session öffnen“ prüft die E2E aus `feinschliff/21` (dort hakt das Ticket diese Kriterien ab). Screenshots kommen mit `feinschliff/23`, Punkt 10. Danach bleibt nur macOS (Ticket 10, ein Mensch auf einem Mac). Das Kriterium zu „Workspace not trusted“ ist berichtigt, nicht neu geprüft: belegt durch die E2E-Fälle aus dem Kommentar zu aa36932.
 - Nachtrag 4. Dezember 2026 (Feinschliff 21): Zwei offene Kriterien per E2E belegt. „Vorhandene Session öffnen“: Im Vollbild einer Session, deren `attach` noch kein Bild hat, steht dieselbe Schrittliste mit genau zwei Schritten, einer läuft. „Weniger Bewegung“: Mit `prefers-reduced-motion: reduce` (emuliert) laufen weder CSS-Animationen noch Übergänge, weder am Rahmen der wartenden Kachel noch am laufenden Schritt im Vollbild; ohne die Einstellung sieht dieselbe Prüfung Bewegung. „Session wird geweckt“ mit einer ruhenden Session ist weiter nicht gesehen.
 - Nachtrag 4. Dezember 2026 (Feinschliff 24): Rahmen unter 100 ms gemessen am Paket mit echtem `claude`: 19 Starts, `minimap.sessions.new-frame` im Mittel 21 ms, schlechtester 43 ms (erster Start nach dem Öffnen des Fensters). Bild steht nach 1,7 bis 2,4 s bei laufendem Dienst, 5,5 bis 7,3 s kalt. Aufzeichnung: `feinschliff/assets/24-messung/`.
+- Feinschliff 25 (4. Dezember 2026): E2E auf Windows dreimal grün (`feinschliff/25`), `npm run screenshots` neu gelaufen; Bilder der Schritte am Paket mit echtem `claude` unter `feinschliff/assets/abschluss/03-kaltstart-*.png` und `04-warmstart-*.png`. Offen ist nur macOS, darum `ready-for-human`.

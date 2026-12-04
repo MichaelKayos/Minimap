@@ -10,7 +10,7 @@
 
 **Blocked by:** 04, 16
 
-**Status:** ready-for-human
+**Status:** ready-for-human — Luis schaltet den Kontrastmodus von Windows ein und macht das Bild (Systemeinstellung)
 
 Luis: einmal den Kontrastmodus von Windows einschalten (Einstellungen → Barrierefreiheit → Kontrastdesigns) und im Raster prüfen, ob die Statuspunkte zu sehen sind.
 

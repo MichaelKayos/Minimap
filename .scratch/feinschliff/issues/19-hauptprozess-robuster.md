@@ -12,7 +12,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** ready-for-human — Luis prüft auf einem Mac das Auflösen von `claude` (Test dazu fehlt dort)
 
 Luis prüft auf einem Mac, dass `claude` dort wie vorher gefunden wird und eine Session startet (letztes Kriterium).
 

@@ -22,13 +22,16 @@
 
 **Status:** ready-for-agent
 
-- [ ] `npm run check:full` grün, E2E dreimal grün, Ausgabe im Bericht
-- [ ] Jeder Punkt aus Abschnitt 6 des Plans ist mit Bild belegt oder als nicht erreicht benannt
-- [ ] Tabelle aller Befunde L1 bis Q16 mit Ausgang
-- [ ] Die drei Code-Reviews sind gelaufen, ihre Befunde behoben oder im Bericht
-- [ ] Kein Ticket dieses Plans steht ohne Erklärung auf `ready-for-agent`
+- [x] `npm run check:full` grün, E2E dreimal grün, Ausgabe im Bericht
+- [x] Jeder Punkt aus Abschnitt 6 des Plans ist mit Bild belegt oder als nicht erreicht benannt
+- [x] Tabelle aller Befunde L1 bis Q16 mit Ausgang
+- [x] Die drei Code-Reviews sind gelaufen, ihre Befunde behoben oder im Bericht
+- [x] Kein Ticket dieses Plans steht ohne Erklärung auf `ready-for-agent`
 - [ ] `abschluss.md` ist committet und gepusht, alle Test-Sessions sind beendet, kein Prozess der App läuft mehr
 - [ ] Kurze Meldung an die Plan-Session mit Verweis auf den Bericht
 
 ## Comments
-
+- Bericht: [abschluss.md](../abschluss.md) (4. Dezember 2026).
+- **Nicht wie verlangt:** `npm ci` lief nicht (andere Sessions arbeiten am selben `node_modules`; `npm ls node-pty` zeigt den festgelegten Stand). Die App lief nicht aus dem Explorer gestartet, sondern mit `Start-Process` (kein Zugriff auf den Explorer); das macht Luis in `feinschliff/22`. Live mit echtem `claude` liefen erster Start, Kalt- und Warmstart, Raster, Helfer beenden, Sprache, Beenden und zweiter Start; Tippen, Einfügen, Kürzel, Teilen, Zoom, Beenden/Fortsetzen/Umbenennen nur in der E2E mit nachgebautem `claude` (Bericht, Abschnitt 2). Zehn Sessions liefen in Ticket 24.
+- Beim Lauf von `npm run screenshots` fiel ein Fokus-Wettlauf auf (Terminal nimmt der offenen Liste „Session wechseln“ die Tastatur); behoben mit E2E-Fall, der vorher scheiterte. Danach `check:full` grün.
+- Befunde der Reviews: vier wichtige behoben in `d09cd5f`, der Rest in `nachlauf/01` bis `/04`.

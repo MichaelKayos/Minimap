@@ -11,7 +11,7 @@
 
 **Blocked by:** 19
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Suche: `claudeCli(` wird nur in `app/compose.ts` aufgerufen. Kein Import des Alias `Platform` mehr
 - [x] Suche: kein Lesen unter `.claude` außerhalb von `adapters/claude-data/`
@@ -19,7 +19,7 @@
 - [x] Die drei Weiterleitungs-Dateien gibt es nicht mehr
 - [x] `eslint-suppressions.json` ist kleiner als vorher, Zahl vorher und nachher unter „Comments“
 - [x] `node scripts/measure-terminal.mjs` läuft und findet `claude.exe` und `claude.cmd`
-- [ ] `npm run check` grün, E2E grün. Kein Verhalten geändert
+- [x] `npm run check` grün, E2E grün. Kein Verhalten geändert
 
 ## Comments
 
@@ -33,4 +33,4 @@ Umgesetzt 4. Dezember 2026. Offen ist nur der letzte Punkt: `npm run check` ist 
 - **T19:** `NewSessionState.phase` ist weg (wurde nie gelesen). Die Schritt-Zeile formatiert nur noch `stepText` in `start-steps.ts`; Liste (`StartSteps.vue`), Kachel und Ansage nehmen sie, auch die Zeile ohne Aufbau (`connectingLine`). „Anhängen gescheitert“: Was die Kachel nach einem Fehler zeigt, entscheidet nur noch `failureLine` in `start-steps.ts` (vorher in `SessionTile.vue`). Die Texte selbst sind unverändert: Die Kachel sagt weiter kurz „Verbinden gescheitert“ (Ticket 06, von E2E geprüft), Liste und Ansage den gescheiterten Schritt. Sie auf einen Text zu bringen, änderte sichtbares Verhalten; das schließt dieses Ticket aus. Ob der Befund (gegen einen älteren Stand geschrieben) noch mehr meinte, ließ sich nicht klären. `TerminalPane.vue` nutzt durchgehend `api`, auch für `host`.
 - **B12:** `claudeEnvironment` ist von `adapters/platform/win32.ts` nach `win32-launch.ts` gezogen, neben `findClaudeLaunch`. Die Datei hängt nur an `node:*`, darum laden beide Skripte sie mit Node 24 direkt (`import … from '../src/main/adapters/platform/win32-launch.ts'`) und starten `launch.file` mit `launch.prefixArgs`, auch für `claude.cmd`. `measure-terminal.mjs --suchen` nennt nur, was es starten würde. Geprüft: findet `claude.exe` aus `~/.local/bin`; mit einem `claude.cmd` wie von npm vorn im PATH startet es `node.exe` mit dem `cli.js` daneben (Ersatz-`cli.js` antwortet auf `--version`). Eine echte Messung mit Sessions lief nicht. `diagnose-terminal-colors.mjs` vergleicht jetzt „wie-minimap“ (Umgebung der App) mit „ohne-TERM“ (Stand vor D0) statt der zwei alten Fälle; es lief nicht.
 - macOS-Dateien (`darwin*.ts`) sind unverändert.
-
+- Abschluss 4. Dezember 2026 (Feinschliff 25): `npm run check:full` grün (919 Unit-Tests, E2E aller vier Stufen, `build:win`, Rauchtest des Pakets), danach `npm run test:e2e` zweimal; alle drei E2E-Läufe grün mit je 96 Fällen (91 + 3 + 1 + 1), auf `706cac6`. „Kein Verhalten geändert“ belegt durch dieselbe E2E-Suite wie vor dem Ticket, ohne angepassten Fall für dieses Ticket.

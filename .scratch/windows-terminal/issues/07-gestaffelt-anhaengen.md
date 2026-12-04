@@ -9,7 +9,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — Luis: auf einem Rechner mit genug freiem Speicher eine Umgebung mit zehn Sessions öffnen und die Hauptschleife aufzeichnen (Menü Diagnose), siehe `feinschliff/24` und `nachlauf/04`.
 
 - [x] Unit-Test für die Reihenfolge: aktive zuerst, dann sichtbare, dann der Rest. Eine angeklickte Session überholt
 - [x] Unit-Test: unter macOS ist die Grenze unbegrenzt, alle Sessions hängen wie heute sofort an
@@ -32,3 +32,4 @@
 - macOS nicht geprüft; dort ist die Grenze `undefined` und jede Session kommt beim Anfordern sofort dran (Unit-Test).
 - Feinschliff 23 (4. Dezember 2026): Status bleibt `ready-for-agent`. Die beiden offenen Kriterien sind Messungen; sie misst `feinschliff/24` (zehn Sessions, Vollbild bedienbar, während neun andere anhängen). Die wartende Kachel bekommt in `feinschliff/21` einen eigenen E2E-Fall.
 - Nachtrag 4. Dezember 2026 (Feinschliff 24, Paket, echtes `claude`, zehn Sessions): Vollbild bedienbar 1,0 bis 2,0 s nach dem Klick auf die Kachel, während die anderen anhängen (sieben Läufe: 1121, 1078, 1077, 1000, 1974, 1127, 1093 ms). Vorher (0a404c9) stand das Bild nach 3,0 bis 4,9 s; das Kriterium ist erfüllt. **Hauptschleife verfehlt:** 86 von 107 Sekunden mit p99 unter 50 ms (80 %), schlimmste Sekunde 1007 ms. In dieser Zeit war der Zusagespeicher des Rechners erschöpft (919 MB frei von 22 GB, 44 `claude.exe` mit zusammen 11 GB), `claude`-Prozesse stürzten ab (0xC0000409) und einmal scheiterte `new Worker` mit `EINVAL`. Die Messung ohne Engpass (oben, 100 %) ist damit nicht widerlegt, aber am Paket nicht bestätigt. Status bleibt; neu messen auf einem Rechner mit mehr freiem Speicher.
+- Feinschliff 25 (4. Dezember 2026): Status `ready-for-human`. Gebaut ist alles; offen ist nur die Messung der Hauptschleife ohne Speicherengpass, und die braucht einen anderen Rechner.

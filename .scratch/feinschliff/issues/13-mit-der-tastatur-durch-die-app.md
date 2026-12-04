@@ -19,7 +19,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** ready-for-human — Luis zieht eine Datei aus dem Windows-Explorer auf ein Terminal mit echtem `claude`
 
 - [x] E2E: Aus dem Vollbild-Terminal führt jedes der fünf Kürzel zum Ziel, und in der PTY kommt dabei nichts an
 - [x] Mit echtem `claude`: Die gewählten Tasten stören keine Funktion von Claude Code (Liste der geprüften Tasten unter „Comments“)

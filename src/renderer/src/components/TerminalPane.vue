@@ -396,6 +396,9 @@ function activate(): void {
   // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
   if (pane?.contains(document.activeElement) && !document.activeElement?.closest('.start-steps')) return
+  // Die offene Liste „Session wechseln“ liegt über dem Vollbild, nicht darin: Ein Terminal,
+  // das eben fertig anhängt, nimmt ihr die Tastatur nicht weg.
+  if (document.activeElement?.closest('.switch-panel')) return
   if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
 }
 
