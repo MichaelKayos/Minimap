@@ -151,6 +151,63 @@ describe('Dokument einer Canvas', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('ein Stand, den das eigene Schreiben ersetzt hat, kommt zu spät und setzt nichts zurück', async () => {
+    const { canvas, calls, results, advance } = setup(doc(node('a'), node('b')))
+    let answer: (result: SaveResult) => void = () => undefined
+    const theirs = state(doc(node('a'), node('b', { text: 'neu' })), 'h2')
+    results.push({ kind: 'changed', state: theirs })
+    results.push(new Promise<SaveResult>((resolve) => (answer = resolve)))
+    canvas.apply(patch('a', { x: 10 }))
+    await advance(500)
+    // Zusammengeführt, der zweite Versuch läuft noch; da meldet der Wächter den Stand von außen.
+    expect(calls).toHaveLength(2)
+    canvas.receive(theirs)
+    answer({ kind: 'saved', hash: 'e' })
+    await settle()
+    expect(find(canvas.doc.value, 'a')?.x).toBe(10)
+    expect(find(canvas.doc.value, 'b')?.text).toBe('neu')
+    canvas.receive({ kind: 'text', text: calls[1]?.text ?? '', hash: 'e' })
+    expect(find(canvas.doc.value, 'a')?.x).toBe(10)
+    expect(canvas.dirty.value).toBe(false)
+    // Kommt er nach dem Widerhall noch einmal, ist das eine echte Rückkehr.
+    canvas.receive(theirs)
+    expect(find(canvas.doc.value, 'a')?.x).toBe(0)
+  })
+
+  it('derselbe Stand noch einmal während des Schreibens setzt nichts zurück', async () => {
+    const { canvas, calls, results, advance } = setup(doc(node('a')))
+    const theirs = state(doc(node('a'), node('b')), 'h2')
+    canvas.receive(theirs)
+    let answer: (result: SaveResult) => void = () => undefined
+    results.push(new Promise<SaveResult>((resolve) => (answer = resolve)))
+    canvas.apply(patch('a', { x: 10 }))
+    await advance(500)
+    expect(calls).toHaveLength(1)
+    // Gleiche Bytes, neue Änderungszeit: Der Wächter meldet sie erneut.
+    canvas.receive(theirs)
+    answer({ kind: 'saved', hash: 'e' })
+    await settle()
+    expect(find(canvas.doc.value, 'a')?.x).toBe(10)
+    expect(canvas.dirty.value).toBe(false)
+    canvas.receive({ kind: 'text', text: calls[0]?.text ?? '', hash: 'e' })
+    expect(find(canvas.doc.value, 'a')?.x).toBe(10)
+  })
+
+  it('nimmt den Widerhall des letzten eigenen Schreibens, wenn zwischendurch ein alter Stand kam', async () => {
+    const { canvas, calls, advance } = setup(doc(node('a')))
+    canvas.apply(patch('a', { x: 10 }))
+    await advance(500)
+    canvas.apply(patch('a', { x: 20 }))
+    await advance(500)
+    expect(calls).toHaveLength(2)
+    // Ein Stand von vor beiden Schreibvorgängen, den die App nicht kennt.
+    canvas.receive(state(doc(node('a', { x: 5 })), 'alt'))
+    expect(find(canvas.doc.value, 'a')?.x).toBe(5)
+    canvas.receive({ kind: 'text', text: calls[1]?.text ?? '', hash: 'eigen2' })
+    expect(find(canvas.doc.value, 'a')?.x).toBe(20)
+    expect(canvas.dirty.value).toBe(false)
+  })
+
   it('übernimmt Änderung von außen ohne eigene Änderungen', async () => {
     const { canvas, calls, advance } = setup(doc(node('a')))
     const theirs = doc(node('a', { text: 'neu' }), node('c'))

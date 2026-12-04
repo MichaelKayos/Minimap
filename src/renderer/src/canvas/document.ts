@@ -114,7 +114,10 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
   let busy = false
   let queued: CanvasState | undefined
   let chain: Promise<unknown> = Promise.resolve()
+  /** Eigene Prüfsummen, älteste zuerst, um späten Widerhall zu erkennen. */
   const ownHashes: string[] = []
+  /** Prüfsummen, die ein eigenes Schreiben ersetzt hat: Das Vergleichen beim Schreiben hat sie als älter erwiesen. */
+  const superseded = new Set<string>()
 
   /** Was geschrieben würde. Wartet eine Änderung von außen am gehaltenen Knoten, gilt dort die Datei. */
   function outgoing(): CanvasDoc | undefined {
@@ -207,12 +210,6 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       stopTimer()
       return
     }
-    const own = ownHashes.indexOf(state.hash)
-    if (own >= 0) {
-      // Später Widerhall eines eigenen Schreibens; ältere davon kommen nicht mehr.
-      ownHashes.splice(0, own + 1)
-      if (state.hash !== base.hash) return
-    }
     const parsed = state.hash !== base.hash ? parseCanvas(state.text) : undefined
     if (parsed && !parsed.ok) {
       // Etwa halb geschrieben: Ansicht und eigene Änderungen bleiben, Speichern ruht.
@@ -233,10 +230,33 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     else start(state)
   }
 
+  /**
+   * Gelesen, bevor die App schrieb, und erst danach angekommen: ein Stand mit
+   * einer Prüfsumme, die ein eigenes Schreiben ersetzt hat, oder der Widerhall
+   * eines älteren eigenen Schreibens. Das neueste eigene ist nie veraltet; weicht
+   * base davon ab, gilt es wie jeder Stand.
+   */
+  function stale(state: CanvasState): boolean {
+    if (!base || state.kind !== 'text' || state.hash === base.hash) return false
+    if (superseded.has(state.hash)) return true
+    const own = ownHashes.indexOf(state.hash)
+    if (own < 0 || own === ownHashes.length - 1) return false
+    ownHashes.splice(0, own + 1)
+    return true
+  }
+
+  /** Ein Stand vom Wächter. Er meldet der Reihe nach: Ist einer verarbeitet, kommt nichts davor Gelesenes mehr. */
+  function fromWatcher(state: CanvasState): void {
+    if (stale(state)) return
+    superseded.clear()
+    ownHashes.length = 0
+    take(state)
+  }
+
   function takeQueued(): void {
     const next = queued
     queued = undefined
-    if (next) take(next)
+    if (next) fromWatcher(next)
   }
 
   /** Schreibt, was geändert ist. Läuft nie zweimal zugleich. */
@@ -254,6 +274,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       if (!create && (out === base.doc || text === base.written)) return true
       if (halt === 'invalid' || mode.value !== 'edit' || (halt === 'deleted' && !create)) return false
       const waiting = held?.waiting ?? false
+      const replaced = base.hash
       busy = true
       let result: SaveResult
       try {
@@ -268,6 +289,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       if (result.kind === 'saved') {
         ownHashes.push(result.hash)
         if (ownHashes.length > OWN_HASHES) ownHashes.shift()
+        superseded.add(replaced)
         base = { doc: out, layout: base.layout, hash: result.hash, written: text }
         // Ohne wartende Änderung von außen ist der gehaltene Knoten jetzt so in der Datei.
         if (held && !waiting) held.old = recordOf(out, held.id)
@@ -288,6 +310,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
         return false
       }
       // Die Datei ist inzwischen anders: zusammenführen und gleich noch einmal.
+      // Dieser Stand ist eben gelesen, also nie veraltet.
       create = false
       take(result.state)
       takeQueued()
@@ -322,7 +345,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
         queued = state
         return
       }
-      take(state)
+      fromWatcher(state)
     },
 
     apply(change, opts) {
