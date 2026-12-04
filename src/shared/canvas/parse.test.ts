@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { fixture } from './fixture.testutil'
 import { parseCanvas } from './parse'
-
-// Über Vite eingelesen, weil shared keine Node-Module importiert.
-const fixtures = import.meta.glob<string>('./fixtures/*.canvas', { query: '?raw', import: 'default', eager: true })
-const fixture = (name: string): string => fixtures[`./fixtures/${name}`] ?? ''
 
 describe('parseCanvas', () => {
   it('liest JSON Canvas ohne Advanced', () => {
