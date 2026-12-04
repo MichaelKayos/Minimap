@@ -2,6 +2,9 @@ import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { message, none, request, type } from '../../shared/contract/define'
 import { environments } from '../../shared/contract/environments'
+import { sessions } from '../../shared/contract/sessions'
+import { terminal } from '../../shared/contract/terminal'
+import { MAX_NAME, MAX_TERMINAL_TEXT } from '../../shared/contract/values'
 import { useLanguage } from '../messages'
 import { createRouter, type RouterIpc, type IpcEventLike } from './router'
 
@@ -56,6 +59,23 @@ describe('Router für Anfragen', () => {
     )
     expect(handler).not.toHaveBeenCalled()
     expect(log).toHaveBeenCalledWith('Anfrage test.open', expect.any(Error))
+  })
+
+  it('lehnt zu lange Eingaben aus dem Vertrag ab (A13)', async () => {
+    const { ipc, handlers, listeners } = fakeIpc()
+    const log = vi.fn()
+    const router = createRouter(ipc, isAppFrame, log)
+    const write = vi.fn()
+    const rename = vi.fn()
+    router.on(terminal.write, write)
+    router.handle(sessions.rename, rename)
+
+    listeners.get(terminal.write.channel)?.(fromApp, { sessionId: 'a', data: 'x'.repeat(MAX_TERMINAL_TEXT + 1) })
+    await expect(handlers.get(sessions.rename.channel)?.(fromApp, { sessionId: 'a', name: 'x'.repeat(MAX_NAME + 1) }))
+      .rejects.toThrow('Ungültige Eingabe für sessions.rename')
+    expect(write).not.toHaveBeenCalled()
+    expect(rename).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledTimes(2)
   })
 
   it('lehnt zusätzliche Argumente ab', async () => {

@@ -2,6 +2,7 @@
 import * as v from 'valibot'
 import type { RecentEnvironment } from '../environment'
 import { event, none, request, type } from './define'
+import { filledPath } from './values'
 
 export const environments = {
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */
@@ -12,15 +13,15 @@ export const environments = {
    * Öffnet die Umgebung an diesem Pfad oder holt ihr Fenster nach vorn. Danach
    * schließt sich das fragende Fenster, außer es zeigt die Umgebung selbst.
    */
-  open: request('environments.open', { in: v.pipe(v.string(), v.nonEmpty()), out: type<void>() }),
+  open: request('environments.open', { in: filledPath, out: type<void>() }),
   /**
    * Nimmt die Umgebung an diesem Pfad aus der Liste der zuletzt geöffneten.
    * Der Ordner und ein offenes Fenster bleiben.
    */
-  forget: request('environments.forget', { in: v.pipe(v.string(), v.nonEmpty()), out: type<void>() }),
+  forget: request('environments.forget', { in: filledPath, out: type<void>() }),
   /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück („Rückgängig“). */
   restore: request('environments.restore', {
-    in: v.object({ path: v.pipe(v.string(), v.nonEmpty()), openedAt: v.number() }),
+    in: v.object({ path: filledPath, openedAt: v.pipe(v.number(), v.safeInteger(), v.minValue(0)) }),
     out: type<void>()
   }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */

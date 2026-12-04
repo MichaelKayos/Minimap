@@ -12,15 +12,15 @@ import type {
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, type } from './define'
-import { requestId, sessionId } from './values'
+import { name, requestId, sessionId } from './values'
 
-const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.array(
+const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.pipe(v.array(
   v.object({
     action: v.picklist(['open', 'rename', 'resume', 'stop']),
-    label: v.string(),
+    label: name,
     enabled: v.boolean()
   })
-)
+), v.maxLength(10))
 
 export const sessions = {
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
@@ -45,7 +45,7 @@ export const sessions = {
    * Session läuft nicht mehr.
    */
   stop: request('sessions.stop', {
-    in: v.object({ sessionId, title: v.string(), requestId }),
+    in: v.object({ sessionId, title: name, requestId }),
     out: type<boolean>()
   }),
   /** Die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
@@ -59,7 +59,7 @@ export const sessions = {
    * `/rename`, oder, wenn sie nirgends läuft, über das Agent SDK.
    */
   rename: request('sessions.rename', {
-    in: v.object({ sessionId, name: v.string() }),
+    in: v.object({ sessionId, name }),
     out: type<RenameSessionResult>()
   }),
   /** Zeigt das Rechtsklick-Menü einer Kachel. */

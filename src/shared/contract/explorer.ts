@@ -2,6 +2,7 @@
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
 import { event, message, request, type } from './define'
+import { MAX_SHOWN_FOLDERS, path } from './values'
 
 export const explorer = {
   /**
@@ -9,7 +10,7 @@ export const explorer = {
    * neuen kommt sein Inhalt über `listing`, danach bei jeder Änderung. Dort
    * vorher anmelden.
    */
-  showFolders: message('explorer.show-folders', { in: v.array(v.string()) }),
+  showFolders: message('explorer.show-folders', { in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)) }),
   listing: event('explorer.listing', type<ExplorerListing>()),
   /**
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
@@ -19,7 +20,7 @@ export const explorer = {
    * `besideChosen`.
    */
   showMenu: request('explorer.show-menu', {
-    in: v.object({ path: v.string(), canInsert: v.boolean(), canOpenBeside: v.boolean() }),
+    in: v.object({ path, canInsert: v.boolean(), canOpenBeside: v.boolean() }),
     out: type<void>()
   }),
   insertChosen: event('explorer.insert-chosen', type<string>()),

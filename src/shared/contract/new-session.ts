@@ -11,22 +11,19 @@ import {
   type NewSessionRequest
 } from '../new-session'
 import type { StartSessionResult } from '../session'
-import type { StartTerminalData, TerminalSize } from '../terminal'
+import type { StartTerminalData } from '../terminal'
 import { event, message, none, request, type } from './define'
-import { requestId } from './values'
-
-const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1000))
-const size: v.GenericSchema<TerminalSize> = v.object({ cols: count, rows: count })
+import { name, path, prompt, requestId, size, terminalText } from './values'
 
 const model = v.optional(v.picklist(models))
 
 const newSessionRequest: v.GenericSchema<NewSessionRequest> = v.object({
-  folder: v.string(),
+  folder: path,
   model,
   effort: v.optional(v.picklist(efforts)),
   permissionMode: v.optional(v.picklist(permissionModes)),
-  name: v.string(),
-  prompt: v.string()
+  name,
+  prompt
 })
 
 export const newSession = {
@@ -57,13 +54,13 @@ export const newSession = {
    * gälte. `model` ist die Wahl im Dialog: Der Effort kann davon abhängen.
    */
   claudeDefaults: request('new-session.claude-defaults', {
-    in: v.object({ folder: v.string(), model }),
+    in: v.object({ folder: path, model }),
     out: type<ClaudeDefaults>()
   }),
   /** Die Ausgabe des Terminals eines Starts. */
   terminalData: event('new-session.terminal-data', type<StartTerminalData>()),
   /** Eingabe in das Terminal eines Starts. */
-  writeTerminal: message('new-session.write-terminal', { in: v.object({ requestId, data: v.string() }) }),
+  writeTerminal: message('new-session.write-terminal', { in: v.object({ requestId, data: terminalText }) }),
   resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }) }),
   /** Das Fenster zeigt das Terminal nicht mehr: Der Start darin endet. */
   closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }) }),

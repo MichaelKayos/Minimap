@@ -1,6 +1,8 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
+import { appPageMatcher } from './app-page'
+import { externalUrl } from './external-url'
 import { environments as contract } from '../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../shared/environment'
 import { LANGUAGE_ARGUMENT } from '../shared/i18n'
@@ -47,17 +49,35 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
   if (state.maximized) window.maximize()
   // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    // Nur http und https, ohne Zugangsdaten (A2).
+    const address = externalUrl(url)
+    if (address) void shell.openExternal(address)
     return { action: 'deny' }
   })
 
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devServerUrl) {
+  const devServerUrl = appDevServerUrl()
+  if (devServerUrl) {
     window.loadURL(devServerUrl)
   } else {
-    window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+    window.loadFile(APP_INDEX)
   }
   return window
+}
+
+/** Die Seite der App im Paket. */
+const APP_INDEX = join(import.meta.dirname, '../renderer/index.html')
+
+/** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
+function appDevServerUrl(): string | undefined {
+  return app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
+}
+
+let appPage: ((url: string) => boolean) | undefined
+
+/** Zeigt dieser Rahmen die Seite der App? Andere Seiten dürfen nichts anfragen (A12). */
+export function isAppPage(url: string): boolean {
+  appPage ??= appPageMatcher(APP_INDEX, appDevServerUrl())
+  return appPage(url)
 }
 
 function bringToFront(window: BrowserWindow): void {

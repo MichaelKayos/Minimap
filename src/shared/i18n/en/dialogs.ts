@@ -51,5 +51,19 @@ export const dialogs: DialogsMessages = {
     showInExplorer: 'Show in File Explorer',
     gone: 'This entry no longer exists.',
     openFailed: (reason) => `Could not open: ${reason}`
+  },
+  runProgram: {
+    question: (name) => `"${name}" runs a program. Open it anyway?`,
+    detail: 'Programs and scripts from a project can do anything you can do. Only open them if you know where they come from.',
+    showInFinder: 'Show in Finder',
+    showInExplorer: 'Show in File Explorer',
+    open: 'Open',
+    cancel: 'Cancel'
+  },
+  link: {
+    title: 'Open link?',
+    detail: 'The text in the terminal names a different target than the link. This address would open:',
+    shown: 'Text in the terminal:',
+    open: 'Open in Browser'
   }
 }

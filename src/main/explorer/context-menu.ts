@@ -56,7 +56,7 @@ export async function showEntryMenu(
       enabled: !!found.target,
       click: () =>
         void withEntry(async () => {
-          const failure = await openEntry(environmentPath, entry)
+          const failure = await openEntry(environmentPath, entry, host, contents)
           if (failure) showError(text.openFailed(failure))
         })
     },

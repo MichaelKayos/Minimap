@@ -2385,6 +2385,162 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Links und Öffnen absichern (Feinschliff 18)', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    let agents
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+    })
+
+    /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
+    const centerOf = (text) => browser.execute((wanted) => {
+      const rows = document.querySelector('.pane:not(.preview) .xterm-rows')
+      const walker = document.createTreeWalker(rows, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.textContent.indexOf(wanted)
+        if (at < 0) continue
+        const range = document.createRange()
+        range.setStart(node, at)
+        range.setEnd(node, at + wanted.length)
+        const rect = range.getBoundingClientRect()
+        return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+      }
+      return undefined
+    }, text)
+
+    /** Fährt über den Text, bis xterm den Link erkannt hat (das Ziel steht dann daneben). */
+    async function hoverAndClick(text) {
+      let point
+      await browser.waitUntil(async () => {
+        point = await centerOf(text)
+        await browser.action('pointer')
+          // Erst auf eine leere Zelle derselben Zeile: xterm meldet das Darüberfahren nur beim Wechsel der Zelle.
+          .move({ origin: 'viewport', x: point.x + 300, y: point.y })
+          .pause(50)
+          .move({ origin: 'viewport', x: point.x, y: point.y })
+          .pause(150)
+          .perform(true)
+        return $('.link-tip').isExisting()
+      }, { timeout: 10000, interval: 300 })
+      return point
+    }
+
+    /** Klickt an der Stelle, in einer Folge mit der Bewegung: xterm will Drücken und Loslassen auf demselben Link. */
+    const clickAt = (point) => browser.action('pointer')
+      .move({ origin: 'viewport', x: point.x, y: point.y })
+      .pause(100)
+      .down()
+      .pause(50)
+      .up()
+      .perform()
+
+    it('fragt vor einem Link, dessen Text ein anderes Ziel nennt, und öffnet einen ehrlichen direkt', async () => {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
+        sessionId: '00000000-0000-4000-8000-000000000003', id: 'link18', kind: 'background',
+        status: 'idle', cwd: project, startedAt: Date.now()
+      }]))
+      const external = await browser.electron.mock('shell', 'openExternal')
+      try {
+        await external.mockResolvedValue()
+        await openProject()
+        await $('article.has-live').click()
+        await browser.waitUntil(() => received('link18').then(() => true, () => false))
+        await browser.waitUntil(async () => !!(await centerOf('docs.example.com/hilfe')))
+
+        // Über dem Link steht sein echtes Ziel.
+        const hidden = await hoverAndClick('docs.example.com/hilfe')
+        await expect($('.link-tip')).toHaveText('https://evil.example.net/x')
+        await clickAt(hidden)
+        const question = $('dialog.link-question')
+        await expect(question).toBeDisplayed()
+        await expect(question.$('code.address')).toHaveText('https://evil.example.net/x')
+        await expect(question.$('button.cancel')).toBeFocused()
+        await capture('link-rueckfrage')
+        // Bis „Öffnen“ geht nichts an den Browser.
+        await browser.pause(300)
+        await external.update()
+        expect(external.mock.calls).toEqual([])
+        // Esc lehnt ab: nichts öffnet, der Fokus ist zurück im Terminal.
+        await browser.keys('Escape')
+        await expect(question).not.toExist()
+        await expect($('.pane:not(.preview) .xterm-helper-textarea')).toBeFocused()
+        await external.update()
+        expect(external.mock.calls).toEqual([])
+
+        await clickAt(await hoverAndClick('docs.example.com/hilfe'))
+        await expect(question).toBeDisplayed()
+        await question.$('button.confirm').click()
+        await waitForCalls(external, 1)
+        expect(external.mock.calls).toEqual([['https://evil.example.net/x']])
+        await expect(question).not.toExist()
+
+        // Nennt der Text das Ziel, öffnet der Klick ohne Rückfrage.
+        await clickAt(await hoverAndClick('https://example.com/gleich'))
+        await waitForCalls(external, 2)
+        expect(external.mock.calls[1]).toEqual(['https://example.com/gleich'])
+        await expect($('dialog.link-question')).not.toExist()
+      } finally {
+        await external.mockRestore()
+        await writeFile(agentsFile, agents)
+        if (await backToGrid().isDisplayed()) await backToGrid().click()
+      }
+    })
+
+    it('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
+      const script = join(project, 'start18.bat')
+      await writeFile(script, '@echo off\r\necho Hallo\r\n')
+      const openPath = await browser.electron.mock('shell', 'openPath')
+      const showItem = await browser.electron.mock('shell', 'showItemInFolder')
+      try {
+        await openPath.mockResolvedValue('')
+        await withDialogs(async ({ message }) => {
+          await openProject()
+          // Abbrechen: nichts startet, nichts wird gezeigt.
+          await message.mockResolvedValue({ response: 2 })
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(message, 1)
+          const [, options] = message.mock.calls[0]
+          expect(options.message).toBe('„start18.bat“ startet ein Programm. Trotzdem öffnen?')
+          expect(options.buttons).toEqual(['Im Datei-Explorer zeigen', 'Öffnen', 'Abbrechen'])
+          expect(options.defaultId).toBe(0)
+          expect(options.cancelId).toBe(2)
+          await browser.pause(300)
+          await openPath.update()
+          await showItem.update()
+          expect(openPath.mock.calls).toEqual([])
+          expect(showItem.mock.calls).toEqual([])
+
+          // Die Vorgabe zeigt die Datei im Ordner, statt sie zu starten.
+          await message.mockResolvedValue({ response: 0 })
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(showItem, 1)
+          await openPath.update()
+          expect(openPath.mock.calls).toEqual([])
+
+          // Erst „Öffnen“ startet sie.
+          await message.mockResolvedValue({ response: 1 })
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(openPath, 1)
+          expect(openPath.mock.calls[0][0]).toMatch(/start18\.bat$/)
+        })
+      } finally {
+        await restoreMenus()
+        await openPath.mockRestore()
+        await showItem.mockRestore()
+        await rm(script, { force: true })
+      }
+    })
+  })
+
   describe('Datei neben das Vollbild ziehen', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>

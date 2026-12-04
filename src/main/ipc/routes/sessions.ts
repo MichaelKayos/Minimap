@@ -7,7 +7,8 @@ import { timeOperation } from '../../performance'
 import { renameSession, type RenameDependencies } from '../../rename/rename'
 import { resumeSession, resumingWindow, type ResumeDependencies } from '../../resume'
 import { showSessionMenu } from '../../session-menu'
-import { environmentSessions, schedulePush, sessionHistory, sessionOverviews } from '../../sessions'
+import { cwdInEnvironment, environmentSessions, schedulePush, sessionHistory, sessionOverviews } from '../../sessions'
+import { historyInEnvironment } from '../../session-history'
 import type { StopDependencies } from '../../stop'
 import { stopFromWindow } from '../../stop-from-window'
 import { stopAnswerReceived } from '../../stop-question'
@@ -57,8 +58,11 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
         throw error
       }
     }),
-    router.handle(sessions.history, (sessionId) =>
-      timeOperation('sessions:history', () => sessionHistory(sessionId))
+    // Nur aus der Umgebung dieses Fensters (A17).
+    router.handle(sessions.history, (sessionId, sender) =>
+      timeOperation('sessions:history', () => historyInEnvironment(
+        { cwdInEnvironment, historyOf: sessionHistory }, environmentPathOf(sender), sessionId
+      ))
     ),
     router.handle(sessions.overviews, () => sessionOverviews()),
     router.handle(sessions.resume, (sessionId, sender) =>

@@ -2,7 +2,7 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type IBufferRange } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
@@ -17,6 +17,8 @@ import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
+import { linkNamesTarget, textInRange } from '../terminal-links'
+import LinkQuestionDialog from './LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../terminal-sizing'
 
@@ -36,17 +38,45 @@ const store = useTerminalsStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
 
-/** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App. */
+/** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App, und prüft die Adresse. */
 function openLink(_event: MouseEvent, uri: string): void {
   window.open(uri)
+}
+
+/** Das echte Ziel des Links unter der Maus (A2). */
+const linkTip = ref<{ uri: string; x: number; y: number }>()
+/** Ein Link, dessen Text ein anderes Ziel nennt, wartet auf die Rückfrage. */
+const linkQuestion = ref<{ uri: string; text: string }>()
+
+/**
+ * Ein Link, den das Programm selbst ausgibt (OSC 8). Sein Text kann ein anderes
+ * Ziel nennen; dann fragt die App mit der vollen Adresse (A2).
+ */
+function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
+  linkTip.value = undefined
+  const text = textInRange(terminal.buffer.active, range)
+  if (linkNamesTarget(text, uri)) openLink(event, uri)
+  else linkQuestion.value = { uri, text }
+}
+
+function answerLink(open: boolean): void {
+  const question = linkQuestion.value
+  linkQuestion.value = undefined
+  if (open && question) window.open(question.uri)
+  // Erst wenn der Dialog weg ist: Solange er modal offen ist, nimmt das Terminal keinen Fokus an.
+  void nextTick(() => terminal.focus())
 }
 
 const terminal = new Terminal({
   ...terminalLookFor(window.minimap.host),
   // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
   macOptionClickForcesSelection: true,
-  // Für Links, die das Programm selbst als Link ausgibt.
-  linkHandler: { activate: openLink }
+  // Für Links, die das Programm selbst als Link ausgibt (OSC 8).
+  linkHandler: {
+    activate: activateLink,
+    hover: (event, uri) => (linkTip.value = { uri, x: event.clientX, y: event.clientY }),
+    leave: () => (linkTip.value = undefined)
+  }
 })
 const fitAddon = new FitAddon()
 /** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
@@ -510,6 +540,15 @@ onUnmounted(() => {
       </div>
     </div>
   </Teleport>
+  <Teleport to="body">
+    <p v-if="linkTip" class="link-tip" role="tooltip" :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }">
+      {{ linkTip.uri }}
+    </p>
+  </Teleport>
+  <!-- An body: Der Platz dieser Komponente kann unsichtbar sein, das Terminal wandert per Teleport. -->
+  <Teleport to="body">
+    <LinkQuestionDialog v-if="linkQuestion" :uri="linkQuestion.uri" :text="linkQuestion.text" @answer="answerLink" />
+  </Teleport>
 </template>
 
 <style scoped>
@@ -605,5 +644,21 @@ onUnmounted(() => {
   height: calc(100cqh - var(--preview-toolbar-reserve, 0px) - var(--header-height) - var(--terminal-frame-inset, 42px));
   transform: scale(0.64);
   transform-origin: left bottom;
+}
+
+/* Das echte Ziel eines Links im Terminal, an der Maus (A2). */
+.link-tip {
+  position: fixed;
+  z-index: 20;
+  max-width: min(560px, calc(100vw - 24px));
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--text);
+  font: var(--text-s) var(--mono);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
 }
 </style>

@@ -13,15 +13,23 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] E2E: Terminal gibt einen OSC-8-Link aus, dessen Text ein anderes Ziel nennt. Der Klick zeigt die Rückfrage mit dem echten Ziel, `shell.openExternal` läuft erst nach „Öffnen“
-- [ ] E2E: Link, dessen Text das Ziel ist, öffnet ohne Rückfrage
-- [ ] Unit-Tests im Hauptprozess: `file:`, `javascript:`, Adresse mit Zugangsdaten und kaputte Adresse werden abgelehnt
-- [ ] E2E: „Im Standardprogramm öffnen“ auf einer `.bat` zeigt die Rückfrage, `shell.openPath` läuft nicht ohne Zustimmung
-- [ ] Unit-Tests: zu lange Eingaben werden vom Router abgelehnt, Typ und Schema weichen nicht ab
-- [ ] Unit-Test: Verlauf einer Session aus einer anderen Umgebung wird abgelehnt
-- [ ] Mit echtem `claude`: einen Link ausgeben lassen und anklicken, Verhalten unter „Comments“
+- [x] E2E: Terminal gibt einen OSC-8-Link aus, dessen Text ein anderes Ziel nennt. Der Klick zeigt die Rückfrage mit dem echten Ziel, `shell.openExternal` läuft erst nach „Öffnen“
+- [x] E2E: Link, dessen Text das Ziel ist, öffnet ohne Rückfrage
+- [x] Unit-Tests im Hauptprozess: `file:`, `javascript:`, Adresse mit Zugangsdaten und kaputte Adresse werden abgelehnt
+- [x] E2E: „Im Standardprogramm öffnen“ auf einer `.bat` zeigt die Rückfrage, `shell.openPath` läuft nicht ohne Zustimmung
+- [x] Unit-Tests: zu lange Eingaben werden vom Router abgelehnt, Typ und Schema weichen nicht ab
+- [x] Unit-Test: Verlauf einer Session aus einer anderen Umgebung wird abgelehnt
+- [x] Mit echtem `claude`: einen Link ausgeben lassen und anklicken, Verhalten unter „Comments“
 
 ## Comments
 
+- Umgesetzt: `src/renderer/src/terminal-links.ts` (`linkNamesTarget`, `textInRange`) und `LinkQuestionDialog.vue`; Tooltip und Dialog hängen per Teleport an `body`. „Abbrechen“ hat den Fokus, Esc und ✕ zählen als Nein, danach geht der Fokus zurück ins Terminal (erst nach dem Schließen, solange der modale Dialog offen ist, nimmt xterm ihn nicht an; im E2E geprüft). Als „Text nennt das Ziel“ gilt: der sichtbare Text ist die Adresse selbst, auch ohne `https://` oder mit Schrägstrich am Ende. Links, die xterm selbst im Text findet (WebLinksAddon), öffnen weiter direkt, dort ist der Text das Ziel.
+- `src/main/external-url.ts`: `setWindowOpenHandler` gibt nur `http:`/`https:` ohne Zugangsdaten an `shell.openExternal`, sonst nichts.
+- A11: `src/main/explorer/open-entry.ts`, Endungen je System (`startsProgram`), geprüft werden Verweis und Ziel eines Symlinks. Knöpfe: „Im Datei-Explorer zeigen“ (Vorgabe, macOS „Im Finder zeigen“), „Öffnen“, „Abbrechen“. Gilt auch für „Öffnen“ aus der Vorschau.
+- A12: `setPermissionCheckHandler(() => false)` in `compose.ts`. `fromAppWindow` prüft zusätzlich `senderFrame.url` gegen die eigene `index.html` bzw. den Dev-Server (`src/main/app-page.ts`, Groß-/Kleinschreibung bei `file:` egal, Hash und Query ignoriert). Die Zwischenablage liefert einem Fenster ohne Fokus `''` bzw. „nichts“, nicht einen Fehler.
+- A13: Obergrenzen in `contract/values.ts`: Terminal-Text 1 000 000 Zeichen, Prompt 100 000, Name 1000, Pfad 4096, gezeigte Ordner 10 000, Spalten/Zeilen 1000, Session-ID 200. `values.test.ts` prüft mit `expectTypeOf`, dass `v.InferOutput` und die geteilten Typen gleich sind.
+- A17: `src/main/session-history.ts`; ohne Transkript in der Umgebung des Fensters wird das Transkript gar nicht gelesen.
+- Echtes `claude` (v2.1.336, D:\Projects\test, 2026-12-04, gebaute App mit `electron .`): auf die Bitte, `[docs.example.com/hilfe](https://example.org/ziel) und https://example.com/gleich` auszugeben, schrieb claude `docs.example.com/hilfe` unterstrichen als OSC-8-Link (dank `FORCE_HYPERLINK=1`) und die zweite Adresse als Text. Darüberfahren zeigte `https://example.org/ziel` am Link; der Klick öffnete „Link öffnen?“ mit `https://example.org/ziel` und „Text im Terminal: docs.example.com/hilfe“, Fokus auf „Abbrechen“; Esc schloss ohne Öffnen. Der Klick auf `https://example.com/gleich` öffnete direkt. `window.open` war dabei im Renderer abgefangen, damit kein Browser aufging. Die Fokus-Rückkehr nach Esc fehlte in diesem Lauf noch und wurde danach behoben (E2E prüft sie). Session 86e129d8 mit `claude stop` beendet.
+- macOS: kein `adapters/platform/darwin*.ts` angefasst. Die macOS-Endungen (`.command`, `.app`, `.sh`) und der Finder-Knopf sind nur per Unit-Test geprüft, nicht auf einem Mac.

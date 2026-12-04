@@ -38,6 +38,13 @@ if (attachId.startsWith('scheitert')) {
   }, 20)
   process.stdin.setRawMode(true)
   process.stdin.resume()
+} else if (attachId.startsWith('link')) {
+  // Links wie mit FORCE_HYPERLINK (OSC 8): einer, dessen Text ein anderes Ziel nennt, und einer, dessen Text das Ziel ist.
+  const link = (target, text) => `\x1b]8;;${target}\x1b\\${text}\x1b]8;;\x1b\\`
+  process.stdin.setRawMode(true)
+  process.stdin.on('data', (data) => appendFileSync(file, data))
+  process.stdout.write(`Hilfe: ${link('https://evil.example.net/x', 'docs.example.com/hilfe')}\r\n`)
+  process.stdout.write(`Gleich: ${link('https://example.com/gleich', 'https://example.com/gleich')}\r\n`)
 } else if (attachId.startsWith('echo')) {
   // Gibt jede Eingabe sofort zurück, wie ein Prompt: für die Zeit vom Tastendruck bis zum Echo.
   process.stdin.setRawMode(true)

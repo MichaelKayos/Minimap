@@ -4,17 +4,15 @@ import type {
   TerminalData,
   TerminalExit,
   TerminalScreen,
-  TerminalScreenRequest,
-  TerminalSize
+  TerminalScreenRequest
 } from '../terminal'
 import { event, message, request, type } from './define'
-import { requestId, sessionId } from './values'
+import { index, MAX_CELLS, requestId, sessionId, size, terminalText } from './values'
 
-const count = v.pipe(v.number(), v.integer(), v.minValue(1))
-const size: v.GenericSchema<TerminalSize> = v.object({ cols: count, rows: count })
-const index = v.pipe(v.number(), v.integer(), v.minValue(0))
+/** Eine Zeile des Bildschirms: höchstens so viele Zeichen, wie Zellen darin Platz haben, mit Luft für breite Zeichen. */
+const screenText = v.pipe(v.string(), v.maxLength(MAX_CELLS * 4))
 const screen: v.GenericSchema<TerminalScreen> = v.object({
-  rows: v.array(v.object({ text: v.string(), solid: v.string() })),
+  rows: v.pipe(v.array(v.object({ text: screenText, solid: screenText })), v.maxLength(MAX_CELLS)),
   cursorRow: index,
   cursorColumn: index
 })
@@ -33,7 +31,7 @@ export const terminal = {
    * schon offen.
    */
   attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: type<boolean>() }),
-  write: message('terminal.write', { in: v.object({ sessionId, data: v.string() }) }),
+  write: message('terminal.write', { in: v.object({ sessionId, data: terminalText }) }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }) }),
   /** Jedes Ende eines Terminals dieses Fensters. Je Session: `onSessionExit`. */
   exit: event('terminal.exit', type<TerminalExit>()),

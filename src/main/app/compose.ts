@@ -119,7 +119,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     const spawnPty = ptySpawnerFor(platform.id, spawnWindowsPty)
     routeNewSession(router, platform, spawnPty)
     routeExplorer(router, platform.id)
-    routePreview(router)
+    routePreview(router, platform.id)
     routeSearch(router)
     routeTerminal(router, { platform, spawnPty })
     routeSessions(router, {
@@ -162,6 +162,8 @@ export function compose({ platform, claudeData }: AppParts): void {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) =>
       decide(allowsPermission(permission))
     )
+    // Auch die stille Abfrage, etwa `navigator.permissions.query`, sagt nein (A12).
+    session.defaultSession.setPermissionCheckHandler(() => false)
     initLanguage()
     // Der Helfer für alle Terminals steht bereit, bevor das erste anhängt.
     if (platform.id === 'win32') startPtyHelper()

@@ -54,6 +54,22 @@ export const dialogs = {
     showInExplorer: 'Im Datei-Explorer zeigen',
     gone: 'Diesen Eintrag gibt es nicht mehr.',
     openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`
+  },
+  // Vor „Im Standardprogramm öffnen“ bei einer Datei, die ein Programm startet (A11).
+  runProgram: {
+    question: (name: string) => `„${name}“ startet ein Programm. Trotzdem öffnen?`,
+    detail: 'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
+    showInFinder: 'Im Finder zeigen',
+    showInExplorer: 'Im Datei-Explorer zeigen',
+    open: 'Öffnen',
+    cancel: 'Abbrechen'
+  },
+  // Ein Link im Terminal, dessen Text ein anderes Ziel nennt (A2).
+  link: {
+    title: 'Link öffnen?',
+    detail: 'Der Text im Terminal nennt ein anderes Ziel als den Link. Geöffnet würde diese Adresse:',
+    shown: 'Text im Terminal:',
+    open: 'Im Browser öffnen'
   }
 }
 

@@ -2,8 +2,8 @@
  * Vertrag für die Zwischenablage des Terminals. Sie geht über den Hauptprozess:
  * Die Seite selbst bekommt kein Recht auf `navigator.clipboard`.
  */
-import * as v from 'valibot'
 import { message, none, request, type } from './define'
+import { terminalText } from './values'
 
 /**
  * Was Strg+V im Terminal einfügt. Ein Bild liest Claude Code selbst
@@ -18,5 +18,5 @@ export type ClipboardPaste =
 export const clipboard = {
   readText: request('clipboard.read-text', { in: none, out: type<string>() }),
   readPaste: request('clipboard.read-paste', { in: none, out: type<ClipboardPaste>() }),
-  writeText: message('clipboard.write-text', { in: v.string() })
+  writeText: message('clipboard.write-text', { in: terminalText })
 }
