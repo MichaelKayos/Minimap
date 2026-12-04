@@ -31,7 +31,8 @@ export interface CanvasDocumentDeps {
 }
 
 export type CanvasNotice =
-  | { kind: 'overwritten'; conflicts: MergeConflict[] }
+  /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
+  | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
   | { kind: 'invalid' }
   | { kind: 'deleted' }
   | { kind: 'saveFailed'; message: string }
@@ -46,6 +47,7 @@ export interface CanvasDocument {
   receive(state: CanvasState): void // vom Wächter
   apply(change: (doc: CanvasDoc) => CanvasDoc, opts?: { undoGroup?: string }): void
   hold(nodeId: string | undefined): void // Ziehen oder Textfeld offen: Änderungen von außen an diesem Knoten warten
+  restoreOverwritten(): void // eigene Werte der überschriebenen Felder zurück, als normaler Schritt
   undo(): void
   redo(): void
   restore(): Promise<void> // nach „gelöscht“: mit create neu anlegen
@@ -192,7 +194,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     }
     const merged = mergeCanvas(base.doc, doc.value, other)
     base = baseFrom(theirs, layout, hash)
-    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts }
+    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
     setMine(merged.doc)
   }
 
@@ -325,12 +327,36 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     const merged = mergeCanvas(before, doc.value, base.doc)
     held.old = recordOf(base.doc, held.id)
     held.waiting = false
-    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts }
+    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
     setMine(merged.doc)
+  }
+
+  /** Schreibt die Felder von `from` in `into` (fehlt eines in `from`, fällt es weg); die Reihenfolge bleibt. */
+  function copyFields<T extends Record<string, unknown>>(into: T, from: T, fields: string[]): T {
+    const out: Record<string, unknown> = { ...into }
+    for (const f of fields) {
+      if (f in from) out[f] = from[f]
+      else delete out[f]
+    }
+    return out as T
   }
 
   function edited(): void {
     if (dirty.value) schedule()
+  }
+
+  function apply(change: (doc: CanvasDoc) => CanvasDoc, opts?: { undoGroup?: string }): void {
+    const before = doc.value
+    if (disposed || !before || mode.value !== 'edit') return
+    const after = change(before)
+    if (after === before) return
+    const group = opts?.undoGroup
+    const last = undoStack.at(-1)
+    if (group !== undefined && last?.group === group) last.after = after
+    else undoStack.push({ before, after, group })
+    redoStack = []
+    setMine(after)
+    edited()
   }
 
   return {
@@ -348,19 +374,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       fromWatcher(state)
     },
 
-    apply(change, opts) {
-      const before = doc.value
-      if (disposed || !before || mode.value !== 'edit') return
-      const after = change(before)
-      if (after === before) return
-      const group = opts?.undoGroup
-      const last = undoStack.at(-1)
-      if (group !== undefined && last?.group === group) last.after = after
-      else undoStack.push({ before, after, group })
-      redoStack = []
-      setMine(after)
-      edited()
-    },
+    apply,
 
     hold(nodeId) {
       if (disposed || held?.id === nodeId) return
@@ -368,6 +382,27 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       held = nodeId !== undefined ? { id: nodeId, old: base && recordOf(base.doc, nodeId), waiting: false } : undefined
       refresh()
       edited()
+    },
+
+    restoreOverwritten() {
+      const current = notice.value
+      if (current?.kind !== 'overwritten') return
+      notice.value = undefined
+      apply((d) => {
+        let next = d
+        for (const { kind, id, fields } of current.conflicts) {
+          if (kind === 'node') {
+            const own = current.mine.nodes.find((n) => n.id === id)
+            if (!own || !next.nodes.some((n) => n.id === id)) continue
+            next = { ...next, nodes: next.nodes.map((n) => (n.id === id ? copyFields(n, own, fields) : n)) }
+          } else {
+            const own = current.mine.edges.find((e) => e.id === id)
+            if (!own || !next.edges.some((e) => e.id === id)) continue
+            next = { ...next, edges: next.edges.map((e) => (e.id === id ? copyFields(e, own, fields) : e)) }
+          }
+        }
+        return next
+      })
     },
 
     undo() {

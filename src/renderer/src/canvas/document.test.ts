@@ -243,7 +243,7 @@ describe('Dokument einer Canvas', () => {
       expect(calls).toHaveLength(2)
       expect(written(1).nodes.map((n) => n.id).sort()).toEqual(['a', 'b', 'c'])
       expect(find(written(1), 'a')?.text).toBe('fremd')
-      expect(canvas.notice.value).toEqual({
+      expect(canvas.notice.value).toMatchObject({
         kind: 'overwritten',
         conflicts: [{ kind: 'node', id: 'a', fields: ['text'] }]
       })
@@ -464,6 +464,58 @@ describe('Dokument einer Canvas', () => {
     results.push({ kind: 'failed', reason: 'locked', message: 'EBUSY' })
     canvas.apply(patch('a', { x: 20 }))
     expect(await canvas.flush()).toBe(false)
+  })
+
+  describe('Überschriebenes zurückholen', () => {
+    /** Eigene Änderung an a.text und außen eine andere: außen gewinnt, der Hinweis bleibt. */
+    async function conflict() {
+      const ctx = setup(doc(node('a'), node('b')))
+      ctx.canvas.apply(patch('a', { text: 'mein', x: 5 }))
+      ctx.canvas.receive(state(doc(node('a', { text: 'fremd' }), node('b', { x: 40 })), 'h2'))
+      await ctx.advance(0)
+      return ctx
+    }
+
+    it('der Hinweis trägt den eigenen Stand von vor dem Zusammenführen', async () => {
+      const { canvas } = await conflict()
+      expect(find(canvas.doc.value, 'a')?.text).toBe('fremd')
+      const notice = canvas.notice.value
+      expect(notice?.kind).toBe('overwritten')
+      if (notice?.kind === 'overwritten') expect(find(notice.mine, 'a')?.text).toBe('mein')
+    })
+
+    it('holt nur die Felder des Konflikts zurück und lässt anderes von außen stehen', async () => {
+      const { canvas } = await conflict()
+      canvas.restoreOverwritten()
+      expect(find(canvas.doc.value, 'a')?.text).toBe('mein')
+      expect(find(canvas.doc.value, 'b')?.x).toBe(40)
+      expect(canvas.notice.value).toBeUndefined()
+    })
+
+    it('ist ein eigener Schritt: Rückgängig stellt die fremde Fassung wieder her, und es wird gespeichert', async () => {
+      const { canvas, calls, advance, written } = await conflict()
+      canvas.restoreOverwritten()
+      await advance(500)
+      expect(written(calls.length - 1).nodes.find((n) => n.id === 'a')?.text).toBe('mein')
+      canvas.undo()
+      expect(find(canvas.doc.value, 'a')?.text).toBe('fremd')
+    })
+
+    it('löscht ein Feld, das eigene Seite entfernt hat und außen gesetzt wurde', async () => {
+      const { canvas, advance } = setup(doc(node('a', { color: '1' })))
+      canvas.apply((d) => ({ ...d, nodes: d.nodes.map(({ color: _c, ...rest }) => rest as CanvasNode) }))
+      canvas.receive(state(doc(node('a', { color: '3' })), 'h2'))
+      await advance(0)
+      expect(find(canvas.doc.value, 'a')?.color).toBe('3')
+      canvas.restoreOverwritten()
+      expect(find(canvas.doc.value, 'a')).not.toHaveProperty('color')
+    })
+
+    it('tut nichts ohne diesen Hinweis', () => {
+      const { canvas } = setup(doc(node('a')))
+      canvas.restoreOverwritten()
+      expect(canvas.dirty.value).toBe(false)
+    })
   })
 
   it('tut nach dispose nichts mehr', async () => {
