@@ -695,7 +695,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     const state: NewSessionState = {
-      requestId: ++requestId, phase: 'preparing', request, build: steps.startBuild(performance.now())
+      requestId: ++requestId, phase: 'preparing', request, build: steps.startBuild(performance.now(), request?.name)
     }
     showNewSession(state)
     await launch(state)
@@ -738,7 +738,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const failed = newSession.value
     if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
     const now = performance.now()
-    const build = steps.reach(steps.startBuild(now), 'started', now)
+    const build = steps.reach(steps.startBuild(now, failed.request?.name), 'started', now)
     showNewSession({ requestId: ++requestId, phase: 'launching', request: failed.request, inTerminal: true, build })
   }
 
@@ -766,12 +766,19 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht, gescheitert. */
-  function buildProgress(sessionId: string, event: 'output' | 'waking' | 'settled' | { failure: string }): void {
+  function buildProgress(
+    sessionId: string,
+    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string }
+  ): void {
     const build = builds.get(sessionId)
     if (!build) return
     const now = performance.now()
     if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
-    else if (event === 'waking') builds.set(sessionId, { ...build, waking: true })
+    // Weckt `claude` die Session, ist der Dienst schon da.
+    else if (event === 'waking') builds.set(sessionId, { ...build, waking: true, service: false })
+    else if (event === 'service') builds.set(sessionId, { ...build, service: true })
+    // Die Session ist an der Reihe: Erst jetzt läuft die Uhr von „Terminal wird verbunden“ (T15).
+    else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
     else if (event === 'settled') builds.set(sessionId, steps.finish(build, now))
     else builds.set(sessionId, steps.fail(build, event.failure, now))
   }

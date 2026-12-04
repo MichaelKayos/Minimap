@@ -78,7 +78,7 @@ const queued = computed(() => store.waitsForTurn(props.sessionId))
 /** Meldet dem Aufbau, wann das Bild steht und ob Claude Code die Session weckt. */
 const screen = settleDetector(
   () => store.buildProgress(props.sessionId, 'settled'),
-  () => store.buildProgress(props.sessionId, 'waking')
+  (note) => store.buildProgress(props.sessionId, note)
 )
 /** Vor dem ersten Bild Getipptes. Es kommt danach als Eingefügtes an. */
 let typedEarly = ''
@@ -267,6 +267,7 @@ async function attach(): Promise<void> {
     // Unter Windows hängen nur wenige zugleich an, die wichtigsten zuerst.
     await store.attachTurn(turn)
     if (unmounted) return
+    store.buildProgress(props.sessionId, 'turn')
     // Kommt nie Ausgabe, ist nach der Obergrenze des Aufbaus trotzdem das nächste dran.
     const turnTimer = setTimeout(() => store.attachDone(turn), SETTLE_GIVE_UP_MS)
     cleanups.push(() => clearTimeout(turnTimer))

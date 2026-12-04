@@ -3,7 +3,7 @@ import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { formatTime } from '../format'
 import { useMessages } from '../i18n'
-import { currentStep, isComplete, stepLabel } from '../start-steps'
+import { isComplete, stepLine } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
@@ -49,11 +49,7 @@ const starting = computed(() => {
 })
 const stepText = computed(() => {
   if (queued.value) return t.value.environment.terminal.waitingForTurn
-  const step = starting.value && currentStep(starting.value)
-  if (!step) return undefined
-  return step.state === 'failed'
-    ? t.value.start.steps.failed(stepLabel(step, false))
-    : `${stepLabel(step, starting.value!.waking)} …`
+  return starting.value ? stepLine(starting.value) || undefined : undefined
 })
 
 function open(): void {

@@ -26,18 +26,33 @@ defineEmits<{ 'take-over': [] }>()
 const terminals = useTerminalsStore()
 const t = useMessages()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
-/** Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt. */
+/** Der Aufbau dieser Session; ohne ID der der neuen. */
+const build = computed(() => props.sessionId === undefined
+  ? terminals.newSession?.build
+  : terminals.builds.get(props.sessionId))
+/**
+ * Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt,
+ * oder „gescheitert“. Die Kopfzeile wechselt dabei nichts (L2, L5, T7).
+ */
 const starting = computed(() => {
   if (props.sessionId === undefined) return true
-  const build = terminals.builds.get(props.sessionId)
-  return !!build?.fresh && !isComplete(build)
+  return !!build.value?.fresh && !isComplete(build.value)
 })
-const statusText = computed(() => starting.value ? t.value.environment.common.starting : statusWord(session.value?.status))
+/** Eine neue Session, bis die Erkennung ihren Status kennt. Kein „–“ dazwischen. */
+const fresh = computed(() => starting.value || (!!build.value?.fresh && !session.value?.status))
+const failed = computed(() => starting.value &&
+  (build.value?.failure !== undefined || (props.sessionId === undefined && !!terminals.newSession?.failure)))
+const statusText = computed(() => {
+  if (failed.value) return t.value.environment.common.startFailed
+  return fresh.value ? t.value.environment.common.starting : statusWord(session.value?.status)
+})
+/** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
 const titleText = computed(() =>
   session.value?.title ||
-  (props.sessionId === undefined
-    ? terminals.newSession?.request?.name || t.value.environment.common.newSession
-    : t.value.environment.common.untitled))
+  build.value?.name ||
+  (build.value?.fresh || starting.value ? t.value.environment.common.newSession : t.value.environment.common.untitled))
+/** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
+const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
   return !!option && !option.blocked
@@ -66,12 +81,28 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
         <p class="facts">
           <span class="status-word" :title="t.environment.sessionHeader.status">{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
-          <span class="fact" :title="t.environment.sessionHeader.location">{{ locationWord(session?.location) }}</span>
+          <span v-if="session?.location" class="fact" :title="t.environment.sessionHeader.location">
+            {{ locationWord(session.location) }}
+          </span>
           <span v-if="agentCount" class="fact">{{ agentCount }}</span>
         </p>
       </div>
       <div class="actions">
         <RenameButton v-if="session" :session="session" />
+        <template v-else-if="placeholderButtons">
+          <button
+            type="button"
+            class="button quiet rename-placeholder"
+            disabled
+            :aria-label="t.sessionDialogs.rename.rename"
+          >
+            <AppIcon name="rename" />
+          </button>
+          <button type="button" class="button stop" disabled :aria-label="t.environment.sessionHeader.stop">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
+            <span>{{ t.environment.sessionHeader.stop }}</span>
+          </button>
+        </template>
         <button
           v-if="takeOver"
           type="button"
@@ -93,7 +124,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           <span>{{ t.environment.sessionHeader.stop }}</span>
         </button>
         <ResumeButton :session="session" />
-        <SplitSessionButton v-if="sessionId" />
+        <SplitSessionButton v-if="sessionId || placeholderButtons" :disabled="!sessionId" />
         <button
           v-if="terminals.splitView.second"
           type="button"
@@ -205,6 +236,19 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   flex: none;
   align-items: center;
   gap: 4px;
+}
+
+.rename-placeholder {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.actions .button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .actions :deep(.button) {

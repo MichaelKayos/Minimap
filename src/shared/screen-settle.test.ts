@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import coldStart from './fixtures/cold-start-2.1.336.json'
 import { SETTLE_GIVE_UP_MS, settleDetector } from './screen-settle'
 
 beforeEach(() => vi.useFakeTimers())
@@ -115,8 +116,39 @@ describe('Was noch kein Bild ist', () => {
     screen.receive('starting…\r\n')
     screen.receive('\u001b[H  Session is starting…')
     vi.advanceTimersByTime(3_000)
-    expect(waking).toHaveBeenCalledOnce()
+    expect(waking).toHaveBeenCalledExactlyOnceWith('waking')
     expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('„Starting background service…“ meldet den Dienst und ist kein Bild, auch geteilt', () => {
+    const settled = vi.fn()
+    const note = vi.fn()
+    const screen = settleDetector(settled, note)
+    screen.receive('\u001b[1tStarting backgr')
+    screen.receive('ound service…\r\n')
+    vi.advanceTimersByTime(3_000)
+    expect(note).toHaveBeenCalledExactlyOnceWith('service')
+    expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('allgemein: eine kurze Zeile mit „…“ oder „...“ ist kein Bild, eine lange schon', () => {
+    for (const line of ['Connecting to the service…\r\n', '  Loading plugins...\r\n']) {
+      const settled = vi.fn()
+      settleDetector(settled).receive(line)
+      vi.advanceTimersByTime(1_000)
+      expect(settled, line).not.toHaveBeenCalled()
+    }
+    const settled = vi.fn()
+    settleDetector(settled).receive(`${'x'.repeat(61)}…`)
+    vi.advanceTimersByTime(150)
+    expect(settled).toHaveBeenCalledOnce()
+  })
+
+  it('zwei Zeilen sind ein Bild, auch wenn die letzte mit „…“ endet', () => {
+    const settled = vi.fn()
+    settleDetector(settled).receive('Claude Code\r\nThinking…')
+    vi.advanceTimersByTime(150)
+    expect(settled).toHaveBeenCalledOnce()
   })
 
   it('zeigt nach der Obergrenze, was da ist, auch wenn kein Bild kam', () => {
@@ -135,6 +167,46 @@ describe('Was noch kein Bild ist', () => {
     screen.receive(ATTACHING)
     screen.receive('Error: session not found\r\n')
     vi.advanceTimersByTime(150)
+    expect(settled).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Aufgezeichneter Kaltstart (claude 2.1.336, Dienst vorher beendet)', () => {
+  type Chunk = { ms: number; data: string }
+  const background: { chunks: Chunk[] } = coldStart.steps[0]!
+  const attach: { chunks: Chunk[] } = coldStart.steps[1]!
+
+  /** Die Stücke mit ihren gemessenen Abständen. */
+  function replay(chunks: Chunk[], screen: { receive(data: string): void }, onChunk: (data: string) => void = () => {}): void {
+    let at = 0
+    for (const chunk of chunks) {
+      vi.advanceTimersByTime(chunk.ms - at)
+      at = chunk.ms
+      onChunk(chunk.data)
+      screen.receive(chunk.data)
+    }
+  }
+
+  it('was der Dienst beim Kaltstart zeigt, bevor die Session da ist, ist kein Bild', () => {
+    const settled = vi.fn()
+    const note = vi.fn()
+    const untilReady = background.chunks.slice(0, background.chunks.findIndex(({ data }) => data.startsWith('backgrounded')))
+    expect(untilReady.some(({ data }) => data.includes('Starting background service'))).toBe(true)
+    replay(untilReady, settleDetector(settled, note))
+    vi.advanceTimersByTime(5_000)
+    expect(settled).not.toHaveBeenCalled()
+    expect(note).toHaveBeenCalledExactlyOnceWith('service')
+  })
+
+  it('`claude attach`: kein Bild vor dem ersten echten, erst mit dem Banner von Claude Code', () => {
+    const settled = vi.fn()
+    let bannerSeen = false
+    replay(attach.chunks, settleDetector(settled), (data) => {
+      if (!bannerSeen) expect(settled, 'vor dem Banner').not.toHaveBeenCalled()
+      if (data.includes('Claude Code')) bannerSeen = true
+    })
+    vi.advanceTimersByTime(SETTLE_GIVE_UP_MS)
+    expect(bannerSeen).toBe(true)
     expect(settled).toHaveBeenCalledOnce()
   })
 })

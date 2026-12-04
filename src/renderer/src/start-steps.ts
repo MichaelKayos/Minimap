@@ -18,10 +18,16 @@ export interface Step {
 
 export interface Build {
   steps: Step[]
+  /** Seit dem Klick oder dem Öffnen: „Das dauert länger als üblich.“ zählt ab hier. */
+  startedAt: number
   /** Eine neue Session: Sie heißt bis zum ersten Bild „startet“. */
   fresh: boolean
+  /** Der gewünschte Name einer neuen Session. Er gilt, bis sie einen Titel hat. */
+  name?: string
   /** Claude Code weckt eine ruhende Session („Session is starting“). */
   waking: boolean
+  /** Der Hintergrund-Dienst von Claude Code startet erst („Starting background service…“). */
+  service?: boolean
   /** Vor dem ersten Bild Getipptes. Es kommt danach als Eingefügtes an. */
   typed: string
   /** Warum der laufende Schritt scheiterte. */
@@ -32,8 +38,6 @@ export interface Build {
 export const SHOW_DURATION_MS = 1_000
 /** Ab dann kommt „Das dauert länger als üblich.“ */
 export const SLOW_MS = 8_000
-/** So schnell gefunden, erscheint „Session gefunden“ nicht einzeln. */
-export const FOUND_HIDDEN_BELOW_MS = 300
 
 /** Was ein Fortschritt aus dem Hauptprozess beginnen lässt. */
 export const stepOfPhase: Record<StartPhase, StepKey> = {
@@ -45,12 +49,13 @@ export const stepOfPhase: Record<StartPhase, StepKey> = {
 function build(keys: StepKey[], fresh: boolean, now: number): Build {
   const steps = keys.map((key, index): Step =>
     index === 0 ? { key, state: 'running', startedAt: now } : { key, state: 'open' })
-  return { steps, fresh, waking: false, typed: '' }
+  return { steps, startedAt: now, fresh, waking: false, typed: '' }
 }
 
 /** Eine neue Session ab dem Klick: alle Schritte, der erste läuft. */
-export function startBuild(now: number): Build {
-  return build(['folder', 'started', 'found', 'connecting', 'drawing'], true, now)
+export function startBuild(now: number, name?: string): Build {
+  const started = build(['folder', 'started', 'found', 'connecting', 'drawing'], true, now)
+  return name ? { ...started, name } : started
 }
 
 /** Eine vorhandene Session öffnen: nur die beiden Schritte des Terminals. */
@@ -80,7 +85,12 @@ export function reach(current: Build, key: StepKey, now: number): Build {
 export function continueWith(start: Build, attach: Build | undefined, now: number): Build {
   const connecting = reach(start, 'connecting', now)
   if (!attach) return connecting
-  const merged = { ...connecting, waking: attach.waking, typed: start.typed + attach.typed }
+  const merged: Build = {
+    ...connecting,
+    waking: attach.waking,
+    ...(attach.service ? { service: true } : {}),
+    typed: start.typed + attach.typed
+  }
   if (isComplete(attach)) return finish(merged, now)
   const drawing = attach.steps.find((step) => step.key === 'drawing')
   return drawing?.state === 'running' ? reach(merged, 'drawing', now) : merged
@@ -105,10 +115,34 @@ export function isComplete(current: Build): boolean {
   return current.steps.every((step) => step.state === 'done')
 }
 
-export function stepLabel(step: Step, waking: boolean): string {
+/**
+ * Der Text eines Schritts in seiner Form: laufend (auch noch offen), fertig
+ * oder gescheitert. Wartet `claude` beim Zeichnen auf den Dienst oder weckt die
+ * Session, sagt der laufende Schritt das.
+ */
+export function stepLabel(step: Step, current: Pick<Build, 'waking' | 'service'>): string {
   const steps = m().start.steps
-  if (step.key === 'drawing' && waking && step.state === 'running') return steps.waking
-  return steps[step.key]
+  if (step.key === 'drawing' && step.state === 'running') {
+    if (current.service) return steps.service
+    if (current.waking) return steps.waking
+  }
+  const forms = steps[step.key]
+  return step.state === 'done' ? forms.done : step.state === 'failed' ? forms.failed : forms.running
+}
+
+/** Die eine Zeile für den laufenden oder gescheiterten Schritt, wie sie Kachel und Ansage zeigen. */
+export function stepLine(current: Build): string {
+  const step = currentStep(current)
+  if (!step) return ''
+  const label = stepLabel(step, current)
+  return step.state === 'failed' ? label : `${label} …`
+}
+
+/** Der Schritt bekommt seinen Zug in der Schlange: Seine Uhr beginnt jetzt. */
+export function startClock(current: Build, key: StepKey, now: number): Build {
+  const steps = current.steps.map((step): Step =>
+    step.key === key && step.state === 'running' ? { ...step, startedAt: now } : step)
+  return { ...current, steps }
 }
 
 /** Der Schritt, der gerade läuft oder scheiterte. */
@@ -116,12 +150,12 @@ export function currentStep(current: Build): Step | undefined {
   return current.steps.find((step) => step.state === 'running' || step.state === 'failed')
 }
 
-/** Die Schritte, die zu sehen sind: „Session gefunden“ nur, wenn es dauerte. */
+/**
+ * Die Schritte, die zu sehen sind: alle, von Anfang an. Keine Zeile kommt
+ * oder geht während des Aufbaus, keine darunter springt (T6).
+ */
 export function shownSteps(current: Build): Step[] {
-  return current.steps.filter((step) => !(
-    step.key === 'found' && step.state === 'done' &&
-    step.endedAt! - step.startedAt! < FOUND_HIDDEN_BELOW_MS
-  ))
+  return current.steps
 }
 
 const secondsFormats = new Map<string, Intl.NumberFormat>()
@@ -144,10 +178,9 @@ export function stepDuration(step: Step, now: number): string | undefined {
   return ms > SHOW_DURATION_MS ? `${seconds(ms / 1_000)} s` : undefined
 }
 
-/** Ein Schritt läuft schon länger als 8 s. */
+/** Der Aufbau läuft seit dem Klick schon länger als 8 s und ist nicht fertig. */
 export function isSlow(current: Build, now: number): boolean {
-  const step = currentStep(current)
-  return step?.state === 'running' && now - step.startedAt! > SLOW_MS
+  return currentStep(current)?.state === 'running' && now - current.startedAt > SLOW_MS
 }
 
 /**

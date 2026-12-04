@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachBuild, continueWith, currentStep, fail, finish, isComplete, isSlow, reach, shownSteps, startBuild,
-  stepDuration, stepLabel, typeAhead, type Build, type StepState
+  startClock, stepDuration, stepLabel, stepLine, typeAhead, type Build, type StepState
 } from './start-steps'
 
 const states = (build: Build): Record<string, StepState> =>
@@ -63,13 +63,35 @@ describe('Start und ein schon laufendes Terminal', () => {
 })
 
 describe('Was zu sehen ist', () => {
-  it('„Session gefunden“ erscheint nur, wenn es 300 ms oder länger dauerte', () => {
-    const quick = reach(reach(startBuild(0), 'found', 100), 'connecting', 399)
-    expect(shownSteps(quick).map(({ key }) => key)).not.toContain('found')
-    const slow = reach(reach(startBuild(0), 'found', 100), 'connecting', 400)
-    expect(shownSteps(slow).map(({ key }) => key)).toContain('found')
-    // Solange er läuft, ist er zu sehen.
-    expect(shownSteps(reach(startBuild(0), 'found', 100)).map(({ key }) => key)).toContain('found')
+  it('alle Zeilen stehen von Anfang an, keine kommt oder geht (T6)', () => {
+    const keys = (build: Build): string[] => shownSteps(build).map(({ key }) => key)
+    const all = ['folder', 'started', 'found', 'connecting', 'drawing']
+    expect(keys(startBuild(0))).toEqual(all)
+    expect(keys(reach(reach(startBuild(0), 'found', 100), 'connecting', 150))).toEqual(all)
+    expect(keys(finish(startBuild(0), 200))).toEqual(all)
+  })
+
+  it('der Schritt nennt sich laufend, fertig oder gescheitert', () => {
+    const build = reach(startBuild(0), 'started', 100)
+    expect(stepLabel(build.steps[0]!, build)).toBe('Startordner geprüft')
+    expect(stepLabel(build.steps[1]!, build)).toBe('Session wird gestartet')
+    expect(stepLabel(build.steps[2]!, build)).toBe('Session wird gesucht')
+    expect(stepLine(build)).toBe('Session wird gestartet …')
+    const failed = fail(build, 'kaputt', 200)
+    expect(stepLine(failed)).toBe('Session konnte nicht gestartet werden')
+    expect(stepLabel(finish(startBuild(0), 300).steps[4]!, build)).toBe('Bereit')
+  })
+
+  it('wartet claude auf den Hintergrund-Dienst, sagt das der Schritt „Claude Code wird geladen“', () => {
+    const build = { ...reach(startBuild(0), 'drawing', 100), service: true }
+    expect(stepLine(build)).toBe('Hintergrund-Dienst startet …')
+  })
+
+  it('die Uhr eines wartenden Schritts beginnt erst mit seinem Zug', () => {
+    let build = reach(attachBuild(0), 'connecting', 0)
+    build = startClock(build, 'connecting', 5_000)
+    expect(stepDuration(build.steps[0]!, 5_900)).toBeUndefined()
+    expect(stepDuration(build.steps[0]!, 6_500)).toBe('1,5 s')
   })
 
   it('die Dauer erst ab 1 s, mit Komma', () => {
@@ -81,18 +103,19 @@ describe('Was zu sehen ist', () => {
     expect(stepDuration(build.steps[2]!, 9_000)).toBeUndefined()
   })
 
-  it('„dauert länger“ nach 8 s im selben Schritt', () => {
-    const build = reach(startBuild(0), 'started', 1_000)
-    expect(isSlow(build, 9_000)).toBe(false)
-    expect(isSlow(build, 9_001)).toBe(true)
+  it('„dauert länger“ nach 8 s seit dem Klick, auch über mehrere Schritte', () => {
+    const build = reach(reach(startBuild(0), 'started', 3_000), 'found', 6_000)
+    expect(isSlow(build, 8_000)).toBe(false)
+    expect(isSlow(build, 8_001)).toBe(true)
+    expect(isSlow(finish(build, 8_500), 9_000)).toBe(false)
   })
 
   it('Öffnen zeigt nur die beiden Schritte des Terminals, Wecken benennt den zweiten um', () => {
     let build = attachBuild(0)
     expect(build.steps.map(({ key }) => key)).toEqual(['connecting', 'drawing'])
     build = { ...reach(build, 'drawing', 50), waking: true }
-    expect(stepLabel(build.steps[1]!, build.waking)).toBe('Session wird geweckt')
-    expect(stepLabel(build.steps[0]!, build.waking)).toBe('Terminal wird verbunden')
+    expect(stepLabel(build.steps[1]!, build)).toBe('Session wird geweckt')
+    expect(stepLabel(build.steps[0]!, build)).toBe('Terminal verbunden')
   })
 })
 

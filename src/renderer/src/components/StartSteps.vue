@@ -4,7 +4,7 @@ import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import {
-  currentStep, isComplete, isSlow, shownSteps, stepDuration, stepLabel, type Build
+  currentStep, isComplete, isSlow, shownSteps, stepDuration, stepLabel, stepLine, type Build
 } from '../start-steps'
 import { terminalLookFor } from '../terminal-look'
 
@@ -34,11 +34,7 @@ const shown = computed(() => shownSteps(props.build))
 const current = computed(() => currentStep(props.build))
 const slow = computed(() => isSlow(props.build, now.value))
 /** Einmal je Schritt angesagt: nur der laufende oder gescheiterte. */
-const announcement = computed(() => {
-  const step = current.value
-  if (!step) return ''
-  return step.state === 'failed' ? t.value.start.steps.failed(stepLabel(step, false)) : `${stepLabel(step, props.build.waking)} …`
-})
+const announcement = computed(() => current.value ? stepLine(props.build) : '')
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
 
 function tick(): void {
@@ -79,8 +75,8 @@ onUnmounted(stopTicking)
     <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">
         <span class="mark" aria-hidden="true"></span>
-        <span class="label">{{ stepLabel(step, build.waking) }}<template v-if="step.state === 'running'"> …</template></span>
-        <span class="duration">{{ stepDuration(step, now) }}</span>
+        <span class="label">{{ stepLabel(step, build) }}<template v-if="step.state === 'running'"> …</template><span
+          v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span></span>
         <template v-if="step.state === 'failed'">
           <div class="failure">
             <p role="alert">{{ build.failure }}</p>
@@ -130,7 +126,8 @@ onUnmounted(stopTicking)
 
 .steps {
   display: grid;
-  grid-template-columns: 1.4em minmax(0, 46ch) auto;
+  /* Die Dauer steht direkt hinter dem Text des Schritts (L6). */
+  grid-template-columns: 1.4em minmax(0, 70ch);
   gap: 0 10px;
   margin: 0;
   padding: 0;
@@ -184,8 +181,9 @@ onUnmounted(stopTicking)
 }
 
 .duration {
+  margin-inline-start: .6em;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .failure {

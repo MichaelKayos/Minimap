@@ -11,6 +11,7 @@ const needsYou = (count: number): string => `${count} need${count === 1 ? 's' : 
 export const environment: EnvironmentMessages = {
   common: {
     starting: 'starting',
+    startFailed: 'failed',
     newSession: 'New session',
     untitled: 'Untitled session'
   },

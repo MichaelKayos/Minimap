@@ -16,16 +16,26 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Unit-Tests für „das Bild steht“ mit der Aufzeichnung des Kaltstarts: kein Bild vor dem ersten echten
-- [ ] Mit echtem `claude`, Dienst vorher beendet: Bildfolge alle 500 ms vom Klick bis fertig liegt unter `assets/`. Kein Bild zeigt „Starting background service“, „Attaching“ oder ein leeres Terminal
-- [ ] Jeder Schritt hat drei Formen in beiden Sprachen. Kein Text der Form „… gestartet gescheitert“
-- [ ] E2E misst weiter Rahmen und Kopfzeile vor und nach, dazu jetzt: die Zeilen der Schrittliste ändern ihre Lage nicht
-- [ ] Kopfzeile: Name, Status und Knöpfe in jedem der Bilder aus Kriterium 2 an derselben Stelle. Kein „–“
-- [ ] Unit-Test: Uhr beginnt mit dem Zug der Session, „dauert länger“ nach 8 s gesamt
-- [ ] Unter macOS bleibt `outputFilter` unberührt, Test hält es fest
+- [x] Unit-Tests für „das Bild steht“ mit der Aufzeichnung des Kaltstarts: kein Bild vor dem ersten echten
+- [x] Mit echtem `claude`, Dienst vorher beendet: Bildfolge alle 500 ms vom Klick bis fertig liegt unter `assets/`. Kein Bild zeigt „Starting background service“, „Attaching“ oder ein leeres Terminal
+- [x] Jeder Schritt hat drei Formen in beiden Sprachen. Kein Text der Form „… gestartet gescheitert“
+- [x] E2E misst weiter Rahmen und Kopfzeile vor und nach, dazu jetzt: die Zeilen der Schrittliste ändern ihre Lage nicht
+- [x] Kopfzeile: Name, Status und Knöpfe in jedem der Bilder aus Kriterium 2 an derselben Stelle. Kein „–“
+- [x] Unit-Test: Uhr beginnt mit dem Zug der Session, „dauert länger“ nach 8 s gesamt
+- [x] Unter macOS bleibt `outputFilter` unberührt, Test hält es fest
 
 ## Comments
 
 - Dienst beenden für den Kaltstart: alle Sessions stoppen, dann den Hintergrund-Prozess von `claude` beenden. Den genauen Weg hier notieren, Ticket 24 braucht ihn wieder.
+- Umgesetzt 2026-12-04. Geprüft: `npm run check` (694 Unit-Tests), `npm run test:e2e` (59 + 2), Kaltstart mit echtem `claude` 2.1.336 in `D:\Projects\test`.
+- Kaltstart: „Starting background service…“ kommt nicht nur von `claude --bg`, sondern beim Kaltstart auch in der Ausgabe von `claude attach` (gemessen: 5,5 s bis 8,5 s nach dem Klick). `screen-settle.ts` kennt die Zeile als Platzhalter, meldet sie (`onNote('service')`), dazu die allgemeine Regel (eine Zeile ≤ 60 Zeichen mit „…“/„...“). Testdaten: `src/shared/fixtures/cold-start-2.1.336.json`, aufgenommen mit `scripts/record-cold-start.mjs`.
+- Bildfolge: `assets/04-kaltstart/` (23 Bilder, alle 500 ms, mit `frames.json`: Text und Lage von Titel, Status, Knöpfen, Rahmen je Bild). Titel, Status, Knöpfe und Rahmen stehen in allen Bildern an derselben Stelle. Kein Bild zeigt „Starting background service“, „Attaching“ oder ein leeres Terminal; die Zeit zeigt der Schritt „Hintergrund-Dienst startet …“.
+- Abweichung T6: Statt „Session gefunden“ erst nach 300 ms einzublenden, stehen alle fünf Zeilen von Anfang an. Grund: Eine Zeile, die nach 300 ms dazukommt, schiebt die darunter, genau das Springen, das T6 abstellen soll. E2E misst die Lage der Zeilen vor und nach.
+- Kopfzeile: Ohne Namen heißt die Session „Neue Session“, bis sie einen Titel hat (vorher wechselte sie beim fertigen Bild zu „Unbenannte Session“). Status „startet“ bleibt nach dem Bild, bis die Erkennung den Status kennt (gemessen: danach „frei“), statt „–“. Vor der ID stehen ✎, Beenden und Daneben ausgegraut da.
+- Chip oben rechts: Erste Messung zeigte „Unbenannte Session · unbekannt“ von 1 s bis 5 s, weil die Erkennung die neue Session schon im Hintergrund anhängt (Aufbau ohne `fresh`). Behoben, zweite Messung ohne Chip.
+- T18: Die Schritte blenden nur über dem Terminal ihrer eigenen Session aus; beim Wechsel zu einer anderen Session verschwinden sie sofort. Nur im Code und durch E2E-Lauf ohne Fehler geprüft, kein eigener Test.
+- Offen, nicht Teil dieses Tickets: Die Zeile der Subagents unter der Kopfzeile zeigt „–“, solange sie unbekannt sind.
+- Dienst beenden für den Kaltstart (für Ticket 24): alle Hintergrund-Sessions stoppen (`claude agents --json`, dann `claude stop <id>` je `kind: background`), danach endet `claude.exe daemon run --origin transient` von selbst, gemessen nach 5 s. Prüfen: `Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object CommandLine -match daemon` ist leer.
+- macOS: `darwin.ts` nicht angefasst; neuer Test in `darwin.test.ts` hält fest, dass `outputFilter` auch die Zwischentexte unverändert durchreicht.

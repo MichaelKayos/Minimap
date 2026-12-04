@@ -3,6 +3,7 @@ import { useMessages } from '../i18n'
 import { useTerminalsStore } from '../stores/terminals'
 
 /** Öffnet das Popup mit dem Raster. Ist schon geteilt, gibt es keine dritte Hälfte. */
+const props = defineProps<{ /** Noch ohne Session: steht da, ausgegraut. */ disabled?: boolean }>()
 const terminals = useTerminalsStore()
 const t = useMessages()
 </script>
@@ -15,7 +16,7 @@ const t = useMessages()
     :aria-label="t.environment.split.beside"
     aria-haspopup="dialog"
     :aria-expanded="terminals.picker === 'open'"
-    :disabled="!!terminals.splitView.second"
+    :disabled="props.disabled || !!terminals.splitView.second"
     @click="terminals.openPicker()"
   >
     <svg viewBox="0 0 16 16" aria-hidden="true">

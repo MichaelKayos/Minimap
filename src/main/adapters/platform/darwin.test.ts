@@ -45,6 +45,16 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     expect(forwarded).toEqual(['sofort'])
   })
 
+  it('reicht unter macOS jede Ausgabe unverändert durch, auch die Zwischentexte eines Kaltstarts', async () => {
+    const platform = createMacPlatform(loginShell('command'), vi.fn())
+    await platform.findClaude()
+    const forwarded: string[] = []
+    const filter = platform.claudeTerminal(['attach', 'abc12345']).outputFilter((data) => forwarded.push(data))
+    const chunks = ['\u001b[1t\u001b[c', 'Starting background service…\r\n', '  \u001b[2mAttaching…\u001b[0m\r\n']
+    for (const chunk of chunks) filter.receive(chunk)
+    expect(forwarded).toEqual(chunks)
+  })
+
   it.each(['alias', 'function'])('bleibt bei einem %s auf dem Weg über die Login-Shell', async (kind) => {
     const shell = loginShell(kind)
     const direct = vi.fn<DirectRun>()

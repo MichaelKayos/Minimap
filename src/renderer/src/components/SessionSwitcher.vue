@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
+import { isComplete } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
@@ -30,7 +31,15 @@ const groups = computed(() => statuses.flatMap((status) => {
 }))
 const otherSessions = computed(() => groups.value.flatMap(({ sessions }) => sessions)
   .filter(({ id }) => id !== props.activeId))
-const shortcuts = computed(() => otherSessions.value.slice(0, 2))
+/** Eine neue Session, die noch startet, steht nicht kurz mit „unbekannt“ oben rechts (T7). */
+function startsFresh(session: Session): boolean {
+  const build = terminals.builds.get(session.id)
+  if (build?.fresh) return !isComplete(build) || !session.status
+  // Die Erkennung kann sie finden, bevor der Start ihre ID kennt, und sie
+  // schon im Hintergrund anhängen.
+  return !!terminals.newSession && !session.status
+}
+const shortcuts = computed(() => otherSessions.value.filter((session) => !startsFresh(session)).slice(0, 2))
 const waiting = computed(() => otherSessions.value.filter(({ status }) => status === 'needs-you').length)
 const attention = computed(() => t.value.environment.switcher.needsYou(waiting.value))
 const summary = computed(() => t.value.environment.switcher.summary(available.value.length, waiting.value))

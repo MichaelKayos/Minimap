@@ -563,14 +563,14 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('button*=Neue Session').click()
       // Der Rahmen steht sofort und sieht aus wie eine Session.
       await expect($('.fullscreen:not(.hidden) .bar .status-word')).toHaveText('startet')
-      await expect($('.start-steps [role="status"]')).toHaveText('Session gestartet …')
+      await expect($('.start-steps [role="status"]')).toHaveText('Session wird gestartet …')
       await expect($('.start-steps li.done')).toHaveText(expect.stringContaining('Startordner geprüft'))
       const before = await rectsOfSession()
       await capture('start-schritte')
       // Im Raster steht die neue Session als Kachel, ohne Meldung in der Ecke.
       await backToGrid().click()
       await expect($('.starting-tile .status-word')).toHaveText('startet')
-      await expect($('.starting-tile .step')).toHaveText('Session gestartet …')
+      await expect($('.starting-tile .step')).toHaveText('Session wird gestartet …')
       await expect($('.operation-stack')).not.toExist()
 
       // Ohne Bestätigung geht es gleich ins Terminal, auch vom Raster aus, im selben Rahmen.
@@ -581,7 +581,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       // Ablehnen: keine Session, die Meldung steht am Schritt, die Bestätigung wieder zur Wahl.
       await browser.keys('n')
-      await expect($('.start-steps li.failed')).toHaveText(expect.stringContaining('Session gestartet'))
+      await expect($('.start-steps li.failed')).toHaveText(expect.stringContaining('Session konnte nicht gestartet werden'))
       await expect($('.start-steps [role="alert"]')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
       await expect(question()).not.toExist()
       await expect($('button=Erneut versuchen')).toBeDisplayed()
@@ -740,12 +740,18 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const form = $('dialog[open]')
       await form.$('textarea').setValue('langsamer Start')
       await form.$('button*=Starten').click()
-      await expect($('.start-steps [role="status"]')).toHaveText('Session gestartet …')
+      await expect($('.start-steps [role="status"]')).toHaveText('Session wird gestartet …')
       const before = await rectsOfSession()
+      /** Wo die Zeilen der Schrittliste stehen: Keine kommt, geht oder rückt (T6). */
+      const stepRows = () => browser.execute(() => [...document.querySelectorAll('.start-steps .label')]
+        .map((label) => { const { top, left } = label.getBoundingClientRect(); return [top, left] }))
+      const rowsBefore = await stepRows()
+      expect(rowsBefore).toHaveLength(5)
       // Vor dem ersten Bild getippt: Es geht nicht verloren.
       await browser.keys('früh')
       // „Attaching…“ ist schon da, aber noch kein Bild.
-      await expect($('.start-steps [role="status"]')).toHaveText('Erstes Bild …')
+      await expect($('.start-steps [role="status"]')).toHaveText('Claude Code wird geladen …')
+      expect(await stepRows()).toEqual(rowsBefore)
       await expect($('.terminal-frame .host.waiting')).toExist()
       await capture('start-erstes-bild')
       await expect($('.start-steps')).not.toExist()

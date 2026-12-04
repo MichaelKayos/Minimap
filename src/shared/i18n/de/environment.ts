@@ -12,6 +12,8 @@ export const environment = {
   common: {
     /** Status einer neuen Session, bis ihr Terminal das erste Bild zeigt. */
     starting: 'startet',
+    /** Status einer neuen Session, deren Start scheiterte. */
+    startFailed: 'gescheitert',
     newSession: 'Neue Session',
     untitled: 'Unbenannte Session'
   },

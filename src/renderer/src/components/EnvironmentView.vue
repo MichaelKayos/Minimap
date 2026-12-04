@@ -5,7 +5,7 @@ import { sessionStatuses } from '../../../shared/session'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
-import { currentStep, isComplete, stepLabel, type Build } from '../start-steps'
+import { isComplete, stepLine, type Build } from '../start-steps'
 import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
@@ -126,6 +126,25 @@ const primaryBuild = computed(() => building(terminals.activeId
   : terminals.newSessionShown ? terminals.newSession?.build : undefined))
 const secondBuild = computed(() =>
   building(secondSessionShown.value ? terminals.builds.get(secondSessionShown.value) : undefined))
+
+/**
+ * Die Schritte blenden nur über dem Terminal ihrer eigenen Session aus. Wechselt
+ * die Hälfte zu einer anderen Session, verschwinden sie sofort (T18). Die neue
+ * Session, die ihre ID bekommt, bleibt dieselbe.
+ */
+function fadeOnlyWithin(sessionId: () => string | undefined): () => string {
+  const fade = ref(true)
+  let frame = 0
+  watch(sessionId, (_now, before) => {
+    if (before === undefined) return
+    fade.value = false
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => (fade.value = true))
+  }, { flush: 'pre' })
+  return () => (fade.value ? 'steps' : 'steps-switch')
+}
+const primaryFade = fadeOnlyWithin(() => terminals.activeId)
+const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
 
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
 const startsInTerminal = computed(() => !terminals.activeId && terminals.newSessionShown &&
@@ -249,15 +268,6 @@ function newSessionClicked(event: MouseEvent): void {
   const clickedAt = performance.now()
   void terminals.startNewSession()
   measureAfterPaint('minimap.sessions.new-frame', clickedAt)
-}
-
-/** Die Zeile der Kachel einer neuen Session, die noch startet. */
-function stepLine(build: Build): string {
-  const step = currentStep(build)
-  if (!step) return ''
-  return step.state === 'failed'
-    ? t.value.start.steps.failed(stepLabel(step, false))
-    : `${stepLabel(step, build.waking)} …`
 }
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
@@ -458,7 +468,7 @@ const counts = computed(() => {
             :request-id="terminals.newSession!.requestId"
             @ready="terminals.startInTerminal"
           />
-          <Transition name="steps">
+          <Transition :name="primaryFade()">
             <StartSteps
               v-if="primaryBuild && !startsInTerminal"
               :build="primaryBuild"
@@ -529,7 +539,7 @@ const counts = computed(() => {
         <SubagentList row :subagents="secondSessionData?.subagents" />
         <div class="terminal-frame">
           <div ref="secondStage" class="stage"></div>
-          <Transition name="steps">
+          <Transition :name="secondFade()">
             <StartSteps
               v-if="secondBuild"
               :build="secondBuild"

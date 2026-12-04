@@ -18,9 +18,14 @@ const SYNC_END = '\u001b[?2026l'
 /** CSI-, OSC- und kurze Folgen, dazu eine am Ende abgeschnittene. */
 const SEQUENCES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[^[\]]|\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/g
 /* eslint-enable no-control-regex */
-/** Was `claude attach` zeigt, bevor die Session ihr Bild schickt. */
-const PLACEHOLDERS = /Attaching|Session is starting/gi
+/**
+ * Was `claude` zeigt, bevor die Session ihr Bild schickt: `attach` und, beim
+ * Kaltstart, der Hintergrund-Dienst (aufgezeichnet in
+ * `fixtures/cold-start-2.1.336.json`).
+ */
+const PLACEHOLDERS = /Attaching|Session is starting|Starting background service/gi
 const WAKING = /Session is starting/i
+const SERVICE = /Starting background service/i
 
 /** Der sichtbare Text, ohne Steuerfolgen. */
 function visibleText(output: string): string {
@@ -28,16 +33,27 @@ function visibleText(output: string): string {
 }
 
 /** Die Platzhalter ohne Leerraum, für einen am Ende abgeschnittenen. */
-const PLACEHOLDER_WORDS = ['attaching', 'sessionisstarting']
+const PLACEHOLDER_WORDS = ['attaching', 'sessionisstarting', 'startingbackgroundservice']
+
+/** Länger ist eine Zeile kein Zwischentext mehr. */
+const SHORT_LINE = 60
 
 /**
- * Nur Steuerfolgen, Leerraum und die Platzhalter von `claude attach`. Der
- * letzte darf noch unvollständig sein: Er kann über zwei Stücke verteilt ankommen.
+ * Nur Steuerfolgen, Leerraum und die Platzhalter von `claude`. Der letzte darf
+ * noch unvollständig sein: Er kann über zwei Stücke verteilt ankommen.
+ * Allgemein: Eine einzelne kurze Zeile, die mit „…“ oder „...“ endet, ist auch
+ * ein Zwischentext, kein Bild; so ein neuer von `claude`.
  */
 function isPlaceholder(text: string): boolean {
-  const rest = text.replace(PLACEHOLDERS, '').replace(/[\s.…]/g, '').toLowerCase()
-  return PLACEHOLDER_WORDS.some((word) => word.startsWith(rest))
+  const known = text.replace(PLACEHOLDERS, '')
+  const rest = known.replace(/[\s.…]/g, '').toLowerCase()
+  if (PLACEHOLDER_WORDS.some((word) => word.startsWith(rest))) return true
+  const lines = known.split(/\r?\n|\r/).map((line) => line.trim()).filter(Boolean)
+  return lines.length === 1 && lines[0]!.length <= SHORT_LINE && /(?:…|\.\.\.)$/.test(lines[0]!)
 }
+
+/** Was ein Zwischentext über den Aufbau sagt. */
+export type PlaceholderNote = 'waking' | 'service'
 
 export interface SettleDetector {
   receive(data: string): void
@@ -49,17 +65,29 @@ export interface SettleDetector {
  * 150 ms Ruhe, oder 50 ms Ruhe nach dem Ende einer synchronisierten Ausgabe,
  * spätestens 2 s nach dem ersten Bild.
  *
- * Kein Bild ist, was nichts zeigt außer „Attaching…“ oder „Session is
- * starting“: Anfragen ans Terminal, Moduswechsel, die Platzhalter von
- * `claude attach`. Kommt nichts anderes, gilt das Bild 20 s nach dem ersten
- * Stück trotzdem als stehend. `onWaking` meldet einmal „Session is starting“.
+ * Kein Bild ist, was nichts zeigt außer einem Zwischentext wie „Attaching…“,
+ * „Session is starting“ oder „Starting background service…“: Anfragen ans
+ * Terminal, Moduswechsel, die Platzhalter von `claude`. Kommt nichts anderes, gilt das Bild 20 s nach dem ersten
+ * Stück trotzdem als stehend. `onNote` meldet je einmal „Session is starting“
+ * (`waking`) und „Starting background service“ (`service`).
  */
-export function settleDetector(onSettled: () => void, onWaking?: () => void): SettleDetector {
+export function settleDetector(
+  onSettled: () => void,
+  onNote?: (note: PlaceholderNote) => void
+): SettleDetector {
   let quiet: ReturnType<typeof setTimeout> | undefined
   let atMost: ReturnType<typeof setTimeout> | undefined
   let giveUp: ReturnType<typeof setTimeout> | undefined
   let done = false
-  let woke = false
+  const noted = new Set<PlaceholderNote>()
+
+  function note(text: string): void {
+    for (const [kind, pattern] of [['service', SERVICE], ['waking', WAKING]] as const) {
+      if (noted.has(kind) || !pattern.test(text)) continue
+      noted.add(kind)
+      onNote?.(kind)
+    }
+  }
   /** Alle Ausgabe bis zum ersten Bild, danach `undefined`. */
   let before: string | undefined = ''
   // Die Folge kann über zwei Stücke verteilt ankommen.
@@ -83,10 +111,7 @@ export function settleDetector(onSettled: () => void, onWaking?: () => void): Se
     if (before === undefined) return true
     before += data
     const text = visibleText(before)
-    if (!woke && WAKING.test(text)) {
-      woke = true
-      onWaking?.()
-    }
+    note(text)
     if (isPlaceholder(text)) return false
     before = undefined
     return true
