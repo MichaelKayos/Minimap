@@ -703,6 +703,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await openProject()
         const trash = $('article.has-live button[aria-label="Session beenden"]')
         await expect(trash).toBeDisplayed()
+        // Unter Windows fragt die App nur, wenn die Kachel ihr Terminal schon
+        // angehängt hat. Vorher wartet sie womöglich noch auf ihre Reihe.
+        if (isWindows) {
+          await browser.waitUntil(
+            () => browser.execute(() => !!document.querySelector('article.has-live')
+              ?.querySelector('.host:not(.waiting) .xterm-screen')),
+            { timeout: 30_000, timeoutMsg: 'Die Kachel zeigt ihr Terminal nicht.' }
+          )
+        }
         await trash.click()
         // Auf der Kachel öffnet der Klick nicht die Session.
         await expect($('.terminal-frame')).not.toBeDisplayed()

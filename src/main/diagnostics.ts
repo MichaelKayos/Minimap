@@ -73,6 +73,8 @@ export function stopDiagnostics(): Promise<void> {
   recording = undefined
   collectTimings(undefined)
   clearInterval(active.timer)
+  // Auch eine Aufzeichnung unter einer Sekunde enthält Prozesswerte.
+  sample(active)
   active.delay.disable()
   transition = finish(active).finally(() => (transition = undefined))
   return transition
