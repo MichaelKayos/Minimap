@@ -3,6 +3,7 @@ import { createTextEdit, TEXT_COMMIT_MS } from './text-edit'
 
 /** Ein Textfeld mit Uhr zum Weiterdrehen; `texts` ist, was im Dokument steht. */
 function setup(texts: Record<string, string>) {
+  const state = { canEdit: true }
   const log: string[] = []
   const commits: { id: string; text: string; group: string }[] = []
   const timers: { at: number; fn: () => void; live: boolean }[] = []
@@ -14,6 +15,7 @@ function setup(texts: Record<string, string>) {
       texts[id] = text
     },
     hold: (id) => log.push(`hold:${id}`),
+    canEdit: () => state.canEdit,
     setTimer(fn, ms) {
       const timer = { at: now + ms, fn, live: true }
       timers.push(timer)
@@ -31,7 +33,7 @@ function setup(texts: Record<string, string>) {
       }
     }
   }
-  return { edit, commits, log, advance }
+  return { edit, commits, log, advance, state }
 }
 
 describe('Textfeld eines Knotens', () => {
@@ -123,5 +125,55 @@ describe('Textfeld eines Knotens', () => {
     expect(commits.map((c) => c.id)).toEqual(['a'])
     expect(edit.editing.value).toBe('b')
     expect(log).toEqual(['hold:a', 'hold:undefined', 'hold:b'])
+  })
+
+  describe('solange die Datei ruht', () => {
+    it('der Text überlebt das Schließen und kommt, sobald es wieder geht', () => {
+      const { edit, commits, state } = setup({ a: 'alt' })
+      edit.begin('a')
+      edit.draft.value = 'neu'
+      state.canEdit = false
+      edit.end()
+      expect(commits).toEqual([])
+      expect(edit.editing.value).toBeUndefined()
+      expect(edit.hasUnsaved()).toBe(true)
+      state.canEdit = true
+      edit.resume()
+      expect(commits.map((c) => c.text)).toEqual(['neu'])
+      expect(edit.hasUnsaved()).toBe(false)
+    })
+
+    it('die Übernahme nach 2 s verwirft nichts, das offene Feld behält den Text', () => {
+      const { edit, commits, advance, state } = setup({ a: 'alt' })
+      edit.begin('a')
+      edit.draft.value = 'neu'
+      edit.typed()
+      state.canEdit = false
+      advance(5000)
+      expect(commits).toEqual([])
+      expect(edit.draft.value).toBe('neu')
+      expect(edit.hasUnsaved()).toBe(true)
+      state.canEdit = true
+      edit.resume()
+      expect(commits.map((c) => c.text)).toEqual(['neu'])
+    })
+
+    it('ein erneut geöffnetes Feld zeigt den vorgemerkten Text', () => {
+      const { edit, state } = setup({ a: 'alt' })
+      edit.begin('a')
+      edit.draft.value = 'neu'
+      state.canEdit = false
+      edit.end()
+      edit.begin('a')
+      expect(edit.draft.value).toBe('neu')
+    })
+
+    it('ohne Änderung am Text gibt es nichts Ungespeichertes', () => {
+      const { edit, state } = setup({ a: 'alt' })
+      edit.begin('a')
+      state.canEdit = false
+      edit.end()
+      expect(edit.hasUnsaved()).toBe(false)
+    })
   })
 })

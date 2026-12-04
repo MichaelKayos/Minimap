@@ -161,6 +161,8 @@ const backgroundStyle = computed(() => {
           ref="field"
           v-model="context.edit.draft.value"
           class="text-field nodrag nopan nowheel"
+          :class="{ halted: !canEdit }"
+          :readonly="!canEdit"
           :aria-label="t.files.canvas.edit.textField"
           spellcheck="false"
           @input="context.edit.typed()"
@@ -465,6 +467,11 @@ const backgroundStyle = computed(() => {
 
 .canvas-node.selected.type-group {
   border-color: var(--accent);
+}
+
+.text-field.halted {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .text-field {

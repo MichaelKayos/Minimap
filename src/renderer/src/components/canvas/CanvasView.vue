@@ -222,11 +222,15 @@ const edit = createTextEdit({
   },
   commit: (id, text, undoGroup) => canvas.apply((d) => setNodeFields(d, [id], { text }), { undoGroup }),
   hold: (id) => canvas.hold(id),
+  canEdit: () => canvas.canEdit.value,
   setTimer: (fn, ms) => {
     const id = setTimeout(fn, ms)
     return () => clearTimeout(id)
   }
 })
+
+// Ruhte die Datei, kommt vorgemerkter Text jetzt ins Dokument.
+watch(canvas.canEdit, (can) => can && edit.resume())
 
 provide(canvasContextKey, {
   theme,
@@ -513,7 +517,8 @@ async function writeAll(): Promise<boolean> {
 /** Vor dem Schließen der Hälfte: `false`, wenn der Nutzer die ungeschriebenen Änderungen nicht verwerfen will. */
 async function confirmLeave(): Promise<boolean> {
   if (!usable.value) return true
-  return (await writeAll()) || window.confirm(t.value.files.canvas.edit.discard)
+  // Ein Text, der wegen ruhender Datei nicht ins Dokument konnte, zählt als ungespeichert.
+  return ((await writeAll()) && !edit.hasUnsaved()) || window.confirm(t.value.files.canvas.edit.discard)
 }
 defineExpose({ confirmLeave })
 
