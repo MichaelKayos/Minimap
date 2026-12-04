@@ -11,6 +11,7 @@ describe('Model und letzte Nachricht', () => {
   it('liest beides aus einer Antwort des Models', () => {
     expect(summarizeTranscript(transcript(lines.userString, lines.assistantText))).toEqual({
       model: 'claude-opus-5-5',
+      origin: 'app',
       lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
       recentMessages: ['Bitte lies die Datei.', 'Ich habe die Datei gelesen. Der Test ist grün.']
     })
@@ -39,6 +40,7 @@ describe('Fehlertoleranz', () => {
 
     expect(summarizeTranscript(text)).toEqual({
       model: 'claude-opus-5-5',
+      origin: 'app',
       lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
       recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.']
     })
@@ -47,12 +49,47 @@ describe('Fehlertoleranz', () => {
   it('lässt fehlende Angaben weg', () => {
     expect(summarizeTranscript('')).toEqual({})
     expect(summarizeTranscript(transcript(lines.userString))).toEqual({
+      origin: 'app',
       lastMessage: 'Bitte lies die Datei.',
       recentMessages: ['Bitte lies die Datei.']
     })
     expect(summarizeTranscript(transcript(lines.assistantToolUse))).toEqual({
-      model: 'claude-opus-5-5'
+      model: 'claude-opus-5-5',
+      origin: 'app'
     })
+  })
+})
+
+describe('Herkunft', () => {
+  const from = (line: string, entrypoint: string | undefined): string => {
+    const entry = JSON.parse(line) as Record<string, unknown>
+    entry.entrypoint = entrypoint
+    return JSON.stringify(entry)
+  }
+  const originOf = (...entries: string[]) => summarizeTranscript(transcript(...entries)).origin
+
+  it('liest sie aus dem entrypoint', () => {
+    expect(originOf(from(lines.userString, 'claude-desktop'))).toBe('app')
+    expect(originOf(from(lines.userString, 'claude-desktop-3p'))).toBe('app')
+    expect(originOf(from(lines.userString, 'claude-vscode'))).toBe('vscode')
+    expect(originOf(from(lines.userString, 'cli'))).toBe('cli')
+  })
+
+  it('wertet jeden anderen Wert als CLI', () => {
+    expect(originOf(from(lines.userString, 'sdk-ts'))).toBe('cli')
+  })
+
+  it('fehlt ohne entrypoint oder mit leerem', () => {
+    expect(originOf(from(lines.userString, undefined))).toBeUndefined()
+    expect(originOf(from(lines.userString, ''))).toBeUndefined()
+    expect(originOf(lines.customTitle)).toBeUndefined()
+    expect(originOf('{"type":"user","entrypoint":42,"message":{"content":"x"}}')).toBeUndefined()
+  })
+
+  it('gilt aus der jüngsten Zeile, die sie nennt', () => {
+    expect(
+      originOf(from(lines.userString, 'cli'), from(lines.assistantText, 'claude-vscode'))
+    ).toBe('vscode')
   })
 })
 
@@ -165,6 +202,7 @@ describe('Model', () => {
     })
     expect(summarizeTranscript(transcript(lines.assistantText, synthetic))).toEqual({
       model: 'claude-opus-5-5',
+      origin: 'app',
       lastMessage: 'API Error: 500',
       recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.', 'API Error: 500']
     })
@@ -192,6 +230,7 @@ describe('Aus der Datei lesen', () => {
   }
   const expected = {
     model: 'claude-opus-5-5',
+    origin: 'app',
     lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
     recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.']
   }

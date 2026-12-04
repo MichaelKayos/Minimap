@@ -4,10 +4,13 @@
  * Felder, prüft jedes davon und übergeht alles, was er nicht versteht.
  */
 import { open } from 'node:fs/promises'
+import { originOfEntrypoint, type Origin } from '../../shared/session'
 import { asTyped, continuationLine, MARKERS, messageLine, textOf } from './transcript-lines'
 
 export interface TranscriptSummary {
   model?: string
+  /** Aus dem `entrypoint` der jüngsten Zeile, die ihn nennt. */
+  origin?: Origin
   lastMessage?: string
   /** Die letzten Nachrichten, die älteste zuerst. */
   recentMessages?: string[]
@@ -40,7 +43,8 @@ export function summarizeTranscript(text: string): TranscriptSummary {
     if (!spoken) summary.continuedIn ??= continuationLine(lines[i]!)
     const found = messageLine(lines[i]!)
     if (!found) continue
-    const { role, message } = found
+    const { role, message, entrypoint } = found
+    summary.origin ??= originOfEntrypoint(entrypoint)
     // „<synthetic>“ steht an Zeilen, die Claude Code ohne Model erzeugt hat.
     const { model } = message
     if (role === 'assistant' && typeof model === 'string' && model !== '<synthetic>') {

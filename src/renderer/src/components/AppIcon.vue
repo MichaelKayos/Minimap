@@ -12,6 +12,7 @@ const paths = {
   play: 'm7 4 8.5 6L7 16z',
   terminal: 'M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3',
   app: 'M3 4.5h14v11H3zm0 3h14',
+  code: 'm7 6-4 4 4 4m6-8 4 4-4 4',
   layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4'
 }
 

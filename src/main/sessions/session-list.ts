@@ -164,8 +164,14 @@ async function summaryAcrossIds(
   const { continuedIn: _own, ...summary } = own!
   const before = summary.lastMessage ? undefined : earlier.find((found) => found.lastMessage)
   if (!before) return summary
-  const { model, lastMessage, recentMessages } = before
-  return { ...summary, model: summary.model ?? model, lastMessage, recentMessages }
+  const { model, origin, lastMessage, recentMessages } = before
+  return {
+    ...summary,
+    model: summary.model ?? model,
+    origin: summary.origin ?? origin,
+    lastMessage,
+    recentMessages
+  }
 }
 
 /** Die laufenden zuerst: Die Kachel hat nur für wenige Zeilen Platz. */

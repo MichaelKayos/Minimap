@@ -2,7 +2,7 @@
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { hostAppPhrases, type Session } from '../../../shared/session'
 import { timeFormat } from '../format'
-import { locationWord, statusClass, statusWord } from '../status'
+import { originIcon, originTitle, originWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -73,11 +73,9 @@ function open(): void {
       </p>
     </div>
     <footer class="tile-meta">
-      <p class="location" title="Ort">
-        <AppIcon v-if="session.location === 'background'" name="layers" />
-        <AppIcon v-else-if="session.location === 'terminal'" name="terminal" />
-        <AppIcon v-else-if="session.location === 'app'" name="app" />
-        {{ locationWord(session.location) }}
+      <p v-if="originWord(session)" class="location" :title="originTitle(session)">
+        <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
+        {{ originWord(session) }}
       </p>
       <SubagentList :subagents="session.subagents" />
     </footer>

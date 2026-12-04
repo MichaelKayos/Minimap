@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
-import { locationWord, statusClass, statusWord } from '../status'
+import { originWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import type { Side } from '../split-view'
 
@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <h3 class="title">{{ session.title ?? '–' }}</h3>
           <p class="facts">
             <span class="status-word">{{ statusWord(session.status) }}</span>
-            <span>{{ locationWord(session.location) }}</span>
+            <span v-if="originWord(session)">{{ originWord(session) }}</span>
           </p>
         </article>
         <p v-if="!sessions.length" class="hint">Keine Session verfügbar.</p>
