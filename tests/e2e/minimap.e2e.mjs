@@ -2014,7 +2014,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
-  const copyWholePreview = () =>copyContents('[aria-label="Inhalt der Datei"]')
+  const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')
 
   it('bricht lange Inhalte in Markdown-Tabellen um', async () => {
     const file = 'breite-tabelle.md'

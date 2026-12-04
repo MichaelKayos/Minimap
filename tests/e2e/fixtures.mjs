@@ -68,7 +68,7 @@ export const canvasPlan = `{
 \t"edges":[]
 }`
 
-const writeJson =(path, data) => writeFile(path, JSON.stringify(data))
+const writeJson = (path, data) => writeFile(path, JSON.stringify(data))
 
 export async function seedFixtures(root) {
   const cwd = join(root, projectName)
