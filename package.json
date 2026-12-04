@@ -30,7 +30,7 @@
     "@xterm/xterm": "^6.0.0",
     "chokidar": "^6.0.0",
     "markdown-it": "^15.0.3",
-    "node-pty": "^1.1.0",
+    "node-pty": "1.2.0-beta.19",
     "pele": "^1.13.0",
     "pinia": "^4.1.0",
     "shiki": "^4.6.0",
@@ -65,7 +65,7 @@
     "webdriverio": "9.31.9"
   },
   "allowScripts": {
-    "node-pty@1.1.0": true,
+    "node-pty@1.2.0-beta.19": true,
     "esbuild@0.28.2": true
   }
 }

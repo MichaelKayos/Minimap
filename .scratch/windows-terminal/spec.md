@@ -8,7 +8,7 @@ Eine Session in Minimap zu starten und mit mehreren Sessions zu arbeiten, fühlt
 
 **Nicht-Ziele**
 
-- Kein Wechsel von Electron, xterm.js oder node-pty (ADR 0001).
+- Kein Wechsel von Electron, xterm.js oder node-pty (ADR 0001). Ausnahme seit 4. Dezember 2026: node-pty 1.2 Beta wegen des gemeinsamen PTY-Helfers (ADR 0006).
 - Keine Fehler in Claude Code selbst beheben (zu häufiges Neuzeichnen, zweites ConPTY im Hintergrund-Dienst).
 - Kein Installationspaket, keine Signatur. Das bleibt Phase 6 im [Architektur-Plan](../../docs/review/spec.md).
 
