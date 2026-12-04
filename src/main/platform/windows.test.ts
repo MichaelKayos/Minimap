@@ -7,14 +7,35 @@ import { collectTimings, type TimedOperation } from '../performance'
 import { claudeEnvironment, windowsPlatform } from './windows'
 
 describe('Umgebung für claude unter Windows', () => {
+  const OWN = { TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
+
   it('setzt TERM und COLORTERM selbst: node-pty setzt TERM unter Windows nicht', () => {
     const env = claudeEnvironment({ PATH: 'C:\\bin', TERM: 'dumb' })
-    expect(env).toEqual({ PATH: 'C:\\bin', TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+    expect(env).toEqual({ PATH: 'C:\\bin', ...OWN })
   })
 
   it('nimmt NO_COLOR und FORCE_COLOR heraus, in jeder Schreibweise: sonst zeigt claude attach keine Farben', () => {
     const env = claudeEnvironment({ PATH: 'C:\\bin', NO_COLOR: '1', force_color: '0', Term: 'dumb' })
-    expect(env).toEqual({ PATH: 'C:\\bin', TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+    expect(env).toEqual({ PATH: 'C:\\bin', ...OWN })
+  })
+
+  it('nimmt die Kennung des startenden Terminals heraus: Minimap ist das Terminal', () => {
+    const env = claudeEnvironment({
+      PATH: 'C:\\bin',
+      CLAUDE_CONFIG_DIR: 'D:\\claude',
+      TERM_PROGRAM: 'vscode',
+      TERM_PROGRAM_VERSION: '1.99.0',
+      WT_SESSION: 'abc',
+      WT_PROFILE_ID: '{1}',
+      VSCODE_PID: '42',
+      vscode_injection: '1',
+      MSYSTEM: 'MINGW64',
+      ConEmuANSI: 'ON',
+      ANSICON: '80x25',
+      CLAUDECODE: '1',
+      CLAUDE_CODE_ENTRYPOINT: 'cli'
+    })
+    expect(env).toEqual({ PATH: 'C:\\bin', CLAUDE_CONFIG_DIR: 'D:\\claude', ...OWN })
   })
 })
 

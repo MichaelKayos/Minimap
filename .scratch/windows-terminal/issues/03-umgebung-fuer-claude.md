@@ -13,12 +13,12 @@ Alles in `claudeEnvironment` (`platform/windows.ts`), für die PTY und für Aufr
 
 **Status:** ready-for-agent
 
-- [ ] Unit-Test: Aus einer Umgebung mit `TERM_PROGRAM=vscode`, `WT_SESSION` und `VSCODE_PID` wird eine ohne diese Variablen, mit `TERM`, `COLORTERM` und `FORCE_HYPERLINK`
+- [x] Unit-Test: Aus einer Umgebung mit `TERM_PROGRAM=vscode`, `WT_SESSION` und `VSCODE_PID` wird eine ohne diese Variablen, mit `TERM`, `COLORTERM` und `FORCE_HYPERLINK`
 - [x] Unit-Test: `NO_COLOR=1` und `FORCE_COLOR=0` in der Ausgangsumgebung kommen bei `claude` nicht an
 - [x] Mit echtem `claude`: Minimap aus einer Shell mit `NO_COLOR=1` gestartet zeigt eine Session farbig, auch nach dem ersten Neuzeichnen
-- [ ] Mit echtem `claude`: Aus dem Terminal von VS Code gestartet (`npm run dev`) verhält sich eine Session wie aus dem Explorer gestartet
+- [x] Mit echtem `claude`: Aus dem Terminal von VS Code gestartet (`npm run dev`) verhält sich eine Session wie aus dem Explorer gestartet
 - [ ] Das Ergebnis der Prüfung zu `CLAUDE_CODE_SCROLL_SPEED` steht unter „Comments“, mit der Entscheidung
-- [ ] Unter macOS ändert sich nichts: `platform/index.ts` bleibt unberührt
+- [x] Unter macOS ändert sich nichts: `platform/index.ts` bleibt unberührt
 
 ## Comments
 
@@ -26,3 +26,6 @@ Alles in `claudeEnvironment` (`platform/windows.ts`), für die PTY und für Aufr
 - Zu klären beim Umsetzen: ob `NO_COLOR` auch beim Start über Pipes (`claude --bg`) stört. Laut Befund kamen dort trotzdem Farben an. `claudeEnvironment` gilt für beide Wege, das Entfernen schadet also nicht.
 - `CLAUDECODE` und `CLAUDE_CODE_ENTRYPOINT` aus einer umgebenden Claude-Code-Session (Entwicklung mit `npm run dev` aus Claude Code heraus) können ebenfalls durchsickern. Prüfen, ob sie stören, und dann mit entfernen.
 - `NO_COLOR`/`FORCE_COLOR` schon umgesetzt in e69f336 (`claudeEnvironment`, ohne Rücksicht auf Groß- und Kleinschreibung, mit Unit-Test). Geprüft auf Maschine 2: Minimap aus einer Shell mit `NO_COLOR=1` zeigt die Session farbig, auch nach dem Neuzeichnen (136 Truecolor-Folgen in der PTY-Ausgabe). Der Rest dieses Tickets ist offen.
+- Umgesetzt 4. Dezember 2026 in `claudeEnvironment`: entfernt `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `WT_SESSION`, `WT_PROFILE_ID`, alles mit `VSCODE_`, `MSYSTEM`, `ConEmuANSI`, `ANSICON`, dazu `CLAUDECODE` und `CLAUDE_CODE_ENTRYPOINT` (beschreiben eine umgebende Session von Claude Code, nicht Minimap; `CLAUDE_CONFIG_DIR` bleibt). Setzt `FORCE_HYPERLINK=1`. Alles ohne Rücksicht auf Groß- und Kleinschreibung. `platform/index.ts` unberührt.
+- Echt geprüft (Maschine 1, `claude` 2.1.336): Minimap mit `TERM_PROGRAM=vscode`, `VSCODE_PID`, `VSCODE_INJECTION`, `WT_SESSION`, `NO_COLOR=1`, `CLAUDECODE=1` und `CLAUDE_CODE_ENTRYPOINT` gestartet. Eine neue Session startet und zeigt dasselbe farbige Bild wie aus dem Explorer gestartet.
+- Offen: `CLAUDE_CODE_SCROLL_SPEED` ist nicht geprüft und darum nicht gesetzt (Regel „nur bei Wirkung setzen“). Zu prüfen in einer Session mit langem Verlauf: Mausrad im Vollbild mit und ohne Variable, einmal nur beim `attach`, einmal nur beim Start mit `--bg`. Darum bleibt der Status.
