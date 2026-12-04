@@ -28,6 +28,10 @@ import TerminalPane from './TerminalPane.vue'
 
 defineProps<{ environment: Environment }>()
 
+/** Der Git-Branch der Umgebung, solange sie zu einem Repo gehört. */
+const gitBranch = ref<string>()
+let stopGitBranch: (() => void) | undefined
+
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
@@ -241,6 +245,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  stopGitBranch?.()
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
@@ -250,6 +255,8 @@ onBeforeUnmount(() => {
 onMounted(() => {
   terminals.follow()
   void store.follow()
+  stopGitBranch = window.minimap.onGitBranch((branch) => (gitBranch.value = branch))
+  window.minimap.watchGitBranch()
 })
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */
@@ -499,7 +506,12 @@ const counts = computed(() => {
       </div>
       </div>
     </main>
-    <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
+    <footer class="statusbar">
+      <AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span>
+      <span v-if="gitBranch" class="branch" :title="`Branch: ${gitBranch}`">
+        <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
+      </span>
+    </footer>
   </div>
 </template>
 
@@ -626,7 +638,22 @@ const counts = computed(() => {
   font-size: 11px;
 }
 
+.statusbar .branch {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 40%;
+  margin-left: 10px;
+}
+
+.statusbar .branch span {
+  min-width: 0;
+}
+
 .statusbar .ui-icon {
+  flex: none;
   width: 13px;
   height: 13px;
 }

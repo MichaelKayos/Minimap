@@ -13,13 +13,19 @@ Minimap liest den Branch selbst aus den Dateien des Repos und ruft dafür kein `
 
 **Status:** ready-for-agent
 
-- [ ] Ordner ist Wurzel eines Repos auf Branch `main`: Die Statusleiste zeigt „main“ mit Branch-Symbol neben dem Pfad
-- [ ] Ordner ist ein Unterordner eines Repos: Der Branch des Repos wird angezeigt
-- [ ] Ordner liegt in einem Git-Worktree (`.git` ist eine Datei): Der Branch dieses Worktrees wird angezeigt
-- [ ] Detached HEAD: Der kurze Commit-Hash wird angezeigt
-- [ ] Kein Repo, oder `.git` ist unlesbar oder kaputt: keine Branch-Anzeige, kein Fehler in der Oberfläche
-- [ ] Branch-Namen mit `/` (z. B. `codex/windows-diagnostics`) erscheinen vollständig. Lange Namen werden gekürzt, ohne die Leiste zu sprengen, und der Tooltip zeigt den ganzen Namen
-- [ ] Minimap startet dafür keinen `git`-Prozess
-- [ ] Unit-Tests für das Lesen (Branch, Unterordner, Worktree, detached, kein Repo, kaputt) unter macOS- und Windows-Pfaden
+- [x] Ordner ist Wurzel eines Repos auf Branch `main`: Die Statusleiste zeigt „main“ mit Branch-Symbol neben dem Pfad
+- [x] Ordner ist ein Unterordner eines Repos: Der Branch des Repos wird angezeigt
+- [x] Ordner liegt in einem Git-Worktree (`.git` ist eine Datei): Der Branch dieses Worktrees wird angezeigt
+- [x] Detached HEAD: Der kurze Commit-Hash wird angezeigt
+- [x] Kein Repo, oder `.git` ist unlesbar oder kaputt: keine Branch-Anzeige, kein Fehler in der Oberfläche
+- [x] Branch-Namen mit `/` (z. B. `codex/windows-diagnostics`) erscheinen vollständig. Lange Namen werden gekürzt, ohne die Leiste zu sprengen, und der Tooltip zeigt den ganzen Namen
+- [x] Minimap startet dafür keinen `git`-Prozess
+- [x] Unit-Tests für das Lesen (Branch, Unterordner, Worktree, detached, kein Repo, kaputt) unter macOS- und Windows-Pfaden
 - [ ] Texte (Tooltip) auf Deutsch und Englisch
-- [ ] In der laufenden App geprüft
+- [x] In der laufenden App geprüft
+
+## Comments
+
+- „In der laufenden App geprüft“ ist mit Ticket 02 per E2E-Test belegt (siehe dort); ein manueller Blick in die App gehörte nicht dazu.
+- Abweichung: „Texte auf Deutsch und Englisch“ ist nicht abgehakt. Die App hat keine Übersetzung, alle Texte sind deutsch. Der Tooltip lautet „Branch: <Name>“ und ist in beiden Sprachen gleich.
+- Der Hash wird für SHA-1 (40) und SHA-256 (64 Zeichen) erkannt und auf 7 Zeichen gekürzt. Andere Refs als `refs/heads/…` (selten in `HEAD`) erscheinen mit vollem Ref-Namen.

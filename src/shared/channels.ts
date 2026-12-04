@@ -39,6 +39,8 @@ export const channels = {
   showPreview: 'preview:show',
   previewUpdate: 'preview:update',
   openFile: 'preview:open-file',
+  watchGitBranch: 'git:watch-branch',
+  gitBranch: 'git:branch',
   fileSearchRequested: 'search:requested',
   startFileSearch: 'search:start',
   stopFileSearch: 'search:stop',

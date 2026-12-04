@@ -523,6 +523,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
+  it('zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel', async () => {
+    const gitDir = join(project, '.git')
+    const branch = () => $('.statusbar .branch')
+    await openProject()
+    await expect(branch()).not.toBeExisting()
+    try {
+      await mkdir(gitDir)
+      await writeFile(join(gitDir, 'HEAD'), 'ref: refs/heads/codex/anzeige\n')
+      await expect(branch()).toHaveText('codex/anzeige')
+      await expect(branch()).toHaveAttribute('title', 'Branch: codex/anzeige')
+
+      await writeFile(join(gitDir, 'HEAD'), 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\n')
+      await expect(branch()).toHaveText('a1b2c3d')
+    } finally {
+      await rm(gitDir, { recursive: true, force: true })
+    }
+    await expect(branch()).not.toBeExisting()
+  })
+
   it('zeigt einen konkreten Befehl für die fehlende Workspace-Bestätigung', async () => {
     await openProject()
     await $('button*=Neue Session').click()

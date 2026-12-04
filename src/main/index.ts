@@ -16,6 +16,7 @@ import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
+import { closeGitBranchOf, showGitBranch } from './git/branch-watch'
 import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
@@ -85,6 +86,10 @@ function checkClaudeOnce(): Promise<ClaudeCheckResult> {
 function handleRequests(): void {
   ipcMain.handle(channels.checkClaude, checkClaudeOnce)
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
+  ipcMain.on(channels.watchGitBranch, (event) => {
+    const environment = environmentOf(event.sender)
+    if (environment) showGitBranch(environment.path, event.sender)
+  })
   ipcMain.handle(channels.showStartPage, showStartWindow)
   ipcMain.handle(channels.sessions, (event) => {
     const environment = environmentOf(event.sender)
@@ -315,6 +320,7 @@ app.on('web-contents-created', (_event, contents) => {
     detachTerminalsOf(contents)
     closeExplorerOf(contents)
     closePreviewOf(contents)
+    closeGitBranchOf(contents)
     stopFileSearch(contents)
   }
   contents.on('destroyed', detach)
