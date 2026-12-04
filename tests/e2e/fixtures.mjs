@@ -58,7 +58,17 @@ const sessions = [
   }
 ]
 
-const writeJson = (path, data) => writeFile(path, JSON.stringify(data))
+// Canvas im Obsidian-Layout: Tabs, ein Knoten und eine Kante je Zeile.
+export const canvasPlan = `{
+\t"nodes":[
+\t\t{"id":"n1","type":"text","text":"Eins","x":0,"y":0,"width":200,"height":80},
+\t\t{"id":"n2","type":"text","text":"Zwei","x":400,"y":0,"width":200,"height":80},
+\t\t{"id":"n3","type":"text","text":"Drei","x":200,"y":400,"width":200,"height":80}
+\t],
+\t"edges":[]
+}`
+
+const writeJson =(path, data) => writeFile(path, JSON.stringify(data))
 
 export async function seedFixtures(root) {
   const cwd = join(root, projectName)
@@ -78,6 +88,7 @@ export async function seedFixtures(root) {
     writeFile(join(cwd, 'README.md'), '# Nordlicht\n\nBeispielprojekt für Minimap.\n'),
     writeFile(join(cwd, 'docs', 'Konzept.md'), '# Konzept\n\nEntwurf für die Startseite.\n'),
     writeFile(join(cwd, 'src', 'navigation.ts'), 'export const views = ["Start", "Projekt"]\n'),
+    writeFile(join(cwd, 'plan.canvas'), canvasPlan),
     writeJson(join(profile, 'environments.json'), [{ path: cwd, openedAt: firstMessageAt }])
   ])
 

@@ -1,6 +1,6 @@
 # Canvas: Obsidian-Canvas-Dateien anzeigen und bearbeiten
 
-Stand: 4. Dezember 2026. Status: Entwurf, wartet auf Freigabe.
+Stand: 4. Dezember 2026. Status: Umgesetzt.
 
 ## Absicht
 

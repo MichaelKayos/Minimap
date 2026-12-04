@@ -4,7 +4,7 @@ import { access, appendFile, mkdir, readdir, readFile, rm, rmdir, writeFile } fr
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
-import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
+import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
 const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
 const projectCard = () => $(`button*=${projectName}`)
@@ -1906,7 +1906,88 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expectGrid()
   })
 
-  const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')
+  const canvasFile = join(project, 'plan.canvas')
+  const readCanvas = async () => JSON.parse(await readFile(canvasFile, 'utf8'))
+  const nodeCenter = (id) => browser.execute((nodeId) => {
+    const box = document.querySelector(`.vue-flow__node[data-id="${nodeId}"]`).getBoundingClientRect()
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  }, id)
+  async function openCanvas() {
+    await openProject()
+    await explorerRow('plan.canvas').click()
+    await expect($('.canvas-view')).toBeDisplayed()
+    await expect($('.vue-flow__node[data-id="n3"]')).toBeDisplayed()
+    // Das erste Einpassen läuft nach dem Zeichnen; erst danach stehen die Knoten still.
+    await browser.pause(1000)
+  }
+
+  it('Canvas: öffnen, verschieben, von außen ändern', async () => {
+    try {
+      await openCanvas()
+      await expect($('.vue-flow__node[data-id="n1"]')).toHaveText(expect.stringContaining('Eins'))
+      const before = (await readCanvas()).nodes.find((node) => node.id === 'n3')
+      const at = await nodeCenter('n3')
+      await browser.action('pointer').move({ x: at.x, y: at.y }).down()
+        .move({ x: at.x + 20, y: at.y + 10, duration: 100 }).move({ x: at.x + 80, y: at.y + 40, duration: 200 }).up().perform()
+      await browser.waitUntil(async () => (await readCanvas()).nodes.find((node) => node.id === 'n3').x > before.x,
+        { timeout: 3000, timeoutMsg: 'Das neue x des verschobenen Knotens steht nicht in der Datei.' })
+      const moved = (await readCanvas()).nodes.find((node) => node.id === 'n3')
+
+      const standing = await nodeCenter('n3')
+      const outside = (await readFile(canvasFile, 'utf8')).replace('Eins', 'Von außen geändert')
+      await writeFile(canvasFile, outside)
+      await browser.waitUntil(() => browser.execute(() => document.querySelector('.vue-flow__node[data-id="n1"]')?.textContent.includes('Von außen geändert')),
+        { timeout: 5000, timeoutMsg: 'Der von außen geänderte Text erscheint nicht.' })
+      const after = await nodeCenter('n3')
+      expect(Math.abs(after.x - standing.x)).toBeLessThan(3)
+      expect(Math.abs(after.y - standing.y)).toBeLessThan(3)
+      expect((await readCanvas()).nodes.find((node) => node.id === 'n3').x).toBe(moved.x)
+    } finally {
+      await writeFile(canvasFile, canvasPlan)
+    }
+  })
+
+  it('Canvas: Doppelklick legt einen Textknoten mit Fokus an, Ziehen vom Griff legt eine Kante an', async () => {
+    try {
+      await openCanvas()
+      // Eine freie Stelle der Fläche: dort liegt weder ein Knoten noch eine Leiste.
+      const free = await browser.execute(() => {
+        const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
+        const cx = pane.x + pane.width / 2
+        const cy = pane.y + pane.height / 2
+        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
+          if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
+        }
+        return null
+      })
+      expect(free).not.toBeNull()
+      await $('.vue-flow__pane').doubleClick(free)
+      await expect($('.canvas-view textarea')).toBeFocused()
+      await browser.keys('Neuer Knoten')
+      await browser.keys(Key.Escape)
+      await browser.waitUntil(async () => (await readFile(canvasFile, 'utf8')).includes('Neuer Knoten'),
+        { timeout: 3000, timeoutMsg: 'Der Text des neuen Knotens steht nicht in der Datei.' })
+      expect((await readCanvas()).nodes).toHaveLength(4)
+
+      // Vom rechten Griff an n3 auf die Mitte von n2.
+      const handle = await browser.execute(() => {
+        const box = document.querySelector('.vue-flow__node[data-id="n3"] .vue-flow__handle-right').getBoundingClientRect()
+        return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+      })
+      const target = await nodeCenter('n2')
+      await browser.action('pointer').move({ x: handle.x - 30, y: handle.y }).move({ x: handle.x, y: handle.y, duration: 100 }).down()
+        .move({ x: handle.x + 30, y: handle.y - 10, duration: 100 }).move({ x: target.x, y: target.y, duration: 300 }).up().perform()
+      await browser.waitUntil(async () => ((await readCanvas()).edges ?? []).length === 1,
+        { timeout: 3000, timeoutMsg: 'Die Kante steht nicht in der Datei.' })
+      const [edge] = (await readCanvas()).edges
+      expect(edge.fromNode).toBe('n3')
+      expect(edge.toNode).toBe('n2')
+    } finally {
+      await writeFile(canvasFile, canvasPlan)
+    }
+  })
+
+  const copyWholePreview = () =>copyContents('[aria-label="Inhalt der Datei"]')
 
   it('bricht lange Inhalte in Markdown-Tabellen um', async () => {
     const file = 'breite-tabelle.md'
