@@ -17,6 +17,32 @@ if (attachId.startsWith('scheitert')) {
     clearInterval(timer)
     process.exitCode = 1
   }, 50)
+} else if (attachId.startsWith('flut')) {
+  // Viel Ausgabe auf einmal (Feinschliff 08): sobald es `<file>-los` gibt, 5 MB in farbigen Zeilen.
+  process.stdout.write('Bereit für die Flut.\r\n')
+  const timer = setInterval(() => {
+    if (!existsSync(`${file}-los`)) return
+    clearInterval(timer)
+    const line = (n) => `\x1b[38;2;215;119;87m${String(n).padStart(6, '0')}\x1b[0m ${'Ausgabe einer langen Liste mit Text '.repeat(2)}\r\n`
+    let written = 0
+    let n = 0
+    const pump = () => {
+      while (written < 5 * 1024 * 1024) {
+        const chunk = Array.from({ length: 50 }, () => line(++n)).join('')
+        written += Buffer.byteLength(chunk)
+        if (!process.stdout.write(chunk)) return process.stdout.once('drain', pump)
+      }
+      process.stdout.write(`ENDE ${n}\r\n`)
+    }
+    pump()
+  }, 20)
+  process.stdin.setRawMode(true)
+  process.stdin.resume()
+} else if (attachId.startsWith('echo')) {
+  // Gibt jede Eingabe sofort zurück, wie ein Prompt: für die Zeit vom Tastendruck bis zum Echo.
+  process.stdin.setRawMode(true)
+  process.stdout.write('Echo bereit.\r\n')
+  process.stdin.on('data', (data) => process.stdout.write(data))
 } else {
   process.stdin.setRawMode(true)
   process.stdin.on('data', (data) => appendFileSync(file, data))

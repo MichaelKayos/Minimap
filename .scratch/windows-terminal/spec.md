@@ -64,7 +64,7 @@ Prüfen lässt sich macOS aus der Windows-Session nicht. Ticket 10 ist darum fü
 | 05 | Größe: richtig anhängen, ruhig ändern | M | 01 |
 | 06 | Start-Ansicht aus einem Guss | M bis L | – |
 | 07 | Sessions gestaffelt anhängen | S | 01 |
-| 08 | Ein PTY-Prozess für alle, mit Bündeln und Bremse | L | 01, 02 |
+| 08 | Ein PTY-Prozess für alle, mit Bündeln und Bremse (gebaut: ein Prozess und Bündeln; Bremse nach Messung nicht nötig, Feinschliff 08) | L | 01, 02 |
 | 09 | Schrift und Kacheln bei 125 % und 150 % | S bis M | 01 |
 | 10 | Abnahme auf beiden Systemen | S | alle |
 
@@ -105,7 +105,7 @@ Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claud
 |---|---|
 | 0.0, Ticket `architektur/01` (Farben) | bleibt dort. Schritte 3 bis 6 sind umgesetzt, die zweite Maschine ist offen |
 | 6.1, D2 (Kopieren, Einfügen, Markieren) | Ticket 04 erledigt es. In 6.1 abhaken |
-| 7.1 (Bündeln und bremsen), 7.3 (PTYs in eigenem Prozess) | Ticket 08 zieht beides für Windows vor. macOS bleibt, bis 7.1 dort dran ist |
+| 7.1 (Bündeln und bremsen), 7.3 (PTYs in eigenem Prozess) | Ticket 08 zieht für Windows den eigenen Prozess und das Bündeln vor (Feinschliff 08). Die Bremse ist nicht gebaut: Gemessen gab es keine Aufgabe über 50 ms und keine wachsende Schlange. macOS bleibt, bis 7.1 dort dran ist |
 | 2.2 (Umgebung an einer Stelle) | Ticket 03 ändert nur `claudeEnvironment` unter Windows |
 
 ## 8. Entscheidungen

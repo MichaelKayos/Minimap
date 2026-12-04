@@ -19,7 +19,7 @@ function fakePty(pid: number) {
   return pty satisfies FakeablePty & object
 }
 
-function setup(pid = (index: number) => 100 + index) {
+function setup(pid = (index: number) => 100 + index, batchMs?: number) {
   const sent: PtyMessage[] = []
   const ptys: ReturnType<typeof fakePty>[] = []
   const killProcess = vi.fn()
@@ -31,7 +31,8 @@ function setup(pid = (index: number) => 100 + index) {
       return pty
     },
     conpty: () => ({ present: true, path: 'conpty.dll' }),
-    killProcess
+    killProcess,
+    ...(batchMs === undefined ? {} : { batchMs })
   })
   const start = (id: number) => host.handle({ kind: 'start', id, file: 'claude', args: ['attach'], options: {} })
   return { host, sent, ptys, start, killProcess }
@@ -195,5 +196,84 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
     ptys[0]!.output('x')
     ptys[0]!.end(0)
     expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, swallowed: { write: 2 } })
+  })
+})
+
+describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
+  const data = (sent: PtyMessage[]) => sent.filter(({ kind }) => kind === 'data')
+
+  it('das erste Stück nach einer Pause sofort, was danach kommt, 5 ms gesammelt, in der Reihenfolge', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      start(2)
+      // Ein Tastendruck kommt ohne Wartezeit zurück.
+      ptys[0]!.output('a')
+      ptys[1]!.output('x')
+      expect(data(sent)).toEqual([
+        { kind: 'data', id: 1, data: 'a' },
+        { kind: 'data', id: 2, data: 'x' }
+      ])
+      ptys[0]!.output('b')
+      vi.advanceTimersByTime(4)
+      ptys[0]!.output('c')
+      expect(data(sent)).toHaveLength(2)
+      vi.advanceTimersByTime(1)
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'bc' })
+      // Solange Ausgabe kommt, bleibt es beim Takt.
+      ptys[0]!.output('d')
+      expect(data(sent)).toHaveLength(3)
+      vi.advanceTimersByTime(5)
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'd' })
+      // Nach einem ruhigen Takt geht das nächste wieder sofort.
+      vi.advanceTimersByTime(5)
+      ptys[0]!.output('e')
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'e' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('schickt das letzte Stück sofort vor dem Ende', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      ptys[0]!.output('Tschüss')
+      ptys[0]!.end(0)
+      expect(sent.slice(-2)).toEqual([
+        { kind: 'data', id: 1, data: 'Tschüss' },
+        { kind: 'exit', id: 1, exitCode: 0 }
+      ])
+      vi.advanceTimersByTime(10)
+      expect(data(sent)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ein Zeichen aus zwei Hälften bleibt ganz, auch über die Grenze eines Stücks', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      const crab = '🦀'
+      ptys[0]!.output(`a${crab[0]}`)
+      vi.advanceTimersByTime(5)
+      ptys[0]!.output(`${crab[1]}b`)
+      vi.advanceTimersByTime(5)
+      expect(data(sent).map((message) => message.kind === 'data' && message.data)).toEqual(['a', `${crab}b`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ohne Wert geht jede Ausgabe sofort', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.output('a')
+    ptys[0]!.output('b')
+    expect(data(sent)).toHaveLength(2)
   })
 })

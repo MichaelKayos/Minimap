@@ -30,6 +30,8 @@ if (port) {
   port.postMessage({ kind: 'hello', nodePty, conpty: conpty() } satisfies PtyMessage)
   const host = ptyHost({
     send: (message: PtyMessage) => port.postMessage(message),
+    // Viel Ausgabe auf einmal kommt als wenige Nachrichten (Feinschliff 08).
+    batchMs: 5,
     spawn: (file, args, options) => spawn(file, args, options),
     conpty,
     killProcess(pid) {

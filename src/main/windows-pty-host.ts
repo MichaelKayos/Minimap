@@ -49,6 +49,12 @@ export interface PtyHostDependencies {
   /** Ob das mitgelieferte ConPTY da ist. */
   conpty(): { present: boolean; path: string }
   killProcess(pid: number): void
+  /**
+   * Bündeln (Feinschliff 08): Das erste Stück nach einer Pause geht sofort,
+   * was danach kommt, sammelt der Helfer je Terminal so viele ms und schickt
+   * es als ein Stück. Ohne Wert geht jede Ausgabe sofort.
+   */
+  batchMs?: number
 }
 
 interface Running {
@@ -59,6 +65,15 @@ interface Running {
   /** Ausgabe des Programms selbst, nicht nur die Abfrage des ConPTY. */
   output: boolean
   swallowed: SwallowedErrors
+  /** Gesammelte Ausgabe, noch nicht geschickt. */
+  pending: string
+  timer: ReturnType<typeof setTimeout> | undefined
+}
+
+/** Endet mit der ersten Hälfte eines Zeichens aus zwei UTF-16-Einheiten: die zweite kommt noch. */
+function endsInHalf(text: string): boolean {
+  const last = text.charCodeAt(text.length - 1)
+  return last >= 0xd800 && last <= 0xdbff
 }
 
 /**
@@ -89,7 +104,35 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       data = terminal.prologue + data
       terminal.prologue = ''
     }
-    send({ kind: 'data', id, data })
+    const { batchMs } = dependencies
+    if (batchMs === undefined) return send({ kind: 'data', id, data })
+    terminal.pending += data
+    // Nach einer Pause sofort: Das Echo eines Tastendrucks wartet nicht. Unter
+    // Windows feuert ein Timer frühestens nach rund 15 ms.
+    if (terminal.timer !== undefined) return
+    flush(id, terminal)
+    const tick = (): void => {
+      terminal.timer = undefined
+      if (!terminal.pending) return
+      flush(id, terminal)
+      terminal.timer = setTimeout(tick, batchMs)
+    }
+    terminal.timer = setTimeout(tick, batchMs)
+  }
+
+  /** Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte auf das nächste Stück. */
+  function flush(id: number, terminal: Running, final = false): void {
+    if (final) {
+      clearTimeout(terminal.timer)
+      terminal.timer = undefined
+    }
+    let data = terminal.pending
+    terminal.pending = ''
+    if (!final && endsInHalf(data)) {
+      terminal.pending = data.slice(-1)
+      data = data.slice(0, -1)
+    }
+    if (data) send({ kind: 'data', id, data })
   }
 
   function start(request: Extract<PtyRequest, { kind: 'start' }>): void {
@@ -102,11 +145,15 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       // Das eingebaute ConPTY sortiert Ausgabe um, verschluckt Abfragen und
       // zeichnet bei jeder Größenänderung alles neu. VS Code nimmt auch das mitgelieferte.
       const pty = dependencies.spawn(request.file, request.args, { ...request.options, useConptyDll: conpty.present })
-      const terminal: Running = { pty, killed: false, prologue: '', output: false, swallowed: {} }
+      const terminal: Running = {
+        pty, killed: false, prologue: '', output: false, swallowed: {}, pending: '', timer: undefined
+      }
       running.set(id, terminal)
       pty.onData((data) => output(id, terminal, data))
       pty.onExit((exit) => {
         running.delete(id)
+        // Das letzte Stück geht sofort, vor dem Ende.
+        flush(id, terminal, true)
         if (!terminal.output && !terminal.killed && exit.exitCode !== 0) {
           send({ kind: 'start-failed', id, exitCode: exit.exitCode })
         }

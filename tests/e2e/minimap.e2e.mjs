@@ -706,6 +706,103 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('bleibt bedienbar, wenn drei Sessions zugleich je 5 MB ausgeben', async function () {
+    this.timeout(180_000)
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const ids = ['flut0', 'flut1', 'flut2', 'echo0']
+    const running = ids.map((id, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000005${String(index).padStart(2, '0')}`,
+      id, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    const fixture = (id) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)
+    const echoSession = running[3].sessionId
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(
+        () => browser.execute(() => {
+          const tiles = [...document.querySelectorAll('article.has-live')]
+          return tiles.length === 4 && tiles.every((tile) => tile.querySelector('.host:not(.waiting) .xterm-screen'))
+        }),
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
+      )
+      // Messen: längste Aufgabe der Oberfläche, Verzögerung im Hauptprozess, IPC je Sekunde, Echo.
+      await browser.execute((session) => {
+        window.m08 = { tasks: [], echoes: [], data: 0, ended: 0 }
+        new PerformanceObserver((list) => window.m08.tasks.push(...list.getEntries().map((e) => e.duration)))
+          .observe({ type: 'longtask' })
+        window.m08.echo = async () => {
+          for (let i = 0; i < 20; i++) {
+            const mark = String.fromCharCode(97 + (i % 26))
+            const start = performance.now()
+            await new Promise((done) => {
+              const stop = window.minimap.terminal.onData(session, ({ data }) => {
+                if (!data.includes(mark)) return
+                stop()
+                done()
+              })
+              window.minimap.terminal.write({ sessionId: session, data: mark })
+            })
+            window.m08.echoes.push(performance.now() - start)
+            await new Promise((done) => setTimeout(done, 20))
+          }
+        }
+      }, echoSession)
+      await browser.electron.execute((electron, title) => {
+        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
+        const delay = monitorEventLoopDelay({ resolution: 10 })
+        delay.enable()
+        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+        const send = window.webContents.send.bind(window.webContents)
+        globalThis.m08 = { delay, data: 0, startedAt: Date.now(), restore: () => { window.webContents.send = send } }
+        window.webContents.send = (channel, ...args) => {
+          if (channel === 'terminal.data') globalThis.m08.data += 1
+          send(channel, ...args)
+        }
+      }, projectName)
+      const started = Date.now()
+      await Promise.all(ids.slice(0, 3).map((id) => writeFile(`${fixture(id)}-los`, '')))
+      await browser.execute(() => { window.m08.echoRun = window.m08.echo() })
+      // Fertig, wenn jede Flut ihr Ende gezeigt hat.
+      await browser.waitUntil(
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live .xterm-rows')]
+          .filter((rows) => /ENDE \d+/.test(rows.textContent)).length === 3),
+        { timeout: 120_000, interval: 250, timeoutMsg: 'Nicht jede Flut kam bis zum Ende.' }
+      )
+      const seconds = (Date.now() - started) / 1000
+      await browser.execute(() => window.m08.echoRun)
+      const ui = await browser.execute(() => ({
+        longestTaskMs: Math.round(Math.max(0, ...window.m08.tasks)),
+        tasksOver50: window.m08.tasks.filter((d) => d > 50).length,
+        echoMs: window.m08.echoes.map(Math.round),
+        longtask: PerformanceObserver.supportedEntryTypes.includes('longtask')
+      }))
+      const main = await browser.electron.execute(() => {
+        const { delay, data, startedAt, restore } = globalThis.m08
+        restore()
+        delay.disable()
+        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6), dataMessages: data, seconds: (Date.now() - startedAt) / 1000 }
+      })
+      const echo = [...ui.echoMs].sort((a, b) => a - b)
+      console.log('MESSUNG08', JSON.stringify({
+        floodSeconds: seconds,
+        longtaskSupported: ui.longtask,
+        uiLongestTaskMs: ui.longestTaskMs,
+        uiTasksOver50: ui.tasksOver50,
+        mainMaxDelayMs: main.mainMaxDelayMs,
+        mainP99Ms: main.mainP99Ms,
+        ipcDataPerSecond: Math.round(main.dataMessages / main.seconds),
+        ipcDataTotal: main.dataMessages,
+        echoMedianMs: echo[Math.floor(echo.length / 2)],
+        echoMaxMs: echo.at(-1)
+      }))
+    } finally {
+      await writeFile(agentsFile, agents)
+      await Promise.all(ids.slice(0, 3).map((id) => rm(`${fixture(id)}-los`, { force: true })))
+    }
+  })
+
   it('behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzahl', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
