@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { access, appendFile, mkdir, readdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
@@ -1941,7 +1941,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         })
 
         // Die neu geladene Seite liest der Fall über den Hauptprozess, der Treiber bleibt auf der Startseite.
-        const terminalText = () => browser.electron.execute((electron) => {
+        const terminalText = () => browser.electron.execute(() => {
           const page = globalThis.minimapCrashed
           if (page.isDestroyed() || page.isCrashed() || page.isLoading()) return ''
           return page.executeJavaScript("(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()")
@@ -3278,7 +3278,6 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const card = (number) => $(`[data-session="${idOf(number)}"]`)
     const popup = () => $('[role="dialog"][aria-label="Session daneben öffnen"]')
     const pickerButtons = () => $$('button.split-session')
-    const first = () => $('.fullscreen:not(.second-half):not(.hidden)')
     const secondHalf = () => $('.second-half')
     const zone = (side) => $(`[data-zone="${side}"]`)
     const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)

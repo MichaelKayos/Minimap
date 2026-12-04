@@ -39,6 +39,21 @@ async function shows(expected: string): Promise<void> {
 
 const pause = (): Promise<void> => new Promise((done) => setTimeout(done, 100))
 
+/**
+ * Ersetzt eine Datei wie ein Editor. Unter Windows scheitert das mit EPERM, solange die Vorschau
+ * das Ziel gerade liest; Editoren versuchen es dann kurz danach wieder.
+ */
+async function replace(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM' || attempt === 10) throw error
+      await new Promise((done) => setTimeout(done, 20))
+    }
+  }
+}
+
 describe('watchPreview', () => {
   it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
@@ -61,7 +76,7 @@ describe('watchPreview', () => {
 
     // So speichern viele Editoren.
     await writeFile(join(folder, 'entwurf'), 'neu')
-    await rename(join(folder, 'entwurf'), join(folder, 'a.txt'))
+    await replace(join(folder, 'entwurf'), join(folder, 'a.txt'))
     await shows('neu')
 
     await rm(folder, { recursive: true })
