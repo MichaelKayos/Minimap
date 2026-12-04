@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CanvasDoc, CanvasNode } from '../../../shared/canvas/model'
 import { MAX_PATH } from '../../../shared/contract/values'
-import { createFirstFit, toFlow, visiblePaths } from './flow'
+import { FIT_MARGIN, createFirstFit, fitPadding, toFlow, visiblePaths } from './flow'
 
 function node(id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode {
   return { id, type: 'text', x, y, width: 100, height: 60, text: id, ...extra }
@@ -72,6 +72,23 @@ describe('createFirstFit', () => {
     const fit = createFirstFit()
     fit.paneReady(0)
     expect(fit.nodesInitialized()).toBe(false)
+  })
+})
+
+describe('fitPadding', () => {
+  it('hält oben die Leisten frei und ringsum einen Rand', () => {
+    expect(fitPadding(48)).toEqual({
+      top: `${48 + FIT_MARGIN}px`,
+      right: `${FIT_MARGIN}px`,
+      bottom: `${FIT_MARGIN}px`,
+      left: `${FIT_MARGIN}px`
+    })
+  })
+
+  it('rundet die Leistenkante auf und nimmt ohne Leisten nur den Rand', () => {
+    expect(fitPadding(47.2).top).toBe(`${48 + FIT_MARGIN}px`)
+    expect(fitPadding(0).top).toBe(`${FIT_MARGIN}px`)
+    expect(fitPadding(-5).top).toBe(`${FIT_MARGIN}px`)
   })
 })
 

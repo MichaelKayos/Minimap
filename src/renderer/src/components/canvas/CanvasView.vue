@@ -28,7 +28,7 @@ import { api } from '../../app/api'
 import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
 import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
-import { createFirstFit, toFlow, visiblePaths } from '../../canvas/flow'
+import { createFirstFit, fitPadding, toFlow, visiblePaths } from '../../canvas/flow'
 import {
   FILE_NODE_SIZE,
   GROUP_NODE_SIZE,
@@ -104,6 +104,15 @@ const usable = computed(() => canvas.mode.value === 'edit' || canvas.mode.value 
 const editable = canvas.canEdit
 const root = ref<HTMLElement>()
 const surface = ref<HTMLElement>()
+const bars = ref<HTMLElement>()
+
+/** Das erste Einpassen hält oben frei, was die schwebenden Leisten belegen. */
+function onNodesInitialized(): void {
+  if (!firstFit.nodesInitialized()) return
+  const area = surface.value?.getBoundingClientRect()
+  const strip = bars.value?.getBoundingClientRect()
+  void fitView({ padding: fitPadding(area && strip ? strip.bottom - area.top : 0) })
+}
 
 // --- Vue Flow ---
 const nodeTypes = Object.fromEntries(
@@ -617,7 +626,7 @@ onBeforeUnmount(() => {
           :min-zoom="0.05"
           :max-zoom="4"
           @pane-ready="firstFit.paneReady(shown.nodes.length)"
-          @nodes-initialized="firstFit.nodesInitialized() && fitView()"
+          @nodes-initialized="onNodesInitialized"
           @connect="onConnect"
           @node-double-click="onNodeDoubleClick"
           @node-drag-start="dragStart"
@@ -629,7 +638,7 @@ onBeforeUnmount(() => {
         >
           <Background :gap="24" />
         </VueFlow>
-        <div class="canvas-bars">
+        <div ref="bars" class="canvas-bars">
           <CanvasToolbar :disabled="!editable" @text="addText()" @file="searching = true" @link="addLink" @group="addGroup" />
           <CanvasStyleBar
             v-if="editable && hasSelection"

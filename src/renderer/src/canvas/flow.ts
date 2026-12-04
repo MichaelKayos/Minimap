@@ -84,6 +84,18 @@ export function createFirstFit(): {
   }
 }
 
+/** So viel Platz bleibt beim ersten Einpassen ringsum frei (px). */
+export const FIT_MARGIN = 24
+
+/**
+ * Der Rand fürs erste Einpassen. Die Leisten schweben oben über der Fläche; was sie bis `barsBottom`
+ * (px ab Oberkante der Fläche) belegen, bleibt zusätzlich frei, sonst lägen die obersten Knoten darunter.
+ */
+export function fitPadding(barsBottom: number): Record<'top' | 'right' | 'bottom' | 'left', `${number}px`> {
+  const margin = `${FIT_MARGIN}px` as const
+  return { top: `${Math.max(0, Math.ceil(barsBottom)) + FIT_MARGIN}px`, right: margin, bottom: margin, left: margin }
+}
+
 /** Ein Rechteck in Canvas-Koordinaten. */
 export interface Rect {
   x: number
