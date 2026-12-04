@@ -9,6 +9,7 @@ import StartupHint from './components/StartupHint.vue'
 import { liveText } from './announcer'
 import { useMessages } from './i18n'
 import { api } from './app/api'
+import { receiveNotice } from './window-notices'
 
 // Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
 const result = ref<ClaudeCheckResult>()
@@ -25,6 +26,9 @@ async function check(): Promise<void> {
     checking.value = false
   }
 }
+
+// Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
+api.app.onNotice(receiveNotice)
 
 onMounted(async () => {
   environment.value = await api.app.environment()

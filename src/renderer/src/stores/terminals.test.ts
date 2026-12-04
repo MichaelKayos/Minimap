@@ -290,3 +290,20 @@ describe('Beenden und Fortsetzen', () => {
     expect(store.notice).toBeUndefined()
   })
 })
+
+describe('Hinweise unter der Maus (Nachlauf 02)', () => {
+  it('verschwindet der letzte Hinweis per Klick, laufen spätere wieder von selbst ab', () => {
+    vi.useFakeTimers()
+    try {
+      store.showNotice('erster')
+      store.holdNotices(true)
+      // Der Klick schließt ihn; die Leiste verschwindet ohne `mouseleave`.
+      store.closeNotice()
+      store.showNotice('zweiter')
+      vi.advanceTimersByTime(10_000)
+      expect(store.notice).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

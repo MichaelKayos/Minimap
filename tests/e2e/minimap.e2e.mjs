@@ -213,6 +213,14 @@ async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
     deviceScaleFactor: 1,
     mobile: false
   })
+  // Im Bild ein neutraler Pfad statt des Testordners unter %TEMP% mit dem Namen des Nutzers (Nachlauf 02).
+  const shownPath = await browser.execute(() => {
+    const path = document.querySelector('.statusbar span')
+    if (!path) return null
+    const real = path.textContent
+    path.textContent = navigator.userAgent.includes('Windows') ? 'C:\\Projekte\\Nordlicht' : '/Projekte/Nordlicht'
+    return real
+  })
   try {
     await browser.execute(async () => {
       await document.fonts.ready
@@ -221,6 +229,12 @@ async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
     await browser.saveScreenshot(join(directory, `${name}.png`))
   } finally {
     await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+    if (shownPath !== null) {
+      await browser.execute((real) => {
+        const path = document.querySelector('.statusbar span')
+        if (path) path.textContent = real
+      }, shownPath)
+    }
   }
 }
 

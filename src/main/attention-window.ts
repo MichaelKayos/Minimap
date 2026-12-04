@@ -6,6 +6,7 @@ import { app, BrowserWindow, nativeImage, type NativeImage } from 'electron'
 import type { Session } from '../shared/session'
 import { attentionOf, dotBitmap, NEEDS_YOU_COLOR, signalsFor, windowTitle } from './attention'
 import { logInfo } from './logger'
+import { setBaseTitle } from './window-title'
 import { messages } from '../shared/i18n/current'
 import type { PlatformId } from './ports/host-platform'
 
@@ -50,7 +51,7 @@ export function showAttention(host: PlatformId, window: BrowserWindow, name: str
   const { waiting, alert } = attentionOf(waitingOf.get(window), sessions, window.isFocused())
   waitingOf.set(window, waiting)
   counts.set(window, waiting.size)
-  window.setTitle(windowTitle(name, waiting.size))
+  setBaseTitle(window, windowTitle(name, waiting.size))
   if (signals.overlayIcon) {
     if (waiting.size) window.setOverlayIcon(dotImage(), messages().dialogs.attention.overlay(waiting.size))
     else window.setOverlayIcon(null, '')

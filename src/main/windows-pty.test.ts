@@ -4,9 +4,11 @@ import { CONNECTION_LOST_EXIT_CODE } from '../shared/terminal'
 
 type Helper = EventEmitter & { postMessage: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn>; stderr: EventEmitter }
 const forks = vi.hoisted(() => [] as unknown[])
+const forkOptions = vi.hoisted(() => [] as unknown[])
 vi.mock('electron', () => ({
   utilityProcess: {
-    fork: () => {
+    fork: (_path: string, _args: string[], options: unknown) => {
+      forkOptions.push(options)
       const process = Object.assign(new EventEmitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new EventEmitter() })
       forks.push(process)
       return process
@@ -41,6 +43,12 @@ function watch(pty: ReturnType<typeof windowsPty.spawnWindowsPty>) {
 }
 
 describe('Ein Helfer für alle Terminals', () => {
+  it('liest nur stderr des Helfers; stdout geht nirgends hin und kann nicht volllaufen (Nachlauf 02)', () => {
+    forkOptions.length = 0
+    windowsPty.startPtyHelper()
+    expect(forkOptions[0]).toMatchObject({ stdio: ['ignore', 'ignore', 'pipe'] })
+  })
+
   it('steht schon vor dem ersten Terminal bereit und bleibt einer', () => {
     windowsPty.startPtyHelper()
     expect(forks).toHaveLength(1)
@@ -100,6 +108,24 @@ describe('Ein Helfer für alle Terminals', () => {
     expect(forks).toHaveLength(1)
     windowsPty.spawnWindowsPty('claude', [], {})
     expect(forks).toHaveLength(2)
+  })
+
+  it('startet den Helfer neu, wenn drei Terminals in Folge nicht aufgehen (Nachlauf 02)', () => {
+    windowsPty.startPtyHelper()
+    const open = () => {
+      windowsPty.spawnWindowsPty('claude', [], {})
+      return requests(helper(), 'start').at(-1)!.id
+    }
+    // Ein gelungener Start dazwischen setzt die Zählung zurück.
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    helper().emit('message', { kind: 'started', id: open() })
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    expect(helper().kill).not.toHaveBeenCalled()
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    expect(helper().kill).toHaveBeenCalledOnce()
+    expect(log.logError).toHaveBeenCalledWith('ConPTY-Helfer wird neu gestartet', expect.stringContaining('3'))
   })
 
   it('beim Beenden der App startet der Helfer nicht neu', () => {

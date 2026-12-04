@@ -10,6 +10,7 @@ import { showMessage } from './message-box'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
+import { setTitleProgress } from './window-title'
 
 export type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -49,17 +50,12 @@ async function ask(count: number): Promise<Choice> {
  */
 function showProgress(text: string): () => void {
   const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
-  const titles = new Map(windows.map((window) => [window, window.getTitle()]))
-  for (const window of windows) {
-    window.setProgressBar(2, { mode: 'indeterminate' })
-    window.setTitle(`${titles.get(window)} – ${text}`)
-  }
+  for (const window of windows) window.setProgressBar(2, { mode: 'indeterminate' })
+  setTitleProgress(windows, text)
   return () => {
-    for (const [window, title] of titles) {
-      if (window.isDestroyed()) continue
-      window.setProgressBar(-1)
-      window.setTitle(title)
-    }
+    // Mit dem Titel von jetzt: Die Zahl „braucht dich“ kann inzwischen gewechselt haben.
+    setTitleProgress(windows, undefined)
+    for (const window of windows) if (!window.isDestroyed()) window.setProgressBar(-1)
   }
 }
 

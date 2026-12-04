@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onWindowNotice } from '../window-notices'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { choiceSummary } from '../new-session-options'
@@ -385,7 +386,7 @@ onMounted(() => {
   void store.follow()
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
-  stopNotices = api.app.onNotice(({ message, detail }) => terminals.showNotice(message, detail))
+  stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
   stopChoices = api.newSession.onChoicesChanged((choices) => (quickChoices.value = choiceSummary(choices)))
   api.newSession.choices()
     .then((choices) => (quickChoices.value = choiceSummary(choices)))

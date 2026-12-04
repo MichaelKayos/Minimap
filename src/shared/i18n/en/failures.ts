@@ -85,6 +85,7 @@ export const failures: FailuresMessages = {
     claudeTimeout: 'Claude Code did not respond in time.',
     claudeEnded: 'Claude Code stopped before it finished.',
     workerEnded: (code) => `Minimap lost its connection to Claude Code (code ${code}).`,
+    workerNoMemory: (detail) => `Minimap could not start a worker thread for Claude Code (${detail}). Usually the computer is out of memory; close some programs or sessions.`,
     loginShellTimeout: 'The login shell did not respond in time.',
     loginShellFailed: 'The login shell did not run the command.'
   },

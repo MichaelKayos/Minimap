@@ -118,15 +118,18 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
     flush(id, terminal)
     const tick = (): void => {
       terminal.timer = undefined
-      if (!terminal.pending) return
-      flush(id, terminal)
-      terminal.timer = setTimeout(tick, batchMs)
+      // Nur neu stellen, wenn etwas ging: Eine wartende Zeichenhälfte geht mit dem
+      // nächsten Stück, das ohne Timer sofort gesendet wird (Nachlauf 02).
+      if (flush(id, terminal)) terminal.timer = setTimeout(tick, batchMs)
     }
     terminal.timer = setTimeout(tick, batchMs)
   }
 
-  /** Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte auf das nächste Stück. */
-  function flush(id: number, terminal: Running, final = false): void {
+  /**
+   * Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte auf das nächste Stück.
+   * `true`: Es ging etwas.
+   */
+  function flush(id: number, terminal: Running, final = false): boolean {
     if (final) {
       clearTimeout(terminal.timer)
       terminal.timer = undefined
@@ -137,7 +140,9 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       terminal.pending = data.slice(-1)
       data = data.slice(0, -1)
     }
-    if (data) send({ kind: 'data', id, data })
+    if (!data) return false
+    send({ kind: 'data', id, data })
+    return true
   }
 
   function start(request: Extract<PtyRequest, { kind: 'start' }>): void {
@@ -202,5 +207,30 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         terminal.swallowed[request.kind] = (terminal.swallowed[request.kind] ?? 0) + 1
       }
     }
+  }
+}
+
+export interface FatalExitDependencies {
+  post(message: PtyMessage): void
+  writeStderr(text: string): void
+  exit(code: number): void
+  /** Später ausführen, etwa `setImmediate`: Die Nachricht muss den Prozess noch verlassen. */
+  defer(run: () => void): void
+}
+
+/**
+ * Was den Helfer beendet, steht mit Stack im Protokoll des Hauptprozesses und auf
+ * stderr. Beendet wird erst danach: Ein sofortiges `exit` kann die Nachricht
+ * verschlucken (Nachlauf 02).
+ */
+export function fatalExit(error: unknown, deps: FatalExitDependencies): void {
+  const stack = error instanceof Error ? String(error.stack ?? error) : String(error)
+  try {
+    deps.writeStderr(`ConPTY-Helfer: ${stack}\n`)
+    deps.post({ kind: 'fatal', stack })
+  } catch {
+    // Der Port kann schon zu sein; beendet wird trotzdem.
+  } finally {
+    deps.defer(() => deps.exit(1))
   }
 }

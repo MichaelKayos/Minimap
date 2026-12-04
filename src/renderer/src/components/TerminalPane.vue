@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { attachFollowUp } from '../attach-outcome'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -366,18 +367,20 @@ async function attach(): Promise<void> {
       sizing.resizeIntervalMs,
       size
     )
-    if (!(await api.terminal.attach({ sessionId, size }))) {
-      store.attachDone(turn)
-      await store.leaveToOtherWindow(sessionId)
-    } else if (!unmounted) {
+    const attached = await api.terminal.attach({ sessionId, size })
+    if (!attached) store.attachDone(turn)
+    const next = attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted)
+    if (next === 'leave') await store.leaveToOtherWindow(sessionId)
+    else if (next === 'fit') {
       // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
       fit()
       resizes?.request({ cols: terminal.cols, rows: terminal.rows })
     }
   } catch (error) {
+    store.attachDone(turn)
+    if (attachFollowUp('failed', unmounted) === 'nothing') return
     setAttachState('ended')
     screen.dispose()
-    store.attachDone(turn)
     const message = m().environment.terminal.openFailed(errorText(error))
     failBeforeShown(message)
     terminal.write(`${toBottomLine}${message}`)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onWindowNotice } from '../window-notices'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
 import type { WindowNotice } from '../../../shared/contract/app'
@@ -61,7 +62,7 @@ onMounted(async () => {
       overviews.value = latest
       overviewUnavailable.value = false
     }),
-    api.app.onNotice((shown) => (notice.value = shown))
+    onWindowNotice((shown) => (notice.value = shown))
   )
   void loadOverviews()
   try {

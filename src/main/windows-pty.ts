@@ -20,6 +20,8 @@ interface Terminal {
 interface Helper {
   child: UtilityProcess
   terminals: Map<number, Terminal>
+  /** Terminals, die in Folge nicht aufgingen; ein gelungener Start setzt sie zurück. */
+  failedOpens: number
 }
 
 /** Kein Herzschlag nötig: `utilityProcess` meldet sein Ende. Text in der Sprache der App. */
@@ -28,6 +30,12 @@ const lostMessage = (): string => `\r\n${messages().failures.terminal.connection
 const RESTART_COOLDOWN_MS = 1_000
 /** Steht ein Terminal so lange nicht, gilt der Helfer als hängend. */
 const START_LIMIT_MS = 30_000
+/**
+ * Gehen so viele Terminals in Folge nicht auf, startet der Helfer neu. Gesehen:
+ * `new Worker` scheitert mit `EINVAL` bei vollem Speicher, und node-pty lässt die
+ * Pseudokonsole offen (Nachlauf 02). Die übrigen Terminals hängen danach neu an.
+ */
+const FAILED_OPENS_BEFORE_RESTART = 3
 /** So viel vom Ende von stderr kommt beim Absturz ins Protokoll. */
 const STDERR_TAIL = 2_000
 
@@ -37,7 +45,8 @@ let nextId = 0
 /** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
 let reportedMissingConpty = false
 
-function handleMessage(terminals: Map<number, Terminal>, message: PtyMessage): void {
+function handleMessage(current: Helper, message: PtyMessage): void {
+  const { terminals } = current
   if (message.kind === 'hello') {
     logInfo('ConPTY-Helfer gestartet', {
       nodePty: message.nodePty,
@@ -54,11 +63,19 @@ function handleMessage(terminals: Map<number, Terminal>, message: PtyMessage): v
   }
   const terminal = terminals.get(message.id)
   if (!terminal) return
-  if (message.kind === 'started') terminal.started()
+  if (message.kind === 'started') {
+    current.failedOpens = 0
+    terminal.started()
+  }
   else if (message.kind === 'data') terminal.events.emit('data', message.data)
   else if (message.kind === 'open-failed') {
     logError('Terminal öffnen', message.error)
     terminal.events.emit('data', `${messages().failures.terminal.openFailed(message.error)}\r\n`)
+    if (++current.failedOpens >= FAILED_OPENS_BEFORE_RESTART) {
+      logError('ConPTY-Helfer wird neu gestartet', `${current.failedOpens} Terminals in Folge nicht geöffnet`)
+      current.failedOpens = 0
+      current.child.kill()
+    }
   } else if (message.kind === 'start-failed') {
     logError('Terminal-Start gescheitert', `Code ${message.exitCode}`)
     terminal.events.emit('data', `${messages().failures.terminal.startFailed(message.exitCode)}\r\n`)
@@ -83,16 +100,17 @@ export function startPtyHelper(): UtilityProcess {
 function runningHelper(): Helper {
   if (helper) return helper
   stopping = false
-  // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll.
-  const child = utilityProcess.fork(helperPath, [], { serviceName: 'Minimap ConPTY', stdio: 'pipe' })
+  // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll. stdout
+  // liest niemand; eine Leitung dafür könnte volllaufen und den Helfer anhalten.
+  const child = utilityProcess.fork(helperPath, [], { serviceName: 'Minimap ConPTY', stdio: ['ignore', 'ignore', 'pipe'] })
   const startedAt = Date.now()
-  const current: Helper = { child, terminals: new Map() }
+  const current: Helper = { child, terminals: new Map(), failedOpens: 0 }
   helper = current
   let stderr = ''
   child.stderr?.on('data', (chunk: Buffer) => {
     stderr = (stderr + chunk.toString()).slice(-STDERR_TAIL)
   })
-  child.on('message', (message: PtyMessage) => handleMessage(current.terminals, message))
+  child.on('message', (message: PtyMessage) => handleMessage(current, message))
   child.on('exit', (code) => {
     if (helper === current) helper = undefined
     // Alle Terminals dieses Helfers enden. Die Sessions gehören Claude Code und laufen weiter.

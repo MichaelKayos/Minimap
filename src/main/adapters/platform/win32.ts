@@ -14,28 +14,46 @@ function findLaunch(): ClaudeLaunch | undefined {
   return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
 }
 
+/** `claude` ist gar nicht gestartet (etwa die Datei fehlt). Nur dann darf ein Aufruf wiederholt werden. */
+export class ClaudeNotStarted extends Error {
+  override name = 'ClaudeNotStarted'
+}
+
+/** Ein Worker, der nicht startet, meist bei vollem Speicher (Nachlauf 02): lesbar statt nur „EINVAL“. */
+export function readableWorkerFailure(error: unknown): unknown {
+  const code = (error as { code?: unknown } | undefined)?.code
+  if (code !== 'EINVAL' && code !== 'ENOMEM') return error
+  return new Error(messages().failures.platform.workerNoMemory(code), { cause: error })
+}
+
 function runInWorker(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {
   const timing = command ? timingSink() : undefined
   const text = messages().failures.platform
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
-    const worker = new Worker(commandWorker, {
-      workerData: {
-        kind: 'minimap.windows-command',
-        file,
-        args,
-        cwd,
-        env: claudeEnvironment(),
-        timing: timing ? command : undefined,
-        texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
-      } satisfies WindowsCommand
-    })
+    let worker: Worker
+    try {
+      worker = new Worker(commandWorker, {
+        workerData: {
+          kind: 'minimap.windows-command',
+          file,
+          args,
+          cwd,
+          env: claudeEnvironment(),
+          timing: timing ? command : undefined,
+          texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
+        } satisfies WindowsCommand
+      })
+    } catch (error) {
+      reject(readableWorkerFailure(error))
+      return
+    }
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
-      if ('error' in message) reject(new Error(message.error))
+      if ('error' in message) reject(message.notStarted ? new ClaudeNotStarted(message.error) : new Error(message.error))
       else resolve(message.result)
     })
-    worker.once('error', reject)
+    worker.once('error', (error) => reject(readableWorkerFailure(error)))
     worker.once('exit', (code) => reject(new Error(text.workerEnded(code))))
   })
 }
@@ -85,8 +103,10 @@ export function createWindowsPlatform(
       try {
         return await deps.run(used.file, [...used.prefixArgs, ...args], cwd, timing)
       } catch (error) {
-        // Nur wenn das Gemerkte fehlt (deinstalliert, aktualisiert): einmal neu suchen.
-        if (deps.exists(used.file)) throw error
+        // Nur wenn `claude` gar nicht lief und das Gemerkte fehlt (deinstalliert,
+        // aktualisiert): einmal neu suchen. Lief es schon, etwa bis zur Zeitüberschreitung,
+        // könnte ein zweiter Aufruf `claude --bg` doppelt starten (Nachlauf 02).
+        if (!(error instanceof ClaudeNotStarted) || deps.exists(used.file)) throw error
         if (known === used) known = undefined
         const again = launch()
         return deps.run(again.file, [...again.prefixArgs, ...args], cwd, timing)

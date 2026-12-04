@@ -113,6 +113,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function closeNotice(): void {
     noticeTimer.cancel()
     notice.value = undefined
+    releaseIfEmpty()
+  }
+
+  /**
+   * Verschwindet der letzte Hinweis per Klick, verschwindet die Leiste mit der
+   * Maus darauf, ohne `mouseleave`: Spätere Hinweise liefen sonst nie ab (Nachlauf 02).
+   */
+  function releaseIfEmpty(): void {
+    if (!notice.value && !stopNotice.value && !pendingStops.size) noticesHeld = false
   }
   const pendingStops = shallowReactive(new Map<string, PendingStop>())
   /** Nach dem Beenden: mit `sessionId`, damit „Fortsetzen“ im Hinweis weiß, welche. */
@@ -150,6 +159,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!shown?.success) return
     stopNoticeTimer.cancel()
     stopNotice.value = undefined
+    releaseIfEmpty()
     void resume(shown.sessionId)
   }
   /** Rückfragen vor dem Beenden, die erste ist zu sehen. */

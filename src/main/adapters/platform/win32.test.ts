@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../../../shared/timing'
-import { createWindowsPlatform, windowsPlatform } from './win32'
+import { ClaudeNotStarted, createWindowsPlatform, readableWorkerFailure, windowsPlatform } from './win32'
 import { claudeEnvironment } from './win32-launch'
 
 describe('Umgebung für claude unter Windows', () => {
@@ -63,7 +63,7 @@ describe('claude unter Windows einmal suchen (A7)', () => {
       find: vi.fn(() => (present.has(found.file) ? found : undefined)),
       exists: vi.fn((file: string) => present.has(file)),
       run: vi.fn(async (file: string) => {
-        if (!present.has(file)) throw new Error('spawn ENOENT')
+        if (!present.has(file)) throw new ClaudeNotStarted('spawn ENOENT')
         return ok
       })
     }
@@ -91,6 +91,17 @@ describe('claude unter Windows einmal suchen (A7)', () => {
     expect(deps.run).toHaveBeenLastCalledWith(moved.file, ['agents'], undefined, undefined)
     await platform.runClaude(['agents'])
     expect(deps.find).toHaveBeenCalledTimes(2)
+  })
+
+  it('startet nach einer Zeitüberschreitung nicht noch einmal, auch wenn die Datei inzwischen fehlt (Nachlauf 02)', async () => {
+    const { deps, present, platform } = platformWith()
+    // `claude` lief schon (etwa `claude --bg`), dann wurde es während des Laufs aktualisiert.
+    deps.run.mockImplementationOnce(async () => {
+      present.clear()
+      throw new Error('Zeitüberschreitung')
+    })
+    await expect(platform.runClaude(['--bg'])).rejects.toThrow('Zeitüberschreitung')
+    expect(deps.run).toHaveBeenCalledTimes(1)
   })
 
   it('sucht bei einem anderen Fehler nicht neu', async () => {
@@ -216,4 +227,19 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     expect(exitCode).toBe(0)
     expect(output).toContain(project)
   }, 10_000)
+})
+
+describe('Arbeits-Thread startet nicht (Nachlauf 02)', () => {
+  it('nennt bei EINVAL und ENOMEM den Speicher statt nur den Code', () => {
+    for (const code of ['EINVAL', 'ENOMEM']) {
+      const failure = readableWorkerFailure(Object.assign(new Error(code), { code })) as Error
+      expect(failure.message).toContain('Speicher')
+      expect(failure.message).toContain(code)
+    }
+  })
+
+  it('lässt andere Fehler, wie sie sind', () => {
+    const other = new Error('anders')
+    expect(readableWorkerFailure(other)).toBe(other)
+  })
 })

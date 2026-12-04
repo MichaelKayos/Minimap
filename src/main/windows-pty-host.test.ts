@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DA1_ANSWER } from './windows-pty-da1'
-import { ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
+import { fatalExit, ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {
@@ -289,11 +289,50 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
     }
   })
 
+  it('läuft nicht leer weiter, solange nur eine Zeichenhälfte wartet (Nachlauf 02)', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      const crab = '🦀'
+      ptys[0]!.output(`a${crab[0]}`)
+      vi.advanceTimersByTime(5)
+      expect(vi.getTimerCount()).toBe(0)
+      // Die zweite Hälfte kommt später und geht sofort, mit der ersten.
+      vi.advanceTimersByTime(1000)
+      ptys[0]!.output(`${crab[1]}`)
+      expect(data(sent).map((message) => message.kind === 'data' && message.data)).toEqual(['a', crab])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('ohne Wert geht jede Ausgabe sofort', () => {
     const { sent, ptys, start } = setup()
     start(1)
     ptys[0]!.output('a')
     ptys[0]!.output('b')
     expect(data(sent)).toHaveLength(2)
+  })
+})
+
+describe('Absturz des Helfers (Nachlauf 02)', () => {
+  it('schreibt den Stack auch auf stderr und beendet erst im nächsten Takt, damit die Nachricht ankommt', () => {
+    const post = vi.fn()
+    const writeStderr = vi.fn()
+    const exit = vi.fn()
+    let later: (() => void) | undefined
+    fatalExit(new Error('kaputt'), { post, writeStderr, exit, defer: (run) => (later = run) })
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ kind: 'fatal', stack: expect.stringContaining('kaputt') }))
+    expect(writeStderr).toHaveBeenCalledWith(expect.stringContaining('kaputt'))
+    expect(exit).not.toHaveBeenCalled()
+    later?.()
+    expect(exit).toHaveBeenCalledWith(1)
+  })
+
+  it('beendet auch, wenn das Senden scheitert', () => {
+    const exit = vi.fn()
+    fatalExit('Text', { post: () => { throw new Error('Port zu') }, writeStderr: vi.fn(), exit, defer: (run) => run() })
+    expect(exit).toHaveBeenCalledWith(1)
   })
 })
