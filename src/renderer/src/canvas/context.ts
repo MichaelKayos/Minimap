@@ -2,6 +2,7 @@
 import { inject, type InjectionKey } from 'vue'
 import type { FilePreview } from '../../../shared/explorer'
 import type { CanvasTheme } from './colors'
+import type { TextEdit } from './text-edit'
 
 export interface CanvasContext {
   theme: CanvasTheme
@@ -16,6 +17,13 @@ export interface CanvasContext {
   image(path: string): string | undefined
   /** Öffnet die Datei (wie im Datei-Baum); `resolved` ist der Pfad aus `resolved()`. */
   openFile(resolved: string): void
+  /** Lässt sich die Canvas ändern? Sonst zeigen die Knoten keine Griffe. */
+  editable(): boolean
+  /** Das offene Textfeld (höchstens eins je Ansicht). */
+  edit: TextEdit
+  /** Ein Knoten wird in der Größe geändert: bis `resizeEnd` kommen Änderungen von außen an ihm nicht an. */
+  resizeStart(id: string): void
+  resizeEnd(id: string, box: { x: number; y: number; width: number; height: number }): void
 }
 
 export const canvasContextKey: InjectionKey<CanvasContext> = Symbol('canvas')

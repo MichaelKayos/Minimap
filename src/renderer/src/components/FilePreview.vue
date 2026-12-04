@@ -162,13 +162,22 @@ async function openFile(): Promise<void> {
   if (failure) openFailure.value = failure
 }
 
+/** Die Canvas-Ansicht; sie schreibt vor dem Verlassen noch und fragt, wenn das nicht gelingt. */
+const canvasView = ref<InstanceType<typeof CanvasView>>()
+
+/** Zurück zur Übersicht oder, in der geteilten Ansicht, diese Hälfte schließen. */
+async function leave(how: 'back' | 'close' = props.split ? 'close' : 'back'): Promise<void> {
+  if (canvasView.value && !(await canvasView.value.confirmLeave())) return
+  if (how === 'close') emit('close')
+  else emit('back')
+}
+
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
   if (event.key !== 'Escape' || event.defaultPrevented || !props.active) return
   // In der geteilten Ansicht schließt Esc nur diese Hälfte.
   if (terminals.dialogOpen || terminals.pickerOpen) return
-  if (props.split) emit('close')
-  else emit('back')
+  void leave()
 }
 
 let unsubscribe: (() => void) | undefined
@@ -195,7 +204,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="file-preview">
     <header class="bar">
-      <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="emit('back')">
+      <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="leave('back')">
         {{ t.files.preview.back }}
       </button>
       <div class="file-label">
@@ -228,7 +237,7 @@ onBeforeUnmount(() => {
           class="button close"
           :title="t.files.preview.closeHalf"
           :aria-label="t.files.preview.closeHalf"
-          @click="emit('close')"
+          @click="leave('close')"
         >
           <AppIcon name="close" />
         </button>
@@ -245,10 +254,12 @@ onBeforeUnmount(() => {
       <CanvasView
         v-if="isCanvas && !showSource"
         v-show="showCanvas"
+        ref="canvasView"
         :path="path"
         :half="half"
         :active="active"
         @mode="canvasMode = $event"
+        @close="leave()"
       />
       <template v-if="!showCanvas">
         <LoadingNotice v-if="!preview" class="notice" :label="t.files.preview.reading" />

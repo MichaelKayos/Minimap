@@ -4,6 +4,8 @@
  * nur als HTML aus dem Arbeits-Thread (`MarkdownView`) oder als reiner Text.
  */
 import { Handle, Position } from '@vue-flow/core'
+import { NodeResizer } from '@vue-flow/node-resizer'
+import '@vue-flow/node-resizer/dist/style.css'
 import { computed, nextTick, ref, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES } from '../../../../shared/explorer'
 import type { Side } from '../../../../shared/canvas/model'
@@ -17,7 +19,7 @@ import MarkdownView from '../MarkdownView.vue'
 import CanvasShape from './CanvasShape.vue'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ data: CanvasNodeData }>()
+const props = defineProps<{ data: CanvasNodeData; selected?: boolean }>()
 
 const context = useCanvasContext()
 const t = useMessages()
@@ -48,8 +50,22 @@ const SIDES: Record<Side, Position> = {
 }
 const sides = Object.keys(SIDES) as Side[]
 
+const canEdit = computed(() => context.editable())
+
 // --- Text ---
 const textHtml = computed(() => context.html(`n:${node.value.id}`))
+const editing = computed(() => context.edit.editing.value === node.value.id)
+const field = ref<HTMLTextAreaElement>()
+watch(
+  editing,
+  async (open) => {
+    if (!open) return
+    await nextTick()
+    field.value?.focus()
+    field.value?.setSelectionRange(field.value.value.length, field.value.value.length)
+  },
+  { immediate: true, flush: 'post' }
+)
 
 // --- Datei ---
 const filePath = computed(() => (node.value.type === 'file' ? node.value.file : undefined))
@@ -121,9 +137,18 @@ const backgroundStyle = computed(() => {
 <template>
   <div
     class="canvas-node"
-    :class="[`type-${node.type}`, `shape-${look.shape}`, `border-${look.border}`, `align-${look.align}`, { dynamic }]"
+    :class="[`type-${node.type}`, `shape-${look.shape}`, `border-${look.border}`, `align-${look.align}`, { dynamic, selected, editable: canEdit }]"
     :style="rootStyle"
   >
+    <NodeResizer
+      v-if="canEdit"
+      :is-visible="selected"
+      :min-width="60"
+      :min-height="40"
+      :keep-aspect-ratio="!!node.ratio"
+      @resize-start="context.resizeStart(node.id)"
+      @resize-end="context.resizeEnd(node.id, $event.params)"
+    />
     <template v-if="isGroup">
       <div v-if="background" class="group-background" :style="backgroundStyle"></div>
       <div v-if="node.label" class="group-label" :title="node.label">{{ node.label }}</div>
@@ -131,7 +156,18 @@ const backgroundStyle = computed(() => {
     <template v-else>
       <CanvasShape :shape="look.shape" :width="node.width" :height="node.height" />
       <div v-if="node.type === 'text'" class="body text">
-        <MarkdownView v-if="textHtml !== undefined" :html="textHtml" />
+        <textarea
+          v-if="editing"
+          ref="field"
+          v-model="context.edit.draft.value"
+          class="text-field nodrag nopan nowheel"
+          :aria-label="t.files.canvas.edit.textField"
+          spellcheck="false"
+          @input="context.edit.typed()"
+          @blur="context.edit.end()"
+          @keydown.esc.prevent="context.edit.end()"
+        ></textarea>
+        <MarkdownView v-else-if="textHtml !== undefined" :html="textHtml" />
         <p v-else class="plain">{{ node.text }}</p>
       </div>
       <div v-else-if="node.type === 'file'" class="body file">
@@ -162,10 +198,26 @@ const backgroundStyle = computed(() => {
         <span class="url">{{ node.url }}</span>
       </button>
     </template>
-    <!-- Anschlüsse für die Kanten; unsichtbar, sie legen nur die Enden fest. -->
+    <!-- Anschlüsse für die Kanten: 1 px, damit die Enden auf dem Rand liegen. Der Punkt zum Greifen ist nur beim Darüberfahren oder Wählen zu sehen. -->
     <template v-for="side in sides" :key="side">
-      <Handle :id="side" type="source" :position="SIDES[side]" :connectable="false" class="anchor" />
-      <Handle :id="side" type="target" :position="SIDES[side]" :connectable="false" class="anchor" />
+      <Handle
+        :id="side"
+        type="source"
+        :position="SIDES[side]"
+        :connectable="canEdit"
+        :connectable-start="canEdit"
+        :connectable-end="false"
+        class="anchor source"
+      />
+      <Handle
+        :id="side"
+        type="target"
+        :position="SIDES[side]"
+        :connectable="canEdit"
+        :connectable-start="false"
+        :connectable-end="canEdit"
+        class="anchor target"
+      />
     </template>
   </div>
 </template>
@@ -365,7 +417,7 @@ const backgroundStyle = computed(() => {
   white-space: nowrap;
 }
 
-/* Die Anschlüsse messen nur; man sieht und greift sie nicht. */
+/* Die Anschlüsse sind 1 px groß und messen die Enden der Kanten; der Punkt zum Greifen hängt daran. */
 .anchor {
   width: 1px;
   min-width: 0;
@@ -373,7 +425,62 @@ const backgroundStyle = computed(() => {
   min-height: 0;
   background: transparent;
   border: 0;
-  opacity: 0;
   pointer-events: none;
 }
+
+.canvas-node .anchor.target {
+  pointer-events: none;
+}
+
+.canvas-node.editable .anchor.source {
+  pointer-events: all;
+  cursor: crosshair;
+}
+
+.anchor::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  margin: -6px 0 0 -6px;
+  background: var(--accent);
+  border: 2px solid var(--base);
+  border-radius: 50%;
+  opacity: 0;
+  content: '';
+}
+
+.canvas-node.editable:hover .anchor.source::before,
+.canvas-node.editable.selected .anchor.source::before {
+  opacity: 1;
+}
+
+.canvas-node.selected:not(.type-group) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-m);
+}
+
+.canvas-node.selected.type-group {
+  border-color: var(--accent);
+}
+
+.text-field {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 2.4em;
+  box-sizing: border-box;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  resize: none;
+}
+
 </style>

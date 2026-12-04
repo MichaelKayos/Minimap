@@ -1,0 +1,153 @@
+/** Die reinen Teile des Bearbeitens: Tasten, Ziehen, neue Knoten, Pfade. Ohne Oberfläche, darum testbar. */
+import type { Box, Point } from '../../../shared/canvas/geometry'
+import { groupContents } from '../../../shared/canvas/geometry'
+import { moveNodes, removeItems } from '../../../shared/canvas/edit'
+import type { CanvasDoc } from '../../../shared/canvas/model'
+import type { MergeConflict } from '../../../shared/canvas/merge'
+
+/** So weit verschiebt eine Pfeiltaste, mit Umschalt feiner (Canvas-Einheiten). */
+export const ARROW_STEP = 10
+export const ARROW_STEP_FINE = 1
+
+export interface Selection {
+  nodes: string[]
+  edges: string[]
+}
+
+export interface KeyInput {
+  key: string
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}
+
+export interface KeyContext {
+  /** Nur die aktive Hälfte reagiert. */
+  active: boolean
+  /** Ein Textfeld hat den Fokus: Tasten gehören ihm. */
+  typing: boolean
+  /** Die Canvas lässt sich ändern. */
+  editable: boolean
+  hasSelection: boolean
+}
+
+export type KeyAction =
+  | { kind: 'delete' }
+  | { kind: 'undo' }
+  | { kind: 'redo' }
+  | { kind: 'selectAll' }
+  | { kind: 'clearSelection' }
+  | { kind: 'move'; dx: number; dy: number }
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1]
+}
+
+/**
+ * Was eine Taste an der Canvas tut, oder `undefined`: Sie gehört jemand anderem.
+ * Esc ohne Auswahl bleibt bewusst unbeantwortet: Dann gilt es wie in der Vorschau.
+ */
+export function keyAction(input: KeyInput, context: KeyContext): KeyAction | undefined {
+  if (!context.active || context.typing) return undefined
+  const command = input.ctrlKey || input.metaKey
+  const letter = input.key.toLowerCase()
+  if (command && !input.altKey) {
+    if (letter === 'a') return { kind: 'selectAll' }
+    if (letter === 'z' && context.editable) return { kind: input.shiftKey ? 'redo' : 'undo' }
+    return undefined
+  }
+  if (input.key === 'Escape') return context.hasSelection ? { kind: 'clearSelection' } : undefined
+  if (!context.editable || !context.hasSelection || input.altKey) return undefined
+  if (input.key === 'Delete' || input.key === 'Backspace') return { kind: 'delete' }
+  const arrow = ARROWS[input.key]
+  if (!arrow) return undefined
+  const step = input.shiftKey ? ARROW_STEP_FINE : ARROW_STEP
+  return { kind: 'move', dx: arrow[0] * step, dy: arrow[1] * step }
+}
+
+/** Um wie viel ein Knoten gezogen wurde. */
+export function dragDelta(start: Point, end: Point): { dx: number; dy: number } {
+  return { dx: end.x - start.x, dy: end.y - start.y }
+}
+
+/** Alle Knoten, die mitwandern: die gezogenen und, was beim Start in einer gezogenen Gruppe lag. */
+export function dragSet(doc: CanvasDoc, dragged: string[]): string[] {
+  const out = new Set(dragged)
+  for (const id of dragged) {
+    if (doc.nodes.find((n) => n.id === id)?.type !== 'group') continue
+    for (const inner of groupContents(doc, id)) out.add(inner)
+  }
+  return [...out]
+}
+
+export function moveSelection(doc: CanvasDoc, selection: Selection, dx: number, dy: number): CanvasDoc {
+  return moveNodes(doc, dragSet(doc, selection.nodes), dx, dy)
+}
+
+export function deleteSelection(doc: CanvasDoc, selection: Selection): CanvasDoc {
+  return removeItems(doc, selection.nodes, selection.edges)
+}
+
+/** Nur `http:` und `https:`; alles andere (auch ohne Schema) ist keine Adresse für einen Linkknoten. */
+export function parseLinkUrl(input: string): string | undefined {
+  const text = input.trim()
+  try {
+    const url = new URL(text)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? text : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Ein neuer Textknoten, mit der oberen linken Ecke an der Mausposition. */
+export const TEXT_NODE_SIZE = { width: 250, height: 60 }
+export const FILE_NODE_SIZE = { width: 400, height: 300 }
+export const LINK_NODE_SIZE = { width: 300, height: 90 }
+export const GROUP_NODE_SIZE = { width: 400, height: 300 }
+
+/** Ein Rechteck dieser Größe um `center`. */
+export function centeredBox(size: { width: number; height: number }, center: Point): Box {
+  return { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2), ...size }
+}
+
+/**
+ * Der Vault eines Dateiknotens aus seinem aufgelösten Pfad: Der Pfad im Knoten steht am Ende, davor der Vault.
+ * `undefined`, wenn beide nicht zusammenpassen.
+ */
+export function vaultFrom(file: string, resolved: string): string | undefined {
+  const clean = file.replace(/^[/\\]+/, '')
+  if (resolved === clean) return ''
+  return resolved.endsWith(`/${clean}`) ? resolved.slice(0, resolved.length - clean.length - 1) : undefined
+}
+
+/**
+ * Der Pfad für einen Dateiknoten: Pfade im Knoten gelten ab dem Vault. Der Vault ist `undefined`, solange er
+ * unbekannt ist, dann gilt der Pfad ab der Umgebung. Liegt die Datei außerhalb, geht der Pfad mit `..` hinaus.
+ */
+export function fileValueFor(picked: string, vault: string | undefined): string {
+  if (!vault) return picked
+  if (picked.startsWith(`${vault}/`)) return picked.slice(vault.length + 1)
+  return `${'../'.repeat(vault.split('/').length)}${picked}`
+}
+
+/** Wie der Hinweis „überschrieben“ den Knoten nennt: Text, Datei, Host, Name der Gruppe, sonst die id. */
+export function conflictLabel(doc: CanvasDoc, conflict: MergeConflict): string {
+  if (conflict.kind === 'edge') return doc.edges.find((e) => e.id === conflict.id)?.label || conflict.id
+  const node = doc.nodes.find((n) => n.id === conflict.id)
+  if (!node) return conflict.id
+  const first = (node.text ?? '').split('\n').find((line) => line.trim())?.trim()
+  if (node.type === 'text' && first) return first.length > 40 ? `${first.slice(0, 40)}…` : first
+  if (node.type === 'file' && node.file) return node.file.slice(node.file.lastIndexOf('/') + 1)
+  if (node.type === 'link' && node.url) {
+    try {
+      return new URL(node.url).host || node.url
+    } catch {
+      return node.url
+    }
+  }
+  return node.label || conflict.id
+}

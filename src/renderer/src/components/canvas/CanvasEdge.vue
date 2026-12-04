@@ -18,6 +18,7 @@ const props = defineProps<{
   sourcePosition: string
   targetPosition: string
   data: CanvasEdgeData
+  selected?: boolean
 }>()
 
 const context = useCanvasContext()
@@ -57,9 +58,12 @@ watch(
 </script>
 
 <template>
+  <!-- Breiter und unsichtbar, damit sich eine dünne Kante anklicken lässt. -->
+  <path class="hit" :d="d" />
   <path
     ref="line"
     class="line"
+    :class="{ selected }"
     :d="d"
     :stroke="color ?? 'var(--hidden)'"
     :stroke-dasharray="dash"
@@ -78,6 +82,18 @@ watch(
 .line {
   fill: none;
   stroke-width: 2;
+}
+
+.line.selected {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 3px var(--accent));
+}
+
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
 }
 
 .edge-label {

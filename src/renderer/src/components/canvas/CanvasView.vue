@@ -1,14 +1,27 @@
 <script setup lang="ts">
 /**
- * Die Canvas-Datei einer Hälfte, bisher nur zum Ansehen. Der Zustand liegt in
- * `canvas/document.ts`; hier kommen Wächter, Dateiknoten und Markdown dazu und
- * Vue Flow zeichnet. Der Ausschnitt passt sich nur beim ersten Stand an.
+ * Die Canvas-Datei einer Hälfte. Der Zustand liegt in `canvas/document.ts`; hier kommen Wächter,
+ * Dateiknoten und Markdown dazu, Vue Flow zeichnet, und das Bearbeiten (Ziehen, Größe, Kanten,
+ * Textfeld, Leisten, Tasten) ruft nur die Schritte aus `shared/canvas/edit.ts` auf. Der Ausschnitt
+ * passt sich nur beim ersten Stand an.
  */
 import { Background } from '@vue-flow/background'
-import { VueFlow, useVueFlow } from '@vue-flow/core'
+import { VueFlow, useVueFlow, type Connection, type GraphNode, type NodeChange } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
-import { computed, markRaw, onBeforeUnmount, onMounted, provide, shallowRef, watch } from 'vue'
-import type { CanvasDoc } from '../../../../shared/canvas/model'
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import {
+  addEdge,
+  addNode,
+  flipEdge,
+  moveNodes,
+  resizeNode,
+  setEdgeFields,
+  setEdgeStyle,
+  setNodeFields,
+  setNodeStyle,
+  type Patch
+} from '../../../../shared/canvas/edit'
+import type { CanvasDoc, CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Side } from '../../../../shared/canvas/model'
 import type { PreviewSlot } from '../../../../shared/explorer'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
@@ -16,21 +29,40 @@ import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
 import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
 import { createFirstFit, toFlow } from '../../canvas/flow'
+import {
+  FILE_NODE_SIZE,
+  GROUP_NODE_SIZE,
+  LINK_NODE_SIZE,
+  TEXT_NODE_SIZE,
+  centeredBox,
+  conflictLabel,
+  deleteSelection,
+  dragDelta,
+  dragSet,
+  fileValueFor,
+  keyAction,
+  moveSelection,
+  vaultFrom
+} from '../../canvas/interaction'
+import { createTextEdit } from '../../canvas/text-edit'
 import { currentLanguage, useMessages } from '../../i18n'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
+import FileSearch from '../FileSearch.vue'
 import LoadingNotice from '../LoadingNotice.vue'
 import CanvasEdge from './CanvasEdge.vue'
 import CanvasMarkers from './CanvasMarkers.vue'
 import CanvasNode from './CanvasNode.vue'
+import CanvasStyleBar from './CanvasStyleBar.vue'
+import CanvasToolbar from './CanvasToolbar.vue'
 
 const props = defineProps<{
   path: string
   half: PreviewSlot
-  /** Nur die aktive Hälfte reagiert auf die Tastatur (folgt mit dem Bearbeiten). */
+  /** Nur die aktive Hälfte reagiert auf die Tastatur. */
   active: boolean
 }>()
-const emit = defineEmits<{ mode: [mode: CanvasMode] }>()
+const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
@@ -49,9 +81,24 @@ const canvas = createCanvasDocument({
 watch(canvas.mode, (mode) => emit('mode', mode), { immediate: true })
 
 const firstFit = createFirstFit()
-const { fitView } = useVueFlow(uid)
+const {
+  fitView,
+  screenToFlowCoordinate,
+  applyNodeChanges,
+  getSelectedNodes,
+  getSelectedEdges,
+  getNodes,
+  getEdges,
+  addSelectedNodes,
+  addSelectedEdges,
+  removeSelectedElements,
+  findNode
+} = useVueFlow(uid)
 
 const usable = computed(() => canvas.mode.value === 'edit' || canvas.mode.value === 'readOnly')
+/** Nur im Stand `edit` ändert sich etwas; zu groß, ungültig oder fremd gelöscht heißt nur ansehen. */
+const editable = computed(() => canvas.mode.value === 'edit')
+const surface = ref<HTMLElement>()
 
 // --- Vue Flow ---
 const nodeTypes = Object.fromEntries(
@@ -63,6 +110,19 @@ const collapsed = computed(
   () => new Set((canvas.doc.value?.nodes ?? []).filter((n) => n.type === 'group' && n.collapsed).map((n) => n.id))
 )
 const flow = computed(() => toFlow(canvas.doc.value ?? { nodes: [], edges: [] }, { collapsed: collapsed.value }))
+/**
+ * Was Vue Flow bekommt. Während Ziehen und Größe ändern bleibt es stehen: Vue Flow setzte sonst bei einer
+ * Änderung von außen den gezogenen Knoten an seine alte Stelle zurück. Danach gilt wieder `flow`.
+ */
+const shown = shallowRef(flow.value)
+let interacting = false
+watch(flow, (next) => {
+  if (!interacting) shown.value = next
+})
+function endInteraction(): void {
+  interacting = false
+  shown.value = flow.value
+}
 const markerColors = computed(() => {
   const colors = new Set<string | undefined>()
   for (const edge of canvas.doc.value?.edges ?? []) colors.add(presetColor(edge.color, theme))
@@ -151,6 +211,20 @@ watch(
   { immediate: true }
 )
 
+// --- Bearbeiten ---
+const edit = createTextEdit({
+  textOf: (id) => {
+    const found = canvas.doc.value?.nodes.find((n) => n.id === id)
+    return found && found.type === 'text' ? (found.text ?? '') : undefined
+  },
+  commit: (id, text, undoGroup) => canvas.apply((d) => setNodeFields(d, [id], { text }), { undoGroup }),
+  hold: (id) => canvas.hold(id),
+  setTimer: (fn, ms) => {
+    const id = setTimeout(fn, ms)
+    return () => clearTimeout(id)
+  }
+})
+
 provide(canvasContextKey, {
   theme,
   uid,
@@ -158,12 +232,281 @@ provide(canvasContextKey, {
   file: (path) => files.value[path]?.preview,
   resolved: (path) => files.value[path]?.path,
   image: (path) => images.value[path],
-  openFile: (path) => void api.preview.openFile(path).catch(() => undefined)
+  openFile: (path) => void api.preview.openFile(path).catch(() => undefined),
+  editable: () => editable.value,
+  edit,
+  resizeStart: (id) => {
+    interacting = true
+    canvas.hold(id)
+  },
+  resizeEnd: (id, box) => {
+    canvas.apply((d) => resizeNode(d, id, box))
+    canvas.hold(undefined)
+    endInteraction()
+  }
 } satisfies CanvasContext)
+
+const selectedNodeIds = computed(() => getSelectedNodes.value.map((n) => n.id))
+const selectedEdgeIds = computed(() => getSelectedEdges.value.map((e) => e.id))
+const selectedNodes = computed<CanvasNodeRecord[]>(() => {
+  const ids = new Set(selectedNodeIds.value)
+  return (canvas.doc.value?.nodes ?? []).filter((n) => ids.has(n.id))
+})
+const selectedEdges = computed<CanvasEdgeRecord[]>(() => {
+  const ids = new Set(selectedEdgeIds.value)
+  return (canvas.doc.value?.edges ?? []).filter((e) => ids.has(e.id))
+})
+const selection = computed(() => ({ nodes: selectedNodes.value.map((n) => n.id), edges: selectedEdges.value.map((e) => e.id) }))
+const hasSelection = computed(() => selection.value.nodes.length + selection.value.edges.length > 0)
+
+function remove(): void {
+  const chosen = selection.value
+  canvas.apply((d) => deleteSelection(d, chosen))
+}
+
+/** Legt einen Knoten an und wählt ihn; die Mitte der Fläche oder die Mausposition bestimmt, wo. */
+async function insert(node: Omit<CanvasNodeRecord, 'id'>): Promise<string | undefined> {
+  let created: string | undefined
+  canvas.apply((d) => {
+    const added = addNode(d, node)
+    created = added.id
+    return added.doc
+  })
+  if (created === undefined) return undefined
+  await nextTick()
+  const added = findNode(created)
+  if (added) {
+    removeSelectedElements()
+    addSelectedNodes([added])
+  }
+  return created
+}
+
+function centerOfSurface(): { x: number; y: number } {
+  const rect = surface.value?.getBoundingClientRect()
+  return screenToFlowCoordinate({ x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 })
+}
+
+async function addText(at?: { x: number; y: number }): Promise<void> {
+  const box = at
+    ? { x: Math.round(at.x), y: Math.round(at.y), ...TEXT_NODE_SIZE }
+    : centeredBox(TEXT_NODE_SIZE, centerOfSurface())
+  const id = await insert({ type: 'text', text: '', ...box })
+  if (id !== undefined) edit.begin(id)
+}
+
+function addGroup(): void {
+  void insert({ type: 'group', ...centeredBox(GROUP_NODE_SIZE, centerOfSurface()) })
+}
+
+function addLink(url: string): void {
+  void insert({ type: 'link', url, ...centeredBox(LINK_NODE_SIZE, centerOfSurface()) })
+}
+
+// Dateiknoten: Die Auswahl kommt aus der vorhandenen Dateisuche.
+const searching = ref(false)
+/**
+ * Pfade im Knoten gelten ab dem Vault. Den kennt die Oberfläche nur aus einem vorhandenen Dateiknoten; gibt es
+ * keinen, gilt der Pfad zunächst ab der Umgebung, und sobald der Hauptprozess das Ziel meldet, wird er berichtigt.
+ */
+function knownVault(): string | undefined {
+  for (const n of canvas.doc.value?.nodes ?? []) {
+    const resolved = n.type === 'file' && n.file ? files.value[n.file]?.path : undefined
+    const vault = n.file && resolved !== undefined ? vaultFrom(n.file, resolved) : undefined
+    if (vault !== undefined) return vault
+  }
+  return undefined
+}
+let fileCounter = 0
+const unchecked = new Map<string, { picked: string; undoGroup: string }>()
+async function addFile(picked: string): Promise<void> {
+  searching.value = false
+  const vault = knownVault()
+  const file = fileValueFor(picked, vault)
+  const undoGroup = `file:${++fileCounter}`
+  const id = await insert({ type: 'file', file, ...centeredBox(FILE_NODE_SIZE, centerOfSurface()) })
+  if (id !== undefined && vault === undefined) unchecked.set(id, { picked, undoGroup })
+}
+watch(files, () => {
+  for (const [id, { picked, undoGroup }] of unchecked) {
+    const found = canvas.doc.value?.nodes.find((n) => n.id === id)
+    if (!found || found.type !== 'file' || found.file === undefined) {
+      unchecked.delete(id)
+      continue
+    }
+    const resolved = files.value[found.file]?.path
+    if (resolved === undefined) continue
+    unchecked.delete(id)
+    const corrected = fileValueFor(picked, vaultFrom(found.file, resolved))
+    if (corrected !== found.file) canvas.apply((d) => setNodeFields(d, [id], { file: corrected }), { undoGroup })
+  }
+})
+
+function onNodeFields(fields: Patch<CanvasNodeRecord>): void {
+  const ids = selection.value.nodes
+  canvas.apply((d) => setNodeFields(d, ids, fields))
+}
+function onNodeStyle(key: string, value: string | undefined): void {
+  const ids = selection.value.nodes
+  canvas.apply((d) => setNodeStyle(d, ids, key, value))
+}
+function onEdgeFields(fields: Patch<CanvasEdgeRecord>): void {
+  const ids = selection.value.edges
+  canvas.apply((d) => setEdgeFields(d, ids, fields))
+}
+function onEdgeStyle(key: string, value: string | undefined): void {
+  const ids = selection.value.edges
+  canvas.apply((d) => setEdgeStyle(d, ids, key, value))
+}
+function onFlip(): void {
+  const id = selection.value.edges[0]
+  if (id !== undefined) canvas.apply((d) => flipEdge(d, id))
+}
+
+const SIDES: readonly string[] = ['top', 'right', 'bottom', 'left']
+function onConnect(connection: Connection): void {
+  const { source, target, sourceHandle, targetHandle } = connection
+  if (!editable.value || source === target) return
+  if (!SIDES.includes(sourceHandle ?? '') || !SIDES.includes(targetHandle ?? '')) return
+  canvas.apply((d) => addEdge(d, { fromNode: source, fromSide: sourceHandle as Side, toNode: target, toSide: targetHandle as Side }).doc)
+}
+
+/** Doppelklick auf die leere Fläche legt einen Textknoten an der Mausposition an. */
+function onDoubleClick(event: MouseEvent): void {
+  if (!editable.value || !(event.target instanceof Element)) return
+  if (!event.target.closest('.vue-flow')) return
+  if (event.target.closest('.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars')) return
+  void addText(screenToFlowCoordinate({ x: event.clientX, y: event.clientY }))
+}
+
+function onNodeDoubleClick({ node }: { node: GraphNode }): void {
+  if (editable.value && node.type === 'text') edit.begin(node.id)
+}
+
+// Ziehen: Vue Flow bewegt nur die gezogenen Knoten. Was beim Start in einer gezogenen Gruppe lag, wandert mit.
+interface Drag {
+  primary: string
+  ids: string[]
+  dragged: Set<string>
+  origin: Map<string, { x: number; y: number }>
+}
+let drag: Drag | undefined
+interface DragEvent {
+  nodes: GraphNode[]
+  node?: GraphNode
+}
+function dragStart(event: DragEvent): void {
+  const doc = canvas.doc.value
+  const primary = (event.node ?? event.nodes[0])?.id
+  if (!doc || !editable.value || primary === undefined) return
+  const dragged = event.nodes.map((n) => n.id)
+  const ids = dragSet(doc, dragged)
+  const origin = new Map(doc.nodes.filter((n) => ids.includes(n.id)).map((n) => [n.id, { x: n.x, y: n.y }]))
+  drag = { primary, ids, dragged: new Set(dragged), origin }
+  interacting = true
+  canvas.hold(primary)
+}
+function dragMove(event: DragEvent): void {
+  const current = event.node ?? event.nodes[0]
+  const start = drag?.origin.get(drag.primary)
+  if (!drag || !current || !start) return
+  const { dx, dy } = dragDelta(start, current.position)
+  const changes: NodeChange[] = []
+  for (const id of drag.ids) {
+    const origin = drag.origin.get(id)
+    if (!drag.dragged.has(id) && origin) changes.push({ id, type: 'position', from: origin, position: { x: origin.x + dx, y: origin.y + dy }, dragging: true })
+  }
+  if (changes.length > 0) applyNodeChanges(changes)
+}
+function dragStop(event: DragEvent): void {
+  const current = event.node ?? event.nodes[0]
+  const finished = drag
+  drag = undefined
+  const start = finished?.origin.get(finished.primary)
+  if (!finished || !start) return
+  if (current) {
+    const { dx, dy } = dragDelta(start, current.position)
+    if (dx !== 0 || dy !== 0) canvas.apply((d) => moveNodes(d, finished.ids, dx, dy))
+  }
+  canvas.hold(undefined)
+  endInteraction()
+}
+
+// --- Tasten ---
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+}
+function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing || !usable.value) return
+  // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
+  if (document.querySelector('dialog:modal')) return
+  const action = keyAction(event, {
+    active: props.active,
+    typing: isTyping(event.target),
+    editable: editable.value,
+    hasSelection: hasSelection.value
+  })
+  if (!action) return
+  event.preventDefault()
+  const chosen = selection.value
+  switch (action.kind) {
+    case 'delete':
+      remove()
+      break
+    case 'undo':
+      canvas.undo()
+      break
+    case 'redo':
+      canvas.redo()
+      break
+    case 'selectAll':
+      removeSelectedElements()
+      addSelectedNodes(getNodes.value.filter((n) => !n.hidden))
+      addSelectedEdges(getEdges.value.filter((e) => !e.hidden))
+      break
+    case 'clearSelection':
+      removeSelectedElements()
+      break
+    case 'move':
+      // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
+      canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
+      break
+  }
+}
+
+// --- Hinweise und Schließen ---
+const notice = computed(() => {
+  const current = canvas.notice.value
+  if (!current) return undefined
+  const texts = t.value.files.canvas.edit
+  if (current.kind === 'overwritten') {
+    const first = current.conflicts[0]
+    const what = first ? conflictLabel(current.mine, first) : ''
+    return { kind: current.kind, text: texts.overwritten(what, current.conflicts.length - 1) }
+  }
+  if (current.kind === 'saveFailed') return { kind: current.kind, text: texts.saveFailed(current.message) }
+  return { kind: current.kind, text: current.kind === 'invalid' ? texts.invalid : texts.deleted }
+})
+
+/** Schreibt alles, auch das offene Textfeld; ein gescheitertes Schreiben darf es noch zweimal versuchen. */
+async function writeAll(): Promise<boolean> {
+  edit.end()
+  for (let attempt = 0; attempt < 3; attempt++) if (await canvas.flush()) return true
+  return false
+}
+
+/** Vor dem Schließen der Hälfte: `false`, wenn der Nutzer die ungeschriebenen Änderungen nicht verwerfen will. */
+async function confirmLeave(): Promise<boolean> {
+  if (!usable.value) return true
+  return (await writeAll()) || window.confirm(t.value.files.canvas.edit.discard)
+}
+defineExpose({ confirmLeave })
 
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
 onMounted(() => {
+  // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
+  window.addEventListener('keydown', onKeydown, true)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
       // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.
@@ -179,11 +522,12 @@ onMounted(() => {
   sendWatched()
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown, true)
   for (const off of unsubscribe) off()
   // Vor der nächsten Canvas, sonst beendete diese deren Beobachtung.
   api.canvas.show({ slot: props.half })
   renderer.close()
-  void canvas.flush().finally(() => canvas.dispose())
+  void writeAll().finally(() => canvas.dispose())
   for (const { url } of imageSources.values()) URL.revokeObjectURL(url)
   imageSources.clear()
 })
@@ -193,25 +537,66 @@ onBeforeUnmount(() => {
   <div class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
     <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.files.canvas.loading" />
     <template v-else-if="usable && canvas.doc.value">
-      <CanvasMarkers :uid="uid" :colors="markerColors" />
-      <VueFlow
-        :id="uid"
-        :nodes="flow.nodes"
-        :edges="flow.edges"
-        :node-types="nodeTypes as never"
-        :edge-types="edgeTypes as never"
-        :nodes-draggable="false"
-        :nodes-connectable="false"
-        :elements-selectable="false"
-        :zoom-on-double-click="false"
-        :elevate-nodes-on-select="false"
-        :min-zoom="0.05"
-        :max-zoom="4"
-        @pane-ready="firstFit.paneReady(flow.nodes.length)"
-        @nodes-initialized="firstFit.nodesInitialized() && fitView()"
-      >
-        <Background :gap="24" />
-      </VueFlow>
+      <p v-if="notice" class="canvas-banner" :class="`is-${notice.kind}`" role="status">
+        <span>{{ notice.text }}</span>
+        <template v-if="notice.kind === 'overwritten'">
+          <button type="button" class="button" @click="canvas.restoreOverwritten()">{{ t.files.canvas.edit.undoOverwritten }}</button>
+          <button type="button" class="button" @click="canvas.notice.value = undefined">{{ t.files.canvas.edit.dismiss }}</button>
+        </template>
+        <template v-else-if="notice.kind === 'deleted'">
+          <button type="button" class="button" @click="canvas.restore()">{{ t.files.canvas.edit.restore }}</button>
+          <button type="button" class="button" @click="emit('close')">{{ t.files.canvas.edit.close }}</button>
+        </template>
+        <button v-else-if="notice.kind === 'saveFailed'" type="button" class="button" @click="canvas.flush()">
+          {{ t.files.canvas.edit.retry }}
+        </button>
+      </p>
+      <div ref="surface" class="surface" @dblclick="onDoubleClick">
+        <CanvasMarkers :uid="uid" :colors="markerColors" />
+        <VueFlow
+          :id="uid"
+          :nodes="shown.nodes"
+          :edges="shown.edges"
+          :node-types="nodeTypes as never"
+          :edge-types="edgeTypes as never"
+          :nodes-draggable="editable"
+          :nodes-connectable="editable"
+          :elements-selectable="true"
+          :delete-key-code="null"
+          :disable-keyboard-a11y="true"
+          :zoom-on-double-click="false"
+          :elevate-nodes-on-select="false"
+          :min-zoom="0.05"
+          :max-zoom="4"
+          @pane-ready="firstFit.paneReady(shown.nodes.length)"
+          @nodes-initialized="firstFit.nodesInitialized() && fitView()"
+          @connect="onConnect"
+          @node-double-click="onNodeDoubleClick"
+          @node-drag-start="dragStart"
+          @node-drag="dragMove"
+          @node-drag-stop="dragStop"
+          @selection-drag-start="dragStart"
+          @selection-drag="dragMove"
+          @selection-drag-stop="dragStop"
+        >
+          <Background :gap="24" />
+        </VueFlow>
+        <div class="canvas-bars">
+          <CanvasToolbar :disabled="!editable" @text="addText()" @file="searching = true" @link="addLink" @group="addGroup" />
+          <CanvasStyleBar
+            v-if="editable && hasSelection"
+            :nodes="selectedNodes"
+            :edges="selectedEdges"
+            @node-fields="onNodeFields"
+            @node-style="onNodeStyle"
+            @edge-fields="onEdgeFields"
+            @edge-style="onEdgeStyle"
+            @flip="onFlip"
+            @remove="remove"
+          />
+        </div>
+      </div>
+      <FileSearch v-if="searching" @close="searching = false" @open="addFile" />
     </template>
   </div>
 </template>
@@ -219,11 +604,57 @@ onBeforeUnmount(() => {
 <style scoped>
 .canvas-view {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
   background: var(--base);
+}
+
+.surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Wie `.banner` in der Vorschau. */
+.canvas-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+.canvas-banner .button {
+  white-space: normal;
+}
+
+/* Die Leisten liegen über der Fläche; nur ihre Bedienelemente fangen die Maus. */
+.canvas-bars {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  left: 10px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.canvas-bars > * {
+  pointer-events: auto;
 }
 
 .notice {
