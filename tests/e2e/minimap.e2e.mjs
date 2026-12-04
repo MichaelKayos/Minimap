@@ -812,9 +812,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
-      await expect($('article.has-live .live .xterm-screen')).toBeExisting()
+      // Die Kachel dieser Session, am Namen erkannt. Eine Kachel aus dem Fall davor kann noch
+      // kurz stehen, bis die Liste der Sessions neu kommt; sie zu öffnen scheitert.
+      const tile = $(`//article[contains(@class,"has-live")][.//h2[normalize-space(.)="${sessionTitles.finished}"]]`)
+      await expect(tile.$('.live .xterm-screen')).toBeExisting()
       await shoot('raster')
-      await $('article.has-live button.open-session').click()
+      await tile.$('button.open-session').click()
       await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
       await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
       await browser.pause(300)
@@ -981,7 +984,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       ...[...document.querySelectorAll('.host')].filter((host) => getComputedStyle(host).transitionDuration !== '0s').map(() => 'Überblenden .host')
     ])
     await withHeldAttaches(async ({ release }) => {
-      // Ohne Einstellung pulsiert der Rahmen der Session, die auf dich wartet: Die Prüfung sieht Bewegung.
+      // Ausdrücklich ohne die Einstellung: Wo Windows Animationen abschaltet (Server, Runner in CI),
+      // meldet Chromium sie von sich aus als gesetzt.
+      await browser.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      // Dann pulsiert der Rahmen der Session, die auf dich wartet: Die Prüfung sieht Bewegung.
       await browser.waitUntil(async () => (await moving()).length > 0, { timeoutMsg: 'Ohne „weniger Bewegung“ bewegt sich nichts; die Prüfung taugt nicht.' })
       await browser.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
       try {
@@ -1729,6 +1735,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
     try {
       await openProject()
+      // Erst zählen, wenn das Raster die Liste zeigt: Eine Kachel aus dem Fall davor kann
+      // noch kurz stehen und verschwindet sonst mitten im Fall.
+      const listed = JSON.parse(agents).length
+      await browser.waitUntil(async () => (await grid()).count === listed,
+        { timeoutMsg: 'Das Raster zeigt nicht die Sessions aus der Liste.' })
       const before = (await grid()).count
       await browser.action('key').down(Key.Alt).perform(true)
       try {

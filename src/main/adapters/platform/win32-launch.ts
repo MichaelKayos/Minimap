@@ -46,7 +46,9 @@ function shimTarget(cmdFile: string): string | undefined {
   }
   const targets = [...text.matchAll(/"%~?dp0%?\\([^"%]+)"\s*%\*/g)].map((match) => match[1]!)
   const target = targets.at(-1)
-  return target ? join(dirname(cmdFile), target) : undefined
+  // Die Batch-Datei trennt mit `\`. Einzeln zusammengesetzt stimmt der Pfad auch dort,
+  // wo `\` kein Trenner ist: Die Unit-Tests laufen in CI auch unter macOS.
+  return target ? join(dirname(cmdFile), ...target.split('\\')) : undefined
 }
 
 function launchOfShim(cmdFile: string, folders: string[]): ClaudeLaunch | undefined {

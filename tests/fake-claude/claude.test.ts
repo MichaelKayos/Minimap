@@ -1,7 +1,7 @@
 // Das nachgebaute `claude` antwortet auf die Aufrufe des Adapters wie die
 // aufgezeichnete CLI: Der echte Adapter liest seine Ausgaben.
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -10,7 +10,9 @@ import type { ShellResult } from '../../src/main/ports/claude-cli'
 
 const fake = resolve(import.meta.dirname, 'claude.cjs')
 const claudeDir = mkdtempSync(join(tmpdir(), 'minimap-fake-claude-'))
-const project = mkdtempSync(join(tmpdir(), 'minimap-fake-project-'))
+// Aufgelöst: Unter macOS liegt der temporäre Ordner hinter einem Verweis (`/var` → `/private/var`),
+// und das nachgebaute `claude` meldet seinen Arbeitsordner aufgelöst.
+const project = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-fake-project-')))
 afterAll(() => {
   rmSync(claudeDir, { recursive: true, force: true })
   rmSync(project, { recursive: true, force: true })
