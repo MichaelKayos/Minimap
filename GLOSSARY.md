@@ -66,6 +66,16 @@ _English_: Starting the session (Beschriftung der Liste)
 Ein Teil des Aufbaus mit einem Zustand: offen, läuft, erledigt, gescheitert. Die Schritte heißen „Startordner wird geprüft“, „Session wird gestartet“, „Session wird gesucht“, „Terminal wird verbunden“ und „Claude Code wird geladen“; eine vorhandene Session zeigt nur die letzten beiden. Läuft ein Schritt länger als 1 s, steht seine Dauer dabei. Im Code `Step`.
 _Avoid_: Phase (die heißt im Hauptprozess `StartPhase` und ist nur ein Teil davon)
 
+**Canvas**:
+Eine Datei `.canvas` (JSON Canvas, auch von Obsidian mit Advanced Canvas geschrieben) und ihre Ansicht: Knoten und Kanten auf einer Fläche, die sich verschieben und zoomen lässt. Im Code `src/shared/canvas/`.
+_Avoid_: Whiteboard, Board
+_English_: Canvas
+
+**Zusammenführen**:
+Was geschieht, wenn sich eine Canvas von außen ändert, während eigene Änderungen noch nicht geschrieben sind. Verglichen wird pro Knoten und Kante an der `id`: Eine Änderung nur auf einer Seite gilt; ändern beide Seiten verschiedene Felder, bleiben beide; dasselbe Feld ändert die Gegenseite (Claude), dann gewinnt die Änderung von außen, mit Hinweis und Rückgängig; gelöscht gegen geändert: die Änderung gewinnt. Regeln in der [Spec](docs/superpowers/specs/2026-12-04-canvas-design.md), Abschnitt „Zusammenführen pro `id`“.
+_Avoid_: Abgleichen, Überschreiben
+_English_: Merge
+
 ## Für Entwickler
 
 **Das Bild steht**:
