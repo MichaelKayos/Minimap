@@ -3,6 +3,8 @@
  * Unbekannte Felder bleiben überall erhalten, damit Schreiben nichts verliert.
  */
 
+import type { PreviewSlot } from '../explorer'
+
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type End = 'none' | 'arrow'
 
@@ -100,3 +102,24 @@ export const ARROWS = [
   'blunt',
 ] as const
 export const PATHFINDING = ['bezier', 'direct', 'square', 'a-star'] as const
+
+/** So groß darf eine Canvas sein, die die App bearbeitet. */
+export const CANVAS_EDIT_BYTES = 20 * 1024 * 1024
+
+/** Die Datei einer Canvas, wie der Hauptprozess sie sieht. Die Oberfläche prüft den Inhalt. */
+export type CanvasState =
+  | { kind: 'text'; text: string; hash: string }
+  | { kind: 'tooLarge' }
+  | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
+
+export interface CanvasUpdate {
+  slot: PreviewSlot
+  path: string
+  state: CanvasState
+}
+
+export type SaveResult =
+  | { kind: 'saved'; hash: string }
+  /** Die Datei weicht von `baseHash` ab; nichts wurde geschrieben. */
+  | { kind: 'changed'; state: CanvasState }
+  | { kind: 'failed'; reason: 'missing' | 'outside' | 'unreadable' | 'locked'; message: string }

@@ -1,0 +1,139 @@
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, truncate, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { tryFileSymlink } from '../../../tests/file-symlink'
+import { CANVAS_EDIT_BYTES } from '../../shared/canvas/model'
+import { PREVIEW_TEXT_BYTES } from '../../shared/explorer'
+import { hashOf, readCanvas, saveCanvas, vaultRootOf } from './canvas-file'
+
+let root: string
+let environment: string
+
+beforeAll(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-canvas-')))
+  environment = join(root, 'projekt')
+  await mkdir(environment, { recursive: true })
+  await writeFile(join(root, 'geheim.canvas'), 'geheim')
+})
+
+afterAll(() => rm(root, { recursive: true, force: true }))
+
+async function file(name: string, content: string): Promise<string> {
+  await writeFile(join(environment, name), content)
+  return name
+}
+
+describe('readCanvas', () => {
+  it('liest die ganze Datei mit Prüfsumme', async () => {
+    const text = `{"nodes":"${'ä'.repeat(PREVIEW_TEXT_BYTES)}"}`
+    const name = await file('gross.canvas', text)
+    expect(await readCanvas(environment, name)).toEqual({ kind: 'text', text, hash: hashOf(text) })
+  })
+
+  it('meldet tooLarge über CANVAS_EDIT_BYTES', async () => {
+    const name = await file('riesig.canvas', '')
+    await truncate(join(environment, name), CANVAS_EDIT_BYTES + 1)
+    expect(await readCanvas(environment, name)).toEqual({ kind: 'tooLarge' })
+  })
+
+  it('liefert Text auch ohne gültiges JSON, aber keine Binärdaten', async () => {
+    const name = await file('kaputt.canvas', 'kein json')
+    expect(await readCanvas(environment, name)).toMatchObject({ kind: 'text', text: 'kein json' })
+    await writeFile(join(environment, 'bin.canvas'), new Uint8Array([0, 1, 2, 255]))
+    expect(await readCanvas(environment, 'bin.canvas')).toEqual({ kind: 'unavailable', reason: 'unreadable' })
+  })
+
+  it('meldet fehlende Dateien', async () => {
+    expect(await readCanvas(environment, 'nirgends.canvas')).toEqual({ kind: 'unavailable', reason: 'missing' })
+  })
+
+  it('meldet Ziele außerhalb', async ({ skip }) => {
+    if (!(await tryFileSymlink(join(root, 'geheim.canvas'), join(environment, 'raus.canvas')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
+    expect(await readCanvas(environment, 'raus.canvas')).toEqual({ kind: 'unavailable', reason: 'outside' })
+  })
+})
+
+describe('saveCanvas', () => {
+  it('speichert bei passender Prüfsumme und meldet die neue', async () => {
+    const name = await file('a.canvas', 'alt')
+    const result = await saveCanvas(environment, name, hashOf('alt'), 'neu', false)
+    expect(result).toEqual({ kind: 'saved', hash: hashOf('neu') })
+    expect(await readFile(join(environment, name), 'utf8')).toBe('neu')
+    // Keine Temp-Dateien übrig.
+    expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
+  })
+
+  it('lehnt Schreiben mit veraltetem Stand ab', async () => {
+    const name = await file('b.canvas', 'von außen geändert')
+    const result = await saveCanvas(environment, name, hashOf('alt'), 'meins', false)
+    expect(result).toEqual({
+      kind: 'changed',
+      state: { kind: 'text', text: 'von außen geändert', hash: hashOf('von außen geändert') }
+    })
+    expect(await readFile(join(environment, name), 'utf8')).toBe('von außen geändert')
+    expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
+  })
+
+  it('schreibt nicht durch Verweise nach außen', async ({ skip }) => {
+    if (!(await tryFileSymlink(join(root, 'geheim.canvas'), join(environment, 'nach-aussen.canvas')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
+    const result = await saveCanvas(environment, 'nach-aussen.canvas', hashOf('geheim'), 'x', false)
+    expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
+    expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
+  })
+
+  it('schreibt nicht aus der Umgebung hinaus', async () => {
+    const result = await saveCanvas(environment, '../geheim.canvas', hashOf('geheim'), 'x', true)
+    expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
+    expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
+  })
+
+  it('legt eine gelöschte Datei nur mit create an', async () => {
+    await mkdir(join(environment, 'neu'), { recursive: true })
+    const ohne = await saveCanvas(environment, 'neu/weg.canvas', hashOf(''), '{}', false)
+    expect(ohne).toMatchObject({ kind: 'failed', reason: 'missing' })
+    await expect(lstat(join(environment, 'neu', 'weg.canvas'))).rejects.toThrow()
+
+    const mit = await saveCanvas(environment, 'neu/weg.canvas', hashOf(''), '{}', true)
+    expect(mit).toEqual({ kind: 'saved', hash: hashOf('{}') })
+    expect(await readFile(join(environment, 'neu', 'weg.canvas'), 'utf8')).toBe('{}')
+  })
+
+  it('legt nichts an, wenn der Ordner fehlt', async () => {
+    const result = await saveCanvas(environment, 'kein-ordner/x.canvas', hashOf(''), '{}', true)
+    expect(result).toMatchObject({ kind: 'failed', reason: 'missing' })
+  })
+
+  it('schreibt über einen Verweis innerhalb ins Ziel', async ({ skip }) => {
+    await file('ziel.canvas', 'alt')
+    if (!(await tryFileSymlink(join(environment, 'ziel.canvas'), join(environment, 'verweis.canvas')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
+    const result = await saveCanvas(environment, 'verweis.canvas', hashOf('alt'), 'neu', false)
+    expect(result).toEqual({ kind: 'saved', hash: hashOf('neu') })
+    expect((await lstat(join(environment, 'verweis.canvas'))).isSymbolicLink()).toBe(true)
+    expect(await readFile(join(environment, 'ziel.canvas'), 'utf8')).toBe('neu')
+  })
+})
+
+describe('vaultRootOf', () => {
+  it('findet den Ordner mit .obsidian', async () => {
+    await mkdir(join(environment, 'vault', '.obsidian'), { recursive: true })
+    await mkdir(join(environment, 'vault', 'tief', 'er'), { recursive: true })
+    expect(await vaultRootOf(environment, 'vault/tief/er/a.canvas')).toBe('vault')
+    expect(await vaultRootOf(environment, 'vault/a.canvas')).toBe('vault')
+  })
+
+  it('nimmt den nächsten Vault und sonst die Umgebung', async () => {
+    await mkdir(join(environment, 'vault', 'innen', '.obsidian'), { recursive: true })
+    expect(await vaultRootOf(environment, 'vault/innen/a.canvas')).toBe('vault/innen')
+    expect(await vaultRootOf(environment, 'ohne/a.canvas')).toBe('')
+    await mkdir(join(environment, '.obsidian'))
+    expect(await vaultRootOf(environment, 'ohne/a.canvas')).toBe('')
+    expect(await vaultRootOf(environment, 'a.canvas')).toBe('')
+  })
+})
