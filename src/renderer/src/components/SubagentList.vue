@@ -1,37 +1,40 @@
 <script setup lang="ts">
 import type { Subagent } from '../../../shared/session'
-import { subagentLabels } from '../status'
+import { useMessages } from '../i18n'
+import { subagentLabel, subagentName } from '../status'
 
 /**
  * Die Subagents einer Session mit Name und Subagent-Status: in der Kachel als
- * Liste, im Vollbild als Zeile. Beides ist begrenzt hoch und scrollt, damit
- * viele Subagents dem Terminal keinen Platz nehmen.
+ * Liste, in der Leseansicht als Zeile. Beides ist begrenzt hoch und scrollt.
+ * Im Vollbild stehen sie in der Kopfzeile (Feinschliff 10).
  */
 defineProps<{
   /** Fehlt, wenn sich nichts über sie sagen lässt. */
-  subagents?: Subagent[]
+  subagents?: Subagent[] | undefined
   row?: boolean
 }>()
+const t = useMessages()
 </script>
 
 <template>
-  <ul v-if="subagents?.length" class="subagents" :class="{ row }" aria-label="Subagents">
+  <ul v-if="subagents?.length" class="subagents" :class="{ row }" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->
-      <bdi class="name" :title="subagent.name">{{ subagent.name }}</bdi>
-      <span class="state" :class="`subagent-${subagent.status}`" title="Subagent-Status">
-        {{ subagentLabels[subagent.status] }}
+      <bdi class="name" :title="subagentName(subagent)">{{ subagentName(subagent) }}</bdi>
+      <span class="state" :class="`subagent-${subagent.status}`" :title="t.environment.subagents.status">
+        {{ subagentLabel(subagent.status) }}
       </span>
     </li>
   </ul>
-  <p v-else class="subagents" :class="{ row }">{{ subagents ? 'keine Subagents' : '–' }}</p>
+  <!-- Ohne Wissen über Subagents nichts, kein „–“ (L3). In der Zeile auch ohne Subagents nichts (L4). -->
+  <p v-else-if="subagents && !row" class="subagents">{{ t.environment.subagents.none }}</p>
 </template>
 
 <style scoped>
 .subagents {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   line-height: 16px;
   list-style: none;
 }
@@ -66,14 +69,14 @@ li {
   flex-shrink: 0;
 }
 
-/* Im Vollbild: immer genau eine Zeile. Davon hängt die Größe aller Terminals ab. */
+/* In der Leseansicht: eine Zeile, nur wenn es Subagents gibt. */
 .subagents.row {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 18px;
   box-sizing: border-box;
-  height: var(--subagent-row-height);
+  height: 28px;
   padding: 0 12px;
   overflow: auto hidden;
   white-space: nowrap;
@@ -99,5 +102,12 @@ li {
 
 .row .name {
   max-width: 40ch;
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .row .state::before {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

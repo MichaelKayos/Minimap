@@ -1,11 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { sessionStatuses, type Session } from '../../../shared/session'
-
-/** Kleiner steht weiter vorn. Ohne bekannten Status direkt vor den beendeten. */
-function rasterRank({ status }: Session): number {
-  return status ? sessionStatuses.indexOf(status) : sessionStatuses.indexOf('ended') - 0.5
-}
+import type { Session } from '../../../shared/session'
+import { rasterRank } from '../raster-tiles'
+import { readableError, type ReadableError } from '../readable-error'
+import { api } from '../app/api'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -16,7 +14,7 @@ function isEnded({ status, location }: Session): boolean {
 export const useSessionsStore = defineStore('sessions', () => {
   /** `undefined`, solange noch keine Liste da ist. */
   const sessions = shallowRef<Session[]>()
-  const failure = ref('')
+  const failure = ref<ReadableError>()
   /**
    * Die Sessions für das Raster, nach Status. Die Liste kommt nach Startzeit,
    * und diese Folge bleibt innerhalb eines Status erhalten. Archivierte und
@@ -25,11 +23,14 @@ export const useSessionsStore = defineStore('sessions', () => {
   const inRaster = computed(() =>
     sessions.value
       ?.filter((session) => !session.archived && !isEnded(session))
-      .sort((a, b) => rasterRank(a) - rasterRank(b))
+      .sort((a, b) => rasterRank(a.status) - rasterRank(b.status))
   )
   /** Beendete, die nicht archiviert sind. */
-  const ended = computed(() => sessions.value?.filter((s) => !s.archived && isEnded(s)))
-  const archived = computed(() => sessions.value?.filter(({ archived }) => archived))
+  /** Die neueste zuerst (U13). */
+  const newestFirst = <T extends { lastActivity: number }>(list: T[]): T[] =>
+    list.toSorted((a, b) => b.lastActivity - a.lastActivity)
+  const ended = computed(() => sessions.value && newestFirst(sessions.value.filter((s) => !s.archived && isEnded(s))))
+  const archived = computed(() => sessions.value && newestFirst(sessions.value.filter(({ archived }) => archived)))
   let following = false
 
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
@@ -38,17 +39,17 @@ export const useSessionsStore = defineStore('sessions', () => {
     following = true
     // Erst anmelden, dann fragen: So geht keine Änderung verloren.
     let reported = false
-    window.minimap.onSessionsChanged((list) => {
+    api.sessions.onChanged((list) => {
       reported = true
       sessions.value = list
-      failure.value = ''
+      failure.value = undefined
     })
     try {
-      const list = await window.minimap.sessions()
+      const list = await api.sessions.list()
       // Eine inzwischen gemeldete Liste ist neuer.
       if (!reported) sessions.value = list
     } catch (error) {
-      if (!reported) failure.value = String(error)
+      if (!reported) failure.value = readableError(error)
     }
   }
 

@@ -12,21 +12,21 @@ const paths = {
 }
 
 const types: [keyof typeof paths, string, string[]][] = [
-  ['code', '#93bcff', ['ts', 'tsx', 'mts', 'cts', 'py', 'go', 'c', 'h', 'cpp', 'hpp', 'cc', 'm']],
-  ['code', '#e2c28e', ['js', 'jsx', 'mjs', 'cjs']],
-  ['code', '#8ad1b3', ['vue']],
-  ['code', '#e5b295', ['html', 'htm', 'xml', 'rs', 'swift']],
-  ['code', '#d8b8ec', ['css', 'scss', 'sass', 'less']],
-  ['code', '#e8a7ae', ['java', 'kt']],
-  ['braces', '#e2c28e', ['json', 'jsonc', 'jsonl', 'yml', 'yaml', 'toml', 'ini', 'conf', 'config', 'plist', 'env']],
-  ['markdown', '#bac6ed', ['md', 'markdown', 'mdx']],
-  ['image', '#d8b8ec', ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'icns']],
-  ['terminal', '#8ad1b3', ['sh', 'zsh', 'bash', 'command', 'ps1']],
-  ['play', '#e5b295', ['mp3', 'mp4', 'mov', 'wav', 'm4a', 'webm']],
-  ['file', '#e8a7ae', ['pdf']],
-  ['archive', '#a4afbf', ['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'dmg']],
-  ['lock', '#a4afbf', ['lock']],
-  ['file', '#e5b295', ['gitignore', 'gitattributes', 'gitmodules', 'gitkeep']]
+  ['code', 'var(--file-blue)', ['ts', 'tsx', 'mts', 'cts', 'py', 'go', 'c', 'h', 'cpp', 'hpp', 'cc', 'm']],
+  ['code', 'var(--file-yellow)', ['js', 'jsx', 'mjs', 'cjs']],
+  ['code', 'var(--file-green)', ['vue']],
+  ['code', 'var(--file-orange)', ['html', 'htm', 'xml', 'rs', 'swift']],
+  ['code', 'var(--file-purple)', ['css', 'scss', 'sass', 'less']],
+  ['code', 'var(--file-red)', ['java', 'kt']],
+  ['braces', 'var(--file-yellow)', ['json', 'jsonc', 'jsonl', 'yml', 'yaml', 'toml', 'ini', 'conf', 'config', 'plist', 'env']],
+  ['markdown', 'var(--file-indigo)', ['md', 'markdown', 'mdx']],
+  ['image', 'var(--file-purple)', ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'icns']],
+  ['terminal', 'var(--file-green)', ['sh', 'zsh', 'bash', 'command', 'ps1']],
+  ['play', 'var(--file-orange)', ['mp3', 'mp4', 'mov', 'wav', 'm4a', 'webm']],
+  ['file', 'var(--file-red)', ['pdf']],
+  ['archive', 'var(--muted)', ['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'dmg']],
+  ['lock', 'var(--muted)', ['lock']],
+  ['file', 'var(--file-orange)', ['gitignore', 'gitattributes', 'gitmodules', 'gitkeep']]
 ]
 
 const byExtension = new Map(
@@ -34,7 +34,7 @@ const byExtension = new Map(
     extensions.map((extension) => [extension, { path: paths[shape], color }] as const)
   )
 )
-const plainFile = { path: paths.file, color: '#a4afbf' }
+const plainFile = { path: paths.file, color: 'var(--muted)' }
 
 export function fileIcon(name: string): { path: string; color: string } {
   // Bei `.gitignore` oder `.env` ist alles nach dem Punkt die Endung.
@@ -47,5 +47,5 @@ export function folderIcon(expanded: boolean): { path: string; color: string } {
   const path = expanded
     ? 'M3 16V5.8a1 1 0 0 1 1-1h4l1.5 1.8H16a1 1 0 0 1 1 1v1.3M3 16l2.4-6.1a1 1 0 0 1 .95-.7H18l-2.5 6.1a1 1 0 0 1-.95.7Z'
     : 'M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z'
-  return { path, color: '#b5c7e4' }
+  return { path, color: 'var(--file-folder)' }
 }

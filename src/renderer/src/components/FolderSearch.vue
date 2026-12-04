@@ -2,18 +2,21 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
+import LoadingNotice from './LoadingNotice.vue'
 
 /** Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. */
 const props = defineProps<{
   /** `undefined`, solange die Ordner noch gelesen werden. */
-  list?: FolderList
+  list?: FolderList | undefined
   environmentName: string
 }>()
 /** Der gewählte Ordner, relativ zur Umgebung. `''` ist die Umgebung selbst. */
 const folder = defineModel<string>({ required: true })
 
 const SHOWN_HITS = 50
+const t = useMessages()
 
 /** Die Eingabe, solange man sucht. `undefined` heißt: Es wird nicht gesucht. */
 const query = ref<string>()
@@ -27,7 +30,7 @@ const field = useTemplateRef('field')
 const options = useTemplateRef('options')
 
 function label(path: string): string {
-  return path || `${props.environmentName} (ganze Umgebung)`
+  return path || t.value.files.folderSearch.wholeEnvironment(props.environmentName)
 }
 
 const hits = computed(() =>
@@ -119,7 +122,7 @@ defineExpose({ settle })
       :value="query ?? label(folder)"
       type="text"
       role="combobox"
-      aria-label="Startordner"
+      :aria-label="t.files.folderSearch.field"
       :aria-expanded="listOpen"
       :aria-controls="listOpen && list ? 'folder-hits' : undefined"
       :aria-activedescendant="listOpen && hits.length ? `folder-hit-${highlighted}` : undefined"
@@ -128,7 +131,7 @@ defineExpose({ settle })
       aria-autocomplete="list"
       autocomplete="off"
       spellcheck="false"
-      :placeholder="query === undefined ? '' : 'Ordner suchen …'"
+      :placeholder="query === undefined ? '' : t.files.folderSearch.placeholder"
       @input="query = ($event.target as HTMLInputElement).value"
       @focus="focused = true; ($event.target as HTMLInputElement).select()"
       @click="open"
@@ -140,9 +143,9 @@ defineExpose({ settle })
     />
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
     <div v-if="listOpen" class="results" @mousedown.prevent>
-      <p v-if="!list" id="folder-search-hint" class="hint" role="status">Ordner werden gelesen …</p>
+      <LoadingNotice v-if="!list" id="folder-search-hint" class="hint" :label="t.files.folderSearch.reading" />
       <template v-else>
-        <ul id="folder-hits" role="listbox" aria-label="Passende Startordner">
+        <ul id="folder-hits" role="listbox" :aria-label="t.files.folderSearch.hits">
           <li
             v-for="(hit, index) in hits"
             :key="hit"
@@ -156,12 +159,12 @@ defineExpose({ settle })
             <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
           </li>
         </ul>
-        <p v-if="!hits.length" id="folder-search-hint" class="hint" role="status">Kein Ordner passt.</p>
+        <p v-if="!hits.length" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
         <p v-else-if="hits.length === SHOWN_HITS" class="hint">
-          Nur die ersten {{ SHOWN_HITS }} Treffer.
+          {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
         </p>
         <p v-if="list.truncated" class="hint">
-          Die Umgebung hat zu viele Ordner. Die tiefsten fehlen in der Suche.
+          {{ t.files.folderSearch.tooManyFolders }}
         </p>
       </template>
     </div>
@@ -189,8 +192,8 @@ input {
   margin-top: 4px;
   overflow: auto;
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
 }
 
 ul {
@@ -204,7 +207,7 @@ li {
   align-items: center;
   gap: 7px;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   cursor: pointer;
 }
 
@@ -226,6 +229,6 @@ li.highlighted {
   margin: 0;
   padding: 3px 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 </style>

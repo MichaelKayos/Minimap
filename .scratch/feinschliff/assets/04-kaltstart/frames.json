@@ -1,0 +1,1028 @@
+[
+  {
+    "n": 0,
+    "ms": 1,
+    "name": "000-1ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 1,
+    "ms": 513,
+    "name": "001-513ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 2,
+    "ms": 1015,
+    "name": "002-1015ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 3,
+    "ms": 1513,
+    "name": "003-1513ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …1,4 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 4,
+    "ms": 2003,
+    "name": "004-2003ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …2,0 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 5,
+    "ms": 2515,
+    "name": "005-2515ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …2,4 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 6,
+    "ms": 3014,
+    "name": "006-3014ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …3,0 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 7,
+    "ms": 3513,
+    "name": "007-3513ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …3,4 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 8,
+    "ms": 4014,
+    "name": "008-4014ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …4,0 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 9,
+    "ms": 4513,
+    "name": "009-4513ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …4,4 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 10,
+    "ms": 5002,
+    "name": "010-5002ms.jpg",
+    "steps": true,
+    "status": "Session wird gestartet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session wird gestartet …5,0 s",
+      "Session wird gesucht",
+      "Terminal wird verbunden",
+      "Claude Code wird geladen"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startet",
+    "buttons": [
+      "Umbenennen (aus)",
+      "Beenden (aus)",
+      "Daneben (aus)"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": null,
+    "chip": []
+  },
+  {
+    "n": 11,
+    "ms": 5513,
+    "name": "011-5513ms.jpg",
+    "steps": true,
+    "status": "Hintergrund-Dienst startet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session gestartet5,2 s",
+      "Session gefunden",
+      "Terminal verbunden",
+      "Hintergrund-Dienst startet …"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": "Starting background service… ",
+    "chip": []
+  },
+  {
+    "n": 12,
+    "ms": 6013,
+    "name": "012-6013ms.jpg",
+    "steps": true,
+    "status": "Hintergrund-Dienst startet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session gestartet5,2 s",
+      "Session gefunden",
+      "Terminal verbunden",
+      "Hintergrund-Dienst startet …"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": "Starting background service… ",
+    "chip": []
+  },
+  {
+    "n": 13,
+    "ms": 6501,
+    "name": "013-6501ms.jpg",
+    "steps": true,
+    "status": "Hintergrund-Dienst startet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session gestartet5,2 s",
+      "Session gefunden",
+      "Terminal verbunden",
+      "Hintergrund-Dienst startet …1,1 s"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": "Starting background service… ",
+    "chip": []
+  },
+  {
+    "n": 14,
+    "ms": 7001,
+    "name": "014-7001ms.jpg",
+    "steps": true,
+    "status": "Hintergrund-Dienst startet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session gestartet5,2 s",
+      "Session gefunden",
+      "Terminal verbunden",
+      "Hintergrund-Dienst startet …1,7 s"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": "Starting background service… ",
+    "chip": []
+  },
+  {
+    "n": 15,
+    "ms": 7514,
+    "name": "015-7514ms.jpg",
+    "steps": true,
+    "status": "Hintergrund-Dienst startet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session gestartet5,2 s",
+      "Session gefunden",
+      "Terminal verbunden",
+      "Hintergrund-Dienst startet …2,1 s"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": "Starting background service… ",
+    "chip": []
+  },
+  {
+    "n": 16,
+    "ms": 8013,
+    "name": "016-8013ms.jpg",
+    "steps": true,
+    "status": "Hintergrund-Dienst startet …",
+    "labels": [
+      "Startordner geprüft",
+      "Session gestartet5,2 s",
+      "Session gefunden",
+      "Terminal verbunden",
+      "Hintergrund-Dienst startet …2,7 s"
+    ],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": " ▐▛███▛█   Claude Code v2.1.336▝▜██████▀  Fable 5.2 · Claude Max ▝▝   ▝▝   D:\\Projects\\test                                                                                               ◐ medium · /ef",
+    "chip": []
+  },
+  {
+    "n": 17,
+    "ms": 8513,
+    "name": "017-8513ms.jpg",
+    "steps": false,
+    "status": null,
+    "labels": [],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": " ▐▛███▛█   Claude Code v2.1.336▝▜██████▀  Fable 5.2 · Claude Max ▝▝   ▝▝   D:\\Projects\\test                                                                                               ◐ medium · /ef",
+    "chip": []
+  },
+  {
+    "n": 18,
+    "ms": 9015,
+    "name": "018-9015ms.jpg",
+    "steps": false,
+    "status": null,
+    "labels": [],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": " ▐▛███▛█   Claude Code v2.1.336▝▜██████▀  Fable 5.2 · Claude Max ▝▝   ▝▝   D:\\Projects\\test                                                                                               ◐ medium · /ef",
+    "chip": []
+  },
+  {
+    "n": 19,
+    "ms": 9512,
+    "name": "019-9512ms.jpg",
+    "steps": false,
+    "status": null,
+    "labels": [],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": " ▐▛███▛█   Claude Code v2.1.336▝▜██████▀  Fable 5.2 · Claude Max ▝▝   ▝▝   D:\\Projects\\test                                                                                               ◐ medium · /ef",
+    "chip": []
+  },
+  {
+    "n": 20,
+    "ms": 10014,
+    "name": "020-10014ms.jpg",
+    "steps": false,
+    "status": null,
+    "labels": [],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": " ▐▛███▛█   Claude Code v2.1.336▝▜██████▀  Fable 5.2 · Claude Max ▝▝   ▝▝   D:\\Projects\\test                                                                                               ◐ medium · /ef",
+    "chip": []
+  },
+  {
+    "n": 21,
+    "ms": 10514,
+    "name": "021-10514ms.jpg",
+    "steps": false,
+    "status": null,
+    "labels": [],
+    "title": "Neue Session",
+    "word": "startet",
+    "facts": "startetApp",
+    "buttons": [
+      "Umbenennen: Geht, sobald die Session frei ist.",
+      "Beenden",
+      "Daneben"
+    ],
+    "titleRect": [
+      264,
+      112,
+      114,
+      20
+    ],
+    "wordRect": [
+      264,
+      134,
+      45,
+      17
+    ],
+    "actionsRect": [
+      977,
+      117,
+      198,
+      29
+    ],
+    "frameRect": [
+      260,
+      199,
+      919,
+      502
+    ],
+    "terminal": " ▐▛███▛█   Claude Code v2.1.336▝▜██████▀  Fable 5.2 · Claude Max ▝▝   ▝▝   D:\\Projects\\test                                                                                               ◐ medium · /ef",
+    "chip": []
+  }
+]

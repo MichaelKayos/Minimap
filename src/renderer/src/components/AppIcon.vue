@@ -12,7 +12,10 @@ const paths = {
   play: 'm7 4 8.5 6L7 16z',
   terminal: 'M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3',
   app: 'M3 4.5h14v11H3zm0 3h14',
-  layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4'
+  layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4',
+  // „Session beenden“ überall, in der Kopfzeile wie auf der Kachel (U9).
+  stop: 'M6.25 5h7.5A1.25 1.25 0 0 1 15 6.25v7.5A1.25 1.25 0 0 1 13.75 15h-7.5A1.25 1.25 0 0 1 5 13.75v-7.5A1.25 1.25 0 0 1 6.25 5Z',
+  more: 'M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0'
 }
 
 defineProps<{ name: keyof typeof paths }>()

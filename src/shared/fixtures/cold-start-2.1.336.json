@@ -1,0 +1,164 @@
+{
+  "claude": "claude 2.1.336",
+  "recorded": "2026-12-04",
+  "steps": [
+    {
+      "args": [
+        "--bg",
+        "--name",
+        "Kaltstart-Aufnahme"
+      ],
+      "exitCode": 0,
+      "chunks": [
+        {
+          "ms": 94,
+          "data": "\u001b[1t"
+        },
+        {
+          "ms": 94,
+          "data": "\u001b[c\u001b[?1004h\u001b[?9001h"
+        },
+        {
+          "ms": 307,
+          "data": "Starting background service…\r\n"
+        },
+        {
+          "ms": 1210,
+          "data": "backgrounded · a85affab · Kaltstart-Aufnahme (idle — send a prompt to start)\r\n  claude agents             list sessions\r\n  claude attach a85affab    open in this terminal\r\n  claude logs a85affab      show recent output\r\n  claude stop a85affab      stop this session\r\n"
+        },
+        {
+          "ms": 1719,
+          "data": "\u001b[?1004l\u001b[?9001l"
+        }
+      ]
+    },
+    {
+      "args": [
+        "attach",
+        "<id>"
+      ],
+      "chunks": [
+        {
+          "ms": 96,
+          "data": "\u001b[1t\u001b[c\u001b[?1004h\u001b[?9001h"
+        },
+        {
+          "ms": 333,
+          "data": "\u001b[1;1H\r\n"
+        },
+        {
+          "ms": 333,
+          "data": "\u001b[1;1H"
+        },
+        {
+          "ms": 333,
+          "data": "\u001b[?1049h\u001b[2J\u001b[H\u001b[?1004h\u001b[?25l\r\n  \u001b[2mAttaching…\u001b[0m\r\n"
+        },
+        {
+          "ms": 627,
+          "data": "\u001b[?1004h\u001b[?2004h\u001b[?2031h\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h\u001b[?1049h\u001b[2J\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h\u001b[?2026h\u001b[?2026l"
+        },
+        {
+          "ms": 629,
+          "data": "\u001b[?25l\u001b[K\u001b[38;2;215;119;87m\r\n ▐\u001b[48;2;0;0;0m▛███▛█\u001b[m   \u001b[1mClaude Code\u001b[22m \u001b[38;2;153;153;153mv2.1.336\u001b[K\u001b[38;2;215;119;87m\r\n▝▜\u001b[48;2;0;0;0m█████\u001b[49m█▀  \u001b[38;2;153;153;153mFable 5.2 · Claude Max\u001b[K\u001b[38;2;215;119;87m\r\n ▝▝   ▝▝   \u001b[38;2;153;153;153mD:\\Projects\\test\u001b[K\u001b[m\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[100X\u001b[38;2;153;153;153m\u001b[100C◐ medium · /effort  \u001b[38;2;136;136;136m\r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─\u001b[m❯ \u001b[2mTry \"how do I log an error?\"\u001b[22m\u001b[K\u001b[38;2;136;136;136m\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[K\r\n  \u001b[38;2;255;193;7m⏵⏵ auto mode on \u001b[38;2;153;153;153m(shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 649,
+          "data": "\u001b[m"
+        },
+        {
+          "ms": 750,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 934,
+          "data": "\u001b[?2026h\u001b[?2026l"
+        },
+        {
+          "ms": 937,
+          "data": "\u001b[?25l\u001b[H\u001b[K\u001b[38;2;215;119;87m\r\n ▐\u001b[48;2;0;0;0m▛███▛█\u001b[m   \u001b[1mClaude Code\u001b[22m \u001b[38;2;153;153;153mv2.1.336\u001b[K\u001b[38;2;215;119;87m\r\n▝▜\u001b[48;2;0;0;0m█████\u001b[49m█▀  \u001b[38;2;153;153;153mFable 5.2 · Claude Max\u001b[K\u001b[38;2;215;119;87m\r\n ▝▝   ▝▝   \u001b[38;2;153;153;153mD:\\Projects\\test\u001b[K\u001b[m\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[100X\u001b[38;2;153;153;153m\u001b[100C◐ medium · /effort  \u001b[38;2;136;136;136m\r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─\u001b[m❯ \u001b[2mTry \"how do I log an error?\"\u001b[22m\u001b[K\u001b[38;2;136;136;136m\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[m\r\n\u001b[K\r\n  \u001b[38;2;255;193;7m⏵⏵ auto mode on \u001b[38;2;153;153;153m(shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 947,
+          "data": "\u001b[m\u001b[?25l\u001b[2J"
+        },
+        {
+          "ms": 950,
+          "data": "\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\r\n\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 966,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\r\n\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 1067,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 1136,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\r\n\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 1204,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 1306,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 1313,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 1413,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 1420,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 1473,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 1575,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 1958,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 2058,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 9768,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n                                                                                                    ◐ medium · /effort  \r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 9870,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 10583,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 10685,
+          "data": "\u001b[?25h"
+        },
+        {
+          "ms": 10958,
+          "data": "\u001b[?25l\u001b[H\u001b[K\r\n ▐▛███▛█   Claude Code v2.1.336\u001b[K\r\n▝▜██████▀  Fable 5.2 · Claude Max\u001b[K\r\n ▝▝   ▝▝   D:\\Projects\\test\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n\u001b[K\r\n─────────────────────────────────────────────────────────────────────────────────────────────────── Kaltstart-Aufnahme ─❯ Try \"how do I log an error?\"\u001b[K\r\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  Fable 5.2 [medium] (thinking)  |  session: Kaltstart-Aufnahme\u001b[K\r\n  ⏵⏵ auto mode on (shift+tab to cycle)\u001b[K\u001b[27;3H"
+        },
+        {
+          "ms": 11059,
+          "data": "\u001b[?25h"
+        }
+      ]
+    }
+  ]
+}

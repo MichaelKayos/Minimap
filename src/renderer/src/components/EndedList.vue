@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import { appShortcut as shortcut } from '../app/shortcut'
 import { onUnmounted } from 'vue'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
+import { useMessages } from '../i18n'
+import { titleOf } from '../status'
+import { formatTime } from '../format'
 import AppIcon from './AppIcon.vue'
+import ErrorDetails from './ErrorDetails.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 
@@ -10,6 +16,7 @@ import ResumeButton from './ResumeButton.vue'
 defineEmits<{ back: [] }>()
 
 const store = useSessionsStore()
+const t = useMessages()
 const terminals = useTerminalsStore()
 
 // Wer die Liste verlässt, verwirft die Meldungen eines gescheiterten Fortsetzens.
@@ -21,28 +28,34 @@ onUnmounted(() => {
 <template>
   <div class="ended">
     <header>
-      <button type="button" class="button quiet back" title="Zurück zum Raster" @click="$emit('back')">
-        <AppIcon name="back" /> Raster
+      <button type="button" class="button quiet back" :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')" @click="$emit('back')">
+        <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
-      <h1>Beendet</h1>
+      <h1>{{ t.sessionDialogs.lists.ended }}</h1>
     </header>
     <div class="body">
-      <p v-if="store.failure" class="notice" role="alert">
-        Die Sessions ließen sich nicht laden: {{ store.failure }}
-      </p>
-      <p v-else-if="!store.ended" class="notice" role="status">Sessions werden geladen …</p>
-      <p v-else-if="!store.ended.length" class="notice">Keine beendeten Sessions.</p>
+      <div v-if="store.failure" class="notice" role="alert">
+        {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
+        <ErrorDetails :error="store.failure" />
+      </div>
+      <LoadingNotice v-else-if="!store.ended" class="notice" :label="t.sessionDialogs.lists.loading" />
+      <p v-else-if="!store.ended.length" class="notice">{{ t.sessionDialogs.lists.noEnded }}</p>
       <ul v-else>
         <li v-for="session in store.ended" :key="session.id">
           <div class="row">
+            <!-- Je Eintrag: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->
             <button type="button" class="title" @click="terminals.openSession(session)">
-              {{ session.title ?? '–' }}
+              <span class="name">{{ titleOf(session) }}</span>
+              <span class="meta">
+                <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
+                <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
+              </span>
             </button>
             <RenameButton :session="session" />
             <ResumeButton :session="session" />
           </div>
           <p v-if="terminals.resumeFailures.get(session.id)" class="failure" role="alert">
-            Fortsetzen nicht möglich: {{ terminals.resumeFailures.get(session.id) }}
+            {{ t.sessionDialogs.resume.failed(terminals.resumeFailures.get(session.id) ?? '') }}
           </p>
         </li>
       </ul>
@@ -69,7 +82,7 @@ header {
 
 h1 {
   margin: 0;
-  font-size: 29px;
+  font-size: var(--text-display);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -122,8 +135,33 @@ li {
   overflow-wrap: anywhere;
 }
 
-.title:hover {
+.title:hover .name {
   color: var(--accent);
+}
+
+.name,
+.meta {
+  display: block;
+}
+
+.meta {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+time {
+  flex: none;
+}
+
+.last-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @container (max-width: 370px) {
@@ -144,7 +182,7 @@ li {
   color: var(--red);
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   white-space: pre-wrap;
 }
 </style>

@@ -1,0 +1,154 @@
+/** Texte: siehe ../index.ts. Abschnitt `environment`: Hauptansicht einer Umgebung. */
+import type { HostApp } from '../../session'
+
+const hostApps: Record<HostApp, string> = {
+  desktop: 'in der Claude-Desktop-App',
+  vscode: 'in VS Code'
+}
+
+const needsYou = (count: number): string => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`)
+
+export const environment = {
+  common: {
+    /** Status einer neuen Session, bis ihr Terminal das erste Bild zeigt. */
+    starting: 'startet',
+    /** Status einer neuen Session, deren Start scheiterte. */
+    startFailed: 'gescheitert',
+    newSession: 'Neue Session',
+    untitled: 'Unbenannte Session'
+  },
+  app: {
+    opening: 'Minimap wird geöffnet …',
+    checking: 'Claude Code wird geprüft …'
+  },
+  view: {
+    startPage: 'Startseite',
+    explorer: 'Explorer',
+    switchFolder: 'Ordner wechseln',
+    noneNeedsYou: 'Keine Session braucht dich gerade.',
+    besideNeedsContent: 'Daneben öffnen geht, sobald eine Session oder Datei offen ist.',
+    workspace: 'Arbeitsbereich',
+    backToGrid: 'Zurück zum Raster',
+    grid: 'Raster',
+    sessions: 'Sessions',
+    ended: (count: number) => `Beendet (${count})`,
+    archive: (count: number) => `Archiv (${count})`,
+    countsLabel: 'Sessions je Status',
+    /** Die Zähler sind Filter (U6). */
+    filterHint: 'Nur diese zeigen, noch einmal klicken für alle',
+    newSessionHint: (now: string, options: string) =>
+      `Klick oder ${now} startet sofort, Alt+Klick oder ${options} öffnet die Optionen`,
+    withOptions: 'Mit Optionen',
+    loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
+    loading: 'Sessions werden geladen …',
+    /** Das Raster ohne Sessions: der nächste Schritt. */
+    empty: 'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.',
+    operations: 'Session-Vorgänge',
+    closeNotice: 'Schließen',
+    stopped: 'Session beendet',
+    stopFailed: 'Die Session ließ sich nicht beenden.'
+  },
+  sessionHeader: {
+    status: 'Status',
+    model: 'Modell',
+    location: 'Ort',
+    subagentCount: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
+    takeOver: 'Übernehmen',
+    stop: 'Beenden',
+    closeHalf: 'Diese Hälfte schließen'
+  },
+  tile: {
+    open: 'Session öffnen',
+    openNamed: (title: string) => `Session öffnen: ${title}`,
+    status: 'Status',
+    location: 'Ort',
+    lastActivity: 'Letzte Aktivität',
+    otherWindow: 'In einem anderen Fenster offen.',
+    /** Auf der Terminal-Fläche, wenn das Anhängen vor dem ersten Bild scheitert. */
+    connectFailed: 'Verbinden gescheitert',
+    runsInHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}. Hier nur zum Lesen.`,
+    /** Um `<code>/bg</code>` herum. */
+    typeBgBefore: 'Im Terminal',
+    typeBgAfter: 'tippen, dann erscheint sie hier live.',
+    noHistory: 'Kein Verlauf vorhanden.'
+  },
+  switcher: {
+    label: 'Session-Wechsel',
+    title: 'Session wechseln',
+    sessions: 'Sessions',
+    unknown: 'unbekannt',
+    statusUnknown: 'Status unbekannt',
+    needsYou,
+    summary: (count: number, waiting: number) =>
+      `Session wechseln · ${count === 1 ? '1 aktive Session' : `${count} aktive Sessions`}` +
+      (waiting ? ` · ${needsYou(waiting)}` : ''),
+    activeCount: (count: number) => `${count} aktiv`,
+    current: 'Aktuell',
+    otherHalf: 'Nebenan geöffnet',
+    empty: 'Keine aktiven Sessions in diesem Ordner.'
+  },
+  picker: {
+    title: 'Session daneben öffnen',
+    hint: 'Ziehe eine Session an den Rand oder wähle eine Seite.',
+    alreadyOpen: 'schon offen',
+    locationUnknown: 'Ort noch unbekannt',
+    withReason: (title: string, reason: string) => `${title} (${reason})`,
+    none: 'Keine Session verfügbar.',
+    openLeft: 'Links öffnen',
+    openTop: 'Oben öffnen',
+    openRight: 'Rechts öffnen',
+    openBottom: 'Unten öffnen'
+  },
+  split: {
+    beside: 'Daneben',
+    openBeside: 'Eine Session daneben öffnen',
+    alreadySplit: 'Es sind bereits zwei Hälften geöffnet.',
+    divider: 'Teiler zwischen den Hälften',
+    openHere: 'Hier öffnen'
+  },
+  subagents: {
+    label: 'Subagents',
+    status: 'Subagent-Status',
+    none: 'keine Subagents'
+  },
+  terminal: {
+    attachEnded: (code: number) => `„claude attach“ wurde beendet (Code ${code}).`,
+    openFailed: (error: string) => `Öffnen nicht möglich: ${error}`,
+    connectionLost: 'Die Terminalverbindung ist abgebrochen.',
+    waitingForTurn: 'Wartet auf Verbindung …',
+    reconnect: 'Neu verbinden',
+    nothingToPaste: 'Nichts zum Einfügen: In der Zwischenablage liegen weder Text noch Bild noch Dateien.',
+    /** Einmal je Fenster, nachdem der Prozess der Terminals abgestürzt war. */
+    reconnected: 'Die Verbindung zu den Terminals war kurz weg. Minimap verbindet sie neu, die Sessions liefen weiter.',
+    /** Im Raster, wenn das Terminal im Vollbild ohne Fehler endete. */
+    endedHere: (title: string) =>
+      `„${title}“: Das Terminal wurde getrennt oder die Session beendet. Darum zeigt Minimap wieder das Raster.`
+  },
+  takeOver: {
+    title: 'Session übernehmen',
+    close: 'Dialog schließen',
+    /** Um `<code>/bg</code>` und `<kbd>←</kbd>` herum. */
+    typeBefore: 'Tippe im anderen Terminal',
+    typeBetween: 'ein oder drücke dort',
+    typeAfter: 'bei leerer Eingabe.',
+    copy: 'Kopieren',
+    copied: 'Befehl kopiert.',
+    copyFailed: 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.',
+    after: 'Danach erscheint die Session hier von selbst.',
+    cancel: 'Abbrechen'
+  },
+  stop: {
+    blockedByHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}, dort beenden`,
+    takeOverFirst: 'Erst übernehmen, dann beenden'
+  },
+  /** Rechtsklick auf eine Kachel. */
+  sessionMenu: {
+    open: 'Öffnen',
+    rename: 'Umbenennen',
+    renameBlocked: (reason: string) => `Umbenennen: ${reason}`,
+    resume: 'Fortsetzen',
+    stop: 'Beenden'
+  }
+}
+
+export type EnvironmentMessages = typeof environment

@@ -1,0 +1,40 @@
+/** Startseite und Aufbau einer Session. */
+export const start = {
+  title: 'Startseite',
+  /** Unter dem Titel, für den ersten Start (L8, U4). */
+  intro: 'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.',
+  openFolder: 'Ordner öffnen',
+  recent: 'Zuletzt geöffnet',
+  listFailed: (error: string) => `Die Liste ließ sich nicht laden: ${error}`,
+  noEnvironments: 'Noch kein Ordner geöffnet.',
+  loadingEnvironments: 'Ordner werden geladen …',
+  sessionCount: (count: number) => (count === 1 ? '1 Session' : `${count} Sessions`),
+  forget: 'Aus der Liste entfernen',
+  forgetNamed: (name: string) => `${name} aus der Liste entfernen`,
+  missing: 'Ordner nicht gefunden',
+  forgotten: (name: string) => `${name} aus der Liste entfernt.`,
+  undo: 'Rückgängig',
+  opening: 'Ordner wird geöffnet …',
+  overviewFailed: 'Die Session-Übersicht konnte nicht aktualisiert werden.',
+  steps: {
+    label: 'Aufbau der Session',
+    // Jeder Schritt in drei Formen: laufend, fertig, gescheitert.
+    folder: { running: 'Startordner wird geprüft', done: 'Startordner geprüft', failed: 'Startordner konnte nicht geprüft werden' },
+    started: { running: 'Session wird gestartet', done: 'Session gestartet', failed: 'Session konnte nicht gestartet werden' },
+    found: { running: 'Session wird gesucht', done: 'Session gefunden', failed: 'Session wurde nicht gefunden' },
+    connecting: { running: 'Terminal wird verbunden', done: 'Terminal verbunden', failed: 'Terminal konnte nicht verbunden werden' },
+    drawing: { running: 'Claude Code wird geladen', done: 'Bereit', failed: 'Claude Code konnte nicht geladen werden' },
+    waking: 'Session wird geweckt',
+    service: 'Hintergrund-Dienst startet',
+    typed: 'Schon getippt',
+    slow:'Das dauert länger als üblich.',
+    confirmTitle: 'In Minimap bestätigen',
+    confirmText: 'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
+    retry: 'Erneut versuchen',
+    // Für Bildschirmleser: der Zustand vor dem Text des Schritts, und der Abschluss.
+    state: { open: 'offen', running: 'läuft', done: 'erledigt', failed: 'gescheitert' },
+    ready: 'Session bereit'
+  }
+}
+
+export type StartMessages = typeof start

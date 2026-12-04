@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { droppedTarget, isEdgeDrag } from '../file-drag'
+import { useMessages } from '../i18n'
 import type { Side } from '../split-view'
 import { useTerminalsStore } from '../stores/terminals'
 
@@ -10,6 +11,7 @@ import { useTerminalsStore } from '../stores/terminals'
  * Zug aus diesem Fenster an und melden Pfad oder Session, was darin offen ist, kennen sie nicht.
  */
 const terminals = useTerminalsStore()
+const t = useMessages()
 const sides: Side[] = ['left', 'right']
 
 /** Erst das Abfangen erlaubt das Loslassen. */
@@ -49,7 +51,7 @@ function dropped(event: DragEvent, side: Side): void {
       @dragleave="leave($event, side)"
       @drop="dropped($event, side)"
     >
-      <span v-if="terminals.splitView.hovering === side" class="label">Hier öffnen</span>
+      <span v-if="terminals.splitView.hovering === side" class="label">{{ t.environment.split.openHere }}</span>
     </div>
   </div>
 </template>
@@ -86,7 +88,7 @@ function dropped(event: DragEvent, side: Side): void {
   width: 50%;
   box-sizing: border-box;
   background: color-mix(in srgb, var(--selected) 78%, transparent);
-  border: 1px dashed #7896ca;
+  border: 1px dashed var(--line-accent);
 }
 
 .label {

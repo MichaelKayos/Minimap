@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { unexpected } from '../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../shared/session'
 import { cleanSessionName } from '../../../shared/session-name'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
+import { errorText } from '../readable-error'
+import { api } from '../app/api'
 
 /** Der Dialog „Umbenennen“. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
 const emit = defineEmits<{ close: [] }>()
+const t = useMessages()
 
 // Nach `/bg` läuft dieselbe Session unter einer neuen ID weiter.
 const session = computed(() => sessionByAnyId(props.sessions, props.sessionId))
 /** Auch während der Dialog offen ist, kann sich ändern, ob es geht. */
-const blocked = computed(() => session.value && renameBlock(session.value))
+const blocked = computed(() => session.value && renameBlock(session.value, t.value))
 
 const name = ref(session.value?.title ?? '')
 const pending = ref(false)
@@ -43,12 +48,12 @@ async function submit(): Promise<void> {
   if (!target || !possible.value) return
   pending.value = true
   failure.value = ''
-  const result = await window.minimap
-    .renameSession(target.id, name.value)
-    .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
+  const result = await api
+    .sessions.rename({ sessionId: target.id, name: name.value })
+    .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
   pending.value = false
   if (result.ok) emit('close')
-  else failure.value = result.failure
+  else failure.value = result.failure.message
 }
 
 /** Während des Umbenennens bleibt der Dialog: Die App tippt vielleicht gerade. */
@@ -72,15 +77,21 @@ function closed(): void {
     @close="closed"
   >
     <header class="dialog-heading">
-      <h1 id="rename-title">Session umbenennen</h1>
-      <button type="button" class="button quiet close" aria-label="Dialog schließen" :disabled="pending" @click="cancel">
+      <h1 id="rename-title">{{ t.sessionDialogs.rename.title }}</h1>
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        :disabled="pending"
+        @click="cancel"
+      >
         <AppIcon name="close" />
       </button>
     </header>
     <form @submit.prevent="submit">
       <div class="fields">
         <label>
-          Neuer Name
+          {{ t.sessionDialogs.rename.newName }}
           <input
             ref="field"
             v-model="name"
@@ -91,14 +102,17 @@ function closed(): void {
             :readonly="pending"
           />
         </label>
-        <p v-if="!session && !pending" class="notice">Die Session ist nicht mehr verfügbar.</p>
+        <p v-if="!session && !pending" class="notice">{{ t.sessionDialogs.rename.gone }}</p>
         <p v-else-if="blocked && !pending" class="notice">{{ blocked }}</p>
         <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
       </div>
       <div class="actions">
-        <button type="button" class="button quiet" :disabled="pending" @click="cancel">Abbrechen</button>
+        <button type="button" class="button quiet" :disabled="pending" @click="cancel">
+          {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+        </button>
         <button type="submit" class="button primary confirm" :disabled="!possible">
-          {{ pending ? 'Wird umbenannt …' : 'Umbenennen' }}
+          {{ pending ? t.sessionDialogs.rename.renaming : t.sessionDialogs.rename.rename }}
+          <kbd v-if="!pending">Enter</kbd>
         </button>
       </div>
     </form>
@@ -114,17 +128,17 @@ function closed(): void {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
 }
 
 .rename-dialog::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 .dialog-heading,
@@ -157,7 +171,7 @@ h1 {
   display: grid;
   gap: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 input {
@@ -168,8 +182,8 @@ input {
   font: inherit;
   color: var(--text);
   background: var(--inset);
-  border: 1px solid #414c5f;
-  border-radius: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
 }
 
 .notice,

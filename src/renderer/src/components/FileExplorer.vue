@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { api } from '../app/api'
+import { useMessages } from '../i18n'
+import { measureAfterPaint } from '../performance'
+import { shortcutsFor } from '../shortcuts'
+import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
 import { entryMention, fileMention, visibleName } from '../mention'
@@ -12,7 +17,8 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
-const searchShortcut = navigator.userAgent.includes('Windows') ? 'Ctrl+P' : 'Cmd+P'
+const t = useMessages()
+const searchShortcut = shortcutsFor(api.host).command('fileSearch')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
 /** Höhe jeder Zeile in Pixeln. */
@@ -43,8 +49,8 @@ const cursorIndex = computed(() => {
   const end = Math.ceil((scrollTop.value + height.value) / ROW_HEIGHT) - first.value
   const inView = visible.value.slice(start, end)
   const path = cursorPath.value ?? activeFile.value
-  const preferred = inView.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
-  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'unreadable') : preferred
+  const preferred = inView.findIndex((row) => row.kind !== 'note' && row.path === path)
+  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'note') : preferred
   return offset < 0 ? undefined : first.value + start + offset
 })
 
@@ -63,7 +69,7 @@ watch(
   ([path, rows, complete]) => {
     const element = scroller.value
     if (path === undefined || !complete || !element?.clientHeight) return
-    const index = rows.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
+    const index = rows.findIndex((row) => row.kind !== 'note' && row.path === path)
     if (index < 0) return
     const top = index * ROW_HEIGHT
     const above = top < element.scrollTop
@@ -87,25 +93,16 @@ watch(
 )
 
 let resizes: ResizeObserver | undefined
-let stopInsertListening: (() => void) | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
   store.follow()
-  stopInsertListening = window.minimap.onExplorerInsertChosen(insertChosen)
 })
 onUnmounted(() => {
   resizes?.disconnect()
-  stopInsertListening?.()
 })
 
-const linkHints = {
-  inside: 'Verweis',
-  outside: 'Verweis auf ein Ziel außerhalb der Umgebung',
-  broken: 'Verweis ohne Ziel'
-}
-
-type EntryRow = Exclude<ExplorerRow, { kind: 'unreadable' }>
+type EntryRow = Exclude<ExplorerRow, { kind: 'note' }>
 
 /** Was die Zeile beim Ziehen aufs Terminal einfügt. */
 function mentionOf(row: EntryRow): string | undefined {
@@ -114,10 +111,11 @@ function mentionOf(row: EntryRow): string | undefined {
 
 function titleOf(row: EntryRow): string {
   const lines = [row.path]
-  if (row.link) lines.push(linkHints[row.link])
-  if (fileMention(row.path) === undefined) {
-    lines.push('Der Name lässt sich nicht ans Terminal übergeben.')
+  const texts = t.value.files.explorer
+  if (row.link) {
+    lines.push({ inside: texts.link, outside: texts.linkOutside, broken: texts.linkBroken }[row.link])
   }
+  if (fileMention(row.path) === undefined) lines.push(texts.noMention)
   return lines.join('\n')
 }
 
@@ -132,8 +130,11 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
 function clicked(row: EntryRow): void {
   cursorPath.value = row.path
   tree.value?.focus({ preventScroll: true })
-  if (row.expandable) store.toggle(row.path)
-  else if (row.kind === 'file') {
+  if (row.expandable) {
+    measureAfterPaint('minimap.explorer.toggle-folder')
+    store.toggle(row.path)
+  } else if (row.kind === 'file') {
+    measureAfterPaint('minimap.explorer.open-file')
     terminals.showFile(row.path)
     emit('open-file', row.path)
   }
@@ -145,7 +146,7 @@ function moveCursor(index: number, step: number): void {
   const rows = store.rows
   for (let next = index; next >= 0 && next < rows.length; next += step) {
     const row = rows[next]!
-    if (row.kind === 'unreadable') continue
+    if (row.kind === 'note') continue
     cursorPath.value = row.path
     const top = next * ROW_HEIGHT
     element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
@@ -158,7 +159,7 @@ function navigate(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
-  if (index === undefined || !row || row.kind === 'unreadable') return
+  if (index === undefined || !row || row.kind === 'note') return
 
   switch (event.key) {
     case 'ArrowDown':
@@ -176,7 +177,7 @@ function navigate(event: KeyboardEvent): void {
     case 'ArrowRight':
       if (row.expandable && !row.expanded) clicked(row)
       else if (store.rows[index + 1]?.depth === row.depth + 1 &&
-        store.rows[index + 1]?.kind !== 'unreadable') moveCursor(index + 1, 1)
+        store.rows[index + 1]?.kind !== 'note') moveCursor(index + 1, 1)
       break
     case 'ArrowLeft':
       if (row.expandable && row.expanded) clicked(row)
@@ -205,42 +206,27 @@ function navigate(event: KeyboardEvent): void {
  * Was „In Session einfügen“ für das gerade gezeigte Menü einfügt. Das Menü
  * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
  */
-let pendingInsert: { path: string; mention: string } | undefined
-
 function showMenu(row: EntryRow): void {
-  const mention = mentionOf(row)
-  pendingInsert = mention === undefined ? undefined : { path: row.path, mention }
-  void window.minimap.showExplorerMenu(
-    row.path,
-    mention !== undefined && terminals.insertTargetId !== undefined
-  )
-}
-
-/** Dieselbe Prüfung wie beim Ziehen: Beim Wählen kann das Terminal schon weg sein. */
-function insertChosen(path: string): void {
-  if (pendingInsert?.path !== path) return
-  const { mention } = pendingInsert
-  pendingInsert = undefined
-  terminals.insertText(`${mention} `)
+  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file')
 }
 </script>
 
 <template>
   <header>
     <div class="heading">
-      <h2>Explorer</h2>
-      <button class="collapse" type="button" aria-label="Alle zuklappen" title="Alle zuklappen" @click="store.collapseAll">
+      <h2>{{ t.files.explorer.title }}</h2>
+      <button class="collapse" type="button" :aria-label="t.files.explorer.collapseAll" :title="t.files.explorer.collapseAll" @click="store.collapseAll">
         <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
         </svg>
       </button>
     </div>
-    <button class="search-trigger" type="button" aria-label="Datei suchen" :title="`Datei suchen (${searchShortcut})`" @click="terminals.openSearch">
+    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
       <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="8.5" cy="8.5" r="4.7" />
         <path d="m12 12 4 4" />
       </svg>
-      <span>Datei suchen</span>
+      <span>{{ t.files.explorer.searchFile }}</span>
       <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
     </button>
     <div v-if="$slots['folder-action']" class="folder-action">
@@ -250,6 +236,7 @@ function insertChosen(path: string): void {
       <FileGlyph :name="environmentName" folder expanded />
       <bdi class="name">{{ environmentName }}</bdi>
     </p>
+    <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
   <div
     ref="scroller"
@@ -265,18 +252,19 @@ function insertChosen(path: string): void {
         role="tree"
         tabindex="0"
         :aria-label="environmentName"
+        :aria-busy="!store.complete"
         :aria-activedescendant="cursorIndex === undefined ? undefined : `explorer-row-${cursorIndex}`"
         :style="{ top: `${first * ROW_HEIGHT}px` }"
         @keydown="navigate"
       >
         <template v-for="(row, offset) in visible" :key="`${row.kind}:${row.path}`">
           <li
-            v-if="row.kind === 'unreadable'"
-            class="row unreadable"
+            v-if="row.kind === 'note'"
+            class="row note"
             role="none"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
           >
-            <span class="name">Ordner nicht lesbar</span>
+            <span class="name">{{ t.files.explorer.note[row.note] }}</span>
           </li>
           <li
             v-else
@@ -306,7 +294,7 @@ function insertChosen(path: string): void {
             </span>
             <FileGlyph :name="row.name" :folder="row.kind === 'folder'" :expanded="row.expanded" />
             <bdi class="name">{{ visibleName(row.name) }}</bdi>
-            <svg v-if="row.link" class="icon link" viewBox="0 0 20 20" aria-label="Verweis" role="img">
+            <svg v-if="row.link" class="icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
               <path d="M6 14 14 6M7 6h7v7" />
             </svg>
           </li>
@@ -331,7 +319,7 @@ header {
 
 h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-m);
   font-weight: 670;
 }
 
@@ -343,7 +331,7 @@ h2 {
   padding: 0;
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   color: var(--muted);
   cursor: pointer;
 }
@@ -376,7 +364,7 @@ h2 {
   color: var(--muted);
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -384,7 +372,7 @@ h2 {
 
 .search-trigger:hover {
   color: var(--text);
-  border-color: #53647d;
+  border-color: var(--line-hover);
 }
 
 .search-trigger span {
@@ -399,9 +387,9 @@ h2 {
   margin-left: auto;
   padding: 1px 5px;
   color: var(--muted);
-  border: 1px solid #3b4656;
-  border-radius: 4px;
-  font: 11px/1.5 var(--sans);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
 }
 
 .folder-action {
@@ -417,7 +405,7 @@ h2 {
   margin: 0;
   padding: 0 15px 3px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--text-m);
   font-weight: 680;
   white-space: nowrap;
 }
@@ -426,6 +414,11 @@ h2 {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+.tree-loading {
+  padding: 3px 8px;
+  font-size: var(--text-s);
 }
 
 .all-rows {
@@ -448,9 +441,9 @@ ul {
   gap: 7px;
   padding: 0 7px 0 min(calc(7px + var(--depth) * 13px), 56%);
   overflow: hidden;
-  color: #c7d0de;
-  border-radius: 5px;
-  font-size: 12.5px;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -507,9 +500,14 @@ ul:focus-visible .row.cursor {
   color: var(--hidden);
 }
 
-.unreadable {
+.note {
   color: var(--muted);
   font-style: italic;
   cursor: default;
+}
+
+/* Unter dem Inhalt des Ordners, nicht unter seinem Pfeil. */
+.note .name {
+  margin-inline-start: 21px;
 }
 </style>

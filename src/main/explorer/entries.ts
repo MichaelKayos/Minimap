@@ -8,6 +8,8 @@ import { isInside } from '../folders'
 /** So viele Verweise eines Ordners prüft die App gleichzeitig. */
 const PARALLEL_LINKS = 32
 
+// Bewusst `de` in beiden Sprachen: Für Dateinamen sortiert es gleich gut, und der
+// Baum springt beim Wechsel der Sprache nicht (.scratch/i18n/spec.md, Abschnitt 4.5).
 const byName = new Intl.Collator('de', { numeric: true }).compare
 
 async function linkEntry(
@@ -57,7 +59,7 @@ export interface EntryPaths {
    */
   path: string
   /** Das aufgelöste Ziel. Fehlt, wenn es nicht existiert oder außerhalb liegt. */
-  target?: string
+  target?: string | undefined
 }
 
 /**

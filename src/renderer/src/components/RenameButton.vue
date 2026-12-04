@@ -2,13 +2,15 @@
 import { computed } from 'vue'
 import { renameBlock, type Session } from '../../../shared/session'
 import { useTerminalsStore } from '../stores/terminals'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /** ✎ auf der Kachel und in der Kopfzeile. Gesperrt sagt der Hinweis, warum. */
 const props = defineProps<{ session: Session }>()
 
 const terminals = useTerminalsStore()
-const blocked = computed(() => renameBlock(props.session))
+const t = useMessages()
+const blocked = computed(() => renameBlock(props.session, t.value))
 </script>
 
 <template>
@@ -20,8 +22,8 @@ const blocked = computed(() => renameBlock(props.session))
     type="button"
     class="button quiet rename"
     :aria-disabled="!!blocked"
-    :aria-label="blocked ? `Umbenennen: ${blocked}` : 'Umbenennen'"
-    :title="blocked ?? 'Umbenennen'"
+    :aria-label="blocked ? t.sessionDialogs.rename.blocked(blocked) : t.sessionDialogs.rename.rename"
+    :title="blocked ?? t.sessionDialogs.rename.rename"
     @click.stop="terminals.openRename(session)"
     @keydown.enter.stop
     @keydown.space.stop

@@ -1,0 +1,104 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { app, contentTracing } from 'electron'
+import type { PlatformId } from './ports/host-platform'
+import { pruneRecordings } from './diagnostics-prune'
+import { logError } from './logger'
+import { collectTimings } from '../shared/timing'
+
+const EVENT_LIMIT = 8_000
+/** So viele Aufzeichnungen bleiben im Ordner, die neueste mitgezählt. */
+const RECORDINGS_KEPT = 10
+export const diagnosticFolder = (): string => join(app.getPath('userData'), 'diagnostics')
+
+interface Recording {
+  directory: string
+  lines: string[]
+  dropped: number
+  delay: ReturnType<typeof monitorEventLoopDelay>
+  timer: NodeJS.Timeout
+}
+
+let recording: Recording | undefined
+let transition: Promise<void> | undefined
+
+function record(active: Recording, event: Record<string, unknown>): void {
+  if (active.lines.length < EVENT_LIMIT) {
+    active.lines.push(JSON.stringify({ at: new Date().toISOString(), ...event }))
+  } else active.dropped++
+}
+
+function sample(active: Recording): void {
+  record(active, {
+    kind: 'sample',
+    mainLoopP99Ms: active.delay.percentile(99) / 1e6,
+    mainLoopMaxMs: active.delay.max / 1e6,
+    processes: app.getAppMetrics().map(({ pid, type, cpu, memory }) => ({ pid, type, cpu, memory }))
+  })
+  active.delay.reset()
+}
+
+export function diagnosticsRecording(): boolean {
+  return !!recording
+}
+
+export function startDiagnostics(host: PlatformId): Promise<void> {
+  if (transition) return transition
+  if (recording) return Promise.resolve()
+  transition = begin(host).finally(() => (transition = undefined))
+  return transition
+}
+
+async function begin(host: PlatformId): Promise<void> {
+  const directory = join(diagnosticFolder(), new Date().toISOString().replaceAll(':', '-'))
+  await mkdir(directory, { recursive: true })
+  await pruneRecordings(diagnosticFolder(), RECORDINGS_KEPT).catch((error: unknown) => logError('diagnostics.prune', error))
+  await contentTracing.startRecording({
+    included_categories: ['toplevel', 'electron', 'blink.user_timing', 'devtools.timeline', 'input', 'latencyInfo'],
+    enable_argument_filter: true,
+    recording_mode: 'record-continuously',
+    trace_buffer_size_in_kb: 16_384
+  })
+  const delay = monitorEventLoopDelay({ resolution: 20 })
+  const active: Recording = {
+    directory, delay, lines: [], dropped: 0,
+    timer: setInterval(() => sample(active), 1000).unref()
+  }
+  recording = active
+  delay.enable()
+  record(active, { kind: 'start', version: app.getVersion(), platform: host, arch: process.arch })
+  collectTimings((timing) => record(active, { kind: 'span', ...timing }))
+}
+
+export function stopDiagnostics(): Promise<void> {
+  if (transition) return transition.then(() => stopDiagnostics())
+  if (!recording) return Promise.resolve()
+  const active = recording
+  recording = undefined
+  collectTimings(undefined)
+  clearInterval(active.timer)
+  // Auch eine Aufzeichnung unter einer Sekunde enthält Prozesswerte.
+  sample(active)
+  active.delay.disable()
+  transition = finish(active).finally(() => (transition = undefined))
+  return transition
+}
+
+async function finish(active: Recording): Promise<void> {
+  active.lines.push(JSON.stringify({ kind: 'stop', at: new Date().toISOString(), dropped: active.dropped }))
+  await Promise.all([
+    writeFile(join(active.directory, 'operations.jsonl'), active.lines.join('\n') + '\n'),
+    contentTracing.stopRecording(join(active.directory, 'chromium.pftrace'))
+  ])
+}
+
+/** Chromium leert seinen Trace-Puffer beim Stoppen. Das Fenster darf schon schließen. */
+export function finishDiagnosticsOnQuit(): void {
+  app.on('will-quit', (event) => {
+    if (!recording && !transition) return
+    event.preventDefault()
+    void stopDiagnostics().catch((error: unknown) => logError('diagnostics.stop', error))
+      .finally(() => app.quit())
+  })
+}

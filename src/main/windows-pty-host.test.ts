@@ -1,0 +1,338 @@
+import { describe, expect, it, vi } from 'vitest'
+import { DA1_ANSWER } from './windows-pty-da1'
+import { fatalExit, ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
+
+/** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
+function fakePty(pid: number) {
+  const data: ((data: string) => void)[] = []
+  const exit: ((exit: { exitCode: number; signal?: number }) => void)[] = []
+  const errors: ((error: Error) => void)[] = []
+  const pty = {
+    pid,
+    write: vi.fn(),
+    resize: vi.fn(),
+    kill: vi.fn(),
+    onData: (listener: (data: string) => void) => { data.push(listener) },
+    onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => { exit.push(listener) },
+    onError: (listener: (error: Error) => void) => { errors.push(listener) },
+    /** Wie node-pty: Ohne zweiten Zuhörer würfe der Fehler und beendete den Helfer. */
+    fail: (error: Error) => {
+      if (errors.length === 0) throw error
+      errors.forEach((listener) => listener(error))
+    },
+    output: (text: string) => data.forEach((listener) => listener(text)),
+    end: (exitCode: number) => exit.forEach((listener) => listener({ exitCode }))
+  }
+  return pty satisfies FakeablePty & object
+}
+
+function setup(pid = (index: number) => 100 + index, batchMs?: number) {
+  const sent: PtyMessage[] = []
+  const ptys: ReturnType<typeof fakePty>[] = []
+  const killProcess = vi.fn()
+  const host = ptyHost({
+    send: (message) => sent.push(message),
+    spawn: () => {
+      const pty = fakePty(pid(ptys.length))
+      ptys.push(pty)
+      return pty
+    },
+    conpty: () => ({ present: true, path: 'conpty.dll' }),
+    killProcess,
+    ...(batchMs === undefined ? {} : { batchMs })
+  })
+  const start = (id: number) => host.handle({ kind: 'start', id, file: 'claude', args: ['attach'], options: {} })
+  return { host, sent, ptys, start, killProcess }
+}
+
+describe('Ein Helfer für viele Terminals', () => {
+  it('ein Fehler an der Leitung eines Terminals beendet nur dieses, nicht den Helfer', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    expect(() => ptys[0]!.fail(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }))).not.toThrow()
+    expect(ptys[0]!.kill).toHaveBeenCalledTimes(1)
+    expect(ptys[1]!.kill).not.toHaveBeenCalled()
+    ptys[0]!.end(1)
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, swallowed: { socket: 1 } })
+    ptys[1]!.output('weiter da')
+    expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter da' })
+  })
+
+  it('zwei Terminals vertauschen keine Ausgabe', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    ptys[1]!.output('zwei')
+    ptys[0]!.output('eins')
+    expect(sent.filter(({ kind }) => kind === 'data')).toEqual([
+      { kind: 'data', id: 2, data: 'zwei' },
+      { kind: 'data', id: 1, data: 'eins' }
+    ])
+    expect(sent.filter(({ kind }) => kind === 'started')).toEqual([
+      { kind: 'started', id: 1 }, { kind: 'started', id: 2 }
+    ])
+  })
+
+  it('Eingabe, Größe und Beenden gehen an die PTY mit der Nummer', () => {
+    const { host, ptys, start } = setup()
+    start(1)
+    start(2)
+    host.handle({ kind: 'write', id: 2, data: 'x' })
+    host.handle({ kind: 'resize', id: 1, cols: 80, rows: 24 })
+    host.handle({ kind: 'kill', id: 2 })
+    expect(ptys[1]!.write).toHaveBeenCalledWith('x')
+    expect(ptys[0]!.write).not.toHaveBeenCalled()
+    expect(ptys[0]!.resize).toHaveBeenCalledWith(80, 24)
+    expect(ptys[1]!.kill).toHaveBeenCalledOnce()
+    expect(ptys[0]!.kill).not.toHaveBeenCalled()
+  })
+
+  it('das Ende des einen lässt das andere laufen', () => {
+    const { host, sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    ptys[0]!.end(0)
+    expect(sent).toContainEqual({ kind: 'exit', id: 1, exitCode: 0 })
+    // Nachrichten an das beendete Terminal gehen ins Leere.
+    host.handle({ kind: 'write', id: 1, data: 'weg' })
+    expect(ptys[0]!.write).not.toHaveBeenCalled()
+    host.handle({ kind: 'write', id: 2, data: 'da' })
+    ptys[1]!.output('weiter')
+    expect(ptys[1]!.write).toHaveBeenCalledWith('da')
+    expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter' })
+  })
+
+  it('ruft kill der PTY höchstens einmal, danach beendet es nur den Prozess', () => {
+    const { host, ptys, start, killProcess } = setup()
+    start(1)
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'force', id: 1 })
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    expect(killProcess).toHaveBeenCalledWith(100)
+  })
+
+  it('scheitert der Start, endet nur dieses Terminal mit Meldung', () => {
+    const sent: PtyMessage[] = []
+    const host = ptyHost({
+      send: (message) => sent.push(message),
+      spawn: () => { throw new Error('kaputt') },
+      conpty: () => ({ present: true, path: 'conpty.dll' }),
+      killProcess: vi.fn()
+    })
+    host.handle({ kind: 'start', id: 7, file: 'claude', args: [], options: {} })
+    expect(sent).toEqual([
+      { kind: 'open-failed', id: 7, error: 'Error: kaputt' },
+      { kind: 'exit', id: 7, exitCode: 1 }
+    ])
+  })
+
+  it('meldet ein fehlendes ConPTY nur einmal', () => {
+    const sent: PtyMessage[] = []
+    const host = ptyHost({
+      send: (message) => sent.push(message),
+      spawn: () => fakePty(1),
+      conpty: () => ({ present: false, path: 'fehlt.dll' }),
+      killProcess: vi.fn()
+    })
+    host.handle({ kind: 'start', id: 1, file: 'claude', args: [], options: {} })
+    host.handle({ kind: 'start', id: 2, file: 'claude', args: [], options: {} })
+    expect(sent.filter(({ kind }) => kind === 'conpty-missing')).toHaveLength(1)
+  })
+})
+
+describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
+  it('„force“ mit PID 0 beendet nicht den Helfer selbst, sondern holt das eine kill nach', () => {
+    // Unter der Beta ist pty.pid 0, bis der Prozess steht. process.kill(0) träfe den Helfer.
+    const { host, ptys, start, killProcess } = setup(() => 0)
+    start(1)
+    host.handle({ kind: 'force', id: 1 })
+    expect(killProcess).not.toHaveBeenCalled()
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'force', id: 1 })
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    expect(killProcess).not.toHaveBeenCalled()
+  })
+
+  it('endet der Prozess vor der ersten Ausgabe, meldet der Helfer „Start gescheitert“ mit Code', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.end(-1)
+    expect(sent.slice(-2)).toEqual([
+      { kind: 'start-failed', id: 1, exitCode: -1 },
+      { kind: 'exit', id: 1, exitCode: -1 }
+    ])
+  })
+
+  it('nach der ersten Ausgabe oder nach kill ist ein Ende kein gescheiterter Start', () => {
+    const { host, sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    ptys[0]!.output('hallo')
+    ptys[0]!.end(1)
+    host.handle({ kind: 'kill', id: 2 })
+    ptys[1]!.end(1)
+    expect(sent.filter(({ kind }) => kind === 'start-failed')).toEqual([])
+  })
+
+  it('beantwortet DA1 im Vorspann des ConPTY sofort und schickt den Rest mit der ersten Ausgabe', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    // So kommt der Vorspann mit node-pty 1.2.0-beta.19: zwei Stücke vor claude.
+    for (const pty of [ptys[0]!, ptys[1]!]) {
+      pty.output('\u001b[1t')
+      pty.output('\u001b[c\u001b[?1004h\u001b[?9001h')
+    }
+    expect(ptys[0]!.write).toHaveBeenCalledWith(DA1_ANSWER)
+    expect(ptys[1]!.write).toHaveBeenCalledWith(DA1_ANSWER)
+    expect(sent.filter(({ kind }) => kind === 'data')).toEqual([])
+    ptys[1]!.output('Hallo')
+    expect(sent.filter(({ kind }) => kind === 'data')).toEqual([
+      { kind: 'data', id: 2, data: '\u001b[1t\u001b[?1004h\u001b[?9001hHallo' }
+    ])
+    // Der Vorspann allein ist keine Ausgabe von claude.
+    ptys[0]!.end(1)
+    expect(sent).toContainEqual({ kind: 'start-failed', id: 1, exitCode: 1 })
+  })
+
+  it('eine spätere Abfrage geht wie jede Ausgabe an die Oberfläche', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.output('Hallo')
+    ptys[0]!.output('\u001b[c')
+    expect(ptys[0]!.write).not.toHaveBeenCalled()
+    expect(sent.filter(({ kind }) => kind === 'data').map((message) => message.kind === 'data' && message.data)).toEqual(['Hallo', '\u001b[c'])
+  })
+
+  it('zählt verschluckte Fehler und nennt sie mit dem Ende', () => {
+    const { host, sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.write.mockImplementation(() => { throw new Error('weg') })
+    host.handle({ kind: 'write', id: 1, data: 'a' })
+    host.handle({ kind: 'write', id: 1, data: 'b' })
+    ptys[0]!.output('x')
+    ptys[0]!.end(0)
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, swallowed: { write: 2 } })
+  })
+})
+
+describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
+  const data = (sent: PtyMessage[]) => sent.filter(({ kind }) => kind === 'data')
+
+  it('das erste Stück nach einer Pause sofort, was danach kommt, 5 ms gesammelt, in der Reihenfolge', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      start(2)
+      // Ein Tastendruck kommt ohne Wartezeit zurück.
+      ptys[0]!.output('a')
+      ptys[1]!.output('x')
+      expect(data(sent)).toEqual([
+        { kind: 'data', id: 1, data: 'a' },
+        { kind: 'data', id: 2, data: 'x' }
+      ])
+      ptys[0]!.output('b')
+      vi.advanceTimersByTime(4)
+      ptys[0]!.output('c')
+      expect(data(sent)).toHaveLength(2)
+      vi.advanceTimersByTime(1)
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'bc' })
+      // Solange Ausgabe kommt, bleibt es beim Takt.
+      ptys[0]!.output('d')
+      expect(data(sent)).toHaveLength(3)
+      vi.advanceTimersByTime(5)
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'd' })
+      // Nach einem ruhigen Takt geht das nächste wieder sofort.
+      vi.advanceTimersByTime(5)
+      ptys[0]!.output('e')
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'e' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('schickt das letzte Stück sofort vor dem Ende', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      ptys[0]!.output('Tschüss')
+      ptys[0]!.end(0)
+      expect(sent.slice(-2)).toEqual([
+        { kind: 'data', id: 1, data: 'Tschüss' },
+        { kind: 'exit', id: 1, exitCode: 0 }
+      ])
+      vi.advanceTimersByTime(10)
+      expect(data(sent)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ein Zeichen aus zwei Hälften bleibt ganz, auch über die Grenze eines Stücks', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      const crab = '🦀'
+      ptys[0]!.output(`a${crab[0]}`)
+      vi.advanceTimersByTime(5)
+      ptys[0]!.output(`${crab[1]}b`)
+      vi.advanceTimersByTime(5)
+      expect(data(sent).map((message) => message.kind === 'data' && message.data)).toEqual(['a', `${crab}b`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('läuft nicht leer weiter, solange nur eine Zeichenhälfte wartet (Nachlauf 02)', () => {
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup(undefined, 5)
+      start(1)
+      const crab = '🦀'
+      ptys[0]!.output(`a${crab[0]}`)
+      vi.advanceTimersByTime(5)
+      expect(vi.getTimerCount()).toBe(0)
+      // Die zweite Hälfte kommt später und geht sofort, mit der ersten.
+      vi.advanceTimersByTime(1000)
+      ptys[0]!.output(`${crab[1]}`)
+      expect(data(sent).map((message) => message.kind === 'data' && message.data)).toEqual(['a', crab])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ohne Wert geht jede Ausgabe sofort', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.output('a')
+    ptys[0]!.output('b')
+    expect(data(sent)).toHaveLength(2)
+  })
+})
+
+describe('Absturz des Helfers (Nachlauf 02)', () => {
+  it('schreibt den Stack auch auf stderr und beendet erst im nächsten Takt, damit die Nachricht ankommt', () => {
+    const post = vi.fn()
+    const writeStderr = vi.fn()
+    const exit = vi.fn()
+    let later: (() => void) | undefined
+    fatalExit(new Error('kaputt'), { post, writeStderr, exit, defer: (run) => (later = run) })
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ kind: 'fatal', stack: expect.stringContaining('kaputt') }))
+    expect(writeStderr).toHaveBeenCalledWith(expect.stringContaining('kaputt'))
+    expect(exit).not.toHaveBeenCalled()
+    later?.()
+    expect(exit).toHaveBeenCalledWith(1)
+  })
+
+  it('beendet auch, wenn das Senden scheitert', () => {
+    const exit = vi.fn()
+    fatalExit('Text', { post: () => { throw new Error('Port zu') }, writeStderr: vi.fn(), exit, defer: (run) => run() })
+    expect(exit).toHaveBeenCalledWith(1)
+  })
+})

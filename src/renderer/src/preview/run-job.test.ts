@@ -5,6 +5,7 @@ describe('runJob', () => {
   it('stellt mehrere Markdown-Texte dar, jedes Ergebnis an seiner Stelle', async () => {
     const { htmls } = await runJob({
       kind: 'markdowns',
+      uiLanguage: 'de',
       texts: ['# Eins', '- zwei', '[drei](https://example.org/drei)']
     })
     expect(htmls).toHaveLength(3)
@@ -16,6 +17,7 @@ describe('runJob', () => {
   it('hält sich auch dabei an die Regeln für fremden Inhalt', async () => {
     const { htmls } = await runJob({
       kind: 'markdowns',
+      uiLanguage: 'de',
       texts: ['<script>alert(1)</script>', '[Datei](README.md) ![Bild](https://example.org/a.png)']
     })
     expect(htmls![0]).toContain('&lt;script&gt;')
@@ -23,8 +25,15 @@ describe('runJob', () => {
   })
 
   it('stellt einen einzelnen Text dar wie bisher', async () => {
-    expect((await runJob({ kind: 'markdown', text: '**fett**' })).html).toContain(
+    expect((await runJob({ kind: 'markdown', text: '**fett**', uiLanguage: 'de' })).html).toContain(
       '<strong>fett</strong>'
     )
+  })
+
+  it('gibt die Sprache der Oberfläche an die Darstellung weiter', async () => {
+    const { htmls } = await runJob({ kind: 'markdowns', uiLanguage: 'en', texts: ['![a](b.png)'] })
+    expect(htmls![0]).toContain('Image: a')
+    const { html } = await runJob({ kind: 'markdown', uiLanguage: 'en', text: '---\na:\n---\n' })
+    expect(html).toContain('<summary>Properties</summary>')
   })
 })

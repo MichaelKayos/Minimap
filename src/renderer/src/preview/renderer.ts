@@ -3,6 +3,7 @@
  * sonst die Oberfläche und die Terminals.
  */
 import type { RenderJob, RenderResult } from './render-job'
+import { reportError } from '../report-error'
 
 /** Danach gibt die App auf und zeigt den reinen Text. */
 const TIMEOUT_MS = 20_000
@@ -53,7 +54,7 @@ export function createRenderer(
       worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = ({ data }: MessageEvent<RenderResult>) => finish(data)
       worker.onerror = (event) => {
-        console.error('Arbeits-Thread der Vorschau:', event.message)
+        reportError('Arbeits-Thread der Vorschau', event.message)
         fail()
       }
     }

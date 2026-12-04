@@ -1,5 +1,5 @@
 /** JSON-Dateien lesen und die eigenen der App schreiben. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /** Was kein Objekt ist, gilt als leeres. */
@@ -28,11 +28,40 @@ export function readJsonFile(file: string): unknown {
   }
 }
 
+/** Zählt die Entwürfe dieses Prozesses. */
+let drafts = 0
+
 // Synchron, damit sich zwei Änderungen nicht überholen.
 export function writeJsonFile(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true })
-  // Erst daneben schreiben: Ein Abbruch lässt die alte Datei heil.
-  const draft = `${file}.tmp`
+  // Erst daneben schreiben: Ein Abbruch lässt die alte Datei heil. Der Name ist
+  // je Prozess und Aufruf eindeutig, damit zwei Schreiber sich den Entwurf
+  // nicht gegenseitig wegnehmen.
+  const draft = `${file}.${process.pid}.${++drafts}.tmp`
   writeFileSync(draft, JSON.stringify(value, null, 2))
-  renameSync(draft, file)
+  try {
+    replaceWith(draft, file)
+  } catch (error) {
+    rmSync(draft, { force: true })
+    throw error
+  }
+}
+
+/** Unter Windows schlägt `rename` fehl, solange ein anderer Prozess dieselbe Datei ersetzt. */
+const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY'])
+const RENAME_TRIES = 50
+const RENAME_PAUSE_MS = 5
+const pause = new Int32Array(new SharedArrayBuffer(4))
+
+function replaceWith(draft: string, file: string): void {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      renameSync(draft, file)
+      return
+    } catch (error) {
+      if (attempt >= RENAME_TRIES || !BUSY.has((error as NodeJS.ErrnoException).code ?? '')) throw error
+      // Synchron warten: Die Reihenfolge der Änderungen bleibt so erhalten.
+      Atomics.wait(pause, 0, 0, RENAME_PAUSE_MS)
+    }
+  }
 }

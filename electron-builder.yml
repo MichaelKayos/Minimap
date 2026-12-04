@@ -2,6 +2,8 @@ appId: local.minimap
 productName: Minimap
 directories:
   output: dist
+# Die Oberfläche bündelt Vite nach out/renderer. Zur Laufzeit braucht nur der
+# Hauptprozess Pakete aus node_modules (siehe dependencies in package.json).
 files:
   - out/**
   - package.json
@@ -15,6 +17,10 @@ asarUnpack:
   - node_modules/node-pty/**
 # node-pty nutzt Node-API. Die mitgelieferten Binärdateien passen so zu Electron.
 npmRebuild: false
+# Eine Liste je Plattform ersetzt die allgemeine: Gemessen mit electron-builder
+# 26 unter Windows kam mit einer Liste nur aus Ausschlüssen das ganze Repository
+# ins Paket. Darum steht unter win die volle Liste. Die Liste für macOS ist
+# unverändert und auf einem Mac nicht geprüft (Feinschliff 22).
 mac:
   # macOS-Raster: Logo auf 824 von 1024 Pixeln, Quelle docs/brand/minimap-logo.svg.
   icon: build/icon-mac.png
@@ -29,4 +35,17 @@ mac:
 win:
   icon: build/icon.png
   files:
-    - "!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**"
+    - out/**
+    - package.json
+    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+    - "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**"
+    # ConPTY nur einmal: Geladen wird es neben conpty.node in prebuilds/win32-x64.
+    - "!node_modules/node-pty/build/**"
+    # Symbole, Quell-Karten und Tests braucht das Paket nicht.
+    - "!node_modules/**/*.{pdb,map}"
+    - "!node_modules/node-pty/lib/**/*.test.js"
+  # Lizenz der mitgelieferten Schrift und der gebündelten Pakete (Q14).
+  extraResources:
+    - from: build/licenses
+      to: licenses
