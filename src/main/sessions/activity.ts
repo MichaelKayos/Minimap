@@ -4,6 +4,7 @@
  * Session kommt, sagt die Datei zu ihrem Prozess.
  */
 import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
+import { claudeCli, type AttachId, type ListedAgent } from '../adapters/claude-cli'
 import type { Platform } from '../platform'
 import { timeOperation } from '../performance'
 import { readHostApp } from './host-app'
@@ -22,17 +23,6 @@ export interface Activity {
   hostApp?: HostApp | undefined
 }
 
-interface ListedSession {
-  sessionId: string
-  /** Die ID für `claude attach`, nur bei Sessions im Hintergrund. */
-  id?: unknown
-  cwd?: unknown
-  name?: unknown
-  startedAt?: unknown
-  pid?: unknown
-  kind?: unknown
-  status?: unknown
-}
 
 /** Was die Liste außer Status und Ort über eine Session sagt. */
 export interface ListedDetails {
@@ -44,7 +34,7 @@ export interface ListedDetails {
 }
 
 interface TrackedActivity extends Activity, ListedDetails {
-  attachId?: string | undefined
+  attachId?: AttachId | undefined
   /** Der Prozess, für den `hostApp` gilt. Fehlt, solange es nicht zu lesen war. */
   hostAppOfPid?: number
   /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
@@ -56,7 +46,7 @@ export type Whereabouts =
   /** Sie läuft. Ohne `location` ist ihre Art unbekannt. */
   | { running: true; location?: SessionLocation | undefined }
   /** Sie läuft nicht. `stoppedAttachId` hat sie, wenn sie im Hintergrund gestoppt wurde. */
-  | { running: false; stoppedAttachId?: string | undefined }
+  | { running: false; stoppedAttachId?: AttachId | undefined }
 
 /** Was eine neue Abfrage über eine laufende Session sagt. */
 export interface ListedNow {
@@ -66,7 +56,7 @@ export interface ListedNow {
   /** Nur ein vergebener, wie in `ListedDetails`. */
   name?: string | undefined
   /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
-  attachId?: string | undefined
+  attachId?: AttachId | undefined
 }
 
 export interface ActivityWatch {
@@ -108,15 +98,6 @@ export interface ActivityWatch {
   forgetLocation(sessionId: string): void
 }
 
-function isListedSession(value: unknown): value is ListedSession {
-  return typeof (value as Partial<ListedSession> | null)?.sessionId === 'string'
-}
-
-function parseList(output: string): ListedSession[] {
-  const data: unknown = JSON.parse(output)
-  if (!Array.isArray(data)) throw new Error('„claude agents --json“ lieferte keine Liste.')
-  return data.filter(isListedSession)
-}
 
 function locationOf(kind: unknown): SessionLocation | undefined {
   if (kind === 'interactive') return 'terminal'
@@ -125,11 +106,11 @@ function locationOf(kind: unknown): SessionLocation | undefined {
 }
 
 function track(
-  listed: ListedSession,
+  listed: ListedAgent,
   previous: TrackedActivity | undefined,
   now: number
 ): TrackedActivity {
-  const attachId = typeof listed.id === 'string' ? listed.id : undefined
+  const { attachId } = listed
   const named = typeof listed.name === 'string' && listed.name !== attachId
   const known = {
     location: locationOf(listed.kind),
@@ -188,17 +169,13 @@ export function watchActivity(
     return settled.length > 0
   }
 
-  async function list(args: readonly string[]): Promise<ListedSession[]> {
-    const result = await timeOperation('claude.agents', () => platform.runClaude(args))
-    if (result.exitCode !== 0) {
-      throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
-    }
-    return parseList(result.stdout)
-  }
+  const cli = claudeCli(platform)
+  const list = (includeStopped = false): Promise<ListedAgent[]> =>
+    timeOperation('claude.agents', () => cli.listAgents({ includeStopped }))
 
   /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
   async function withHostApp(
-    listed: ListedSession,
+    listed: ListedAgent,
     tracked: TrackedActivity,
     previous: TrackedActivity | undefined
   ): Promise<TrackedActivity> {
@@ -215,7 +192,7 @@ export function watchActivity(
   async function query(startedAt: number): Promise<Map<string, TrackedActivity>> {
     const found = new Map(
       await Promise.all(
-        (await list(['agents', '--json'])).map(async (listed) => {
+        (await list()).map(async (listed) => {
           const previous = sessions?.get(listed.sessionId)
           const tracked = track(listed, previous, startedAt)
           return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
@@ -307,20 +284,17 @@ export function watchActivity(
       // `--all` nennt auch beendete Sessions im Hintergrund. Der Eintrag bleibt
       // dort, während dieselbe Session woanders wieder läuft. Ob sie läuft, sagt
       // darum nur die Liste ohne `--all`.
-      const all = await list(['agents', '--json', '--all'])
+      const all = await list(true)
       const running = (await query(Date.now())).get(sessionId)
       // Das Anhängen danach darf keine ältere Abfrage mitbenutzen.
       attachQuery = undefined
       if (running) return { running: true, location: running.location }
       const stopped = all.find(
-        (listed) =>
-          listed.sessionId === sessionId &&
-          listed.kind === 'background' &&
-          typeof listed.id === 'string'
+        (listed) => listed.sessionId === sessionId && listed.kind === 'background' && listed.attachId
       )
-      return { running: false, stoppedAttachId: stopped?.id as string | undefined }
+      return { running: false, stoppedAttachId: stopped?.attachId }
     },
-    async sessionIdOf(attachId) {
+    async sessionIdOf(attachId: string) {
       // Nicht die laufende Abfrage: Sie kann älter als die Session sein.
       const listed = await query(Date.now())
       // Auch das Anhängen danach darf keine ältere Abfrage mehr mitbenutzen.

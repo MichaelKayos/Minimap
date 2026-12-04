@@ -1,0 +1,1 @@
+note: session 0b2bcfa8 is already running in the background, so this started a copy as f32b7af4. `claude attach 0b2bcfa8` opens the original.

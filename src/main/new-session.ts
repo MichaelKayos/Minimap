@@ -6,9 +6,18 @@ import { stripVTControlCharacters } from 'node:util'
 import { open } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import type { WebContents } from 'electron'
-import type { NewSessionChoices, NewSessionRequest } from '../shared/new-session'
 import type { StartSessionResult } from '../shared/session'
 import type { StartPhase } from '../shared/session-progress'
+import {
+  attachIdFrom,
+  backgroundedAttachId,
+  claudeCli,
+  commandNames,
+  newSessionArguments,
+  type AttachId,
+  type Backgrounded,
+  type StartInput
+} from './adapters/claude-cli'
 import { Failed, failureOf } from './failed'
 import { resolveFolder } from './folders'
 import { timeOperation } from './performance'
@@ -23,10 +32,9 @@ const pending = new Map<Promise<StartSessionResult>, WebContents>()
  * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
  * ID aus dem Start: `claude agents` nennt eine frische Session oft noch nicht.
  */
-const reserved = new Map<string, { owner: WebContents; attachId: string }>()
+const reserved = new Map<string, { owner: WebContents; attachId: AttachId }>()
 
-/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
-export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
+export type { StartInput }
 
 type StartPlatform = Pick<Platform, 'runClaude'>
 type NewSessionPlatform = StartPlatform & Pick<Platform, 'claudeDir'>
@@ -86,106 +94,23 @@ async function windowsStartedSessionId(
  * `claude agents` sie noch nicht nennt. Ein neuer Job trägt den Anfang der
  * vollen ID als kurze ID.
  */
-export async function liveJobAttachId(claudeDir: string, sessionId: string): Promise<string | undefined> {
-  const attachId = sessionId.slice(0, 8)
+export async function liveJobAttachId(claudeDir: string, sessionId: string): Promise<AttachId | undefined> {
+  const attachId = attachIdFrom(sessionId.slice(0, 8))
+  if (!attachId) return
   const job = await readJob(claudeDir, attachId)
   if (!job || typeof job.sessionId !== 'string' || job.sessionId.toLowerCase() !== sessionId.toLowerCase()) return
   return isLive(job) ? attachId : undefined
 }
 
-/**
- * Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter.
- */
-export function newSessionArguments(input: StartInput): string[] {
-  // Ein Nullzeichen passt in keinen Befehl.
-  const clean = (text = ''): string => text.replaceAll('\0', '')
-  const option = (flag: string, value: string | undefined): string[] =>
-    value ? [`${flag}=${value}`] : []
-  const prompt = clean(input.prompt)
-  const args = [
-    '--bg',
-    ...option('--model', input.model),
-    ...option('--effort', input.effort),
-    ...option('--permission-mode', input.permissionMode),
-    // `-n` in der Langform: Mit „=“ gilt auch ein Name mit „-“ am Anfang als Name.
-    ...option('--name', clean(input.name).trim())
-  ]
-  if (prompt.trim()) {
-    // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein
-    // Unterbefehl wäre ein einzelnes Wort wie „update“ trotzdem: `claude -- mcp`
-    // ruft `mcp` auf. Mit dem Leerzeichen ist es keiner.
-    const text = /\s/.test(prompt) ? prompt : `${prompt} `
-    args.push('--', text)
-  }
-  return args
-}
-
-/**
- * Die kurze ID aus der Zeile „backgrounded · <ID> …“. Aus einem Terminal steht
- * davor oft noch der Fenstertitel oder eine Bewegung der Schreibmarke statt
- * eines Zeilenumbruchs; dort gilt sie auch mitten in der Zeile.
- */
-function shortIdOf(output: string, fromTerminal = false): string | undefined {
-  const text = stripVTControlCharacters(withoutOsc(output))
-  return (fromTerminal ? /backgrounded\W+([\w-]+)/ : /^backgrounded\W+([\w-]+)/m).exec(text)?.[1]
-}
-
-/**
- * Ohne Fenstertitel und andere OSC-Folgen samt Inhalt. `stripVTControlCharacters`
- * lässt einen Titel mit „\“ halb stehen, etwa den Pfad unter Windows.
- */
-function withoutOsc(output: string): string {
-  const [first = '', ...rest] = output.split('\u001b]')
-  return first + rest.map((part) => {
-    const ends = [part.indexOf('\u0007'), part.indexOf('\u001b\\')].filter((index) => index >= 0)
-    if (!ends.length) return ''
-    const end = Math.min(...ends)
-    return part.slice(end + (part[end] === '\u0007' ? 1 : 2))
-  }).join('')
-}
-
 /** `claude --bg` in einem Terminal, das das Fenster zeigt (start-terminal.ts). */
 export type RunInTerminal = (args: readonly string[], cwd: string) => Promise<ShellResult>
 
-/**
- * Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name`
- * nennt den Befehl in der Fehlermeldung.
- */
-export async function runInBackground(
-  platform: StartPlatform,
-  args: readonly string[],
-  cwd: string,
-  name: string
-): Promise<{ attachId: string; output: string }> {
-  const { stdout, stderr, exitCode } = await platform.runClaude(args, { cwd })
-  const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
-  const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
+/** Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
+async function runInTerminal(run: RunInTerminal, input: StartInput, cwd: string): Promise<Backgrounded> {
+  const { stdout, exitCode } = await run(newSessionArguments(input), cwd)
+  const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {
-    const failure = `„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`
-    if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
-      throw new Failed('workspace-trust', 'Claude Code verlangt eine Bestätigung für diesen Ordner.')
-    }
-    if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
-      throw new Failed(
-        'bypass-disclaimer',
-        'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.'
-      )
-    }
-    throw new Failed('cli-failed', failure)
-  }
-  return { attachId, output }
-}
-
-/** Wie `runInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
-async function runInTerminal(
-  run: RunInTerminal,
-  args: readonly string[],
-  cwd: string
-): Promise<{ attachId: string; output: string }> {
-  const { stdout, exitCode } = await run(args, cwd)
-  const attachId = exitCode === 0 ? shortIdOf(stdout, true) : undefined
-  if (!attachId) {
-    throw new Failed('ended-in-terminal', `„claude --bg“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`)
+    throw new Failed('ended-in-terminal', `„${commandNames.start}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`)
   }
   return { attachId, output: stripVTControlCharacters(stdout) }
 }
@@ -197,16 +122,15 @@ async function start(
   input: StartInput,
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined
-): Promise<{ sessionId: string; attachId: string }> {
+): Promise<{ sessionId: string; attachId: AttachId }> {
   const cwd = await resolveFolder(environmentPath, input.folder)
   if (!cwd) {
     throw new Failed('invalid-input', `Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
   }
   progress('launching')
   const launchedAt = Date.now()
-  const args = newSessionArguments(input)
   const { attachId, output } = await timeOperation('sessions:start.cli', () =>
-    viaTerminal ? runInTerminal(viaTerminal, args, cwd) : runInBackground(platform, args, cwd, 'claude --bg')
+    viaTerminal ? runInTerminal(viaTerminal, input, cwd) : claudeCli(platform).startInBackground(input, cwd)
   )
   // Die App führt jede Session unter ihrer vollen ID.
   const started = `Die Session ${attachId} ist gestartet, aber`
@@ -267,7 +191,7 @@ export function startNewSession(
 export async function mayAttach(
   sessionId: string,
   asking: WebContents
-): Promise<false | { attachId?: string | undefined }> {
+): Promise<false | { attachId?: AttachId | undefined }> {
   await Promise.all([...pending].filter(([, owner]) => owner !== asking).map(([result]) => result))
   const reservation = reserved.get(sessionId)
   if (reservation && reservation.owner !== asking) return false

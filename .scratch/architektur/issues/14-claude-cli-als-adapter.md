@@ -4,14 +4,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Außerhalb von `adapters/claude-cli/` kommt kein Literal `'agents'`, `'--bg'`, `'attach'`, `'stop'` oder `'rm'` mehr vor
-- [ ] Die Parser haben Tests gegen aufgezeichnete Ausgaben der heutigen CLI
-- [ ] `SessionId` und `AttachId` sind eigene Typen; die kurze ID wird nur im Adapter geprüft
+- [x] Außerhalb von `adapters/claude-cli/` kommt kein Literal `'agents'`, `'--bg'`, `'attach'`, `'stop'` oder `'rm'` mehr vor
+- [x] Die Parser haben Tests gegen aufgezeichnete Ausgaben der heutigen CLI
+- [x] `SessionId` und `AttachId` sind eigene Typen; die kurze ID wird nur im Adapter geprüft
 
 ## Comments
 
 - Erst verschieben, dann ändern (Regeln für den Umbau, Abschnitt 5 des Plans): Zuerst zieht der Code unverändert um, die Tests gegen Beispieldateien kommen vorher dazu.
 - Die Beispieldateien müssen von einer echten `claude`-Version stammen. Die Version gehört in den Dateinamen oder einen Kommentar daneben.
 - `platform.runClaude` und `platform.claudeTerminal` bleiben vorerst der Weg zum Prozess; wie `claude` gestartet wird, ändert erst [15](15-umgebung-einmal-aufloesen.md).
+- **Umgesetzt (2026-12-04):** Interface und Typen in `main/ports/claude-cli.ts` (`ClaudeCli`, `ClaudeProcess`, `SessionId`, `AttachId`, `ListedAgent`, `StartInput`, dazu `ShellResult`, `TerminalCommand`, `OutputFilter`, die `platform/index.ts` von dort weiterreicht). Adapter in `main/adapters/claude-cli/index.ts`: `claudeCli(platform)` mit `probeList`, `probeAttach`, `listAgents`, `startInBackground`, `resumeInBackground` (mit `copy`), `stop`, `remove`; dazu `attachCommand`, `newSessionArguments`, `backgroundedAttachId`, `announcedCopy`, `backgroundFailure` (macht `workspace-trust`, `bypass-disclaimer`, `cli-failed`), `parseAgents`, `isAgentList`, `isAttachHelp`, `attachIdFrom`, `checkedAttachId`. `claude-check.ts`, `new-session.ts`, `resume.ts`, `stop.ts`, `sessions/activity.ts` und `terminals.ts` rufen nur noch den Adapter. `Failed` steht jetzt in `shared/failure.ts` (`main/failed.ts` reicht weiter), weil Adapter nur `ports` und `shared` importieren dürfen.
+- **Aufnahmen:** `adapters/claude-cli/samples/2.1.336/` mit Claude Code 2.1.336 unter Windows, Pfade und Namen anonymisiert: `agents --json`, `agents --json --all` (gekürzt auf vier Einträge), `attach --help`, `--bg`, `--bg --resume` einer laufenden Session (Kopie; der Hinweis steht auf stderr), `--bg` in einem nicht bestätigten Ordner. Den Hinweis zu `bypassPermissions` zeigt dieser Rechner nicht mehr (schon bestätigt); sein Test nutzt weiter den Text aus dem bisherigen Test.
+- **Abweichungen:** Die Zeitmessung unter Windows erkennt den Befehl nicht mehr an `args[0]`, sondern bekommt ihn als `timing` von Adapter (`runClaude(args, { cwd, timing })`); sonst stünden `'--bg'`, `'agents'` und `'stop'` in `platform/windows.ts`. `'stop'` kommt außerhalb des Adapters noch als Name der Menüaktion und des Fortschritts vor (`quit.ts`, `session-progress.ts`, Renderer); das sind keine Argumente der CLI. `ClaudeCli` wird noch an jeder Stelle aus `platform` gebaut, nicht eingespeist: Das kommt mit [17](17-zusammenbau-an-einer-stelle.md). `attachCommand` steht neben dem Interface, weil es nur `claudeTerminal` braucht. `SessionId` gibt bisher nur `listAgents` aus; der Rest der App führt die volle ID weiter als `string`.
+- **Geändert, nicht nur verschoben:** Eine kurze ID darf nicht mehr mit „-“ beginnen (`claude stop --all` wäre sonst möglich). Eine ungültige kurze ID in `claude agents` fällt schon beim Lesen weg; vorher scheiterte erst `stop` oder `attach` mit „Unerwartete ID“. Die Prüfung `^[\da-f]{8}$` in `new-session.ts` bleibt: Sie gilt dem Ordner `jobs/<ID>` der Windows-CLI, also den Claude-Daten (Ticket [19](19-claude-data-buendeln.md)).
+- **Geprüft:** `claude-cli.test.ts` (14 Fälle, davon 7 gegen die Aufnahmen); `npm run typecheck`, `npm run lint` grün; `npm test` 605 bestanden, 7 übersprungen (`preview-watch.test.ts` einmal rot, einzeln dreimal grün, unberührt). `npm run test:e2e` zweimal: 58/58 und 57/58; der eine Fehler („Die Kachel zeigt ihr Terminal nicht.“) hat die Signatur des Absturzes des ConPTY-Helfers aus Ticket 10. Unter macOS nicht geprüft. „Kurze ID“ steht im Glossar.

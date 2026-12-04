@@ -1,0 +1,22 @@
+[
+  {
+    "pid": 24864,
+    "cwd": "D:\\Projects\\Minimap",
+    "kind": "interactive",
+    "startedAt": 1796328131206,
+    "sessionId": "7678091c-e49b-4482-a343-25d7e1c23136",
+    "name": "Interaktive Session",
+    "status": "busy"
+  },
+  {
+    "pid": 18252,
+    "id": "0b2bcfa8",
+    "cwd": "D:\\Projects\\test",
+    "kind": "background",
+    "startedAt": 1796353375418,
+    "sessionId": "0b2bcfa8-0e30-4ced-bf05-4992d9b7d02d",
+    "name": "Aufnahme",
+    "status": "idle",
+    "state": "done"
+  }
+]

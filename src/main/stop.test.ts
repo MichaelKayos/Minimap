@@ -1,5 +1,6 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { checkedAttachId } from './adapters/claude-cli'
 import type { ListedNow } from './sessions/activity'
 import { isStopping, runningOf, stopRunning, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
@@ -12,7 +13,7 @@ vi.mock('./stop-question', () => ({ askStop: vi.fn() }))
 vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
 
 const id = 'test-session'
-const background: ListedNow = { location: 'background', attachId: '1234abcd' }
+const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
 function dependencies() {
   return {
@@ -43,7 +44,7 @@ describe('Session stoppen', () => {
     expect(deps.listedNow).not.toHaveBeenCalled()
     expect(closeTerminal).not.toHaveBeenCalled()
     expect(progress.mock.calls).toEqual([['stopping']])
-    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'])
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
   })
 
   it('prüft nach dem Trennen erneut und lässt eine inzwischen externe Session laufen', async () => {
@@ -78,7 +79,7 @@ describe('Session stoppen', () => {
       expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
       expect(deps.listedNow).not.toHaveBeenCalled()
       expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'stopping'])
-      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'])
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
     })
 
     it('lässt beim Abbrechen das Terminal offen und fragt die CLI nicht ab', async () => {
@@ -100,7 +101,7 @@ describe('Session stoppen', () => {
 
       await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(true)
       expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])
-      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'])
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
     })
   })
 })

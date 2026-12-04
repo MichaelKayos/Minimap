@@ -2,6 +2,7 @@
 import type { WebContents } from 'electron'
 import { terminal } from '../../../shared/contract/terminal'
 import type { TerminalSize } from '../../../shared/terminal'
+import type { AttachId } from '../../adapters/claude-cli'
 import { logError } from '../../logger'
 import { liveJobAttachId, mayAttach } from '../../new-session'
 import { timeOperation } from '../../performance'
@@ -56,7 +57,7 @@ async function attachNow(
   asking: WebContents,
   claim: ResumeClaim,
   dependencies: TerminalDependencies,
-  startedAttachId?: string
+  startedAttachId?: AttachId
 ): Promise<boolean> {
   // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
   // Eine eben gestartete oft auch nicht: Dann gilt die ID aus dem Start.

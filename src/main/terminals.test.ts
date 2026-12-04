@@ -1,5 +1,6 @@
 import type { WebContents } from 'electron'
 import { expect, it, vi } from 'vitest'
+import { checkedAttachId } from './adapters/claude-cli'
 import { endScopeOf } from './ipc/window-scope'
 import { collectTimings, type TimedOperation } from './performance'
 import {
@@ -24,7 +25,7 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
     attachTerminal({
       canSignalTerminalProcess: false,
       claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
-    }, { id: sessionId, attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, {
+    }, { id: sessionId, attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, {
       isDestroyed: () => true
     } as WebContents, spawnPty)
 
@@ -69,7 +70,7 @@ it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () =
     attachTerminal({
       canSignalTerminalProcess: true,
       claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
-    }, { id: 'zeiten-test', attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
+    }, { id: 'zeiten-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
     data('Inhalt')
     resizeTerminal('zeiten-test', { cols: 100, rows: 30 }, owner)
     await vi.advanceTimersByTimeAsync(1_000)
@@ -100,7 +101,7 @@ it('schickt unter macOS nach 3 s SIGKILL hinterher', async () => {
     attachTerminal({
       canSignalTerminalProcess: true,
       claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
-    }, { id: 'sigkill-test', attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
+    }, { id: 'sigkill-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
     const closed = closeTerminal('sigkill-test').catch(() => {})
     await vi.advanceTimersByTimeAsync(4_000)
     await closed
@@ -123,7 +124,7 @@ it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
   attachTerminal({
     canSignalTerminalProcess: false,
     claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive) => ({ receive, release() {} }) })
-  }, { id: 'bereich-test', attachId: 'abc', cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
+  }, { id: 'bereich-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, spawnPty)
   expect(isAttached('bereich-test')).toBe(true)
 
   endScopeOf(owner)

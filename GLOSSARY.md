@@ -49,3 +49,7 @@ _Avoid_: Stoppen, Kill, Schließen
 **Fenster-Bereich**:
 Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin. Im Code `WindowScope`.
 _Avoid_: Fenster-Kontext, Session (die ist etwas anderes)
+
+**Kurze ID**:
+Die ID, unter der Claude Code eine Session im Hintergrund für `claude attach`, `stop` und `rm` führt, etwa `0b2bcfa8`. Die volle ID (`SessionId`) nennen Transkripte und `claude agents`; die kurze nur Sessions im Hintergrund. Im Code `AttachId`, geprüft nur im Adapter `adapters/claude-cli/`.
+_Avoid_: Attach-ID, Job-ID

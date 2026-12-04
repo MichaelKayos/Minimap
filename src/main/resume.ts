@@ -12,8 +12,8 @@
 import { stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import type { ResumeSessionResult } from '../shared/session'
+import { claudeCli, type AttachId } from './adapters/claude-cli'
 import { Failed, failureOf } from './failed'
-import { runInBackground } from './new-session'
 import type { Platform } from './platform'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
@@ -32,7 +32,7 @@ export interface ResumeDependencies {
 /** Was beim Anhängen nach dem Fortsetzen gilt. */
 export interface ResumeClaim {
   /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
-  attachId?: string | undefined
+  attachId?: AttachId | undefined
 }
 
 interface Claim extends ResumeClaim {
@@ -199,16 +199,10 @@ async function resumeInBackground(
   sessionId: string,
   cwd: string
 ): Promise<void> {
-  const { attachId, output } = await runInBackground(
-    platform,
-    ['--bg', '--resume', sessionId],
-    cwd,
-    'claude --bg --resume'
-  )
+  const { attachId, output, copy } = await claudeCli(platform).resumeInBackground(sessionId, cwd)
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
-  const announced = /started a copy as ([\w-]+)/.exec(output)?.[1]
-  if (announced === attachId) await rejectCopy(platform, attachId, output)
+  if (copy) await rejectCopy(platform, attachId, output)
   const unchecked = (why: string): Error =>
     new Failed(
       'cli-failed',
@@ -225,13 +219,13 @@ async function resumeInBackground(
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */
 async function rejectCopy(
   platform: Pick<Platform, 'runClaude'>,
-  attachId: string,
+  attachId: AttachId,
   output: string
 ): Promise<never> {
-  // `rm` ohne Zwang: Es verwirft nichts, was nicht gesichert ist.
-  const removed = await platform
-    .runClaude(['stop', attachId])
-    .then(async ({ exitCode }) => exitCode === 0 && (await platform.runClaude(['rm', attachId])).exitCode === 0)
+  const cli = claudeCli(platform)
+  const removed = await cli
+    .stop(attachId)
+    .then(async ({ exitCode }) => exitCode === 0 && (await cli.remove(attachId)).exitCode === 0)
     .catch(() => false)
   const fate = removed
     ? 'Die App hat die Kopie beendet und entfernt.'

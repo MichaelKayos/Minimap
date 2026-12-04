@@ -1,0 +1,5 @@
+backgrounded · 0b2bcfa8 · Aufnahme
+  claude agents             list sessions
+  claude attach 0b2bcfa8    open in this terminal
+  claude logs 0b2bcfa8      show recent output
+  claude stop 0b2bcfa8      stop this session

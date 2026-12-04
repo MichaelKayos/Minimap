@@ -5,6 +5,7 @@
  * sich währenddessen nicht neu an.
  */
 import type { StopPhase } from '../shared/session-progress'
+import { claudeCli } from './adapters/claude-cli'
 import { timeOperation } from './performance'
 import type { Platform } from './platform'
 import type { ListedNow } from './sessions/activity'
@@ -126,11 +127,9 @@ async function halt(
   if (location !== 'background' || !attachId) {
     throw new Error('Die Session läuft nicht im Hintergrund.')
   }
-  // Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen.
-  if (!/^[\w-]+$/.test(attachId)) throw new Error(`Unerwartete ID: ${attachId}`)
   progress('stopping')
   const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () =>
-    deps.platform.runClaude(['stop', attachId])
+    claudeCli(deps.platform).stop(attachId)
   )
   if (exitCode !== 0) {
     const output = `${stderr}${stdout}`.trim()

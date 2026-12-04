@@ -1,5 +1,6 @@
 /** Prüfung beim Start: Passt das installierte `claude`? Ohne Versionsvergleich. */
 import type { ClaudeCheckResult, ClaudeProblem } from '../shared/claude-check'
+import { claudeCli, commandNames, isAgentList, isAttachHelp } from './adapters/claude-cli'
 import type { Platform, ShellResult } from './platform'
 
 type CheckPlatform = Pick<Platform, 'findClaude' | 'runClaude' | 'claudeInstallCommand'>
@@ -21,30 +22,20 @@ const steps: Step[] = [
     fix: 'install'
   },
   {
-    command: 'claude agents --json',
-    run: (platform) => platform.runClaude(['agents', '--json']),
-    passed: ({ stdout }) => isJsonArray(stdout),
-    missing: '„claude agents --json“ liefert keine Liste der Sessions.',
+    command: commandNames.list,
+    run: (platform) => claudeCli(platform).probeList(),
+    passed: ({ stdout }) => isAgentList(stdout),
+    missing: `„${commandNames.list}“ liefert keine Liste der Sessions.`,
     fix: 'update'
   },
   {
-    command: 'claude attach --help',
-    run: (platform) => platform.runClaude(['attach', '--help']),
-    // Bei einem unbekannten Unterbefehl zeigt claude die allgemeine Hilfe und
-    // endet trotzdem mit 0. Darum muss die Hilfe zu „attach“ gehören.
-    passed: ({ stdout }) => /^Usage: claude attach\b/m.test(stdout),
+    command: commandNames.attachHelp,
+    run: (platform) => claudeCli(platform).probeAttach(),
+    passed: ({ stdout }) => isAttachHelp(stdout),
     missing: '„claude attach“ wird nicht unterstützt.',
     fix: 'update'
   }
 ]
-
-function isJsonArray(text: string): boolean {
-  try {
-    return Array.isArray(JSON.parse(text))
-  } catch {
-    return false
-  }
-}
 
 /** Führt die Schritte nacheinander aus und hört beim ersten Fehler auf. */
 export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckResult> {

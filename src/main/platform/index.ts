@@ -7,31 +7,10 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import type { ClaudeRunOptions, OutputFilter, ShellResult, TerminalCommand } from '../ports/claude-cli'
 import { windowsPlatform } from './windows'
 
-export interface ShellResult {
-  stdout: string
-  stderr: string
-  exitCode: number
-}
-
-export interface TerminalCommand {
-  file: string
-  args: string[]
-  env: Record<string, string | undefined>
-  /** Schneidet die Ausgabe der Startdateien weg. Den Rest gibt er an `forward`. */
-  outputFilter(forward: (data: string) => void): OutputFilter
-}
-
-export interface OutputFilter {
-  /** Für jedes Stück Ausgabe aus dem Terminal. */
-  receive(data: string): void
-  /**
-   * Gibt das Zurückgehaltene doch noch aus, falls der Befehl nie anfängt: Dann
-   * steht darin der Fehler oder eine Rückfrage der Shell.
-   */
-  release(): void
-}
+export type { ClaudeRunOptions, OutputFilter, ShellResult, TerminalCommand }
 
 export interface Platform {
   /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */
@@ -39,7 +18,7 @@ export interface Platform {
   /** Prüft, ob Claude Code in der Benutzerumgebung erreichbar ist. */
   findClaude(): Promise<ShellResult>
   /** Führt Claude Code mit einzelnen Argumenten aus. Ein Exit-Code ungleich 0 ist ein Ergebnis. */
-  runClaude(args: readonly string[], options?: { cwd?: string }): Promise<ShellResult>
+  runClaude(args: readonly string[], options?: ClaudeRunOptions): Promise<ShellResult>
   /** Wie Claude Code in einem Terminal läuft. */
   claudeTerminal(args: readonly string[]): TerminalCommand
   /** Ob Claude Code die lokale Einstellungsdatei an der Wurzel des Repositorys sucht. */

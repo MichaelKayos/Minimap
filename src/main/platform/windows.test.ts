@@ -103,7 +103,7 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     await writeFile(join(project, 'agents'), "console.log('[]')")
     collectTimings((timing) => timings.push(timing))
     try {
-      const result = await windowsPlatform.runClaude(['agents', '--json'], { cwd: project })
+      const result = await windowsPlatform.runClaude(['agents', '--json'], { cwd: project, timing: 'agents' })
       expect(result.exitCode).toBe(0)
       expect(result.stdout.trim()).toBe('[]')
       expect(timings.map(({ operation }) => operation).sort()).toEqual([

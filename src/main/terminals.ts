@@ -9,6 +9,7 @@ import { terminal, terminalData, terminalReadScreen } from '../shared/contract/t
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
 import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
+import { attachCommand, type AttachId } from './adapters/claude-cli'
 import type { Platform } from './platform'
 import type { RenameTerminal } from './rename/rename'
 import { logError } from './logger'
@@ -72,17 +73,15 @@ export function terminalOwner(sessionId: string): WebContents | undefined {
  */
 export function attachTerminal(
   platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
-  session: { id: string; attachId: string; cwd: string },
+  session: { id: string; attachId: AttachId; cwd: string },
   size: TerminalSize,
   owner: WebContents,
   spawnPty: TerminalSpawner = spawn
 ): boolean {
   const open = attachments.get(session.id)
   if (open) return open.owner === owner
-  // Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen.
-  if (!/^[\w-]+$/.test(session.attachId)) throw new Error(`Unerwartete ID: ${session.attachId}`)
 
-  const command = platform.claudeTerminal(['attach', session.attachId])
+  const command = attachCommand(platform, session.attachId)
   const pty = spawnPty(command.file, command.args, {
     name: 'xterm-256color',
     cols: size.cols,

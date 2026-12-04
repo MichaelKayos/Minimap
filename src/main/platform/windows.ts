@@ -65,9 +65,8 @@ const REPLACED_FOR_CLAUDE = new Set([
   'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'
 ])
 
-function run(file: string, args: readonly string[], cwd?: string): Promise<ShellResult> {
-  const command = args[0] === '--bg' ? 'bg' : args[0]
-  const timing = command === 'bg' || command === 'agents' || command === 'stop' ? timingSink() : undefined
+function run(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {
+  const timing = command ? timingSink() : undefined
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
     const worker = new Worker(commandWorker, {
@@ -91,8 +90,8 @@ export const windowsPlatform: Platform = {
     const file = findExecutable()
     return { stdout: file ?? '', stderr: '', exitCode: file ? 0 : 1 }
   },
-  async runClaude(args, { cwd } = {}) {
-    return run(executable(), args, cwd)
+  async runClaude(args, { cwd, timing } = {}) {
+    return run(executable(), args, cwd, timing)
   },
   claudeTerminal(args) {
     return {

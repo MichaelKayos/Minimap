@@ -3,25 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
-import { liveJobAttachId, mayAttach, newSessionArguments, releaseNewSessionsOf, startNewSession } from './new-session'
-
-describe('Argumente für eine neue Claude-Session', () => {
-  it('übergibt Beschriftung und mehrzeilige Nachricht als einzelne Argumente', () => {
-    expect(
-      newSessionArguments({
-        folder: '',
-        model: 'sonnet',
-        name: ' -Entwurf "A" ',
-        prompt: 'Erste Zeile\nZweite Zeile & %PATH%\0'
-      })
-    ).toEqual(['--bg', '--model=sonnet', '--name=-Entwurf "A"', '--', 'Erste Zeile\nZweite Zeile & %PATH%'])
-  })
-
-  it('grenzt einen Einwort-Prompt von einem Unterbefehl ab', () => {
-    expect(newSessionArguments({ folder: '', prompt: 'update' })).toEqual(['--bg', '--', 'update '])
-    expect(newSessionArguments({ folder: '' })).toEqual(['--bg'])
-  })
-})
+import { liveJobAttachId, mayAttach, releaseNewSessionsOf, startNewSession } from './new-session'
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
   const attachId = 'c0ffee12'
