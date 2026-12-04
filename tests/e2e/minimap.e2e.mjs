@@ -742,8 +742,20 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
-      await $('article.has-live button.open-session').click()
-      await browser.waitUntil(drawnAtSize, { timeout: 20_000, timeoutMsg: 'Das Bild nach den Platzhaltern fehlt.' })
+      // Die Kachel dieser Session: Ihr Terminal zeigt schon ein Bild der Vorlage. Eine Kachel
+      // aus dem Fall davor kann noch kurz stehen, bis die Liste der Sessions neu kommt.
+      const tile = await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll('article.has-live')]
+        .findIndex((article) => {
+          const buffer = article.querySelector('.host')?.minimapTerminal?.buffer.active
+          if (!buffer) return false
+          for (let row = 0; row < buffer.length; row += 1) if (buffer.getLine(row)?.translateToString(true).includes('Größe ')) return true
+          return false
+        })).then((index) => (index >= 0 ? index + 1 : false)), { timeout: 20_000, timeoutMsg: 'Keine Kachel zeigt das Bild der Vorlage.' })
+      await $$('article.has-live')[tile - 1].$('button.open-session').click()
+      await browser.waitUntil(drawnAtSize, { timeout: 20_000 }).catch(async () => {
+        const tiles = await browser.execute(() => [...document.querySelectorAll('article.has-live')].map((tile) => tile.querySelector('h2')?.textContent.trim()))
+        throw new Error(`Das Bild nach den Platzhaltern fehlt. Terminal: ${JSON.stringify(await screen())}; Kacheln: ${JSON.stringify(tiles)}`)
+      })
       const first = await screen()
       // Die Platzhalter stehen nicht mehr im Terminal, und die Fläche davor ist weg.
       expect(first.text).not.toContain('Starting background service')
@@ -841,12 +853,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await tile.$('button.open-session').click()
       await expect($('header.bar h1')).toHaveText(name)
       // Das eben geöffnete Terminal holt sich den Fokus nachträglich und schließt
-      // dabei eine zu früh geöffnete Liste wieder: klicken, bis sie offen bleibt.
+      // dabei eine zu früh geöffnete Liste wieder: klicken, bis sie offen bleibt und
+      // den Namen zeigt. Text und Sichtbarkeit in einem Schritt, sonst schließt sie dazwischen.
+      let listed = ''
       await browser.waitUntil(async () => {
         if (!(await switchPanel().isDisplayed())) await switchTrigger().click()
-        return switchPanel().isDisplayed()
-      }, { timeoutMsg: 'Die Liste der Sessions ging nicht auf.' })
-      await expect(switchPanel()).toHaveText(expect.stringContaining(name))
+        listed = await browser.execute(() => document.querySelector('.context-top .switch-panel')?.textContent ?? '')
+        return listed.includes(name)
+      }, { timeoutMsg: 'Die Liste der Sessions ging nicht auf oder nennt die Session nicht.' })
+      expect(listed).toContain(name)
       await browser.keys(Key.Escape)
       await $('.fullscreen:not(.hidden) button.split-session').click()
       await expect($(`.card*=${name.slice(0, 20)}`)).toBeDisplayed()
