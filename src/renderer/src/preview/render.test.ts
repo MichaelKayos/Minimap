@@ -105,3 +105,45 @@ describe('renderMarkdown', () => {
     expect(html).not.toContain('<img')
   })
 })
+
+describe('Mermaid-Diagramme', () => {
+  it('zeichnet einen Mermaid-Block als SVG statt als Code', async () => {
+    const html = await renderMarkdown('```mermaid\nflowchart LR\n  A --> B\n```\n')
+    expect(html).toMatch(/^<figure class="diagram"><svg /)
+    expect(html).not.toContain('<pre')
+  })
+
+  it('gibt jedem Diagramm eigene IDs', async () => {
+    const block = '```mermaid\nsequenceDiagram\n  A->>B: Hallo\n```'
+    const html = await renderMarkdown(`${block}\n\n${block}\n`)
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('zeigt bei falschem Diagramm den Code und den Grund', async () => {
+    const html = await renderMarkdown('```mermaid\nflowchart LR\n  A -->\n```\n')
+    expect(html).toContain('<pre')
+    expect(html).toContain('class="diagram-error"')
+    expect(html).not.toContain('<svg')
+  })
+
+  it('lässt kein HTML, keine Bilder und keine Skript-Links durch', async () => {
+    const html = await renderMarkdown(
+      [
+        '```mermaid',
+        'flowchart LR',
+        '  A["<img src=x onerror=alert(1)>"] --> B["<script>alert(1)</script>"]',
+        '  B --> C["https://example.org/a.png"]',
+        '  click A "javascript:alert(1)"',
+        '  click B "file:///etc/passwd"',
+        '  click C "https://example.org"',
+        '```'
+      ].join('\n')
+    )
+    expect(html).toContain('<svg')
+    expect(html).not.toMatch(/<(img|script|image|foreignObject)[\s>]/i)
+    expect(html).not.toMatch(/\son\w+=/i)
+    expect(html).not.toMatch(/href="(javascript|file):/i)
+    expect(html).toContain('href="https://example.org/"')
+  })
+})

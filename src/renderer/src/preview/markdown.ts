@@ -1,9 +1,10 @@
 /**
  * Stellt Markdown dar. Der Inhalt ist nicht vertrauenswürdig: HTML darin
  * erscheint als Text, Bilder lädt die App nicht, und nur Adressen aus dem Netz
- * bleiben Ziel eines Links.
+ * bleiben Ziel eines Links. Mermaid-Blöcke werden zu Diagrammen.
  */
 import MarkdownIt from 'markdown-it'
+import { type Diagram, isDiagram, renderDiagram } from './diagram'
 import { renderProperties, splitFrontmatter } from './frontmatter'
 import { highlighterFor } from './highlight'
 import { languageOfAlias } from './language'
@@ -30,6 +31,18 @@ markdown.renderer.rules['image'] = (tokens, index, options, env, renderer) => {
   // Eingebettete Daten sind als Text nur lang.
   const shown = source.startsWith('data:') ? 'eingebettet' : source
   return `<span class="image-note" title="${markdown.utils.escapeHtml(shown)}">Bild: ${markdown.utils.escapeHtml(alt || shown)}</span>`
+}
+
+const defaultFence = markdown.renderer.rules['fence']!
+
+// Ein Diagramm erscheint als Bild. Kann Pele es nicht zeichnen, bleibt der Code
+// stehen, darunter der Grund.
+markdown.renderer.rules['fence'] = (tokens, index, options, env, renderer) => {
+  const diagram = (tokens[index]!.meta as { diagram?: Diagram } | null)?.diagram
+  if (diagram && 'svg' in diagram) return `<figure class="diagram">${diagram.svg}</figure>\n`
+  const code = defaultFence(tokens, index, options, env, renderer)
+  if (!diagram) return code
+  return `${code}<p class="diagram-error">Diagramm nicht darstellbar: ${markdown.utils.escapeHtml(diagram.error)}</p>\n`
 }
 
 /** Die Sprache eines Code-Blocks: das erste Wort hinter dem Zaun. */
@@ -68,6 +81,11 @@ async function renderBody(source: string): Promise<string> {
   const highlighters = new Map<string, Awaited<ReturnType<typeof highlighterFor>>>()
   for (const token of tokens) {
     if (token.type !== 'fence') continue
+    if (isDiagram(token.info)) {
+      const diagram = await renderDiagram(token.content)
+      token.meta = { ...token.meta, diagram }
+      if ('svg' in diagram) continue
+    }
     const language = fenceLanguage(token.info) ?? ''
     if (!highlighters.has(language)) {
       highlighters.set(language, await highlighterFor(language || undefined))

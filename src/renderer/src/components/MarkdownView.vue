@@ -113,6 +113,38 @@ function followLink(event: MouseEvent): void {
   border-left: 3px solid #4b4b4b;
 }
 
+/* Diagramme aus Mermaid-Blöcken; Pele färbt über diese Variablen. */
+.markdown-view :deep(.diagram) {
+  margin: 16px 0;
+  padding: 16px;
+  overflow-x: auto;
+  text-align: center;
+  background: #181818;
+  border-radius: 6px;
+}
+
+.markdown-view :deep(.pele) {
+  --pele-bg: #181818;
+  --pele-fg: #d4d4d4;
+  --pele-muted: #9d9d9d;
+  --pele-line: #8b8b8b;
+  --pele-surface: #252a33;
+  --pele-surface-alt: #2d333d;
+  --pele-border: #4b5566;
+  --pele-accent: #4daafc;
+  --pele-font: var(--sans);
+  --pele-font-mono: var(--mono);
+  --pele-radius: 4px;
+}
+
+.markdown-view :deep(.diagram-error) {
+  margin-top: -8px;
+  color: #ffa9ac;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
 /* Die Eigenschaften aus dem Kopf der Datei, nach dem Vorbild von Obsidian. */
 .markdown-view :deep(.properties) {
   margin: 0 0 20px;

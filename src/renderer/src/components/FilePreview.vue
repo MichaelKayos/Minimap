@@ -472,7 +472,7 @@ pre.code,
   padding: 16px clamp(16px, 4vw, 40px) 24px;
 }
 
-.markdown :deep(> :not(table, pre)) {
+.markdown :deep(> :not(table, pre, .diagram)) {
   max-width: 75ch;
 }
 
