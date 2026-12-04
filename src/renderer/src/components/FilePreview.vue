@@ -467,7 +467,6 @@ pre.code,
 }
 
 .markdown {
-  max-width: 75ch;
   padding: 16px clamp(16px, 4vw, 40px) 24px;
 }
 

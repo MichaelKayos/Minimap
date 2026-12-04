@@ -626,6 +626,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await browser.execute(() => getComputedStyle(
         document.querySelector('[aria-label="Inhalt der Datei"] article .line'), '::before').content
       )).toBe('none')
+      // Der Text füllt die Breite der Vorschau bis auf den Innenrand, ohne Lesebreite.
+      expect(await browser.execute(() => {
+        const body = document.querySelector('[aria-label="Inhalt der Datei"]')
+        const article = body.querySelector('article')
+        return { fits: article.getBoundingClientRect().width >= body.clientWidth - 2, max: getComputedStyle(article).maxWidth }
+      })).toEqual({ fits: true, max: 'none' })
 
       await explorerRow('README.md').click()
       await expect(preview().$('article h1')).toHaveText('Nordlicht')
