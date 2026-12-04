@@ -18,7 +18,7 @@ import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 const CHECK_MS = 500
 
 /** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
-async function stateOf(environmentPath: string, entry: string): Promise<string> {
+export async function stateOf(environmentPath: string, entry: string): Promise<string> {
   const found = await resolveEntry(environmentPath, entry)
   if (!found) return 'fehlt'
   if (!found.target) {

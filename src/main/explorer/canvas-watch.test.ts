@@ -1,0 +1,144 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { WebContents } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CanvasState } from '../../shared/canvas/model'
+import type { FilePreview } from '../../shared/explorer'
+import { endScopeOf } from '../ipc/window-scope'
+import { showCanvas, watchCanvas, watchCanvasFiles, watchFilesOf } from './canvas-watch'
+
+let environment: string
+let states: CanvasState[]
+let batches: Record<string, FilePreview>[]
+let closers: (() => void)[]
+
+beforeEach(async () => {
+  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-canvas-watch-')))
+  states = []
+  batches = []
+  closers = []
+})
+
+afterEach(async () => {
+  for (const close of closers) close()
+  await rm(environment, { recursive: true, force: true })
+})
+
+const pause = (): Promise<void> => new Promise((done) => setTimeout(done, 100))
+
+function textOf(preview: FilePreview | undefined): string | undefined {
+  return preview?.kind === 'text' ? preview.text : undefined
+}
+
+describe('watchCanvas', () => {
+  it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
+    await writeFile(join(environment, 'a.canvas'), 'eins')
+    closers.push(watchCanvas(environment, 'a.canvas', (state) => states.push(state), 20))
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ kind: 'text', text: 'eins' }))
+    await pause()
+    expect(states).toHaveLength(1)
+
+    await writeFile(join(environment, 'a.canvas'), 'zwei')
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ text: 'zwei' }))
+  })
+
+  it('meldet, wenn die Datei fehlt', async () => {
+    closers.push(watchCanvas(environment, 'weg.canvas', (state) => states.push(state), 20))
+    await vi.waitFor(() => expect(states.at(-1)).toEqual({ kind: 'unavailable', reason: 'missing' }))
+  })
+})
+
+describe('watchCanvasFiles', () => {
+  it('meldet Dateiknoten und ihre Änderungen', async () => {
+    await mkdir(join(environment, 'vault', '.obsidian'), { recursive: true })
+    await writeFile(join(environment, 'vault', 'a.md'), 'A')
+    await writeFile(join(environment, 'vault', 'b.md'), 'B')
+    const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), 20)
+    closers.push(watcher.close)
+    watcher.set(['a.md', 'b.md'])
+    await vi.waitFor(() => expect(batches).toHaveLength(1))
+    expect(Object.keys(batches[0] ?? {}).sort()).toEqual(['a.md', 'b.md'])
+    expect(textOf(batches[0]?.['a.md'])).toBe('A')
+
+    await pause()
+    expect(batches).toHaveLength(1)
+
+    await writeFile(join(environment, 'vault', 'b.md'), 'B neu')
+    await vi.waitFor(() => expect(batches).toHaveLength(2))
+    // Nur der neue Stand.
+    expect(Object.keys(batches[1] ?? {})).toEqual(['b.md'])
+    expect(textOf(batches[1]?.['b.md'])).toBe('B neu')
+  })
+
+  it('ersetzt die Menge und meldet nur Neues', async () => {
+    await writeFile(join(environment, 'a.md'), 'A')
+    await writeFile(join(environment, 'b.md'), 'B')
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), 20)
+    closers.push(watcher.close)
+    watcher.set(['a.md'])
+    await vi.waitFor(() => expect(batches).toHaveLength(1))
+    watcher.set(['a.md', 'b.md'])
+    await vi.waitFor(() => expect(batches).toHaveLength(2))
+    expect(Object.keys(batches[1] ?? {})).toEqual(['b.md'])
+  })
+
+  it('meldet höchstens 50 Dateien', async () => {
+    const names = Array.from({ length: 60 }, (_, index) => `n${index}.md`)
+    for (const name of names) await writeFile(join(environment, name), name)
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), 20)
+    closers.push(watcher.close)
+    watcher.set(names)
+    await vi.waitFor(() => expect(batches).toHaveLength(1))
+    expect(Object.keys(batches[0] ?? {})).toHaveLength(50)
+  })
+
+  it('findet Dateien nicht außerhalb des Ordners', async () => {
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), 20)
+    closers.push(watcher.close)
+    watcher.set(['../geheim.md'])
+    await vi.waitFor(() => expect(batches).toHaveLength(1))
+    expect(batches[0]?.['../geheim.md']).toEqual({ kind: 'unavailable', reason: 'missing' })
+  })
+})
+
+describe('showCanvas', () => {
+  function page(): { contents: WebContents; send: ReturnType<typeof vi.fn> } {
+    const send = vi.fn()
+    return { contents: { isDestroyed: () => false, send } as unknown as WebContents, send }
+  }
+
+  it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
+    await writeFile(join(environment, 'a.canvas'), 'eins')
+    const { contents, send } = page()
+    showCanvas(environment, 'primary', 'a.canvas', contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+
+    endScopeOf(contents)
+    await writeFile(join(environment, 'a.canvas'), 'zwei, länger')
+    await new Promise((done) => setTimeout(done, 700))
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('beendet beide Wächter ohne Pfad und ignoriert Dateien einer anderen Canvas', async () => {
+    await writeFile(join(environment, 'a.canvas'), 'eins')
+    await writeFile(join(environment, 'n.md'), 'N')
+    const { contents, send } = page()
+    showCanvas(environment, 'primary', 'a.canvas', contents)
+    watchFilesOf(environment, 'primary', 'andere.canvas', ['n.md'], contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    await new Promise((done) => setTimeout(done, 700))
+    expect(send).toHaveBeenCalledTimes(1)
+
+    watchFilesOf(environment, 'primary', 'a.canvas', ['n.md'], contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(send.mock.calls[1]?.[0]).toBe('canvas.files')
+
+    showCanvas(environment, 'primary', undefined, contents)
+    await writeFile(join(environment, 'n.md'), 'N, länger')
+    await writeFile(join(environment, 'a.canvas'), 'drei, länger')
+    await new Promise((done) => setTimeout(done, 700))
+    expect(send).toHaveBeenCalledTimes(2)
+    endScopeOf(contents)
+  })
+})

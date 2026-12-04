@@ -48,6 +48,7 @@ import { ptySpawnerFor } from './pty-spawner'
 import { fromAppWindow } from '../ipc/sender'
 import { trackWindowScopes } from '../ipc/window-scope'
 import { routeApp } from '../ipc/routes/app'
+import { routeCanvas } from '../ipc/routes/canvas'
 import { routeClipboard } from '../ipc/routes/clipboard'
 import { routeEnvironments } from '../ipc/routes/environments'
 import { routeExplorer } from '../ipc/routes/explorer'
@@ -125,6 +126,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     routeNewSession(router, { platform, cli, data: claudeData, sessionIdOf: sessionIdOfAttachId, spawnPty })
     routeExplorer(router, platform.id)
     routePreview(router, platform.id)
+    routeCanvas(router)
     routeSearch(router)
     routeTerminal(router, { platform, data: claudeData, spawnPty })
     routeSessions(router, {

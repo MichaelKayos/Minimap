@@ -23,6 +23,7 @@ const api: MinimapApi = {
   },
   explorer: apiOf(contract.explorer),
   preview: apiOf(contract.preview),
+  canvas: apiOf(contract.canvas),
   search: apiOf(contract.search),
   clipboard: apiOf(contract.clipboard),
   go: apiOf(contract.go),
