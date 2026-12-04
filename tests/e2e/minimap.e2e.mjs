@@ -2250,8 +2250,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await liveHeight()).toBeGreaterThan(80)
       const overflow = await browser.execute(() => {
         const card = document.querySelector('article.has-live')
-        const location = card.querySelector('.location').getBoundingClientRect()
-        return location.bottom - card.getBoundingClientRect().bottom
+        // Die Fußzeile mit Herkunft und Subagents. Ohne bekannte Herkunft fehlt `.location`.
+        const footer = card.querySelector('.tile-meta').getBoundingClientRect()
+        return footer.bottom - card.getBoundingClientRect().bottom
       })
       expect(overflow).toBeLessThanOrEqual(0)
 
