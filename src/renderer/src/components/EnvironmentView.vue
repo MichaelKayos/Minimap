@@ -78,6 +78,9 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
+// Terminals hängen in der Reihenfolge des Rasters an (`attach-queue.ts`).
+watch(() => (store.inRaster ?? []).map(({ id }) => id), (ids) => terminals.setTileOrder(ids), { immediate: true })
+
 /** Ist der Hauptbereich geteilt, oder halbiert er sich schon beim Ziehen? */
 const halved = computed(() => terminals.layout.primary !== 'full')
 /** Wohin die erste Hälfte rückt und ob sie die aktive ist. */

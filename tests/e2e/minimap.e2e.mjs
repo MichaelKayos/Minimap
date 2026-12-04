@@ -631,6 +631,28 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('hängt zehn Sessions an, bis jede Kachel ihr Terminal zeigt', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 10 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
+      id: `zehn${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(async () => (await $$('article.has-live')).length === 10)
+      // Unter Windows warten einige erst, am Ende zeigt jede ihr Terminal.
+      await browser.waitUntil(
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) =>
+          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.queued'))),
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
+      )
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   it('beendet eine Session über den Papierkorb auf der Kachel', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')

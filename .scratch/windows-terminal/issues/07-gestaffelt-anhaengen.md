@@ -11,13 +11,22 @@
 
 **Status:** ready-for-agent
 
-- [ ] Unit-Test für die Reihenfolge: aktive zuerst, dann sichtbare, dann der Rest. Eine angeklickte Session überholt
-- [ ] Unit-Test: unter macOS ist die Grenze unbegrenzt, alle Sessions hängen wie heute sofort an
+- [x] Unit-Test für die Reihenfolge: aktive zuerst, dann sichtbare, dann der Rest. Eine angeklickte Session überholt
+- [x] Unit-Test: unter macOS ist die Grenze unbegrenzt, alle Sessions hängen wie heute sofort an
 - [ ] Aufzeichnung beim Öffnen einer Umgebung mit zehn Sessions unter Windows: 99 % der Schleifen des Hauptprozesses unter 50 ms. Vorher und nachher unter „Comments“
 - [ ] Die Session im Vollbild ist nicht später bedienbar als vor der Änderung
-- [ ] E2E unter Windows: zehn Sessions, alle Kacheln zeigen am Ende ihr Terminal
+- [x] E2E unter Windows: zehn Sessions, alle Kacheln zeigen am Ende ihr Terminal
 
 ## Comments
 
 - Nach etwa einer Stunde ohne Zuschauer hält Claude Code den Prozess einer Session an. Anhängen startet ihn neu. Wer eine Umgebung mit vielen alten Sessions öffnet, weckt also alle. Das ist heute auf beiden Systemen so und bleibt so. Ob Kacheln ruhender Sessions erst bei Bedarf anhängen sollen, ist eine eigene Frage für die Spezifikation (Punkt „Live-Terminal in jeder Kachel“) und nicht Teil dieses Tickets.
 - Mit Ticket 08 blockiert der Prozessstart den Hauptprozess nicht mehr. Die Staffelung bleibt trotzdem sinnvoll: Sie begrenzt, wie viele `claude attach` zugleich anlaufen.
+- Umgesetzt (2026-12-04): `src/renderer/src/attach-queue.ts` mit `attachLimitFor` (win32: 2, sonst unbegrenzt) und `attachQueue`. Der Store ordnet: Vollbild und zweite Hälfte (`[0]`, kommen immer sofort dran und zählen mit), sichtbare Kacheln nach Raster (`[1, i]`, IntersectionObserver in `SessionTile.vue`), der Rest (`[2, i]`). Ein Platz wird frei bei der ersten Ausgabe, beim Ende von `claude attach`, bei einem Fehler, wenn das Terminal verschwindet, und spätestens nach `SETTLE_GIVE_UP_MS` (20 s) ohne Ausgabe. Dieser Notausgang steht nicht im Ticket: Ohne ihn hielte eine stumme Session ihren Platz für immer. Der Schlüssel in der Warteschlange ist Session plus Versuch, damit „Erneut versuchen“ nicht am alten Terminal hängen bleibt.
+- Wartende Kacheln zeigen „Wartet auf Verbindung …“ in der Zeile über dem Terminal und mitten auf der Terminalfläche. In der Aufzeichnung unten nicht mit eigenen Augen gesehen (zu schnell zwischen zwei Bildschirmfotos), und die E2E prüft nur das Ende, nicht den Zwischenstand.
+- Aufzeichnung mit echtem `claude` 2.1.336 in `D:\Projects\test`, je einmal: Umgebung mit Diagnose-Aufzeichnung geöffnet, rund 30 s.
+  - Vorher (Stand 0a404c9, 10 Sessions): 38 von 47 Sekunden mit p99 der Hauptschleife unter 50 ms (80,9 %), schlechteste 911 ms. Werte je Sekunde: 35 35 79 36 36 49 911 99 102 36 36 64 37 … 571 443 86 …. Erste Ausgabe aller zehn 1,2–1,3 s nach dem ersten Anhängen, Bild steht nach 3,0–4,9 s.
+  - Nachher (10 Sessions gestartet, beim Messen liefen nur noch 9; eine hatte sich zwischen den Läufen beendet): 37 von 37 Sekunden unter 50 ms (100 %), schlechteste 45,8 ms. Erste Ausgabe paarweise nach 0,8 / 1,6 / 2,5 / 3,4 / 4,5 s, Bild steht nach 1,9–5,8 s. Die ersten beiden Kacheln stehen also früher als vorher, die letzte rund 1 s später.
+  - Darum bleibt das Kriterium offen: nachher waren es neun, nicht zehn Sessions.
+- Vollbild nicht gemessen: Beim Öffnen der Umgebung war keine Session im Vollbild. Nach dem Code kommt sie sofort dran (Rang `[0]`, Unit-Test „eine angeklickte Session überholt“), gemessen ist das nicht.
+- E2E: 56 bestanden, 1 gescheitert (die bekannte „speichert eine Diagnoseaufzeichnung …“). Neuer Test „hängt zehn Sessions an, bis jede Kachel ihr Terminal zeigt“.
+- macOS nicht geprüft; dort ist die Grenze `undefined` und jede Session kommt beim Anfordern sofort dran (Unit-Test).

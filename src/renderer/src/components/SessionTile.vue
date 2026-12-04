@@ -24,12 +24,29 @@ watch(slot, (element) => terminals.setTileSlot(props.session.id, element ?? unde
 })
 onUnmounted(() => terminals.setTileSlot(props.session.id, undefined))
 
+// Sichtbare Kacheln hängen vor den übrigen an (`attach-queue.ts`).
+const tile = useTemplateRef('tile')
+const visibility = new IntersectionObserver(([entry]) => {
+  if (entry) terminals.setTileVisible(props.session.id, entry.isIntersecting)
+})
+watch(tile, (element) => {
+  visibility.disconnect()
+  if (element) visibility.observe(element)
+}, { flush: 'post' })
+onUnmounted(() => {
+  visibility.disconnect()
+  terminals.setTileVisible(props.session.id, false)
+})
+/** Das Terminal wartet, bis es anhängen darf. */
+const queued = computed(() => terminals.waitsForTurn(props.session.id))
+
 /** Die neue Session heißt „startet“ und zeigt ihren Schritt, bis das Terminal steht. */
 const starting = computed(() => {
   const build = terminals.builds.get(props.session.id)
   return build?.fresh && !isComplete(build) ? build : undefined
 })
 const stepText = computed(() => {
+  if (queued.value) return 'Wartet auf Verbindung …'
   const step = starting.value && currentStep(starting.value)
   if (!step) return undefined
   return step.state === 'failed' ? `${stepLabel(step, false)} gescheitert` : `${stepLabel(step, starting.value!.waking)} …`
@@ -42,6 +59,7 @@ function open(): void {
 
 <template>
   <article
+    ref="tile"
     class="tile session"
     :class="[statusClass(session.status), { openable, 'has-live': hasTerminal }]"
     @click="open"

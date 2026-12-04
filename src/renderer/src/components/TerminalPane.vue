@@ -5,7 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { settleDetector } from '../../../shared/screen-settle'
+import { SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
@@ -67,6 +67,9 @@ const shown = computed(() => {
   return !build || isComplete(build)
 })
 store.buildStarted(props.sessionId)
+/** Wartet, bis es anhängen darf (`attach-queue.ts`). */
+const turn = store.turnKey(props.sessionId, store.attempts.get(props.sessionId) ?? 0)
+const queued = computed(() => store.waitsForTurn(props.sessionId))
 /** Meldet dem Aufbau, wann das Bild steht und ob Claude Code die Session weckt. */
 const screen = settleDetector(
   () => store.buildProgress(props.sessionId, 'settled'),
@@ -227,6 +230,7 @@ async function attach(): Promise<void> {
       if (attachState.value === 'starting') {
         setAttachState('running')
         store.buildProgress(sessionId, 'output')
+        store.attachDone(turn)
       }
       screen.receive(output.data)
       terminal.write(output.data)
@@ -238,6 +242,7 @@ async function attach(): Promise<void> {
     window.minimap.terminal.onSessionExit(sessionId, (exit) => {
       setAttachState('ended')
       screen.dispose()
+      store.attachDone(turn)
       if (exit.exitCode === 0) return
       const message = `„claude attach“ wurde beendet (Code ${exit.exitCode}).`
       failBeforeShown(message)
@@ -245,6 +250,12 @@ async function attach(): Promise<void> {
     })
   )
   try {
+    // Unter Windows hängen nur wenige zugleich an, die wichtigsten zuerst.
+    await store.attachTurn(turn)
+    if (unmounted) return
+    // Kommt nie Ausgabe, ist nach der Obergrenze des Aufbaus trotzdem das nächste dran.
+    const turnTimer = setTimeout(() => store.attachDone(turn), SETTLE_GIVE_UP_MS)
+    cleanups.push(() => clearTimeout(turnTimer))
     // Erst wenn Schrift und Layout stehen: sonst folgt gleich eine zweite Größe.
     if (sizing.layoutWaitMs !== undefined) {
       await calmLayout(sizing.layoutWaitMs)
@@ -259,11 +270,13 @@ async function attach(): Promise<void> {
       size
     )
     if (!(await window.minimap.terminal.attach({ sessionId, size }))) {
+      store.attachDone(turn)
       await store.leaveToOtherWindow(sessionId)
     }
   } catch (error) {
     setAttachState('ended')
     screen.dispose()
+    store.attachDone(turn)
     const message = `Öffnen nicht möglich: ${String(error)}`
     failBeforeShown(message)
     terminal.write(`${toBottomLine}${message}`)
@@ -382,6 +395,7 @@ onUnmounted(() => {
   unmounted = true
   syncInsertable()
   screen.dispose()
+  store.attachDone(turn)
   store.buildEnded(props.sessionId)
   cleanups.forEach((cleanup) => cleanup())
   terminal.dispose()
@@ -399,6 +413,7 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host" :class="{ waiting: !shown }"></div>
+      <p v-if="queued && !fullscreen" class="queued">Wartet auf Verbindung …</p>
     </div>
   </Teleport>
 </template>
@@ -408,6 +423,17 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   overflow: hidden;
+}
+
+/* Auf der Kachel statt eines leeren Terminals. */
+.queued {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
 /* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */

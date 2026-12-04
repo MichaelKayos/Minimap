@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { computed, nextTick, ref, shallowReactive, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { attachLimitFor, attachQueue, type AttachRank } from '../attach-queue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { SessionProgress, StartPhase, StopPhase } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
@@ -187,6 +188,53 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
   const tileSlots = shallowReactive(new Map<string, HTMLElement>())
+  /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
+  const tileOrder = shallowRef<string[]>([])
+  /** Kacheln, die gerade im sichtbaren Teil des Rasters liegen. */
+  const visibleTiles = shallowReactive(new Set<string>())
+  /**
+   * Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`).
+   * Nach `turnKey`: Ein neu verbundenes Terminal ist ein anderes als das alte.
+   */
+  const waitingTurns = shallowReactive(new Set<string>())
+
+  /** Vollbild und Hälften zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
+  function attachRank(key: string): AttachRank {
+    const sessionId = key.slice(0, key.lastIndexOf('#'))
+    if (sessionId === activeId.value || sessionId === secondTerminalId.value) return [0]
+    const index = tileOrder.value.indexOf(sessionId)
+    const place = index < 0 ? tileOrder.value.length : index
+    return visibleTiles.has(sessionId) ? [1, place] : [2, place]
+  }
+  const attachTurns = attachQueue(attachLimitFor(api.host), attachRank, (key, waiting) => {
+    if (waiting) waitingTurns.add(key)
+    else waitingTurns.delete(key)
+  })
+  watch([activeId, secondTerminalId, tileOrder, () => [...visibleTiles]], () => attachTurns.update())
+
+  /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
+  function turnKey(sessionId: string, attempt: number): string {
+    return `${sessionId}#${attempt}`
+  }
+  /** Das Terminal darf anhängen, sobald es dran ist. */
+  function attachTurn(key: string): Promise<void> {
+    return new Promise((start) => attachTurns.request(key, start))
+  }
+  /** Erstes Stück Ausgabe, gescheitert oder weg: Das nächste Terminal ist dran. */
+  function attachDone(key: string): void {
+    attachTurns.release(key)
+  }
+  /** Wartet die Session mit ihrem Terminal noch aufs Anhängen? */
+  function waitsForTurn(sessionId: string): boolean {
+    return waitingTurns.has(turnKey(sessionId, attempts.get(sessionId) ?? 0))
+  }
+  function setTileOrder(sessionIds: string[]): void {
+    tileOrder.value = sessionIds
+  }
+  function setTileVisible(sessionId: string, visible: boolean): void {
+    if (visible) visibleTiles.add(sessionId)
+    else visibleTiles.delete(sessionId)
+  }
   /**
    * Terminals ohne Prozess. Sie zeigen ihre Meldung, bis man ihr Vollbild
    * verlässt oder die Session nicht mehr hier läuft.
@@ -913,6 +961,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     follow,
     syncWithSessions,
     leaveToOtherWindow,
-    setTileSlot
+    setTileSlot,
+    turnKey,
+    waitsForTurn,
+    attachTurn,
+    attachDone,
+    setTileOrder,
+    setTileVisible
   }
 })
