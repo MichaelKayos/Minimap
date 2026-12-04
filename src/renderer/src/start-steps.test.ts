@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachBuild, continueWith, currentStep, fail, finish, isComplete, isSlow, reach, shownSteps, startBuild,
-  startClock, stepDuration, stepLabel, stepLine, typeAhead, type Build, type StepState
+  startClock, stepDuration, stepLabel, stepLine, typeAhead, type Build, type StepState,
+  addTyped, earlyInput, isPasteKey, routeInput, typeAheadKeysFor
 } from './start-steps'
 
 const states = (build: Build): Record<string, StepState> =>
@@ -134,5 +135,68 @@ describe('Vor dem ersten Bild tippen', () => {
   it('AltGr (Strg+Alt) gibt Zeichen wie @ und €', () => {
     expect(typeAhead('', key('@', { ctrlKey: true, altKey: true }))).toBe('@')
     expect(typeAhead('', key('€', { ctrlKey: true, altKey: true }))).toBe('€')
+  })
+
+  it('unter macOS zählen Zeichen mit Wahltaste, sonst nicht', () => {
+    const mac = typeAheadKeysFor({ id: 'darwin' })
+    const windows = typeAheadKeysFor({ id: 'win32' })
+    for (const sign of ['@', '[', ']', '{', '}', '|']) {
+      expect(typeAhead('', key(sign, { altKey: true }), mac)).toBe(sign)
+      expect(typeAhead('', key(sign, { altKey: true }), windows)).toBe('')
+    }
+    expect(typeAhead('', key('v', { metaKey: true }), mac)).toBe('')
+  })
+
+  it('Einfügen: Strg+V, unter macOS Cmd+V', () => {
+    expect(isPasteKey(key('v', { ctrlKey: true }), typeAheadKeysFor({ id: 'win32' }))).toBe(true)
+    expect(isPasteKey(key('V', { ctrlKey: true }), typeAheadKeysFor({ id: 'win32' }))).toBe(true)
+    expect(isPasteKey(key('v', { metaKey: true }), typeAheadKeysFor({ id: 'win32' }))).toBe(false)
+    expect(isPasteKey(key('v', { metaKey: true }), typeAheadKeysFor({ id: 'darwin' }))).toBe(true)
+    expect(isPasteKey(key('v', { ctrlKey: true }), typeAheadKeysFor({ id: 'darwin' }))).toBe(false)
+    expect(isPasteKey(key('v', { ctrlKey: true, altKey: true }), typeAheadKeysFor({ id: 'win32' }))).toBe(false)
+  })
+
+  it('Eingefügtes kommt in den Puffer, mit Zeilen, ohne Steuerzeichen', () => {
+    expect(addTyped('a', 'eins\r\nzwei\rdrei\n\u0007\u001b[31mvier\tfünf')).toBe('aeins\nzwei\ndrei\n[31mvier\tfünf')
+  })
+})
+
+describe('Eingabe ins Terminal vor dem ersten Bild', () => {
+  const run = (inputs: string[]): { typed: string; sent: string[] } => {
+    let typed = ''
+    const sent: string[] = []
+    for (const data of inputs) {
+      const next = earlyInput(typed, data)
+      typed = next.typed
+      if (next.send) sent.push(next.send)
+    }
+    return { typed, sent }
+  }
+
+  it('nur Antworten des Terminals gehen sofort durch: DA, DSR, Fokus, Farben', () => {
+    const answers = ['\u001b[?1;2c', '\u001b[>0;276;0c', '\u001b[12;40R', '\u001b[0n', '\u001b[I', '\u001b[O',
+      '\u001b]11;rgb:1111/1111/1111\u0007', '\u001b[?2026;2$y']
+    expect(run(answers)).toEqual({ typed: '', sent: answers })
+  })
+
+  it('Pfeiltasten und Esc fallen weg, die Reihenfolge des Rests bleibt', () => {
+    expect(run(['a', '\u001b[D', 'b', '\u001b', 'c', '\u001bOA', 'd'])).toEqual({ typed: 'abcd', sent: [] })
+  })
+
+  it('Rücktaste löscht im Puffer, Enter wird Zeile, andere Steuerzeichen fallen weg', () => {
+    // `hä`, Rücktaste → `h`, `llo`, Enter, Strg+C fällt weg, Rücktaste nimmt die Zeile, `x`.
+    expect(run(['hä', '\u007f', 'llo', '\r', '\u0003', '\u0008', 'x'])).toEqual({ typed: 'hllox', sent: [] })
+  })
+
+  it('nach dem ersten Bild geht alles unverändert durch, auch Tasten von macOS', () => {
+    // Wahltaste-Zeichen, Option+Pfeil (Wort zurück), Esc, Rücktaste, Strg+C, Eingefügtes.
+    for (const data of ['@', '\u001bb', '\u001b', '\u007f', '\u0003', '\u001b[200~eins\rzwei\u001b[201~', '\r']) {
+      expect(routeInput(true, 'bleibt', data)).toEqual({ typed: 'bleibt', send: data })
+    }
+  })
+
+  it('Eingefügtes, auch als Bracketed Paste, mit mehreren Zeilen', () => {
+    expect(run(['vor ', '\u001b[200~eins\r\nzwei\u001b[201~', ' nach'])).toEqual({ typed: 'vor eins\nzwei nach', sent: [] })
+    expect(run(['eins\rzwei'])).toEqual({ typed: 'eins\nzwei', sent: [] })
   })
 })

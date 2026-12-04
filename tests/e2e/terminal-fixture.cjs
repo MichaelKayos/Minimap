@@ -3,7 +3,13 @@ const { appendFileSync, existsSync, writeFileSync } = require('node:fs')
 const [file, attachId] = process.argv.slice(2)
 writeFileSync(file, '')
 
-if (attachId.startsWith('kaputt')) {
+if (attachId.startsWith('scheitert')) {
+  // Wie ein `claude attach`, das vor dem ersten Bild mit einem Grund aufgibt.
+  setTimeout(() => {
+    process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
+    process.stdout.write('Fehler: keine Verbindung zur Session.\r\n\r\nSpäter erneut versuchen.\r\n', () => process.exit(2))
+  }, 800)
+} else if (attachId.startsWith('kaputt')) {
   // Scheitert erst, wenn der Test die Datei löscht.
   process.stdout.write('Gleich Schluss.')
   const timer = setInterval(() => {

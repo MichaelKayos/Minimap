@@ -752,12 +752,48 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (newSession.value) showNewSession(newSession.value)
   }
 
-  /** Vor dem ersten Bild getippt, solange die neue Session noch keine ID hat. */
-  function typeAhead(key: KeyboardEvent): void {
-    const state = newSession.value
-    if (!state || state.failure) return
-    const typed = steps.typeAhead(state.build.typed, key)
-    if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+  const typeAheadKeys = steps.typeAheadKeysFor(api.host)
+
+  /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
+  function changeTyped(sessionId: string | undefined, change: (typed: string) => string): void {
+    if (sessionId === undefined) {
+      const state = newSession.value
+      if (!state || state.failure) return
+      const typed = change(state.build.typed)
+      if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+      return
+    }
+    const build = builds.get(sessionId)
+    if (!build || build.failure !== undefined) return
+    const typed = change(build.typed)
+    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
+  }
+
+  /**
+   * Eine Taste auf den Schritten vor dem ersten Bild: ohne `sessionId` für die
+   * neue Session ohne ID. Strg+V (macOS: Cmd+V) fügt die Zwischenablage ein.
+   */
+  function typeAhead(key: KeyboardEvent, sessionId?: string): void {
+    if (steps.isPasteKey(key, typeAheadKeys)) {
+      key.preventDefault()
+      void api.clipboard.readText().then((text) => {
+        if (text) changeTyped(sessionId, (typed) => steps.addTyped(typed, text))
+      })
+      return
+    }
+    changeTyped(sessionId, (typed) => steps.typeAhead(typed, key, typeAheadKeys))
+  }
+
+  /**
+   * Was das Terminal vor dem ersten Bild schickt: in den Puffer, nur Antworten
+   * des Terminals gibt es zurück, sie gehen gleich an die Session.
+   */
+  function typeEarly(sessionId: string, data: string, shown: boolean): string | undefined {
+    const build = builds.get(sessionId)
+    if (!build) return data
+    const { typed, send } = steps.routeInput(shown, build.typed, data)
+    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
+    return send
   }
 
   /** Das Terminal beginnt: ohne Aufbau vom Start sind es nur seine beiden Schritte. */
@@ -792,8 +828,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Das Terminal ist weg: Sein Aufbau gilt nicht mehr. */
-  function buildEnded(sessionId: string): void {
-    builds.delete(sessionId)
+  function buildEnded(sessionId: string, attempt: number): void {
+    // Das Terminal eines älteren Versuchs geht erst, wenn der neue schon da ist (T2).
+    if ((attempts.get(sessionId) ?? 0) === attempt) builds.delete(sessionId)
   }
 
   /** „Erneut versuchen“ am Terminal: Es entsteht neu und verbindet sich noch einmal. */
@@ -947,6 +984,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     buildStarted,
     buildProgress,
     takeTyped,
+    typeEarly,
     buildEnded,
     retryAttach,
     dialogOpen,

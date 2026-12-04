@@ -753,16 +753,54 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.start-steps [role="status"]')).toHaveText('Claude Code wird geladen …')
       expect(await stepRows()).toEqual(rowsBefore)
       await expect($('.terminal-frame .host.waiting')).toExist()
+      // Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3).
+      await $('.start-steps .steps').click()
+      await browser.keys(' klick')
+      await expect($('.start-steps .typed')).toHaveText('früh klick')
       await capture('start-erstes-bild')
       await expect($('.start-steps')).not.toExist()
       await expect($('.terminal-frame .host:not(.waiting)')).toExist()
       await expect($('.fullscreen:not(.hidden) .bar .status-word')).not.toHaveText('startet')
       expect(await rectsOfSession()).toEqual(before)
       const fixture = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-langsam')
-      await browser.waitUntil(async () => (await readFile(fixture, 'utf8').catch(() => '')).includes('früh'))
-      expect(await readFile(fixture, 'utf8')).toContain('\x1b[200~früh\x1b[201~')
+      await browser.waitUntil(async () => (await readFile(fixture, 'utf8').catch(() => '')).includes('klick'))
+      expect(await readFile(fixture, 'utf8')).toContain('\x1b[200~früh klick\x1b[201~')
+      // Steht das Bild, liegt der Fokus im Terminal.
+      expect(await browser.execute(() => !!document.activeElement?.closest('.terminal-frame .xterm'))).toBe(true)
     } finally {
       await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt den Grund, wenn attach vor dem ersten Bild endet, und versucht es erneut', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const failing = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert01', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const alert = () => $('.start-steps [role="alert"]')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
+      await openProject()
+      // Genau diese Kachel: Vom Fall davor kann noch ein Terminal offen sein.
+      await $('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]').click()
+      // Der Grund aus dem Terminal steht am Schritt, ohne „Attaching…“ (T8).
+      await expect(alert()).toHaveText(expect.stringContaining('Fehler: keine Verbindung zur Session.'))
+      await expect(alert()).toHaveText(expect.stringContaining('Später erneut versuchen.'))
+      await expect(alert()).not.toHaveText(expect.stringContaining('Attaching'))
+      await capture('anhaengen-gescheitert')
+      // „Erneut versuchen“ zeigt wieder die Schritte (T2), dann wieder Meldung und Knopf.
+      await $('button=Erneut versuchen').click()
+      await expect(alert()).not.toExist()
+      await expect($('.start-steps li.running')).toBeDisplayed()
+      await expect(alert()).toHaveText(expect.stringContaining('Fehler: keine Verbindung zur Session.'))
+      await expect($('button=Erneut versuchen')).toBeDisplayed()
+    } finally {
+      await writeFile(agentsFile, agents)
+      // Wer das Vollbild verlässt, schließt das gescheiterte Terminal.
+      if (await backToGrid().isDisplayed()) await backToGrid().click()
+      await expect($('//article[.//h2[normalize-space(.)="Startseite entwerfen"]][contains(@class,"has-live")]')).not.toExist()
     }
   })
 
@@ -777,9 +815,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await withDialogs(async ({ message }) => {
         await openProject()
-        await sessionHeading(sessionTitles.finished).click()
+        // Erst wenn ihr Terminal anhängt, läuft sie hier sicher im Hintergrund.
         const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
         await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+        await sessionHeading(sessionTitles.finished).click()
         const stop = $('button[aria-label="Beenden"]')
         await expect(stop).toBeEnabled()
         const directory = await recordDiagnostics()

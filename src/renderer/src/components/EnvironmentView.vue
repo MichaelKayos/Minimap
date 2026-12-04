@@ -476,7 +476,7 @@ const counts = computed(() => {
               :takes-keys="!terminals.activeId"
               @retry="retryPrimary"
               @confirm="terminals.confirmNewSession"
-              @key="terminals.typeAhead"
+              @key="(event) => terminals.typeAhead(event, terminals.activeId)"
             />
           </Transition>
         </div>
@@ -544,6 +544,7 @@ const counts = computed(() => {
               v-if="secondBuild"
               :build="secondBuild"
               @retry="terminals.retryAttach(secondSessionShown!)"
+              @key="(event) => terminals.typeAhead(event, secondSessionShown)"
             />
           </Transition>
         </div>

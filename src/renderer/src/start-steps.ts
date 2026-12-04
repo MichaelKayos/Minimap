@@ -3,6 +3,7 @@
  * zum ersten ruhigen Bild des Terminals: Schritte mit Zustand und Zeiten.
  * Reine Funktionen, die Zeit kommt von außen.
  */
+import type { HostInfo } from '../../shared/host'
 import type { StartPhase } from '../../shared/session-progress'
 import { currentLocale, m } from './i18n'
 
@@ -183,15 +184,81 @@ export function isSlow(current: Build, now: number): boolean {
   return currentStep(current)?.state === 'running' && now - current.startedAt > SLOW_MS
 }
 
+type KeyPress = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }
+
+/** Wie die Tastatur des Systems vor dem ersten Bild zählt: Werte, keine Abfragen je System. */
+export interface TypeAheadKeys {
+  /** Die Wahltaste allein gibt Zeichen (macOS, deutsche Tastatur: `@ [ ] { } |`). */
+  optionComposes: boolean
+  /** Mit welcher Taste „V“ einfügt. */
+  pasteWith: 'metaKey' | 'ctrlKey'
+}
+
+export function typeAheadKeysFor(host: Pick<HostInfo, 'id'>): TypeAheadKeys {
+  return host.id === 'darwin'
+    ? { optionComposes: true, pasteWith: 'metaKey' }
+    : { optionComposes: false, pasteWith: 'ctrlKey' }
+}
+
+const OTHER_KEYS = typeAheadKeysFor({ id: 'win32' })
+
 /**
  * Eine Taste, solange das Terminal noch nicht steht: druckbare Zeichen und
  * Enter sammeln, Rücktaste nimmt das letzte weg. Alles andere bleibt, wie es
  * ist; auch Esc bricht nichts ab.
  */
-export function typeAhead(typed: string, key: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): string {
+export function typeAhead(typed: string, key: KeyPress, keys: TypeAheadKeys = OTHER_KEYS): string {
+  if (key.metaKey) return typed
   // Strg+Alt zusammen ist AltGr unter Windows: `@ { } [ ] \ | ~ €`.
-  if (key.metaKey || (key.ctrlKey !== key.altKey)) return typed
+  if (key.ctrlKey && !key.altKey) return typed
+  if (key.altKey && !key.ctrlKey && !keys.optionComposes) return typed
   if (key.key === 'Backspace') return [...typed].slice(0, -1).join('')
   if (key.key === 'Enter') return `${typed}\n`
   return [...key.key].length === 1 ? typed + key.key : typed
+}
+
+/** Fügt diese Taste ein (Strg+V, unter macOS Cmd+V)? */
+export function isPasteKey(key: KeyPress, keys: TypeAheadKeys): boolean {
+  const other = keys.pasteWith === 'metaKey' ? key.ctrlKey : key.metaKey
+  return key[keys.pasteWith] && !other && !key.altKey && key.key.toLowerCase() === 'v'
+}
+
+/* eslint-disable no-control-regex -- Steuerzeichen und Antworten des Terminals */
+/** Zeilenenden werden `\n`, andere Steuerzeichen fallen weg, Tab bleibt. */
+export function addTyped(typed: string, text: string): string {
+  return typed + text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+}
+
+/**
+ * Antworten des Terminals auf Anfragen von `claude`: DA1/DA2, DSR und
+ * Cursorposition, Fokus, Modusabfrage, Farben (OSC) und DCS. Nur sie gehen
+ * vor dem ersten Bild sofort durch.
+ */
+const TERMINAL_ANSWER = /^(?:\u001b\[[?>]?[\d;]*c|\u001b\[\d+(?:;\d+)?R|\u001b\[\d*n|\u001b\[[IO]|\u001b\[\??[\d;]*\$y|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001bP[^\u001b]*\u001b\\)+$/
+/** Tasten als Folgen: CSI und SS3, etwa Pfeile und Funktionstasten. Sie fallen weg. */
+const KEY_SEQUENCE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|O.|.)?/g
+const PASTE_MARK = /\u001b\[20[01]~/g
+/* eslint-enable no-control-regex */
+
+/**
+ * Was das Terminal vor dem ersten Bild schickt. Antworten des Terminals gehen
+ * sofort an die Session (`send`), alles andere kommt in der Reihenfolge in den
+ * Puffer: Rücktaste löscht dort, Enter wird eine Zeile, Tastenfolgen und
+ * andere Steuerzeichen fallen weg. Eingefügtes bleibt mit seinen Zeilen.
+ */
+export function earlyInput(typed: string, data: string): { typed: string; send?: string } {
+  return routeInput(false, typed, data)
+}
+
+/** Nach dem ersten Bild geht jede Eingabe unverändert zur Session, auf jedem System. */
+export function routeInput(shown: boolean, typed: string, data: string): { typed: string; send?: string } {
+  if (shown) return { typed, send: data }
+  if (TERMINAL_ANSWER.test(data)) return { typed, send: data }
+  const text = data.replace(PASTE_MARK, '').replace(KEY_SEQUENCE, '').replace(/\r\n?/g, '\n')
+  let next = typed
+  for (const char of text) {
+    if (char === '\u007f' || char === '\b') next = [...next].slice(0, -1).join('')
+    else next = addTyped(next, char)
+  }
+  return { typed: next }
 }

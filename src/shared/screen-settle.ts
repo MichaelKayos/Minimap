@@ -52,6 +52,11 @@ function isPlaceholder(text: string): boolean {
   return lines.length === 1 && lines[0]!.length <= SHORT_LINE && /(?:…|\.\.\.)$/.test(lines[0]!)
 }
 
+/** Eine Zeile, die nur ein bekannter Platzhalter von `claude` ist („Attaching…“). */
+export function isPlaceholderLine(line: string): boolean {
+  return line.trim() !== '' && line.replace(PLACEHOLDERS, '').replace(/[\s.…]/g, '') === ''
+}
+
 /** Was ein Zwischentext über den Aufbau sagt. */
 export type PlaceholderNote = 'waking' | 'service'
 

@@ -57,6 +57,16 @@ function keydown(event: KeyboardEvent): void {
   emit('key', event)
 }
 
+/**
+ * Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3). Nur
+ * Meldung und Knöpfe eines gescheiterten Schritts nehmen den Klick an.
+ */
+function mousedown(event: MouseEvent): void {
+  if (event.target instanceof Element && event.target.closest('.failure')) return
+  event.preventDefault()
+  if (props.takesKeys) root.value?.focus({ preventScroll: true })
+}
+
 onMounted(() => {
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
 })
@@ -70,6 +80,7 @@ onUnmounted(stopTicking)
     :style="{ fontFamily, fontSize: `${fontSize}px` }"
     tabindex="-1"
     @keydown="keydown"
+    @mousedown="mousedown"
   >
     <p class="announcement" role="status">{{ announcement }}</p>
     <ol class="steps" :aria-label="t.start.steps.label">
@@ -97,6 +108,8 @@ onUnmounted(stopTicking)
       </li>
     </ol>
     <p v-if="slow" class="slow">{{ t.start.steps.slow }}</p>
+    <!-- Was schon getippt ist. Es kommt nach dem ersten Bild als Eingefügtes an. -->
+    <p v-if="build.typed" class="typed" :aria-label="t.start.steps.typed">{{ build.typed }}</p>
   </div>
 </template>
 
@@ -195,6 +208,17 @@ onUnmounted(stopTicking)
 
 .failure p {
   margin: 6px 0 10px;
+  overflow-wrap: anywhere;
+  /* Der Grund aus dem Terminal kommt in Zeilen (T8). */
+  white-space: pre-line;
+}
+
+.typed {
+  margin: 14px 0 0 calc(1.4em + 10px);
+  max-width: 70ch;
+  color: var(--muted);
+  opacity: .7;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

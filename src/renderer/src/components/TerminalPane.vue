@@ -5,7 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
+import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
 import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
@@ -15,7 +15,7 @@ import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
-import { screenOf } from '../terminal-screen'
+import { screenLines, screenOf } from '../terminal-screen'
 import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../terminal-sizing'
 
 /**
@@ -80,30 +80,43 @@ const screen = settleDetector(
   () => store.buildProgress(props.sessionId, 'settled'),
   (note) => store.buildProgress(props.sessionId, note)
 )
-/** Vor dem ersten Bild Getipptes. Es kommt danach als Eingefügtes an. */
-let typedEarly = ''
+/** Der Versuch, zu dem dieses Terminal gehört (`retryAttach`). */
+const attempt = store.attempts.get(props.sessionId) ?? 0
 
-/** Tasten gehen bis zum ersten Bild in die Sammlung, Antworten des Terminals sofort zur Session. */
+/**
+ * Bis zum ersten Bild geht alles in den Puffer des Aufbaus, in der
+ * Reihenfolge; nur Antworten des Terminals gehen sofort zur Session (T4).
+ */
 function input(data: string): void {
-  if (!shown.value && !data.startsWith('\x1b')) {
-    typedEarly += data
-    return
-  }
-  window.minimap.terminal.write({ sessionId: props.sessionId, data })
+  const send = store.typeEarly(props.sessionId, data, shown.value)
+  if (send) window.minimap.terminal.write({ sessionId: props.sessionId, data: send })
 }
 
-// Was vor dem ersten Bild getippt wurde, auch vor der ID der Session. Das kann
-// auch erst ankommen, wenn das Bild schon steht.
-watch([shown, () => store.builds.get(props.sessionId)?.typed], ([visible]) => {
+// Was vor dem ersten Bild getippt wurde, auch vor der ID der Session, kommt als
+// Eingefügtes an. Das kann auch erst ankommen, wenn das Bild schon steht.
+// Steht das Bild, hat das Terminal die Tastatur (T3).
+watch([shown, () => store.builds.get(props.sessionId)?.typed], ([visible], [wasVisible]) => {
   if (!visible) return
-  const typed = store.takeTyped(props.sessionId) + typedEarly
-  typedEarly = ''
+  if (!wasVisible) void nextTick(activate)
+  const typed = store.takeTyped(props.sessionId)
   if (typed) paste(typed)
 })
 
 /** Scheitert vor dem ersten Bild: Die Meldung steht am Schritt. */
 function failBeforeShown(message: string): void {
   if (!shown.value) store.buildProgress(props.sessionId, { failure: message })
+}
+
+/**
+ * Endet `claude attach` vor dem ersten Bild, steht sein Grund im Terminal:
+ * dessen nicht leere Zeilen ohne die Platzhalter, dann die Meldung (T8).
+ */
+function failWithScreen(message: string): void {
+  if (shown.value) return
+  terminal.write('', () => {
+    const lines = screenLines(terminal).filter((line) => !isPlaceholderLine(line))
+    failBeforeShown([...lines, message].join('\n'))
+  })
 }
 
 function setAttachState(state: typeof attachState.value): void {
@@ -259,7 +272,7 @@ async function attach(): Promise<void> {
         return failBeforeShown(m().environment.terminal.connectionLost)
       }
       const message = m().environment.terminal.attachEnded(exit.exitCode)
-      failBeforeShown(message)
+      failWithScreen(message)
       terminal.write(`${toBottomLine}${message}`)
     })
   )
@@ -413,7 +426,7 @@ onUnmounted(() => {
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)
-  store.buildEnded(props.sessionId)
+  store.buildEnded(props.sessionId, attempt)
   cleanups.forEach((cleanup) => cleanup())
   terminal.dispose()
 })

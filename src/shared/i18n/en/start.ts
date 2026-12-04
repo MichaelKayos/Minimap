@@ -22,7 +22,8 @@ export const start: StartMessages = {
     drawing: { running: 'Loading Claude Code', done: 'Ready', failed: 'Could not load Claude Code' },
     waking: 'Waking the session',
     service: 'Starting background service',
-    slow: 'This is taking longer than usual.',
+    typed: 'Already typed',
+    slow:'This is taking longer than usual.',
     confirmTitle: 'Confirm in Minimap',
     confirmText: 'Minimap starts the session again in a terminal here in the window. There Claude Code asks for itself, for example whether you trust the folder or want to work without any prompts. Decide there; the session then starts on its own.',
     retry: 'Try again'

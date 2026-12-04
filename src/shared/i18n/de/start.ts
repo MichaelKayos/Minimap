@@ -22,7 +22,8 @@ export const start = {
     drawing: { running: 'Claude Code wird geladen', done: 'Bereit', failed: 'Claude Code konnte nicht geladen werden' },
     waking: 'Session wird geweckt',
     service: 'Hintergrund-Dienst startet',
-    slow: 'Das dauert länger als üblich.',
+    typed: 'Schon getippt',
+    slow:'Das dauert länger als üblich.',
     confirmTitle: 'In Minimap bestätigen',
     confirmText: 'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
     retry: 'Erneut versuchen'

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import coldStart from './fixtures/cold-start-2.1.336.json'
-import { SETTLE_GIVE_UP_MS, settleDetector } from './screen-settle'
+import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from './screen-settle'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -168,6 +168,15 @@ describe('Was noch kein Bild ist', () => {
     screen.receive('Error: session not found\r\n')
     vi.advanceTimersByTime(150)
     expect(settled).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Platzhalter-Zeilen', () => {
+  it('erkennt nur Zeilen, die ganz Platzhalter sind', () => {
+    expect(isPlaceholderLine('  Attaching…')).toBe(true)
+    expect(isPlaceholderLine('Starting background service...')).toBe(true)
+    expect(isPlaceholderLine('Error: session not found')).toBe(false)
+    expect(isPlaceholderLine('')).toBe(false)
   })
 })
 
