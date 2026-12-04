@@ -32,8 +32,8 @@ describe('Angabe der Herkunft in Kachel, Kopfzeile, Auswahl und Umschalter', () 
     ['CLI, beendet', { origin: 'cli', location: 'nowhere' }, 'CLI', 'terminal'],
     ['CLI im Hintergrund', { origin: 'cli', location: 'background' }, 'CLI · Hintergrund', 'terminal'],
     ['App im Hintergrund (bg)', { origin: 'app', location: 'background' }, 'App · Hintergrund', 'app'],
-    ['unbekannt', {}, '', undefined],
-    ['unbekannt, beendet', { location: 'nowhere' }, '', undefined],
+    ['unbekannt', {}, '–', undefined],
+    ['unbekannt, beendet', { location: 'nowhere' }, '–', undefined],
     ['unbekannt im Hintergrund', { location: 'background' }, 'Hintergrund', 'layers']
   ]
 
@@ -48,6 +48,6 @@ describe('Angabe der Herkunft in Kachel, Kopfzeile, Auswahl und Umschalter', () 
     expect(originTitle({ origin: 'cli', location: 'background' })).toBe(
       'Herkunft: im Terminal gestartet. Läuft im Hintergrund.'
     )
-    expect(originTitle({})).toBe('')
+    expect(originTitle({})).toBe('Herkunft unbekannt.')
   })
 })

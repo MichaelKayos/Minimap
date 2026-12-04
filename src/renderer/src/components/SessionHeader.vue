@@ -50,7 +50,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
         <p class="facts">
           <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
           <span v-if="session?.model" class="fact" title="Modell">{{ session.model }}</span>
-          <span v-if="session && originWord(session)" class="fact" :title="originTitle(session)">{{ originWord(session) }}</span>
+          <span class="fact" :title="originTitle(session ?? {})">{{ originWord(session ?? {}) }}</span>
           <span v-if="agentCount" class="fact">{{ agentCount }}</span>
         </p>
       </div>

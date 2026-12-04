@@ -49,17 +49,19 @@ export function originIcon({ origin, location }: SessionOrigin): OriginIcon | un
 
 /**
  * Woher die Session kommt, bei Hintergrund-Sessions mit dem Zusatz „Hintergrund“.
- * Leer, wenn sich nichts sagen lässt. Alle Stellen der Oberfläche nehmen diesen Text.
+ * „–“, wenn sich nichts sagen lässt, wie zuvor beim Ort. Alle Stellen der
+ * Oberfläche nehmen diesen Text.
  */
 export function originWord({ origin, location }: SessionOrigin): string {
-  return [origin && originLabels[origin], location === 'background' && 'Hintergrund']
+  const word = [origin && originLabels[origin], location === 'background' && 'Hintergrund']
     .filter(Boolean)
     .join(' · ')
+  return word || '–'
 }
 
 /** Der Tooltip zur Angabe. */
 export function originTitle({ origin, location }: SessionOrigin): string {
   const background = location === 'background' ? 'Läuft im Hintergrund.' : undefined
   const from = origin && `Herkunft: ${originExplanations[origin]}.`
-  return [from, background].filter(Boolean).join(' ')
+  return [from, background].filter(Boolean).join(' ') || 'Herkunft unbekannt.'
 }

@@ -73,7 +73,7 @@ function open(): void {
       </p>
     </div>
     <footer class="tile-meta">
-      <p v-if="originWord(session)" class="location" :title="originTitle(session)">
+      <p class="location" :title="originTitle(session)">
         <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
         {{ originWord(session) }}
       </p>

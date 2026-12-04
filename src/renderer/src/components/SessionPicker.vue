@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <h3 class="title">{{ session.title ?? '–' }}</h3>
           <p class="facts">
             <span class="status-word">{{ statusWord(session.status) }}</span>
-            <span v-if="originWord(session)">{{ originWord(session) }}</span>
+            <span>{{ originWord(session) }}</span>
           </p>
         </article>
         <p v-if="!sessions.length" class="hint">Keine Session verfügbar.</p>
