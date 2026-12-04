@@ -1868,7 +1868,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(seen.windowsPty.buildNumber).toBeGreaterThan(0)
         expect(seen.font).toMatch(/^"Cascadia Mono"/)
       } else {
-        expect(seen.windowsPty).toBeNull()
+        // Nicht gesetzt: Es bleibt die Vorgabe von xterm.js, ein leeres Objekt.
+        expect(seen.windowsPty).toEqual({})
         expect(seen.font).toMatch(/^Menlo/)
       }
     } finally {

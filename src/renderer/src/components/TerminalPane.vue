@@ -637,6 +637,11 @@ onUnmounted(() => {
   .host {
     transition: none;
   }
+
+  /* Die Bildlaufleiste von xterm.js blendet sonst weiter ein und aus (gesehen in der E2E unter macOS in CI). */
+  .host :deep(.xterm .xterm-scrollable-element > .scrollbar) {
+    transition: none;
+  }
 }
 
 /*
