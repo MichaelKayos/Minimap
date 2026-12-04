@@ -11,7 +11,7 @@ import {
   stopDiagnostics
 } from './diagnostics'
 import { showMessage } from './message-box'
-import { platform } from './platform'
+import { platform } from './adapters/platform'
 import { showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
@@ -67,7 +67,7 @@ async function showDiagnosticFolder(): Promise<void> {
 function buildMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
-      menuTemplate(platform.id, (keys) => platform.menuShortcut(keys), {
+      menuTemplate(platform.id, {
         newSession: (window) => request(window, newSession.requested),
         newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => request(window, search.requested),

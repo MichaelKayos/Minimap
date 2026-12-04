@@ -8,7 +8,7 @@ import type { StopPhase } from '../shared/session-progress'
 import { claudeCli } from './adapters/claude-cli'
 import { messages } from './messages'
 import { timeOperation } from './performance'
-import type { Platform } from './platform'
+import type { Platform } from './adapters/platform'
 import type { ListedNow } from './sessions/activity'
 import { closeTerminal, hasTerminalWork } from './terminals'
 

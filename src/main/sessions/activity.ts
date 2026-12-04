@@ -5,7 +5,7 @@
  */
 import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
 import { claudeCli, type AttachId, type ListedAgent } from '../adapters/claude-cli'
-import type { Platform } from '../platform'
+import type { Platform } from '../adapters/platform'
 import { timeOperation } from '../performance'
 import { readHostApp } from './host-app'
 import { logError } from '../logger'

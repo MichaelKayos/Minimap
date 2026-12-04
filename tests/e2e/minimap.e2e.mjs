@@ -2188,7 +2188,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
       await openProject()
-      expect(await chooseInMenu()).toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')
+      // Electron zeigt es je System als Strg+P bzw. ⌘P.
+      expect(await chooseInMenu()).toBe('CommandOrControl+P')
+      // Die Oberfläche schreibt es selbst so wie das Menü.
+      expect(await browser.execute(() => document.querySelector('.search-trigger kbd')?.textContent))
+        .toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')
       await field().setValue('tiefimpaket')
       await expect(firstHit()).toHaveText('tief-im-paket.js')
       await field().setValue('HEAD')

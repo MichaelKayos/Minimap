@@ -122,11 +122,16 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.{ts,vue}'],
-    ignores: ['src/main/app/**', ...tests],
+    // Das Preload-Skript braucht das System sofort, ohne auf den Hauptprozess zu warten.
+    ignores: ['src/main/adapters/platform/index.ts', 'src/preload/index.ts', ...tests],
     rules: {
       'no-restricted-properties': [
         'error',
-        { object: 'process', property: 'platform', message: 'process.platform steht nur in src/main/app.' }
+        {
+          object: 'process',
+          property: 'platform',
+          message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
+        }
       ]
     }
   },

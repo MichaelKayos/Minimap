@@ -5,12 +5,13 @@ import {
   type Effort,
   type FolderList,
   type Model,
-  type NewSessionForm,
   type NewSessionRequest,
   type PermissionMode
 } from '../../../shared/new-session'
+import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { newSessionOptions } from '../new-session-options'
+import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
 import FolderSearch from './FolderSearch.vue'
 
@@ -36,7 +37,7 @@ const defaults = ref<ClaudeDefaults>({})
 /** Erst mit den gemerkten Werten darf der Dialog starten. */
 const ready = ref(false)
 const failure = ref('')
-const shortcut = ref<Pick<NewSessionForm, 'shortcutModifier' | 'startShortcut'>>()
+const shortcut = shortcutsFor(api.host)
 
 const t = useMessages()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
@@ -67,7 +68,6 @@ async function load(): Promise<void> {
     window.minimap.app.environment()
   ])
   environmentName.value = environment?.name ?? ''
-  shortcut.value = form
   input.folder = form.choices.folder
   input.model = form.choices.model ?? ''
   input.effort = form.choices.effort ?? ''
@@ -97,8 +97,7 @@ function submit(): void {
 }
 
 function keydown(event: KeyboardEvent): void {
-  const modifier = shortcut.value?.shortcutModifier
-  if (event.key !== 'Enter' || !modifier || !event[modifier]) return
+  if (event.key !== 'Enter' || !event[shortcut.modifier]) return
   event.preventDefault()
   if (!event.repeat && !event.isComposing) submit()
 }
@@ -186,7 +185,7 @@ function keydown(event: KeyboardEvent): void {
     <div class="actions">
       <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
-        {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut?.startShortcut }}</kbd>
+        {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>
   </dialog>

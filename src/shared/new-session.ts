@@ -39,10 +39,6 @@ export interface NewSessionRequest extends NewSessionChoices {
 /** Womit der Dialog beginnt. */
 export interface NewSessionForm {
   choices: NewSessionChoices
-  /** Taste, die zusammen mit Enter startet (Cmd bzw. Strg). */
-  shortcutModifier: 'metaKey' | 'ctrlKey'
-  /** Das Kürzel zum Starten, so wie es beschriftet wird. */
-  startShortcut: string
 }
 
 /** Die Ordner der Umgebung, relativ zu ihr, die oberen Ebenen zuerst. */

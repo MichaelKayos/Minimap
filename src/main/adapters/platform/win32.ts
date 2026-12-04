@@ -1,12 +1,13 @@
 import { statSync } from 'node:fs'
-import { messages } from '../messages'
+import { messages } from '../../../shared/i18n/current'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { timingSink } from '../performance'
-import commandWorker from './windows-command?modulePath'
-import type { WindowsCommand, WindowsCommandResult } from './windows-command'
-import type { Platform, ShellResult } from './index'
+import { timingSink } from '../../../shared/timing'
+import commandWorker from './win32-command?modulePath'
+import type { WindowsCommand, WindowsCommandResult } from './win32-command'
+import type { ShellResult } from '../../ports/claude-cli'
+import type { HostPlatform } from '../../ports/host-platform'
 
 function findExecutable(): string | undefined {
   const pathEntries = (process.env['PATH'] ?? '').split(delimiter)
@@ -92,7 +93,7 @@ function run(file: string, args: readonly string[], cwd?: string, command?: stri
   })
 }
 
-export const windowsPlatform: Platform = {
+export const windowsPlatform: HostPlatform = {
   id: 'win32',
   async findClaude() {
     const file = findExecutable()
@@ -129,8 +130,5 @@ export const windowsPlatform: Platform = {
     const packaged = join(local, 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming')
     return [roaming, packaged].map((root) => join(root, 'Claude', 'claude-code-sessions'))
   },
-  showInFolder: 'explorer',
-  claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex',
-  shortcutModifier: 'ctrlKey',
-  menuShortcut: (key) => `Ctrl+${key}`
+  claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex'
 }

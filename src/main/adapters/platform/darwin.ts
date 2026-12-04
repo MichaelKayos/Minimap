@@ -1,51 +1,13 @@
 /**
- * Baustein „Plattform“: kapselt Login-Shell, Claude-Ordner, die Ordner mit den
- * Vorgaben einer Firma und den Datensätzen der Claude-Desktop-App, die
- * Kürzel-Taste und den Namen des Dateimanagers.
+ * Plattform macOS: Claude Code läuft in der Login-Shell (zsh) des Nutzers.
  */
 import { spawn } from 'node:child_process'
-import { messages } from '../messages'
+import { messages } from '../../../shared/i18n/current'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { ClaudeRunOptions, OutputFilter, ShellResult, TerminalCommand } from '../ports/claude-cli'
-import { windowsPlatform } from './windows'
-
-export type { ClaudeRunOptions, OutputFilter, ShellResult, TerminalCommand }
-
-export interface Platform {
-  /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */
-  readonly id: 'darwin' | 'win32'
-  /** Prüft, ob Claude Code in der Benutzerumgebung erreichbar ist. */
-  findClaude(): Promise<ShellResult>
-  /** Führt Claude Code mit einzelnen Argumenten aus. Ein Exit-Code ungleich 0 ist ein Ergebnis. */
-  runClaude(args: readonly string[], options?: ClaudeRunOptions): Promise<ShellResult>
-  /** Wie Claude Code in einem Terminal läuft. */
-  claudeTerminal(args: readonly string[]): TerminalCommand
-  /** Ob Claude Code die lokale Einstellungsdatei an der Wurzel des Repositorys sucht. */
-  readsLocalSettingsAtRepositoryRoot: boolean
-  /** Ob sich einem Terminal-Prozess ein Signal wie SIGKILL schicken lässt. */
-  canSignalTerminalProcess: boolean
-  /**
-   * Die Werte genau dieser Variablen, so wie Claude Code sie bekommt.
-   * Was nicht gesetzt ist, fehlt.
-   */
-  shellVariables<Name extends string>(names: readonly Name[]): Promise<Partial<Record<Name, string>>>
-  /** Ordner mit den Einstellungen, die eine Firma für Claude Code vorgibt. */
-  managedSettingsDir(): string
-  /** Ordner, in dem Claude Code seine Daten ablegt. */
-  claudeDir(): string
-  /** Ordner, in denen die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
-  desktopSessionsDirs(): string[]
-  /** Der Eintrag im Rechtsklick-Menü, der eine Datei im Dateimanager zeigt. */
-  showInFolder: 'finder' | 'explorer'
-  /** Befehl, mit dem der Nutzer Claude Code installiert. */
-  claudeInstallCommand: string
-  /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
-  shortcutModifier: 'metaKey' | 'ctrlKey'
-  /** Kürzel mit dieser Taste, so wie das Menü es schreibt. */
-  menuShortcut(key: string): string
-}
+import type { OutputFilter, ShellResult } from '../../ports/claude-cli'
+import type { HostPlatform } from '../../ports/host-platform'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -102,7 +64,7 @@ function afterMarker(marker: string, forward: (data: string) => void): OutputFil
   }
 }
 
-const macPlatform: Platform = {
+export const macPlatform: HostPlatform = {
   id: 'darwin',
   findClaude: () => runInLoginShell('command -v claude'),
   runClaude: (args, options) => runInLoginShell(claudeCommand(args), options),
@@ -143,10 +105,7 @@ const macPlatform: Platform = {
   desktopSessionsDirs: () => [
     join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions')
   ],
-  showInFolder: 'finder',
-  claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
-  shortcutModifier: 'metaKey',
-  menuShortcut: (key) => `Cmd+${key}`
+  claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash'
 }
 
 function runInLoginShell(command: string, options: { cwd?: string } = {}): Promise<ShellResult> {
@@ -196,12 +155,3 @@ function runInLoginShell(command: string, options: { cwd?: string } = {}): Promi
     })
   })
 }
-
-/** Andere Systeme bekämen sonst still die Variante für macOS. */
-export function platformFor(id: string): Platform {
-  if (id === 'win32') return windowsPlatform
-  if (id === 'darwin') return macPlatform
-  throw new Error(`Minimap läuft nur unter macOS und Windows, nicht unter „${id}“.`)
-}
-
-export const platform: Platform = platformFor(process.platform)

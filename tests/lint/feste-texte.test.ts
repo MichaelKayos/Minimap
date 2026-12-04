@@ -22,8 +22,8 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/ipc/routes/terminal.ts', text: 'Keine kurze ID', why: 'Log' },
   { file: 'src/main/start-terminal.ts', text: 'Größe des Start-Terminals ändern', why: 'Log' },
   { file: 'src/main/terminals.ts', text: 'Größe des Terminals ändern', why: 'Log' },
-  { file: 'src/main/platform/index.ts', text: 'Variablen der Login-Shell', why: 'Log: Der Fehler geht nur ins Protokoll' },
-  { file: 'src/main/platform/index.ts', text: 'Minimap läuft nur unter macOS und Windows', why: 'Beim Laden des Moduls, bevor es eine Sprache gibt' },
+  { file: 'src/main/adapters/platform/darwin.ts', text: 'Variablen der Login-Shell', why: 'Log: Der Fehler geht nur ins Protokoll' },
+  { file: 'src/main/adapters/platform/index.ts', text: 'Minimap läuft nur unter macOS und Windows', why: 'Beim Laden des Moduls, bevor es eine Sprache gibt' },
   { file: 'src/main/explorer/preview-watch.ts', text: 'nach außen', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
   { file: 'src/renderer/src/components/EnvironmentView.vue', text: ': Minimap', why: 'Name der App' }
 ]

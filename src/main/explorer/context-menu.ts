@@ -5,7 +5,7 @@ import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { showMessage } from '../message-box'
 import { messages } from '../messages'
-import { platform } from '../platform'
+import { platform } from '../adapters/platform'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
 
@@ -54,7 +54,7 @@ export async function showEntryMenu(
         })
     },
     {
-      label: platform.showInFolder === 'finder' ? text.showInFinder : text.showInExplorer,
+      label: platform.id === 'darwin' ? text.showInFinder : text.showInExplorer,
       click: () => void withEntry(({ path }) => shell.showItemInFolder(path))
     },
     {

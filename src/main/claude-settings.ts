@@ -14,7 +14,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { efforts, permissionModes, type ClaudeDefaults, type Model } from '../shared/new-session'
 import { asObject, readJsonFile } from './json-file'
-import type { Platform } from './platform'
+import type { Platform } from './adapters/platform'
 
 const variableNames = [
   'ANTHROPIC_MODEL',

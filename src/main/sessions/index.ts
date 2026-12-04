@@ -4,7 +4,7 @@ import { publish } from '../ipc/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
-import { platform } from '../platform'
+import { platform } from '../adapters/platform'
 import { timeOperation } from '../performance'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
@@ -18,7 +18,7 @@ import { logError } from '../logger'
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
 /** Das vollständige SDK-Inventar ist unter Windows vergleichsweise teuer. */
-const SESSION_LIST_REUSE_MS = process.platform === 'win32' ? 2_500 : 0
+const SESSION_LIST_REUSE_MS = platform.id === 'win32' ? 2_500 : 0
 const sessionList = cacheSessionList(SESSION_LIST_REUSE_MS)
 
 let transcripts: Promise<TranscriptIndex> | undefined

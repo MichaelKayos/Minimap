@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
+import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
@@ -16,7 +18,7 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
-const searchShortcut = navigator.userAgent.includes('Windows') ? 'Ctrl+P' : 'Cmd+P'
+const searchShortcut = shortcutsFor(api.host).label('P')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
 /** Höhe jeder Zeile in Pixeln. */

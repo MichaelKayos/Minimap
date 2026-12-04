@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { app, contentTracing } from 'electron'
+import { platform } from './adapters/platform'
 import { logError } from './logger'
 import { collectTimings } from './performance'
 
@@ -62,7 +63,7 @@ async function begin(): Promise<void> {
   }
   recording = active
   delay.enable()
-  record(active, { kind: 'start', version: app.getVersion(), platform: process.platform, arch: process.arch })
+  record(active, { kind: 'start', version: app.getVersion(), platform: platform.id, arch: process.arch })
   collectTimings((timing) => record(active, { kind: 'span', ...timing }))
 }
 

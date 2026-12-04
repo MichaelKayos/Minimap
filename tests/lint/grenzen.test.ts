@@ -33,18 +33,20 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   it('verbietet shared den Import aus main', async () => {
-    const found = await findings('src/shared/probe.ts', "import { platform } from '../main/platform'\nexport const x = platform\n")
+    const found = await findings('src/shared/probe.ts', "import { platform } from '../main/adapters/platform'\nexport const x = platform\n")
 
     expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: shared importiert nichts/)])
   })
 
-  it('lässt process.platform nur in src/main/app zu', async () => {
+  it('lässt process.platform nur in der Auswahl der Plattform zu', async () => {
     const code = 'export const x = process.platform\n'
 
-    expect(await findings('src/main/features/sessions/probe.ts', code)).toEqual([
-      expect.stringMatching(/^no-restricted-properties: .*src\/main\/app/)
-    ])
-    expect(await findings('src/main/app/probe.ts', code)).toEqual([])
+    for (const file of ['src/main/features/sessions/probe.ts', 'src/main/app/probe.ts', 'src/main/adapters/platform/win32.ts']) {
+      expect(await findings(file, code)).toEqual([
+        expect.stringMatching(/^no-restricted-properties: .*src\/main\/adapters\/platform\/index\.ts/)
+      ])
+    }
+    expect(await findings('src/main/adapters/platform/index.ts', code)).toEqual([])
   })
 
   it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {

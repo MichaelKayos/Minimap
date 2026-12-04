@@ -10,7 +10,7 @@ import {
 import { finishDiagnosticsOnQuit } from './diagnostics'
 import { initLanguage } from './language'
 import { installMenu } from './menu'
-import { platform } from './platform'
+import { platform } from './adapters/platform'
 import { askBeforeQuit } from './quit'
 import type { RenameDependencies } from './rename/rename'
 import { isResuming, type ResumeDependencies } from './resume'
@@ -64,7 +64,7 @@ function handleRequests(): void {
   routeClipboard(router)
   routeEnvironments(router)
   // Unter Windows laufen Terminals in einem eigenen Prozess.
-  const spawnPty = process.platform === 'win32' ? spawnWindowsPty : undefined
+  const spawnPty = platform.id === 'win32' ? spawnWindowsPty : undefined
   routeNewSession(router, platform, spawnPty)
   routeExplorer(router)
   routePreview(router)
@@ -125,7 +125,7 @@ let drainingTerminals = false
 const QUIT_WAIT_MS = 5_000
 app.on('will-quit', (event) => {
   detachAllTerminals()
-  if (process.platform !== 'win32') return
+  if (platform.id !== 'win32') return
   const exits = pendingTerminalExits()
   if (!exits.length) return stopPtyHelper()
   event.preventDefault()
@@ -157,5 +157,5 @@ app.whenReady().then(() => {
 
 // Auf macOS bleibt die App ohne Fenster im Dock.
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (platform.id !== 'darwin') app.quit()
 })

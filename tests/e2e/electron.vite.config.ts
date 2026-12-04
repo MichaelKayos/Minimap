@@ -8,7 +8,7 @@ export default defineConfig({
   renderer: { ...appConfig.renderer, define: { __MINIMAP_E2E__: 'true' } },
   main: {
     resolve: {
-      alias: [{ find: /^\.\.?\/platform$/, replacement: resolve(import.meta.dirname, 'platform.ts') }]
+      alias: [{ find: /^(?:\.\.?\/)+adapters\/platform$/, replacement: resolve(import.meta.dirname, 'platform.ts') }]
     },
     build: {
       rollupOptions: { input: { index: resolve(import.meta.dirname, 'main.ts') } }

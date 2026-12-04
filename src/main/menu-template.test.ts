@@ -14,8 +14,6 @@ const actions: MenuActions = {
   setLanguage: vi.fn()
 }
 
-const shortcut = (keys: string) => `CmdOrCtrl+${keys}`
-
 const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => ({
   messages: messagesFor(language),
   language,
@@ -28,7 +26,7 @@ function items(template: MenuItemConstructorOptions[]): MenuItemConstructorOptio
 }
 
 describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
-  const all = items(menuTemplate(host, shortcut, actions, state('de')))
+  const all = items(menuTemplate(host, actions, state('de')))
 
   it('gibt jedem Eintrag einen deutschen Namen', () => {
     const unnamed = all.filter((item) => item.type !== 'separator' && !item.label)
@@ -38,7 +36,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   })
 
   it('gibt auf Englisch jedem Eintrag einen englischen Namen', () => {
-    const english = items(menuTemplate(host, shortcut, actions, state('en')))
+    const english = items(menuTemplate(host, actions, state('en')))
     const labels = english.map((item) => item.label).filter(Boolean)
     expect(labels).toContain('Edit')
     expect(labels).toContain('New Session')
@@ -48,9 +46,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('führt die eigenen Befehle mit ihren Kurzbefehlen', () => {
     const own = all.filter((item) => item.click && item.type !== 'radio')
     expect(own.map((item) => [item.label, item.accelerator])).toEqual([
-      ['Neue Session', 'CmdOrCtrl+N'],
-      ['Neue Session mit Optionen …', 'CmdOrCtrl+Shift+N'],
-      ['Datei suchen …', 'CmdOrCtrl+P'],
+      ['Neue Session', 'CommandOrControl+N'],
+      ['Neue Session mit Optionen …', 'CommandOrControl+Shift+N'],
+      ['Datei suchen …', 'CommandOrControl+P'],
       ['Startseite', undefined],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
@@ -64,13 +62,13 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   })
 
   it('zeigt eine laufende Aufzeichnung auch nach dem Neubau', () => {
-    const recording = items(menuTemplate(host, shortcut, actions, state('en', { recording: true })))
+    const recording = items(menuTemplate(host, actions, state('en', { recording: true })))
     expect(recording.find((item) => item.id === 'diagnostics-start')?.enabled).toBe(false)
     expect(recording.find((item) => item.id === 'diagnostics-stop')?.enabled).toBe(true)
   })
 
   it('bietet die Sprachen an, die Wahl ist markiert', () => {
-    const radios = items(menuTemplate(host, shortcut, actions, { ...state('de'), language: 'system' }))
+    const radios = items(menuTemplate(host, actions, { ...state('de'), language: 'system' }))
       .filter((item) => item.type === 'radio')
     expect(radios.map((item) => [item.label, item.checked])).toEqual([
       ['Wie das System', true],
@@ -84,7 +82,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
 
 it('hat das App-Menü nur unter macOS', () => {
   const roles = (host: 'darwin' | 'win32') =>
-    items(menuTemplate(host, shortcut, actions, state('de'))).map((item) => item.role)
+    items(menuTemplate(host, actions, state('de'))).map((item) => item.role)
 
   expect(roles('darwin')).toContain('appMenu')
   expect(roles('win32')).not.toContain('appMenu')

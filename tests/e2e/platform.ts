@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
-import type { Platform } from '../../src/main/platform'
+import type { Platform } from '../../src/main/adapters/platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
 if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein temporäres Testprofil.')
@@ -105,8 +105,5 @@ export const platform: Platform = {
   claudeDir: () => join(fixtureRoot, 'claude'),
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
-  showInFolder: isWindows ? 'explorer' : 'finder',
   claudeInstallCommand: 'claude installieren',
-  shortcutModifier: isWindows ? 'ctrlKey' : 'metaKey',
-  menuShortcut: (key) => `${isWindows ? 'Ctrl' : 'Cmd'}+${key}`
 }

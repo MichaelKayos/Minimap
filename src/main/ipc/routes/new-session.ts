@@ -9,7 +9,7 @@ import { logError } from '../../logger'
 import { startNewSession, type RunInTerminal, type StartInput } from '../../new-session'
 import { rememberChoices, startChoices, toChoices } from '../../new-session-choices'
 import { timeOperation } from '../../performance'
-import type { Platform } from '../../platform'
+import type { Platform } from '../../adapters/platform'
 import { sessionIdOfAttachId } from '../../sessions'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
 import type { TerminalSpawner } from '../../terminals'
@@ -64,9 +64,7 @@ export function routeNewSession(
       shellVariables = undefined
       return {
         // Wie beim Schnellstart.
-        choices: await startChoices(choicesFilePath(), environmentPathOf(sender)),
-        shortcutModifier: platform.shortcutModifier,
-        startShortcut: platform.menuShortcut('Enter')
+        choices: await startChoices(choicesFilePath(), environmentPathOf(sender))
       }
     }),
     router.handle(newSession.claudeDefaults, async ({ folder, model }, sender) => {

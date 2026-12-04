@@ -10,7 +10,7 @@ import { newSession } from '../shared/contract/new-session'
 import type { StartTerminalData, TerminalSize } from '../shared/terminal'
 import { publish } from './ipc/publish'
 import { logError } from './logger'
-import type { Platform, ShellResult } from './platform'
+import type { Platform, ShellResult } from './adapters/platform'
 import type { TerminalSpawner } from './terminals'
 
 type StartTerminalProcess = ReturnType<TerminalSpawner>

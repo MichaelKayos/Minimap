@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { collectTimings, type TimedOperation } from '../performance'
-import { claudeEnvironment, windowsPlatform } from './windows'
+import { collectTimings, type TimedOperation } from '../../../shared/timing'
+import { claudeEnvironment, windowsPlatform } from './win32'
 
 describe('Umgebung für claude unter Windows', () => {
   const OWN = { TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }

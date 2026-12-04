@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parentPort, workerData } from 'node:worker_threads'
-import type { TimedOperation } from '../performance'
-import type { ShellResult } from './index'
+import type { TimedOperation } from '../../../shared/timing'
+import type { ShellResult } from '../../ports/claude-cli'
 
 export interface WindowsCommand {
   kind: 'minimap.windows-command'

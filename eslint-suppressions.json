@@ -4,43 +4,8 @@
       "count": 3
     }
   },
-  "src/main/diagnostics.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
-  "src/main/index.ts": {
-    "no-restricted-properties": {
-      "count": 3
-    }
-  },
-  "src/main/new-session.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
-  "src/main/platform/index.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
   "src/main/rename/prompt-screen.ts": {
     "no-misleading-character-class": {
-      "count": 1
-    }
-  },
-  "src/main/sessions/index.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
-  "src/main/stop-from-window.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
-  "src/preload/index.ts": {
-    "no-restricted-properties": {
       "count": 1
     }
   },

@@ -31,7 +31,6 @@ const separator: MenuItemConstructorOptions = { type: 'separator' }
 
 export function menuTemplate(
   host: 'darwin' | 'win32',
-  shortcut: (keys: string) => string,
   actions: MenuActions,
   { messages, language, recording }: MenuState
 ): MenuItemConstructorOptions[] {
@@ -59,17 +58,17 @@ export function menuTemplate(
     submenu: [
       {
         label: m.file.newSession,
-        accelerator: shortcut('N'),
+        accelerator: 'CommandOrControl+N',
         click: (_item, window) => actions.newSession(window)
       },
       {
         label: m.file.newSessionDialog,
-        accelerator: shortcut('Shift+N'),
+        accelerator: 'CommandOrControl+Shift+N',
         click: (_item, window) => actions.newSessionDialog(window)
       },
       {
         label: m.file.fileSearch,
-        accelerator: shortcut('P'),
+        accelerator: 'CommandOrControl+P',
         click: (_item, window) => actions.fileSearch(window)
       },
       { label: m.file.startPage, click: () => actions.startPage() },

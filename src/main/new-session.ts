@@ -21,7 +21,7 @@ import {
 import { Failed, failureOf } from './failed'
 import { resolveFolder } from './folders'
 import { timeOperation } from './performance'
-import type { Platform, ShellResult } from './platform'
+import { platform as hostPlatform, type Platform, type ShellResult } from './adapters/platform'
 import { isAttached } from './terminals'
 import { messages } from './messages'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
@@ -136,7 +136,7 @@ async function start(
   // Die App führt jede Session unter ihrer vollen ID.
   const text = messages().failures.newSession
   progress('discovering')
-  if (process.platform === 'win32') {
+  if (hostPlatform.id === 'win32') {
     const found = await timeOperation('sessions:start.job-state', () =>
       windowsStartedSessionId(platform.claudeDir(), cwd, attachId, launchedAt)
     )
