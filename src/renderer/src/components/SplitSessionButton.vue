@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useId } from 'vue'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
 import { useTerminalsStore } from '../stores/terminals'
@@ -7,24 +8,36 @@ import { useTerminalsStore } from '../stores/terminals'
 const props = defineProps<{ /** Noch ohne Session: steht da, ausgegraut. */ disabled?: boolean }>()
 const terminals = useTerminalsStore()
 const t = useMessages()
+const reasonId = useId()
+
+function open(): void {
+  if (!terminals.splitView.second) terminals.openPicker()
+}
 </script>
 
 <template>
+  <!--
+    Schon geteilt: nur „aria-disabled“. So bleibt der Knopf per Tastatur
+    erreichbar und nennt den Grund (U25).
+  -->
   <button
     type="button"
     class="button split-session"
     :title="terminals.splitView.second ? t.environment.split.alreadySplit : shortcut.titled(t.environment.split.openBeside, 'openBeside')"
     :aria-label="t.environment.split.beside"
+    :aria-describedby="terminals.splitView.second ? reasonId : undefined"
     aria-haspopup="dialog"
     :aria-expanded="terminals.picker === 'open'"
-    :disabled="props.disabled || !!terminals.splitView.second"
-    @click="terminals.openPicker()"
+    :aria-disabled="!!terminals.splitView.second || undefined"
+    :disabled="props.disabled"
+    @click="open"
   >
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <rect x="2" y="3" width="12" height="10" rx="1.5" />
       <path d="M8 3v10" />
     </svg>
-    <span>{{ t.environment.split.beside }}</span>
+    <span class="label">{{ t.environment.split.beside }}</span>
+    <span v-if="terminals.splitView.second" :id="reasonId" class="visually-hidden">{{ t.environment.split.alreadySplit }}</span>
   </button>
 </template>
 
@@ -46,11 +59,22 @@ svg {
   stroke-width: 1.3;
 }
 
+.button.split-session[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: .48;
+  cursor: default;
+}
+
+.button.split-session[aria-disabled='true']:hover {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
 @container (max-width: 310px) {
-  .split-session span { display: none; }
+  .split-session .label { display: none; }
 }
 
 @container (max-width: 390px) {
-  .split-session:disabled span { display: none; }
+  .split-session:is(:disabled, [aria-disabled='true']) .label { display: none; }
 }
 </style>

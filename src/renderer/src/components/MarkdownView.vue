@@ -36,12 +36,12 @@ function followLink(event: MouseEvent): void {
 }
 
 .markdown-view :deep(code) {
-  font-family: Menlo, monospace;
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: var(--text-s);
 }
 
 .markdown-view :deep(a) {
-  color: #4daafc;
+  color: var(--accent);
 }
 
 /* Ohne Ziel: Diesem Link folgt die App nicht. */
@@ -52,14 +52,14 @@ function followLink(event: MouseEvent): void {
 .markdown-view :deep(h1),
 .markdown-view :deep(h2) {
   padding-bottom: 4px;
-  border-bottom: 1px solid #3c3c3c;
+  border-bottom: 1px solid var(--line);
 }
 
 .markdown-view :deep(pre) {
   padding: 10px 12px;
   overflow: auto;
-  background: #181818 !important;
-  border-radius: 6px;
+  background: var(--inset) !important;
+  border-radius: var(--radius-m);
 }
 
 /* Die Nummern stehen im CSS, nicht im Text: Sie kommen nicht in die Zwischenablage. */
@@ -79,19 +79,19 @@ function followLink(event: MouseEvent): void {
   width: calc(var(--digits, 1) * 1ch);
   margin-right: 12px;
   padding: 0 8px 0 12px;
-  color: #6e7681;
+  color: var(--hidden);
   text-align: right;
-  background: #181818;
-  border-right: 1px solid #333;
-  box-shadow: 12px 0 0 #181818;
+  background: var(--inset);
+  border-right: 1px solid var(--line);
+  box-shadow: 12px 0 0 var(--inset);
   counter-increment: line;
   content: counter(line);
 }
 
 .markdown-view :deep(:not(pre) > code) {
   padding: 1px 4px;
-  background: #2d2d2d;
-  border-radius: 4px;
+  background: var(--hover);
+  border-radius: var(--radius-s);
 }
 
 .markdown-view :deep(table) {
@@ -102,15 +102,15 @@ function followLink(event: MouseEvent): void {
 .markdown-view :deep(th),
 .markdown-view :deep(td) {
   padding: 4px 10px;
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 
 .markdown-view :deep(blockquote) {
   margin-left: 0;
   padding-left: 12px;
-  color: #9d9d9d;
-  border-left: 3px solid #4b4b4b;
+  color: var(--muted);
+  border-left: 3px solid var(--line-strong);
 }
 
 /* Diagramme aus Mermaid-Blöcken; Pele färbt über diese Variablen. */
@@ -119,19 +119,19 @@ function followLink(event: MouseEvent): void {
   padding: 16px;
   overflow-x: auto;
   text-align: center;
-  background: #181818;
-  border-radius: 6px;
+  background: var(--inset);
+  border-radius: var(--radius-m);
 }
 
 .markdown-view :deep(.pele) {
-  --pele-bg: #181818;
-  --pele-fg: #d4d4d4;
-  --pele-muted: #9d9d9d;
-  --pele-line: #8b8b8b;
-  --pele-surface: #252a33;
-  --pele-surface-alt: #2d333d;
-  --pele-border: #4b5566;
-  --pele-accent: #4daafc;
+  --pele-bg: var(--inset);
+  --pele-fg: var(--text);
+  --pele-muted: var(--muted);
+  --pele-line: var(--hidden);
+  --pele-surface: var(--surface);
+  --pele-surface-alt: var(--hover);
+  --pele-border: var(--line-strong);
+  --pele-accent: var(--accent);
   --pele-font: var(--sans);
   --pele-font-mono: var(--mono);
   --pele-radius: 4px;
@@ -139,9 +139,9 @@ function followLink(event: MouseEvent): void {
 
 .markdown-view :deep(.diagram-error) {
   margin-top: -8px;
-  color: #ffa9ac;
+  color: var(--red);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--text-s);
   white-space: pre-wrap;
 }
 
@@ -149,9 +149,9 @@ function followLink(event: MouseEvent): void {
 .markdown-view :deep(.properties) {
   margin: 0 0 20px;
   padding-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--text-m);
   line-height: 1.4;
-  border-bottom: 1px solid #2f2f2f;
+  border-bottom: 1px solid var(--line);
 }
 
 .markdown-view :deep(.properties > summary) {
@@ -160,7 +160,7 @@ function followLink(event: MouseEvent): void {
   gap: 6px;
   width: fit-content;
   margin-bottom: 6px;
-  color: #cccccc;
+  color: var(--text);
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -176,7 +176,7 @@ function followLink(event: MouseEvent): void {
   height: 0;
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
-  border-left: 5px solid #8b8b8b;
+  border-left: 5px solid var(--hidden);
   transition: transform 0.1s;
   content: '';
 }
@@ -204,15 +204,15 @@ function followLink(event: MouseEvent): void {
 /* Beim Zeigen hebt sich die ganze Zeile ab, wie ein Feld. */
 .markdown-view :deep(.property-key) {
   padding-right: 12px;
-  border-radius: 4px 0 0 4px;
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
 }
 
 .markdown-view :deep(.property-value) {
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 
 .markdown-view :deep(.property:hover > *) {
-  background: #2a2a2a;
+  background: var(--hover);
 }
 
 .markdown-view :deep(.property-key) {
@@ -220,7 +220,7 @@ function followLink(event: MouseEvent): void {
   align-items: center;
   gap: 8px;
   max-width: 22ch;
-  color: #9d9d9d;
+  color: var(--muted);
 }
 
 .markdown-view :deep(.property-key span) {
@@ -246,22 +246,22 @@ function followLink(event: MouseEvent): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  color: #d4d4d4;
+  color: var(--text);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .markdown-view :deep(.property-pill) {
   padding: 1px 8px;
-  background: #2d2d2d;
-  border: 1px solid #3c3c3c;
-  border-radius: 10px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
   white-space: normal;
 }
 
 .markdown-view :deep(.property-pill.tag) {
-  color: #8fc1ff;
-  background: rgba(77, 170, 252, 0.12);
+  color: var(--blue);
+  background: var(--selected);
   border-color: transparent;
 }
 
@@ -271,20 +271,20 @@ function followLink(event: MouseEvent): void {
 }
 
 .markdown-view :deep(.property-empty) {
-  color: #6e6e6e;
+  color: var(--hidden);
   font-style: italic;
 }
 
 .markdown-view :deep(.property-value input[type='checkbox']) {
   margin: 0;
-  accent-color: #4daafc;
+  accent-color: var(--accent);
 }
 
 .markdown-view :deep(.image-note) {
   padding: 1px 6px;
-  color: #9d9d9d;
-  font-size: 12px;
-  border: 1px dashed #5a5a5a;
-  border-radius: 4px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-s);
 }
 </style>

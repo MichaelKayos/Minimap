@@ -533,12 +533,12 @@ onUnmounted(() => {
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
 }
 
 .lost p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-m);
 }
 
 .preview .lost {
@@ -546,7 +546,7 @@ onUnmounted(() => {
 }
 
 .preview .lost p {
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 /* Oben, damit er die Eingabezeile unten nicht verdeckt. */
@@ -558,10 +558,10 @@ onUnmounted(() => {
   max-width: calc(100% - 24px);
   margin: 0;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: var(--text-m);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   pointer-events: none;
 }
 

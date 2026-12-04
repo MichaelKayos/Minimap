@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { choiceSummary } from '../new-session-options'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses, type SessionStatus } from '../../../shared/session'
+import { announce, buildAnnouncement } from '../announcer'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
@@ -124,6 +125,18 @@ const primaryBuild = computed(() => building(terminals.activeId
   : terminals.newSessionShown ? terminals.newSession?.build : undefined))
 const secondBuild = computed(() =>
   building(secondSessionShown.value ? terminals.builds.get(secondSessionShown.value) : undefined))
+
+// Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
+watch(
+  () => terminals.activeId
+    ? terminals.builds.get(terminals.activeId)
+    : terminals.newSessionShown ? terminals.newSession?.build : undefined,
+  (next, previous) => announce(buildAnnouncement(previous, next, t.value))
+)
+watch(
+  () => secondSessionShown.value ? terminals.builds.get(secondSessionShown.value) : undefined,
+  (next, previous) => announce(buildAnnouncement(previous, next, t.value))
+)
 
 /**
  * Die Schritte blenden nur über dem Terminal ihrer eigenen Session aus. Wechselt
@@ -496,6 +509,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
             </div>
           </div>
           <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
+          <span v-if="showCounts" id="count-filter-hint" class="visually-hidden">{{ t.environment.view.filterHint }}</span>
           <ul v-if="showCounts" class="counts" :aria-label="t.environment.view.countsLabel">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
               <button
@@ -504,6 +518,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
                 :aria-pressed="statusFilter === status"
                 :disabled="!count && statusFilter !== status"
                 :title="t.environment.view.filterHint"
+                aria-describedby="count-filter-hint"
                 @click="toggleFilter(status)"
               >
                 <span class="status-dot" aria-hidden="true"></span>
@@ -518,6 +533,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
               type="button"
               class="new-session"
               :title="t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
+              aria-describedby="new-session-hint"
               @click="newSessionClicked"
             >
               <span class="new-icon"><AppIcon name="plus" /></span>
@@ -528,6 +544,10 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
             <button type="button" class="button quiet new-options" @click="terminals.openDialog">
               {{ t.environment.view.withOptions }}
             </button>
+            <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
+            <span id="new-session-hint" class="visually-hidden">
+              {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
+            </span>
           </div>
           <div v-if="store.failure" class="notice" role="alert">
             {{ t.environment.view.loadFailed(store.failure.text) }}
@@ -766,8 +786,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   color: var(--text);
   background: transparent;
   border: 0;
-  border-radius: 4px;
-  font-size: 15px;
+  border-radius: var(--radius-s);
+  font-size: var(--text-l);
   font-weight: 720;
   letter-spacing: -.025em;
   cursor: pointer;
@@ -791,7 +811,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   padding-left: 18px;
   border-left: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .environment-label span,
@@ -819,7 +839,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .switch-folder {
   min-height: 30px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .workspace {
@@ -858,7 +878,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   background: var(--sidebar);
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .operation-stack {
@@ -878,7 +898,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   overflow-wrap: anywhere;
 }
 
@@ -898,7 +918,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 
 .operation .notice-detail {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .statusbar .ui-icon {
@@ -964,7 +984,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 
 /* Nur wenn geteilt ist: Genau eine Hälfte ist aktiv. */
 .current {
-  box-shadow: inset 0 2px #8daeee;
+  box-shadow: inset 0 2px var(--line-accent);
 }
 
 .hidden,
@@ -986,12 +1006,12 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   display: grid;
   margin: 8px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   overflow: hidden;
 }
 
 .terminal-frame:focus-within {
-  border-color: #667995;
+  border-color: var(--line-hover);
 }
 
 .terminal-frame:has(.drop-ready) {
@@ -1045,7 +1065,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 
 .overview-title h1 {
   margin: 0;
-  font-size: 29px;
+  font-size: var(--text-display);
   font-weight: 690;
   letter-spacing: -.035em;
   line-height: 1.2;
@@ -1060,7 +1080,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   border-bottom: 1px solid var(--line);
   list-style: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .count-filter {
@@ -1073,7 +1093,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   font: inherit;
   background: none;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   cursor: pointer;
 }
 
@@ -1148,9 +1168,9 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   justify-content: center;
   gap: 7px;
   min-height: 178px;
-  border: 1px dashed #46546a;
-  border-radius: 12px;
-  background: #151b24;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
 }
 
 .new-session {
@@ -1161,7 +1181,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   color: var(--text);
   background: transparent;
   border: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
   font-weight: 670;
   cursor: pointer;
 }
@@ -1169,7 +1189,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .new-session::after {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   content: '';
 }
 
@@ -1183,8 +1203,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 }
 
 .new-card:hover {
-  border-color: #7a92bc;
-  background: #1a2331;
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
 }
 
 .new-icon {
@@ -1192,16 +1212,16 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   color: var(--accent);
-  background: #263650;
+  background: var(--selected);
 }
 
 .quick-choices {
   max-width: 100%;
   overflow: hidden;
   color: var(--muted);
-  font: 400 11px var(--mono);
+  font: 400 var(--text-s) var(--mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1211,7 +1231,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   min-height: 26px;
   padding: 3px 8px;
   margin-top: -12px;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 @media (max-width: 1000px) {
@@ -1247,7 +1267,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 
   .sidebar-scrim {
     display: block;
-    background: #080a0e80;
+    background: var(--backdrop);
     border: 0;
   }
 
@@ -1274,5 +1294,12 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   .half { width: auto; height: var(--main-share); justify-self: stretch; }
   .at-left { align-self: start; }
   .at-right { align-self: end; }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-dot {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

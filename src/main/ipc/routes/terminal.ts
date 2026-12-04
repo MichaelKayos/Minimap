@@ -1,6 +1,7 @@
 /** Anfragen des Bereichs Terminal. */
 import type { WebContents } from 'electron'
 import { terminal } from '../../../shared/contract/terminal'
+import { Failed } from '../../../shared/failure'
 import type { TerminalSize } from '../../../shared/terminal'
 import type { AttachId } from '../../adapters/claude-cli'
 import { logError } from '../../logger'
@@ -91,7 +92,7 @@ async function attachNow(
       `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
         `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
     ))
-    throw new Error(messages().failures.common.notInBackground)
+    throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   const session = { id: sessionId, attachId, cwd: environment.path }
   return attachTerminal(dependencies.platform, session, size, asking, dependencies.spawnPty)

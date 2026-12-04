@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
   font-weight: 670;
 }
 
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
 }
 
 .preview-actions {
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
 .preview-actions .button {
   min-height: 29px;
   padding: 4px 7px;
-  font-size: 11.5px;
+  font-size: var(--text-s);
 }
 
 .modes {
@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
 }
 
 .modes .button {
@@ -376,10 +376,10 @@ onBeforeUnmount(() => {
   margin: 12px 15px 0;
   padding: 8px 12px;
   color: var(--amber);
-  background: #251f18;
+  background: var(--amber-bg);
   overflow-wrap: anywhere;
-  border: 1px solid #685437;
-  border-radius: 7px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
 }
 
 .body {
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
 }
 
 .nothing h2 {
-  font-size: 18px;
+  font-size: var(--text-l);
   font-weight: 670;
 }
 
@@ -429,7 +429,7 @@ onBeforeUnmount(() => {
   display: block;
   max-width: 100%;
   margin: 0 auto;
-  background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(var(--checker-light) 0 25%, var(--checker-dark) 0 50%) 0 0 / 16px 16px;
 }
 
 /* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
@@ -445,7 +445,7 @@ onBeforeUnmount(() => {
 .code,
 .code :deep(pre) {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: var(--text-m);
   line-height: 22px;
 }
 

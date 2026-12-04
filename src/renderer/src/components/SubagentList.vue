@@ -34,7 +34,7 @@ const t = useMessages()
 .subagents {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   line-height: 16px;
   list-style: none;
 }
@@ -102,5 +102,12 @@ li {
 
 .row .name {
   max-width: 40ch;
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .row .state::before {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

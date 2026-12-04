@@ -54,7 +54,9 @@ describe('Session stoppen', () => {
     const deps = dependencies()
     vi.mocked(hasTerminalWork).mockReturnValue(true)
     deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
-    await expect(stopRunning(deps, id, undefined, background)).rejects.toThrow('nicht im Hintergrund')
+    await expect(stopRunning(deps, id, undefined, background)).rejects.toMatchObject({
+      failure: { kind: 'elsewhere', message: 'Die Session läuft nicht im Hintergrund.' }
+    })
     expect(closeTerminal).toHaveBeenCalledWith(id)
     expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(deps.listedAfresh.mock.invocationCallOrder[0]!)
     expect(deps.platform.runClaude).not.toHaveBeenCalled()
@@ -68,6 +70,8 @@ describe('Session stoppen', () => {
     const error = await stopRunning(deps, id, undefined, background).catch((thrown: unknown) => thrown)
     expect(String(error)).toContain('Error: no such session')
     expect(String(error)).not.toContain('\u001b')
+    // Mit Art, damit die Oberfläche den Text aus dem Katalog zeigt (Feinschliff 17).
+    expect(error).toMatchObject({ failure: { kind: 'cli-failed' } })
   })
 
   it('meldet auf Englisch, wenn die App Englisch spricht', async () => {

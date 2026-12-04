@@ -21,9 +21,9 @@ export const dialogs: DialogsMessages = {
   quit: {
     stillRunning: (count) =>
       count === 1 ? 'Quit Minimap? 1 session is still working.' : `Quit Minimap? ${count} sessions are still working.`,
-    stillRunningDetail: 'Sessions you do not end keep running in the background. Minimap shows them again next time.',
+    stillRunningDetail: "Sessions you don't end keep running in the background. Minimap shows them again next time.",
     keep: 'Keep Running in Background',
-    stopAll: (count) => (count === 1 ? 'End 1 Running' : `End ${count} Running`),
+    stopAll: (count) => (count === 1 ? 'End 1 Session' : `End ${count} Sessions`),
     stopping: (count) => (count === 1 ? 'Ending 1 session …' : `Ending ${count} sessions …`),
     cancel: 'Cancel',
     stopFailed: (count) => (count === 1 ? 'Could not end 1 session.' : `Could not end ${count} sessions.`),

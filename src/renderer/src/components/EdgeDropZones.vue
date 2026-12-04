@@ -88,7 +88,7 @@ function dropped(event: DragEvent, side: Side): void {
   width: 50%;
   box-sizing: border-box;
   background: color-mix(in srgb, var(--selected) 78%, transparent);
-  border: 1px dashed #7896ca;
+  border: 1px dashed var(--line-accent);
 }
 
 .label {

@@ -70,18 +70,18 @@ onBeforeUnmount(() => answer(false))
   color: var(--text);
   white-space: normal;
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
   overflow: auto;
 }
 
 .stop-question::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-l);
   overflow-wrap: anywhere;
 }
 

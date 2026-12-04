@@ -15,81 +15,81 @@ export const failures: FailuresMessages = {
     noEnvironment: 'This window shows no folder.',
     commandFailed: (command, exitCode) => `"${command}" failed (exit code ${exitCode}).`,
     exitCode: (exitCode) => `Exit code ${exitCode}.`,
-    agentsNoList: '"claude agents --json" did not return a list.'
+    agentsNoList: 'Claude Code did not return a list of sessions.'
   },
   renameBlock: {
-    notFree: 'Possible once the session is ready.',
-    notAttached: 'Possible once the app is attached.',
+    notFree: 'Available once the session is ready.',
+    notAttached: 'Available once the session is open in Minimap.',
     unknownLocation: 'The location of the session is not known yet.',
-    inHostApp: (hostApp) => `Runs ${hostApps[hostApp]}, rename it there.`,
+    inHostApp: (hostApp) => `Running ${hostApps[hostApp]}. Rename it there.`,
     inTerminal: 'Type /rename in the terminal.'
   },
   rename: {
-    gone: 'The session no longer runs in this terminal. Try again.',
-    changing: 'The session is being resumed or ended. Try again.',
+    gone: 'The session is no longer running in this terminal. Try again.',
+    changing: 'The session is being resumed or ended right now. Try again in a moment.',
     notReady:
-      'The input of the session is not empty, or the terminal is showing something else. ' +
-      'Clear the input in full screen or return to the session, then rename again. ' +
-      'If both are already so, for example after emojis in the name: resize the window so that claude redraws.',
+      "The session's input is not empty, or the terminal is showing something else. " +
+      'Clear the input in full screen or go back to the session, then rename it again. ' +
+      'If both look fine (this can happen after emojis in the name), resize the window so Claude Code redraws the screen.',
     notSent:
-      'The command was not sent because the input does not show it as typed. ' +
-      'Please check and clear the input in full screen.',
-    unconfirmed: 'Could not see whether the command arrived. Please check in full screen.',
-    runsNow: 'The session is running by now.',
+      'The command was not sent because the input does not show what was typed. ' +
+      'Check the input in full screen and clear it.',
+    unconfirmed: 'Could not tell whether the command arrived. Check in full screen.',
+    runsNow: 'The session is running again.',
     emptyName: 'The name must not be empty.',
     sessionGone: 'The session no longer exists in this folder.',
     renaming: 'The session is being renamed.'
   },
   newSession: {
-    workspaceTrust: 'Claude Code asks for a confirmation for this folder.',
-    bypassDisclaimer: 'Claude Code asks for a confirmation before it works without any prompts.',
+    workspaceTrust: 'Claude Code wants you to confirm that you trust this folder.',
+    bypassDisclaimer: 'Claude Code wants you to confirm before it works without asking.',
     endedInTerminal: (command, exitCode) =>
       `"${command}" exited without a new session (exit code ${exitCode}).`,
-    notAFolder: (folder) => `The start folder "${folder}" is not a folder in the environment.`,
-    listFailed: (attachId) => `The session ${attachId} has started, but "claude agents --json" failed.`,
-    notListed: (attachId) => `The session ${attachId} has started, but "claude agents --json" does not list it.`
+    notAFolder: (folder) => `The start folder "${folder}" is not inside this folder.`,
+    listFailed: (attachId) => `The session ${attachId} has started, but Claude Code could not list the sessions.`,
+    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`
   },
   resume: {
     noHistory: 'This session has no history in this folder.',
     folderMissing: (folder) => `The working folder "${folder}" is missing.`,
-    inTerminal: 'The session is running in a terminal by now.',
-    elsewhere: 'The session is running elsewhere by now.',
-    newId: 'The session continues under a new ID by now.',
+    inTerminal: 'The session is now running in a terminal.',
+    elsewhere: 'The session is now running somewhere else.',
+    newId: 'The session now continues under a new ID.',
     listFailed: (attachId, error) =>
-      `The session ${attachId} is running in the background, but "claude agents --json" failed (${error}). ` +
-      'Could not check whether it is a copy.',
+      `The session ${attachId} is running in the background, but Claude Code could not list the sessions (${error}). ` +
+      'Minimap could not check whether it is a copy.',
     notListed: (attachId) =>
-      `The session ${attachId} is running in the background, but "claude agents --json" does not list it. ` +
-      'Could not check whether it is a copy.',
+      `The session ${attachId} is running in the background, but Claude Code does not list it. ` +
+      'Minimap could not check whether it is a copy.',
     copy: (attachId, removed) =>
-      'The session is already running, "claude" started a copy. ' +
-      (removed ? 'The app ended and removed the copy.' : `The copy ${attachId} could not be removed.`)
+      'The session was already running, so Claude Code started a copy. ' +
+      (removed ? 'Minimap ended and removed the copy.' : `Minimap could not remove the copy ${attachId}.`)
   },
   claudeCheck: {
     notFound: 'The command "claude" was not found.',
     noList: (command) => `"${command}" does not return a list of sessions.`,
-    noAttach: '"claude attach" is not supported.',
+    noAttach: 'This version of Claude Code does not support "claude attach".',
     couldNotRun: (command) => `Minimap could not run "${command}".`
   },
   stop: {
-    detachIncomplete: 'The terminal connection could not be fully closed.'
+    detachIncomplete: 'Minimap could not fully close the terminal connection.'
   },
   terminal: {
-    connectTimeout: 'Timed out while connecting the terminal.',
+    connectTimeout: 'Connecting the terminal took too long.',
     openFailed: (error) => `Could not open: ${error}`,
     startFailed: (code) => `The terminal could not be started (code ${code}).`,
     connectionLost: 'The terminal connection was lost.'
   },
   platform: {
-    claudeExeMissing: 'Neither claude.exe nor claude.cmd was found in the PATH or in the user folder.',
-    claudeTimeout: 'Claude Code timed out.',
-    claudeEnded: 'Claude Code ended early.',
-    workerEnded: (code) => `The CLI worker thread ended (code ${code}).`,
-    loginShellTimeout: 'The login shell timed out.',
+    claudeExeMissing: 'Claude Code was not found: there is no claude.exe or claude.cmd in the PATH or in your user folder.',
+    claudeTimeout: 'Claude Code did not respond in time.',
+    claudeEnded: 'Claude Code stopped before it finished.',
+    workerEnded: (code) => `Minimap lost its connection to Claude Code (code ${code}).`,
+    loginShellTimeout: 'The login shell did not respond in time.',
     loginShellFailed: 'The login shell did not run the command.'
   },
   explorer: {
-    outside: 'The target is missing or lies outside the folder.'
+    outside: 'The target is missing or outside the folder.'
   },
   router: {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,

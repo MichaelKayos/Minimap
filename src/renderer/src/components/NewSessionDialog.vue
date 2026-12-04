@@ -216,10 +216,12 @@ function keydown(event: KeyboardEvent): void {
         type="button"
         class="button quiet reset"
         :title="t.sessionDialogs.newSession.resetHint"
+        aria-describedby="new-session-reset-hint"
         @click="reset"
       >
         {{ t.sessionDialogs.newSession.reset }}
       </button>
+      <span v-if="changed" id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
       <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
@@ -236,8 +238,8 @@ function keydown(event: KeyboardEvent): void {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
   overflow: auto;
 }
 
@@ -247,7 +249,7 @@ function keydown(event: KeyboardEvent): void {
 }
 
 .new-session-dialog::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 .dialog-heading,
@@ -274,7 +276,7 @@ function keydown(event: KeyboardEvent): void {
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 .close {
@@ -300,7 +302,7 @@ h1 {
 
 .caption {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   font-weight: 600;
 }
 
@@ -318,7 +320,7 @@ fieldset {
   margin: 0;
   padding: 4px 9px 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
 }
 
 legend {
@@ -337,7 +339,7 @@ legend {
   gap: 6px;
   min-height: 23px;
   padding: 2px 0;
-  font-size: 12px;
+  font-size: var(--text-s);
   cursor: pointer;
 }
 
@@ -354,12 +356,12 @@ legend {
 .mode-name code {
   margin-left: 4px;
   color: var(--muted);
-  font: 11px var(--mono);
+  font: var(--text-s) var(--mono);
 }
 
 .mode-explanation {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   font-weight: 400;
 }
 
@@ -391,8 +393,8 @@ textarea,
   font: inherit;
   color: var(--text);
   background: var(--inset);
-  border: 1px solid #414c5f;
-  border-radius: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
 }
 
 textarea {

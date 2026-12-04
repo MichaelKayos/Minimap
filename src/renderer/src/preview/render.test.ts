@@ -137,7 +137,7 @@ describe('Mermaid-Diagramme', () => {
     expect(html).toContain('Diagramm nicht darstellbar: ')
     expect(html).not.toContain('<svg')
     const english = await renderMarkdown('```mermaid\nflowchart LR\n  A -->\n```\n', { language: 'en' })
-    expect(english).toContain('Cannot draw diagram: ')
+    expect(english).toContain('Could not draw the diagram: ')
   })
 
   it('lässt kein HTML, keine Bilder und keine Skript-Links durch', async () => {

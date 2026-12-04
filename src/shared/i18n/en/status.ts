@@ -20,7 +20,7 @@ export const status: StatusMessages = {
     nowhere: 'nowhere'
   },
   sessionHint: {
-    'needs-you': 'needs you: cannot go on without you, for example a permission or a question',
+    'needs-you': "needs you: can't continue without you, for example a permission or a question",
     free: 'ready: done, waiting for your next message',
     running: 'running: working, nothing for you to do',
     ended: 'ended: the conversation is kept and can be resumed'

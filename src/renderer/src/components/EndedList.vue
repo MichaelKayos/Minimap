@@ -8,6 +8,7 @@ import { titleOf } from '../status'
 import { formatTime } from '../format'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 
@@ -37,7 +38,7 @@ onUnmounted(() => {
         {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
         <ErrorDetails :error="store.failure" />
       </div>
-      <p v-else-if="!store.ended" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
+      <LoadingNotice v-else-if="!store.ended" class="notice" :label="t.sessionDialogs.lists.loading" />
       <p v-else-if="!store.ended.length" class="notice">{{ t.sessionDialogs.lists.noEnded }}</p>
       <ul v-else>
         <li v-for="session in store.ended" :key="session.id">
@@ -81,7 +82,7 @@ header {
 
 h1 {
   margin: 0;
-  font-size: 29px;
+  font-size: var(--text-display);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -148,7 +149,7 @@ li {
   gap: 10px;
   min-width: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   font-weight: 400;
 }
 
@@ -181,7 +182,7 @@ time {
   color: var(--red);
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   white-space: pre-wrap;
 }
 </style>

@@ -17,6 +17,7 @@ import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
+import LoadingNotice from './LoadingNotice.vue'
 
 /**
  * Die Suche nach Dateinamen, wie Cmd+P in VS Code. Bei jedem Öffnen liest die
@@ -254,8 +255,8 @@ onBeforeUnmount(() => {
         </ul>
       </div>
       <p v-if="failed" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
-      <p v-else-if="state && !current" class="hint" role="status">{{ t.files.fileSearch.updating }}</p>
-      <p v-else-if="!current?.done" class="hint" role="status">{{ t.files.fileSearch.reading }}</p>
+      <LoadingNotice v-else-if="state && !current" class="hint" :label="t.files.fileSearch.updating" />
+      <LoadingNotice v-else-if="!current?.done" class="hint" :label="t.files.fileSearch.reading" />
       <p v-else-if="!hits.length" class="hint" role="status">
         {{ t.files.fileSearch.noMatch }}
       </p>
@@ -282,12 +283,12 @@ onBeforeUnmount(() => {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
 }
 
 .file-search::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 .search-input-line {
@@ -300,7 +301,7 @@ onBeforeUnmount(() => {
 }
 
 .search-input-line:has(input:focus-visible) {
-  border-bottom-color: #53647d;
+  border-bottom-color: var(--line-hover);
 }
 
 input {
@@ -339,7 +340,7 @@ input::placeholder {
   color: var(--muted);
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
@@ -366,7 +367,7 @@ li {
   gap: 9px;
   padding: 7px 9px;
   white-space: nowrap;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
@@ -391,7 +392,7 @@ li.highlighted {
 
 .folder {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
 }
 
 mark {
@@ -404,7 +405,7 @@ mark {
   margin: 0;
   padding: 5px 13px 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .search-footer {
@@ -415,7 +416,7 @@ mark {
   padding: 8px 12px;
   color: var(--muted);
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .search-footer > :last-child {
@@ -424,8 +425,8 @@ mark {
 
 kbd {
   padding: 1px 5px;
-  border: 1px solid #3b4656;
-  border-radius: 4px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
   font: inherit;
 }
 </style>

@@ -31,7 +31,7 @@ export function attachIdFrom(value: unknown): AttachId | undefined {
 /** Wie `attachIdFrom`, aber eine unpassende ID ist ein Fehler. */
 export function checkedAttachId(value: string): AttachId {
   const attachId = attachIdFrom(value)
-  if (!attachId) throw new Error(`Unerwartete ID: ${value}`)
+  if (!attachId) throw new Failed('invalid-input', messages().failures.common.unexpectedId(value))
   return attachId
 }
 

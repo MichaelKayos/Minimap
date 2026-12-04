@@ -5,6 +5,7 @@
  * sich währenddessen nicht neu an.
  */
 import { stripVTControlCharacters } from 'node:util'
+import { Failed } from '../shared/failure'
 import type { StopPhase } from '../shared/session-progress'
 import { claudeCli } from './adapters/claude-cli'
 import { messages } from './messages'
@@ -127,7 +128,7 @@ async function halt(
   const { location, attachId } = listed
   // Nur im Hintergrund. Eine Session in einem Terminal beendet die App nie.
   if (location !== 'background' || !attachId) {
-    throw new Error(messages().failures.common.notInBackground)
+    throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   progress('stopping')
   const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () =>
@@ -136,7 +137,7 @@ async function halt(
   if (exitCode !== 0) {
     // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
     const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()
-    throw new Error(`${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`)
+    throw new Failed('cli-failed', `${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`)
   }
   return true
 }

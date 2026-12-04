@@ -166,7 +166,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
 }
 
 .bar.active-half {
-  background: #1c2635;
+  background: var(--accent-bg);
   box-shadow: inset 0 2px var(--accent);
 }
 
@@ -189,7 +189,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
 }
@@ -218,7 +218,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   gap: 6px;
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   white-space: nowrap;
 }
 
@@ -278,7 +278,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   gap: 5px;
   min-height: 29px;
   padding: 3px 7px;
-  font-size: 11.5px;
+  font-size: var(--text-s);
   white-space: nowrap;
 }
 
@@ -301,7 +301,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
     align-items: baseline;
     gap: 5px;
   }
-  .title { flex: 1; font-size: 13px; }
+  .title { flex: 1; font-size: var(--text-m); }
   .facts { margin: 0; }
   .actions {
     max-width: 100%;
@@ -312,6 +312,13 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   .actions :deep(.button) {
     flex-shrink: 0;
     min-height: 24px;
+  }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-word::before {
+    border: 1px solid CanvasText;
   }
 }
 </style>

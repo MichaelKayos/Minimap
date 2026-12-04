@@ -60,7 +60,7 @@ export const files: FilesMessages = {
     rendering: 'Rendering Markdown …',
     nothing: 'No preview',
     imageTooLarge: (size) => `The image is larger than ${size}.`,
-    missing: 'This file does not exist (anymore).',
+    missing: 'This file does not exist or was removed.',
     outside: 'The link points to a target outside the folder.',
     unreadable: 'Could not read the file.',
     imageBroken: 'Could not display the image.'
@@ -70,15 +70,15 @@ export const files: FilesMessages = {
     empty: 'Empty',
     image: (name) => `Image: ${name}`,
     embedded: 'embedded',
-    diagramFailed: (error) => `Cannot draw diagram: ${error}`
+    diagramFailed: (error) => `Could not draw the diagram: ${error}`
   },
   reading: {
     hostApp: (app) =>
-      `Runs ${app === 'desktop' ? 'in the Claude desktop app' : 'in VS Code'}. No "Take over": that only works from a terminal with`,
+      `Running ${app === 'desktop' ? 'in the Claude desktop app' : 'in VS Code'}. "Take over" only works for sessions in a terminal, with`,
     hostAppAfter: '. You can read along here and resume the session once it has ended.',
-    terminal: 'This session runs in a terminal. Type',
+    terminal: 'This session is running in a terminal. Type',
     terminalAfter: ' there to take it over.',
-    resumeFailed: (error) => `Cannot resume: ${error}`,
+    resumeFailed: (error) => `Could not resume: ${error}`,
     history: 'History',
     loadFailed: (error) => `Could not load the history: ${error}`,
     loading: 'Loading history …',

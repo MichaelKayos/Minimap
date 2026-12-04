@@ -4,6 +4,7 @@ import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
+import LoadingNotice from './LoadingNotice.vue'
 
 /** Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. */
 const props = defineProps<{
@@ -142,7 +143,7 @@ defineExpose({ settle })
     />
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
     <div v-if="listOpen" class="results" @mousedown.prevent>
-      <p v-if="!list" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.reading }}</p>
+      <LoadingNotice v-if="!list" id="folder-search-hint" class="hint" :label="t.files.folderSearch.reading" />
       <template v-else>
         <ul id="folder-hits" role="listbox" :aria-label="t.files.folderSearch.hits">
           <li
@@ -191,8 +192,8 @@ input {
   margin-top: 4px;
   overflow: auto;
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
 }
 
 ul {
@@ -206,7 +207,7 @@ li {
   align-items: center;
   gap: 7px;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   cursor: pointer;
 }
 
@@ -228,6 +229,6 @@ li.highlighted {
   margin: 0;
   padding: 3px 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 </style>

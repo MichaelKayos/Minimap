@@ -319,7 +319,7 @@ header {
 
 h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-m);
   font-weight: 670;
 }
 
@@ -331,7 +331,7 @@ h2 {
   padding: 0;
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   color: var(--muted);
   cursor: pointer;
 }
@@ -364,7 +364,7 @@ h2 {
   color: var(--muted);
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -372,7 +372,7 @@ h2 {
 
 .search-trigger:hover {
   color: var(--text);
-  border-color: #53647d;
+  border-color: var(--line-hover);
 }
 
 .search-trigger span {
@@ -387,9 +387,9 @@ h2 {
   margin-left: auto;
   padding: 1px 5px;
   color: var(--muted);
-  border: 1px solid #3b4656;
-  border-radius: 4px;
-  font: 11px/1.5 var(--sans);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
 }
 
 .folder-action {
@@ -405,7 +405,7 @@ h2 {
   margin: 0;
   padding: 0 15px 3px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--text-m);
   font-weight: 680;
   white-space: nowrap;
 }
@@ -418,7 +418,7 @@ h2 {
 
 .tree-loading {
   padding: 3px 8px;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .all-rows {
@@ -441,9 +441,9 @@ ul {
   gap: 7px;
   padding: 0 7px 0 min(calc(7px + var(--depth) * 13px), 56%);
   overflow: hidden;
-  color: #c7d0de;
-  border-radius: 5px;
-  font-size: 12.5px;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;

@@ -43,7 +43,7 @@ export const sessionDialogs: SessionDialogsMessages = {
   resume: {
     resume: 'Resume',
     resuming: 'Resuming …',
-    failed: (reason) => `Cannot resume: ${reason}`
+    failed: (reason) => `Could not resume: ${reason}`
   },
   startupHint: {
     title: 'Minimap cannot start yet',

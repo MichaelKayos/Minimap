@@ -104,7 +104,9 @@ describe('Kurze IDs', () => {
     // Mit „-“ am Anfang wäre sie ein Schalter: `claude stop --all`.
     expect(attachIdFrom('--all')).toBeUndefined()
     expect(attachIdFrom(42)).toBeUndefined()
-    expect(() => checkedAttachId('x;y')).toThrow('Unerwartete ID: x;y')
+    expect(() => checkedAttachId('x;y')).toThrow(expect.objectContaining({
+      failure: { kind: 'invalid-input', message: 'Unerwartete ID: x;y' }
+    }))
   })
 
   it('prüft die ID auch vor `stop`, `rm` und `attach`', async () => {

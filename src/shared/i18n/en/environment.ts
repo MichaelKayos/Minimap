@@ -20,11 +20,11 @@ export const environment: EnvironmentMessages = {
     checking: 'Checking Claude Code …'
   },
   view: {
-    startPage: 'Start',
+    startPage: 'Home',
     explorer: 'Explorer',
     switchFolder: 'Change folder',
     noneNeedsYou: 'No session needs you right now.',
-    besideNeedsContent: 'Open Beside works once a session or file is open.',
+    besideNeedsContent: 'Open a session or file first, then you can open another one beside it.',
     workspace: 'Workspace',
     backToGrid: 'Back to the grid',
     grid: 'Grid',
@@ -32,12 +32,12 @@ export const environment: EnvironmentMessages = {
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
     countsLabel: 'Sessions by status',
-    filterHint: 'Show only these, click again for all',
-    newSessionHint: (now, options) => `Click or ${now} starts right away, Alt+click or ${options} opens the options`,
+    filterHint: 'Show only these. Click again to show all.',
+    newSessionHint: (now, options) => `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
-    empty: 'No session in this folder yet. Start one here, or send a running one to the background with /bg.',
+    empty: 'No sessions in this folder yet. Start one here, or move a running one to the background with /bg.',
     operations: 'Session operations',
     closeNotice: 'Close',
     stopped: 'Session ended',
@@ -58,9 +58,9 @@ export const environment: EnvironmentMessages = {
     status: 'Status',
     location: 'Location',
     lastActivity: 'Last activity',
-    otherWindow: 'Open in another window.',
+    otherWindow: 'Open in another Minimap window.',
     connectFailed: 'Could not connect',
-    runsInHostApp: (hostApp) => `Running ${hostApps[hostApp]}. Read-only here.`,
+    runsInHostApp: (hostApp) => `Running ${hostApps[hostApp]}. You can only read along here.`,
     typeBgBefore: 'Type',
     typeBgAfter: 'in the terminal to see it here live.',
     noHistory: 'No history.'
@@ -93,7 +93,7 @@ export const environment: EnvironmentMessages = {
     openBottom: 'Open at the bottom'
   },
   split: {
-    beside: 'Beside',
+    beside: 'Open beside',
     openBeside: 'Open a session beside this one',
     alreadySplit: 'Two halves are already open.',
     divider: 'Divider between the halves',
@@ -111,9 +111,9 @@ export const environment: EnvironmentMessages = {
     waitingForTurn: 'Waiting to connect …',
     reconnect: 'Reconnect',
     nothingToPaste: 'Nothing to paste: the clipboard holds no text, image or files.',
-    reconnected: 'The connection to the terminals was briefly lost. Minimap is reconnecting them; the sessions kept running.',
+    reconnected: 'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
-      `"${title}": The terminal was detached or the session ended. That is why Minimap shows the grid again.`
+      `"${title}": The terminal was detached or the session ended, so Minimap is showing the grid again.`
   },
   takeOver: {
     title: 'Take over session',
@@ -128,8 +128,8 @@ export const environment: EnvironmentMessages = {
     cancel: 'Cancel'
   },
   stop: {
-    blockedByHostApp: (hostApp) => `Running ${hostApps[hostApp]}, end it there`,
-    takeOverFirst: 'Take over first, then end'
+    blockedByHostApp: (hostApp) => `Running ${hostApps[hostApp]}. End it there.`,
+    takeOverFirst: 'Take it over first, then end it.'
   },
   sessionMenu: {
     open: 'Open',

@@ -263,7 +263,7 @@ header {
   margin: 12px 0 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
@@ -275,7 +275,7 @@ header {
 .window-notice .notice-detail {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .undo {
@@ -288,14 +288,14 @@ header {
 
 h1 {
   margin: 0;
-  font-size: 29px;
+  font-size: var(--text-display);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
 
 h2 {
   margin: 28px 0 10px;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 .cards {
@@ -341,13 +341,13 @@ h2 {
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
 .card:hover {
   background: var(--hover);
-  border-color: #46546a;
+  border-color: var(--line-strong);
 }
 
 .card:disabled {
@@ -381,7 +381,7 @@ h2 {
 
 .path,
 .card-details {
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .folder,

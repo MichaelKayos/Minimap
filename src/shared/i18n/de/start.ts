@@ -30,7 +30,10 @@ export const start = {
     slow:'Das dauert länger als üblich.',
     confirmTitle: 'In Minimap bestätigen',
     confirmText: 'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
-    retry: 'Erneut versuchen'
+    retry: 'Erneut versuchen',
+    // Für Bildschirmleser: der Zustand vor dem Text des Schritts, und der Abschluss.
+    state: { open: 'offen', running: 'läuft', done: 'erledigt', failed: 'gescheitert' },
+    ready: 'Session bereit'
   }
 }
 

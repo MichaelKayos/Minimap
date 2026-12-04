@@ -186,7 +186,7 @@ function retry(): void {
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--frame, var(--line));
-  border-radius: 12px;
+  border-radius: var(--radius-l);
 }
 
 .session.openable {
@@ -194,7 +194,7 @@ function retry(): void {
 }
 
 .session.openable:hover {
-  border-color: var(--status-color, #51617b);
+  border-color: var(--status-color, var(--line-hover));
 }
 
 .session:has(.open-session:focus-visible) {
@@ -203,16 +203,16 @@ function retry(): void {
 }
 
 .session.status-needs-you {
-  --frame: #8d6a42;
-  background: #201f20;
+  --frame: var(--amber-line-strong);
+  background: var(--amber-bg);
 }
 
 .session.status-running {
-  --frame: #5876ad;
+  --frame: var(--frame-blue);
 }
 
 .session.status-free {
-  --frame: #5a8872;
+  --frame: var(--frame-green);
 }
 
 .session.status-needs-you::after,
@@ -220,7 +220,7 @@ function retry(): void {
   position: absolute;
   inset: 0;
   border: 1px solid var(--status-color);
-  border-radius: 11px;
+  border-radius: var(--radius-l);
   opacity: 0;
   pointer-events: none;
   content: '';
@@ -289,7 +289,7 @@ function retry(): void {
 
 .title {
   min-width: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
   font-weight: 670;
 }
 
@@ -303,7 +303,7 @@ function retry(): void {
   gap: 0 8px;
   align-items: baseline;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
 }
 
 .facts .status-word {
@@ -346,12 +346,12 @@ function retry(): void {
   min-height: 74px;
   padding: 9px 10px;
   background: var(--inset);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
 }
 
 .message {
   min-height: 0;
-  font-size: 12px;
+  font-size: var(--text-s);
   -webkit-line-clamp: 2;
 }
 
@@ -370,12 +370,12 @@ function retry(): void {
   overflow: hidden;
   /* Wie der Hintergrund in terminal-look.ts. */
   background: var(--base);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
 }
 
 .elsewhere {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 /* Über der Terminal-Fläche, bis das Bild steht: Schritt oder Fehler, mittig (T1). */
@@ -395,7 +395,7 @@ function retry(): void {
 .surface .step {
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   overflow-wrap: anywhere;
 }
 
@@ -406,7 +406,7 @@ function retry(): void {
 .surface .button {
   min-height: 26px;
   padding: 3px 10px;
-  font-size: 11.5px;
+  font-size: var(--text-s);
 }
 
 .starting-tile {
@@ -418,7 +418,7 @@ function retry(): void {
   margin: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -439,7 +439,7 @@ function retry(): void {
   min-width: 0;
   margin-left: auto;
   padding-left: 0;
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .tile-meta :deep(ul.subagents) {
@@ -460,12 +460,19 @@ function retry(): void {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .location svg {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .facts .status-word::before {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

@@ -127,17 +127,17 @@ function closed(): void {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
 }
 
 .rename-dialog::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 .dialog-heading,
@@ -170,7 +170,7 @@ h1 {
   display: grid;
   gap: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 input {
@@ -181,8 +181,8 @@ input {
   font: inherit;
   color: var(--text);
   background: var(--inset);
-  border: 1px solid #414c5f;
-  border-radius: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
 }
 
 .notice,

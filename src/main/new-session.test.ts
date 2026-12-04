@@ -123,13 +123,13 @@ describe('Fehler beim Start einer Claude-Session', () => {
 
       expect(await run('Workspace not trusted. Run `claude` once.')).toMatchObject({
         ok: false,
-        failure: { kind: 'workspace-trust', message: 'Claude Code asks for a confirmation for this folder.' }
+        failure: { kind: 'workspace-trust', message: 'Claude Code wants you to confirm that you trust this folder.' }
       })
       expect(await run('--bg with bypassPermissions requires accepting the disclaimer first.')).toMatchObject({
         ok: false,
         failure: {
           kind: 'bypass-disclaimer',
-          message: 'Claude Code asks for a confirmation before it works without any prompts.'
+          message: 'Claude Code wants you to confirm before it works without asking.'
         }
       })
       const viaTerminal = async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 })

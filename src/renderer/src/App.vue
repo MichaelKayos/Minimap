@@ -6,6 +6,7 @@ import EnvironmentView from './components/EnvironmentView.vue'
 import LoadingNotice from './components/LoadingNotice.vue'
 import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
+import { liveText } from './announcer'
 import { useMessages } from './i18n'
 
 // Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
@@ -36,6 +37,8 @@ onMounted(async () => {
   <StartupHint v-else-if="!result.ok" :problem="result" :checking="checking" @retry="check" />
   <EnvironmentView v-else-if="environment" :environment="environment" />
   <StartPage v-else />
+  <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
+  <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>
 </template>
 
 <style>
@@ -56,8 +59,47 @@ onMounted(async () => {
   --green: #83d6af;
   --blue: #a2bfff;
   --red: #ffa9ac;
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
   scrollbar-color: #3c4656 transparent;
 }
 
@@ -65,7 +107,7 @@ body {
   margin: 0;
   background: var(--base);
   color: var(--text);
-  font: 14px/1.5 var(--sans);
+  font: var(--text-base)/1.5 var(--sans);
 }
 
 button,
@@ -104,7 +146,7 @@ textarea,
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -148,10 +190,10 @@ textarea,
 /* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
 .button kbd {
   padding: 1px 5px;
-  font: 11px/1.5 var(--sans);
+  font: var(--text-s)/1.5 var(--sans);
   white-space: nowrap;
   border: 1px solid currentColor;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
 }
 
 .button.quiet {
@@ -169,6 +211,19 @@ textarea,
   width: 16px;
   height: 16px;
   flex: none;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .checking {

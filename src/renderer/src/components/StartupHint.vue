@@ -57,7 +57,7 @@ function copy(): void {
 
 h1 {
   margin: 0 0 12px;
-  font-size: 29px;
+  font-size: var(--text-display);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -88,7 +88,7 @@ pre {
   font-family: var(--mono);
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: all;

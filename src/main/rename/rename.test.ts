@@ -276,18 +276,18 @@ describe('Meldungen auf Englisch', () => {
     })
     expect(await rename(setup({ listed: { eins: { ...free, status: 'running' } }, terminal }))).toEqual({
       ok: false,
-      failure: { kind: 'busy', message: 'Possible once the session is ready.' }
+      failure: { kind: 'busy', message: 'Available once the session is ready.' }
     })
     expect(await rename(setup({ listed: { eins: { location: 'terminal', hostApp: 'vscode' } } }))).toEqual({
       ok: false,
-      failure: { kind: 'elsewhere', message: 'Runs in VS Code, rename it there.' }
+      failure: { kind: 'elsewhere', message: 'Running in VS Code. Rename it there.' }
     })
   })
 
   it.each([
-    [{ location: 'background' }, 'busy', 'Possible once the app is attached.'],
+    [{ location: 'background' }, 'busy', 'Available once the session is open in Minimap.'],
     [{ location: 'terminal' }, 'elsewhere', 'Type /rename in the terminal.'],
-    [{ location: 'terminal', hostApp: 'desktop' }, 'elsewhere', 'Runs in the Claude desktop app, rename it there.'],
+    [{ location: 'terminal', hostApp: 'desktop' }, 'elsewhere', 'Running in the Claude desktop app. Rename it there.'],
     [{}, 'busy', 'The location of the session is not known yet.']
   ] as const)('nennt den Grund, wenn sie inzwischen läuft: %o', async (listed, kind, message) => {
     useLanguage('en')
@@ -300,7 +300,7 @@ describe('Meldungen auf Englisch', () => {
     full.input = 'angefangen'
     expect(await rename(setup({ listed: { eins: free }, terminal: full }))).toEqual({
       ok: false,
-      failure: { kind: 'not-ready', message: expect.stringContaining('The input of the session is not empty') }
+      failure: { kind: 'not-ready', message: expect.stringContaining("The session's input is not empty") }
     })
 
     const garbled = fakeTerminal()
@@ -322,7 +322,7 @@ describe('Meldungen auf Englisch', () => {
     }
     expect(await rename(setup({ listed: { eins: free }, terminal: stuck }))).toEqual({
       ok: false,
-      failure: { kind: 'not-ready', message: 'Could not see whether the command arrived. Please check in full screen.' }
+      failure: { kind: 'not-ready', message: 'Could not tell whether the command arrived. Check in full screen.' }
     })
   })
 })

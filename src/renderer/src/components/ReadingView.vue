@@ -9,6 +9,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
 import ErrorDetails from './ErrorDetails.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import SubagentList from './SubagentList.vue'
 import TakeOverHint from './TakeOverHint.vue'
 
@@ -180,7 +181,7 @@ onUnmounted(() => {
         <p>{{ t.files.reading.loadFailed(failure.text) }}</p>
         <ErrorDetails :error="failure" />
       </div>
-      <p v-else-if="!history" class="notice">{{ t.files.reading.loading }}</p>
+      <LoadingNotice v-else-if="!history" class="notice" :label="t.files.reading.loading" />
       <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
       <template v-else>
         <template v-for="(entry, index) in history" :key="index">
@@ -220,17 +221,17 @@ onUnmounted(() => {
   padding: 10px 12px;
   overflow: auto;
   overflow-wrap: anywhere;
-  border: 1px solid #685437;
-  border-radius: 7px;
-  background: #251f18;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+  background: var(--amber-bg);
   color: var(--amber);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 /* Die Meldung von `claude` hat eigene Zeilen. */
 .failure {
-  border-color: #704849;
-  background: #2b2023;
+  border-color: var(--red-line);
+  background: var(--red-bg);
   color: var(--red);
   white-space: pre-wrap;
 }
@@ -267,7 +268,7 @@ onUnmounted(() => {
   display: block;
   margin-bottom: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   font-weight: 650;
 }
 
@@ -299,7 +300,7 @@ onUnmounted(() => {
   padding: 7px 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

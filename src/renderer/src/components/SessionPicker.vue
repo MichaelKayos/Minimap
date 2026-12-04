@@ -134,7 +134,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 /* Unsichtbar, aber da: Das Ziehen läuft weiter, die Randzonen darunter bekommen es. */
@@ -149,20 +149,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   max-height: calc(100% - 24px);
   padding: 16px;
   background: var(--surface);
-  border: 1px solid #46536a;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
   outline: none;
 }
 
 .heading {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
 }
 
 .hint {
   margin: 4px 0 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .grid {
@@ -180,14 +180,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   padding: 8px 10px;
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   cursor: grab;
 }
 
 .card:not(.disabled):hover,
 .card[aria-pressed='true'] {
   background: var(--selected);
-  border-color: #506384;
+  border-color: var(--line-hover);
 }
 
 .card:focus-visible {
@@ -202,7 +202,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .title {
   margin: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-m);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -213,7 +213,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   gap: 8px;
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .placement {
@@ -231,7 +231,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   margin-right: auto;
   color: var(--muted);
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .side-mobile {

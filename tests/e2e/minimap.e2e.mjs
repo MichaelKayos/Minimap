@@ -18,6 +18,14 @@ const rectsOfSession = () => browser.execute(() =>
     return { selector, x, y, width, height }
   }))
 const switchTrigger = () => $('.context-top .switch-trigger')
+/** Der Live-Bereich des Fensters (T17). Versteckt, deshalb über textContent. */
+const liveText = () => browser.execute(() => document.querySelector('#live-region')?.textContent ?? '')
+const expectLive = (text) => browser.waitUntil(async () => (await liveText()) === text,
+  { timeoutMsg: `Live-Bereich sagt nicht „${text}“` })
+/** Wie oft ein Text in allen Live-Bereichen der Seite steht. */
+const timesAnnounced = (text) => browser.execute((wanted) =>
+  [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
+    .reduce((count, region) => count + ((region.textContent ?? '').split(wanted).length - 1), 0), text)
 /** Ein Eintrag der Listen „Beendet“ und „Archiv“; sein Knopf trägt Name, Datum und letzte Nachricht. */
 const listEntry = (title) => $(`//li[.//span[contains(@class, "name") and normalize-space(.)="${title}"]]`)
 const switchPanel = () => $('.context-top .switch-panel')
@@ -623,7 +631,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('button*=Neue Session').click()
       // Der Rahmen steht sofort und sieht aus wie eine Session.
       await expect($('.fullscreen:not(.hidden) .bar .status-word')).toHaveText('startet')
-      await expect($('.start-steps [role="status"]')).toHaveText('Session wird gestartet …')
+      await expectLive('Session wird gestartet …')
       await expect($('.start-steps li.done')).toHaveText(expect.stringContaining('Startordner geprüft'))
       const before = await rectsOfSession()
       await capture('start-schritte')
@@ -642,7 +650,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Ablehnen: keine Session, die Meldung steht am Schritt, die Bestätigung wieder zur Wahl.
       await browser.keys('n')
       await expect($('.start-steps li.failed')).toHaveText(expect.stringContaining('Session konnte nicht gestartet werden'))
-      await expect($('.start-steps [role="alert"]')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
+      await expect($('.start-steps .failure .reason')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
+      // Der Fehler steht genau einmal im Live-Bereich, mit seinem Schritt (T17).
+      await browser.waitUntil(async () => (await liveText()).includes('ohne neue Session aufgehört'))
+      expect(await liveText()).toMatch(/^Session konnte nicht gestartet werden: /)
+      expect(await timesAnnounced('ohne neue Session aufgehört')).toBe(1)
       await expect(question()).not.toExist()
       await expect($('.start-steps').$('button=Erneut versuchen')).toBeDisplayed()
       expect(await rectsOfSession()).toEqual(before)
@@ -1332,7 +1344,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const form = $('dialog[open]')
       await form.$('textarea').setValue('langsamer Start')
       await form.$('button*=Starten').click()
-      await expect($('.start-steps [role="status"]')).toHaveText('Session wird gestartet …')
+      await expectLive('Session wird gestartet …')
       const before = await rectsOfSession()
       /** Wo die Zeilen der Schrittliste stehen: Keine kommt, geht oder rückt (T6). */
       const stepRows = () => browser.execute(() => [...document.querySelectorAll('.start-steps .label')]
@@ -1342,7 +1354,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Vor dem ersten Bild getippt: Es geht nicht verloren.
       await browser.keys('früh')
       // „Attaching…“ ist schon da, aber noch kein Bild.
-      await expect($('.start-steps [role="status"]')).toHaveText('Claude Code wird geladen …')
+      await expectLive('Claude Code wird geladen …')
       expect(await stepRows()).toEqual(rowsBefore)
       await expect($('.terminal-frame .host.waiting')).toExist()
       // Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3).
@@ -1351,6 +1363,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.start-steps .typed')).toHaveText('früh klick')
       await capture('start-erstes-bild')
       await expect($('.start-steps')).not.toExist()
+      // Der Abschluss steht im Live-Bereich, auch wenn die Schritte schon weg sind (T17).
+      await expectLive('Session bereit')
       await expect($('.terminal-frame .host:not(.waiting)')).toExist()
       await expect($('.fullscreen:not(.hidden) .bar .status-word')).not.toHaveText('startet')
       expect(await rectsOfSession()).toEqual(before)
@@ -1371,7 +1385,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert01', kind: 'background',
       status: 'idle', cwd: project, startedAt: Date.now()
     }
-    const alert = () => $('.start-steps [role="alert"]')
+    const alert = () => $('.start-steps .failure .reason')
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
       await openProject()
@@ -1851,9 +1865,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const known = await browser.getWindowHandles()
       await browser.electron.execute((electron) => {
         const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
-        file.submenu.items.find((item) => item.label === 'Start Page').click()
+        file.submenu.items.find((item) => item.label === 'Home').click()
       })
-      await switchToNewWindow(known, 'h1=Start')
+      await switchToNewWindow(known, 'h1=Home')
       // Schon beim Laden, nicht erst über die Nachfrage danach: kein Aufblitzen.
       expect(await browser.execute(() => window.minimap.language)).toBe('en')
 
@@ -2879,7 +2893,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       try {
         await chooseLanguage('English')
         await expect($('.new-session')).toHaveAttribute('title',
-          `Click or ${mod}+N starts right away, Alt+click or ${mod}+Shift+N opens the options`)
+          `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
         await tile().click()
         await expect($('.context-top button.back')).toHaveAttribute('title', `Back to the grid (${mod}+Shift+G)`)
         await $('.context-top button.back').click()
@@ -3024,10 +3038,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const split = await rects()
       expect(isHalf(split.first, split.content, 'left')).toBe(true)
       expect(isHalf(split.second, split.content, 'right')).toBe(true)
-      // Der Knopf ist in beiden Kopfzeilen ausgegraut.
+      // Der Knopf ist in beiden Kopfzeilen ausgegraut, bleibt aber erreichbar und nennt den Grund (U25).
       const buttons = await pickerButtons()
       expect(buttons).toHaveLength(2)
-      for (const button of buttons) await expect(button).toBeDisabled()
+      for (const button of buttons) {
+        await expect(button).toHaveAttribute('aria-disabled', 'true')
+        const reason = await browser.execute((element) =>
+          document.getElementById(element.getAttribute('aria-describedby'))?.textContent ?? '', button)
+        expect(reason).toBe('Es sind bereits zwei Hälften geöffnet.')
+      }
 
       // Die neue Hälfte ist aktiv.
       await expect($('.second-half.current')).toExist()

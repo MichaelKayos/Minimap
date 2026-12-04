@@ -18,7 +18,7 @@ const t = useMessages()
 .error-details {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 summary {
@@ -35,6 +35,6 @@ pre {
   user-select: text;
   background: var(--base);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
 }
 </style>

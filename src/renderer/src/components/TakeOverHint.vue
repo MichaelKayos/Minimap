@@ -68,18 +68,18 @@ async function copy(): Promise<void> {
   color: var(--text);
   white-space: normal;
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
   overflow: auto;
 }
 
 .take-over-hint::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 p {
@@ -121,17 +121,17 @@ p {
   color: var(--accent);
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
 }
 
 .after {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .copy-status {
   color: var(--green);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .copy-status.failed {

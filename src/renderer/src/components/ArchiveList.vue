@@ -7,6 +7,7 @@ import { useMessages } from '../i18n'
 import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
+import LoadingNotice from './LoadingNotice.vue'
 
 /** Die archivierten Sessions der Umgebung. Ein Eintrag öffnet die Leseansicht (U13). */
 defineEmits<{ back: [] }>()
@@ -29,7 +30,7 @@ const t = useMessages()
         {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
         <ErrorDetails :error="store.failure" />
       </div>
-      <p v-else-if="!store.archived" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
+      <LoadingNotice v-else-if="!store.archived" class="notice" :label="t.sessionDialogs.lists.loading" />
       <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>
         <li v-for="session in store.archived" :key="session.id">
@@ -62,7 +63,7 @@ header {
 
 h1 {
   margin: 0;
-  font-size: 29px;
+  font-size: var(--text-display);
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
@@ -115,7 +116,7 @@ li {
 
 time {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   font-weight: 400;
 }
 </style>

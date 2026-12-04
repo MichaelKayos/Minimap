@@ -277,7 +277,7 @@ onUnmounted(() => {
   height: 34px;
   padding: 0 9px;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .switch-shortcut {
@@ -286,13 +286,13 @@ onUnmounted(() => {
 }
 
 .switch-shortcut.status-needs-you {
-  background: #282219;
-  border-color: #655039;
+  background: var(--amber-bg);
+  border-color: var(--amber-line);
 }
 
 .switch-shortcut.status-needs-you:hover {
-  background: #362b1e;
-  border-color: #9c764c;
+  background: var(--amber-bg-strong);
+  border-color: var(--amber-line-strong);
 }
 
 .truncate {
@@ -308,7 +308,7 @@ onUnmounted(() => {
 }
 
 .shortcut-status {
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .switch-trigger {
@@ -318,7 +318,7 @@ onUnmounted(() => {
 
 .switch-trigger[aria-expanded='true'] {
   background: var(--hover);
-  border-color: #52617a;
+  border-color: var(--line-hover);
 }
 
 .switch-trigger[aria-expanded='true'] .chevron {
@@ -344,7 +344,7 @@ onUnmounted(() => {
 }
 
 .count {
-  font-size: 11px;
+  font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
 }
 
@@ -365,10 +365,10 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   padding: 1px 5px;
-  border-radius: 4px;
-  background: #352a1e;
+  border-radius: var(--radius-s);
+  background: var(--amber-bg-strong);
   color: var(--amber);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .switch-panel {
@@ -379,8 +379,8 @@ onUnmounted(() => {
   width: min(386px, calc(100vw - 24px));
   max-height: calc(100dvh - 150px);
   overflow: auto;
-  border: 1px solid #46536a;
-  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
   background: var(--surface);
 }
 
@@ -399,13 +399,13 @@ onUnmounted(() => {
 
 .switch-panel-head h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 670;
 }
 
 .switch-panel-head > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .switch-group {
@@ -422,7 +422,7 @@ onUnmounted(() => {
   gap: 7px;
   margin: 0;
   padding: 3px 7px 5px;
-  font-size: 11.5px;
+  font-size: var(--text-s);
   font-weight: 650;
 }
 
@@ -436,7 +436,7 @@ onUnmounted(() => {
   padding: 6px 7px;
   scroll-margin-block: 42px 5px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-s);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -453,7 +453,7 @@ onUnmounted(() => {
   display: grid;
   gap: 2px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--text-m);
   font-weight: 640;
 }
 
@@ -463,7 +463,7 @@ onUnmounted(() => {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -476,13 +476,13 @@ onUnmounted(() => {
   flex: none;
   padding: 1px 5px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--text-s);
 }
 
 .switch-row[aria-current='true'] .open-label {
-  border-color: #506384;
+  border-color: var(--line-hover);
   color: var(--accent);
 }
 
@@ -490,7 +490,7 @@ onUnmounted(() => {
   margin: 0;
   padding: 18px 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 @container (max-width: 800px) {
@@ -500,5 +500,12 @@ onUnmounted(() => {
 @container (max-width: 545px) {
   .switches .switch-shortcut { display: none; }
   .switch-trigger .stacks { display: none; }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .dot.marker {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

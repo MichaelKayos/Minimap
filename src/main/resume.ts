@@ -149,7 +149,7 @@ async function resume(
     : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
-  if (!(await isFolder(cwd))) throw new Failed('gone', `Der Arbeitsordner „${cwd}“ fehlt.`)
+  if (!(await isFolder(cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
 
   // Nach allem anderen Warten, damit bis zum Start wenig Zeit vergeht.
   const found = await deps.whereabouts(sessionId)

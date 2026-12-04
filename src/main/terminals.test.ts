@@ -30,7 +30,9 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
     } as WebContents, spawnPty)
 
     const closed = closeTerminal(sessionId)
-    const timedOut = expect(closed).rejects.toThrow('nicht vollständig trennen')
+    const timedOut = expect(closed).rejects.toMatchObject({
+      failure: { kind: 'busy', message: expect.stringContaining('nicht vollständig trennen') }
+    })
     await vi.advanceTimersByTimeAsync(4_000)
     await timedOut
     expect(hasTerminalWork(sessionId)).toBe(true)
