@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appShortcut as shortcut } from '../app/shortcut'
 import { useSessionsStore } from '../stores/sessions'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
@@ -15,7 +16,7 @@ const t = useMessages()
 <template>
   <div class="archive">
     <header>
-      <button type="button" class="button quiet back" :title="t.sessionDialogs.lists.backToGrid" @click="$emit('back')">
+      <button type="button" class="button quiet back" :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')" @click="$emit('back')">
         <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
       <h1>{{ t.sessionDialogs.lists.archive }}</h1>

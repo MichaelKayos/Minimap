@@ -410,7 +410,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   async function leaveToOtherWindow(sessionId: string): Promise<void> {
     const wanted = activeId.value === sessionId || secondTerminalId.value === sessionId
     remove(sessionId)
-    if (wanted) await window.minimap.terminal.showElsewhere(sessionId)
+    if (wanted) await api.terminal.showElsewhere(sessionId)
   }
 
   function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
@@ -421,7 +421,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: string, stillWanted = (): boolean => true): Promise<void> {
     const here = openIds.value.includes(sessionId)
-    if (!here && (await window.minimap.terminal.showElsewhere(sessionId))) return
+    if (!here && (await api.terminal.showElsewhere(sessionId))) return
     if (stillWanted()) show(sessionId)
   }
 
@@ -447,6 +447,52 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Die erste Hälfte wechselt zur Datei, die zweite bleibt.
     activate(undefined, !!opened.view.second)
     previewPath.value = path
+  }
+
+  /**
+   * „Daneben öffnen“: die Datei in der zweiten Hälfte, ohne zu ziehen (U20).
+   * Zeigt der Hauptbereich nichts, öffnet sie sich dort.
+   */
+  function showFileBeside(path: string): void {
+    if (!(activeId.value || readingId.value || previewPath.value)) return showFile(path)
+    if (!splitView.value.second) {
+      splitView.value = split.drop(splitView.value, 'right', { kind: 'file', path })
+      return
+    }
+    const previous = split.secondSessionId(splitView.value)
+    splitView.value = split.activate(split.replaceSecond(splitView.value, { kind: 'file', path }), 'secondary')
+    dropFailed(previous)
+  }
+
+  /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
+  let entryMenu: { path: string; mention: string | undefined } | undefined
+
+  /**
+   * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
+   * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
+   * der Eintrag aus.
+   */
+  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean): void {
+    entryMenu = { path, mention }
+    void api.explorer.showMenu({
+      path,
+      canInsert: mention !== undefined && insertTargetId.value !== undefined,
+      canOpenBeside
+    })
+  }
+
+  /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
+  function entryInsertChosen(path: string): void {
+    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
+    const { mention } = entryMenu
+    entryMenu = undefined
+    insertText(`${mention} `)
+  }
+
+  function entryBesideChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    showFileBeside(path)
   }
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
@@ -587,8 +633,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (resuming.has(sessionId)) return
     resuming.add(sessionId)
     resumeFailures.delete(sessionId)
-    const result = await window.minimap
-      .sessions.resume(sessionId)
+    const result = await api.sessions
+      .resume(sessionId)
       .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(errorText(error)) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
@@ -633,7 +679,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     pendingStops.set(id, pending)
     let success: boolean
     try {
-      if (!(await window.minimap.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
+      if (!(await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
       // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
       if (openIds.value.includes(id)) showStopped(id)
       success = true
@@ -678,7 +724,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (session.location === 'nowhere') add('resume', words.resume, !resuming.has(session.id))
     const stoppable = stopOption(session)
     if (stoppable) add('stop', stoppable.blocked ?? words.stop, !stoppable.blocked && !pendingStops.has(session.id))
-    window.minimap.sessions.showMenu({ sessionId: session.id, entries })
+    api.sessions.showMenu({ sessionId: session.id, entries })
   }
 
   /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
@@ -934,20 +980,22 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (following) return
     following = true
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
-    window.minimap.terminal.onShow((sessionId) => {
+    api.terminal.onShow((sessionId) => {
       closeSearch()
       show(sessionId)
     })
-    window.minimap.search.onRequested(openSearch)
-    window.minimap.newSession.onRequested(() => void startNewSession())
-    window.minimap.newSession.onDialogRequested(openDialog)
-    window.minimap.sessions.onMenuChosen(choose)
-    window.minimap.sessions.onProgress(showProgress)
+    api.search.onRequested(openSearch)
+    api.newSession.onRequested(() => void startNewSession())
+    api.newSession.onDialogRequested(openDialog)
+    api.explorer.onInsertChosen(entryInsertChosen)
+    api.explorer.onBesideChosen(entryBesideChosen)
+    api.sessions.onMenuChosen(choose)
+    api.sessions.onProgress(showProgress)
     api.sessions.onStopQuestion((question) => {
       closeSearch()
       stopQuestions.value = [...stopQuestions.value, question]
     })
-    window.minimap.terminal.onExit(({ sessionId, exitCode, stopping }) => {
+    api.terminal.onExit(({ sessionId, exitCode, stopping }) => {
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
@@ -991,6 +1039,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     readingId,
     previewPath,
     showFile,
+    showFileBeside,
+    showEntryMenu,
     splitView,
     layout,
     shares,
@@ -1051,6 +1101,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     leaveToOtherWindow,
     show,
     notice,
+    showNotice,
     closeNotice,
     setTileSlot,
     turnKey,

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { contract, type MinimapApi } from '../shared/contract'
 import { terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import { hostInfo } from '../shared/host'
@@ -24,7 +24,9 @@ const api: MinimapApi = {
   explorer: apiOf(contract.explorer),
   preview: apiOf(contract.preview),
   search: apiOf(contract.search),
-  clipboard: apiOf(contract.clipboard)
+  clipboard: apiOf(contract.clipboard),
+  go: apiOf(contract.go),
+  pathOfFile: (file) => webUtils.getPathForFile(file)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

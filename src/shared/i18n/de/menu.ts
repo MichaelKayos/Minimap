@@ -13,9 +13,17 @@ export const menu = {
     newSession: 'Neue Session',
     newSessionDialog: 'Neue Session mit Optionen …',
     fileSearch: 'Datei suchen …',
+    openFolder: 'Ordner öffnen …',
     startPage: 'Startseite',
     close: 'Fenster schließen',
     quit: 'Beenden'
+  },
+  go: {
+    label: 'Gehe zu',
+    backToGrid: 'Zurück zum Raster',
+    switchSession: 'Session wechseln …',
+    nextNeedsYou: 'Nächste Session, die dich braucht',
+    openBeside: 'Daneben öffnen …'
   },
   edit: {
     label: 'Bearbeiten',

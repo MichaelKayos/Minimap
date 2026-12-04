@@ -14,11 +14,6 @@
       "count": 2
     }
   },
-  "src/renderer/src/components/FileExplorer.vue": {
-    "no-restricted-properties": {
-      "count": 2
-    }
-  },
   "src/renderer/src/components/FilePreview.vue": {
     "no-restricted-properties": {
       "count": 4
@@ -62,11 +57,6 @@
   "src/renderer/src/stores/sessions.ts": {
     "no-restricted-properties": {
       "count": 2
-    }
-  },
-  "src/renderer/src/stores/terminals.ts": {
-    "no-restricted-properties": {
-      "count": 12
     }
   },
   "tests/e2e/minimap.e2e.mjs": {

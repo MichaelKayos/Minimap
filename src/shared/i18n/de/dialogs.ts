@@ -36,6 +36,7 @@ export const dialogs = {
   },
   entryMenu: {
     insert: 'In Session einfügen',
+    openBeside: 'Daneben öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',
     showInFinder: 'Im Finder zeigen',

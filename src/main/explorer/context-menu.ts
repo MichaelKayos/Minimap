@@ -12,7 +12,7 @@ import { openEntry } from './open-entry'
 export async function showEntryMenu(
   environmentPath: string,
   entry: string,
-  canInsert: boolean,
+  { canInsert, canOpenBeside }: { canInsert: boolean; canOpenBeside: boolean },
   contents: WebContents,
   host: PlatformId
 ): Promise<void> {
@@ -42,6 +42,15 @@ export async function showEntryMenu(
       click: () =>
         void withEntry(() => {
           if (!contents.isDestroyed()) publish(contents, explorer.insertChosen, entry)
+        })
+    },
+    {
+      // Der zweite Weg neben dem Ziehen an den Rand (U20).
+      label: text.openBeside,
+      enabled: canOpenBeside,
+      click: () =>
+        void withEntry(() => {
+          if (!contents.isDestroyed()) publish(contents, explorer.besideChosen, entry)
         })
     },
     {

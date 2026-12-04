@@ -1571,7 +1571,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   it('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
     const menu = await browser.electron.execute((electron) =>
       electron.Menu.getApplicationMenu().items.map((item) => item.label))
-    const own = ['Datei', 'Bearbeiten', 'Darstellung', 'Diagnose', 'Fenster']
+    const own = ['Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Diagnose', 'Fenster']
     expect(menu).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
 
     const preferences = await browser.electron.execute((electron) => {
@@ -1620,7 +1620,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await browser.electron.execute(() => { delete process.env.MINIMAP_LANGUAGE })
     try {
       await chooseLanguage('English')
-      const own = ['File', 'Edit', 'View', 'Diagnostics', 'Window']
+      const own = ['File', 'Edit', 'View', 'Go', 'Diagnostics', 'Window']
       expect(await menuLabels()).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
       // Das offene Fenster folgt ohne Neuladen.
       await browser.switchToWindow(projectWindow)
@@ -2489,6 +2489,186 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Mit der Tastatur durch die App (Feinschliff 13)', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
+    const tile = () => $('article.has-live')
+    const terminalFocused = () => browser.waitUntil(() =>
+      browser.execute(() => document.activeElement?.className === 'xterm-helper-textarea'),
+    { timeoutMsg: 'Das Terminal hat den Fokus nicht.' })
+    let agents
+
+    async function runInBackground(attachId) {
+      const agent = {
+        sessionId: '00000000-0000-4000-8000-000000000003',
+        id: attachId,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+    }
+    const attachStarted = (attachId) =>
+      browser.waitUntil(() => received(attachId).then(() => true, () => false))
+
+    /**
+     * Ein echter Tastendruck im Fenster der Umgebung, wie von der Tastatur: Er
+     * geht erst an die Seite und nur, wenn sie ihn nicht abfängt, ans Menü.
+     */
+    const press = (keyCode, modifiers) => browser.electron.execute((electron, title, keyCode, modifiers) => {
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      window.focus()
+      window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+      window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+    }, projectName, keyCode, modifiers)
+    const ctrlShift = ['control', 'shift']
+
+    async function backToTerminal() {
+      if (await $('h1=Sessions').isDisplayed()) await tile().click()
+      await expect($('.pane:not(.preview) .host')).toBeDisplayed()
+      await $('.pane:not(.preview) .host').click()
+      await terminalFocused()
+    }
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+    })
+
+    // Unter macOS gilt Cmd, das xterm.js nicht anfasst; echte Tasten erreichen
+    // das Menü von macOS im Test nicht. Die Werte prüft dort `menu-template.test.ts`.
+    ;(isWindows ? it : it.skip)('führt aus dem Vollbild-Terminal mit jedem Kürzel zum Ziel, ohne dass die PTY etwas bekommt', async () => {
+      await runInBackground('kuerzel13')
+      await openProject()
+      await tile().click()
+      await attachStarted('kuerzel13')
+      await backToTerminal()
+      const before = await received('kuerzel13')
+      await withDialogs(async ({ choose }) => {
+        // Strg+Umschalt+G: zurück ins Raster.
+        await press('G', ctrlShift)
+        await expect($('h1=Sessions')).toBeDisplayed()
+        await expect($('.pane:not(.preview) .host')).not.toBeDisplayed()
+
+        // Strg+Umschalt+S: die Liste oben auf, der Fokus darin.
+        await backToTerminal()
+        await press('S', ctrlShift)
+        await expect($('.switch-panel')).toBeDisplayed()
+        await browser.waitUntil(() => browser.execute(() => !!document.activeElement?.closest('.switch-panel')),
+          { timeoutMsg: 'Der Fokus steht nicht in der Liste.' })
+        await browser.keys(Key.Escape)
+        await expect($('.switch-panel')).not.toBeDisplayed()
+
+        // Strg+Umschalt+D: das Popup „Session daneben öffnen“.
+        await backToTerminal()
+        await press('D', ctrlShift)
+        await expect($('h2=Session daneben öffnen')).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect($('h2=Session daneben öffnen')).not.toBeExisting()
+
+        // Strg+Umschalt+O: die Ordnerauswahl (Strg+O allein bleibt bei claude).
+        await backToTerminal()
+        await press('O', ctrlShift)
+        await waitForCalls(choose, 1)
+
+        // Strg+Umschalt+A: die Session, die dich braucht.
+        await backToTerminal()
+        await press('A', ctrlShift)
+        await expect($('h1.title')).toHaveText(expect.stringContaining(sessionTitles.review))
+      })
+      // Nichts davon kam als Zeichen bei claude an.
+      await browser.pause(300)
+      expect(await received('kuerzel13')).toBe(before)
+
+      // Gegenprobe: Strg+O ohne Umschalt geht weiter an claude (^O).
+      await press('G', ctrlShift)
+      await expect($('h1=Sessions')).toBeDisplayed()
+      await backToTerminal()
+      await press('O', ['control'])
+      await browser.waitUntil(async () => (await received('kuerzel13')) === `${before}\x0f`,
+        { timeoutMsg: 'Strg+O kam nicht bei claude an.' })
+    })
+
+    it('öffnet eine Datei über „Daneben öffnen“ im Kontextmenü in der zweiten Hälfte', async () => {
+      await runInBackground('daneben13')
+      await openProject()
+      await tile().click()
+      await attachStarted('daneben13')
+      try {
+        const items = await menuOf(fileRow('README.md'))
+        expect(items).toContainEqual(['Daneben öffnen', true])
+        await chooseInEntryMenu('Daneben öffnen')
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(1)
+        await expect($('.pane:not(.preview) .host')).toBeDisplayed()
+        const { content, preview } = await browser.execute(() => {
+          const box = (element) => {
+            const rect = element.getBoundingClientRect()
+            return { x: Math.round(rect.x), width: Math.round(rect.width) }
+          }
+          return { content: box(document.querySelector('.content')), preview: box(document.querySelector('.file-preview')) }
+        })
+        // Rechts, halb so breit wie der Hauptbereich.
+        expect(Math.abs(preview.width * 2 - content.width)).toBeLessThanOrEqual(4)
+        expect(Math.abs(preview.x - (content.x + content.width / 2))).toBeLessThanOrEqual(4)
+        // Ein Ordner hat keine Vorschau: dort ist der Eintrag aus.
+        const folder = await menuOf($('[role="treeitem"][aria-expanded]'))
+        expect(folder).toContainEqual(['Daneben öffnen', false])
+
+        // Dasselbe Menü über ⋯ in der Kopfzeile der Vorschau.
+        await $('.file-preview button[aria-label="Weitere Aktionen für die Datei"]').click()
+        await browser.waitUntil(() => browser.electron.execute(() => !!globalThis.minimapMenu))
+        const header = await browser.electron.execute(() =>
+          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+        expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
+          isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen', 'Pfad kopieren'])
+        expect(header).toContainEqual(['Daneben öffnen', false])
+      } finally {
+        await restoreMenus()
+        await $('button*=Raster').click()
+      }
+    })
+
+    it('zeigt die Kürzel in den Tooltips', async () => {
+      await runInBackground('tooltip13')
+      await openProject()
+      const mod = isWindows ? 'Ctrl' : 'Cmd'
+      await expect($('.new-session')).toHaveAttribute('title',
+        `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`)
+      await expect($('button.switch-folder')).toHaveAttribute('title',
+        `Ordner wechseln (${isWindows ? 'Ctrl+Shift+O' : 'Cmd+O'})`)
+      await tile().click()
+      await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zum Raster (${mod}+Shift+G)`)
+      await expect($('.switch-trigger')).toHaveAttribute('title', `Session wechseln (${mod}+Shift+S)`)
+      await expect($('button[aria-label="Daneben"]')).toHaveAttribute('title', expect.stringContaining(`(${mod}+Shift+D)`))
+      await $('.context-top button.back').click()
+
+      // Auf Englisch dieselben Kürzel.
+      const chooseLanguage = (label) => browser.electron.execute((electron, wanted) => {
+        const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
+        all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
+      }, label)
+      const fixed = await browser.electron.execute(() => process.env.MINIMAP_LANGUAGE)
+      await browser.electron.execute(() => { delete process.env.MINIMAP_LANGUAGE })
+      try {
+        await chooseLanguage('English')
+        await expect($('.new-session')).toHaveAttribute('title',
+          `Click or ${mod}+N starts right away, Alt+click or ${mod}+Shift+N opens the options`)
+        await tile().click()
+        await expect($('.context-top button.back')).toHaveAttribute('title', `Back to the grid (${mod}+Shift+G)`)
+        await $('.context-top button.back').click()
+      } finally {
+        await chooseLanguage('Deutsch')
+        await browser.electron.execute((_electron, value) => { process.env.MINIMAP_LANGUAGE = value }, fixed)
+      }
+    })
+  })
+
   describe('Session aus dem Raster-Popup daneben ziehen', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>
@@ -2870,6 +3050,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       ])
     })
 
+    it('zeigt einen Namen aus dem Projekt vor demselben aus node_modules (Feinschliff 13)', async () => {
+      // Länger als der Pfad in node_modules: Ohne Rangfolge stünde dieser vorn.
+      const deep = join(project, 'tief', 'tiefer', 'am-tiefsten')
+      await mkdir(deep, { recursive: true })
+      await writeFile(join(deep, 'tief-im-paket.js'), '')
+      try {
+        await openProject()
+        await $('button[aria-label="Datei suchen"]').click()
+        await field().setValue('tief-im-paket')
+        await browser.waitUntil(async () => (await hits()).length === 2, { timeoutMsg: 'Es sind nicht zwei Treffer.' })
+        const texts = await hits().map((hit) => hit.getText())
+        expect(texts[0]).toContain('tief/tiefer/am-tiefsten')
+        expect(texts[1]).toContain('node_modules/paket')
+        await browser.keys(Key.Escape)
+      } finally {
+        await rm(join(project, 'tief'), { recursive: true, force: true })
+      }
+    })
+
     it('öffnet mit der Lupe, zeigt bei Enter die Datei und scrollt im Baum zu ihr', async () => {
       await openProject()
       await $('button[aria-label="Datei suchen"]').click()
@@ -2910,7 +3109,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     it('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
       await openProject()
       // Electron zeigt es je System als Strg+P bzw. ⌘P.
-      expect(await chooseInMenu()).toBe('CommandOrControl+P')
+      expect(await chooseInMenu()).toBe(isWindows ? 'Control+P' : 'Command+P')
       // Die Oberfläche schreibt es selbst so wie das Menü.
       expect(await browser.execute(() => document.querySelector('.search-trigger kbd')?.textContent))
         .toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')

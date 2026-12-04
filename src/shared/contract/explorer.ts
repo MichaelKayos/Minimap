@@ -12,13 +12,16 @@ export const explorer = {
   showFolders: message('explorer.show-folders', { in: v.array(v.string()) }),
   listing: event('explorer.listing', type<ExplorerListing>()),
   /**
-   * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners. `canInsert`:
-   * „In Session einfügen“ ist wählbar. Wählt man es, kommt der Pfad über
-   * `insertChosen` zurück, sofern es den Eintrag noch gibt.
+   * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
+   * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
+   * Wählt man es, kommt der Pfad über `insertChosen` zurück, sofern es den
+   * Eintrag noch gibt. `canOpenBeside`: ebenso „Daneben öffnen“ über
+   * `besideChosen`.
    */
   showMenu: request('explorer.show-menu', {
-    in: v.object({ path: v.string(), canInsert: v.boolean() }),
+    in: v.object({ path: v.string(), canInsert: v.boolean(), canOpenBeside: v.boolean() }),
     out: type<void>()
   }),
-  insertChosen: event('explorer.insert-chosen', type<string>())
+  insertChosen: event('explorer.insert-chosen', type<string>()),
+  besideChosen: event('explorer.beside-chosen', type<string>())
 }

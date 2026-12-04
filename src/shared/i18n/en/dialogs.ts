@@ -36,6 +36,7 @@ export const dialogs: DialogsMessages = {
   },
   entryMenu: {
     insert: 'Insert into Session',
+    openBeside: 'Open Beside',
     openDefault: 'Open in Default App',
     copyPath: 'Copy Path',
     showInFinder: 'Show in Finder',

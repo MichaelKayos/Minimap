@@ -14,9 +14,17 @@ export const menu: MenuMessages = {
     newSession: 'New Session',
     newSessionDialog: 'New Session with Options …',
     fileSearch: 'Find File …',
+    openFolder: 'Open Folder …',
     startPage: 'Start Page',
     close: 'Close Window',
     quit: 'Exit'
+  },
+  go: {
+    label: 'Go',
+    backToGrid: 'Back to Grid',
+    switchSession: 'Switch Session …',
+    nextNeedsYou: 'Next Session That Needs You',
+    openBeside: 'Open Beside …'
   },
   edit: {
     label: 'Edit',

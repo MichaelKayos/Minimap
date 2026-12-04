@@ -12,7 +12,8 @@ describe('Vertrag Explorer', () => {
   })
 
   it('verlangt für das Menü einen Pfad und ob Einfügen geht', () => {
-    expect(accepts(explorer.showMenu.input, { path: 'a.txt', canInsert: false })).toBe(true)
+    expect(accepts(explorer.showMenu.input, { path: 'a.txt', canInsert: false, canOpenBeside: true })).toBe(true)
+    expect(accepts(explorer.showMenu.input, { path: 'a.txt', canInsert: false })).toBe(false)
     expect(accepts(explorer.showMenu.input, { path: 'a.txt' })).toBe(false)
   })
 })

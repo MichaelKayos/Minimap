@@ -51,6 +51,7 @@ export const files: FilesMessages = {
     rendered: 'Rendered',
     source: 'Source',
     closeHalf: 'Close this half',
+    more: 'More actions for the file',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}).`,
     openExternally: 'Open in default app',
     openFailed: (error) => `Could not open: ${error}`,

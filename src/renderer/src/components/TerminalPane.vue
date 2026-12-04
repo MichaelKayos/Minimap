@@ -368,9 +368,13 @@ function activate(): void {
   if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
 }
 
-/** Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an. */
+/**
+ * Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an, unter Windows
+ * auch Dateien und Ordner aus dem Explorer.
+ */
 function takes(event: DragEvent): boolean {
-  return props.fullscreen && attachState.value === 'running' && isFileDrag(event.dataTransfer)
+  if (!props.fullscreen || attachState.value !== 'running') return false
+  return isFileDrag(event.dataTransfer) || (!!keys && !!event.dataTransfer?.types.includes('Files'))
 }
 
 /** Erst das Abfangen erlaubt das Loslassen. */
@@ -398,8 +402,10 @@ function drop(event: DragEvent): void {
   if (!takes(event)) return
   event.preventDefault()
   const mention = droppedMention(event.dataTransfer)
-  if (mention === undefined) return
-  paste(`${mention} `)
+  if (mention !== undefined) return paste(`${mention} `)
+  if (!keys || !event.dataTransfer) return
+  const text = keys.droppedPathsText([...event.dataTransfer.files].map((file) => api.pathOfFile(file)))
+  if (text) paste(text)
 }
 
 onMounted(async () => {
@@ -421,6 +427,8 @@ onMounted(async () => {
     terminal.attachCustomKeyEventHandler((event) => {
       const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
       if (action.kind === 'pass') return true
+      // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
+      if (action.kind === 'menu') return false
       // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
       event.preventDefault()
       void perform(action)

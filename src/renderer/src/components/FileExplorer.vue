@@ -18,7 +18,7 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
-const searchShortcut = shortcutsFor(api.host).label('P')
+const searchShortcut = shortcutsFor(api.host).command('fileSearch')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
 /** Höhe jeder Zeile in Pixeln. */
@@ -93,16 +93,13 @@ watch(
 )
 
 let resizes: ResizeObserver | undefined
-let stopInsertListening: (() => void) | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
   store.follow()
-  stopInsertListening = window.minimap.explorer.onInsertChosen(insertChosen)
 })
 onUnmounted(() => {
   resizes?.disconnect()
-  stopInsertListening?.()
 })
 
 type EntryRow = Exclude<ExplorerRow, { kind: 'note' }>
@@ -209,23 +206,8 @@ function navigate(event: KeyboardEvent): void {
  * Was „In Session einfügen“ für das gerade gezeigte Menü einfügt. Das Menü
  * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
  */
-let pendingInsert: { path: string; mention: string } | undefined
-
 function showMenu(row: EntryRow): void {
-  const mention = mentionOf(row)
-  pendingInsert = mention === undefined ? undefined : { path: row.path, mention }
-  void window.minimap.explorer.showMenu({
-    path: row.path,
-    canInsert: mention !== undefined && terminals.insertTargetId !== undefined
-  })
-}
-
-/** Dieselbe Prüfung wie beim Ziehen: Beim Wählen kann das Terminal schon weg sein. */
-function insertChosen(path: string): void {
-  if (pendingInsert?.path !== path) return
-  const { mention } = pendingInsert
-  pendingInsert = undefined
-  terminals.insertText(`${mention} `)
+  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file')
 }
 </script>
 

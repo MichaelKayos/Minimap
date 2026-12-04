@@ -7,13 +7,14 @@ import { clipboard } from './clipboard'
 import type { ApiOf } from './define'
 import { environments } from './environments'
 import { explorer } from './explorer'
+import { go } from './go'
 import { newSession } from './new-session'
 import { preview } from './preview'
 import { search } from './search'
 import { sessions } from './sessions'
 import { terminal } from './terminal'
 
-export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, search, clipboard }
+export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, search, clipboard, go }
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {
@@ -21,6 +22,11 @@ export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof 
   readonly host: HostInfo
   /** Die Sprache beim Laden des Fensters. Spätere Wechsel kommen über `app.onLanguageChanged`. */
   readonly language: Language
+  /**
+   * Der Pfad einer Datei, die aus dem System ins Fenster gezogen wurde. Leer,
+   * wenn sie nicht aus dem Dateisystem kommt.
+   */
+  pathOfFile(file: File): string
   /**
    * Je Session: Das Preload-Skript ordnet diese Ereignisse zu, bevor sie in die
    * Oberfläche gehen. Je Session gilt nur die letzte Anmeldung.

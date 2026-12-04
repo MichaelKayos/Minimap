@@ -7,11 +7,16 @@
  */
 import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '../shared/i18n'
+import type { GoCommand } from '../shared/contract/go'
+import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
 
 export interface MenuActions {
   newSession(window: BaseWindow | undefined): void
   newSessionDialog(window: BaseWindow | undefined): void
   fileSearch(window: BaseWindow | undefined): void
+  openFolder(window: BaseWindow | undefined): void
+  /** Die Befehle unter „Gehe zu“ gehen an das Fenster der Umgebung. */
+  go(window: BaseWindow | undefined, command: GoCommand): void
   startPage(): void
   startDiagnostics(): void
   stopDiagnostics(): void
@@ -19,12 +24,21 @@ export interface MenuActions {
   setLanguage(setting: LanguageSetting): void
 }
 
+/**
+ * Die Einträge, die nur im Fenster einer Umgebung etwas tun können. Im Fenster
+ * der Startseite sind sie aus (U14).
+ */
+export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'go-backToGrid',
+  'go-switchSession', 'go-nextNeedsYou', 'go-openBeside'] as const
+
 /** Was das Menü außer den Befehlen braucht. */
 export interface MenuState {
   messages: Messages
   language: LanguageSetting
   /** Eine Aufzeichnung läuft: „Aufzeichnung speichern“ ist an, „starten“ aus. */
   recording: boolean
+  /** Das Fenster vorn zeigt eine Umgebung; sonst sind ihre Einträge aus. */
+  inEnvironment: boolean
 }
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
@@ -32,9 +46,10 @@ const separator: MenuItemConstructorOptions = { type: 'separator' }
 export function menuTemplate(
   host: 'darwin' | 'win32',
   actions: MenuActions,
-  { messages, language, recording }: MenuState
+  { messages, language, recording, inEnvironment }: MenuState
 ): MenuItemConstructorOptions[] {
   const mac = host === 'darwin'
+  const key = (command: MenuCommand): string => acceleratorOf(host, command)
   const m = messages.menu
   const appMenu: MenuItemConstructorOptions = {
     role: 'appMenu',
@@ -57,24 +72,52 @@ export function menuTemplate(
     label: m.file.label,
     submenu: [
       {
+        id: 'new-session',
         label: m.file.newSession,
-        accelerator: 'CommandOrControl+N',
+        accelerator: key('newSession'),
+        enabled: inEnvironment,
         click: (_item, window) => actions.newSession(window)
       },
       {
+        id: 'new-session-dialog',
         label: m.file.newSessionDialog,
-        accelerator: 'CommandOrControl+Shift+N',
+        accelerator: key('newSessionDialog'),
+        enabled: inEnvironment,
         click: (_item, window) => actions.newSessionDialog(window)
       },
       {
+        id: 'file-search',
         label: m.file.fileSearch,
-        accelerator: 'CommandOrControl+P',
+        accelerator: key('fileSearch'),
+        enabled: inEnvironment,
         click: (_item, window) => actions.fileSearch(window)
+      },
+      {
+        label: m.file.openFolder,
+        accelerator: key('openFolder'),
+        click: (_item, window) => actions.openFolder(window)
       },
       { label: m.file.startPage, click: () => actions.startPage() },
       separator,
       { role: 'close', label: m.file.close },
       ...(mac ? [] : [{ role: 'quit', label: m.file.quit } satisfies MenuItemConstructorOptions])
+    ]
+  }
+  const goItem = (command: GoCommand): MenuItemConstructorOptions => ({
+    id: `go-${command}`,
+    label: m.go[command],
+    accelerator: key(command),
+    enabled: inEnvironment,
+    click: (_item, window) => actions.go(window, command)
+  })
+  const go: MenuItemConstructorOptions = {
+    label: m.go.label,
+    submenu: [
+      goItem('backToGrid'),
+      goItem('switchSession'),
+      goItem('nextNeedsYou'),
+      separator,
+      goItem('openBeside')
     ]
   }
   const edit: MenuItemConstructorOptions = {
@@ -136,5 +179,5 @@ export function menuTemplate(
         : [])
     ]
   }
-  return [...(mac ? [appMenu] : []), file, edit, view, diagnostics, window]
+  return [...(mac ? [appMenu] : []), file, edit, view, go, diagnostics, window]
 }

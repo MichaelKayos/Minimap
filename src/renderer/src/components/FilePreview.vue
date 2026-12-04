@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   PREVIEW_IMAGE_BYTES,
@@ -6,7 +7,7 @@ import {
   type FilePreview
 } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
-import { visibleName } from '../mention'
+import { fileMention, visibleName } from '../mention'
 import { languageOf } from '../preview/language'
 import { lineCount, lineDigits } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
@@ -176,7 +177,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="file-preview">
     <header class="bar">
-      <button v-if="!sharedToolbar" type="button" class="button back" :title="t.files.preview.backTitle" @click="emit('back')">
+      <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="emit('back')">
         {{ t.files.preview.back }}
       </button>
       <div class="file-label">
@@ -193,6 +194,16 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <SplitSessionButton />
+        <button
+          type="button"
+          class="button more"
+          :title="t.files.preview.more"
+          :aria-label="t.files.preview.more"
+          aria-haspopup="menu"
+          @click="terminals.showEntryMenu(path, fileMention(path), false)"
+        >
+          <AppIcon name="more" />
+        </button>
         <button
           v-if="split"
           type="button"

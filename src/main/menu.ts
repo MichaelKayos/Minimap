@@ -1,8 +1,10 @@
 import { mkdir } from 'node:fs/promises'
-import { BrowserWindow, Menu, shell, type BaseWindow } from 'electron'
+import { app, BrowserWindow, Menu, shell, type BaseWindow } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
+import { go } from '../shared/contract/go'
+import { chooseEnvironment } from './open-environment'
 import { publish } from './ipc/publish'
 import {
   diagnosticFolder,
@@ -12,16 +14,33 @@ import {
 } from './diagnostics'
 import { showMessage } from './message-box'
 import type { PlatformId } from './ports/host-platform'
-import { showStartWindow } from './windows'
+import { environmentWindowContents, showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
 import { messages } from './messages'
-import { menuTemplate } from './menu-template'
+import { ENVIRONMENT_ONLY, menuTemplate } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
   if (window instanceof BrowserWindow) publish(window.webContents, entry, undefined)
+}
+
+/** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */
+function focusedIsEnvironment(): boolean {
+  const focused = BrowserWindow.getFocusedWindow()
+  if (!focused) return true
+  return environmentWindowContents().some(({ contents }) => contents === focused.webContents)
+}
+
+/** Die Einträge einer Umgebung sind im Fenster der Startseite aus (U14). */
+function updateEnvironmentItems(): void {
+  const menu = Menu.getApplicationMenu()
+  const enabled = focusedIsEnvironment()
+  for (const id of ENVIRONMENT_ONLY) {
+    const item = menu?.getMenuItemById(id)
+    if (item) item.enabled = enabled
+  }
 }
 
 async function changeDiagnostics(host: PlatformId, record: boolean): Promise<void> {
@@ -71,12 +90,24 @@ function buildMenu(host: PlatformId): void {
         newSession: (window) => request(window, newSession.requested),
         newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => request(window, search.requested),
+        openFolder: (window) => {
+          const origin = window instanceof BrowserWindow ? window : null
+          chooseEnvironment(origin).catch((error: unknown) => logError('menu.open-folder', error))
+        },
+        go: (window, command) => {
+          if (window instanceof BrowserWindow) publish(window.webContents, go.requested, command)
+        },
         startPage: showStartWindow,
         startDiagnostics: () => void changeDiagnostics(host, true),
         stopDiagnostics: () => void changeDiagnostics(host, false),
         openDiagnosticFolder: () => void showDiagnosticFolder(),
         setLanguage: setLanguageSetting
-      }, { messages: messages(), language: languageSetting(), recording: diagnosticsRecording() })
+      }, {
+        messages: messages(),
+        language: languageSetting(),
+        recording: diagnosticsRecording(),
+        inEnvironment: focusedIsEnvironment()
+      })
     )
   )
 }
@@ -84,6 +115,8 @@ function buildMenu(host: PlatformId): void {
 /** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
 export function installMenu(host: PlatformId): void {
   buildMenu(host)
+  // Erst nach dem Anlegen: Das Fenster einer Umgebung ist dann als solches bekannt.
+  app.on('browser-window-focus', () => setImmediate(updateEnvironmentItems))
   onLanguageChanged((language) => {
     buildMenu(host)
     for (const window of BrowserWindow.getAllWindows()) {

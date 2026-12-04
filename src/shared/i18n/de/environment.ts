@@ -25,6 +25,8 @@ export const environment = {
     startPage: 'Startseite',
     explorer: 'Explorer',
     switchFolder: 'Ordner wechseln',
+    noneNeedsYou: 'Keine Session braucht dich gerade.',
+    besideNeedsContent: 'Daneben öffnen geht, sobald eine Session oder Datei offen ist.',
     workspace: 'Arbeitsbereich',
     backToGrid: 'Zurück zum Raster',
     grid: 'Raster',
@@ -34,7 +36,8 @@ export const environment = {
     countsLabel: 'Sessions je Status',
     /** Die Zähler sind Filter (U6). */
     filterHint: 'Nur diese zeigen, noch einmal klicken für alle',
-    newSessionHint: 'Mit Alt+Klick erst die Optionen wählen',
+    newSessionHint: (now: string, options: string) =>
+      `Klick oder ${now} startet sofort, Alt+Klick oder ${options} öffnet die Optionen`,
     withOptions: 'Mit Optionen',
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',

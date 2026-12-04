@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses, type SessionStatus } from '../../../shared/session'
@@ -10,7 +11,8 @@ import { isComplete, type Build } from '../start-steps'
 import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
-import { useTerminalsStore } from '../stores/terminals'
+import { canOpen, useTerminalsStore } from '../stores/terminals'
+import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ReadingView from './ReadingView.vue'
@@ -190,6 +192,51 @@ async function openById(sessionId: string): Promise<void> {
   measureAfterPaint('minimap.sessions.switch', startedAt)
 }
 
+const switcher = ref<InstanceType<typeof SessionSwitcher>>()
+
+/** „Session wechseln …“: die Liste oben, im Raster die erste Kachel. */
+async function focusSwitcher(): Promise<void> {
+  if (contextToolbar.value) return switcher.value?.open()
+  if (list.value) await backToGrid()
+  overview.value?.querySelector<HTMLElement>('.raster > article:not(.filtered-out) .open-session')?.focus()
+}
+
+/** „Nächste Session, die dich braucht“: reihum in der Folge des Rasters. */
+function openNextNeedingYou(): void {
+  const waiting = tiles.value.map(({ session }) => session)
+    .filter((session) => session.id && session.status === 'needs-you' && canOpen(session))
+  const current = waiting.findIndex(({ id }) => id === activeContextSessionId.value)
+  const next = waiting[(current + 1) % Math.max(waiting.length, 1)]
+  if (!next || next.id === activeContextSessionId.value) {
+    terminals.showNotice(t.value.environment.view.noneNeedsYou)
+    return
+  }
+  list.value = undefined
+  if (fullscreen.value) void openById(next.id)
+  else terminals.openSession(next)
+}
+
+/** „Daneben öffnen …“: das Popup mit dem Raster, wie der Knopf in der Kopfzeile. */
+function openBeside(): void {
+  if (!terminals.activeId && !terminals.readingId && !terminals.previewPath) {
+    terminals.showNotice(t.value.environment.view.besideNeedsContent)
+    return
+  }
+  terminals.openPicker()
+}
+
+/** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal. */
+function goTo(command: GoCommand): void {
+  // Ein Dialog oder die Suche liegt darüber und behält die Tastatur.
+  if (terminals.dialogOpen || terminals.searchOpen || terminals.renameId) return
+  if (command === 'backToGrid') {
+    terminals.closePicker()
+    void backToGrid()
+  } else if (command === 'switchSession') void focusSwitcher()
+  else if (command === 'nextNeedsYou') openNextNeedingYou()
+  else openBeside()
+}
+
 async function toggleSidebar(): Promise<void> {
   if (!narrow.value) return
   if (drawerVisible.value) return closeSidebar(true)
@@ -313,10 +360,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
 })
 
+let stopGo: (() => void) | undefined
 onMounted(() => {
   terminals.follow()
   void store.follow()
+  stopGo = api.go.onRequested(goTo)
 })
+onBeforeUnmount(() => stopGo?.())
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */
 const counts = computed(() => {
@@ -382,7 +432,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       :aria-label="t.environment.view.explorer" tabindex="-1">
       <FileExplorer :environment-name="environment.name" @open-file="openFileFromDrawer">
         <template #folder-action>
-          <button type="button" class="button quiet switch-folder" @click="chooseEnvironment()">
+          <button type="button" class="button quiet switch-folder" :title="shortcut.titled(t.environment.view.switchFolder, 'openFolder')" @click="chooseEnvironment()">
             <AppIcon name="folder" /> {{ t.environment.view.switchFolder }}
           </button>
         </template>
@@ -390,10 +440,11 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" :title="t.environment.view.backToGrid" @click="backToGrid">
+        <button type="button" class="button quiet back" :title="shortcut.titled(t.environment.view.backToGrid, 'backToGrid')" @click="backToGrid">
           <AppIcon name="back" /> {{ t.environment.view.grid }}
         </button>
         <SessionSwitcher
+          ref="switcher"
           :sessions="store.inRaster ?? []"
           :active-id="activeContextSessionId"
           :other-half-id="otherHalfSessionId"
@@ -445,7 +496,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
             <button
               type="button"
               class="new-session"
-              :title="t.environment.view.newSessionHint"
+              :title="t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
               @click="newSessionClicked"
             >
               <span class="new-icon"><AppIcon name="plus" /></span>

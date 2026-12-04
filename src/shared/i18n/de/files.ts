@@ -52,6 +52,7 @@ export const files = {
     rendered: 'Gerendert',
     source: 'Quelltext',
     closeHalf: 'Diese Hälfte schließen',
+    more: 'Weitere Aktionen für die Datei',
     truncated: (size: string) => `Die Datei ist groß. Hier steht nur der Anfang (${size}).`,
     openExternally: 'Im Standardprogramm öffnen',
     openFailed: (error: string) => `Ließ sich nicht öffnen: ${error}`,

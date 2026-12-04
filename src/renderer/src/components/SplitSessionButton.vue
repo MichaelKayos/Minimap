@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
 import { useTerminalsStore } from '../stores/terminals'
 
@@ -12,7 +13,7 @@ const t = useMessages()
   <button
     type="button"
     class="button split-session"
-    :title="terminals.splitView.second ? t.environment.split.alreadySplit : t.environment.split.openBeside"
+    :title="terminals.splitView.second ? t.environment.split.alreadySplit : shortcut.titled(t.environment.split.openBeside, 'openBeside')"
     :aria-label="t.environment.split.beside"
     aria-haspopup="dialog"
     :aria-expanded="terminals.picker === 'open'"

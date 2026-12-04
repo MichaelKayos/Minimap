@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
@@ -137,6 +138,9 @@ function dismissOnEscape(event: KeyboardEvent): void {
   closePanel(true)
 }
 
+/** „Session wechseln …“ im Menü: die Liste auf, der Fokus darin. */
+defineExpose({ open: showPanel })
+
 watch(
   () => terminals.searchOpen || terminals.dialogOpen || terminals.pickerOpen || !!terminals.renameId,
   (blocked) => { if (blocked) closePanel() }
@@ -184,6 +188,7 @@ onUnmounted(() => {
       type="button"
       class="button switch-trigger"
       :aria-label="summary"
+      :title="shortcut.titled(t.environment.switcher.title, 'switchSession')"
       :aria-controls="panelId"
       :aria-expanded="expanded"
       aria-haspopup="dialog"

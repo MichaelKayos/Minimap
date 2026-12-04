@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keyActionOf, mouseActionOf, terminalKeysFor, type KeyInput } from './terminal-keys'
+import { droppedPathsText, keyActionOf, mouseActionOf, terminalKeysFor, type KeyInput } from './terminal-keys'
 
 const key = (input: Partial<KeyInput> & Pick<KeyInput, 'key'>): KeyInput => ({
   type: 'keydown', code: '', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false,
@@ -30,6 +30,18 @@ describe('Tasten im Terminal unter Windows', () => {
     // Gibt die Taste einen lateinischen Buchstaben, gilt der: Dvorak schreibt auf KeyV ein „k“.
     expect(keyActionOf(key({ key: 'k', code: 'KeyV', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
     expect(keyActionOf(key({ key: 'v', code: 'Period', ctrlKey: true }), false)).toEqual({ kind: 'paste' })
+  })
+
+  it('lässt die Menü-Kürzel mit Strg+Umschalt zum Menü durch, ohne sie an claude zu schicken', () => {
+    for (const letter of ['G', 'S', 'A', 'D', 'O', 'N']) {
+      expect(keyActionOf(key({ key: letter, ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'menu' })
+    }
+    // Ohne Umschalt bleiben sie bei claude, etwa Strg+O für das Transcript.
+    expect(keyActionOf(key({ key: 'o', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'g', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    // Strg+Umschalt+P ist kein Menü-Kürzel; Strg+Alt+Umschalt+G auch nicht.
+    expect(keyActionOf(key({ key: 'P', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'G', ctrlKey: true, shiftKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
   })
 
   it('Umschalt+Enter schickt eine neue Zeile statt abzuschicken', () => {
@@ -67,6 +79,18 @@ describe('Tasten je System', () => {
   })
 
   it('hängt unter Windows den Handler ein', () => {
-    expect(terminalKeysFor({ id: 'win32' })).toEqual({ keyActionOf, mouseActionOf })
+    expect(terminalKeysFor({ id: 'win32' })).toEqual({ keyActionOf, mouseActionOf, droppedPathsText })
+  })
+})
+
+describe('Dateien aus dem Windows-Explorer aufs Terminal', () => {
+  it('fügt den Pfad ein, mit Anführungszeichen nur bei Leerzeichen, und trennt mit einem Leerzeichen', () => {
+    expect(droppedPathsText(['C:\\Projekte\\a.txt'])).toBe('C:\\Projekte\\a.txt ')
+    expect(droppedPathsText(['C:\\Meine Dateien\\b.md'])).toBe('"C:\\Meine Dateien\\b.md" ')
+    expect(droppedPathsText(['C:\\x', 'D:\\y z'])).toBe('C:\\x "D:\\y z" ')
+  })
+
+  it('lässt leere Pfade weg: Dann kam nichts aus dem Dateisystem', () => {
+    expect(droppedPathsText(['', ''])).toBe('')
   })
 })

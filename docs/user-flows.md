@@ -2,7 +2,7 @@
 
 Stand: 3. Dezember 2026 (nach dem UI-Redesign). Die Begriffe *Umgebung*, *Session*, *Status*, *Ort*, *Übernehmen*, *Fortsetzen* und *Beenden* stehen im [Glossar](../GLOSSARY.md).
 
-Die Tastenkürzel sind für macOS angegeben. Unter Windows gilt Ctrl statt Cmd.
+Die Tastenkürzel sind für macOS angegeben. Unter Windows gilt Ctrl statt Cmd; Abweichungen stehen in der [Tabelle der Kürzel](#tastenkürzel).
 
 ## Sitemap
 
@@ -223,8 +223,9 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 4. Verweise tragen „↗“. Ein Verweis auf ein Ziel außerhalb der Umgebung lässt sich weder öffnen noch ziehen.
 5. Neue, geänderte und gelöschte Einträge erscheinen von selbst.
 
-**Rechtsklick auf einen Eintrag**
+**Rechtsklick auf einen Eintrag** (auch Umschalt+F10 oder die Kontextmenü-Taste)
 - **In Session einfügen**: setzt `@pfad` in das Terminal der aktiven Hälfte, ohne abzuschicken. Nur aktiv, wenn dort ein bedienbares Terminal offen ist.
+- **Daneben öffnen** (nur Dateien): öffnet die Datei in der zweiten Hälfte, wie das Ziehen an den rechten Rand. Ist schon geteilt, ersetzt sie den Inhalt der zweiten Hälfte. Zeigt der Hauptbereich nichts, öffnet sie sich dort.
 - **Im Standardprogramm öffnen**
 - **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**)
 - **Pfad kopieren**: kopiert den Pfad relativ zur Umgebung.
@@ -232,13 +233,13 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 ## 17. Datei suchen
 
 1. Lupe im Explorer oder Cmd+P öffnet die Suche über alle Dateinamen der Umgebung, auch in `.git` und `node_modules`. Über einem Dialog öffnet sie sich nicht.
-2. Die Suche findet Buchstaben in ihrer Reihenfolge, auch verteilt. Teile mit Leerzeichen dürfen in beliebiger Reihenfolge passen. Treffer im Dateinamen und an Wortanfängen stehen weiter oben.
+2. Die Suche findet Buchstaben in ihrer Reihenfolge, auch verteilt. Teile mit Leerzeichen dürfen in beliebiger Reihenfolge passen. Treffer im Dateinamen und an Wortanfängen stehen weiter oben. Treffer aus `.git` und `node_modules` stehen hinter allen anderen.
 3. Pfeiltasten wählen, Enter oder Klick öffnet. Die Datei erscheint in der Vorschau, und der Baum klappt bis zu ihr auf und scrollt hin.
 4. Esc schließt nur die Suche.
 
 ## 18. Datei-Vorschau
 
-1. Die Kopfzeile zeigt **◀ Raster**, Dateiname, Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **◫ Daneben** und in einer Hälfte ✕.
+1. Die Kopfzeile zeigt **◀ Raster**, Dateiname, Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **◫ Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
 2. Text und Code erscheinen mit Syntaxfarben, wo die Sprache bekannt ist, und mit Zeilennummern. Die Nummern bleiben beim waagerechten Scrollen stehen und kommen beim Kopieren nicht mit.
 3. Markdown erscheint gerendert, ohne Zeilennummern. Links ins Netz öffnen den Browser. Bilder aus dem Netz lädt die App nicht.
 4. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
@@ -253,7 +254,8 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 
 1. Einen Eintrag aus dem Explorer auf ein Session-Terminal im Vollbild oder in einer Hälfte ziehen.
 2. Beim Loslassen steht `@pfad` in der Eingabe, ohne abzuschicken. Namen mit Leerzeichen kommen in Anführungszeichen.
-3. Auf Kacheln im Raster, auf ein nicht laufendes Terminal und bei Einträgen aus anderen Programmen geschieht nichts. Einträge mit Namen, die sich nicht als `@pfad` übergeben lassen, lassen sich gar nicht ziehen.
+3. Unter Windows nimmt das Terminal auch Dateien und Ordner aus dem Datei-Explorer an: Beim Loslassen steht der volle Pfad in der Eingabe, mit Leerzeichen in Anführungszeichen, mehrere durch Leerzeichen getrennt. Unter macOS geschieht bei Einträgen aus anderen Programmen nichts.
+4. Auf Kacheln im Raster und auf ein nicht laufendes Terminal geschieht nichts. Einträge mit Namen, die sich nicht als `@pfad` übergeben lassen, lassen sich gar nicht ziehen.
 
 ## 20. Geteilte Ansicht
 
@@ -263,7 +265,7 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 3. Loslassen öffnet die Datei in der freien Hälfte. Loslassen anderswo oder Abbrechen stellt das Vollbild wieder her.
 
 **Teilen mit einer Session**
-1. **◫ Daneben** öffnet das Popup „Session daneben öffnen“ mit den Kacheln. Die schon offene Session und Sessions mit unbekanntem Ort sind abgeblendet.
+1. **◫ Daneben** oder **Gehe zu → Daneben öffnen …** öffnet das Popup „Session daneben öffnen“ mit den Kacheln. Die schon offene Session und Sessions mit unbekanntem Ort sind abgeblendet.
 2. Wähle eine Kachel und dann die gewünschte Seite. Du kannst die Kachel auch an einen Rand ziehen. Beim Ziehen verschwindet das Popup und die Randzonen erscheinen.
 3. Die Session öffnet sich in der gewählten Hälfte als Terminal bei Ort *App* oder *Hintergrund*, sonst als Leseansicht.
 
@@ -287,17 +289,27 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 
 ## Tastenkürzel
 
-| Kürzel | Wo | Wirkung |
-| --- | --- | --- |
-| Cmd+N | Umgebungsfenster | Neue Session per Schnellstart |
-| Cmd+Shift+N | Umgebungsfenster | Dialog „Neue Session“ |
-| Alt-Klick auf **＋ Neue Session** | Raster | Dialog „Neue Session“ |
-| Cmd+P | Umgebungsfenster | Datei suchen |
-| Cmd+W | Jedes Fenster | Fenster schließen |
-| Cmd+Q | App | App beenden, bei laufenden Sessions mit Rückfrage |
-| Enter, Leertaste | Kachel, Explorer | Öffnen, Ordner auf- oder zuklappen |
-| Pfeiltasten, Enter | Dateisuche, Startordner im Dialog | Treffer wählen und öffnen |
-| Esc | Dateisuche, Dialoge, Popup | Schließen |
-| Esc | Leseansicht, Datei-Vorschau | Zurück ins Raster, in einer Hälfte: diese Hälfte schließen |
+Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen aus `src/shared/menu-keys.ts`.
 
-Im Vollbild-Terminal gehen alle Tasten an `claude`, auch Esc. Zurück geht es dort über **◀ Raster**.
+| macOS | Windows | Menü | Wo | Wirkung |
+| --- | --- | --- | --- | --- |
+| Cmd+N | Ctrl+N | Datei | Umgebungsfenster | Neue Session per Schnellstart |
+| Cmd+Shift+N | Ctrl+Shift+N | Datei | Umgebungsfenster, auch aus dem Terminal | Dialog „Neue Session“ |
+| Cmd+P | Ctrl+P | Datei | Umgebungsfenster | Datei suchen |
+| Cmd+O | Ctrl+Shift+O | Datei | Jedes Fenster, auch aus dem Terminal | Ordner öffnen (wie **Ordner wechseln**) |
+| Cmd+Shift+G | Ctrl+Shift+G | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Zurück zum Raster |
+| Cmd+Shift+S | Ctrl+Shift+S | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Session wechseln: Liste oben auf, Fokus darin; im Raster Fokus auf die erste Kachel |
+| Cmd+Shift+A | Ctrl+Shift+A | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Nächste Session, die dich braucht, reihum in der Folge des Rasters |
+| Cmd+Shift+D | Ctrl+Shift+D | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Daneben öffnen: Popup „Session daneben öffnen“ |
+| Cmd+W | Ctrl+W | Datei | Jedes Fenster; unter Windows nicht aus dem Terminal | Fenster schließen |
+| Cmd+Q | – | Minimap | App | App beenden, bei laufenden Sessions mit Rückfrage |
+| Alt-Klick auf **＋ Neue Session** | Alt-Klick | – | Raster | Dialog „Neue Session“ |
+| Enter, Leertaste | Enter, Leertaste | – | Kachel, Explorer | Öffnen, Ordner auf- oder zuklappen |
+| Umschalt+F10, Kontextmenü-Taste | dieselben | – | Explorer | Menü des Eintrags |
+| Pfeiltasten, Enter | dieselben | – | Dateisuche, Startordner im Dialog | Treffer wählen und öffnen |
+| Esc | Esc | – | Dateisuche, Dialoge, Popup | Schließen |
+| Esc | Esc | – | Leseansicht, Datei-Vorschau | Zurück ins Raster, in einer Hälfte: diese Hälfte schließen |
+
+Im Fenster der Startseite sind **Neue Session**, **Datei suchen** und alles unter **Gehe zu** aus.
+
+Im Vollbild-Terminal gehen die übrigen Tasten an `claude`, auch Esc, Ctrl+N, Ctrl+P, Ctrl+O und Ctrl+W. Unter Windows nimmt Ctrl+Shift mit einem Buchstaben aus der Tabelle `claude` nichts weg: Das Terminal schickt dafür dasselbe Zeichen wie für Ctrl mit dem Buchstaben, und das bleibt bei `claude`. Darum öffnet unter Windows Ctrl+Shift+O den Ordner, denn Ctrl+O zeigt in Claude Code das Transcript.

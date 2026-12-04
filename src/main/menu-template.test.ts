@@ -7,6 +7,8 @@ const actions: MenuActions = {
   newSession: vi.fn(),
   newSessionDialog: vi.fn(),
   fileSearch: vi.fn(),
+  openFolder: vi.fn(),
+  go: vi.fn(),
   startPage: vi.fn(),
   startDiagnostics: vi.fn(),
   stopDiagnostics: vi.fn(),
@@ -18,6 +20,7 @@ const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => 
   messages: messagesFor(language),
   language,
   recording: false,
+  inEnvironment: true,
   ...rest
 })
 
@@ -45,15 +48,36 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
 
   it('führt die eigenen Befehle mit ihren Kurzbefehlen', () => {
     const own = all.filter((item) => item.click && item.type !== 'radio')
+    // Unter Windows Strg+Umschalt, damit Strg+Buchstabe bei claude bleibt;
+    // unter macOS Cmd wie bisher, „Ordner öffnen“ mit Cmd+O.
+    const mod = host === 'darwin' ? 'Command' : 'Control'
     expect(own.map((item) => [item.label, item.accelerator])).toEqual([
-      ['Neue Session', 'CommandOrControl+N'],
-      ['Neue Session mit Optionen …', 'CommandOrControl+Shift+N'],
-      ['Datei suchen …', 'CommandOrControl+P'],
+      ['Neue Session', `${mod}+N`],
+      ['Neue Session mit Optionen …', `${mod}+Shift+N`],
+      ['Datei suchen …', `${mod}+P`],
+      ['Ordner öffnen …', host === 'darwin' ? 'Command+O' : 'Control+Shift+O'],
       ['Startseite', undefined],
+      ['Zurück zum Raster', `${mod}+Shift+G`],
+      ['Session wechseln …', `${mod}+Shift+S`],
+      ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
+      ['Daneben öffnen …', `${mod}+Shift+D`],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
       ['Diagnoseordner öffnen', undefined]
     ])
+  })
+
+  it('schaltet im Fenster der Startseite ab, was nur in einer Umgebung geht (U14)', () => {
+    const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
+    const off = start.filter((item) => item.enabled === false).map((item) => item.label)
+    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Zurück zum Raster',
+      'Session wechseln …', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
+    expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
+  })
+
+  it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
+    all.find((item) => item.label === 'Daneben öffnen …')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(undefined, 'openBeside')
   })
 
   it('kennt die Einträge für die Diagnose an ihrer ID', () => {
