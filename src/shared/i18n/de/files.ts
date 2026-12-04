@@ -66,6 +66,18 @@ export const files = {
     unreadable: 'Die Datei ließ sich nicht lesen.',
     imageBroken: 'Das Bild ließ sich nicht anzeigen.'
   },
+  /** Die Canvas-Ansicht (`components/canvas`). */
+  canvas: {
+    label: 'Canvas',
+    loading: 'Canvas wird gelesen …',
+    invalidAtStart: 'Diese Datei ist keine gültige Canvas. Hier steht der Quelltext.',
+    tooLarge: 'Die Canvas ist zu groß für die Darstellung. Hier steht der Anfang des Quelltexts.',
+    fileLoading: 'Wird gelesen …',
+    noPreview: 'Keine Vorschau in der Canvas.',
+    openFile: (name: string) => `${name} öffnen`,
+    openLink: (host: string) => (host ? `${host} im Browser öffnen` : 'Im Browser öffnen'),
+    imageBroken: 'Das Bild ließ sich nicht anzeigen.'
+  },
   /** Im HTML aus dem Arbeits-Thread der Vorschau (`preview/markdown.ts`). */
   markdown: {
     /** Überschrift der Eigenschaften aus dem Kopf (Frontmatter). */

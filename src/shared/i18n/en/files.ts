@@ -65,6 +65,18 @@ export const files: FilesMessages = {
     unreadable: 'Could not read the file.',
     imageBroken: 'Could not display the image.'
   },
+  /** The canvas view (`components/canvas`). */
+  canvas: {
+    label: 'Canvas',
+    loading: 'Reading canvas …',
+    invalidAtStart: 'This file is not a valid canvas. The source is shown.',
+    tooLarge: 'The canvas is too large to display. The beginning of the source is shown.',
+    fileLoading: 'Reading …',
+    noPreview: 'No preview in the canvas.',
+    openFile: (name) => `Open ${name}`,
+    openLink: (host) => (host ? `Open ${host} in the browser` : 'Open in the browser'),
+    imageBroken: 'The image could not be displayed.'
+  },
   markdown: {
     properties: 'Properties',
     empty: 'Empty',

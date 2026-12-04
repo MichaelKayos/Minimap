@@ -8,6 +8,7 @@ import {
 } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
+import type { CanvasMode } from '../canvas/document'
 import { languageOf } from '../preview/language'
 import { lineCount, lineDigits } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
@@ -15,6 +16,7 @@ import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
+import CanvasView from './canvas/CanvasView.vue'
 import MarkdownView from './MarkdownView.vue'
 import LoadingNotice from './LoadingNotice.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
@@ -47,6 +49,7 @@ const label = visibleName(name)
 const pathLabel = visibleName(props.path)
 const language = languageOf(name)
 const isMarkdown = language === 'markdown'
+const isCanvas = name.toLowerCase().endsWith('.canvas')
 
 const preview = shallowRef<FilePreview>()
 /** Bei Markdown: der Quelltext statt der Darstellung. */
@@ -56,6 +59,20 @@ const openFailure = ref('')
 
 const text = computed(() => (preview.value?.kind === 'text' ? preview.value.text : undefined))
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
+
+/** Wie die Canvas-Ansicht ihre Datei sieht; ohne brauchbaren Stand zeigt die Vorschau den Quelltext. */
+const canvasMode = ref<CanvasMode>('loading')
+const canvasUsable = computed(
+  () => canvasMode.value === 'loading' || canvasMode.value === 'edit' || canvasMode.value === 'readOnly'
+)
+/** Die Canvas steht an Stelle von Text und Bild. */
+const showCanvas = computed(() => isCanvas && !showSource.value && canvasUsable.value)
+const canvasBanner = computed(() => {
+  if (!isCanvas || showSource.value) return undefined
+  const texts = t.value.files.canvas
+  if (canvasMode.value === 'invalidAtStart') return texts.invalidAtStart
+  return canvasMode.value === 'tooLarge' ? texts.tooLarge : undefined
+})
 
 /** Die Zeilennummern als ein Text, eine je Zeile. */
 const numbers = computed(() => {
@@ -186,7 +203,7 @@ onBeforeUnmount(() => {
         <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
       </div>
       <div class="preview-actions">
-        <div v-if="isMarkdown && text !== undefined" class="modes" role="group" :aria-label="t.files.preview.view">
+        <div v-if="(isMarkdown && text !== undefined) || (isCanvas && canvasUsable)" class="modes" role="group" :aria-label="t.files.preview.view">
           <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
             {{ t.files.preview.rendered }}
           </button>
@@ -222,32 +239,44 @@ onBeforeUnmount(() => {
       <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
     </p>
     <p v-if="openFailure" class="banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
-    <div class="body" tabindex="0" :aria-label="t.files.preview.content">
-      <LoadingNotice v-if="!preview" class="notice" :label="t.files.preview.reading" />
-      <div v-else-if="nothing" class="nothing">
-        <h2>{{ t.files.preview.nothing }}</h2>
-        <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
-        <button v-if="canOpen" type="button" class="button" @click="openFile">
-          {{ t.files.preview.openExternally }}
-        </button>
-      </div>
-      <div v-else-if="preview.kind === 'image'" class="image">
-        <img
-          v-if="imageUrl"
-          :src="imageUrl"
-          :alt="label"
-          draggable="false"
-          @error="imageBroken = true"
-        />
-      </div>
-      <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
-      <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />
-      <div v-else class="numbered" :style="{ '--digits': digits }">
-        <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
-        <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->
-        <div v-if="html !== undefined" class="code" v-html="html"></div>
-        <pre v-else class="code">{{ text }}</pre>
-      </div>
+    <p v-if="canvasBanner" class="banner">{{ canvasBanner }}</p>
+    <div class="body" :class="{ 'has-canvas': showCanvas }" tabindex="0" :aria-label="t.files.preview.content">
+      <!-- Bleibt auch hinter dem Quelltext stehen, damit eine wieder gültige Datei sich zeigt. -->
+      <CanvasView
+        v-if="isCanvas && !showSource"
+        v-show="showCanvas"
+        :path="path"
+        :half="half"
+        :active="active"
+        @mode="canvasMode = $event"
+      />
+      <template v-if="!showCanvas">
+        <LoadingNotice v-if="!preview" class="notice" :label="t.files.preview.reading" />
+        <div v-else-if="nothing" class="nothing">
+          <h2>{{ t.files.preview.nothing }}</h2>
+          <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
+          <button v-if="canOpen" type="button" class="button" @click="openFile">
+            {{ t.files.preview.openExternally }}
+          </button>
+        </div>
+        <div v-else-if="preview.kind === 'image'" class="image">
+          <img
+            v-if="imageUrl"
+            :src="imageUrl"
+            :alt="label"
+            draggable="false"
+            @error="imageBroken = true"
+          />
+        </div>
+        <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
+        <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />
+        <div v-else class="numbered" :style="{ '--digits': digits }">
+          <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
+          <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->
+          <div v-if="html !== undefined" class="code" v-html="html"></div>
+          <pre v-else class="code">{{ text }}</pre>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -387,6 +416,11 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+/* Die Canvas pannt und zoomt selbst. */
+.body.has-canvas {
+  overflow: hidden;
 }
 
 .notice {
