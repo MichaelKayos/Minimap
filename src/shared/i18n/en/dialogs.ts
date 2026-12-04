@@ -53,7 +53,7 @@ export const dialogs: DialogsMessages = {
     openFailed: (reason) => `Could not open: ${reason}`
   },
   runProgram: {
-    question: (name) => `"${name}" runs a program. Open it anyway?`,
+    question: (name) => `"${name}" can run a program. Open it anyway?`,
     detail: 'Programs and scripts from a project can do anything you can do. Only open them if you know where they come from.',
     showInFinder: 'Show in Finder',
     showInExplorer: 'Show in File Explorer',

@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { BrowserWindow, shell, type WebContents } from 'electron'
 import { showMessage } from '../message-box'
@@ -6,17 +7,53 @@ import type { PlatformId } from '../ports/host-platform'
 import { resolveEntry } from './entries'
 
 /**
- * Endungen, bei denen „Im Standardprogramm öffnen“ ein Programm startet (A11).
- * Werte je System, keine Weiche im Ablauf.
+ * Endungen, die „Im Standardprogramm öffnen“ ohne Rückfrage öffnet (A11): Dokumente,
+ * Bilder, Medien, Archive. Alles andere kann ein Programm starten (`.hta`, `.wsf`,
+ * `.url`, `.py`, `.command`, Dateien ohne Endung …) und öffnet erst nach einer Rückfrage.
+ * Eine Liste der harmlosen Arten statt einer der gefährlichen: Die zweite wird nie vollständig.
  */
-export const programExtensions: Record<PlatformId, ReadonlySet<string>> = {
-  win32: new Set(['.exe', '.bat', '.cmd', '.com', '.lnk', '.js', '.vbs', '.ps1', '.msi', '.scr']),
-  darwin: new Set(['.command', '.app', '.sh'])
+export const documentExtensions: ReadonlySet<string> = new Set([
+  // Text und Daten
+  '.txt', '.md', '.markdown', '.rst', '.log', '.csv', '.tsv', '.json', '.jsonl', '.yaml', '.yml',
+  '.toml', '.ini', '.xml', '.rtf',
+  // Dokumente (ohne Makro-Varianten wie .docm)
+  '.pdf', '.epub', '.docx', '.xlsx', '.pptx', '.odt', '.ods', '.odp', '.pages', '.numbers', '.key',
+  // Bilder
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.ico', '.tif', '.tiff', '.heic', '.avif',
+  // Ton und Video
+  '.mp3', '.wav', '.ogg', '.flac', '.m4a', '.aac', '.mp4', '.mov', '.webm', '.mkv', '.avi',
+  // Archive (öffnen sich zum Ansehen)
+  '.zip'
+])
+
+/**
+ * Startet eine Datei mit gesetztem Ausführungsrecht beim Öffnen ein Programm?
+ * Unter macOS ja (Terminal führt sie aus), unter Windows zählt nur die Endung.
+ */
+export const executableBitRuns: Record<PlatformId, boolean> = { win32: false, darwin: true }
+
+/** Was über ein Ziel des Öffnens bekannt ist. */
+export interface OpenTarget {
+  path: string
+  folder: boolean
+  executable: boolean
 }
 
-/** Startet das Öffnen dieses Eintrags ein Programm? Verweis und Ziel zählen beide. */
-export function startsProgram(host: PlatformId, ...paths: (string | undefined)[]): boolean {
-  return paths.some((path) => !!path && programExtensions[host].has(extname(path).toLowerCase()))
+/** Kann das Öffnen dieses Eintrags ein Programm starten? Verweis und Ziel zählen beide. */
+export function startsProgram(host: PlatformId, ...targets: (OpenTarget | undefined)[]): boolean {
+  return targets.some((target) => {
+    if (!target) return false
+    const extension = extname(target.path).toLowerCase()
+    // Ordner öffnen im Datei-Explorer oder Finder. Ordner mit Endung (`.app`, `.workflow`) sind Programme.
+    if (target.folder) return extension !== ''
+    if (!documentExtensions.has(extension)) return true
+    return executableBitRuns[host] && target.executable
+  })
+}
+
+async function describe(path: string): Promise<OpenTarget> {
+  const info = await stat(path)
+  return { path, folder: info.isDirectory(), executable: (info.mode & 0o111) !== 0 }
 }
 
 /** Die Antworten der Rückfrage, in der Reihenfolge der Knöpfe. „Im Ordner zeigen“ ist die Vorgabe. */
@@ -26,8 +63,8 @@ const CANCEL = 2
 
 /**
  * Öffnet den Eintrag im Standardprogramm. Der Pfad wird dabei neu geprüft; das
- * Ziel eines Verweises nach außen öffnet die App nicht. Startet das Öffnen ein
- * Programm, fragt die App vorher mit einem Dialog des Systems. Gibt zurück,
+ * Ziel eines Verweises nach außen öffnet die App nicht. Kann das Öffnen ein
+ * Programm starten, fragt die App vorher mit einem Dialog des Systems. Gibt zurück,
  * warum es nicht ging.
  */
 export async function openEntry(
@@ -39,7 +76,9 @@ export async function openEntry(
   const found = await resolveEntry(environmentPath, entry)
   const target = found?.target
   if (!found || !target) return messages().failures.explorer.outside
-  if (startsProgram(host, found.path, target)) {
+  const opened = await describe(target)
+  // Der Verweis selbst zählt mit seiner Endung, Art und Rechte sind die des Ziels.
+  if (startsProgram(host, { ...opened, path: found.path }, opened)) {
     const text = messages().dialogs.runProgram
     const window = asking && !asking.isDestroyed() ? BrowserWindow.fromWebContents(asking) : null
     const answer = await showMessage(window, {

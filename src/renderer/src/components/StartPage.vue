@@ -102,7 +102,7 @@ async function undoForget(): Promise<void> {
   forgotten.value = undefined
   clearTimeout(forgottenTimer)
   try {
-    await api.environments.restore({ path: environment.path, openedAt: environment.openedAt })
+    await api.environments.restore({ path: environment.path })
   } catch (error) {
     failure.value = readableError(error)
   }

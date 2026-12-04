@@ -32,7 +32,12 @@ if (port) {
     send: (message: PtyMessage) => port.postMessage(message),
     // Viel Ausgabe auf einmal kommt als wenige Nachrichten (Feinschliff 08).
     batchMs: 5,
-    spawn: (file, args, options) => spawn(file, args, options),
+    spawn(file, args, options) {
+      const pty = spawn(file, args, options)
+      // `on('error')` fehlt in den Typen von node-pty, die Klasse hat es (`Terminal.prototype.on`).
+      const events = pty as unknown as { on(event: 'error', listener: (error: Error) => void): void }
+      return Object.assign(pty, { onError: (listener: (error: Error) => void) => events.on('error', listener) })
+    },
     conpty,
     killProcess(pid) {
       try {

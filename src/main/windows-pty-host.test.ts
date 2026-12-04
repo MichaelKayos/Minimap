@@ -6,6 +6,7 @@ import { ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
 function fakePty(pid: number) {
   const data: ((data: string) => void)[] = []
   const exit: ((exit: { exitCode: number; signal?: number }) => void)[] = []
+  const errors: ((error: Error) => void)[] = []
   const pty = {
     pid,
     write: vi.fn(),
@@ -13,6 +14,12 @@ function fakePty(pid: number) {
     kill: vi.fn(),
     onData: (listener: (data: string) => void) => { data.push(listener) },
     onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => { exit.push(listener) },
+    onError: (listener: (error: Error) => void) => { errors.push(listener) },
+    /** Wie node-pty: Ohne zweiten Zuhörer würfe der Fehler und beendete den Helfer. */
+    fail: (error: Error) => {
+      if (errors.length === 0) throw error
+      errors.forEach((listener) => listener(error))
+    },
     output: (text: string) => data.forEach((listener) => listener(text)),
     end: (exitCode: number) => exit.forEach((listener) => listener({ exitCode }))
   }
@@ -39,6 +46,19 @@ function setup(pid = (index: number) => 100 + index, batchMs?: number) {
 }
 
 describe('Ein Helfer für viele Terminals', () => {
+  it('ein Fehler an der Leitung eines Terminals beendet nur dieses, nicht den Helfer', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    expect(() => ptys[0]!.fail(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }))).not.toThrow()
+    expect(ptys[0]!.kill).toHaveBeenCalledTimes(1)
+    expect(ptys[1]!.kill).not.toHaveBeenCalled()
+    ptys[0]!.end(1)
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, swallowed: { socket: 1 } })
+    ptys[1]!.output('weiter da')
+    expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter da' })
+  })
+
   it('zwei Terminals vertauschen keine Ausgabe', () => {
     const { sent, ptys, start } = setup()
     start(1)

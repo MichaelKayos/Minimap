@@ -2716,7 +2716,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           await chooseInEntryMenu('Im Standardprogramm öffnen')
           await waitForCalls(message, 1)
           const [, options] = message.mock.calls[0]
-          expect(options.message).toBe('„start18.bat“ startet ein Programm. Trotzdem öffnen?')
+          expect(options.message).toBe('„start18.bat“ kann ein Programm starten. Trotzdem öffnen?')
           expect(options.buttons).toEqual(['Im Datei-Explorer zeigen', 'Öffnen', 'Abbrechen'])
           expect(options.defaultId).toBe(0)
           expect(options.cancelId).toBe(2)

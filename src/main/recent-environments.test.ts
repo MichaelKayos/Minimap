@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   forgetEnvironment,
+  isRecentEnvironment,
   listRecentEnvironments,
   markMissing,
   rememberEnvironment,
@@ -103,9 +104,25 @@ describe('forgetEnvironment', () => {
   it('lässt die Datei bei einem unbekannten Pfad unberührt', () => {
     writeFileSync(file, '[{"path":"/a","openedAt":1}, "fremd"]')
 
-    forgetEnvironment(file, '/gibt-es-nicht')
+    expect(forgetEnvironment(file, '/gibt-es-nicht')).toBeUndefined()
 
     expect(readFileSync(file, 'utf8')).toBe('[{"path":"/a","openedAt":1}, "fremd"]')
+  })
+
+  it('gibt den entfernten Eintrag zurück, damit nur er sich zurückholen lässt', () => {
+    writeFileSync(file, '[{"path":"/a","openedAt":7}]')
+
+    expect(forgetEnvironment(file, '/a')).toEqual({ path: '/a', openedAt: 7 })
+  })
+})
+
+describe('isRecentEnvironment', () => {
+  it('kennt nur Pfade aus der Liste', () => {
+    rememberEnvironment(file, '/a')
+
+    expect(isRecentEnvironment(file, '/a')).toBe(true)
+    expect(isRecentEnvironment(file, '/b')).toBe(false)
+    expect(isRecentEnvironment(file, '\\\\server\\freigabe')).toBe(false)
   })
 })
 

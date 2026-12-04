@@ -21,7 +21,8 @@ export const environments = {
   forget: request('environments.forget', { in: filledPath, out: type<void>() }),
   /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück („Rückgängig“). */
   restore: request('environments.restore', {
-    in: v.object({ path: filledPath, openedAt: v.pipe(v.number(), v.safeInteger(), v.minValue(0)) }),
+    // Nur der Pfad: Die Zeit kennt der Hauptprozess, er holt nur eben Entferntes zurück.
+    in: v.object({ path: filledPath }),
     out: type<void>()
   }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */

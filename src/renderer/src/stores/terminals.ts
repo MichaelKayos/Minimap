@@ -93,7 +93,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
   const attempts = shallowReactive(new Map<string, number>())
   /** Sessions, deren Terminal nach einem Absturz schon von selbst neu anhängt. */
-  const reconnected = new Set<string>()
+  /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
+  const reconnectedAt = new Map<string, number>()
   let reconnectNoticeShown = false
   /**
    * Ein Hinweis im Fenster, etwa warum die Ansicht wechselte, oder eine Meldung
@@ -925,8 +926,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
     else if (event === 'settled') {
       builds.set(sessionId, steps.finish(build, now))
-      // Wieder verbunden: Ein späterer Absturz verbindet wieder von selbst.
-      reconnected.delete(sessionId)
     }
     else builds.set(sessionId, steps.fail(build, event.failure, now))
   }
@@ -1042,9 +1041,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
           const title = titleOf(lastSessions.find(({ id }) => id === sessionId))
           showNotice(m().environment.terminal.endedHere(title))
         }
-      } else if (reconnects(exitCode, reconnected.has(sessionId))) {
-        // Der Prozess der Terminals war weg: einmal von selbst neu anhängen (T9).
-        reconnected.add(sessionId)
+      } else if (reconnects(exitCode, reconnectedAt.get(sessionId), Date.now())) {
+        // Der Prozess der Terminals war weg: von selbst neu anhängen (T9), höchstens einmal je Minute.
+        reconnectedAt.set(sessionId, Date.now())
         if (!reconnectNoticeShown) {
           reconnectNoticeShown = true
           showNotice(m().environment.terminal.reconnected)

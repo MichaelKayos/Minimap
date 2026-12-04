@@ -11,7 +11,7 @@ export type PtyRequest =
   | { kind: 'force'; id: number }
 
 /** Fehler, die der Helfer abfängt, weil der Prozess schon weg sein kann. Gezählt je Terminal. */
-export type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force', number>>
+export type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force' | 'socket', number>>
 
 /** Nachrichten vom Helfer. */
 export type PtyMessage =
@@ -41,6 +41,11 @@ export interface FakeablePty {
   kill(): void
   onData(listener: (data: string) => void): unknown
   onExit(listener: (exit: { exitCode: number; signal?: number }) => void): unknown
+  /**
+   * Fehler an der Leitung zur PTY (etwa ECONNRESET, wenn `claude` abstürzt). node-pty
+   * wirft ihn weiter, solange niemand zuhört, und das beendete den ganzen Helfer.
+   */
+  onError(listener: (error: Error) => void): unknown
 }
 
 export interface PtyHostDependencies {
@@ -150,6 +155,11 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       }
       running.set(id, terminal)
       pty.onData((data) => output(id, terminal, data))
+      // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
+      pty.onError(() => {
+        terminal.swallowed.socket = (terminal.swallowed.socket ?? 0) + 1
+        killOnce(terminal)
+      })
       pty.onExit((exit) => {
         running.delete(id)
         // Das letzte Stück geht sofort, vor dem Ende.

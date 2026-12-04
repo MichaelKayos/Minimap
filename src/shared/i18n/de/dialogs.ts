@@ -57,7 +57,7 @@ export const dialogs = {
   },
   // Vor „Im Standardprogramm öffnen“ bei einer Datei, die ein Programm startet (A11).
   runProgram: {
-    question: (name: string) => `„${name}“ startet ein Programm. Trotzdem öffnen?`,
+    question: (name: string) => `„${name}“ kann ein Programm starten. Trotzdem öffnen?`,
     detail: 'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
     showInFinder: 'Im Finder zeigen',
     showInExplorer: 'Im Datei-Explorer zeigen',

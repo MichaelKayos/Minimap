@@ -6,7 +6,7 @@
 // `node scripts/smoke-win-package.mjs [--break-terminal] [Ordner der entpackten App]`
 //   --break-terminal  das nachgebaute `claude attach` endet sofort: Der Lauf muss scheitern.
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -28,6 +28,9 @@ const project = join(work, 'Projekt')
 const profile = join(work, 'Profil')
 const claudeHome = join(work, 'claude-home')
 for (const dir of [bin, project, profile, claudeHome]) mkdirSync(dir, { recursive: true })
+// Die Oberfläche öffnet nur Umgebungen aus der Liste; neue kommen sonst über den Dialog.
+const projectPath = realpathSync.native(project)
+writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: projectPath, openedAt: Date.now() }]))
 
 // Wie npm es anlegt: claude.cmd ruft ein Skript mit dem node.exe aus dem PATH.
 writeFileSync(join(bin, 'claude.cmd'), '@ECHO off\r\nnode "%~dp0\\claude.js" %*\r\n')
@@ -56,7 +59,7 @@ try {
     throw new Error('Die Startseite lädt nicht.')
   }
   // Nicht warten: Das Startfenster schließt, sobald die Umgebung offen ist.
-  await start.evaluate(`void window.minimap.environments.open(${JSON.stringify(project)}), 1`)
+  await start.evaluate(`void window.minimap.environments.open(${JSON.stringify(projectPath)}), 1`)
   const shown = await until(async () => {
     for (const target of await targets()) {
       const view = await connect(target)

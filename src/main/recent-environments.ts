@@ -28,10 +28,18 @@ export function listRecentEnvironments(file: string): RecentEnvironment[] {
     .map(({ path, openedAt }) => ({ ...toEnvironment(path), openedAt }))
 }
 
-export function forgetEnvironment(file: string, path: string): void {
+/** Gibt den entfernten Eintrag zurück: Nur er lässt sich danach zurückholen. */
+export function forgetEnvironment(file: string, path: string): StoredEntry | undefined {
   const entries = readEntries(file)
-  const rest = entries.filter((entry) => entry.path !== path)
-  if (rest.length !== entries.length) writeJsonFile(file, rest)
+  const removed = entries.find((entry) => entry.path === path)
+  if (!removed) return undefined
+  writeJsonFile(file, entries.filter((entry) => entry.path !== path))
+  return { path: removed.path, openedAt: removed.openedAt }
+}
+
+/** Steht der Pfad in der Liste? Die Oberfläche darf nur solche Umgebungen öffnen, ohne Dialog. */
+export function isRecentEnvironment(file: string, path: string): boolean {
+  return readEntries(file).some((entry) => entry.path === path)
 }
 
 export function rememberEnvironment(file: string, path: string): void {

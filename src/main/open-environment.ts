@@ -12,6 +12,7 @@ import { detailOf, showNotice } from './window-notice'
 import { messages } from '../shared/i18n/current'
 import {
   forgetEnvironment,
+  isRecentEnvironment,
   listRecentEnvironments,
   markMissing,
   rememberEnvironment,
@@ -27,22 +28,36 @@ export function recentEnvironments(): RecentEnvironment[] {
   return markMissing(listRecentEnvironments(recentFilePath()), isFolderNow)
 }
 
+/** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
+const forgotten = new Map<string, number>()
+
 /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
 export function forgetRecentEnvironment(path: string): void {
-  forgetEnvironment(recentFilePath(), path)
-  updateStartWindow(recentEnvironments())
-}
-
-export function restoreRecentEnvironment(entry: { path: string; openedAt: number }): void {
-  restoreEnvironment(recentFilePath(), entry)
+  const removed = forgetEnvironment(recentFilePath(), path)
+  if (removed) forgotten.set(removed.path, removed.openedAt)
   updateStartWindow(recentEnvironments())
 }
 
 /**
- * Öffnet einen Eintrag der Liste. Fehlt sein Ordner inzwischen, zeigt die
- * Startseite das an der Karte, ohne System-Dialog (U19).
+ * Holt einen eben entfernten Eintrag zurück (U19). Pfad und Zeit kommen aus dem
+ * Hauptprozess, nicht aus der Oberfläche: Sie kann so keinen fremden Pfad in die
+ * Liste schreiben, den die App danach bei jedem Start prüft.
+ */
+export function restoreRecentEnvironment(entry: { path: string }): void {
+  const openedAt = forgotten.get(entry.path)
+  if (openedAt === undefined) return
+  forgotten.delete(entry.path)
+  restoreEnvironment(recentFilePath(), { path: entry.path, openedAt })
+  updateStartWindow(recentEnvironments())
+}
+
+/**
+ * Öffnet einen Eintrag der Liste. Pfade, die nicht in der Liste stehen, öffnet
+ * die Oberfläche nicht: Neue Ordner kommen nur über den Dialog. Fehlt sein Ordner
+ * inzwischen, zeigt die Startseite das an der Karte, ohne System-Dialog (U19).
  */
 export async function openRecentEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
+  if (!isRecentEnvironment(recentFilePath(), path)) return
   if (!isFolderNow(path)) {
     updateStartWindow(recentEnvironments())
     return
