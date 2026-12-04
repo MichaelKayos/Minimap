@@ -9,3 +9,6 @@ src/main/adapters/claude-cli/samples/** -text
 *.ico binary
 *.ttf binary
 *.woff2 binary
+
+# Canvas-Fixtures bleiben Byte für Byte (CRLF, kein Zeilenende am Ende).
+src/shared/canvas/fixtures/** -text

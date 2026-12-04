@@ -1,0 +1,12 @@
+{
+	"nodes":[
+		{"id":"a1","type":"text","text":"Start","x":0,"y":0,"width":250,"height":60,"zIndex":2,"collapsed":true,"dynamicHeight":true,"styleAttributes":{"shape":"diamond","border":"dashed","textAlign":"center","foo":1}},
+		{"id":"a2","type":"file","file":"b.md","x":300,"y":0,"width":300,"height":200,"background":"bild.png","backgroundStyle":"cover","ratio":1.5},
+		{"id":"p1","type":"file","file":"andere.canvas","x":0,"y":200,"width":300,"height":200,"portal":{"file":"andere.canvas"},"interdimensionalEdges":[{"id":"ie1","fromNode":"p1","toNode":"x9"}]}
+	],
+	"edges":[
+		{"id":"e1","fromNode":"a1","toNode":"a2","fromSide":"right","toSide":"left","fromEnd":"none","toEnd":"arrow","fromFloating":true,"toFloating":false,"label":"weiter","color":"#ff0000","styleAttributes":{"path":"dotted","arrow":"diamond-outline","pathfindingMethod":"a-star","foo":"bar"}}
+	],
+	"metadata":{"version":"1.0-1.0","frontmatter":{"tags":["demo"]},"startNode":"a1"},
+	"x-extra":true
+}
