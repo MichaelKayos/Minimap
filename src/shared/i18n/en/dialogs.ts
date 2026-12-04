@@ -1,6 +1,9 @@
 import type { DialogsMessages } from '../de/dialogs'
 
 export const dialogs: DialogsMessages = {
+  attention: {
+    overlay: (count) => (count === 1 ? '1 session needs you' : `${count} sessions need you`)
+  },
   diagnostics: {
     startFailed: 'Could not start the recording.',
     stopFailed: 'Could not save the whole recording.',

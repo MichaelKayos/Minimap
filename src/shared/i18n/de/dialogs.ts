@@ -1,5 +1,9 @@
 /** Meldungen und Rückfragen des Hauptprozesses, dazu die Kontextmenüs. */
 export const dialogs = {
+  attention: {
+    /** Für Screenreader: der Punkt auf dem Symbol in der Taskleiste. */
+    overlay: (count: number) => (count === 1 ? '1 Session braucht dich' : `${count} Sessions brauchen dich`)
+  },
   diagnostics: {
     startFailed: 'Die Aufzeichnung ließ sich nicht starten.',
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',

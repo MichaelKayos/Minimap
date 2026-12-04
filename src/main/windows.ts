@@ -6,6 +6,7 @@ import type { Environment, RecentEnvironment } from '../shared/environment'
 import { LANGUAGE_ARGUMENT } from '../shared/i18n'
 import { publish } from './ipc/publish'
 import { currentLanguage } from './language'
+import { windowTitle } from './attention'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
@@ -88,7 +89,7 @@ export function showEnvironmentWindow(environment: Environment): {
     bringToFront(open.window)
     return { window: open.window, opened: false }
   }
-  const window = createWindow(environment.name)
+  const window = createWindow(windowTitle(environment.name, 0))
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
   return { window, opened: true }

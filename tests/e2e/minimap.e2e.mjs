@@ -73,10 +73,17 @@ async function copyContents(selector) {
   }
 }
 
-/** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
+/**
+ * Die offenen Fenster, aus dem Hauptprozess: Startseite „Minimap“, sonst der
+ * Name der Umgebung, ohne „(2) “ davor und „ – Minimap“ dahinter.
+ */
 const windowTitles = () => browser.electron.execute((electron) =>
-  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort()
+  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')).sort()
 )
+/** Der ganze Titel des Fensters dieser Umgebung. */
+const fullTitle = (name) => browser.electron.execute((electron, wanted) =>
+  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle())
+    .find((title) => title.replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === wanted), name)
 
 async function expectWindows(...titles) {
   const expected = JSON.stringify(titles.sort())
@@ -96,7 +103,7 @@ async function expectWindows(...titles) {
  */
 async function watchFocus(title) {
   await browser.electron.execute((electron, wanted) => {
-    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === wanted)
+    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === wanted)
     const focus = window.focus.bind(window)
     globalThis.minimapFocusCalls = 0
     window.focus = () => {
@@ -752,7 +759,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(tile).toBeDisplayed()
       await tile.$('button.open-session').click()
       await expect($('header.bar h1')).toHaveText(name)
-      await switchTrigger().click()
+      // Das eben geöffnete Terminal holt sich den Fokus nachträglich und schließt
+      // dabei eine zu früh geöffnete Liste wieder: klicken, bis sie offen bleibt.
+      await browser.waitUntil(async () => {
+        if (!(await switchPanel().isDisplayed())) await switchTrigger().click()
+        return switchPanel().isDisplayed()
+      }, { timeoutMsg: 'Die Liste der Sessions ging nicht auf.' })
       await expect(switchPanel()).toHaveText(expect.stringContaining(name))
       await browser.keys(Key.Escape)
       await $('.fullscreen:not(.hidden) button.split-session').click()
@@ -829,7 +841,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const before = await fits()
       // Wie Ziehen am Fensterrand: 30 Schritte zu je 16 ms, 8 px schmaler.
       await browser.electron.execute(async (electron, title) => {
-        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
         const bounds = window.getBounds()
         for (let step = 1; step <= 30; step++) {
           window.setBounds({ ...bounds, width: bounds.width - step * 8 })
@@ -893,7 +905,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
         const delay = monitorEventLoopDelay({ resolution: 10 })
         delay.enable()
-        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
         const send = window.webContents.send.bind(window.webContents)
         globalThis.m08 = { delay, data: 0, startedAt: Date.now(), restore: () => { window.webContents.send = send } }
         window.webContents.send = (channel, ...args) => {
@@ -1566,6 +1578,31 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const entry = (await entries()).find((item) => item.message === 'Probe für das Protokoll')
     expect(entry.operation).toBe('Unbehandelte Ablehnung')
     expect(entry.type).toBe('Error')
+  })
+
+  it('zeigt im Titel, wie viele Sessions dich brauchen (Feinschliff 14)', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    // Den Stand macht der Test selbst: Keine Session wartet, dann eine, dann zwei.
+    const answered = JSON.parse(agents).map((agent) => agent.status === 'waiting' ? { ...agent, status: 'busy' } : agent)
+    const waiting = (id, sessionId) => ({ sessionId, id, kind: 'background', status: 'waiting', cwd: project, startedAt: Date.now() })
+    const titleIs = (expected, timeoutMsg) => browser.waitUntil(async () => (await fullTitle(projectName)) === expected,
+      { timeoutMsg }).catch(async (error) => { throw new Error(`${error.message} Titel: ${await fullTitle(projectName)}`) })
+    try {
+      await writeFile(agentsFile, JSON.stringify(answered))
+      await openProject()
+      await titleIs(`${projectName} – Minimap`, 'Ohne wartende Session steht eine Zahl im Titel.')
+      await writeFile(agentsFile, JSON.stringify([...answered, waiting('wartet14a', '00000000-0000-4000-8000-000000000003')]))
+      await titleIs(`(1) ${projectName} – Minimap`, 'Die Zahl kam nicht in den Titel.')
+      await writeFile(agentsFile, JSON.stringify([...answered, waiting('wartet14a', '00000000-0000-4000-8000-000000000003'),
+        { ...JSON.parse(agents).find((agent) => agent.status === 'waiting'), status: 'waiting' }]))
+      await titleIs(`(2) ${projectName} – Minimap`, 'Die Zahl stieg nicht auf 2.')
+      // Antwortet jemand, verschwindet die Zahl wieder.
+      await writeFile(agentsFile, JSON.stringify(answered))
+      await titleIs(`${projectName} – Minimap`, 'Die Zahl blieb im Titel.')
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
   })
 
   it('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
@@ -2519,7 +2556,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
      * geht erst an die Seite und nur, wenn sie ihn nicht abfängt, ans Menü.
      */
     const press = (keyCode, modifiers) => browser.electron.execute((electron, title, keyCode, modifiers) => {
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
       window.focus()
       window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
       window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
@@ -3016,7 +3053,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const chooseInMenu = () => browser.electron.execute((electron, title) => {
       const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
       const item = file.submenu.items.find(({ label }) => label === 'Datei suchen …')
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
       item.click(undefined, window)
       return item.accelerator
     }, projectName)

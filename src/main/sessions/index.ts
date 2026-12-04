@@ -19,6 +19,8 @@ import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
 import { cacheSessionList, overviewOf, sessionsOf } from './session-list'
 import { logError } from '../logger'
+import { BrowserWindow } from 'electron'
+import { showAttention } from '../attention-window'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
@@ -238,7 +240,10 @@ async function push(): Promise<void> {
         sessionsOf(environment.path, all, watched, desktop, live)
       )
       // Das Fenster kann inzwischen zu sein.
-      if (!contents.isDestroyed()) publish(contents, contract.changed, sessions)
+      if (contents.isDestroyed()) continue
+      publish(contents, contract.changed, sessions)
+      const window = BrowserWindow.fromWebContents(contents)
+      if (window) showAttention(ready().platform.id, window, environment.name, sessions)
     }
     const start = startWindowContents()
     if (start && !start.isDestroyed()) {
