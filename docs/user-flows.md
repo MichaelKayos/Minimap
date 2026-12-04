@@ -56,7 +56,7 @@ flowchart TD
     env -. "Cmd+Q bei laufenden Sessions" .-> quit["Rückfrage beim Beenden der App"]
 ```
 
-Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dialog oder ein anderes Fenster. Aus jeder Ansicht im Hauptbereich führt **◀ Raster** zurück ins Raster.
+Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dialog oder ein anderes Fenster. Aus jeder Ansicht im Hauptbereich führt **← Raster** zurück ins Raster.
 
 ## Übersicht der Ansichten
 
@@ -66,14 +66,14 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 | Hinweis „Minimap kann noch nicht starten“ | Die Prüfung von `claude` schlägt fehl | **Erneut prüfen** oder Fenster schließen |
 | Startseite | App-Start, Logo in der Kopfzeile (Tooltip „Startseite“), **Datei › Startseite**, Klick aufs Dock ohne offenes Fenster | Eine Umgebung öffnen |
 | Umgebungsfenster | Karte auf der Startseite, **Ordner öffnen**, **Ordner wechseln** | Fenster schließen oder Ordner wechseln |
-| Raster | Standard im Umgebungsfenster, **◀ Raster** | Etwas anderes öffnen |
+| Raster | Standard im Umgebungsfenster, **← Raster** | Etwas anderes öffnen |
 | Vollbild-Terminal | Kachel mit Ort *App* oder *Hintergrund*, nach dem Aufbau | **Raster**, Cmd+Shift+G. Esc geht hier ans Terminal, nicht an die App |
-| Leseansicht | Kachel mit Ort *Terminal* oder *nirgends*, Titel in **Beendet** | **◀ Raster** oder Esc |
+| Leseansicht | Kachel mit Ort *Terminal* oder *nirgends*, Titel in **Beendet** | **← Raster** oder Esc |
 | Aufbau einer Session | Schnellstart, **Starten** im Dialog, eine Session öffnen | Wird zum Terminal, sobald das Bild steht. Sonst **Raster** |
-| Liste „Beendet“ | **Beendet (n)** im Raster | **◀ Raster** |
-| Liste „Archiv“ | **Archiv (n)** im Raster | **◀ Raster** |
-| Datei-Vorschau | Datei im Explorer, Treffer der Dateisuche | **◀ Raster**, Esc, ✕ in einer Hälfte |
-| Geteilte Ansicht | Datei oder Kachel an den Rand ziehen | ✕ an einer Hälfte, **◀ Raster** |
+| Liste „Beendet“ | **Beendet (n)** im Raster | **← Raster** |
+| Liste „Archiv“ | **Archiv (n)** im Raster | **← Raster** |
+| Datei-Vorschau | Datei im Explorer, Treffer der Dateisuche | **← Raster**, Esc, ✕ in einer Hälfte |
+| Geteilte Ansicht | Datei oder Kachel an den Rand ziehen | ✕ an einer Hälfte, **← Raster** |
 | Dialog „Neue Session“ | **Mit Optionen**, Alt-Klick auf **Neue Session**, Cmd+Shift+N | **Abbrechen**, Esc, **Starten** |
 | Dialog „Session umbenennen“ | ✎ oder Rechtsklick › **Umbenennen** | **Abbrechen**, Esc, **Umbenennen** |
 | Dialog „Session übernehmen“ | **Übernehmen** in der Leseansicht | **Abbrechen**, Esc |
@@ -144,7 +144,7 @@ Ohne Session mit Status *läuft* endet die App ohne Rückfrage. Sessions mit and
 
 1. Zeigt den Verlauf der Session als Markdown, mit Syntaxfarben und Zeilennummern in Code-Blöcken. Werkzeuge und Subagents stehen als eigene, kurze Zeilen dazwischen.
 2. Neue Nachrichten erscheinen live. Wer weiter oben liest, behält seine Stelle.
-3. Je nach Session bietet die Kopfzeile **Übernehmen** oder **▶ Fortsetzen**.
+3. Je nach Session bietet die Kopfzeile **Übernehmen** oder **Fortsetzen**.
 4. Läuft die Session in der Claude-Desktop-App oder in VS Code, erklärt ein Hinweis, dass Übernehmen nur aus einem Terminal mit `/bg` geht.
 
 ## 8. Neue Session starten
@@ -193,7 +193,7 @@ Nur für eine Session mit Ort *Terminal*, die nicht in der Desktop-App oder VS C
 
 Nur für eine beendete Session (Ort *nirgends*).
 
-1. **▶ Fortsetzen** in der Leseansicht, in der Liste **Beendet** oder im Rechtsklick-Menü.
+1. **Fortsetzen** in der Leseansicht, in der Liste **Beendet** oder im Rechtsklick-Menü.
 2. Der Knopf zeigt „Wird fortgesetzt …“. Danach öffnet sich das Vollbild-Terminal, wenn du die Session gerade ansiehst.
 3. Scheitert es, steht dort „Fortsetzen nicht möglich: …“, etwa weil der Arbeitsordner fehlt oder die Session inzwischen in einem Terminal läuft.
 
@@ -223,7 +223,7 @@ Eine Session im fremden Terminal beendest du erst nach dem Übernehmen.
 
 ## 14. Beendet und Archiv
 
-- **Beendet (n)** zeigt beendete Sessions, die nicht archiviert sind: Titel (öffnet die Leseansicht), ✎ und **▶ Fortsetzen**. Der Knopf ist bei 0 abgeblendet.
+- **Beendet (n)** zeigt beendete Sessions, die nicht archiviert sind: Titel (öffnet die Leseansicht), ✎ und **Fortsetzen**. Der Knopf ist bei 0 abgeblendet.
 - **Archiv** zeigt die Titel archivierter Sessions, ohne Aktionen.
 
 ## 15. Subagents
@@ -254,7 +254,7 @@ Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läu
 
 ## 18. Datei-Vorschau
 
-1. Die Kopfzeile zeigt **◀ Raster**, Dateiname, Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
+1. Die Kopfzeile zeigt **← Raster**, Dateiname, Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
 2. Text und Code erscheinen mit Syntaxfarben, wo die Sprache bekannt ist, und mit Zeilennummern. Die Nummern bleiben beim waagerechten Scrollen stehen und kommen beim Kopieren nicht mit.
 3. Markdown erscheint gerendert, ohne Zeilennummern. Links ins Netz öffnen den Browser. Bilder aus dem Netz lädt die App nicht.
 4. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
@@ -288,7 +288,7 @@ Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läu
 - Ein Klick in eine Hälfte macht sie aktiv. Nur die aktive Hälfte bekommt Tastatur, **In Session einfügen** und neu geöffnete Dateien.
 - Ziehe den Teiler stufenlos zwischen 15 % und 85 % oder verschiebe ihn mit den Pfeiltasten. Jede neue Teilung beginnt bei 50/50. In einem schmalen Fenster liegen die Hälften untereinander.
 - Der Session-Wechsel ersetzt die aktive Hälfte. Wenn die gewählte Session schon daneben geöffnet ist, wird diese Hälfte aktiv.
-- ✕ schließt eine Hälfte, die andere füllt wieder den Hauptbereich. **◀ Raster** schließt beide.
+- ✕ schließt eine Hälfte, die andere füllt wieder den Hauptbereich. **← Raster** schließt beide.
 - Mehr als zwei Hälften gibt es nicht: Bei geteilter Ansicht ist **Daneben** abgeblendet, und Randzonen erscheinen nicht.
 
 ## 21. Sprache
@@ -337,7 +337,7 @@ Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen au
 | Cmd+Shift+D | Ctrl+Shift+D | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Daneben öffnen: Popup „Session daneben öffnen“ |
 | Cmd+W | Ctrl+W | Datei | Jedes Fenster; unter Windows nicht aus dem Terminal | Fenster schließen |
 | Cmd+Q | – | Minimap | App | App beenden, bei laufenden Sessions mit Rückfrage |
-| Alt-Klick auf **＋ Neue Session** | Alt-Klick | – | Raster | Dialog „Neue Session“ |
+| Alt-Klick auf **Neue Session** | Alt-Klick | – | Raster | Dialog „Neue Session“ |
 | Enter, Leertaste | Enter, Leertaste | – | Kachel, Explorer | Öffnen, Ordner auf- oder zuklappen |
 | Umschalt+F10, Kontextmenü-Taste | dieselben | – | Explorer | Menü des Eintrags |
 | Pfeiltasten, Enter | dieselben | – | Dateisuche, Startordner im Dialog | Treffer wählen und öffnen |

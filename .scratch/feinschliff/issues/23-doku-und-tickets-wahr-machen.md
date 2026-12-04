@@ -16,12 +16,12 @@
 
 **Blocked by:** 01 bis 22
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Suche in `.scratch/` und `docs/`: kein Verweis mehr auf `platform/windows.ts`, `platform/index.ts`, `NewSessionView` außer in Verlaufstext, der als solcher erkennbar ist
 - [x] Kein Ticket, dessen Arbeit getan ist, steht auf `ready-for-agent`
 - [x] Jedes abgehakte Kriterium zu macOS sagt, wodurch es belegt ist
-- [ ] README, `user-flows.md`, `electron-testing.md` und Glossar gegen die laufende App gelesen: Jeder zitierte Text der Oberfläche kommt im Katalog vor (Suche)
+- [x] README, `user-flows.md`, `electron-testing.md` und Glossar gegen die laufende App gelesen: Jeder zitierte Text der Oberfläche kommt im Katalog vor (Suche) — Texte, die nur in Sonderzuständen erscheinen, nur per Katalog belegt (siehe Comments)
 - [x] `docs/screenshots/` ist neu, die Bilder zeigen den Stand nach diesem Plan
 - [x] PR 7 hat die neue Beschreibung
 
@@ -38,3 +38,11 @@
 - Punkt 11 (PR 7): Entwurf in [`pr7-beschreibung.md`](../pr7-beschreibung.md). Nicht eingesetzt: Das Repository gehört nicht diesem Agenten, Luis gibt frei oder setzt ihn ein.
 - Status bleibt `ready-for-agent`: Kriterium 4 (Doku gegen die laufende App lesen) ist offen; Kriterium 6 (PR 7) wartet auf Luis.
 - Feinschliff 25, Nachtrag: Mit Freigabe von Luis Titel und Beschreibung von PR 7 gesetzt („Minimap unter Windows: Umbau, Terminals, Sprachen und Feinschliff“, Text aus `pr7-beschreibung.md` mit Zahlen von `c242d2b`). Offen bleibt Kriterium 4.
+- Nachlauf (4. Dezember 2026), Kriterium 4: Die E2E-Suite schreibt mit `MINIMAP_E2E_SEEN=<datei>` jeden sichtbaren Text mit (DOM aller Fenster, App-Menü, Kontextmenüs, Dialoge, Fenstertitel; `tests/e2e/wdio.conf.mjs`). Voller Lauf grün (fake 92, real 3, sprache 1, englisch 1). Von 160 zitierten oder fetten Stellen in README, `user-flows.md`, `electron-testing.md` und Glossar kamen 93 im Lauf vor. Die übrigen:
+  - Kein Text der Oberfläche: Leitsätze im README, Begriffe im Glossar, Name des CI-Workflows „Prüfungen“, Dienstname „Minimap ConPTY“, „Session is starting“ (Ausgabe von claude).
+  - Menüpfade, deren Teile gesehen wurden (Ansicht/Sprache, Datei/Startseite, Gehe zu/Daneben öffnen …, Hilfe/Performance-Aufzeichnung starten). „Darstellung“ und „Im Finder zeigen“ gibt es nur unter macOS.
+  - Live im Paket gelesen (`dist\win-unpacked`, frisches Profil, echte Session in `D:\Projects\test`): Kontextmenü der Dateien (In Session einfügen, Daneben öffnen, Im Standardprogramm öffnen, Im Datei-Explorer zeigen, Pfad kopieren), Startseite „Noch kein Ordner geöffnet.“, Rückfrage beim Beenden mit allen drei Knöpfen. „Die Terminalverbindung ist abgebrochen.“ steht im Terminal (Canvas), gesehen im Lauf von Feinschliff 25 (`06-helfer-beendet-neu-verbunden`).
+  - Nur per Katalog belegt, in der App nicht gesehen (brauchen Sonderzustände): „Läuft in der Claude-Desktop-App. Hier nur zum Lesen.“, „in VS Code“, „In einem anderen Fenster offen.“, „Kein Verlauf vorhanden.“, „Session wird geweckt“, „Session übernehmen“, „Standard – jetzt …“, „Verweis“ (nur Screenreader), „Das dauert länger als üblich.“, „Minimap bleibt offen.“ (nur wenn Beenden scheitert), der Fenstertitel „N Sessions werden beendet …“.
+  - Tabelle der Kürzel: nicht live gedrückt, belegt durch die E2E-Fälle aus Ticket 13.
+  - Abweichungen behoben: In `user-flows.md` standen Knöpfe mit Zeichen, die die App nicht zeigt (**◀ Raster** → **← Raster**, **▶ Fortsetzen** → **Fortsetzen**, **＋ Neue Session** → **Neue Session**); in `electron-testing.md` „◫ Daneben“ → „Daneben“.
+  - Alle Kriterien abgehakt → `resolved`.
