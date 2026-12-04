@@ -1,0 +1,23 @@
+/**
+ * Was ein Fenster der App nicht darf: weg von seiner Seite oder ein neues
+ * Fenster öffnen. Ohne Electron, damit es sich prüfen lässt.
+ */
+import { externalUrl } from './external-url'
+
+/**
+ * Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
+ * einer Vorschau. Neu laden darf die Seite sich selbst.
+ */
+export function mayNavigate(target: string, current: string): boolean {
+  return target === current
+}
+
+/**
+ * Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
+ * Nur http und https, ohne Zugangsdaten (A2).
+ */
+export function openOutside(url: string, openExternal: (address: string) => void): { action: 'deny' } {
+  const address = externalUrl(url)
+  if (address) openExternal(address)
+  return { action: 'deny' }
+}

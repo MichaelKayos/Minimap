@@ -4,16 +4,26 @@ import { join, resolve } from 'node:path'
 
 const root = process.env.MINIMAP_E2E_ROOT
 if (!root) throw new Error('Starte die Suite mit npm run test:e2e.')
+const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 /** `real`: zweite Stufe mit echter Plattform und nachgebautem `claude` (Ticket 18). */
-const real = process.env.MINIMAP_E2E_STAGE === 'real'
+const real = stage === 'real'
+/** Welche Specs zu welcher Stufe gehören. Die Sprach-Stufen laufen ohne festgenagelte Sprache (Feinschliff 21). */
+const specs = {
+  fake: './*.e2e.mjs',
+  real: './real/*.e2e.mjs',
+  sprache: './sprache/gemerkt.e2e.mjs',
+  englisch: './sprache/englisch.e2e.mjs'
+}[stage]
+if (!specs) throw new Error(`Unbekannte Stufe: ${stage}`)
 
 export const config = {
   runner: 'local',
   framework: 'mocha',
   reporters: ['spec'],
-  specs: [real ? './real/*.e2e.mjs' : './*.e2e.mjs'],
+  specs: [specs],
   maxInstances: 1,
-  mochaOpts: { timeout: 45_000 },
+  // MINIMAP_E2E_GREP: nur Fälle, deren Titel passt, etwa um einen Fall oft zu wiederholen.
+  mochaOpts: { timeout: 45_000, ...(process.env.MINIMAP_E2E_GREP ? { grep: process.env.MINIMAP_E2E_GREP } : {}) },
   waitforTimeout: 10_000,
   connectionRetryTimeout: 30_000,
   connectionRetryCount: 0,

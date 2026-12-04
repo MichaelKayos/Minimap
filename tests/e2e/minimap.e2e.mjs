@@ -703,6 +703,52 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('zeigt nach Platzhaltern und synchronisierter Ausgabe das Bild und zeichnet nach einer Größenänderung neu (Feinschliff 21)', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    // `echt` in terminal-fixture.cjs: Platzhalter, dann jedes Bild in ESC[?2026h … ESC[?2026l.
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000002121', id: 'echt21', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    /** Was das Terminal im Vollbild zeigt, und seine Größe. */
+    const screen = () => browser.execute(() => {
+      const terminal = document.querySelector('.terminal-frame .host')?.minimapTerminal
+      if (!terminal) return undefined
+      const buffer = terminal.buffer.active
+      const lines = []
+      for (let row = 0; row < buffer.length; row += 1) lines.push(buffer.getLine(row)?.translateToString(true) ?? '')
+      return { text: lines.join('\n'), size: `${terminal.cols}x${terminal.rows}` }
+    })
+    const drawnAtSize = async () => {
+      const shown = await screen()
+      return !!shown && shown.text.includes(`Größe ${shown.size}`)
+    }
+    const windowSize = () => browser.electron.execute((electron) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht'))?.getSize())
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      await $('article.has-live button.open-session').click()
+      await browser.waitUntil(drawnAtSize, { timeout: 20_000, timeoutMsg: 'Das Bild nach den Platzhaltern fehlt.' })
+      const first = await screen()
+      // Die Platzhalter stehen nicht mehr im Terminal, und die Fläche davor ist weg.
+      expect(first.text).not.toContain('Starting background service')
+      expect(first.text).not.toContain('Attaching')
+      await expect($('.terminal-frame .surface')).not.toExist()
+
+      const [width, height] = await windowSize()
+      await browser.electron.execute((electron, w, h) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht')).setSize(w, h), width - 240, height - 120)
+      try {
+        await browser.waitUntil(async () => (await screen()).size !== first.size, { timeoutMsg: 'Das Terminal ändert seine Größe nicht.' })
+        await browser.waitUntil(drawnAtSize, { timeoutMsg: 'Nach der Größenänderung zeichnet attach nicht neu.' })
+      } finally {
+        await browser.electron.execute((electron, w, h) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), width, height)
+      }
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   // Feinschliff 10: Was über dem Terminal liegt, in Pixeln, bei 1200 × 800.
   it('misst die Leisten über dem Terminal im Vollbild', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
@@ -837,6 +883,85 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     } finally {
       await writeFile(agentsFile, agents)
     }
+  })
+
+  /**
+   * Drei Sessions, deren `attach` kein Bild schickt, bis der Test es erlaubt
+   * (`zoegert` in terminal-fixture.cjs). Unter Windows hängen zwei zugleich an
+   * (`attachLimitFor`), die dritte wartet auf ihre Reihe.
+   */
+  async function withHeldAttaches(run) {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const held = Array.from({ length: 3 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000021${String(index).padStart(2, '0')}`,
+      id: `zoegert${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() + index
+    }))
+    const release = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...held]))
+      await openProject()
+      await browser.waitUntil(async () => (await $$('article.has-live')).length >= 3)
+      await run({ release: () => Promise.all(held.map(({ id }) => writeFile(`${release}${id}-los`, ''))) })
+    } finally {
+      await writeFile(agentsFile, agents)
+      await Promise.all(held.map(({ id }) => rm(`${release}${id}-los`, { force: true })))
+    }
+  }
+
+  /** Die Kacheln, die „Wartet auf Verbindung …“ zeigen, und wie oft der Text darin steht. */
+  const waitingTiles = () => browser.execute((text) =>
+    [...document.querySelectorAll('article.has-live')]
+      .map((tile) => ({ title: tile.querySelector('h2')?.textContent.trim(), times: tile.innerText.split(text).length - 1 }))
+      .filter(({ times }) => times > 0), 'Wartet auf Verbindung …')
+
+  it('zeigt auf einer wartenden Kachel einmal „Wartet auf Verbindung …“ und hängt sie an, sobald sie dran ist (Feinschliff 21)', async function () {
+    if (!isWindows) this.skip()
+    await withHeldAttaches(async ({ release }) => {
+      await browser.waitUntil(async () => (await waitingTiles()).length > 0,
+        { timeoutMsg: 'Keine Kachel wartet auf ihre Reihe.' })
+      // T15: Der Text steht einmal, auf der Fläche, nicht noch in der Zeile darüber.
+      for (const tile of await waitingTiles()) expect(tile.times).toBe(1)
+      await release()
+      await browser.waitUntil(
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) =>
+          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))),
+        { timeout: 20_000, timeoutMsg: 'Die wartende Kachel hängt nicht an.' })
+      expect(await waitingTiles()).toEqual([])
+    })
+  })
+
+  it('bewegt mit „weniger Bewegung“ nichts: kein Pulsieren, kein Überblenden, kein drehender Kreis (Feinschliff 21)', async () => {
+    /** Laufende CSS-Animationen und Übergänge mit Dauer, für die Fehlermeldung benannt. */
+    const moving = () => browser.execute(() => [
+      ...document.getAnimations().map((animation) => `${animation.animationName ?? animation.transitionProperty}@${animation.effect?.target?.className}`),
+      ...[...document.querySelectorAll('.host')].filter((host) => getComputedStyle(host).transitionDuration !== '0s').map(() => 'Überblenden .host')
+    ])
+    await withHeldAttaches(async ({ release }) => {
+      // Ohne Einstellung pulsiert der Rahmen der Session, die auf dich wartet: Die Prüfung sieht Bewegung.
+      await browser.waitUntil(async () => (await moving()).length > 0, { timeoutMsg: 'Ohne „weniger Bewegung“ bewegt sich nichts; die Prüfung taugt nicht.' })
+      await browser.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      try {
+        await browser.waitUntil(async () => (await moving()).length === 0,
+          { timeoutMsg: 'Mit „weniger Bewegung“ bewegt sich noch etwas.' }).catch(async (error) => {
+          throw new Error(`${error.message} ${JSON.stringify(await moving())}`)
+        })
+        // Im Vollbild einer Session, die gerade anhängt, läuft ein Schritt: sonst mit drehendem Kreis.
+        await browser.execute(() => [...document.querySelectorAll('article.has-live')]
+          .find((tile) => !tile.innerText.includes('Wartet auf Verbindung'))?.querySelector('button.open-session')?.click())
+        await expect($('.fullscreen:not(.hidden) .running')).toExist()
+        // Eine vorhandene Session zeigt dieselbe Schrittliste wie ein Start, mit den letzten beiden Schritten (Windows-Terminal 06).
+        expect(await $$('.fullscreen:not(.hidden) .start-steps .steps > li').length).toBe(2)
+        expect(await moving()).toEqual([])
+        await release()
+        await browser.waitUntil(
+          () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) => !tile.querySelector('.surface'))),
+          { timeout: 20_000 })
+        expect(await moving()).toEqual([])
+      } finally {
+        await browser.sendCommand('Emulation.setEmulatedMedia', { features: [] })
+      }
+    })
   })
 
   it('rechnet beim Ziehen am Fensterrand die Kacheln erst am Ende neu', async () => {

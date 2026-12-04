@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { readJsonFile, writeJsonFile } from './json-file'
+import { asObject, readJsonFile, writeJsonFile } from './json-file'
 
 let folder: string | undefined
 afterEach(() => {
@@ -42,4 +42,43 @@ describe('JSON-Dateien der App', () => {
     expect(last).toEqual({ writer: expect.stringMatching(/^[ab]$/), i: 200 })
     expect(readdirSync(folder)).toEqual(['state.json'])
   }, 30_000)
+
+  it('gibt ohne Datei und bei Inhalt, der kein JSON ist, undefined zurück', () => {
+    folder = mkdtempSync(join(tmpdir(), 'minimap-json-'))
+    expect(readJsonFile(join(folder, 'fehlt.json'))).toBeUndefined()
+    const broken = join(folder, 'kaputt.json')
+    writeFileSync(broken, '{ "x": 1')
+    expect(readJsonFile(broken)).toBeUndefined()
+    writeFileSync(broken, '')
+    expect(readJsonFile(broken)).toBeUndefined()
+  })
+
+  it('wirft, wenn die Datei da, aber nicht lesbar ist: Sonst würde ihr Inhalt überschrieben', () => {
+    folder = mkdtempSync(join(tmpdir(), 'minimap-json-'))
+    // Ein Ordner unter dem Namen lässt sich nicht als Datei lesen.
+    const unreadable = join(folder, 'ordner.json')
+    mkdirSync(unreadable)
+    expect(() => readJsonFile(unreadable)).toThrow()
+  })
+
+  it('lässt nach einem gescheiterten Ersetzen keinen Entwurf liegen und das Ziel heil', () => {
+    folder = mkdtempSync(join(tmpdir(), 'minimap-json-'))
+    // Ein Ordner mit Inhalt lässt sich nicht durch eine Datei ersetzen.
+    const target = join(folder, 'ziel.json')
+    mkdirSync(target)
+    writeFileSync(join(target, 'drin.txt'), 'bleibt')
+    expect(() => writeJsonFile(target, { x: 1 })).toThrow()
+    expect(readdirSync(folder)).toEqual(['ziel.json'])
+    expect(readFileSync(join(target, 'drin.txt'), 'utf8')).toBe('bleibt')
+  })
+})
+
+describe('asObject', () => {
+  it('nimmt nur echte Objekte, alles andere gilt als leeres', () => {
+    const object = { a: 1 }
+    expect(asObject(object)).toBe(object)
+    for (const value of [undefined, null, 0, 1, '', 'text', true, [], [1, 2]]) {
+      expect(asObject(value)).toEqual({})
+    }
+  })
 })

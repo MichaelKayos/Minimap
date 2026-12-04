@@ -38,6 +38,33 @@ if (attachId.startsWith('scheitert')) {
   }, 20)
   process.stdin.setRawMode(true)
   process.stdin.resume()
+} else if (attachId.startsWith('echt')) {
+  // Näher am echten `claude attach` (Feinschliff 21): erst die Platzhalter-Zeilen
+  // aus Ticket 04 im zweiten Bildschirm, dann jedes Bild als synchronisierte
+  // Ausgabe (`ESC[?2026h` … `ESC[?2026l`), nach jeder Größenänderung neu.
+  process.stdin.setRawMode(true)
+  process.stdin.on('data', (data) => appendFileSync(file, data))
+  const frame = () => {
+    const { columns, rows } = process.stdout
+    process.stdout.write(`\x1b[?2026h\x1b[2J\x1b[H\x1b[38;2;215;119;87mRahmen\x1b[0m\r\nGröße ${columns}x${rows}\r\n${'─'.repeat(columns)}\r\nBereit.\x1b[?2026l`)
+  }
+  process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mStarting background service…\x1b[0m\r\n')
+  setTimeout(() => {
+    process.stdout.write('\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
+    setTimeout(() => {
+      frame()
+      process.stdout.on('resize', frame)
+    }, 400)
+  }, 400)
+} else if (attachId.startsWith('zoegert')) {
+  // Hält seinen Platz beim Anhängen (Feinschliff 21): kein Bild, bis es `<file>-los` gibt.
+  process.stdin.setRawMode(true)
+  process.stdin.resume()
+  const timer = setInterval(() => {
+    if (!existsSync(`${file}-los`)) return
+    clearInterval(timer)
+    process.stdout.write('Endlich dran.\r\n')
+  }, 50)
 } else if (attachId.startsWith('link')) {
   // Links wie mit FORCE_HYPERLINK (OSC 8): einer, dessen Text ein anderes Ziel nennt, und einer, dessen Text das Ziel ist.
   const link = (target, text) => `\x1b]8;;${target}\x1b\\${text}\x1b]8;;\x1b\\`

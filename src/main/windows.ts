@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { appPageMatcher } from './app-page'
-import { externalUrl } from './external-url'
+import { mayNavigate, openOutside } from './window-guards'
 import { logError, logInfo } from './logger'
 import { showMessage } from './message-box'
 import { messages } from '../shared/i18n/current'
@@ -48,7 +48,7 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
   // Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
   // einer Vorschau. Neu laden darf die Seite sich selbst.
   window.webContents.on('will-navigate', (event) => {
-    if (event.url !== window.webContents.getURL()) event.preventDefault()
+    if (!mayNavigate(event.url, window.webContents.getURL())) event.preventDefault()
   })
   if (state.maximized) window.maximize()
   // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
@@ -71,12 +71,10 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
     { error: logError, info: logInfo }
   )
   // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    // Nur http und https, ohne Zugangsdaten (A2).
-    const address = externalUrl(url)
-    if (address) void shell.openExternal(address)
-    return { action: 'deny' }
-  })
+  // Nur http und https, ohne Zugangsdaten (A2).
+  window.webContents.setWindowOpenHandler(({ url }) =>
+    openOutside(url, (address) => void shell.openExternal(address))
+  )
 
   const devServerUrl = appDevServerUrl()
   if (devServerUrl) {

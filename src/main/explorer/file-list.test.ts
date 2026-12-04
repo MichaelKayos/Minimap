@@ -81,7 +81,8 @@ describe('listFiles', () => {
   })
 
   // Unter Windows sperrt `chmod` das Lesen eines Ordners nicht.
-  it.skipIf(process.platform === 'win32')('zählt die Ordner, die sich nicht lesen lassen', async () => {
+  it('zählt die Ordner, die sich nicht lesen lassen', async ({ skip }) => {
+    if (process.platform === 'win32') skip('Unter Windows sperrt chmod das Lesen eines Ordners nicht.')
     expect((await list()).unreadable).toBe(0)
     const locked = join(environment, 'src', 'tief')
     await chmod(locked, 0o000)
