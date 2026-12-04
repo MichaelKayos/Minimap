@@ -1915,6 +1915,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   }, id)
   async function openCanvas() {
     await openProject()
+    // Fenster so klein wie im CI-Runner: Dort bricht die Stilleiste um, und Ziehen nahe am Rand schiebt den Ausschnitt.
+    await browser.electron.execute((electron, name) => {
+      const window = electron.BrowserWindow.getAllWindows()
+        .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name)
+      window?.setContentSize(1008, 655)
+    }, projectName)
     await explorerRow('plan.canvas').click()
     await expect($('.canvas-view')).toBeDisplayed()
     await expect($('.vue-flow__node[data-id="n3"]')).toBeDisplayed()
@@ -1928,8 +1934,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.vue-flow__node[data-id="n1"]')).toHaveText(expect.stringContaining('Eins'))
       const before = (await readCanvas()).nodes.find((node) => node.id === 'n3')
       const at = await nodeCenter('n3')
+      // Nach rechts oben: n3 liegt unten, Ziehen zum unteren Rand würde den Ausschnitt mitschieben.
       await browser.action('pointer').move({ x: at.x, y: at.y }).down()
-        .move({ x: at.x + 20, y: at.y + 10, duration: 100 }).move({ x: at.x + 80, y: at.y + 40, duration: 200 }).up().perform()
+        .move({ x: at.x + 20, y: at.y - 10, duration: 100 }).move({ x: at.x + 80, y: at.y - 40, duration: 200 }).up().perform()
       await browser.waitUntil(async () => (await readCanvas()).nodes.find((node) => node.id === 'n3').x > before.x,
         { timeout: 3000, timeoutMsg: 'Das neue x des verschobenen Knotens steht nicht in der Datei.' })
       const moved = (await readCanvas()).nodes.find((node) => node.id === 'n3')
@@ -1971,7 +1978,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         { timeout: 3000, timeoutMsg: 'Der Text des neuen Knotens steht nicht in der Datei.' })
       expect((await readCanvas()).nodes).toHaveLength(4)
 
-      // Vom rechten Griff an n3 auf die Mitte von n2.
+      // Vom rechten Griff an n3 auf die Mitte von n2. Erst die Auswahl aufheben:
+      // Im schmalen Fenster bricht die Stilleiste um und verdeckt sonst n2.
+      const blank = await freeSpot()
+      expect(blank).not.toBeNull()
+      await $('.vue-flow__pane').click(blank)
+      await expect($('.canvas-bars select')).not.toBeExisting()
       const handle = await browser.execute(() => {
         const box = document.querySelector('.vue-flow__node[data-id="n3"] .vue-flow__handle-right').getBoundingClientRect()
         return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
