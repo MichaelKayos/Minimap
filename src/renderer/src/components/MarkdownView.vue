@@ -113,6 +113,141 @@ function followLink(event: MouseEvent): void {
   border-left: 3px solid #4b4b4b;
 }
 
+/* Die Eigenschaften aus dem Kopf der Datei, nach dem Vorbild von Obsidian. */
+.markdown-view :deep(.properties) {
+  margin: 0 0 20px;
+  padding-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  border-bottom: 1px solid #2f2f2f;
+}
+
+.markdown-view :deep(.properties > summary) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-bottom: 6px;
+  color: #cccccc;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.markdown-view :deep(.properties > summary::-webkit-details-marker) {
+  display: none;
+}
+
+.markdown-view :deep(.properties > summary::before) {
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid #8b8b8b;
+  transition: transform 0.1s;
+  content: '';
+}
+
+.markdown-view :deep(.properties[open] > summary::before) {
+  transform: rotate(90deg);
+}
+
+.markdown-view :deep(.property-list) {
+  display: grid;
+  grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
+}
+
+.markdown-view :deep(.property) {
+  display: contents;
+}
+
+.markdown-view :deep(.property-key),
+.markdown-view :deep(.property-value) {
+  min-height: 28px;
+  padding: 4px 6px;
+  box-sizing: border-box;
+}
+
+/* Beim Zeigen hebt sich die ganze Zeile ab, wie ein Feld. */
+.markdown-view :deep(.property-key) {
+  padding-right: 12px;
+  border-radius: 4px 0 0 4px;
+}
+
+.markdown-view :deep(.property-value) {
+  border-radius: 0 4px 4px 0;
+}
+
+.markdown-view :deep(.property:hover > *) {
+  background: #2a2a2a;
+}
+
+.markdown-view :deep(.property-key) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 22ch;
+  color: #9d9d9d;
+}
+
+.markdown-view :deep(.property-key span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-view :deep(.property-key svg) {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.markdown-view :deep(.property-value) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: #d4d4d4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.markdown-view :deep(.property-pill) {
+  padding: 1px 8px;
+  background: #2d2d2d;
+  border: 1px solid #3c3c3c;
+  border-radius: 10px;
+  white-space: normal;
+}
+
+.markdown-view :deep(.property-pill.tag) {
+  color: #8fc1ff;
+  background: rgba(77, 170, 252, 0.12);
+  border-color: transparent;
+}
+
+.markdown-view :deep(.property-pill.tag::before) {
+  opacity: 0.6;
+  content: '#';
+}
+
+.markdown-view :deep(.property-empty) {
+  color: #6e6e6e;
+  font-style: italic;
+}
+
+.markdown-view :deep(.property-value input[type='checkbox']) {
+  margin: 0;
+  accent-color: #4daafc;
+}
+
 .markdown-view :deep(.image-note) {
   padding: 1px 6px;
   color: #9d9d9d;

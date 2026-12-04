@@ -4,6 +4,7 @@
  * bleiben Ziel eines Links.
  */
 import MarkdownIt from 'markdown-it'
+import { renderProperties, splitFrontmatter } from './frontmatter'
 import { highlighterFor } from './highlight'
 import { languageOfAlias } from './language'
 import { lineDigits } from './line-count'
@@ -35,7 +36,31 @@ markdown.renderer.rules['image'] = (tokens, index, options, env, renderer) => {
 const fenceLanguage = (info: string): string | undefined =>
   languageOfAlias(info.trim().split(/\s+/)[0] ?? '')
 
-export async function renderMarkdown(source: string): Promise<string> {
+export interface MarkdownOptions {
+  /** Ein Kopf aus YAML am Anfang zeigt die Eigenschaften der Datei. */
+  frontmatter?: boolean
+}
+
+export async function renderMarkdown(source: string, options: MarkdownOptions = {}): Promise<string> {
+  const head = options.frontmatter ? splitFrontmatter(source) : undefined
+  if (!head) return renderBody(source)
+  // Was die App nicht versteht, zeigt sie als YAML, statt es zu verlieren.
+  const properties = head.properties
+    ? head.properties.length
+      ? renderProperties(head.properties, { escape: markdown.utils.escapeHtml, isWebAddress })
+      : ''
+    : await renderBody(yamlFence(head.yaml))
+  return properties + (await renderBody(head.body))
+}
+
+/** Ein Code-Block, dessen Zaun länger ist als jede Folge von Backticks im Text. */
+function yamlFence(yaml: string): string {
+  const longest = Math.max(0, ...(yaml.match(/`+/g) ?? []).map((run) => run.length))
+  const fence = '`'.repeat(Math.max(3, longest + 1))
+  return `${fence}yaml\n${yaml}\n${fence}\n`
+}
+
+async function renderBody(source: string): Promise<string> {
   const env = {}
   const tokens = markdown.parse(source, env)
   // Die Sprachen laden nach, darstellen muss markdown-it in einem Zug. Ohne

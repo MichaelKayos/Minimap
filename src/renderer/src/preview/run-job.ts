@@ -7,7 +7,7 @@ export async function runJob(job: RenderJob): Promise<RenderResult> {
   try {
     switch (job.kind) {
       case 'markdown':
-        return { html: await renderMarkdown(job.text) }
+        return { html: await renderMarkdown(job.text, { frontmatter: true }) }
       case 'code':
         return { html: await highlightCode(job.text, job.language) }
       case 'markdowns': {
