@@ -265,7 +265,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   async function findStartWindow() {
     for (const handle of await browser.getWindowHandles()) {
       await browser.switchToWindow(handle)
-      if (await $('h1=Startseite').isExisting()) return handle
+      if (await $('h1=Startseite').isExisting().catch(() => false)) return handle
     }
     throw new Error('Das Fenster mit der Startseite fehlt.')
   }
@@ -275,10 +275,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
     // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
     startWindow = await findStartWindow()
+    let stuck = false
     for (const handle of await browser.getWindowHandles()) {
       if (handle === startWindow) continue
-      await browser.switchToWindow(handle)
-      await browser.closeWindow()
+      try {
+        await browser.switchToWindow(handle)
+        await browser.closeWindow()
+      } catch {
+        // Ein Fenster, dessen Oberfläche abstürzte, kann der Treiber nicht mehr bedienen (Feinschliff 19).
+        stuck = true
+      }
+    }
+    if (stuck) {
+      await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()
+        .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)
+      await expectWindows(startTitle)
     }
     await browser.switchToWindow(startWindow)
   })
@@ -295,6 +306,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     } catch (error) {
       // Der Inspector kann vor der letzten Antwort oder beim Abgleich der Mocks schließen.
       const disconnected = error.message === 'WebSocket connection has been closed' ||
+        error.message === 'Cannot find context with specified id' ||
         error.message === "WebSocket is not connected. Call 'connect()' before using this method"
       if (!disconnected) throw error
     }
@@ -1891,23 +1903,32 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('article.has-live')).toBeDisplayed()
 
         // Ein Fehler, den in der Oberfläche niemand fängt, steht im Protokoll des Hauptprozesses.
-        await browser.execute(() => void setTimeout(() => {
-          throw new Error('Probe der Oberfläche')
-        }))
-        await browser.waitUntil(async () => (await entries()).some((entry) => entry.message === 'Probe der Oberfläche'), {
-          timeoutMsg: 'Der Fehler der Oberfläche fehlt in main.log.'
+        // Würfe und Ablehnungen aus Code, den WebDriver einschleust, meldet Chromium der Seite
+        // nicht (gemessen), Inline-Skripte sperrt die CSP. Darum löst der Fall die Ereignisse
+        // selbst aus, wie Chromium es bei einem Fehler der App täte: Weg ab dem Listener.
+        await browser.execute(() => {
+          window.dispatchEvent(new ErrorEvent('error', { error: new Error('Probe der Oberfläche'), message: 'Probe der Oberfläche' }))
+          const promise = Promise.reject(new Error('Probe einer Ablehnung'))
+          promise.catch(() => {})
+          window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise, reason: new Error('Probe einer Ablehnung') }))
         })
-        const reported = (await entries()).find((entry) => entry.message === 'Probe der Oberfläche')
+        const logged = (message) => async () => (await entries()).find((entry) => entry.message === message)
+        await browser.waitUntil(logged('Probe der Oberfläche'), { timeoutMsg: 'Der Fehler der Oberfläche fehlt in main.log.' })
+        await browser.waitUntil(logged('Probe einer Ablehnung'), { timeoutMsg: 'Die Ablehnung der Oberfläche fehlt in main.log.' })
+        const reported = await logged('Probe der Oberfläche')()
         expect(reported.operation).toBe('renderer: Nicht abgefangener Fehler')
         expect(reported.frames.length).toBeGreaterThan(0)
+        expect((await logged('Probe einer Ablehnung')()).operation).toBe('renderer: Unbehandelte Ablehnung')
 
         // Absturz: Das Fenster fragt, „Neu laden“ holt die Oberfläche samt Terminals zurück.
-        await browser.electron.execute((electron) => {
+        // Der Treiber steht dabei auf der Startseite: Am abgestürzten Tab bliebe er hängen („tab crashed“).
+        await showStartPage()
+        await browser.electron.execute((electron, name) => {
           const page = electron.BrowserWindow.getAllWindows()
-            .map((window) => window.webContents)
-            .find((contents) => contents.isFocused()) ?? electron.webContents.getAllWebContents()[0]
+            .find((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name).webContents
+          globalThis.minimapCrashed = page
           setTimeout(() => page.forcefullyCrashRenderer(), 100)
-        })
+        }, projectName)
         await waitForCalls(message, 1)
         const [, options] = message.mock.calls[0]
         expect(options.message).toBe('Die Ansicht ist abgestürzt')
@@ -1917,16 +1938,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           timeoutMsg: 'Der Absturz fehlt in main.log.'
         })
 
-        await browser.waitUntil(async () => {
-          try {
-            return await $('article.has-live .xterm-rows').isDisplayed()
-          } catch {
-            // Bis die neue Oberfläche steht, kennt der Treiber die Seite nicht.
-            return false
-          }
-        }, { timeout: 20_000, timeoutMsg: 'Nach dem Neuladen hängt kein Terminal.' })
-        await browser.waitUntil(async () => (await $('article.has-live .xterm-rows').getText()).trim().length > 0, {
-          timeoutMsg: 'Das Terminal zeigt nach dem Neuladen nichts.'
+        // Die neu geladene Seite liest der Fall über den Hauptprozess, der Treiber bleibt auf der Startseite.
+        const terminalText = () => browser.electron.execute((electron) => {
+          const page = globalThis.minimapCrashed
+          if (page.isDestroyed() || page.isCrashed() || page.isLoading()) return ''
+          return page.executeJavaScript("(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()")
+        }).catch(() => '')
+        await browser.waitUntil(async () => (await terminalText()).includes('Echo bereit.'), {
+          timeout: 20_000,
+          timeoutMsg: 'Nach dem Neuladen zeigt das Terminal nichts.'
         })
       })
     } finally {
