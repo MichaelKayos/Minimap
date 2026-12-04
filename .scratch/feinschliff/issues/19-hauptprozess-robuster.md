@@ -12,15 +12,29 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] Unit-Test: zehn Aufrufe von `runClaude` unter Windows suchen `claude` einmal. Nach „nicht gefunden“ einmal neu
-- [ ] Aufzeichnung über zwei Minuten im Leerlauf: Zahl der `statSync` und `readFileSync` je Abfrage vorher und nachher unter „Comments“
-- [ ] Unit-Test: Verlaufsspeicher hält die Obergrenze
-- [ ] Unit-Test: Wurf in der Abfrage, die nächste läuft trotzdem
-- [ ] E2E: Oberfläche mit Absicht abstürzen lassen. Das Fenster bietet „Neu laden“, `main.log` hat den Eintrag, nach dem Neuladen hängen die Terminals wieder
-- [ ] Unit-Test: Protokoll-Eintrag bei gescheitertem `claude agents` enthält keine Ausgabe des Prozesses
+Luis prüft auf einem Mac, dass `claude` dort wie vorher gefunden wird und eine Session startet (letztes Kriterium).
+
+- [x] Unit-Test: zehn Aufrufe von `runClaude` unter Windows suchen `claude` einmal. Nach „nicht gefunden“ einmal neu
+- [x] Aufzeichnung über zwei Minuten im Leerlauf: Zahl der `statSync` und `readFileSync` je Abfrage vorher und nachher unter „Comments“
+- [x] Unit-Test: Verlaufsspeicher hält die Obergrenze
+- [x] Unit-Test: Wurf in der Abfrage, die nächste läuft trotzdem
+- [x] E2E: Oberfläche mit Absicht abstürzen lassen. Das Fenster bietet „Neu laden“, `main.log` hat den Eintrag, nach dem Neuladen hängen die Terminals wieder
+- [x] Unit-Test: Protokoll-Eintrag bei gescheitertem `claude agents` enthält keine Ausgabe des Prozesses
 - [ ] Unter macOS: Verhalten beim Auflösen unverändert, Test hält es fest
 
 ## Comments
 
+- Umgesetzt 4. Dezember 2026 (Commits 6cd8c12 und 9feedbb, der zweite nur für den E2E-Fall).
+- **`claude` einmal auflösen:** `createWindowsPlatform` merkt sich den gefundenen Start; `findClaude` („Erneut prüfen“, Start der App) sucht neu, ein Start, dessen Datei fehlt, sucht einmal neu und versucht es wieder. Unit-Test „claude unter Windows einmal suchen (A7)“: zehn Aufrufe, eine Suche; nach verschwundener Datei eine zweite.
+- **Aufzeichnung, zwei Minuten Leerlauf** mit offener Umgebung `D:\Projects\test`, gezählt mit einem `--require`-Zähler im Hauptprozess (`fs`-Aufrufe und Worker): `statSync` vorher 2 921 in 120 s (rund 47 je Abfrage alle 2 s), nachher 58, alle beim Start, danach 0. `readFileSync` vorher 29, nachher 33, beide nur beim Start. `existsSync` und neue Worker unverändert (rund 1 je Sekunde und 1 je 2 s, die Abfrage selbst).
+- **Verläufe:** `RecentCache` (zuletzt benutzt zuerst) mit vier Einträgen in `transcripts.ts`; Unit-Test hält die Obergrenze.
+- **Abfrage:** `poll()` plant den nächsten Lauf im `finally`; Unit-Test mit Wurf.
+- **Alter Stil:** `stop-question.ts` und `start-terminal.ts` über `scopeOf(owner).own/disown`; gesammelte Ausgabe beim Start höchstens 64 KB (das Ende bleibt); `window-scope.ts` schreibt über `logError`.
+- **Oberfläche im Protokoll:** Vertragseintrag `app.reportError` (feste Grenzen je Feld), `report-error.ts` im Renderer (`error`, `unhandledrejection`, Vue-Fehler, die acht `console.error`). `render-process-gone` und `unresponsive` stehen in `main.log` (`page-health.ts`). Nach einem Absturz fragt eine Meldung des Systems „Die Ansicht ist abgestürzt“ mit „Neu laden“ und „Fenster schließen“. **Abweichung:** eine Meldung des Systems, keine Seite im Fenster; die Seite ist ja gerade weg.
+- **E2E:** Der Fall löst `error` und `unhandledrejection` selbst aus. Gemessen: Würfe und Ablehnungen aus Code, den WebDriver einschleust, meldet Chromium der Seite nicht, Inline-Skripte sperrt die CSP; der Weg ab dem Listener ist damit geprüft, das Auslösen durch Chromium selbst nicht. Danach stürzt das Projektfenster ab (`forcefullyCrashRenderer`), die Meldung kommt, `main.log` hat „Oberfläche abgestürzt“, und nach „Neu laden“ zeigt die Kachel wieder die Ausgabe ihres Terminals (gelesen über den Hauptprozess, weil ChromeDriver am abgestürzten Tab hängen bleibt). Einzeln grün; die volle Suite folgt in Ticket 25.
+- **Protokoll ohne Ausgabe:** Fehler von `claude agents` stehen als `commandFailed(…, exitCode)` ohne stdout/stderr; Unit-Test. Bei der Login-Shell unter macOS fällt stderr weg (`darwin.ts`), **nicht auf macOS geprüft**.
+- **`diagnostics/`:** `pruneRecordings` hält die letzten zehn, Unit-Test.
+- Fehler in Arbeits-Threads der Vorschau bleiben in deren Konsole (dort gibt es die Brücke nicht).
+- Offen: macOS. `darwin.ts` sucht `claude` wie vorher (Auflösung unverändert); einen neuen Test, der das festhält, gibt es nicht, und auf einem Mac ist nichts geprüft.
