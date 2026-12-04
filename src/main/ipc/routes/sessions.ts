@@ -32,7 +32,7 @@ async function resumeFrom(
   sessionId: string,
   asking: WebContents
 ): Promise<ResumeSessionResult> {
-  if (showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
+  if (await showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
   if (terminalOwner(sessionId)) return { outcome: 'resumed' }
   const path = environmentPathOf(asking)
   const result = await resumeSession(dependencies, path, sessionId, asking)

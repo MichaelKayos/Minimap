@@ -4,7 +4,7 @@ import { terminal } from '../../../shared/contract/terminal'
 import { Failed } from '../../../shared/failure'
 import { mayAttach } from '../../new-session'
 import { releaseResume, resumeClaimFor } from '../../resume'
-import { listedAfresh, listedNow } from '../../sessions'
+import { listedAfresh, listedNow, sessionInEnvironment } from '../../sessions'
 import { attachStarting, attachTerminal, terminalOwner } from '../../terminals'
 import { environmentOf, focusWindowOf } from '../../windows'
 import { publish } from '../publish'
@@ -15,7 +15,7 @@ vi.mock('electron', () => ({}))
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
 vi.mock('../../new-session', () => ({ mayAttach: vi.fn() }))
 vi.mock('../../resume', () => ({ resumeClaimFor: vi.fn(), releaseResume: vi.fn() }))
-vi.mock('../../sessions', () => ({ listedNow: vi.fn(), listedAfresh: vi.fn() }))
+vi.mock('../../sessions', () => ({ listedNow: vi.fn(), listedAfresh: vi.fn(), sessionInEnvironment: vi.fn() }))
 vi.mock('../../stop', () => ({ undisturbedByStop: (_id: string, run: () => unknown) => run() }))
 vi.mock('../../terminals', () => ({
   attachStarting: vi.fn(),
@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.mocked(attachTerminal).mockReturnValue(true)
   vi.mocked(environmentOf).mockReturnValue({ path: '/umgebung' } as ReturnType<typeof environmentOf>)
   liveJobAttachId.mockResolvedValue(undefined)
+  vi.mocked(sessionInEnvironment).mockResolvedValue(true)
 })
 
 /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
@@ -164,20 +165,50 @@ describe('Entscheidungen beim Anhängen', () => {
   })
 })
 
+describe('nur Sessions der eigenen Umgebung (Nachlauf 01)', () => {
+  it('hängt eine Session aus einem anderen Ordner nicht an', async () => {
+    vi.mocked(listedNow).mockResolvedValue({ attachId: 'kurz' } as never)
+    vi.mocked(sessionInEnvironment).mockResolvedValue(false)
+    const thrown = await attachRoute()('fremd', window()).catch((error: unknown) => error)
+    expect((thrown as Failed).failure.kind).toBe('elsewhere')
+    expect(sessionInEnvironment).toHaveBeenCalledWith('/umgebung', 'fremd')
+    expect(attachTerminal).not.toHaveBeenCalled()
+    expect(releaseResume).toHaveBeenCalledWith('fremd', expect.anything())
+  })
+
+  it('fragt nicht nach, wenn dieses Fenster die Session eben gestartet oder fortgesetzt hat', async () => {
+    vi.mocked(sessionInEnvironment).mockResolvedValue(false)
+    vi.mocked(mayAttach).mockResolvedValue({ attachId: 'vom-start' as never })
+    expect(await attachRoute()('neu', window())).toBe(true)
+    vi.mocked(mayAttach).mockResolvedValue({})
+    vi.mocked(resumeClaimFor).mockResolvedValue({ attachId: 'vom-fortsetzen' as never })
+    expect(await attachRoute()('fortgesetzt', window())).toBe(true)
+    expect(sessionInEnvironment).not.toHaveBeenCalled()
+  })
+
+  it('holt kein anderes Fenster nach vorn für eine Session außerhalb der eigenen Umgebung', async () => {
+    vi.mocked(terminalOwner).mockReturnValue(window())
+    vi.mocked(sessionInEnvironment).mockResolvedValue(false)
+    expect(await showTerminalElsewhere('fremd', window())).toBe(false)
+    expect(focusWindowOf).not.toHaveBeenCalled()
+    expect(publish).not.toHaveBeenCalled()
+  })
+})
+
 describe('Session in einem anderen Fenster zeigen', () => {
-  it('holt das andere Fenster nach vorn und lässt es die Session zeigen', () => {
+  it('holt das andere Fenster nach vorn und lässt es die Session zeigen', async () => {
     const owner = window()
     vi.mocked(terminalOwner).mockReturnValue(owner)
-    expect(showTerminalElsewhere('s', window())).toBe(true)
+    expect(await showTerminalElsewhere('s', window())).toBe(true)
     expect(focusWindowOf).toHaveBeenCalledWith(owner)
     expect(publish).toHaveBeenCalledWith(owner, terminal.show, 's')
   })
 
-  it('tut nichts, wenn die Session nirgends oder im fragenden Fenster offen ist', () => {
+  it('tut nichts, wenn die Session nirgends oder im fragenden Fenster offen ist', async () => {
     const asking = window()
-    expect(showTerminalElsewhere('s', asking)).toBe(false)
+    expect(await showTerminalElsewhere('s', asking)).toBe(false)
     vi.mocked(terminalOwner).mockReturnValue(asking)
-    expect(showTerminalElsewhere('s', asking)).toBe(false)
+    expect(await showTerminalElsewhere('s', asking)).toBe(false)
     expect(focusWindowOf).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })

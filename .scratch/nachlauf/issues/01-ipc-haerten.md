@@ -10,7 +10,14 @@
 
 **Status:** ready-for-agent
 
-- [ ] Je Punkt ein Unit-Test, der vorher scheitert
+- [x] Je Punkt ein Unit-Test, der vorher scheitert
 - [ ] E2E grün, kein bestehender Fall angepasst außer mit Grund unter „Comments“
 
 ## Comments
+- Umgesetzt (4. Dezember 2026), je mit Unit-Test, der vor der Änderung scheiterte:
+  1. `terminal.attach`: Was das Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner Umgebung stehen (`sessionInEnvironment`: Transkripte und laufende Sessions ohne Transkript, erst zwischengespeichert, dann frisch). Sonst „elsewhere“. Tests in `ipc/routes/terminal.test.ts`.
+  2. `terminal.showElsewhere`: dieselbe Prüfung für die Umgebung des fragenden Fensters; `showTerminalElsewhere` ist jetzt async, `resumeFrom` wartet darauf.
+  3. `clipboard.writeText`: nur aus dem Fenster mit Fokus (`ipc/routes/clipboard.test.ts`, neu).
+  4. `app.reportError`: höchstens 20 je Fenster und Minute (`reportUiError`), danach eine Zeile „Fehler der Oberfläche verworfen“ mit der Zahl (`logger.test.ts`, `rate-limit.test.ts`).
+  5. `setWindowOpenHandler`: höchstens fünf Links je Fenster und zehn Sekunden. Eine Geste des Nutzers sieht der Handler in Electron nicht; darum gedrosselt statt an eine Geste gebunden (`window-guards.test.ts`).
+- E2E laufen am Ende des Nachlaufs einmal für alle Tickets; bis dahin bleibt Kriterium 2 offen.

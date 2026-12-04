@@ -3,7 +3,7 @@ import { app } from '../../../shared/contract/app'
 import type { ClaudeCheckResult } from '../../../shared/claude-check'
 import { checkClaude } from '../../claude-check'
 import { currentLanguage } from '../../language'
-import { logUiError } from '../../logger'
+import { reportUiError } from '../../logger'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { environmentOf, showStartWindow } from '../../windows'
@@ -35,6 +35,6 @@ export function routeApp(
     router.handle(app.environment, (_input, sender) => environmentOf(sender)),
     router.handle(app.showStartPage, () => showStartWindow()),
     router.handle(app.language, () => currentLanguage()),
-    router.on(app.reportError, (report) => logUiError(report))
+    router.on(app.reportError, (report, sender) => reportUiError(sender, report))
   ])
 }

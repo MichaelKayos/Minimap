@@ -11,7 +11,7 @@ import { messages } from '../../../shared/i18n/current'
 import { mayAttach } from '../../new-session'
 import { timeOperation } from '../../../shared/timing'
 import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
-import { listedAfresh, listedNow } from '../../sessions'
+import { listedAfresh, listedNow, sessionInEnvironment } from '../../sessions'
 import { undisturbedByStop } from '../../stop'
 import {
   attachStarting,
@@ -28,10 +28,17 @@ import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 
-/** Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie. */
-export function showTerminalElsewhere(sessionId: string, asking: WebContents): boolean {
+/**
+ * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
+ * Nur für Sessions der Umgebung des fragenden Fensters (Nachlauf 01).
+ */
+export async function showTerminalElsewhere(sessionId: string, asking: WebContents): Promise<boolean> {
   const owner = terminalOwner(sessionId)
   if (!owner || owner === asking) return false
+  const environment = environmentOf(asking)
+  if (!environment || !(await sessionInEnvironment(environment.path, sessionId))) return false
+  // Das Fenster kann beim Warten zugegangen sein.
+  if (owner.isDestroyed() || terminalOwner(sessionId) !== owner) return false
   focusWindowOf(owner)
   publish(owner, terminal.show, sessionId)
   return true
@@ -93,6 +100,12 @@ async function attachNow(
       `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
         `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
     ))
+    throw new Failed('elsewhere', messages().failures.common.notInBackground)
+  }
+  // Was dieses Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner
+  // Umgebung stehen: sonst könnte ein Fenster in eine fremde Session schreiben (Nachlauf 01).
+  const ownStart = !!claim.attachId || !!startedAttachId
+  if (!ownStart && !(await sessionInEnvironment(environment.path, sessionId))) {
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   const session = { id: sessionId, attachId, cwd: environment.path }

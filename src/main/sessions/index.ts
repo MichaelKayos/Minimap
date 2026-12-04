@@ -18,7 +18,7 @@ import type {
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
-import { cacheSessionList, overviewOf, sessionsOf } from './session-list'
+import { cacheSessionList, isSessionInside, overviewOf, sessionsOf } from './session-list'
 import { logError } from '../logger'
 import { BrowserWindow } from 'electron'
 import { showAttention } from '../attention-window'
@@ -149,6 +149,16 @@ export async function environmentSessions(
   const desktop = await watchedDesktopArchive()
   const all = await (fresh ? sessionList.fresh() : sessionList.read())
   return sessionsOf(environmentPath, all, watched, desktop, liveActivity)
+}
+
+/**
+ * Gehört die Session zur Umgebung? Erst aus der zwischengespeicherten Liste,
+ * sonst frisch: Eine eben gestartete steht oft noch nicht darin.
+ */
+export async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
+  const liveActivity = watchedActivity()
+  return isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
+    isSessionInside(environmentPath, sessionId, await sessionList.fresh(), liveActivity)
 }
 
 /** Die Sessions aller offenen Umgebungs-Fenster. */

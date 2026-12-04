@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { errorLine, logError, logInfo, logToFolder, logUncaught } from './logger'
+import { errorLine, logError, logInfo, logToFolder, logUncaught, reportUiError } from './logger'
 
 let folder: string
 
@@ -137,5 +137,22 @@ describe('Zeilen zum Stand', () => {
     logToFolder(folder)
     logInfo('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
     expect(lines()).toEqual([expect.objectContaining({ level: 'info', operation: 'ConPTY-Helfer gestartet', nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })])
+  })
+})
+
+describe('Fehler der Oberfläche (Nachlauf 01)', () => {
+  it('schreibt je Fenster höchstens 20 je Minute und danach eine Zeile, wie viele verworfen wurden', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    logToFolder(folder)
+    const window = {}
+    const report = { operation: 'Schleife', type: 'Error', message: 'immer wieder', frames: [] }
+    for (let index = 0; index < 25; index++) reportUiError(window, report, 0)
+    // Ein anderes Fenster hat seine eigene Grenze.
+    reportUiError({}, report, 0)
+    expect(lines()).toHaveLength(21)
+    reportUiError(window, report, 60_000)
+    const last = lines().slice(-2)
+    expect(last[0]).toMatchObject({ level: 'info', operation: 'Fehler der Oberfläche verworfen', count: 5 })
+    expect(last[1]).toMatchObject({ operation: 'renderer: Schleife' })
   })
 })

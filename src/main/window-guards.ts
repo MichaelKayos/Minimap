@@ -12,12 +12,20 @@ export function mayNavigate(target: string, current: string): boolean {
   return target === current
 }
 
+/** Links je Fenster und Zeitfenster. Ein Mensch klickt selten öfter. */
+export const LINKS_PER_WINDOW = { limit: 5, windowMs: 10_000 }
+
 /**
  * Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
  * Nur http und https, ohne Zugangsdaten (A2).
  */
-export function openOutside(url: string, openExternal: (address: string) => void): { action: 'deny' } {
+export function openOutside(
+  url: string,
+  openExternal: (address: string) => void,
+  mayOpen: () => boolean = () => true
+): { action: 'deny' } {
   const address = externalUrl(url)
-  if (address) openExternal(address)
+  // Gedrosselt: Eine Schleife mit `window.open` öffnet sonst unzählige Tabs (Nachlauf 01).
+  if (address && mayOpen()) openExternal(address)
   return { action: 'deny' }
 }

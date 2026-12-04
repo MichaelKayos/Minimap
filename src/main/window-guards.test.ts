@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mayNavigate, openOutside } from './window-guards'
+import { rateLimit } from './rate-limit'
+import { LINKS_PER_WINDOW, mayNavigate, openOutside } from './window-guards'
 
 describe('Fenster bleiben bei der App', () => {
   it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
@@ -32,5 +33,24 @@ describe('Fenster bleiben bei der App', () => {
       expect(openOutside(url, open)).toEqual({ action: 'deny' })
     }
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('öffnet aus einem Fenster höchstens fünf Links je zehn Sekunden (Nachlauf 01)', () => {
+    const open = vi.fn()
+    const limit = rateLimit(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
+    let now = 0
+    const gate = (): boolean => limit.take(now).allowed
+    for (let index = 0; index < 8; index++) expect(openOutside('https://example.com/', open, gate)).toEqual({ action: 'deny' })
+    expect(open).toHaveBeenCalledTimes(5)
+    now = 10_000
+    openOutside('https://example.com/', open, gate)
+    expect(open).toHaveBeenCalledTimes(6)
+  })
+
+  it('zählt Adressen, die nicht hinaus dürfen, nicht gegen die Grenze', () => {
+    const open = vi.fn()
+    const gate = vi.fn(() => true)
+    openOutside('javascript:alert(1)', open, gate)
+    expect(gate).not.toHaveBeenCalled()
   })
 })

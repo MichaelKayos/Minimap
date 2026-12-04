@@ -96,6 +96,16 @@ function sessionsInside(
   )
 }
 
+/** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
+export function isSessionInside(
+  environmentPath: string,
+  sessionId: string,
+  all: LocatedSession[],
+  activity: ActivityWatch
+): boolean {
+  return sessionsInside(environmentPath, all, activity).some((info) => info.sessionId === sessionId)
+}
+
 interface CurrentSessions {
   sessions: LocatedSession[]
   predecessors: Map<string, string[]>

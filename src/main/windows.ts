@@ -2,7 +2,8 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { appPageMatcher } from './app-page'
-import { mayNavigate, openOutside } from './window-guards'
+import { LINKS_PER_WINDOW, mayNavigate, openOutside } from './window-guards'
+import { rateLimit } from './rate-limit'
 import { logError, logInfo } from './logger'
 import { showMessage } from './message-box'
 import { messages } from '../shared/i18n/current'
@@ -72,8 +73,9 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
   )
   // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
   // Nur http und https, ohne Zugangsdaten (A2).
+  const links = rateLimit(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
   window.webContents.setWindowOpenHandler(({ url }) =>
-    openOutside(url, (address) => void shell.openExternal(address))
+    openOutside(url, (address) => void shell.openExternal(address), () => links.take(Date.now()).allowed)
   )
 
   const devServerUrl = appDevServerUrl()
