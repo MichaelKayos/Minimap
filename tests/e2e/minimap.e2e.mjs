@@ -234,12 +234,14 @@ describe('Erster Start ohne claude', () => {
       // Unter Windows gehört der Befehl in PowerShell (U18).
       const shell = isWindows ? 'in PowerShell' : 'im Terminal'
       await expect($('.hint')).toHaveText(expect.stringContaining(`Installieren mit diesem Befehl ${shell}:`))
+      await expect($('.hint')).toHaveText(expect.stringContaining(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'))
       await expect($('.hint').$('a=Hilfe zur Installation')).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
       await browser.electron.execute((electron) => electron.clipboard.writeText(''))
       await $('.hint').$('button=Kopieren').click()
       await expect($('.hint').$('button=Kopiert')).toBeDisplayed()
       await browser.waitUntil(async () =>
-        (await browser.electron.execute((electron) => electron.clipboard.readText())) === 'claude installieren',
+        (await browser.electron.execute((electron) => electron.clipboard.readText())) ===
+          (isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'),
       { timeoutMsg: 'Der Befehl kam nicht in die Zwischenablage.' })
       await assetShot('claude-fehlt')
     } finally {

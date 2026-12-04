@@ -20,7 +20,8 @@ export const platform: HostPlatform = {
   async findClaude() {
     // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
     const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)
-    if (missing) return { stdout: '', stderr: 'claude: nicht gefunden', exitCode: 1 }
+    // Wie die echte Suche unter Windows: ohne Meldung, die Seite zeigt dann keine.
+    if (missing) return { stdout: '', stderr: '', exitCode: 1 }
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
   async runClaude(args, options) {
@@ -125,5 +126,6 @@ export const platform: HostPlatform = {
   claudeDir: () => join(fixtureRoot, 'claude'),
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
-  claudeInstallCommand: 'claude installieren',
+  // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
+  claudeInstallCommand: isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash',
 }
