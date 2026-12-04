@@ -268,8 +268,11 @@ describe('Erster Start ohne claude', () => {
 
 describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   let startWindow
+  /** Die Liste der Sessions, wie die Vorlage sie anlegt. */
+  let seededAgents
 
   before(async () => {
+    seededAgents = await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')
     // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `it.only`, steht noch dessen Seite da.
     await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
     const retry = $('button=Erneut prüfen')
@@ -286,8 +289,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     throw new Error('Das Fenster mit der Startseite fehlt.')
   }
 
-  // Jeder Fall beginnt mit der Startseite als einzigem Fenster.
+  // Jeder Fall beginnt mit der Startseite als einzigem Fenster und den Sessions der Vorlage.
   afterEach(async () => {
+    // Bricht Mocha einen Fall wegen der Zeit ab, läuft dessen `finally` nicht mehr rechtzeitig:
+    // Seine Sessions blieben sonst in der Liste, und die Fälle danach griffen deren Kacheln.
+    await writeFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), seededAgents)
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
     // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
     startWindow = await findStartWindow()
@@ -1133,9 +1139,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await Promise.all(ids.slice(0, 3).map((id) => writeFile(`${fixture(id)}-los`, '')))
       await browser.execute(() => { window.m08.echoRun = window.m08.echo() })
       // Fertig, wenn jede Flut ihr Ende gezeigt hat.
+      // Aus dem Puffer gelesen: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
       await browser.waitUntil(
-        () => browser.execute(() => [...document.querySelectorAll('article.has-live .xterm-rows')]
-          .filter((rows) => /ENDE \d+/.test(rows.textContent)).length === 3),
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live .host')].filter((host) => {
+          const buffer = host.minimapTerminal?.buffer.active
+          if (!buffer) return false
+          for (let row = Math.max(0, buffer.length - 200); row < buffer.length; row += 1) {
+            if (/ENDE \d+/.test(buffer.getLine(row)?.translateToString(true) ?? '')) return true
+          }
+          return false
+        }).length === 3),
         { timeout: 120_000, interval: 250, timeoutMsg: 'Nicht jede Flut kam bis zum Ende.' }
       )
       const seconds = (Date.now() - started) / 1000
@@ -2052,7 +2065,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await openProject()
       expect((await boundsOf()).minimum).toEqual([640, 420])
-      const wanted = { x: 140, y: 90, width: 900, height: 620 }
+      // Innerhalb des Bildschirms, auch auf einem kleinen (Runner in CI: 1024 × 768):
+      // macOS schiebt ein Fenster, das hinausragt, zurück, und die Lage wäre eine andere.
+      const area = await browser.electron.execute((electron) => electron.screen.getPrimaryDisplay().workArea)
+      const wanted = { x: area.x + 40, y: area.y + 30, width: 720, height: 480 }
       await browser.electron.execute((electron, name, bounds) => {
         electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).setBounds(bounds)
       }, projectName, wanted)
@@ -2670,16 +2686,20 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
     const centerOf = (text) => browser.execute((wanted) => {
-      const rows = document.querySelector('.pane:not(.preview) .xterm-rows')
-      const walker = document.createTreeWalker(rows, NodeFilter.SHOW_TEXT)
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const at = node.textContent.indexOf(wanted)
+      // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
+      const host = document.querySelector('.pane:not(.preview) .host')
+      const terminal = host?.minimapTerminal
+      const cell = terminal?._core?._renderService?.dimensions?.css?.cell
+      const screen = host?.querySelector('.xterm-screen')?.getBoundingClientRect()
+      if (!terminal || !cell || !screen) return undefined
+      const buffer = terminal.buffer.active
+      for (let row = 0; row < terminal.rows; row += 1) {
+        const at = (buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? '').indexOf(wanted)
         if (at < 0) continue
-        const range = document.createRange()
-        range.setStart(node, at)
-        range.setEnd(node, at + wanted.length)
-        const rect = range.getBoundingClientRect()
-        return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+        return {
+          x: Math.round(screen.x + (at + wanted.length / 2) * cell.width),
+          y: Math.round(screen.y + (row + 0.5) * cell.height)
+        }
       }
       return undefined
     }, text)
@@ -2778,7 +2798,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           await waitForCalls(message, 1)
           const [, options] = message.mock.calls[0]
           expect(options.message).toBe('„start18.bat“ kann ein Programm starten. Trotzdem öffnen?')
-          expect(options.buttons).toEqual(['Im Datei-Explorer zeigen', 'Öffnen', 'Abbrechen'])
+          expect(options.buttons).toEqual([isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen', 'Öffnen', 'Abbrechen'])
           expect(options.defaultId).toBe(0)
           expect(options.cancelId).toBe(2)
           await browser.pause(300)

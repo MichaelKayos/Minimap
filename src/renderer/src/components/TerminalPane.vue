@@ -616,6 +616,12 @@ onUnmounted(() => {
   position: absolute;
   inset: 12px;
   overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
 }
 
 /* Bis das Bild steht, unsichtbar in voller Größe. Dann rund 120 ms Überblenden. */
