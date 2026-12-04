@@ -6,6 +6,7 @@
 import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
 import { showMessage } from './message-box'
+import { messages } from './messages'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
 
@@ -29,13 +30,11 @@ type Choice = 'keep' | 'stop' | 'cancel'
 
 async function ask(count: number): Promise<Choice> {
   const choices: Choice[] = ['keep', 'stop', 'cancel']
+  const text = messages().dialogs.quit
   const response = await showMessage(BrowserWindow.getFocusedWindow(), {
     type: 'question',
-    message:
-      count === 1
-        ? '1 Session läuft weiter im Hintergrund.'
-        : `${count} Sessions laufen weiter im Hintergrund.`,
-    buttons: ['Weiterlaufen lassen', 'Alle beenden', 'Abbrechen'],
+    message: text.stillRunning(count),
+    buttons: [text.keep, text.stopAll, text.cancel],
     defaultId: 0,
     cancelId: 2
   })
@@ -55,18 +54,15 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
         if (running) await stopRunning(deps, running.id)
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error)
-        failures.push(`„${title ?? '–'}“: ${reason}`)
+        failures.push(messages().dialogs.quit.stopFailedItem(title ?? '–', reason))
       }
     })
   )
   if (!failures.length) return true
   await showMessage(BrowserWindow.getFocusedWindow(), {
     type: 'error',
-    message:
-      failures.length === 1
-        ? '1 Session ließ sich nicht beenden.'
-        : `${failures.length} Sessions ließen sich nicht beenden.`,
-    detail: `Minimap bleibt offen.\n\n${failures.join('\n\n')}`
+    message: messages().dialogs.quit.stopFailed(failures.length),
+    detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
   })
   return false
 }

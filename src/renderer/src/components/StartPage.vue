@@ -3,8 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
 import type { SessionOverviews } from '../../../shared/session'
 import { api } from '../app/api'
-import { timeFormat } from '../format'
-import { statusClass, statusLabels } from '../status'
+import { formatTime } from '../format'
+import { useMessages } from '../i18n'
+import { statusClass, statusWord } from '../status'
 import AppIcon from './AppIcon.vue'
 import LoadingNotice from './LoadingNotice.vue'
 
@@ -22,6 +23,7 @@ const cards = computed(() =>
   }))
 )
 const unsubscribe: (() => void)[] = []
+const t = useMessages()
 
 async function loadOverviews(): Promise<void> {
   const revision = ++overviewRevision
@@ -37,9 +39,6 @@ async function loadOverviews(): Promise<void> {
   }
 }
 
-function sessionCount(count: number): string {
-  return count === 1 ? '1 Session' : `${count} Sessions`
-}
 
 onMounted(async () => {
   let environmentsReported = false
@@ -93,16 +92,16 @@ async function openRecent(path: string): Promise<void> {
 <template>
   <main class="start">
     <header>
-      <h1>Startseite</h1>
+      <h1>{{ t.start.title }}</h1>
       <button type="button" class="button primary open" @click="chooseEnvironment()">
         <AppIcon name="plus" />
-        Ordner öffnen
+        {{ t.start.openFolder }}
       </button>
     </header>
-    <h2>Zuletzt geöffnet</h2>
-    <p v-if="failure" class="muted" role="alert">Die Liste ließ sich nicht laden: {{ failure }}</p>
-    <p v-else-if="environments?.length === 0" class="muted">Noch keine Umgebung geöffnet.</p>
-    <LoadingNotice v-else-if="!environments" label="Umgebungen werden geladen …" />
+    <h2>{{ t.start.recent }}</h2>
+    <p v-if="failure" class="muted" role="alert">{{ t.start.listFailed(failure) }}</p>
+    <p v-else-if="environments?.length === 0" class="muted">{{ t.start.noEnvironments }}</p>
+    <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else class="cards">
       <li v-for="{ environment, overview } in cards" :key="environment.path">
         <button
@@ -117,14 +116,14 @@ async function openRecent(path: string): Promise<void> {
             <span class="name" :title="environment.name">{{ environment.name }}</span>
             <span class="muted path" :title="environment.path">{{ environment.path }}</span>
             <span v-if="overview" class="muted card-details">
-              {{ sessionCount(overview.count) }}
+              {{ t.start.sessionCount(overview.count) }}
               <template v-if="overview.status">
-                · <span class="status-word">{{ statusLabels[overview.status] }}</span>
+                · <span class="status-word">{{ statusWord(overview.status) }}</span>
               </template>
-              · <time>{{ timeFormat.format(environment.openedAt) }}</time>
+              · <time>{{ formatTime(environment.openedAt) }}</time>
             </span>
             <span v-else class="muted card-details">
-              – Sessions · <time>{{ timeFormat.format(environment.openedAt) }}</time>
+              {{ t.start.unknownSessionCount }} · <time>{{ formatTime(environment.openedAt) }}</time>
             </span>
           </span>
           <AppIcon name="right" class="arrow" />
@@ -132,8 +131,8 @@ async function openRecent(path: string): Promise<void> {
         <button
           type="button"
           class="button quiet forget"
-          :aria-label="`${environment.name} aus der Liste entfernen`"
-          title="Aus der Liste entfernen"
+          :aria-label="t.start.forgetNamed(environment.name)"
+          :title="t.start.forget"
           :disabled="opening !== undefined"
           @click="forget(environment.path)"
         >
@@ -141,9 +140,9 @@ async function openRecent(path: string): Promise<void> {
         </button>
       </li>
     </ul>
-    <LoadingNotice v-if="opening" class="opening" label="Umgebung wird geöffnet …" />
+    <LoadingNotice v-if="opening" class="opening" :label="t.start.opening" />
     <p v-if="overviewUnavailable && cards?.length" class="muted" role="status">
-      Die Session-Übersicht konnte nicht aktualisiert werden.
+      {{ t.start.overviewFailed }}
     </p>
   </main>
 </template>

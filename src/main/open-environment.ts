@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
 import { showMessage } from './message-box'
+import { messages } from './messages'
 import { forgetEnvironment, listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
@@ -42,11 +43,11 @@ export async function openEnvironment(path: string, origin: BrowserWindow | null
   try {
     // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
     resolved = await realpath(path)
-    if (!(await stat(resolved)).isDirectory()) throw new Error(`Kein Ordner: ${path}`)
+    if (!(await stat(resolved)).isDirectory()) throw new Error(messages().dialogs.environment.notAFolder(path))
     // Ohne diese Rechte bliebe der Explorer leer.
     await access(resolved, constants.R_OK | constants.X_OK)
   } catch (error) {
-    showError(origin, 'Dieser Ordner lässt sich nicht öffnen.', error)
+    showError(origin, messages().dialogs.environment.cannotOpen, error)
     return
   }
   // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
@@ -66,7 +67,7 @@ export async function openEnvironment(path: string, origin: BrowserWindow | null
   if (origin && !origin.isDestroyed()) origin.close()
   // An dem Fenster, das bleibt.
   if (notSaved) {
-    showError(window, 'Die Liste der Umgebungen ließ sich nicht speichern.', notSaved.error)
+    showError(window, messages().dialogs.environment.notSaved, notSaved.error)
   }
 }
 

@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId } from './adapters/claude-cli'
+import { useLanguage } from './messages'
 import type { ListedNow } from './sessions/activity'
 import { isStopping, runningOf, stopRunning, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
@@ -57,6 +58,20 @@ describe('Session stoppen', () => {
     expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 
+  it('meldet auf Englisch, wenn die App Englisch spricht', async () => {
+    const deps = dependencies()
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
+    useLanguage('en')
+    try {
+      await expect(stopRunning(deps, id, undefined, background)).rejects.toThrow(
+        'The session is not running in the background.'
+      )
+    } finally {
+      useLanguage('de')
+    }
+  })
+
   describe.runIf(process.platform === 'win32')('Beenden aus einem Fenster mit offenem Terminal', () => {
     const owner = { isDestroyed: () => false } as WebContents
 
@@ -80,6 +95,29 @@ describe('Session stoppen', () => {
       expect(deps.listedNow).not.toHaveBeenCalled()
       expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'stopping'])
       expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    })
+
+    it('fragt in der Sprache der App', async () => {
+      vi.mocked(askStop).mockResolvedValue(false)
+
+      await stopFromWindow(dependencies(), id, 'Entwurf', owner, vi.fn())
+      useLanguage('en')
+      try {
+        await stopFromWindow(dependencies(), id, 'Entwurf', owner, vi.fn())
+      } finally {
+        useLanguage('de')
+      }
+
+      expect(vi.mocked(askStop).mock.calls.map(([, question]) => question)).toEqual([
+        {
+          message: '„Entwurf“ beenden?',
+          detail: 'Die Terminalverbindung wird getrennt. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
+        },
+        {
+          message: 'End "Entwurf"?',
+          detail: 'The terminal will be disconnected. The conversation is kept and can be resumed.'
+        }
+      ])
     })
 
     it('lässt beim Abbrechen das Terminal offen und fragt die CLI nicht ab', async () => {

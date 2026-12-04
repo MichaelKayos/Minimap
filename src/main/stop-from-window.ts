@@ -2,6 +2,7 @@
 import { BrowserWindow, type MessageBoxOptions, type WebContents } from 'electron'
 import type { StopPhase } from '../shared/session-progress'
 import { showMessage } from './message-box'
+import { messages } from './messages'
 import { timeOperation } from './performance'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import { askStop } from './stop-question'
@@ -18,10 +19,10 @@ function showOver(contents: WebContents, options: MessageBoxOptions): Promise<nu
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
 function confirmed(contents: WebContents, title: string, attached = false): Promise<boolean> {
-  const canResume = 'Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
+  const text = messages().dialogs.stop
   return askStop(contents, {
-    message: attached ? `„${title}“ beenden?` : `„${title}“ läuft noch. Beenden?`,
-    detail: attached ? `Die Terminalverbindung wird getrennt. ${canResume}` : canResume
+    message: attached ? text.question(title) : text.stillRunning(title),
+    detail: attached ? `${text.disconnects} ${text.canResume}` : text.canResume
   })
 }
 
@@ -68,7 +69,7 @@ export async function stopFromWindow(
   } catch (error) {
     await showOver(contents, {
       type: 'error',
-      message: `„${title}“ ließ sich nicht beenden.`,
+      message: messages().dialogs.stop.failed(title),
       detail: error instanceof Error ? error.message : String(error)
     })
     return false

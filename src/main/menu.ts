@@ -14,7 +14,10 @@ import { showMessage } from './message-box'
 import { platform } from './platform'
 import { showStartWindow } from './windows'
 import { logError } from './logger'
+import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
+import { messages } from './messages'
 import { menuTemplate } from './menu-template'
+import { app as appContract } from '../shared/contract/app'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
@@ -34,11 +37,15 @@ async function changeDiagnostics(record: boolean): Promise<void> {
     logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
     void showMessage(BrowserWindow.getFocusedWindow(), {
       type: 'error',
-      message: record ? 'Die Aufzeichnung ließ sich nicht starten.' : 'Die Aufzeichnung ließ sich nicht vollständig speichern.'
+      message: record ? messages().dialogs.diagnostics.startFailed : messages().dialogs.diagnostics.stopFailed
     })
   } finally {
-    if (start) start.enabled = !diagnosticsRecording()
-    if (stop) stop.enabled = diagnosticsRecording()
+    // Neu holen: Ein Wechsel der Sprache kann das Menü inzwischen neu gebaut haben.
+    const latest = Menu.getApplicationMenu()
+    const started = latest?.getMenuItemById('diagnostics-start')
+    const stopped = latest?.getMenuItemById('diagnostics-stop')
+    if (started) started.enabled = !diagnosticsRecording()
+    if (stopped) stopped.enabled = diagnosticsRecording()
   }
 }
 
@@ -52,12 +59,12 @@ async function showDiagnosticFolder(): Promise<void> {
     logError('diagnostics.open-folder', error)
     void showMessage(BrowserWindow.getFocusedWindow(), {
       type: 'error',
-      message: 'Der Diagnoseordner ließ sich nicht öffnen.'
+      message: messages().dialogs.diagnostics.folderFailed
     })
   }
 }
 
-export function installMenu(): void {
+function buildMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(platform.id, (keys) => platform.menuShortcut(keys), {
@@ -67,8 +74,20 @@ export function installMenu(): void {
         startPage: showStartWindow,
         startDiagnostics: () => void changeDiagnostics(true),
         stopDiagnostics: () => void changeDiagnostics(false),
-        openDiagnosticFolder: () => void showDiagnosticFolder()
-      })
+        openDiagnosticFolder: () => void showDiagnosticFolder(),
+        setLanguage: setLanguageSetting
+      }, { messages: messages(), language: languageSetting(), recording: diagnosticsRecording() })
     )
   )
+}
+
+/** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
+export function installMenu(): void {
+  buildMenu()
+  onLanguageChanged((language) => {
+    buildMenu()
+    for (const window of BrowserWindow.getAllWindows()) {
+      publish(window.webContents, appContract.languageChanged, language)
+    }
+  })
 }

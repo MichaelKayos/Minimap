@@ -9,6 +9,7 @@ import { SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle
 import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
+import { m } from '../i18n'
 import { useTerminalsStore } from '../stores/terminals'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
@@ -69,7 +70,6 @@ const shown = computed(() => {
   return !build || isComplete(build)
 })
 store.buildStarted(props.sessionId)
-const CONNECTION_LOST = 'Die Terminalverbindung ist abgebrochen.'
 /** Der Prozess, der die Terminals hält, ist abgestürzt: „Neu verbinden“. */
 const connectionLost = ref(false)
 /** Wartet, bis es anhängen darf (`attach-queue.ts`). */
@@ -256,9 +256,9 @@ async function attach(): Promise<void> {
       // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
       if (exit.exitCode === CONNECTION_LOST_EXIT_CODE) {
         connectionLost.value = true
-        return failBeforeShown(CONNECTION_LOST)
+        return failBeforeShown(m().environment.terminal.connectionLost)
       }
-      const message = `„claude attach“ wurde beendet (Code ${exit.exitCode}).`
+      const message = m().environment.terminal.attachEnded(exit.exitCode)
       failBeforeShown(message)
       terminal.write(`${toBottomLine}${message}`)
     })
@@ -291,7 +291,7 @@ async function attach(): Promise<void> {
     setAttachState('ended')
     screen.dispose()
     store.attachDone(turn)
-    const message = `Öffnen nicht möglich: ${String(error)}`
+    const message = m().environment.terminal.openFailed(String(error))
     failBeforeShown(message)
     terminal.write(`${toBottomLine}${message}`)
     store.fail(sessionId)
@@ -429,10 +429,10 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host" :class="{ waiting: !shown }"></div>
-      <p v-if="queued && !fullscreen" class="queued">Wartet auf Verbindung …</p>
+      <p v-if="queued && !fullscreen" class="queued">{{ m().environment.terminal.waitingForTurn }}</p>
       <div v-if="connectionLost && shown" class="lost" role="alert">
-        <p>{{ CONNECTION_LOST }}</p>
-        <button v-if="fullscreen" type="button" @click="store.retryAttach(sessionId)">Neu verbinden</button>
+        <p>{{ m().environment.terminal.connectionLost }}</p>
+        <button v-if="fullscreen" type="button" @click="store.retryAttach(sessionId)">{{ m().environment.terminal.reconnect }}</button>
       </div>
     </div>
   </Teleport>

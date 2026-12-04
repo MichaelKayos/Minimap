@@ -4,6 +4,7 @@
  * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet.
  */
 import type { WebContents } from 'electron'
+import { messages } from './messages'
 import { spawn, type IPty, type IPtyForkOptions } from 'node-pty'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
@@ -271,7 +272,7 @@ export async function closeTerminal(sessionId: string): Promise<void> {
     changed()
   }
   await Promise.all(ending.get(sessionId) ?? [])
-  if (ending.has(sessionId)) throw new Error('Die Terminalverbindung ließ sich nicht vollständig trennen.')
+  if (ending.has(sessionId)) throw new Error(messages().failures.stop.detachIncomplete)
 }
 
 /** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */

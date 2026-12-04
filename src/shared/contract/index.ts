@@ -1,5 +1,6 @@
 /** Der ganze Vertrag zwischen Oberfläche und Hauptprozess, je Bereich. */
 import type { HostInfo } from '../host'
+import type { Language } from '../i18n'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../terminal'
 import { app } from './app'
 import { clipboard } from './clipboard'
@@ -18,6 +19,8 @@ export const contract = { app, environments, sessions, newSession, terminal, exp
 export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {
   /** Das System, auf dem die App läuft. Steht beim Laden fest. */
   readonly host: HostInfo
+  /** Die Sprache beim Laden des Fensters. Spätere Wechsel kommen über `app.onLanguageChanged`. */
+  readonly language: Language
   /**
    * Je Session: Das Preload-Skript ordnet diese Ereignisse zu, bevor sie in die
    * Oberfläche gehen. Je Session gilt nur die letzte Anmeldung.

@@ -4,6 +4,7 @@ import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electro
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { showMessage } from '../message-box'
+import { messages } from '../messages'
 import { platform } from '../platform'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
@@ -26,15 +27,16 @@ export async function showEntryMenu(
   // Beim Klick neu geprüft: Das Menü kann lange offen sein.
   const withEntry = async (action: (paths: EntryPaths) => void | Promise<void>): Promise<void> => {
     const paths = await resolveEntry(environmentPath, entry)
-    if (!paths) return showError('Diesen Eintrag gibt es nicht mehr.')
+    if (!paths) return showError(text.gone)
     await action(paths)
   }
 
+  const text = messages().dialogs.entryMenu
   Menu.buildFromTemplate([
     {
       // Was sich einfügen lässt und wohin, weiß die Oberfläche: Sie kennt das
       // Terminal und prüft beim Eintreffen der Wahl noch einmal.
-      label: 'In Session einfügen',
+      label: text.insert,
       enabled: canInsert,
       click: () =>
         void withEntry(() => {
@@ -42,21 +44,21 @@ export async function showEntryMenu(
         })
     },
     {
-      label: 'Im Standardprogramm öffnen',
+      label: text.openDefault,
       // Das Ziel eines Verweises nach außen öffnet die App nicht.
       enabled: !!found.target,
       click: () =>
         void withEntry(async () => {
           const failure = await openEntry(environmentPath, entry)
-          if (failure) showError(`Ließ sich nicht öffnen: ${failure}`)
+          if (failure) showError(text.openFailed(failure))
         })
     },
     {
-      label: platform.showInFolderLabel,
+      label: platform.showInFolder === 'finder' ? text.showInFinder : text.showInExplorer,
       click: () => void withEntry(({ path }) => shell.showItemInFolder(path))
     },
     {
-      label: 'Pfad kopieren',
+      label: text.copyPath,
       // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
       click: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry)))
     }

@@ -182,15 +182,17 @@ function kindOf({ key, value }: Property, isLink: (text: string) => boolean): Ki
 export interface PropertyHtml {
   escape: (text: string) => string
   isWebAddress: (address: string) => boolean
+  /** Überschrift und „Leer“ in der Sprache der Oberfläche. Die Schlüssel bleiben, wie sie in der Datei stehen. */
+  texts: { properties: string; empty: string }
 }
 
 /** Die Eigenschaften als HTML; alles aus der Datei ist maskiert. */
-export function renderProperties(properties: Property[], { escape, isWebAddress }: PropertyHtml): string {
+export function renderProperties(properties: Property[], { escape, isWebAddress, texts }: PropertyHtml): string {
   const link = (address: string): string =>
     `<a href="${escape(address)}" title="${escape(address)}">${escape(address)}</a>`
   const pill = (text: string, tag: boolean): string =>
     `<span class="property-pill${tag ? ' tag' : ''}">${escape(tag ? text.replace(/^#/, '') : text)}</span>`
-  const empty = '<span class="property-empty">Leer</span>'
+  const empty = `<span class="property-empty">${escape(texts.empty)}</span>`
 
   const rows = properties.map((property) => {
     const kind = kindOf(property, isWebAddress)
@@ -218,7 +220,7 @@ export function renderProperties(properties: Property[], { escape, isWebAddress 
     )
   })
   return (
-    '<details class="properties" open><summary>Eigenschaften</summary>' +
+    `<details class="properties" open><summary>${escape(texts.properties)}</summary>` +
     `<div class="property-list">${rows.join('')}</div></details>\n`
   )
 }

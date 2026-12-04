@@ -1,4 +1,5 @@
 import { shell } from 'electron'
+import { messages } from '../messages'
 import { resolveEntry } from './entries'
 
 /**
@@ -8,6 +9,6 @@ import { resolveEntry } from './entries'
  */
 export async function openEntry(environmentPath: string, entry: unknown): Promise<string | undefined> {
   const target = (await resolveEntry(environmentPath, entry))?.target
-  if (!target) return 'Das Ziel fehlt oder liegt außerhalb der Umgebung.'
+  if (!target) return messages().failures.explorer.outside
   return (await shell.openPath(target)) || undefined
 }

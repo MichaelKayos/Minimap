@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
+import { useMessages } from '../i18n'
 import type { Half } from '../split-view'
 import { isComplete } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
@@ -23,6 +24,7 @@ const props = defineProps<{
 defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
 /** Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt. */
 const starting = computed(() => {
@@ -30,10 +32,12 @@ const starting = computed(() => {
   const build = terminals.builds.get(props.sessionId)
   return !!build?.fresh && !isComplete(build)
 })
-const statusText = computed(() => starting.value ? 'startet' : statusWord(session.value?.status))
+const statusText = computed(() => starting.value ? t.value.environment.common.starting : statusWord(session.value?.status))
 const titleText = computed(() =>
   session.value?.title ||
-  (props.sessionId === undefined ? terminals.newSession?.request?.name || 'Neue Session' : 'Unbenannte Session'))
+  (props.sessionId === undefined
+    ? terminals.newSession?.request?.name || t.value.environment.common.newSession
+    : t.value.environment.common.untitled))
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
   return !!option && !option.blocked
@@ -41,7 +45,7 @@ const stoppable = computed(() => {
 const agentCount = computed(() => {
   const count = session.value?.subagents?.length
   if (!count) return ''
-  return count === 1 ? '1 Subagent' : `${count} Subagents`
+  return t.value.environment.sessionHeader.subagentCount(count)
 })
 const activeHalf = computed(() => !!terminals.splitView.second &&
   terminals.splitView.active === (props.half ?? 'primary'))
@@ -60,9 +64,9 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           <bdi>{{ titleText }}</bdi>
         </h1>
         <p class="facts">
-          <span class="status-word" title="Status">{{ statusText }}</span>
-          <span v-if="session?.model" class="fact" title="Modell">{{ session.model }}</span>
-          <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
+          <span class="status-word" :title="t.environment.sessionHeader.status">{{ statusText }}</span>
+          <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
+          <span class="fact" :title="t.environment.sessionHeader.location">{{ locationWord(session?.location) }}</span>
           <span v-if="agentCount" class="fact">{{ agentCount }}</span>
         </p>
       </div>
@@ -74,19 +78,19 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           class="button"
           @click="$emit('take-over')"
         >
-          Übernehmen
+          {{ t.environment.sessionHeader.takeOver }}
         </button>
         <button
           v-if="stoppable && !reading"
           type="button"
           class="button stop"
-          title="Beenden"
-          aria-label="Beenden"
+          :title="t.environment.sessionHeader.stop"
+          :aria-label="t.environment.sessionHeader.stop"
           :disabled="terminals.pendingStops.has(session!.id)"
           @click="terminals.stop(session!)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
-          <span>Beenden</span>
+          <span>{{ t.environment.sessionHeader.stop }}</span>
         </button>
         <ResumeButton :session="session" />
         <SplitSessionButton v-if="sessionId" />
@@ -94,8 +98,8 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           v-if="terminals.splitView.second"
           type="button"
           class="button close-half"
-          title="Diese Hälfte schließen"
-          aria-label="Diese Hälfte schließen"
+          :title="t.environment.sessionHeader.closeHalf"
+          :aria-label="t.environment.sessionHeader.closeHalf"
           @click="terminals.closeHalf(half ?? 'primary')"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>

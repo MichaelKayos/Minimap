@@ -4,6 +4,7 @@
  * Kürzel-Taste und den Namen des Dateimanagers.
  */
 import { spawn } from 'node:child_process'
+import { messages } from '../messages'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -36,8 +37,8 @@ export interface Platform {
   claudeDir(): string
   /** Ordner, in denen die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
   desktopSessionsDirs(): string[]
-  /** Menüeintrag, der eine Datei im Dateimanager des Systems zeigt. */
-  showInFolderLabel: string
+  /** Der Eintrag im Rechtsklick-Menü, der eine Datei im Dateimanager zeigt. */
+  showInFolder: 'finder' | 'explorer'
   /** Befehl, mit dem der Nutzer Claude Code installiert. */
   claudeInstallCommand: string
   /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
@@ -142,7 +143,7 @@ const macPlatform: Platform = {
   desktopSessionsDirs: () => [
     join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions')
   ],
-  showInFolderLabel: 'Im Finder zeigen',
+  showInFolder: 'finder',
   claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
   shortcutModifier: 'metaKey',
   menuShortcut: (key) => `Cmd+${key}`
@@ -176,7 +177,7 @@ function runInLoginShell(command: string, options: { cwd?: string } = {}): Promi
       }
       child.stdout.destroy()
       child.stderr.destroy()
-      reject(new Error('Zeitlimit der Login-Shell überschritten.'))
+      reject(new Error(messages().failures.platform.loginShellTimeout))
     }, SHELL_TIMEOUT_MS)
 
     child.on('error', (error) => {
@@ -188,7 +189,7 @@ function runInLoginShell(command: string, options: { cwd?: string } = {}): Promi
       const out = betweenMarkers(stdout, marker)
       const err = betweenMarkers(stderr, marker)
       if (exitCode === null || out === undefined || err === undefined) {
-        reject(new Error(`Die Login-Shell hat den Befehl nicht ausgeführt.\n${stderr}`))
+        reject(new Error(`${messages().failures.platform.loginShellFailed}\n${stderr}`))
       } else {
         resolve({ stdout: out, stderr: err, exitCode })
       }

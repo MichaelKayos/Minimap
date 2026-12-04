@@ -66,6 +66,16 @@ describe('renderMarkdown', () => {
     expect(html).toContain('https://example.org/a.png')
   })
 
+  it('nennt Bilder und eingebettete Daten in der Sprache der Oberfläche', async () => {
+    const source = '![Netz](https://example.org/a.png) ![](data:image/png;base64,AAAA)'
+    const german = await renderMarkdown(source)
+    expect(german).toContain('Bild: Netz')
+    expect(german).toContain('Bild: eingebettet')
+    const english = await renderMarkdown(source, { language: 'en' })
+    expect(english).toContain('Image: Netz')
+    expect(english).toContain('Image: embedded')
+  })
+
   it('behält nur Adressen aus dem Netz als Ziel und zeigt sie an', async () => {
     const html = await renderMarkdown('[Doku](https://example.org/doku "Harmlos")')
     expect(html).toContain('href="https://example.org/doku"')
@@ -124,7 +134,10 @@ describe('Mermaid-Diagramme', () => {
     const html = await renderMarkdown('```mermaid\nflowchart LR\n  A -->\n```\n')
     expect(html).toContain('<pre')
     expect(html).toContain('class="diagram-error"')
+    expect(html).toContain('Diagramm nicht darstellbar: ')
     expect(html).not.toContain('<svg')
+    const english = await renderMarkdown('```mermaid\nflowchart LR\n  A -->\n```\n', { language: 'en' })
+    expect(english).toContain('Cannot draw diagram: ')
   })
 
   it('lässt kein HTML, keine Bilder und keine Skript-Links durch', async () => {

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { contract, type MinimapApi } from '../shared/contract'
 import { terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import { hostInfo } from '../shared/host'
+import { languageFromArguments } from '../shared/i18n'
 import { bySession } from './by-session'
 import { apiOf } from './contract'
 
@@ -9,6 +10,7 @@ const api: MinimapApi = {
   // Auch in der Sandbox kennt das Preload-Skript beides, ohne zu warten: Das
   // Terminal braucht es schon beim Anlegen.
   host: hostInfo(process.platform, process.getSystemVersion()),
+  language: languageFromArguments(process.argv),
   app: apiOf(contract.app),
   environments: apiOf(contract.environments),
   sessions: apiOf(contract.sessions),

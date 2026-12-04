@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { StopQuestion } from '../../../shared/session'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /**
@@ -10,6 +11,7 @@ import AppIcon from './AppIcon.vue'
  */
 const props = defineProps<{ question: StopQuestion }>()
 const emit = defineEmits<{ answer: [confirmed: boolean] }>()
+const t = useMessages()
 
 const dialog = useTemplateRef('dialog')
 let answered = false
@@ -36,14 +38,19 @@ onBeforeUnmount(() => answer(false))
   >
     <header class="dialog-heading">
       <h1 id="stop-question-title">{{ props.question.message }}</h1>
-      <button type="button" class="button quiet close" aria-label="Dialog schließen" @click="answer(false)">
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        @click="answer(false)"
+      >
         <AppIcon name="close" />
       </button>
     </header>
     <p id="stop-question-detail" class="detail">{{ props.question.detail }}</p>
     <div class="actions">
-      <button type="button" class="button quiet" @click="answer(false)">Abbrechen</button>
-      <button type="button" class="button primary" autofocus @click="answer(true)">Beenden</button>
+      <button type="button" class="button quiet" @click="answer(false)">{{ t.sessionDialogs.cancel }}</button>
+      <button type="button" class="button primary" autofocus @click="answer(true)">{{ t.sessionDialogs.stop.stop }}</button>
     </div>
   </dialog>
 </template>

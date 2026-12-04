@@ -23,6 +23,7 @@ import { resolveFolder } from './folders'
 import { timeOperation } from './performance'
 import type { Platform, ShellResult } from './platform'
 import { isAttached } from './terminals'
+import { messages } from './messages'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
@@ -110,7 +111,7 @@ async function runInTerminal(run: RunInTerminal, input: StartInput, cwd: string)
   const { stdout, exitCode } = await run(newSessionArguments(input), cwd)
   const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {
-    throw new Failed('ended-in-terminal', `„${commandNames.start}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`)
+    throw new Failed('ended-in-terminal', messages().failures.newSession.endedInTerminal(commandNames.start, exitCode))
   }
   return { attachId, output: stripVTControlCharacters(stdout) }
 }
@@ -125,7 +126,7 @@ async function start(
 ): Promise<{ sessionId: string; attachId: AttachId }> {
   const cwd = await resolveFolder(environmentPath, input.folder)
   if (!cwd) {
-    throw new Failed('invalid-input', `Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
+    throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
   }
   progress('launching')
   const launchedAt = Date.now()
@@ -133,7 +134,7 @@ async function start(
     viaTerminal ? runInTerminal(viaTerminal, input, cwd) : claudeCli(platform).startInBackground(input, cwd)
   )
   // Die App führt jede Session unter ihrer vollen ID.
-  const started = `Die Session ${attachId} ist gestartet, aber`
+  const text = messages().failures.newSession
   progress('discovering')
   if (process.platform === 'win32') {
     const found = await timeOperation('sessions:start.job-state', () =>
@@ -143,9 +144,9 @@ async function start(
   }
   const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
     .catch((error: unknown) => {
-      throw new Failed('cli-failed', `${started} „claude agents --json“ ist gescheitert.\n${String(error)}`)
+      throw new Failed('cli-failed', `${text.listFailed(attachId)}\n${String(error)}`)
     })
-  if (!sessionId) throw new Failed('cli-failed', `${started} „claude agents --json“ nennt sie nicht.\n${output}`)
+  if (!sessionId) throw new Failed('cli-failed', `${text.notListed(attachId)}\n${output}`)
   return { sessionId, attachId }
 }
 

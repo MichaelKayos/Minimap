@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { CONNECTION_LOST_EXIT_CODE } from '../shared/terminal'
 import { logError } from './logger'
+import { messages } from './messages'
 import { timeOperation } from './performance'
 import type { TerminalSpawner } from './terminals'
 import helperPath from './windows-pty-process?modulePath'
@@ -15,8 +16,8 @@ interface Terminal {
   started(): void
 }
 
-/** Kein Herzschlag nötig: `utilityProcess` meldet sein Ende. */
-const LOST_MESSAGE = '\r\nDie Terminalverbindung ist abgebrochen.\r\n'
+/** Kein Herzschlag nötig: `utilityProcess` meldet sein Ende. Text in der Sprache der App. */
+const lostMessage = (): string => `\r\n${messages().failures.terminal.connectionLost}\r\n`
 /** Stürzt der Helfer so schnell nach seinem Start ab, startet er erst mit dem nächsten Terminal neu. */
 const RESTART_COOLDOWN_MS = 1_000
 
@@ -48,6 +49,9 @@ export function startPtyHelper(): UtilityProcess {
     if (!terminal) return
     if (message.kind === 'started') terminal.started()
     else if (message.kind === 'data') terminal.events.emit('data', message.data)
+    else if (message.kind === 'open-failed') {
+      terminal.events.emit('data', `${messages().failures.terminal.openFailed(message.error)}\r\n`)
+    }
     else terminal.finish(message)
   })
   child.on('exit', (code) => {
@@ -56,7 +60,7 @@ export function startPtyHelper(): UtilityProcess {
     const lost = [...terminals.values()]
     terminals.clear()
     for (const terminal of lost) {
-      terminal.events.emit('data', LOST_MESSAGE)
+      terminal.events.emit('data', lostMessage())
       terminal.finish({ exitCode: CONNECTION_LOST_EXIT_CODE })
     }
     if (stopping) return
@@ -83,7 +87,7 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
   const ready = new Promise<void>((resolve) => (markStarted = resolve))
   void timeOperation('terminal:conpty-start', () => ready)
   const starting = setTimeout(() => {
-    events.emit('data', 'Zeitlimit beim Verbinden des Terminals überschritten.\r\n')
+    events.emit('data', `${messages().failures.terminal.connectTimeout}\r\n`)
     send({ kind: 'force', id })
     terminal.finish({ exitCode: 1 })
   }, 30_000)

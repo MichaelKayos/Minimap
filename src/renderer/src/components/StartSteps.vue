@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import { api } from '../app/api'
+import { useMessages } from '../i18n'
 import {
   currentStep, isComplete, isSlow, shownSteps, stepDuration, stepLabel, type Build
 } from '../start-steps'
@@ -25,6 +26,7 @@ const emit = defineEmits<{ retry: []; confirm: []; key: [event: KeyboardEvent] }
 
 const { fontFamily, fontSize } = terminalLookFor(api.host)
 const root = useTemplateRef('root')
+const t = useMessages()
 const now = ref(performance.now())
 let ticker: ReturnType<typeof setInterval> | undefined
 
@@ -35,7 +37,7 @@ const slow = computed(() => isSlow(props.build, now.value))
 const announcement = computed(() => {
   const step = current.value
   if (!step) return ''
-  return step.state === 'failed' ? `${stepLabel(step, false)} gescheitert` : `${stepLabel(step, props.build.waking)} …`
+  return step.state === 'failed' ? t.value.start.steps.failed(stepLabel(step, false)) : `${stepLabel(step, props.build.waking)} …`
 })
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
 
@@ -74,7 +76,7 @@ onUnmounted(stopTicking)
     @keydown="keydown"
   >
     <p class="announcement" role="status">{{ announcement }}</p>
-    <ol class="steps" aria-label="Aufbau der Session">
+    <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">
         <span class="mark" aria-hidden="true"></span>
         <span class="label">{{ stepLabel(step, build.waking) }}<template v-if="step.state === 'running'"> …</template></span>
@@ -83,26 +85,22 @@ onUnmounted(stopTicking)
           <div class="failure">
             <p role="alert">{{ build.failure }}</p>
             <section v-if="confirms" aria-labelledby="confirm-title">
-              <h2 id="confirm-title">In Minimap bestätigen</h2>
-              <p>
-                Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code
-                selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide
-                dort; die Session startet danach von selbst.
-              </p>
+              <h2 id="confirm-title">{{ t.start.steps.confirmTitle }}</h2>
+              <p>{{ t.start.steps.confirmText }}</p>
             </section>
             <div class="actions">
               <button v-if="confirms" type="button" class="button primary" @click="emit('confirm')">
-                In Minimap bestätigen
+                {{ t.start.steps.confirmTitle }}
               </button>
               <button type="button" class="button" :class="{ primary: !confirms }" @click="emit('retry')">
-                Erneut versuchen
+                {{ t.start.steps.retry }}
               </button>
             </div>
           </div>
         </template>
       </li>
     </ol>
-    <p v-if="slow" class="slow">Das dauert länger als üblich.</p>
+    <p v-if="slow" class="slow">{{ t.start.steps.slow }}</p>
   </div>
 </template>
 

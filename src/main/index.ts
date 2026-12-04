@@ -8,6 +8,7 @@ import {
   session
 } from 'electron'
 import { finishDiagnosticsOnQuit } from './diagnostics'
+import { initLanguage } from './language'
 import { installMenu } from './menu'
 import { platform } from './platform'
 import { askBeforeQuit } from './quit'
@@ -142,6 +143,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) =>
     decide(allowsPermission(permission))
   )
+  initLanguage()
   // Der Helfer für alle Terminals steht bereit, bevor das erste anhängt.
   if (platform.id === 'win32') startPtyHelper()
   handleRequests()

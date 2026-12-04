@@ -9,6 +9,7 @@ import type {
   OutputOf,
   RequestEntry
 } from '../../shared/contract/define'
+import { messages } from '../messages'
 import type { Disposable } from './window-scope'
 
 export interface IpcEventLike {
@@ -44,10 +45,11 @@ function checked<In extends v.GenericSchema>(
   if (args.length > 1 || !result.success) {
     // Ohne den empfangenen Wert: Die Meldung kommt ins Protokoll, und eine
     // Eingabe kann Inhalt sein, etwa Text für ein Terminal.
+    const text = messages().failures.router
     const issue = result.success
-      ? 'mehr als ein Argument'
-      : result.issues.map((item) => `${v.getDotPath(item) ?? 'Eingabe'}: erwartet ${item.expected ?? item.type}`).join('; ')
-    throw new Error(`Ungültige Eingabe für ${channel}: ${issue}`)
+      ? text.tooManyArguments
+      : result.issues.map((item) => text.expected(v.getDotPath(item) ?? undefined, item.expected ?? item.type)).join('; ')
+    throw new Error(text.invalidInput(channel, issue))
   }
   return result.output
 }
@@ -64,7 +66,7 @@ export function createRouter<Event extends IpcEventLike>(
     event: Event,
     args: unknown[]
   ): v.InferOutput<In> {
-    if (!isAppFrame(event)) throw new Error(`Unbekannter Absender für ${channel}.`)
+    if (!isAppFrame(event)) throw new Error(messages().failures.router.unknownSender(channel))
     return checked(channel, schema, args)
   }
 

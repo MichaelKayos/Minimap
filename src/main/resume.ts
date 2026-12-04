@@ -13,6 +13,7 @@ import { stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import type { ResumeSessionResult } from '../shared/session'
 import { claudeCli, type AttachId } from './adapters/claude-cli'
+import { messages } from './messages'
 import { Failed, failureOf } from './failed'
 import type { Platform } from './platform'
 import type { Whereabouts } from './sessions/activity'
@@ -146,7 +147,7 @@ async function resume(
   const cwd = /^[\w-]+$/.test(sessionId)
     ? await deps.cwdInEnvironment(environmentPath, sessionId)
     : undefined
-  if (!cwd) throw new Failed('gone', 'Zu dieser Session gibt es in der Umgebung keinen Verlauf.')
+  if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
   if (!(await isFolder(cwd))) throw new Failed('gone', `Der Arbeitsordner „${cwd}“ fehlt.`)
 
@@ -158,15 +159,15 @@ async function resume(
     throw new Failed(
       'elsewhere',
       found.location === 'terminal'
-        ? 'Die Session läuft inzwischen in einem Terminal.'
-        : 'Die Session läuft inzwischen woanders.'
+        ? messages().failures.resume.inTerminal
+        : messages().failures.resume.elsewhere
     )
   }
   // Läuft sie unter einer neuen ID, entstünde aus der alten eine zweite. Die
   // Liste eines Fensters kann dafür noch zu alt sein. Erst nach der Abfrage
   // oben: So fällt auch ein `/bg` auf, das bis dahin kam.
   if (await runsUnderNewId(deps, sessionId)) {
-    throw new Failed('elsewhere', 'Die Session läuft inzwischen unter einer neuen ID weiter.')
+    throw new Failed('elsewhere', messages().failures.resume.newId)
   }
   if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
   await resumeInBackground(deps, sessionId, cwd)
@@ -203,16 +204,11 @@ async function resumeInBackground(
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
   if (copy) await rejectCopy(platform, attachId, output)
-  const unchecked = (why: string): Error =>
-    new Failed(
-      'cli-failed',
-      `Die Session ${attachId} läuft im Hintergrund, aber ${why}. ` +
-        `Ob sie eine Kopie ist, ließ sich nicht prüfen.\n${output}`
-    )
+  const unchecked = (message: string): Error => new Failed('cli-failed', `${message}\n${output}`)
   const startedId = await sessionIdOf(attachId).catch((error: unknown) => {
-    throw unchecked(`„claude agents --json“ ist gescheitert (${String(error)})`)
+    throw unchecked(messages().failures.resume.listFailed(attachId, String(error)))
   })
-  if (!startedId) throw unchecked('„claude agents --json“ nennt sie nicht')
+  if (!startedId) throw unchecked(messages().failures.resume.notListed(attachId))
   if (startedId !== sessionId) await rejectCopy(platform, attachId, output)
 }
 
@@ -227,8 +223,5 @@ async function rejectCopy(
     .stop(attachId)
     .then(async ({ exitCode }) => exitCode === 0 && (await cli.remove(attachId)).exitCode === 0)
     .catch(() => false)
-  const fate = removed
-    ? 'Die App hat die Kopie beendet und entfernt.'
-    : `Die Kopie ${attachId} ließ sich nicht entfernen.`
-  throw new Failed('cli-failed', `Die Session läuft schon, „claude“ hat eine Kopie gestartet. ${fate}\n${output}`)
+  throw new Failed('cli-failed', `${messages().failures.resume.copy(attachId, removed)}\n${output}`)
 }

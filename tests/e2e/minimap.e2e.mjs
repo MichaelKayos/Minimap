@@ -977,6 +977,45 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('schaltet ohne Neustart auf Englisch und zurück', async () => {
+    /** Wählt im Menü „Darstellung → Sprache“ den Eintrag mit diesem Namen. */
+    const chooseLanguage = (label) => browser.electron.execute((electron, wanted) => {
+      const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
+      all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
+    }, label)
+    const menuLabels = () => browser.electron.execute((electron) =>
+      electron.Menu.getApplicationMenu().items.map((item) => item.label))
+
+    const projectWindow = await openProject()
+    // run.mjs nagelt Deutsch fest; das Umschalten im Menü soll hier wirken.
+    await browser.electron.execute(() => { delete process.env.MINIMAP_LANGUAGE })
+    try {
+      await chooseLanguage('English')
+      const own = ['File', 'Edit', 'View', 'Diagnostics', 'Window']
+      expect(await menuLabels()).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
+      // Das offene Fenster folgt ohne Neuladen.
+      await browser.switchToWindow(projectWindow)
+      await browser.waitUntil(async () => (await browser.execute(() => document.documentElement.lang)) === 'en')
+      await expect($('[aria-label="Sessions by status"]')).toBeDisplayed()
+      // Ein neues Fenster öffnet gleich auf Englisch.
+      const known = await browser.getWindowHandles()
+      await browser.electron.execute((electron) => {
+        const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+        file.submenu.items.find((item) => item.label === 'Start Page').click()
+      })
+      await switchToNewWindow(known, 'h1=Start')
+      // Schon beim Laden, nicht erst über die Nachfrage danach: kein Aufblitzen.
+      expect(await browser.execute(() => window.minimap.language)).toBe('en')
+
+      await chooseLanguage('Deutsch')
+      await expect($('h1=Startseite')).toBeDisplayed()
+      expect((await menuLabels()).at(-1)).toBe('Fenster')
+    } finally {
+      await chooseLanguage('Deutsch').catch(() => undefined)
+      await browser.electron.execute(() => { process.env.MINIMAP_LANGUAGE = 'de' })
+    }
+  })
+
   it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
     const plain = join(project, 'zeilen.txt')
     const code = join(project, 'lang.ts')

@@ -2,6 +2,8 @@
 import type { ClaudeCheckResult, ClaudeProblem } from '../shared/claude-check'
 import { claudeCli, commandNames, isAgentList, isAttachHelp } from './adapters/claude-cli'
 import type { Platform, ShellResult } from './platform'
+import type { Messages } from '../shared/i18n'
+import { messages } from './messages'
 
 type CheckPlatform = Pick<Platform, 'findClaude' | 'runClaude' | 'claudeInstallCommand'>
 
@@ -9,7 +11,8 @@ interface Step {
   command: string
   run(platform: CheckPlatform): Promise<ShellResult>
   passed(result: ShellResult): boolean
-  missing: string
+  /** In der Sprache der App, darum erst beim Prüfen. */
+  missing(text: Messages['failures']['claudeCheck']): string
   fix: 'install' | 'update'
 }
 
@@ -18,21 +21,21 @@ const steps: Step[] = [
     command: 'claude',
     run: (platform) => platform.findClaude(),
     passed: () => true,
-    missing: 'Der Befehl „claude“ wurde nicht gefunden.',
+    missing: (text) => text.notFound,
     fix: 'install'
   },
   {
     command: commandNames.list,
     run: (platform) => claudeCli(platform).probeList(),
     passed: ({ stdout }) => isAgentList(stdout),
-    missing: `„${commandNames.list}“ liefert keine Liste der Sessions.`,
+    missing: (text) => text.noList(commandNames.list),
     fix: 'update'
   },
   {
     command: commandNames.attachHelp,
     run: (platform) => claudeCli(platform).probeAttach(),
     passed: ({ stdout }) => isAttachHelp(stdout),
-    missing: '„claude attach“ wird nicht unterstützt.',
+    missing: (text) => text.noAttach,
     fix: 'update'
   }
 ]
@@ -53,11 +56,11 @@ export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckR
     try {
       const result = await step.run(platform)
       if (result.exitCode !== 0 || !step.passed(result)) {
-        return problem(step.missing, result.stderr || result.stdout)
+        return problem(step.missing(messages().failures.claudeCheck), result.stderr || result.stdout)
       }
     } catch (error) {
       return problem(
-        `Minimap konnte „${step.command}“ nicht ausführen.`,
+        messages().failures.claudeCheck.couldNotRun(step.command),
         error instanceof Error ? error.message : String(error)
       )
     }

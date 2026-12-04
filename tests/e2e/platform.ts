@@ -105,7 +105,7 @@ export const platform: Platform = {
   claudeDir: () => join(fixtureRoot, 'claude'),
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
-  showInFolderLabel: isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen',
+  showInFolder: isWindows ? 'explorer' : 'finder',
   claudeInstallCommand: 'claude installieren',
   shortcutModifier: isWindows ? 'ctrlKey' : 'metaKey',
   menuShortcut: (key) => `${isWindows ? 'Ctrl' : 'Cmd'}+${key}`

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
+import { useMessages } from '../i18n'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [sessionId: string] }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const root = useTemplateRef('root')
 const trigger = useTemplateRef('trigger')
 const panel = useTemplateRef('panel')
@@ -24,18 +26,14 @@ const available = computed(() => props.sessions.filter((session) =>
 ))
 const groups = computed(() => statuses.flatMap((status) => {
   const sessions = available.value.filter((session) => session.status === status)
-  return sessions.length ? [{ status, sessions, label: status ? statusWord(status) : 'unbekannt' }] : []
+  return sessions.length ? [{ status, sessions, label: status ? statusWord(status) : t.value.environment.switcher.unknown }] : []
 }))
 const otherSessions = computed(() => groups.value.flatMap(({ sessions }) => sessions)
   .filter(({ id }) => id !== props.activeId))
 const shortcuts = computed(() => otherSessions.value.slice(0, 2))
 const waiting = computed(() => otherSessions.value.filter(({ status }) => status === 'needs-you').length)
-const attention = computed(() => waiting.value === 1 ? '1 braucht dich' : `${waiting.value} brauchen dich`)
-const summary = computed(() => {
-  const count = available.value.length
-  const active = count === 1 ? '1 aktive Session' : `${count} aktive Sessions`
-  return `Session wechseln · ${active}${waiting.value ? ` · ${attention.value}` : ''}`
-})
+const attention = computed(() => t.value.environment.switcher.needsYou(waiting.value))
+const summary = computed(() => t.value.environment.switcher.summary(available.value.length, waiting.value))
 
 function rowDetails(session: Session): string {
   if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
@@ -43,12 +41,13 @@ function rowDetails(session: Session): string {
 }
 
 function nameOf(session: Session): string {
-  return session.title || 'Unbenannte Session'
+  return session.title || t.value.environment.common.untitled
 }
 
 function shortcutLabel(session: Session): string {
-  const opened = session.id === props.otherHalfId ? ' · Nebenan geöffnet' : ''
-  return `${nameOf(session)} · ${session.status ? statusWord(session.status) : 'Status unbekannt'}${opened}`
+  const words = t.value.environment.switcher
+  const status = session.status ? statusWord(session.status) : words.statusUnknown
+  return [nameOf(session), status, session.id === props.otherHalfId && words.otherHalf].filter(Boolean).join(' · ')
 }
 
 function focusRow(sessionId?: string): void {
@@ -152,7 +151,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <nav ref="root" class="switches" aria-label="Session-Wechsel" @focusout="focusOutside">
+  <nav ref="root" class="switches" :aria-label="t.environment.switcher.label" @focusout="focusOutside">
     <button
       v-for="session in shortcuts"
       :key="session.id"
@@ -169,7 +168,7 @@ onUnmounted(() => {
       </svg>
       <span v-else class="dot marker" aria-hidden="true"></span>
       <bdi class="truncate">{{ nameOf(session) }}</bdi>
-      <span class="shortcut-status">{{ session.status ? statusWord(session.status) : 'unbekannt' }}</span>
+      <span class="shortcut-status">{{ session.status ? statusWord(session.status) : t.environment.switcher.unknown }}</span>
     </button>
     <button
       ref="trigger"
@@ -185,7 +184,7 @@ onUnmounted(() => {
       <svg class="icon stacks" viewBox="0 0 16 16" aria-hidden="true">
         <path d="m8 2 6 3.5L8 9 2 5.5 8 2Zm6 6L8 11.5 2 8m12 2.5L8 14l-6-3.5" />
       </svg>
-      <span>Sessions</span>
+      <span>{{ t.environment.switcher.sessions }}</span>
       <span v-if="waiting" class="attention" aria-hidden="true">
         <svg class="icon" viewBox="0 0 16 16">
           <circle cx="8" cy="8" r="6" />
@@ -207,12 +206,12 @@ onUnmounted(() => {
       @keydown="navigate"
     >
       <header class="switch-panel-head">
-        <h2 :id="`${panelId}-title`">Session wechseln</h2>
-        <span>{{ available.length }} aktiv</span>
+        <h2 :id="`${panelId}-title`">{{ t.environment.switcher.title }}</h2>
+        <span>{{ t.environment.switcher.activeCount(available.length) }}</span>
       </header>
       <section
         v-for="group in groups"
-        :key="group.label"
+        :key="group.status ?? 'unknown'"
         class="switch-group"
         :class="statusClass(group.status)"
       >
@@ -237,12 +236,12 @@ onUnmounted(() => {
             <bdi class="truncate">{{ nameOf(session) }}</bdi>
             <small class="row-detail">{{ rowDetails(session) }}</small>
           </span>
-          <span v-if="session.id === activeId" class="open-label">Aktuell</span>
-          <span v-else-if="session.id === otherHalfId" class="open-label">Nebenan geöffnet</span>
+          <span v-if="session.id === activeId" class="open-label">{{ t.environment.switcher.current }}</span>
+          <span v-else-if="session.id === otherHalfId" class="open-label">{{ t.environment.switcher.otherHalf }}</span>
           <svg v-else class="icon row-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
         </button>
       </section>
-      <p v-if="!available.length" class="empty">Keine aktiven Sessions in dieser Umgebung.</p>
+      <p v-if="!available.length" class="empty">{{ t.environment.switcher.empty }}</p>
     </div>
   </nav>
 </template>

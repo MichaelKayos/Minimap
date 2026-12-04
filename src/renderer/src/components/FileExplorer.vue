@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
@@ -14,6 +15,7 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
+const t = useMessages()
 const searchShortcut = navigator.userAgent.includes('Windows') ? 'Ctrl+P' : 'Cmd+P'
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
@@ -101,12 +103,6 @@ onUnmounted(() => {
   stopInsertListening?.()
 })
 
-const linkHints = {
-  inside: 'Verweis',
-  outside: 'Verweis auf ein Ziel außerhalb der Umgebung',
-  broken: 'Verweis ohne Ziel'
-}
-
 type EntryRow = Exclude<ExplorerRow, { kind: 'unreadable' }>
 
 /** Was die Zeile beim Ziehen aufs Terminal einfügt. */
@@ -116,10 +112,11 @@ function mentionOf(row: EntryRow): string | undefined {
 
 function titleOf(row: EntryRow): string {
   const lines = [row.path]
-  if (row.link) lines.push(linkHints[row.link])
-  if (fileMention(row.path) === undefined) {
-    lines.push('Der Name lässt sich nicht ans Terminal übergeben.')
+  const texts = t.value.files.explorer
+  if (row.link) {
+    lines.push({ inside: texts.link, outside: texts.linkOutside, broken: texts.linkBroken }[row.link])
   }
+  if (fileMention(row.path) === undefined) lines.push(texts.noMention)
   return lines.join('\n')
 }
 
@@ -233,19 +230,19 @@ function insertChosen(path: string): void {
 <template>
   <header>
     <div class="heading">
-      <h2>Explorer</h2>
-      <button class="collapse" type="button" aria-label="Alle zuklappen" title="Alle zuklappen" @click="store.collapseAll">
+      <h2>{{ t.files.explorer.title }}</h2>
+      <button class="collapse" type="button" :aria-label="t.files.explorer.collapseAll" :title="t.files.explorer.collapseAll" @click="store.collapseAll">
         <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
         </svg>
       </button>
     </div>
-    <button class="search-trigger" type="button" aria-label="Datei suchen" :title="`Datei suchen (${searchShortcut})`" @click="terminals.openSearch">
+    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
       <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="8.5" cy="8.5" r="4.7" />
         <path d="m12 12 4 4" />
       </svg>
-      <span>Datei suchen</span>
+      <span>{{ t.files.explorer.searchFile }}</span>
       <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
     </button>
     <div v-if="$slots['folder-action']" class="folder-action">
@@ -255,7 +252,7 @@ function insertChosen(path: string): void {
       <FileGlyph :name="environmentName" folder expanded />
       <bdi class="name">{{ environmentName }}</bdi>
     </p>
-    <LoadingNotice v-if="!store.complete" class="tree-loading" label="Ordner werden gelesen …" />
+    <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
   <div
     ref="scroller"
@@ -283,7 +280,7 @@ function insertChosen(path: string): void {
             role="none"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
           >
-            <span class="name">Ordner nicht lesbar</span>
+            <span class="name">{{ t.files.explorer.unreadableFolder }}</span>
           </li>
           <li
             v-else
@@ -313,7 +310,7 @@ function insertChosen(path: string): void {
             </span>
             <FileGlyph :name="row.name" :folder="row.kind === 'folder'" :expanded="row.expanded" />
             <bdi class="name">{{ visibleName(row.name) }}</bdi>
-            <svg v-if="row.link" class="icon link" viewBox="0 0 20 20" aria-label="Verweis" role="img">
+            <svg v-if="row.link" class="icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
               <path d="M6 14 14 6M7 6h7v7" />
             </svg>
           </li>

@@ -12,13 +12,15 @@ export interface WindowsCommand {
   /** Aus `claudeEnvironment`, damit Terminal und Pipes dieselbe Umgebung haben. */
   env: Record<string, string | undefined>
   timing?: string | undefined
+  /** Meldungen in der Sprache der App: Der Worker kennt sie nicht. */
+  texts: { timeout: string; ended: string }
 }
 
 export type WindowsCommandResult = ({ result: ShellResult } | { error: string }) & { timings: TimedOperation[] }
 
 const CLAUDE_TIMEOUT_MS = 30_000
 
-function run({ file, args, cwd, env, timing }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
+function run({ file, args, cwd, env, timing, texts }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
   function record(phase: string, start: number, end: number, failed = false): void {
     if (timing) timings.push({
       operation: `windows.claude.${timing}.${phase}`,
@@ -45,7 +47,7 @@ function run({ file, args, cwd, env, timing }: WindowsCommand, timings: TimedOpe
       child.kill()
       child.stdout.destroy()
       child.stderr.destroy()
-      reject(new Error('Zeitlimit für Claude Code überschritten.'))
+      reject(new Error(texts.timeout))
     }, CLAUDE_TIMEOUT_MS)
 
     child.on('error', (error) => {
@@ -59,7 +61,7 @@ function run({ file, args, cwd, env, timing }: WindowsCommand, timings: TimedOpe
     child.on('close', (exitCode) => {
       clearTimeout(timeout)
       if (exitedAt !== undefined) record('stdio-close', exitedAt, performance.now())
-      if (exitCode === null) reject(new Error('Claude Code wurde vorzeitig beendet.'))
+      if (exitCode === null) reject(new Error(texts.ended))
       else resolve({ stdout, stderr, exitCode })
     })
   })

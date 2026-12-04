@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Subagent } from '../../../shared/session'
-import { subagentLabels } from '../status'
+import { useMessages } from '../i18n'
+import { subagentLabel } from '../status'
 
 /**
  * Die Subagents einer Session mit Name und Subagent-Status: in der Kachel als
@@ -12,19 +13,20 @@ defineProps<{
   subagents?: Subagent[] | undefined
   row?: boolean
 }>()
+const t = useMessages()
 </script>
 
 <template>
-  <ul v-if="subagents?.length" class="subagents" :class="{ row }" aria-label="Subagents">
+  <ul v-if="subagents?.length" class="subagents" :class="{ row }" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->
       <bdi class="name" :title="subagent.name">{{ subagent.name }}</bdi>
-      <span class="state" :class="`subagent-${subagent.status}`" title="Subagent-Status">
-        {{ subagentLabels[subagent.status] }}
+      <span class="state" :class="`subagent-${subagent.status}`" :title="t.environment.subagents.status">
+        {{ subagentLabel(subagent.status) }}
       </span>
     </li>
   </ul>
-  <p v-else class="subagents" :class="{ row }">{{ subagents ? 'keine Subagents' : '–' }}</p>
+  <p v-else class="subagents" :class="{ row }">{{ subagents ? t.environment.subagents.none : '–' }}</p>
 </template>
 
 <style scoped>

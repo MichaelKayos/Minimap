@@ -3,16 +3,18 @@ import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { unexpected } from '../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../shared/session'
 import { cleanSessionName } from '../../../shared/session-name'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /** Der Dialog „Umbenennen“. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
 const emit = defineEmits<{ close: [] }>()
+const t = useMessages()
 
 // Nach `/bg` läuft dieselbe Session unter einer neuen ID weiter.
 const session = computed(() => sessionByAnyId(props.sessions, props.sessionId))
 /** Auch während der Dialog offen ist, kann sich ändern, ob es geht. */
-const blocked = computed(() => session.value && renameBlock(session.value))
+const blocked = computed(() => session.value && renameBlock(session.value, t.value))
 
 const name = ref(session.value?.title ?? '')
 const pending = ref(false)
@@ -73,15 +75,21 @@ function closed(): void {
     @close="closed"
   >
     <header class="dialog-heading">
-      <h1 id="rename-title">Session umbenennen</h1>
-      <button type="button" class="button quiet close" aria-label="Dialog schließen" :disabled="pending" @click="cancel">
+      <h1 id="rename-title">{{ t.sessionDialogs.rename.title }}</h1>
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        :disabled="pending"
+        @click="cancel"
+      >
         <AppIcon name="close" />
       </button>
     </header>
     <form @submit.prevent="submit">
       <div class="fields">
         <label>
-          Neuer Name
+          {{ t.sessionDialogs.rename.newName }}
           <input
             ref="field"
             v-model="name"
@@ -92,14 +100,14 @@ function closed(): void {
             :readonly="pending"
           />
         </label>
-        <p v-if="!session && !pending" class="notice">Die Session ist nicht mehr verfügbar.</p>
+        <p v-if="!session && !pending" class="notice">{{ t.sessionDialogs.rename.gone }}</p>
         <p v-else-if="blocked && !pending" class="notice">{{ blocked }}</p>
         <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
       </div>
       <div class="actions">
-        <button type="button" class="button quiet" :disabled="pending" @click="cancel">Abbrechen</button>
+        <button type="button" class="button quiet" :disabled="pending" @click="cancel">{{ t.sessionDialogs.cancel }}</button>
         <button type="submit" class="button primary confirm" :disabled="!possible">
-          {{ pending ? 'Wird umbenannt …' : 'Umbenennen' }}
+          {{ pending ? t.sessionDialogs.rename.renaming : t.sessionDialogs.rename.rename }}
         </button>
       </div>
     </form>

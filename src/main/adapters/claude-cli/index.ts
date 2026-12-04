@@ -5,6 +5,7 @@
  */
 import { stripVTControlCharacters } from 'node:util'
 import { Failed } from '../../../shared/failure'
+import { messages } from '../../../shared/i18n/current'
 import type {
   AttachId,
   Backgrounded,
@@ -48,7 +49,7 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
     const args = includeStopped ? ['agents', '--json', '--all'] : ['agents', '--json']
     const result = await platform.runClaude(args, { timing: 'agents' })
     if (result.exitCode !== 0) {
-      throw new Error(`Exit-Code ${result.exitCode}. ${result.stderr || result.stdout}`)
+      throw new Error(`${messages().failures.common.exitCode(result.exitCode)} ${result.stderr || result.stdout}`)
     }
     return parseAgents(result.stdout)
   }
@@ -79,7 +80,7 @@ export function attachCommand(platform: Pick<ClaudeProcess, 'claudeTerminal'>, a
 /** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg. */
 export function parseAgents(output: string): ListedAgent[] {
   const data: unknown = JSON.parse(output)
-  if (!Array.isArray(data)) throw new Error('„claude agents --json“ lieferte keine Liste.')
+  if (!Array.isArray(data)) throw new Error(messages().failures.common.agentsNoList)
   return data.flatMap((entry: unknown): ListedAgent[] => {
     if (typeof entry !== 'object' || entry === null) return []
     const { sessionId, id, cwd, name, startedAt, pid, kind, status } = entry as Record<string, unknown>
@@ -164,15 +165,15 @@ function withoutOsc(output: string): string {
 export function backgroundFailure(name: string, { exitCode, stdout, stderr }: ShellResult): Failed {
   const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
   if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
-    return new Failed('workspace-trust', 'Claude Code verlangt eine Bestätigung für diesen Ordner.')
+    return new Failed('workspace-trust', messages().failures.newSession.workspaceTrust)
   }
   if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
     return new Failed(
       'bypass-disclaimer',
-      'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.'
+      messages().failures.newSession.bypassDisclaimer
     )
   }
-  return new Failed('cli-failed', `„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
+  return new Failed('cli-failed', `${messages().failures.common.commandFailed(name, exitCode)}\n${output}`)
 }
 
 /** Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name` nennt den Befehl in der Fehlermeldung. */

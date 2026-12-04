@@ -2,12 +2,13 @@
 import type { WebContents } from 'electron'
 import { sessions } from '../../../shared/contract/sessions'
 import type { SessionProgress } from '../../../shared/session-progress'
+import { messages } from '../../messages'
 import { environmentOf } from '../../windows'
 import { publish } from '../publish'
 
 export function environmentPathOf(contents: WebContents): string {
   const environment = environmentOf(contents)
-  if (!environment) throw new Error('Dieses Fenster zeigt keine Umgebung.')
+  if (!environment) throw new Error(messages().failures.common.noEnvironment)
   return environment.path
 }
 

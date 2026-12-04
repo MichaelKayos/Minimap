@@ -2,6 +2,7 @@ import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { message, none, request, type } from '../../shared/contract/define'
 import { environments } from '../../shared/contract/environments'
+import { useLanguage } from '../messages'
 import { createRouter, type RouterIpc, type IpcEventLike } from './router'
 
 /** Wie ipcMain: merkt sich je Kanal einen Handler und einen Empfänger. */
@@ -73,6 +74,20 @@ describe('Router für Anfragen', () => {
 
     await expect(handlers.get('test.open')?.(fromElsewhere, '/projekt')).rejects.toThrow('Unbekannter Absender')
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('lehnt auf Englisch ab, wenn die App Englisch spricht', async () => {
+    const { ipc, handlers } = fakeIpc()
+    createRouter(ipc, isAppFrame, vi.fn()).handle(open, vi.fn())
+    useLanguage('en')
+    try {
+      await expect(handlers.get('test.open')?.(fromApp, '/a', '/b')).rejects.toThrow(
+        'Invalid input for test.open: more than one argument'
+      )
+      await expect(handlers.get('test.open')?.(fromElsewhere, '/projekt')).rejects.toThrow('Unknown sender for test.open.')
+    } finally {
+      useLanguage('de')
+    }
   })
 
   it('meldet den Handler mit dispose wieder ab', () => {

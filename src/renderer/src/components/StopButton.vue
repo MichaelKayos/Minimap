@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /**
@@ -12,9 +13,10 @@ import AppIcon from './AppIcon.vue'
 const props = defineProps<{ session: Session }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const option = computed(() => stopOption(props.session))
 const blocked = computed(() =>
-  option.value?.blocked ?? (terminals.pendingStops.has(props.session.id) ? 'Wird beendet' : undefined)
+  option.value?.blocked ?? (terminals.pendingStops.has(props.session.id) ? t.value.sessionDialogs.stop.stopping : undefined)
 )
 
 function stop(): void {
@@ -29,8 +31,8 @@ function stop(): void {
     type="button"
     class="button quiet stop-session"
     :aria-disabled="!!blocked"
-    :aria-label="blocked ? `Beenden: ${blocked}` : 'Session beenden'"
-    :title="blocked ?? 'Session beenden'"
+    :aria-label="blocked ? t.sessionDialogs.stop.blocked(blocked) : t.sessionDialogs.stop.stopSession"
+    :title="blocked ?? t.sessionDialogs.stop.stopSession"
     @click.stop="stop"
     @keydown.enter.stop
     @keydown.space.stop

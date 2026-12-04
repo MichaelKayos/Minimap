@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
-import { hostAppPhrases, type Session } from '../../../shared/session'
-import { timeFormat } from '../format'
+import type { Session } from '../../../shared/session'
+import { formatTime } from '../format'
+import { useMessages } from '../i18n'
 import { currentStep, isComplete, stepLabel } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
@@ -14,6 +15,7 @@ const props = defineProps<{ session: Session }>()
 const emit = defineEmits<{ open: [] }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const hasTerminal = computed(() => terminals.openIds.includes(props.session.id))
 // Auch die Meldung eines gescheiterten Terminals soll man öffnen können.
 const openable = computed(() => hasTerminal.value || canOpen(props.session))
@@ -46,10 +48,12 @@ const starting = computed(() => {
   return build?.fresh && !isComplete(build) ? build : undefined
 })
 const stepText = computed(() => {
-  if (queued.value) return 'Wartet auf Verbindung …'
+  if (queued.value) return t.value.environment.terminal.waitingForTurn
   const step = starting.value && currentStep(starting.value)
   if (!step) return undefined
-  return step.state === 'failed' ? `${stepLabel(step, false)} gescheitert` : `${stepLabel(step, starting.value!.waking)} …`
+  return step.state === 'failed'
+    ? t.value.start.steps.failed(stepLabel(step, false))
+    : `${stepLabel(step, starting.value!.waking)} …`
 })
 
 function open(): void {
@@ -71,7 +75,7 @@ function open(): void {
           v-if="openable"
           type="button"
           class="open-session"
-          :aria-label="session.title ? `Session öffnen: ${session.title}` : 'Session öffnen'"
+          :aria-label="session.title ? t.environment.tile.openNamed(session.title) : t.environment.tile.open"
           @click.stop="open"
         >
           <span>{{ session.title ?? '–' }}</span>
@@ -84,11 +88,11 @@ function open(): void {
       </div>
     </div>
     <p class="facts">
-      <span class="status-word" title="Status">
-        {{ starting ? 'startet' : statusWord(session.status) }}
+      <span class="status-word" :title="t.environment.tile.status">
+        {{ starting ? t.environment.common.starting : statusWord(session.status) }}
       </span>
       <span class="model" :title="session.model">{{ session.model ?? '–' }}</span>
-      <time title="Letzte Aktivität">{{ timeFormat.format(session.lastActivity) }}</time>
+      <time :title="t.environment.tile.lastActivity">{{ formatTime(session.lastActivity) }}</time>
     </p>
     <p v-if="hasTerminal && stepText" class="message step">{{ stepText }}</p>
     <p v-else-if="hasTerminal" class="message" :title="session.lastMessage">{{ session.lastMessage ?? '–' }}</p>
@@ -96,19 +100,19 @@ function open(): void {
     <div v-if="hasTerminal" ref="slot" class="live"></div>
     <div v-else class="summary">
       <p class="message">{{ session.lastMessage ?? '–' }}</p>
-      <p v-if="session.location === 'app'" class="elsewhere">In einem anderen Fenster offen.</p>
+      <p v-if="session.location === 'app'" class="elsewhere">{{ t.environment.tile.otherWindow }}</p>
       <p v-else-if="session.hostApp" class="elsewhere">
-        Läuft {{ hostAppPhrases[session.hostApp] }}. Hier nur zum Lesen.
+        {{ t.environment.tile.runsInHostApp(session.hostApp) }}
       </p>
       <p v-else-if="session.location === 'terminal'" class="elsewhere">
-        Im Terminal <code>/bg</code> tippen, dann erscheint sie hier live.
+        {{ t.environment.tile.typeBgBefore }} <code>/bg</code> {{ t.environment.tile.typeBgAfter }}
       </p>
       <p v-else-if="session.location === 'nowhere'" class="transcript">
-        {{ session.recentMessages?.join('\n') ?? 'Kein Verlauf vorhanden.' }}
+        {{ session.recentMessages?.join('\n') ?? t.environment.tile.noHistory }}
       </p>
     </div>
     <footer class="tile-meta">
-      <p class="location" title="Ort">
+      <p class="location" :title="t.environment.tile.location">
         <AppIcon v-if="session.location === 'background'" name="layers" />
         <AppIcon v-else-if="session.location === 'terminal'" name="terminal" />
         <AppIcon v-else-if="session.location === 'app'" name="app" />

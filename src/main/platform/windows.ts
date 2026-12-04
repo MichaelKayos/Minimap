@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs'
+import { messages } from '../messages'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -26,7 +27,7 @@ function findExecutable(): string | undefined {
 
 function executable(): string {
   const file = findExecutable()
-  if (!file) throw new Error('claude.exe wurde weder im PATH noch im Benutzerordner gefunden.')
+  if (!file) throw new Error(messages().failures.platform.claudeExeMissing)
   return file
 }
 
@@ -67,11 +68,18 @@ const REPLACED_FOR_CLAUDE = new Set([
 
 function run(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {
   const timing = command ? timingSink() : undefined
+  const text = messages().failures.platform
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
     const worker = new Worker(commandWorker, {
       workerData: {
-        kind: 'minimap.windows-command', file, args, cwd, env: claudeEnvironment(), timing: timing ? command : undefined
+        kind: 'minimap.windows-command',
+        file,
+        args,
+        cwd,
+        env: claudeEnvironment(),
+        timing: timing ? command : undefined,
+        texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
       } satisfies WindowsCommand
     })
     worker.once('message', (message: WindowsCommandResult) => {
@@ -80,7 +88,7 @@ function run(file: string, args: readonly string[], cwd?: string, command?: stri
       else resolve(message.result)
     })
     worker.once('error', reject)
-    worker.once('exit', (code) => reject(new Error(`CLI-Arbeits-Thread wurde beendet (Code ${code}).`)))
+    worker.once('exit', (code) => reject(new Error(text.workerEnded(code))))
   })
 }
 
@@ -121,7 +129,7 @@ export const windowsPlatform: Platform = {
     const packaged = join(local, 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming')
     return [roaming, packaged].map((root) => join(root, 'Claude', 'claude-code-sessions'))
   },
-  showInFolderLabel: 'Im Datei-Explorer zeigen',
+  showInFolder: 'explorer',
   claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex',
   shortcutModifier: 'ctrlKey',
   menuShortcut: (key) => `Ctrl+${key}`

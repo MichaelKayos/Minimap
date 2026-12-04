@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import {
-  efforts,
-  models,
-  permissionModes,
   type ClaudeDefaults,
   type Effort,
   type FolderList,
@@ -12,6 +9,8 @@ import {
   type NewSessionRequest,
   type PermissionMode
 } from '../../../shared/new-session'
+import { useMessages } from '../i18n'
+import { newSessionOptions } from '../new-session-options'
 import AppIcon from './AppIcon.vue'
 import FolderSearch from './FolderSearch.vue'
 
@@ -39,9 +38,9 @@ const ready = ref(false)
 const failure = ref('')
 const shortcut = ref<Pick<NewSessionForm, 'shortcutModifier' | 'startShortcut'>>()
 
-function standard(value: string | undefined): string {
-  return value ? `Standard (${value})` : 'Standard'
-}
+const t = useMessages()
+/** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
+const options = computed(() => newSessionOptions(t.value, defaults.value))
 
 // Die Einstellungen eines Projekts hängen am Startordner, der Effort auch am
 // Model. Erst wenn die gemerkte Wahl da ist, steht beides fest.
@@ -120,8 +119,8 @@ function keydown(event: KeyboardEvent): void {
     @keydown="keydown"
   >
     <header class="dialog-heading">
-      <h1 id="new-session-title">Neue Session</h1>
-      <button type="button" class="button quiet close" aria-label="Dialog schließen" @click="$emit('cancel')">
+      <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
+      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="$emit('cancel')">
         <AppIcon name="close" />
       </button>
     </header>
@@ -129,7 +128,7 @@ function keydown(event: KeyboardEvent): void {
       <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
 
       <div class="field">
-        <span class="caption">Startordner</span>
+        <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
         <FolderSearch
           ref="folderSearch"
           v-model="input.folder"
@@ -140,56 +139,54 @@ function keydown(event: KeyboardEvent): void {
 
       <div class="pair">
         <label class="field">
-          <span class="caption">Modell</span>
+          <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
           <select v-model="input.model">
-            <option value="">{{ standard(defaults.model) }}</option>
-            <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
+            <option v-for="option in options.models" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
           </select>
         </label>
         <label class="field">
-          <span class="caption">Effort</span>
+          <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
           <select v-model="input.effort">
-            <option value="">{{ standard(defaults.effort) }}</option>
-            <option v-for="effort in efforts" :key="effort" :value="effort">{{ effort }}</option>
+            <option v-for="option in options.efforts" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
           </select>
         </label>
       </div>
 
       <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
       <fieldset class="field">
-        <legend class="caption">Berechtigungsmodus</legend>
+        <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
         <div class="modes">
-          <label>
-            <input v-model="input.permissionMode" type="radio" name="permission-mode" value="" />
-            {{ standard(defaults.permissionMode) }}
-          </label>
           <label
-            v-for="mode in permissionModes"
-            :key="mode"
-            :class="{ danger: mode === 'bypassPermissions' }"
+            v-for="option in options.permissionModes"
+            :key="option.value"
+            :class="{ danger: option.value === 'bypassPermissions' }"
           >
-            <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="mode" />
-            {{ mode }}
-            <span v-if="mode === 'bypassPermissions'">– ohne jede Rückfrage</span>
+            <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
+            {{ option.label }}
+            <span v-if="option.warning">{{ option.warning }}</span>
           </label>
         </div>
       </fieldset>
 
       <label class="field">
-        <span class="caption">Name <small>(optional)</small></span>
+        <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
         <input v-model="input.name" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
-        <span class="caption">Erste Nachricht <small>(optional)</small></span>
+        <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
         <textarea v-model="input.prompt" rows="3" autofocus></textarea>
       </label>
     </div>
 
     <div class="actions">
-      <button type="button" class="button quiet" @click="$emit('cancel')">Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
-        Starten <kbd>{{ shortcut?.startShortcut }}</kbd>
+        {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut?.startShortcut }}</kbd>
       </button>
     </div>
   </dialog>

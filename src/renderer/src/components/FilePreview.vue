@@ -5,6 +5,7 @@ import {
   PREVIEW_TEXT_BYTES,
   type FilePreview
 } from '../../../shared/explorer'
+import { currentLanguage, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { languageOf } from '../preview/language'
 import { lineCount, lineDigits } from '../preview/line-count'
@@ -38,6 +39,7 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
 const pathLabel = visibleName(props.path)
@@ -47,6 +49,7 @@ const isMarkdown = language === 'markdown'
 const preview = shallowRef<FilePreview>()
 /** Bei Markdown: der Quelltext statt der Darstellung. */
 const showSource = ref(false)
+/** Warum sich die Datei nicht im Standardprogramm öffnen ließ. */
 const openFailure = ref('')
 
 const text = computed(() => (preview.value?.kind === 'text' ? preview.value.text : undefined))
@@ -64,7 +67,7 @@ const digits = computed(() => lineDigits(text.value ?? ''))
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed<RenderJob | undefined>(() => {
   if (text.value === undefined) return undefined
-  if (asMarkdown.value) return { kind: 'markdown', text: text.value }
+  if (asMarkdown.value) return { kind: 'markdown', text: text.value, uiLanguage: currentLanguage() }
   return language ? { kind: 'code', text: text.value, language } : undefined
 })
 
@@ -83,7 +86,8 @@ const renderer = createRenderer(({ kind }, result) => {
   if (text.value !== undefined) rendered.value = { kind, ...result }
 })
 watch(
-  () => [text.value, asMarkdown.value],
+  // Auch die Sprache: Die Darstellung fügt eigenen Text ein (Eigenschaften, Bild).
+  () => [text.value, asMarkdown.value, currentLanguage()],
   () => {
     // Ist die Datei weg oder kein Text mehr, gilt auch das Dargestellte nicht mehr.
     if (text.value === undefined) rendered.value = undefined
@@ -113,21 +117,22 @@ const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
 /** „Keine Vorschau“ und warum, falls es etwas zu sagen gibt. */
 const nothing = computed<{ reason?: string } | undefined>(() => {
   const current = preview.value
+  const texts = t.value.files.preview
   if (current?.kind === 'none') {
     return {
-      reason: current.tooLarge ? `Das Bild ist größer als ${megabytes(PREVIEW_IMAGE_BYTES)}.` : ''
+      reason: current.tooLarge ? texts.imageTooLarge(megabytes(PREVIEW_IMAGE_BYTES)) : ''
     }
   }
   if (current?.kind === 'unavailable') {
     return {
       reason: {
-        missing: 'Diese Datei gibt es nicht (mehr).',
-        outside: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',
-        unreadable: 'Die Datei ließ sich nicht lesen.'
+        missing: texts.missing,
+        outside: texts.outside,
+        unreadable: texts.unreadable
       }[current.reason]
     }
   }
-  return imageBroken.value ? { reason: 'Das Bild ließ sich nicht anzeigen.' } : undefined
+  return imageBroken.value ? { reason: texts.imageBroken } : undefined
 })
 const canOpen = computed(() => preview.value?.kind !== 'unavailable')
 const truncated = computed(() => preview.value?.kind === 'text' && preview.value.truncated)
@@ -135,7 +140,7 @@ const truncated = computed(() => preview.value?.kind === 'text' && preview.value
 async function openFile(): Promise<void> {
   openFailure.value = ''
   const failure = await window.minimap.preview.openFile(props.path).catch(String)
-  if (failure) openFailure.value = `Ließ sich nicht öffnen: ${failure}`
+  if (failure) openFailure.value = failure
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -171,20 +176,20 @@ onBeforeUnmount(() => {
 <template>
   <div class="file-preview">
     <header class="bar">
-      <button v-if="!sharedToolbar" type="button" class="button back" title="Zurück zum Raster" @click="emit('back')">
-        ◀ Raster
+      <button v-if="!sharedToolbar" type="button" class="button back" :title="t.files.preview.backTitle" @click="emit('back')">
+        {{ t.files.preview.back }}
       </button>
       <div class="file-label">
         <h1 class="name" :title="label"><FileGlyph :name="name" /><bdi>{{ label }}</bdi></h1>
         <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
       </div>
       <div class="preview-actions">
-        <div v-if="isMarkdown && text !== undefined" class="modes" role="group" aria-label="Ansicht">
+        <div v-if="isMarkdown && text !== undefined" class="modes" role="group" :aria-label="t.files.preview.view">
           <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
-            Gerendert
+            {{ t.files.preview.rendered }}
           </button>
           <button type="button" class="button" :aria-pressed="showSource" @click="showSource = true">
-            Quelltext
+            {{ t.files.preview.source }}
           </button>
         </div>
         <SplitSessionButton />
@@ -192,8 +197,8 @@ onBeforeUnmount(() => {
           v-if="split"
           type="button"
           class="button close"
-          title="Diese Hälfte schließen"
-          aria-label="Diese Hälfte schließen"
+          :title="t.files.preview.closeHalf"
+          :aria-label="t.files.preview.closeHalf"
           @click="emit('close')"
         >
           <AppIcon name="close" />
@@ -201,17 +206,17 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <p v-if="truncated" class="banner">
-      Die Datei ist groß. Hier steht nur der Anfang ({{ megabytes(PREVIEW_TEXT_BYTES) }}).
-      <button type="button" class="button" @click="openFile">Im Standardprogramm öffnen</button>
+      {{ t.files.preview.truncated(megabytes(PREVIEW_TEXT_BYTES)) }}
+      <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
     </p>
-    <p v-if="openFailure" class="banner" role="alert">{{ openFailure }}</p>
-    <div class="body" tabindex="0" aria-label="Inhalt der Datei">
-      <LoadingNotice v-if="!preview" class="notice" label="Datei wird gelesen …" />
+    <p v-if="openFailure" class="banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
+    <div class="body" tabindex="0" :aria-label="t.files.preview.content">
+      <LoadingNotice v-if="!preview" class="notice" :label="t.files.preview.reading" />
       <div v-else-if="nothing" class="nothing">
-        <h2>Keine Vorschau</h2>
+        <h2>{{ t.files.preview.nothing }}</h2>
         <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
         <button v-if="canOpen" type="button" class="button" @click="openFile">
-          Im Standardprogramm öffnen
+          {{ t.files.preview.openExternally }}
         </button>
       </div>
       <div v-else-if="preview.kind === 'image'" class="image">
@@ -224,7 +229,7 @@ onBeforeUnmount(() => {
         />
       </div>
       <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
-      <LoadingNotice v-else-if="asMarkdown && pending" class="notice" label="Markdown wird dargestellt …" />
+      <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />
       <div v-else class="numbered" :style="{ '--digits': digits }">
         <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
         <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->

@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import type { ClaudeProblem } from '../../../shared/claude-check'
+import { useMessages } from '../i18n'
 
 defineProps<{ problem: ClaudeProblem; checking: boolean }>()
 defineEmits<{ retry: [] }>()
+const t = useMessages()
 </script>
 
 <template>
   <main class="hint">
-    <h1>Minimap kann noch nicht starten</h1>
+    <h1>{{ t.sessionDialogs.startupHint.title }}</h1>
     <p>{{ problem.missing }}</p>
-    <p>{{ problem.fix.action }} mit diesem Befehl im Terminal:</p>
+    <!-- `action` ist ein fester Wert aus der Prüfung, kein Text für die Anzeige. -->
+    <p>{{ problem.fix.action === 'Installieren' ? t.sessionDialogs.startupHint.install : t.sessionDialogs.startupHint.update }}</p>
     <pre class="command">{{ problem.fix.command }}</pre>
     <template v-if="problem.details">
-      <p class="muted">Meldung:</p>
+      <p class="muted">{{ t.sessionDialogs.startupHint.details }}</p>
       <pre class="muted details">{{ problem.details }}</pre>
     </template>
     <button type="button" class="button primary" :disabled="checking" @click="$emit('retry')">
-      {{ checking ? 'Wird geprüft …' : 'Erneut prüfen' }}
+      {{ checking ? t.sessionDialogs.startupHint.checking : t.sessionDialogs.startupHint.retry }}
     </button>
   </main>
 </template>

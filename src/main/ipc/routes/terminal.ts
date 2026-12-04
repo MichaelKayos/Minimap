@@ -4,6 +4,7 @@ import { terminal } from '../../../shared/contract/terminal'
 import type { TerminalSize } from '../../../shared/terminal'
 import type { AttachId } from '../../adapters/claude-cli'
 import { logError } from '../../logger'
+import { messages } from '../../messages'
 import { liveJobAttachId, mayAttach } from '../../new-session'
 import { timeOperation } from '../../performance'
 import type { Platform } from '../../platform'
@@ -83,7 +84,7 @@ async function attachNow(
       `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
         `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
     ))
-    throw new Error('Die Session läuft nicht im Hintergrund.')
+    throw new Error(messages().failures.common.notInBackground)
   }
   const session = { id: sessionId, attachId, cwd: environment.path }
   return attachTerminal(dependencies.platform, session, size, asking, dependencies.spawnPty)

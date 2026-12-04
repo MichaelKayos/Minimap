@@ -6,12 +6,14 @@ import EnvironmentView from './components/EnvironmentView.vue'
 import LoadingNotice from './components/LoadingNotice.vue'
 import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
+import { useMessages } from './i18n'
 
 // Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
 const result = ref<ClaudeCheckResult>()
 const checking = ref(false)
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environment = ref<Environment | null>()
+const t = useMessages()
 
 async function check(): Promise<void> {
   checking.value = true
@@ -30,7 +32,7 @@ onMounted(async () => {
 
 <template>
   <LoadingNotice v-if="!result || environment === undefined" class="checking"
-    :label="environment === undefined ? 'Minimap wird geöffnet …' : 'Claude Code wird geprüft …'" />
+    :label="environment === undefined ? t.environment.app.opening : t.environment.app.checking" />
   <StartupHint v-else-if="!result.ok" :problem="result" :checking="checking" @retry="check" />
   <EnvironmentView v-else-if="environment" :environment="environment" />
   <StartPage v-else />

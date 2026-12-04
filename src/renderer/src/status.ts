@@ -1,26 +1,18 @@
-/** Die Wörter für Status, Subagent-Status und Ort. Die Farben stehen in `status.css`. */
+/**
+ * Die Wörter für Status, Subagent-Status und Ort, in der Sprache der App. Die
+ * Farben stehen in `status.css`. Funktionen statt Tabellen: Sie folgen einem
+ * Wechsel der Sprache.
+ */
 import type { SessionLocation, SessionStatus, SubagentStatus } from '../../shared/session'
 import type { StopPhase } from '../../shared/session-progress'
+import { m } from './i18n'
 
-export const stopPhaseLabel: Record<StopPhase, string> = {
-  checking: 'Minimap prüft, ob die Session noch läuft …',
-  confirming: 'Wartet auf Bestätigung …',
-  disconnecting: 'Die Terminalverbindung wird getrennt …',
-  verifying: 'Minimap prüft den Status nach dem Trennen …',
-  stopping: 'Claude Code beendet die Session …'
+export function stopPhaseLabel(phase: StopPhase): string {
+  return m().status.stopPhase[phase]
 }
 
-export const statusLabels: Record<SessionStatus, string> = {
-  'needs-you': 'braucht dich',
-  free: 'frei',
-  running: 'läuft',
-  ended: 'beendet'
-}
-
-export const subagentLabels: Record<SubagentStatus, string> = {
-  running: 'läuft',
-  finished: 'fertig',
-  unknown: 'unbekannt'
+export function subagentLabel(status: SubagentStatus): string {
+  return m().status.subagent[status]
 }
 
 /** Die Klasse, die einem Element die Statusfarbe gibt. */
@@ -28,19 +20,12 @@ export function statusClass(status: SessionStatus | undefined): string | undefin
   return status && `status-${status}`
 }
 
-export const locationLabels: Record<SessionLocation, string> = {
-  app: 'App',
-  terminal: 'Terminal',
-  background: 'Hintergrund',
-  nowhere: 'nirgends'
-}
-
 /** Das Wort für den Status, oder „–“, wenn er fehlt. */
 export function statusWord(status: SessionStatus | undefined): string {
-  return status ? statusLabels[status] : '–'
+  return status ? m().status.session[status] : '–'
 }
 
 /** Das Wort für den Ort, oder „–“, wenn er fehlt. */
 export function locationWord(location: SessionLocation | undefined): string {
-  return location ? locationLabels[location] : '–'
+  return location ? m().status.location[location] : '–'
 }

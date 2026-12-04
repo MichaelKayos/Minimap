@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { environments as contract } from '../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../shared/environment'
+import { LANGUAGE_ARGUMENT } from '../shared/i18n'
 import { publish } from './ipc/publish'
+import { currentLanguage } from './language'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
@@ -22,7 +24,9 @@ function createWindow(title: string): BrowserWindow {
       // über die Brücke im Preload an den Hauptprozess.
       sandbox: true,
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // So kennt die Seite ihre Sprache schon beim ersten Bild.
+      additionalArguments: [`${LANGUAGE_ARGUMENT}${currentLanguage()}`]
     }
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.

@@ -11,6 +11,7 @@ import {
 } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../shared/explorer'
 import { queryPieces } from '../fuzzy'
+import { currentLocale, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import type { SearchRequest, SearchState } from '../search/search-messages'
@@ -25,7 +26,9 @@ const emit = defineEmits<{ close: []; open: [path: string] }>()
 
 const query = ref('')
 const state = shallowRef<SearchState>()
-const failure = ref('')
+/** Der Arbeits-Thread der Suche ist ausgefallen. */
+const failed = ref(false)
+const t = useMessages()
 const current = computed(() => state.value?.input === query.value ? state.value : undefined)
 const hits = computed(() => current.value?.hits ?? [])
 const pieces = computed(() => queryPieces(query.value))
@@ -171,7 +174,7 @@ onMounted(() => {
   worker.onerror = (event) => {
     console.error('Arbeits-Thread der Suche:', event.message)
     enterPending = false
-    failure.value = 'Die Suche ist ausgefallen.'
+    failed.value = true
   }
   unsubscribe = window.minimap.search.onFiles((chunk) => {
     if (chunk.searchId !== searchId) return
@@ -196,7 +199,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialog"
     class="file-search"
-    aria-label="Datei suchen"
+    :aria-label="t.files.fileSearch.label"
     @cancel.prevent="$emit('close')"
     @mousedown="pressed"
     @click="clicked"
@@ -213,21 +216,21 @@ onBeforeUnmount(() => {
           v-model="query"
           type="text"
           role="combobox"
-          aria-label="Dateiname oder Pfad"
+          :aria-label="t.files.fileSearch.field"
           aria-expanded="true"
           aria-controls="file-hits"
           aria-autocomplete="list"
           :aria-activedescendant="hits.length ? `file-hit-${highlighted}` : undefined"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Dateiname oder Pfad …"
+          :placeholder="t.files.fileSearch.placeholder"
         />
-        <button class="close" type="button" aria-label="Dateisuche schließen" @click="$emit('close')">
+        <button class="close" type="button" :aria-label="t.files.fileSearch.close" @click="$emit('close')">
           <AppIcon name="close" />
         </button>
       </div>
-      <div class="results" :aria-busy="!failure && !current?.done">
-        <ul id="file-hits" ref="list" role="listbox" aria-label="Treffer">
+      <div class="results" :aria-busy="!failed && !current?.done">
+        <ul id="file-hits" ref="list" role="listbox" :aria-label="t.files.fileSearch.hits">
           <li
             v-for="({ hit, name }, index) in labeledHits"
             :id="`file-hit-${index}`"
@@ -250,22 +253,21 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
-      <p v-if="failure" class="hint" role="alert">{{ failure }}</p>
-      <p v-else-if="state && !current" class="hint" role="status">Treffer werden aktualisiert …</p>
-      <p v-else-if="!current?.done" class="hint" role="status">Dateien werden gelesen …</p>
+      <p v-if="failed" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
+      <p v-else-if="state && !current" class="hint" role="status">{{ t.files.fileSearch.updating }}</p>
+      <p v-else-if="!current?.done" class="hint" role="status">{{ t.files.fileSearch.reading }}</p>
       <p v-else-if="!hits.length" class="hint" role="status">
-        Keine Datei passt.
+        {{ t.files.fileSearch.noMatch }}
       </p>
       <p v-if="state?.unreadable" class="hint">
-        Nicht lesbare Ordner: {{ state.unreadable }}. Ihre Dateien fehlen in der Suche.
+        {{ t.files.fileSearch.unreadable(state.unreadable) }}
       </p>
       <p v-if="state?.truncated" class="hint">
-        Die Umgebung hat mehr als {{ MAX_SEARCH_FILES.toLocaleString('de') }} Dateien. Die tiefsten
-        fehlen in der Suche.
+        {{ t.files.fileSearch.tooManyFiles(MAX_SEARCH_FILES, MAX_SEARCH_FILES.toLocaleString(currentLocale())) }}
       </p>
       <footer class="search-footer">
-        <span v-if="current">{{ current.more ? `Erste ${SHOWN_FILE_HITS} Treffer` : `${hits.length} ${hits.length === 1 ? 'Datei' : 'Dateien'}` }}</span>
-        <span><kbd>↑</kbd> <kbd>↓</kbd> wählen · <kbd>Enter</kbd> öffnen</span>
+        <span v-if="current">{{ current.more ? t.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.files.fileSearch.fileCount(hits.length) }}</span>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }}</span>
       </footer>
     </div>
   </dialog>

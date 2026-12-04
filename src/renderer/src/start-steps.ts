@@ -4,6 +4,7 @@
  * Reine Funktionen, die Zeit kommt von außen.
  */
 import type { StartPhase } from '../../shared/session-progress'
+import { currentLocale, m } from './i18n'
 
 export type StepKey = 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
 export type StepState = 'open' | 'running' | 'done' | 'failed'
@@ -33,14 +34,6 @@ export const SHOW_DURATION_MS = 1_000
 export const SLOW_MS = 8_000
 /** So schnell gefunden, erscheint „Session gefunden“ nicht einzeln. */
 export const FOUND_HIDDEN_BELOW_MS = 300
-
-const labels: Record<StepKey, string> = {
-  folder: 'Startordner geprüft',
-  started: 'Session gestartet',
-  found: 'Session gefunden',
-  connecting: 'Terminal wird verbunden',
-  drawing: 'Erstes Bild'
-}
 
 /** Was ein Fortschritt aus dem Hauptprozess beginnen lässt. */
 export const stepOfPhase: Record<StartPhase, StepKey> = {
@@ -113,8 +106,9 @@ export function isComplete(current: Build): boolean {
 }
 
 export function stepLabel(step: Step, waking: boolean): string {
-  if (step.key === 'drawing' && waking && step.state === 'running') return 'Session wird geweckt'
-  return labels[step.key]
+  const steps = m().start.steps
+  if (step.key === 'drawing' && waking && step.state === 'running') return steps.waking
+  return steps[step.key]
 }
 
 /** Der Schritt, der gerade läuft oder scheiterte. */
@@ -130,13 +124,24 @@ export function shownSteps(current: Build): Step[] {
   ))
 }
 
-const seconds = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const secondsFormats = new Map<string, Intl.NumberFormat>()
+
+/** Sekunden mit einer Nachkommastelle in der Sprache der App: „1,5“ / „1.5“. */
+function seconds(value: number): string {
+  const locale = currentLocale()
+  let format = secondsFormats.get(locale)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    secondsFormats.set(locale, format)
+  }
+  return format.format(value)
+}
 
 /** Die Dauer, sobald ein Schritt länger als 1 s läuft oder lief. */
 export function stepDuration(step: Step, now: number): string | undefined {
   if (step.startedAt === undefined || step.state === 'open') return undefined
   const ms = (step.endedAt ?? now) - step.startedAt
-  return ms > SHOW_DURATION_MS ? `${seconds.format(ms / 1_000)} s` : undefined
+  return ms > SHOW_DURATION_MS ? `${seconds(ms / 1_000)} s` : undefined
 }
 
 /** Ein Schritt läuft schon länger als 8 s. */

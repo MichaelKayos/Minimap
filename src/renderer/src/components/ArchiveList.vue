@@ -1,27 +1,29 @@
 <script setup lang="ts">
 import { useSessionsStore } from '../stores/sessions'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /** Die Namen der archivierten Sessions der Umgebung. */
 defineEmits<{ back: [] }>()
 
 const store = useSessionsStore()
+const t = useMessages()
 </script>
 
 <template>
   <div class="archive">
     <header>
-      <button type="button" class="button quiet back" title="Zurück zum Raster" @click="$emit('back')">
-        <AppIcon name="back" /> Raster
+      <button type="button" class="button quiet back" :title="t.sessionDialogs.lists.backToGrid" @click="$emit('back')">
+        <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
-      <h1>Archiv</h1>
+      <h1>{{ t.sessionDialogs.lists.archive }}</h1>
     </header>
     <div class="body">
       <p v-if="store.failure" class="notice" role="alert">
-        Die Sessions ließen sich nicht laden: {{ store.failure }}
+        {{ t.sessionDialogs.lists.loadFailed(store.failure) }}
       </p>
-      <p v-else-if="!store.archived" class="notice" role="status">Sessions werden geladen …</p>
-      <p v-else-if="!store.archived.length" class="notice">Keine archivierten Sessions.</p>
+      <p v-else-if="!store.archived" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
+      <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>
         <li v-for="session in store.archived" :key="session.id">{{ session.title ?? '–' }}</li>
       </ul>

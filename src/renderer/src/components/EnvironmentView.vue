@@ -3,9 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { api } from '../app/api'
+import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
 import { currentStep, isComplete, stepLabel, type Build } from '../start-steps'
-import { statusClass, statusLabels, stopPhaseLabel } from '../status'
+import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
@@ -37,6 +38,7 @@ defineProps<{ environment: Environment }>()
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const t = useMessages()
 const drawerLayout = matchMedia('(max-width: 760px)')
 const narrow = ref(drawerLayout.matches)
 const sidebarOpen = ref(false)
@@ -253,7 +255,9 @@ function newSessionClicked(event: MouseEvent): void {
 function stepLine(build: Build): string {
   const step = currentStep(build)
   if (!step) return ''
-  return step.state === 'failed' ? `${stepLabel(step, false)} gescheitert` : `${stepLabel(step, build.waking)} …`
+  return step.state === 'failed'
+    ? t.value.start.steps.failed(stepLabel(step, false))
+    : `${stepLabel(step, build.waking)} …`
 }
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
@@ -316,7 +320,7 @@ const counts = computed(() => {
 <template>
   <div class="environment">
     <header class="app-header">
-      <button type="button" class="brand" title="Startseite" @click="showStartPage()">
+      <button type="button" class="brand" :title="t.environment.view.startPage" @click="showStartPage()">
         <BrandLogo /> Minimap
       </button>
       <span class="environment-label" :title="environment.path">
@@ -326,7 +330,7 @@ const counts = computed(() => {
         ref="sidebarToggle"
         type="button"
         class="button quiet sidebar-toggle"
-        aria-label="Explorer"
+        :aria-label="t.environment.view.explorer"
         aria-controls="environment-explorer"
         :aria-expanded="drawerVisible"
         @click="toggleSidebar"
@@ -337,19 +341,19 @@ const counts = computed(() => {
     <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
     <aside id="environment-explorer" ref="sidebar" class="explorer" :class="{ 'drawer-open': drawerVisible }"
-      aria-label="Explorer" tabindex="-1">
+      :aria-label="t.environment.view.explorer" tabindex="-1">
       <FileExplorer :environment-name="environment.name" @open-file="openFileFromDrawer">
         <template #folder-action>
           <button type="button" class="button quiet switch-folder" @click="chooseEnvironment()">
-            <AppIcon name="folder" /> Ordner wechseln
+            <AppIcon name="folder" /> {{ t.environment.view.switchFolder }}
           </button>
         </template>
       </FileExplorer>
     </aside>
-    <main class="workspace" aria-label="Arbeitsbereich" :inert="drawerVisible">
+    <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" title="Zurück zum Raster" @click="backToGrid">
-          <AppIcon name="back" /> Raster
+        <button type="button" class="button quiet back" :title="t.environment.view.backToGrid" @click="backToGrid">
+          <AppIcon name="back" /> {{ t.environment.view.grid }}
         </button>
         <SessionSwitcher
           :sessions="store.inRaster ?? []"
@@ -366,7 +370,7 @@ const counts = computed(() => {
       <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list }" @focusin="rememberOverviewFocus">
         <div class="top">
           <div class="overview-title">
-            <h1 ref="overviewHeading" tabindex="-1">Sessions</h1>
+            <h1 ref="overviewHeading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
             <div class="list-buttons">
               <button
                 type="button"
@@ -374,17 +378,17 @@ const counts = computed(() => {
                 :disabled="!store.ended?.length"
                 @click="showSessionList('ended')"
               >
-                <AppIcon name="history" /> Beendet ({{ store.ended?.length ?? 0 }})
+                <AppIcon name="history" /> {{ t.environment.view.ended(store.ended?.length ?? 0) }}
               </button>
               <button type="button" class="button" @click="showSessionList('archive')">
-                <AppIcon name="archive" /> Archiv
+                <AppIcon name="archive" /> {{ t.environment.view.archive }}
               </button>
             </div>
           </div>
-          <ul class="counts" aria-label="Sessions je Status">
+          <ul class="counts" :aria-label="t.environment.view.countsLabel">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
               <span class="status-dot" aria-hidden="true"></span>
-              <span><strong class="status-word">{{ count ?? '–' }}</strong> {{ statusLabels[status] }}</span>
+              <span><strong class="status-word">{{ count ?? '–' }}</strong> {{ statusWord(status) }}</span>
             </li>
           </ul>
         </div>
@@ -393,20 +397,20 @@ const counts = computed(() => {
             <button
               type="button"
               class="new-session"
-              title="Mit Alt+Klick erst die Optionen wählen"
+              :title="t.environment.view.newSessionHint"
               @click="newSessionClicked"
             >
               <span class="new-icon"><AppIcon name="plus" /></span>
-              Neue Session
+              {{ t.environment.common.newSession }}
             </button>
             <button type="button" class="button quiet new-options" @click="terminals.openDialog">
-              Mit Optionen
+              {{ t.environment.view.withOptions }}
             </button>
           </div>
           <p v-if="store.failure" class="notice" role="alert">
-            Die Sessions ließen sich nicht laden: {{ store.failure }}
+            {{ t.environment.view.loadFailed(store.failure) }}
           </p>
-          <LoadingNotice v-else-if="!store.sessions" label="Sessions werden geladen …" />
+          <LoadingNotice v-else-if="!store.sessions" :label="t.environment.view.loading" />
           <!-- Die neue Session steht sofort im Raster, noch ohne ID. -->
           <article
             v-if="terminals.newSession"
@@ -416,10 +420,10 @@ const counts = computed(() => {
           >
             <h2 class="title">
               <button type="button" class="open-starting" @click.stop="terminals.showStarting()">
-                {{ terminals.newSession.request?.name || 'Neue Session' }}
+                {{ terminals.newSession.request?.name || t.environment.common.newSession }}
               </button>
             </h2>
-            <p class="facts"><span class="status-word">startet</span></p>
+            <p class="facts"><span class="status-word">{{ t.environment.common.starting }}</span></p>
             <p class="step">{{ stepLine(terminals.newSession.build) }}</p>
           </article>
           <SessionTile
@@ -588,14 +592,14 @@ const counts = computed(() => {
       </div>
     </main>
     <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
-    <aside v-if="terminals.pendingStops.size || terminals.stopNotice" class="operation-stack" aria-label="Session-Vorgänge">
+    <aside v-if="terminals.pendingStops.size || terminals.stopNotice" class="operation-stack" :aria-label="t.environment.view.operations">
       <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
         <strong>{{ pending.title }}</strong>
-        <LoadingNotice :label="stopPhaseLabel[pending.phase]" />
+        <LoadingNotice :label="stopPhaseLabel(pending.phase)" />
       </section>
       <section v-if="terminals.stopNotice" class="operation" role="status">
         <strong>{{ terminals.stopNotice.title }}</strong>
-        <p>{{ terminals.stopNotice.success ? 'Session beendet' : 'Die Session ließ sich nicht beenden.' }}</p>
+        <p>{{ terminals.stopNotice.success ? t.environment.view.stopped : t.environment.view.stopFailed }}</p>
       </section>
     </aside>
   </div>

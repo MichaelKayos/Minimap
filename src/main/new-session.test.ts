@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
+import { useLanguage } from './messages'
 import { liveJobAttachId, mayAttach, releaseNewSessionsOf, startNewSession } from './new-session'
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
@@ -100,6 +101,42 @@ describe('Fehler beim Start einer Claude-Session', () => {
       ok: false,
       failure: { kind: 'cli-failed', message: expect.stringContaining('Could not start the daemon.') }
     })
+  })
+
+  it('meldet auf Englisch, wenn die App Englisch spricht, und hängt die Ausgabe von claude roh an', async () => {
+    useLanguage('en')
+    try {
+      const run = (stderr: string) => startNewSession({
+        claudeDir: () => folder,
+        async runClaude() {
+          return { stdout: '', stderr, exitCode: 1 }
+        }
+      }, async () => undefined, folder, { folder: '' }, owner)
+
+      expect(await run('Workspace not trusted. Run `claude` once.')).toMatchObject({
+        ok: false,
+        failure: { kind: 'workspace-trust', message: 'Claude Code asks for a confirmation for this folder.' }
+      })
+      expect(await run('--bg with bypassPermissions requires accepting the disclaimer first.')).toMatchObject({
+        ok: false,
+        failure: {
+          kind: 'bypass-disclaimer',
+          message: 'Claude Code asks for a confirmation before it works without any prompts.'
+        }
+      })
+      const viaTerminal = async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 })
+      expect(await startNewSession({ claudeDir: () => folder, runClaude: vi.fn() }, async () => undefined, folder,
+        { folder: '' }, owner, () => {}, viaTerminal)).toMatchObject({
+        ok: false,
+        failure: { kind: 'ended-in-terminal', message: '"claude --bg" exited without a new session (exit code 1).' }
+      })
+      expect(await run('Could not start the daemon.')).toMatchObject({
+        ok: false,
+        failure: { kind: 'cli-failed', message: '"claude --bg" failed (exit code 1).\nCould not start the daemon.' }
+      })
+    } finally {
+      useLanguage('de')
+    }
   })
 })
 

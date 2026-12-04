@@ -13,6 +13,8 @@ try {
   process.env.MINIMAP_E2E_NODE = process.execPath
   process.env.CLAUDE_CONFIG_DIR = join(root, 'claude')
   delete process.env.ELECTRON_RENDERER_URL
+  // Die Tests prüfen deutsche Texte: Die Sprache des Rechners darf nicht mitspielen.
+  process.env.MINIMAP_LANGUAGE = 'de'
 
   const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
   await mkdir(artifacts, { recursive: true })

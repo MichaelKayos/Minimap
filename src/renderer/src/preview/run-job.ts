@@ -7,14 +7,14 @@ export async function runJob(job: RenderJob): Promise<RenderResult> {
   try {
     switch (job.kind) {
       case 'markdown':
-        return { html: await renderMarkdown(job.text, { frontmatter: true }) }
+        return { html: await renderMarkdown(job.text, { frontmatter: true, language: job.uiLanguage }) }
       case 'code':
         return { html: await highlightCode(job.text, job.language) }
       case 'markdowns': {
         const htmls: (string | undefined)[] = []
         for (const text of job.texts) {
           htmls.push(
-            await renderMarkdown(text).catch((error) => {
+            await renderMarkdown(text, { language: job.uiLanguage }).catch((error) => {
               console.error('Nachricht darstellen:', error)
               return undefined
             })

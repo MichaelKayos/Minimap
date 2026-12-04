@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
+import { useMessages } from '../i18n'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import type { Side } from '../split-view'
@@ -13,6 +14,7 @@ import type { Side } from '../split-view'
  */
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
+const t = useMessages()
 const popup = useTemplateRef('popup')
 const openLeft = useTemplateRef('openLeft')
 const selectedId = ref<string>()
@@ -26,9 +28,12 @@ const unavailable = (session: Session): boolean =>
   openHere.value.has(session.id) || !(canOpen(session) || terminals.openIds.includes(session.id))
 const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 
-function reason(session: Session): string {
-  if (openHere.value.has(session.id)) return ' (schon offen)'
-  return unavailable(session) ? ' (Ort noch unbekannt)' : ''
+/** Der Titel der Karte, bei gesperrten mit dem Grund. */
+function cardTitle(session: Session): string {
+  const words = t.value.environment.picker
+  const title = session.title ?? '–'
+  if (openHere.value.has(session.id)) return words.withReason(title, words.alreadyOpen)
+  return unavailable(session) ? words.withReason(title, words.locationUnknown) : title
 }
 
 function dragStart(event: DragEvent, session: Session): void {
@@ -75,9 +80,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     :class="{ dragging: terminals.picker === 'dragging' }"
     @click.self="dismiss"
   >
-    <div ref="popup" class="popup" role="dialog" aria-label="Session daneben öffnen" tabindex="-1">
-      <h2 class="heading">Session daneben öffnen</h2>
-      <p class="hint">Ziehe eine Session an den Rand oder wähle eine Seite.</p>
+    <div ref="popup" class="popup" role="dialog" :aria-label="t.environment.picker.title" tabindex="-1">
+      <h2 class="heading">{{ t.environment.picker.title }}</h2>
+      <p class="hint">{{ t.environment.picker.hint }}</p>
       <div class="grid">
         <article
           v-for="session in props.sessions"
@@ -90,7 +95,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           :tabindex="unavailable(session) ? -1 : 0"
           :aria-disabled="unavailable(session)"
           :aria-pressed="selectedId === session.id"
-          :title="`${session.title ?? '–'}${reason(session)}`"
+          :title="cardTitle(session)"
           @click="select(session)"
           @keydown.enter.prevent="select(session)"
           @keydown.space.prevent
@@ -104,17 +109,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <span>{{ locationWord(session.location) }}</span>
           </p>
         </article>
-        <p v-if="!sessions.length" class="hint">Keine Session verfügbar.</p>
+        <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>
       </div>
       <div v-if="selected" class="placement">
-        <span>{{ selected.title || 'Unbenannte Session' }}</span>
+        <span>{{ selected.title || t.environment.common.untitled }}</span>
         <button ref="openLeft" type="button" class="button" :disabled="unavailable(selected)" @click="choose('left')">
-          <span class="side-desktop">Links öffnen</span>
-          <span class="side-mobile">Oben öffnen</span>
+          <span class="side-desktop">{{ t.environment.picker.openLeft }}</span>
+          <span class="side-mobile">{{ t.environment.picker.openTop }}</span>
         </button>
         <button type="button" class="button" :disabled="unavailable(selected)" @click="choose('right')">
-          <span class="side-desktop">Rechts öffnen</span>
-          <span class="side-mobile">Unten öffnen</span>
+          <span class="side-desktop">{{ t.environment.picker.openRight }}</span>
+          <span class="side-mobile">{{ t.environment.picker.openBottom }}</span>
         </button>
       </div>
     </div>

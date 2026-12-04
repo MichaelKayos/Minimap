@@ -74,6 +74,17 @@ describe('renderMarkdown mit Kopf', () => {
     expect(html).toContain('<h1>Text</h1>')
   })
 
+  it('benennt Überschrift und leere Werte in der Sprache der Oberfläche, die Schlüssel nicht', async () => {
+    const source = '---\ntitel: Notiz\nleer:\n---\n'
+    const german = await renderMarkdown(source, { frontmatter: true })
+    expect(german).toContain('<summary>Eigenschaften</summary>')
+    expect(german).toContain('<span class="property-empty">Leer</span>')
+    const english = await renderMarkdown(source, { frontmatter: true, language: 'en' })
+    expect(english).toContain('<summary>Properties</summary>')
+    expect(english).toContain('<span class="property-empty">Empty</span>')
+    expect(english).toContain('<span>titel</span>')
+  })
+
   it('lässt Nachrichten ohne die Option unverändert', async () => {
     expect(await renderMarkdown('---\na: 1\n---\n')).toContain('<hr>')
   })

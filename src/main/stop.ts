@@ -6,6 +6,7 @@
  */
 import type { StopPhase } from '../shared/session-progress'
 import { claudeCli } from './adapters/claude-cli'
+import { messages } from './messages'
 import { timeOperation } from './performance'
 import type { Platform } from './platform'
 import type { ListedNow } from './sessions/activity'
@@ -125,7 +126,7 @@ async function halt(
   const { location, attachId } = listed
   // Nur im Hintergrund. Eine Session in einem Terminal beendet die App nie.
   if (location !== 'background' || !attachId) {
-    throw new Error('Die Session läuft nicht im Hintergrund.')
+    throw new Error(messages().failures.common.notInBackground)
   }
   progress('stopping')
   const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () =>
@@ -133,7 +134,7 @@ async function halt(
   )
   if (exitCode !== 0) {
     const output = `${stderr}${stdout}`.trim()
-    throw new Error(`„claude stop“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`)
+    throw new Error(`${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`)
   }
   return true
 }

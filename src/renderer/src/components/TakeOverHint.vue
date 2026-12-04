@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /**
@@ -10,6 +11,7 @@ defineEmits<{ cancel: [] }>()
 
 const dialog = useTemplateRef('dialog')
 const copyStatus = ref<'copied' | 'failed'>()
+const t = useMessages()
 
 onMounted(() => dialog.value!.showModal())
 
@@ -32,29 +34,27 @@ async function copy(): Promise<void> {
     @close="$emit('cancel')"
   >
     <header class="dialog-heading">
-      <h1 id="take-over-title">Session übernehmen</h1>
-      <button type="button" class="button quiet close" aria-label="Dialog schließen" @click="$emit('cancel')">
+      <h1 id="take-over-title">{{ t.environment.takeOver.title }}</h1>
+      <button type="button" class="button quiet close" :aria-label="t.environment.takeOver.close" @click="$emit('cancel')">
         <AppIcon name="close" />
       </button>
     </header>
     <div class="instructions">
       <p>
-        Tippe im anderen Terminal <code>/bg</code> ein oder drücke dort <kbd>←</kbd> bei leerer
-        Eingabe.
+        {{ t.environment.takeOver.typeBefore }} <code>/bg</code> {{ t.environment.takeOver.typeBetween }}
+        <kbd>←</kbd> {{ t.environment.takeOver.typeAfter }}
       </p>
       <div class="command">
         <code>/bg</code>
-        <button type="button" class="button" autofocus @click="copy">Kopieren</button>
+        <button type="button" class="button" autofocus @click="copy">{{ t.environment.takeOver.copy }}</button>
       </div>
       <p v-if="copyStatus" class="copy-status" :class="{ failed: copyStatus === 'failed' }" role="status">
-        {{ copyStatus === 'copied'
-          ? 'Befehl kopiert.'
-          : 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.' }}
+        {{ copyStatus === 'copied' ? t.environment.takeOver.copied : t.environment.takeOver.copyFailed }}
       </p>
-      <p class="after">Danach erscheint die Session hier von selbst.</p>
+      <p class="after">{{ t.environment.takeOver.after }}</p>
     </div>
     <div class="actions">
-      <button type="button" class="button quiet" @click="$emit('cancel')">Abbrechen</button>
+      <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.environment.takeOver.cancel }}</button>
     </div>
   </dialog>
 </template>

@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import { useMessages } from '../i18n'
 import { useTerminalsStore } from '../stores/terminals'
 
 /** Öffnet das Popup mit dem Raster. Ist schon geteilt, gibt es keine dritte Hälfte. */
 const terminals = useTerminalsStore()
+const t = useMessages()
 </script>
 
 <template>
   <button
     type="button"
     class="button split-session"
-    :title="terminals.splitView.second ? 'Es sind bereits zwei Hälften geöffnet.' : 'Eine Session daneben öffnen'"
-    aria-label="Daneben"
+    :title="terminals.splitView.second ? t.environment.split.alreadySplit : t.environment.split.openBeside"
+    :aria-label="t.environment.split.beside"
     aria-haspopup="dialog"
     :aria-expanded="terminals.picker === 'open'"
     :disabled="!!terminals.splitView.second"
@@ -20,7 +22,7 @@ const terminals = useTerminalsStore()
       <rect x="2" y="3" width="12" height="10" rx="1.5" />
       <path d="M8 3v10" />
     </svg>
-    <span>Daneben</span>
+    <span>{{ t.environment.split.beside }}</span>
   </button>
 </template>
 

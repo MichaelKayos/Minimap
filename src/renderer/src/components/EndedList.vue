@@ -2,6 +2,7 @@
 import { onUnmounted } from 'vue'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
+import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
@@ -10,6 +11,7 @@ import ResumeButton from './ResumeButton.vue'
 defineEmits<{ back: [] }>()
 
 const store = useSessionsStore()
+const t = useMessages()
 const terminals = useTerminalsStore()
 
 // Wer die Liste verlässt, verwirft die Meldungen eines gescheiterten Fortsetzens.
@@ -21,17 +23,17 @@ onUnmounted(() => {
 <template>
   <div class="ended">
     <header>
-      <button type="button" class="button quiet back" title="Zurück zum Raster" @click="$emit('back')">
-        <AppIcon name="back" /> Raster
+      <button type="button" class="button quiet back" :title="t.sessionDialogs.lists.backToGrid" @click="$emit('back')">
+        <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
-      <h1>Beendet</h1>
+      <h1>{{ t.sessionDialogs.lists.ended }}</h1>
     </header>
     <div class="body">
       <p v-if="store.failure" class="notice" role="alert">
-        Die Sessions ließen sich nicht laden: {{ store.failure }}
+        {{ t.sessionDialogs.lists.loadFailed(store.failure) }}
       </p>
-      <p v-else-if="!store.ended" class="notice" role="status">Sessions werden geladen …</p>
-      <p v-else-if="!store.ended.length" class="notice">Keine beendeten Sessions.</p>
+      <p v-else-if="!store.ended" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
+      <p v-else-if="!store.ended.length" class="notice">{{ t.sessionDialogs.lists.noEnded }}</p>
       <ul v-else>
         <li v-for="session in store.ended" :key="session.id">
           <div class="row">
@@ -42,7 +44,7 @@ onUnmounted(() => {
             <ResumeButton :session="session" />
           </div>
           <p v-if="terminals.resumeFailures.get(session.id)" class="failure" role="alert">
-            Fortsetzen nicht möglich: {{ terminals.resumeFailures.get(session.id) }}
+            {{ t.sessionDialogs.resume.failed(terminals.resumeFailures.get(session.id) ?? '') }}
           </p>
         </li>
       </ul>

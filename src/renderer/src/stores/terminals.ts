@@ -5,7 +5,6 @@ import type { NewSessionRequest } from '../../../shared/new-session'
 import type { SessionProgress, StartPhase, StopPhase } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import {
-  hostAppPhrases,
   renameBlock,
   runsInBackground,
   type Session,
@@ -15,6 +14,7 @@ import {
 } from '../../../shared/session'
 import { api } from '../app/api'
 import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/failure'
+import { m } from '../i18n'
 import { insertTarget } from '../insert-target'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
@@ -39,11 +39,8 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
   if (session.location !== 'terminal') return undefined
   // Aus diesen Programmen lässt sich nichts übernehmen.
   const { hostApp } = session
-  return {
-    blocked: hostApp
-      ? `Läuft ${hostAppPhrases[hostApp]}, dort beenden`
-      : 'Erst übernehmen, dann beenden'
-  }
+  const words = m().environment.stop
+  return { blocked: hostApp ? words.blockedByHostApp(hostApp) : words.takeOverFirst }
 }
 
 interface NewSessionState {
@@ -611,7 +608,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
   async function stop({ id, title }: Session): Promise<void> {
     if (pendingStops.has(id)) return
-    const pending: PendingStop = { requestId: ++requestId, title: title || 'Unbenannte Session', phase: 'checking' }
+    const pending: PendingStop = { requestId: ++requestId, title: title || m().environment.common.untitled, phase: 'checking' }
     pendingStops.set(id, pending)
     let success: boolean
     try {
@@ -639,7 +636,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
   function openRename(session: Session): void {
-    if (!dialogOpen.value && !stopQuestion.value && !renameBlock(session)) renameId.value = session.id
+    if (!dialogOpen.value && !stopQuestion.value && !renameBlock(session, m())) renameId.value = session.id
   }
 
   function closeRename(): void {
@@ -652,13 +649,14 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const add = (action: SessionMenuEntry['action'], label: string, enabled = true): void => {
       entries.push({ action, label, enabled })
     }
-    if (canOpen(session) || openIds.value.includes(session.id)) add('open', 'Öffnen')
+    const words = m().environment.sessionMenu
+    if (canOpen(session) || openIds.value.includes(session.id)) add('open', words.open)
     // Wie ✎: gesperrt steht der Grund dabei.
-    const blocked = renameBlock(session)
-    add('rename', blocked ? `Umbenennen: ${blocked}` : 'Umbenennen', !blocked)
-    if (session.location === 'nowhere') add('resume', 'Fortsetzen', !resuming.has(session.id))
+    const blocked = renameBlock(session, m())
+    add('rename', blocked ? words.renameBlocked(blocked) : words.rename, !blocked)
+    if (session.location === 'nowhere') add('resume', words.resume, !resuming.has(session.id))
     const stoppable = stopOption(session)
-    if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked && !pendingStops.has(session.id))
+    if (stoppable) add('stop', stoppable.blocked ?? words.stop, !stoppable.blocked && !pendingStops.has(session.id))
     window.minimap.sessions.showMenu({ sessionId: session.id, entries })
   }
 

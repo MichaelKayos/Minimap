@@ -17,6 +17,8 @@ export type PtyMessage =
   | { kind: 'exit'; id: number; exitCode: number; signal?: number }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */
   | { kind: 'conpty-missing'; path: string }
+  /** Der Start ist gescheitert. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */
+  | { kind: 'open-failed'; id: number; error: string }
 
 /** Was der Helfer von einer PTY braucht. */
 export interface FakeablePty {
@@ -73,7 +75,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       })
       send({ kind: 'started', id })
     } catch (error) {
-      send({ kind: 'data', id, data: `Öffnen nicht möglich: ${String(error)}\r\n` })
+      send({ kind: 'open-failed', id, error: String(error) })
       send({ kind: 'exit', id, exitCode: 1 })
     }
   }

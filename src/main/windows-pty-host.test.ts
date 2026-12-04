@@ -101,7 +101,7 @@ describe('Ein Helfer für viele Terminals', () => {
     })
     host.handle({ kind: 'start', id: 7, file: 'claude', args: [], options: {} })
     expect(sent).toEqual([
-      { kind: 'data', id: 7, data: 'Öffnen nicht möglich: Error: kaputt\r\n' },
+      { kind: 'open-failed', id: 7, error: 'Error: kaputt' },
       { kind: 'exit', id: 7, exitCode: 1 }
     ])
   })

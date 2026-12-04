@@ -1,4 +1,5 @@
 import type { Failure } from './failure'
+import type { Messages } from './i18n'
 
 /** Die vier Status, der dringendste zuerst. */
 export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
@@ -16,32 +17,25 @@ export function runsInBackground(location: SessionLocation | undefined): boolean
 /** Ein Programm, in dem eine Session ohne Terminal läuft. */
 export type HostApp = 'desktop' | 'vscode'
 
-/** Wo eine Session ohne Terminal läuft, als Teil eines Satzes. */
-export const hostAppPhrases: Record<HostApp, string> = {
-  desktop: 'in der Claude-Desktop-App',
-  vscode: 'in VS Code'
-}
-
 /**
  * Warum sich eine Session gerade nicht umbenennen lässt, sonst `undefined`.
  * Laufend benennt sie sich nur selbst um, über `/rename` im Terminal der App.
  * Das tippt die App nur bei *frei*: Sonst landete es etwa in einer
  * Erlaubnis-Abfrage. Von außen darf sie nur schreiben, wenn nichts läuft.
+ * Der Grund steht in der Sprache von `m`.
  */
-export function renameBlock({
-  location,
-  status,
-  hostApp
-}: Pick<Session, 'location' | 'status' | 'hostApp'>): string | undefined {
+export function renameBlock(
+  { location, status, hostApp }: Pick<Session, 'location' | 'status' | 'hostApp'>,
+  m: Messages
+): string | undefined {
+  const text = m.failures.renameBlock
   if (location === 'nowhere') return undefined
   if (location === 'app') {
-    return status === 'free' ? undefined : 'Geht, sobald die Session frei ist.'
+    return status === 'free' ? undefined : text.notFree
   }
-  if (location === 'background') return 'Geht, sobald die App angehängt ist.'
-  if (location !== 'terminal') return 'Der Ort der Session ist noch unbekannt.'
-  return hostApp
-    ? `Läuft ${hostAppPhrases[hostApp]}, dort umbenennen.`
-    : 'Im Terminal /rename tippen.'
+  if (location === 'background') return text.notAttached
+  if (location !== 'terminal') return text.unknownLocation
+  return hostApp ? text.inHostApp(hostApp) : text.inTerminal
 }
 
 /** Was die Startseite über die Sessions einer Umgebung zeigt. */
