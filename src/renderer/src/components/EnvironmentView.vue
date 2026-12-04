@@ -30,6 +30,7 @@ defineProps<{ environment: Environment }>()
 
 /** Der Git-Branch der Umgebung, solange sie zu einem Repo gehört. */
 const gitBranch = ref<string>()
+let stopGitBranch: (() => void) | undefined
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
@@ -244,6 +245,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  stopGitBranch?.()
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
@@ -253,7 +255,8 @@ onBeforeUnmount(() => {
 onMounted(() => {
   terminals.follow()
   void store.follow()
-  void window.minimap.readGitBranch().then((branch) => (gitBranch.value = branch))
+  stopGitBranch = window.minimap.onGitBranch((branch) => (gitBranch.value = branch))
+  window.minimap.watchGitBranch()
 })
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */

@@ -8,10 +8,17 @@ Der Wächter gehört zum Bereich des Fensters wie die übrigen Datei-Wächter. S
 
 **Status:** ready-for-agent
 
-- [ ] `git switch anderer-branch` im offenen Ordner: Die Anzeige wechselt innerhalb von etwa 1 s
-- [ ] `git checkout <commit>`: Die Anzeige wechselt auf den kurzen Hash und nach `git switch -` wieder zurück
-- [ ] `git init` im offenen Ordner: Die Anzeige erscheint. `.git` löschen: Sie verschwindet
-- [ ] Wechsel in einem Worktree wird ebenso erkannt
-- [ ] Viele schnelle Änderungen (z. B. Rebase) führen zu keinem Flackern und keiner Last. Die Anzeige endet beim richtigen Stand
-- [ ] Der Wächter endet mit dem Bereich des Fensters. Ein Test belegt, dass nach dem Schließen nichts weiterläuft
+- [x] `git switch anderer-branch` im offenen Ordner: Die Anzeige wechselt innerhalb von etwa 1 s
+- [x] `git checkout <commit>`: Die Anzeige wechselt auf den kurzen Hash und nach `git switch -` wieder zurück
+- [x] `git init` im offenen Ordner: Die Anzeige erscheint. `.git` löschen: Sie verschwindet
+- [x] Wechsel in einem Worktree wird ebenso erkannt
+- [x] Viele schnelle Änderungen (z. B. Rebase) führen zu keinem Flackern und keiner Last. Die Anzeige endet beim richtigen Stand
+- [x] Der Wächter endet mit dem Bereich des Fensters. Ein Test belegt, dass nach dem Schließen nichts weiterläuft
 - [ ] Unter macOS und Windows geprüft (unter Windows mindestens per CI-Test)
+
+## Comments
+
+- Umsetzung: Der Wächter sieht alle 500 ms nach `.git` (vom Ordner aufwärts) und `HEAD`, wie die Vorschau-Datei. Das ist kein Dateisystem-Wächter, erkennt dafür auch Neuanlegen und Löschen von `.git` sowie Ersetzen von `HEAD` über `HEAD.lock` ohne Sonderfälle. Es wird nur gemeldet, wenn sich der Stand ändert; bei einem Rebase erscheint also nicht jeder Zwischenschritt.
+- Nicht abgehakt: „Unter macOS und Windows geprüft“. Geprüft ist macOS (Vitest und E2E, `npm run test:e2e`). Unter Windows laufen die Tests des Lesens mit Windows-Pfaden (`path.win32`), der Wächter selbst und der E2E-Test wurden dort nicht ausgeführt; sie laufen in der CI (`electron-e2e.yml`), die ich hier nicht beobachten konnte.
+- Mit Ticket 02 ersetzt die Anzeige den einmaligen Aufruf aus Ticket 01. „In der laufenden App geprüft“ aus Ticket 01 ist durch den E2E-Test „zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel“ belegt (Branch mit `/`, detached HEAD, Verschwinden von `.git`); er schreibt `.git/HEAD` von Hand und startet kein echtes `git`.
+- Das Schließen des Wächters mit dem Fenster ist über `closeGitBranchOf` an `destroyed`, `render-process-gone` und `did-navigate` gehängt. Getestet ist, dass nach dem Beenden nichts mehr gelesen wird; die Verdrahtung im Hauptprozess selbst hat keinen eigenen Test.

@@ -22,10 +22,10 @@ Minimap liest den Branch selbst aus den Dateien des Repos und ruft dafür kein `
 - [x] Minimap startet dafür keinen `git`-Prozess
 - [x] Unit-Tests für das Lesen (Branch, Unterordner, Worktree, detached, kein Repo, kaputt) unter macOS- und Windows-Pfaden
 - [ ] Texte (Tooltip) auf Deutsch und Englisch
-- [ ] In der laufenden App geprüft
+- [x] In der laufenden App geprüft
 
 ## Comments
 
-- Offen: „In der laufenden App geprüft“ ist noch nicht abgehakt. Der Branch wird hier nur beim Öffnen gelesen; der Test in der laufenden App (E2E) kommt mit Ticket 02, das den Wächter einführt.
+- „In der laufenden App geprüft“ ist mit Ticket 02 per E2E-Test belegt (siehe dort); ein manueller Blick in die App gehörte nicht dazu.
 - Abweichung: „Texte auf Deutsch und Englisch“ ist nicht abgehakt. Die App hat keine Übersetzung, alle Texte sind deutsch. Der Tooltip lautet „Branch: <Name>“ und ist in beiden Sprachen gleich.
 - Der Hash wird für SHA-1 (40) und SHA-256 (64 Zeichen) erkannt und auf 7 Zeichen gekürzt. Andere Refs als `refs/heads/…` (selten in `HEAD`) erscheinen mit vollem Ref-Namen.
