@@ -1,4 +1,4 @@
-import { timingSink } from './performance'
+import { timingSink } from '../shared/timing'
 import { settleDetector } from '../shared/screen-settle'
 
 /**

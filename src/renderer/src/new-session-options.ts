@@ -6,7 +6,7 @@
  */
 import type { Messages } from '../../shared/i18n'
 import {
-  efforts, models, permissionModes, type ClaudeDefaults, type Effort, type Model, type NewSessionChoices,
+  efforts, modelAliases, models, permissionModes, type ClaudeDefaults, type Effort, type Model, type NewSessionChoices,
   type PermissionMode
 } from '../../shared/new-session'
 
@@ -26,9 +26,6 @@ export interface NewSessionOptions {
   permissionModes: Option<PermissionMode>[]
 }
 
-/** Eigennamen, in jeder Sprache gleich. */
-const MODEL_NAMES: Record<Model, string> = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }
-
 export function newSessionOptions(messages: Messages, defaults: ClaudeDefaults): NewSessionOptions {
   const text = messages.sessionDialogs.newSession
   const list = <Value extends string>(
@@ -46,7 +43,7 @@ export function newSessionOptions(messages: Messages, defaults: ClaudeDefaults):
   }
   const modeOf = (mode: PermissionMode) => text.permissionModes[mode]
   return {
-    models: list(models, (model) => MODEL_NAMES[model], defaults.model),
+    models: list(models, (model) => modelAliases[model].name, defaults.model),
     efforts: list(efforts, (effort) => effort, defaults.effort),
     permissionModes: list(permissionModes, (mode) => modeOf(mode).name, defaults.permissionMode).map((option) =>
       option.value === ''

@@ -130,7 +130,7 @@ export function isComplete(current: Build): boolean {
  * oder gescheitert. Wartet `claude` beim Zeichnen auf den Dienst oder weckt die
  * Session, sagt der laufende Schritt das.
  */
-export function stepLabel(step: Step, current: Pick<Build, 'waking' | 'service'>): string {
+export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'waking' | 'service'>): string {
   const steps = m().start.steps
   if (step.key === 'drawing' && step.state === 'running') {
     if (current.service) return steps.service
@@ -140,12 +140,34 @@ export function stepLabel(step: Step, current: Pick<Build, 'waking' | 'service'>
   return step.state === 'done' ? forms.done : step.state === 'failed' ? forms.failed : forms.running
 }
 
+/**
+ * Die Zeile eines Schritts, wie Liste, Kachel und Ansage sie zeigen: Ein
+ * laufender endet auf „…“. Nur hier wird sie formatiert.
+ */
+export function stepText(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'waking' | 'service'>): string {
+  const label = stepLabel(step, current)
+  return step.state === 'running' ? `${label} …` : label
+}
+
 /** Die eine Zeile für den laufenden oder gescheiterten Schritt, wie sie Kachel und Ansage zeigen. */
 export function stepLine(current: Build): string {
   const step = currentStep(current)
-  if (!step) return ''
-  const label = stepLabel(step, current)
-  return step.state === 'failed' ? label : `${label} …`
+  return step ? stepText(step, current) : ''
+}
+
+/** Ohne Aufbau: Das Terminal verbindet sich gerade. */
+export function connectingLine(): string {
+  return stepText({ key: 'connecting', state: 'running' }, { waking: false })
+}
+
+/**
+ * Was die Kachel nach einem gescheiterten Aufbau zeigt. Scheiterte das
+ * Anhängen (Verbinden oder Laden), steht dort kurz „Verbinden gescheitert“,
+ * sonst der gescheiterte Schritt. Die einzige Stelle, die das unterscheidet.
+ */
+export function failureLine(current: Build): string {
+  const key = currentStep(current)?.key
+  return key === 'connecting' || key === 'drawing' ? m().environment.tile.connectFailed : stepLine(current)
 }
 
 /** Der Schritt bekommt seinen Zug in der Schlange: Seine Uhr beginnt jetzt. */

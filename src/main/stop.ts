@@ -7,15 +7,16 @@
 import { stripVTControlCharacters } from 'node:util'
 import { Failed } from '../shared/failure'
 import type { StopPhase } from '../shared/session-progress'
-import { claudeCli } from './adapters/claude-cli'
-import { messages } from './messages'
-import { timeOperation } from './performance'
-import type { Platform } from './adapters/platform'
+import { messages } from '../shared/i18n/current'
+import { timeOperation } from '../shared/timing'
+import type { ClaudeCli } from './ports/claude-cli'
+import type { HostPlatform } from './ports/host-platform'
 import type { ListedNow } from './sessions/activity'
 import { closeTerminal, hasTerminalWork } from './terminals'
 
 export interface StopDependencies {
-  platform: Pick<Platform, 'runClaude' | 'id'>
+  platform: Pick<HostPlatform, 'id'>
+  cli: Pick<ClaudeCli, 'stop'>
   /** Fragt dafür neu ab. `undefined`: Die Session läuft nicht. */
   listedNow(sessionId: string): Promise<ListedNow | undefined>
   /** Beginnt die Abfrage erst jetzt, auch wenn gerade eine ältere läuft. */
@@ -132,7 +133,7 @@ async function halt(
   }
   progress('stopping')
   const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () =>
-    claudeCli(deps.platform).stop(attachId)
+    deps.cli.stop(attachId)
   )
   if (exitCode !== 0) {
     // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).

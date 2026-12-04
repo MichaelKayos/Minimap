@@ -11,16 +11,31 @@
 //
 // Aufruf: node scripts/measure-terminal.mjs <vertrauter Ordner>
 // Der Ordner muss in Claude Code schon vertraut sein („Workspace not trusted“ sonst).
+// Mit `--suchen` statt des Ordners nennt es nur, welches `claude` es starten würde.
 import { execFileSync, spawn as spawnChild } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, release } from 'node:os'
-import { delimiter, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
+// Dieselbe Suche nach `claude` (auch `claude.cmd` von npm) und dieselbe Umgebung
+// wie die App. Node lädt die TypeScript-Datei direkt; sie hängt nur an `node:*`.
+import { claudeEnvironment, findClaudeLaunch } from '../src/main/adapters/platform/win32-launch.ts'
 
 const [folder] = process.argv.slice(2)
 if (!folder || process.platform !== 'win32') {
-  console.error('Aufruf unter Windows: node scripts/measure-terminal.mjs <vertrauter Ordner>')
+  console.error('Aufruf unter Windows: node scripts/measure-terminal.mjs <vertrauter Ordner>|--suchen')
   process.exit(2)
+}
+const launch = findClaudeLaunch(process.env.PATH ?? '', homedir())
+if (!launch) {
+  console.error('claude nicht gefunden: weder claude.exe noch ein claude.cmd mit erreichbarem Ziel im PATH.')
+  process.exit(1)
+}
+/** Die Argumente für `launch.file`: bei `claude.cmd` mit dem Skript für Node davor. */
+const claudeArgs = (args) => [...launch.prefixArgs, ...args]
+if (folder === '--suchen') {
+  console.log(JSON.stringify(launch, null, 2))
+  process.exit(0)
 }
 const require = createRequire(join(import.meta.dirname, '..', 'package.json'))
 const pty = require('node-pty')
@@ -36,31 +51,12 @@ const ESC = '\x1b'
 const isDa1 = (data) => data.includes(`${ESC}[c`) || data.includes(`${ESC}[0c`)
 const DA1_ANSWER = '\x1b[?1;2c'
 
-/** Wie `findExecutable` in src/main/platform/windows.ts. */
-function findClaude() {
-  const entries = (process.env.PATH ?? '').split(delimiter)
-  entries.push(join(homedir(), '.local', 'bin'))
-  for (const entry of entries) {
-    const file = join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe')
-    if (existsSync(file)) return file
-  }
-  throw new Error('claude.exe nicht gefunden')
-}
-const claude = findClaude()
-
-/** Wie eine aus dem Explorer gestartete Minimap: ohne die Variablen eines Terminals. */
-function appEnv() {
-  const env = { ...process.env }
-  for (const name of Object.keys(env)) {
-    if (/^(TERM_PROGRAM.*|WT_.*|VSCODE_.*|NO_COLOR|MSYSTEM|CLAUDE.*)$/i.test(name)) delete env[name]
-  }
-  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor' }
-}
-const env = appEnv()
+/** Wie Minimap: ohne die Kennung des Terminals, aus dem das Skript läuft. */
+const env = claudeEnvironment()
 
 const run = (args) => new Promise((done) => {
   const started = performance.now()
-  const child = spawnChild(claude, args, { cwd: folder, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawnChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   child.stdout.on('data', (d) => (out += d))
   child.stderr.on('data', (d) => (out += d))
@@ -95,7 +91,7 @@ async function quiet(state) {
 async function attach(id, useConptyDll) {
   const state = { raw: '', first: undefined, last: undefined, da1At: undefined, exited: undefined }
   const started = performance.now()
-  const p = pty.spawn(claude, ['attach', id], { name: 'xterm-256color', ...SIZE, cwd: folder, env, useConptyDll })
+  const p = pty.spawn(launch.file, claudeArgs(['attach', id]), { name: 'xterm-256color', ...SIZE, cwd: folder, env, useConptyDll })
   const spawnMs = performance.now() - started
   p.onData((data) => {
     const now = performance.now()
@@ -148,7 +144,7 @@ const report = {
   windowsRelease: release(),
   node: process.version,
   nodePty: safe(() => require('node-pty/package.json').version),
-  claudeVersion: safe(() => execFileSync(claude, ['--version'], { encoding: 'utf8' }).trim()),
+  claudeVersion: safe(() => execFileSync(launch.file, claudeArgs(['--version']), { encoding: 'utf8' }).trim()),
   bundledConptyPresent: existsSync(conptyDll)
 }
 

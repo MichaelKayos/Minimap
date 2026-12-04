@@ -55,7 +55,7 @@ watch(
     let outdated = false
     onCleanup(() => (outdated = true))
     defaults.value = {}
-    const found = await window.minimap
+    const found = await api
       .newSession.claudeDefaults({ folder, model: model || undefined })
       .catch((error: unknown) => {
         reportError('Claude-Einstellungen lesen', error)
@@ -67,8 +67,8 @@ watch(
 
 async function load(): Promise<void> {
   const [form, environment] = await Promise.all([
-    window.minimap.newSession.form(),
-    window.minimap.app.environment()
+    api.newSession.form(),
+    api.app.environment()
   ])
   environmentName.value = environment?.name ?? ''
   input.folder = form.choices.folder
@@ -81,7 +81,7 @@ async function load(): Promise<void> {
 onMounted(() => {
   dialog.value!.showModal()
   load().catch((error: unknown) => (failure.value = readableError(error)))
-  window.minimap
+  api
     .newSession.folders()
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))

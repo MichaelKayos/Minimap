@@ -7,7 +7,7 @@ import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
 import { sessionTitle } from '../shared/session-title'
 import { showMessage } from './message-box'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
 

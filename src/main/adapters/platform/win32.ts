@@ -8,52 +8,11 @@ import type { WindowsCommand, WindowsCommandResult } from './win32-command'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
-import { findClaudeLaunch, type ClaudeLaunch } from './win32-launch'
+import { claudeEnvironment, findClaudeLaunch, type ClaudeLaunch } from './win32-launch'
 
 function findLaunch(): ClaudeLaunch | undefined {
   return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
 }
-/**
- * Die eine Umgebung für jeden Aufruf von `claude`, im Terminal wie über Pipes.
- * Unter macOS setzt node-pty `TERM` aus dem Namen des Terminals, unter Windows
- * nicht. Eine aus dem Explorer gestartete App hat kein `TERM`, und ein fremdes
- * wie `dumb` passt nicht zu xterm.js.
- *
- * `NO_COLOR` und `FORCE_COLOR` fallen weg: Mit `NO_COLOR` zeichnet `claude attach`
- * die Session ohne Farben (Ticket 01, Maschine 2). Shells von Claude Code setzen
- * es, eine von dort gestartete App erbt es. Windows unterscheidet bei Namen von
- * Variablen keine Groß- und Kleinschreibung, darum der Vergleich ohne sie; das
- * gilt auch für ein vorhandenes `Term`, das sonst neben `TERM` stünde.
- *
- * Die Kennung des Terminals, aus dem Minimap gestartet wurde (`TERM_PROGRAM`,
- * `WT_SESSION`, `VSCODE_*` und andere), fällt ebenso weg: Claude Code schaltet
- * danach Tastatur, Fortschritt und Links, Minimap ist aber das Terminal. Ein
- * unbekanntes `TERM_PROGRAM` kostete in einem Bericht 3 s beim Start
- * (claude-code #98832). `CLAUDECODE` und `CLAUDE_CODE_ENTRYPOINT` beschreiben
- * eine umgebende Session von Claude Code, nicht Minimap. `FORCE_HYPERLINK`:
- * xterm.js kann OSC 8, die Oberfläche öffnet Links selbst.
- */
-export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = {}
-  // Das `GIT_ASKPASS` von VS Code fragt über dessen Fenster nach Zugangsdaten
-  // und scheitert ohne es (B11). Ein eigenes bleibt.
-  const fromVsCodeGit = Object.keys(base).some((name) => name.toUpperCase().startsWith('VSCODE_GIT_'))
-  for (const [name, value] of Object.entries(base)) {
-    const upper = name.toUpperCase()
-    if (REPLACED_FOR_CLAUDE.has(upper) || upper.startsWith('VSCODE_')) continue
-    if (upper === 'GIT_ASKPASS' && fromVsCodeGit) continue
-    env[name] = value
-  }
-  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
-}
-
-const REPLACED_FOR_CLAUDE = new Set([
-  'NO_COLOR', 'FORCE_COLOR', 'TERM', 'COLORTERM', 'FORCE_HYPERLINK',
-  'TERM_PROGRAM', 'TERM_PROGRAM_VERSION', 'WT_SESSION', 'WT_PROFILE_ID', 'MSYSTEM', 'CONEMUANSI', 'ANSICON',
-  'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT',
-  // Kennung der Terminals von JetBrains.
-  'TERMINAL_EMULATOR'
-])
 
 function runInWorker(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {
   const timing = command ? timingSink() : undefined

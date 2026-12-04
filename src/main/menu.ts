@@ -19,7 +19,7 @@ import { claudeVersionOf } from './about'
 import { environmentWindowContents, showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 import { ENVIRONMENT_ONLY, menuTemplate } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
 

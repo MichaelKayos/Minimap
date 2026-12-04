@@ -19,6 +19,7 @@ import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import LoadingNotice from './LoadingNotice.vue'
 import { reportError } from '../report-error'
+import { api } from '../app/api'
 
 /**
  * Die Suche nach Dateinamen, wie Cmd+P in VS Code. Bei jedem Öffnen liest die
@@ -178,14 +179,14 @@ onMounted(() => {
     enterPending = false
     failed.value = true
   }
-  unsubscribe = window.minimap.search.onFiles((chunk) => {
+  unsubscribe = api.search.onFiles((chunk) => {
     if (chunk.searchId !== searchId) return
     ask({ kind: 'files', ...chunk })
   })
-  window.minimap.search.start(searchId)
+  api.search.start(searchId)
 })
 onBeforeUnmount(() => {
-  window.minimap.search.stop()
+  api.search.stop()
   unsubscribe?.()
   worker?.terminate()
   // Gibt den Fokus dorthin zurück, wo er vorher war.

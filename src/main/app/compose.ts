@@ -34,12 +34,13 @@ import {
   pendingTerminalExits,
   terminalForRenaming
 } from '../terminals'
-import { messages } from '../messages'
+import { messages } from '../../shared/i18n/current'
 import { bringAppToFront, showStartWindow } from '../windows'
 import { quitAfterTerminals } from './quit-drain'
 import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
 import { logError, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
+import { claudeCli } from '../adapters/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { HostPlatform } from '../ports/host-platform'
 import { createRouter } from '../ipc/router'
@@ -77,13 +78,16 @@ export function compose({ platform, claudeData }: AppParts): void {
   logToFolder(app.getPath('logs'))
   logUncaught()
 
-  initSessions({ platform, data: claudeData })
+  // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
+  const cli = claudeCli(platform)
+
+  initSessions({ platform, cli, data: claudeData })
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
   const router = createRouter(ipcMain, fromAppWindow, logError)
 
   const resumeDependencies: ResumeDependencies = {
-    platform,
+    cli,
     whereabouts,
     cwdInEnvironment,
     sessionIdOf: sessionIdOfAttachId,
@@ -92,6 +96,7 @@ export function compose({ platform, claudeData }: AppParts): void {
 
   const stopDependencies: StopDependencies = {
     platform,
+    cli,
     listedNow,
     listedAfresh,
     continuationOf,
@@ -112,16 +117,16 @@ export function compose({ platform, claudeData }: AppParts): void {
   }
 
   function handleRequests(): void {
-    routeApp(router, platform)
+    routeApp(router, platform, cli)
     routeClipboard(router)
     routeEnvironments(router)
     // Unter Windows laufen Terminals in einem eigenen Prozess.
     const spawnPty = ptySpawnerFor(platform.id, spawnWindowsPty)
-    routeNewSession(router, platform, spawnPty)
+    routeNewSession(router, { platform, cli, data: claudeData, sessionIdOf: sessionIdOfAttachId, spawnPty })
     routeExplorer(router, platform.id)
     routePreview(router, platform.id)
     routeSearch(router)
-    routeTerminal(router, { platform, spawnPty })
+    routeTerminal(router, { platform, data: claudeData, spawnPty })
     routeSessions(router, {
       resume: resumeDependencies,
       stop: stopDependencies,

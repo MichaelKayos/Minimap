@@ -34,7 +34,7 @@ const notice = ref<WindowNotice>()
 async function loadOverviews(): Promise<void> {
   const revision = ++overviewRevision
   try {
-    const loaded = await window.minimap.sessions.overviews()
+    const loaded = await api.sessions.overviews()
     // Eine spätere Anfrage oder Meldung kann schneller gewesen sein.
     if (revision !== overviewRevision) return
     overviews.value = loaded
@@ -49,14 +49,14 @@ async function loadOverviews(): Promise<void> {
 onMounted(async () => {
   let environmentsReported = false
   unsubscribe.push(
-    window.minimap.environments.onRecentChanged((list) => {
+    api.environments.onRecentChanged((list) => {
       environmentsReported = true
       environments.value = list
       failure.value = undefined
       // Eine neue Umgebung hat noch keine Zahl.
       void loadOverviews()
     }),
-    window.minimap.sessions.onOverviewsChanged((latest) => {
+    api.sessions.onOverviewsChanged((latest) => {
       overviewRevision += 1
       overviews.value = latest
       overviewUnavailable.value = false
@@ -65,7 +65,7 @@ onMounted(async () => {
   )
   void loadOverviews()
   try {
-    const list = await window.minimap.environments.recent()
+    const list = await api.environments.recent()
     if (!environmentsReported) environments.value = list
   } catch (error) {
     if (!environmentsReported) failure.value = readableError(error)
@@ -77,7 +77,7 @@ onUnmounted(() => {
 })
 
 // Im Template gibt es `window` nicht.
-const { choose: chooseEnvironment } = window.minimap.environments
+const { choose: chooseEnvironment } = api.environments
 
 /** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
 const forgotten = ref<RecentEnvironment>()
@@ -112,7 +112,7 @@ async function openRecent(path: string): Promise<void> {
   if (opening.value) return
   opening.value = path
   try {
-    await window.minimap.environments.open(path)
+    await api.environments.open(path)
   } finally {
     opening.value = undefined
   }

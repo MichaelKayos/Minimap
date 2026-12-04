@@ -1,6 +1,8 @@
-// Die Grenzen aus docs/review/spec.md, Abschnitt 2.1, greifen auch für Ordner,
-// die es noch nicht gibt. Die Dateinamen hier sind ausgedacht; ESLint prüft
-// den Text so, als stünde er dort.
+// Die Grenzen aus docs/review/spec.md, Abschnitt 2.1. ESLint prüft den Text
+// so, als stünde er in der genannten Datei. Die Regeln für Ordner, die es heute
+// gibt, prüfen echte Dateien (`real`). Die für src/main/features/* gelten ab
+// Phase 3; dort sind die Dateinamen ausgedacht.
+import { existsSync } from 'node:fs'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
@@ -9,6 +11,12 @@ const eslint = new ESLint({ cwd: process.cwd() })
 async function findings(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath })
   return (result?.messages ?? []).map((message) => `${message.ruleId}: ${message.message}`)
+}
+
+/** Eine Datei, die es gibt: Die Prüfung ginge sonst an einem ausgedachten Pfad vorbei. */
+function real(path: string): string {
+  if (!existsSync(path)) throw new Error(`${path} gibt es nicht mehr. Der Test braucht eine echte Datei.`)
+  return path
 }
 
 // Der erste Aufruf lädt Konfiguration und Plugins; unter Last dauert das länger
@@ -66,13 +74,59 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
   it('lässt das fertige Plattform-Objekt nur im Zusammenbau zu', async () => {
     const code = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
-    const type = "import type { Platform } from '../adapters/platform'\nexport type X = Platform\n"
+    const type = "import type { platform } from '../adapters/platform'\nexport type X = typeof platform\n"
 
     expect(await findings('src/main/sessions/probe.ts', code)).toEqual([
       expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
     ])
     expect(await findings('src/main/sessions/probe.ts', type)).toEqual([])
     expect(await findings('src/main/app/probe.ts', code)).toEqual([])
+  })
+
+  it('verbietet Oberfläche und Preload den Import aus src/main', async () => {
+    const code = "import { isInside } from '../../main/folders'\nexport const x = isInside\n"
+    const fromPreload = "import { isInside } from '../main/folders'\nexport const x = isInside\n"
+    const shared = "import { models } from '../shared/new-session'\nexport const x = models\n"
+
+    expect(await findings(real('src/renderer/src/format.ts'), code)).toEqual([
+      expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
+    ])
+    expect(await findings(real('src/preload/contract.ts'), fromPreload)).toEqual([
+      expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
+    ])
+    expect(await findings(real('src/preload/contract.ts'), shared)).toEqual([])
+  })
+
+  it.each([
+    ['src/shared/session.ts', 'electron'],
+    ['src/shared/session.ts', 'node-pty'],
+    ['src/main/ports/claude-cli.ts', 'electron'],
+    ['src/main/ports/claude-cli.ts', 'node-pty']
+  ])('verbietet %s den Import von %s', async (file, module) => {
+    const found = await findings(real(file), `import * as x from '${module}'\nexport const y = x\n`)
+
+    expect(found).toEqual([expect.stringMatching(new RegExp(`^boundaries/dependencies: shared und ports importieren ${module} nicht`))])
+  })
+
+  it.each(['src/shared/session.ts', 'src/main/ports/host-platform.ts'])('verbietet %s die Node-Module', async (file) => {
+    for (const module of ['node:fs', 'node:path']) {
+      expect(await findings(real(file), `import * as x from '${module}'\nexport const y = x\n`)).toEqual([
+        expect.stringMatching(/^boundaries\/dependencies: shared und ports importieren keine Node-Module/)
+      ])
+    }
+    expect(await findings(real('src/main/folders.ts'), "import * as x from 'node:fs'\nexport const y = x\n")).toEqual([])
+  })
+
+  it('lässt ipcMain nur im Zusammenbau und in der IPC-Schicht zu', async () => {
+    const named = "import { ipcMain } from 'electron'\nexport const x = ipcMain\n"
+    const member = "import * as electron from 'electron'\nexport const x = electron.ipcMain\n"
+
+    for (const file of ['src/main/windows.ts', 'src/main/sessions/index.ts', 'src/main/adapters/platform/win32.ts']) {
+      expect(await findings(real(file), named)).toEqual([expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
+      expect(await findings(real(file), member)).toEqual([expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
+    }
+    expect(await findings(real('src/main/app/compose.ts'), named)).toEqual([])
+    expect(await findings(real('src/main/ipc/router.ts'), named)).toEqual([])
   })
 
   it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {

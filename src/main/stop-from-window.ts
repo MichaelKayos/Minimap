@@ -1,8 +1,8 @@
 /** „Beenden“ aus einem Fenster: mit Rückfrage und Meldung. */
 import type { WebContents } from 'electron'
 import type { StopPhase } from '../shared/session-progress'
-import { messages } from './messages'
-import { timeOperation } from './performance'
+import { messages } from '../shared/i18n/current'
+import { timeOperation } from '../shared/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'

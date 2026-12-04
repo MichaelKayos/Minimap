@@ -6,7 +6,7 @@ import { app, BrowserWindow, nativeImage, type NativeImage } from 'electron'
 import type { Session } from '../shared/session'
 import { attentionOf, dotBitmap, NEEDS_YOU_COLOR, signalsFor, windowTitle } from './attention'
 import { logInfo } from './logger'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 import type { PlatformId } from './ports/host-platform'
 
 /** Je Fenster die wartenden Sessions der letzten Abfrage. */

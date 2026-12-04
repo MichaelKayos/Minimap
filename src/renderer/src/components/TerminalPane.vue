@@ -69,7 +69,7 @@ function answerLink(open: boolean): void {
 }
 
 const terminal = new Terminal({
-  ...terminalLookFor(window.minimap.host),
+  ...terminalLookFor(api.host),
   // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
   macOptionClickForcesSelection: true,
   // Für Links, die das Programm selbst als Link ausgibt (OSC 8).
@@ -123,7 +123,7 @@ const screen = settleDetector(
  */
 function input(data: string): void {
   const send = store.typeEarly(props.sessionId, data, shown.value)
-  if (send) window.minimap.terminal.write({ sessionId: props.sessionId, data: send })
+  if (send) api.terminal.write({ sessionId: props.sessionId, data: send })
 }
 
 // Was vor dem ersten Bild getippt wurde, auch vor der ID der Session, kommt als
@@ -315,7 +315,7 @@ async function calmLayout(ms: number): Promise<void> {
 async function attach(): Promise<void> {
   const { sessionId } = props
   cleanups.push(
-    window.minimap.terminal.onData(sessionId, (output) => {
+    api.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') {
         setAttachState('running')
         store.buildProgress(sessionId, 'output', attempt)
@@ -324,11 +324,11 @@ async function attach(): Promise<void> {
       screen.receive(output.data)
       terminal.write(output.data)
     }),
-    window.minimap.terminal.onReadScreen(sessionId, ({ requestId }) => {
+    api.terminal.onReadScreen(sessionId, ({ requestId }) => {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
-      terminal.write('', () => window.minimap.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
+      terminal.write('', () => api.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
     }),
-    window.minimap.terminal.onSessionExit(sessionId, (exit) => {
+    api.terminal.onSessionExit(sessionId, (exit) => {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
@@ -362,11 +362,11 @@ async function attach(): Promise<void> {
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
     resizes = resizeThrottle(
-      (next) => window.minimap.terminal.resize({ sessionId, size: next }),
+      (next) => api.terminal.resize({ sessionId, size: next }),
       sizing.resizeIntervalMs,
       size
     )
-    if (!(await window.minimap.terminal.attach({ sessionId, size }))) {
+    if (!(await api.terminal.attach({ sessionId, size }))) {
       store.attachDone(turn)
       await store.leaveToOtherWindow(sessionId)
     } else if (!unmounted) {

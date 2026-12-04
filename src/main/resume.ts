@@ -9,19 +9,18 @@
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
  */
-import { stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import type { ResumeSessionResult } from '../shared/session'
-import { claudeCli, type AttachId } from './adapters/claude-cli'
-import { messages } from './messages'
-import { Failed, failureOf } from './failed'
-import type { Platform } from './adapters/platform'
+import { messages } from '../shared/i18n/current'
+import { Failed, failureOf } from '../shared/failure'
+import { isFolder } from './folders'
+import type { AttachId, ClaudeCli } from './ports/claude-cli'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 export interface ResumeDependencies {
-  platform: Pick<Platform, 'runClaude'>
+  cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove'>
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
@@ -188,37 +187,29 @@ async function runsUnderNewId(
   return false
 }
 
-async function isFolder(path: string): Promise<boolean> {
-  return stat(path).then(
-    (stats) => stats.isDirectory(),
-    () => false
-  )
-}
-
 async function resumeInBackground(
-  { platform, sessionIdOf }: ResumeDependencies,
+  { cli, sessionIdOf }: ResumeDependencies,
   sessionId: string,
   cwd: string
 ): Promise<void> {
-  const { attachId, output, copy } = await claudeCli(platform).resumeInBackground(sessionId, cwd)
+  const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd)
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
-  if (copy) await rejectCopy(platform, attachId, output)
+  if (copy) await rejectCopy(cli, attachId, output)
   const unchecked = (message: string): Error => new Failed('cli-failed', `${message}\n${output}`)
   const startedId = await sessionIdOf(attachId).catch((error: unknown) => {
     throw unchecked(messages().failures.resume.listFailed(attachId, String(error)))
   })
   if (!startedId) throw unchecked(messages().failures.resume.notListed(attachId))
-  if (startedId !== sessionId) await rejectCopy(platform, attachId, output)
+  if (startedId !== sessionId) await rejectCopy(cli, attachId, output)
 }
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */
 async function rejectCopy(
-  platform: Pick<Platform, 'runClaude'>,
+  cli: Pick<ClaudeCli, 'stop' | 'remove'>,
   attachId: AttachId,
   output: string
 ): Promise<never> {
-  const cli = claudeCli(platform)
   const removed = await cli
     .stop(attachId)
     .then(async ({ exitCode }) => exitCode === 0 && (await cli.remove(attachId)).exitCode === 0)

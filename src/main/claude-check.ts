@@ -1,15 +1,17 @@
 /** Prüfung beim Start: Passt das installierte `claude`? Ohne Versionsvergleich. */
 import type { ClaudeCheckResult, ClaudeProblem } from '../shared/claude-check'
-import { claudeCli, commandNames, isAgentList, isAttachHelp } from './adapters/claude-cli'
-import type { Platform, ShellResult } from './adapters/platform'
+import { commandNames, isAgentList, isAttachHelp } from './adapters/claude-cli'
+import type { ClaudeCli, ShellResult } from './ports/claude-cli'
+import type { HostPlatform } from './ports/host-platform'
 import type { Messages } from '../shared/i18n'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 
-type CheckPlatform = Pick<Platform, 'findClaude' | 'runClaude' | 'claudeInstallCommand'>
+type CheckPlatform = Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>
+type CheckCli = Pick<ClaudeCli, 'probeList' | 'probeAttach'>
 
 interface Step {
   command: string
-  run(platform: CheckPlatform): Promise<ShellResult>
+  run(platform: CheckPlatform, cli: CheckCli): Promise<ShellResult>
   passed(result: ShellResult): boolean
   /** In der Sprache der App, darum erst beim Prüfen. */
   missing(text: Messages['failures']['claudeCheck']): string
@@ -26,14 +28,14 @@ const steps: Step[] = [
   },
   {
     command: commandNames.list,
-    run: (platform) => claudeCli(platform).probeList(),
+    run: (_platform, cli) => cli.probeList(),
     passed: ({ stdout }) => isAgentList(stdout),
     missing: (text) => text.noList(commandNames.list),
     fix: 'update'
   },
   {
     command: commandNames.attachHelp,
-    run: (platform) => claudeCli(platform).probeAttach(),
+    run: (_platform, cli) => cli.probeAttach(),
     passed: ({ stdout }) => isAttachHelp(stdout),
     missing: (text) => text.noAttach,
     fix: 'update'
@@ -41,7 +43,7 @@ const steps: Step[] = [
 ]
 
 /** Führt die Schritte nacheinander aus und hört beim ersten Fehler auf. */
-export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckResult> {
+export async function checkClaude(platform: CheckPlatform, cli: CheckCli): Promise<ClaudeCheckResult> {
   const fixes: Record<Step['fix'], ClaudeProblem['fix']> = {
     install: { kind: 'install', command: platform.claudeInstallCommand },
     update: { kind: 'update', command: 'claude update' }
@@ -54,7 +56,7 @@ export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckR
       details: details.trim()
     })
     try {
-      const result = await step.run(platform)
+      const result = await step.run(platform, cli)
       if (result.exitCode !== 0 || !step.passed(result)) {
         return problem(step.missing(messages().failures.claudeCheck), result.stderr || result.stdout)
       }

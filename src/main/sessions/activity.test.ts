@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { claudeCli } from '../adapters/claude-cli'
 import { watchActivity } from './activity'
 
 afterEach(() => {
@@ -16,7 +17,7 @@ it.each([
     return { exitCode: 0, stdout: '[]', stderr: '' }
   })
 
-  watchActivity({ runClaude, readHostApp: async () => undefined }, () => true, vi.fn(), () => false, () => false)
+  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => true, vi.fn(), () => false, () => false)
 
   await vi.advanceTimersByTimeAsync(next - 1)
   expect(runClaude).toHaveBeenCalledTimes(1)
@@ -32,7 +33,7 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
     throw new Error('Fenster schon zu')
   })
   let wanted: () => boolean = () => true
-  watchActivity({ runClaude, readHostApp: async () => undefined }, () => wanted(), changed, () => false, () => false)
+  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => wanted(), changed, () => false, () => false)
 
   await vi.advanceTimersByTimeAsync(0)
   expect(changed).toHaveBeenCalledTimes(1)
@@ -62,7 +63,7 @@ function watchWith(answers: (unknown[] | Error)[]) {
     if (answer instanceof Error) throw answer
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
-  const watch = watchActivity({ runClaude, readHostApp: async () => undefined }, () => true, changed, () => false, () => false)
+  const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => true, changed, () => false, () => false)
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
   return { watch, changed, runClaude, afterPoll }

@@ -1,7 +1,7 @@
 import { basename, extname } from 'node:path'
 import { BrowserWindow, shell, type WebContents } from 'electron'
 import { showMessage } from '../message-box'
-import { messages } from '../messages'
+import { messages } from '../../shared/i18n/current'
 import type { PlatformId } from '../ports/host-platform'
 import { resolveEntry } from './entries'
 

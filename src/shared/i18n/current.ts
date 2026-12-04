@@ -14,10 +14,6 @@ export function messages(): Messages {
   return messagesFor(current)
 }
 
-export function messagesLanguage(): Language {
-  return current
-}
-
 export function useLanguage(language: Language): void {
   current = language
 }

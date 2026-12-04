@@ -8,10 +8,13 @@
 // Aufruf: node scripts/diagnose-terminal-colors.mjs <vertrauter Ordner> [Ausgabeordner]
 // Der Ordner muss in Claude Code schon vertraut sein („Workspace not trusted“ sonst).
 import { execFileSync, spawn as spawnChild } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, release, tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+// Dieselbe Suche nach `claude` (auch `claude.cmd` von npm) und dieselbe Umgebung
+// wie die App. Node lädt die TypeScript-Datei direkt; sie hängt nur an `node:*`.
+import { claudeEnvironment, findClaudeLaunch } from '../src/main/adapters/platform/win32-launch.ts'
 
 const [folder, outArg] = process.argv.slice(2)
 if (!folder) {
@@ -23,27 +26,25 @@ mkdirSync(outDir, { recursive: true })
 const require = createRequire(join(import.meta.dirname, '..', 'package.json'))
 const pty = require('node-pty')
 
-/** Wie `findExecutable` in src/main/platform/windows.ts. */
-function findClaude() {
-  const entries = (process.env.PATH ?? '').split(delimiter)
-  entries.push(join(homedir(), '.local', 'bin'))
-  for (const entry of entries) {
-    const file = join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe')
-    if (existsSync(file)) return file
-  }
-  throw new Error('claude.exe nicht gefunden')
+const launch = findClaudeLaunch(process.env.PATH ?? '', homedir())
+if (!launch) {
+  console.error('claude nicht gefunden: weder claude.exe noch ein claude.cmd mit erreichbarem Ziel im PATH.')
+  process.exit(1)
 }
-const claude = findClaude()
+/** Was im PATH gefunden wurde. Gestartet wird `launch.file`, bei `claude.cmd` das Ziel darin. */
+const claude = launch.found
+/** Die Argumente für `launch.file`: bei `claude.cmd` mit dem Skript für Node davor. */
+const claudeArgs = (args) => [...launch.prefixArgs, ...args]
 
-/** Wie eine aus dem Explorer gestartete App: ohne die Variablen eines Terminals. */
-function appEnv(extra = {}) {
-  const env = { ...process.env }
-  for (const name of ['TERM', 'COLORTERM', 'TERM_PROGRAM', 'TERM_PROGRAM_VERSION', 'WT_SESSION', 'WT_PROFILE_ID', 'MSYSTEM']) delete env[name]
-  return { ...env, ...extra }
+/** Die Umgebung der App. `without`: Variablen, die in diesem Fall fehlen. */
+function appEnv(without = []) {
+  const env = claudeEnvironment()
+  for (const name of without) delete env[name]
+  return env
 }
 
 const run = (args, env) => new Promise((done) => {
-  const child = spawnChild(claude, args, { cwd: folder, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawnChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   child.stdout.on('data', (d) => (out += d))
   child.stderr.on('data', (d) => (out += d))
@@ -52,7 +53,7 @@ const run = (args, env) => new Promise((done) => {
 
 const attach = (id, env, label) => new Promise((done) => {
   let raw = ''
-  const p = pty.spawn(claude, ['attach', id], { name: 'xterm-256color', cols: 120, rows: 40, cwd: folder, env })
+  const p = pty.spawn(launch.file, claudeArgs(['attach', id]), { name: 'xterm-256color', cols: 120, rows: 40, cwd: folder, env })
   p.onData((d) => (raw += d))
   setTimeout(() => {
     try { p.kill() } catch { /* schon beendet */ }
@@ -61,13 +62,18 @@ const attach = (id, env, label) => new Promise((done) => {
   }, 9000)
 })
 
+const ESC = '\x1b'
+const SGR = new RegExp(`${ESC}\\[[\\d;:]*m`, 'g')
+const COLOR_SGR = new RegExp(`${ESC}\\[(?:[\\d;]*;)?(?:3[0-7]|9[0-7]|38[;:]|4[0-7]|10[0-7]|48[;:])`)
+const CSI = new RegExp(`${ESC}\\[[\\d;?]*[a-zA-Z]`, 'g')
+
 function stats(raw) {
-  const sgr = raw.match(/\x1b\[[\d;:]*m/g) ?? []
-  const color = sgr.filter((s) => /\x1b\[(?:[\d;]*;)?(?:3[0-7]|9[0-7]|38[;:]|4[0-7]|10[0-7]|48[;:])/.test(s))
+  const sgr = raw.match(SGR) ?? []
+  const color = sgr.filter((s) => COLOR_SGR.test(s))
   return { bytes: raw.length, sgr: sgr.length, colorSgr: color.length, samples: [...new Set(color)].slice(0, 5) }
 }
 
-const shortId = (out) => /^backgrounded\W+([\w-]+)/m.exec(out.replace(/\x1b\[[\d;?]*[a-zA-Z]/g, ''))?.[1]
+const shortId = (out) => /^backgrounded\W+([\w-]+)/m.exec(out.replace(CSI, ''))?.[1]
 
 function safe(fn) {
   try { return fn() } catch (error) { return `Fehler: ${error instanceof Error ? error.message : String(error)}` }
@@ -78,7 +84,7 @@ const report = {
   node: process.version,
   nodePty: safe(() => require('node-pty/package.json').version),
   claude,
-  claudeVersion: safe(() => execFileSync(claude, ['--version'], { encoding: 'utf8' }).trim()),
+  claudeVersion: safe(() => execFileSync(launch.file, claudeArgs(['--version']), { encoding: 'utf8' }).trim()),
   // Nur die Variablen, die Farben beeinflussen können; keine anderen Werte.
   colorEnv: Object.fromEntries(Object.entries(process.env)
     .filter(([name]) => /^(TERM|COLORTERM|TERM_PROGRAM|NO_COLOR|FORCE_COLOR|CI|CLICOLOR|CLICOLOR_FORCE|WT_SESSION|ConEmuANSI|ANSICON)$/i.test(name))),
@@ -88,9 +94,10 @@ const report = {
 }
 
 const started = []
+// Wie Minimap heute, und zum Vergleich ohne `TERM` und `COLORTERM` (Stand vor D0).
 const cases = [
-  ['wie-minimap-heute', appEnv(), appEnv({ COLORTERM: 'truecolor' })],
-  ['mit-TERM', appEnv({ TERM: 'xterm-256color', COLORTERM: 'truecolor' }), appEnv({ TERM: 'xterm-256color', COLORTERM: 'truecolor' })]
+  ['wie-minimap', appEnv(), appEnv()],
+  ['ohne-TERM', appEnv(['TERM', 'COLORTERM']), appEnv(['TERM'])]
 ]
 for (const [label, startEnv, attachEnv] of cases) {
   const start = await run(['--bg', `--name=minimap-d0-${label}`], startEnv)

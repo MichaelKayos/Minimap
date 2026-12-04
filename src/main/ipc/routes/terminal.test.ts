@@ -7,10 +7,7 @@ import { routeTerminal, type TerminalDependencies } from './terminal'
 
 vi.mock('electron', () => ({}))
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
-vi.mock('../../new-session', () => ({
-  mayAttach: vi.fn(async () => ({})),
-  liveJobAttachId: vi.fn(async () => undefined)
-}))
+vi.mock('../../new-session', () => ({ mayAttach: vi.fn(async () => ({})) }))
 vi.mock('../../resume', () => ({ resumeClaimFor: vi.fn(async () => ({})), releaseResume: vi.fn() }))
 vi.mock('../../sessions', () => ({ listedNow: vi.fn(async () => undefined), listedAfresh: vi.fn(async () => undefined) }))
 vi.mock('../../stop', () => ({ undisturbedByStop: (_id: string, run: () => unknown) => run() }))
@@ -34,7 +31,11 @@ it('wirft „elsewhere“, wenn es für die Session keine kurze ID gibt (Feinsch
     },
     on: () => ({ dispose() {} })
   } as unknown as AppRouter
-  const dependencies = { platform: { claudeDir: () => '/claude' }, spawnPty: undefined } as unknown as TerminalDependencies
+  const dependencies = {
+    platform: {},
+    data: { liveJobAttachId: vi.fn(async () => undefined) },
+    spawnPty: undefined
+  } as unknown as TerminalDependencies
   routeTerminal(router, dependencies)
 
   const sender = { isDestroyed: () => false } as WebContents

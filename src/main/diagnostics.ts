@@ -5,7 +5,7 @@ import { app, contentTracing } from 'electron'
 import type { PlatformId } from './ports/host-platform'
 import { pruneRecordings } from './diagnostics-prune'
 import { logError } from './logger'
-import { collectTimings } from './performance'
+import { collectTimings } from '../shared/timing'
 
 const EVENT_LIMIT = 8_000
 /** So viele Aufzeichnungen bleiben im Ordner, die neueste mitgezählt. */

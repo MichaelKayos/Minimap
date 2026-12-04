@@ -1,10 +1,12 @@
 /**
  * Port „ClaudeData“: was Claude Code auf die Platte schreibt. Agent SDK,
- * Transkripte, das Archiv der Desktop-App und die Prozess-Dateien
- * (`sessions/<PID>.json`) sind nur hierüber erreichbar. Umgesetzt in
- * `adapters/claude-data/`.
+ * Transkripte, das Archiv der Desktop-App, die Prozess-Dateien
+ * (`sessions/<PID>.json`), die Jobs von `claude --bg` und die Einstellungen
+ * sind nur hierüber erreichbar. Umgesetzt in `adapters/claude-data/`.
  */
+import type { ClaudeDefaults, Model } from '../../shared/new-session'
 import type { HistoryEntry, HostApp } from '../../shared/session'
+import type { AttachId } from './claude-cli'
 
 /** Eine Session aus dem Agent SDK, deren Arbeitsordner bekannt ist. */
 export interface LocatedSession {
@@ -89,4 +91,20 @@ export interface ClaudeData {
    * anderer Ursprung, etwa ein Terminal. `undefined`: Es ließ sich nicht lesen.
    */
   readHostApp(pid: number, sessionId: string): Promise<HostApp | null | undefined>
+  /**
+   * Die volle ID einer eben mit `claude --bg` gestarteten Session aus ihrem Job,
+   * wie ihn die Windows-CLI ablegt. Nur, wenn der Job zu `cwd` passt, nach
+   * `launchedAt` entstand und läuft. Sonst `undefined`: Dann gilt `claude agents`.
+   */
+  startedSessionId(attachId: AttachId, cwd: string, launchedAt: number): Promise<string | undefined>
+  /** Die kurze ID einer laufenden Session aus ihrem Job, solange `claude agents` sie noch nicht nennt. */
+  liveJobAttachId(sessionId: string): Promise<AttachId | undefined>
+  /** Die Umgebungsvariablen, nach denen sich die Einstellungen richten. */
+  readonly settingsVariables: readonly string[]
+  /**
+   * Was ohne Schalter nach den Einstellungen von Claude Code gälte. `shell`: die
+   * Werte von `settingsVariables`, so wie Claude Code sie bekommt. `chosenModel`:
+   * die Wahl im Dialog, denn der Effort kann je Model verschieden sein.
+   */
+  claudeDefaults(startFolder: string, shell: Record<string, string | undefined>, chosenModel?: Model): ClaudeDefaults
 }

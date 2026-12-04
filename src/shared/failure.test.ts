@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Failed, failureOf } from './failed'
+import { Failed, failureOf } from './failure'
 
 describe('failureOf', () => {
   it('behält die Art eines Failed', () => {

@@ -12,6 +12,7 @@ import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'
 import SubagentList from './SubagentList.vue'
 import TakeOverHint from './TakeOverHint.vue'
+import { api } from '../app/api'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = withDefaults(
@@ -125,7 +126,7 @@ let requested = 0
 async function load(): Promise<void> {
   const thisRequest = ++requested
   try {
-    const entries = await window.minimap.sessions.history(props.sessionId)
+    const entries = await api.sessions.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
     if (thisRequest !== requested) return
     await keepingPlace(() => {

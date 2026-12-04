@@ -3,12 +3,13 @@ import type { WebContents } from 'electron'
 import { terminal } from '../../../shared/contract/terminal'
 import { Failed } from '../../../shared/failure'
 import type { TerminalSize } from '../../../shared/terminal'
-import type { AttachId } from '../../adapters/claude-cli'
+import type { AttachId } from '../../ports/claude-cli'
+import type { ClaudeData } from '../../ports/claude-data'
+import type { HostPlatform } from '../../ports/host-platform'
 import { logError } from '../../logger'
-import { messages } from '../../messages'
-import { liveJobAttachId, mayAttach } from '../../new-session'
-import { timeOperation } from '../../performance'
-import type { Platform } from '../../adapters/platform'
+import { messages } from '../../../shared/i18n/current'
+import { mayAttach } from '../../new-session'
+import { timeOperation } from '../../../shared/timing'
 import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
 import { listedAfresh, listedNow } from '../../sessions'
 import { undisturbedByStop } from '../../stop'
@@ -79,7 +80,7 @@ async function attachNow(
       (await listedNow(sessionId))?.attachId ??
       // Die gemeinsame Abfrage kann begonnen haben, bevor die Session lief.
       (await listedAfresh(sessionId))?.attachId ??
-      (await liveJobAttachId(dependencies.platform.claudeDir(), sessionId))
+      (await dependencies.data.liveJobAttachId(sessionId))
   )
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
   const environment = asking.isDestroyed() ? null : environmentOf(asking)
@@ -99,7 +100,8 @@ async function attachNow(
 }
 
 export interface TerminalDependencies {
-  platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess' | 'claudeDir'>
+  platform: Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess'>
+  data: Pick<ClaudeData, 'liveJobAttachId'>
   /** Ohne gilt node-pty im Hauptprozess. */
   spawnPty: TerminalSpawner | undefined
 }

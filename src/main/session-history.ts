@@ -4,7 +4,7 @@
  */
 import type { HistoryEntry } from '../shared/session'
 import { Failed } from '../shared/failure'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 
 export interface HistoryDependencies {
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */

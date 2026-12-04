@@ -2,7 +2,7 @@ import type { WebContents } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { checkedAttachId } from './adapters/claude-cli'
 import { endScopeOf } from './ipc/window-scope'
-import { collectTimings, type TimedOperation } from './performance'
+import { collectTimings, type TimedOperation } from '../shared/timing'
 import {
   attachStarting, attachTerminal, closeTerminal, hasTerminalWork, isAttached, resizeTerminal, type TerminalSpawner
 } from './terminals'

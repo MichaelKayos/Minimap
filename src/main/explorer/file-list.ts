@@ -3,28 +3,16 @@
  * also auch in `.git` und `node_modules`. Gelesen werden nur Namen.
  */
 import type { Dirent } from 'node:fs'
-import { readdir, stat } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { childPath, MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
+import { isFolder, PARALLEL_READS } from '../folders'
 
-/** So viele Ordner liest die App gleichzeitig. */
-const PARALLEL_READS = 32
 /** So viele Verweise eines Ordners prüft sie gleichzeitig. */
 const PARALLEL_LINKS = 32
 /** Spätestens nach dieser Zeit kommt, was bis dahin gefunden ist. */
 const CHUNK_MS = 100
 const CHUNK_FILES = 20_000
-
-/**
- * Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im Baum,
- * auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
- */
-async function isFolder(path: string): Promise<boolean> {
-  return stat(path).then(
-    (target) => target.isDirectory(),
-    () => false
-  )
-}
 
 /** Inzwischen gelöscht oder ersetzt. Dann fehlt nichts. */
 const GONE = new Set(['ENOENT', 'ENOTDIR'])
@@ -53,6 +41,8 @@ async function contentsOf(root: string, folder: string): Promise<Found> {
     else if (entry.isDirectory()) found.folders.push(childPath(folder, entry.name))
     else found.files.push(childPath(folder, entry.name))
   }
+  // Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im
+  // Baum, auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
   for (let next = 0; next < links.length; next += PARALLEL_LINKS) {
     const batch = links.slice(next, next + PARALLEL_LINKS)
     const folders = await Promise.all(batch.map(({ name }) => isFolder(join(root, folder, name))))

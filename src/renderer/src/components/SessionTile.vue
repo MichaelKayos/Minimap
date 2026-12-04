@@ -3,7 +3,7 @@ import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
-import { currentStep, isComplete, stepLine } from '../start-steps'
+import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
 import { locationHint, locationWord, statusClass, statusHint, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
@@ -69,13 +69,9 @@ const failed = computed(() => build.value?.failure !== undefined ||
 const surface = computed((): { text: string; retry: boolean } | undefined => {
   if (!hasSurface.value) return undefined
   const current = build.value
-  if (failed.value && current) {
-    const step = currentStep(current)
-    const connecting = step?.key === 'connecting' || step?.key === 'drawing'
-    return { text: connecting ? t.value.environment.tile.connectFailed : stepLine(current), retry: true }
-  }
+  if (failed.value && current) return { text: failureLine(current), retry: true }
   if (queued.value) return { text: t.value.environment.terminal.waitingForTurn, retry: false }
-  if (!current) return { text: `${t.value.start.steps.connecting.running} …`, retry: false }
+  if (!current) return { text: connectingLine(), retry: false }
   return isComplete(current) ? undefined : { text: stepLine(current), retry: false }
 })
 

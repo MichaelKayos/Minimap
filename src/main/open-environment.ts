@@ -2,13 +2,14 @@
  * Eine Umgebung öffnen: Ordner prüfen, Fenster zeigen, Öffnen merken und das
  * Fenster schließen, von dem man kommt.
  */
-import { constants, statSync } from 'node:fs'
+import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
+import { isFolderNow } from './folders'
 import { detailOf, showNotice } from './window-notice'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 import {
   forgetEnvironment,
   listRecentEnvironments,
@@ -21,17 +22,9 @@ import { showEnvironmentWindow, updateStartWindow } from './windows'
 
 const recentFilePath = (): string => join(app.getPath('userData'), 'environments.json')
 
-function isFolder(path: string): boolean {
-  try {
-    return statSync(path).isDirectory()
-  } catch {
-    return false
-  }
-}
-
 /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {
-  return markMissing(listRecentEnvironments(recentFilePath()), isFolder)
+  return markMissing(listRecentEnvironments(recentFilePath()), isFolderNow)
 }
 
 /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
@@ -50,7 +43,7 @@ export function restoreRecentEnvironment(entry: { path: string; openedAt: number
  * Startseite das an der Karte, ohne System-Dialog (U19).
  */
 export async function openRecentEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
-  if (!isFolder(path)) {
+  if (!isFolderNow(path)) {
     updateStartWindow(recentEnvironments())
     return
   }

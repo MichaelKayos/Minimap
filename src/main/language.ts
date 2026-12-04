@@ -8,7 +8,7 @@ import { app } from 'electron'
 import { resolveLanguage, toLanguageSetting, type Language, type LanguageSetting } from '../shared/i18n'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
-import { useLanguage } from './messages'
+import { useLanguage } from '../shared/i18n/current'
 
 const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
 

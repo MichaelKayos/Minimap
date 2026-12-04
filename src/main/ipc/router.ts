@@ -10,7 +10,7 @@ import type {
   RequestEntry
 } from '../../shared/contract/define'
 import { ipcError } from '../../shared/failure'
-import { messages } from '../messages'
+import { messages } from '../../shared/i18n/current'
 import type { Disposable } from './window-scope'
 
 export interface IpcEventLike {

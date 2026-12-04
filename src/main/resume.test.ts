@@ -2,14 +2,15 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { WebContents } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
-import { useLanguage } from './messages'
+import { useLanguage } from '../shared/i18n/current'
+import { claudeCli } from './adapters/claude-cli'
 import { resumeSession, type ResumeDependencies } from './resume'
 
 vi.mock('./terminals', () => ({ isAttached: () => false }))
 
 function dependencies(cwd: string): ResumeDependencies {
   return {
-    platform: { runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
+    cli: claudeCli({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }),
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),
     sessionIdOf: vi.fn(async () => undefined),

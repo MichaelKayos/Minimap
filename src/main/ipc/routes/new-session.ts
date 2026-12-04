@@ -3,14 +3,13 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { newSession } from '../../../shared/contract/new-session'
 import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
-import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from '../../claude-settings'
 import { listFolders, resolveFolder } from '../../folders'
 import { logError } from '../../logger'
-import { startNewSession, type RunInTerminal, type StartInput } from '../../new-session'
+import { startNewSession, type NewSessionDependencies, type RunInTerminal, type StartInput } from '../../new-session'
 import { forgetChoices, rememberChoices, startChoices, toChoices } from '../../new-session-choices'
-import { timeOperation } from '../../performance'
-import type { Platform } from '../../adapters/platform'
-import { sessionIdOfAttachId } from '../../sessions'
+import { timeOperation } from '../../../shared/timing'
+import type { ClaudeData } from '../../ports/claude-data'
+import type { HostPlatform } from '../../ports/host-platform'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
 import type { TerminalSpawner } from '../../terminals'
 import type { AppRouter } from '../sender'
@@ -41,15 +40,19 @@ function dialogInput(environmentPath: string, request: NewSessionRequest, sender
   return { ...choices, name: request.name, prompt: request.prompt }
 }
 
-/** `spawnPty`: Ohne gilt node-pty im Hauptprozess. */
-export function routeNewSession(
-  router: AppRouter,
-  platform: Platform,
+export interface NewSessionRouteDependencies extends NewSessionDependencies {
+  platform: NewSessionDependencies['platform'] &
+    Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess' | 'shellVariables'>
+  data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
+  /** Ohne gilt node-pty im Hauptprozess. */
   spawnPty?: TerminalSpawner | undefined
-): Disposable {
+}
+
+export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
+  const { platform, data, spawnPty } = dependencies
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
-  let shellVariables: Promise<Variables> | undefined
+  let shellVariables: Promise<Record<string, string | undefined>> | undefined
   return disposeAll([
     router.handle(newSession.start, ({ request, requestId, terminal }, sender) =>
       timeOperation('sessions:start', async () => {
@@ -59,8 +62,7 @@ export function routeNewSession(
         const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd) =>
           runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty))
         return startNewSession(
-          platform,
-          sessionIdOfAttachId,
+          dependencies,
           path,
           input,
           sender,
@@ -85,11 +87,11 @@ export function routeNewSession(
     router.handle(newSession.claudeDefaults, async ({ folder, model }, sender) => {
       const startFolder = await resolveFolder(environmentPathOf(sender), folder)
       if (!startFolder) return {}
-      shellVariables ??= readShellVariables(platform).catch((error: unknown) => {
+      shellVariables ??= platform.shellVariables(data.settingsVariables).catch((error: unknown) => {
         shellVariables = undefined
         throw error
       })
-      return defaultsFrom(startFolder, settingsPlaces(platform), await shellVariables, model)
+      return data.claudeDefaults(startFolder, await shellVariables, model)
     }),
     router.handle(newSession.folders, (_input, sender) => listFolders(environmentPathOf(sender))),
     router.on(newSession.writeTerminal, ({ requestId, data }, sender) => writeStartTerminal(sender, requestId, data)),

@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
   }
 }))
 vi.mock('./windows-pty-process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('./performance', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
+vi.mock('../shared/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
 const log = vi.hoisted(() => ({ logError: vi.fn(), logInfo: vi.fn() }))
 vi.mock('./logger', () => log)
 

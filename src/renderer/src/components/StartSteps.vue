@@ -4,7 +4,7 @@ import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import {
-  isComplete, isSlow, shownSteps, stepDuration, stepLabel, type Build
+  isComplete, isSlow, shownSteps, stepDuration, stepText, type Build
 } from '../start-steps'
 import { terminalFontReady } from '../terminal-font'
 import { terminalLookFor } from '../terminal-look'
@@ -85,7 +85,7 @@ onUnmounted(stopTicking)
       <li v-for="step in shown" :key="step.key" :class="step.state">
         <span class="mark" aria-hidden="true"></span>
         <span class="visually-hidden">{{ t.start.steps.state[step.state] }}: </span>
-        <span class="label">{{ stepLabel(step, build) }}<template v-if="step.state === 'running'"> …</template><span
+        <span class="label">{{ stepText(step, build) }}<span
           v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span></span>
         <template v-if="step.state === 'failed'">
           <div class="failure">

@@ -18,6 +18,7 @@ import FileGlyph from './FileGlyph.vue'
 import MarkdownView from './MarkdownView.vue'
 import LoadingNotice from './LoadingNotice.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
+import { api } from '../app/api'
 
 /**
  * Eine Datei der Umgebung, nur zum Lesen. Für jede Datei entsteht die Ansicht
@@ -140,7 +141,7 @@ const truncated = computed(() => preview.value?.kind === 'text' && preview.value
 
 async function openFile(): Promise<void> {
   openFailure.value = ''
-  const failure = await window.minimap.preview.openFile(props.path).catch(String)
+  const failure = await api.preview.openFile(props.path).catch(String)
   if (failure) openFailure.value = failure
 }
 
@@ -156,19 +157,19 @@ function onKeydown(event: KeyboardEvent): void {
 let unsubscribe: (() => void) | undefined
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  unsubscribe = window.minimap.preview.onUpdate((update) => {
+  unsubscribe = api.preview.onUpdate((update) => {
     // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
     if (update.slot !== props.half || update.path !== props.path) return
     preview.value = update.preview
     openFailure.value = ''
   })
-  window.minimap.preview.show({ slot: props.half, path: props.path })
+  api.preview.show({ slot: props.half, path: props.path })
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
-  window.minimap.preview.show({ slot: props.half })
+  api.preview.show({ slot: props.half })
   renderer.close()
   dropImage()
 })

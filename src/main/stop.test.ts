@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkedAttachId } from './adapters/claude-cli'
-import { useLanguage } from './messages'
+import { checkedAttachId, claudeCli } from './adapters/claude-cli'
+import { useLanguage } from '../shared/i18n/current'
 import type { ListedNow } from './sessions/activity'
 import { isStopping, runningOf, stopRunning, type StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
@@ -19,8 +19,10 @@ const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwi
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
 function dependencies() {
+  const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
   return {
-    platform: { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
+    platform,
+    cli: claudeCli(platform),
     listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
     listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),

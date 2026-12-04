@@ -5,8 +5,9 @@
 // Danach `npm run lint -- --prune-suppressions` ausführen. Neue Einträge nur
 // mit Begründung im Pull Request.
 //
-// Die Ordner features, ports, adapters und app gibt es zum Teil noch nicht.
-// Die Regeln greifen, sobald Dateien dorthin ziehen.
+// Die Regeln für src/main/features/* gelten ab Phase 3: Den Ordner gibt es
+// noch nicht, sie greifen, sobald Dateien dorthin ziehen. Alle anderen Regeln
+// prüfen Ordner, die es heute gibt (tests/lint/grenzen.test.ts).
 import { resolve } from 'node:path'
 import js from '@eslint/js'
 import boundaries from 'eslint-plugin-boundaries'
@@ -39,6 +40,22 @@ const policies = [
     disallow: { to: { element: { type: [...mainTypes, 'preload', 'renderer'] } } },
     message: 'shared importiert nichts aus main, preload oder renderer.'
   },
+  {
+    from: { element: { type: ['renderer', 'preload'] } },
+    disallow: { to: { element: { type: mainTypes } } },
+    message: 'Oberfläche und Preload importieren nichts aus src/main. Gemeinsames steht in src/shared.'
+  },
+  {
+    from: { element: { type: ['shared', 'ports'] } },
+    disallow: { to: { module: { origin: 'external', source: ['electron', 'node-pty'] } } },
+    message: 'shared und ports importieren {{ to.module.source }} nicht: Sie gelten ohne Electron und ohne Terminal.'
+  },
+  {
+    from: { element: { type: ['shared', 'ports'] } },
+    disallow: { to: { module: { origin: 'core' } } },
+    message: 'shared und ports importieren keine Node-Module ({{ to.module.source }}): shared läuft auch in der Oberfläche.'
+  },
+  // Die nächsten fünf Regeln betreffen src/main/features/* und gelten ab Phase 3.
   {
     from: { element: { type: 'feature' } },
     disallow: { to: { element: { type: ['adapters', 'main-app', 'main-ipc', 'main'] } } },
@@ -176,6 +193,24 @@ export default tseslint.config(
     files: ['src/main/adapters/claude-data/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [platformObjectRestriction] }]
+    }
+  },
+  {
+    // Nur der Zusammenbau und die IPC-Schicht nehmen Anfragen der Oberfläche an.
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/main/app/**', 'src/main/ipc/**', ...tests],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ImportDeclaration[source.value='electron'] ImportSpecifier[imported.name='ipcMain']",
+          message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
+        },
+        {
+          selector: "MemberExpression[property.name='ipcMain']",
+          message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
+        }
+      ]
     }
   },
   {

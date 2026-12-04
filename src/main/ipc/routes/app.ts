@@ -4,13 +4,18 @@ import type { ClaudeCheckResult } from '../../../shared/claude-check'
 import { checkClaude } from '../../claude-check'
 import { currentLanguage } from '../../language'
 import { logUiError } from '../../logger'
-import type { Platform } from '../../adapters/platform'
+import type { ClaudeCli } from '../../ports/claude-cli'
+import type { HostPlatform } from '../../ports/host-platform'
 import { environmentOf, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 
-export function routeApp(router: AppRouter, platform: Platform): Disposable {
+export function routeApp(
+  router: AppRouter,
+  platform: Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>,
+  cli: Pick<ClaudeCli, 'probeList' | 'probeAttach'>
+): Disposable {
   let claudeCheck: Promise<ClaudeCheckResult> | undefined
 
   /**
@@ -18,7 +23,7 @@ export function routeApp(router: AppRouter, platform: Platform): Disposable {
    * Nach einem Fehler prüft der nächste Aufruf wieder.
    */
   function checkClaudeOnce(): Promise<ClaudeCheckResult> {
-    claudeCheck ??= checkClaude(platform).then((result) => {
+    claudeCheck ??= checkClaude(platform, cli).then((result) => {
       if (!result.ok) claudeCheck = undefined
       return result
     })

@@ -3,27 +3,18 @@
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
 import { stripVTControlCharacters } from 'node:util'
-import { open } from 'node:fs/promises'
-import { isAbsolute, join, relative } from 'node:path'
 import type { WebContents } from 'electron'
+import { Failed, failureOf } from '../shared/failure'
+import { messages } from '../shared/i18n/current'
 import type { StartSessionResult } from '../shared/session'
 import type { StartPhase } from '../shared/session-progress'
-import {
-  attachIdFrom,
-  backgroundedAttachId,
-  claudeCli,
-  commandNames,
-  newSessionArguments,
-  type AttachId,
-  type Backgrounded,
-  type StartInput
-} from './adapters/claude-cli'
-import { Failed, failureOf } from './failed'
+import { timeOperation } from '../shared/timing'
+import { backgroundedAttachId, commandNames, newSessionArguments } from './adapters/claude-cli'
 import { resolveFolder } from './folders'
-import { timeOperation } from './performance'
-import type { Platform, ShellResult } from './adapters/platform'
+import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from './ports/claude-cli'
+import type { ClaudeData } from './ports/claude-data'
+import type { HostPlatform } from './ports/host-platform'
 import { isAttached } from './terminals'
-import { messages } from './messages'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
@@ -37,70 +28,13 @@ const reserved = new Map<string, { owner: WebContents; attachId: AttachId }>()
 
 export type { StartInput }
 
-type StartPlatform = Pick<Platform, 'runClaude'>
-type NewSessionPlatform = StartPlatform & Pick<Platform, 'claudeDir' | 'id'>
-
-interface JobState {
-  sessionId?: unknown
-  cwd?: unknown
-  createdAt?: unknown
-  state?: unknown
-}
-
-/**
- * Der Datensatz eines Jobs von `claude --bg`, wie ihn die Windows-CLI unter
- * seiner kurzen ID ablegt. Andere CLI-Versionen und nicht lesbare Daten geben
- * `undefined`: Dann gilt `claude agents`.
- */
-async function readJob(claudeDir: string, attachId: string): Promise<JobState | undefined> {
-  if (!/^[\da-f]{8}$/i.test(attachId)) return
-  try {
-    const file = await open(join(claudeDir, 'jobs', attachId, 'state.json'), 'r')
-    try {
-      const buffer = Buffer.alloc(64 * 1024)
-      const { bytesRead } = await file.read(buffer)
-      if (bytesRead === buffer.length) return
-      const job: unknown = JSON.parse(buffer.toString('utf8', 0, bytesRead))
-      return typeof job === 'object' && job !== null ? job : undefined
-    } finally {
-      await file.close()
-    }
-  } catch {
-    return undefined
-  }
-}
-
-const isLive = (job: JobState): boolean => job.state === 'working' || job.state === 'idle'
-
-/** Die Windows-CLI hinterlegt die volle ID im Datensatz des soeben gestarteten Jobs. */
-async function windowsStartedSessionId(
-  claudeDir: string,
-  cwd: string,
-  attachId: string,
-  launchedAt: number
-): Promise<string | undefined> {
-  const job = await readJob(claudeDir, attachId)
-  if (!job) return
-  const { sessionId, cwd: directory, createdAt } = job
-  if (typeof sessionId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sessionId)) return
-  if (sessionId.slice(0, 8).toLowerCase() !== attachId.toLowerCase()) return
-  if (typeof directory !== 'string' || !isAbsolute(directory) || relative(cwd, directory) !== '') return
-  const created = typeof createdAt === 'string' ? Date.parse(createdAt) : NaN
-  if (!(created >= launchedAt && created <= Date.now())) return
-  return isLive(job) ? sessionId : undefined
-}
-
-/**
- * Die kurze ID einer frisch gestarteten Session aus ihrem Job, solange
- * `claude agents` sie noch nicht nennt. Ein neuer Job trägt den Anfang der
- * vollen ID als kurze ID.
- */
-export async function liveJobAttachId(claudeDir: string, sessionId: string): Promise<AttachId | undefined> {
-  const attachId = attachIdFrom(sessionId.slice(0, 8))
-  if (!attachId) return
-  const job = await readJob(claudeDir, attachId)
-  if (!job || typeof job.sessionId !== 'string' || job.sessionId.toLowerCase() !== sessionId.toLowerCase()) return
-  return isLive(job) ? attachId : undefined
+/** Was der Start von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
+export interface NewSessionDependencies {
+  platform: Pick<HostPlatform, 'id'>
+  cli: Pick<ClaudeCli, 'startInBackground'>
+  data: Pick<ClaudeData, 'startedSessionId'>
+  /** Die volle ID zu einer kurzen, nach `claude agents`. */
+  sessionIdOf(attachId: string): Promise<string | undefined>
 }
 
 /** `claude --bg` in einem Terminal, das das Fenster zeigt (start-terminal.ts). */
@@ -117,8 +51,7 @@ async function runInTerminal(run: RunInTerminal, input: StartInput, cwd: string)
 }
 
 async function start(
-  platform: NewSessionPlatform,
-  sessionIdOf: (attachId: string) => Promise<string | undefined>,
+  { platform, cli, data, sessionIdOf }: NewSessionDependencies,
   environmentPath: string,
   input: StartInput,
   progress: (phase: StartPhase) => void,
@@ -131,14 +64,14 @@ async function start(
   progress('launching')
   const launchedAt = Date.now()
   const { attachId, output } = await timeOperation('sessions:start.cli', () =>
-    viaTerminal ? runInTerminal(viaTerminal, input, cwd) : claudeCli(platform).startInBackground(input, cwd)
+    viaTerminal ? runInTerminal(viaTerminal, input, cwd) : cli.startInBackground(input, cwd)
   )
   // Die App führt jede Session unter ihrer vollen ID.
   const text = messages().failures.newSession
   progress('discovering')
   if (platform.id === 'win32') {
     const found = await timeOperation('sessions:start.job-state', () =>
-      windowsStartedSessionId(platform.claudeDir(), cwd, attachId, launchedAt)
+      data.startedSessionId(attachId, cwd, launchedAt)
     )
     if (found) return { sessionId: found, attachId }
   }
@@ -156,15 +89,14 @@ async function start(
  * zeigt, damit Claude Code dort selbst nach einer Bestätigung fragen kann.
  */
 export function startNewSession(
-  platform: NewSessionPlatform,
-  sessionIdOf: (attachId: string) => Promise<string | undefined>,
+  dependencies: NewSessionDependencies,
   environmentPath: string,
   input: StartInput,
   owner: WebContents,
   progress: (phase: StartPhase) => void = () => {},
   viaTerminal?: RunInTerminal
 ): Promise<StartSessionResult> {
-  const result: Promise<StartSessionResult> = start(platform, sessionIdOf, environmentPath, input, progress, viaTerminal)
+  const result: Promise<StartSessionResult> = start(dependencies, environmentPath, input, progress, viaTerminal)
     .then(
       ({ sessionId, attachId }): StartSessionResult => {
         // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.

@@ -5,14 +5,14 @@
  */
 import type { WebContents } from 'electron'
 import { Failed } from '../shared/failure'
-import { messages } from './messages'
+import { messages } from '../shared/i18n/current'
 import { spawn, type IPty, type IPtyForkOptions } from 'node-pty'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
-import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
+import { exitCodeOf, type TerminalScreen, type TerminalScreenRequest, type TerminalSize } from '../shared/terminal'
 import { attachCommand, type AttachId } from './adapters/claude-cli'
-import type { Platform } from './adapters/platform'
+import type { HostPlatform } from './ports/host-platform'
 import type { RenameTerminal } from './rename/rename'
 import { logError } from './logger'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
@@ -88,7 +88,7 @@ export function terminalOwner(sessionId: string): WebContents | undefined {
  * Ergebnis ist `false`.
  */
 export function attachTerminal(
-  platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
+  platform: Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
   session: { id: string; attachId: AttachId; cwd: string },
   size: TerminalSize,
   owner: WebContents,
@@ -131,9 +131,7 @@ export function attachTerminal(
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
     attachments.delete(session.id)
-    // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
-    const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
-    send(terminal.exit, { sessionId: session.id, exitCode })
+    send(terminal.exit, { sessionId: session.id, exitCode: exitCodeOf(exit) })
     changed(session.id)
   })
   changed()

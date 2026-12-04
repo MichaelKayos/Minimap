@@ -3,7 +3,7 @@ import type { WebContents } from 'electron'
 import { sessions } from '../../../shared/contract/sessions'
 import { Failed } from '../../../shared/failure'
 import type { SessionProgress } from '../../../shared/session-progress'
-import { messages } from '../../messages'
+import { messages } from '../../../shared/i18n/current'
 import { environmentOf } from '../../windows'
 import { publish } from '../publish'
 

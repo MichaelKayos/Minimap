@@ -1,6 +1,21 @@
 /** Was der Dialog „Neue Session“ zur Wahl stellt und was er zurückgibt. */
 
-export const models = ['fable', 'opus', 'sonnet', 'haiku'] as const
+/**
+ * Die einzige Stelle mit festen Modell-Namen: die Aliase von Claude Code, ihr
+ * Eigenname für die Oberfläche (in jeder Sprache gleich) und das Model, auf das
+ * der Alias zeigt. Ändert sich mit neuen Modellen.
+ */
+export const modelAliases = {
+  fable: { name: 'Fable', model: 'claude-fable-5-2' },
+  opus: { name: 'Opus', model: 'claude-opus-5-5' },
+  sonnet: { name: 'Sonnet', model: 'claude-sonnet-5-5' },
+  haiku: { name: 'Haiku', model: 'claude-haiku-5-5' }
+} as const
+
+export type Model = keyof typeof modelAliases
+
+/** In der Reihenfolge des Dialogs. */
+export const models = Object.keys(modelAliases) as readonly Model[]
 
 export const efforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
@@ -14,7 +29,6 @@ export const permissionModes = [
   'bypassPermissions'
 ] as const
 
-export type Model = (typeof models)[number]
 export type Effort = (typeof efforts)[number]
 export type PermissionMode = (typeof permissionModes)[number]
 

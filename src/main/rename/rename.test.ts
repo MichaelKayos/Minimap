@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalScreen } from '../../shared/terminal'
 import type { ListedNow } from '../sessions/activity'
-import { useLanguage } from '../messages'
+import { useLanguage } from '../../shared/i18n/current'
 import { renameSession, type RenameDependencies } from './rename'
 
 const line = '─'.repeat(60)

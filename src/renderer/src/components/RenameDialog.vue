@@ -6,6 +6,7 @@ import { cleanSessionName } from '../../../shared/session-name'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 import { errorText } from '../readable-error'
+import { api } from '../app/api'
 
 /** Der Dialog „Umbenennen“. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
@@ -47,7 +48,7 @@ async function submit(): Promise<void> {
   if (!target || !possible.value) return
   pending.value = true
   failure.value = ''
-  const result = await window.minimap
+  const result = await api
     .sessions.rename({ sessionId: target.id, name: name.value })
     .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
   pending.value = false

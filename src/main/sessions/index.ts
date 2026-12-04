@@ -4,7 +4,7 @@ import { publish } from '../ipc/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
-import { timeOperation } from '../performance'
+import { timeOperation } from '../../shared/timing'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
@@ -15,6 +15,7 @@ import type {
   TranscriptChange,
   TranscriptIndex
 } from '../ports/claude-data'
+import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
 import { cacheSessionList, overviewOf, sessionsOf } from './session-list'
@@ -25,9 +26,10 @@ import { showAttention } from '../attention-window'
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
 
-/** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (pp/compose.ts). */
+/** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface SessionSources {
-  platform: Pick<HostPlatform, 'id' | 'runClaude'>
+  platform: Pick<HostPlatform, 'id'>
+  cli: Pick<ClaudeCli, 'listAgents'>
   data: ClaudeData
 }
 
@@ -89,12 +91,9 @@ function hasOpenWindow(): boolean {
 
 // Ohne offenes Fenster ruht die Abfrage.
 function watchedActivity(): ActivityWatch {
-  const { platform, data } = ready()
+  const { cli, data } = ready()
   activity ??= watchActivity(
-    {
-      runClaude: (args, options) => platform.runClaude(args, options),
-      readHostApp: (pid, sessionId) => data.readHostApp(pid, sessionId)
-    },
+    { cli, data },
     hasOpenWindow,
     schedulePush,
     isAttached,

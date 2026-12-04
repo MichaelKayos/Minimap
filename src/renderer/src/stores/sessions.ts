@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { rasterRank } from '../raster-tiles'
 import { readableError, type ReadableError } from '../readable-error'
+import { api } from '../app/api'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -38,13 +39,13 @@ export const useSessionsStore = defineStore('sessions', () => {
     following = true
     // Erst anmelden, dann fragen: So geht keine Änderung verloren.
     let reported = false
-    window.minimap.sessions.onChanged((list) => {
+    api.sessions.onChanged((list) => {
       reported = true
       sessions.value = list
       failure.value = undefined
     })
     try {
-      const list = await window.minimap.sessions.list()
+      const list = await api.sessions.list()
       // Eine inzwischen gemeldete Liste ist neuer.
       if (!reported) sessions.value = list
     } catch (error) {

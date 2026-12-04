@@ -7,11 +7,12 @@
 import type { WebContents } from 'electron'
 import { spawn } from 'node-pty'
 import { newSession } from '../shared/contract/new-session'
-import type { StartTerminalData, TerminalSize } from '../shared/terminal'
+import { exitCodeOf, type StartTerminalData, type TerminalSize } from '../shared/terminal'
 import { publish } from './ipc/publish'
 import { scopeOf } from './ipc/window-scope'
 import { logError } from './logger'
-import type { Platform, ShellResult } from './adapters/platform'
+import type { ShellResult } from './ports/claude-cli'
+import type { HostPlatform } from './ports/host-platform'
 import type { TerminalSpawner } from './terminals'
 
 type StartTerminalProcess = ReturnType<TerminalSpawner>
@@ -72,7 +73,7 @@ export function closeStartTerminal(owner: WebContents, requestId: number): void 
  * `stdout`. Schließt, stürzt oder lädt das Fenster neu, endet der Prozess.
  */
 export function runInStartTerminal(
-  platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
+  platform: Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
   args: readonly string[],
   cwd: string,
   size: TerminalSize,
@@ -116,9 +117,7 @@ export function runInStartTerminal(
       output.release()
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)
-      // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
-      const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
-      resolve({ stdout: collected, stderr: '', exitCode })
+      resolve({ stdout: collected, stderr: '', exitCode: exitCodeOf(exit) })
     })
   })
 }

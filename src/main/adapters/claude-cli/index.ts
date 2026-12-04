@@ -162,7 +162,7 @@ function withoutOsc(output: string): string {
   }).join('')
 }
 
-/** Warum `claude --bg` gescheitert ist, als Fehlerart aus `failed.ts`. */
+/** Warum `claude --bg` gescheitert ist, als Fehlerart aus `shared/failure.ts`. */
 export function backgroundFailure(name: string, { exitCode, stdout, stderr }: ShellResult): Failed {
   const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
   if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {

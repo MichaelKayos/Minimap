@@ -5,7 +5,7 @@ import { environments } from '../../shared/contract/environments'
 import { sessions } from '../../shared/contract/sessions'
 import { terminal } from '../../shared/contract/terminal'
 import { MAX_NAME, MAX_TERMINAL_TEXT } from '../../shared/contract/values'
-import { useLanguage } from '../messages'
+import { useLanguage } from '../../shared/i18n/current'
 import { createRouter, type RouterIpc, type IpcEventLike } from './router'
 
 /** Wie ipcMain: merkt sich je Kanal einen Handler und einen Empfänger. */

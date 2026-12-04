@@ -26,6 +26,11 @@ export interface TerminalData {
  */
 export const CONNECTION_LOST_EXIT_CODE = -1000
 
+/** Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell. */
+export function exitCodeOf(exit: { exitCode: number; signal?: number | undefined }): number {
+  return exit.signal ? 128 + exit.signal : exit.exitCode
+}
+
 /** Das Terminal einer Session hat keinen `attach`-Prozess mehr. */
 export interface TerminalExit {
   sessionId: string

@@ -4,9 +4,8 @@
  * Session kommt, sagt die Datei zu ihrem Prozess.
  */
 import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
-import { claudeCli, type AttachId, type ListedAgent } from '../adapters/claude-cli'
-import type { Platform } from '../adapters/platform'
-import { timeOperation } from '../performance'
+import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
+import { timeOperation } from '../../shared/timing'
 import type { ClaudeData } from '../ports/claude-data'
 import { logError } from '../logger'
 
@@ -144,7 +143,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
-  platform: Pick<Platform, 'runClaude'> & Pick<ClaudeData, 'readHostApp'>,
+  sources: { cli: Pick<ClaudeCli, 'listAgents'>; data: Pick<ClaudeData, 'readHostApp'> },
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
@@ -169,9 +168,8 @@ export function watchActivity(
     return settled.length > 0
   }
 
-  const cli = claudeCli(platform)
   const list = (includeStopped = false): Promise<ListedAgent[]> =>
-    timeOperation('claude.agents', () => cli.listAgents({ includeStopped }))
+    timeOperation('claude.agents', () => sources.cli.listAgents({ includeStopped }))
 
   /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
   async function withHostApp(
@@ -184,7 +182,7 @@ export function watchActivity(
     if (previous?.hostAppOfPid === pid) {
       return { ...tracked, hostApp: previous.hostApp, hostAppOfPid: pid }
     }
-    const hostApp = await platform.readHostApp(pid, listed.sessionId)
+    const hostApp = await sources.data.readHostApp(pid, listed.sessionId)
     if (hostApp === undefined) return tracked
     return { ...tracked, hostApp: hostApp ?? undefined, hostAppOfPid: pid }
   }

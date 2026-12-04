@@ -4,7 +4,7 @@ import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electro
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
-import { messages } from '../messages'
+import { messages } from '../../shared/i18n/current'
 import type { PlatformId } from '../ports/host-platform'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'

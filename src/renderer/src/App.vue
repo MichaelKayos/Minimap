@@ -8,6 +8,7 @@ import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
 import { liveText } from './announcer'
 import { useMessages } from './i18n'
+import { api } from './app/api'
 
 // Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
 const result = ref<ClaudeCheckResult>()
@@ -19,14 +20,14 @@ const t = useMessages()
 async function check(): Promise<void> {
   checking.value = true
   try {
-    result.value = await window.minimap.app.checkClaude()
+    result.value = await api.app.checkClaude()
   } finally {
     checking.value = false
   }
 }
 
 onMounted(async () => {
-  environment.value = await window.minimap.app.environment()
+  environment.value = await api.app.environment()
   await check()
 })
 </script>

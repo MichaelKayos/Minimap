@@ -1,5 +1,5 @@
 /**
- * Baustein „Claude-Einstellungen“: sucht, was für Model, Effort und
+ * Teil von ClaudeData: Einstellungen von Claude Code. Sucht, was für Model, Effort und
  * Berechtigungsmodus ohne Schalter gälte. Nur für die Anzeige „Standard (Wert)“.
  * Die Dateien werden nur gelesen. Aus ihnen und aus den Umgebungsvariablen
  * kommen nur die hier genannten Schlüssel weiter; nichts davon wird
@@ -12,31 +12,26 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
-import { efforts, permissionModes, type ClaudeDefaults, type Model } from '../shared/new-session'
-import { asObject, readJsonFile } from './json-file'
-import type { Platform } from './adapters/platform'
+import { efforts, modelAliases, models, permissionModes, type ClaudeDefaults, type Model } from '../../../shared/new-session'
+import { isObject } from './transcript-lines'
 
-const variableNames = [
+/** Je Alias die Variable, die sein Model ersetzt. */
+const aliasVariable = (alias: Model) => `ANTHROPIC_DEFAULT_${alias.toUpperCase() as Uppercase<Model>}_MODEL` as const
+
+/** Die Umgebungsvariablen, die hier zählen. Die Werte kommen von der Plattform. */
+export const variableNames = [
   'ANTHROPIC_MODEL',
   'ANTHROPIC_DEFAULT_MODEL',
   'CLAUDE_CODE_EFFORT_LEVEL',
   'CLAUDE_CONFIG_DIR',
-  'ANTHROPIC_DEFAULT_FABLE_MODEL',
-  'ANTHROPIC_DEFAULT_OPUS_MODEL',
-  'ANTHROPIC_DEFAULT_SONNET_MODEL',
-  'ANTHROPIC_DEFAULT_HAIKU_MODEL'
+  ...models.map(aliasVariable)
 ] as const
 
 type VariableName = (typeof variableNames)[number]
 export type Variables = Partial<Record<VariableName, string>>
 
-/** Wohin die Aliase zeigen. Ändert sich mit neuen Modellen. */
-const aliasModels: Record<Model, string> = {
-  fable: 'claude-fable-5-2',
-  opus: 'claude-opus-5-5',
-  sonnet: 'claude-sonnet-5-5',
-  haiku: 'claude-haiku-5-5'
-}
+/** Was kein Objekt ist, gilt als leeres. */
+const asObject = (value: unknown): Record<string, unknown> => (isObject(value) ? value : {})
 
 interface SettingsFile {
   scope: 'managed' | 'local' | 'project' | 'user'
@@ -50,7 +45,7 @@ const asText = (value: unknown): string | undefined =>
 /** Was fehlt, sich nicht lesen lässt oder kein JSON ist, zählt nicht. */
 function readSettings(file: string): Record<string, unknown> {
   try {
-    return asObject(readJsonFile(file))
+    return asObject(JSON.parse(readFileSync(file, 'utf8')))
   } catch {
     // Ohne Meldung: Sie könnte Zeilen aus der Datei enthalten.
     return {}
@@ -170,10 +165,10 @@ const plainName = (model: string): string =>
 /** Der Name, unter dem `modelSettings` ein Model führt. */
 function canonicalModel(model: string, variable: (name: VariableName) => string | undefined): string {
   const plain = plainName(model)
-  if (!Object.hasOwn(aliasModels, plain)) return plain
+  if (!Object.hasOwn(modelAliases, plain)) return plain
   const alias = plain as Model
-  const own = variable(`ANTHROPIC_DEFAULT_${alias.toUpperCase() as Uppercase<Model>}_MODEL`)
-  return own ? plainName(own) : aliasModels[alias]
+  const own = variable(aliasVariable(alias))
+  return own ? plainName(own) : modelAliases[alias].model
 }
 
 /**
@@ -266,20 +261,18 @@ export function defaultsFrom(
   }
 }
 
-/** Die nötigen Variablen, so wie Claude Code sie bekommt. */
-export function readShellVariables(
-  platform: Pick<Platform, 'shellVariables'>
-): Promise<Variables> {
-  return platform.shellVariables(variableNames)
+/** Wo die Einstellungen liegen. Das sagt die Plattform. */
+export interface SettingsSources {
+  claudeDir(): string
+  managedSettingsDir(): string
+  readsLocalSettingsAtRepositoryRoot: boolean
 }
 
-export function settingsPlaces(
-  platform: Pick<Platform, 'claudeDir' | 'managedSettingsDir' | 'readsLocalSettingsAtRepositoryRoot'>
-): SettingsPlaces {
+export function settingsPlaces(sources: SettingsSources): SettingsPlaces {
   return {
-    userFolder: platform.claudeDir(),
-    managedFolder: platform.managedSettingsDir(),
+    userFolder: sources.claudeDir(),
+    managedFolder: sources.managedSettingsDir(),
     home: homedir(),
-    atRepositoryRoot: platform.readsLocalSettingsAtRepositoryRoot
+    atRepositoryRoot: sources.readsLocalSettingsAtRepositoryRoot
   }
 }

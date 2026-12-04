@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { attachLimitFor, attachQueue, type AttachRank } from '../attach-queue'
 import type { NewSessionRequest } from '../../../shared/new-session'
-import type { SessionProgress, StartPhase, StopPhase } from '../../../shared/session-progress'
+import type { SessionProgress, StopPhase } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import {
   renameBlock,
@@ -48,7 +48,6 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
 
 interface NewSessionState {
   requestId: number
-  phase: StartPhase
   request?: NewSessionRequest | undefined
   failure?: Failure
   /** Der Start läuft in einem Terminal, in dem Claude Code selbst nach einer Bestätigung fragt. */
@@ -799,7 +798,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     const state: NewSessionState = {
-      requestId: ++requestId, phase: 'preparing', request, build: steps.startBuild(performance.now(), request)
+      requestId: ++requestId, request, build: steps.startBuild(performance.now(), request)
     }
     showNewSession(state)
     await launch(state)
@@ -816,7 +815,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
     // Schritt „Session gestartet“ läuft dabei weiter.
     if (!result.ok && confirmsInTerminal(result.failure) && !terminal && newSession.value?.requestId === state.requestId) {
-      return showNewSession({ ...current, requestId: ++requestId, phase: 'launching', inTerminal: true })
+      return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
     if (!result.ok) {
@@ -843,7 +842,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
     const now = performance.now()
     const build = steps.reach(steps.startBuild(now, failed.request), 'started', now)
-    showNewSession({ requestId: ++requestId, phase: 'launching', request: failed.request, inTerminal: true, build })
+    showNewSession({ requestId: ++requestId, request: failed.request, inTerminal: true, build })
   }
 
   function startInTerminal(size: TerminalSize): void {
@@ -1002,7 +1001,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       const state = newSession.value
       if (state?.requestId === progress.requestId && !state.failure) {
         const build = steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
-        newSession.value = { ...state, phase: progress.phase, build }
+        newSession.value = { ...state, build }
       }
     } else {
       const state = pendingStops.get(progress.sessionId)

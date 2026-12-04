@@ -2,6 +2,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import { childPath, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
+import { api } from '../app/api'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
 const REVEAL_MS = 10_000
@@ -89,7 +90,7 @@ export const useExplorerStore = defineStore('explorer', () => {
   function follow(): void {
     if (following) return
     following = true
-    window.minimap.explorer.onListing((listing) => {
+    api.explorer.onListing((listing) => {
       // Der Ordner kann inzwischen zugeklappt sein.
       if (!tree.value.folders.includes(listing.folder)) return
       listings.value.set(listing.folder, listing)
@@ -106,7 +107,7 @@ export const useExplorerStore = defineStore('explorer', () => {
         for (const folder of listings.value.keys()) {
           if (!shown.has(folder)) listings.value.delete(folder)
         }
-        window.minimap.explorer.showFolders(folders)
+        api.explorer.showFolders(folders)
       },
       { immediate: true }
     )

@@ -27,7 +27,12 @@ const ended = {
 
 async function readModel() {
   const data = claudeData(
-    { claudeDir: () => home, desktopSessionsDirs: () => [join(home, 'desktop')] },
+    {
+      claudeDir: () => home,
+      desktopSessionsDirs: () => [join(home, 'desktop')],
+      managedSettingsDir: () => join(home, 'managed'),
+      readsLocalSettingsAtRepositoryRoot: false
+    },
     { error: vi.fn() },
     { listSessions: async () => listed, renameSession: vi.fn() }
   )
