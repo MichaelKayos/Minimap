@@ -8,11 +8,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Kein deutscher Text mehr in `menu-template.ts`, `session-menu.ts`, `explorer/context-menu.ts`
 - [x] `menu-template.test.ts` prüft beide Sprachen und beide Plattformen
-- [ ] Nach dem Umschalten zeigen App-Menü und das nächste geöffnete Kontextmenü die neue Sprache
+- [x] Nach dem Umschalten zeigen App-Menü und das nächste geöffnete Kontextmenü die neue Sprache
 
 ## Comments
 
@@ -21,3 +21,4 @@
 - „Im Ordner zeigen“ steht in `platform/*` (`showInFolderLabel`) und gehört zu Ticket 04.
 - Das Umschalten des App-Menüs prüft der e2e-Test aus 09; das Kontextmenü nach dem Umschalten nur über den Code (es wird bei jedem Öffnen neu gebaut), nicht in der laufenden App.
 - Feinschliff 23 (4. Dezember 2026): drittes Kriterium wieder geöffnet. Das App-Menü prüft die E2E („schaltet ohne Neustart auf Englisch und zurück“), das Kontextmenü nur der Code (es wird bei jedem Öffnen neu gebaut). Offen: in der laufenden App die Sprache umschalten und das Kontextmenü im Explorer und auf einer Kachel öffnen (in der laufenden App zu prüfen, Agent mit Computer-Use oder Luis).
+- Geprüft 4. Dezember 2026 (Feinschliff 24): paketierte App, fünf laufende Sessions. Rechtsklick (CDP-Eingabe) auf eine Kachel und auf einen Ordner im Explorer, vor und nach Ansicht → Sprache → English; `Menu.popup` im Hauptprozess mitgeschrieben statt gezeigt. Deutsch: „Öffnen | Umbenennen | Beenden“, „In Session einfügen | Daneben öffnen | Im Standardprogramm öffnen | Im Datei-Explorer zeigen | Pfad kopieren“. Englisch: „Open | Rename | End“, „Insert into Session | Open Beside | Open in Default App | Show in File Explorer | Copy Path“. App-Menü: „Datei, Bearbeiten, …“ → „File, Edit, View, Go, Window, Help“. Danach zurück auf „Wie das System“.

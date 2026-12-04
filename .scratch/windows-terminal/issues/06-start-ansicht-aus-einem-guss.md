@@ -56,7 +56,7 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 **Status:** ready-for-agent
 
 - [x] Vom Klick bis zum fertigen Terminal bleibt ein Rahmen stehen. Größe und Lage von Rahmen und Kopfzeile ändern sich nicht (E2E misst die Rechtecke vor und nach)
-- [ ] Der Rahmen steht unter 100 ms nach dem Klick (Aufzeichnung)
+- [x] Der Rahmen steht unter 100 ms nach dem Klick (Aufzeichnung)
 - [x] Jeder Schritt aus der Tabelle erscheint mit dem richtigen Zustand: offen, läuft, fertig, gescheitert
 - [x] Das Terminal wird erst gezeigt, wenn das Bild steht. „Attaching…“ und die ersten Neuzeichnungen sind nicht zu sehen
 - [x] Unit-Tests für „das Bild steht“: Ruhe nach 150 ms, Ende einer synchronisierten Ausgabe, Obergrenze 2 s
@@ -88,3 +88,4 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
   - Scheitert das Verbinden des Terminals vor dem ersten Bild, steht die Meldung am Schritt mit „Erneut versuchen“ (baut das Terminal neu); nicht eigens geprüft.
 - Feinschliff 23 (4. Dezember 2026): Status bleibt `ready-for-agent`, weil noch Arbeit für einen Agenten offen ist. Rahmen unter 100 ms misst `feinschliff/24`. Weniger Bewegung und „vorhandene Session öffnen“ prüft die E2E aus `feinschliff/21` (dort hakt das Ticket diese Kriterien ab). Screenshots kommen mit `feinschliff/23`, Punkt 10. Danach bleibt nur macOS (Ticket 10, ein Mensch auf einem Mac). Das Kriterium zu „Workspace not trusted“ ist berichtigt, nicht neu geprüft: belegt durch die E2E-Fälle aus dem Kommentar zu aa36932.
 - Nachtrag 4. Dezember 2026 (Feinschliff 21): Zwei offene Kriterien per E2E belegt. „Vorhandene Session öffnen“: Im Vollbild einer Session, deren `attach` noch kein Bild hat, steht dieselbe Schrittliste mit genau zwei Schritten, einer läuft. „Weniger Bewegung“: Mit `prefers-reduced-motion: reduce` (emuliert) laufen weder CSS-Animationen noch Übergänge, weder am Rahmen der wartenden Kachel noch am laufenden Schritt im Vollbild; ohne die Einstellung sieht dieselbe Prüfung Bewegung. „Session wird geweckt“ mit einer ruhenden Session ist weiter nicht gesehen.
+- Nachtrag 4. Dezember 2026 (Feinschliff 24): Rahmen unter 100 ms gemessen am Paket mit echtem `claude`: 19 Starts, `minimap.sessions.new-frame` im Mittel 21 ms, schlechtester 43 ms (erster Start nach dem Öffnen des Fensters). Bild steht nach 1,7 bis 2,4 s bei laufendem Dienst, 5,5 bis 7,3 s kalt. Aufzeichnung: `feinschliff/assets/24-messung/`.

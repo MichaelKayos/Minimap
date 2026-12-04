@@ -89,15 +89,15 @@ flowchart LR
 
 Gemessen mit der Aufzeichnung aus Ticket 01 auf Maschine 1. „Heute“ füllt Ticket 01.
 
-| Messgröße | Heute | Ziel |
-|---|---|---|
-| Klick auf „Neue Session“ bis die Session-Ansicht steht | nicht gemessen (Oberfläche, Ticket 06) | unter 100 ms |
-| Wechsel der Ansicht zwischen Klick und fertigem Terminal | drei (Start-Seite, „Terminal wird verbunden …“, „Attaching…“) | keiner: ein Rahmen, der sich füllt |
-| Start der PTY bis zur ersten Ausgabe (späteres Anhängen) | 550 bis 670 ms in der App (davon Helfer und ConPTY 480 bis 600 ms), 80 ms im Skript | unter 300 ms, nie die 3 s Wartezeit auf DA1 |
-| Größenänderungen an die PTY je Ziehen am Fensterrand | 5 bis 8 je Sekunde und Terminal | höchstens eine je 100 ms, eine am Ende |
-| Größenänderung direkt nach dem Anhängen | nicht gemessen | keine |
-| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | fünf Sessions: p99 im Median 35 ms, schlimmste Sekunde 257 ms | 99 % der Schleifen unter 50 ms |
-| Hilfsprozesse für Terminals | einer je Session, je rund 60 MB (36 MB privat) | einer, nicht einer je Session |
+| Messgröße | Heute | Ziel | Nachher (Paket, 4. Dezember 2026, `feinschliff/24`) |
+|---|---|---|---|
+| Klick auf „Neue Session“ bis die Session-Ansicht steht | nicht gemessen (Oberfläche, Ticket 06) | unter 100 ms | erreicht: 19 Starts, Mittel 21 ms, schlechtester 43 ms |
+| Wechsel der Ansicht zwischen Klick und fertigem Terminal | drei (Start-Seite, „Terminal wird verbunden …“, „Attaching…“) | keiner: ein Rahmen, der sich füllt | erreicht: ein Rahmen (E2E und Messung); Bild nach 1,7 bis 2,4 s bei laufendem Dienst, 5,5 bis 7,3 s kalt |
+| Start der PTY bis zur ersten Ausgabe (späteres Anhängen) | 550 bis 670 ms in der App (davon Helfer und ConPTY 480 bis 600 ms), 80 ms im Skript | unter 300 ms, nie die 3 s Wartezeit auf DA1 | **verfehlt:** Median 348 bis 365 ms, Mittel 534 bis 622 ms, schlechtester 7,3 s. ConPTY selbst braucht nur noch 19 bis 34 ms (Median); den Rest braucht `claude attach` bis zur ersten Ausgabe (gleich lang wie `claude agents` bis zur ersten Zeile, Median 313 ms). Die Ausreißer fallen in die Zeit, in der der Rechner keinen Speicher mehr zusagen konnte (siehe unten). Keine 3 s Wartezeit auf DA1 mehr |
+| Größenänderungen an die PTY je Ziehen am Fensterrand | 5 bis 8 je Sekunde und Terminal | höchstens eine je 100 ms, eine am Ende | erreicht: 10 s ziehen (288 Schritte über `setBounds`), je Terminal eine Änderung mitten im Ziehen und eine am Ende |
+| Größenänderung direkt nach dem Anhängen | nicht gemessen | keine | erreicht: keine, bei sieben Mal Öffnen mit zehn Sessions |
+| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | fünf Sessions: p99 im Median 35 ms, schlimmste Sekunde 257 ms | 99 % der Schleifen unter 50 ms | **verfehlt:** 86 von 107 Sekunden mit p99 unter 50 ms (80 %), schlimmste Sekunde 1007 ms. Grund: Mit zehn Sessions und den übrigen Claude-Prozessen war der Zusagespeicher dieses Rechners (8 GB) erschöpft (919 MB frei von 22 GB); zur selben Zeit stürzten `claude`-Prozesse ab (0xC0000409) und einmal scheiterte das Anlegen eines Workers (`EINVAL`). Die Messung in `windows-terminal/07` ohne diesen Engpass ergab 100 % |
+| Hilfsprozesse für Terminals | einer je Session, je rund 60 MB (36 MB privat) | einer, nicht einer je Session | erreicht: ein Hilfsprozess „Minimap ConPTY“ für alle, 75 bis 138 MB (165 bis 215 MB privat) bei sieben Terminals. Dazu je Terminal ein `OpenConsole.exe` (ConPTY selbst, rund 12 MB) und ein `claude attach` (rund 80 MB) |
 
 Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claude Code. Minimap macht sie nicht kürzer, nur erträglich.
 

@@ -10,7 +10,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — Luis startet `dist\win-unpacked\Minimap.exe` per Doppelklick im Explorer und öffnet eine Session
 
 - [x] Größe von `dist/win-unpacked` und von `app.asar` vorher und nachher unter „Comments“
 - [ ] `npm run build:win` grün, die App startet aus dem Explorer und zeigt eine Session mit echtem `claude`
@@ -30,3 +30,4 @@
 - `scripts/smoke-win-package.mjs`: frisches Profil (`--user-data-dir`), nachgebautes `claude.cmd` wie von npm, `CLAUDE_CONFIG_DIR` leer. Öffnet die Umgebung über die Brücke der Startseite, wartet auf die Zeile im Terminal einer Kachel, schließt die Fenster, prüft, dass weder Minimap noch das nachgebaute `claude` weiterläuft. Grün; mit `--break-terminal` (das nachgebaute `attach` endet sofort) scheitert es mit „Das Terminal zeigt … nicht“. Teil von `check:full`.
 - Offen: „startet aus dem Explorer und zeigt eine Session mit echtem `claude`“. Für den Explorer fehlt mir der Zugriff; **Luis** startet `dist\win-unpacked\Minimap.exe` per Doppelklick und öffnet eine Session. Der Start des Pakets mit echtem `claude` folgt in Ticket 24.
 - macOS: `npm run install-app` nicht geprüft (kein Mac), `mac.files` unverändert.
+- Nachtrag 4. Dezember 2026 (Feinschliff 24): `npm run build:win` grün; das Paket lief für die Messungen mit echtem `claude` und bis zu zehn Sessions (einmal ohne Neustart von 15:49 bis zum Ende der Messung), gestartet mit `Start-Process` und bereinigter Umgebung (wie aus dem Explorer, aber nicht aus dem Explorer). Offen bleibt nur der Doppelklick im Explorer, darum `ready-for-human`.

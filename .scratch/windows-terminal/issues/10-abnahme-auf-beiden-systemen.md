@@ -47,3 +47,4 @@ Seit dem letzten Lauf auf einem Mac hat sich dort viel geändert, geprüft ist d
 - [ ] Die Zielwerte aus `spec.md` Abschnitt 6 sind mit einer Aufzeichnung belegt
 
 ## Comments
+- Nachtrag 4. Dezember 2026 (Feinschliff 24): Die Zielwerte aus `spec.md` Abschnitt 6 haben jetzt eine Spalte „Nachher“ mit Aufzeichnung (`feinschliff/assets/24-messung/`). Fünf von sieben erreicht; verfehlt: erste Ausgabe nach dem Start der PTY (Median 348 bis 365 ms statt unter 300 ms, Rest liegt in `claude attach`) und Hauptschleife beim Öffnen mit zehn Sessions (80 % statt 99 % unter 50 ms, Rechner ohne freien Zusagespeicher). Kriterium 4 darum nicht abgehakt.
