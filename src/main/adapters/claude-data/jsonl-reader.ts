@@ -4,16 +4,8 @@
  * Felder, prüft jedes davon und übergeht alles, was er nicht versteht.
  */
 import { open } from 'node:fs/promises'
+import type { TranscriptSummary } from '../../ports/claude-data'
 import { asTyped, continuationLine, MARKERS, messageLine, textOf } from './transcript-lines'
-
-export interface TranscriptSummary {
-  model?: string | undefined
-  lastMessage?: string | undefined
-  /** Die letzten Nachrichten, die älteste zuerst. */
-  recentMessages?: string[] | undefined
-  /** Die ID, unter der die Unterhaltung weiterläuft. Danach sprach hier niemand mehr. */
-  continuedIn?: string | undefined
-}
 
 const MAX_MESSAGE_LENGTH = 300
 

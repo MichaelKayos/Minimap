@@ -49,6 +49,21 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings('src/main/adapters/platform/index.ts', code)).toEqual([])
   })
 
+  it('lässt das Agent SDK und die Leser der Claude-Dateien nur hinter ClaudeData zu', async () => {
+    const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
+    const reader = "import { watchTranscripts } from '../adapters/claude-data/transcripts'\nexport const x = watchTranscripts\n"
+    const port = "import { claudeData } from '../adapters/claude-data'\nexport const x = claudeData\n"
+
+    expect(await findings('src/main/sessions/probe.ts', sdk)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)
+    ])
+    expect(await findings('src/main/sessions/probe.ts', reader)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)
+    ])
+    expect(await findings('src/main/sessions/probe.ts', port)).toEqual([])
+    expect(await findings('src/main/adapters/claude-data/probe.ts', sdk)).toEqual([])
+  })
+
   it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {
     const code = 'export const x = window.minimap\n'
 

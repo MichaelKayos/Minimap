@@ -5,9 +5,11 @@
  * sie das Agent SDK.
  */
 import { basename, dirname, join } from 'node:path'
-import type { HistoryEntry } from '../../shared/session'
-import { readHistoryFile } from '../transcript/history'
-import { readTranscriptSummary, type TranscriptSummary } from '../transcript/jsonl-reader'
+import type { HistoryEntry } from '../../../shared/session'
+import { readHistoryFile } from './history'
+import type { Logger } from '../../ports/logger'
+import type { TranscriptChange, TranscriptIndex, TranscriptSummary } from '../../ports/claude-data'
+import { readTranscriptSummary } from './jsonl-reader'
 import {
   addEnding,
   followEndings,
@@ -16,36 +18,10 @@ import {
   subagentIdOf,
   subagentStart,
   UNREAD_META,
-  type Ending,
   type Endings,
   type SubagentMeta
-} from '../transcript/subagents'
+} from './subagents'
 import { watchFolder, type WatchedStats } from './watch-folder'
-
-/** Ein Subagent, wie die Dateien ihn beschreiben. Ob er läuft, zeigt erst die Session. */
-export interface FoundSubagent {
-  id: string
-  meta: SubagentMeta
-  /** Die Gegenprobe aus dem Eltern-Transkript. Fehlt, wenn sie nicht nötig ist. */
-  ending?: Ending | undefined
-}
-
-export interface TranscriptIndex {
-  /** Was das Transkript über eine Session sagt. Ohne Transkript fehlt alles. */
-  summaryOf(sessionId: string): Promise<TranscriptSummary>
-  /** Änderungszeit aus dem Wächter, auch zwischen zwei Abfragen des Agent SDK. */
-  modifiedAt(sessionId: string): number | undefined
-  /**
-   * Die Subagents einer Session, die ältesten zuerst. `ids` sind ihre heutige und
-   * ihre früheren IDs: Nach `/bg` bleiben die Dateien unter der alten.
-   * `undefined`, wenn es zu keiner ein Transkript gibt.
-   */
-  subagentsOf(ids: string[]): Promise<FoundSubagent[] | undefined>
-  /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
-  neighboursOf(sessionIds: string[]): string[]
-  /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
-  historyOf(sessionId: string): Promise<HistoryEntry[]>
-}
 
 interface SubagentFile {
   /** Der jüngste Stand, der sich lesen ließ, und welcher Lesevorgang ihn brachte. */
@@ -66,8 +42,6 @@ interface SessionFile {
   kind: 'transcript' | 'subagent' | 'archive-mark'
   sessionId: string
 }
-
-export type TranscriptChange = 'append' | 'metadata' | 'subagents'
 
 /** `parts` ist der Pfad ab `projects/`, in Teile zerlegt. */
 function sessionFileOf(parts: string[]): SessionFile | undefined {
@@ -98,7 +72,8 @@ function isWatchedFolder(parts: string[]): boolean {
  */
 export async function watchTranscripts(
   claudeDir: string,
-  changed: (change?: TranscriptChange) => void
+  changed: (change?: TranscriptChange) => void,
+  logger: Logger
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
@@ -177,7 +152,8 @@ export async function watchTranscripts(
         (stats.isDirectory() && !isWatchedFolder(parts)),
       update
     },
-    changed
+    changed,
+    logger
   )
 
   return {

@@ -6,7 +6,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { HostApp } from '../../shared/session'
+import type { HostApp } from '../../../shared/session'
 
 /** Die Werte von `entrypoint`, bei denen kein Terminal dahintersteht. */
 const hostApps = new Map<unknown, HostApp>([

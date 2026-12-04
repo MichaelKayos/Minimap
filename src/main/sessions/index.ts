@@ -9,17 +9,24 @@ import { timeOperation } from '../performance'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
+import {
+  claudeData,
+  type DesktopArchive,
+  type LocatedSession,
+  type TranscriptChange,
+  type TranscriptIndex
+} from '../adapters/claude-data'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
-import { watchDesktopArchive, type DesktopArchive } from './desktop-archive'
-import { cacheSessionList, overviewOf, sessionsOf, type LocatedSession } from './session-list'
-import { watchTranscripts, type TranscriptChange, type TranscriptIndex } from './transcripts'
-import { logError } from '../logger'
+import { cacheSessionList, overviewOf, sessionsOf } from './session-list'
+import { logError, logger } from '../logger'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
 /** Das vollständige SDK-Inventar ist unter Windows vergleichsweise teuer. */
 const SESSION_LIST_REUSE_MS = platform.id === 'win32' ? 2_500 : 0
-const sessionList = cacheSessionList(SESSION_LIST_REUSE_MS)
+/** Was Claude Code auf die Platte schreibt. Kommt mit Ticket 17 aus dem Zusammenbau. */
+export const sessionData = claudeData(platform, logger)
+const sessionList = cacheSessionList(SESSION_LIST_REUSE_MS, () => sessionData.listSessions())
 
 let transcripts: Promise<TranscriptIndex> | undefined
 let desktopArchive: Promise<DesktopArchive> | undefined
@@ -33,12 +40,12 @@ let lastAppendAt = -Infinity
 
 // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
 function watchedTranscripts(): Promise<TranscriptIndex> {
-  transcripts ??= watchTranscripts(platform.claudeDir(), transcriptChanged)
+  transcripts ??= sessionData.watchTranscripts(transcriptChanged)
   return transcripts
 }
 
 function watchedDesktopArchive(): Promise<DesktopArchive> {
-  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDirs(), invalidateSessionMetadata)
+  desktopArchive ??= sessionData.watchDesktopArchive(invalidateSessionMetadata)
   return desktopArchive
 }
 
@@ -62,7 +69,7 @@ function hasOpenWindow(): boolean {
 
 // Ohne offenes Fenster ruht die Abfrage.
 function watchedActivity(): ActivityWatch {
-  activity ??= watchActivity(platform, hasOpenWindow, schedulePush, isAttached, isStopping)
+  activity ??= watchActivity({ runClaude: platform.runClaude, readHostApp: sessionData.readHostApp }, hasOpenWindow, schedulePush, isAttached, isStopping)
   return activity
 }
 

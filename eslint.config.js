@@ -136,6 +136,25 @@ export default tseslint.config(
     }
   },
   {
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/main/adapters/claude-data/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{
+            name: '@anthropic-ai/claude-agent-sdk',
+            message: 'Das Agent SDK ist nur über ClaudeData erreichbar (src/main/adapters/claude-data).'
+          }],
+          patterns: [{
+            group: ['**/adapters/claude-data/*'],
+            message: 'Die Dateien von Claude Code sind nur über ClaudeData erreichbar: Import aus adapters/claude-data.'
+          }]
+        }
+      ]
+    }
+  },
+  {
     files: ['src/renderer/**/*.{ts,vue}'],
     ignores: ['src/renderer/src/app/**', ...tests],
     rules: {

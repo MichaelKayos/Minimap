@@ -16,7 +16,7 @@ it.each([
     return { exitCode: 0, stdout: '[]', stderr: '' }
   })
 
-  watchActivity({ runClaude, claudeDir: () => '' }, () => true, vi.fn(), () => false, () => false)
+  watchActivity({ runClaude, readHostApp: async () => undefined }, () => true, vi.fn(), () => false, () => false)
 
   await vi.advanceTimersByTimeAsync(next - 1)
   expect(runClaude).toHaveBeenCalledTimes(1)
@@ -38,7 +38,7 @@ function watchWith(answers: (unknown[] | Error)[]) {
     if (answer instanceof Error) throw answer
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
-  const watch = watchActivity({ runClaude, claudeDir: () => '' }, () => true, changed, () => false, () => false)
+  const watch = watchActivity({ runClaude, readHostApp: async () => undefined }, () => true, changed, () => false, () => false)
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
   return { watch, changed, runClaude, afterPoll }

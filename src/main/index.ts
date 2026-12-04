@@ -1,5 +1,4 @@
 import { setTimeout as pause } from 'node:timers/promises'
-import { renameSession as writeSessionTitle } from '@anthropic-ai/claude-agent-sdk'
 import {
   app,
   BrowserWindow,
@@ -25,6 +24,7 @@ import {
   openWindowSessions,
   pushNow,
   schedulePush,
+  sessionData,
   sessionIdOfAttachId,
   whereabouts
 } from './sessions'
@@ -101,7 +101,7 @@ const renameDependencies: RenameDependencies = {
   continuationOf,
   isChanging: (sessionId) => isResuming(sessionId) || isStopping(sessionId),
   terminalOf: terminalForRenaming,
-  writeTitle: (sessionId, title, dir) => writeSessionTitle(sessionId, title, { dir }),
+  writeTitle: (sessionId, title, dir) => sessionData.renameSession(sessionId, title, dir),
   schedulePush: invalidateSessionMetadata,
   pause: (milliseconds) => pause(milliseconds)
 }

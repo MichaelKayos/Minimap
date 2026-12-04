@@ -9,11 +9,9 @@
  */
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Logger } from './ports/logger'
 
-export interface Logger {
-  /** `operation` sagt, was misslang, etwa „Sessions neu lesen“. */
-  error(operation: string, error: unknown): void
-}
+export type { Logger } from './ports/logger'
 
 const FILE_LIMIT = 1024 * 1024
 const MESSAGE_LIMIT = 1000

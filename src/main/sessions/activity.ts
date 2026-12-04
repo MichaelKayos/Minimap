@@ -7,7 +7,7 @@ import type { HostApp, SessionLocation, SessionStatus } from '../../shared/sessi
 import { claudeCli, type AttachId, type ListedAgent } from '../adapters/claude-cli'
 import type { Platform } from '../adapters/platform'
 import { timeOperation } from '../performance'
-import { readHostApp } from './host-app'
+import type { ClaudeData } from '../ports/claude-data'
 import { logError } from '../logger'
 
 const POLL_INTERVAL_MS = 2_000
@@ -144,7 +144,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
-  platform: Pick<Platform, 'runClaude' | 'claudeDir'>,
+  platform: Pick<Platform, 'runClaude'> & Pick<ClaudeData, 'readHostApp'>,
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
@@ -184,7 +184,7 @@ export function watchActivity(
     if (previous?.hostAppOfPid === pid) {
       return { ...tracked, hostApp: previous.hostApp, hostAppOfPid: pid }
     }
-    const hostApp = await readHostApp(platform.claudeDir(), pid, listed.sessionId)
+    const hostApp = await platform.readHostApp(pid, listed.sessionId)
     if (hostApp === undefined) return tracked
     return { ...tracked, hostApp: hostApp ?? undefined, hostAppOfPid: pid }
   }

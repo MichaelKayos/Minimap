@@ -3,7 +3,7 @@
  * Werkzeug-Aufrufe und Subagents als Zeilen mit Namen.
  */
 import { readFile } from 'node:fs/promises'
-import type { HistoryEntry } from '../../shared/session'
+import type { HistoryEntry } from '../../../shared/session'
 import { asTyped, isObject, MARKERS, messageLine, textOf, type Json } from './transcript-lines'
 
 /** Namen der Werkzeuge, die einen Subagent starten. */

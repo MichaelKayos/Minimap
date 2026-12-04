@@ -9,16 +9,11 @@
  */
 import { open, readFile, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
-import type { SubagentStatus } from '../../shared/session'
-import { cleanSessionName } from '../../shared/session-name'
+import { cleanSessionName } from '../../../shared/session-name'
+import type { Ending, SubagentMeta } from '../../ports/claude-data'
 import { isObject, parseLine, type Json } from './transcript-lines'
 
-export interface SubagentMeta {
-  /** Eine Zeile. Der Text stammt vom Model und ist nicht vertrauenswürdig. */
-  name: string
-  /** Die Datei selbst sagt, dass er zu Ende ist. */
-  ended: boolean
-}
+export type { Ending, SubagentMeta } from '../../ports/claude-data'
 
 /** Gilt, solange sich eine Datei noch nie ganz lesen ließ. */
 export const UNREAD_META: SubagentMeta = { name: '–', ended: false }
@@ -67,13 +62,6 @@ export async function subagentStart(metaFile: string): Promise<number> {
     }
   }
   return 0
-}
-
-/** Das Letzte, was ein Eltern-Transkript über einen Subagent sagt. */
-export interface Ending {
-  /** Zeitpunkt in Millisekunden seit 1970. */
-  at: number
-  ended: boolean
 }
 
 /** Nach der ID des Subagents. */
@@ -183,14 +171,4 @@ export function followEndings(file: string): () => Promise<Endings> {
     reading = reading.then(readOn).catch(() => {})
     return reading.then(() => new Map(endings))
   }
-}
-
-/** `ending` ist die Gegenprobe aus dem Eltern-Transkript. */
-export function subagentStatus(
-  meta: Pick<SubagentMeta, 'ended'>,
-  ending: Ending | undefined,
-  parentRuns: boolean
-): SubagentStatus {
-  if (meta.ended || ending?.ended) return 'finished'
-  return parentRuns ? 'running' : 'unknown'
 }

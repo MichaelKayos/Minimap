@@ -5,11 +5,9 @@
  * Siehe `.scratch/session-app/research/archivierte-sessions.md`.
  */
 import { readFileSync } from 'node:fs'
+import type { DesktopArchive } from '../../ports/claude-data'
+import type { Logger } from '../../ports/logger'
 import { watchFolder } from './watch-folder'
-
-export interface DesktopArchive {
-  isArchived(sessionId: string): boolean
-}
 
 interface DesktopRecord {
   cliSessionId?: unknown
@@ -45,15 +43,17 @@ function archivedSessionOf(file: string): string | undefined {
  */
 export async function watchDesktopArchive(
   roots: string[],
-  changed: () => void
+  changed: () => void,
+  logger: Logger
 ): Promise<DesktopArchive> {
-  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed)))
+  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed, logger)))
   return { isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)) }
 }
 
 async function watchArchiveFolder(
   root: string,
-  changed: () => void
+  changed: () => void,
+  logger: Logger
 ): Promise<DesktopArchive> {
   /** Je archivierendem Datensatz die ID seiner Session. */
   const archived = new Map<string, string>()
@@ -74,7 +74,8 @@ async function watchArchiveFolder(
         return true
       }
     },
-    changed
+    changed,
+    logger
   )
 
   return { isArchived: (sessionId) => [...archived.values()].includes(sessionId) }
