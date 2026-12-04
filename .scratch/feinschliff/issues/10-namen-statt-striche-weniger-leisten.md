@@ -12,10 +12,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Suche im Quelltext der Oberfläche: kein `'–'` und kein `'-'` mehr als Ersatz für einen fehlenden Wert
-- [ ] E2E: unbenannte Session heißt in Kachel, Vollbild, Umschalter, „Daneben“-Auswahl und Liste „Beendet“ gleich
+- [x] E2E: unbenannte Session heißt in Kachel, Vollbild, Umschalter, „Daneben“-Auswahl und Liste „Beendet“ gleich (Liste „Beendet“ per Unit-Test und live statt E2E, siehe Nachlauf unten)
 - [x] E2E: Session ohne Subagents hat keine leere Zeile. Kommt ein Subagent dazu, bleibt das Terminal dasselbe Element in gleicher Größe
 - [x] Höhe über dem Terminal im Vollbild vorher und nachher in Pixeln unter „Comments“
 - [x] Unit-Tests für die Zeitangabe: eben, Minuten, Stunden, gestern, älter, beide Sprachen
@@ -36,3 +36,8 @@
 - **Zeit:** „gestern“ gilt für den Kalendertag davor, auch wenn weniger als 24 Stunden vergangen sind; davor Stunden. Ältere Daten ohne Jahr im laufenden Jahr.
 - Der Statuszähler fehlt, solange es keine Kacheln gibt; `tests/e2e/real/start.e2e.mjs` wartet deshalb auf „Neue Session“.
 
+- **Nachlauf (4. Dezember 2026):** Liste „Beendet“ ohne E2E belegt, wie im Auftrag des Nachlaufs vorgesehen:
+  - Unit-Test `src/renderer/src/session-names.test.ts`: Kachel, Kopfzeile, Umschalter, „Daneben“-Auswahl, „Beendet“ und Archiv holen den Namen alle über `titleOf` aus `status.ts`, keine setzt einen eigenen Ersatz; `titleOf` nennt eine Session ohne Titel „Unbenannte Session: “ + die ersten Wörter.
+  - Live mit echtem `claude` im Paket, `D:\Projects\test`: neue Session über den Dialog mit erster Nachricht, ohne Namen; beendet mit `claude stop`. Die Kachel und die Liste „Beendet“ zeigen denselben Namen. Bild: [`assets/abschluss/nachlauf-10-beendet.png`](../assets/abschluss/nachlauf-10-beendet.png).
+  - Grenze: Claude Code gab der Session selbst einen Titel („farbnamen auflisten“). Den Ersatz „Unbenannte Session“ zeigt die Liste live darum nicht; eine Session mit Prompt und ohne jeden Titel ließ sich nicht herstellen. Dass die Liste denselben Ersatz nimmt, belegt nur der Unit-Test.
+  - Die Test-Session ist beendet; kein Prozess der App läuft.

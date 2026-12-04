@@ -34,4 +34,6 @@
   - **11** `capture()` in der E2E zeigt im Fuß `C:\Projekte\Nordlicht` statt des Testordners und stellt danach den echten Pfad her. Kein Unit-Test (nur Bilder); geprüft beim nächsten `npm run screenshots`. Die Kachel „Verbinden gescheitert“ hinter „Neue Session“ bleibt: Sie ist die fortgesetzte Session aus einem früheren Fall, deren nachgebautes `attach` scheitert; das Bild zeigt damit einen echten Zustand.
 - Text für eine Meldung bei node-pty (nicht gesendet, das tut Luis, falls gewünscht):
 
+  Grundlage ist die Review (Ablauf in node-pty gelesen, nicht nachgestellt); vor dem Senden mit einer kleinen Nachstellung prüfen.
+
   > **Windows: pseudoconsole stays open when `new Worker` fails in `WindowsPtyAgent`** (1.2.0-beta.19). Under memory pressure (committed memory exhausted), `spawn()` threw `EINVAL` from `new Worker(...)` for the conout pipe. At that point the ConPTY handle and `OpenConsole.exe` had already been created, and nothing closes them, so every failed spawn leaves a pseudoconsole and a console host process behind. Expected: on any error after `CreatePseudoConsole`, close the pseudoconsole (and the pipes) before rethrowing. Seen in an Electron utility process hosting all PTYs of the app; repro: start PTYs until `new Worker` fails, then count `OpenConsole.exe`.
