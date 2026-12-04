@@ -31,6 +31,8 @@ export interface MinimapApi {
   checkClaude(): Promise<ClaudeCheckResult>
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   windowEnvironment(): Promise<Environment | null>
+  /** Der Git-Branch der Umgebung, oder nichts, wenn sie zu keinem Repo gehört. */
+  readGitBranch(): Promise<string | undefined>
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
   showStartPage(): Promise<void>
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */

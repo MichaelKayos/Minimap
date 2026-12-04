@@ -38,6 +38,7 @@ function subscribeTerminalData(
 const api: MinimapApi = {
   checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
+  readGitBranch: () => ipcRenderer.invoke(channels.gitBranch),
   showStartPage: () => ipcRenderer.invoke(channels.showStartPage),
   recentEnvironments: () => ipcRenderer.invoke(channels.recentEnvironments),
   onRecentEnvironmentsChanged: (listener) =>

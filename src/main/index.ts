@@ -16,6 +16,7 @@ import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
 import { openEntry } from './explorer/open-entry'
+import { readGitBranch } from './git/branch'
 import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
@@ -85,6 +86,10 @@ function checkClaudeOnce(): Promise<ClaudeCheckResult> {
 function handleRequests(): void {
   ipcMain.handle(channels.checkClaude, checkClaudeOnce)
   ipcMain.handle(channels.windowEnvironment, (event) => environmentOf(event.sender))
+  ipcMain.handle(channels.gitBranch, (event) => {
+    const environment = environmentOf(event.sender)
+    return environment ? readGitBranch(environment.path) : undefined
+  })
   ipcMain.handle(channels.showStartPage, showStartWindow)
   ipcMain.handle(channels.sessions, (event) => {
     const environment = environmentOf(event.sender)
