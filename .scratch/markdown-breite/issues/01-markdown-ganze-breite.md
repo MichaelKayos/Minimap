@@ -8,9 +8,16 @@ Entscheidung des Nutzers: ganze Breite, keine Lesebreite und kein Schalter.
 
 **Status:** ready-for-agent
 
-- [ ] Eine allein geöffnete Markdown-Datei füllt in einem breiten Fenster die ganze Breite der Vorschau (bis auf den Innenrand)
-- [ ] Fließtext, Überschriften und Listen sind nicht mehr schmaler als Tabellen und Codeblöcke
-- [ ] Neben einer Session und in einem schmalen Bereich sieht die Vorschau aus wie bisher, ohne waagerechten Scrollbalken
-- [ ] Eigenschaften aus dem Kopf der Datei, Bilder und Diagramme sehen weiter korrekt aus
-- [ ] Die Lesesicht des Transkripts (die eigene Markdown-Darstellung einer Session) ändert sich nicht. Falls sie dieselbe Begrenzung hat, steht das im Ticket als Kommentar und wird nicht stillschweigend mitgeändert
+- [x] Eine allein geöffnete Markdown-Datei füllt in einem breiten Fenster die ganze Breite der Vorschau (bis auf den Innenrand)
+- [x] Fließtext, Überschriften und Listen sind nicht mehr schmaler als Tabellen und Codeblöcke
+- [x] Neben einer Session und in einem schmalen Bereich sieht die Vorschau aus wie bisher, ohne waagerechten Scrollbalken
+- [x] Eigenschaften aus dem Kopf der Datei, Bilder und Diagramme sehen weiter korrekt aus
+- [x] Die Lesesicht des Transkripts (die eigene Markdown-Darstellung einer Session) ändert sich nicht. Falls sie dieselbe Begrenzung hat, steht das im Ticket als Kommentar und wird nicht stillschweigend mitgeändert
 - [ ] In der laufenden App geprüft (macOS), mit Screenshot vorher/nachher im Kommentar
+
+## Comments
+
+- Umsetzung: Die Begrenzung `max-width: 75ch` an `.markdown` in `FilePreview.vue` entfällt. Eine Grenze von 116 Zeichen gibt es im Code nicht (nur dort die 75ch); der Innenrand bleibt. Neue Prüfung im E2E-Test "nummeriert die Zeilen ..." (Artikel füllt die Breite, kein `max-width`).
+- Lesesicht des Transkripts (`ReadingView.vue`, `width: min(100%, 70ch)`) hat eine eigene Begrenzung. Bewusst nicht geändert.
+- Nicht erfüllt: "In der laufenden App geprüft (macOS) mit Screenshot vorher/nachher". Es gab nur den automatischen E2E-Lauf gegen die echte App, keinen Screenshot. Daher bleibt dieses Kriterium offen und der Status `ready-for-agent`.
+- Die E2E-Suite war in einzelnen Läufen unabhängig von dieser Änderung flaky (je Lauf ein anderer Test, z. B. Zwischenablage); der dritte Lauf war komplett grün (46 passing).
