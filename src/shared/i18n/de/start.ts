@@ -1,16 +1,20 @@
 /** Startseite und Aufbau einer Session. */
 export const start = {
   title: 'Startseite',
+  /** Unter dem Titel, für den ersten Start (L8, U4). */
+  intro: 'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.',
   openFolder: 'Ordner öffnen',
   recent: 'Zuletzt geöffnet',
   listFailed: (error: string) => `Die Liste ließ sich nicht laden: ${error}`,
-  noEnvironments: 'Noch keine Umgebung geöffnet.',
-  loadingEnvironments: 'Umgebungen werden geladen …',
+  noEnvironments: 'Noch kein Ordner geöffnet.',
+  loadingEnvironments: 'Ordner werden geladen …',
   sessionCount: (count: number) => (count === 1 ? '1 Session' : `${count} Sessions`),
-  unknownSessionCount: '– Sessions',
   forget: 'Aus der Liste entfernen',
   forgetNamed: (name: string) => `${name} aus der Liste entfernen`,
-  opening: 'Umgebung wird geöffnet …',
+  missing: 'Ordner nicht gefunden',
+  forgotten: (name: string) => `${name} aus der Liste entfernt.`,
+  undo: 'Rückgängig',
+  opening: 'Ordner wird geöffnet …',
   overviewFailed: 'Die Session-Übersicht konnte nicht aktualisiert werden.',
   steps: {
     label: 'Aufbau der Session',

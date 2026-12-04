@@ -2,7 +2,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { forgetEnvironment, listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
+import {
+  forgetEnvironment,
+  listRecentEnvironments,
+  markMissing,
+  rememberEnvironment,
+  restoreEnvironment,
+  toEnvironment
+} from './recent-environments'
 
 let folder: string
 let file: string
@@ -99,5 +106,44 @@ describe('forgetEnvironment', () => {
     forgetEnvironment(file, '/gibt-es-nicht')
 
     expect(readFileSync(file, 'utf8')).toBe('[{"path":"/a","openedAt":1}, "fremd"]')
+  })
+})
+
+describe('restoreEnvironment (U19)', () => {
+  it('stellt einen entfernten Eintrag mit seiner alten Zeit wieder her', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(100)
+    rememberEnvironment(file, '/a')
+    vi.setSystemTime(200)
+    rememberEnvironment(file, '/b')
+    forgetEnvironment(file, '/a')
+
+    restoreEnvironment(file, { path: '/a', openedAt: 100 })
+
+    expect(listRecentEnvironments(file)).toEqual([
+      { path: '/b', name: 'b', openedAt: 200 },
+      { path: '/a', name: 'a', openedAt: 100 }
+    ])
+  })
+
+  it('führt einen Eintrag, der inzwischen wieder da ist, nur einmal', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(300)
+    rememberEnvironment(file, '/a')
+
+    restoreEnvironment(file, { path: '/a', openedAt: 100 })
+
+    expect(listRecentEnvironments(file)).toEqual([{ path: '/a', name: 'a', openedAt: 300 }])
+  })
+})
+
+describe('markMissing (U19)', () => {
+  it('markiert nur Einträge, deren Ordner fehlt', () => {
+    const list = [{ path: '/da', name: 'da', openedAt: 2 }, { path: '/weg', name: 'weg', openedAt: 1 }]
+
+    expect(markMissing(list, (path) => path === '/da')).toEqual([
+      { path: '/da', name: 'da', openedAt: 2 },
+      { path: '/weg', name: 'weg', openedAt: 1, missing: true }
+    ])
   })
 })

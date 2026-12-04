@@ -9,6 +9,7 @@ import type {
   OutputOf,
   RequestEntry
 } from '../../shared/contract/define'
+import { ipcError } from '../../shared/failure'
 import { messages } from '../messages'
 import type { Disposable } from './window-scope'
 
@@ -81,7 +82,12 @@ export function createRouter<Event extends IpcEventLike>(
           log(`Anfrage ${channel}`, error)
           throw error
         }
-        return handler(input, event.sender)
+        try {
+          return await handler(input, event.sender)
+        } catch (error) {
+          // Ein Fehler mit Art behält sie über IPC (U3).
+          throw ipcError(error)
+        }
       })
       return { dispose: () => ipc.removeHandler(channel) }
     },

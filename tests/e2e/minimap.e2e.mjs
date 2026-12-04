@@ -180,8 +180,15 @@ async function saveDiagnostics(directory) {
   return { trace, events }
 }
 
-async function capture(name) {
-  const directory = process.env.MINIMAP_E2E_SCREENSHOTS
+/** Bilder für ein Ticket unter `.scratch`, nur mit MINIMAP_E2E_ASSETS. */
+async function assetShot(name) {
+  const directory = process.env.MINIMAP_E2E_ASSETS
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await capture(name, directory)
+}
+
+async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
   if (!directory) return
   await browser.sendCommand('Emulation.setDeviceMetricsOverride', {
     width: 1200,
@@ -199,6 +206,32 @@ async function capture(name) {
     await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
   }
 }
+
+// Der erste Fall des Laufs: Das Testprofil beginnt ohne `claude` (fixtures.mjs).
+// Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
+describe('Erster Start ohne claude', () => {
+  it('zeigt den Befehl zum Kopieren, nennt PowerShell unter Windows und prüft erneut', async () => {
+    const flag = join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt')
+    try {
+      await expect($('h1=Minimap kann noch nicht starten')).toBeDisplayed()
+      // Unter Windows gehört der Befehl in PowerShell (U18).
+      const shell = isWindows ? 'in PowerShell' : 'im Terminal'
+      await expect($('.hint')).toHaveText(expect.stringContaining(`Installieren mit diesem Befehl ${shell}:`))
+      await expect($('.hint').$('a=Hilfe zur Installation')).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
+      await browser.electron.execute((electron) => electron.clipboard.writeText(''))
+      await $('.hint').$('button=Kopieren').click()
+      await expect($('.hint').$('button=Kopiert')).toBeDisplayed()
+      await browser.waitUntil(async () =>
+        (await browser.electron.execute((electron) => electron.clipboard.readText())) === 'claude installieren',
+      { timeoutMsg: 'Der Befehl kam nicht in die Zwischenablage.' })
+      await assetShot('claude-fehlt')
+    } finally {
+      await rm(flag, { force: true })
+    }
+    await $('button=Erneut prüfen').click()
+    await expect($('h1=Startseite')).toBeDisplayed()
+  })
+})
 
 describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   let startWindow
@@ -270,6 +303,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
   it('öffnet die Umgebung einmal und zeigt Sessions nach Status', async () => {
     await expect(projectCard()).toHaveText(expect.stringContaining('3 Sessions'))
+    // Erster Start: Logo und zwei Sätze, was Minimap tut und was als Nächstes (L8, U4).
+    await expect($('.start .logo')).toBeDisplayed()
+    await expect($('.start .intro p')).toHaveText(
+      'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.')
+    await assetShot('startseite')
     if (process.env.MINIMAP_E2E_SCREENSHOTS) {
       // Der temporäre Pfad kann den lokalen Benutzernamen enthalten.
       await browser.execute((name) => {
@@ -1618,7 +1656,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       if (hasOutsideLink) {
         await explorerRow('draussen.txt').click()
-        await expect(preview()).toHaveText(expect.stringContaining('außerhalb der Umgebung'))
+        await expect(preview()).toHaveText(expect.stringContaining('außerhalb des Ordners'))
         await expect($('button=Im Standardprogramm öffnen')).not.toBeExisting()
       }
       await browser.keys(Key.Escape)
@@ -3025,6 +3063,60 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($(`button*=${otherName}`)).not.toExist()
       await expect(projectCard()).toBeDisplayed()
       await access(other)
+      // Ein Klick nimmt das Entfernen zurück (U19).
+      await expect($('.undo')).toHaveText(expect.stringContaining(`${otherName} aus der Liste entfernt.`))
+      await $('.undo').$('button=Rückgängig').click()
+      await expect($(`button*=${otherName}`)).toBeDisplayed()
+      await $(`button[aria-label="${otherName} aus der Liste entfernen"]`).click()
+      await expect($(`button*=${otherName}`)).not.toExist()
+    })
+
+    it('zeigt einen gelöschten Ordner an seiner Karte, ohne System-Dialog', async () => {
+      const goneName = 'Westlicht'
+      const gone = join(process.env.MINIMAP_E2E_ROOT, goneName)
+      await mkdir(gone, { recursive: true })
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, gone)
+        await openFolder().click()
+        await switchToNewWindow([startWindow], environmentReady)
+        startWindow = await showStartPage()
+        await rm(gone, { recursive: true })
+        // Die Karte stammt von vorher. Der Klick merkt, dass der Ordner fehlt (U19).
+        await $(`button*=${goneName}`).click()
+        const card = $(`//div[contains(@class,"missing")][.//*[normalize-space(.)="${goneName}"]]`)
+        await expect(card).toHaveText(expect.stringContaining('Ordner nicht gefunden'))
+        await settle()
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+        await assetShot('ordner-fehlt')
+        await card.$('button=Aus der Liste entfernen').click()
+        await expect(card).not.toExist()
+      })
+    })
+
+    it('sagt in einem leeren Ordner den nächsten Schritt, auch im Explorer', async () => {
+      const emptyName = 'Leerlicht'
+      const empty = join(process.env.MINIMAP_E2E_ROOT, emptyName)
+      await mkdir(join(empty, 'leer'), { recursive: true })
+      try {
+        await withDialogs(async ({ choose }) => {
+          await pick(choose, empty)
+          await openFolder().click()
+          await switchToNewWindow([startWindow], environmentReady)
+        })
+        // Ohne Sessions: kein Zähler, sondern was als Nächstes geht (L7, U4).
+        await expect($('.empty-raster')).toHaveText(
+          'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.')
+        await expect($('[aria-label="Sessions je Status"]')).not.toExist()
+        await explorerRow('leer').click()
+        await expect($('.row.note').$('span=Ordner ist leer')).toBeDisplayed()
+        await assetShot('ordner-leer')
+        startWindow = await showStartPage()
+        await $(`button[aria-label="${emptyName} aus der Liste entfernen"]`).click()
+        await expect($(`button*=${emptyName}`)).not.toExist()
+      } finally {
+        await rm(empty, { recursive: true, force: true })
+      }
     })
 
     it('behält das Fenster bei Abbruch, Fehler und demselben Ordner', async () => {

@@ -49,8 +49,8 @@ const cursorIndex = computed(() => {
   const end = Math.ceil((scrollTop.value + height.value) / ROW_HEIGHT) - first.value
   const inView = visible.value.slice(start, end)
   const path = cursorPath.value ?? activeFile.value
-  const preferred = inView.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
-  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'unreadable') : preferred
+  const preferred = inView.findIndex((row) => row.kind !== 'note' && row.path === path)
+  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'note') : preferred
   return offset < 0 ? undefined : first.value + start + offset
 })
 
@@ -69,7 +69,7 @@ watch(
   ([path, rows, complete]) => {
     const element = scroller.value
     if (path === undefined || !complete || !element?.clientHeight) return
-    const index = rows.findIndex((row) => row.kind !== 'unreadable' && row.path === path)
+    const index = rows.findIndex((row) => row.kind !== 'note' && row.path === path)
     if (index < 0) return
     const top = index * ROW_HEIGHT
     const above = top < element.scrollTop
@@ -105,7 +105,7 @@ onUnmounted(() => {
   stopInsertListening?.()
 })
 
-type EntryRow = Exclude<ExplorerRow, { kind: 'unreadable' }>
+type EntryRow = Exclude<ExplorerRow, { kind: 'note' }>
 
 /** Was die Zeile beim Ziehen aufs Terminal einfügt. */
 function mentionOf(row: EntryRow): string | undefined {
@@ -149,7 +149,7 @@ function moveCursor(index: number, step: number): void {
   const rows = store.rows
   for (let next = index; next >= 0 && next < rows.length; next += step) {
     const row = rows[next]!
-    if (row.kind === 'unreadable') continue
+    if (row.kind === 'note') continue
     cursorPath.value = row.path
     const top = next * ROW_HEIGHT
     element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
@@ -162,7 +162,7 @@ function navigate(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
-  if (index === undefined || !row || row.kind === 'unreadable') return
+  if (index === undefined || !row || row.kind === 'note') return
 
   switch (event.key) {
     case 'ArrowDown':
@@ -180,7 +180,7 @@ function navigate(event: KeyboardEvent): void {
     case 'ArrowRight':
       if (row.expandable && !row.expanded) clicked(row)
       else if (store.rows[index + 1]?.depth === row.depth + 1 &&
-        store.rows[index + 1]?.kind !== 'unreadable') moveCursor(index + 1, 1)
+        store.rows[index + 1]?.kind !== 'note') moveCursor(index + 1, 1)
       break
     case 'ArrowLeft':
       if (row.expandable && row.expanded) clicked(row)
@@ -277,12 +277,12 @@ function insertChosen(path: string): void {
       >
         <template v-for="(row, offset) in visible" :key="`${row.kind}:${row.path}`">
           <li
-            v-if="row.kind === 'unreadable'"
-            class="row unreadable"
+            v-if="row.kind === 'note'"
+            class="row note"
             role="none"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
           >
-            <span class="name">{{ t.files.explorer.unreadableFolder }}</span>
+            <span class="name">{{ t.files.explorer.note[row.note] }}</span>
           </li>
           <li
             v-else
@@ -518,9 +518,14 @@ ul:focus-visible .row.cursor {
   color: var(--hidden);
 }
 
-.unreadable {
+.note {
   color: var(--muted);
   font-style: italic;
   cursor: default;
+}
+
+/* Unter dem Inhalt des Ordners, nicht unter seinem Pfeil. */
+.note .name {
+  margin-inline-start: 21px;
 }
 </style>

@@ -18,6 +18,11 @@ export const environments = {
    * Der Ordner und ein offenes Fenster bleiben.
    */
   forget: request('environments.forget', { in: v.pipe(v.string(), v.nonEmpty()), out: type<void>() }),
+  /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück („Rückgängig“). */
+  restore: request('environments.restore', {
+    in: v.object({ path: v.pipe(v.string(), v.nonEmpty()), openedAt: v.number() }),
+    out: type<void>()
+  }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */
   recentChanged: event('environments.recent-changed', type<RecentEnvironment[]>())
 }

@@ -62,6 +62,30 @@ export class Failed extends Error {
   }
 }
 
+/**
+ * Über IPC kommt von einem Fehler nur die Meldung an. Ein Fehler mit Art reist
+ * deshalb als markierte Meldung; `readFailure` liest sie im Renderer (U3).
+ */
+const FAILURE_MARK = 'minimap-failure:'
+
+export function ipcError(error: unknown): unknown {
+  return error instanceof Failed ? new Error(FAILURE_MARK + JSON.stringify(error.failure)) : error
+}
+
+export function readFailure(message: string): Failure | undefined {
+  if (!message.startsWith(FAILURE_MARK)) return undefined
+  try {
+    const failure: unknown = JSON.parse(message.slice(FAILURE_MARK.length))
+    if (typeof failure === 'object' && failure !== null && 'kind' in failure && 'message' in failure &&
+      typeof failure.kind === 'string' && typeof failure.message === 'string') {
+      return { kind: failure.kind as FailureKind, message: failure.message }
+    }
+  } catch {
+    // Dann ist es ein gewöhnlicher Text.
+  }
+  return undefined
+}
+
 export function failureOf(error: unknown): Failure {
   return error instanceof Failed ? error.failure : unexpected(error)
 }

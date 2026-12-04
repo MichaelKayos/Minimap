@@ -6,9 +6,10 @@ export const files = {
     searchFile: 'Datei suchen',
     searchFileShortcut: (shortcut: string) => `Datei suchen (${shortcut})`,
     readingFolders: 'Ordner werden gelesen …',
-    unreadableFolder: 'Ordner nicht lesbar',
+    /** Hinweis unter einem aufgeklappten Ordner. */
+    note: { unreadable: 'Ordner nicht lesbar', empty: 'Ordner ist leer' },
     link: 'Verweis',
-    linkOutside: 'Verweis auf ein Ziel außerhalb der Umgebung',
+    linkOutside: 'Verweis auf ein Ziel außerhalb des Ordners',
     linkBroken: 'Verweis ohne Ziel',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.'
   },
@@ -28,7 +29,7 @@ export const files = {
         : `Nicht lesbare Ordner: ${count}. Ihre Dateien fehlen in der Suche.`,
     /** `shown`: die Zahl, nach der Sprache formatiert. */
     tooManyFiles: (count: number, shown = String(count)) =>
-      `Die Umgebung hat mehr als ${shown} ${count === 1 ? 'Datei' : 'Dateien'}. Die tiefsten fehlen in der Suche.`,
+      `Der Ordner hat mehr als ${shown} ${count === 1 ? 'Datei' : 'Dateien'}. Die tiefsten fehlen in der Suche.`,
     firstHits: (count: number) => (count === 1 ? 'Erster Treffer' : `Erste ${count} Treffer`),
     fileCount: (count: number) => (count === 1 ? '1 Datei' : `${count} Dateien`),
     choose: 'wählen',
@@ -41,8 +42,8 @@ export const files = {
     hits: 'Passende Startordner',
     noMatch: 'Kein Ordner passt.',
     firstHits: (count: number) => (count === 1 ? 'Nur der erste Treffer.' : `Nur die ersten ${count} Treffer.`),
-    tooManyFolders: 'Die Umgebung hat zu viele Ordner. Die tiefsten fehlen in der Suche.',
-    wholeEnvironment: (name: string) => `${name} (ganze Umgebung)`
+    tooManyFolders: 'Der Ordner hat zu viele Unterordner. Die tiefsten fehlen in der Suche.',
+    wholeEnvironment: (name: string) => `${name} (ganzer Ordner)`
   },
   preview: {
     backTitle: 'Zurück zum Raster',
@@ -60,7 +61,7 @@ export const files = {
     nothing: 'Keine Vorschau',
     imageTooLarge: (size: string) => `Das Bild ist größer als ${size}.`,
     missing: 'Diese Datei gibt es nicht (mehr).',
-    outside: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',
+    outside: 'Der Verweis führt zu einem Ziel außerhalb des Ordners.',
     unreadable: 'Die Datei ließ sich nicht lesen.',
     imageBroken: 'Das Bild ließ sich nicht anzeigen.'
   },

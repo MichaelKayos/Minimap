@@ -16,8 +16,8 @@ export type ExplorerRow =
       expandable: boolean
       expanded: boolean
     })
-  /** Ein aufgeklappter Ordner, der sich nicht lesen ließ. */
-  | { kind: 'unreadable'; path: string; depth: number }
+  /** Ein Hinweis unter einem aufgeklappten Ordner: nicht lesbar oder leer. */
+  | { kind: 'note'; note: 'unreadable' | 'empty'; path: string; depth: number }
 
 export const useExplorerStore = defineStore('explorer', () => {
   /** Bleibt auch unter einem zugeklappten Ordner erhalten, wie in VS Code. */
@@ -38,9 +38,10 @@ export const useExplorerStore = defineStore('explorer', () => {
       // Noch nicht da.
       if (!listing) return
       if (!listing.entries) {
-        rows.push({ kind: 'unreadable', path: folder, depth })
+        rows.push({ kind: 'note', note: 'unreadable', path: folder, depth })
         return
       }
+      if (!listing.entries.length) rows.push({ kind: 'note', note: 'empty', path: folder, depth })
       for (const entry of listing.entries) {
         const path = childPath(folder, entry.name)
         const expandable =

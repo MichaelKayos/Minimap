@@ -41,3 +41,15 @@ export function rememberEnvironment(file: string, path: string): void {
   ]
   writeJsonFile(file, entries)
 }
+
+/** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück, außer er ist schon wieder da (U19). */
+export function restoreEnvironment(file: string, entry: StoredEntry): void {
+  const entries = readEntries(file)
+  if (entries.some(({ path }) => path === entry.path)) return
+  writeJsonFile(file, [...entries, { path: entry.path, openedAt: entry.openedAt }])
+}
+
+/** Markiert die Einträge, deren Ordner fehlt. Die Startseite zeigt sie mit Hinweis (U19). */
+export function markMissing(list: RecentEnvironment[], isFolder: (path: string) => boolean): RecentEnvironment[] {
+  return list.map((environment) => (isFolder(environment.path) ? environment : { ...environment, missing: true }))
+}

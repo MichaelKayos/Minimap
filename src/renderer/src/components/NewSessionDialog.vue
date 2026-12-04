@@ -11,8 +11,10 @@ import {
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { newSessionOptions } from '../new-session-options'
+import { readableError, type ReadableError } from '../readable-error'
 import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
 
 /** Der Dialog „Neue Session“, als Fenster über dem Raster. */
@@ -36,7 +38,7 @@ const folders = ref<FolderList>()
 const defaults = ref<ClaudeDefaults>({})
 /** Erst mit den gemerkten Werten darf der Dialog starten. */
 const ready = ref(false)
-const failure = ref('')
+const failure = ref<ReadableError>()
 const shortcut = shortcutsFor(api.host)
 
 const t = useMessages()
@@ -77,11 +79,11 @@ async function load(): Promise<void> {
 
 onMounted(() => {
   dialog.value!.showModal()
-  load().catch((error: unknown) => (failure.value = String(error)))
+  load().catch((error: unknown) => (failure.value = readableError(error)))
   window.minimap
     .newSession.folders()
     .then((list) => (folders.value = list))
-    .catch((error: unknown) => (failure.value = String(error)))
+    .catch((error: unknown) => (failure.value = readableError(error)))
 })
 
 function submit(): void {
@@ -124,7 +126,10 @@ function keydown(event: KeyboardEvent): void {
       </button>
     </header>
     <div class="fields">
-      <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
+      <div v-if="failure" class="failure" role="alert">
+        {{ failure.text }}
+        <ErrorDetails :error="failure" />
+      </div>
 
       <div class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>

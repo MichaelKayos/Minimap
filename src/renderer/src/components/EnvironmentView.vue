@@ -17,6 +17,7 @@ import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
 import FileSearch from './FileSearch.vue'
@@ -427,10 +428,13 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
               {{ t.environment.view.withOptions }}
             </button>
           </div>
-          <p v-if="store.failure" class="notice" role="alert">
-            {{ t.environment.view.loadFailed(store.failure) }}
-          </p>
+          <div v-if="store.failure" class="notice" role="alert">
+            {{ t.environment.view.loadFailed(store.failure.text) }}
+            <ErrorDetails :error="store.failure" />
+          </div>
           <LoadingNotice v-else-if="!store.sessions" :label="t.environment.view.loading" />
+          <!-- Ein leeres Raster sagt den nächsten Schritt (L7, U4). -->
+          <p v-else-if="!tiles.length" class="notice empty-raster">{{ t.environment.view.empty }}</p>
           <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
           <SessionTile
             v-for="tile in tiles"
@@ -974,6 +978,13 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
   margin: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+/* Neben der Karte „Neue Session“, mittig zu ihr. */
+.empty-raster {
+  align-self: center;
+  max-width: 36ch;
+  line-height: 1.5;
 }
 
 .new-card {

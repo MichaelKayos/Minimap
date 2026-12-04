@@ -37,8 +37,12 @@ export const sessionDialogs: SessionDialogsMessages = {
   },
   startupHint: {
     title: 'Minimap cannot start yet',
-    install: 'Install it with this command in the terminal:',
-    update: 'Update it with this command in the terminal:',
+    install: (shell) => `Install it with this command ${shell}:`,
+    update: (shell) => `Update it with this command ${shell}:`,
+    shell: { darwin: 'in the terminal', win32: 'in PowerShell' },
+    copy: 'Copy',
+    copied: 'Copied',
+    help: 'Installation help',
     details: 'Message:',
     checking: 'Checking …',
     retry: 'Check again'

@@ -36,6 +36,8 @@ export const environment = {
     withOptions: 'Mit Optionen',
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
+    /** Das Raster ohne Sessions: der nächste Schritt. */
+    empty: 'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.',
     operations: 'Session-Vorgänge',
     closeNotice: 'Schließen',
     stopped: 'Session beendet',
@@ -78,7 +80,7 @@ export const environment = {
     activeCount: (count: number) => `${count} aktiv`,
     current: 'Aktuell',
     otherHalf: 'Nebenan geöffnet',
-    empty: 'Keine aktiven Sessions in dieser Umgebung.'
+    empty: 'Keine aktiven Sessions in diesem Ordner.'
   },
   picker: {
     title: 'Session daneben öffnen',

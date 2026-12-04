@@ -43,8 +43,8 @@ const steps: Step[] = [
 /** Führt die Schritte nacheinander aus und hört beim ersten Fehler auf. */
 export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckResult> {
   const fixes: Record<Step['fix'], ClaudeProblem['fix']> = {
-    install: { action: 'Installieren', command: platform.claudeInstallCommand },
-    update: { action: 'Aktualisieren', command: 'claude update' }
+    install: { kind: 'install', command: platform.claudeInstallCommand },
+    update: { kind: 'update', command: 'claude update' }
   }
   for (const step of steps) {
     const problem = (missing: string, details: string): ClaudeCheckResult => ({

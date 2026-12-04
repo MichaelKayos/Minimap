@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { rasterRank } from '../raster-tiles'
+import { readableError, type ReadableError } from '../readable-error'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -12,7 +13,7 @@ function isEnded({ status, location }: Session): boolean {
 export const useSessionsStore = defineStore('sessions', () => {
   /** `undefined`, solange noch keine Liste da ist. */
   const sessions = shallowRef<Session[]>()
-  const failure = ref('')
+  const failure = ref<ReadableError>()
   /**
    * Die Sessions für das Raster, nach Status. Die Liste kommt nach Startzeit,
    * und diese Folge bleibt innerhalb eines Status erhalten. Archivierte und
@@ -37,14 +38,14 @@ export const useSessionsStore = defineStore('sessions', () => {
     window.minimap.sessions.onChanged((list) => {
       reported = true
       sessions.value = list
-      failure.value = ''
+      failure.value = undefined
     })
     try {
       const list = await window.minimap.sessions.list()
       // Eine inzwischen gemeldete Liste ist neuer.
       if (!reported) sessions.value = list
     } catch (error) {
-      if (!reported) failure.value = String(error)
+      if (!reported) failure.value = readableError(error)
     }
   }
 

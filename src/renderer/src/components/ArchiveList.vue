@@ -3,6 +3,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
+import ErrorDetails from './ErrorDetails.vue'
 
 /** Die Namen der archivierten Sessions der Umgebung. */
 defineEmits<{ back: [] }>()
@@ -20,9 +21,10 @@ const t = useMessages()
       <h1>{{ t.sessionDialogs.lists.archive }}</h1>
     </header>
     <div class="body">
-      <p v-if="store.failure" class="notice" role="alert">
-        {{ t.sessionDialogs.lists.loadFailed(store.failure) }}
-      </p>
+      <div v-if="store.failure" class="notice" role="alert">
+        {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
+        <ErrorDetails :error="store.failure" />
+      </div>
       <p v-else-if="!store.archived" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
       <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>

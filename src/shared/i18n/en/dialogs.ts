@@ -32,7 +32,7 @@ export const dialogs: DialogsMessages = {
   environment: {
     cannotOpen: 'This folder cannot be opened.',
     notAFolder: (path) => `Not a folder: ${path}`,
-    notSaved: 'Could not save the list of environments.'
+    notSaved: 'Could not save the list of folders.'
   },
   entryMenu: {
     insert: 'Insert into Session',

@@ -5,6 +5,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 
@@ -30,9 +31,10 @@ onUnmounted(() => {
       <h1>{{ t.sessionDialogs.lists.ended }}</h1>
     </header>
     <div class="body">
-      <p v-if="store.failure" class="notice" role="alert">
-        {{ t.sessionDialogs.lists.loadFailed(store.failure) }}
-      </p>
+      <div v-if="store.failure" class="notice" role="alert">
+        {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
+        <ErrorDetails :error="store.failure" />
+      </div>
       <p v-else-if="!store.ended" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
       <p v-else-if="!store.ended.length" class="notice">{{ t.sessionDialogs.lists.noEnded }}</p>
       <ul v-else>

@@ -16,6 +16,7 @@ import { api } from '../app/api'
 import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/failure'
 import { m } from '../i18n'
 import { insertTarget } from '../insert-target'
+import { errorText } from '../readable-error'
 import { reconnects } from '../reconnect'
 import { titleOf } from '../status'
 import * as split from '../split-view'
@@ -588,7 +589,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resumeFailures.delete(sessionId)
     const result = await window.minimap
       .sessions.resume(sessionId)
-      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(String(error)) }))
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(errorText(error)) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
@@ -725,7 +726,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
     const result = await api.newSession
       .start({ request: state.request, requestId: state.requestId, terminal })
-      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(String(error)) }))
+      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
     const current = newSession.value?.requestId === state.requestId ? newSession.value : state
     // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
     // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.

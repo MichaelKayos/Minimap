@@ -12,9 +12,13 @@ const hostApps: Record<HostApp, string> = {
 
 export const failures = {
   common: {
+    /** Ein Fehler ohne Text. */
+    unknown: 'Unbekannter Fehler.',
+    /** Klappt den ganzen Fehlertext auf. */
+    details: 'Details',
     unexpectedId: (id: string) => `Unerwartete ID: ${id}`,
     notInBackground: 'Die Session läuft nicht im Hintergrund.',
-    noEnvironment: 'Dieses Fenster zeigt keine Umgebung.',
+    noEnvironment: 'Dieses Fenster zeigt keinen Ordner.',
     /** `command` ist der Befehl, etwa `claude --bg`. */
     commandFailed: (command: string, exitCode: number | null) =>
       `„${command}“ ist gescheitert (Exit-Code ${exitCode}).`,
@@ -42,7 +46,7 @@ export const failures = {
     unconfirmed: 'Ob der Befehl angekommen ist, ließ sich nicht sehen. Bitte im Vollbild prüfen.',
     runsNow: 'Die Session läuft inzwischen.',
     emptyName: 'Der Name darf nicht leer sein.',
-    sessionGone: 'Die Session gibt es in dieser Umgebung nicht mehr.',
+    sessionGone: 'Die Session gibt es in diesem Ordner nicht mehr.',
     renaming: 'Die Session wird gerade umbenannt.'
   },
   newSession: {
@@ -50,14 +54,14 @@ export const failures = {
     bypassDisclaimer: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
     endedInTerminal: (command: string, exitCode: number | null) =>
       `„${command}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`,
-    notAFolder: (folder: string) => `Der Startordner „${folder}“ ist kein Ordner in der Umgebung.`,
+    notAFolder: (folder: string) => `Der Startordner „${folder}“ liegt nicht im geöffneten Ordner.`,
     listFailed: (attachId: string) =>
       `Die Session ${attachId} ist gestartet, aber „claude agents --json“ ist gescheitert.`,
     notListed: (attachId: string) =>
       `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`
   },
   resume: {
-    noHistory: 'Zu dieser Session gibt es in der Umgebung keinen Verlauf.',
+    noHistory: 'Zu dieser Session gibt es in diesem Ordner keinen Verlauf.',
     folderMissing: (folder: string) => `Der Arbeitsordner „${folder}“ fehlt.`,
     inTerminal: 'Die Session läuft inzwischen in einem Terminal.',
     elsewhere: 'Die Session läuft inzwischen woanders.',
@@ -96,7 +100,7 @@ export const failures = {
     loginShellFailed: 'Die Login-Shell hat den Befehl nicht ausgeführt.'
   },
   explorer: {
-    outside: 'Das Ziel fehlt oder liegt außerhalb der Umgebung.'
+    outside: 'Das Ziel fehlt oder liegt außerhalb des Ordners.'
   },
   /** Abgewiesene Anfragen über IPC. Sie stehen auch im Protokoll. */
   router: {

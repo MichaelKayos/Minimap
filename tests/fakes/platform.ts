@@ -16,6 +16,9 @@ const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
 export const platform: HostPlatform = {
   id: isWindows ? 'win32' : 'darwin',
   async findClaude() {
+    // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
+    const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)
+    if (missing) return { stdout: '', stderr: 'claude: nicht gefunden', exitCode: 1 }
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
   async runClaude(args, options) {

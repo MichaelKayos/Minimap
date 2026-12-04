@@ -32,7 +32,7 @@ export const dialogs = {
   environment: {
     cannotOpen: 'Dieser Ordner lässt sich nicht öffnen.',
     notAFolder: (path: string) => `Kein Ordner: ${path}`,
-    notSaved: 'Die Liste der Umgebungen ließ sich nicht speichern.'
+    notSaved: 'Die Liste der Ordner ließ sich nicht speichern.'
   },
   entryMenu: {
     insert: 'In Session einfügen',

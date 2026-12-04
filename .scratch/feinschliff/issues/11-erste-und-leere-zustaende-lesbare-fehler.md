@@ -11,15 +11,23 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] E2E: frisches Profil zeigt die Startseite mit Logo und Erklärung
-- [ ] E2E: leere Umgebung zeigt den Text, leerer Ordner im Explorer auch
-- [ ] Unit-Tests für die Fehler-Funktion: Vorsatz, Fehler mit Art, unbekannter Fehler
-- [ ] Suche im Quelltext der Oberfläche: kein `String(error)` und kein `error.message` mehr direkt in einem sichtbaren Text
-- [ ] E2E: Umgebung mit gelöschtem Ordner zeigt die Karte mit Hinweis, kein System-Dialog
-- [ ] Seite „claude fehlt“: Kopieren wirkt, Text nennt PowerShell unter Windows. Kein Vergleich mit einem Anzeigetext mehr im Code
-- [ ] Alle neuen Texte deutsch und englisch, Screenshots der vier Zustände unter `assets/`
+- [x] E2E: frisches Profil zeigt die Startseite mit Logo und Erklärung
+- [x] E2E: leere Umgebung zeigt den Text, leerer Ordner im Explorer auch
+- [x] Unit-Tests für die Fehler-Funktion: Vorsatz, Fehler mit Art, unbekannter Fehler
+- [x] Suche im Quelltext der Oberfläche: kein `String(error)` und kein `error.message` mehr direkt in einem sichtbaren Text
+- [x] E2E: Umgebung mit gelöschtem Ordner zeigt die Karte mit Hinweis, kein System-Dialog
+- [x] Seite „claude fehlt“: Kopieren wirkt, Text nennt PowerShell unter Windows. Kein Vergleich mit einem Anzeigetext mehr im Code
+- [x] Alle neuen Texte deutsch und englisch, Screenshots der vier Zustände unter `assets/`
 
 ## Comments
+
+- **Wahl Ordner/Umgebung:** Im sichtbaren Text heißt es überall „Ordner“ (englisch „folder“), im Glossar vermerkt. „Umgebung“ bleibt für Code und Doku. Die Überschrift „Startseite“ bleibt; darunter Logo und die zwei Sätze.
+- **Fehlertext:** `readableError` (`src/renderer/src/readable-error.ts`) nimmt den Vorsatz von Electron weg. Ein `Failed` aus dem Hauptprozess reist jetzt über den Router als markierte Meldung und kommt mit Art und Katalogtext an (`ipcError`/`readFailure` in `shared/failure.ts`). Ein langer oder mehrzeiliger Text zeigt die erste Zeile, der Rest steht unter „Details“ (`ErrorDetails.vue`). Ersetzt an allen genannten Stellen und zusätzlich in `RenameDialog.vue` und `stores/terminals.ts` (`unexpected(String(error))`).
+- Suche: `preview/diagram.ts` gibt die Meldung des Diagramm-Parsers weiter (`error.message`). Das ist die Syntax-Meldung zum Diagramm des Nutzers, kein IPC-Fehler; bleibt so.
+- **claude fehlt:** `fix` hat jetzt `kind: 'install' | 'update'` (A8). Der Text kommt aus einer Tabelle je Plattform („im Terminal“ / „in PowerShell“), kein Zweig und keine Datei unter `adapters/platform/` geändert; macOS nicht geprüft. Der Link „Hilfe zur Installation“ zeigt auf https://code.claude.com/docs/en/setup; im E2E nur das Ziel geprüft, nicht geöffnet. Weil eine gelungene Prüfung bis zum Ende der App gilt, ist der E2E-Fall der erste des Laufs: Das Testprofil beginnt ohne `claude` (Datei `claude-fehlt`).
+- **Fehlender Ordner:** Die Liste markiert Einträge ohne Ordner (`missing`). Klickt man eine Karte, deren Ordner inzwischen fehlt, wird sie zur Hinweiskarte, ohne System-Dialog. Wählt man einen fehlenden Ordner im Datei-Dialog, kommt weiter die Meldung (E2E „lässt die Startseite bei Abbruch und Fehler offen“). „Rückgängig“ steht 8 Sekunden nach jedem Entfernen und stellt den Eintrag mit seiner alten Zeit wieder her.
+- Nebenbei: Die Karte ohne Übersicht zeigte „– Sessions“; jetzt nur die Zeit.
+- Screenshots: `assets/11-zustaende/` (Startseite, claude fehlt, Ordner fehlt, leerer Ordner). Nur mit dem nachgebauten `claude` geprüft.
 

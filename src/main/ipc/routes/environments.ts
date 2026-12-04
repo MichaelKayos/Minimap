@@ -4,8 +4,9 @@ import { environments } from '../../../shared/contract/environments'
 import {
   chooseEnvironment,
   forgetRecentEnvironment,
-  openEnvironment,
-  recentEnvironments
+  openRecentEnvironment,
+  recentEnvironments,
+  restoreRecentEnvironment
 } from '../../open-environment'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -18,8 +19,9 @@ export function routeEnvironments(router: AppRouter): Disposable {
       chooseEnvironment(BrowserWindow.fromWebContents(sender))
     ),
     router.handle(environments.open, (path, sender) =>
-      openEnvironment(path, BrowserWindow.fromWebContents(sender))
+      openRecentEnvironment(path, BrowserWindow.fromWebContents(sender))
     ),
-    router.handle(environments.forget, (path) => forgetRecentEnvironment(path))
+    router.handle(environments.forget, (path) => forgetRecentEnvironment(path)),
+    router.handle(environments.restore, (entry) => restoreRecentEnvironment(entry))
   ])
 }

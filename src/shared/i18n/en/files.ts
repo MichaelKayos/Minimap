@@ -7,9 +7,9 @@ export const files: FilesMessages = {
     searchFile: 'Find file',
     searchFileShortcut: (shortcut) => `Find file (${shortcut})`,
     readingFolders: 'Reading folders …',
-    unreadableFolder: 'Folder not readable',
+    note: { unreadable: 'Folder not readable', empty: 'Folder is empty' },
     link: 'Link',
-    linkOutside: 'Link to a target outside the environment',
+    linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
     noMention: 'This name cannot be passed to the terminal.'
   },
@@ -28,7 +28,7 @@ export const files: FilesMessages = {
         ? 'One folder is not readable. Its files are missing from the search.'
         : `Folders not readable: ${count}. Their files are missing from the search.`,
     tooManyFiles: (count, shown = String(count)) =>
-      `The environment has more than ${shown} ${count === 1 ? 'file' : 'files'}. The deepest are missing from the search.`,
+      `The folder has more than ${shown} ${count === 1 ? 'file' : 'files'}. The deepest are missing from the search.`,
     firstHits: (count) => (count === 1 ? 'First result' : `First ${count} results`),
     fileCount: (count) => (count === 1 ? '1 file' : `${count} files`),
     choose: 'select',
@@ -41,8 +41,8 @@ export const files: FilesMessages = {
     hits: 'Matching start folders',
     noMatch: 'No folder matches.',
     firstHits: (count) => (count === 1 ? 'Only the first result.' : `Only the first ${count} results.`),
-    tooManyFolders: 'The environment has too many folders. The deepest are missing from the search.',
-    wholeEnvironment: (name) => `${name} (whole environment)`
+    tooManyFolders: 'The folder has too many subfolders. The deepest are missing from the search.',
+    wholeEnvironment: (name) => `${name} (whole folder)`
   },
   preview: {
     backTitle: 'Back to the grid',
@@ -60,7 +60,7 @@ export const files: FilesMessages = {
     nothing: 'No preview',
     imageTooLarge: (size) => `The image is larger than ${size}.`,
     missing: 'This file does not exist (anymore).',
-    outside: 'The link points to a target outside the environment.',
+    outside: 'The link points to a target outside the folder.',
     unreadable: 'Could not read the file.',
     imageBroken: 'Could not display the image.'
   },

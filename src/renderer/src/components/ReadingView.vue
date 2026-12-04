@@ -3,10 +3,12 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import type { HistoryEntry, Session } from '../../../shared/session'
 import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
+import { readableError, type ReadableError } from '../readable-error'
 import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import SubagentList from './SubagentList.vue'
 import TakeOverHint from './TakeOverHint.vue'
 
@@ -28,7 +30,7 @@ const terminals = useTerminalsStore()
 const t = useMessages()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
 const history = shallowRef<HistoryEntry[]>()
-const failure = ref('')
+const failure = ref<ReadableError>()
 const scroller = ref<HTMLElement>()
 const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
 // Übernehmen geht nur aus einem Terminal: Dort lässt sich `/bg` tippen.
@@ -127,11 +129,11 @@ async function load(): Promise<void> {
     if (thisRequest !== requested) return
     await keepingPlace(() => {
       history.value = entries
-      failure.value = ''
+      failure.value = undefined
     })
     renderMore()
   } catch (error) {
-    if (thisRequest === requested) failure.value = String(error)
+    if (thisRequest === requested) failure.value = readableError(error)
   }
 }
 
@@ -174,7 +176,10 @@ onUnmounted(() => {
       {{ t.files.reading.resumeFailed(resumeFailure) }}
     </p>
     <div ref="scroller" class="chat" tabindex="0" :aria-label="t.files.reading.history">
-      <p v-if="failure" class="notice">{{ t.files.reading.loadFailed(failure) }}</p>
+      <div v-if="failure" class="notice">
+        <p>{{ t.files.reading.loadFailed(failure.text) }}</p>
+        <ErrorDetails :error="failure" />
+      </div>
       <p v-else-if="!history" class="notice">{{ t.files.reading.loading }}</p>
       <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
       <template v-else>

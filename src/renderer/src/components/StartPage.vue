@@ -4,13 +4,16 @@ import type { RecentEnvironment } from '../../../shared/environment'
 import type { SessionOverviews } from '../../../shared/session'
 import { api } from '../app/api'
 import { formatTime } from '../format'
+import { readableError, type ReadableError } from '../readable-error'
 import { useMessages } from '../i18n'
 import { statusClass, statusWord } from '../status'
 import AppIcon from './AppIcon.vue'
+import BrandLogo from './BrandLogo.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'
 
 const environments = ref<RecentEnvironment[]>()
-const failure = ref('')
+const failure = ref<ReadableError>()
 const overviews = ref<SessionOverviews>({})
 const overviewUnavailable = ref(false)
 const opening = ref<string>()
@@ -46,7 +49,7 @@ onMounted(async () => {
     window.minimap.environments.onRecentChanged((list) => {
       environmentsReported = true
       environments.value = list
-      failure.value = ''
+      failure.value = undefined
       // Eine neue Umgebung hat noch keine Zahl.
       void loadOverviews()
     }),
@@ -61,20 +64,43 @@ onMounted(async () => {
     const list = await window.minimap.environments.recent()
     if (!environmentsReported) environments.value = list
   } catch (error) {
-    if (!environmentsReported) failure.value = String(error)
+    if (!environmentsReported) failure.value = readableError(error)
   }
 })
-onUnmounted(() => unsubscribe.forEach((stop) => stop()))
+onUnmounted(() => {
+  unsubscribe.forEach((stop) => stop())
+  clearTimeout(forgottenTimer)
+})
 
 // Im Template gibt es `window` nicht.
 const { choose: chooseEnvironment } = window.minimap.environments
 
+/** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
+const forgotten = ref<RecentEnvironment>()
+let forgottenTimer: ReturnType<typeof setTimeout> | undefined
+const UNDO_MS = 8000
+
 /** Nur aus der Liste: Ordner und Sessions bleiben. Die neue Liste kommt als Meldung. */
-async function forget(path: string): Promise<void> {
+async function forget(environment: RecentEnvironment): Promise<void> {
   try {
-    await api.environments.forget(path)
+    await api.environments.forget(environment.path)
+    forgotten.value = environment
+    clearTimeout(forgottenTimer)
+    forgottenTimer = setTimeout(() => (forgotten.value = undefined), UNDO_MS)
   } catch (error) {
-    failure.value = String(error)
+    failure.value = readableError(error)
+  }
+}
+
+async function undoForget(): Promise<void> {
+  const environment = forgotten.value
+  if (!environment) return
+  forgotten.value = undefined
+  clearTimeout(forgottenTimer)
+  try {
+    await api.environments.restore({ path: environment.path, openedAt: environment.openedAt })
+  } catch (error) {
+    failure.value = readableError(error)
   }
 }
 
@@ -92,19 +118,40 @@ async function openRecent(path: string): Promise<void> {
 <template>
   <main class="start">
     <header>
-      <h1>{{ t.start.title }}</h1>
+      <BrandLogo class="logo" />
+      <div class="intro">
+        <h1>{{ t.start.title }}</h1>
+        <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
+        <p>{{ t.start.intro }}</p>
+      </div>
       <button type="button" class="button primary open" @click="chooseEnvironment()">
         <AppIcon name="plus" />
         {{ t.start.openFolder }}
       </button>
     </header>
     <h2>{{ t.start.recent }}</h2>
-    <p v-if="failure" class="muted" role="alert">{{ t.start.listFailed(failure) }}</p>
+    <div v-if="failure" class="muted" role="alert">
+      {{ t.start.listFailed(failure.text) }}
+      <ErrorDetails :error="failure" />
+    </div>
     <p v-else-if="environments?.length === 0" class="muted">{{ t.start.noEnvironments }}</p>
     <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else class="cards">
       <li v-for="{ environment, overview } in cards" :key="environment.path">
+        <!-- Ein fehlender Ordner öffnet nichts. Die Karte sagt es und bietet das Entfernen an (U19). -->
+        <div v-if="environment.missing" class="card missing">
+          <AppIcon name="folder" class="folder" />
+          <span class="card-label">
+            <span class="name" :title="environment.name">{{ environment.name }}</span>
+            <span class="muted path" :title="environment.path">{{ environment.path }}</span>
+            <span class="card-details missing-note">{{ t.start.missing }}</span>
+          </span>
+          <button type="button" class="button remove-missing" @click="forget(environment)">
+            {{ t.start.forget }}
+          </button>
+        </div>
         <button
+          v-else
           type="button"
           class="card"
           :class="statusClass(overview?.status)"
@@ -122,25 +169,31 @@ async function openRecent(path: string): Promise<void> {
               </template>
               · <time>{{ formatTime(environment.openedAt) }}</time>
             </span>
+            <!-- Ohne Übersicht keine Zahl, kein „–“ (L3). -->
             <span v-else class="muted card-details">
-              {{ t.start.unknownSessionCount }} · <time>{{ formatTime(environment.openedAt) }}</time>
+              <time>{{ formatTime(environment.openedAt) }}</time>
             </span>
           </span>
           <AppIcon name="right" class="arrow" />
         </button>
         <button
+          v-if="!environment.missing"
           type="button"
           class="button quiet forget"
           :aria-label="t.start.forgetNamed(environment.name)"
           :title="t.start.forget"
           :disabled="opening !== undefined"
-          @click="forget(environment.path)"
+          @click="forget(environment)"
         >
           <AppIcon name="trash" />
         </button>
       </li>
     </ul>
     <LoadingNotice v-if="opening" class="opening" :label="t.start.opening" />
+    <p v-if="forgotten" class="undo" role="status">
+      {{ t.start.forgotten(forgotten.name) }}
+      <button type="button" class="button quiet" @click="undoForget">{{ t.start.undo }}</button>
+    </p>
     <p v-if="overviewUnavailable && cards?.length" class="muted" role="status">
       {{ t.start.overviewFailed }}
     </p>
@@ -157,8 +210,49 @@ header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
+}
+
+.logo {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+
+.intro {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.intro p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.card.missing {
+  cursor: default;
+}
+
+.card.missing:hover {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.missing-note {
+  color: var(--amber);
+}
+
+.card.missing .folder {
+  color: var(--muted);
+}
+
+.undo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  color: var(--muted);
 }
 
 h1 {
@@ -187,7 +281,7 @@ h2 {
 }
 
 /* Rechts in der Karte, hinter dem Pfeil. Die Karte lässt dafür Platz. */
-.cards li .card {
+.cards li .card:not(.missing) {
   padding-right: 52px;
 }
 

@@ -106,4 +106,6 @@ export async function seedFixtures(root) {
     }
   }
   await writeJson(join(root, 'agents.json'), agents)
+  // Der erste Fall prüft die Seite „claude fehlt“ und entfernt die Datei (tests/fakes/platform.ts).
+  await writeFile(join(root, 'claude-fehlt'), '')
 }

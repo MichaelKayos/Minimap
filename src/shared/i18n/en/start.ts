@@ -2,16 +2,19 @@ import type { StartMessages } from '../de/start'
 
 export const start: StartMessages = {
   title: 'Start',
+  intro: 'Minimap shows all Claude Code sessions in a folder. Open a folder to begin.',
   openFolder: 'Open folder',
   recent: 'Recently opened',
   listFailed: (error) => `Could not load the list: ${error}`,
-  noEnvironments: 'No environment opened yet.',
-  loadingEnvironments: 'Loading environments …',
+  noEnvironments: 'No folder opened yet.',
+  loadingEnvironments: 'Loading folders …',
   sessionCount: (count) => (count === 1 ? '1 session' : `${count} sessions`),
-  unknownSessionCount: '– sessions',
   forget: 'Remove from list',
   forgetNamed: (name) => `Remove ${name} from the list`,
-  opening: 'Opening environment …',
+  missing: 'Folder not found',
+  forgotten: (name) => `Removed ${name} from the list.`,
+  undo: 'Undo',
+  opening: 'Opening folder …',
   overviewFailed: 'Could not update the session overview.',
   steps: {
     label: 'Starting the session',

@@ -8,9 +8,11 @@ const hostApps: Record<HostApp, string> = {
 
 export const failures: FailuresMessages = {
   common: {
+    unknown: 'Unknown error.',
+    details: 'Details',
     unexpectedId: (id) => `Unexpected ID: ${id}`,
     notInBackground: 'The session is not running in the background.',
-    noEnvironment: 'This window shows no environment.',
+    noEnvironment: 'This window shows no folder.',
     commandFailed: (command, exitCode) => `"${command}" failed (exit code ${exitCode}).`,
     exitCode: (exitCode) => `Exit code ${exitCode}.`,
     agentsNoList: '"claude agents --json" did not return a list.'
@@ -35,7 +37,7 @@ export const failures: FailuresMessages = {
     unconfirmed: 'Could not see whether the command arrived. Please check in full screen.',
     runsNow: 'The session is running by now.',
     emptyName: 'The name must not be empty.',
-    sessionGone: 'The session no longer exists in this environment.',
+    sessionGone: 'The session no longer exists in this folder.',
     renaming: 'The session is being renamed.'
   },
   newSession: {
@@ -48,7 +50,7 @@ export const failures: FailuresMessages = {
     notListed: (attachId) => `The session ${attachId} has started, but "claude agents --json" does not list it.`
   },
   resume: {
-    noHistory: 'This session has no history in the environment.',
+    noHistory: 'This session has no history in this folder.',
     folderMissing: (folder) => `The working folder "${folder}" is missing.`,
     inTerminal: 'The session is running in a terminal by now.',
     elsewhere: 'The session is running elsewhere by now.',
@@ -87,7 +89,7 @@ export const failures: FailuresMessages = {
     loginShellFailed: 'The login shell did not run the command.'
   },
   explorer: {
-    outside: 'The target is missing or lies outside the environment.'
+    outside: 'The target is missing or lies outside the folder.'
   },
   router: {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,

@@ -34,6 +34,7 @@ export const environment: EnvironmentMessages = {
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
+    empty: 'No session in this folder yet. Start one here, or send a running one to the background with /bg.',
     operations: 'Session operations',
     closeNotice: 'Close',
     stopped: 'Session ended',
@@ -74,7 +75,7 @@ export const environment: EnvironmentMessages = {
     activeCount: (count) => `${count} active`,
     current: 'Current',
     otherHalf: 'Open in the other half',
-    empty: 'No active sessions in this environment.'
+    empty: 'No active sessions in this folder.'
   },
   picker: {
     title: 'Open a session beside',

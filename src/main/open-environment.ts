@@ -2,26 +2,59 @@
  * Eine Umgebung öffnen: Ordner prüfen, Fenster zeigen, Öffnen merken und das
  * Fenster schließen, von dem man kommt.
  */
-import { constants } from 'node:fs'
+import { constants, statSync } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
 import { showMessage } from './message-box'
 import { messages } from './messages'
-import { forgetEnvironment, listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
+import {
+  forgetEnvironment,
+  listRecentEnvironments,
+  markMissing,
+  rememberEnvironment,
+  restoreEnvironment,
+  toEnvironment
+} from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
 const recentFilePath = (): string => join(app.getPath('userData'), 'environments.json')
 
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {
-  return listRecentEnvironments(recentFilePath())
+  return markMissing(listRecentEnvironments(recentFilePath()), isFolder)
 }
 
 /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
 export function forgetRecentEnvironment(path: string): void {
   forgetEnvironment(recentFilePath(), path)
   updateStartWindow(recentEnvironments())
+}
+
+export function restoreRecentEnvironment(entry: { path: string; openedAt: number }): void {
+  restoreEnvironment(recentFilePath(), entry)
+  updateStartWindow(recentEnvironments())
+}
+
+/**
+ * Öffnet einen Eintrag der Liste. Fehlt sein Ordner inzwischen, zeigt die
+ * Startseite das an der Karte, ohne System-Dialog (U19).
+ */
+export async function openRecentEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
+  if (!isFolder(path)) {
+    updateStartWindow(recentEnvironments())
+    return
+  }
+  await openEnvironment(path, origin)
 }
 
 /** Über dem Fenster, solange es offen ist. */

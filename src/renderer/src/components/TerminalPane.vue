@@ -10,6 +10,7 @@ import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { m } from '../i18n'
+import { errorText } from '../readable-error'
 import { useTerminalsStore } from '../stores/terminals'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
@@ -346,7 +347,7 @@ async function attach(): Promise<void> {
     setAttachState('ended')
     screen.dispose()
     store.attachDone(turn)
-    const message = m().environment.terminal.openFailed(String(error))
+    const message = m().environment.terminal.openFailed(errorText(error))
     failBeforeShown(message)
     terminal.write(`${toBottomLine}${message}`)
     store.fail(sessionId)
