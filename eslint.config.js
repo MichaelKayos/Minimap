@@ -72,6 +72,26 @@ const policies = [
   }
 ]
 
+/** Agent SDK und Dateien von Claude Code nur über ClaudeData. */
+const claudeDataRestrictions = {
+  sdk: {
+    name: '@anthropic-ai/claude-agent-sdk',
+    message: 'Das Agent SDK ist nur über ClaudeData erreichbar (src/main/adapters/claude-data).'
+  },
+  files: {
+    group: ['**/adapters/claude-data/*'],
+    message: 'Die Dateien von Claude Code sind nur über ClaudeData erreichbar: Import aus adapters/claude-data.'
+  }
+}
+
+/** Das fertige Plattform-Objekt holt sich nur der Zusammenbau; Typen dürfen alle. */
+const platformObjectRestriction = {
+  group: ['**/adapters/platform'],
+  importNames: ['platform'],
+  allowTypeImports: true,
+  message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
+}
+
 export default tseslint.config(
   {
     ignores: ['out/**', 'out-e2e/**', 'dist/**', 'release/**', 'artifacts/**', 'coverage/**', '.scratch/**']
@@ -135,23 +155,27 @@ export default tseslint.config(
       ]
     }
   },
+  // Je Datei gilt nur ein Eintrag für no-restricted-imports; darum drei Blöcke.
   {
     files: ['src/**/*.{ts,vue}'],
-    ignores: ['src/main/adapters/claude-data/**'],
+    ignores: ['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', 'src/main/app/**'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [{
-            name: '@anthropic-ai/claude-agent-sdk',
-            message: 'Das Agent SDK ist nur über ClaudeData erreichbar (src/main/adapters/claude-data).'
-          }],
-          patterns: [{
-            group: ['**/adapters/claude-data/*'],
-            message: 'Die Dateien von Claude Code sind nur über ClaudeData erreichbar: Import aus adapters/claude-data.'
-          }]
-        }
-      ]
+      'no-restricted-imports': ['error', {
+        paths: [claudeDataRestrictions.sdk],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction]
+      }]
+    }
+  },
+  {
+    files: ['src/main/app/**/*.ts', 'src/main/adapters/platform/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [claudeDataRestrictions.sdk], patterns: [claudeDataRestrictions.files] }]
+    }
+  },
+  {
+    files: ['src/main/adapters/claude-data/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [platformObjectRestriction] }]
     }
   },
   {

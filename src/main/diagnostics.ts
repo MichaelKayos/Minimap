@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { app, contentTracing } from 'electron'
-import { platform } from './adapters/platform'
+import type { PlatformId } from './ports/host-platform'
 import { logError } from './logger'
 import { collectTimings } from './performance'
 
@@ -40,14 +40,14 @@ export function diagnosticsRecording(): boolean {
   return !!recording
 }
 
-export function startDiagnostics(): Promise<void> {
+export function startDiagnostics(host: PlatformId): Promise<void> {
   if (transition) return transition
   if (recording) return Promise.resolve()
-  transition = begin().finally(() => (transition = undefined))
+  transition = begin(host).finally(() => (transition = undefined))
   return transition
 }
 
-async function begin(): Promise<void> {
+async function begin(host: PlatformId): Promise<void> {
   const directory = join(diagnosticFolder(), new Date().toISOString().replaceAll(':', '-'))
   await mkdir(directory, { recursive: true })
   await contentTracing.startRecording({
@@ -63,7 +63,7 @@ async function begin(): Promise<void> {
   }
   recording = active
   delay.enable()
-  record(active, { kind: 'start', version: app.getVersion(), platform: platform.id, arch: process.arch })
+  record(active, { kind: 'start', version: app.getVersion(), platform: host, arch: process.arch })
   collectTimings((timing) => record(active, { kind: 'span', ...timing }))
 }
 

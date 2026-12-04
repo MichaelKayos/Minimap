@@ -1,7 +1,6 @@
 /** „Beenden“ aus einem Fenster: mit Rückfrage und Meldung. */
 import { BrowserWindow, type MessageBoxOptions, type WebContents } from 'electron'
 import type { StopPhase } from '../shared/session-progress'
-import { platform } from './adapters/platform'
 import { showMessage } from './message-box'
 import { messages } from './messages'
 import { timeOperation } from './performance'
@@ -38,7 +37,7 @@ export async function stopFromWindow(
   if (requested.has(sessionId)) return false
   requested.add(sessionId)
   try {
-    const fresh = platform.id === 'win32'
+    const fresh = deps.platform.id === 'win32'
     if (fresh && hasTerminalWork(sessionId)) {
       // Vor dem Trennen fragen: „Abbrechen“ lässt das Terminal offen. Ob die
       // Session beendet werden darf, entscheidet danach allein die frische Abfrage.

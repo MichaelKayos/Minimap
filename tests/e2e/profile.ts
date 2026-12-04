@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { join } from 'node:path'
-import { fixtureRoot } from './platform'
+import { fixtureRoot } from '../fakes/platform'
 
 const profile = join(fixtureRoot, 'profile')
 app.setPath('userData', profile)

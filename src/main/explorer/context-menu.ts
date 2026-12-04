@@ -5,7 +5,7 @@ import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { showMessage } from '../message-box'
 import { messages } from '../messages'
-import { platform } from '../adapters/platform'
+import type { PlatformId } from '../ports/host-platform'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
 
@@ -13,7 +13,8 @@ export async function showEntryMenu(
   environmentPath: string,
   entry: string,
   canInsert: boolean,
-  contents: WebContents
+  contents: WebContents,
+  host: PlatformId
 ): Promise<void> {
   const found = await resolveEntry(environmentPath, entry)
   const window = contents.isDestroyed() ? null : BrowserWindow.fromWebContents(contents)
@@ -54,7 +55,7 @@ export async function showEntryMenu(
         })
     },
     {
-      label: platform.id === 'darwin' ? text.showInFinder : text.showInExplorer,
+      label: host === 'darwin' ? text.showInFinder : text.showInExplorer,
       click: () => void withEntry(({ path }) => shell.showItemInFolder(path))
     },
     {

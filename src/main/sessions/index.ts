@@ -4,29 +4,47 @@ import { publish } from '../ipc/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
-import { platform } from '../adapters/platform'
 import { timeOperation } from '../performance'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
-import {
-  claudeData,
-  type DesktopArchive,
-  type LocatedSession,
-  type TranscriptChange,
-  type TranscriptIndex
-} from '../adapters/claude-data'
+import type {
+  ClaudeData,
+  DesktopArchive,
+  LocatedSession,
+  TranscriptChange,
+  TranscriptIndex
+} from '../ports/claude-data'
+import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
 import { cacheSessionList, overviewOf, sessionsOf } from './session-list'
-import { logError, logger } from '../logger'
+import { logError } from '../logger'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
-/** Das vollständige SDK-Inventar ist unter Windows vergleichsweise teuer. */
-const SESSION_LIST_REUSE_MS = platform.id === 'win32' ? 2_500 : 0
-/** Was Claude Code auf die Platte schreibt. Kommt mit Ticket 17 aus dem Zusammenbau. */
-export const sessionData = claudeData(platform, logger)
-const sessionList = cacheSessionList(SESSION_LIST_REUSE_MS, () => sessionData.listSessions())
+
+/** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (pp/compose.ts). */
+export interface SessionSources {
+  platform: Pick<HostPlatform, 'id' | 'runClaude'>
+  data: ClaudeData
+}
+
+let sources: SessionSources | undefined
+/** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
+let sessionListReuseMs = 0
+let sessionList = cacheSessionList(0, () => Promise.reject(new Error('initSessions fehlt.')))
+
+/** Vor jeder anderen Funktion dieses Moduls, einmal beim Start. */
+export function initSessions(given: SessionSources): void {
+  sources = given
+  sessionListReuseMs = given.platform.id === 'win32' ? 2_500 : 0
+  sessionList = cacheSessionList(sessionListReuseMs, () => given.data.listSessions())
+}
+
+function ready(): SessionSources {
+  if (!sources) throw new Error('initSessions fehlt.')
+  return sources
+}
 
 let transcripts: Promise<TranscriptIndex> | undefined
 let desktopArchive: Promise<DesktopArchive> | undefined
@@ -40,25 +58,25 @@ let lastAppendAt = -Infinity
 
 // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
 function watchedTranscripts(): Promise<TranscriptIndex> {
-  transcripts ??= sessionData.watchTranscripts(transcriptChanged)
+  transcripts ??= ready().data.watchTranscripts(transcriptChanged)
   return transcripts
 }
 
 function watchedDesktopArchive(): Promise<DesktopArchive> {
-  desktopArchive ??= sessionData.watchDesktopArchive(invalidateSessionMetadata)
+  desktopArchive ??= ready().data.watchDesktopArchive(invalidateSessionMetadata)
   return desktopArchive
 }
 
 function transcriptChanged(change?: TranscriptChange): void {
   if (!change || change === 'metadata') return invalidateSessionMetadata()
-  if (change === 'append' && SESSION_LIST_REUSE_MS > 0) {
+  if (change === 'append' && sessionListReuseMs > 0) {
     lastAppendAt = performance.now()
     // Nach dem letzten Schreiben auch den Titel aus dem SDK nachziehen.
     // Weitere Zeilen schieben den Termin nicht nach hinten.
     metadataTimer ??= setTimeout(() => {
       metadataTimer = undefined
       if (!sessionList.beganSince(lastAppendAt)) invalidateSessionMetadata()
-    }, SESSION_LIST_REUSE_MS)
+    }, sessionListReuseMs)
   }
   schedulePush()
 }
@@ -69,7 +87,17 @@ function hasOpenWindow(): boolean {
 
 // Ohne offenes Fenster ruht die Abfrage.
 function watchedActivity(): ActivityWatch {
-  activity ??= watchActivity({ runClaude: platform.runClaude, readHostApp: sessionData.readHostApp }, hasOpenWindow, schedulePush, isAttached, isStopping)
+  const { platform, data } = ready()
+  activity ??= watchActivity(
+    {
+      runClaude: (args, options) => platform.runClaude(args, options),
+      readHostApp: (pid, sessionId) => data.readHostApp(pid, sessionId)
+    },
+    hasOpenWindow,
+    schedulePush,
+    isAttached,
+    isStopping
+  )
   return activity
 }
 

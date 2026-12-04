@@ -13,7 +13,7 @@ import type { ListedNow } from './sessions/activity'
 import { closeTerminal, hasTerminalWork } from './terminals'
 
 export interface StopDependencies {
-  platform: Pick<Platform, 'runClaude'>
+  platform: Pick<Platform, 'runClaude' | 'id'>
   /** Fragt dafür neu ab. `undefined`: Die Session läuft nicht. */
   listedNow(sessionId: string): Promise<ListedNow | undefined>
   /** Beginnt die Abfrage erst jetzt, auch wenn gerade eine ältere läuft. */

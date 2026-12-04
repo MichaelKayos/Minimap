@@ -33,7 +33,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   it('verbietet shared den Import aus main', async () => {
-    const found = await findings('src/shared/probe.ts', "import { platform } from '../main/adapters/platform'\nexport const x = platform\n")
+    const found = await findings('src/shared/probe.ts', "import { platformFor } from '../main/adapters/platform'\nexport const x = platformFor\n")
 
     expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: shared importiert nichts/)])
   })
@@ -62,6 +62,17 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     ])
     expect(await findings('src/main/sessions/probe.ts', port)).toEqual([])
     expect(await findings('src/main/adapters/claude-data/probe.ts', sdk)).toEqual([])
+  })
+
+  it('lässt das fertige Plattform-Objekt nur im Zusammenbau zu', async () => {
+    const code = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
+    const type = "import type { Platform } from '../adapters/platform'\nexport type X = Platform\n"
+
+    expect(await findings('src/main/sessions/probe.ts', code)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
+    ])
+    expect(await findings('src/main/sessions/probe.ts', type)).toEqual([])
+    expect(await findings('src/main/app/probe.ts', code)).toEqual([])
   })
 
   it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {

@@ -3,19 +3,20 @@ import { explorer } from '../../../shared/contract/explorer'
 import { showEntryMenu } from '../../explorer/context-menu'
 import { showExplorerFolders } from '../../explorer/watch'
 import { environmentOf } from '../../windows'
+import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf } from './window'
 
-export function routeExplorer(router: AppRouter): Disposable {
+export function routeExplorer(router: AppRouter, host: PlatformId): Disposable {
   return disposeAll([
     router.on(explorer.showFolders, (folders, sender) => {
       const environment = environmentOf(sender)
       if (environment) showExplorerFolders(environment.path, folders, sender)
     }),
     router.handle(explorer.showMenu, ({ path, canInsert }, sender) =>
-      showEntryMenu(environmentPathOf(sender), path, canInsert, sender)
+      showEntryMenu(environmentPathOf(sender), path, canInsert, sender, host)
     )
   ])
 }

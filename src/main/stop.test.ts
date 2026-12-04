@@ -14,11 +14,13 @@ vi.mock('./stop-question', () => ({ askStop: vi.fn() }))
 vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
 
 const id = 'test-session'
+/** Wie auf dem System, auf dem der Test läuft. */
+const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
 function dependencies() {
   return {
-    platform: { runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
+    platform: { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
     listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
     listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),

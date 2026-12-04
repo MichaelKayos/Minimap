@@ -11,7 +11,7 @@ import {
   stopDiagnostics
 } from './diagnostics'
 import { showMessage } from './message-box'
-import { platform } from './adapters/platform'
+import type { PlatformId } from './ports/host-platform'
 import { showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
@@ -24,14 +24,14 @@ function request(window: BaseWindow | undefined, entry: EventEntry<void>): void 
   if (window instanceof BrowserWindow) publish(window.webContents, entry, undefined)
 }
 
-async function changeDiagnostics(record: boolean): Promise<void> {
+async function changeDiagnostics(host: PlatformId, record: boolean): Promise<void> {
   const menu = Menu.getApplicationMenu()
   const start = menu?.getMenuItemById('diagnostics-start')
   const stop = menu?.getMenuItemById('diagnostics-stop')
   if (start) start.enabled = false
   if (stop) stop.enabled = false
   try {
-    if (record) await startDiagnostics()
+    if (record) await startDiagnostics(host)
     else await stopDiagnostics()
   } catch (error) {
     logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
@@ -64,16 +64,16 @@ async function showDiagnosticFolder(): Promise<void> {
   }
 }
 
-function buildMenu(): void {
+function buildMenu(host: PlatformId): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
-      menuTemplate(platform.id, {
+      menuTemplate(host, {
         newSession: (window) => request(window, newSession.requested),
         newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => request(window, search.requested),
         startPage: showStartWindow,
-        startDiagnostics: () => void changeDiagnostics(true),
-        stopDiagnostics: () => void changeDiagnostics(false),
+        startDiagnostics: () => void changeDiagnostics(host, true),
+        stopDiagnostics: () => void changeDiagnostics(host, false),
         openDiagnosticFolder: () => void showDiagnosticFolder(),
         setLanguage: setLanguageSetting
       }, { messages: messages(), language: languageSetting(), recording: diagnosticsRecording() })
@@ -82,10 +82,10 @@ function buildMenu(): void {
 }
 
 /** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
-export function installMenu(): void {
-  buildMenu()
+export function installMenu(host: PlatformId): void {
+  buildMenu(host)
   onLanguageChanged((language) => {
-    buildMenu()
+    buildMenu(host)
     for (const window of BrowserWindow.getAllWindows()) {
       publish(window.webContents, appContract.languageChanged, language)
     }

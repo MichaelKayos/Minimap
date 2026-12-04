@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
-import type { Platform } from '../../src/main/adapters/platform'
+import type { HostPlatform } from '../../src/main/ports/host-platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
 if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein temporäres Testprofil.')
@@ -12,8 +12,8 @@ const isWindows = process.platform === 'win32'
 const SLOW_START_PROMPT = 'langsamer Start'
 const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
 
-// Nur dieser Build ersetzt die Grenze zum externen Claude-Prozess.
-export const platform: Platform = {
+// Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
+export const platform: HostPlatform = {
   id: isWindows ? 'win32' : 'darwin',
   async findClaude() {
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
