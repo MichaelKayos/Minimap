@@ -1,12 +1,6 @@
 /** Die Wörter für Status, Subagent-Status und Ort. Die Farben stehen in `status.css`. */
 import type { SessionLocation, SessionStatus, SubagentStatus } from '../../shared/session'
-import type { StartPhase, StopPhase } from '../../shared/session-progress'
-
-export const startPhaseLabel: Record<StartPhase, string> = {
-  preparing: 'Startordner und Optionen werden geprüft …',
-  launching: 'Claude Code startet die Session im Hintergrund …',
-  discovering: 'Die Session läuft. Minimap wartet auf ihren Eintrag in der Session-Liste …'
-}
+import type { StopPhase } from '../../shared/session-progress'
 
 export const stopPhaseLabel: Record<StopPhase, string> = {
   checking: 'Minimap prüft, ob die Session noch läuft …',

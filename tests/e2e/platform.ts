@@ -8,6 +8,9 @@ const root = process.env['MINIMAP_E2E_ROOT']
 if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein temporäres Testprofil.')
 export const fixtureRoot = root
 const isWindows = process.platform === 'win32'
+/** Mit diesem ersten Auftrag gelingt `claude --bg`. Wie in minimap.e2e.mjs. */
+const SLOW_START_PROMPT = 'langsamer Start'
+const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
 
 // Nur dieser Build ersetzt die Grenze zum externen Claude-Prozess.
 export const platform: Platform = {
@@ -15,7 +18,17 @@ export const platform: Platform = {
   async findClaude() {
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
-  async runClaude(args) {
+  async runClaude(args, options) {
+    // Ein gelungener Start: Die Session steht danach in `claude agents --json`.
+    if (args[0] === '--bg' && args.includes(SLOW_START_PROMPT)) {
+      await pause(1000)
+      const file = join(fixtureRoot, 'agents.json')
+      const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
+      const agent = { sessionId: SLOW_START_SESSION, id: 'langsam', kind: 'background', status: 'idle',
+        cwd: options?.cwd, startedAt: Date.now() }
+      await writeFile(file, JSON.stringify([...agents, agent]))
+      return { stdout: 'backgrounded · langsam', stderr: '', exitCode: 0 }
+    }
     if (args[0] === '--bg') {
       await pause(2000)
       return {

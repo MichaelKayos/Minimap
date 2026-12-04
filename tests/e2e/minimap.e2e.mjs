@@ -10,6 +10,12 @@ const projectCard = () => $(`button*=${projectName}`)
 const explorerRow = (name) => $(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => $(`h2=${title}`)
 const backToGrid = () => $('main button.back')
+/** Lage und Größe von Kopfzeile und Terminal-Rahmen der Session im Vollbild. */
+const rectsOfSession = () => browser.execute(() =>
+  ['.fullscreen:not(.hidden) .bar', '.fullscreen:not(.hidden) .terminal-frame'].map((selector) => {
+    const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+    return { selector, x, y, width, height }
+  }))
 const switchTrigger = () => $('.context-top .switch-trigger')
 const switchPanel = () => $('.context-top .switch-panel')
 const endedButton = () => $('button*=Beendet (')
@@ -545,7 +551,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
-  it('lässt Claude Code im Terminal der App nach dem Vertrauen fragen', async () => {
+  it('zeigt den Start in einem Rahmen und lässt Claude Code dort nach dem Vertrauen fragen', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const question = () => $('.start-terminal')
@@ -555,29 +561,41 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await openProject()
       await $('button*=Neue Session').click()
-      const launching = expect.stringContaining('Claude Code startet die Session im Hintergrund')
-      await expect($('.new-session-view [role="status"]')).toHaveText(launching)
+      // Der Rahmen steht sofort und sieht aus wie eine Session.
+      await expect($('.fullscreen:not(.hidden) .bar .status-word')).toHaveText('startet')
+      await expect($('.start-steps [role="status"]')).toHaveText('Session gestartet …')
+      await expect($('.start-steps li.done')).toHaveText(expect.stringContaining('Startordner geprüft'))
+      const before = await rectsOfSession()
+      await capture('start-schritte')
+      // Im Raster steht die neue Session als Kachel, ohne Meldung in der Ecke.
       await backToGrid().click()
-      await expect($('.operation-stack [role="status"]')).toHaveText(launching)
+      await expect($('.starting-tile .status-word')).toHaveText('startet')
+      await expect($('.starting-tile .step')).toHaveText('Session gestartet …')
+      await expect($('.operation-stack')).not.toExist()
 
-      // Ohne Bestätigung geht es gleich ins Terminal, auch vom Raster aus.
+      // Ohne Bestätigung geht es gleich ins Terminal, auch vom Raster aus, im selben Rahmen.
       await expect(question()).toBeDisplayed()
       await browser.waitUntil(async () => (await shown()).includes('Vertraust du diesem Ordner?'))
+      expect(await rectsOfSession()).toEqual(before)
       await expect($('button=Befehl kopieren')).not.toExist()
 
-      // Ablehnen: keine Session, die Bestätigung steht wieder zur Wahl.
+      // Ablehnen: keine Session, die Meldung steht am Schritt, die Bestätigung wieder zur Wahl.
       await browser.keys('n')
-      await expect($('.new-session-view [role="alert"]')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
+      await expect($('.start-steps li.failed')).toHaveText(expect.stringContaining('Session gestartet'))
+      await expect($('.start-steps [role="alert"]')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
       await expect(question()).not.toExist()
       await expect($('button=Erneut versuchen')).toBeDisplayed()
+      expect(await rectsOfSession()).toEqual(before)
+      await capture('start-gescheitert')
 
       await $('button=In Minimap bestätigen').click()
       await browser.waitUntil(async () => (await shown()).includes('Vertraust du diesem Ordner?'))
       await browser.keys('j')
-      // Die neue Session öffnet sich im Vollbild mit ihrem Terminal.
-      await expect($('.new-session-view')).not.toExist()
+      // Die neue Session öffnet sich im selben Rahmen mit ihrem Terminal.
+      await expect(question()).not.toExist()
       await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
       await browser.waitUntil(async () => (await readFile(agentsFile, 'utf8')).includes('vertraut1'))
+      expect(await rectsOfSession()).toEqual(before)
     } finally {
       await writeFile(agentsFile, agents)
     }
@@ -605,6 +623,40 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await message.update()
         expect(message.mock.calls).toEqual([])
       })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt das Terminal erst, wenn sein Bild steht, und gibt vorher Getipptes weiter', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    try {
+      await openProject()
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      const form = $('dialog[open]')
+      await form.$('textarea').setValue('langsamer Start')
+      await form.$('button*=Starten').click()
+      await expect($('.start-steps [role="status"]')).toHaveText('Session gestartet …')
+      const before = await rectsOfSession()
+      // Vor dem ersten Bild getippt: Es geht nicht verloren.
+      await browser.keys('früh')
+      // „Attaching…“ ist schon da, aber noch kein Bild.
+      await expect($('.start-steps [role="status"]')).toHaveText('Erstes Bild …')
+      await expect($('.terminal-frame .host.waiting')).toExist()
+      await capture('start-erstes-bild')
+      await expect($('.start-steps')).not.toExist()
+      await expect($('.terminal-frame .host:not(.waiting)')).toExist()
+      await expect($('.fullscreen:not(.hidden) .bar .status-word')).not.toHaveText('startet')
+      expect(await rectsOfSession()).toEqual(before)
+      const fixture = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-langsam')
+      await browser.waitUntil(async () => (await readFile(fixture, 'utf8').catch(() => '')).includes('früh'))
+      expect(await readFile(fixture, 'utf8')).toContain('\x1b[200~früh\x1b[201~')
     } finally {
       await writeFile(agentsFile, agents)
     }

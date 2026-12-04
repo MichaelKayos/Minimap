@@ -2,6 +2,7 @@
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { hostAppPhrases, type Session } from '../../../shared/session'
 import { timeFormat } from '../format'
+import { currentStep, isComplete, stepLabel } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
@@ -22,6 +23,17 @@ watch(slot, (element) => terminals.setTileSlot(props.session.id, element ?? unde
   flush: 'post'
 })
 onUnmounted(() => terminals.setTileSlot(props.session.id, undefined))
+
+/** Die neue Session heißt „startet“ und zeigt ihren Schritt, bis das Terminal steht. */
+const starting = computed(() => {
+  const build = terminals.builds.get(props.session.id)
+  return build?.fresh && !isComplete(build) ? build : undefined
+})
+const stepText = computed(() => {
+  const step = starting.value && currentStep(starting.value)
+  if (!step) return undefined
+  return step.state === 'failed' ? `${stepLabel(step, false)} gescheitert` : `${stepLabel(step, starting.value!.waking)} …`
+})
 
 function open(): void {
   if (openable.value) emit('open')
@@ -55,12 +67,13 @@ function open(): void {
     </div>
     <p class="facts">
       <span class="status-word" title="Status">
-        {{ statusWord(session.status) }}
+        {{ starting ? 'startet' : statusWord(session.status) }}
       </span>
       <span class="model" :title="session.model">{{ session.model ?? '–' }}</span>
       <time title="Letzte Aktivität">{{ timeFormat.format(session.lastActivity) }}</time>
     </p>
-    <p v-if="hasTerminal" class="message" :title="session.lastMessage">{{ session.lastMessage ?? '–' }}</p>
+    <p v-if="hasTerminal && stepText" class="message step">{{ stepText }}</p>
+    <p v-else-if="hasTerminal" class="message" :title="session.lastMessage">{{ session.lastMessage ?? '–' }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. -->
     <div v-if="hasTerminal" ref="slot" class="live"></div>
     <div v-else class="summary">

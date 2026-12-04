@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import type { Half } from '../split-view'
+import { isComplete } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
@@ -11,7 +12,8 @@ import SplitSessionButton from './SplitSessionButton.vue'
 
 /** Minimap-Bedienelemente für eine geöffnete Session. */
 const props = defineProps<{
-  sessionId: string
+  /** Ohne ID: die neue Session, solange sie startet. */
+  sessionId?: string | undefined
   sessions: Session[]
   /** In welcher Hälfte des Hauptbereichs die Kopfzeile steht. */
   half?: Half
@@ -22,6 +24,16 @@ defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+/** Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt. */
+const starting = computed(() => {
+  if (props.sessionId === undefined) return true
+  const build = terminals.builds.get(props.sessionId)
+  return !!build?.fresh && !isComplete(build)
+})
+const statusText = computed(() => starting.value ? 'startet' : statusWord(session.value?.status))
+const titleText = computed(() =>
+  session.value?.title ||
+  (props.sessionId === undefined ? terminals.newSession?.request?.name || 'Neue Session' : 'Unbenannte Session'))
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
   return !!option && !option.blocked
@@ -39,16 +51,16 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   <header class="bar" :class="[statusClass(session?.status), { 'active-half': activeHalf }]">
     <div class="bar-content">
       <div class="identity">
-        <h1 class="title" :title="session?.title">
+        <h1 class="title" :title="titleText">
           <AppIcon v-if="reading" name="history" />
           <svg v-else class="title-icon" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="2" y="3" width="12" height="10" rx="1.5" />
             <path d="m4.5 6 2 2-2 2m4 0h3" />
           </svg>
-          <bdi>{{ session?.title || 'Unbenannte Session' }}</bdi>
+          <bdi>{{ titleText }}</bdi>
         </h1>
         <p class="facts">
-          <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
+          <span class="status-word" title="Status">{{ statusText }}</span>
           <span v-if="session?.model" class="fact" title="Modell">{{ session.model }}</span>
           <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
           <span v-if="agentCount" class="fact">{{ agentCount }}</span>
@@ -70,14 +82,14 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           class="button stop"
           title="Beenden"
           aria-label="Beenden"
-          :disabled="terminals.pendingStops.has(sessionId)"
+          :disabled="terminals.pendingStops.has(session!.id)"
           @click="terminals.stop(session!)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
           <span>Beenden</span>
         </button>
         <ResumeButton :session="session" />
-        <SplitSessionButton />
+        <SplitSessionButton v-if="sessionId" />
         <button
           v-if="terminals.splitView.second"
           type="button"

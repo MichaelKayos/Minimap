@@ -17,6 +17,7 @@ import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/fa
 import { insertTarget } from '../insert-target'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
+import * as steps from '../start-steps'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -51,6 +52,8 @@ interface NewSessionState {
   failure?: Failure
   /** Der Start läuft in einem Terminal, in dem Claude Code selbst nach einer Bestätigung fragt. */
   inTerminal?: boolean
+  /** Die Schritte bis hierher. Mit der ID gehen sie an `builds`. */
+  build: steps.Build
 }
 
 interface PendingStop {
@@ -82,6 +85,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * fehlt sie.
    */
   const newSession = shallowRef<NewSessionState>()
+  /**
+   * Nach der ID der Session ihr Aufbau bis zum ersten ruhigen Bild. Das
+   * Terminal trägt ihn ein, solange es lebt (`start-steps.ts`).
+   */
+  const builds = shallowReactive(new Map<string, steps.Build>())
+  /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
+  const attempts = shallowReactive(new Map<string, number>())
   const pendingStops = shallowReactive(new Map<string, PendingStop>())
   const stopNotice = shallowRef<{ title: string; success: boolean }>()
   let requestId = 0
@@ -638,7 +648,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (dialogOpen.value || renameId.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
-    const state: NewSessionState = { requestId: ++requestId, phase: 'preparing', request }
+    const state: NewSessionState = {
+      requestId: ++requestId, phase: 'preparing', request, build: steps.startBuild(performance.now())
+    }
     showNewSession(state)
     await launch(state)
   }
@@ -648,15 +660,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const result = await api.newSession
       .start({ request: state.request, requestId: state.requestId, terminal })
       .catch((error: unknown) => ({ ok: false as const, failure: unexpected(String(error)) }))
+    const current = newSession.value?.requestId === state.requestId ? newSession.value : state
     // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
     // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
-    // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist.
+    // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
+    // Schritt „Session gestartet“ läuft dabei weiter.
     if (!result.ok && confirmsInTerminal(result.failure) && !terminal && newSession.value?.requestId === state.requestId) {
-      return showNewSession({ ...state, requestId: ++requestId, phase: 'launching', inTerminal: true })
+      return showNewSession({ ...current, requestId: ++requestId, phase: 'launching', inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ ...state, inTerminal: false, failure: result.failure })
+    if (!result.ok) {
+      const build = steps.fail(current.build, result.failure.message, performance.now())
+      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build })
+    }
     const wanted = newSessionShown.value
+    // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
+    // die Session schon im Hintergrund angehängt hat.
+    builds.set(result.sessionId, steps.continueWith(current.build, builds.get(result.sessionId), performance.now()))
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     add(result.sessionId)
@@ -671,12 +691,63 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function confirmNewSession(): void {
     const failed = newSession.value
     if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
-    showNewSession({ requestId: ++requestId, phase: 'launching', request: failed.request, inTerminal: true })
+    const now = performance.now()
+    const build = steps.reach(steps.startBuild(now), 'started', now)
+    showNewSession({ requestId: ++requestId, phase: 'launching', request: failed.request, inTerminal: true, build })
   }
 
   function startInTerminal(size: TerminalSize): void {
     const state = newSession.value
     if (state?.inTerminal && !state.failure) void launch(state, size)
+  }
+
+  /** Bringt die startende oder gescheiterte neue Session ins Vollbild. */
+  function showStarting(): void {
+    if (newSession.value) showNewSession(newSession.value)
+  }
+
+  /** Vor dem ersten Bild getippt, solange die neue Session noch keine ID hat. */
+  function typeAhead(key: KeyboardEvent): void {
+    const state = newSession.value
+    if (!state || state.failure) return
+    const typed = steps.typeAhead(state.build.typed, key)
+    if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+  }
+
+  /** Das Terminal beginnt: ohne Aufbau vom Start sind es nur seine beiden Schritte. */
+  function buildStarted(sessionId: string): void {
+    if (!builds.has(sessionId)) builds.set(sessionId, steps.attachBuild(performance.now()))
+  }
+
+  /** Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht, gescheitert. */
+  function buildProgress(sessionId: string, event: 'output' | 'waking' | 'settled' | { failure: string }): void {
+    const build = builds.get(sessionId)
+    if (!build) return
+    const now = performance.now()
+    if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
+    else if (event === 'waking') builds.set(sessionId, { ...build, waking: true })
+    else if (event === 'settled') builds.set(sessionId, steps.finish(build, now))
+    else builds.set(sessionId, steps.fail(build, event.failure, now))
+  }
+
+  /** Was vor dem ersten Bild getippt wurde, einmal. */
+  function takeTyped(sessionId: string): string {
+    const build = builds.get(sessionId)
+    if (!build?.typed) return ''
+    builds.set(sessionId, { ...build, typed: '' })
+    return build.typed
+  }
+
+  /** Das Terminal ist weg: Sein Aufbau gilt nicht mehr. */
+  function buildEnded(sessionId: string): void {
+    builds.delete(sessionId)
+  }
+
+  /** „Erneut versuchen“ am Terminal: Es entsteht neu und verbindet sich noch einmal. */
+  function retryAttach(sessionId: string): void {
+    failed.delete(sessionId)
+    builds.set(sessionId, steps.attachBuild(performance.now()))
+    attempts.set(sessionId, (attempts.get(sessionId) ?? 0) + 1)
   }
 
   /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
@@ -727,7 +798,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (progress.kind === 'start') {
       const state = newSession.value
       if (state?.requestId === progress.requestId && !state.failure) {
-        newSession.value = { ...state, phase: progress.phase }
+        const build = steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
+        newSession.value = { ...state, phase: progress.phase, build }
       }
     } else {
       const state = pendingStops.get(progress.sessionId)
@@ -815,6 +887,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     retryNewSession,
     confirmNewSession,
     startInTerminal,
+    showStarting,
+    typeAhead,
+    builds,
+    attempts,
+    buildStarted,
+    buildProgress,
+    takeTyped,
+    buildEnded,
+    retryAttach,
     dialogOpen,
     openDialog,
     closeDialog,

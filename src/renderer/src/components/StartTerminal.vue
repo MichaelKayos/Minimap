@@ -51,8 +51,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Wie der Rahmen des Session-Terminals (EnvironmentView.vue, TerminalPane.vue).
-       Der Abstand liegt außen: Das Fit-Addon misst die volle Höhe seines Elements. -->
+  <!-- Liegt im Rahmen des Session-Terminals (EnvironmentView.vue), mit dem
+       Innenabstand von TerminalPane.vue. Das Fit-Addon misst die volle Höhe von `.host`. -->
   <div class="start-terminal">
     <div ref="host" class="host" />
   </div>
@@ -60,18 +60,11 @@ onUnmounted(() => {
 
 <style scoped>
 .start-terminal {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  margin: 8px;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   background: var(--base);
-  border: 1px solid var(--line);
-  border-radius: 4px;
   overflow: hidden;
-}
-
-.start-terminal:focus-within {
-  border-color: #667995;
 }
 
 .host {

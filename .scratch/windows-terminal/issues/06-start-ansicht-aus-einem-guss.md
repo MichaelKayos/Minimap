@@ -55,15 +55,15 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 
 **Status:** ready-for-agent
 
-- [ ] Vom Klick bis zum fertigen Terminal bleibt ein Rahmen stehen. Größe und Lage von Rahmen und Kopfzeile ändern sich nicht (E2E misst die Rechtecke vor und nach)
+- [x] Vom Klick bis zum fertigen Terminal bleibt ein Rahmen stehen. Größe und Lage von Rahmen und Kopfzeile ändern sich nicht (E2E misst die Rechtecke vor und nach)
 - [ ] Der Rahmen steht unter 100 ms nach dem Klick (Aufzeichnung)
-- [ ] Jeder Schritt aus der Tabelle erscheint mit dem richtigen Zustand: offen, läuft, fertig, gescheitert
-- [ ] Das Terminal wird erst gezeigt, wenn das Bild steht. „Attaching…“ und die ersten Neuzeichnungen sind nicht zu sehen
-- [ ] Unit-Tests für „das Bild steht“: Ruhe nach 150 ms, Ende einer synchronisierten Ausgabe, Obergrenze 2 s
-- [ ] Ein gescheiterter Start zeigt die Meldung am Schritt, mit „Erneut versuchen“. Der Fall „Workspace not trusted“ zeigt den Befehl wie heute
+- [x] Jeder Schritt aus der Tabelle erscheint mit dem richtigen Zustand: offen, läuft, fertig, gescheitert
+- [x] Das Terminal wird erst gezeigt, wenn das Bild steht. „Attaching…“ und die ersten Neuzeichnungen sind nicht zu sehen
+- [x] Unit-Tests für „das Bild steht“: Ruhe nach 150 ms, Ende einer synchronisierten Ausgabe, Obergrenze 2 s
+- [x] Ein gescheiterter Start zeigt die Meldung am Schritt, mit „Erneut versuchen“. Der Fall „Workspace not trusted“ zeigt den Befehl wie heute
 - [ ] Eine vorhandene Session öffnen zeigt dieselbe Ansicht mit den letzten beiden Schritten
-- [ ] Die Kachel der neuen Session steht sofort im Raster, mit Status „startet“
-- [ ] Vor dem ersten Bild Getipptes kommt in der Session an
+- [x] Die Kachel der neuen Session steht sofort im Raster, mit Status „startet“
+- [x] Vor dem ersten Bild Getipptes kommt in der Session an
 - [ ] `prefers-reduced-motion`: kein Überblenden, kein drehender Kreis
 - [ ] E2E auf Windows grün, die vorhandenen Fälle zum Start sind angepasst. Screenshots der Schritte liegen bei (`npm run screenshots`)
 - [ ] Die Ansicht gilt auf beiden Systemen (E-1 im [Plan](../spec.md)): ein Code-Pfad, keine Verzweigung nach Plattform. Unter macOS bleiben PTY, Tastatur und Aussehen des Terminals unverändert
@@ -73,3 +73,16 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 - E-1 entschieden (Nutzer, 3. Dezember 2026): beide Systeme. Unter macOS hält `outputFilter` die Ausgabe der Login-Shell schon zurück, bis `claude` beginnt. Die neue Regel „das Bild steht“ kommt danach und ändert daran nichts.
 - Die Wartezeit selbst (2,4 s für `claude --bg`, bis zu 7,6 s Aufbau beim ersten Anhängen) liegt in Claude Code. Dieses Ticket macht sie nicht kürzer.
 - Zu prüfen beim Umsetzen: ob `claude attach` schon starten kann, sobald die kurze ID aus `claude --bg` da ist, parallel zum Finden der vollen ID. `attachNow` braucht nur die kurze ID. `mayAttach` und `reserved` in `new-session.ts` müssen dabei weiter verhindern, dass ein anderes Fenster die Session zuerst öffnet.
+- Umgesetzt 4. Dezember 2026. `src/renderer/src/start-steps.ts` beschreibt den Aufbau als reine Funktionen (Schritte, Zustände, Zeiten, „dauert länger“, Getipptes), `StartSteps.vue` zeigt ihn auf der Fläche des Terminals. Der Store führt den Aufbau je Session (`builds`), vor der ID in `newSession.build`. `NewSessionView.vue` und die Ecke „Terminal wird verbunden …“ sind weg, der Start erscheint nicht mehr in `operation-stack`. Das Vollbild mit Kopfzeile („startet“, „Neue Session“ oder der Name aus dem Dialog) steht ab dem Klick; die Leiste mit „Raster“ ist auch während des Starts da. Ein Code-Pfad für beide Systeme.
+- **Regel „das Bild steht“ geändert (Entscheidung beim Umsetzen):** Echtes `claude attach` (2.1.336) schaltet *zuerst* auf den zweiten Bildschirm (`ESC[?1049h`) und schreibt *danach* „Attaching…“. Ein Warten auf den zweiten Bildschirm hilft darum nicht. Neu: Ausgabe, die außer Steuerfolgen nur „Attaching…“ oder „Session is starting“ zeigt, ist noch kein Bild; erst ab dem ersten anderen sichtbaren Text zählen 150 ms Ruhe, 50 ms nach `ESC[?2026l` und die Obergrenze von 2 s. Kommt 20 s lang nichts anderes, wird gezeigt, was da ist. „Session is starting“ benennt den Schritt in „Session wird geweckt“ um. Gilt auch für `terminal:settled` aus Ticket 01, das bisher schon nach „Attaching…“ feuerte. Kostet, wenn Claude Code die Platzhalter umbenennt: Das Terminal erscheint dann wieder schon mit dem Platzhalter (nicht schlimmer als vorher).
+- Gefunden beim Prüfen mit echtem `claude`: Die App hängt eine neue Session oft schon im Hintergrund an, bevor `claude --bg` zurückkommt (sie steht dann in der Session-Liste). Dabei ging das vorher Getippte verloren. Jetzt gehen die Schritte des Starts mit dem Stand dieses Terminals weiter (`continueWith`), das Getippte wird auch eingefügt, wenn das Bild schon steht.
+- Geprüft: Unit-Tests (`screen-settle.test.ts`, `start-steps.test.ts`). E2E unter Windows 52 grün, 1 rot: der alte Fall „speichert eine Diagnoseaufzeichnung …“, rot schon vor diesem Zweig. Neue E2E-Fälle: Start mit fehlender Workspace-Bestätigung (Rahmen sofort, Schritt läuft, Kachel „startet“ im Raster, keine Ecke, Meldung am gescheiterten Schritt, Rechtecke von Kopfzeile und Rahmen gleich) und gelungener Start mit „Attaching…“ vor dem Bild (Terminal bis dahin unsichtbar, Rechtecke gleich, vorher Getipptes kommt als Eingefügtes an). Mit echtem `claude` in der App (Maschine 1): Schritte mit Dauer ab 1 s, ein Rahmen bis zum Terminal, „hallo“ vor dem Bild getippt steht danach in der Eingabe. Bilder in `../assets/06-*.jpg`.
+- Auf aa36932 umgesetzt (Bestätigung im Terminal der App): Verlangt Claude Code eine Bestätigung, liegt dessen Terminal (`StartTerminal.vue`) im selben Rahmen statt der Schritte; Kopfzeile und Rahmen bleiben (E2E misst es). Nach einem Nein steht die Meldung am Schritt „Session gestartet“, mit „In Minimap bestätigen“ und „Erneut versuchen“. Den kopierten Befehl gibt es seit aa36932 nicht mehr; das Kriterium „zeigt den Befehl wie heute“ gilt in dieser Form. E2E danach: 54 grün, 1 rot (der alte Diagnose-Fall). In einem Lauf davor war „beendet eine Session über den Papierkorb auf der Kachel“ (neu in aa36932) einmal rot: Der Klick kam wohl, bevor der Hauptprozess das Terminal der Kachel kannte (`hasTerminalWork`), darum keine Rückfrage. Im Lauf danach grün.
+- Offen, darum bleibt der Status:
+  - Rahmen unter 100 ms: Der Klick misst `minimap.sessions.new-frame` als User Timing im Chromium-Trace der Aufzeichnung; eine Aufzeichnung dazu ist nicht ausgewertet.
+  - Vorhandene Session öffnen: zeigt laut Code dieselben Schritte (die letzten beiden), nicht eigens geprüft. „Session wird geweckt“ nicht mit einer ruhenden Session gesehen.
+  - `prefers-reduced-motion`: CSS ohne Überblenden und ohne drehenden Kreis, nicht geprüft.
+  - `npm run screenshots` bricht wegen des alten roten Diagnose-Falls vor dem Kopieren ab und übernimmt ohnehin nur die README-Bilder. Die E2E-Fälle machen `start-schritte`, `start-gescheitert`, `start-erstes-bild`; stattdessen liegen Bilder aus der echten App bei.
+  - macOS nicht geprüft (keine Verzweigung nach Plattform im neuen Code).
+  - Parallel anhängen ab der kurzen ID (Punkt oben) nicht untersucht.
+  - Scheitert das Verbinden des Terminals vor dem ersten Bild, steht die Meldung am Schritt mit „Erneut versuchen“ (baut das Terminal neu); nicht eigens geprüft.

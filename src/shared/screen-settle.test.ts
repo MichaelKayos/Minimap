@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settleDetector } from './screen-settle'
+import { SETTLE_GIVE_UP_MS, settleDetector } from './screen-settle'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
+
+/** So beginnt `claude attach` 2.1.336 unter Windows (aufgezeichnet). */
+const ATTACHING = '\u001b[?1049h\u001b[2J\u001b[H\u001b[?1004h\u001b[?25l\r\n  \u001b[2mAttaching…\u001b[0m\r\n'
+const FRAME = '\u001b[H\u001b[K\u001b[38;2;215;119;87m Claude Code\u001b[m'
 
 describe('Das Bild steht', () => {
   it('nach 150 ms ohne neue Ausgabe', () => {
     const settled = vi.fn()
     const screen = settleDetector(settled)
-    screen.receive('Attaching…')
+    screen.receive(FRAME)
     vi.advanceTimersByTime(100)
     screen.receive('\u001b[2J')
     vi.advanceTimersByTime(149)
@@ -30,7 +34,7 @@ describe('Das Bild steht', () => {
     expect(settled).toHaveBeenCalledOnce()
   })
 
-  it('spätestens 2 s nach dem ersten Stück, auch wenn weiter Ausgabe kommt', () => {
+  it('spätestens 2 s nach dem ersten Bild, auch wenn weiter Ausgabe kommt', () => {
     const settled = vi.fn()
     const screen = settleDetector(settled)
     for (let elapsed = 0; elapsed < 1_900; elapsed += 100) {
@@ -55,5 +59,65 @@ describe('Das Bild steht', () => {
     screen.dispose()
     vi.advanceTimersByTime(5_000)
     expect(settled).not.toHaveBeenCalled()
+  })
+})
+
+describe('Was noch kein Bild ist', () => {
+  it('„Attaching…“ und Anfragen ans Terminal zählen nicht, die Ruhe zählt ab dem ersten Bild', () => {
+    const settled = vi.fn()
+    const screen = settleDetector(settled)
+    screen.receive('\u001b[1t')
+    screen.receive('\u001b[c\u001b[?1004h\u001b[?9001h')
+    vi.advanceTimersByTime(250)
+    screen.receive(ATTACHING)
+    screen.receive('\u001b]7501;?\u0007')
+    vi.advanceTimersByTime(5_000)
+    expect(settled).not.toHaveBeenCalled()
+    screen.receive(FRAME)
+    vi.advanceTimersByTime(149)
+    expect(settled).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(settled).toHaveBeenCalledOnce()
+  })
+
+  it('eine über zwei Stücke geteilte Folge ist kein Bild', () => {
+    const settled = vi.fn()
+    const screen = settleDetector(settled)
+    screen.receive('\u001b[?10')
+    screen.receive('49h')
+    vi.advanceTimersByTime(1_000)
+    expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('„Session is starting“ meldet das Wecken einmal und ist kein Bild', () => {
+    const settled = vi.fn()
+    const waking = vi.fn()
+    const screen = settleDetector(settled, waking)
+    screen.receive(ATTACHING)
+    screen.receive('\u001b[2J\u001b[H  Session is ')
+    screen.receive('starting…\r\n')
+    screen.receive('\u001b[H  Session is starting…')
+    vi.advanceTimersByTime(3_000)
+    expect(waking).toHaveBeenCalledOnce()
+    expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('zeigt nach der Obergrenze, was da ist, auch wenn kein Bild kam', () => {
+    const settled = vi.fn()
+    const screen = settleDetector(settled)
+    screen.receive(ATTACHING)
+    vi.advanceTimersByTime(SETTLE_GIVE_UP_MS - 1)
+    expect(settled).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(settled).toHaveBeenCalledOnce()
+  })
+
+  it('eine Fehlermeldung nach „Attaching…“ ist ein Bild', () => {
+    const settled = vi.fn()
+    const screen = settleDetector(settled)
+    screen.receive(ATTACHING)
+    screen.receive('Error: session not found\r\n')
+    vi.advanceTimersByTime(150)
+    expect(settled).toHaveBeenCalledOnce()
   })
 })

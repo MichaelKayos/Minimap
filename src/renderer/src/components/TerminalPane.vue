@@ -4,14 +4,15 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { settleDetector } from '../../../shared/screen-settle'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
 import { terminalLookFor } from '../terminal-look'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
+import { isComplete } from '../start-steps'
 import { screenOf } from '../terminal-screen'
-import LoadingNotice from './LoadingNotice.vue'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -55,6 +56,46 @@ let unmounted = false
  * Login-Shell. `ended`: Es ist zu Ende oder gar nicht erst entstanden.
  */
 const attachState = ref<'starting' | 'running' | 'ended'>('starting')
+
+/**
+ * Das Terminal ist erst zu sehen, wenn sein Bild steht. Bis dahin zeigt die
+ * Ansicht die Schritte des Aufbaus (`StartSteps.vue`).
+ */
+const shown = computed(() => {
+  const build = store.builds.get(props.sessionId)
+  return !build || isComplete(build)
+})
+store.buildStarted(props.sessionId)
+/** Meldet dem Aufbau, wann das Bild steht und ob Claude Code die Session weckt. */
+const screen = settleDetector(
+  () => store.buildProgress(props.sessionId, 'settled'),
+  () => store.buildProgress(props.sessionId, 'waking')
+)
+/** Vor dem ersten Bild Getipptes. Es kommt danach als Eingefügtes an. */
+let typedEarly = ''
+
+/** Tasten gehen bis zum ersten Bild in die Sammlung, Antworten des Terminals sofort zur Session. */
+function input(data: string): void {
+  if (!shown.value && !data.startsWith('\x1b')) {
+    typedEarly += data
+    return
+  }
+  window.minimap.terminal.write({ sessionId: props.sessionId, data })
+}
+
+// Was vor dem ersten Bild getippt wurde, auch vor der ID der Session. Das kann
+// auch erst ankommen, wenn das Bild schon steht.
+watch([shown, () => store.builds.get(props.sessionId)?.typed], ([visible]) => {
+  if (!visible) return
+  const typed = store.takeTyped(props.sessionId) + typedEarly
+  typedEarly = ''
+  if (typed) paste(typed)
+})
+
+/** Scheitert vor dem ersten Bild: Die Meldung steht am Schritt. */
+function failBeforeShown(message: string): void {
+  if (!shown.value) store.buildProgress(props.sessionId, { failure: message })
+}
 
 function setAttachState(state: typeof attachState.value): void {
   attachState.value = state
@@ -158,7 +199,11 @@ async function attach(): Promise<void> {
   const { sessionId } = props
   cleanups.push(
     window.minimap.terminal.onData(sessionId, (output) => {
-      if (attachState.value === 'starting') setAttachState('running')
+      if (attachState.value === 'starting') {
+        setAttachState('running')
+        store.buildProgress(sessionId, 'output')
+      }
+      screen.receive(output.data)
       terminal.write(output.data)
     }),
     window.minimap.terminal.onReadScreen(sessionId, ({ requestId }) => {
@@ -167,8 +212,11 @@ async function attach(): Promise<void> {
     }),
     window.minimap.terminal.onSessionExit(sessionId, (exit) => {
       setAttachState('ended')
+      screen.dispose()
       if (exit.exitCode === 0) return
-      terminal.write(`${toBottomLine}„claude attach“ wurde beendet (Code ${exit.exitCode}).`)
+      const message = `„claude attach“ wurde beendet (Code ${exit.exitCode}).`
+      failBeforeShown(message)
+      terminal.write(`${toBottomLine}${message}`)
     })
   )
   try {
@@ -178,7 +226,10 @@ async function attach(): Promise<void> {
     }
   } catch (error) {
     setAttachState('ended')
-    terminal.write(`${toBottomLine}Öffnen nicht möglich: ${String(error)}`)
+    screen.dispose()
+    const message = `Öffnen nicht möglich: ${String(error)}`
+    failBeforeShown(message)
+    terminal.write(`${toBottomLine}${message}`)
     store.fail(sessionId)
   }
 }
@@ -191,8 +242,9 @@ function activate(): void {
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
   if (!store.hasKeys(props.sessionId)) return terminal.blur()
   // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
+  // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
-  if (pane?.contains(document.activeElement)) return
+  if (pane?.contains(document.activeElement) && !document.activeElement?.closest('.start-steps')) return
   if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
 }
 
@@ -242,7 +294,7 @@ onMounted(async () => {
   useWebgl()
   fit()
   activate()
-  terminal.onData((data) => window.minimap.terminal.write({ sessionId: props.sessionId, data }))
+  terminal.onData(input)
   if (keys) {
     terminal.attachCustomKeyEventHandler((event) => {
       const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
@@ -293,6 +345,8 @@ watch(() => store.dragging, (dragging) => {
 onUnmounted(() => {
   unmounted = true
   syncInsertable()
+  screen.dispose()
+  store.buildEnded(props.sessionId)
   cleanups.forEach((cleanup) => cleanup())
   terminal.dispose()
 })
@@ -308,9 +362,7 @@ onUnmounted(() => {
       @dragleave="dragLeave"
       @drop="drop"
     >
-      <div ref="host" class="host"></div>
-      <LoadingNotice v-if="attachState === 'starting'" class="connection-status"
-        label="Terminal wird verbunden …" />
+      <div ref="host" class="host" :class="{ waiting: !shown }"></div>
     </div>
   </Teleport>
 </template>
@@ -329,14 +381,19 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-.connection-status {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  background: var(--inset);
-  pointer-events: none;
+/* Bis das Bild steht, unsichtbar in voller Größe. Dann rund 120 ms Überblenden. */
+.host {
+  transition: opacity 120ms ease-out;
+}
+
+.host.waiting {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .host {
+    transition: none;
+  }
 }
 
 /* Aus 13px werden etwa 9px. Unten links bündig, der Rest ist abgeschnitten. */

@@ -14,8 +14,18 @@ if (attachId.startsWith('kaputt')) {
 } else {
   process.stdin.setRawMode(true)
   process.stdin.on('data', (data) => appendFileSync(file, data))
-  // Eine farbige Zeile wie bei Claude Code: Truecolor für den Vordergrund.
-  process.stdout.write('\x1b[38;2;215;119;87mFarbe\x1b[0m\r\n')
-  // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
-  process.stdout.write('\x1b[?2004hBereit.')
+  const draw = () => {
+    // Eine farbige Zeile wie bei Claude Code: Truecolor für den Vordergrund.
+    process.stdout.write('\x1b[38;2;215;119;87mFarbe\x1b[0m\r\n')
+    // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
+    process.stdout.write('\x1b[?2004hBereit.')
+  }
+  if (attachId.startsWith('langsam')) {
+    // Wie `claude attach`: erst „Attaching…“ im zweiten Bildschirm, das Bild später.
+    process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
+    setTimeout(() => {
+      process.stdout.write('\x1b[2J\x1b[H')
+      draw()
+    }, 1500)
+  } else draw()
 }

@@ -4,7 +4,8 @@ import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { api } from '../app/api'
 import { measureAfterPaint } from '../performance'
-import { startPhaseLabel, statusClass, statusLabels, stopPhaseLabel } from '../status'
+import { currentStep, isComplete, stepLabel, type Build } from '../start-steps'
+import { statusClass, statusLabels, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
@@ -19,7 +20,6 @@ import FilePreview from './FilePreview.vue'
 import FileSearch from './FileSearch.vue'
 import LoadingNotice from './LoadingNotice.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
-import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
 import StopQuestionDialog from './StopQuestionDialog.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -27,6 +27,8 @@ import SessionPicker from './SessionPicker.vue'
 import SessionSwitcher from './SessionSwitcher.vue'
 import SessionTile from './SessionTile.vue'
 import SplitDivider from './SplitDivider.vue'
+import StartSteps from './StartSteps.vue'
+import StartTerminal from './StartTerminal.vue'
 import SubagentList from './SubagentList.vue'
 import TerminalPane from './TerminalPane.vue'
 
@@ -107,10 +109,28 @@ const fullscreen = computed(
     !!terminals.previewPath ||
     terminals.newSessionShown
 )
-const contextToolbar = computed(() => fullscreen.value && !terminals.newSessionShown)
-const backgroundStart = computed(() =>
-  terminals.newSessionShown || terminals.newSession?.failure ? undefined : terminals.newSession?.phase
-)
+const contextToolbar = fullscreen
+/** Die erste Hälfte zeigt eine Session, auch die neue ohne ID. */
+const primaryTerminal = computed(() => !!terminals.activeId || terminals.newSessionShown)
+/** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
+function building(build: Build | undefined): Build | undefined {
+  return build && !isComplete(build) ? build : undefined
+}
+const primaryBuild = computed(() => building(terminals.activeId
+  ? terminals.builds.get(terminals.activeId)
+  : terminals.newSessionShown ? terminals.newSession?.build : undefined))
+const secondBuild = computed(() =>
+  building(secondSessionShown.value ? terminals.builds.get(secondSessionShown.value) : undefined))
+
+/** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
+const startsInTerminal = computed(() => !terminals.activeId && terminals.newSessionShown &&
+  !!terminals.newSession?.inTerminal && !terminals.newSession.failure)
+
+/** „Erneut versuchen“ am gescheiterten Schritt: Start oder Verbinden. */
+function retryPrimary(): void {
+  if (terminals.activeId) terminals.retryAttach(terminals.activeId)
+  else void terminals.retryNewSession()
+}
 const primarySessionId = computed(() => terminals.activeId ?? terminals.readingId)
 const activeContextSessionId = computed(() =>
   terminals.primaryHasKeys ? primarySessionId.value : terminals.secondSession?.id
@@ -219,8 +239,18 @@ watch(
 
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey) terminals.openDialog()
-  else void terminals.startNewSession()
+  if (event.altKey) return terminals.openDialog()
+  // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
+  const clickedAt = performance.now()
+  void terminals.startNewSession()
+  measureAfterPaint('minimap.sessions.new-frame', clickedAt)
+}
+
+/** Die Zeile der Kachel einer neuen Session, die noch startet. */
+function stepLine(build: Build): string {
+  const step = currentStep(build)
+  if (!step) return ''
+  return step.state === 'failed' ? `${stepLabel(step, false)} gescheitert` : `${stepLabel(step, build.waking)} …`
 }
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
@@ -374,6 +404,21 @@ const counts = computed(() => {
             Die Sessions ließen sich nicht laden: {{ store.failure }}
           </p>
           <LoadingNotice v-else-if="!store.sessions" label="Sessions werden geladen …" />
+          <!-- Die neue Session steht sofort im Raster, noch ohne ID. -->
+          <article
+            v-if="terminals.newSession"
+            class="starting-tile"
+            :class="{ failed: terminals.newSession.failure }"
+            @click="terminals.showStarting()"
+          >
+            <h2 class="title">
+              <button type="button" class="open-starting" @click.stop="terminals.showStarting()">
+                {{ terminals.newSession.request?.name || 'Neue Session' }}
+              </button>
+            </h2>
+            <p class="facts"><span class="status-word">startet</span></p>
+            <p class="step">{{ stepLine(terminals.newSession.build) }}</p>
+          </article>
           <SessionTile
             v-for="session in store.inRaster"
             :key="session.id"
@@ -386,18 +431,38 @@ const counts = computed(() => {
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
       <div
         class="fullscreen"
-        :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
-        :style="terminals.activeId ? primaryStyle : undefined"
+        :class="[{ hidden: !primaryTerminal }, primaryTerminal && primaryClass]"
+        :style="primaryTerminal ? primaryStyle : undefined"
         @pointerdown.capture="terminals.activateHalf('primary')"
         @focusin="terminals.activateHalf('primary')"
       >
         <SessionHeader
-          v-if="terminals.activeId"
+          v-if="primaryTerminal"
           :session-id="terminals.activeId"
           :sessions="store.sessions ?? []"
         />
-        <SubagentList v-if="terminals.activeId" row :subagents="activeSession?.subagents" />
-        <div class="terminal-frame"><div ref="stage" class="stage"></div></div>
+        <SubagentList v-if="primaryTerminal" row :subagents="activeSession?.subagents" />
+        <div class="terminal-frame">
+          <div ref="stage" class="stage"></div>
+          <!-- Verlangt Claude Code eine Bestätigung, fragt es in diesem Terminal selbst. -->
+          <StartTerminal
+            v-if="startsInTerminal"
+            :key="terminals.newSession!.requestId"
+            :request-id="terminals.newSession!.requestId"
+            @ready="terminals.startInTerminal"
+          />
+          <Transition name="steps">
+            <StartSteps
+              v-if="primaryBuild && !startsInTerminal"
+              :build="primaryBuild"
+              :failure="terminals.activeId ? undefined : terminals.newSession?.failure"
+              :takes-keys="!terminals.activeId"
+              @retry="retryPrimary"
+              @confirm="terminals.confirmNewSession"
+              @key="terminals.typeAhead"
+            />
+          </Transition>
+        </div>
       </div>
       <ReadingView
         v-if="terminals.readingId"
@@ -455,7 +520,16 @@ const counts = computed(() => {
           half="secondary"
         />
         <SubagentList row :subagents="secondSessionData?.subagents" />
-        <div class="terminal-frame"><div ref="secondStage" class="stage"></div></div>
+        <div class="terminal-frame">
+          <div ref="secondStage" class="stage"></div>
+          <Transition name="steps">
+            <StartSteps
+              v-if="secondBuild"
+              :build="secondBuild"
+              @retry="terminals.retryAttach(secondSessionShown!)"
+            />
+          </Transition>
+        </div>
       </div>
       <ReadingView
         v-if="terminals.secondSession?.reading"
@@ -475,18 +549,6 @@ const counts = computed(() => {
       <SplitDivider v-if="terminals.splitView.second" />
       <EdgeDropZones v-if="terminals.zonesShown" />
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
-      <NewSessionView
-        v-if="terminals.newSession && terminals.newSessionShown"
-        :phase="terminals.newSession.phase"
-        :failure="terminals.newSession.failure"
-        :in-terminal="terminals.newSession.inTerminal"
-        :request-id="terminals.newSession.requestId"
-        :name="terminals.newSession.request?.name"
-        @back="backToGrid"
-        @retry="terminals.retryNewSession"
-        @confirm="terminals.confirmNewSession"
-        @terminal-ready="terminals.startInTerminal"
-      />
       <NewSessionDialog
         v-if="terminals.dialogOpen"
         @cancel="terminals.closeDialog"
@@ -514,7 +576,7 @@ const counts = computed(() => {
       <div class="parking" inert>
         <TerminalPane
           v-for="id in terminals.openIds"
-          :key="id"
+          :key="`${id}#${terminals.attempts.get(id) ?? 0}`"
           :session-id="id"
           :fullscreen="id === terminals.activeId || id === secondSessionShown"
           :target="targetOf(id)"
@@ -523,11 +585,7 @@ const counts = computed(() => {
       </div>
     </main>
     <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
-    <aside v-if="backgroundStart || terminals.pendingStops.size || terminals.stopNotice" class="operation-stack" aria-label="Session-Vorgänge">
-      <section v-if="backgroundStart" class="operation">
-        <strong>Neue Session</strong>
-        <LoadingNotice :label="startPhaseLabel[backgroundStart]" />
-      </section>
+    <aside v-if="terminals.pendingStops.size || terminals.stopNotice" class="operation-stack" aria-label="Session-Vorgänge">
       <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
         <strong>{{ pending.title }}</strong>
         <LoadingNotice :label="stopPhaseLabel[pending.phase]" />
@@ -791,6 +849,80 @@ const counts = computed(() => {
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+
+/* Die Schritte liegen über dem Terminal und blenden aus, sobald sein Bild steht. */
+.terminal-frame > .start-steps {
+  grid-area: 1 / 1;
+}
+
+.steps-leave-active {
+  transition: opacity 120ms ease-out;
+}
+
+.steps-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps-leave-active {
+    transition: none;
+  }
+}
+
+/* Wie die Kachel einer Session (SessionTile.vue), bis die neue eine ID hat. */
+.starting-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.starting-tile:hover,
+.starting-tile:has(.open-starting:focus-visible) {
+  border-color: var(--accent);
+}
+
+.starting-tile .title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 670;
+}
+
+.open-starting {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+.starting-tile .facts,
+.starting-tile .step {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.starting-tile .step {
+  flex: 1;
+  min-height: 74px;
+  padding: 9px 10px;
+  font-family: var(--mono);
+  background: var(--base);
+  border-radius: 7px;
+}
+
+.starting-tile.failed .step {
+  color: var(--red);
 }
 
 .top,
