@@ -23,7 +23,7 @@
 - [x] Jedes abgehakte Kriterium zu macOS sagt, wodurch es belegt ist
 - [ ] README, `user-flows.md`, `electron-testing.md` und Glossar gegen die laufende App gelesen: Jeder zitierte Text der Oberfläche kommt im Katalog vor (Suche)
 - [x] `docs/screenshots/` ist neu, die Bilder zeigen den Stand nach diesem Plan
-- [ ] PR 7 hat die neue Beschreibung
+- [x] PR 7 hat die neue Beschreibung
 
 ## Comments
 
@@ -37,3 +37,4 @@
 - Kriterium 2 abgehakt: `feinschliff/20` ist `resolved`, `/22` `ready-for-human`; `windows-terminal/06` und `/07` jetzt `ready-for-human` (nur Mac bzw. Messung auf anderem Rechner). Auf `ready-for-agent` stehen nur Tickets mit offener Arbeit für einen Agenten und Grund unter „Comments“: `feinschliff/10`, `/23`, `windows-terminal/08`, `session-app/42` und 52 bis 55 (nicht begonnen), `nachlauf/01`, `/02`.
 - Punkt 11 (PR 7): Entwurf in [`pr7-beschreibung.md`](../pr7-beschreibung.md). Nicht eingesetzt: Das Repository gehört nicht diesem Agenten, Luis gibt frei oder setzt ihn ein.
 - Status bleibt `ready-for-agent`: Kriterium 4 (Doku gegen die laufende App lesen) ist offen; Kriterium 6 (PR 7) wartet auf Luis.
+- Feinschliff 25, Nachtrag: Mit Freigabe von Luis Titel und Beschreibung von PR 7 gesetzt („Minimap unter Windows: Umbau, Terminals, Sprachen und Feinschliff“, Text aus `pr7-beschreibung.md` mit Zahlen von `c242d2b`). Offen bleibt Kriterium 4.

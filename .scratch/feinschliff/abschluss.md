@@ -50,7 +50,7 @@ Nicht live mit echtem `claude` geprüft, sondern nur durch E2E mit nachgebautem 
 | Kein „Error invoking remote method“ | erreicht, Textsuche im Fenster; E2E für Fehlerwege |
 | Jede Hauptaktion mit der Tastatur | erreicht laut E2E (Ticket 13); live nicht einzeln gedrückt |
 | Beenden ohne Prozess, keine zweite Instanz | erreicht, live und im Rauchtest |
-| Tickets, Plan und Doku beschreiben den Stand | erreicht bis auf PR 7 (Besitzer) und die macOS-Punkte (Abschnitt 7) |
+| Tickets, Plan und Doku beschreiben den Stand | erreicht bis auf die macOS-Punkte (Abschnitt 7); PR 7 hat die neue Beschreibung |
 | `abschluss.md` sagt, was fertig ist | dieser Bericht |
 
 ## 4. Messwerte vorher und nachher
@@ -85,7 +85,7 @@ Drei Subagenten ohne Vorwissen aus der Umsetzung, je eine Sicht, über `git diff
 
 ## 6. Befunde L1 bis Q16
 
-Zählung: 82 behoben, 12 teilweise, 3 bewusst gelassen, 2 offen (von 99). „Teilweise“ heißt: gebaut, aber ein Teil wartet auf einen Menschen, einen Mac oder eine Entscheidung; das Ticket nennt ihn.
+Zählung: 83 behoben, 12 teilweise, 3 bewusst gelassen, 1 offen (von 99). „Teilweise“ heißt: gebaut, aber ein Teil wartet auf einen Menschen, einen Mac oder eine Entscheidung; das Ticket nennt ihn.
 
 | ID | Kurzname | Ausgang | Beleg |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Zählung: 82 behoben, 12 teilweise, 3 bewusst gelassen, 2 offen (von 99). „Tei
 | Q8 | E2E-Lücken, zeitweise roter Fall | behoben | Ticket 21, b656028, 8af17fe, 706cac6: Fälle neu, E2E dreimal hintereinander grün; der alte rote Fall trat nicht wieder auf (nicht gezielt nachgestellt). |
 | Q9 | Kein Test startet die paketierte App | behoben | Ticket 22, 1f005cf (`smoke-win-package.mjs`, Teil von `check:full`) |
 | Q10 | Unit-Test-Lücken bei Kernstellen | behoben | Ticket 21, b656028, 8af17fe |
-| Q11 | PR 7 Entwurf mit veralteter Beschreibung | offen | Entwurf in [`pr7-beschreibung.md`](pr7-beschreibung.md); eingesetzt wird er erst mit Freigabe von Luis (fremdes Repository). |
+| Q11 | PR 7 Entwurf mit veralteter Beschreibung | behoben | Titel und Beschreibung aus [`pr7-beschreibung.md`](pr7-beschreibung.md) nach Freigabe von Luis gesetzt (Feinschliff 25). |
 | Q12 | README, Doku, Screenshots veraltet | teilweise | Ticket 23, 4c60fac: Texte erneuert; Screenshots neu (Feinschliff 25). Offen: Doku gegen die laufende App lesen (zitierte Texte nur per Suche im Katalog geprüft). |
 | Q13 | Paket 440 MB, doppelte Pakete, Firmenname | behoben | Ticket 22, 1f005cf (380,9 MB; Listen je Plattform ersetzen sich, macOS-Liste ungeprüft) |
 | Q14 | Schrift-Lizenz nicht im Paket | behoben | Ticket 22, 1f005cf |
@@ -207,7 +207,7 @@ Wertung unsicher:
 - **Bild aus dem Snipping Tool einfügen:** `feinschliff/09`.
 - **Ende des Punkts „braucht dich“ beim Wechsel:** Entscheidung offen (`feinschliff/14`).
 - **Zehn Sessions mit genug Speicher:** Hauptschleife und Speicher nach zehn Minuten (`feinschliff/24`, `nachlauf/04`).
-- **PR 7:** Beschreibung erneuern ([Entwurf](pr7-beschreibung.md)); das Repo gehört nicht diesem Agenten. GitHub Actions startet weiter keine Läufe (`architektur/02`).
+- **PR 7:** Titel und Beschreibung nach Freigabe gesetzt ([Text](pr7-beschreibung.md)). GitHub Actions startet weiter keine Läufe (`architektur/02`); das prüft der Besitzer des Repos.
 
 ## 8. Tickets dieses Plans
 
