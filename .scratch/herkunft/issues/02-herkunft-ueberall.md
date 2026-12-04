@@ -18,3 +18,4 @@
 - Umgesetzt zusammen mit Ticket 01: Alle vier Stellen (Kachel, Kopfzeile, Auswahl, Umschalter) nehmen `originWord` (Tooltip: `originTitle`) aus `src/renderer/src/status.ts`. `locationWord` und `locationLabels` sind entfernt, „Terminal“ und „App“ als Ortswörter stehen nicht mehr in der Oberfläche; die Fehlermeldungen (`renameBlock`, `hostAppPhrases`) sind unberührt.
 - Die Kopfzeile zeigt die Angabe nur, wenn es etwas zu sagen gibt (früher „–“).
 - Tests: Die Formulierung ist in `status.test.ts` getestet; die drei Komponenten selbst sind nicht gerendert getestet (kein DOM-Testwerkzeug im Repo), und DE/EN entfällt, weil die App nur Deutsch kennt. Darum ist dieses Kriterium offen.
+- Offen gehalten (2026-12-04): Der Teil „DE und EN“ wartet auf die Übersetzung, die gerade über einen anderen Pull-Request kommt.

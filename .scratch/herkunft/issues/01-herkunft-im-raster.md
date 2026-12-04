@@ -29,3 +29,4 @@ Neuer Glossarbegriff **Herkunft** (_English_: Origin): aus welcher Oberfläche e
 - Tests: Zuordnung und Leser in `jsonl-reader.test.ts`, die Angabe (Wort, Symbol, Tooltip für App, VS Code, CLI, Hintergrund, unbekannt) als reine Funktionen in `src/renderer/src/status.test.ts`. Es gibt keine Komponenten-Tests im Repo (kein DOM-Testwerkzeug); die Kachel selbst ist nur über die Funktionen getestet, nicht gerendert oder von Hand angesehen.
 - `npm run test:e2e`: ein bis zwei Tests schlagen wechselhaft fehl („verändert mit vielen Subagents weder Terminal noch seine Größe“, „nummeriert die Zeilen…“), auch ohne diese Änderung (im Ausgangsstand geprüft).
 - Neues Symbol „code“ in `AppIcon.vue` für VS Code.
+- Offen gehalten (2026-12-04): Die Punkte zu DE und EN warten auf die Übersetzung, die gerade über einen anderen Pull-Request kommt. Danach Tooltip und Wörter übersetzen und abhaken.

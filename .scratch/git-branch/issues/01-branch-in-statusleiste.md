@@ -29,3 +29,4 @@ Minimap liest den Branch selbst aus den Dateien des Repos und ruft dafür kein `
 - „In der laufenden App geprüft“ ist mit Ticket 02 per E2E-Test belegt (siehe dort); ein manueller Blick in die App gehörte nicht dazu.
 - Abweichung: „Texte auf Deutsch und Englisch“ ist nicht abgehakt. Die App hat keine Übersetzung, alle Texte sind deutsch. Der Tooltip lautet „Branch: <Name>“ und ist in beiden Sprachen gleich.
 - Der Hash wird für SHA-1 (40) und SHA-256 (64 Zeichen) erkannt und auf 7 Zeichen gekürzt. Andere Refs als `refs/heads/…` (selten in `HEAD`) erscheinen mit vollem Ref-Namen.
+- Offen gehalten (2026-12-04): Der Punkt „Deutsch und Englisch“ wartet auf die Übersetzung, die gerade über einen anderen Pull-Request kommt. Danach den Tooltip übersetzen und abhaken.
