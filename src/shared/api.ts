@@ -1,6 +1,12 @@
 import type { ClaudeCheckResult } from './claude-check'
 import type { Environment, RecentEnvironment } from './environment'
-import type { ExplorerListing, FileSearchChunk, PreviewSlot, PreviewUpdate } from './explorer'
+import type {
+  ExplorerListing,
+  FileSearchChunk,
+  PreviewSlot,
+  PreviewUpdate,
+  SaveResult
+} from './explorer'
 import type {
   ClaudeDefaults,
   FolderList,
@@ -138,6 +144,31 @@ export interface MinimapApi {
   onPreviewUpdate(listener: (update: PreviewUpdate) => void): () => void
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
   openFile(path: string): Promise<string | undefined>
+  /**
+   * Schreibt den Text in die Datei der Umgebung. `expectedHash` ist der Stand,
+   * den der Editor geladen hat (`null`: Die Datei sollte fehlen). Hat sie sich
+   * seitdem geändert, schreibt die App nichts, außer `overwrite`.
+   */
+  saveFile(
+    path: string,
+    text: string,
+    expectedHash: string | null,
+    overwrite: boolean
+  ): Promise<SaveResult>
+  /** Meldet, dass im Menü „Speichern“ gewählt wurde, auch mit dem Kürzel. */
+  onSaveRequested(listener: () => void): () => void
+  /** Ob „Automatisch speichern“ an ist. Gilt für die ganze App. */
+  autoSave(): Promise<boolean>
+  /** Meldet jede Änderung des Schalters, auch aus einem anderen Fenster. */
+  onAutoSaveChanged(listener: (on: boolean) => void): () => void
+  /**
+   * Der Hauptprozess will das Fenster schließen oder die App beenden und fragt,
+   * ob das geht. Die Antwort kommt mit `answerLeave`.
+   */
+  onLeaveRequested(listener: (requestId: number) => void): () => void
+  answerLeave(requestId: number, allowed: boolean): void
+  /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
+  focusWindow(): void
   /** Meldet, dass im Menü „Datei suchen“ gewählt wurde, auch mit dem Kürzel. */
   onFileSearchRequested(listener: () => void): () => void
   /**
