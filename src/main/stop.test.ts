@@ -60,6 +60,16 @@ describe('Session stoppen', () => {
     expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 
+  it('zeigt die Meldung von claude stop ohne Steuerfolgen (B11)', async () => {
+    const deps = dependencies()
+    deps.platform.runClaude.mockResolvedValue({
+      stdout: '', stderr: '\u001b[31mError:\u001b[39m no such session\u001b[0m\n', exitCode: 1
+    })
+    const error = await stopRunning(deps, id, undefined, background).catch((thrown: unknown) => thrown)
+    expect(String(error)).toContain('Error: no such session')
+    expect(String(error)).not.toContain('\u001b')
+  })
+
   it('meldet auf Englisch, wenn die App Englisch spricht', async () => {
     const deps = dependencies()
     vi.mocked(hasTerminalWork).mockReturnValue(true)

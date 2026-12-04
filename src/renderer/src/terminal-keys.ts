@@ -29,6 +29,8 @@ export type TerminalAction =
   | { kind: 'copy' }
   /** Diese Zeichen statt der Taste an die Session schicken. */
   | { kind: 'send'; data: string }
+  /** Nichts tun, auch nicht an die Session schicken. */
+  | { kind: 'ignore' }
 
 const PASS: TerminalAction = { kind: 'pass' }
 
@@ -54,16 +56,29 @@ export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAct
   if (event.type !== 'keydown') return PASS
   if (event.isComposing || event.keyCode === 229 || event.key === 'Dead' || event.altGraph) return PASS
   if (event.metaKey) return PASS
-  const letter = event.key.toLowerCase()
+  const letter = letterOf(event)
   if (event.ctrlKey && !event.altKey) {
     if (letter === 'v') return { kind: 'paste' }
-    if (letter === 'c' && (event.shiftKey || hasSelection)) return { kind: 'copy' }
+    if (letter === 'c' && hasSelection) return { kind: 'copy' }
+    // Strg+Umschalt+C schickt nie ^C; ohne Markierung bleibt die Zwischenablage, wie sie ist (T14).
+    if (letter === 'c' && event.shiftKey) return { kind: 'ignore' }
     return PASS
   }
   if (event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey) {
     return { kind: 'send', data: NEW_LINE }
   }
   return PASS
+}
+
+/**
+ * Der Buchstabe der Taste. Gibt das Layout keinen lateinischen her (etwa
+ * Kyrillisch), zählt die Taste selbst (`KeyV`), wie bei Windows Terminal (T14).
+ */
+function letterOf(event: KeyInput): string {
+  const letter = event.key.toLowerCase()
+  if (/^[a-z]$/.test(letter)) return letter
+  const code = /^Key([A-Z])$/.exec(event.code)
+  return code ? code[1]!.toLowerCase() : letter
 }
 
 /** Rechtsklick: Ist Text markiert, kopieren, sonst einfügen. */

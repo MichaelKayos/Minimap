@@ -106,6 +106,7 @@ export const environment: EnvironmentMessages = {
     connectionLost: 'The terminal connection was lost.',
     waitingForTurn: 'Waiting to connect …',
     reconnect: 'Reconnect',
+    nothingToPaste: 'Nothing to paste: the clipboard holds no text, image or files.',
     reconnected: 'The connection to the terminals was briefly lost. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
       `"${title}": The terminal was detached or the session ended. That is why Minimap shows the grid again.`

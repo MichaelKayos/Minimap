@@ -7,7 +7,7 @@ const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safePars
 describe('Vertrag Zwischenablage', () => {
   it('liest ohne Eingabe und schreibt nur Text', () => {
     expect(accepts(clipboard.readText.input, undefined)).toBe(true)
-    expect(accepts(clipboard.hasImage.input, undefined)).toBe(true)
+    expect(accepts(clipboard.readPaste.input, undefined)).toBe(true)
     expect(accepts(clipboard.writeText.input, 'markiert')).toBe(true)
     expect(accepts(clipboard.writeText.input, { text: 'x' })).toBe(false)
   })

@@ -11,13 +11,13 @@ Alles in `claudeEnvironment` (`platform/windows.ts`), für die PTY und für Aufr
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Unit-Test: Aus einer Umgebung mit `TERM_PROGRAM=vscode`, `WT_SESSION` und `VSCODE_PID` wird eine ohne diese Variablen, mit `TERM`, `COLORTERM` und `FORCE_HYPERLINK`
 - [x] Unit-Test: `NO_COLOR=1` und `FORCE_COLOR=0` in der Ausgangsumgebung kommen bei `claude` nicht an
 - [x] Mit echtem `claude`: Minimap aus einer Shell mit `NO_COLOR=1` gestartet zeigt eine Session farbig, auch nach dem ersten Neuzeichnen
 - [x] Mit echtem `claude`: Aus dem Terminal von VS Code gestartet (`npm run dev`) verhält sich eine Session wie aus dem Explorer gestartet
-- [ ] Das Ergebnis der Prüfung zu `CLAUDE_CODE_SCROLL_SPEED` steht unter „Comments“, mit der Entscheidung
+- [x] Das Ergebnis der Prüfung zu `CLAUDE_CODE_SCROLL_SPEED` steht unter „Comments“, mit der Entscheidung
 - [x] Unter macOS ändert sich nichts: `platform/index.ts` bleibt unberührt
 
 ## Comments
@@ -29,3 +29,4 @@ Alles in `claudeEnvironment` (`platform/windows.ts`), für die PTY und für Aufr
 - Umgesetzt 4. Dezember 2026 in `claudeEnvironment`: entfernt `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `WT_SESSION`, `WT_PROFILE_ID`, alles mit `VSCODE_`, `MSYSTEM`, `ConEmuANSI`, `ANSICON`, dazu `CLAUDECODE` und `CLAUDE_CODE_ENTRYPOINT` (beschreiben eine umgebende Session von Claude Code, nicht Minimap; `CLAUDE_CONFIG_DIR` bleibt). Setzt `FORCE_HYPERLINK=1`. Alles ohne Rücksicht auf Groß- und Kleinschreibung. `platform/index.ts` unberührt.
 - Echt geprüft (Maschine 1, `claude` 2.1.336): Minimap mit `TERM_PROGRAM=vscode`, `VSCODE_PID`, `VSCODE_INJECTION`, `WT_SESSION`, `NO_COLOR=1`, `CLAUDECODE=1` und `CLAUDE_CODE_ENTRYPOINT` gestartet. Eine neue Session startet und zeigt dasselbe farbige Bild wie aus dem Explorer gestartet.
 - Offen: `CLAUDE_CODE_SCROLL_SPEED` ist nicht geprüft und darum nicht gesetzt (Regel „nur bei Wirkung setzen“). Zu prüfen in einer Session mit langem Verlauf: Mausrad im Vollbild mit und ohne Variable, einmal nur beim `attach`, einmal nur beim Start mit `--bg`. Darum bleibt der Status.
+- `CLAUDE_CODE_SCROLL_SPEED` geprüft in `feinschliff/09` (2026-12-04, `claude` 2.1.336): Mausrad im Vollbild ohne Variable 3 Zeilen je Raste. Mit `=3` und `=10` beim `attach` unverändert 3. Für den Start mit `--bg` setzt Minimap die Umgebung nicht durch: Neue Sessions startet der laufende `claude daemon` mit seiner eigenen Umgebung. **Entscheidung: nicht setzen.** Damit ist dieses Ticket fertig.

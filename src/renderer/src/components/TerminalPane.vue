@@ -13,6 +13,7 @@ import { m } from '../i18n'
 import { useTerminalsStore } from '../stores/terminals'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
+import { pathsAsText } from '../clipboard-paste'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
 import { screenLines, screenOf } from '../terminal-screen'
@@ -152,11 +153,22 @@ async function perform(action: TerminalAction): Promise<void> {
   } else if (action.kind === 'send') {
     api.terminal.write({ sessionId, data: action.data })
   } else if (action.kind === 'paste') {
-    const text = await api.clipboard.readText()
-    if (text) paste(text)
+    const content = await api.clipboard.readPaste()
+    if (content.kind === 'text') paste(content.text)
     // Nur ein Bild: Claude Code liest es mit Alt+V selbst aus der Zwischenablage.
-    else if (await api.clipboard.hasImage()) api.terminal.write({ sessionId, data: PASTE_IMAGE })
+    else if (content.kind === 'image') api.terminal.write({ sessionId, data: PASTE_IMAGE })
+    else if (content.kind === 'files') paste(pathsAsText(content.paths))
+    else showPasteNotice()
   }
+}
+
+/** Kurz sichtbar, wenn Strg+V nichts fand, was ins Terminal passt (T14). */
+const pasteNotice = ref(false)
+let pasteNoticeTimer: ReturnType<typeof setTimeout> | undefined
+function showPasteNotice(): void {
+  pasteNotice.value = true
+  clearTimeout(pasteNoticeTimer)
+  pasteNoticeTimer = setTimeout(() => (pasteNotice.value = false), 3_000)
 }
 
 /** Rechtsklick nur im bedienbaren Terminal. */
@@ -164,6 +176,24 @@ function contextMenu(event: MouseEvent): void {
   if (!keys || !props.fullscreen || attachState.value !== 'running') return
   event.preventDefault()
   void perform(keys.mouseActionOf(terminal.hasSelection()))
+}
+
+/**
+ * Die rechte Taste gehört dem Rechtsklick oben. Im Mausmodus meldete xterm.js
+ * sie sonst auch an claude, und claude fügte selbst noch einmal ein (T14).
+ */
+function keepRightButton(event: MouseEvent): void {
+  if (event.button === 2 && keys && props.fullscreen && attachState.value === 'running') event.stopPropagation()
+}
+
+/**
+ * Claude meldet sich jede Mausbewegung (Mausmodus 1003). xterm.js zählt die
+ * Meldung als Eingabe und hebt die Markierung auf, bevor Strg+C oder der
+ * Rechtsklick sie kopieren. Darum gehen Bewegungen ohne Taste nicht an claude,
+ * solange etwas markiert ist (T14).
+ */
+function keepSelection(event: MouseEvent): void {
+  if (event.buttons === 0 && keys && terminal.hasSelection()) event.stopPropagation()
 }
 
 /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
@@ -397,6 +427,12 @@ onMounted(async () => {
     })
     element.addEventListener('contextmenu', contextMenu)
     cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+    for (const type of ['mousedown', 'mouseup'] as const) {
+      element.addEventListener(type, keepRightButton, true)
+      cleanups.push(() => element.removeEventListener(type, keepRightButton, true))
+    }
+    element.addEventListener('mousemove', keepSelection, true)
+    cleanups.push(() => element.removeEventListener('mousemove', keepSelection, true))
   }
   terminal.onResize((size) => resizes?.request(size))
   const observer = new ResizeObserver(resized)
@@ -439,6 +475,7 @@ onUnmounted(() => {
   screen.dispose()
   store.attachDone(turn)
   store.buildEnded(props.sessionId, attempt)
+  clearTimeout(pasteNoticeTimer)
   cleanups.forEach((cleanup) => cleanup())
   terminal.dispose()
 })
@@ -455,6 +492,7 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host" :class="{ waiting: !shown }"></div>
+      <p v-if="pasteNotice" class="paste-notice" role="status">{{ m().environment.terminal.nothingToPaste }}</p>
       <div v-if="(connectionLost || endedWith) && shown" class="lost" role="alert">
         <p>{{ connectionLost ? m().environment.terminal.connectionLost : endedWith }}</p>
         <button v-if="fullscreen" type="button" class="button" @click="store.retryAttach(sessionId)">
@@ -500,6 +538,22 @@ onUnmounted(() => {
 
 .preview .lost p {
   font-size: 11px;
+}
+
+/* Oben, damit er die Eingabezeile unten nicht verdeckt. */
+.paste-notice {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  pointer-events: none;
 }
 
 /* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */

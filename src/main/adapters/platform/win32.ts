@@ -40,9 +40,14 @@ function launch(): ClaudeLaunch {
  */
 export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {}
+  // Das `GIT_ASKPASS` von VS Code fragt über dessen Fenster nach Zugangsdaten
+  // und scheitert ohne es (B11). Ein eigenes bleibt.
+  const fromVsCodeGit = Object.keys(base).some((name) => name.toUpperCase().startsWith('VSCODE_GIT_'))
   for (const [name, value] of Object.entries(base)) {
     const upper = name.toUpperCase()
-    if (!REPLACED_FOR_CLAUDE.has(upper) && !upper.startsWith('VSCODE_')) env[name] = value
+    if (REPLACED_FOR_CLAUDE.has(upper) || upper.startsWith('VSCODE_')) continue
+    if (upper === 'GIT_ASKPASS' && fromVsCodeGit) continue
+    env[name] = value
   }
   return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
 }
@@ -50,7 +55,9 @@ export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record
 const REPLACED_FOR_CLAUDE = new Set([
   'NO_COLOR', 'FORCE_COLOR', 'TERM', 'COLORTERM', 'FORCE_HYPERLINK',
   'TERM_PROGRAM', 'TERM_PROGRAM_VERSION', 'WT_SESSION', 'WT_PROFILE_ID', 'MSYSTEM', 'CONEMUANSI', 'ANSICON',
-  'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'
+  'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT',
+  // Kennung der Terminals von JetBrains.
+  'TERMINAL_EMULATOR'
 ])
 
 function run(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {

@@ -51,6 +51,8 @@ if (attachId.startsWith('scheitert')) {
     process.stdout.write('\x1b[38;2;215;119;87mFarbe\x1b[0m\r\n')
     // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
     process.stdout.write('\x1b[?2004hBereit.')
+    // Wie Claude Code im Vollbild: jede Mausbewegung melden, SGR-Koordinaten.
+    if (attachId.startsWith('maus')) process.stdout.write('\x1b[?1003h\x1b[?1006h')
   }
   if (attachId.startsWith('langsam')) {
     // Wie `claude attach`: erst „Attaching…“ im zweiten Bildschirm, das Bild später.

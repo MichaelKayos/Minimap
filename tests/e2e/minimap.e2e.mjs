@@ -1,6 +1,7 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
 import { access, appendFile, mkdir, readdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
@@ -1765,6 +1766,94 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await browser.waitUntil(async () => (await received('tasten03')) === `${pasted}\n`, {
           timeoutMsg: 'Umschalt+Enter hat keine neue Zeile geschickt.'
         })
+      } finally {
+        await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+      }
+    })
+
+    // Wie aus dem Snipping Tool (nur Bild) und dem Explorer (Dateien), über .NET gesetzt.
+    ;(isWindows ? it : it.skip)('fügt mit Strg+V Bild, Dateien und nichts Einfügbares richtig ein (T14)', async () => {
+      const windowsClipboard = (script) => execFileSync('powershell', [
+        '-NoProfile', '-STA', '-Command',
+        `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ${script}`
+      ])
+      await runInBackground('tasten09')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('tasten09')
+      const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+      const notice = () => $('.pane:not(.preview) .paste-notice')
+      try {
+        await browser.waitUntil(() => browser.execute(() => document.activeElement.className === 'xterm-helper-textarea'))
+        windowsClipboard('$b = New-Object System.Drawing.Bitmap 4,4; [System.Windows.Forms.Clipboard]::SetImage($b)')
+        await browser.keys([Key.Ctrl, 'v'])
+        await browser.waitUntil(async () => (await received('tasten09')) === '\x1bv', {
+          timeoutMsg: 'Strg+V hat bei einem Bild kein Alt+V geschickt.'
+        })
+        windowsClipboard([
+          '$c = New-Object System.Collections.Specialized.StringCollection',
+          "[void]$c.Add('C:\\Ordner mit Leerzeichen\\a.txt'); [void]$c.Add('C:\\b.txt')",
+          '[System.Windows.Forms.Clipboard]::SetFileDropList($c)'
+        ].join('; '))
+        await browser.keys([Key.Ctrl, 'v'])
+        const paths = '\x1b[200~"C:\\Ordner mit Leerzeichen\\a.txt" C:\\b.txt \x1b[201~'
+        await browser.waitUntil(async () => (await received('tasten09')) === `\x1bv${paths}`, {
+          timeoutMsg: 'Strg+V hat kopierte Dateien nicht als Pfade eingefügt.'
+        })
+        await browser.electron.execute((electron) => electron.clipboard.clear())
+        await browser.keys([Key.Ctrl, 'v'])
+        await expect(notice()).toBeDisplayed()
+        await expect(notice()).toHaveText(expect.stringContaining('Nichts zum Einfügen'))
+        expect(await received('tasten09')).toBe(`\x1bv${paths}`)
+        await notice().waitForDisplayed({ reverse: true, timeout: 5_000 })
+      } finally {
+        await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+      }
+    })
+
+    // Claude Code fügt im Mausmodus bei einem gemeldeten Rechtsklick selbst ein: Das gäbe es doppelt.
+    ;(isWindows ? it : it.skip)('fügt mit Rechtsklick einmal ein und meldet die rechte Taste nicht im Mausmodus (T14)', async () => {
+      await runInBackground('maus09')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('maus09')
+      await browser.waitUntil(() => browser.execute(() =>
+        !!document.querySelector('.fullscreen:not(.hidden) .xterm.enable-mouse-events')))
+      const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+      try {
+        await browser.electron.execute((electron) => electron.clipboard.writeText('rechts'))
+        await browser.waitUntil(() => browser.execute(() => !document.querySelector('.start-steps')))
+        await $('.pane:not(.preview) .host').click({ button: 'right' })
+        // Bewegungen ohne Taste (SGR: Bit 32 und Taste 3, mit Umschalt usw.) darf claude sehen, Tasten nicht.
+        const withoutMoves = async () => (await received('maus09'))
+          // eslint-disable-next-line no-control-regex -- Mausmeldungen sind Steuerfolgen.
+          .replace(/\x1b\[<(\d+);\d+;\d+M/g, (report, code) => ((code & 35) === 35 ? '' : report))
+        await browser.waitUntil(async () => (await withoutMoves()).includes('rechts'))
+        // Etwas Zeit für eine verspätete Meldung der Maus.
+        await browser.pause(300)
+        expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
+
+        // Umschalt+Ziehen markiert „Farbe“. Danach geht die Maus weiter, wie zum Rechtsklick.
+        const row = await browser.execute(() => {
+          const rect = document.querySelector('.pane:not(.preview) .xterm-rows > div > span').getBoundingClientRect()
+          return { x: Math.round(rect.left + 2), right: Math.round(rect.right - 2), y: Math.round(rect.top + rect.height / 2) }
+        })
+        await browser.actions([
+          browser.action('key').down(Key.Shift).pause(10).pause(10).pause(10).pause(10).up(Key.Shift),
+          browser.action('pointer')
+            .move({ x: row.x, y: row.y }).down({ button: 0 }).move({ x: row.right, y: row.y, duration: 100 }).up({ button: 0 }).pause(10)
+        ])
+        await browser.action('pointer').move({ x: row.right + 40, y: row.y + 30, duration: 100 }).perform()
+        await browser.action('pointer')
+          .move({ x: row.right + 40, y: row.y + 30 }).down({ button: 2 }).up({ button: 2 }).perform()
+        await browser.waitUntil(async () =>
+          (await browser.electron.execute((electron) => electron.clipboard.readText())) === 'Farbe', {
+          timeoutMsg: 'Nach dem Bewegen der Maus kopierte der Rechtsklick die Markierung nicht.'
+        })
+        await browser.pause(300)
+        expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
       } finally {
         await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
       }

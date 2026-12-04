@@ -17,8 +17,19 @@ describe('Tasten im Terminal unter Windows', () => {
     expect(keyActionOf(key({ key: 'c', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
   })
 
-  it('Strg+Umschalt+C kopiert immer und schickt nie ^C', () => {
-    expect(keyActionOf(key({ key: 'C', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'copy' })
+  it('Strg+Umschalt+C kopiert die Markierung und schickt nie ^C; ohne Markierung tut es nichts (T14)', () => {
+    expect(keyActionOf(key({ key: 'C', ctrlKey: true, shiftKey: true }), true)).toEqual({ kind: 'copy' })
+    // Sonst stünde danach eine leere Zwischenablage da.
+    expect(keyActionOf(key({ key: 'C', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'ignore' })
+  })
+
+  it('erkennt Strg+V und Strg+C auf Tastaturen ohne lateinische Buchstaben an der Taste (T14)', () => {
+    // Russisches Layout: Die Taste V schreibt „м“, die Taste C „с“.
+    expect(keyActionOf(key({ key: 'м', code: 'KeyV', ctrlKey: true }), false)).toEqual({ kind: 'paste' })
+    expect(keyActionOf(key({ key: 'с', code: 'KeyC', ctrlKey: true }), true)).toEqual({ kind: 'copy' })
+    // Gibt die Taste einen lateinischen Buchstaben, gilt der: Dvorak schreibt auf KeyV ein „k“.
+    expect(keyActionOf(key({ key: 'k', code: 'KeyV', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'v', code: 'Period', ctrlKey: true }), false)).toEqual({ kind: 'paste' })
   })
 
   it('Umschalt+Enter schickt eine neue Zeile statt abzuschicken', () => {

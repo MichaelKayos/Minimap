@@ -110,6 +110,7 @@ export const environment = {
     connectionLost: 'Die Terminalverbindung ist abgebrochen.',
     waitingForTurn: 'Wartet auf Verbindung …',
     reconnect: 'Neu verbinden',
+    nothingToPaste: 'Nichts zum Einfügen: In der Zwischenablage liegen weder Text noch Bild noch Dateien.',
     /** Einmal je Fenster, nachdem der Prozess der Terminals abgestürzt war. */
     reconnected: 'Die Verbindung zu den Terminals war kurz weg. Minimap verbindet sie neu, die Sessions liefen weiter.',
     /** Im Raster, wenn das Terminal im Vollbild ohne Fehler endete. */

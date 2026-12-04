@@ -10,13 +10,13 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `terminal:resize` zeigt nach dem Anhängen in der ersten Sekunde keine Änderung
 - [x] Zehn Sekunden Ziehen am Fensterrand: höchstens zehn Größenänderungen je Sekunde an die PTY, die letzte entspricht der Endgröße
 - [x] Unit-Test für die Bremse: erste sofort, Folge gebündelt, letzte kommt an, gleiche Größe geht nicht doppelt raus
 - [x] E2E: Umzug zwischen Kachel und Vollbild ändert die Spaltenzahl nicht
-- [ ] Mit echtem `claude`: Fenster maximieren, verkleinern, am Rand ziehen, Teiler ziehen. Kein Bild in falscher Breite danach
+- [x] Mit echtem `claude`: Fenster maximieren, verkleinern, am Rand ziehen, Teiler ziehen. Kein Bild in falscher Breite danach
 - [x] Unter macOS ändert sich nichts: Die Bremse ist dort aus, ein Unit-Test hält den Wert fest
 
 ## Comments
@@ -28,3 +28,4 @@
 - Geprüft mit echtem `claude` (Maschine 1, Aufzeichnung): neue Session, Anhängen, danach bis zum Ziehen 17 s lang kein `terminal:resize`. Zehn Sekunden Ändern der Fenstergröße per `MoveWindow` (272 Schritte, je 16 ms): `terminal:resize` je Sekunde 5, 9, 9, 9, 8, 9, 9, 9, 10, 7, 1, 1, also nie mehr als zehn. Danach, nach Maximieren und Wiederherstellen, stand das Bild in richtiger Breite. E2E: neuer Fall „behält die Größe des Terminals beim Umzug zwischen Kachel und Vollbild“ (Spalten und Zeilen gleich, hin und zurück); E2E 55 grün, 1 rot (der alte Diagnose-Fall).
 - Nebenbei, zu Ticket 06: Die Stücke, die `claude attach` in der App schickt, sind jetzt ein Unit-Test für „das Bild steht“; die Regel hält. Unerklärt: In der Aufzeichnung stand bei `terminal:settled` `bytes: 53`, was zu keiner Summe der mitgeschnittenen Stücke passt. Nicht weiter verfolgt.
 - Offen, darum bleibt der Status: Ziehen am Teiler mit echtem `claude` nicht geprüft (keine geteilte Ansicht im Test). Den Zustand im maximierten Fenster nur über das Bild danach gesehen.
+- Echt geprüft in `feinschliff/09` (2026-12-04, `claude` 2.1.336): Maximieren, Wiederherstellen, Breite schrittweise ändern (per `SetWindowPos`), geteilte Ansicht, Teiler in beide Richtungen ziehen, in geteilter Ansicht maximieren und wiederherstellen. Nach jedem Schritt so lange Trennlinien von claude wie Zeilen im Terminal, also kein Bild in falscher Breite.

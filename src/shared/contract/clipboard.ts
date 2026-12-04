@@ -5,9 +5,18 @@
 import * as v from 'valibot'
 import { message, none, request, type } from './define'
 
+/**
+ * Was Strg+V im Terminal einfügt. Ein Bild liest Claude Code selbst
+ * (Alt+V), Dateien kommen als Pfade, sonst gibt es einen Hinweis.
+ */
+export type ClipboardPaste =
+  | { kind: 'text'; text: string }
+  | { kind: 'image' }
+  | { kind: 'files'; paths: string[] }
+  | { kind: 'nothing' }
+
 export const clipboard = {
   readText: request('clipboard.read-text', { in: none, out: type<string>() }),
-  /** Liegt ein Bild in der Zwischenablage? Dann liest Claude Code es selbst. */
-  hasImage: request('clipboard.has-image', { in: none, out: type<boolean>() }),
+  readPaste: request('clipboard.read-paste', { in: none, out: type<ClipboardPaste>() }),
   writeText: message('clipboard.write-text', { in: v.string() })
 }

@@ -4,6 +4,7 @@
  * Session wieder auf. Darum trennt die App erst ihr eigenes `attach` und hängt
  * sich währenddessen nicht neu an.
  */
+import { stripVTControlCharacters } from 'node:util'
 import type { StopPhase } from '../shared/session-progress'
 import { claudeCli } from './adapters/claude-cli'
 import { messages } from './messages'
@@ -133,7 +134,8 @@ async function halt(
     claudeCli(deps.platform).stop(attachId)
   )
   if (exitCode !== 0) {
-    const output = `${stderr}${stdout}`.trim()
+    // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
+    const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()
     throw new Error(`${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`)
   }
   return true

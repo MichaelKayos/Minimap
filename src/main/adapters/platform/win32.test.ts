@@ -37,6 +37,20 @@ describe('Umgebung für claude unter Windows', () => {
     })
     expect(env).toEqual({ PATH: 'C:\\bin', CLAUDE_CONFIG_DIR: 'D:\\claude', ...OWN })
   })
+
+  it('nimmt GIT_ASKPASS aus VS Code und TERMINAL_EMULATOR heraus (B11)', () => {
+    const fromVsCode = claudeEnvironment({
+      PATH: 'C:\\bin',
+      GIT_ASKPASS: 'c:\\Code\\askpass.sh',
+      VSCODE_GIT_ASKPASS_NODE: 'Code.exe',
+      VSCODE_GIT_IPC_HANDLE: '\\\\.\\pipe\\vscode-git',
+      TERMINAL_EMULATOR: 'JetBrains-JediTerm'
+    })
+    expect(fromVsCode).toEqual({ PATH: 'C:\\bin', ...OWN })
+    // Ein eigenes GIT_ASKPASS ohne VS Code bleibt.
+    expect(claudeEnvironment({ PATH: 'C:\\bin', GIT_ASKPASS: 'C:\\tools\\askpass.exe' }))
+      .toEqual({ PATH: 'C:\\bin', GIT_ASKPASS: 'C:\\tools\\askpass.exe', ...OWN })
+  })
 })
 
 describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
