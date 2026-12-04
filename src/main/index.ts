@@ -11,15 +11,18 @@ import type {
 } from '../shared/new-session'
 import type { ResumeSessionResult, SessionMenuEntry } from '../shared/session'
 import type { TerminalScreen, TerminalSize } from '../shared/terminal'
+import { autoSaveOn } from './auto-save'
 import { checkClaude } from './claude-check'
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from './claude-settings'
 import { showEntryMenu } from './explorer/context-menu'
 import { startFileSearch, stopFileSearch } from './explorer/file-search'
+import { saveFile } from './explorer/save'
 import { openEntry } from './explorer/open-entry'
 import { closeGitBranchOf, showGitBranch } from './git/branch-watch'
 import { closePreviewOf, showPreview } from './explorer/preview-watch'
 import { closeExplorerOf, showExplorerFolders } from './explorer/watch'
 import { listFolders, resolveFolder } from './folders'
+import { answerLeave } from './leave'
 import { installMenu } from './menu'
 import { mayAttach, releaseNewSessionsOf, startNewSession, type StartInput } from './new-session'
 import { rememberChoices, startChoices, toChoices } from './new-session-choices'
@@ -301,6 +304,16 @@ function handleExplorerRequests(): void {
   ipcMain.handle(channels.openFile, (event, path: unknown) =>
     openEntry(environmentPathOf(event.sender), path)
   )
+  ipcMain.handle(
+    channels.saveFile,
+    (event, path: unknown, text: unknown, expectedHash: unknown, overwrite: unknown) =>
+      saveFile(environmentPathOf(event.sender), path, text, expectedHash, overwrite)
+  )
+  ipcMain.handle(channels.autoSave, autoSaveOn)
+  ipcMain.on(channels.leaveAnswered, (event, requestId: unknown, allowed: unknown) =>
+    answerLeave(requestId, allowed, event.sender)
+  )
+  ipcMain.on(channels.focusWindow, (event) => focusWindowOf(event.sender))
   ipcMain.on(channels.startFileSearch, (event, searchId: unknown) => {
     const environment = environmentOf(event.sender)
     if (environment) startFileSearch(environment.path, Number(searchId), event.sender)

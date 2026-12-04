@@ -53,6 +53,7 @@ flowchart TD
     dlgNew -- "Starten" --> newview
     reading -. "Übernehmen" .-> dlgTake["Dialog Session übernehmen"]
     raster -. "✎ oder Rechtsklick" .-> dlgRename["Dialog Session umbenennen"]
+    preview -. "Esc, Raster, Fenster zu, Cmd+Q mit ungespeicherten Änderungen" .-> dlgSave["Rückfrage Speichern, Verwerfen, Abbrechen"]
     env -. "Cmd+Q bei laufenden Sessions" .-> quit["Rückfrage beim Beenden der App"]
 ```
 
@@ -109,8 +110,8 @@ Einträge lassen sich von der Startseite nicht entfernen.
 
 ## 4. Fenster schließen und App beenden
 
-- **Fenster schließen** (Cmd+W): ohne Rückfrage. Sessions laufen im Hintergrund weiter. Unter macOS bleibt die App im Dock; ein Klick aufs Dock zeigt wieder die Startseite. Unter Windows beendet das letzte Fenster die App.
-- **App beenden** (Cmd+Q): Laufen in offenen Umgebungen Sessions im Hintergrund, fragt die App „N Sessions laufen weiter im Hintergrund.“
+- **Fenster schließen** (Cmd+W): ohne Rückfrage, außer eine Datei hat ungespeicherte Änderungen (Ablauf 18a). Sessions laufen im Hintergrund weiter. Unter macOS bleibt die App im Dock; ein Klick aufs Dock zeigt wieder die Startseite. Unter Windows beendet das letzte Fenster die App.
+- **App beenden** (Cmd+Q): Hat in einem Fenster eine Datei ungespeicherte Änderungen, fragt die App zuerst danach (Ablauf 18a); „Abbrechen“ lässt die App offen. Laufen in offenen Umgebungen Sessions im Hintergrund, fragt die App „N Sessions laufen weiter im Hintergrund.“
   - **Weiterlaufen lassen** (Standard): Die App endet, die Sessions laufen weiter.
   - **Alle beenden**: Die App beendet diese Sessions und dann sich selbst. Scheitert eine, nennt die App sie und bleibt offen.
   - **Abbrechen** oder Esc: Die App bleibt offen.
@@ -237,7 +238,7 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 
 ## 18. Datei-Vorschau
 
-1. Die Kopfzeile zeigt **◀ Raster**, Dateiname, Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **◫ Daneben** und in einer Hälfte ✕.
+1. Die Kopfzeile zeigt **◀ Raster**, Dateiname (mit `*`, solange es ungespeicherte Änderungen gibt), Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **◫ Daneben** und in einer Hälfte ✕.
 2. Text und Code erscheinen mit Syntaxfarben, wo die Sprache bekannt ist, und mit Zeilennummern. Die Nummern bleiben beim waagerechten Scrollen stehen und kommen beim Kopieren nicht mit.
 3. Markdown erscheint gerendert, ohne Zeilennummern. Links ins Netz öffnen den Browser. Bilder aus dem Netz lädt die App nicht.
 4. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
@@ -246,7 +247,17 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
    - Binärdateien, PDFs, größere Bilder: „Keine Vorschau“ und **Im Standardprogramm öffnen**.
    - Datei fehlt, Verweis nach außen, nicht lesbar: „Keine Vorschau“ mit Grund, ohne Knopf.
 6. Ändert sich die Datei, lädt die Vorschau von selbst neu.
-7. Esc führt im Vollbild zurück ins Raster und schließt in einer geteilten Ansicht nur diese Hälfte.
+7. Esc führt im Vollbild zurück ins Raster und schließt in einer geteilten Ansicht nur diese Hälfte. Bei ungespeicherten Änderungen kommt vorher die Rückfrage (Ablauf 18a).
+
+## 18a. Datei bearbeiten
+
+1. Text und Code sind in der Vorschau sofort bearbeitbar: Klick setzt die Schreibmarke, Tippen ändert den Text. Syntaxfarben und Zeilennummern bleiben. Bei Markdown ist **Gerendert** nur zum Lesen, **Quelltext** bearbeitbar; beim Umschalten geht nichts verloren, **Gerendert** zeigt den ungespeicherten Stand.
+2. Nur lesbar sind gekürzte große Dateien (Hinweis im Banner), Dateien ohne Vorschau und Verweise nach außen.
+3. Ein `*` hinter dem Dateinamen zeigt ungespeicherte Änderungen. **Cmd+S** (oder **Datei › Speichern**) speichert die aktive Hälfte; danach verschwindet das `*`. Macht man die Änderung von Hand rückgängig, verschwindet es ebenfalls.
+4. Zeilenenden, BOM und der abschließende Zeilenumbruch bleiben erhalten. Scheitert das Speichern, nennt ein roter Hinweis den Grund; `*` und Text bleiben.
+5. **Verlassen mit ungespeicherten Änderungen:** Bei Esc, **◀ Raster**, einer anderen Datei oder Session in derselben Hälfte, ✕, **Neue Session**, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragt die App: **Speichern**, **Verwerfen**, **Abbrechen** (Esc im Dialog = Abbrechen). Speichern geht erst weiter, wenn es gelang. Mehrere geänderte Dateien fragt die App nacheinander. Bei Cmd+Q kommt diese Rückfrage vor der zu den laufenden Sessions. Ohne ungespeicherte Änderungen fragt die App nie.
+6. **Datei ändert sich von außen:** Ohne `*` lädt die Vorschau still nach. Mit `*` bleibt der eigene Text, und ein Hinweis „Die Datei wurde außerhalb geändert.“ bietet **Neu laden** und **Meine Fassung behalten**. Speichern über eine geänderte Datei fragt mit **Überschreiben** nach. Wird die Datei gelöscht oder unbearbeitbar, bleibt der Text, und ein Hinweis sagt es; Speichern legt eine gelöschte Datei neu an.
+7. **Datei › Automatisch speichern** (aus, solange man es nicht einschaltet; gilt für die ganze App und bleibt über den Neustart): Eine Sekunde nach der letzten Eingabe speichert die App von selbst, beim Verlassen sofort und ohne Rückfrage. Scheitert es, kommt eine Meldung, und beim Verlassen fragt die App doch. Bei einer Änderung von außen pausiert es, bis man im Hinweis gewählt hat.
 
 ## 19. Datei oder Ordner ins Terminal ziehen
 
@@ -292,11 +303,13 @@ Kachel und Kopfzeile im Vollbild zeigen die Subagents einer Session mit Name und
 | Cmd+Shift+N | Umgebungsfenster | Dialog „Neue Session“ |
 | Alt-Klick auf **＋ Neue Session** | Raster | Dialog „Neue Session“ |
 | Cmd+P | Umgebungsfenster | Datei suchen |
+| Cmd+S | Umgebungsfenster | Datei der aktiven Hälfte speichern |
 | Cmd+W | Jedes Fenster | Fenster schließen |
 | Cmd+Q | App | App beenden, bei laufenden Sessions mit Rückfrage |
 | Enter, Leertaste | Kachel, Explorer | Öffnen, Ordner auf- oder zuklappen |
 | Pfeiltasten, Enter | Dateisuche, Startordner im Dialog | Treffer wählen und öffnen |
 | Esc | Dateisuche, Dialoge, Popup | Schließen |
-| Esc | Leseansicht, Datei-Vorschau | Zurück ins Raster, in einer Hälfte: diese Hälfte schließen |
+| Esc | Leseansicht, Datei-Vorschau | Zurück ins Raster, in einer Hälfte: diese Hälfte schließen; bei ungespeicherten Änderungen mit Rückfrage |
+| Esc | Rückfrage „Speichern, Verwerfen, Abbrechen“ | Abbrechen |
 
 Im Vollbild-Terminal gehen alle Tasten an `claude`, auch Esc. Zurück geht es dort über **◀ Raster**.

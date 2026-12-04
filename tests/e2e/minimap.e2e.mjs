@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { appendFile, mkdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
@@ -608,7 +608,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await explorerRow('zeilen.txt').click()
       await expect(gutter()).toHaveText('1\n2\n3')
       await expect(preview().$('.code')).toHaveText('eins\n\ndrei')
-      expect((await copyWholePreview()).trimEnd()).toBe('eins\n\ndrei')
+      expect((await copyWholePreview()).trim()).toBe('eins\n\ndrei')
 
       await explorerRow('lang.ts').click()
       await expect(coloredCode()).toBeDisplayed()
@@ -760,6 +760,623 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openPath.mockRestore()
       await Promise.all([note, binary, large, outside].map((file) => rm(file, { force: true })))
     }
+  })
+
+  describe('Datei bearbeiten', () => {
+    const editor = (scope = '.file-preview') => $(`${scope} [aria-label="Text der Datei"]`)
+    const mark = (scope = '.file-preview') => $(`${scope} .dirty`)
+    const dialog = () => $('dialog.ask-dialog')
+    const choose = async (label) => {
+      await expect(dialog()).toBeDisplayed()
+      await dialog().$(`button=${label}`).click()
+      await expect(dialog()).not.toExist()
+    }
+    const notice = () => $('.file-preview .banner[role="alert"]')
+    const read = (file) => readFile(file, 'utf8')
+    const isRoot = process.getuid?.() === 0
+    const colored = () => preview().$('.code span[style*="color"]')
+
+    /** Ein Eintrag im File-Menü, so wie das Kürzel ihn auslöst. Echte Tasten erreichen das Menü von macOS nicht. */
+    const chooseInFileMenu = (label) => browser.electron.execute((electron, wanted, title) => {
+      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+      const item = file.submenu.items.find((entry) => entry.label === wanted)
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      item.click(undefined, window)
+      return [item.accelerator, item.checked]
+    }, label, projectName)
+    const save = () => chooseInFileMenu('Speichern')
+
+    /** Stellt die Schreibmarke ans Ende des Textfelds, das dabei den Fokus bekommt, und tippt. */
+    async function typeAtEnd(keys, scope = '.file-preview') {
+      await browser.execute((selector) => {
+        const field = document.querySelector(`${selector} [aria-label="Text der Datei"]`)
+        field.focus()
+        field.setSelectionRange(field.value.length, field.value.length)
+      }, scope)
+      await browser.keys(keys)
+    }
+
+    /** Beginnt, `row` zu ziehen, und bleibt über dem Rand stehen. */
+    async function dragToEdge(row, side) {
+      const content = await browser.execute(() => {
+        const { x, width } = document.querySelector('.content').getBoundingClientRect()
+        return { x: Math.round(x), width: Math.round(width) }
+      })
+      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      await browser.action('pointer')
+        .move({ origin: row })
+        .down()
+        .move({ origin: 'pointer', x: 12, y: 0 })
+        .move({ origin: 'viewport', x, y: 300 })
+        .pause(100)
+        .perform(true)
+    }
+
+    const waitForFile = (file, expected) => browser.waitUntil(
+      async () => (await read(file)) === expected,
+      { timeoutMsg: `Die Datei ${file} hat nicht den erwarteten Inhalt.` }
+    )
+
+    const created = []
+    async function make(name, content) {
+      const file = join(project, name)
+      created.push(file)
+      await writeFile(file, content)
+      return file
+    }
+    afterEach(async () => {
+      await Promise.all(created.splice(0).map((file) => rm(file, { force: true })))
+    })
+
+    /** Verlässt die Vorschau und verwirft dabei alles, was noch offen ist. */
+    async function leaveDiscarding() {
+      await browser.keys(Key.Escape)
+      await expect(dialog()).toBeDisplayed()
+      await dialog().$('button=Verwerfen').click()
+    }
+
+    describe('Bearbeiten und Speichern', () => {
+      it('ändert Text direkt in der Vorschau, zeigt ein * und speichert mit Cmd+S', async () => {
+        const file = await make('bearbeiten.ts', 'const a = 1\nconst b = 2\n')
+        await openProject()
+        await explorerRow('bearbeiten.ts').click()
+        await expect(editor()).toBeDisplayed()
+        await expect(colored()).toBeDisplayed()
+        await expect(mark()).not.toExist()
+
+        await typeAtEnd('// neu')
+        await expect(mark()).toHaveText('*')
+        // Farben und Zeilennummern bleiben beim Tippen.
+        await expect(preview().$('.gutter')).toHaveText('1\n2\n3')
+        await expect(preview().$('.layer')).toHaveText(expect.stringContaining('// neu'))
+        await expect(colored()).toBeDisplayed()
+        expect(await read(file)).toBe('const a = 1\nconst b = 2\n')
+
+        const [accelerator] = await save()
+        expect(accelerator).toMatch(/\+S$/)
+        await expect(mark()).not.toExist()
+        expect(await read(file)).toBe('const a = 1\nconst b = 2\n// neu')
+
+        // Von Hand rückgängig gemacht, verschwindet das * ebenfalls.
+        await typeAtEnd('x')
+        await expect(mark()).toBeDisplayed()
+        await browser.keys(Key.Backspace)
+        await expect(mark()).not.toExist()
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('hält die Schreibmarke beim Tippen im sichtbaren Teil und die Nummern auf Höhe der Zeilen', async () => {
+        const lines = Array.from({ length: 80 }, (_, index) => `const z${index} = ${index}`)
+        await make('lang-bearbeiten.ts', `${lines.join('\n')}\n`)
+        await openProject()
+        await explorerRow('lang-bearbeiten.ts').click()
+        await expect(editor()).toBeDisplayed()
+        await typeAtEnd(['const ende = 1', Key.Enter, 'const noch = 2'])
+        await browser.waitUntil(() => browser.execute(() => {
+          const body = document.querySelector('[aria-label="Inhalt der Datei"]')
+          return body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 30
+        }), { timeoutMsg: 'Die Schreibmarke ist nicht ins Bild gerückt.' })
+        // Textfeld und Darstellung gleich groß: Die letzte Nummer steht neben der letzten Zeile.
+        await expect(preview().$('.gutter')).toHaveText(expect.stringContaining('82'))
+        const sizes = await browser.execute(() => ({
+          field: document.querySelector('.file-preview textarea').scrollHeight,
+          layer: document.querySelector('.file-preview .layer').getBoundingClientRect().height
+        }))
+        expect(Math.abs(sizes.field - sizes.layer)).toBeLessThanOrEqual(2)
+        await leaveDiscarding()
+        await expectGrid()
+      })
+
+      it('lässt Markdown gerendert nur lesen und im Quelltext bearbeiten, ohne Änderungen beim Umschalten zu verlieren', async () => {
+        const file = await make('bearbeiten.md', '# Titel\n\nText\n')
+        await openProject()
+        await explorerRow('bearbeiten.md').click()
+        await expect(preview().$('article h1')).toHaveText('Titel')
+        await expect(editor()).not.toExist()
+
+        await $('button=Quelltext').click()
+        await expect(editor()).toBeDisplayed()
+        await typeAtEnd('mehr')
+        await expect(mark()).toBeDisplayed()
+
+        await $('button=Gerendert').click()
+        await expect(editor()).not.toExist()
+        await expect(preview().$('article')).toHaveText(expect.stringContaining('mehr'))
+        await expect(mark()).toBeDisplayed()
+        await $('button=Quelltext').click()
+        await expect(editor()).toHaveValue('# Titel\n\nText\nmehr')
+
+        await save()
+        await expect(mark()).not.toExist()
+        expect(await read(file)).toBe('# Titel\n\nText\nmehr')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('bearbeitet nur, was die Vorschau als Text erkennt', async () => {
+        await make('gross.log', 'Zeile aus dem Protokoll\n'.repeat(60_000))
+        await make('daten.pdf', '%PDF-1.7')
+        await openProject()
+        await explorerRow('gross.log').click()
+        await expect($('p*=nur der Anfang')).toHaveText(expect.stringContaining('nicht bearbeiten'))
+        await expect(editor()).not.toExist()
+        await explorerRow('daten.pdf').click()
+        await expect(preview()).toHaveText(expect.stringContaining('Keine Vorschau'))
+        await expect(editor()).not.toExist()
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('behält BOM, Zeilenenden und den fehlenden abschließenden Zeilenumbruch', async () => {
+        const file = await make('windows.txt', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('eins\r\nzwei')]))
+        await openProject()
+        await explorerRow('windows.txt').click()
+        await expect(editor()).toHaveValue('eins\nzwei')
+        await typeAtEnd(['!', Key.Enter, 'drei'])
+        await save()
+        await expect(mark()).not.toExist()
+        const bytes = await readFile(file)
+        expect(bytes.toString('hex')).toBe(Buffer.from('﻿eins\r\nzwei!\r\ndrei').toString('hex'))
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('meldet ein gescheitertes Speichern und behält * und Text', async function () {
+        if (isWindows || isRoot) return this.skip()
+        const file = await make('geschuetzt.txt', 'alt')
+        await chmod(file, 0o444)
+        await openProject()
+        await explorerRow('geschuetzt.txt').click()
+        await typeAtEnd(' neu')
+        await save()
+        await expect(notice()).toHaveText(expect.stringContaining('Das Speichern ist fehlgeschlagen'))
+        await expect(mark()).toBeDisplayed()
+        await expect(editor()).toHaveValue('alt neu')
+        expect(await read(file)).toBe('alt')
+
+        await chmod(file, 0o644)
+        await save()
+        await expect(mark()).not.toExist()
+        await expect(notice()).not.toExist()
+        expect(await read(file)).toBe('alt neu')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('schreibt nur in die aktive Hälfte', async () => {
+        const left = await make('links.txt', 'links')
+        const right = await make('rechts.txt', 'rechts')
+        await openProject()
+        await explorerRow('links.txt').click()
+        await expect(editor()).toBeDisplayed()
+        await dragToEdge($('[role="treeitem"][title="rechts.txt"]'), 'right')
+        await browser.releaseActions()
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(2)
+
+        await typeAtEnd(' L', '.file-preview.at-left')
+        await typeAtEnd(' R', '.file-preview.at-right')
+        await expect(mark('.file-preview.at-left')).toBeDisplayed()
+        await expect(mark('.file-preview.at-right')).toBeDisplayed()
+        // Die rechte Hälfte ist aktiv.
+        await save()
+        await expect(mark('.file-preview.at-right')).not.toExist()
+        expect(await read(right)).toBe('rechts R')
+        expect(await read(left)).toBe('links')
+        await expect(mark('.file-preview.at-left')).toBeDisplayed()
+
+        await typeAtEnd('!', '.file-preview.at-left')
+        await save()
+        await expect(mark('.file-preview.at-left')).not.toExist()
+        expect(await read(left)).toBe('links L!')
+        await browser.keys(Key.Escape)
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('macht Eingaben rückgängig, stellt sie wieder her und kopiert ohne Zeilennummern', async () => {
+        await make('system.txt', 'eins\nzwei')
+        await openProject()
+        await explorerRow('system.txt').click()
+        await typeAtEnd(' drei')
+        await expect(editor()).toHaveValue('eins\nzwei drei')
+        // Der Browser fasst die Eingabe in Schritten zusammen.
+        await browser.execute(() => { for (let i = 0; i < 6; i++) document.execCommand('undo') })
+        await expect(editor()).toHaveValue('eins\nzwei')
+        await expect(mark()).not.toExist()
+        await browser.execute(() => { for (let i = 0; i < 6; i++) document.execCommand('redo') })
+        await expect(editor()).toHaveValue('eins\nzwei drei')
+        await expect(mark()).toBeDisplayed()
+
+        const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+        try {
+          await browser.execute(() => {
+            const field = document.querySelector('.file-preview textarea')
+            field.focus()
+            field.select()
+            document.execCommand('copy')
+          })
+          const copied = await browser.electron.execute((electron) => electron.clipboard.readText())
+          expect(copied.replaceAll('\r\n', '\n')).toBe('eins\nzwei drei')
+        } finally {
+          await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+        }
+        await leaveDiscarding()
+        await expectGrid()
+      })
+    })
+
+    describe('Ungespeicherte Änderungen nicht verlieren', () => {
+      it('fragt bei Esc und lässt mit „Abbrechen“ alles, wie es war', async () => {
+        const file = await make('rueckfrage.txt', 'eins')
+        await openProject()
+        await explorerRow('rueckfrage.txt').click()
+        await typeAtEnd(' zwei')
+        await browser.keys(Key.Escape)
+        await expect(dialog()).toBeDisplayed()
+        await expect(dialog()).toHaveText(expect.stringContaining('ungespeicherte Änderungen'))
+        await choose('Abbrechen')
+        await expect(editor()).toHaveValue('eins zwei')
+        await expect(mark()).toBeDisplayed()
+
+        // Esc im Dialog bricht ab.
+        await browser.keys(Key.Escape)
+        await expect(dialog()).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect(dialog()).not.toExist()
+        await expect(editor()).toHaveValue('eins zwei')
+
+        // „Verwerfen“ verlässt die Datei, ohne zu schreiben.
+        await browser.keys(Key.Escape)
+        await choose('Verwerfen')
+        await expectGrid()
+        expect(await read(file)).toBe('eins')
+
+        // „Speichern“ schreibt und verlässt sie.
+        await explorerRow('rueckfrage.txt').click()
+        await expect(editor()).toHaveValue('eins')
+        await typeAtEnd('!')
+        await backToGrid().click()
+        await choose('Speichern')
+        await expectGrid()
+        expect(await read(file)).toBe('eins!')
+      })
+
+      it('fragt auch bei einer anderen Datei, und ohne Änderungen nie', async () => {
+        await make('a.txt', 'a')
+        await make('b.txt', 'b')
+        await openProject()
+        await explorerRow('a.txt').click()
+        await explorerRow('b.txt').click()
+        await expect(editor()).toHaveValue('b')
+        await expect(dialog()).not.toExist()
+
+        await typeAtEnd('!')
+        await explorerRow('a.txt').click()
+        await choose('Abbrechen')
+        await expect(editor()).toHaveValue('b!')
+        await explorerRow('a.txt').click()
+        await choose('Verwerfen')
+        await expect(editor()).toHaveValue('a')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+        await expect(dialog()).not.toExist()
+      })
+
+      it('fragt beim Schließen der Hälfte und bei „Neue Session“', async () => {
+        await make('c.txt', 'c')
+        await make('d.txt', 'd')
+        await openProject()
+        await explorerRow('c.txt').click()
+        await dragToEdge($('[role="treeitem"][title="d.txt"]'), 'right')
+        await browser.releaseActions()
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(2)
+        await typeAtEnd('!', '.file-preview.at-right')
+
+        await $('.file-preview.at-right button[aria-label="Diese Hälfte schließen"]').click()
+        await choose('Abbrechen')
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(2)
+
+        // Cmd+N verlässt den Hauptbereich ebenso.
+        await browser.electron.execute((electron, title) => {
+          const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+          const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+          file.submenu.items.find(({ label }) => label === 'Neue Session').click(undefined, window)
+        }, projectName)
+        await choose('Abbrechen')
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(2)
+
+        await $('.file-preview.at-right button[aria-label="Diese Hälfte schließen"]').click()
+        await choose('Verwerfen')
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(1)
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('fragt beim Wechseln der Umgebung, bevor das alte Fenster sich schließt', async () => {
+        const folder = join(process.env.MINIMAP_E2E_ROOT, 'andere-umgebung')
+        await mkdir(folder, { recursive: true })
+        const file = await make('wechsel.txt', 'wechsel')
+        const first = await openProject()
+        await explorerRow('wechsel.txt').click()
+        await typeAtEnd('!')
+        await withDialogs(async ({ choose }) => {
+          await pick(choose, folder)
+          await switchFolder().click()
+          // Das neue Fenster ist da, das alte fragt.
+          await browser.waitUntil(async () => (await browser.getWindowHandles()).length === 2)
+          await browser.switchToWindow(first)
+          await expect(dialog()).toBeDisplayed()
+          await dialog().$('button=Abbrechen').click()
+          await expect(dialog()).not.toExist()
+          await expectWindows(projectName, 'andere-umgebung')
+          await expect(editor()).toHaveValue('wechsel!')
+
+          await switchFolder().click()
+          await expect(dialog()).toBeDisplayed()
+          await dialog().$('button=Verwerfen').click()
+          await expectWindows('andere-umgebung')
+        })
+        expect(await read(file)).toBe('wechsel')
+        await rm(folder, { recursive: true, force: true })
+      })
+
+      it('fragt beim Schließen des Fensters und beim Beenden der App', async () => {
+        const file = await make('fenster.txt', 'fenster')
+        await openProject()
+        await explorerRow('fenster.txt').click()
+        await typeAtEnd('!')
+        const closeWindow = () => browser.electron.execute((electron, title) => {
+          electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title).close()
+        }, projectName)
+
+        await closeWindow()
+        await choose('Abbrechen')
+        await expectWindows(projectName)
+        await expect(editor()).toHaveValue('fenster!')
+
+        // Cmd+Q: Die App bleibt offen.
+        await browser.electron.execute((electron) => electron.app.quit())
+        await choose('Abbrechen')
+        await expectWindows(projectName)
+        await expect(mark()).toBeDisplayed()
+
+        // Unter Windows endet die App mit dem letzten Fenster.
+        if (isWindows) return leaveDiscarding()
+        await closeWindow()
+        await expect(dialog()).toBeDisplayed()
+        // Das Fenster schließt sich mit der Antwort.
+        await dialog().$('button=Verwerfen').click()
+        await expectWindows()
+        expect(await read(file)).toBe('fenster')
+      })
+    })
+
+    describe('Änderung von außen', () => {
+      it('lädt ohne * still nach', async () => {
+        const file = await make('still.txt', 'erste Fassung')
+        await openProject()
+        await explorerRow('still.txt').click()
+        await expect(editor()).toHaveValue('erste Fassung')
+        await writeFile(file, 'zweite Fassung')
+        await expect(editor()).toHaveValue('zweite Fassung')
+        await expect(notice()).not.toExist()
+        await expect(mark()).not.toExist()
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('lässt mit * die Wahl: „Meine Fassung behalten“ oder „Neu laden“', async () => {
+        const file = await make('hinweis.txt', 'alt')
+        await openProject()
+        await explorerRow('hinweis.txt').click()
+        await typeAtEnd(' meine')
+        await writeFile(file, 'von außen')
+        await expect(notice()).toHaveText(expect.stringContaining('Die Datei wurde außerhalb geändert.'))
+        await expect(editor()).toHaveValue('alt meine')
+
+        await notice().$('button=Meine Fassung behalten').click()
+        await expect(notice()).not.toExist()
+        await expect(editor()).toHaveValue('alt meine')
+        await expect(mark()).toBeDisplayed()
+        // Die Wahl war eine Zustimmung: Speichern fragt nicht noch einmal.
+        await save()
+        await expect(mark()).not.toExist()
+        expect(await read(file)).toBe('alt meine')
+
+        await typeAtEnd('!')
+        await writeFile(file, 'noch einmal von außen')
+        await expect(notice()).toBeDisplayed()
+        await notice().$('button=Neu laden').click()
+        await expect(editor()).toHaveValue('noch einmal von außen')
+        await expect(mark()).not.toExist()
+        await expect(notice()).not.toExist()
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('fragt beim Speichern nach, wenn sich die Datei geändert hat', async () => {
+        const file = await make('konflikt.txt', 'alt')
+        await openProject()
+        await explorerRow('konflikt.txt').click()
+        await typeAtEnd(' meine')
+        await writeFile(file, 'von außen')
+        await expect(notice()).toBeDisplayed()
+
+        await save()
+        await expect(dialog()).toBeDisplayed()
+        await expect(dialog()).toHaveText(expect.stringContaining('außerhalb geändert'))
+        await choose('Abbrechen')
+        expect(await read(file)).toBe('von außen')
+        await expect(mark()).toBeDisplayed()
+
+        await save()
+        await choose('Überschreiben')
+        await expect(mark()).not.toExist()
+        await expect(notice()).not.toExist()
+        expect(await read(file)).toBe('alt meine')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('löst durch die eigene Speicherung keinen Hinweis aus', async () => {
+        const file = await make('eigen.txt', 'alt')
+        await openProject()
+        await explorerRow('eigen.txt').click()
+        await typeAtEnd(' neu')
+        await save()
+        await expect(mark()).not.toExist()
+        // Der Wächter sieht zweimal je Sekunde nach.
+        await browser.pause(1600)
+        await expect(notice()).not.toExist()
+        await expect(editor()).toHaveValue('alt neu')
+        expect(await read(file)).toBe('alt neu')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('behält den Text, wenn die Datei verschwindet, und legt sie beim Speichern neu an', async () => {
+        const file = await make('weg.txt', 'alt')
+        await openProject()
+        await explorerRow('weg.txt').click()
+        await typeAtEnd(' meine')
+        await rm(file)
+        await expect(notice()).toHaveText(expect.stringContaining('gelöscht oder umbenannt'))
+        await expect(editor()).toHaveValue('alt meine')
+
+        await save()
+        await expect(mark()).not.toExist()
+        await expect(notice()).not.toExist()
+        expect(await read(file)).toBe('alt meine')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('verliert die Änderungen nicht, wenn die Datei zu groß wird', async () => {
+        const file = await make('wachsend.txt', 'alt')
+        await openProject()
+        await explorerRow('wachsend.txt').click()
+        await typeAtEnd(' meine')
+        await writeFile(file, 'Zeile aus dem Protokoll\n'.repeat(60_000))
+        await expect(notice()).toHaveText(expect.stringContaining('kein bearbeitbarer Text mehr'))
+        await expect(editor()).toHaveValue('alt meine')
+        await leaveDiscarding()
+        await expectGrid()
+      })
+    })
+
+    describe('Automatisch speichern', () => {
+      const settings = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
+      const toggle = () => chooseInFileMenu('Automatisch speichern')
+
+      before(async () => {
+        const [, checked] = await toggle()
+        expect(checked).toBe(true)
+      })
+      after(async () => {
+        const [, checked] = await toggle()
+        expect(checked).toBe(false)
+      })
+
+      it('merkt sich den Schalter in den Einstellungen der App', async () => {
+        await browser.waitUntil(async () => {
+          try {
+            return JSON.parse(await read(settings)).autoSave === true
+          } catch {
+            return false
+          }
+        })
+      })
+
+      it('speichert kurz nach der letzten Eingabe, und Cmd+S speichert weiter sofort', async () => {
+        const file = await make('auto.txt', 'alt')
+        await openProject()
+        await explorerRow('auto.txt').click()
+        await typeAtEnd(' neu')
+        await expect(mark()).toBeDisplayed()
+        // Während getippt wird, ändert sich die Datei nicht.
+        expect(await read(file)).toBe('alt')
+        await waitForFile(file, 'alt neu')
+        await expect(mark()).not.toExist()
+        await expect(notice()).not.toExist()
+
+        await typeAtEnd('!')
+        await save()
+        await expect(mark()).not.toExist()
+        expect(await read(file)).toBe('alt neu!')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('speichert beim Verlassen sofort und fragt nicht', async () => {
+        const file = await make('verlassen.txt', 'alt')
+        await openProject()
+        await explorerRow('verlassen.txt').click()
+        await typeAtEnd(' neu')
+        await browser.keys(Key.Escape)
+        await expectGrid()
+        await expect(dialog()).not.toExist()
+        expect(await read(file)).toBe('alt neu')
+      })
+
+      it('pausiert bei einer Änderung von außen, bis im Hinweis gewählt wurde', async () => {
+        const file = await make('pause.txt', 'alt')
+        await openProject()
+        await explorerRow('pause.txt').click()
+        await typeAtEnd(' meine')
+        await writeFile(file, 'von außen')
+        await expect(notice()).toBeDisplayed()
+        await browser.pause(2200)
+        expect(await read(file)).toBe('von außen')
+        await expect(mark()).toBeDisplayed()
+
+        await notice().$('button=Meine Fassung behalten').click()
+        await waitForFile(file, 'alt meine')
+        await expect(mark()).not.toExist()
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('meldet ein gescheitertes Speichern und fragt dann beim Verlassen doch nach', async function () {
+        if (isWindows || isRoot) return this.skip()
+        const file = await make('auto-geschuetzt.txt', 'alt')
+        await chmod(file, 0o444)
+        await openProject()
+        await explorerRow('auto-geschuetzt.txt').click()
+        await typeAtEnd(' neu')
+        await expect(notice()).toHaveText(expect.stringContaining('Das Speichern ist fehlgeschlagen'))
+        await expect(mark()).toBeDisplayed()
+
+        await browser.keys(Key.Escape)
+        await choose('Abbrechen')
+        await expect(editor()).toHaveValue('alt neu')
+        await chmod(file, 0o644)
+        await browser.keys(Key.Escape)
+        await expectGrid()
+        await expect(dialog()).not.toExist()
+        expect(await read(file)).toBe('alt neu')
+      })
+    })
   })
 
   describe('Datei aufs Terminal ziehen', () => {

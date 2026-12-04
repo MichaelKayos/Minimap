@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses } from '../../../shared/session'
 import { statusClass, statusLabels } from '../status'
+import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
@@ -10,6 +11,7 @@ import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
+import AskDialog from './AskDialog.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
 import FileExplorer from './FileExplorer.vue'
@@ -35,6 +37,7 @@ let stopGitBranch: (() => void) | undefined
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const edits = useEditingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
 const narrow = ref(drawerLayout.matches)
 const sidebarOpen = ref(false)
@@ -253,6 +256,7 @@ onBeforeUnmount(() => {
 })
 
 onMounted(() => {
+  edits.follow()
   terminals.follow()
   void store.follow()
   stopGitBranch = window.minimap.onGitBranch((branch) => (gitBranch.value = branch))
@@ -489,6 +493,7 @@ const counts = computed(() => {
         :sessions="store.sessions ?? []"
         @close="terminals.closeRename"
       />
+      <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
       <FileSearch
         v-if="terminals.searchOpen"
         @close="terminals.closeSearch"

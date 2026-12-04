@@ -5,8 +5,10 @@
  */
 import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
+import { askToLeave } from './leave'
 import { showMessage } from './message-box'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
+import { allowClosing, environmentWindowContents } from './windows'
 
 export type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -70,8 +72,21 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
   return false
 }
 
+/**
+ * Jedes Fenster mit ungespeicherten Änderungen fragt selbst nach, eines nach
+ * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
+ */
+async function noUnsavedChanges(): Promise<boolean> {
+  for (const { contents } of environmentWindowContents()) {
+    if (!(await askToLeave(contents))) return false
+  }
+  return true
+}
+
 /** `true`: Die App darf sich beenden. */
 async function mayQuit(deps: QuitDependencies): Promise<boolean> {
+  // Zuerst die Dateien: Ein „Abbrechen“ dort lässt auch die Sessions in Ruhe.
+  if (!(await noUnsavedChanges())) return false
   // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
   // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
   if (!(await stopsSucceeded())) return false
@@ -100,6 +115,7 @@ export function askBeforeQuit(deps: QuitDependencies): void {
       .then((quit) => {
         if (!quit) return
         allowed = true
+        allowClosing()
         app.quit()
       })
       .catch((error: unknown) => console.error('App beenden:', error))

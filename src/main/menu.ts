@@ -1,5 +1,6 @@
 import { BrowserWindow, Menu, type BaseWindow } from 'electron'
 import { channels } from '../shared/channels'
+import { autoSaveOn, setAutoSave } from './auto-save'
 import { platform } from './platform'
 import { showStartWindow } from './windows'
 
@@ -34,6 +35,18 @@ export function installMenu(): void {
             label: 'Datei suchen …',
             accelerator: platform.menuShortcut('P'),
             click: (_item, window) => send(window, channels.fileSearchRequested)
+          },
+          {
+            label: 'Speichern',
+            accelerator: platform.menuShortcut('S'),
+            click: (_item, window) => send(window, channels.saveRequested)
+          },
+          {
+            id: 'auto-save',
+            label: 'Automatisch speichern',
+            type: 'checkbox',
+            checked: autoSaveOn(),
+            click: (item) => setAutoSave(item.checked)
           },
           { label: 'Startseite', click: showStartWindow },
           { type: 'separator' },

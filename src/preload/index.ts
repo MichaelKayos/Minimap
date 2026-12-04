@@ -35,6 +35,14 @@ function subscribeTerminalData(
   }
 }
 
+// Wer das Fenster schließen will, wartet auf die Antwort. Ist die Oberfläche
+// noch nicht so weit, hat sie nichts zu verlieren.
+let leaveListener: ((requestId: number) => void) | undefined
+ipcRenderer.on(channels.leaveRequested, (_event: IpcRendererEvent, requestId: number) => {
+  if (leaveListener) leaveListener(requestId)
+  else ipcRenderer.send(channels.leaveAnswered, requestId, true)
+})
+
 const api: MinimapApi = {
   checkClaude: () => ipcRenderer.invoke(channels.checkClaude),
   windowEnvironment: () => ipcRenderer.invoke(channels.windowEnvironment),
@@ -87,6 +95,20 @@ const api: MinimapApi = {
   showPreview: (slot, path) => ipcRenderer.send(channels.showPreview, slot, path),
   onPreviewUpdate: (listener) => subscribe<PreviewUpdate>(channels.previewUpdate, listener),
   openFile: (path) => ipcRenderer.invoke(channels.openFile, path),
+  saveFile: (path, text, expectedHash, overwrite) =>
+    ipcRenderer.invoke(channels.saveFile, path, text, expectedHash, overwrite),
+  onSaveRequested: (listener) => subscribe<void>(channels.saveRequested, listener),
+  autoSave: () => ipcRenderer.invoke(channels.autoSave),
+  onAutoSaveChanged: (listener) => subscribe<boolean>(channels.autoSaveChanged, listener),
+  onLeaveRequested(listener) {
+    leaveListener = listener
+    return () => {
+      if (leaveListener === listener) leaveListener = undefined
+    }
+  },
+  answerLeave: (requestId, allowed) =>
+    ipcRenderer.send(channels.leaveAnswered, requestId, allowed),
+  focusWindow: () => ipcRenderer.send(channels.focusWindow),
   onFileSearchRequested: (listener) => subscribe<void>(channels.fileSearchRequested, listener),
   startFileSearch: (searchId) => ipcRenderer.send(channels.startFileSearch, searchId),
   stopFileSearch: () => ipcRenderer.send(channels.stopFileSearch),

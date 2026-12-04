@@ -30,7 +30,8 @@ describe('readPreview', () => {
     expect(await readPreview(environment, 'docs/notiz.txt')).toEqual({
       kind: 'text',
       text: 'Grüße\n',
-      truncated: false
+      truncated: false,
+      hash: expect.any(String)
     })
   })
 
@@ -38,7 +39,8 @@ describe('readPreview', () => {
     expect(await readPreview(environment, await file('leer', ''))).toEqual({
       kind: 'text',
       text: '',
-      truncated: false
+      truncated: false,
+      hash: expect.any(String)
     })
   })
 
@@ -49,7 +51,8 @@ describe('readPreview', () => {
     expect(await readPreview(environment, name)).toEqual({
       kind: 'text',
       text: start,
-      truncated: true
+      truncated: true,
+      hash: expect.any(String)
     })
   })
 
