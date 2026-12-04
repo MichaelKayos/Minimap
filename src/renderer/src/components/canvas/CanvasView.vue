@@ -89,8 +89,8 @@ const {
   applyNodeChanges,
   getSelectedNodes,
   getSelectedEdges,
-  getNodes,
-  getEdges,
+  nodes: allNodes,
+  edges: allEdges,
   addSelectedNodes,
   addSelectedEdges,
   removeSelectedElements,
@@ -485,8 +485,9 @@ function onKeydown(event: KeyboardEvent): void {
       break
     case 'selectAll':
       removeSelectedElements()
-      addSelectedNodes(getNodes.value.filter((n) => !n.hidden))
-      addSelectedEdges(getEdges.value.filter((e) => !e.hidden))
+      // Alles, nicht nur das Gezeichnete: `getNodes` kennt mit `onlyRenderVisibleElements` nur den Ausschnitt.
+      addSelectedNodes(allNodes.value.filter((n) => !n.hidden))
+      addSelectedEdges(allEdges.value.filter((e) => !e.hidden))
       break
     case 'clearSelection':
       removeSelectedElements()
