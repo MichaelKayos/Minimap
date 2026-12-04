@@ -451,6 +451,17 @@ describe('Dokument einer Canvas', () => {
     expect(find(canvas.doc.value, 'a')).toMatchObject({ x: 10, text: 'Hal' })
   })
 
+  it('ein neuer Dateiknoten und sein berichtigter Pfad sind ein Rückgängig', () => {
+    const { canvas } = setup(doc(node('a')))
+    canvas.apply(add(node('f', { type: 'file', file: 'notes/a.md' })), { undoGroup: 'file:1' })
+    canvas.apply(patch('f', { file: 'a.md' }), { undoGroup: 'file:1' })
+    expect(find(canvas.doc.value, 'f')?.file).toBe('a.md')
+    canvas.undo()
+    expect(find(canvas.doc.value, 'f')).toBeUndefined()
+    canvas.redo()
+    expect(find(canvas.doc.value, 'f')?.file).toBe('a.md')
+  })
+
   it('flush schreibt sofort', async () => {
     const { canvas, calls, results, advance } = setup(doc(node('a')))
     expect(await canvas.flush()).toBe(true)

@@ -292,14 +292,17 @@ function remove(): void {
   canvas.apply((d) => deleteSelection(d, chosen))
 }
 
-/** Legt einen Knoten an und wählt ihn; die Mitte der Fläche oder die Mausposition bestimmt, wo. */
-async function insert(node: Omit<CanvasNodeRecord, 'id'>): Promise<string | undefined> {
+/**
+ * Legt einen Knoten an und wählt ihn; die Mitte der Fläche oder die Mausposition bestimmt, wo. Mit `undoGroup`
+ * gehört ein späterer Schritt derselben Gruppe (etwa der berichtigte Pfad eines Dateiknotens) zum Anlegen.
+ */
+async function insert(node: Omit<CanvasNodeRecord, 'id'>, opts?: { undoGroup?: string }): Promise<string | undefined> {
   let created: string | undefined
   canvas.apply((d) => {
     const added = addNode(d, node)
     created = added.id
     return added.doc
-  })
+  }, opts)
   if (created === undefined) return undefined
   await nextTick()
   const added = findNode(created)
@@ -352,7 +355,8 @@ async function addFile(picked: string): Promise<void> {
   const vault = knownVault()
   const file = fileValueFor(picked, vault)
   const undoGroup = `file:${++fileCounter}`
-  const id = await insert({ type: 'file', file, ...centeredBox(FILE_NODE_SIZE, centerOfSurface()) })
+  // Anlegen und Berichtigen des Pfads sind ein Schritt: Rückgängig ließe sonst den Pfad ab der Umgebung stehen.
+  const id = await insert({ type: 'file', file, ...centeredBox(FILE_NODE_SIZE, centerOfSurface()) }, { undoGroup })
   if (id !== undefined && vault === undefined) unchecked.set(id, { picked, undoGroup })
 }
 watch(files, () => {
