@@ -1,0 +1,29 @@
+# 23: Doku und Tickets wahr machen
+
+**What to build:** Plan, Tickets, README und Doku beschreiben den Stand, der da ist. Wer nach offener Arbeit sucht, findet nur offene Arbeit. Befunde Q4 bis Q7, Q11, Q12, A6.
+
+1. **`windows-terminal/spec.md`** (Q5): E-2 bis E-4 als entschieden mit Verweis auf ADR 0003, 0004, 0006. Abschnitt 3 (Weg B), Abschnitt 4 (Dateinamen der Plattform), Abschnitt 7 und Abschnitt 9 (WebGL) an den Stand anpassen. Der Satz „Darf nicht passieren: Terminal unter macOS ändert sich“ nennt die Ausnahme durch die Beta.
+2. **Status der Tickets** (Q6): Ist nur noch übrig, was ein Mensch, ein Mac oder der Besitzer des Repos tun muss, steht `ready-for-human` mit einer Zeile, wer was tun muss. Betrifft `windows-terminal` 02 bis 09 und `architektur` 01, 02, 04, 10, soweit nach diesem Plan noch offen.
+3. **Abgehakt ohne Beleg** (Q7): „Unter macOS ändert sich nichts“ in `windows-terminal` 01 bis 05 und 09 bekommt den Zusatz „nur durch Unit-Tests belegt, nach der Beta nicht neu geprüft“ oder wird geöffnet. „Zeigt den Befehl wie heute“ in `windows-terminal/06` berichtigen. Die drei „nach Bauart“ in `i18n/02`, `05`, `08` in der laufenden App prüfen oder öffnen. In `architektur/01` das erste Kriterium abhaken, die Ursache ist belegt.
+4. **`windows-terminal/10`** (Q4): Abschnitt macOS neu schreiben. Er nennt, was sich dort geändert hat (Beta, ADR 0007, Start-Ansicht, Sprachen, dieser Plan) und was ein Mensch auf einem Mac prüft: `npm ci`, `npm run check`, `npm run test:e2e`, `npm run install-app`, eine echte Session, Tastatur, Start aus dem Finder und aus einer Shell von Claude Code (A6).
+5. **README:** Abschnitt zum Vertrauen in den Ordner, `claude.cmd`, Sprachen, `npm run check`, Tasten im Terminal unter Windows, Stand der Tickets.
+6. **`docs/user-flows.md`:** Abschnitt 8 (Start einer Session) mit den Schritten und Texten von heute. „Wartet auf Verbindung“, „Neu verbinden“, Sprache, Tabelle der Kürzel (aus Ticket 13).
+7. **`docs/electron-testing.md`:** Was die Suite prüft, die zweite Stufe aus `architektur/18`, der Stand von CI, macOS ohne Login-Shell (ADR 0007).
+8. **Glossar:** PTY-Helfer, Aufbau, Schritt, „das Bild steht“, Port, Adapter, Zusammenbau.
+9. **ADR:** eine für den gemeinsamen PTY-Helfer. In ADR 0006 der Weg zurück auf eine feste Version von `node-pty` als offener Punkt. ADR 0001 nennt die echte Größe des Pakets.
+10. **Screenshots:** `npm run screenshots`, die vier Bilder in `docs/screenshots/` sind neu.
+11. **PR 7:** Titel und Beschreibung nennen, was der Branch enthält, mit Verweis auf die drei Pläne. Der Hinweis, dass CI nicht läuft und was stattdessen lief, steht oben.
+
+**Blocked by:** 01 bis 22
+
+**Status:** ready-for-agent
+
+- [ ] Suche in `.scratch/` und `docs/`: kein Verweis mehr auf `platform/windows.ts`, `platform/index.ts`, `NewSessionView` außer in Verlaufstext, der als solcher erkennbar ist
+- [ ] Kein Ticket, dessen Arbeit getan ist, steht auf `ready-for-agent`
+- [ ] Jedes abgehakte Kriterium zu macOS sagt, wodurch es belegt ist
+- [ ] README, `user-flows.md`, `electron-testing.md` und Glossar gegen die laufende App gelesen: Jeder zitierte Text der Oberfläche kommt im Katalog vor (Suche)
+- [ ] `docs/screenshots/` ist neu, die Bilder zeigen den Stand nach diesem Plan
+- [ ] PR 7 hat die neue Beschreibung
+
+## Comments
+
