@@ -79,6 +79,15 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
   })
 })
 
+describe('Fehler von claude agents (A15)', () => {
+  it('nennt Befehl und Code, nicht die Ausgabe des Prozesses', async () => {
+    const runClaude = vi.fn(async () => ({ stdout: 'Teil der Liste /Users/alice/geheim', stderr: 'Token abc123 abgelaufen', exitCode: 3 }))
+    const error: unknown = await claudeCli({ runClaude }).listAgents().catch((caught: unknown) => caught)
+    expect(String(error)).toContain('„claude agents --json“ ist gescheitert (Exit-Code 3).')
+    expect(String(error)).not.toMatch(/geheim|abc123|Token/)
+  })
+})
+
 describe('Argumente für eine neue Claude-Session', () => {
   it('übergibt Beschriftung und mehrzeilige Nachricht als einzelne Argumente', () => {
     expect(

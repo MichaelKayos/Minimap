@@ -16,6 +16,7 @@ import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
+import { reportError } from '../report-error'
 
 /** Der Dialog „Neue Session“, als Fenster über dem Raster. */
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest] }>()
@@ -57,7 +58,7 @@ watch(
     const found = await window.minimap
       .newSession.claudeDefaults({ folder, model: model || undefined })
       .catch((error: unknown) => {
-        console.error('Claude-Einstellungen lesen:', error)
+        reportError('Claude-Einstellungen lesen', error)
         return {}
       })
     if (!outdated) defaults.value = found

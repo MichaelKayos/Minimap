@@ -21,6 +21,7 @@ import {
   type Endings,
   type SubagentMeta
 } from './subagents'
+import { RecentCache } from '../../../shared/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
 
 interface SubagentFile {
@@ -70,6 +71,9 @@ function isWatchedFolder(parts: string[]): boolean {
  * Beginnt zu beobachten. Das Promise ist erfüllt, sobald die vorhandenen
  * Dateien erfasst sind. Danach meldet `changed` jede Änderung.
  */
+/** So viele Verläufe hält der Speicher, etwa die Leseansichten offener Fenster. */
+const HISTORIES_KEPT = 4
+
 export async function watchTranscripts(
   claudeDir: string,
   changed: (change?: TranscriptChange) => void,
@@ -79,8 +83,11 @@ export async function watchTranscripts(
   const files = new Map<string, string>()
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
-  /** Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn. */
-  const histories = new Map<string, Promise<HistoryEntry[]>>()
+  /**
+   * Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn.
+   * Nur die zuletzt gelesenen bleiben (A10): Ein Verlauf kann viele MB groß sein.
+   */
+  const histories = new RecentCache<string, Promise<HistoryEntry[]>>(HISTORIES_KEPT)
   /** Die Dateien der Subagents mit dem, was zuletzt zu lesen war, nach der ID der Session. */
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */

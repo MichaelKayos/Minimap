@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
 import { describe, expect, it } from 'vitest'
 import type { StopQuestion } from '../shared/session'
+import { endScopeOf } from './ipc/window-scope'
 import { askStop, stopAnswerReceived } from './stop-question'
 
 /** Ein Fenster, das sich merkt, was es gefragt wurde. */
@@ -27,13 +28,14 @@ describe('Rückfrage vor dem Beenden in der Oberfläche', () => {
     stopAnswerReceived(sent!.requestId, true, other.owner)
     stopAnswerReceived(sent!.requestId, true, asking.owner)
     await expect(answer).resolves.toBe(true)
-    expect(asking.owner.listenerCount('destroyed')).toBe(0)
+    // Beantwortet, hält der Bereich des Fensters sie nicht mehr.
+    endScopeOf(asking.owner)
   })
 
-  it.each(['destroyed', 'render-process-gone', 'did-navigate'])('bricht ab bei „%s“', async (event) => {
+  it('bricht ab, wenn der Bereich des Fensters endet (Schließen, Absturz, Neuladen)', async () => {
     const { owner, sent } = window()
     const answer = askStop(owner, question)
-    owner.emit(event)
+    endScopeOf(owner)
     await expect(answer).resolves.toBe(false)
     // Eine späte Antwort ändert nichts mehr.
     stopAnswerReceived(sent[0]!.requestId, true, owner)

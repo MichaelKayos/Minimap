@@ -21,6 +21,7 @@ import { linkNamesTarget, textInRange } from '../terminal-links'
 import LinkQuestionDialog from './LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../terminal-sizing'
+import { reportError } from '../report-error'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -287,7 +288,7 @@ function useWebgl(): void {
     terminal.loadAddon(addon)
     webgl = addon
   } catch (error) {
-    console.error('Terminal ohne WebGL:', error)
+    reportError('Terminal ohne WebGL', error)
   }
 }
 

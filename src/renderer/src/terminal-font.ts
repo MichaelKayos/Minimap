@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { TerminalDrawing } from './terminal-look'
+import { reportError } from './report-error'
 
 let loading: Promise<void> | undefined
 
@@ -23,7 +24,7 @@ export function loadTerminalFont(font: TerminalDrawing['font']): Promise<void> {
     .then((face) => {
       document.fonts.add(face)
     })
-    .catch((error: unknown) => console.error('Schrift der Terminals nicht geladen:', error))
+    .catch((error: unknown) => reportError('Schrift der Terminals laden', error))
     .finally(() => {
       terminalFontReady.value = true
     })

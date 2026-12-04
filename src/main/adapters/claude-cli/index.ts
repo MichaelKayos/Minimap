@@ -49,7 +49,8 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
     const args = includeStopped ? ['agents', '--json', '--all'] : ['agents', '--json']
     const result = await platform.runClaude(args, { timing: 'agents' })
     if (result.exitCode !== 0) {
-      throw new Error(`${messages().failures.common.exitCode(result.exitCode)} ${result.stderr || result.stdout}`)
+      // Ohne die Ausgabe: Sie kann Pfade, Namen oder Zugangsdaten enthalten und landet im Protokoll (A15).
+      throw new Error(messages().failures.common.commandFailed(commandNames.list, result.exitCode))
     }
     return parseAgents(result.stdout)
   }

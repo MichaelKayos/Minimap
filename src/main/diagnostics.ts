@@ -3,10 +3,13 @@ import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { app, contentTracing } from 'electron'
 import type { PlatformId } from './ports/host-platform'
+import { pruneRecordings } from './diagnostics-prune'
 import { logError } from './logger'
 import { collectTimings } from './performance'
 
 const EVENT_LIMIT = 8_000
+/** So viele Aufzeichnungen bleiben im Ordner, die neueste mitgezählt. */
+const RECORDINGS_KEPT = 10
 export const diagnosticFolder = (): string => join(app.getPath('userData'), 'diagnostics')
 
 interface Recording {
@@ -50,6 +53,7 @@ export function startDiagnostics(host: PlatformId): Promise<void> {
 async function begin(host: PlatformId): Promise<void> {
   const directory = join(diagnosticFolder(), new Date().toISOString().replaceAll(':', '-'))
   await mkdir(directory, { recursive: true })
+  await pruneRecordings(diagnosticFolder(), RECORDINGS_KEPT).catch((error: unknown) => logError('diagnostics.prune', error))
   await contentTracing.startRecording({
     included_categories: ['toplevel', 'electron', 'blink.user_timing', 'devtools.timeline', 'input', 'latencyInfo'],
     enable_argument_filter: true,

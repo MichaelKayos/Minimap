@@ -24,6 +24,30 @@ it.each([
   expect(runClaude).toHaveBeenCalledTimes(2)
 })
 
+it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: '[{"sessionId":"s1","status":"busy"}]', stderr: '' }))
+  const changed = vi.fn(() => {
+    throw new Error('Fenster schon zu')
+  })
+  let wanted: () => boolean = () => true
+  watchActivity({ runClaude, readHostApp: async () => undefined }, () => wanted(), changed, () => false, () => false)
+
+  await vi.advanceTimersByTimeAsync(0)
+  expect(changed).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(runClaude).toHaveBeenCalledTimes(2)
+  // Auch ein Wurf in `wanted` beendet die Kette nicht.
+  wanted = () => {
+    throw new Error('kaputt')
+  }
+  await vi.advanceTimersByTimeAsync(2_000)
+  wanted = () => true
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(runClaude).toHaveBeenCalledTimes(3)
+})
+
 /**
  * Jede Abfrage liefert die nächste Antwort aus `answers`. Eine Zeichenkette ist
  * die Liste als JSON, ein Fehler lässt die Abfrage scheitern. Abfragen laufen

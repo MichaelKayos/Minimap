@@ -37,6 +37,7 @@ import SplitDivider from './SplitDivider.vue'
 import StartSteps from './StartSteps.vue'
 import StartTerminal from './StartTerminal.vue'
 import TerminalPane from './TerminalPane.vue'
+import { reportError } from '../report-error'
 
 defineProps<{ environment: Environment }>()
 
@@ -388,7 +389,7 @@ onMounted(() => {
   stopChoices = api.newSession.onChoicesChanged((choices) => (quickChoices.value = choiceSummary(choices)))
   api.newSession.choices()
     .then((choices) => (quickChoices.value = choiceSummary(choices)))
-    .catch((error: unknown) => console.error('Gemerkte Wahl lesen:', error))
+    .catch((error: unknown) => reportError('Gemerkte Wahl lesen', error))
 })
 onBeforeUnmount(() => {
   stopGo?.()

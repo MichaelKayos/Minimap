@@ -9,6 +9,7 @@ import { spawn } from 'node-pty'
 import { newSession } from '../shared/contract/new-session'
 import type { StartTerminalData, TerminalSize } from '../shared/terminal'
 import { publish } from './ipc/publish'
+import { scopeOf } from './ipc/window-scope'
 import { logError } from './logger'
 import type { Platform, ShellResult } from './adapters/platform'
 import type { TerminalSpawner } from './terminals'
@@ -20,6 +21,12 @@ interface StartTerminal {
   pty: StartTerminalProcess
   canSignal: boolean
 }
+
+/**
+ * So viel der Ausgabe hebt die App für das Ergebnis auf, das Ende davon (A14).
+ * Gelesen wird daraus nur die ID am Schluss; der Rest ging schon ans Fenster.
+ */
+export const COLLECTED_LIMIT = 64 * 1024
 
 /** Die laufenden Terminals, nach Fenster und Nummer des Starts. */
 const running = new Map<string, StartTerminal>()
@@ -93,26 +100,22 @@ export function runInStartTerminal(
   let collected = ''
   const output = command.outputFilter((data) => {
     collected += data
+    if (collected.length > COLLECTED_LIMIT) collected = collected.slice(-COLLECTED_LIMIT)
     if (!owner.isDestroyed()) {
       publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
     }
   })
   pty.onData((data) => output.receive(data))
 
-  const cancel = (): void => kill(terminal)
-  owner.once('destroyed', cancel)
-  owner.once('render-process-gone', cancel)
-  owner.once('did-navigate', cancel)
+  // Schließt, stürzt oder lädt das Fenster neu, endet sein Bereich und mit ihm der Prozess.
+  const scope = scopeOf(owner)
+  const cancel = scope.own({ dispose: () => kill(terminal) })
 
   return new Promise((resolve) => {
     pty.onExit((exit) => {
       output.release()
       if (running.get(key) === terminal) running.delete(key)
-      if (!owner.isDestroyed()) {
-        owner.off('destroyed', cancel)
-        owner.off('render-process-gone', cancel)
-        owner.off('did-navigate', cancel)
-      }
+      scope.disown(cancel)
       // Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell.
       const exitCode = exit.signal ? 128 + exit.signal : exit.exitCode
       resolve({ stdout: collected, stderr: '', exitCode })

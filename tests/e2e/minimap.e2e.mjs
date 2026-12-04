@@ -1747,6 +1747,68 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     expect(entry.type).toBe('Error')
   })
 
+  it('protokolliert Fehler der Oberfläche und bietet nach einem Absturz „Neu laden“ (Feinschliff 19)', async () => {
+    const logs = await browser.electron.execute((electron) => electron.app.getPath('logs'))
+    const entries = async () => {
+      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
+      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+    }
+    // Eine Session im Hintergrund, damit eine Kachel ein Terminal zeigt.
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
+      sessionId: '00000000-0000-4000-8000-000000000019', id: 'echo19', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }]))
+    try {
+      await withDialogs(async ({ message }) => {
+        await openProject()
+        await expect($('article.has-live')).toBeDisplayed()
+
+        // Ein Fehler, den in der Oberfläche niemand fängt, steht im Protokoll des Hauptprozesses.
+        await browser.execute(() => void setTimeout(() => {
+          throw new Error('Probe der Oberfläche')
+        }))
+        await browser.waitUntil(async () => (await entries()).some((entry) => entry.message === 'Probe der Oberfläche'), {
+          timeoutMsg: 'Der Fehler der Oberfläche fehlt in main.log.'
+        })
+        const reported = (await entries()).find((entry) => entry.message === 'Probe der Oberfläche')
+        expect(reported.operation).toBe('renderer: Nicht abgefangener Fehler')
+        expect(reported.frames.length).toBeGreaterThan(0)
+
+        // Absturz: Das Fenster fragt, „Neu laden“ holt die Oberfläche samt Terminals zurück.
+        await browser.electron.execute((electron) => {
+          const page = electron.BrowserWindow.getAllWindows()
+            .map((window) => window.webContents)
+            .find((contents) => contents.isFocused()) ?? electron.webContents.getAllWebContents()[0]
+          setTimeout(() => page.forcefullyCrashRenderer(), 100)
+        })
+        await waitForCalls(message, 1)
+        const [, options] = message.mock.calls[0]
+        expect(options.message).toBe('Die Ansicht ist abgestürzt')
+        expect(options.buttons).toEqual(['Neu laden', 'Fenster schließen'])
+        expect(options.defaultId).toBe(0)
+        await browser.waitUntil(async () => (await entries()).some((entry) => entry.operation === 'Oberfläche abgestürzt'), {
+          timeoutMsg: 'Der Absturz fehlt in main.log.'
+        })
+
+        await browser.waitUntil(async () => {
+          try {
+            return await $('article.has-live .xterm-rows').isDisplayed()
+          } catch {
+            // Bis die neue Oberfläche steht, kennt der Treiber die Seite nicht.
+            return false
+          }
+        }, { timeout: 20_000, timeoutMsg: 'Nach dem Neuladen hängt kein Terminal.' })
+        await browser.waitUntil(async () => (await $('article.has-live .xterm-rows').getText()).trim().length > 0, {
+          timeoutMsg: 'Das Terminal zeigt nach dem Neuladen nichts.'
+        })
+      })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   it('zeigt im Titel, wie viele Sessions dich brauchen (Feinschliff 14)', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')

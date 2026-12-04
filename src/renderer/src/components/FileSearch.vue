@@ -18,6 +18,7 @@ import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import LoadingNotice from './LoadingNotice.vue'
+import { reportError } from '../report-error'
 
 /**
  * Die Suche nach Dateinamen, wie Cmd+P in VS Code. Bei jedem Öffnen liest die
@@ -173,7 +174,7 @@ onMounted(() => {
   worker = new Worker(new URL('../search/search.worker.ts', import.meta.url), { type: 'module' })
   worker.onmessage = ({ data }: MessageEvent<SearchState>) => received(data)
   worker.onerror = (event) => {
-    console.error('Arbeits-Thread der Suche:', event.message)
+    reportError('Arbeits-Thread der Suche', event.message)
     enterPending = false
     failed.value = true
   }

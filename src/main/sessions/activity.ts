@@ -226,6 +226,22 @@ export function watchActivity(
 
   async function poll(): Promise<void> {
     const startedAt = Date.now()
+    try {
+      await pollOnce(startedAt)
+    } catch (error) {
+      // Ein Wurf außerhalb der Abfrage selbst, etwa beim Melden (A14).
+      logError('Status der Sessions verarbeiten', error)
+    } finally {
+      // Der nächste Lauf ist immer geplant.
+      const elapsed = Date.now() - startedAt
+      // Nach langsamen Starts bekommt die CLI eine Pause. Sonst laufen auf Windows
+      // bei Abfragen über dem Intervall ständig neue Prozesse direkt hintereinander.
+      const rest = Math.min(POLL_INTERVAL_MS, Math.ceil(elapsed / 3))
+      setTimeout(poll, Math.max(POLL_INTERVAL_MS - elapsed, rest))
+    }
+  }
+
+  async function pollOnce(startedAt: number): Promise<void> {
     const before = visibleState(sessions)
     if (!wanted()) {
       // Nach einer Pause wäre der alte Stand falsch.
@@ -248,11 +264,6 @@ export function watchActivity(
       // Auch bei gleichem Stand: Der vergessene Ort gilt wieder.
       if (settled || visibleState(sessions) !== before) changed()
     }
-    const elapsed = Date.now() - startedAt
-    // Nach langsamen Starts bekommt die CLI eine Pause. Sonst laufen auf Windows
-    // bei Abfragen über dem Intervall ständig neue Prozesse direkt hintereinander.
-    const rest = Math.min(POLL_INTERVAL_MS, Math.ceil(elapsed / 3))
-    setTimeout(poll, Math.max(POLL_INTERVAL_MS - elapsed, rest))
   }
 
   void poll()

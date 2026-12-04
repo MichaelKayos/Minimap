@@ -3,6 +3,10 @@ import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
 import { appPageMatcher } from './app-page'
 import { externalUrl } from './external-url'
+import { logError, logInfo } from './logger'
+import { showMessage } from './message-box'
+import { messages } from './messages'
+import { watchPageHealth } from './page-health'
 import { environments as contract } from '../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../shared/environment'
 import { LANGUAGE_ARGUMENT } from '../shared/i18n'
@@ -47,6 +51,25 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
     if (event.url !== window.webContents.getURL()) event.preventDefault()
   })
   if (state.maximized) window.maximize()
+  // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
+  watchPageHealth(
+    window.webContents,
+    async () => {
+      const text = messages().dialogs.crash
+      const answer = await showMessage(window, {
+        type: 'error',
+        message: text.message,
+        detail: text.detail,
+        buttons: [text.reload, text.close],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      })
+      return answer === 0 ? 'reload' : 'close'
+    },
+    () => window.close(),
+    { error: logError, info: logInfo }
+  )
   // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
   window.webContents.setWindowOpenHandler(({ url }) => {
     // Nur http und https, ohne Zugangsdaten (A2).

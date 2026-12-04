@@ -80,6 +80,32 @@ export function logInfo(operation: string, details: Record<string, unknown>): vo
   }
 }
 
+/**
+ * Ein Fehler der Oberfläche (A15). Sie schickt nur Art, Meldung und
+ * Aufrufstellen, gekürzt wie hier; Meldungen von JSON-Fehlern lässt sie weg.
+ */
+export function logUiError(report: {
+  operation: string
+  type: string
+  message?: string | undefined
+  frames: string[]
+}): void {
+  const operation = `renderer: ${report.operation}`
+  console.error(`${operation}:`, report.type, report.message ?? '')
+  if (!folder) return
+  try {
+    append(folder, JSON.stringify({
+      at: new Date().toISOString(),
+      operation,
+      type: report.type,
+      message: report.message,
+      frames: report.frames
+    }))
+  } catch (failure) {
+    console.error('Protokoll schreiben:', failure)
+  }
+}
+
 export const logger: Logger = { error: logError }
 
 /**

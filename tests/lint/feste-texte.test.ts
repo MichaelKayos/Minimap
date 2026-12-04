@@ -113,7 +113,7 @@ function templateFindings(file: string, text: string): string[] {
 }
 
 /** Protokoll und Konsole bleiben deutsch (.scratch/i18n/spec.md, Abschnitt 3). */
-const LOG_CALL = /\b(logError|logInfo|logWarn|console\.(error|warn|info|log))\(/
+const LOG_CALL = /\b(logError|logInfo|logWarn|reportError|log\.(error|info)|console\.(error|warn|info|log))\(/
 
 function scriptFindings(file: string, text: string): string[] {
   const script = file.endsWith('.vue')

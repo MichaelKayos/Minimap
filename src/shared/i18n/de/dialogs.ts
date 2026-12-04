@@ -70,6 +70,13 @@ export const dialogs = {
     detail: 'Der Text im Terminal nennt ein anderes Ziel als den Link. Geöffnet würde diese Adresse:',
     shown: 'Text im Terminal:',
     open: 'Im Browser öffnen'
+  },
+  // Die Oberfläche eines Fensters ist abgestürzt (A15).
+  crash: {
+    message: 'Die Ansicht ist abgestürzt',
+    detail: 'Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.',
+    reload: 'Neu laden',
+    close: 'Fenster schließen'
   }
 }
 

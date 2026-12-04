@@ -5,6 +5,8 @@
  * Bereich und mit ihm alles darin. Lädt sie neu, beginnt ein neuer Bereich.
  */
 
+import { logError } from '../logger'
+
 export interface Disposable {
   dispose(): void
 }
@@ -70,8 +72,7 @@ export interface ScopedPage {
 }
 
 const scopes = new WeakMap<object, WindowScope>()
-let logScopeError: (operation: string, error: unknown) => void = (operation, error) =>
-  console.error(`${operation}:`, error)
+let logScopeError: (operation: string, error: unknown) => void = logError
 
 /** Der Bereich der Seite, wie sie gerade ist. */
 export function scopeOf(page: Pick<ScopedPage, 'isDestroyed'>): WindowScope {

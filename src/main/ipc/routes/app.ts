@@ -3,6 +3,7 @@ import { app } from '../../../shared/contract/app'
 import type { ClaudeCheckResult } from '../../../shared/claude-check'
 import { checkClaude } from '../../claude-check'
 import { currentLanguage } from '../../language'
+import { logUiError } from '../../logger'
 import type { Platform } from '../../adapters/platform'
 import { environmentOf, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
@@ -28,6 +29,7 @@ export function routeApp(router: AppRouter, platform: Platform): Disposable {
     router.handle(app.checkClaude, () => checkClaudeOnce()),
     router.handle(app.environment, (_input, sender) => environmentOf(sender)),
     router.handle(app.showStartPage, () => showStartWindow()),
-    router.handle(app.language, () => currentLanguage())
+    router.handle(app.language, () => currentLanguage()),
+    router.on(app.reportError, (report) => logUiError(report))
   ])
 }

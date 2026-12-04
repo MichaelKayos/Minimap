@@ -243,7 +243,9 @@ function runInLoginShell(command: string, options: { cwd?: string | undefined } 
       const out = betweenMarkers(stdout, marker)
       const err = betweenMarkers(stderr, marker)
       if (exitCode === null || out === undefined || err === undefined) {
-        reject(new Error(`${messages().failures.platform.loginShellFailed}\n${stderr}`))
+        // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
+        const text = messages().failures
+        reject(new Error(exitCode === null ? text.platform.loginShellFailed : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`))
       } else {
         resolve({ stdout: out, stderr: err, exitCode })
       }

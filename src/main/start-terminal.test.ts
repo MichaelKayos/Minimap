@@ -2,7 +2,9 @@ import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { newSession } from '../shared/contract/new-session'
+import { endScopeOf } from './ipc/window-scope'
 import {
+  COLLECTED_LIMIT,
   closeStartTerminal,
   resizeStartTerminal,
   runInStartTerminal,
@@ -93,12 +95,24 @@ describe('claude --bg im Terminal des Fensters', () => {
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
   })
 
-  it.each(['destroyed', 'render-process-gone', 'did-navigate'])('bricht ab bei „%s“', async (event) => {
+  it('bricht ab, wenn der Bereich des Fensters endet (Schließen, Absturz, Neuladen)', async () => {
     const { owner } = window()
     const { pty, spawn } = fakePty()
     const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, spawn)
-    owner.emit(event)
+    endScopeOf(owner)
     expect(pty.kill).toHaveBeenCalledOnce()
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
+  })
+
+  it('hebt nur das Ende der Ausgabe auf (A14)', async () => {
+    const { owner } = window()
+    const { spawn, emit } = fakePty()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 2, spawn)
+    for (let i = 0; i < 40; i++) emit('data', 'x'.repeat(10_000))
+    emit('data', 'backgrounded · abc')
+    emit('exit', { exitCode: 0 })
+    const { stdout } = await run
+    expect(stdout.length).toBe(COLLECTED_LIMIT)
+    expect(stdout.endsWith('backgrounded · abc')).toBe(true)
   })
 })

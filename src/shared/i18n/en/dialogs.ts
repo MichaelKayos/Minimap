@@ -65,5 +65,11 @@ export const dialogs: DialogsMessages = {
     detail: 'The text in the terminal names a different target than the link. This address would open:',
     shown: 'Text in the terminal:',
     open: 'Open in Browser'
+  },
+  crash: {
+    message: 'The view crashed',
+    detail: 'Your sessions keep running. “Reload” shows them again.',
+    reload: 'Reload',
+    close: 'Close Window'
   }
 }

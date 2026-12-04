@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../../../shared/timing'
-import { claudeEnvironment, windowsPlatform } from './win32'
+import { claudeEnvironment, createWindowsPlatform, windowsPlatform } from './win32'
 
 describe('Umgebung für claude unter Windows', () => {
   const OWN = { TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
@@ -50,6 +50,69 @@ describe('Umgebung für claude unter Windows', () => {
     // Ein eigenes GIT_ASKPASS ohne VS Code bleibt.
     expect(claudeEnvironment({ PATH: 'C:\\bin', GIT_ASKPASS: 'C:\\tools\\askpass.exe' }))
       .toEqual({ PATH: 'C:\\bin', GIT_ASKPASS: 'C:\\tools\\askpass.exe', ...OWN })
+  })
+})
+
+describe('claude unter Windows einmal suchen (A7)', () => {
+  const found = { found: 'C:\\bin\\claude.exe', file: 'C:\\bin\\claude.exe', prefixArgs: [] }
+  const ok = { stdout: '', stderr: '', exitCode: 0 }
+
+  function platformWith(present = new Set([found.file])) {
+    const deps = {
+      find: vi.fn(() => (present.has(found.file) ? found : undefined)),
+      exists: vi.fn((file: string) => present.has(file)),
+      run: vi.fn(async (file: string) => {
+        if (!present.has(file)) throw new Error('spawn ENOENT')
+        return ok
+      })
+    }
+    return { deps, present, platform: createWindowsPlatform(deps) }
+  }
+
+  it('sucht bei zehn Aufrufen einmal', async () => {
+    const { deps, platform } = platformWith()
+    for (let i = 0; i < 10; i++) await platform.runClaude(['agents', '--json'])
+    expect(deps.find).toHaveBeenCalledTimes(1)
+    expect(deps.run).toHaveBeenCalledTimes(10)
+    expect(deps.exists).not.toHaveBeenCalled()
+  })
+
+  it('sucht nach „nicht gefunden“ einmal neu und wiederholt den Aufruf', async () => {
+    const { deps, present, platform } = platformWith()
+    await platform.runClaude(['agents'])
+    // Aktualisiert: Die alte Datei ist weg, eine neue liegt woanders.
+    const moved = { found: 'D:\\neu\\claude.exe', file: 'D:\\neu\\claude.exe', prefixArgs: [] }
+    present.clear()
+    present.add(moved.file)
+    deps.find.mockImplementation(() => moved)
+    await expect(platform.runClaude(['agents'])).resolves.toEqual(ok)
+    expect(deps.find).toHaveBeenCalledTimes(2)
+    expect(deps.run).toHaveBeenLastCalledWith(moved.file, ['agents'], undefined, undefined)
+    await platform.runClaude(['agents'])
+    expect(deps.find).toHaveBeenCalledTimes(2)
+  })
+
+  it('sucht bei einem anderen Fehler nicht neu', async () => {
+    const { deps, platform } = platformWith()
+    deps.run.mockRejectedValueOnce(new Error('Zeitüberschreitung'))
+    await expect(platform.runClaude(['agents'])).rejects.toThrow('Zeitüberschreitung')
+    expect(deps.find).toHaveBeenCalledTimes(1)
+  })
+
+  it('sucht bei findClaude jedes Mal neu: Start der App und „Erneut prüfen“', async () => {
+    const { deps, platform } = platformWith()
+    await platform.findClaude()
+    await platform.findClaude()
+    await platform.runClaude(['agents'])
+    expect(deps.find).toHaveBeenCalledTimes(2)
+  })
+
+  it('prüft vor einem Terminal, ob das Gemerkte noch da ist', () => {
+    const { deps, present, platform } = platformWith()
+    platform.claudeTerminal(['attach', 'a'])
+    present.clear()
+    expect(() => platform.claudeTerminal(['attach', 'a'])).toThrow()
+    expect(deps.find).toHaveBeenCalledTimes(2)
   })
 })
 
