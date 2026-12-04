@@ -5,7 +5,7 @@
  * Vue Flow zeichnet. Der Ausschnitt passt sich nur beim ersten Stand an.
  */
 import { Background } from '@vue-flow/background'
-import { VueFlow } from '@vue-flow/core'
+import { VueFlow, useVueFlow } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
 import { computed, markRaw, onBeforeUnmount, onMounted, provide, shallowRef, watch } from 'vue'
 import type { CanvasDoc } from '../../../../shared/canvas/model'
@@ -15,7 +15,7 @@ import { api } from '../../app/api'
 import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
 import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
-import { toFlow } from '../../canvas/flow'
+import { createFirstFit, toFlow } from '../../canvas/flow'
 import { currentLanguage, useMessages } from '../../i18n'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
@@ -47,6 +47,9 @@ const canvas = createCanvasDocument({
   }
 })
 watch(canvas.mode, (mode) => emit('mode', mode), { immediate: true })
+
+const firstFit = createFirstFit()
+const { fitView } = useVueFlow(uid)
 
 const usable = computed(() => canvas.mode.value === 'edit' || canvas.mode.value === 'readOnly')
 
@@ -204,7 +207,8 @@ onBeforeUnmount(() => {
         :elevate-nodes-on-select="false"
         :min-zoom="0.05"
         :max-zoom="4"
-        fit-view-on-init
+        @pane-ready="firstFit.paneReady(flow.nodes.length)"
+        @nodes-initialized="firstFit.nodesInitialized() && fitView()"
       >
         <Background :gap="24" />
       </VueFlow>

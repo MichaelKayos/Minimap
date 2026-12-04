@@ -58,3 +58,27 @@ export function toFlow(doc: CanvasDoc, opts: { collapsed: Set<string> }): { node
   }
   return { nodes, edges }
 }
+
+/**
+ * Der Ausschnitt passt sich genau einmal an, beim ersten Stand mit Knoten.
+ * Vue Flow kann das nicht selbst: Ohne Knoten läuft seine Anpassung nie, und der
+ * erste später hinzugekommene Knoten risse den Ausschnitt dorthin.
+ */
+export function createFirstFit(): {
+  /** Die Fläche steht; ohne Knoten ist damit nichts mehr anzupassen. */
+  paneReady(nodeCount: number): void
+  /** Alle Knoten sind vermessen; `true`: jetzt anpassen, nur das erste Mal. */
+  nodesInitialized(): boolean
+} {
+  let done = false
+  return {
+    paneReady(nodeCount) {
+      if (nodeCount === 0) done = true
+    },
+    nodesInitialized() {
+      if (done) return false
+      done = true
+      return true
+    }
+  }
+}

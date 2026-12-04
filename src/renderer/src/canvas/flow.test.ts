@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CanvasDoc, CanvasNode } from '../../../shared/canvas/model'
-import { toFlow } from './flow'
+import { createFirstFit, toFlow } from './flow'
 
 function node(id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode {
   return { id, type: 'text', x, y, width: 100, height: 60, text: id, ...extra }
@@ -56,5 +56,20 @@ describe('toFlow', () => {
   it('lässt Kanten zu fehlenden Knoten weg', () => {
     const doc: CanvasDoc = { nodes: [node('a', 0, 0)], edges: [{ id: 'e', fromNode: 'a', toNode: 'x' }] }
     expect(toFlow(doc, { collapsed: new Set() }).edges).toEqual([])
+  })
+})
+
+describe('createFirstFit', () => {
+  it('passt den Ausschnitt nur beim ersten Stand mit Knoten an', () => {
+    const fit = createFirstFit()
+    fit.paneReady(3)
+    expect(fit.nodesInitialized()).toBe(true)
+    expect(fit.nodesInitialized()).toBe(false)
+  })
+
+  it('passt bei einer leeren Canvas nie an, auch nicht beim ersten späteren Knoten', () => {
+    const fit = createFirstFit()
+    fit.paneReady(0)
+    expect(fit.nodesInitialized()).toBe(false)
   })
 })
