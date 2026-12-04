@@ -1,5 +1,6 @@
 import type { ITerminalOptions } from '@xterm/xterm'
 import type { HostInfo } from '../../shared/host'
+import cascadiaMono from './assets/fonts/CascadiaMono.woff2?url'
 
 /**
  * Die Farben der Terminals, abgestimmt auf die der App (`App.vue`). Alle stehen
@@ -49,4 +50,25 @@ export function terminalLookFor(host: HostInfo): TerminalLook {
       ...(host.windowsBuild === undefined ? {} : { buildNumber: host.windowsBuild })
     }
   }
+}
+
+export interface TerminalDrawing {
+  /**
+   * Mit WebGL zeichnen. WebGL rundet die Zelle auf ganze Bildpunkte, das DOM
+   * nicht: Wechselt ein Terminal den Zeichner, ändert sich seine Spaltenzahl.
+   */
+  webgl: boolean
+  /** Eine mitgelieferte Schrift, die vor dem ersten Zeichnen geladen sein muss. */
+  font?: { family: string; source: string }
+}
+
+/**
+ * Unter Windows ohne WebGL: Chromium erlaubt 16 Kontexte je Fenster, eine
+ * Kachel, die ihren verliert, zeichnete danach mit anderer Spaltenzahl
+ * (ADR 0003). Die Schrift kommt mit, damit die Spaltenzahl nicht davon abhängt,
+ * ob Windows Terminal installiert ist (ADR 0004).
+ */
+export function terminalDrawingFor(host: Pick<HostInfo, 'id'>): TerminalDrawing {
+  if (host.id !== 'win32') return { webgl: true }
+  return { webgl: false, font: { family: 'Cascadia Mono', source: cascadiaMono } }
 }

@@ -10,7 +10,8 @@ import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
-import { terminalLookFor } from '../terminal-look'
+import { loadTerminalFont } from '../terminal-font'
+import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
 import { screenOf } from '../terminal-screen'
@@ -184,10 +185,14 @@ watch(
   }
 )
 
-// Auch in der Kachel mit WebGL, soweit der Browser es zulässt: Ohne ist ein
-// Zeichen etwas breiter, und das Terminal bekäme eine andere Spaltenzahl.
+/** Mit WebGL oder im DOM, und mit welcher Schrift (`terminal-look.ts`). */
+const drawing = terminalDrawingFor(api.host)
+
+// Wo WebGL zeichnet, auch in der Kachel, soweit der Browser es zulässt: Ohne
+// ist ein Zeichen etwas breiter, und das Terminal bekäme eine andere
+// Spaltenzahl. Unter Windows zeichnen alle im DOM (ADR 0003).
 function useWebgl(): void {
-  if (webgl) return
+  if (webgl || !drawing.webgl) return
   try {
     const addon = new WebglAddon()
     // Der Browser erlaubt nur eine begrenzte Zahl an Kontexten und entzieht
@@ -344,6 +349,8 @@ function drop(event: DragEvent): void {
 onMounted(async () => {
   // Erst danach ist das Terminal an seinem Ziel.
   await nextTick()
+  // Die Zeichenbreite misst xterm.js beim Öffnen.
+  await loadTerminalFont(drawing.font)
   if (unmounted) return
   const element = host.value!
   terminal.loadAddon(fitAddon)

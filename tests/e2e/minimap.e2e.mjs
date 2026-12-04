@@ -653,6 +653,43 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzahl', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 20 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, '0')}`,
+      id: `zwanzig${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    /** Je Kachel: Spalten, Zeilen, Breite einer Zelle und ob WebGL zeichnet. */
+    const tiles = () => browser.execute(() => [...document.querySelectorAll('article.has-live .host')].map((host) => {
+      const terminal = host.minimapTerminal
+      const cell = terminal?._core?._renderService?.dimensions?.css?.cell
+      return {
+        cols: terminal?.cols,
+        rows: terminal?.rows,
+        cell: cell && Math.round(cell.width * 1000) / 1000,
+        webgl: !!host.querySelector('canvas'),
+        shown: !host.classList.contains('waiting')
+      }
+    }))
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(async () => (await tiles()).length === 20)
+      await browser.waitUntil(async () => (await tiles()).every((tile) => tile.shown), {
+        timeout: 60_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.'
+      })
+      // Verlorene Kontexte melden sich erst nach einem Bild.
+      await browser.pause(1_000)
+      const measured = await tiles()
+      console.log('ZWANZIG', JSON.stringify(measured))
+      expect(new Set(measured.map(({ cols, rows }) => `${cols}x${rows}`)).size).toBe(1)
+      expect(new Set(measured.map(({ cell }) => cell)).size).toBe(1)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   it('beendet eine Session über den Papierkorb auf der Kachel', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')

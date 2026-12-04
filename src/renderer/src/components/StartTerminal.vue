@@ -5,7 +5,8 @@ import '@xterm/xterm/css/xterm.css'
 import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { terminalLookFor } from '../terminal-look'
+import { loadTerminalFont } from '../terminal-font'
+import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 
 /**
  * Das Terminal, in dem `claude --bg` beim Start einer neuen Session nach einer
@@ -25,8 +26,11 @@ function fit(): void {
   if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
 }
 
-onMounted(() => {
-  terminal.open(host.value!)
+onMounted(async () => {
+  // Die Zeichenbreite misst xterm.js beim Öffnen.
+  await loadTerminalFont(terminalDrawingFor(api.host).font)
+  if (!host.value) return
+  terminal.open(host.value)
   fit()
   cleanups.push(
     api.newSession.onTerminalData(({ requestId, data }) => {
