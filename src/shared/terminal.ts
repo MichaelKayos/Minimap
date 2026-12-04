@@ -4,6 +4,15 @@ export interface TerminalSize {
   rows: number
 }
 
+/**
+ * Ausgabe aus dem Terminal, in dem `claude --bg` beim Start einer neuen
+ * Session eine Bestätigung verlangt. `requestId` ist die des Starts.
+ */
+export interface StartTerminalData {
+  requestId: number
+  data: string
+}
+
 /** Ausgabe aus dem Terminal einer Session. */
 export interface TerminalData {
   sessionId: string

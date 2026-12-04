@@ -62,14 +62,13 @@ function handleRequests(): void {
   routeApp(router, platform)
   routeClipboard(router)
   routeEnvironments(router)
-  routeNewSession(router, platform)
+  // Unter Windows laufen Terminals in einem eigenen Prozess.
+  const spawnPty = process.platform === 'win32' ? spawnWindowsPty : undefined
+  routeNewSession(router, platform, spawnPty)
   routeExplorer(router)
   routePreview(router)
   routeSearch(router)
-  routeTerminal(router, {
-    platform,
-    spawnPty: process.platform === 'win32' ? spawnWindowsPty : undefined
-  })
+  routeTerminal(router, { platform, spawnPty })
   routeSessions(router, {
     resume: resumeDependencies,
     stop: stopDependencies,

@@ -28,6 +28,12 @@ export function listRecentEnvironments(file: string): RecentEnvironment[] {
     .map(({ path, openedAt }) => ({ ...toEnvironment(path), openedAt }))
 }
 
+export function forgetEnvironment(file: string, path: string): void {
+  const entries = readEntries(file)
+  const rest = entries.filter((entry) => entry.path !== path)
+  if (rest.length !== entries.length) writeJsonFile(file, rest)
+}
+
 export function rememberEnvironment(file: string, path: string): void {
   const entries: StoredEntry[] = [
     { path, openedAt: Date.now() },

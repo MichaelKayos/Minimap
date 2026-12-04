@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowReactive, shallowRef } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { SessionProgress, StartPhase, StopPhase } from '../../../shared/session-progress'
+import type { TerminalSize } from '../../../shared/terminal'
 import {
   hostAppPhrases,
   renameBlock,
@@ -12,7 +13,7 @@ import {
   type StopQuestion
 } from '../../../shared/session'
 import { api } from '../app/api'
-import { unexpected, type Failure } from '../../../shared/failure'
+import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/failure'
 import { insertTarget } from '../insert-target'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
@@ -48,6 +49,8 @@ interface NewSessionState {
   phase: StartPhase
   request?: NewSessionRequest | undefined
   failure?: Failure
+  /** Der Start läuft in einem Terminal, in dem Claude Code selbst nach einer Bestätigung fragt. */
+  inTerminal?: boolean
 }
 
 interface PendingStop {
@@ -637,16 +640,43 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (isStarting()) return showNewSession(newSession.value!)
     const state: NewSessionState = { requestId: ++requestId, phase: 'preparing', request }
     showNewSession(state)
-    const result = await window.minimap
-      .newSession.start({ request, requestId: state.requestId })
+    await launch(state)
+  }
+
+  /** Startet und zeigt danach die Session oder den Fehler. */
+  async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
+    const result = await api.newSession
+      .start({ request: state.request, requestId: state.requestId, terminal })
       .catch((error: unknown) => ({ ok: false as const, failure: unexpected(String(error)) }))
+    // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
+    // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
+    // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist.
+    if (!result.ok && confirmsInTerminal(result.failure) && !terminal && newSession.value?.requestId === state.requestId) {
+      return showNewSession({ ...state, requestId: ++requestId, phase: 'launching', inTerminal: true })
+    }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ ...state, failure: result.failure })
+    if (!result.ok) return showNewSession({ ...state, inTerminal: false, failure: result.failure })
     const wanted = newSessionShown.value
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     add(result.sessionId)
     if (wanted) activate(result.sessionId)
+  }
+
+  /**
+   * „In Minimap bestätigen“: derselbe Start noch einmal, diesmal in einem
+   * Terminal im Vollbild. Claude Code fragt dort selbst, der Nutzer antwortet.
+   * Los geht es, sobald das Terminal seine Größe kennt (`startInTerminal`).
+   */
+  function confirmNewSession(): void {
+    const failed = newSession.value
+    if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
+    showNewSession({ requestId: ++requestId, phase: 'launching', request: failed.request, inTerminal: true })
+  }
+
+  function startInTerminal(size: TerminalSize): void {
+    const state = newSession.value
+    if (state?.inTerminal && !state.failure) void launch(state, size)
   }
 
   /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
@@ -783,6 +813,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     newSessionShown,
     startNewSession,
     retryNewSession,
+    confirmNewSession,
+    startInTerminal,
     dialogOpen,
     openDialog,
     closeDialog,

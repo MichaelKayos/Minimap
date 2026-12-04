@@ -8,13 +8,19 @@ import { join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
 import { showMessage } from './message-box'
-import { listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
+import { forgetEnvironment, listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
 const recentFilePath = (): string => join(app.getPath('userData'), 'environments.json')
 
 export function recentEnvironments(): RecentEnvironment[] {
   return listRecentEnvironments(recentFilePath())
+}
+
+/** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
+export function forgetRecentEnvironment(path: string): void {
+  forgetEnvironment(recentFilePath(), path)
+  updateStartWindow(recentEnvironments())
 }
 
 /** Über dem Fenster, solange es offen ist. */

@@ -1,6 +1,6 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { appendFile, mkdir, readdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
@@ -545,27 +545,69 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
-  it('zeigt einen konkreten Befehl für die fehlende Workspace-Bestätigung', async () => {
-    await openProject()
-    await $('button*=Neue Session').click()
-    const launching = expect.stringContaining('Claude Code startet die Session im Hintergrund')
-    await expect($('.new-session-view [role="status"]')).toHaveText(launching)
-    await backToGrid().click()
-    await expect($('.operation-stack [role="status"]')).toHaveText(launching)
-    await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
+  it('lässt Claude Code im Terminal der App nach dem Vertrauen fragen', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const question = () => $('.start-terminal')
+    /** Was das Terminal zeigt, als Text. */
+    const shown = () => browser.execute(() =>
+      document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')
+    try {
+      await openProject()
+      await $('button*=Neue Session').click()
+      const launching = expect.stringContaining('Claude Code startet die Session im Hintergrund')
+      await expect($('.new-session-view [role="status"]')).toHaveText(launching)
+      await backToGrid().click()
+      await expect($('.operation-stack [role="status"]')).toHaveText(launching)
 
-    const command = process.platform === 'win32'
-      ? `Set-Location -LiteralPath '${project.replaceAll("'", "''")}'; if ($?) { claude }`
-      : `cd -- '${project.replaceAll("'", "'\\''")}' && claude`
-    await expect($('pre code')).toHaveText(command)
-    // Die Testsession schreibt dabei nichts in die Zwischenablage des Nutzers.
-    await browser.execute(() => {
-      navigator.clipboard.writeText = async (text) => { document.body.dataset.copiedCommand = text }
-    })
-    await $('button=Befehl kopieren').click()
-    await expect($('[role="status"]')).toHaveText('Befehl kopiert.')
-    await expect($('body')).toHaveAttribute('data-copied-command', command)
-    await expect($('button=Erneut versuchen')).toBeDisplayed()
+      // Ohne Bestätigung geht es gleich ins Terminal, auch vom Raster aus.
+      await expect(question()).toBeDisplayed()
+      await browser.waitUntil(async () => (await shown()).includes('Vertraust du diesem Ordner?'))
+      await expect($('button=Befehl kopieren')).not.toExist()
+
+      // Ablehnen: keine Session, die Bestätigung steht wieder zur Wahl.
+      await browser.keys('n')
+      await expect($('.new-session-view [role="alert"]')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
+      await expect(question()).not.toExist()
+      await expect($('button=Erneut versuchen')).toBeDisplayed()
+
+      await $('button=In Minimap bestätigen').click()
+      await browser.waitUntil(async () => (await shown()).includes('Vertraust du diesem Ordner?'))
+      await browser.keys('j')
+      // Die neue Session öffnet sich im Vollbild mit ihrem Terminal.
+      await expect($('.new-session-view')).not.toExist()
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      await browser.waitUntil(async () => (await readFile(agentsFile, 'utf8')).includes('vertraut1'))
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('beendet eine Session über den Papierkorb auf der Kachel', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'kachel-stop', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await withDialogs(async ({ message }) => {
+        await openProject()
+        const trash = $('article.has-live button[aria-label="Session beenden"]')
+        await expect(trash).toBeDisplayed()
+        await trash.click()
+        // Auf der Kachel öffnet der Klick nicht die Session.
+        await expect($('.terminal-frame')).not.toBeDisplayed()
+        // Unter Windows hat die Kachel ein Terminal, darum fragt die App nach.
+        if (isWindows) await $('dialog.stop-question').$('button=Beenden').click()
+        await expect($('.operation-stack')).toHaveText(expect.stringContaining('Session beendet'))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+      })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
   })
 
   it('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
@@ -1275,11 +1317,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
 
     it('fügt über das Menü nur in die aktive Hälfte ein', async () => {
-      await runInBackground('geteilt4')
+      await runInBackground('geteilt8')
       await openProject()
       await tile().click()
       await expect(terminalHost()).toBeDisplayed()
-      await attachStarted('geteilt4')
+      await attachStarted('geteilt8')
       await dragToEdge(fileRow('README.md'), 'right')
       await release()
       await expect(previews()).toBeElementsArrayOfSize(1)
@@ -1291,8 +1333,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await browser.waitUntil(async () =>
           (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled))
         await chooseInEntryMenu('In Session einfügen')
-        await browser.waitUntil(async () => (await received('geteilt4')).includes(second))
-        expect(await received('geteilt4')).toBe(`\x1b[200~@${second} \x1b[201~`)
+        await browser.waitUntil(async () => (await received('geteilt8')).includes(second))
+        expect(await received('geteilt8')).toBe(`\x1b[200~@${second} \x1b[201~`)
       } finally {
         await restoreMenus()
       }
@@ -2233,6 +2275,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await message.update()
         expect(message.mock.calls).toEqual([])
       })
+    })
+
+    it('entfernt eine Umgebung aus der Liste der Startseite, nicht den Ordner', async () => {
+      await withDialogs(async ({ choose }) => {
+        await pick(choose, other)
+        await openFolder().click()
+        await switchToNewWindow([startWindow], environmentReady)
+      })
+      startWindow = await showStartPage()
+      await expect($(`button*=${otherName}`)).toBeDisplayed()
+
+      await $(`button[aria-label="${otherName} aus der Liste entfernen"]`).click()
+      await expect($(`button*=${otherName}`)).not.toExist()
+      await expect(projectCard()).toBeDisplayed()
+      await access(other)
     })
 
     it('behält das Fenster bei Abbruch, Fehler und demselben Ordner', async () => {

@@ -42,11 +42,6 @@ export interface Platform {
   runClaude(args: readonly string[], options?: { cwd?: string }): Promise<ShellResult>
   /** Wie Claude Code in einem Terminal läuft. */
   claudeTerminal(args: readonly string[]): TerminalCommand
-  /**
-   * Der Befehl für das Terminal des Nutzers, der `claude` im Ordner öffnet:
-   * Unter macOS für die Shell, unter Windows für PowerShell.
-   */
-  claudeInFolderCommand(folder: string): string
   /** Ob Claude Code die lokale Einstellungsdatei an der Wurzel des Repositorys sucht. */
   readsLocalSettingsAtRepositoryRoot: boolean
   /** Ob sich einem Terminal-Prozess ein Signal wie SIGKILL schicken lässt. */
@@ -143,7 +138,6 @@ const macPlatform: Platform = {
       outputFilter: (forward) => afterMarker(startMarker, forward)
     }
   },
-  claudeInFolderCommand: (folder) => `cd -- '${folder.replaceAll("'", "'\\''")}' && claude`,
   readsLocalSettingsAtRepositoryRoot: true,
   canSignalTerminalProcess: true,
   async shellVariables<Name extends string>(names: readonly Name[]) {

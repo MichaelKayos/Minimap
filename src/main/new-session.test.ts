@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
-import { newSessionArguments, releaseNewSessionsOf, startNewSession } from './new-session'
+import { liveJobAttachId, mayAttach, newSessionArguments, releaseNewSessionsOf, startNewSession } from './new-session'
 
 describe('Argumente für eine neue Claude-Session', () => {
   it('übergibt Beschriftung und mehrzeilige Nachricht als einzelne Argumente', () => {
@@ -43,7 +43,6 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
       await mkdir(job, { recursive: true })
       const result = await startNewSession({
         claudeDir: () => cwd,
-        claudeInFolderCommand: () => 'claude',
         async runClaude() {
           await writeFile(join(job, 'state.json'), JSON.stringify({
             sessionId, cwd, createdAt: new Date().toISOString(), state: 'working', ...override
@@ -53,6 +52,9 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
       }, lookup, cwd, { folder: '' }, owner)
       expect(result).toEqual({ ok: true, sessionId })
       expect(lookup).toHaveBeenCalledTimes(cliFallback ? 1 : 0)
+      // Das Fenster hängt sie mit der kurzen ID aus dem Start an, ein anderes nicht.
+      expect(await mayAttach(sessionId, { isDestroyed: () => false } as WebContents)).toBe(false)
+      expect(await mayAttach(sessionId, owner)).toEqual({ attachId })
     } finally {
       releaseNewSessionsOf(owner)
       await rm(root, { force: true, recursive: true })
@@ -63,11 +65,9 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
 describe('Fehler beim Start einer Claude-Session', () => {
   const folder = import.meta.dirname
   const owner = {} as WebContents
-  const claudeInFolderCommand = (directory: string): string => `cd ${directory} && claude`
 
-  it('ordnet den Vertrauensfehler dem geprüften Startordner zu', async () => {
+  it('erkennt den Vertrauensfehler, den ein Terminal in der App lösen kann', async () => {
     const start = startNewSession({
-      claudeInFolderCommand,
       claudeDir: () => folder,
       async runClaude() {
         return {
@@ -80,17 +80,12 @@ describe('Fehler beim Start einer Claude-Session', () => {
 
     expect(await start).toMatchObject({
       ok: false,
-      failure: {
-        kind: 'workspace-trust',
-        message: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
-        command: claudeInFolderCommand(folder)
-      }
+      failure: { kind: 'workspace-trust', message: 'Claude Code verlangt eine Bestätigung für diesen Ordner.' }
     })
   })
 
-  it('erkennt den unbestätigten Hinweis zu bypassPermissions und nennt den Befehl dafür', async () => {
+  it('erkennt den unbestätigten Hinweis zu bypassPermissions', async () => {
     const start = startNewSession({
-      claudeInFolderCommand,
       claudeDir: () => folder,
       async runClaude() {
         return {
@@ -106,15 +101,13 @@ describe('Fehler beim Start einer Claude-Session', () => {
       ok: false,
       failure: {
         kind: 'bypass-disclaimer',
-        message: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
-        command: 'claude --dangerously-skip-permissions'
+        message: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.'
       }
     })
   })
 
   it('behält die Diagnose für andere Startfehler bei', async () => {
     const start = startNewSession({
-      claudeInFolderCommand,
       claudeDir: () => folder,
       async runClaude() {
         return { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 }
@@ -125,5 +118,64 @@ describe('Fehler beim Start einer Claude-Session', () => {
       ok: false,
       failure: { kind: 'cli-failed', message: expect.stringContaining('Could not start the daemon.') }
     })
+  })
+})
+
+describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
+  const folder = import.meta.dirname
+  const platform = {
+    claudeDir: () => folder,
+    runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+  }
+
+  it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
+    const owner = { isDestroyed: () => false } as WebContents
+    const lookup = vi.fn(async (attachId: string) => attachId === 'e122b841' ? 'volle-id' : undefined)
+    const viaTerminal = vi.fn(async () => ({
+      // Rückfrage, Titel mit Pfad samt „\“, Schreibmarke statt Zeilenumbruch.
+      stdout: 'Yes, I trust this folder\x1b[2J\x1b]0;C:\\Users\\x\\claude.exe\x07\x1b[3;1Hbackgrounded · e122b841 · Entwurf',
+      stderr: '',
+      exitCode: 0
+    }))
+    try {
+      const result = await startNewSession(platform, lookup, folder, { folder: '', name: 'Entwurf' }, owner, () => {}, viaTerminal)
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder)
+      expect(platform.runClaude).not.toHaveBeenCalled()
+    } finally {
+      releaseNewSessionsOf(owner)
+    }
+  })
+
+  it('bietet nach einem Abbruch im Terminal die Bestätigung wieder an', async () => {
+    const viaTerminal = vi.fn(async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 }))
+    const result = await startNewSession(platform, async () => undefined, folder, { folder: '' }, {} as WebContents, () => {}, viaTerminal)
+    expect(result).toMatchObject({
+      ok: false,
+      failure: { kind: 'ended-in-terminal', message: expect.stringContaining('ohne neue Session aufgehört') }
+    })
+  })
+})
+
+describe('liveJobAttachId', () => {
+  const sessionId = '7be53172-d72c-4dd8-82d2-b5d0a6ad760c'
+
+  it('nennt die kurze ID eines laufenden Jobs dieser Session, sonst nichts', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-job-')))
+    try {
+      const job = join(root, 'jobs', '7be53172')
+      await mkdir(job, { recursive: true })
+      const write = (state: object) => writeFile(join(job, 'state.json'), JSON.stringify({ sessionId, ...state }))
+
+      await write({ state: 'idle' })
+      expect(await liveJobAttachId(root, sessionId)).toBe('7be53172')
+      await write({ state: 'stopped' })
+      expect(await liveJobAttachId(root, sessionId)).toBeUndefined()
+      await write({ state: 'idle', sessionId: '7be53172-0000-4000-8000-000000000000' })
+      expect(await liveJobAttachId(root, sessionId)).toBeUndefined()
+      expect(await liveJobAttachId(root, 'ffffffff-d72c-4dd8-82d2-b5d0a6ad760c')).toBeUndefined()
+    } finally {
+      await rm(root, { force: true, recursive: true })
+    }
   })
 })

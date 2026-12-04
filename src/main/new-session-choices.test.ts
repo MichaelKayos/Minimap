@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -9,7 +9,8 @@ let file: string
 let environment: string
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'minimap-choices-'))
+  // Wie in der App ein echter Pfad: Unter Windows nennt tmpdir() oft eine 8.3-Kurzform.
+  folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-choices-')))
   file = join(folder, 'new-session.json')
   environment = join(folder, 'projekt')
   mkdirSync(join(environment, 'app'), { recursive: true })

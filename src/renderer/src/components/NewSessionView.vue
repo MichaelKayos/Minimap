@@ -1,37 +1,26 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { Failure } from '../../../shared/failure'
+import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import type { StartPhase } from '../../../shared/session-progress'
+import type { TerminalSize } from '../../../shared/terminal'
 import { startPhaseLabel } from '../status'
 import AppIcon from './AppIcon.vue'
 import LoadingNotice from './LoadingNotice.vue'
+import StartTerminal from './StartTerminal.vue'
 
 /**
  * Das Vollbild einer neuen Session, solange sie keine ID hat: während des
  * Starts und, wenn er scheitert, mit der Meldung.
  */
-const props = defineProps<{ phase: StartPhase; failure?: Failure | undefined }>()
-defineEmits<{ back: []; retry: [] }>()
-
-const copyStatus = ref('')
-
-/** Der Befehl, den man in einem Terminal selbst ausführen soll, falls es einen gibt. */
-const command = computed(() =>
-  props.failure && 'command' in props.failure ? props.failure.command : undefined
-)
-
-watch(() => props.failure, () => {
-  copyStatus.value = ''
-})
-
-async function copyCommand(command: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(command)
-    copyStatus.value = 'Befehl kopiert.'
-  } catch {
-    copyStatus.value = 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.'
-  }
-}
+defineProps<{
+  phase: StartPhase
+  failure?: Failure | undefined
+  /** Der Start läuft im Terminal unten; `requestId` ist seine Nummer. */
+  inTerminal?: boolean | undefined
+  requestId: number
+  /** Der Name aus dem Dialog, wenn es einen gibt. */
+  name?: string | undefined
+}>()
+defineEmits<{ back: []; retry: []; confirm: []; terminalReady: [size: TerminalSize] }>()
 </script>
 
 <template>
@@ -44,33 +33,42 @@ async function copyCommand(command: string): Promise<void> {
     <div v-if="failure" class="state">
       <h1 class="title">Die neue Session ließ sich nicht starten.</h1>
       <p class="failure" role="alert">{{ failure.message }}</p>
-      <section v-if="failure.kind === 'workspace-trust'" class="workspace-trust" aria-labelledby="trust-title">
-        <h2 id="trust-title">Ordner in Claude Code bestätigen</h2>
-        <p>Öffne ein Terminal (unter Windows PowerShell) und führe den Befehl aus.</p>
-        <pre><code>{{ command }}</code></pre>
-        <p>Bestätige den Ordner in Claude Code, wenn du ihm vertraust. Klicke danach auf „Erneut versuchen“.</p>
-      </section>
-      <section v-else-if="failure.kind === 'bypass-disclaimer'" class="workspace-trust" aria-labelledby="bypass-title">
-        <h2 id="bypass-title">„Ohne jede Rückfrage“ in Claude Code bestätigen</h2>
+      <section v-if="confirmsInTerminal(failure)" class="confirm" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">In Minimap bestätigen</h2>
         <p>
-          Claude Code startet eine Session ohne Rückfragen erst im Hintergrund, wenn du den Hinweis dazu einmal
-          selbst bestätigt hast. Öffne ein Terminal (unter Windows PowerShell) und führe den Befehl aus.
+          Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code
+          selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide
+          dort; die Session startet danach von selbst.
         </p>
-        <pre><code>{{ command }}</code></pre>
-        <p>Lies den Hinweis und bestätige ihn, wenn du einverstanden bist. Beende Claude Code danach und klicke auf „Erneut versuchen“.</p>
+        <div class="actions">
+          <button type="button" class="button primary" @click="$emit('confirm')">In Minimap bestätigen</button>
+        </div>
       </section>
       <div class="actions">
         <button
-          v-if="command"
           type="button"
           class="button"
-          @click="copyCommand(command)"
+          :class="{ primary: !confirmsInTerminal(failure) }"
+          @click="$emit('retry')"
         >
-          Befehl kopieren
+          Erneut versuchen
         </button>
-        <button type="button" class="button primary" @click="$emit('retry')">Erneut versuchen</button>
       </div>
-      <p v-if="copyStatus" role="status">{{ copyStatus }}</p>
+    </div>
+    <!-- Sieht aus wie eine laufende Session: Kopfzeile und Terminal. Claude Code
+         fragt darin selbst, etwa nach dem Vertrauen in den Ordner. -->
+    <div v-else-if="inTerminal" class="in-terminal">
+      <header class="session-bar">
+        <h1 class="session-title">
+          <svg class="title-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="10" rx="1.5" />
+            <path d="m4.5 6 2 2-2 2m4 0h3" />
+          </svg>
+          <bdi>{{ name || 'Unbenannte Session' }}</bdi>
+        </h1>
+        <p class="facts"><span class="status-word">startet</span></p>
+      </header>
+      <StartTerminal :request-id="requestId" @ready="$emit('terminalReady', $event)" />
     </div>
     <div v-else class="state">
       <h1 class="title">Neue Session wird gestartet</h1>
@@ -85,6 +83,10 @@ async function copyCommand(command: string): Promise<void> {
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.new-session-view:has(.in-terminal) {
+  height: 100%;
 }
 
 .bar {
@@ -128,20 +130,74 @@ async function copyCommand(command: string): Promise<void> {
   margin: 14px 0 0;
 }
 
-.workspace-trust h2 {
-  margin: 20px 0 0;
-  font-size: 16px;
+.in-terminal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.workspace-trust pre {
-  padding: 10px;
-  color: var(--accent);
-  font-family: var(--mono);
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+/* Wie die Kopfzeile einer Session (SessionHeader.vue). */
+.session-bar {
+  display: flex;
+  flex: 0 0 var(--header-height, 62px);
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 12px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.session-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 670;
+  line-height: 1.3;
+}
+
+.session-title bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.facts {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.status-word::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  vertical-align: 1px;
+}
+
+.confirm h2 {
+  margin: 20px 0 0;
+  font-size: 16px;
 }
 
 .actions {

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
+import { forgetEnvironment, listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
 
 let folder: string
 let file: string
@@ -80,5 +80,24 @@ describe('rememberEnvironment', () => {
     rememberEnvironment(file, '/a')
 
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual([{ path: '/a', openedAt: 100 }])
+  })
+})
+
+describe('forgetEnvironment', () => {
+  it('nimmt nur diesen Pfad aus der Liste', () => {
+    rememberEnvironment(file, '/a')
+    rememberEnvironment(file, '/b')
+
+    forgetEnvironment(file, '/a')
+
+    expect(listRecentEnvironments(file).map(({ path }) => path)).toEqual(['/b'])
+  })
+
+  it('lässt die Datei bei einem unbekannten Pfad unberührt', () => {
+    writeFileSync(file, '[{"path":"/a","openedAt":1}, "fremd"]')
+
+    forgetEnvironment(file, '/gibt-es-nicht')
+
+    expect(readFileSync(file, 'utf8')).toBe('[{"path":"/a","openedAt":1}, "fremd"]')
   })
 })

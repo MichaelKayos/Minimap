@@ -6,11 +6,13 @@ import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-sess
 import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from '../../claude-settings'
 import { listFolders, resolveFolder } from '../../folders'
 import { logError } from '../../logger'
-import { startNewSession, type StartInput } from '../../new-session'
+import { startNewSession, type RunInTerminal, type StartInput } from '../../new-session'
 import { rememberChoices, startChoices, toChoices } from '../../new-session-choices'
 import { timeOperation } from '../../performance'
 import type { Platform } from '../../platform'
 import { sessionIdOfAttachId } from '../../sessions'
+import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
+import type { TerminalSpawner } from '../../terminals'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
@@ -30,18 +32,31 @@ function dialogInput(environmentPath: string, request: NewSessionRequest): Start
   return { ...choices, name: request.name, prompt: request.prompt }
 }
 
-export function routeNewSession(router: AppRouter, platform: Platform): Disposable {
+/** `spawnPty`: Ohne gilt node-pty im Hauptprozess. */
+export function routeNewSession(
+  router: AppRouter,
+  platform: Platform,
+  spawnPty?: TerminalSpawner | undefined
+): Disposable {
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
   let shellVariables: Promise<Variables> | undefined
   return disposeAll([
-    router.handle(newSession.start, ({ request, requestId }, sender) =>
+    router.handle(newSession.start, ({ request, requestId, terminal }, sender) =>
       timeOperation('sessions:start', async () => {
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
         const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
-        return startNewSession(platform, sessionIdOfAttachId, path, input, sender, (phase) =>
-          reportSessionProgress(sender, { kind: 'start', requestId, phase })
+        const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd) =>
+          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty))
+        return startNewSession(
+          platform,
+          sessionIdOfAttachId,
+          path,
+          input,
+          sender,
+          (phase) => reportSessionProgress(sender, { kind: 'start', requestId, phase }),
+          viaTerminal
         )
       })
     ),
@@ -63,6 +78,11 @@ export function routeNewSession(router: AppRouter, platform: Platform): Disposab
       })
       return defaultsFrom(startFolder, settingsPlaces(platform), await shellVariables, model)
     }),
-    router.handle(newSession.folders, (_input, sender) => listFolders(environmentPathOf(sender)))
+    router.handle(newSession.folders, (_input, sender) => listFolders(environmentPathOf(sender))),
+    router.on(newSession.writeTerminal, ({ requestId, data }, sender) => writeStartTerminal(sender, requestId, data)),
+    router.on(newSession.resizeTerminal, ({ requestId, size }, sender) =>
+      resizeStartTerminal(sender, requestId, size)
+    ),
+    router.on(newSession.closeTerminal, ({ requestId }, sender) => closeStartTerminal(sender, requestId))
   ])
 }

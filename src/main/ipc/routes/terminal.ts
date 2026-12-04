@@ -2,11 +2,12 @@
 import type { WebContents } from 'electron'
 import { terminal } from '../../../shared/contract/terminal'
 import type { TerminalSize } from '../../../shared/terminal'
-import { mayAttach } from '../../new-session'
+import { logError } from '../../logger'
+import { liveJobAttachId, mayAttach } from '../../new-session'
 import { timeOperation } from '../../performance'
 import type { Platform } from '../../platform'
 import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
-import { listedNow } from '../../sessions'
+import { listedAfresh, listedNow } from '../../sessions'
 import { undisturbedByStop } from '../../stop'
 import {
   attachTerminal,
@@ -38,11 +39,12 @@ async function attach(
   asking: WebContents,
   dependencies: TerminalDependencies
 ): Promise<boolean> {
-  if (!(await mayAttach(sessionId, asking))) return false
+  const started = await mayAttach(sessionId, asking)
+  if (!started) return false
   const claim = await resumeClaimFor(sessionId, asking)
   if (!claim) return false
   try {
-    return await attachNow(sessionId, size, asking, claim, dependencies)
+    return await attachNow(sessionId, size, asking, claim, dependencies, started.attachId)
   } finally {
     releaseResume(sessionId, asking)
   }
@@ -53,26 +55,41 @@ async function attachNow(
   size: TerminalSize,
   asking: WebContents,
   claim: ResumeClaim,
-  dependencies: TerminalDependencies
+  dependencies: TerminalDependencies,
+  startedAttachId?: string
 ): Promise<boolean> {
   // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
+  // Eine eben gestartete oft auch nicht: Dann gilt die ID aus dem Start.
   // Bis zum Start darf kein Beenden dazwischenkommen: `attach` weckte sie wieder.
   const attachId = await undisturbedByStop(
     sessionId,
-    async () => claim.attachId ?? (await listedNow(sessionId))?.attachId
+    async () =>
+      claim.attachId ??
+      startedAttachId ??
+      (await listedNow(sessionId))?.attachId ??
+      // Die gemeinsame Abfrage kann begonnen haben, bevor die Session lief.
+      (await listedAfresh(sessionId))?.attachId ??
+      (await liveJobAttachId(dependencies.platform.claudeDir(), sessionId))
   )
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
   const environment = asking.isDestroyed() ? null : environmentOf(asking)
   // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
   const owner = terminalOwner(sessionId)
   if (owner && owner !== asking) return false
-  if (!environment || !attachId) throw new Error('Die Session läuft nicht im Hintergrund.')
+  if (!environment || !attachId) {
+    // Mit dem, was die App dazu wusste: Der Fehler lässt sich sonst nicht nachvollziehen.
+    logError('Session anhängen', new Error(
+      `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
+        `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
+    ))
+    throw new Error('Die Session läuft nicht im Hintergrund.')
+  }
   const session = { id: sessionId, attachId, cwd: environment.path }
   return attachTerminal(dependencies.platform, session, size, asking, dependencies.spawnPty)
 }
 
 export interface TerminalDependencies {
-  platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess'>
+  platform: Pick<Platform, 'claudeTerminal' | 'canSignalTerminalProcess' | 'claudeDir'>
   /** Ohne gilt node-pty im Hauptprozess. */
   spawnPty: TerminalSpawner | undefined
 }

@@ -46,11 +46,23 @@ export const platform: Platform = {
     }
   },
   claudeTerminal([command, attachId]) {
+    const node = process.env['MINIMAP_E2E_NODE']
+    if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
+    // Start im Terminal: fragt wie Claude Code nach dem Vertrauen in den Ordner.
+    if (command === '--bg') {
+      return {
+        file: node,
+        args: [
+          resolve(import.meta.dirname, '../../tests/e2e/fake-claude-bg.cjs'),
+          join(fixtureRoot, 'agents.json')
+        ],
+        env: process.env,
+        outputFilter: (forward) => ({ receive: forward, release() {} })
+      }
+    }
     if (command !== 'attach' || !attachId || !/^[\w-]+$/.test(attachId)) {
       throw new Error('Kein Testdatensatz für diesen Terminal-Befehl.')
     }
-    const node = process.env['MINIMAP_E2E_NODE']
-    if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
     // `eingabe…` zeigt eine Eingabe wie claude. Den Aufruf schreibt der Test.
     if (attachId.startsWith('eingabe')) {
       const call: string[] = JSON.parse(readFileSync(join(fixtureRoot, `${attachId}.json`), 'utf8'))
@@ -75,9 +87,6 @@ export const platform: Platform = {
   async shellVariables() {
     return {}
   },
-  claudeInFolderCommand: (folder) => isWindows
-    ? `Set-Location -LiteralPath '${folder.replaceAll("'", "''")}'; if ($?) { claude }`
-    : `cd -- '${folder.replaceAll("'", "'\\''")}' && claude`,
   readsLocalSettingsAtRepositoryRoot: !isWindows,
   canSignalTerminalProcess: !isWindows,
   claudeDir: () => join(fixtureRoot, 'claude'),

@@ -101,7 +101,7 @@
   },
   "src/renderer/src/stores/terminals.ts": {
     "no-restricted-properties": {
-      "count": 13
+      "count": 12
     }
   },
   "tests/e2e/minimap.e2e.mjs": {

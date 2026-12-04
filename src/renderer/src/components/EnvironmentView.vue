@@ -479,8 +479,13 @@ const counts = computed(() => {
         v-if="terminals.newSession && terminals.newSessionShown"
         :phase="terminals.newSession.phase"
         :failure="terminals.newSession.failure"
+        :in-terminal="terminals.newSession.inTerminal"
+        :request-id="terminals.newSession.requestId"
+        :name="terminals.newSession.request?.name"
         @back="backToGrid"
         @retry="terminals.retryNewSession"
+        @confirm="terminals.confirmNewSession"
+        @terminal-ready="terminals.startInTerminal"
       />
       <NewSessionDialog
         v-if="terminals.dialogOpen"

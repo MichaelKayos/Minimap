@@ -12,7 +12,8 @@ const paths = {
   play: 'm7 4 8.5 6L7 16z',
   terminal: 'M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3',
   app: 'M3 4.5h14v11H3zm0 3h14',
-  layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4'
+  layers: 'm10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4',
+  trash: 'M3.5 5.5h13M8 5.5V4h4v1.5m-6.5 0 .8 10.1a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.8-10.1M8.5 8.5v5m3-5v5'
 }
 
 defineProps<{ name: keyof typeof paths }>()

@@ -97,6 +97,7 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 3. Ein Klick auf eine Karte oder die Wahl eines Ordners über **＋ Ordner öffnen** öffnet die Umgebung in einem eigenen Fenster. Die Startseite schließt sich danach.
 4. Ist die Umgebung schon in einem Fenster offen, kommt dieses Fenster nach vorn. Ein zweites gibt es nicht.
 5. Lässt sich der Ordner nicht lesen oder gibt es ihn nicht, erscheint „Dieser Ordner lässt sich nicht öffnen.“ Es öffnet sich nichts.
+6. Der Papierkorb auf einer Karte nimmt die Umgebung aus der Liste. Der Ordner, seine Sessions und ein offenes Fenster bleiben; beim nächsten Öffnen steht sie wieder in der Liste.
 
 Einträge lassen sich von der Startseite nicht entfernen.
 
@@ -163,7 +164,7 @@ Ohne laufende Sessions endet die App ohne Rückfrage.
 
 **Wenn der Start scheitert**
 - Die Ansicht zeigt „Die neue Session ließ sich nicht starten.“ mit **Erneut versuchen**.
-- Verlangt Claude Code zuerst die Bestätigung des Startordners, zeigt die Ansicht den Befehl dafür mit **Befehl kopieren**. Du führst ihn in einem Terminal aus, bestätigst den Ordner in Claude Code und klickst dann **Erneut versuchen**.
+- Verlangt Claude Code zuerst eine Bestätigung (Vertrauen in den Startordner oder „ohne jede Rückfrage“), startet die Ansicht die Session gleich in einem Terminal im Fenster. Claude Code fragt dort selbst; du antwortest dort. Lehnst du ab, bietet die Ansicht **In Minimap bestätigen** und **Erneut versuchen** an.
 
 ## 9. Fremde Session übernehmen
 

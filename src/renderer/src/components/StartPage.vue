@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
 import type { SessionOverviews } from '../../../shared/session'
+import { api } from '../app/api'
 import { timeFormat } from '../format'
 import { statusClass, statusLabels } from '../status'
 import AppIcon from './AppIcon.vue'
@@ -69,6 +70,15 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()))
 // Im Template gibt es `window` nicht.
 const { choose: chooseEnvironment } = window.minimap.environments
 
+/** Nur aus der Liste: Ordner und Sessions bleiben. Die neue Liste kommt als Meldung. */
+async function forget(path: string): Promise<void> {
+  try {
+    await api.environments.forget(path)
+  } catch (error) {
+    failure.value = String(error)
+  }
+}
+
 async function openRecent(path: string): Promise<void> {
   if (opening.value) return
   opening.value = path
@@ -119,6 +129,16 @@ async function openRecent(path: string): Promise<void> {
           </span>
           <AppIcon name="right" class="arrow" />
         </button>
+        <button
+          type="button"
+          class="button quiet forget"
+          :aria-label="`${environment.name} aus der Liste entfernen`"
+          title="Aus der Liste entfernen"
+          :disabled="opening !== undefined"
+          @click="forget(environment.path)"
+        >
+          <AppIcon name="trash" />
+        </button>
       </li>
     </ul>
     <LoadingNotice v-if="opening" class="opening" label="Umgebung wird geöffnet …" />
@@ -163,7 +183,27 @@ h2 {
 }
 
 .cards li {
+  position: relative;
   display: grid;
+}
+
+/* Rechts in der Karte, hinter dem Pfeil. Die Karte lässt dafür Platz. */
+.cards li .card {
+  padding-right: 52px;
+}
+
+.forget {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  transform: translateY(-50%);
+}
+
+.forget:hover:not(:disabled) {
+  color: var(--red);
 }
 
 .card {

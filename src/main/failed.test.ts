@@ -4,7 +4,7 @@ import { Failed, failureOf } from './failed'
 describe('failureOf', () => {
   it('behält die Art eines Failed', () => {
     expect(failureOf(new Failed('busy', 'Gerade nicht.'))).toEqual({ kind: 'busy', message: 'Gerade nicht.' })
-    const trust = { kind: 'workspace-trust', message: 'Bestätigen.', command: 'claude' } as const
+    const trust = { kind: 'workspace-trust', message: 'Bestätigen.' } as const
     expect(failureOf(new Failed(trust))).toEqual(trust)
   })
 

@@ -6,6 +6,7 @@ import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
+import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
 
 const props = defineProps<{ session: Session }>()
@@ -47,7 +48,10 @@ function open(): void {
         </button>
         <span v-else>{{ session.title ?? '–' }}</span>
       </h2>
-      <RenameButton :session="session" />
+      <div class="heading-actions">
+        <RenameButton :session="session" />
+        <StopButton :session="session" />
+      </div>
     </div>
     <p class="facts">
       <span class="status-word" title="Status">
@@ -177,6 +181,11 @@ function open(): void {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
+}
+
+.heading-actions {
+  display: flex;
+  gap: 2px;
 }
 
 .open-session {

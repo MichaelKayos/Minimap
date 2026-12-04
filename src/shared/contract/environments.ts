@@ -13,6 +13,11 @@ export const environments = {
    * schließt sich das fragende Fenster, außer es zeigt die Umgebung selbst.
    */
   open: request('environments.open', { in: v.pipe(v.string(), v.nonEmpty()), out: type<void>() }),
+  /**
+   * Nimmt die Umgebung an diesem Pfad aus der Liste der zuletzt geöffneten.
+   * Der Ordner und ein offenes Fenster bleiben.
+   */
+  forget: request('environments.forget', { in: v.pipe(v.string(), v.nonEmpty()), out: type<void>() }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */
   recentChanged: event('environments.recent-changed', type<RecentEnvironment[]>())
 }

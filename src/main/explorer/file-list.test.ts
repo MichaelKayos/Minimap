@@ -2,10 +2,21 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { tryFileSymlink } from '../../../tests/file-symlink'
 import { listFiles } from './file-list'
 
 let root: string
 let environment: string
+/** Verweise auf Dateien, die sich anlegen ließen. Windows braucht dafür Rechte. */
+const fileLinks: string[] = []
+
+/** Unter Windows geht ein Verweis auf einen Ordner ohne Rechte als Junction. */
+const folderLink = (target: string, path: string): Promise<void> =>
+  symlink(target, path, process.platform === 'win32' ? 'junction' : 'dir')
+
+async function fileLink(target: string, ...parts: string[]): Promise<void> {
+  if (await tryFileSymlink(target, join(environment, ...parts))) fileLinks.push(parts.join('/'))
+}
 
 async function file(...parts: string[]): Promise<void> {
   const path = join(environment, ...parts)
@@ -27,12 +38,12 @@ beforeAll(async () => {
   await mkdir(join(environment, 'leer'))
   await writeFile(join(environment, '.gitignore'), 'node_modules\nREADME.md\n')
   // Verweise: nach außen, im Kreis, ins Innere, ohne Ziel und auf sich selbst.
-  await symlink(join(root, 'aussen'), join(environment, 'ordner-raus'))
-  await symlink(join(root, 'aussen', 'geheim.txt'), join(environment, 'datei-raus'))
-  await symlink(environment, join(environment, 'src', 'kreis'))
-  await symlink(join(environment, 'README.md'), join(environment, 'src', 'datei-rein'))
-  await symlink(join(environment, 'fehlt'), join(environment, 'ohne-ziel'))
-  await symlink('selbst', join(environment, 'selbst'))
+  await folderLink(join(root, 'aussen'), join(environment, 'ordner-raus'))
+  await fileLink(join(root, 'aussen', 'geheim.txt'), 'datei-raus')
+  await folderLink(environment, join(environment, 'src', 'kreis'))
+  await fileLink(join(environment, 'README.md'), 'src', 'datei-rein')
+  await fileLink(join(environment, 'fehlt'), 'ohne-ziel')
+  await fileLink('selbst', 'selbst')
 })
 
 afterAll(() => rm(root, { recursive: true, force: true }))
@@ -60,19 +71,17 @@ describe('listFiles', () => {
       '.git/HEAD',
       '.gitignore',
       'README.md',
-      // Ein Verweis ist ein Eintrag wie im Baum. Sein Ziel liest hier niemand.
-      'datei-raus',
       'node_modules/paket/index.js',
-      'ohne-ziel',
-      'selbst',
-      'src/datei-rein',
-      'src/tief/noch/tiefer.ts'
-    ])
+      'src/tief/noch/tiefer.ts',
+      // Ein Verweis ist ein Eintrag wie im Baum. Sein Ziel liest hier niemand.
+      ...fileLinks
+    ].toSorted())
     expect(done).toBe(true)
     expect(truncated).toBe(false)
   })
 
-  it('zählt die Ordner, die sich nicht lesen lassen', async () => {
+  // Unter Windows sperrt `chmod` das Lesen eines Ordners nicht.
+  it.skipIf(process.platform === 'win32')('zählt die Ordner, die sich nicht lesen lassen', async () => {
     expect((await list()).unreadable).toBe(0)
     const locked = join(environment, 'src', 'tief')
     await chmod(locked, 0o000)
@@ -86,15 +95,16 @@ describe('listFiles', () => {
   })
 
   it('lässt über der Obergrenze die tiefsten weg und sagt es', async () => {
-    const { files, truncated } = await list(7)
-    expect(files).toHaveLength(7)
+    const limit = (await list()).files.length - 3
+    const { files, truncated } = await list(limit)
+    expect(files).toHaveLength(limit)
     expect(files).toContain('README.md')
     expect(files).not.toContain('src/tief/noch/tiefer.ts')
     expect(truncated).toBe(true)
   })
 
   it('kürzt nicht, wenn die Dateien genau passen', async () => {
-    expect((await list(10)).truncated).toBe(false)
+    expect((await list((await list()).files.length)).truncated).toBe(false)
   })
 
   it('hört nach dem Abbrechen auf und meldet nichts mehr', async () => {
