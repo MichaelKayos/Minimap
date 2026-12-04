@@ -666,6 +666,46 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('rechnet beim Ziehen am Fensterrand die Kacheln erst am Ende neu', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 10 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000004${String(index).padStart(2, '0')}`,
+      id: `ziehen${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    const fits = () => browser.execute(() => [...document.querySelectorAll('article.has-live .host')]
+      .map((host) => host.minimapFits ?? 0))
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(
+        () => browser.execute(() => {
+          const tiles = [...document.querySelectorAll('article.has-live')]
+          return tiles.length === 10 && tiles.every((tile) => tile.querySelector('.host:not(.waiting) .xterm-screen'))
+        }),
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
+      )
+      await browser.pause(500)
+      const before = await fits()
+      // Wie Ziehen am Fensterrand: 30 Schritte zu je 16 ms, 8 px schmaler.
+      await browser.electron.execute(async (electron, title) => {
+        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+        const bounds = window.getBounds()
+        for (let step = 1; step <= 30; step++) {
+          window.setBounds({ ...bounds, width: bounds.width - step * 8 })
+          await new Promise((done) => setTimeout(done, 16))
+        }
+      }, projectName)
+      await browser.pause(1_000)
+      const after = await fits()
+      const perTile = after.map((count, index) => count - before[index])
+      console.log('FITS beim Ziehen je Kachel', JSON.stringify(perTile))
+      if (isWindows) expect(Math.max(...perTile)).toBeLessThanOrEqual(2)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   it('behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzahl', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')

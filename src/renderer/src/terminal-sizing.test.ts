@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resizeThrottle, terminalSizingFor } from './terminal-sizing'
+import { fitScheduler, resizeThrottle, terminalSizingFor } from './terminal-sizing'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -78,10 +78,58 @@ describe('Bremse für neue Größen', () => {
 
 describe('Werte je Plattform', () => {
   it('unter Windows 100 ms Pause und höchstens 100 ms Warten aufs Layout', () => {
-    expect(terminalSizingFor({ id: 'win32' })).toEqual({ resizeIntervalMs: 100, layoutWaitMs: 100 })
+    expect(terminalSizingFor({ id: 'win32' })).toEqual({
+      resizeIntervalMs: 100, layoutWaitMs: 100, tileFitQuietMs: 150, fullscreenFitIntervalMs: 100
+    })
   })
 
-  it('unter macOS bleibt alles wie es ist', () => {
+  it('unter macOS bleibt alles wie vor 0a404c9: kein Warten, kein Bremsen', () => {
     expect(terminalSizingFor({ id: 'darwin' })).toEqual({})
+  })
+})
+
+describe('Anpassen beim Ziehen am Fenster (T10)', () => {
+  it('ohne Werte sofort, bei jeder Änderung (macOS)', () => {
+    const fit = vi.fn()
+    const scheduler = fitScheduler(fit, {})
+    scheduler.request(false)
+    scheduler.request(true)
+    expect(fit).toHaveBeenCalledTimes(2)
+  })
+
+  it('Kacheln erst, wenn das Ziehen ruht', () => {
+    const fit = vi.fn()
+    const scheduler = fitScheduler(fit, { tileFitQuietMs: 150 })
+    for (let step = 0; step < 20; step++) {
+      scheduler.request(false)
+      vi.advanceTimersByTime(16)
+    }
+    expect(fit).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(150)
+    expect(fit).toHaveBeenCalledTimes(1)
+  })
+
+  it('das Vollbild im Takt: die erste sofort, dann höchstens eine je Takt, die letzte immer', () => {
+    const fit = vi.fn()
+    const scheduler = fitScheduler(fit, { fullscreenFitIntervalMs: 100 })
+    for (let step = 0; step < 20; step++) {
+      scheduler.request(true)
+      vi.advanceTimersByTime(16)
+    }
+    // 320 ms Ziehen: sofort, bei 100, 200, 300 ms.
+    expect(fit).toHaveBeenCalledTimes(4)
+    vi.advanceTimersByTime(100)
+    expect(fit).toHaveBeenCalledTimes(5)
+    vi.advanceTimersByTime(1000)
+    expect(fit).toHaveBeenCalledTimes(5)
+  })
+
+  it('nach dispose kommt nichts mehr', () => {
+    const fit = vi.fn()
+    const scheduler = fitScheduler(fit, { tileFitQuietMs: 150 })
+    scheduler.request(false)
+    scheduler.dispose()
+    vi.advanceTimersByTime(500)
+    expect(fit).not.toHaveBeenCalled()
   })
 })

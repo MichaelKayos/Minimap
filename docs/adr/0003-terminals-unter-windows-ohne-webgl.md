@@ -10,4 +10,6 @@ Verworfen:
 
 Was es kostet: Der DOM-Zeichner ist bei viel schneller Ausgabe langsamer. Blockzeichen (das Logo von Claude Code) kommen aus der Schrift und zeigen feine Fugen; WebGL zeichnet sie selbst. Schärfe und die Zeichen `⏺ ✻ ⎿ ◻ ●` sind bei 100, 125, 150 und 200 % mit beiden Zeichnern gleich gut. Claude Code selbst schaltet in VS Code die GPU-Beschleunigung des Terminals ab.
 
+Linien (Feinschliff 07, T13): Die Zelle bleibt im DOM bei 7,62 px und ist bei 125 % und 150 % keine ganze Zahl an Geräte-Pixeln. Die Linie über der Eingabe von Claude Code (`─`) hat trotzdem keine Lücke: Gemessen entlang der ganzen Linie im Vollbild war bei 100, 125 und 150 % kein Geräte-Pixel dunkler als 96 % des hellsten. Darum keine eigene Schriftgröße je Skalierung. Gemessen mit `--force-device-scale-factor` auf einer Anzeige mit 200 %, nicht mit umgestellter Windows-Skalierung; `│` und Rahmen von Dialogen in `claude` nicht eigens. Bilder: `.scratch/feinschliff/assets/07-schrift/`.
+
 Grundlage: Messungen in Ticket 09 (`.scratch/windows-terminal/issues/09-schrift-und-kacheln.md`); entschieden am 4. Dezember 2026.

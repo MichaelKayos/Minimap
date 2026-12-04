@@ -12,6 +12,7 @@ import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
 import { listedAfresh, listedNow } from '../../sessions'
 import { undisturbedByStop } from '../../stop'
 import {
+  attachStarting,
   attachTerminal,
   resizeTerminal,
   terminalOwner,
@@ -41,14 +42,20 @@ async function attach(
   asking: WebContents,
   dependencies: TerminalDependencies
 ): Promise<boolean> {
-  const started = await mayAttach(sessionId, asking)
-  if (!started) return false
-  const claim = await resumeClaimFor(sessionId, asking)
-  if (!claim) return false
+  // Größen, die während des Wartens kommen, gelten beim Start der PTY.
+  const done = attachStarting(sessionId, asking)
   try {
-    return await attachNow(sessionId, size, asking, claim, dependencies, started.attachId)
+    const started = await mayAttach(sessionId, asking)
+    if (!started) return false
+    const claim = await resumeClaimFor(sessionId, asking)
+    if (!claim) return false
+    try {
+      return await attachNow(sessionId, size, asking, claim, dependencies, started.attachId)
+    } finally {
+      releaseResume(sessionId, asking)
+    }
   } finally {
-    releaseResume(sessionId, asking)
+    done()
   }
 }
 

@@ -16,7 +16,7 @@ import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
 import { screenLines, screenOf } from '../terminal-screen'
-import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../terminal-sizing'
+import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../terminal-sizing'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -168,7 +168,10 @@ function contextMenu(event: MouseEvent): void {
 
 /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
 function fit(): void {
-  if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
+  if (!host.value?.clientWidth || !host.value.clientHeight) return
+  // Für die E2E: wie oft ein Terminal neu rechnet.
+  if (__MINIMAP_E2E__) Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
+  fitAddon.fit()
 }
 
 /** Beim Ziehen am Teiler höchstens so oft eine neue Größe für die PTY. */
@@ -177,9 +180,14 @@ let fitTimer: ReturnType<typeof setTimeout> | undefined
 /** Die Größe änderte sich beim Ziehen am Teiler. Nur dann muss es beim Loslassen passen. */
 let resizedWhileMoving = false
 
-/** Die Größe änderte sich. Beim Ziehen am Teiler erst etwas später, sonst gleich. */
+/** Wie das Terminal seine Größe an die PTY gibt (`terminal-sizing.ts`). */
+const sizing = terminalSizingFor(api.host)
+/** Beim Ziehen am Fenster: Kacheln erst am Ende, das Vollbild im Takt (`terminal-sizing.ts`). */
+const fits = fitScheduler(fit, sizing)
+
+/** Die Größe änderte sich. Beim Ziehen am Teiler erst etwas später, sonst nach `fits`. */
 function resized(): void {
-  if (!store.dividerMoving) return fit()
+  if (!store.dividerMoving) return fits.request(props.fullscreen)
   resizedWhileMoving = true
   fitTimer ??= setTimeout(() => {
     fitTimer = undefined
@@ -214,8 +222,6 @@ function useWebgl(): void {
     addon.onContextLoss(() => {
       addon.dispose()
       webgl = undefined
-      // Ohne WebGL ist eine Zelle etwas anders breit: Die Spaltenzahl neu rechnen.
-      fit()
     })
     terminal.loadAddon(addon)
     webgl = addon
@@ -224,8 +230,6 @@ function useWebgl(): void {
   }
 }
 
-/** Wie das Terminal seine Größe an die PTY gibt (`terminal-sizing.ts`). */
-const sizing = terminalSizingFor(api.host)
 /** Neue Größen für die PTY, ab dem Anhängen. */
 let resizes: ResizeThrottle | undefined
 
@@ -303,6 +307,10 @@ async function attach(): Promise<void> {
     if (!(await window.minimap.terminal.attach({ sessionId, size }))) {
       store.attachDone(turn)
       await store.leaveToOtherWindow(sessionId)
+    } else if (!unmounted) {
+      // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
+      fit()
+      resizes?.request({ cols: terminal.cols, rows: terminal.rows })
     }
   } catch (error) {
     setAttachState('ended')
@@ -396,6 +404,7 @@ onMounted(async () => {
   cleanups.push(() => {
     observer.disconnect()
     clearTimeout(fitTimer)
+    fits.dispose()
     resizes?.dispose()
   })
   void attach()

@@ -44,6 +44,20 @@ const terminalsOfWindow = new WindowPart<Disposable>()
 /** Die getrennten `attach`-Prozesse, die noch nicht zu Ende sind. */
 const ending = new Map<string, Set<Promise<void>>>()
 let changed: (exitedId?: string) => void = () => {}
+/**
+ * Anhängen, die noch auf ihre kurze ID warten, nach der ID der Session. Eine
+ * Größe, die bis dahin kommt, gilt beim Start der PTY (T10).
+ */
+const attaching = new Map<string, { owner: WebContents; size?: TerminalSize }>()
+
+/** Das Fenster beginnt, die Session anzuhängen. Das Ergebnis beendet es. */
+export function attachStarting(sessionId: string, owner: WebContents): () => void {
+  const entry = { owner }
+  attaching.set(sessionId, entry)
+  return () => {
+    if (attaching.get(sessionId) === entry) attaching.delete(sessionId)
+  }
+}
 
 /**
  * `listener` hört, wenn eine Session in der App auf- oder zugeht. Hat sich ihr
@@ -81,6 +95,8 @@ export function attachTerminal(
 ): boolean {
   const open = attachments.get(session.id)
   if (open) return open.owner === owner
+  const waiting = attaching.get(session.id)
+  if (waiting?.owner === owner && waiting.size) size = waiting.size
 
   const command = attachCommand(platform, session.attachId)
   const pty = spawnPty(command.file, command.args, {
@@ -136,7 +152,12 @@ export function writeTerminal(sessionId: string, data: string, owner: WebContent
 
 export function resizeTerminal(sessionId: string, size: TerminalSize, owner: WebContents): void {
   const attachment = attachments.get(sessionId)
-  if (attachment?.owner !== owner) return
+  if (!attachment) {
+    const waiting = attaching.get(sessionId)
+    if (waiting?.owner === owner) waiting.size = size
+    return
+  }
+  if (attachment.owner !== owner) return
   try {
     attachment.timings.resized()
     attachment.pty.resize(size.cols, size.rows)

@@ -6,6 +6,7 @@ import { useMessages } from '../i18n'
 import {
   currentStep, isComplete, isSlow, shownSteps, stepDuration, stepLabel, stepLine, type Build
 } from '../start-steps'
+import { terminalFontReady } from '../terminal-font'
 import { terminalLookFor } from '../terminal-look'
 
 /**
@@ -77,7 +78,7 @@ onUnmounted(stopTicking)
   <div
     ref="root"
     class="start-steps"
-    :style="{ fontFamily, fontSize: `${fontSize}px` }"
+    :style="{ fontFamily, fontSize: `${fontSize}px`, visibility: terminalFontReady ? undefined : 'hidden' }"
     tabindex="-1"
     @keydown="keydown"
     @mousedown="mousedown"

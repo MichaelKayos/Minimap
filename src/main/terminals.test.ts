@@ -4,7 +4,7 @@ import { checkedAttachId } from './adapters/claude-cli'
 import { endScopeOf } from './ipc/window-scope'
 import { collectTimings, type TimedOperation } from './performance'
 import {
-  attachTerminal, closeTerminal, hasTerminalWork, isAttached, resizeTerminal, type TerminalSpawner
+  attachStarting, attachTerminal, closeTerminal, hasTerminalWork, isAttached, resizeTerminal, type TerminalSpawner
 } from './terminals'
 
 it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
@@ -131,4 +131,32 @@ it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
 
   expect(isAttached('bereich-test')).toBe(false)
   expect(kill).toHaveBeenCalled()
+})
+
+it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () => {
+  const sizes: unknown[] = []
+  const spawnPty: TerminalSpawner = (_file, _args, options) => {
+    sizes.push({ cols: options.cols, rows: options.rows })
+    return { write() {}, kill() {}, resize() {}, onData: () => ({ dispose() {} }), onExit: () => ({ dispose() {} }) }
+  }
+  const platform = {
+    canSignalTerminalProcess: false,
+    claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive: (data: string) => void) => ({ receive, release() {} }) })
+  }
+  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  const other = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  const done = attachStarting('groesse-test', owner)
+  resizeTerminal('groesse-test', { cols: 120, rows: 40 }, owner)
+  // Ein anderes Fenster ändert nichts an diesem Anhängen.
+  resizeTerminal('groesse-test', { cols: 10, rows: 5 }, other)
+  attachTerminal(platform, { id: 'groesse-test', attachId: checkedAttachId('abc'), cwd: '' },
+    { cols: 80, rows: 24 }, owner, spawnPty)
+  done()
+  endScopeOf(owner)
+  // Ohne laufendes Anhängen bleibt keine Größe hängen.
+  resizeTerminal('groesse-test', { cols: 99, rows: 33 }, owner)
+  attachTerminal(platform, { id: 'groesse-test', attachId: checkedAttachId('abc'), cwd: '' },
+    { cols: 80, rows: 24 }, owner, spawnPty)
+  endScopeOf(owner)
+  expect(sizes).toEqual([{ cols: 120, rows: 40 }, { cols: 80, rows: 24 }])
 })
