@@ -13,11 +13,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] `en.ts` ohne einen Schlüssel aus `de.ts` lässt `npm run typecheck` scheitern
 - [x] Unit-Tests für `resolveLanguage`: System `de-AT` → `de`, `fr-FR` → `en`, Wahl schlägt System, `MINIMAP_LANGUAGE` schlägt alles, unlesbare Datei → `system`
-- [ ] Die Wahl im Menü bleibt nach einem Neustart erhalten
+- [x] Die Wahl im Menü bleibt nach einem Neustart erhalten
 - [x] Umschalten ändert Startseite und offene Fenster ohne Neustart und ohne Aufblitzen der alten Sprache beim Öffnen eines neuen Fensters
 - [x] Eine laufende Diagnose-Aufzeichnung bleibt nach dem Umschalten im Menü als laufend markiert
 - [x] ADR 0005 und die englischen Begriffe im Glossar sind da
@@ -33,3 +33,4 @@
 - Nachtrag 4. Dezember 2026: e2e unter Windows grün (59 Tests, nach dem Nachziehen von Windows-Terminal 07 bis 09), darunter „schaltet ohne Neustart auf Englisch und zurück“: offenes Umgebungs-Fenster folgt ohne Neuladen, die Startseite öffnet danach gleich auf Englisch. Die Aufzeichnung: Unit-Test `menuTemplate` mit `recording: true`; `changeDiagnostics` holt die Einträge nach dem Warten neu, falls das Menü inzwischen neu gebaut wurde.
 - **Offen:** „Wahl bleibt nach Neustart“ ist nicht geprüft. Gespeichert wird sie in `userData/settings.json`; einen Test mit Neustart der App gibt es nicht, und von Hand ist es nicht ausprobiert.
 - ADR ist Nummer 0005 (`docs/adr/0005-eigener-katalog-statt-vue-i18n.md`): 0003 und 0004 kamen inzwischen mit Windows-Terminal 09.
+- Nachtrag 4. Dezember 2026 (Feinschliff 21): „Wahl bleibt nach Neustart“ geprüft. E2E-Stufe `sprache` läuft ohne `MINIMAP_LANGUAGE`: Menü → English, `settings.json` hat `language: "en"`, die App startet mit demselben Profil neu und zeigt „Home“ mit `lang="en"`. Unit-Tests in `src/main/language.test.ts` (merken, wieder lesen, unlesbare Datei → `system`). Damit sind alle Kriterien belegt.

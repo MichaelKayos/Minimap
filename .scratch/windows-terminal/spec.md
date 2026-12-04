@@ -14,7 +14,7 @@ Eine Session in Minimap zu starten und mit mehreren Sessions zu arbeiten, fühlt
 
 **Darf nicht passieren**
 
-- Die Terminal-Integration unter macOS ändert sich: PTY, Tastatur, Aussehen, Zeiten.
+- Die Terminal-Integration unter macOS ändert sich: PTY, Tastatur, Aussehen, Zeiten. **Ausnahme:** node-pty `1.2.0-beta.19` (ADR 0006) gilt auch unter macOS. Was die Beta dort ändert, hat niemand auf einem Mac geprüft (Ticket 10). Dazu kommen die Start-Ansicht (E-1) und die Auflösung von `claude` über die Login-Shell (ADR 0007, Architektur-Plan); beides ist nicht Teil dieses Plans, trifft aber macOS.
 - Eine neue Abhängigkeit kommt dazu, ohne dass eine Messung sie begründet.
 
 ## 2. Befund in Kürze
@@ -36,22 +36,24 @@ Drei Wege standen zur Wahl.
 | Weg | Was | Urteil |
 |---|---|---|
 | **A: Die vorhandenen Bausteine richtig einstellen** | mitgeliefertes ConPTY, Tastatur-Handler, Größe beruhigen, Start-Ansicht, gestaffelt anhängen, ein PTY-Prozess | **gewählt** |
-| B: Unterbau tauschen | eigener Zeichner wie herdr (libghostty) oder Betas von xterm.js 7 und node-pty 1.2 | zu groß, träfe macOS, ADR 0001 |
+| B: Unterbau tauschen | eigener Zeichner wie herdr (libghostty) oder Betas von xterm.js 7 und node-pty 1.2 | zu groß, träfe macOS, ADR 0001. Ein Teil kam doch: node-pty 1.2 Beta, siehe unten |
 | C: Kein `claude attach`, Oberfläche selbst zeichnen | Session über Agent SDK oder Transkript darstellen | andere App, verliert das echte Terminal |
 
 Weg A ist der von VS Code: dieselben Bausteine, dieselben Stellschrauben. Was VS Code und herdr unabhängig voneinander tun (eigenes ConPTY, ein PTY-Prozess, Strg+V selbst einfügen), ist erprobt.
+
+Nachtrag 4. Dezember 2026: Aus Weg B kam ein Stück dazu. node-pty 1.1.0 stürzte im gemeinsamen PTY-Helfer (Ticket 08) ab, wenn mehrere Terminals zugleich endeten. Die App nimmt darum `1.2.0-beta.19` (ADR 0006, ADR 0008). xterm.js bleibt bei 6.
 
 ## 4. Die Grenze zu macOS
 
 Alles Neue hängt an der Plattform. Die Regel gilt für jedes Ticket.
 
-- Im Hauptprozess: nur `windows-pty*.ts`, `platform/windows.ts` oder ein neues Feld in `Platform`.
+- Im Hauptprozess: nur `windows-pty*.ts`, `adapters/platform/win32*.ts` oder ein neues Feld in `HostPlatform` (`ports/host-platform.ts`). Beim Schreiben dieses Plans hießen die Dateien noch `platform/windows.ts` und `Platform`; Architektur 16 hat sie aufgeteilt.
 - In der Oberfläche: nur über `window.minimap.host.id === 'win32'`, gebündelt in einer Datei je Thema (wie `terminal-look.ts`).
 - Geteilte Dateien (`terminals.ts`, `TerminalPane.vue`, der Store) bekommen Werte, keine Verzweigungen. Der Wert für macOS ist das heutige Verhalten.
 - Je Ticket ein Unit-Test, der die Werte für macOS festhält.
 - **Einzige Ausnahme:** die Start-Ansicht (Ticket 06). Sie ist Oberfläche, kein Terminal, und gilt für beide Systeme, siehe E-1.
 
-Prüfen lässt sich macOS aus der Windows-Session nicht. Ticket 10 ist darum für einen Menschen.
+Prüfen lässt sich macOS aus der Windows-Session nicht. Ticket 10 ist darum für einen Menschen. Bis dahin belegen nur Unit-Tests, dass die Werte für macOS gleich geblieben sind.
 
 ## 5. Tickets und Reihenfolge
 
@@ -103,24 +105,26 @@ Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claud
 
 | Dort | Hier |
 |---|---|
-| 0.0, Ticket `architektur/01` (Farben) | bleibt dort. Schritte 3 bis 6 sind umgesetzt, die zweite Maschine ist offen |
-| 6.1, D2 (Kopieren, Einfügen, Markieren) | Ticket 04 erledigt es. In 6.1 abhaken |
+| 0.0, Ticket `architektur/01` (Farben) | bleibt dort. Ursache belegt (`NO_COLOR` aus der startenden Shell, Maschine 2), Abhilfe in Ticket 03. Offen: der Farbfall der E2E unter macOS und der Vergleich mit Windows Terminal auf Maschine 2 |
+| 6.1, D2 (Kopieren, Einfügen, Markieren) | Ticket 04 erledigt es, bis auf die deutsche Tastatur (braucht einen Menschen). In 6.1 abhaken |
 | 7.1 (Bündeln und bremsen), 7.3 (PTYs in eigenem Prozess) | Ticket 08 zieht für Windows den eigenen Prozess und das Bündeln vor (Feinschliff 08). Die Bremse ist nicht gebaut: Gemessen gab es keine Aufgabe über 50 ms und keine wachsende Schlange. macOS bleibt, bis 7.1 dort dran ist |
-| 2.2 (Umgebung an einer Stelle) | Ticket 03 ändert nur `claudeEnvironment` unter Windows |
+| 2.2 (Umgebung an einer Stelle) | Ticket 03 ändert nur `claudeEnvironment` unter Windows (heute `adapters/platform/win32.ts`). Unter macOS gilt seit 2.2 ADR 0007: `claude` einmal über die Login-Shell auflösen |
 
 ## 8. Entscheidungen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
 | E-1 | Gilt die neue Start-Ansicht (Ticket 06) auch unter macOS? | **Entschieden (Nutzer, 3. Dezember 2026): Ja, beide Systeme.** Sie ist Oberfläche, nicht Terminal. Unter macOS sind die Schritte nur schneller durch |
-| E-2 | node-pty 1.1.0 behalten oder Beta 1.2 (ConPTY 1.25, mehrere Windows-Korrekturen)? | 1.1.0 behalten. Eine Beta träfe auch macOS. Neu bewerten, wenn Ticket 02 oder 08 an einem der bekannten Fehler hängt |
-| E-3 | Eigene Schrift mitliefern? | Erst nach Messung in Ticket 09. Wenn ja, nur unter Windows |
-| E-4 | Umschalt+Enter: welche Folge? | Ticket 04 prüft in dieser Reihenfolge: `\n` (dokumentiert), `ESC` + `\r`, win32-input-mode wie herdr. Die erste, die in `claude attach` eine neue Zeile ergibt |
+| E-2 | node-pty 1.1.0 behalten oder Beta 1.2 (ConPTY 1.25, mehrere Windows-Korrekturen)? | **Entschieden (4. Dezember 2026): Beta `1.2.0-beta.19`, genau festgelegt** ([ADR 0006](../../docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)). Der Vorschlag war, 1.1.0 zu behalten, bis Ticket 02 oder 08 an einem bekannten Fehler hängt. Das trat ein: 1.1.0 stürzte im gemeinsamen Helfer ab (Ticket 08). Die Beta gilt auch unter macOS, dort nicht geprüft |
+| E-3 | Eigene Schrift mitliefern? | **Entschieden (4. Dezember 2026): Cascadia Mono, nur unter Windows** ([ADR 0004](../../docs/adr/0004-cascadia-mono-unter-windows-mitliefern.md)), nach der Messung in Ticket 09 |
+| E-4 | Umschalt+Enter: welche Folge? | **Entschieden (4. Dezember 2026): `\n`**, die erste der drei Folgen, die in `claude attach` eine neue Zeile ergab (Ticket 04, unter „Comments“) |
 
-E-1 hat der Nutzer entschieden. E-2 bis E-4 sind Vorschläge dieses Plans.
+E-1 hat der Nutzer entschieden. E-2 bis E-4 waren Vorschläge dieses Plans und sind beim Umsetzen entschieden worden. Zum Zeichner (Ticket 09) gibt es eine eigene Entscheidung: [ADR 0003](../../docs/adr/0003-terminals-unter-windows-ohne-webgl.md), Terminals unter Windows ohne WebGL.
 
 ## 9. Nicht Teil dieses Plans
 
 - Der Bildschirm im Hauptprozess (`@xterm/headless`, Architektur-Plan 7.2).
 - Ein Wechsel auf die Betas von xterm.js (Kitty-Tastatur, win32-input-mode).
-- WebGL abschalten oder Kacheln als Standbild. Nur wenn Ticket 09 es zeigt.
+- Kacheln als Standbild.
+
+WebGL stand hier zuerst als „nur wenn Ticket 09 es zeigt“. Ticket 09 hat es gezeigt: Unter Windows zeichnen alle Terminals ohne WebGL, im DOM ([ADR 0003](../../docs/adr/0003-terminals-unter-windows-ohne-webgl.md)). Unter macOS bleibt WebGL.

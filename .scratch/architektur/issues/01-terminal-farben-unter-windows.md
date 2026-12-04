@@ -16,9 +16,9 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — Luis: auf Maschine 2 die gepackte App aus dem Explorer starten und eine Session neben Windows Terminal vergleichen; auf einem Mac den Farbfall der E2E laufen lassen (`windows-terminal/10`).
 
-- [ ] Die Ursache ist auf Windows mit echtem `claude` eingegrenzt und unter „Comments“ festgehalten (rohe PTY-Ausgabe, Vergleich mit Windows Terminal)
+- [x] Die Ursache ist auf Windows mit echtem `claude` eingegrenzt und unter „Comments“ festgehalten (rohe PTY-Ausgabe, Vergleich mit Windows Terminal)
 - [x] Die zur Ursache passende Abhilfe aus der Tabelle im Plan ist umgesetzt (`NO_COLOR` heraus; die Tabelle selbst kennt diese Ursache noch nicht, siehe Comments)
 - [x] xterm.js bekommt unter Windows `windowsPty` mit `backend: 'conpty'` und der Build-Nummer aus dem Hauptprozess
 - [x] `terminal-look.ts` legt Vordergrund, Schreibmarke, Auswahl und die 16 Grundfarben fest, passend zu den Farben der App; die Schrift ist je Plattform gewählt
@@ -62,3 +62,4 @@ Die Tabelle im Plan ordnet dem Ergebnis Ursache und Abhilfe zu. Danach, unabhän
   - Schwarz-Weiß nach Doppelklick im Explorer lässt sich damit über die Umgebung nicht erklären. Was `NO_COLOR` trägt: jede Shell von Claude Code (hier `NO_COLOR=1` und rund 30 `CLAUDE*`-Variablen) und alles, was von dort startet, also `npm run dev`, ein direkter Aufruf der EXE, auch ein Start durch die Claude-App selbst (dann mit `CLAUDE_AGENT_SDK_VERSION` in der Umgebung, hier ohne `NO_COLOR`). Die App hat keine Sperre gegen eine zweite Instanz: Lief schon ein Fenster aus so einem Start, stehen danach zwei gleich aussehende Fenster nebeneinander, eines davon schwarz-weiß.
   - Das Paket, das vor dieser Probe in `dist` lag (21:20 Uhr), war älter als 821a5ac: ohne `TERM`, mit ungefilterter Umgebung. Wer nach `git pull` nicht neu baut, startet den alten Stand.
   - Nicht geprüft: derselbe Weg auf Maschine 2. Dort hilft, bei einem schwarz-weißen Fenster die Umgebung des Prozesses `claude.exe attach` auszulesen, statt die der Shell.
+- Feinschliff 23 (4. Dezember 2026): Erstes Kriterium abgehakt. Die Ursache ist belegt: `NO_COLOR=1` in der Umgebung von `claude attach`, nachgestellt auf Maschine 2 mit roher PTY-Ausgabe und Windows Terminal (Eingrenzung oben). Offen und nur von einem Menschen zu prüfen: der Farbfall der E2E unter macOS (unter Windows grün, `feinschliff/01`) und der Vergleich mit Windows Terminal auf Maschine 2. `platform/windows.ts` in den Kommentaren oben ist der Name von damals; heute `adapters/platform/win32.ts`.

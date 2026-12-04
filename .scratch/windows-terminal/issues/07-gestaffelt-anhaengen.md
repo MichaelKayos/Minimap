@@ -30,3 +30,4 @@
 - Vollbild nicht gemessen: Beim Öffnen der Umgebung war keine Session im Vollbild. Nach dem Code kommt sie sofort dran (Rang `[0]`, Unit-Test „eine angeklickte Session überholt“), gemessen ist das nicht.
 - E2E: 56 bestanden, 1 gescheitert (die bekannte „speichert eine Diagnoseaufzeichnung …“). Neuer Test „hängt zehn Sessions an, bis jede Kachel ihr Terminal zeigt“.
 - macOS nicht geprüft; dort ist die Grenze `undefined` und jede Session kommt beim Anfordern sofort dran (Unit-Test).
+- Feinschliff 23 (4. Dezember 2026): Status bleibt `ready-for-agent`. Die beiden offenen Kriterien sind Messungen; sie misst `feinschliff/24` (zehn Sessions, Vollbild bedienbar, während neun andere anhängen). Die wartende Kachel bekommt in `feinschliff/21` einen eigenen E2E-Fall.

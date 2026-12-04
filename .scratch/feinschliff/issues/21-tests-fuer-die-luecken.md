@@ -25,7 +25,7 @@
 - [ ] Der zeitweise rote Fall: Ursache unter „Comments“, zwanzig Läufe hintereinander grün
 - [x] `npm run check` nennt die übersprungenen Tests
 - [ ] E2E dreimal hintereinander grün
-- [ ] Offene Kriterien in `i18n/01` und `windows-terminal/06` (weniger Bewegung, vorhandene Session öffnen), die damit belegt sind, sind dort abgehakt
+- [x] Offene Kriterien in `i18n/01` und `windows-terminal/06` (weniger Bewegung, vorhandene Session öffnen), die damit belegt sind, sind dort abgehakt
 
 ## Comments
 
@@ -42,4 +42,4 @@
 - **Nachgebautes `attach` näher am echten:** Schalter `echt` (Kennung `echt…`): Platzhalter „Starting background service…“ und „Attaching…“ im zweiten Bildschirm, dann jedes Bild in `ESC[?2026h` … `ESC[?2026l`, nach jeder Größenänderung neu. Neuer Fall: Bild steht ohne Platzhalter, nach `setSize` des Fensters zeichnet `attach` in der neuen Größe. Bestehende Fälle nutzen andere Kennungen und bleiben unverändert.
 - **Der zeitweise rote Fall „beendet eine Session über das Quadrat auf der Kachel“:** Zwei belegte Ursachen aus der Geschichte, beide behoben: (1) Stand 7ad425a (architektur/10): „Die Kachel zeigt ihr Terminal nicht“ nach 30 s; installiert war damals node-pty 1.1.0, dessen Helfer abstürzte (behoben mit der Beta, Feinschliff 01). (2) Stand aa36932 (windows-terminal/06): Der Klick kam, bevor der Hauptprozess das Terminal der Kachel kannte (`hasTerminalWork` in `stop-from-window.ts` falsch), darum keine Rückfrage und der Test wartete vergeblich auf den Dialog; seit Feinschliff 16 wartet der Fall auf das Bild der Kachel. Nachgestellt habe ich keine der beiden: 8 Läufe einzeln, 20 Läufe zusammen mit dem Fall davor („filtert das Raster“, dieselbe Session …0003), und 8 Läufe ohne das Warten (Gegenprobe) waren grün. Die Gegenprobe zeigt, dass das Fenster für (2) heute klein ist; erzwungen habe ich es nicht.
 - `MINIMAP_E2E_GREP` (Titel als Muster) und `--stage=<fake|real|sprache|englisch>` in `tests/e2e/run.mjs` erlauben einzelne Fälle und Stufen.
-- Offen: E2E dreimal hintereinander (Schlussrunde), Abhaken in `i18n/01` und `windows-terminal/06` (nach der Doku-Arbeit aus Ticket 23, die dieselben Dateien ändert).
+- Offen: E2E dreimal hintereinander (Schlussrunde). In `i18n/01` ist „Wahl bleibt nach Neustart“ abgehakt (Ticket damit `resolved`), in `windows-terminal/06` „vorhandene Session öffnen“ und „weniger Bewegung“.

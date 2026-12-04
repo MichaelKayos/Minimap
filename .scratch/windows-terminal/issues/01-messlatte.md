@@ -19,7 +19,7 @@
 - [x] `scripts/measure-terminal.mjs` läuft unter Windows und gibt die Werte für beide ConPTY als JSON aus
 - [x] Die Ausgangswerte von Maschine 1 stehen in der Tabelle in `spec.md` Abschnitt 6 und unter „Comments“
 - [x] Zeit und Speicher eines `utilityProcess` je Terminal sind gemessen (`app.getAppMetrics`, schon in der Aufzeichnung)
-- [x] Unter macOS ändert sich nichts außer den neuen Zeiten in der Aufzeichnung
+- [x] Unter macOS ändert sich nichts außer den neuen Zeiten in der Aufzeichnung (nur durch Unit-Tests belegt, nach der Beta nicht neu geprüft)
 
 ## Comments
 

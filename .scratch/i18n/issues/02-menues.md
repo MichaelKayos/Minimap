@@ -8,11 +8,11 @@
 
 **Blocked by:** 01
 
-**Status:** resolved
+**Status:** ready-for-agent
 
 - [x] Kein deutscher Text mehr in `menu-template.ts`, `session-menu.ts`, `explorer/context-menu.ts`
 - [x] `menu-template.test.ts` prüft beide Sprachen und beide Plattformen
-- [x] Nach dem Umschalten zeigen App-Menü und das nächste geöffnete Kontextmenü die neue Sprache
+- [ ] Nach dem Umschalten zeigen App-Menü und das nächste geöffnete Kontextmenü die neue Sprache
 
 ## Comments
 
@@ -20,3 +20,4 @@
 - `session-menu.ts` hat selbst keinen Text: Die Einträge kommen aus der Oberfläche (Ticket 05). `explorer/context-menu.ts` liest den Katalog bei jedem Öffnen.
 - „Im Ordner zeigen“ steht in `platform/*` (`showInFolderLabel`) und gehört zu Ticket 04.
 - Das Umschalten des App-Menüs prüft der e2e-Test aus 09; das Kontextmenü nach dem Umschalten nur über den Code (es wird bei jedem Öffnen neu gebaut), nicht in der laufenden App.
+- Feinschliff 23 (4. Dezember 2026): drittes Kriterium wieder geöffnet. Das App-Menü prüft die E2E („schaltet ohne Neustart auf Englisch und zurück“), das Kontextmenü nur der Code (es wird bei jedem Öffnen neu gebaut). Offen: in der laufenden App die Sprache umschalten und das Kontextmenü im Explorer und auf einer Kachel öffnen (in der laufenden App zu prüfen, Agent mit Computer-Use oder Luis).

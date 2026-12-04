@@ -10,16 +10,16 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Unter Windows startet jede PTY mit `useConptyDll: true`. Fehlt die DLL, startet sie mit dem eingebauten ConPTY und die App schreibt einmal eine Zeile ins Protokoll
+- [x] Unter Windows startet jede PTY mit `useConptyDll: true`. Fehlt die DLL, startet sie mit dem eingebauten ConPTY und die App schreibt einmal eine Zeile ins Protokoll
 - [x] `terminal:first-output` liegt beim späteren Anhängen unter 300 ms, auch für eine Kachel und bei minimiertem Fenster. Die 3 s Wartezeit tritt in keinem Fall auf
 - [x] Unit-Test: Der zweite Schritt beim Beenden ruft unter Windows nicht noch einmal `kill` der PTY
 - [x] Die gepackte App (`build:win`) enthält `conpty.dll` und `OpenConsole.exe` und öffnet damit ein Terminal
-- [ ] E2E unter Windows grün, darunter der Fall mit der Farbe der Zelle aus Ticket `architektur/01`
+- [x] E2E unter Windows grün, darunter der Fall mit der Farbe der Zelle aus Ticket `architektur/01`
 - [x] Mit echtem `claude`: Start, Anhängen, Größe ändern, Beenden, App beenden mit offenen Terminals. Kein hängender `OpenConsole.exe` danach (Task-Manager)
 - [x] Werte vor und nach der Änderung stehen unter „Comments“
-- [x] Unter macOS ändert sich nichts: Die Option steht nur in `windows-pty-process.ts`
+- [x] Unter macOS ändert sich nichts: Die Option steht nur in `windows-pty-process.ts` (nur durch Unit-Tests belegt, nach der Beta nicht neu geprüft)
 
 ## Comments
 
@@ -31,3 +31,4 @@
 - **Nachher**, gepackte App, mitgeliefertes ConPTY, Maschine 1: erste Ausgabe (die DA1-Abfrage des ConPTY, 4 Bytes) 19 bis 32 ms nach dem Start der PTY. Drei Kacheln: 29 bis 30 ms, „das Bild steht“ nach 186 bis 187 ms. Minimiertes Fenster (Session per CLI gestartet, App hängt sie im Hintergrund an): 21 ms, Bild nach 177 ms. Neue Session im Vollbild: 19 und 32 ms. Die 3 s Wartezeit trat nie auf. `terminal:kill` 77 ms, ohne Absturz. Nach „Beenden“ und nach Schließen der App mit offenen Terminals blieb kein `OpenConsole.exe` übrig. Skript (Ticket 01): Aufbau 1,0 s statt 0,8 s, aber 2165 statt 2624 Bytes und weniger `ESC[2J`.
 - Offen: (1) Der Fall „DLL fehlt“ ist umgesetzt, aber nicht live geprüft (Paket ohne DLL gestartet). (2) E2E: 50 grün, darunter der Farbfall; rot bleibt nur der alte Fall „speichert eine Diagnoseaufzeichnung …“, der schon vor diesem Ticket scheiterte (siehe `architektur/10`). Darum bleibt der Status.
 - Stolpersteine beim Messen, nicht vom Code: (a) Auf Maschine 1 hielt Chromium das Fenster für verdeckt (`document.visibilityState` „hidden“) und zeichnete nichts, auch mit dem Stand vor diesem Ticket. Gemessen wurde mit `--disable-features=CalculateNativeWinOcclusion`. (b) Einmal stürzte `claude attach` mit einem JavaScriptCore-Speicherfehler ab (Code 0xC0000409). Der Rechner hatte da 29 `claude`-Prozesse und nur noch 323 MB freien Commit-Speicher. Nach dem Aufräumen lief alles.
+- Abgeschlossen in Feinschliff 23 (4. Dezember 2026), nach den Belegen aus anderen Tickets: Rückfall ohne DLL echt gelaufen in `feinschliff/02` (`conpty.dll` im Paket umbenannt, beide Terminals mit Bild, `main.log` mit `"conpty":"eingebaut"`; der Helfer prüft jetzt auch `OpenConsole.exe`). E2E auf der Beta dreimal hintereinander grün, erste Stufe 59/59 mit dem Farbfall „zeigt die Farben aus claude attach …“, zweite 2/2 (`feinschliff/01`). Die Messwerte oben stammen noch von node-pty 1.1.0; DA1 beantwortet der Helfer seit `feinschliff/02` im Vorspann, die Zeiten dazu stehen dort. macOS nicht geprüft.

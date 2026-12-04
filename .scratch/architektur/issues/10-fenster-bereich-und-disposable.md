@@ -4,10 +4,10 @@
 
 **Blocked by:** [09](09-vertrag-und-router.md)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Terminals, Explorer-Wächter, Vorschau und Suche hängen ihre Ressourcen an den Fenster-Bereich; die Aufräum-Liste im Einstieg ist entfallen
-- [ ] Der bestehende E2E-Lauf besteht
+- [x] Der bestehende E2E-Lauf besteht
 - [x] Ein Unit-Test zeigt: Nach `dispose()` läuft kein Wächter und kein Timer mehr
 
 ## Comments
@@ -20,3 +20,4 @@
 - **Weiter rot, nicht von diesem Ticket:** In etwa jedem zweiten vollen Lauf stürzt der gemeinsame ConPTY-Helfer (Windows-Terminal 08) ab, Exit-Code `0xC0000005`. Dann zeigt ein Terminal „Die Terminalverbindung ist abgebrochen.“, und einer der Fälle „beendet eine Session über den Papierkorb …“, „graut die offene Session aus …“ oder „teilt Datei + Session …“ scheitert. Ein Protokoll der letzten Anfragen an den Helfer zeigte dreimal dasselbe Muster: viele `kill` kurz hintereinander, alle Terminals melden ihr Ende, 0,5 bis 2,5 s später zwei `start` innerhalb einer Millisekunde, und noch vor deren `started` stürzt der Helfer ab. Behoben wird das in einer eigenen Session mit node-pty 1.2.0-beta.19. Bis dahin bleibt das zweite Kriterium offen. Läufe nach dem Fix der Diagnose: 58/58 grün in 6 von 13 vollen Läufen. Jedes Scheitern, bei dem eine Sonde mitlief, ging auf diesen Absturz zurück; die übrigen zeigten dasselbe Bild (Terminal ohne Bild).
 - **E2E nach dem Commit f9077fe (Beta in package.json), 2026-12-04:** drei volle Läufe. **Berichtigt (Feinschliff 01):** Installiert war dabei noch node-pty 1.1.0 (`npm ls` meldete „invalid“). Diese Läufe prüften also 1.1.0, nicht die Beta. Stand 7ad425a: 58/59, rot war „beendet eine Session über den Papierkorb auf der Kachel“ mit „Die Kachel zeigt ihr Terminal nicht.“ (Warten auf `.xterm-screen`, 30 s); einen Hinweis auf den Absturz des Helfers enthält die Ausgabe nicht. Stand 701cbf0 und 3e8575c: je 59/59. Das Kriterium bleibt offen, bis mehrere Läufe in Folge grün sind; der Fall kann noch an etwas anderem als dem Absturz hängen.
 - **E2E auf der Beta, 2026-12-04 (Feinschliff 01):** nach `npm ci` dreimal hintereinander erste Stufe 59/59 und zweite Stufe 2/2. Erst diese Läufe prüfen 1.2.0-beta.19.
+- Feinschliff 23 (4. Dezember 2026): zweites Kriterium abgehakt, belegt durch die drei Läufe hintereinander auf der Beta (`feinschliff/01`, oben). Der Fall „beendet eine Session über den Papierkorb auf der Kachel“ war zeitweise rot; Ursache und zwanzig Läufe in Folge sind Sache von `feinschliff/21`. Unter macOS nicht geprüft.

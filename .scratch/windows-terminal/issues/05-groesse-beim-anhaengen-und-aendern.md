@@ -17,7 +17,7 @@
 - [x] Unit-Test für die Bremse: erste sofort, Folge gebündelt, letzte kommt an, gleiche Größe geht nicht doppelt raus
 - [x] E2E: Umzug zwischen Kachel und Vollbild ändert die Spaltenzahl nicht
 - [x] Mit echtem `claude`: Fenster maximieren, verkleinern, am Rand ziehen, Teiler ziehen. Kein Bild in falscher Breite danach
-- [x] Unter macOS ändert sich nichts: Die Bremse ist dort aus, ein Unit-Test hält den Wert fest
+- [x] Unter macOS ändert sich nichts: Die Bremse ist dort aus, ein Unit-Test hält den Wert fest (nur durch Unit-Tests belegt, nach der Beta nicht neu geprüft)
 
 ## Comments
 

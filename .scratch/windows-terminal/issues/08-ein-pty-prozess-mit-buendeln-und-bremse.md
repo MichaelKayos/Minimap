@@ -18,10 +18,10 @@
 - [ ] `terminal:conpty-start` ist beim ersten Terminal nicht langsamer als bei den folgenden: Der Helfer steht schon
 - [x] Die Unit-Tests zu `terminals.ts` laufen unverändert. Neue Tests: zwei Terminals im selben Helfer vertauschen keine Ausgabe, das Ende des einen lässt das andere laufen
 - [x] Test: Endet der Helfer, melden alle Terminals ihr Ende, und ein neues Anhängen geht danach
-- [ ] Falls Schritt 2 und 3 gebaut werden: Unit-Tests für Bündeln (5 ms, letztes Stück sofort) und Bremse (Anhalten über 100 000, Weiterlaufen unter 5000). Mit echtem `claude` prüfen, dass `pause()` unter Windows wirkt und nichts verloren geht
+- [x] Falls Schritt 2 und 3 gebaut werden: Unit-Tests für Bündeln (5 ms, letztes Stück sofort) und Bremse (Anhalten über 100 000, Weiterlaufen unter 5000). Mit echtem `claude` prüfen, dass `pause()` unter Windows wirkt und nichts verloren geht (gebaut ist nur Schritt 2, mit Unit-Tests in `feinschliff/08`; Schritt 3 nach Messung nicht gebaut, `pause()` darum nicht geprüft)
 - [x] Speicher und Startzeit vor und nach der Änderung stehen unter „Comments“
 - [x] App beenden mit fünf offenen Terminals: kein `OpenConsole.exe`, `conhost.exe` oder `claude.exe attach` bleibt zurück
-- [ ] Unter macOS ändert sich nichts: Dort startet node-pty weiter im Hauptprozess
+- [x] Unter macOS ändert sich nichts: Dort startet node-pty weiter im Hauptprozess (nur durch den Unit-Test `app/pty-spawner.test.ts` belegt, nach der Beta nicht neu geprüft)
 
 ## Comments
 
@@ -48,3 +48,4 @@
   - Bündeln in `windows-pty-host.ts` (`batchMs: 5` aus `windows-pty-process.ts`): Das erste Stück nach einer Pause geht sofort, was danach kommt, sammelt der Helfer je Terminal 5 ms; das letzte Stück vor `exit` geht sofort, eine halbe UTF-16-Zeichenhälfte wartet aufs nächste Stück. Abweichung vom Plan: Mit reinen 5 ms stieg die Zeit vom Tastendruck bis zum Echo im Median von 2 auf 16 ms, weil ein Timer unter Windows frühestens nach rund 15 ms feuert.
   - Gemessen mit drei Sessions zu je 5 MB Ausgabe (`terminal-fixture.cjs`, E2E „bleibt bedienbar, wenn drei Sessions zugleich je 5 MB ausgeben“): Datennachrichten an die Oberfläche 2 823–2 870 → 162–170; längste Aufgabe der Oberfläche vorher und nachher unter 50 ms (keine `longtask`); Hauptprozess höchstens 26–33 ms; Echo im Median 2 ms, höchstens 68–84 ms. Mit echtem `claude` (drei Sessions schreiben je eine Liste mit 300 Zeilen, Echo in einer vierten): vorher 23, nachher 21 Datennachrichten je Sekunde, keine Aufgabe über 50 ms, Hauptprozess höchstens 34/35 ms, Echo im Median 13/12 ms, höchstens 41/49 ms.
   - Bremse nicht gebaut: keine Aufgabe über 50 ms, keine wachsende Schlange (das Echo bleibt während der Ausgabe gleich schnell). Das ConPTY fasst schnelle Ausgabe selbst zu Bildern zusammen; 5 MB sind in rund 0,6 s durch. Ob `pause()` mit dem mitgelieferten ConPTY wirkt, bleibt darum ungeprüft.
+- Feinschliff 23 (4. Dezember 2026): zwei Kriterien abgehakt. Bündeln und Bremse: Bedingung trifft nicht ganz zu, gebaut ist nur Schritt 2, mit Unit-Tests. macOS: `ptySpawnerFor('darwin', …)` gibt keinen Helfer zurück (`app/pty-spawner.test.ts`, `feinschliff/02`); auf einem Mac nicht gelaufen. Status bleibt `ready-for-agent`: „erstes `conpty-start` nicht langsamer“ misst `feinschliff/24` an der paketierten App.

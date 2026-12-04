@@ -20,14 +20,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — Luis: in den Anzeigeeinstellungen von Windows 125 % und 150 % einstellen, Kacheln und Vollbild ansehen und das Fenster zwischen zwei Bildschirmen mit verschiedener Skalierung verschieben.
 
 - [ ] Die vier Prüfungen sind gelaufen, mit Screenshots beschrieben und dem Befund unter „Comments“
 - [x] Zu jedem Befund ist die Abhilfe aus der Tabelle umgesetzt oder begründet verworfen
 - [ ] Kacheln sind bei 125 % und 150 % lesbar scharf
 - [x] Die Zeichen von Claude Code sitzen in ihrer Zelle
 - [x] Mit 20 Sessions verliert keine sichtbar ihr Bild oder ihre Spaltenzahl
-- [x] Unter macOS ändert sich nichts: Alle Werte kommen aus `terminalLookFor` für `win32`, der Test für macOS bleibt grün
+- [x] Unter macOS ändert sich nichts: Alle Werte kommen aus `terminalLookFor` für `win32`, der Test für macOS bleibt grün (nur durch Unit-Tests belegt, nach der Beta nicht neu geprüft)
 
 ## Comments
 
@@ -61,3 +61,4 @@ Nachher: E2E „behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzah
 - Dass die mitgelieferte Schrift auf einem Windows ohne Cascadia Mono wirklich greift, ist nicht gesehen: Hier ist sie installiert, und eine installierte und die mitgelieferte sehen gleich aus.
 - Wie sich der DOM-Zeichner bei viel schneller Ausgabe aus mehreren Sessions verhält, ist nicht gemessen (gehört zu den Schritten 2 und 3 aus Ticket 08).
 - E2E: 57 bestanden, 1 gescheitert (die bekannte „speichert eine Diagnoseaufzeichnung …“). Ein Lauf davor scheiterte zehnfach, als auf C: nur noch 178 MB frei waren; derselbe Lauf mit freiem Platz ging durch.
+- Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Offen sind nur noch das erste und dritte Kriterium, und beide brauchen echte Skalierung über Windows und einen zweiten Bildschirm. `feinschliff/07` hat die Linien bei 125 % und 150 % wieder nur mit `--force-device-scale-factor` gemessen (ADR 0003). Die Werte kommen heute aus `terminalLookFor` und `terminalDrawingFor` (`terminal-look.ts`).

@@ -13,7 +13,7 @@ Die Regeln:
 
 **Blocked by:** [02](02-ci-bei-push-und-pull-request.md) (für den Lauf in CI)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — Luis: wie in [02](02-ci-bei-push-und-pull-request.md) den Besitzer des Repositorys bitten, Actions freizuschalten; dann läuft `npm run lint` auch in CI.
 
 - [ ] `npm run lint` läuft lokal ohne Fehler und in CI
 - [x] Die Regeln aus 2.1 sind eingerichtet; heutige Verstöße stehen in einer Ausnahmeliste
@@ -29,3 +29,4 @@ Die Regeln:
 - **Abweichungen:** Zusätzlich dürfen `ports` nur `shared` importieren (folgt aus „nur `app/` kennt alles“). Namen mit führendem Unterstrich gelten als absichtlich ungenutzt. Der API-Zugang ist als Ordner `src/renderer/src/app` angenommen (Plan 2.2); heute greift jede Komponente direkt zu.
 - **Offen im Plan:** 2.2 nennt `adapters/platform/index.ts` als „Auswahl“ der Plattform, 2.1 erlaubt `process.platform` nur in `app/`. Die Regel folgt 2.1; die Auswahl bekommt den Wert dann aus `app/`.
 - **Fehlt:** Lauf in CI. GitHub Actions startet für dieses Repository keine Läufe (siehe [02](02-ci-bei-push-und-pull-request.md)). Lokal: `npm run typecheck` und `npm run lint` grün; `npm test` 338 bestanden, 11 übersprungen, `file-list.test.ts` scheitert wie zuvor an `EPERM: symlink`.
+- Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Lokal läuft `npm run lint` als Teil von `npm run check` ohne Fehler (`feinschliff/01`). Offen ist nur der Lauf in CI, und der hängt an [02](02-ci-bei-push-und-pull-request.md). Das erste Kriterium bleibt darum offen.

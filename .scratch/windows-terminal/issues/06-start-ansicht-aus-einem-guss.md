@@ -2,7 +2,7 @@
 
 **What to build:** Vom Klick auf „Neue Session“ bis zum bedienbaren Terminal sieht der Nutzer **einen** Rahmen, der sich füllt. Er sieht von Anfang an wie die fertige Session aus: Kopfzeile, Terminal-Fläche mit Hintergrund, Innenabstand und Schrift des Terminals. Die App sagt in jedem Moment, was sie gerade tut.
 
-Heute wechselt die Ansicht mehrmals: eigene Start-Seite (`NewSessionView.vue`) mit einer Zeile Text, dann das leere Terminal mit „Terminal wird verbunden …“, dann „Attaching…“ von `claude`, dann mehrere Neuzeichnungen. Das dauert zusammen rund 10 s (siehe [Recherche](../research.md), 1.2) und wirkt wie vier verschiedene Zustände.
+Vor diesem Ticket (Stand 3. Dezember 2026) wechselte die Ansicht mehrmals: eigene Start-Seite (`NewSessionView.vue`, seit diesem Ticket entfernt) mit einer Zeile Text, dann das leere Terminal mit „Terminal wird verbunden …“, dann „Attaching…“ von `claude`, dann mehrere Neuzeichnungen. Das dauert zusammen rund 10 s (siehe [Recherche](../research.md), 1.2) und wirkt wie vier verschiedene Zustände.
 
 ## So soll es aussehen
 
@@ -48,7 +48,7 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 ## Wo
 
 - Die Schritte kommen aus dem Hauptprozess wie heute (`StartPhase`), ergänzt um die zwei Schritte des Terminals aus `TerminalPane.vue` (`attachState`, heute `starting | running | ended`).
-- Ein Zustand je Session im Store beschreibt den Aufbau. `NewSessionView.vue` und `LoadingNotice` in der Ecke des Terminals gehen in einer Komponente auf.
+- Ein Zustand je Session im Store beschreibt den Aufbau. `NewSessionView.vue` und `LoadingNotice` in der Ecke des Terminals gehen in einer Komponente auf. (Plan von damals; umgesetzt als `StartSteps.vue`, `NewSessionView.vue` gibt es nicht mehr.)
 - Farben und Abstände aus `App.vue` und `terminal-look.ts`, nichts Neues erfinden.
 
 **Blocked by:** None (can start immediately). Profitiert von 02 und 05, hängt aber nicht daran.
@@ -60,11 +60,11 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
 - [x] Jeder Schritt aus der Tabelle erscheint mit dem richtigen Zustand: offen, läuft, fertig, gescheitert
 - [x] Das Terminal wird erst gezeigt, wenn das Bild steht. „Attaching…“ und die ersten Neuzeichnungen sind nicht zu sehen
 - [x] Unit-Tests für „das Bild steht“: Ruhe nach 150 ms, Ende einer synchronisierten Ausgabe, Obergrenze 2 s
-- [x] Ein gescheiterter Start zeigt die Meldung am Schritt, mit „Erneut versuchen“. Der Fall „Workspace not trusted“ zeigt den Befehl wie heute
-- [ ] Eine vorhandene Session öffnen zeigt dieselbe Ansicht mit den letzten beiden Schritten
+- [x] Ein gescheiterter Start zeigt die Meldung am Schritt, mit „Erneut versuchen“. Der Fall „Workspace not trusted“ zeigt im selben Rahmen das Terminal, in dem Claude Code selbst fragt; nach einem Nein steht am Schritt „In Minimap bestätigen“ und „Erneut versuchen“ (berichtigt in Feinschliff 23: ursprünglich „zeigt den Befehl wie heute“; den Befehl zum Kopieren gibt es seit aa36932 nicht mehr)
+- [x] Eine vorhandene Session öffnen zeigt dieselbe Ansicht mit den letzten beiden Schritten
 - [x] Die Kachel der neuen Session steht sofort im Raster, mit Status „startet“
 - [x] Vor dem ersten Bild Getipptes kommt in der Session an
-- [ ] `prefers-reduced-motion`: kein Überblenden, kein drehender Kreis
+- [x] `prefers-reduced-motion`: kein Überblenden, kein drehender Kreis
 - [ ] E2E auf Windows grün, die vorhandenen Fälle zum Start sind angepasst. Screenshots der Schritte liegen bei (`npm run screenshots`)
 - [ ] Die Ansicht gilt auf beiden Systemen (E-1 im [Plan](../spec.md)): ein Code-Pfad, keine Verzweigung nach Plattform. Unter macOS bleiben PTY, Tastatur und Aussehen des Terminals unverändert
 
@@ -86,3 +86,5 @@ Sobald das erste ruhige Bild von `claude` da ist, blendet die Schrittliste aus u
   - macOS nicht geprüft (keine Verzweigung nach Plattform im neuen Code).
   - Parallel anhängen ab der kurzen ID (Punkt oben) nicht untersucht.
   - Scheitert das Verbinden des Terminals vor dem ersten Bild, steht die Meldung am Schritt mit „Erneut versuchen“ (baut das Terminal neu); nicht eigens geprüft.
+- Feinschliff 23 (4. Dezember 2026): Status bleibt `ready-for-agent`, weil noch Arbeit für einen Agenten offen ist. Rahmen unter 100 ms misst `feinschliff/24`. Weniger Bewegung und „vorhandene Session öffnen“ prüft die E2E aus `feinschliff/21` (dort hakt das Ticket diese Kriterien ab). Screenshots kommen mit `feinschliff/23`, Punkt 10. Danach bleibt nur macOS (Ticket 10, ein Mensch auf einem Mac). Das Kriterium zu „Workspace not trusted“ ist berichtigt, nicht neu geprüft: belegt durch die E2E-Fälle aus dem Kommentar zu aa36932.
+- Nachtrag 4. Dezember 2026 (Feinschliff 21): Zwei offene Kriterien per E2E belegt. „Vorhandene Session öffnen“: Im Vollbild einer Session, deren `attach` noch kein Bild hat, steht dieselbe Schrittliste mit genau zwei Schritten, einer läuft. „Weniger Bewegung“: Mit `prefers-reduced-motion: reduce` (emuliert) laufen weder CSS-Animationen noch Übergänge, weder am Rahmen der wartenden Kachel noch am laufenden Schritt im Vollbild; ohne die Einstellung sieht dieselbe Prüfung Bewegung. „Session wird geweckt“ mit einer ruhenden Session ist weiter nicht gesehen.

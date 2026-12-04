@@ -57,7 +57,36 @@ Eine laufende Session aufhören lassen. Ihre Unterhaltung bleibt erhalten und ka
 _Avoid_: Stoppen, Kill, Schließen
 _English_: End. _Not_: Stop, Kill, Close
 
+**Aufbau**:
+Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/start-steps.ts`).
+_Avoid_: Ladebildschirm, Start-Seite
+_English_: Starting the session (Beschriftung der Liste)
+
+**Schritt**:
+Ein Teil des Aufbaus mit einem Zustand: offen, läuft, erledigt, gescheitert. Die Schritte heißen „Startordner wird geprüft“, „Session wird gestartet“, „Session wird gesucht“, „Terminal wird verbunden“ und „Claude Code wird geladen“; eine vorhandene Session zeigt nur die letzten beiden. Läuft ein Schritt länger als 1 s, steht seine Dauer dabei. Im Code `Step`.
+_Avoid_: Phase (die heißt im Hauptprozess `StartPhase` und ist nur ein Teil davon)
+
 ## Für Entwickler
+
+**Das Bild steht**:
+Die Regel, ab wann das Terminal statt der Schritte gezeigt wird: nach der ersten echten Ausgabe von `claude` 150 ms lang nichts Neues, oder 50 ms nach dem Ende einer synchronisierten Ausgabe (`ESC[?2026l`), spätestens 2 s nach der ersten Ausgabe. Platzhalter wie „Attaching…“, „Session is starting“ und „Starting background service…“ zählen nicht als Ausgabe; kommt 20 s lang nichts anderes, wird gezeigt, was da ist. Im Code `src/shared/screen-settle.ts`, in der Aufzeichnung `terminal:settled`.
+_Avoid_: erstes Bild (zählt schon die Platzhalter), fertig geladen
+
+**PTY-Helfer**:
+Unter Windows der eine Hilfsprozess, in dem alle Terminals der App laufen (`utilityProcess` „Minimap ConPTY“, `windows-pty*.ts`). Er startet mit der App, bündelt die Ausgabe und beantwortet die DA1-Abfrage des ConPTY. Endet er unerwartet, verlieren alle Terminals ihre Verbindung, und die App verbindet sie einmal von selbst neu. Unter macOS gibt es ihn nicht. Siehe ADR 0008.
+_Avoid_: ConPTY (das ist die Schicht von Windows darunter), Worker, Pty-Host
+
+**Port**:
+Eine Schnittstelle im Hauptprozess, die sagt, was die App von etwas außerhalb braucht, ohne zu sagen, wie es geht: `HostPlatform`, `ClaudeCli`, `ClaudeData`, `Logger` unter `src/main/ports/`. Der übrige Hauptprozess soll nur die Ports kennen, nicht die Adapter dahinter.
+_Avoid_: Interface (allein), Service
+
+**Adapter**:
+Die Umsetzung eines Ports für ein echtes Gegenüber: `adapters/platform/` (`darwin.ts`, `win32.ts`), `adapters/claude-cli/`, `adapters/claude-data/`. Nur Adapter lesen die Dateien von Claude Code und rufen `claude` auf. Die E2E ersetzt sie in der ersten Stufe durch Teile aus `tests/fakes/`.
+_Avoid_: Treiber, Wrapper
+
+**Zusammenbau**:
+Die eine Stelle, an der aus Adaptern und Funktionen der Hauptprozess entsteht: `compose()` in `src/main/app/compose.ts`. `src/main/index.ts` gibt die echten Teile (`app/host-parts.ts`), der E2E-Einstieg Ersatzteile. ESLint erlaubt `process.platform` nur unter `src/main/app/`.
+_Avoid_: Bootstrap, Container, Composition Root (im deutschen Text)
 
 **Fenster-Bereich**:
 Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin. Im Code `WindowScope`.

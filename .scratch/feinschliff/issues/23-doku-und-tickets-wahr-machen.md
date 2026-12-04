@@ -18,12 +18,18 @@
 
 **Status:** ready-for-agent
 
-- [ ] Suche in `.scratch/` und `docs/`: kein Verweis mehr auf `platform/windows.ts`, `platform/index.ts`, `NewSessionView` außer in Verlaufstext, der als solcher erkennbar ist
+- [x] Suche in `.scratch/` und `docs/`: kein Verweis mehr auf `platform/windows.ts`, `platform/index.ts`, `NewSessionView` außer in Verlaufstext, der als solcher erkennbar ist
 - [ ] Kein Ticket, dessen Arbeit getan ist, steht auf `ready-for-agent`
-- [ ] Jedes abgehakte Kriterium zu macOS sagt, wodurch es belegt ist
+- [x] Jedes abgehakte Kriterium zu macOS sagt, wodurch es belegt ist
 - [ ] README, `user-flows.md`, `electron-testing.md` und Glossar gegen die laufende App gelesen: Jeder zitierte Text der Oberfläche kommt im Katalog vor (Suche)
 - [ ] `docs/screenshots/` ist neu, die Bilder zeigen den Stand nach diesem Plan
 - [ ] PR 7 hat die neue Beschreibung
 
 ## Comments
 
+- Punkte 1 bis 9 umgesetzt (4. Dezember 2026), nur Markdown. Punkte 10 und 11 offen.
+- Suche (Kriterium 1): Treffer bleiben nur in datierten Kommentaren der Tickets, in `docs/review/` (Stand 3. Dezember 2026, Commit `0b6253e`) und in `feinschliff/review.md`. Im Text von `windows-terminal/03`, `/06` und `spec.md` sind die alten Namen als „damals“ markiert.
+- Status geändert: `windows-terminal/02` → `resolved`; `/09` → `ready-for-human`; `/04`, `/10` mit Zeile, wer was tut. `architektur/01`, `/02`, `/04` → `ready-for-human`; `/10` → `resolved`; `/15` bekommt die Zeile, wer was tut. `i18n/02`, `/05`, `/08` → `ready-for-agent`, je ein Kriterium „nach Bauart“ wieder geöffnet. `windows-terminal/06`, `/07`, `/08` bleiben `ready-for-agent`: Offen sind Messungen (`feinschliff/24`) und E2E (`feinschliff/21`).
+- Kriterium 2 offen: `feinschliff/20` und `/22` stehen auf `ready-for-agent`, obwohl dort nur noch ein Lauf bzw. ein Schritt von Luis fehlt. Nicht Teil von Punkt 2, nicht angefasst.
+- Kriterium 4 offen: Jeder zitierte Text in README, `user-flows.md`, `electron-testing.md` und Glossar ist per Suche im Katalog (`src/shared/i18n/de/*.ts`, Namen der Sprachen in `i18n/index.ts`) gefunden, teils als Vorlage mit Wert (etwa „Name (ganzer Ordner)“). In der laufenden App nicht gelesen.
+- Neu: ADR 0008 (gemeinsamer PTY-Helfer). ADR 0006 nennt den Weg zurück auf eine stabile Fassung als offenen Punkt, ADR 0001 die gemessene Größe des Windows-Pakets.

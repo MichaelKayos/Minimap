@@ -4,10 +4,10 @@
 
 **Blocked by:** [14](14-claude-cli-als-adapter.md); Entscheidung E-2 (`claude` einmal über die Login-Shell auflösen statt bei jedem Aufruf), festzuhalten als ADR unter `docs/adr/`
 
-**Status:** ready-for-human
+**Status:** ready-for-human — Luis: auf einem Mac `time zsh -l -i -c true` mehrmals und die CPU-Last von Minimap mit offener Umgebung messen und in ADR 0007 nachtragen.
 
 - [ ] Entscheidung E-2 ist gefallen und steht als ADR unter `docs/adr/`, mit den Messwerten
-- [x] Die Statusabfrage startet auf macOS keinen Shell-Prozess mehr
+- [x] Die Statusabfrage startet auf macOS keinen Shell-Prozess mehr (nur durch Unit-Tests belegt, `darwin.test.ts`; auf keinem Mac gelaufen)
 - [x] `afterMarker` und `SHOW_ALL_AFTER_MS` werden nur noch im Rückfall gebraucht
 - [x] Unter Windows wird auch `claude.cmd` gefunden und gestartet
 - [x] Ein Test deckt den Fall ab, dass `claude` ein Alias oder eine Funktion ist

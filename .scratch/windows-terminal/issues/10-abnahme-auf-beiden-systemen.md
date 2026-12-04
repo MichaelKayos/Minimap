@@ -14,18 +14,36 @@
 
 ## macOS
 
-1. `npm run typecheck`, `npm test`, `npm run test:e2e` grün.
-2. Dieselben Abläufe wie oben. Tastatur, Aussehen und Zeiten wie vor diesem Plan (Vergleich mit `main` vor dem ersten Ticket).
-3. `git diff main -- src/main/platform/index.ts` und der macOS-Zweig in `terminal-look.ts`: keine Änderung am Verhalten.
-4. Die neue Start-Ansicht (Ticket 06, gilt auf beiden Systemen) passt auch dort: ein Rahmen, kein Sprung, Schritte nur sichtbar, solange sie dauern.
+Seit dem letzten Lauf auf einem Mac hat sich dort viel geändert, geprüft ist davon nichts. Belegt ist es nur durch Unit-Tests unter Windows.
+
+**Was sich unter macOS geändert hat**
+
+- node-pty `1.2.0-beta.19` statt 1.1.0 ([ADR 0006](../../../docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)). Die Beta gilt auf beiden Systemen. Unter macOS läuft node-pty weiter im Hauptprozess, ohne Helfer (`app/pty-spawner.ts`).
+- `claude` wird einmal über die Login-Shell aufgelöst und danach direkt gestartet ([ADR 0007](../../../docs/adr/0007-claude-einmal-ueber-die-login-shell-aufloesen.md), `adapters/platform/darwin.ts`, `darwin-runtime.ts`). Diese Hälfte von ADR 0007 lief nie auf einem Mac (Befund A6). Die Umgebung für `claude` wird unter macOS nicht bereinigt wie unter Windows (Ticket 03): `NO_COLOR` oder `CLAUDECODE` aus einer startenden Shell können dort ankommen.
+- Die Start-Ansicht aus Ticket 06 gilt auf beiden Systemen (E-1), mit den Änderungen aus Feinschliff 04 bis 06 (Kaltstart, Texte, Kopfzeile, Wiederholen, Kacheln im Aufbau).
+- Die Oberfläche gibt es auf Deutsch und Englisch, die Sprache steht im Menü und bleibt über einen Neustart ([Plan i18n](../../i18n/spec.md)).
+- Der Plan [Feinschliff](../../feinschliff/spec.md): Kürzel im Menü mit Cmd (Ticket 13), Rückfragen, Raster, Fenster, Links. Was davon macOS trifft, steht in den Tickets jeweils als „nicht auf macOS geprüft“.
+
+**Was ein Mensch auf einem Mac prüft**
+
+1. `npm ci`, danach `npm ls node-pty` ohne Fehler.
+2. `npm run check` grün. Am Ende nennt es die übersprungenen Tests mit Grund.
+3. `npm run test:e2e` grün, alle Stufen (`fake`, `real`, `sprache`, `englisch`). Die Stufe `real` nutzt die echte Plattform mit nachgebautem `claude` vorn im `PATH`; unter macOS hängt sie davon ab, dass die Login-Shell diesen Ordner vorn behält (`architektur/18`).
+4. `npm run install-app`, dann Minimap aus dem Finder starten (Programme, nicht aus dem Terminal). Dabei ansehen, was im Paket liegt: `mac.files` in `electron-builder.yml` ersetzt die allgemeine Liste und besteht nur aus einem Ausschluss, bringt also vermutlich das ganze Repository mit (`feinschliff/22`).
+5. Mit echtem `claude`: neue Session per Schnellstart und über den Dialog, eine vorhandene öffnen, Kachel und Vollbild, geteilte Ansicht, Teiler ziehen, Session beenden, App mit offenen Sessions beenden. Die Start-Ansicht zeigt einen Rahmen ohne Sprung.
+6. Tastatur im Terminal: Cmd+V mit Text, mit mehreren Zeilen, mit Bild. Cmd+C kopiert. Wahltaste-Zeichen wie `@ { } [ ] | ~ €` kommen an. Die Kürzel aus `docs/user-flows.md` (Cmd+Shift+G, S, A, D, Cmd+O) erreichen das Menü.
+7. Minimap einmal aus einer Shell von Claude Code starten (`open -a Minimap` oder die App direkt). Die Session ist farbig, `claude` verhält sich wie nach dem Start aus dem Finder (A6).
+8. Sprache im Menü auf English, App neu starten: Sie bleibt Englisch.
+9. Aussehen und Zeiten wie vor diesem Plan: WebGL, Menlo, kein Bremsen der Größe, alle Sessions hängen sofort an.
+10. Seite „claude fehlt“: Minimap mit einem `PATH` ohne `claude` starten (etwa `claude` vorübergehend umbenennen). Die Seite sagt „Installieren mit diesem Befehl im Terminal:“ und zeigt `curl -fsSL https://claude.ai/install.sh | bash`; „Kopieren“ legt genau das in die Zwischenablage, der Befehl installiert Claude Code, „Erneut prüfen“ findet es danach. Unter Windows geprüft (4. Dezember 2026, Deutsch und Englisch), unter macOS nur aus dem Code.
 
 **Blocked by:** 01, 02, 03, 04, 05, 06, 07, 08, 09
 
-**Status:** ready-for-human
+**Status:** ready-for-human — Luis: die Abnahme unter Windows machen und auf einem Mac die zehn Punkte unter „macOS“ prüfen.
 
 - [ ] Windows: alle sieben Punkte geprüft, Auffälligkeiten als neue Tickets angelegt
-- [ ] macOS: Tests grün
-- [ ] macOS: Abläufe geprüft, kein Unterschied zu vorher außer der Start-Ansicht
+- [ ] macOS: `npm run check` und `npm run test:e2e` grün
+- [ ] macOS: Punkte 4 bis 9 geprüft. Unterschiede zu vorher nur, wo sie oben stehen
 - [ ] Die Zielwerte aus `spec.md` Abschnitt 6 sind mit einer Aufzeichnung belegt
 
 ## Comments

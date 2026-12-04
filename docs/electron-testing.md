@@ -1,6 +1,6 @@
 # Electron automatisiert testen
 
-Recherche vom 29. November 2026. Die Teststrategie orientiert sich an den Grenzen zwischen Vue, Electron, Claude Code und macOS.
+Recherche vom 29. November 2026, Stand der Suite 4. Dezember 2026. Die Teststrategie orientiert sich an den Grenzen zwischen Vue, Electron, Claude Code und dem Betriebssystem.
 
 ## Werkzeugvergleich
 
@@ -13,6 +13,28 @@ Recherche vom 29. November 2026. Die Teststrategie orientiert sich an den Grenze
 | Appium Mac2 | Steuert native macOS-Oberflächen mit XCTest. Installation und Rechte für den Runner kommen zusätzlich hinzu. | Eine Option, wenn ein nativer Dialog, ein Menü oder ein Systemablauf regelmäßig automatisch bedient werden muss. Für die Ordnerauswahl reicht zunächst, das Dialogergebnis zu setzen und den anschließenden IPC-Ablauf zu prüfen. [Mac2-Treiber](https://github.com/appium/appium-mac2-driver) · [WDIO Electron API](https://webdriver.io/docs/desktop-testing/electron/api-reference) |
 
 Spectron wurde 2022 offiziell eingestellt. [Spectron-Repository](https://github.com/electron-userland/spectron)
+
+## Befehle
+
+| Befehl | Was er tut |
+| --- | --- |
+| `npm run check` | `npm ls --depth=0`, Typprüfung, ESLint, Unit-Tests (Vitest). Am Ende nennt er die übersprungenen Tests mit Grund, etwa die andere Plattform oder fehlende Rechte für Verknüpfungen. Ersatz für CI, siehe unten |
+| `npm run check:full` | `check`, dann `test:e2e`, dann `build:win` mit Paketprüfung (`scripts/check-win-package.mjs`), dann `scripts/smoke-win-package.mjs`: startet die paketierte App mit frischem Profil und nachgebautem `claude`, hängt ein Terminal an und prüft, dass danach kein Prozess bleibt. Nur unter Windows |
+| `npm run test:e2e` | baut die beiden Testbuilds und führt die vier Stufen der E2E aus |
+| `npm run screenshots` | nur die erste Stufe, danach die vier Bilder für das README |
+
+## Stufen der E2E
+
+`tests/e2e/run.mjs` startet jede Stufe mit eigenem, frischem Testprofil. `--stage=<name>` führt nur eine aus, `--real-only` nur die zweite.
+
+| Stufe | Plattform | `claude` | Prüft |
+| --- | --- | --- | --- |
+| `fake` | ersetzt (`tests/fakes/`) | ersetzt | die Abläufe der Oberfläche, siehe unten |
+| `real` | echt, wie in der App (`compose(hostParts())`, Bau `out-e2e-real/`) | nachgebaut (`tests/fake-claude/`), vorn im `PATH`; unter Windows als `claude.cmd` wie von npm | Prüfung beim Start, neue Session über `claude --bg`, `claude attach` in der echten PTY, Eingabe kommt an, Rückfall ohne mitgeliefertes ConPTY |
+| `sprache` | ersetzt | ersetzt | ohne `MINIMAP_LANGUAGE`: die im Menü gewählte Sprache bleibt über einen Neustart |
+| `englisch` | ersetzt | ersetzt | Start mit `MINIMAP_LANGUAGE=en`: Startseite und Menü auf Englisch |
+
+Die zweite Stufe kam mit Ticket `architektur/18` dazu. Nur sie nutzt node-pty wirklich; die erste läuft mit einem nachgebauten `attach` (`terminal-fixture.cjs`), das Ausgabe schreibt und Eingabe mitschreibt. `run.mjs` setzt sonst `MINIMAP_LANGUAGE=de`, damit die Sprache des Rechners nicht mitspielt.
 
 ## Was die Suite prüft
 
@@ -27,8 +49,13 @@ Spectron wurde 2022 offiziell eingestellt. [Spectron-Repository](https://github.
 - Eine Datei an den linken oder rechten Rand des Hauptbereichs gezogen halbiert schon beim Ziehen die offene Session oder Datei. Loslassen öffnet die Datei in der freien Hälfte, Verlassen der Zone stellt das Vollbild wieder her. ✕ schließt eine Hälfte, ◀ Raster beide, und Tastatureingaben erreichen nur die aktive Hälfte. Ist schon geteilt, gibt es keine Randzonen. Den Teiler zwischen den Hälften zieht man stufenlos, er bleibt bei 15 % und 85 % stehen, lässt die aktive Hälfte aktiv, und das Terminal passt seine Breite an. Jede neue Teilung beginnt bei 50/50.
 - Im Vollbild öffnet „◫ Daneben“ ein Popup mit dem Raster; Esc oder ein Klick daneben schließt es. Eine Kachel an den Rand gezogen macht das Popup unsichtbar und halbiert die Ansicht, Loslassen öffnet die Session in der freien Hälfte: als Terminal bei Ort *Hintergrund*, sonst als Leseansicht. Die schon offene Session ist ausgegraut und lässt sich nicht ziehen, bei geteilter Ansicht ist der Knopf ausgegraut. Session + Session und Datei + Session gehen, die Eingabe erreicht nur die aktive Hälfte.
 - „Umbenennen“: ✎ und das Rechtsklick-Menü sperren bei einer Session im Terminal mit Hinweis. Bei einer beendeten schreibt das echte Agent SDK den Titel. Im Terminal der App kommt aus Kopfzeile und Kachel genau `/rename <Name>` und ein Enter an; dafür zeigt ein nachgebautes `attach` die Eingabe so gerahmt wie claude.
+- Terminal und Aufbau: Eine neue Session steht ab dem Klick in einem Rahmen, Kopfzeile und Rahmen bewegen sich nicht, die Schritte zeigen ihren Zustand, das Terminal erscheint erst, wenn das Bild steht, und vorher Getipptes kommt an. Der Start ohne Bestätigung des Ordners zeigt das Terminal von Claude Code im selben Rahmen. Eine wartende Kachel zeigt „Wartet auf Verbindung …“. Zehn und zwanzig Sessions hängen an, jede Kachel zeigt ihr Terminal mit derselben Spaltenzahl. Der Umzug zwischen Kachel und Vollbild ändert die Größe nicht. Die Farbe einer Zelle aus `claude attach` kommt an.
+- Tastatur im Terminal unter Windows: Strg+V fügt Text als Eingefügtes ein, Umschalt+Enter ergibt eine neue Zeile, Umschalt+Ziehen und Strg+C kopieren. Die Kürzel aus dem Menü erreichen aus dem Vollbild-Terminal ihr Ziel, ohne dass in der PTY etwas ankommt.
+- Drei Sessions geben zugleich je 5 MB aus, die Oberfläche bleibt bedienbar.
+- Sprache: Umschalten im Menü wirkt ohne Neustart auf Menü und offenes Fenster, ein neues Fenster öffnet gleich in der gewählten Sprache.
+- Rückfragen, Hinweise und Links: Beenden mit Rückfrage, Links im Terminal mit anderem Ziel fragen nach, Programme aus dem Projekt fragen vor dem Öffnen.
 
-Der Testbuild unter `out-e2e/` lädt die App aus gebautem HTML, Preload und Main. Er ersetzt die `Platform`-Anbindung an Shell und Claude-Code-Kommando, damit der Lauf ohne Installation, Account oder Zugangsdaten auskommt. Electron erhält ein frisches `userData`- und `sessionData`-Verzeichnis. Das echte Agent SDK listet die synthetischen Sessions unter `CLAUDE_CONFIG_DIR`. Transkripte, Archiv, Dateibaum und Benutzereinstellungen liegen im selben temporären Testverzeichnis. `npm run build` und die Paketierung verwenden den regulären Einstiegspunkt. [Electron App-Pfade](https://www.electronjs.org/docs/latest/api/app#appsetpathname-path) · [Agent-SDK-Sessions](https://platform.claude.com/docs/en/agent-sdk/sessions)
+Der Testbuild der ersten Stufe unter `out-e2e/` lädt die App aus gebautem HTML, Preload und Main. Er ruft denselben Zusammenbau (`compose`) auf wie die App, aber mit Ersatzteilen aus `tests/fakes/` statt der Adapter für Plattform und Claude Code, damit der Lauf ohne Installation, Account oder Zugangsdaten auskommt. Electron erhält ein frisches `userData`- und `sessionData`-Verzeichnis. Das echte Agent SDK listet die synthetischen Sessions unter `CLAUDE_CONFIG_DIR`. Transkripte, Archiv, Dateibaum und Benutzereinstellungen liegen im selben temporären Testverzeichnis. `npm run build` und die Paketierung verwenden den regulären Einstiegspunkt. [Electron App-Pfade](https://www.electronjs.org/docs/latest/api/app#appsetpathname-path) · [Agent-SDK-Sessions](https://platform.claude.com/docs/en/agent-sdk/sessions)
 
 ## Ausführen und Screenshots aktualisieren
 
@@ -43,9 +70,11 @@ npm run screenshots
 
 `test:e2e` führt die Suite aus und schreibt Protokolle sowie Fehlerbilder unter `artifacts/e2e/`. `screenshots` führt dieselbe Suite aus und schreibt nach einem erfolgreichen Lauf vier PNGs nach `docs/screenshots/`. Die Aufnahmen verwenden einen Renderer-Ausschnitt von 1200 × 800 Pixeln bei Geräteskalierung 1. Die Startseite zeigt im Bild einen fiktiven Projektpfad. Die relativen Bildlinks in der README bleiben bei einer Aktualisierung gleich. [WDIO saveScreenshot](https://webdriver.io/docs/api/browser/saveScreenshot/) · [Chromium-Emulation](https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setDeviceMetricsOverride) · [GitHub README](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes)
 
-Bei jedem Push und jedem Pull Request laufen Typprüfung, ESLint und Unit-Tests auf `macos-15` und `windows-2025` (Workflow „Prüfungen“, `.github/workflows/checks.yml`). Electron-E2E läuft bei jedem Pull Request gegen `main` von selbst. Sobald der Workflow auf `main` liegt, kannst du ihn außerdem auf GitHub unter **Actions → Electron E2E → Run workflow** manuell starten und den Branch auswählen. Mit der GitHub CLI geht das über `gh workflow run electron-e2e.yml --ref BRANCH`. [GitHub-Workflow manuell starten](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+## CI
 
-Der Workflow führt Typprüfung, Unit-Tests und Electron-E2E auf `macos-15` (Apple Silicon) und `windows-2025` (x64) aus. Unter Windows prüft er auch den Aufruf einer lokalen EXE sowie ConPTY mit einem Testprozess und baut die x64-App. Die neu erzeugten PNGs stehen als `readme-screenshots-macos` und `readme-screenshots-windows` bereit. Für eine README-Aktualisierung die macOS-PNGs nach `docs/screenshots/` übernehmen und einchecken. Protokolle und Fehlerbilder stehen in `electron-e2e-diagnostics-macos` und `electron-e2e-diagnostics-windows`. [GitHub-Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) · [Workflow-Artefakte herunterladen](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+**Stand 4. Dezember 2026: CI läuft nicht.** GitHub Actions legt für dieses Repository seit dem 29. November keine Jobs mehr an, auch nicht für einen minimalen Workflow. An den Workflow-Dateien liegt es nicht; der Besitzer des Repositorys muss die Einstellungen prüfen (Ticket `architektur/02`). Bis dahin laufen die Prüfungen lokal: `npm run check` und `npm run check:full`, bisher nur unter Windows. macOS prüft im Moment niemand.
+
+Eingerichtet ist, sobald Actions wieder läuft: Typprüfung, ESLint und Unit-Tests auf `macos-15` und `windows-2025` bei jedem Push und Pull Request (Workflow „Prüfungen“, `.github/workflows/checks.yml`). Electron-E2E (`electron-e2e.yml`) bei jedem Pull Request gegen `main` und von Hand, auf GitHub unter **Actions → Electron E2E → Run workflow** oder mit `gh workflow run electron-e2e.yml --ref BRANCH`. Unter Windows prüft der Workflow auch den Aufruf einer lokalen EXE sowie ConPTY mit einem Testprozess und baut die x64-App. Die erzeugten PNGs stehen als `readme-screenshots-macos` und `readme-screenshots-windows` bereit, Protokolle und Fehlerbilder in `electron-e2e-diagnostics-macos` und `electron-e2e-diagnostics-windows`. [GitHub-Workflow manuell starten](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) · [Workflow-Artefakte herunterladen](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 
 ```sh
 gh run download RUN_ID --name readme-screenshots-macos --dir artifacts/e2e/readme-screenshots-macos
@@ -66,4 +95,4 @@ gh run download RUN_ID --name readme-screenshots-macos --dir artifacts/e2e/readm
 - README-Bilder dokumentieren den aktuellen Stand. Ein zusätzlicher visueller Regressionstest würde bewusst freigegebene Referenzbilder vergleichen. Dafür eine feste Plattform, Fenstergröße und Geräteskalierung verwenden und Schriftarten sowie variable Inhalte berücksichtigen. macOS und Windows können identische HTML-Ansichten unterschiedlich rendern. [WDIO Visual Testing](https://webdriver.io/docs/visual-testing)
 - Für Dialogfehler und CLI-Statuswechsel weitere synthetische Antworten ergänzen. Für weitere Fälle mit PTY-Eingabe, ANSI-Ausgabe und Größenänderungen einen deterministischen lokalen Prozess unter `node-pty` verwenden. Für den Lebenszyklus echter Claude-Sessions, Finder-Dialoge und Fensterfokus auf dem Zielsystem einen kleinen macOS-Smoke-Test einplanen. [Electron Native Node Modules](https://www.electronjs.org/docs/latest/tutorial/using-native-node-modules) · [WDIO Electron API](https://webdriver.io/docs/desktop-testing/electron/api-reference)
 - Vor einem Release zusätzlich das paketierte arm64-`.app` starten und Laden von Renderer, Preload und `node-pty` prüfen. Dieser Lauf deckt ASAR, entpackte native Dateien und Signierung ab. WDIO kann dafür über `appBinaryPath` eine App starten. Falls für Release-Builds der Inspector-Fuse deaktiviert wird, bleiben Renderer-Tests möglich. Main-Inspektion und API-Mocks benötigen ein dafür gebautes Testartefakt. [WDIO Common Issues](https://webdriver.io/docs/desktop-testing/electron/common-issues) · [Electron Fuses](https://www.electronjs.org/docs/latest/tutorial/fuses) · [Electron ASAR](https://www.electronjs.org/docs/latest/tutorial/asar-archives)
-- Auf einem Linux-CI-Runner braucht Electron eine Anzeige, etwa via Xvfb. WDIO kann Xvfb in headless Linux-Umgebungen starten. Minimap verwendet unter Windows die native `claude.exe` und ConPTY. Unter macOS verwendet die App weiterhin die Login-Shell. [WDIO Headless und Xvfb](https://webdriver.io/docs/headless-and-xvfb) · [node-pty](https://github.com/microsoft/node-pty)
+- Auf einem Linux-CI-Runner braucht Electron eine Anzeige, etwa via Xvfb. WDIO kann Xvfb in headless Linux-Umgebungen starten. Minimap startet unter Windows `claude.exe` direkt oder liest aus einer `claude.cmd` von npm das Ziel und startet das (ADR 0007). Alle Terminals laufen dort in einem PTY-Helfer mit dem mitgelieferten ConPTY (ADR 0008). Unter macOS liest die App einmal über die Login-Shell, wo `claude` liegt und welche Variablen gelten, und startet es danach direkt, ohne Login-Shell; nur wenn `claude` dort ein Alias oder eine Funktion ist, geht jeder Aufruf weiter über die Shell (ADR 0007). Dieser Weg lief nie auf einem Mac. [WDIO Headless und Xvfb](https://webdriver.io/docs/headless-and-xvfb) · [node-pty](https://github.com/microsoft/node-pty)
