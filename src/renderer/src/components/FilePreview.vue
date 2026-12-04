@@ -162,12 +162,8 @@ async function openFile(): Promise<void> {
   if (failure) openFailure.value = failure
 }
 
-/** Die Canvas-Ansicht; sie schreibt vor dem Verlassen noch und fragt, wenn das nicht gelingt. */
-const canvasView = ref<InstanceType<typeof CanvasView>>()
-
-/** Zurück zur Übersicht oder, in der geteilten Ansicht, diese Hälfte schließen. */
-async function leave(how: 'back' | 'close' = props.split ? 'close' : 'back'): Promise<void> {
-  if (canvasView.value && !(await canvasView.value.confirmLeave())) return
+/** Zurück zur Übersicht oder, in der geteilten Ansicht, diese Hälfte schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
+function leave(how: 'back' | 'close' = props.split ? 'close' : 'back'): void {
   if (how === 'close') emit('close')
   else emit('back')
 }
@@ -177,7 +173,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || !props.active) return
   // In der geteilten Ansicht schließt Esc nur diese Hälfte.
   if (terminals.dialogOpen || terminals.pickerOpen) return
-  void leave()
+  leave()
 }
 
 let unsubscribe: (() => void) | undefined
@@ -252,9 +248,8 @@ onBeforeUnmount(() => {
     <div class="body" :class="{ 'has-canvas': showCanvas }" tabindex="0" :aria-label="t.files.preview.content">
       <!-- Bleibt auch hinter dem Quelltext stehen, damit eine wieder gültige Datei sich zeigt. -->
       <CanvasView
-        v-if="isCanvas && !showSource"
+        v-if="isCanvas"
         v-show="showCanvas"
-        ref="canvasView"
         :path="path"
         :half="half"
         :active="active"

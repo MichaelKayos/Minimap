@@ -46,6 +46,7 @@ import {
 } from '../../canvas/interaction'
 import { createTextEdit } from '../../canvas/text-edit'
 import { currentLanguage, useMessages } from '../../i18n'
+import { useTerminalsStore } from '../../stores/terminals'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
 import FileSearch from '../FileSearch.vue'
@@ -65,6 +66,7 @@ const props = defineProps<{
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
+const terminals = useTerminalsStore()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
 const theme: CanvasTheme = 'dark'
 
@@ -96,8 +98,9 @@ const {
 } = useVueFlow(uid)
 
 const usable = computed(() => canvas.mode.value === 'edit' || canvas.mode.value === 'readOnly')
-/** Nur im Stand `edit` ändert sich etwas; zu groß, ungültig oder fremd gelöscht heißt nur ansehen. */
-const editable = computed(() => canvas.mode.value === 'edit')
+/** Nur im Stand `edit` und solange das Speichern nicht ruht ändert sich etwas; sonst heißt es nur ansehen. */
+const editable = canvas.canEdit
+const root = ref<HTMLElement>()
 const surface = ref<HTMLElement>()
 
 // --- Vue Flow ---
@@ -439,7 +442,13 @@ function isTyping(target: EventTarget | null): boolean {
 function onKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing || !usable.value) return
   // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
-  if (document.querySelector('dialog:modal')) return
+  if (document.querySelector('dialog:modal') || terminals.pickerOpen || terminals.dialogOpen || terminals.searchOpen) return
+  // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
+  const element = root.value
+  if (!element || element.getClientRects().length === 0) return
+  const scope = element.parentElement ?? element
+  const target = event.target
+  if (!(target instanceof Node) || !(target === document.body || scope.contains(target))) return
   const action = keyAction(event, {
     active: props.active,
     typing: isTyping(event.target),
@@ -488,10 +497,16 @@ const notice = computed(() => {
   return { kind: current.kind, text: current.kind === 'invalid' ? texts.invalid : texts.deleted }
 })
 
+/** So lange wartet ein erneuter Versuch, damit eine kurze Sperre vorbeigehen kann. */
+const RETRY_MS = 300
+
 /** Schreibt alles, auch das offene Textfeld; ein gescheitertes Schreiben darf es noch zweimal versuchen. */
 async function writeAll(): Promise<boolean> {
   edit.end()
-  for (let attempt = 0; attempt < 3; attempt++) if (await canvas.flush()) return true
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
+    if (await canvas.flush()) return true
+  }
   return false
 }
 
@@ -502,11 +517,23 @@ async function confirmLeave(): Promise<boolean> {
 }
 defineExpose({ confirmLeave })
 
+/**
+ * Das Fenster schließt oder lädt neu: so gut es geht noch schreiben. Es wird bewusst nichts verhindert
+ * (ein Wert aus `beforeunload` ließe das Fenster in Electron ohne Frage ungeschlossen); der Schreibaufruf
+ * geht noch vor dem Entladen hinaus.
+ */
+function onUnload(): void {
+  edit.end()
+  void canvas.flush()
+}
+
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
 onMounted(() => {
   // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
   window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('beforeunload', onUnload)
+  terminals.registerLeaveGuard(props.half, confirmLeave)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
       // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.
@@ -523,6 +550,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('beforeunload', onUnload)
+  terminals.unregisterLeaveGuard(props.half, confirmLeave)
   for (const off of unsubscribe) off()
   // Vor der nächsten Canvas, sonst beendete diese deren Beobachtung.
   api.canvas.show({ slot: props.half })
@@ -534,7 +563,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
+  <div ref="root" class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
     <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.files.canvas.loading" />
     <template v-else-if="usable && canvas.doc.value">
       <p v-if="notice" class="canvas-banner" :class="`is-${notice.kind}`" role="status">

@@ -1063,6 +1063,37 @@ export const useTerminalsStore = defineStore('terminals', () => {
     })
   }
 
+  /**
+   * Eine Canvas-Hälfte mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
+   * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (unten in `return`).
+   */
+  const leaveGuards = new Map<Half, () => Promise<boolean>>()
+  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
+    leaveGuards.set(half, guard)
+  }
+  function unregisterLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
+    if (leaveGuards.get(half) === guard) leaveGuards.delete(half)
+  }
+  async function mayLeave(halves: Half[]): Promise<boolean> {
+    for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
+    return true
+  }
+  /** Ohne Wächter läuft `fn` sofort und unverändert. */
+  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = ['primary', 'secondary']): (...args: A) => void {
+    return (...args) => {
+      if (!halves.some((half) => leaveGuards.has(half))) return fn(...args)
+      void mayLeave(halves).then((ok) => {
+        if (ok) fn(...args)
+      })
+    }
+  }
+  function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
+    return async (...args) => {
+      if (leaveGuards.size > 0 && !(await mayLeave(['primary', 'secondary']))) return
+      await fn(...args)
+    }
+  }
+
   return {
     openIds,
     activeId,
@@ -1083,8 +1114,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     sessionDragStarted,
     readingId,
     previewPath,
-    showFile,
-    showFileBeside,
+    showFile: guarded(showFile),
+    showFileBeside: guarded(showFileBeside, ['secondary']),
+    registerLeaveGuard,
+    unregisterLeaveGuard,
     showEntryMenu,
     splitView,
     layout,
@@ -1099,9 +1132,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     hoverEdge,
     dropAtEdge,
     activateHalf,
-    closeHalf,
-    openSession,
-    switchSession,
+    closeHalf: guarded(closeHalf),
+    openSession: guarded(openSession),
+    switchSession: guardedAsync(switchSession),
     stop,
     pendingStops,
     stopQuestion,
@@ -1140,8 +1173,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openRename,
     closeRename,
     tileSlots,
-    open,
-    back,
+    open: guardedAsync(open),
+    back: guarded(back),
     fail,
     follow,
     syncWithSessions,

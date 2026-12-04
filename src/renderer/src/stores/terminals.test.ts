@@ -307,3 +307,35 @@ describe('Hinweise unter der Maus (Nachlauf 02)', () => {
     }
   })
 })
+
+describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
+  it('ohne Wächter wechselt der Hauptbereich sofort', () => {
+    store.showFile('a.canvas')
+    store.back()
+    expect(store.previewPath).toBeUndefined()
+  })
+
+  it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
+    store.showFile('a.canvas')
+    let answer = false
+    const guard = vi.fn(() => Promise.resolve(answer))
+    store.registerLeaveGuard('primary', guard)
+    store.back()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(guard).toHaveBeenCalled()
+    expect(store.previewPath).toBe('a.canvas')
+    answer = true
+    store.showFile('b.md')
+    await vi.waitFor(() => expect(store.previewPath).toBe('b.md'))
+  })
+
+  it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    store.showFile('a.canvas')
+    store.registerLeaveGuard('primary', guard)
+    store.unregisterLeaveGuard('primary', guard)
+    store.back()
+    expect(store.previewPath).toBeUndefined()
+  })
+})

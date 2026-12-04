@@ -3,7 +3,7 @@
  * eigener Stand, Speichern, Zusammenführen mit Änderungen von außen und
  * Rückgängig. Je Hälfte eine Instanz.
  */
-import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
+import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue'
 import { mergeCanvas, type MergeConflict } from '../../../shared/canvas/merge'
 import {
   CANVAS_EDIT_BYTES,
@@ -44,6 +44,8 @@ export interface CanvasDocument {
   readonly mode: Ref<CanvasMode>
   readonly notice: Ref<CanvasNotice | undefined>
   readonly dirty: Ref<boolean>
+  /** Nur im Stand `edit` und solange das Speichern nicht ruht (ungültig, gelöscht); sonst ändert nichts den Stand. */
+  readonly canEdit: ComputedRef<boolean>
   receive(state: CanvasState): void // vom Wächter
   apply(change: (doc: CanvasDoc) => CanvasDoc, opts?: { undoGroup?: string }): void
   hold(nodeId: string | undefined): void // Ziehen oder Textfeld offen: Änderungen von außen an diesem Knoten warten
@@ -107,7 +109,8 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
   let base: Base | undefined
   let held: Held | undefined
   /** Speichern ruht: Datei ungültig oder gelöscht. Nur lesen steht in `mode`. */
-  let halt: 'invalid' | 'deleted' | undefined
+  const halt = ref<'invalid' | 'deleted' | undefined>()
+  const canEdit = computed(() => mode.value === 'edit' && !halt.value)
   const undoStack: Step[] = []
   let redoStack: Step[] = []
   let cancelTimer: (() => void) | undefined
@@ -202,7 +205,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
   function update(state: CanvasState): void {
     if (!base) return
     if (state.kind === 'unavailable') {
-      halt = 'deleted'
+      halt.value = 'deleted'
       notice.value = { kind: 'deleted' }
       return
     }
@@ -215,13 +218,13 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     const parsed = state.hash !== base.hash ? parseCanvas(state.text) : undefined
     if (parsed && !parsed.ok) {
       // Etwa halb geschrieben: Ansicht und eigene Änderungen bleiben, Speichern ruht.
-      halt = 'invalid'
+      halt.value = 'invalid'
       notice.value = { kind: 'invalid' }
       return
     }
     // Wieder da und gültig: Es geht normal weiter.
-    if (halt) notice.value = undefined
-    halt = undefined
+    if (halt.value) notice.value = undefined
+    halt.value = undefined
     mode.value = 'edit'
     if (parsed) mergeIn(parsed.file.doc, parsed.file.layout, state.hash)
     if (dirty.value) schedule()
@@ -274,7 +277,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       if (disposed || !base || !out) return false
       const text = textOf(out, base.layout)
       if (!create && (out === base.doc || text === base.written)) return true
-      if (halt === 'invalid' || mode.value !== 'edit' || (halt === 'deleted' && !create)) return false
+      if (halt.value === 'invalid' || mode.value !== 'edit' || (halt.value === 'deleted' && !create)) return false
       const waiting = held?.waiting ?? false
       const replaced = base.hash
       busy = true
@@ -295,15 +298,15 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
         base = { doc: out, layout: base.layout, hash: result.hash, written: text }
         // Ohne wartende Änderung von außen ist der gehaltene Knoten jetzt so in der Datei.
         if (held && !waiting) held.old = recordOf(out, held.id)
-        if (halt === 'deleted' || notice.value?.kind === 'saveFailed') notice.value = undefined
-        halt = undefined
+        if (halt.value === 'deleted' || notice.value?.kind === 'saveFailed') notice.value = undefined
+        halt.value = undefined
         refresh()
         takeQueued()
         return true
       }
       if (result.kind === 'failed') {
         if (result.reason === 'missing') {
-          halt = 'deleted'
+          halt.value = 'deleted'
           notice.value = { kind: 'deleted' }
         } else {
           notice.value = { kind: 'saveFailed', message: result.message }
@@ -347,7 +350,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
 
   function apply(change: (doc: CanvasDoc) => CanvasDoc, opts?: { undoGroup?: string }): void {
     const before = doc.value
-    if (disposed || !before || mode.value !== 'edit') return
+    if (disposed || !before || !canEdit.value) return
     const after = change(before)
     if (after === before) return
     const group = opts?.undoGroup
@@ -364,6 +367,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     mode,
     notice,
     dirty,
+    canEdit,
 
     receive(state) {
       if (disposed) return
@@ -407,7 +411,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
 
     undo() {
       const step = undoStack.at(-1)
-      if (disposed || !step || !doc.value || mode.value !== 'edit') return
+      if (disposed || !step || !doc.value || !canEdit.value) return
       undoStack.pop()
       redoStack.push(step)
       // Eigener Schritt rückwärts, was andere seither geändert haben, bleibt.
@@ -417,7 +421,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
 
     redo() {
       const step = redoStack.at(-1)
-      if (disposed || !step || !doc.value || mode.value !== 'edit') return
+      if (disposed || !step || !doc.value || !canEdit.value) return
       redoStack.pop()
       undoStack.push({ ...step, group: undefined })
       setMine(mergeCanvas(step.before, step.after, doc.value).doc)
@@ -425,7 +429,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     },
 
     async restore() {
-      if (disposed || halt !== 'deleted') return
+      if (disposed || halt.value !== 'deleted') return
       stopTimer()
       await writeNow(true)
     },

@@ -518,6 +518,35 @@ describe('Dokument einer Canvas', () => {
     })
   })
 
+  describe('Bearbeiten ruht', () => {
+    it('canEdit gilt nur im Stand edit und ohne ruhendes Speichern', async () => {
+      const { canvas } = setup()
+      expect(canvas.canEdit.value).toBe(false)
+      canvas.receive(state(doc(node('a')), 'h1'))
+      expect(canvas.canEdit.value).toBe(true)
+      canvas.receive({ kind: 'text', text: '{"nodes":[{"id":"a"', hash: 'h2' })
+      expect(canvas.canEdit.value).toBe(false)
+      canvas.receive(state(doc(node('a')), 'h3'))
+      expect(canvas.canEdit.value).toBe(true)
+      canvas.receive({ kind: 'unavailable', reason: 'missing' })
+      expect(canvas.canEdit.value).toBe(false)
+    })
+
+    it('apply, Rückgängig und Wiederholen tun bei ungültiger oder gelöschter Datei nichts', () => {
+      const { canvas } = setup(doc(node('a')))
+      canvas.apply(patch('a', { x: 10 }))
+      canvas.undo()
+      canvas.receive({ kind: 'text', text: '{"nodes":[{"id":"a"', hash: 'h2' })
+      canvas.apply(patch('a', { x: 20 }))
+      canvas.redo()
+      expect(find(canvas.doc.value, 'a')?.x).toBe(0)
+      canvas.receive(state(doc(node('a')), 'h3'))
+      canvas.receive({ kind: 'unavailable', reason: 'missing' })
+      canvas.apply(patch('a', { x: 30 }))
+      expect(find(canvas.doc.value, 'a')?.x).toBe(0)
+    })
+  })
+
   it('tut nach dispose nichts mehr', async () => {
     const { canvas, calls, advance } = setup(doc(node('a')))
     canvas.apply(patch('a', { x: 10 }))
