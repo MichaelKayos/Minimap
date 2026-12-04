@@ -74,17 +74,30 @@ function mergeList<T extends { id: string }>(
   kind: 'node' | 'edge',
   conflicts: MergeConflict[],
 ): T[] {
-  const baseById = new Map(base.map((x) => [x.id, x]))
-  const mineById = new Map(mine.map((x) => [x.id, x]))
-  const theirsById = new Map(theirs.map((x) => [x.id, x]))
-  const ids = [...theirs.map((x) => x.id), ...mine.filter((x) => !theirsById.has(x.id)).map((x) => x.id)]
-  const out: T[] = []
-  for (const id of new Set(ids)) {
-    const { value, fields } = mergeRecord(baseById.get(id), mineById.get(id), theirsById.get(id))
-    if (!value) continue
-    out.push(value)
-    if (fields.length) conflicts.push({ kind, id, fields })
+  // Bei doppelten ids zählt nur das erste Vorkommen; weitere bleiben unverändert stehen.
+  const first = (list: T[]) => {
+    const map = new Map<string, T>()
+    for (const x of list) if (!map.has(x.id)) map.set(x.id, x)
+    return map
   }
+  const baseById = first(base)
+  const mineById = first(mine)
+  const theirsById = first(theirs)
+  const out: T[] = []
+  const seen = new Set<string>()
+  const take = (x: T) => {
+    if (seen.has(x.id)) {
+      out.push(x)
+      return
+    }
+    seen.add(x.id)
+    const { value, fields } = mergeRecord(baseById.get(x.id), mineById.get(x.id), theirsById.get(x.id))
+    if (!value) return
+    out.push(value)
+    if (fields.length) conflicts.push({ kind, id: x.id, fields })
+  }
+  for (const x of theirs) take(x)
+  for (const x of mine) if (!theirsById.has(x.id)) take(x)
   return out
 }
 
@@ -107,10 +120,9 @@ export function mergeCanvas(
   )
 
   const doc: CanvasDoc = { ...merged, nodes, edges }
-  if ('metadata' in merged) {
-    const meta = mergeRecord(base.metadata, mine.metadata, theirs.metadata).value
-    if (meta) doc.metadata = meta
-    else delete doc.metadata
-  }
+  // metadata immer je Feld: löscht theirs es und ändert mine es, gewinnt die Änderung.
+  const meta = mergeRecord(base.metadata, mine.metadata, theirs.metadata).value
+  if (meta) doc.metadata = meta
+  else delete doc.metadata
   return { doc, conflicts }
 }

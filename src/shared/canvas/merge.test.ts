@@ -173,4 +173,21 @@ describe('mergeCanvas', () => {
     mergeCanvas(base, mine, theirs)
     expect([base, mine, theirs]).toEqual(copies)
   })
+
+  it('behält geänderte metadata, wenn theirs sie löscht', () => {
+    const base = doc([node('a')], [], { metadata: { version: '1.0-1.0', startNode: 'a' } })
+    const mine = doc([node('a')], [], { metadata: { version: '1.0-1.0', startNode: 'b' } })
+    const theirs = doc([node('a')])
+    const { doc: merged } = mergeCanvas(base, mine, theirs)
+    expect(merged.metadata).toEqual({ version: '1.0-1.0', startNode: 'b' })
+  })
+
+  it('verliert bei doppelten ids keinen Eintrag', () => {
+    const base = doc([node('a')])
+    const mine = doc([node('a', { x: 9 })])
+    const theirs = doc([node('a', { text: 'first' }), node('a', { text: 'second' })])
+    const { doc: merged } = mergeCanvas(base, mine, theirs)
+    expect(merged.nodes.map((n) => n.text)).toEqual(['first', 'second'])
+    expect(merged.nodes[0]?.x).toBe(9)
+  })
 })
