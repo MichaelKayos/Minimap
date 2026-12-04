@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
+import { useMessages } from '../i18n'
 import type { Half } from '../split-view'
-import { locationWord, statusClass, statusWord } from '../status'
+import { isComplete } from '../start-steps'
+import { locationHint, locationWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -11,7 +13,8 @@ import SplitSessionButton from './SplitSessionButton.vue'
 
 /** Minimap-Bedienelemente für eine geöffnete Session. */
 const props = defineProps<{
-  sessionId: string
+  /** Ohne ID: die neue Session, solange sie startet. */
+  sessionId?: string | undefined
   sessions: Session[]
   /** In welcher Hälfte des Hauptbereichs die Kopfzeile steht. */
   half?: Half
@@ -21,7 +24,35 @@ const props = defineProps<{
 defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+/** Der Aufbau dieser Session; ohne ID der der neuen. */
+const build = computed(() => props.sessionId === undefined
+  ? terminals.newSession?.build
+  : terminals.builds.get(props.sessionId))
+/**
+ * Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt,
+ * oder „gescheitert“. Die Kopfzeile wechselt dabei nichts (L2, L5, T7).
+ */
+const starting = computed(() => {
+  if (props.sessionId === undefined) return true
+  return !!build.value?.fresh && !isComplete(build.value)
+})
+/** Eine neue Session, bis die Erkennung ihren Status kennt. Kein „–“ dazwischen. */
+const fresh = computed(() => starting.value || (!!build.value?.fresh && !session.value?.status))
+const failed = computed(() => starting.value &&
+  (build.value?.failure !== undefined || (props.sessionId === undefined && !!terminals.newSession?.failure)))
+const statusText = computed(() => {
+  if (failed.value) return t.value.environment.common.startFailed
+  return fresh.value ? t.value.environment.common.starting : statusWord(session.value?.status)
+})
+/** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
+const titleText = computed(() =>
+  session.value?.title ||
+  build.value?.name ||
+  (build.value?.fresh || starting.value ? t.value.environment.common.newSession : titleOf(session.value)))
+/** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
+const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
   return !!option && !option.blocked
@@ -29,8 +60,16 @@ const stoppable = computed(() => {
 const agentCount = computed(() => {
   const count = session.value?.subagents?.length
   if (!count) return ''
-  return count === 1 ? '1 Subagent' : `${count} Subagents`
+  return t.value.environment.sessionHeader.subagentCount(count)
 })
+/**
+ * Die Subagents stehen in der Kopfzeile, nicht in einer eigenen Zeile: So
+ * ändert das Terminal seine Größe nicht, wenn einer kommt (L4, U5). Namen und
+ * Status zeigt der Tooltip, je Zeile einer. Die Namen stammen vom Model: nur Text.
+ */
+const agentList = computed(() => session.value?.subagents
+  ?.map((subagent) => `${subagentName(subagent)} · ${subagentLabel(subagent.status)}`).join('\n'))
+const locationText = computed(() => locationWord(session.value?.location))
 const activeHalf = computed(() => !!terminals.splitView.second &&
   terminals.splitView.active === (props.half ?? 'primary'))
 </script>
@@ -39,50 +78,71 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   <header class="bar" :class="[statusClass(session?.status), { 'active-half': activeHalf }]">
     <div class="bar-content">
       <div class="identity">
-        <h1 class="title" :title="session?.title">
+        <h1 class="title" :title="titleText">
           <AppIcon v-if="reading" name="history" />
           <svg v-else class="title-icon" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="2" y="3" width="12" height="10" rx="1.5" />
             <path d="m4.5 6 2 2-2 2m4 0h3" />
           </svg>
-          <bdi>{{ session?.title || 'Unbenannte Session' }}</bdi>
+          <bdi>{{ titleText }}</bdi>
         </h1>
         <p class="facts">
-          <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
-          <span v-if="session?.model" class="fact" title="Modell">{{ session.model }}</span>
-          <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
-          <span v-if="agentCount" class="fact">{{ agentCount }}</span>
+          <span
+            class="status-word"
+            :class="{ empty: !statusText }"
+            :title="statusHint(session?.status) ?? t.environment.sessionHeader.status"
+          >{{ statusText }}</span>
+          <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
+          <span v-if="locationText" class="fact" :title="locationHint(session?.location) ?? t.environment.sessionHeader.location">
+            {{ locationText }}
+          </span>
+          <span v-if="agentCount" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
         </p>
       </div>
       <div class="actions">
         <RenameButton v-if="session" :session="session" />
+        <template v-else-if="placeholderButtons">
+          <button
+            type="button"
+            class="button quiet rename-placeholder"
+            disabled
+            :aria-label="t.sessionDialogs.rename.rename"
+          >
+            <AppIcon name="rename" />
+          </button>
+          <button type="button" class="button stop" disabled :aria-label="t.environment.sessionHeader.stop">
+            <AppIcon name="stop" />
+            <span>{{ t.environment.sessionHeader.stop }}</span>
+          </button>
+        </template>
         <button
           v-if="takeOver"
           type="button"
           class="button"
           @click="$emit('take-over')"
         >
-          Übernehmen
+          {{ t.environment.sessionHeader.takeOver }}
         </button>
         <button
           v-if="stoppable && !reading"
           type="button"
           class="button stop"
-          title="Beenden"
-          aria-label="Beenden"
+          :title="t.environment.sessionHeader.stop"
+          :aria-label="t.environment.sessionHeader.stop"
+          :disabled="terminals.pendingStops.has(session!.id)"
           @click="terminals.stop(session!)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
-          <span>Beenden</span>
+          <AppIcon name="stop" />
+          <span>{{ t.environment.sessionHeader.stop }}</span>
         </button>
         <ResumeButton :session="session" />
-        <SplitSessionButton />
+        <SplitSessionButton v-if="sessionId || placeholderButtons" :disabled="!sessionId" />
         <button
           v-if="terminals.splitView.second"
           type="button"
           class="button close-half"
-          title="Diese Hälfte schließen"
-          aria-label="Diese Hälfte schließen"
+          :title="t.environment.sessionHeader.closeHalf"
+          :aria-label="t.environment.sessionHeader.closeHalf"
           @click="terminals.closeHalf(half ?? 'primary')"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
@@ -106,7 +166,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
 }
 
 .bar.active-half {
-  background: #1c2635;
+  background: var(--accent-bg);
   box-shadow: inset 0 2px var(--accent);
 }
 
@@ -129,7 +189,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
 }
@@ -158,12 +218,21 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   gap: 6px;
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
   white-space: nowrap;
 }
 
 .facts > * {
   flex: none;
+}
+
+/* Ohne Statuswort beginnt die Zeile mit der nächsten Angabe, ohne „·“ davor. */
+.status-word.empty {
+  display: none;
+}
+
+.status-word.empty + .fact::before {
+  content: none;
 }
 
 .status-word::before {
@@ -190,13 +259,26 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   gap: 4px;
 }
 
+.rename-placeholder {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.actions .button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .actions :deep(.button) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 29px;
   padding: 3px 7px;
-  font-size: 11.5px;
+  font-size: var(--text-s);
   white-space: nowrap;
 }
 
@@ -219,7 +301,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
     align-items: baseline;
     gap: 5px;
   }
-  .title { flex: 1; font-size: 13px; }
+  .title { flex: 1; font-size: var(--text-m); }
   .facts { margin: 0; }
   .actions {
     max-width: 100%;
@@ -230,6 +312,13 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   .actions :deep(.button) {
     flex-shrink: 0;
     min-height: 24px;
+  }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-word::before {
+    border: 1px solid CanvasText;
   }
 }
 </style>

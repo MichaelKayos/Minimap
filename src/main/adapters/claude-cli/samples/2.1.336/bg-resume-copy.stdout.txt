@@ -1,0 +1,5 @@
+backgrounded · f32b7af4 (idle — send a prompt to start)
+  claude agents             list sessions
+  claude attach f32b7af4    open in this terminal
+  claude logs f32b7af4      show recent output
+  claude stop f32b7af4      stop this session

@@ -1,18 +1,27 @@
 import { defineStore } from 'pinia'
-import { computed, nextTick, ref, shallowReactive, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { attachLimitFor, attachQueue, type AttachRank } from '../attach-queue'
 import type { NewSessionRequest } from '../../../shared/new-session'
+import type { SessionProgress, StopPhase } from '../../../shared/session-progress'
+import type { TerminalSize } from '../../../shared/terminal'
 import {
-  hostAppPhrases,
   renameBlock,
   runsInBackground,
   type Session,
   type SessionMenuChoice,
   type SessionMenuEntry,
-  type StartSessionFailure
+  type StopQuestion
 } from '../../../shared/session'
+import { api } from '../app/api'
+import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/failure'
+import { m } from '../i18n'
 import { insertTarget } from '../insert-target'
+import { errorText } from '../readable-error'
+import { reconnects } from '../reconnect'
+import { titleOf } from '../status'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
+import * as steps from '../start-steps'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -33,16 +42,24 @@ export function stopOption(session: Session): { blocked?: string } | undefined {
   if (session.location !== 'terminal') return undefined
   // Aus diesen Programmen lässt sich nichts übernehmen.
   const { hostApp } = session
-  return {
-    blocked: hostApp
-      ? `Läuft ${hostAppPhrases[hostApp]}, dort beenden`
-      : 'Erst übernehmen, dann beenden'
-  }
+  const words = m().environment.stop
+  return { blocked: hostApp ? words.blockedByHostApp(hostApp) : words.takeOverFirst }
 }
 
 interface NewSessionState {
-  request?: NewSessionRequest
-  failure?: StartSessionFailure
+  requestId: number
+  request?: NewSessionRequest | undefined
+  failure?: Failure
+  /** Der Start läuft in einem Terminal, in dem Claude Code selbst nach einer Bestätigung fragt. */
+  inTerminal?: boolean
+  /** Die Schritte bis hierher. Mit der ID gehen sie an `builds`. */
+  build: steps.Build
+}
+
+interface PendingStop {
+  requestId: number
+  title: string
+  phase: StopPhase
 }
 
 /**
@@ -68,6 +85,86 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * fehlt sie.
    */
   const newSession = shallowRef<NewSessionState>()
+  /**
+   * Nach der ID der Session ihr Aufbau bis zum ersten ruhigen Bild. Das
+   * Terminal trägt ihn ein, solange es lebt (`start-steps.ts`).
+   */
+  const builds = shallowReactive(new Map<string, steps.Build>())
+  /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
+  const attempts = shallowReactive(new Map<string, number>())
+  /** Sessions, deren Terminal nach einem Absturz schon von selbst neu anhängt. */
+  /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
+  const reconnectedAt = new Map<string, number>()
+  let reconnectNoticeShown = false
+  /**
+   * Ein Hinweis im Fenster, etwa warum die Ansicht wechselte, oder eine Meldung
+   * des Hauptprozesses (U8) mit dem, was das System sagte, als `detail`.
+   */
+  const notice = shallowRef<{ text: string; detail?: string | undefined }>()
+  /** Liegt die Maus auf den Hinweisen, bleiben sie stehen. */
+  let noticesHeld = false
+  const noticeTimer = expiring(() => (notice.value = undefined), 10_000)
+
+  function showNotice(text: string, detail?: string): void {
+    notice.value = { text, detail }
+    noticeTimer.restart()
+  }
+
+  function closeNotice(): void {
+    noticeTimer.cancel()
+    notice.value = undefined
+    releaseIfEmpty()
+  }
+
+  /**
+   * Verschwindet der letzte Hinweis per Klick, verschwindet die Leiste mit der
+   * Maus darauf, ohne `mouseleave`: Spätere Hinweise liefen sonst nie ab (Nachlauf 02).
+   */
+  function releaseIfEmpty(): void {
+    if (!notice.value && !stopNotice.value && !pendingStops.size) noticesHeld = false
+  }
+  const pendingStops = shallowReactive(new Map<string, PendingStop>())
+  /** Nach dem Beenden: mit `sessionId`, damit „Fortsetzen“ im Hinweis weiß, welche. */
+  const stopNotice = shallowRef<{ sessionId: string; title: string; success: boolean }>()
+  let requestId = 0
+  const stopNoticeTimer = expiring(() => (stopNotice.value = undefined), 5_000)
+
+  /**
+   * Ein Hinweis, der nach `ms` verschwindet, außer die Maus liegt darauf: Dann
+   * läuft die Zeit erst ab, wenn sie geht.
+   */
+  function expiring(clear: () => void, ms: number) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cancel = (): void => clearTimeout(timer)
+    const restart = (): void => {
+      cancel()
+      if (!noticesHeld) timer = setTimeout(clear, ms)
+    }
+    return { restart, cancel }
+  }
+
+  /** Die Maus liegt auf den Hinweisen (`true`) oder ging wieder (`false`). */
+  function holdNotices(held: boolean): void {
+    noticesHeld = held
+    for (const [shown, timer] of [[notice.value, noticeTimer], [stopNotice.value, stopNoticeTimer]] as const) {
+      if (!shown) continue
+      if (held) timer.cancel()
+      else timer.restart()
+    }
+  }
+
+  /** „Fortsetzen“ im Hinweis „Session beendet“. */
+  function undoStop(): void {
+    const shown = stopNotice.value
+    if (!shown?.success) return
+    stopNoticeTimer.cancel()
+    stopNotice.value = undefined
+    releaseIfEmpty()
+    void resume(shown.sessionId)
+  }
+  /** Rückfragen vor dem Beenden, die erste ist zu sehen. */
+  const stopQuestions = shallowRef<StopQuestion[]>([])
+  const stopQuestion = computed(() => stopQuestions.value[0])
   /** Der Dialog „Neue Session“ ist offen. */
   const dialogOpen = ref(false)
   /** Die Session im Dialog „Umbenennen“. */
@@ -156,6 +253,53 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const newSessionShown = ref(false)
   /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal. */
   const tileSlots = shallowReactive(new Map<string, HTMLElement>())
+  /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
+  const tileOrder = shallowRef<string[]>([])
+  /** Kacheln, die gerade im sichtbaren Teil des Rasters liegen. */
+  const visibleTiles = shallowReactive(new Set<string>())
+  /**
+   * Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`).
+   * Nach `turnKey`: Ein neu verbundenes Terminal ist ein anderes als das alte.
+   */
+  const waitingTurns = shallowReactive(new Set<string>())
+
+  /** Vollbild und Hälften zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
+  function attachRank(key: string): AttachRank {
+    const sessionId = key.slice(0, key.lastIndexOf('#'))
+    if (sessionId === activeId.value || sessionId === secondTerminalId.value) return [0]
+    const index = tileOrder.value.indexOf(sessionId)
+    const place = index < 0 ? tileOrder.value.length : index
+    return visibleTiles.has(sessionId) ? [1, place] : [2, place]
+  }
+  const attachTurns = attachQueue(attachLimitFor(api.host), attachRank, (key, waiting) => {
+    if (waiting) waitingTurns.add(key)
+    else waitingTurns.delete(key)
+  })
+  watch([activeId, secondTerminalId, tileOrder, () => [...visibleTiles]], () => attachTurns.update())
+
+  /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
+  function turnKey(sessionId: string, attempt: number): string {
+    return `${sessionId}#${attempt}`
+  }
+  /** Das Terminal darf anhängen, sobald es dran ist. */
+  function attachTurn(key: string): Promise<void> {
+    return new Promise((start) => attachTurns.request(key, start))
+  }
+  /** Erstes Stück Ausgabe, gescheitert oder weg: Das nächste Terminal ist dran. */
+  function attachDone(key: string): void {
+    attachTurns.release(key)
+  }
+  /** Wartet die Session mit ihrem Terminal noch aufs Anhängen? */
+  function waitsForTurn(sessionId: string): boolean {
+    return waitingTurns.has(turnKey(sessionId, attempts.get(sessionId) ?? 0))
+  }
+  function setTileOrder(sessionIds: string[]): void {
+    tileOrder.value = sessionIds
+  }
+  function setTileVisible(sessionId: string, visible: boolean): void {
+    if (visible) visibleTiles.add(sessionId)
+    else visibleTiles.delete(sessionId)
+  }
   /**
    * Terminals ohne Prozess. Sie zeigen ihre Meldung, bis man ihr Vollbild
    * verlässt oder die Session nicht mehr hier läuft.
@@ -314,7 +458,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   async function leaveToOtherWindow(sessionId: string): Promise<void> {
     const wanted = activeId.value === sessionId || secondTerminalId.value === sessionId
     remove(sessionId)
-    if (wanted) await window.minimap.showTerminalElsewhere(sessionId)
+    if (wanted) await api.terminal.showElsewhere(sessionId)
   }
 
   function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
@@ -325,7 +469,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: string, stillWanted = (): boolean => true): Promise<void> {
     const here = openIds.value.includes(sessionId)
-    if (!here && (await window.minimap.showTerminalElsewhere(sessionId))) return
+    if (!here && (await api.terminal.showElsewhere(sessionId))) return
     if (stillWanted()) show(sessionId)
   }
 
@@ -351,6 +495,52 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Die erste Hälfte wechselt zur Datei, die zweite bleibt.
     activate(undefined, !!opened.view.second)
     previewPath.value = path
+  }
+
+  /**
+   * „Daneben öffnen“: die Datei in der zweiten Hälfte, ohne zu ziehen (U20).
+   * Zeigt der Hauptbereich nichts, öffnet sie sich dort.
+   */
+  function showFileBeside(path: string): void {
+    if (!(activeId.value || readingId.value || previewPath.value)) return showFile(path)
+    if (!splitView.value.second) {
+      splitView.value = split.drop(splitView.value, 'right', { kind: 'file', path })
+      return
+    }
+    const previous = split.secondSessionId(splitView.value)
+    splitView.value = split.activate(split.replaceSecond(splitView.value, { kind: 'file', path }), 'secondary')
+    dropFailed(previous)
+  }
+
+  /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
+  let entryMenu: { path: string; mention: string | undefined } | undefined
+
+  /**
+   * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
+   * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
+   * der Eintrag aus.
+   */
+  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean): void {
+    entryMenu = { path, mention }
+    void api.explorer.showMenu({
+      path,
+      canInsert: mention !== undefined && insertTargetId.value !== undefined,
+      canOpenBeside
+    })
+  }
+
+  /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
+  function entryInsertChosen(path: string): void {
+    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
+    const { mention } = entryMenu
+    entryMenu = undefined
+    insertText(`${mention} `)
+  }
+
+  function entryBesideChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    showFileBeside(path)
   }
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
@@ -461,7 +651,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Der Wechsel in der Leiste behält die zweite Hälfte und den Teiler. */
-  function switchSession(session: Session): void {
+  async function switchSession(session: Session): Promise<void> {
     const request = ++switchRequest
     const view = splitView.value
     if (session.id === (activeId.value ?? readingId.value)) return activateHalf('primary')
@@ -469,7 +659,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!isReadOnly(session)) {
       const currentSession = activeId.value ?? readingId.value
       const currentFile = previewPath.value
-      void open(session.id, () =>
+      await open(session.id, () =>
         request === switchRequest &&
         splitView.value === view &&
         (activeId.value ?? readingId.value) === currentSession &&
@@ -491,15 +681,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (resuming.has(sessionId)) return
     resuming.add(sessionId)
     resumeFailures.delete(sessionId)
-    const result = await window.minimap
-      .resumeSession(sessionId)
-      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: String(error) }))
+    const result = await api.sessions
+      .resume(sessionId)
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(errorText(error)) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
       // Das Vollbild hat für die Meldung keinen Platz.
       if (activeId.value === sessionId) read(sessionId, !!splitView.value.second)
-      resumeFailures.set(sessionId, result.failure)
+      resumeFailures.set(sessionId, result.failure.message)
       return
     }
     const secondReading = secondSession.value?.reading && secondSession.value.id === sessionId
@@ -530,15 +720,37 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
-  async function stop({ id, title }: Session): Promise<void> {
-    if (!(await window.minimap.stopSession(id, title ?? '–'))) return
-    // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
-    if (openIds.value.includes(id)) showStopped(id)
+  async function stop(session: Session): Promise<void> {
+    const { id } = session
+    if (pendingStops.has(id)) return
+    const pending: PendingStop = { requestId: ++requestId, title: titleOf(session), phase: 'checking' }
+    pendingStops.set(id, pending)
+    let success: boolean
+    try {
+      if (!(await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
+      // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
+      if (openIds.value.includes(id)) showStopped(id)
+      success = true
+    } catch {
+      success = false
+    } finally {
+      pendingStops.delete(id)
+    }
+    stopNotice.value = { sessionId: id, title: pending.title, success }
+    stopNoticeTimer.restart()
+  }
+
+  /** Beantwortet die sichtbare Rückfrage. Danach kommt die nächste. */
+  function answerStop(confirmed: boolean): void {
+    const [question, ...rest] = stopQuestions.value
+    if (!question) return
+    stopQuestions.value = rest
+    api.sessions.answerStop({ requestId: question.requestId, confirmed })
   }
 
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
   function openRename(session: Session): void {
-    if (!dialogOpen.value && !renameBlock(session)) renameId.value = session.id
+    if (!dialogOpen.value && !stopQuestion.value && !renameBlock(session, m())) renameId.value = session.id
   }
 
   function closeRename(): void {
@@ -551,14 +763,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const add = (action: SessionMenuEntry['action'], label: string, enabled = true): void => {
       entries.push({ action, label, enabled })
     }
-    if (canOpen(session) || openIds.value.includes(session.id)) add('open', 'Öffnen')
+    const words = m().environment.sessionMenu
+    if (canOpen(session) || openIds.value.includes(session.id)) add('open', words.open)
     // Wie ✎: gesperrt steht der Grund dabei.
-    const blocked = renameBlock(session)
-    add('rename', blocked ? `Umbenennen: ${blocked}` : 'Umbenennen', !blocked)
-    if (session.location === 'nowhere') add('resume', 'Fortsetzen', !resuming.has(session.id))
+    const blocked = renameBlock(session, m())
+    add('rename', blocked ? words.renameBlocked(blocked) : words.rename, !blocked)
+    if (session.location === 'nowhere') add('resume', words.resume, !resuming.has(session.id))
     const stoppable = stopOption(session)
-    if (stoppable) add('stop', stoppable.blocked ?? 'Beenden', !stoppable.blocked)
-    window.minimap.showSessionMenu(session.id, entries)
+    if (stoppable) add('stop', stoppable.blocked ?? words.stop, !stoppable.blocked && !pendingStops.has(session.id))
+    api.sessions.showMenu({ sessionId: session.id, entries })
   }
 
   /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
@@ -595,17 +808,157 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (dialogOpen.value || renameId.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
-    showNewSession({ request })
-    const result = await window.minimap
-      .startSession(request)
-      .catch((error: unknown) => ({ ok: false as const, failure: String(error) }))
+    const state: NewSessionState = {
+      requestId: ++requestId, request, build: steps.startBuild(performance.now(), request)
+    }
+    showNewSession(state)
+    await launch(state)
+  }
+
+  /** Startet und zeigt danach die Session oder den Fehler. */
+  async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
+    const result = await api.newSession
+      .start({ request: state.request, requestId: state.requestId, terminal })
+      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+    const current = newSession.value?.requestId === state.requestId ? newSession.value : state
+    // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
+    // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
+    // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
+    // Schritt „Session gestartet“ läuft dabei weiter.
+    if (!result.ok && confirmsInTerminal(result.failure) && !terminal && newSession.value?.requestId === state.requestId) {
+      return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
+    }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) return showNewSession({ request, failure: result })
+    if (!result.ok) {
+      const build = steps.fail(current.build, result.failure.message, performance.now())
+      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build })
+    }
     const wanted = newSessionShown.value
+    // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
+    // die Session schon im Hintergrund angehängt hat.
+    builds.set(result.sessionId, steps.continueWith(current.build, builds.get(result.sessionId), performance.now()))
     newSession.value = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     add(result.sessionId)
     if (wanted) activate(result.sessionId)
+  }
+
+  /**
+   * „In Minimap bestätigen“: derselbe Start noch einmal, diesmal in einem
+   * Terminal im Vollbild. Claude Code fragt dort selbst, der Nutzer antwortet.
+   * Los geht es, sobald das Terminal seine Größe kennt (`startInTerminal`).
+   */
+  function confirmNewSession(): void {
+    const failed = newSession.value
+    if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
+    const now = performance.now()
+    const build = steps.reach(steps.startBuild(now, failed.request), 'started', now)
+    showNewSession({ requestId: ++requestId, request: failed.request, inTerminal: true, build })
+  }
+
+  function startInTerminal(size: TerminalSize): void {
+    const state = newSession.value
+    if (state?.inTerminal && !state.failure) void launch(state, size)
+  }
+
+  /** Bringt die startende oder gescheiterte neue Session ins Vollbild. */
+  function showStarting(): void {
+    if (newSession.value) showNewSession(newSession.value)
+  }
+
+  const typeAheadKeys = steps.typeAheadKeysFor(api.host)
+
+  /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
+  function changeTyped(sessionId: string | undefined, change: (typed: string) => string): void {
+    if (sessionId === undefined) {
+      const state = newSession.value
+      if (!state || state.failure) return
+      const typed = change(state.build.typed)
+      if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+      return
+    }
+    const build = builds.get(sessionId)
+    if (!build || build.failure !== undefined) return
+    const typed = change(build.typed)
+    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
+  }
+
+  /**
+   * Eine Taste auf den Schritten vor dem ersten Bild: ohne `sessionId` für die
+   * neue Session ohne ID. Strg+V (macOS: Cmd+V) fügt die Zwischenablage ein.
+   */
+  function typeAhead(key: KeyboardEvent, sessionId?: string): void {
+    if (steps.isPasteKey(key, typeAheadKeys)) {
+      key.preventDefault()
+      void api.clipboard.readText().then((text) => {
+        if (text) changeTyped(sessionId, (typed) => steps.addTyped(typed, text))
+      })
+      return
+    }
+    changeTyped(sessionId, (typed) => steps.typeAhead(typed, key, typeAheadKeys))
+  }
+
+  /**
+   * Was das Terminal vor dem ersten Bild schickt: in den Puffer, nur Antworten
+   * des Terminals gibt es zurück, sie gehen gleich an die Session.
+   */
+  function typeEarly(sessionId: string, data: string, shown: boolean): string | undefined {
+    const build = builds.get(sessionId)
+    if (!build) return data
+    const { typed, send } = steps.routeInput(shown, build.typed, data)
+    if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
+    return send
+  }
+
+  /** Das Terminal beginnt: ohne Aufbau vom Start sind es nur seine beiden Schritte. */
+  function buildStarted(sessionId: string): void {
+    if (!builds.has(sessionId)) builds.set(sessionId, steps.attachBuild(performance.now()))
+  }
+
+  /**
+   * Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht,
+   * gescheitert. Nur das Terminal des laufenden Versuchs: Das eines älteren
+   * endet womöglich erst nach `retryAttach` und träfe sonst den neuen Aufbau.
+   */
+  function buildProgress(
+    sessionId: string,
+    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string },
+    attempt: number
+  ): void {
+    const build = builds.get(sessionId)
+    if (!build || (attempts.get(sessionId) ?? 0) !== attempt) return
+    const now = performance.now()
+    if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
+    // Weckt `claude` die Session, ist der Dienst schon da.
+    else if (event === 'waking') builds.set(sessionId, { ...build, waking: true, service: false })
+    else if (event === 'service') builds.set(sessionId, { ...build, service: true })
+    // Die Session ist an der Reihe: Erst jetzt läuft die Uhr von „Terminal wird verbunden“ (T15).
+    else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
+    else if (event === 'settled') {
+      builds.set(sessionId, steps.finish(build, now))
+    }
+    else builds.set(sessionId, steps.fail(build, event.failure, now))
+  }
+
+  /** Was vor dem ersten Bild getippt wurde, einmal. */
+  function takeTyped(sessionId: string): string {
+    const build = builds.get(sessionId)
+    if (!build?.typed) return ''
+    builds.set(sessionId, { ...build, typed: '' })
+    return build.typed
+  }
+
+  /** Das Terminal ist weg: Sein Aufbau gilt nicht mehr. */
+  function buildEnded(sessionId: string, attempt: number): void {
+    // Das Terminal eines älteren Versuchs geht erst, wenn der neue schon da ist (T2).
+    if ((attempts.get(sessionId) ?? 0) === attempt) builds.delete(sessionId)
+  }
+
+  /** „Erneut versuchen“ am Terminal: Es entsteht neu und verbindet sich noch einmal. */
+  function retryAttach(sessionId: string): void {
+    failed.delete(sessionId)
+    builds.set(sessionId, steps.attachBuild(performance.now()))
+    attempts.set(sessionId, (attempts.get(sessionId) ?? 0) + 1)
   }
 
   /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
@@ -618,7 +971,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
   function openDialog(): void {
-    if (dialogOpen.value || renameId.value) return
+    if (dialogOpen.value || renameId.value || stopQuestion.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     back()
@@ -652,25 +1005,99 @@ export const useTerminalsStore = defineStore('terminals', () => {
     failed.add(sessionId)
   }
 
+  function showProgress(progress: SessionProgress): void {
+    if (progress.kind === 'start') {
+      const state = newSession.value
+      if (state?.requestId === progress.requestId && !state.failure) {
+        const build = steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
+        newSession.value = { ...state, build }
+      }
+    } else {
+      const state = pendingStops.get(progress.sessionId)
+      if (state?.requestId === progress.requestId) {
+        pendingStops.set(progress.sessionId, { ...state, phase: progress.phase })
+      }
+    }
+  }
+
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   function follow(): void {
     if (following) return
     following = true
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
-    window.minimap.onShowTerminal((sessionId) => {
+    api.terminal.onShow((sessionId) => {
       closeSearch()
       show(sessionId)
     })
-    window.minimap.onFileSearchRequested(openSearch)
-    window.minimap.onNewSessionRequested(() => void startNewSession())
-    window.minimap.onNewSessionDialogRequested(openDialog)
-    window.minimap.onSessionMenuChosen(choose)
-    window.minimap.onTerminalExit(({ sessionId, exitCode, stopping }) => {
-      if (stopping) showStopped(sessionId)
-      // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
-      else if (exitCode === 0) remove(sessionId)
-      else fail(sessionId)
+    api.search.onRequested(openSearch)
+    api.newSession.onRequested(() => void startNewSession())
+    api.newSession.onDialogRequested(openDialog)
+    api.explorer.onInsertChosen(entryInsertChosen)
+    api.explorer.onBesideChosen(entryBesideChosen)
+    api.sessions.onMenuChosen(choose)
+    api.sessions.onProgress(showProgress)
+    api.sessions.onStopQuestion((question) => {
+      closeSearch()
+      stopQuestions.value = [...stopQuestions.value, question]
     })
+    api.terminal.onExit(({ sessionId, exitCode, stopping }) => {
+      if (stopping) showStopped(sessionId)
+      // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
+      // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
+      else if (exitCode === 0) {
+        const shown = activeId.value === sessionId || secondTerminalId.value === sessionId
+        remove(sessionId)
+        if (shown) {
+          const title = titleOf(lastSessions.find(({ id }) => id === sessionId))
+          showNotice(m().environment.terminal.endedHere(title))
+        }
+      } else if (reconnects(exitCode, reconnectedAt.get(sessionId), Date.now())) {
+        // Der Prozess der Terminals war weg: von selbst neu anhängen (T9), höchstens einmal je Minute.
+        reconnectedAt.set(sessionId, Date.now())
+        if (!reconnectNoticeShown) {
+          reconnectNoticeShown = true
+          showNotice(m().environment.terminal.reconnected)
+        }
+        retryAttach(sessionId)
+      } else fail(sessionId)
+    })
+  }
+
+  /**
+   * Eine Canvas-Hälfte mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
+   * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (unten in `return`).
+   */
+  const leaveGuards = new Map<Half, () => Promise<boolean>>()
+  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
+    leaveGuards.set(half, guard)
+  }
+  function unregisterLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
+    if (leaveGuards.get(half) === guard) leaveGuards.delete(half)
+  }
+  async function mayLeave(halves: Half[]): Promise<boolean> {
+    for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
+    return true
+  }
+  /**
+   * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
+   * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
+   */
+  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = ['primary', 'secondary']): (...args: A) => Promise<void> {
+    return (...args) => {
+      if (!halves.some((half) => leaveGuards.has(half))) {
+        fn(...args)
+        return Promise.resolve()
+      }
+      return mayLeave(halves).then((ok) => {
+        if (ok) fn(...args)
+      })
+    }
+  }
+  function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
+    return async (...args) => {
+      if (leaveGuards.size > 0 && !(await mayLeave(['primary', 'secondary']))) return
+      await fn(...args)
+    }
   }
 
   return {
@@ -693,7 +1120,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     sessionDragStarted,
     readingId,
     previewPath,
-    showFile,
+    showFile: guarded(showFile),
+    showFileBeside: guarded(showFileBeside, ['secondary']),
+    registerLeaveGuard,
+    unregisterLeaveGuard,
+    showEntryMenu,
     splitView,
     layout,
     shares,
@@ -707,10 +1138,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
     hoverEdge,
     dropAtEdge,
     activateHalf,
-    closeHalf,
-    openSession,
-    switchSession,
+    closeHalf: guarded(closeHalf),
+    openSession: guarded(openSession),
+    switchSession: guardedAsync(switchSession),
     stop,
+    pendingStops,
+    stopQuestion,
+    answerStop,
+    stopNotice,
+    holdNotices,
+    undoStop,
     showMenu,
     resume,
     resuming,
@@ -719,6 +1156,18 @@ export const useTerminalsStore = defineStore('terminals', () => {
     newSessionShown,
     startNewSession,
     retryNewSession,
+    confirmNewSession,
+    startInTerminal,
+    showStarting,
+    typeAhead,
+    builds,
+    attempts,
+    buildStarted,
+    buildProgress,
+    takeTyped,
+    typeEarly,
+    buildEnded,
+    retryAttach,
     dialogOpen,
     openDialog,
     closeDialog,
@@ -730,12 +1179,22 @@ export const useTerminalsStore = defineStore('terminals', () => {
     openRename,
     closeRename,
     tileSlots,
-    open,
-    back,
+    open: guardedAsync(open),
+    back: guarded(back),
     fail,
     follow,
     syncWithSessions,
     leaveToOtherWindow,
-    setTileSlot
+    show,
+    notice,
+    showNotice,
+    closeNotice,
+    setTileSlot,
+    turnKey,
+    waitsForTurn,
+    attachTurn,
+    attachDone,
+    setTileOrder,
+    setTileVisible
   }
 })

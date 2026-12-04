@@ -1,0 +1,64 @@
+import type { MenuMessages } from '../de/menu'
+
+export const menu: MenuMessages = {
+  app: {
+    about: 'About Minimap',
+    services: 'Services',
+    hide: 'Hide Minimap',
+    hideOthers: 'Hide Others',
+    unhide: 'Show All',
+    quit: 'Quit Minimap'
+  },
+  file: {
+    label: 'File',
+    newSession: 'New Session',
+    newSessionDialog: 'New Session with Options …',
+    fileSearch: 'Find File …',
+    openFolder: 'Open Folder …',
+    startPage: 'Home',
+    close: 'Close Window',
+    quit: 'Exit Minimap'
+  },
+  go: {
+    label: 'Go',
+    backToGrid: 'Back to Grid',
+    switchSession: 'Switch Session …',
+    nextNeedsYou: 'Next Session That Needs You',
+    openBeside: 'Open Beside …'
+  },
+  edit: {
+    label: 'Edit',
+    undo: { darwin: 'Undo', win32: 'Undo' },
+    redo: 'Redo',
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: { darwin: 'Paste', win32: 'Paste' },
+    selectAll: 'Select All'
+  },
+  view: {
+    label: { darwin: 'View', win32: 'View' },
+    reload: 'Reload',
+    forceReload: 'Force Reload',
+    devTools: 'Developer Tools',
+    resetZoom: 'Actual Size',
+    zoomIn: 'Zoom In',
+    zoomOut: 'Zoom Out',
+    fullScreen: 'Full Screen'
+  },
+  help: {
+    label: 'Help',
+    about: 'About Minimap',
+    logFolder: 'Open Log Folder'
+  },
+  diagnostics: {
+    start: 'Start Performance Recording',
+    stop: 'Save Recording',
+    openFolder: 'Open Diagnostics Folder'
+  },
+  window: {
+    label: 'Window',
+    minimize: 'Minimize',
+    zoom: 'Zoom',
+    front: 'Bring All to Front'
+  }
+}

@@ -1,0 +1,36 @@
+import type { StartMessages } from '../de/start'
+
+export const start: StartMessages = {
+  title: 'Home',
+  intro: 'Minimap shows all Claude Code sessions in a folder. Open a folder to begin.',
+  openFolder: 'Open folder',
+  recent: 'Recently opened',
+  listFailed: (error) => `Could not load the list: ${error}`,
+  noEnvironments: 'No folder opened yet.',
+  loadingEnvironments: 'Loading folders …',
+  sessionCount: (count) => (count === 1 ? '1 session' : `${count} sessions`),
+  forget: 'Remove from list',
+  forgetNamed: (name) => `Remove ${name} from the list`,
+  missing: 'Folder not found',
+  forgotten: (name) => `Removed ${name} from the list.`,
+  undo: 'Undo',
+  opening: 'Opening folder …',
+  overviewFailed: 'Could not update the session overview.',
+  steps: {
+    label: 'Starting the session',
+    folder: { running: 'Checking start folder', done: 'Start folder checked', failed: 'Could not check the start folder' },
+    started: { running: 'Starting session', done: 'Session started', failed: 'Could not start the session' },
+    found: { running: 'Looking for the session', done: 'Session found', failed: 'Could not find the session' },
+    connecting: { running: 'Connecting terminal', done: 'Terminal connected', failed: 'Could not connect the terminal' },
+    drawing: { running: 'Loading Claude Code', done: 'Ready', failed: 'Could not load Claude Code' },
+    waking: 'Waking the session',
+    service: 'Starting background service',
+    typed: 'Your first message',
+    slow: 'This is taking longer than usual.',
+    confirmTitle: 'Confirm in Minimap',
+    confirmText: 'Minimap starts the session again in a terminal in this window. Claude Code then asks you directly, for example whether you trust the folder or want it to work without asking. Answer there, and the session starts on its own.',
+    retry: 'Try again',
+    state: { open: 'pending', running: 'in progress', done: 'done', failed: 'failed' },
+    ready: 'Session ready'
+  }
+}

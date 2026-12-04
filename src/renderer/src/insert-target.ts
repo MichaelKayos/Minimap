@@ -14,7 +14,7 @@ import type { SplitView } from './split-view'
  */
 export function insertTarget(
   view: SplitView,
-  ids: { primary?: string; secondary?: string },
+  ids: { primary?: string | undefined; secondary?: string | undefined },
   ready: ReadonlySet<string>
 ): string | undefined {
   const half = view.second ? view.active : 'primary'

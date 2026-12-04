@@ -3,12 +3,12 @@ import type { HistoryEntry } from '../../shared/session'
 /**
  * Welche Nachrichten der Leseansicht als Nächstes als Markdown darzustellen
  * sind: noch nicht dargestellte, die neueste zuerst (dort liest man meist),
- * höchstens `limit` auf einmal. `rendered` hält je Text das HTML oder `null`,
- * wenn das Darstellen scheiterte; solche Texte bleiben Klartext.
+ * höchstens `limit` auf einmal. `rendered` kennt die Texte, die schon dargestellt
+ * sind oder bei denen es scheiterte; solche Texte bleiben Klartext.
  */
 export function textsToRender(
   history: HistoryEntry[],
-  rendered: ReadonlyMap<string, string | null>,
+  rendered: { has(text: string): boolean },
   limit: number
 ): string[] {
   const texts = new Set<string>()

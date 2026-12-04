@@ -1,0 +1,12 @@
+{
+	"nodes":[
+		{"id":"n1","type":"text","text":"Hallo","x":0,"y":0,"width":250,"height":60},
+		{"id":"n2","type":"file","file":"Notizen/a.md","subpath":"#Kopf","x":300,"y":0,"width":400,"height":400},
+		{"id":"n3","type":"link","url":"https://example.org","x":0,"y":120,"width":250,"height":100},
+		{"id":"n4","type":"group","x":-20,"y":-20,"width":800,"height":500,"label":"Gruppe","color":"4"}
+	],
+	"edges":[
+		{"id":"e1","fromNode":"n1","fromSide":"right","toNode":"n2","toSide":"left"},
+		{"id":"e2","fromNode":"n1","fromSide":"bottom","fromEnd":"none","toNode":"n3","toSide":"top","toEnd":"arrow","label":"zu","color":"1"}
+	]
+}

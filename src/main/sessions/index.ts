@@ -1,22 +1,54 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
-import { channels } from '../../shared/channels'
+import { sessions as contract } from '../../shared/contract/sessions'
+import { publish } from '../ipc/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { isInside } from '../folders'
 import { recentEnvironments } from '../open-environment'
-import { platform } from '../platform'
+import { timeOperation } from '../../shared/timing'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
 import { environmentWindowContents, startWindowContents } from '../windows'
+import type {
+  ClaudeData,
+  DesktopArchive,
+  LocatedSession,
+  TranscriptChange,
+  TranscriptIndex
+} from '../ports/claude-data'
+import type { ClaudeCli } from '../ports/claude-cli'
+import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
-import { watchDesktopArchive, type DesktopArchive } from './desktop-archive'
-import { cacheSessionList, overviewOf, sessionsOf, type LocatedSession } from './session-list'
-import { watchTranscripts, type TranscriptChange, type TranscriptIndex } from './transcripts'
+import { cacheSessionList, isSessionInside, overviewOf, sessionsOf } from './session-list'
+import { logError } from '../logger'
+import { BrowserWindow } from 'electron'
+import { showAttention } from '../attention-window'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
-/** Das vollständige SDK-Inventar ist unter Windows vergleichsweise teuer. */
-const SESSION_LIST_REUSE_MS = process.platform === 'win32' ? 2_500 : 0
-const sessionList = cacheSessionList(SESSION_LIST_REUSE_MS)
+
+/** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
+export interface SessionSources {
+  platform: Pick<HostPlatform, 'id'>
+  cli: Pick<ClaudeCli, 'listAgents'>
+  data: ClaudeData
+}
+
+let sources: SessionSources | undefined
+/** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
+let sessionListReuseMs = 0
+let sessionList = cacheSessionList(0, () => Promise.reject(new Error('initSessions fehlt.')))
+
+/** Vor jeder anderen Funktion dieses Moduls, einmal beim Start. */
+export function initSessions(given: SessionSources): void {
+  sources = given
+  sessionListReuseMs = given.platform.id === 'win32' ? 2_500 : 0
+  sessionList = cacheSessionList(sessionListReuseMs, () => given.data.listSessions())
+}
+
+function ready(): SessionSources {
+  if (!sources) throw new Error('initSessions fehlt.')
+  return sources
+}
 
 let transcripts: Promise<TranscriptIndex> | undefined
 let desktopArchive: Promise<DesktopArchive> | undefined
@@ -30,25 +62,25 @@ let lastAppendAt = -Infinity
 
 // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
 function watchedTranscripts(): Promise<TranscriptIndex> {
-  transcripts ??= watchTranscripts(platform.claudeDir(), transcriptChanged)
+  transcripts ??= ready().data.watchTranscripts(transcriptChanged)
   return transcripts
 }
 
 function watchedDesktopArchive(): Promise<DesktopArchive> {
-  desktopArchive ??= watchDesktopArchive(platform.desktopSessionsDirs(), invalidateSessionMetadata)
+  desktopArchive ??= ready().data.watchDesktopArchive(invalidateSessionMetadata)
   return desktopArchive
 }
 
 function transcriptChanged(change?: TranscriptChange): void {
   if (!change || change === 'metadata') return invalidateSessionMetadata()
-  if (change === 'append' && SESSION_LIST_REUSE_MS > 0) {
+  if (change === 'append' && sessionListReuseMs > 0) {
     lastAppendAt = performance.now()
     // Nach dem letzten Schreiben auch den Titel aus dem SDK nachziehen.
     // Weitere Zeilen schieben den Termin nicht nach hinten.
     metadataTimer ??= setTimeout(() => {
       metadataTimer = undefined
       if (!sessionList.beganSince(lastAppendAt)) invalidateSessionMetadata()
-    }, SESSION_LIST_REUSE_MS)
+    }, sessionListReuseMs)
   }
   schedulePush()
 }
@@ -59,7 +91,14 @@ function hasOpenWindow(): boolean {
 
 // Ohne offenes Fenster ruht die Abfrage.
 function watchedActivity(): ActivityWatch {
-  activity ??= watchActivity(platform, hasOpenWindow, schedulePush, isAttached, isStopping)
+  const { cli, data } = ready()
+  activity ??= watchActivity(
+    { cli, data },
+    hasOpenWindow,
+    schedulePush,
+    isAttached,
+    isStopping
+  )
   return activity
 }
 
@@ -110,6 +149,16 @@ export async function environmentSessions(
   const desktop = await watchedDesktopArchive()
   const all = await (fresh ? sessionList.fresh() : sessionList.read())
   return sessionsOf(environmentPath, all, watched, desktop, liveActivity)
+}
+
+/**
+ * Gehört die Session zur Umgebung? Erst aus der zwischengespeicherten Liste,
+ * sonst frisch: Eine eben gestartete steht oft noch nicht darin.
+ */
+export async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
+  const liveActivity = watchedActivity()
+  return isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
+    isSessionInside(environmentPath, sessionId, await sessionList.fresh(), liveActivity)
 }
 
 /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -196,17 +245,22 @@ async function push(): Promise<void> {
     const all = await sessionList.read()
     for (const { environment, contents } of targets) {
       const live = watchedActivity()
-      const sessions = await sessionsOf(environment.path, all, watched, desktop, live)
+      const sessions = await timeOperation('sessions.project', () =>
+        sessionsOf(environment.path, all, watched, desktop, live)
+      )
       // Das Fenster kann inzwischen zu sein.
-      if (!contents.isDestroyed()) contents.send(channels.sessionsChanged, sessions)
+      if (contents.isDestroyed()) continue
+      publish(contents, contract.changed, sessions)
+      const window = BrowserWindow.fromWebContents(contents)
+      if (window) showAttention(ready().platform.id, window, environment.name, sessions)
     }
     const start = startWindowContents()
     if (start && !start.isDestroyed()) {
       const overviews = await overviewsOf(all, watched, desktop)
-      if (!start.isDestroyed()) start.send(channels.sessionOverviewsChanged, overviews)
+      if (!start.isDestroyed()) publish(start, contract.overviewsChanged, overviews)
     }
   } catch (error) {
     // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
-    console.error('Sessions neu lesen:', error)
+    logError('Sessions neu lesen', error)
   }
 }

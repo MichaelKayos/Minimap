@@ -45,6 +45,14 @@ export function rememberChoices(
   writeJsonFile(file, { ...readAll(file), [environmentPath]: next })
 }
 
+/** „Zurücksetzen“ im Dialog: Ab jetzt gilt überall wieder „Standard“ (U10). */
+export function forgetChoices(file: string, environmentPath: string): void {
+  const all = readAll(file)
+  if (!(environmentPath in all)) return
+  const { [environmentPath]: _forgotten, ...rest } = all
+  writeJsonFile(file, rest)
+}
+
 /**
  * Womit Schnellstart und Dialog beginnen. Fehlt der gemerkte Startordner
  * inzwischen, gilt die Umgebung.

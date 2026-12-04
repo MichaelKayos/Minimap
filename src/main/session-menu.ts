@@ -3,7 +3,8 @@
  * Sie weiß, was gerade geht, und führt die Wahl auch aus.
  */
 import { BrowserWindow, Menu, type WebContents } from 'electron'
-import { channels } from '../shared/channels'
+import { sessions } from '../shared/contract/sessions'
+import { publish } from './ipc/publish'
 import type { SessionMenuChoice, SessionMenuEntry } from '../shared/session'
 
 export function showSessionMenu(
@@ -19,7 +20,7 @@ export function showSessionMenu(
       enabled,
       click: () => {
         const choice: SessionMenuChoice = { sessionId, action }
-        if (!contents.isDestroyed()) contents.send(channels.sessionMenuChosen, choice)
+        if (!contents.isDestroyed()) publish(contents, sessions.menuChosen, choice)
       }
     }))
   ).popup({ window })

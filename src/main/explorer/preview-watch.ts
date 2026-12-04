@@ -5,16 +5,20 @@
  */
 import { realpath, stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { preview as contract } from '../../shared/contract/preview'
+import { publish } from '../ipc/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
+import { timeOperation } from '../../shared/timing'
 import { resolveEntry } from './entries'
 import { readPreview } from './preview'
+import { logError } from '../logger'
+import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
 
 /** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
-async function stateOf(environmentPath: string, entry: string): Promise<string> {
+export async function stateOf(environmentPath: string, entry: string): Promise<string> {
   const found = await resolveEntry(environmentPath, entry)
   if (!found) return 'fehlt'
   if (!found.target) {
@@ -49,13 +53,13 @@ export function watchPreview(
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
       const state = await stateOf(environmentPath, entry)
       if (!closed && state !== shown) {
-        const preview = await readPreview(environmentPath, entry)
+        const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
         if (closed) return
         shown = state
         show(preview)
       }
     } catch (error) {
-      console.error(`Vorschau von ${entry}:`, error)
+      logError(`Vorschau von ${entry}`, error)
     }
     // Erst danach: So überholt kein Lesen das nächste.
     if (!closed) timer = setTimeout(() => void check(), checkMs)
@@ -68,13 +72,17 @@ export function watchPreview(
   }
 }
 
-/** Je Fenster und Hälfte läuft höchstens ein Wächter. */
-const closeByContents = new Map<WebContents, Map<PreviewSlot, () => void>>()
+/** Je Fenster und Hälfte läuft höchstens ein Wächter. Sie enden mit dem Fenster. */
+class PreviewsOfWindow implements Disposable {
+  readonly slots = new Map<PreviewSlot, () => void>()
 
-export function closePreviewOf(contents: WebContents): void {
-  for (const close of closeByContents.get(contents)?.values() ?? []) close()
-  closeByContents.delete(contents)
+  dispose(): void {
+    for (const close of this.slots.values()) close()
+    this.slots.clear()
+  }
 }
+
+const previews = new WindowPart<PreviewsOfWindow>()
 
 /**
  * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
@@ -86,7 +94,7 @@ export function showPreview(
   entry: string | undefined,
   contents: WebContents
 ): void {
-  const slots = closeByContents.get(contents) ?? new Map<PreviewSlot, () => void>()
+  const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()
   slots.delete(slot)
   if (entry === undefined) return
@@ -94,8 +102,7 @@ export function showPreview(
     slot,
     watchPreview(environmentPath, entry, (preview) => {
       const update: PreviewUpdate = { slot, path: entry, preview }
-      contents.send(channels.previewUpdate, update)
+      publish(contents, contract.update, update)
     })
   )
-  closeByContents.set(contents, slots)
 }

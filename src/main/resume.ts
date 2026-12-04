@@ -9,16 +9,18 @@
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
  */
-import { stat } from 'node:fs/promises'
 import type { WebContents } from 'electron'
 import type { ResumeSessionResult } from '../shared/session'
-import { runInBackground } from './new-session'
-import type { Platform } from './platform'
+import { messages } from '../shared/i18n/current'
+import { Failed, failureOf } from '../shared/failure'
+import { isFolder } from './folders'
+import type { AttachId, ClaudeCli } from './ports/claude-cli'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
+import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 export interface ResumeDependencies {
-  platform: Pick<Platform, 'runClaude'>
+  cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove'>
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
@@ -30,7 +32,7 @@ export interface ResumeDependencies {
 /** Was beim Anhängen nach dem Fortsetzen gilt. */
 export interface ResumeClaim {
   /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
-  attachId?: string
+  attachId?: AttachId | undefined
 }
 
 interface Claim extends ResumeClaim {
@@ -47,6 +49,8 @@ interface Claim extends ResumeClaim {
  * angehängt hat, nach der ID. Je Session gibt es nur ein Fortsetzen.
  */
 const claims = new Map<string, Claim>()
+/** Was ein Fenster fortsetzt, endet mit seinem Bereich. */
+const claimsOfWindow = new WindowPart<Disposable>()
 
 /** Der Eintrag entsteht ohne Warten: So kommt kein zweiter Start dazwischen. */
 export function resumeSession(
@@ -72,12 +76,12 @@ export function resumeSession(
     (error: unknown): ResumeSessionResult => {
       claim.pending = false
       remove(sessionId, claim)
-      const failure = error instanceof Error ? error.message : String(error)
-      return { outcome: 'failed', failure }
+      return { outcome: 'failed', failure: failureOf(error) }
     }
   )
   const claim: Claim = { owner, result, pending: true }
   claims.set(sessionId, claim)
+  claimsOfWindow.of(scopeOf(owner), () => ({ dispose: () => releaseResumesOf(owner) }))
   return result
 }
 
@@ -124,7 +128,7 @@ export function releaseResume(sessionId: string, owner: WebContents): void {
  * Gibt frei, was ein Fenster noch nicht angehängt hat. Ein laufendes
  * Fortsetzen bleibt reserviert, bis es fertig ist: Sonst begänne ein zweites.
  */
-export function releaseResumesOf(owner: WebContents): void {
+function releaseResumesOf(owner: WebContents): void {
   for (const [sessionId, claim] of claims) {
     if (claim.owner !== owner) continue
     if (claim.pending) claim.abandoned = true
@@ -142,26 +146,27 @@ async function resume(
   const cwd = /^[\w-]+$/.test(sessionId)
     ? await deps.cwdInEnvironment(environmentPath, sessionId)
     : undefined
-  if (!cwd) throw new Error('Zu dieser Session gibt es in der Umgebung keinen Verlauf.')
+  if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
-  if (!(await isFolder(cwd))) throw new Error(`Der Arbeitsordner „${cwd}“ fehlt.`)
+  if (!(await isFolder(cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
 
   // Nach allem anderen Warten, damit bis zum Start wenig Zeit vergeht.
   const found = await deps.whereabouts(sessionId)
   if (found.running) {
     // Im Hintergrund genügt das Anhängen.
     if (found.location === 'background') return {}
-    throw new Error(
+    throw new Failed(
+      'elsewhere',
       found.location === 'terminal'
-        ? 'Die Session läuft inzwischen in einem Terminal.'
-        : 'Die Session läuft inzwischen woanders.'
+        ? messages().failures.resume.inTerminal
+        : messages().failures.resume.elsewhere
     )
   }
   // Läuft sie unter einer neuen ID, entstünde aus der alten eine zweite. Die
   // Liste eines Fensters kann dafür noch zu alt sein. Erst nach der Abfrage
   // oben: So fällt auch ein `/bg` auf, das bis dahin kam.
   if (await runsUnderNewId(deps, sessionId)) {
-    throw new Error('Die Session läuft inzwischen unter einer neuen ID weiter.')
+    throw new Failed('elsewhere', messages().failures.resume.newId)
   }
   if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
   await resumeInBackground(deps, sessionId, cwd)
@@ -182,53 +187,32 @@ async function runsUnderNewId(
   return false
 }
 
-async function isFolder(path: string): Promise<boolean> {
-  return stat(path).then(
-    (stats) => stats.isDirectory(),
-    () => false
-  )
-}
-
 async function resumeInBackground(
-  { platform, sessionIdOf }: ResumeDependencies,
+  { cli, sessionIdOf }: ResumeDependencies,
   sessionId: string,
   cwd: string
 ): Promise<void> {
-  const { attachId, output } = await runInBackground(
-    platform,
-    ['--bg', '--resume', sessionId],
-    cwd,
-    'claude --bg --resume'
-  )
+  const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd)
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
-  const announced = /started a copy as ([\w-]+)/.exec(output)?.[1]
-  if (announced === attachId) await rejectCopy(platform, attachId, output)
-  const unchecked = (why: string): Error =>
-    new Error(
-      `Die Session ${attachId} läuft im Hintergrund, aber ${why}. ` +
-        `Ob sie eine Kopie ist, ließ sich nicht prüfen.\n${output}`
-    )
+  if (copy) await rejectCopy(cli, attachId, output)
+  const unchecked = (message: string): Error => new Failed('cli-failed', `${message}\n${output}`)
   const startedId = await sessionIdOf(attachId).catch((error: unknown) => {
-    throw unchecked(`„claude agents --json“ ist gescheitert (${String(error)})`)
+    throw unchecked(messages().failures.resume.listFailed(attachId, String(error)))
   })
-  if (!startedId) throw unchecked('„claude agents --json“ nennt sie nicht')
-  if (startedId !== sessionId) await rejectCopy(platform, attachId, output)
+  if (!startedId) throw unchecked(messages().failures.resume.notListed(attachId))
+  if (startedId !== sessionId) await rejectCopy(cli, attachId, output)
 }
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */
 async function rejectCopy(
-  platform: Pick<Platform, 'runClaude'>,
-  attachId: string,
+  cli: Pick<ClaudeCli, 'stop' | 'remove'>,
+  attachId: AttachId,
   output: string
 ): Promise<never> {
-  // `rm` ohne Zwang: Es verwirft nichts, was nicht gesichert ist.
-  const removed = await platform
-    .runClaude(['stop', attachId])
-    .then(async ({ exitCode }) => exitCode === 0 && (await platform.runClaude(['rm', attachId])).exitCode === 0)
+  const removed = await cli
+    .stop(attachId)
+    .then(async ({ exitCode }) => exitCode === 0 && (await cli.remove(attachId)).exitCode === 0)
     .catch(() => false)
-  const fate = removed
-    ? 'Die App hat die Kopie beendet und entfernt.'
-    : `Die Kopie ${attachId} ließ sich nicht entfernen.`
-  throw new Error(`Die Session läuft schon, „claude“ hat eine Kopie gestartet. ${fate}\n${output}`)
+  throw new Failed('cli-failed', `${messages().failures.resume.copy(attachId, removed)}\n${output}`)
 }

@@ -1,0 +1,451 @@
+/**
+ * Der Zustand einer offenen Canvas in der Oberfläche: zuletzt gelesener Stand,
+ * eigener Stand, Speichern, Zusammenführen mit Änderungen von außen und
+ * Rückgängig. Je Hälfte eine Instanz.
+ */
+import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue'
+import { mergeCanvas, type MergeConflict } from '../../../shared/canvas/merge'
+import {
+  CANVAS_EDIT_BYTES,
+  type CanvasDoc,
+  type CanvasNode,
+  type CanvasState,
+  type SaveResult,
+  type TextLayout
+} from '../../../shared/canvas/model'
+import { parseCanvas } from '../../../shared/canvas/parse'
+import { serializeCanvas } from '../../../shared/canvas/serialize'
+
+/** So lange nach der letzten Änderung wird geschrieben. */
+export const SAVE_DELAY_MS = 500
+
+/** So oft je Speichern zusammenführen und neu versuchen, wenn die Datei sich wieder geändert hat. */
+const SAVE_ATTEMPTS = 3
+
+/** So viele eigene Prüfsummen merkt sich die App, um ihren späten Widerhall zu erkennen. */
+const OWN_HASHES = 8
+
+export interface CanvasDocumentDeps {
+  save(text: string, baseHash: string, create: boolean): Promise<SaveResult>
+  setTimer(fn: () => void, ms: number): () => void // für Tests ersetzbar
+}
+
+export type CanvasNotice =
+  /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
+  | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
+  | { kind: 'invalid' }
+  | { kind: 'deleted' }
+  | { kind: 'saveFailed'; message: string }
+
+export type CanvasMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
+
+export interface CanvasDocument {
+  readonly doc: ShallowRef<CanvasDoc | undefined>
+  readonly mode: Ref<CanvasMode>
+  readonly notice: Ref<CanvasNotice | undefined>
+  readonly dirty: Ref<boolean>
+  /** Nur im Stand `edit` und solange das Speichern nicht ruht (ungültig, gelöscht); sonst ändert nichts den Stand. */
+  readonly canEdit: ComputedRef<boolean>
+  receive(state: CanvasState): void // vom Wächter
+  apply(change: (doc: CanvasDoc) => CanvasDoc, opts?: { undoGroup?: string }): void
+  hold(nodeId: string | undefined): void // Ziehen oder Textfeld offen: Änderungen von außen an diesem Knoten warten
+  restoreOverwritten(): void // eigene Werte der überschriebenen Felder zurück, als normaler Schritt
+  undo(): void
+  redo(): void
+  restore(): Promise<void> // nach „gelöscht“: mit create neu anlegen
+  flush(): Promise<boolean> // sofort schreiben (Schließen); false = gescheitert
+  dispose(): void
+}
+
+/** Der zuletzt gelesene oder geschriebene gültige Stand der Datei. */
+interface Base {
+  doc: CanvasDoc
+  layout: TextLayout
+  hash: string
+  /** `doc` so geschrieben, wie die App es schreiben würde: Vergleich für „geändert“. */
+  written: string
+}
+
+/** Ein gehaltener Knoten. `old` ist sein Stand in `base` beim Halten, `waiting` heißt: außen hat ihn seither geändert. */
+interface Held {
+  id: string
+  old: CanvasNode | undefined
+  waiting: boolean
+}
+
+interface Step {
+  before: CanvasDoc
+  after: CanvasDoc
+  group: string | undefined
+}
+
+function recordOf(doc: CanvasDoc, id: string): CanvasNode | undefined {
+  return doc.nodes.find((n) => n.id === id)
+}
+
+/** `doc` mit `node` für `id`; ohne `node` fällt der Knoten samt seinen Kanten weg. */
+function withRecord(doc: CanvasDoc, id: string, node: CanvasNode | undefined): CanvasDoc {
+  if (!node) {
+    return {
+      ...doc,
+      nodes: doc.nodes.filter((n) => n.id !== id),
+      edges: doc.edges.filter((e) => e.fromNode !== id && e.toNode !== id)
+    }
+  }
+  if (!doc.nodes.some((n) => n.id === id)) return { ...doc, nodes: [...doc.nodes, node] }
+  return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? node : n)) }
+}
+
+function sameRecord(a: CanvasNode | undefined, b: CanvasNode | undefined): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b)
+}
+
+export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
+  const doc = shallowRef<CanvasDoc | undefined>()
+  const mode = ref<CanvasMode>('loading')
+  const notice = ref<CanvasNotice | undefined>()
+  const dirty = ref(false)
+
+  let base: Base | undefined
+  let held: Held | undefined
+  /** Speichern ruht: Datei ungültig oder gelöscht. Nur lesen steht in `mode`. */
+  const halt = ref<'invalid' | 'deleted' | undefined>()
+  const canEdit = computed(() => mode.value === 'edit' && !halt.value)
+  const undoStack: Step[] = []
+  let redoStack: Step[] = []
+  let cancelTimer: (() => void) | undefined
+  let disposed = false
+  /** Ein `save` ist unterwegs; Stände vom Wächter warten so lange, nur der neueste zählt. */
+  let busy = false
+  let queued: CanvasState | undefined
+  let chain: Promise<unknown> = Promise.resolve()
+  /** Eigene Prüfsummen, älteste zuerst, um späten Widerhall zu erkennen. */
+  const ownHashes: string[] = []
+  /** Prüfsummen, die ein eigenes Schreiben ersetzt hat: Das Vergleichen beim Schreiben hat sie als älter erwiesen. */
+  const superseded = new Set<string>()
+
+  /** Was geschrieben würde. Wartet eine Änderung von außen am gehaltenen Knoten, gilt dort die Datei. */
+  function outgoing(): CanvasDoc | undefined {
+    const mine = doc.value
+    if (!mine || !base || !held?.waiting) return mine
+    return withRecord(mine, held.id, recordOf(base.doc, held.id))
+  }
+
+  function textOf(d: CanvasDoc, layout: TextLayout): string {
+    return serializeCanvas({ doc: d, layout })
+  }
+
+  function refresh(): void {
+    const out = outgoing()
+    dirty.value = !!base && !!out && out !== base.doc && textOf(out, base.layout) !== base.written
+  }
+
+  function setMine(next: CanvasDoc): void {
+    doc.value = next
+    refresh()
+  }
+
+  function schedule(): void {
+    cancelTimer?.()
+    cancelTimer = deps.setTimer(() => {
+      cancelTimer = undefined
+      void writeNow(false)
+    }, SAVE_DELAY_MS)
+  }
+
+  function stopTimer(): void {
+    cancelTimer?.()
+    cancelTimer = undefined
+  }
+
+  function baseFrom(d: CanvasDoc, layout: TextLayout, hash: string): Base {
+    return { doc: d, layout, hash, written: textOf(d, layout) }
+  }
+
+  /** Erster brauchbarer Stand, oder warum es keinen gibt. */
+  function start(state: CanvasState): void {
+    if (state.kind === 'tooLarge' || (state.kind === 'text' && state.text.length > CANVAS_EDIT_BYTES)) {
+      mode.value = 'tooLarge'
+      return
+    }
+    if (state.kind === 'unavailable') {
+      mode.value = 'unavailable'
+      return
+    }
+    const parsed = parseCanvas(state.text)
+    if (!parsed.ok) {
+      mode.value = 'invalidAtStart'
+      return
+    }
+    base = baseFrom(parsed.file.doc, parsed.file.layout, state.hash)
+    if (held) held.old = recordOf(base.doc, held.id)
+    mode.value = 'edit'
+    notice.value = undefined
+    setMine(parsed.file.doc)
+  }
+
+  /** Führt einen gültigen Stand von außen mit dem eigenen zusammen; der gehaltene Knoten wartet. */
+  function mergeIn(theirs: CanvasDoc, layout: TextLayout, hash: string): void {
+    if (!base || !doc.value) return
+    let other = theirs
+    if (held) {
+      const kept = recordOf(base.doc, held.id)
+      if (!sameRecord(recordOf(theirs, held.id), kept)) {
+        held.waiting = true
+        other = withRecord(theirs, held.id, kept)
+      }
+    }
+    const merged = mergeCanvas(base.doc, doc.value, other)
+    base = baseFrom(theirs, layout, hash)
+    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
+    setMine(merged.doc)
+  }
+
+  /** Ein Stand der Datei, nachdem es schon einen gültigen gab. */
+  function update(state: CanvasState): void {
+    if (!base) return
+    if (state.kind === 'unavailable') {
+      halt.value = 'deleted'
+      notice.value = { kind: 'deleted' }
+      return
+    }
+    if (state.kind === 'tooLarge' || state.text.length > CANVAS_EDIT_BYTES) {
+      // Zu groß geworden: Der letzte Stand bleibt zu sehen, bearbeitet wird nicht mehr.
+      mode.value = 'readOnly'
+      stopTimer()
+      return
+    }
+    const parsed = state.hash !== base.hash ? parseCanvas(state.text) : undefined
+    if (parsed && !parsed.ok) {
+      // Etwa halb geschrieben: Ansicht und eigene Änderungen bleiben, Speichern ruht.
+      halt.value = 'invalid'
+      notice.value = { kind: 'invalid' }
+      return
+    }
+    // Wieder da und gültig: Es geht normal weiter.
+    if (halt.value) notice.value = undefined
+    halt.value = undefined
+    mode.value = 'edit'
+    if (parsed) mergeIn(parsed.file.doc, parsed.file.layout, state.hash)
+    if (dirty.value) schedule()
+  }
+
+  function take(state: CanvasState): void {
+    if (base) update(state)
+    else start(state)
+  }
+
+  /**
+   * Gelesen, bevor die App schrieb, und erst danach angekommen: ein Stand mit
+   * einer Prüfsumme, die ein eigenes Schreiben ersetzt hat, oder der Widerhall
+   * eines älteren eigenen Schreibens. Das neueste eigene ist nie veraltet; weicht
+   * base davon ab, gilt es wie jeder Stand.
+   */
+  function stale(state: CanvasState): boolean {
+    if (!base || state.kind !== 'text' || state.hash === base.hash) return false
+    if (superseded.has(state.hash)) return true
+    const own = ownHashes.indexOf(state.hash)
+    if (own < 0 || own === ownHashes.length - 1) return false
+    ownHashes.splice(0, own + 1)
+    return true
+  }
+
+  /** Ein Stand vom Wächter. Er meldet der Reihe nach: Ist einer verarbeitet, kommt nichts davor Gelesenes mehr. */
+  function fromWatcher(state: CanvasState): void {
+    if (stale(state)) return
+    superseded.clear()
+    ownHashes.length = 0
+    take(state)
+  }
+
+  function takeQueued(): void {
+    const next = queued
+    queued = undefined
+    if (next) fromWatcher(next)
+  }
+
+  /** Schreibt, was geändert ist. Läuft nie zweimal zugleich. */
+  function writeNow(create: boolean): Promise<boolean> {
+    const run = chain.then(() => cycle(create))
+    chain = run.catch(() => undefined)
+    return run
+  }
+
+  async function cycle(create: boolean): Promise<boolean> {
+    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
+      const out = outgoing()
+      if (disposed || !base || !out) return false
+      const text = textOf(out, base.layout)
+      if (!create && (out === base.doc || text === base.written)) return true
+      if (halt.value === 'invalid' || mode.value !== 'edit' || (halt.value === 'deleted' && !create)) return false
+      const waiting = held?.waiting ?? false
+      const replaced = base.hash
+      busy = true
+      let result: SaveResult
+      try {
+        result = await deps.save(text, create ? '' : base.hash, create)
+      } catch (error) {
+        result = { kind: 'failed', reason: 'unreadable', message: error instanceof Error ? error.message : String(error) }
+      } finally {
+        busy = false
+      }
+      if (disposed) return false
+
+      if (result.kind === 'saved') {
+        ownHashes.push(result.hash)
+        if (ownHashes.length > OWN_HASHES) ownHashes.shift()
+        superseded.add(replaced)
+        base = { doc: out, layout: base.layout, hash: result.hash, written: text }
+        // Ohne wartende Änderung von außen ist der gehaltene Knoten jetzt so in der Datei.
+        if (held && !waiting) held.old = recordOf(out, held.id)
+        if (halt.value === 'deleted' || notice.value?.kind === 'saveFailed') notice.value = undefined
+        halt.value = undefined
+        refresh()
+        takeQueued()
+        return true
+      }
+      if (result.kind === 'failed') {
+        if (result.reason === 'missing') {
+          halt.value = 'deleted'
+          notice.value = { kind: 'deleted' }
+        } else {
+          notice.value = { kind: 'saveFailed', message: result.message }
+        }
+        takeQueued()
+        return false
+      }
+      // Die Datei ist inzwischen anders: zusammenführen und gleich noch einmal.
+      // Dieser Stand ist eben gelesen, also nie veraltet.
+      create = false
+      take(result.state)
+      takeQueued()
+    }
+    return false
+  }
+
+  /** Lässt eine wartende Änderung von außen am gehaltenen Knoten jetzt ein. */
+  function release(): void {
+    if (!held?.waiting || !base || !doc.value) return
+    const before = withRecord(base.doc, held.id, held.old)
+    const merged = mergeCanvas(before, doc.value, base.doc)
+    held.old = recordOf(base.doc, held.id)
+    held.waiting = false
+    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
+    setMine(merged.doc)
+  }
+
+  /** Schreibt die Felder von `from` in `into` (fehlt eines in `from`, fällt es weg); die Reihenfolge bleibt. */
+  function copyFields<T extends Record<string, unknown>>(into: T, from: T, fields: string[]): T {
+    const out: Record<string, unknown> = { ...into }
+    for (const f of fields) {
+      if (f in from) out[f] = from[f]
+      else delete out[f]
+    }
+    return out as T
+  }
+
+  function edited(): void {
+    if (dirty.value) schedule()
+  }
+
+  function apply(change: (doc: CanvasDoc) => CanvasDoc, opts?: { undoGroup?: string }): void {
+    const before = doc.value
+    if (disposed || !before || !canEdit.value) return
+    const after = change(before)
+    if (after === before) return
+    const group = opts?.undoGroup
+    const last = undoStack.at(-1)
+    if (group !== undefined && last?.group === group) last.after = after
+    else undoStack.push({ before, after, group })
+    redoStack = []
+    setMine(after)
+    edited()
+  }
+
+  return {
+    doc,
+    mode,
+    notice,
+    dirty,
+    canEdit,
+
+    receive(state) {
+      if (disposed) return
+      if (busy) {
+        queued = state
+        return
+      }
+      fromWatcher(state)
+    },
+
+    apply,
+
+    hold(nodeId) {
+      if (disposed || held?.id === nodeId) return
+      release()
+      held = nodeId !== undefined ? { id: nodeId, old: base && recordOf(base.doc, nodeId), waiting: false } : undefined
+      refresh()
+      edited()
+    },
+
+    restoreOverwritten() {
+      const current = notice.value
+      if (current?.kind !== 'overwritten') return
+      notice.value = undefined
+      apply((d) => {
+        let next = d
+        for (const { kind, id, fields } of current.conflicts) {
+          if (kind === 'node') {
+            const own = current.mine.nodes.find((n) => n.id === id)
+            if (!own || !next.nodes.some((n) => n.id === id)) continue
+            next = { ...next, nodes: next.nodes.map((n) => (n.id === id ? copyFields(n, own, fields) : n)) }
+          } else {
+            const own = current.mine.edges.find((e) => e.id === id)
+            if (!own || !next.edges.some((e) => e.id === id)) continue
+            next = { ...next, edges: next.edges.map((e) => (e.id === id ? copyFields(e, own, fields) : e)) }
+          }
+        }
+        return next
+      })
+    },
+
+    undo() {
+      const step = undoStack.at(-1)
+      if (disposed || !step || !doc.value || !canEdit.value) return
+      undoStack.pop()
+      redoStack.push(step)
+      // Eigener Schritt rückwärts, was andere seither geändert haben, bleibt.
+      setMine(mergeCanvas(step.after, step.before, doc.value).doc)
+      edited()
+    },
+
+    redo() {
+      const step = redoStack.at(-1)
+      if (disposed || !step || !doc.value || !canEdit.value) return
+      redoStack.pop()
+      undoStack.push({ ...step, group: undefined })
+      setMine(mergeCanvas(step.before, step.after, doc.value).doc)
+      edited()
+    },
+
+    async restore() {
+      if (disposed || halt.value !== 'deleted') return
+      stopTimer()
+      await writeNow(true)
+    },
+
+    flush() {
+      if (disposed) return Promise.resolve(!dirty.value)
+      stopTimer()
+      // Beim Schließen soll alles in die Datei, auch was am gehaltenen Knoten wartet.
+      release()
+      return writeNow(false)
+    },
+
+    dispose() {
+      disposed = true
+      stopTimer()
+      queued = undefined
+    }
+  }
+}

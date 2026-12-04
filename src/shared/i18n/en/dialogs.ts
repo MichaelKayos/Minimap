@@ -1,0 +1,75 @@
+import type { DialogsMessages } from '../de/dialogs'
+
+export const dialogs: DialogsMessages = {
+  attention: {
+    overlay: (count) => (count === 1 ? '1 session needs you' : `${count} sessions need you`)
+  },
+  diagnostics: {
+    startFailed: 'Could not start the recording.',
+    stopFailed: 'Could not save the whole recording.',
+    folderFailed: 'Could not open the diagnostics folder.'
+  },
+  about: {
+    message: 'Minimap',
+    detail: (minimap, electron, claude) => `Version ${minimap}\nElectron ${electron}\nClaude Code ${claude ?? 'not found'}`,
+    logFolderFailed: 'Could not open the log folder.'
+  },
+  appStart: {
+    failed: 'Minimap could not start.',
+    detail: (reason, logFolder) => `${reason}\n\nLog: ${logFolder}`
+  },
+  quit: {
+    stillRunning: (count) =>
+      count === 1 ? 'Quit Minimap? 1 session is still working.' : `Quit Minimap? ${count} sessions are still working.`,
+    stillRunningDetail: "Sessions you don't end keep running in the background. Minimap shows them again next time.",
+    keep: 'Keep Running in Background',
+    stopAll: (count) => (count === 1 ? 'End 1 Session' : `End ${count} Sessions`),
+    stopping: (count) => (count === 1 ? 'Ending 1 session …' : `Ending ${count} sessions …`),
+    cancel: 'Cancel',
+    stopFailed: (count) => (count === 1 ? 'Could not end 1 session.' : `Could not end ${count} sessions.`),
+    stopFailedItem: (title, reason) => `"${title}": ${reason}`,
+    staysOpen: 'Minimap stays open.'
+  },
+  stop: {
+    question: (title) => `End "${title}"?`,
+    stillRunning: (title) => `"${title}" is still running. End it?`,
+    canResume: 'The conversation is kept and can be resumed.',
+    disconnects: 'The terminal will be disconnected.',
+    failed: (title) => `Could not end "${title}".`
+  },
+  environment: {
+    cannotOpen: 'This folder cannot be opened.',
+    notAFolder: (path) => `Not a folder: ${path}`,
+    notSaved: 'Could not save the list of folders.'
+  },
+  entryMenu: {
+    insert: 'Insert into Session',
+    openBeside: 'Open Beside',
+    openDefault: 'Open in Default App',
+    copyPath: 'Copy Path',
+    showInFinder: 'Show in Finder',
+    showInExplorer: 'Show in File Explorer',
+    gone: 'This entry no longer exists.',
+    openFailed: (reason) => `Could not open: ${reason}`
+  },
+  runProgram: {
+    question: (name) => `"${name}" can run a program. Open it anyway?`,
+    detail: 'Programs and scripts from a project can do anything you can do. Only open them if you know where they come from.',
+    showInFinder: 'Show in Finder',
+    showInExplorer: 'Show in File Explorer',
+    open: 'Open',
+    cancel: 'Cancel'
+  },
+  link: {
+    title: 'Open link?',
+    detail: 'The text in the terminal names a different target than the link. This address would open:',
+    shown: 'Text in the terminal:',
+    open: 'Open in Browser'
+  },
+  crash: {
+    message: 'The view crashed',
+    detail: 'Your sessions keep running. “Reload” shows them again.',
+    reload: 'Reload',
+    close: 'Close Window'
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {
+      "id": "t1",
+      "type": "text",
+      "text": "Zwei",
+      "x": 12.5,
+      "y": 0,
+      "width": 250,
+      "height": 60
+    }
+  ],
+  "edges": []
+}

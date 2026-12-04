@@ -4,129 +4,111 @@
  */
 import { stripVTControlCharacters } from 'node:util'
 import type { WebContents } from 'electron'
-import type { NewSessionChoices, NewSessionRequest } from '../shared/new-session'
+import { Failed, failureOf } from '../shared/failure'
+import { messages } from '../shared/i18n/current'
 import type { StartSessionResult } from '../shared/session'
+import type { StartPhase } from '../shared/session-progress'
+import { timeOperation } from '../shared/timing'
+import { backgroundedAttachId, commandNames, newSessionArguments } from './adapters/claude-cli'
 import { resolveFolder } from './folders'
-import type { Platform } from './platform'
+import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from './ports/claude-cli'
+import type { ClaudeData } from './ports/claude-data'
+import type { HostPlatform } from './ports/host-platform'
 import { isAttached } from './terminals'
+import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
 const pending = new Map<Promise<StartSessionResult>, WebContents>()
 /**
  * Neue Sessions, die ihr Fenster noch nicht angehängt hat. Nur dieses darf es:
- * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor.
+ * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
+ * ID aus dem Start: `claude agents` nennt eine frische Session oft noch nicht.
  */
-const reserved = new Map<string, WebContents>()
+const reserved = new Map<string, { owner: WebContents; attachId: AttachId }>()
 
-/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
-export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
+export type { StartInput }
 
-type StartPlatform = Pick<Platform, 'runClaude'>
-
-/**
- * Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter.
- */
-export function newSessionArguments(input: StartInput): string[] {
-  // Ein Nullzeichen passt in keinen Befehl.
-  const clean = (text = ''): string => text.replaceAll('\0', '')
-  const option = (flag: string, value: string | undefined): string[] =>
-    value ? [`${flag}=${value}`] : []
-  const prompt = clean(input.prompt)
-  const args = [
-    '--bg',
-    ...option('--model', input.model),
-    ...option('--effort', input.effort),
-    ...option('--permission-mode', input.permissionMode),
-    // `-n` in der Langform: Mit „=“ gilt auch ein Name mit „-“ am Anfang als Name.
-    ...option('--name', clean(input.name).trim())
-  ]
-  if (prompt.trim()) {
-    // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein
-    // Unterbefehl wäre ein einzelnes Wort wie „update“ trotzdem: `claude -- mcp`
-    // ruft `mcp` auf. Mit dem Leerzeichen ist es keiner.
-    const text = /\s/.test(prompt) ? prompt : `${prompt} `
-    args.push('--', text)
-  }
-  return args
+/** Was der Start von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
+export interface NewSessionDependencies {
+  platform: Pick<HostPlatform, 'id'>
+  cli: Pick<ClaudeCli, 'startInBackground'>
+  data: Pick<ClaudeData, 'startedSessionId'>
+  /** Die volle ID zu einer kurzen, nach `claude agents`. */
+  sessionIdOf(attachId: string): Promise<string | undefined>
 }
 
-/** Die kurze ID aus der Zeile „backgrounded · <ID> …“. */
-function shortIdOf(output: string): string | undefined {
-  return /^backgrounded\W+([\w-]+)/m.exec(stripVTControlCharacters(output))?.[1]
-}
+/** `claude --bg` in einem Terminal, das das Fenster zeigt (start-terminal.ts). */
+export type RunInTerminal = (args: readonly string[], cwd: string) => Promise<ShellResult>
 
-class WorkspaceTrustRequired extends Error {
-  constructor(readonly directory: string, message: string) {
-    super(message)
-  }
-}
-
-/**
- * Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name`
- * nennt den Befehl in der Fehlermeldung.
- */
-export async function runInBackground(
-  platform: StartPlatform,
-  args: readonly string[],
-  cwd: string,
-  name: string
-): Promise<{ attachId: string; output: string }> {
-  const { stdout, stderr, exitCode } = await platform.runClaude(args, { cwd })
-  const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
-  const attachId = exitCode === 0 ? shortIdOf(stdout) : undefined
+/** Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
+async function runInTerminal(run: RunInTerminal, input: StartInput, cwd: string): Promise<Backgrounded> {
+  const { stdout, exitCode } = await run(newSessionArguments(input), cwd)
+  const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {
-    const failure = `„${name}“ ist gescheitert (Exit-Code ${exitCode}).\n${output}`
-    if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
-      throw new WorkspaceTrustRequired(cwd, failure)
-    }
-    throw new Error(failure)
+    throw new Failed('ended-in-terminal', messages().failures.newSession.endedInTerminal(commandNames.start, exitCode))
   }
-  return { attachId, output }
+  return { attachId, output: stripVTControlCharacters(stdout) }
 }
 
 async function start(
-  platform: StartPlatform,
-  sessionIdOf: (attachId: string) => Promise<string | undefined>,
-  environmentPath: string,
-  input: StartInput
-): Promise<string> {
-  const cwd = await resolveFolder(environmentPath, input.folder)
-  if (!cwd) {
-    throw new Error(`Der Startordner „${input.folder}“ ist kein Ordner in der Umgebung.`)
-  }
-  const { attachId, output } = await runInBackground(platform, newSessionArguments(input), cwd, 'claude --bg')
-  // Die App führt jede Session unter ihrer vollen ID.
-  const started = `Die Session ${attachId} ist gestartet, aber`
-  const sessionId = await sessionIdOf(attachId).catch((error: unknown) => {
-    throw new Error(`${started} „claude agents --json“ ist gescheitert.\n${String(error)}`)
-  })
-  if (!sessionId) throw new Error(`${started} „claude agents --json“ nennt sie nicht.\n${output}`)
-  return sessionId
-}
-
-/** Ein Fehler ist ein normales Ergebnis: Die Oberfläche zeigt seine Meldung. */
-export function startNewSession(
-  platform: StartPlatform & Pick<Platform, 'claudeInFolderCommand'>,
-  sessionIdOf: (attachId: string) => Promise<string | undefined>,
+  { platform, cli, data, sessionIdOf }: NewSessionDependencies,
   environmentPath: string,
   input: StartInput,
-  owner: WebContents
+  progress: (phase: StartPhase) => void,
+  viaTerminal: RunInTerminal | undefined
+): Promise<{ sessionId: string; attachId: AttachId }> {
+  const cwd = await resolveFolder(environmentPath, input.folder)
+  if (!cwd) {
+    throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
+  }
+  progress('launching')
+  const launchedAt = Date.now()
+  const { attachId, output } = await timeOperation('sessions:start.cli', () =>
+    viaTerminal ? runInTerminal(viaTerminal, input, cwd) : cli.startInBackground(input, cwd)
+  )
+  // Die App führt jede Session unter ihrer vollen ID.
+  const text = messages().failures.newSession
+  progress('discovering')
+  if (platform.id === 'win32') {
+    const found = await timeOperation('sessions:start.job-state', () =>
+      data.startedSessionId(attachId, cwd, launchedAt)
+    )
+    if (found) return { sessionId: found, attachId }
+  }
+  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
+    .catch((error: unknown) => {
+      throw new Failed('cli-failed', `${text.listFailed(attachId)}\n${String(error)}`)
+    })
+  if (!sessionId) throw new Failed('cli-failed', `${text.notListed(attachId)}\n${output}`)
+  return { sessionId, attachId }
+}
+
+/**
+ * Ein Fehler ist ein normales Ergebnis: Die Oberfläche zeigt seine Meldung.
+ * Mit `viaTerminal` läuft `claude --bg` in einem Terminal, das das Fenster
+ * zeigt, damit Claude Code dort selbst nach einer Bestätigung fragen kann.
+ */
+export function startNewSession(
+  dependencies: NewSessionDependencies,
+  environmentPath: string,
+  input: StartInput,
+  owner: WebContents,
+  progress: (phase: StartPhase) => void = () => {},
+  viaTerminal?: RunInTerminal
 ): Promise<StartSessionResult> {
-  const result: Promise<StartSessionResult> = start(platform, sessionIdOf, environmentPath, input)
+  const result: Promise<StartSessionResult> = start(dependencies, environmentPath, input, progress, viaTerminal)
     .then(
-      (sessionId): StartSessionResult => {
+      ({ sessionId, attachId }): StartSessionResult => {
         // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
-        if (!owner.isDestroyed() && !isAttached(sessionId)) reserved.set(sessionId, owner)
+        if (!owner.isDestroyed() && !isAttached(sessionId)) {
+          reserved.set(sessionId, { owner, attachId })
+          reservedOfWindow.of(scopeOf(owner), () => ({ dispose: () => releaseNewSessionsOf(owner) }))
+        }
         return { ok: true, sessionId }
       },
       (error: unknown): StartSessionResult => ({
         ok: false,
-        failure: error instanceof WorkspaceTrustRequired
-          ? 'Claude Code verlangt eine Bestätigung für diesen Ordner.'
-          : error instanceof Error ? error.message : String(error),
-        workspaceTrustCommand: error instanceof WorkspaceTrustRequired
-          ? platform.claudeInFolderCommand(error.directory)
-          : undefined
+        failure: failureOf(error)
       })
     )
     .finally(() => pending.delete(result))
@@ -137,18 +119,25 @@ export function startNewSession(
 /**
  * Darf `asking` die Session anhängen? Läuft gerade ein Start eines anderen
  * Fensters, wartet das darauf: Erst danach steht fest, welche Session neu ist.
+ * Hat `asking` sie gerade gestartet, kommt ihre kurze ID aus dem Start mit.
  */
-export async function mayAttach(sessionId: string, asking: WebContents): Promise<boolean> {
+export async function mayAttach(
+  sessionId: string,
+  asking: WebContents
+): Promise<false | { attachId?: AttachId | undefined }> {
   await Promise.all([...pending].filter(([, owner]) => owner !== asking).map(([result]) => result))
-  const owner = reserved.get(sessionId)
-  if (owner && owner !== asking) return false
+  const reservation = reserved.get(sessionId)
+  if (reservation && reservation.owner !== asking) return false
   reserved.delete(sessionId)
-  return true
+  return { attachId: reservation?.attachId }
 }
+
+/** Was ein Fenster reserviert hat, endet mit seinem Bereich. */
+const reservedOfWindow = new WindowPart<Disposable>()
 
 /** Gibt frei, was ein Fenster noch nicht angehängt hat. */
 export function releaseNewSessionsOf(owner: WebContents): void {
-  for (const [sessionId, reservedFor] of reserved) {
-    if (reservedFor === owner) reserved.delete(sessionId)
+  for (const [sessionId, reservation] of reserved) {
+    if (reservation.owner === owner) reserved.delete(sessionId)
   }
 }

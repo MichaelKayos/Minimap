@@ -1,12 +1,16 @@
 /**
  * Die Rückfrage beim Beenden der App. Gezählt werden die Sessions mit Status
- * *läuft* im Raster der offenen Umgebungs-Fenster. Nur diese beendet „Alle
- * beenden“. Alles andere läuft im Hintergrund weiter.
+ * *läuft* im Raster der offenen Umgebungs-Fenster. Nur diese beendet „3
+ * laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3).
  */
 import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
+import { sessionTitle } from '../shared/session-title'
 import { showMessage } from './message-box'
+import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
+import { logError } from './logger'
+import { setTitleProgress } from './window-title'
 
 export type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -28,17 +32,31 @@ type Choice = 'keep' | 'stop' | 'cancel'
 
 async function ask(count: number): Promise<Choice> {
   const choices: Choice[] = ['keep', 'stop', 'cancel']
+  const text = messages().dialogs.quit
   const response = await showMessage(BrowserWindow.getFocusedWindow(), {
     type: 'question',
-    message:
-      count === 1
-        ? '1 Session läuft weiter im Hintergrund.'
-        : `${count} Sessions laufen weiter im Hintergrund.`,
-    buttons: ['Weiterlaufen lassen', 'Alle beenden', 'Abbrechen'],
+    message: text.stillRunning(count),
+    detail: text.stillRunningDetail,
+    buttons: [text.keep, text.stopAll(count), text.cancel],
     defaultId: 0,
     cancelId: 2
   })
   return choices[response] ?? 'cancel'
+}
+
+/**
+ * Fortschritt, solange Sessions enden: in der Taskleiste (unter macOS im Dock)
+ * und im Titel jedes Fensters. Gibt zurück, was ihn wieder entfernt.
+ */
+function showProgress(text: string): () => void {
+  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+  for (const window of windows) window.setProgressBar(2, { mode: 'indeterminate' })
+  setTitleProgress(windows, text)
+  return () => {
+    // Mit dem Titel von jetzt: Die Zahl „braucht dich“ kann inzwischen gewechselt haben.
+    setTitleProgress(windows, undefined)
+    for (const window of windows) if (!window.isDestroyed()) window.setProgressBar(-1)
+  }
 }
 
 /**
@@ -47,25 +65,24 @@ async function ask(count: number): Promise<Choice> {
  */
 async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boolean> {
   const failures: string[] = []
+  const done = showProgress(messages().dialogs.quit.stopping(sessions.length))
   await Promise.all(
-    sessions.map(async ({ id, title }) => {
+    sessions.map(async (session) => {
+      const { id } = session
       try {
         const running = await runningOf(deps, id)
         if (running) await stopRunning(deps, running.id)
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error)
-        failures.push(`„${title ?? '–'}“: ${reason}`)
+        failures.push(messages().dialogs.quit.stopFailedItem(sessionTitle(session, messages().environment.common.untitled), reason))
       }
     })
-  )
+  ).finally(done)
   if (!failures.length) return true
   await showMessage(BrowserWindow.getFocusedWindow(), {
     type: 'error',
-    message:
-      failures.length === 1
-        ? '1 Session ließ sich nicht beenden.'
-        : `${failures.length} Sessions ließen sich nicht beenden.`,
-    detail: `Minimap bleibt offen.\n\n${failures.join('\n\n')}`
+    message: messages().dialogs.quit.stopFailed(failures.length),
+    detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
   })
   return false
 }
@@ -77,7 +94,7 @@ async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   if (!(await stopsSucceeded())) return false
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
   const running = await runningSessions(deps).catch((error: unknown) => {
-    console.error('Laufende Sessions vor dem Beenden lesen:', error)
+    logError('Laufende Sessions vor dem Beenden lesen', error)
     return []
   })
   if (!running.length) return true
@@ -102,7 +119,7 @@ export function askBeforeQuit(deps: QuitDependencies): void {
         allowed = true
         app.quit()
       })
-      .catch((error: unknown) => console.error('App beenden:', error))
+      .catch((error: unknown) => logError('App beenden', error))
       .finally(() => (asking = false))
   })
 }

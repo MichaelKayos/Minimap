@@ -2,6 +2,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import { childPath, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
+import { api } from '../app/api'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
 const REVEAL_MS = 10_000
@@ -16,8 +17,8 @@ export type ExplorerRow =
       expandable: boolean
       expanded: boolean
     })
-  /** Ein aufgeklappter Ordner, der sich nicht lesen ließ. */
-  | { kind: 'unreadable'; path: string; depth: number }
+  /** Ein Hinweis unter einem aufgeklappten Ordner: nicht lesbar oder leer. */
+  | { kind: 'note'; note: 'unreadable' | 'empty'; path: string; depth: number }
 
 export const useExplorerStore = defineStore('explorer', () => {
   /** Bleibt auch unter einem zugeklappten Ordner erhalten, wie in VS Code. */
@@ -38,9 +39,10 @@ export const useExplorerStore = defineStore('explorer', () => {
       // Noch nicht da.
       if (!listing) return
       if (!listing.entries) {
-        rows.push({ kind: 'unreadable', path: folder, depth })
+        rows.push({ kind: 'note', note: 'unreadable', path: folder, depth })
         return
       }
+      if (!listing.entries.length) rows.push({ kind: 'note', note: 'empty', path: folder, depth })
       for (const entry of listing.entries) {
         const path = childPath(folder, entry.name)
         const expandable =
@@ -88,7 +90,7 @@ export const useExplorerStore = defineStore('explorer', () => {
   function follow(): void {
     if (following) return
     following = true
-    window.minimap.onExplorerListing((listing) => {
+    api.explorer.onListing((listing) => {
       // Der Ordner kann inzwischen zugeklappt sein.
       if (!tree.value.folders.includes(listing.folder)) return
       listings.value.set(listing.folder, listing)
@@ -105,7 +107,7 @@ export const useExplorerStore = defineStore('explorer', () => {
         for (const folder of listings.value.keys()) {
           if (!shown.has(folder)) listings.value.delete(folder)
         }
-        window.minimap.showExplorerFolders(folders)
+        api.explorer.showFolders(folders)
       },
       { immediate: true }
     )

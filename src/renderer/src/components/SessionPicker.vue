@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
-import { locationWord, statusClass, statusWord } from '../status'
+import { useMessages } from '../i18n'
+import { locationWord, statusClass, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import type { Side } from '../split-view'
 
@@ -13,6 +14,7 @@ import type { Side } from '../split-view'
  */
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
+const t = useMessages()
 const popup = useTemplateRef('popup')
 const openLeft = useTemplateRef('openLeft')
 const selectedId = ref<string>()
@@ -26,9 +28,12 @@ const unavailable = (session: Session): boolean =>
   openHere.value.has(session.id) || !(canOpen(session) || terminals.openIds.includes(session.id))
 const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 
-function reason(session: Session): string {
-  if (openHere.value.has(session.id)) return ' (schon offen)'
-  return unavailable(session) ? ' (Ort noch unbekannt)' : ''
+/** Der Titel der Karte, bei gesperrten mit dem Grund. */
+function cardTitle(session: Session): string {
+  const words = t.value.environment.picker
+  const title = titleOf(session)
+  if (openHere.value.has(session.id)) return words.withReason(title, words.alreadyOpen)
+  return unavailable(session) ? words.withReason(title, words.locationUnknown) : title
 }
 
 function dragStart(event: DragEvent, session: Session): void {
@@ -75,9 +80,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     :class="{ dragging: terminals.picker === 'dragging' }"
     @click.self="dismiss"
   >
-    <div ref="popup" class="popup" role="dialog" aria-label="Session daneben öffnen" tabindex="-1">
-      <h2 class="heading">Session daneben öffnen</h2>
-      <p class="hint">Ziehe eine Session an den Rand oder wähle eine Seite.</p>
+    <div ref="popup" class="popup" role="dialog" :aria-label="t.environment.picker.title" tabindex="-1">
+      <h2 class="heading">{{ t.environment.picker.title }}</h2>
+      <p class="hint">{{ t.environment.picker.hint }}</p>
       <div class="grid">
         <article
           v-for="session in props.sessions"
@@ -90,7 +95,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           :tabindex="unavailable(session) ? -1 : 0"
           :aria-disabled="unavailable(session)"
           :aria-pressed="selectedId === session.id"
-          :title="`${session.title ?? '–'}${reason(session)}`"
+          :title="cardTitle(session)"
           @click="select(session)"
           @keydown.enter.prevent="select(session)"
           @keydown.space.prevent
@@ -98,23 +103,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           @dragstart="dragStart($event, session)"
           @dragend="terminals.fileDragEnded()"
         >
-          <h3 class="title">{{ session.title ?? '–' }}</h3>
+          <h3 class="title">{{ titleOf(session) }}</h3>
           <p class="facts">
             <span class="status-word">{{ statusWord(session.status) }}</span>
             <span>{{ locationWord(session.location) }}</span>
           </p>
         </article>
-        <p v-if="!sessions.length" class="hint">Keine Session verfügbar.</p>
+        <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>
       </div>
       <div v-if="selected" class="placement">
-        <span>{{ selected.title || 'Unbenannte Session' }}</span>
+        <span>{{ titleOf(selected) }}</span>
         <button ref="openLeft" type="button" class="button" :disabled="unavailable(selected)" @click="choose('left')">
-          <span class="side-desktop">Links öffnen</span>
-          <span class="side-mobile">Oben öffnen</span>
+          <span class="side-desktop">{{ t.environment.picker.openLeft }}</span>
+          <span class="side-mobile">{{ t.environment.picker.openTop }}</span>
         </button>
         <button type="button" class="button" :disabled="unavailable(selected)" @click="choose('right')">
-          <span class="side-desktop">Rechts öffnen</span>
-          <span class="side-mobile">Unten öffnen</span>
+          <span class="side-desktop">{{ t.environment.picker.openRight }}</span>
+          <span class="side-mobile">{{ t.environment.picker.openBottom }}</span>
         </button>
       </div>
     </div>
@@ -129,7 +134,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 /* Unsichtbar, aber da: Das Ziehen läuft weiter, die Randzonen darunter bekommen es. */
@@ -144,20 +149,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   max-height: calc(100% - 24px);
   padding: 16px;
   background: var(--surface);
-  border: 1px solid #46536a;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
   outline: none;
 }
 
 .heading {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
 }
 
 .hint {
   margin: 4px 0 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .grid {
@@ -175,14 +180,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   padding: 8px 10px;
   background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   cursor: grab;
 }
 
 .card:not(.disabled):hover,
 .card[aria-pressed='true'] {
   background: var(--selected);
-  border-color: #506384;
+  border-color: var(--line-hover);
 }
 
 .card:focus-visible {
@@ -197,7 +202,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .title {
   margin: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-m);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -208,7 +213,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   gap: 8px;
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .placement {
@@ -226,7 +231,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   margin-right: auto;
   color: var(--muted);
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .side-mobile {
