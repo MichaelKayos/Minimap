@@ -19,7 +19,7 @@ import MarkdownView from '../MarkdownView.vue'
 import CanvasShape from './CanvasShape.vue'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ data: CanvasNodeData; selected?: boolean }>()
+const props = defineProps<{ data: CanvasNodeData; selected?: boolean; dimensions?: { width: number; height: number } }>()
 
 const context = useCanvasContext()
 const t = useMessages()
@@ -55,9 +55,14 @@ const canEdit = computed(() => context.editable())
 // --- Text ---
 const textHtml = computed(() => context.html(`n:${node.value.id}`))
 const editing = computed(() => context.edit.editing.value === node.value.id)
+/**
+ * Vue Flow zeigt einen Knoten erst, wenn er vermessen ist (`visibility: hidden` bis dahin), und Verstecktes
+ * nimmt keinen Fokus. Ein eben angelegter Knoten bekommt das Textfeld darum erst danach in die Hand.
+ */
+const measured = computed(() => !!props.dimensions?.width && !!props.dimensions.height)
 const field = ref<HTMLTextAreaElement>()
 watch(
-  editing,
+  () => editing.value && measured.value,
   async (open) => {
     if (!open) return
     await nextTick()
