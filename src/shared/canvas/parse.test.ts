@@ -43,4 +43,27 @@ describe('parseCanvas', () => {
     const r = parseCanvas('{"nodes":[{"id":"a","type":"text","text":"","x":0,"y":0,"width":1,"height":1,"styleAttributes":{"shape":"star"}}]}')
     expect(r.ok && r.file.doc.nodes[0]?.styleAttributes?.shape).toBe('star')
   })
+  it('behält die Schlüsselreihenfolge der Datei', () => {
+    const text =
+      '{"edges":[{"id":"e","fromNode":"a","fromSide":"right","toNode":"a","toSide":"left"}],"zz":1,"nodes":[{"id":"a","type":"text","text":"t","x":0,"foo":2,"y":0,"width":1,"height":1,"styleAttributes":{"z":1,"shape":"pill","a":2}}]}'
+    const r = parseCanvas(text)
+    if (!r.ok) throw new Error('nicht gelesen')
+    expect(Object.keys(r.file.doc)).toEqual(['edges', 'zz', 'nodes'])
+    expect(Object.keys(r.file.doc.nodes[0] ?? {})).toEqual(['id', 'type', 'text', 'x', 'foo', 'y', 'width', 'height', 'styleAttributes'])
+    expect(Object.keys(r.file.doc.nodes[0]?.styleAttributes ?? {})).toEqual(['z', 'shape', 'a'])
+    expect(Object.keys(r.file.doc.edges[0] ?? {})).toEqual(['id', 'fromNode', 'fromSide', 'toNode', 'toSide'])
+    expect(JSON.stringify(r.file.doc)).toBe(text)
+  })
+  it('gibt die Pretty-Datei mit JSON.stringify Byte für Byte zurück', () => {
+    const text = fixture('two-spaces.canvas')
+    const r = parseCanvas(text)
+    if (!r.ok) throw new Error('nicht gelesen')
+    expect(JSON.stringify(r.file.doc, null, '  ').replace(/\n/g, '\r\n') + '\r\n').toBe(text)
+  })
+  it('legt fehlende Listen hinten an und merkt sich das', () => {
+    const r = parseCanvas('{"zz":1}')
+    if (!r.ok) throw new Error('nicht gelesen')
+    expect(Object.keys(r.file.doc)).toEqual(['zz', 'nodes', 'edges'])
+    expect(r.file.layout).toMatchObject({ hadNodes: false, hadEdges: false })
+  })
 })

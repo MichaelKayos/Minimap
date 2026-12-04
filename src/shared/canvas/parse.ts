@@ -46,8 +46,8 @@ const edge = v.looseObject({
 })
 
 const doc = v.looseObject({
-  nodes: v.optional(v.array(node), []),
-  edges: v.optional(v.array(edge), []),
+  nodes: v.optional(v.array(node)),
+  edges: v.optional(v.array(edge)),
   metadata: v.optional(v.looseObject({ version: v.optional(v.string()) })),
 })
 
@@ -75,10 +75,12 @@ export function parseCanvas(text: string): ParseResult {
     return { ok: false, reason: 'json' }
   }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, reason: 'shape' }
-  const checked = v.safeParse(doc, raw)
-  if (!checked.success) return { ok: false, reason: 'shape' }
-  return {
-    ok: true,
-    file: { doc: checked.output as CanvasDoc, layout: detectLayout(text, raw as Record<string, unknown>) },
-  }
+  if (!v.safeParse(doc, raw).success) return { ok: false, reason: 'shape' }
+  // Nur geprüft, nicht umgebaut: valibot ordnet die Schlüssel um, die Datei soll ihre Reihenfolge behalten.
+  const root = raw as Record<string, unknown>
+  const layout = detectLayout(text, root)
+  // Fehlende Listen hängen hinten an; hadNodes/hadEdges lassen sie beim Schreiben wieder weg.
+  root.nodes ??= []
+  root.edges ??= []
+  return { ok: true, file: { doc: root as CanvasDoc, layout } }
 }
