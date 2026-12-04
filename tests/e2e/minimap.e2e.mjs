@@ -1951,7 +1951,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await openCanvas()
       // Eine freie Stelle der Fläche: dort liegt weder ein Knoten noch eine Leiste.
-      const free = await browser.execute(() => {
+      const freeSpot = () => browser.execute(() => {
         const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
         const cx = pane.x + pane.width / 2
         const cy = pane.y + pane.height / 2
@@ -1960,6 +1960,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         }
         return null
       })
+      const free = await freeSpot()
       expect(free).not.toBeNull()
       await $('.vue-flow__pane').doubleClick(free)
       await expect($('.canvas-view textarea')).toBeFocused()
@@ -1982,6 +1983,32 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const [edge] = (await readCanvas()).edges
       expect(edge.fromNode).toBe('n3')
       expect(edge.toNode).toBe('n2')
+
+      // Das Ende der Kante von n2 auf die Mitte von n1 umhängen: id und Anfang bleiben.
+      // Ein Klick auf die freie Fläche hebt die Auswahl auf, damit die Stilleiste das Ende nicht verdeckt.
+      const empty = await freeSpot()
+      expect(empty).not.toBeNull()
+      await $('.vue-flow__pane').click(empty)
+      await expect($('.canvas-bars select')).not.toBeExisting()
+      const end = await browser.execute((edgeId) => {
+        const circle = document.querySelector(`.vue-flow__edge[data-id="${edgeId}"] .vue-flow__edgeupdater-target`)
+        if (!circle) return null
+        const box = circle.getBoundingClientRect()
+        const x = Math.round(box.x + box.width / 2)
+        const y = Math.round(box.y + box.height / 2)
+        const top = document.elementFromPoint(x, y)
+        return { x, y, covered: top === circle ? '' : `${top?.tagName} ${top?.getAttribute('class')}` }
+      }, edge.id)
+      expect(end).not.toBeNull()
+      expect(end.covered).toBe('')
+      const other = await nodeCenter('n1')
+      await browser.action('pointer').move({ x: end.x, y: end.y }).down()
+        .move({ x: end.x - 20, y: end.y - 20, duration: 100 }).move({ x: other.x, y: other.y, duration: 300 }).up().perform()
+      await browser.waitUntil(async () => (await readCanvas()).edges?.[0]?.toNode === 'n1',
+        { timeout: 3000, timeoutMsg: 'Die umgehängte Kante steht nicht in der Datei.' })
+      const edges = (await readCanvas()).edges
+      expect(edges).toHaveLength(1)
+      expect(edges[0]).toMatchObject({ id: edge.id, fromNode: 'n3', fromSide: edge.fromSide, toNode: 'n1' })
     } finally {
       await writeFile(canvasFile, canvasPlan)
     }

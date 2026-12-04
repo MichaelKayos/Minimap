@@ -10,6 +10,7 @@ import {
   keyAction,
   moveSelection,
   parseLinkUrl,
+  reconnectEdge,
   sideAt,
   TEXT_NODE_SIZE,
   vaultFrom,
@@ -222,5 +223,50 @@ describe('Kante auf einem Knoten loslassen', () => {
   it('entscheidet bei Gleichstand in der Reihenfolge oben, rechts, unten, links', () => {
     expect(sideAt(box, { x: 200, y: 140 })).toBe('top')
     expect(sideAt({ x: 0, y: 0, width: 100, height: 100 }, { x: 50, y: 50 })).toBe('top')
+  })
+})
+
+describe('Kante umhängen', () => {
+  const a = node('a')
+  const b = node('b')
+  const c = node('c')
+  const full = {
+    id: 'e',
+    fromNode: 'a',
+    fromSide: 'right',
+    toNode: 'b',
+    toSide: 'left',
+    color: '4',
+    label: 'Weg',
+    styleAttributes: { path: 'dotted' },
+    plugin: { eigen: true }
+  } as CanvasEdge
+  const d: CanvasDoc = { nodes: [a, b, c], edges: [full, edge('f', 'b', 'c')] }
+
+  it('hängt das Ende an einen anderen Knoten und behält id, Label, Farbe, Stil und Unbekanntes', () => {
+    const out = reconnectEdge(d, 'e', 'to', 'c', 'top')
+    expect(out.edges[0]).toEqual({ ...full, toNode: 'c', toSide: 'top' })
+    expect(Object.keys(out.edges[0]!)).toEqual(Object.keys(full))
+    expect(out.edges[1]).toBe(d.edges[1])
+  })
+
+  it('hängt auch den Anfang um', () => {
+    const out = reconnectEdge(d, 'e', 'from', 'c', 'bottom')
+    expect(out.edges[0]).toMatchObject({ fromNode: 'c', fromSide: 'bottom', toNode: 'b', toSide: 'left' })
+  })
+
+  it('wechselt nur die Seite am selben Knoten', () => {
+    expect(reconnectEdge(d, 'e', 'to', 'b', 'top').edges[0]).toMatchObject({ toNode: 'b', toSide: 'top' })
+  })
+
+  it('legt keine Kante von einem Knoten auf sich selbst an', () => {
+    expect(reconnectEdge(d, 'e', 'to', 'a', 'top')).toBe(d)
+    expect(reconnectEdge(d, 'e', 'from', 'b', 'top')).toBe(d)
+  })
+
+  it('lässt das Dokument gleich, wenn sich nichts ändert, die Kante fehlt oder der Knoten fehlt', () => {
+    expect(reconnectEdge(d, 'e', 'to', 'b', 'left')).toBe(d)
+    expect(reconnectEdge(d, 'weg', 'to', 'c', 'top')).toBe(d)
+    expect(reconnectEdge(d, 'e', 'to', 'weg', 'top')).toBe(d)
   })
 })

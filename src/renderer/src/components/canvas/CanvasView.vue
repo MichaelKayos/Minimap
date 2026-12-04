@@ -6,7 +6,15 @@
  * passt sich nur beim ersten Stand an.
  */
 import { Background } from '@vue-flow/background'
-import { VueFlow, useVueFlow, type Connection, type GraphNode, type NodeChange } from '@vue-flow/core'
+import {
+  VueFlow,
+  useVueFlow,
+  type Connection,
+  type EdgeMouseEvent,
+  type EdgeUpdateEvent,
+  type GraphNode,
+  type NodeChange
+} from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import {
@@ -42,8 +50,10 @@ import {
   fileValueFor,
   keyAction,
   moveSelection,
+  reconnectEdge,
   sideAt,
-  vaultFrom
+  vaultFrom,
+  type EdgeEnd
 } from '../../canvas/interaction'
 import { createTextEdit } from '../../canvas/text-edit'
 import { currentLanguage, useMessages } from '../../i18n'
@@ -401,10 +411,24 @@ function connect(fromNode: string, fromSide: Side, toNode: string, toSide: Side)
   canvas.apply((d) => addEdge(d, { fromNode, fromSide, toNode, toSide }).doc)
 }
 
+/** Hängt ein Ende einer vorhandenen Kante um; ein eigener Schritt, id und alle Felder bleiben. */
+function reconnect(edge: string, end: EdgeEnd, node: string, side: Side): void {
+  if (!editable.value) return
+  canvas.apply((d) => reconnectEdge(d, edge, end, node, side))
+}
+
 /** Die angefangene Kante, bis Vue Flow sie verbunden hat oder sie losgelassen ist. */
 let connecting: { node: string; side: Side } | undefined
-function onConnectStart({ nodeId, handleId }: { nodeId?: string; handleId?: string | null }): void {
-  connecting = nodeId !== undefined && SIDES.includes(handleId ?? '') ? { node: nodeId, side: handleId as Side } : undefined
+/** Die Kante, deren Ende gerade gezogen wird; `end` kommt mit dem Start der Verbindung. */
+let reconnecting: { edge: string; end?: EdgeEnd } | undefined
+function onConnectStart({ nodeId, handleId, handleType }: { nodeId?: string; handleId?: string | null; handleType?: string }): void {
+  connecting = undefined
+  if (reconnecting) {
+    // Vue Flow verbindet vom festen Ende aus: Ist das das Ziel, wird der Anfang gezogen.
+    reconnecting.end = handleType === 'target' ? 'from' : 'to'
+    return
+  }
+  if (nodeId !== undefined && SIDES.includes(handleId ?? '')) connecting = { node: nodeId, side: handleId as Side }
 }
 function onConnect(connection: Connection): void {
   connecting = undefined
@@ -412,20 +436,45 @@ function onConnect(connection: Connection): void {
   if (!SIDES.includes(sourceHandle ?? '') || !SIDES.includes(targetHandle ?? '')) return
   connect(source, sourceHandle as Side, target, targetHandle as Side)
 }
-/**
- * Wie in Obsidian reicht es, die Kante irgendwo auf dem Zielknoten loszulassen; Vue Flow verbindet nur in der
- * Nähe eines Anschlusses. Die Seite ist die, deren Rand dem Zeiger am nächsten liegt.
- */
-function onConnectEnd(event?: MouseEvent | TouchEvent): void {
-  const from = connecting
-  connecting = undefined
-  if (!from || !(event instanceof MouseEvent)) return
+function onEdgeUpdateStart({ edge }: EdgeMouseEvent): void {
+  reconnecting = editable.value ? { edge: edge.id } : undefined
+}
+/** Vue Flow hat das gezogene Ende an einem Anschluss losgelassen. */
+function onEdgeUpdate({ edge, connection }: EdgeUpdateEvent): void {
+  const end = reconnecting?.edge === edge.id ? reconnecting.end : undefined
+  reconnecting = undefined
+  if (end === undefined) return
+  const node = end === 'from' ? connection.source : connection.target
+  const side = end === 'from' ? connection.sourceHandle : connection.targetHandle
+  if (SIDES.includes(side ?? '')) reconnect(edge.id, end, node, side as Side)
+}
+function onEdgeUpdateEnd(): void {
+  reconnecting = undefined
+}
+/** Der Knoten unter dem Zeiger und die Seite, deren Rand ihm am nächsten liegt. */
+function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined {
   const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
   const id = element && surface.value?.contains(element) ? element.dataset.id : undefined
   const target = id === undefined ? undefined : findNode(id)
-  if (!target || target.hidden) return
+  if (!target || target.hidden) return undefined
   const box = { ...target.computedPosition, ...target.dimensions }
-  connect(from.node, from.side, target.id, sideAt(box, screenToFlowCoordinate({ x: event.clientX, y: event.clientY })))
+  return { node: target.id, side: sideAt(box, screenToFlowCoordinate({ x: event.clientX, y: event.clientY })) }
+}
+/**
+ * Wie in Obsidian reicht es, die Kante irgendwo auf dem Zielknoten loszulassen; Vue Flow verbindet nur in der
+ * Nähe eines Anschlusses. Die Seite ist die, deren Rand dem Zeiger am nächsten liegt. Das gilt beim Anlegen
+ * wie beim Umhängen.
+ */
+function onConnectEnd(event?: MouseEvent | TouchEvent): void {
+  const from = connecting
+  const moved = reconnecting
+  connecting = undefined
+  reconnecting = undefined
+  if (!(event instanceof MouseEvent)) return
+  const drop = from || moved?.end ? dropTarget(event) : undefined
+  if (!drop) return
+  if (from) connect(from.node, from.side, drop.node, drop.side)
+  else if (moved?.end) reconnect(moved.edge, moved.end, drop.node, drop.side)
 }
 
 /** Doppelklick auf die leere Fläche legt einen Textknoten an der Mausposition an. */
@@ -647,6 +696,7 @@ onBeforeUnmount(() => {
           :edge-types="edgeTypes as never"
           :nodes-draggable="editable"
           :nodes-connectable="editable"
+          :edges-updatable="editable"
           :elements-selectable="true"
           :delete-key-code="null"
           :disable-keyboard-a11y="true"
@@ -660,6 +710,9 @@ onBeforeUnmount(() => {
           @connect-start="onConnectStart"
           @connect="onConnect"
           @connect-end="onConnectEnd"
+          @edge-update-start="onEdgeUpdateStart"
+          @edge-update="onEdgeUpdate"
+          @edge-update-end="onEdgeUpdateEnd"
           @node-double-click="onNodeDoubleClick"
           @node-drag-start="dragStart"
           @node-drag="dragMove"

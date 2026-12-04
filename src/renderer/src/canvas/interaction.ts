@@ -1,7 +1,7 @@
 /** Die reinen Teile des Bearbeitens: Tasten, Ziehen, neue Knoten, Pfade. Ohne Oberfläche, darum testbar. */
 import type { Box, Point } from '../../../shared/canvas/geometry'
 import { groupContents } from '../../../shared/canvas/geometry'
-import { moveNodes, removeItems } from '../../../shared/canvas/edit'
+import { moveNodes, removeItems, setEdgeFields } from '../../../shared/canvas/edit'
 import type { CanvasDoc, Side } from '../../../shared/canvas/model'
 import type { MergeConflict } from '../../../shared/canvas/merge'
 
@@ -128,6 +128,24 @@ export function sideAt(box: Box, point: Point): Side {
   let best = distances[0]!
   for (const entry of distances) if (entry[1] < best[1]) best = entry
   return best[0]
+}
+
+/** Welches Ende einer Kante gezogen wird. */
+export type EdgeEnd = 'from' | 'to'
+
+/**
+ * Hängt ein Ende einer Kante an `node` und `side` um. Alles andere an der Kante (id, Label, Farbe, Stil,
+ * Unbekanntes) bleibt, wie es ist. Unverändert bleibt das Dokument, wenn die Kante oder der Knoten fehlt,
+ * sich nichts ändert oder die Kante danach von einem Knoten auf sich selbst zeigte.
+ */
+export function reconnectEdge(doc: CanvasDoc, id: string, end: EdgeEnd, node: string, side: Side): CanvasDoc {
+  const found = doc.edges.find((e) => e.id === id)
+  if (!found || !doc.nodes.some((n) => n.id === node)) return doc
+  const other = end === 'from' ? found.toNode : found.fromNode
+  if (node === other) return doc
+  const fields = end === 'from' ? { fromNode: node, fromSide: side } : { toNode: node, toSide: side }
+  if (end === 'from' ? found.fromNode === node && found.fromSide === side : found.toNode === node && found.toSide === side) return doc
+  return setEdgeFields(doc, [id], fields)
 }
 
 /**
