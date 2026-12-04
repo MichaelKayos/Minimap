@@ -20,3 +20,4 @@
 - Die eigene Speicherung löst keinen Hinweis aus: Das Ergebnis des Speicherns liefert den neuen Hash, und ein Stand, der während des Speicherns eintrifft, wird erst danach bewertet.
 - Schreibmarke und Scrollstand bei stillem Nachladen: Die Auswahl wird gemerkt und auf die neue Länge begrenzt wiederhergestellt. Das ist nicht automatisch geprüft; der Scrollstand bleibt, weil das Textfeld im selben Scrollbereich liegt. Das Nachladen setzt den Undo-Verlauf des Textfelds zurück.
 - E2E: still nachladen, Hinweis mit beiden Wahlen, Rückfrage beim Speichern (Abbrechen/Überschreiben), kein Hinweis nach eigener Speicherung, Löschen mit `*` und Neuanlegen, zu großer Stand.
+- E2E ergänzt (2026-12-04): „behält beim stillen Nachladen Auswahl und Scrollstand“ prüft Auswahl und Scrollstand und die Begrenzung der Auswahl, wenn der Text kürzer wird.

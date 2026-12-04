@@ -591,6 +591,54 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expectGrid()
   })
 
+  it('nutzt für Markdown die ganze Breite, auch schmal und mit Front Matter', async () => {
+    const file = join(project, 'breit.md')
+    const long = 'Ein langer Absatz, der ohne Lesebreite über die ganze Vorschau laufen soll. '.repeat(8)
+    await writeFile(file, ['---', 'titel: Breite', '---', '', '# Überschrift', '', long, '',
+      '- Punkt eins', '- Punkt zwei', '', '| A | B |', '| - | - |', '| 1 | 2 |', '',
+      '```ts', 'const x = 1', '```', ''].join('\n'))
+    /** Breiten von Artikel, Inhaltsbereich und den Blöcken darin. */
+    const widths = () => browser.execute(() => {
+      const body = document.querySelector('[aria-label="Inhalt der Datei"]')
+      const article = body.querySelector('article')
+      const width = (selector) => Math.round(article.querySelector(selector).getBoundingClientRect().width)
+      const style = getComputedStyle(article)
+      const inner = article.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      return {
+        fills: article.getBoundingClientRect().width >= body.clientWidth - 2,
+        inner: Math.round(inner),
+        heading: width('h1'),
+        paragraph: width('p'),
+        list: width('ul'),
+        code: width('pre')
+      }
+    })
+    const expectFullWidth = async () => {
+      const seen = await widths()
+      expect(seen.fills).toBe(true)
+      for (const key of ['heading', 'paragraph', 'list', 'code']) {
+        expect(Math.abs(seen[key] - seen.inner)).toBeLessThanOrEqual(2)
+      }
+    }
+    try {
+      await openProject()
+      await explorerRow('breit.md').click()
+      await expect(preview().$('article h1')).toHaveText('Überschrift')
+      // Das Front Matter steht nicht als Fließtext im Artikel.
+      await expect(preview().$('article')).not.toHaveText(expect.stringContaining('titel: Breite\n# '))
+      await expectFullWidth()
+
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', {
+        width: 650, height: 760, deviceScaleFactor: 1, mobile: false
+      })
+      await browser.waitUntil(async () => (await widths()).inner < 600)
+      await expectFullWidth()
+    } finally {
+      await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      await rm(file, { force: true })
+    }
+  })
+
   const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')
 
   it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
@@ -1083,6 +1131,46 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(dialog()).not.toExist()
       })
 
+      it('fragt bei Cmd+P und beim Session-Wechsel in der Leiste', async () => {
+        await make('p1.txt', 'eins')
+        await make('p2.txt', 'zwei')
+        await openProject()
+        await explorerRow('p1.txt').click()
+        await expect(editor()).toHaveValue('eins')
+        await typeAtEnd('!')
+
+        // Cmd+P: Die Datei aus der Suche öffnet sich erst nach der Rückfrage.
+        const search = () => $('dialog.file-search')
+        const findFile = async () => {
+          await browser.electron.execute((electron, title) => {
+            const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+            const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+            file.submenu.items.find(({ label }) => label === 'Datei suchen …').click(undefined, window)
+          }, projectName)
+          await search().$('input').setValue('p2.txt')
+          await expect(search().$('[role="option"][aria-selected="true"]')).toHaveText(
+            expect.stringContaining('p2.txt'))
+          await browser.keys(Key.Enter)
+        }
+        await findFile()
+        await choose('Abbrechen')
+        await expect(editor()).toHaveValue('eins!')
+        await findFile()
+        await choose('Verwerfen')
+        await expect(editor()).toHaveValue('zwei')
+
+        // Session-Wechsel in der Leiste über der Vorschau.
+        await typeAtEnd('?')
+        const shortcut = () => $(`nav.switches .switch-shortcut[title*="${sessionTitles.review}"]`)
+        await shortcut().click()
+        await choose('Abbrechen')
+        await expect(editor()).toHaveValue('zwei?')
+        await shortcut().click()
+        await choose('Verwerfen')
+        await expect($(`h1=${sessionTitles.review}`)).toBeDisplayed()
+        await expect(dialog()).not.toExist()
+      })
+
       it('fragt beim Schließen der Hälfte und bei „Neue Session“', async () => {
         await make('c.txt', 'c')
         await make('d.txt', 'd')
@@ -1182,6 +1270,42 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(editor()).toHaveValue('zweite Fassung')
         await expect(notice()).not.toExist()
         await expect(mark()).not.toExist()
+        await browser.keys(Key.Escape)
+        await expectGrid()
+      })
+
+      it('behält beim stillen Nachladen Auswahl und Scrollstand', async () => {
+        const text = (marker) => Array.from({ length: 120 }, (_, n) => `Zeile ${n} ${marker}`).join('\n')
+        const file = await make('stand.txt', text('a'))
+        await openProject()
+        await explorerRow('stand.txt').click()
+        await expect(editor()).toHaveValue(text('a'))
+        const state = () => browser.execute(() => {
+          const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
+          const scroller = document.querySelector('.file-preview [aria-label="Inhalt der Datei"]')
+          return { start: field.selectionStart, end: field.selectionEnd, top: scroller.scrollTop }
+        })
+        await browser.execute(() => {
+          const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
+          const scroller = document.querySelector('.file-preview [aria-label="Inhalt der Datei"]')
+          field.focus()
+          field.setSelectionRange(20, 25)
+          scroller.scrollTop = 600
+        })
+        const before = await state()
+        expect(before).toEqual({ start: 20, end: 25, top: expect.any(Number) })
+        expect(before.top).toBeGreaterThan(0)
+
+        await writeFile(file, text('b'))
+        await expect(editor()).toHaveValue(text('b'))
+        expect(await state()).toEqual(before)
+        await expect(mark()).not.toExist()
+
+        // Wird der Text kürzer, bleibt die Auswahl innerhalb.
+        await writeFile(file, 'kurz')
+        await expect(editor()).toHaveValue('kurz')
+        const after = await state()
+        expect([after.start, after.end]).toEqual([4, 4])
         await browser.keys(Key.Escape)
         await expectGrid()
       })
@@ -2138,6 +2262,97 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       now = await rects()
       expect(isHalf(now.reading, now.content, 'right')).toBe(true)
       expect(isHalf(now.first, now.content, 'left')).toBe(true)
+    })
+  })
+
+  describe('Herkunft', () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
+    const transcriptOf = (number) =>
+      join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${idOf(number)}.jsonl`)
+    const tileOf = (title) => $(`//article[.//h2[normalize-space(.)="${title}"]]`)
+    const originals = new Map()
+
+    /** Schreibt den `entrypoint` in jede Nachricht des Transkripts, wie Claude Code es tut. */
+    async function startedFrom(number, entrypoint) {
+      const lines = originals.get(number).trimEnd().split('\n').map((line) => {
+        const entry = JSON.parse(line)
+        return entry.type === 'user' || entry.type === 'assistant' ? { ...entry, entrypoint } : entry
+      })
+      await writeFile(transcriptOf(number), `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
+    }
+
+    before(async () => {
+      for (const number of [1, 2, 3]) originals.set(number, await readFile(transcriptOf(number), 'utf8'))
+      originals.set('agents', await readFile(agentsFile, 'utf8'))
+    })
+
+    afterEach(async () => {
+      for (const number of [1, 2, 3]) await writeFile(transcriptOf(number), originals.get(number))
+      await writeFile(agentsFile, originals.get('agents'))
+    })
+
+    it('zeigt „–“ und „Herkunft unbekannt.“, wenn das Transkript keine Herkunft nennt', async () => {
+      await openProject()
+      const location = tileOf(sessionTitles.review).$('.location')
+      await expect(location).toHaveText('–')
+      await expect(location).toHaveAttribute('title', 'Herkunft unbekannt.')
+    })
+
+    it('zeigt die Herkunft in Kachel, Kopfzeile, Session-Auswahl und Umschalter', async () => {
+      await startedFrom(1, 'claude-desktop')
+      await startedFrom(2, 'claude-vscode')
+      await startedFrom(3, 'cli')
+      // Session 3 läuft im Hintergrund: Nur so öffnet sie sich im Vollbild.
+      const background = { sessionId: idOf(3), id: 'origin03', kind: 'background', status: 'busy',
+        cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
+      await openProject()
+
+      // Kachel: Wort, Symbol und Tooltip.
+      const tile = (title) => tileOf(title).$('.location')
+      await expect(tile(sessionTitles.review)).toHaveText('App')
+      await expect(tile(sessionTitles.review)).toHaveAttribute('title',
+        'Herkunft: in der Claude-Desktop-App gestartet.')
+      await expect(tile(sessionTitles.active)).toHaveText('VS Code')
+      await expect(tile(sessionTitles.active)).toHaveAttribute('title',
+        'Herkunft: in der VS-Code-Erweiterung gestartet.')
+      await expect(tile(sessionTitles.finished)).toHaveText('CLI · Hintergrund')
+      await expect(tile(sessionTitles.finished)).toHaveAttribute('title',
+        'Herkunft: im Terminal gestartet. Läuft im Hintergrund.')
+      const icons = await browser.execute((titles) => titles.map((title) => {
+        const card = [...document.querySelectorAll('article')]
+          .find((article) => article.querySelector('h2')?.textContent.trim() === title)
+        return card?.querySelector('.location svg path')?.getAttribute('d')
+      }), [sessionTitles.review, sessionTitles.active, sessionTitles.finished])
+      expect(new Set(icons).size).toBe(3)
+      expect(icons.every(Boolean)).toBe(true)
+
+      // Kopfzeile im Vollbild.
+      await tileOf(sessionTitles.finished).click()
+      const facts = $('header.bar .facts')
+      await expect(facts).toBeDisplayed()
+      const origin = facts.$('span[title^="Herkunft"]')
+      await expect(origin).toHaveText('CLI · Hintergrund')
+      await expect(origin).toHaveAttribute('title', 'Herkunft: im Terminal gestartet. Läuft im Hintergrund.')
+
+      // Umschalter: neben dem Modell. Die wartende Session zeigt dort ihre letzte Nachricht.
+      await switchTrigger().click()
+      const activeRow = switchPanel().$(`.switch-row[data-session-id="${idOf(2)}"] .row-detail`)
+      await expect(activeRow).toHaveText('VS Code · claude-sonnet-5-5')
+      await browser.keys(Key.Escape)
+      await expect(switchPanel()).not.toBeDisplayed()
+
+      // Session-Auswahl für die zweite Hälfte.
+      await $$('button.split-session')[0].click()
+      const popup = $('[role="dialog"][aria-label="Session daneben öffnen"]')
+      await expect(popup).toBeDisplayed()
+      const factsOf = (number) => popup.$(`[data-session="${idOf(number)}"] .facts`)
+      await expect(factsOf(1)).toHaveText(expect.stringContaining('App'))
+      await expect(factsOf(2)).toHaveText(expect.stringContaining('VS Code'))
+      await browser.keys(Key.Escape)
+      await expect(popup).not.toBeDisplayed()
     })
   })
 

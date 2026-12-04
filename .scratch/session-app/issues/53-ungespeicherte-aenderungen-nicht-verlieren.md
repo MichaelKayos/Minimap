@@ -21,3 +21,4 @@
 - Zieht eine Datei von selbst in die andere Hälfte um (die erste schließt), behält sie ihre Änderungen ohne Rückfrage (`editing.carry`).
 - E2E geprüft: Esc (Abbrechen, Esc im Dialog, Verwerfen, Speichern), ◀ Raster, andere Datei aus dem Explorer, ✕, „Neue Session“, Fenster schließen, Cmd+Q (nur Abbrechen: ein Zustimmen beendete die Suite), Wechsel der Umgebung. Nicht einzeln geprüft, aber über denselben Weg: Cmd+P (läuft über `showFile`), Session-Wechsel in der Leiste.
 - Ein Speicherfehler nach „Speichern“ im Dialog hält die Datei offen und zeigt die Meldung (Modelltest); im E2E nur über den Fall mit automatischem Speichern.
+- E2E ergänzt (2026-12-04): „fragt bei Cmd+P und beim Session-Wechsel in der Leiste“ prüft beide Wege mit „Abbrechen“ und „Verwerfen“.

@@ -21,3 +21,4 @@ Entscheidung des Nutzers: ganze Breite, keine Lesebreite und kein Schalter.
 - Lesesicht des Transkripts (`ReadingView.vue`, `width: min(100%, 70ch)`) hat eine eigene Begrenzung. Bewusst nicht geändert.
 - Nicht erfüllt: "In der laufenden App geprüft (macOS) mit Screenshot vorher/nachher". Es gab nur den automatischen E2E-Lauf gegen die echte App, keinen Screenshot. Daher bleibt dieses Kriterium offen und der Status `ready-for-agent`.
 - Die E2E-Suite war in einzelnen Läufen unabhängig von dieser Änderung flaky (je Lauf ein anderer Test, z. B. Zwischenablage); der dritte Lauf war komplett grün (46 passing).
+- E2E ergänzt (2026-12-04): „nutzt für Markdown die ganze Breite, auch schmal und mit Front Matter“. Geprüft: Überschrift, Absatz, Liste und Codeblock sind gleich breit wie der Innenbereich, auch bei 650 px Fensterbreite; mit Front Matter. Bilder und Diagramme sind nicht automatisch geprüft. Der Screenshot-Punkt bleibt offen.

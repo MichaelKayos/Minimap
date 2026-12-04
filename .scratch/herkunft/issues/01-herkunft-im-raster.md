@@ -18,7 +18,7 @@ Neuer Glossarbegriff **Herkunft** (_English_: Origin): aus welcher Oberfläche e
 - [x] Ohne lesbare Herkunft zeigt die Kachel „–“ wie zuvor beim Ort und keinen Fehler (geändert 2026-12-04, vorher: keine Angabe)
 - [ ] Tooltip der Angabe erklärt die Herkunft (DE und EN)
 - [ ] Texte auf Deutsch und Englisch; `GLOSSARY.md` hat den Begriff **Herkunft**
-- [ ] Unit-Tests für die Zuordnung `entrypoint` → Herkunft und für die Kachel (Desktop, VS Code, CLI, Hintergrund, unbekannt)
+- [x] Unit-Tests für die Zuordnung `entrypoint` → Herkunft und für die Kachel (Desktop, VS Code, CLI, Hintergrund, unbekannt)
 - [x] Der Satz „Läuft in der Claude-Desktop-App. Hier nur zum Lesen.“ in der Kachel bleibt wie bisher
 
 ## Comments
@@ -26,6 +26,7 @@ Neuer Glossarbegriff **Herkunft** (_English_: Origin): aus welcher Oberfläche e
 - Die App hat keine Mehrsprachigkeit, alle Texte sind deutsch. „DE und EN“ ließ sich daher nicht umsetzen; der Tooltip und die Wörter sind nur deutsch („App“, „VS Code“, „CLI“, „Hintergrund“). Die Kriterien „Tooltip (DE und EN)“ und „Texte auf Deutsch und Englisch“ bleiben darum offen. `GLOSSARY.md` hat den Begriff **Herkunft** (englisch: Origin).
 - Einen Adapter `claude-data` gibt es in diesem Stand nicht. Das Feld liest der JSONL-Leser (`src/main/transcript/jsonl-reader.ts`) wie Modell und letzte Nachricht; die Zuordnung `entrypoint` -> Herkunft steht in `src/shared/session.ts` (`originOfEntrypoint`). Gelesen wird nur `entrypoint`, aus der jüngsten Zeile, die ihn nennt.
 - Ohne Herkunft, aber im Hintergrund, steht „Hintergrund“ allein (der Ort ist bekannt, es wird nichts geraten).
+- E2E ergänzt (2026-12-04, `describe('Herkunft')` in `tests/e2e/minimap.e2e.mjs`): Die Kachel ist gerendert geprüft für App, VS Code, CLI · Hintergrund und unbekannt („–“), mit Tooltip und je eigenem Symbol. Die Kachel ist damit per E2E statt per Unit-Test abgedeckt; die Zuordnung bleibt als Unit-Test.
 - Geändert (2026-12-04, Wunsch des Nutzers): Ohne bekannte Herkunft zeigen Kachel, Kopfzeile, Auswahl und Umschalter wieder „–“ wie zuvor beim Ort, Tooltip „Herkunft unbekannt.“. `originWord` liefert dafür „–“.
 - Tests: Zuordnung und Leser in `jsonl-reader.test.ts`, die Angabe (Wort, Symbol, Tooltip für App, VS Code, CLI, Hintergrund, unbekannt) als reine Funktionen in `src/renderer/src/status.test.ts`. Es gibt keine Komponenten-Tests im Repo (kein DOM-Testwerkzeug); die Kachel selbst ist nur über die Funktionen getestet, nicht gerendert oder von Hand angesehen.
 - `npm run test:e2e`: ein bis zwei Tests schlagen wechselhaft fehl („verändert mit vielen Subagents weder Terminal noch seine Größe“, „nummeriert die Zeilen…“), auch ohne diese Änderung (im Ausgangsstand geprüft).
