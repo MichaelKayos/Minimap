@@ -84,6 +84,7 @@ export const failures = {
   terminal: {
     connectTimeout: 'Zeitlimit beim Verbinden des Terminals überschritten.',
     openFailed: (error: string) => `Öffnen nicht möglich: ${error}`,
+    startFailed: (code: number) => `Das Terminal konnte nicht gestartet werden (Code ${code}).`,
     connectionLost: 'Die Terminalverbindung ist abgebrochen.'
   },
   platform: {

@@ -41,6 +41,7 @@ import { allowsPermission } from '../permissions'
 import type { ClaudeData } from '../ports/claude-data'
 import type { HostPlatform } from '../ports/host-platform'
 import { createRouter } from '../ipc/router'
+import { ptySpawnerFor } from './pty-spawner'
 import { fromAppWindow } from '../ipc/sender'
 import { trackWindowScopes } from '../ipc/window-scope'
 import { routeApp } from '../ipc/routes/app'
@@ -107,7 +108,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     routeClipboard(router)
     routeEnvironments(router)
     // Unter Windows laufen Terminals in einem eigenen Prozess.
-    const spawnPty = platform.id === 'win32' ? spawnWindowsPty : undefined
+    const spawnPty = ptySpawnerFor(platform.id, spawnWindowsPty)
     routeNewSession(router, platform, spawnPty)
     routeExplorer(router, platform.id)
     routePreview(router)

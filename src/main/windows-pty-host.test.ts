@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DA1_ANSWER } from './windows-pty-da1'
 import { ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
@@ -18,14 +19,14 @@ function fakePty(pid: number) {
   return pty satisfies FakeablePty & object
 }
 
-function setup() {
+function setup(pid = (index: number) => 100 + index) {
   const sent: PtyMessage[] = []
   const ptys: ReturnType<typeof fakePty>[] = []
   const killProcess = vi.fn()
   const host = ptyHost({
     send: (message) => sent.push(message),
     spawn: () => {
-      const pty = fakePty(100 + ptys.length)
+      const pty = fakePty(pid(ptys.length))
       ptys.push(pty)
       return pty
     },
@@ -117,5 +118,82 @@ describe('Ein Helfer für viele Terminals', () => {
     host.handle({ kind: 'start', id: 1, file: 'claude', args: [], options: {} })
     host.handle({ kind: 'start', id: 2, file: 'claude', args: [], options: {} })
     expect(sent.filter(({ kind }) => kind === 'conpty-missing')).toHaveLength(1)
+  })
+})
+
+describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
+  it('„force“ mit PID 0 beendet nicht den Helfer selbst, sondern holt das eine kill nach', () => {
+    // Unter der Beta ist pty.pid 0, bis der Prozess steht. process.kill(0) träfe den Helfer.
+    const { host, ptys, start, killProcess } = setup(() => 0)
+    start(1)
+    host.handle({ kind: 'force', id: 1 })
+    expect(killProcess).not.toHaveBeenCalled()
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'force', id: 1 })
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    expect(killProcess).not.toHaveBeenCalled()
+  })
+
+  it('endet der Prozess vor der ersten Ausgabe, meldet der Helfer „Start gescheitert“ mit Code', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.end(-1)
+    expect(sent.slice(-2)).toEqual([
+      { kind: 'start-failed', id: 1, exitCode: -1 },
+      { kind: 'exit', id: 1, exitCode: -1 }
+    ])
+  })
+
+  it('nach der ersten Ausgabe oder nach kill ist ein Ende kein gescheiterter Start', () => {
+    const { host, sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    ptys[0]!.output('hallo')
+    ptys[0]!.end(1)
+    host.handle({ kind: 'kill', id: 2 })
+    ptys[1]!.end(1)
+    expect(sent.filter(({ kind }) => kind === 'start-failed')).toEqual([])
+  })
+
+  it('beantwortet DA1 im Vorspann des ConPTY sofort und schickt den Rest mit der ersten Ausgabe', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    // So kommt der Vorspann mit node-pty 1.2.0-beta.19: zwei Stücke vor claude.
+    for (const pty of [ptys[0]!, ptys[1]!]) {
+      pty.output('\u001b[1t')
+      pty.output('\u001b[c\u001b[?1004h\u001b[?9001h')
+    }
+    expect(ptys[0]!.write).toHaveBeenCalledWith(DA1_ANSWER)
+    expect(ptys[1]!.write).toHaveBeenCalledWith(DA1_ANSWER)
+    expect(sent.filter(({ kind }) => kind === 'data')).toEqual([])
+    ptys[1]!.output('Hallo')
+    expect(sent.filter(({ kind }) => kind === 'data')).toEqual([
+      { kind: 'data', id: 2, data: '\u001b[1t\u001b[?1004h\u001b[?9001hHallo' }
+    ])
+    // Der Vorspann allein ist keine Ausgabe von claude.
+    ptys[0]!.end(1)
+    expect(sent).toContainEqual({ kind: 'start-failed', id: 1, exitCode: 1 })
+  })
+
+  it('eine spätere Abfrage geht wie jede Ausgabe an die Oberfläche', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.output('Hallo')
+    ptys[0]!.output('\u001b[c')
+    expect(ptys[0]!.write).not.toHaveBeenCalled()
+    expect(sent.filter(({ kind }) => kind === 'data').map((message) => message.kind === 'data' && message.data)).toEqual(['Hallo', '\u001b[c'])
+  })
+
+  it('zählt verschluckte Fehler und nennt sie mit dem Ende', () => {
+    const { host, sent, ptys, start } = setup()
+    start(1)
+    ptys[0]!.write.mockImplementation(() => { throw new Error('weg') })
+    host.handle({ kind: 'write', id: 1, data: 'a' })
+    host.handle({ kind: 'write', id: 1, data: 'b' })
+    ptys[0]!.output('x')
+    ptys[0]!.end(0)
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, swallowed: { write: 2 } })
   })
 })

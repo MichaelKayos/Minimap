@@ -75,6 +75,7 @@ export const failures: FailuresMessages = {
   terminal: {
     connectTimeout: 'Timed out while connecting the terminal.',
     openFailed: (error) => `Could not open: ${error}`,
+    startFailed: (code) => `The terminal could not be started (code ${code}).`,
     connectionLost: 'The terminal connection was lost.'
   },
   platform: {

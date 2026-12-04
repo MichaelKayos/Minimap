@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { spawn } from 'node-pty'
-import { bundledConptyDll } from './windows-pty-conpty'
+import { bundledConpty } from './windows-pty-conpty'
 import { ptyHost, type PtyMessage, type PtyRequest } from './windows-pty-host'
 
 export type { PtyMessage, PtyRequest } from './windows-pty-host'
@@ -13,11 +13,18 @@ export type { PtyMessage, PtyRequest } from './windows-pty-host'
  */
 const port = process.parentPort
 if (port) {
+  // Was den Helfer beendet, steht mit Stack im Protokoll des Hauptprozesses.
+  process.on('uncaughtException', (error) => {
+    port.postMessage({ kind: 'fatal', stack: error instanceof Error ? String(error.stack ?? error) : String(error) } satisfies PtyMessage)
+    process.exit(1)
+  })
   const require = createRequire(import.meta.url)
   const packageFile = require.resolve('node-pty/package.json')
+  // node-pty braucht beide Dateien: conpty.dll startet OpenConsole.exe daneben.
   const conpty = () => {
-    const path = bundledConptyDll(packageFile, process.arch)
-    return { present: existsSync(path), path }
+    const { dll, console } = bundledConpty(packageFile, process.arch)
+    const missing = [dll, console].find((file) => !existsSync(file))
+    return { present: !missing, path: missing ?? dll }
   }
   const nodePty = String((require(packageFile) as { version?: unknown }).version)
   port.postMessage({ kind: 'hello', nodePty, conpty: conpty() } satisfies PtyMessage)

@@ -16,17 +16,60 @@ interface Terminal {
   started(): void
 }
 
+/** Ein laufender Helfer und die Terminals, die zu ihm gehören. */
+interface Helper {
+  child: UtilityProcess
+  terminals: Map<number, Terminal>
+}
+
 /** Kein Herzschlag nötig: `utilityProcess` meldet sein Ende. Text in der Sprache der App. */
 const lostMessage = (): string => `\r\n${messages().failures.terminal.connectionLost}\r\n`
 /** Stürzt der Helfer so schnell nach seinem Start ab, startet er erst mit dem nächsten Terminal neu. */
 const RESTART_COOLDOWN_MS = 1_000
+/** Steht ein Terminal so lange nicht, gilt der Helfer als hängend. */
+const START_LIMIT_MS = 30_000
+/** So viel vom Ende von stderr kommt beim Absturz ins Protokoll. */
+const STDERR_TAIL = 2_000
 
-let helper: UtilityProcess | undefined
+let helper: Helper | undefined
 let stopping = false
 let nextId = 0
-const terminals = new Map<number, Terminal>()
 /** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
 let reportedMissingConpty = false
+
+function handleMessage(terminals: Map<number, Terminal>, message: PtyMessage): void {
+  if (message.kind === 'hello') {
+    logInfo('ConPTY-Helfer gestartet', {
+      nodePty: message.nodePty,
+      conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
+      ...(message.conpty.present ? {} : { missing: message.conpty.path })
+    })
+    return
+  }
+  if (message.kind === 'fatal') return logError('ConPTY-Helfer: Ausnahme', message.stack)
+  if (message.kind === 'conpty-missing') {
+    if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
+    reportedMissingConpty = true
+    return
+  }
+  const terminal = terminals.get(message.id)
+  if (!terminal) return
+  if (message.kind === 'started') terminal.started()
+  else if (message.kind === 'data') terminal.events.emit('data', message.data)
+  else if (message.kind === 'open-failed') {
+    logError('Terminal öffnen', message.error)
+    terminal.events.emit('data', `${messages().failures.terminal.openFailed(message.error)}\r\n`)
+  } else if (message.kind === 'start-failed') {
+    logError('Terminal-Start gescheitert', `Code ${message.exitCode}`)
+    terminal.events.emit('data', `${messages().failures.terminal.startFailed(message.exitCode)}\r\n`)
+  } else {
+    if (message.swallowed) {
+      const counts = Object.entries(message.swallowed).map(([operation, count]) => `${operation} ${count}`)
+      logError('ConPTY-Helfer: verschluckte Fehler', counts.join(', '))
+    }
+    terminal.finish(message)
+  }
+}
 
 /**
  * Startet den Helfer für alle Terminals, falls er nicht schon läuft. Die App
@@ -34,71 +77,63 @@ let reportedMissingConpty = false
  * wartet.
  */
 export function startPtyHelper(): UtilityProcess {
+  return runningHelper().child
+}
+
+function runningHelper(): Helper {
   if (helper) return helper
   stopping = false
-  const child = utilityProcess.fork(helperPath, [], { serviceName: 'Minimap ConPTY' })
+  // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll.
+  const child = utilityProcess.fork(helperPath, [], { serviceName: 'Minimap ConPTY', stdio: 'pipe' })
   const startedAt = Date.now()
-  helper = child
-  child.on('message', (message: PtyMessage) => {
-    if (message.kind === 'hello') {
-      logInfo('ConPTY-Helfer gestartet', {
-        nodePty: message.nodePty,
-        conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
-        ...(message.conpty.present ? {} : { missing: message.conpty.path })
-      })
-      return
-    }
-    if (message.kind === 'conpty-missing') {
-      if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
-      reportedMissingConpty = true
-      return
-    }
-    const terminal = terminals.get(message.id)
-    if (!terminal) return
-    if (message.kind === 'started') terminal.started()
-    else if (message.kind === 'data') terminal.events.emit('data', message.data)
-    else if (message.kind === 'open-failed') {
-      terminal.events.emit('data', `${messages().failures.terminal.openFailed(message.error)}\r\n`)
-    }
-    else terminal.finish(message)
+  const current: Helper = { child, terminals: new Map() }
+  helper = current
+  let stderr = ''
+  child.stderr?.on('data', (chunk: Buffer) => {
+    stderr = (stderr + chunk.toString()).slice(-STDERR_TAIL)
   })
+  child.on('message', (message: PtyMessage) => handleMessage(current.terminals, message))
   child.on('exit', (code) => {
-    if (helper === child) helper = undefined
+    if (helper === current) helper = undefined
     // Alle Terminals dieses Helfers enden. Die Sessions gehören Claude Code und laufen weiter.
-    const lost = [...terminals.values()]
-    terminals.clear()
+    const lost = [...current.terminals.values()]
+    current.terminals.clear()
     for (const terminal of lost) {
       terminal.events.emit('data', lostMessage())
       terminal.finish({ exitCode: CONNECTION_LOST_EXIT_CODE })
     }
     if (stopping) return
-    logError('ConPTY-Helfer unerwartet beendet', `Code ${code}, ${lost.length} Terminals`)
-    if (Date.now() - startedAt >= RESTART_COOLDOWN_MS) startPtyHelper()
+    const tail = stderr.trim()
+    logError('ConPTY-Helfer unerwartet beendet', `Code ${code}, ${lost.length} Terminals${tail ? `, stderr: ${tail}` : ''}`)
+    if (Date.now() - startedAt >= RESTART_COOLDOWN_MS) runningHelper()
   })
-  return child
+  return current
 }
 
 /** Beim Beenden der App, nachdem die Terminals geendet haben. */
 export function stopPtyHelper(): void {
   stopping = true
-  helper?.kill()
+  helper?.child.kill()
   helper = undefined
 }
 
 /** ConPTY lädt native Bibliotheken. Alle Terminals laufen in einem gemeinsamen Helfer. */
 export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
-  const child = startPtyHelper()
+  const { child, terminals } = runningHelper()
   const id = ++nextId
   const events = new EventEmitter()
   let killed = false
   let markStarted!: () => void
   const ready = new Promise<void>((resolve) => (markStarted = resolve))
   void timeOperation('terminal:conpty-start', () => ready)
+  // Steht das Terminal nach 30 s nicht, hängt der Helfer: Er wird beendet, und
+  // „Verbindung verloren“ greift für alle seine Terminals.
   const starting = setTimeout(() => {
     events.emit('data', `${messages().failures.terminal.connectTimeout}\r\n`)
-    send({ kind: 'force', id })
     terminal.finish({ exitCode: 1 })
-  }, 30_000)
+    logError('ConPTY-Helfer hängt', `Terminal stand nach ${START_LIMIT_MS / 1000} s nicht`)
+    child.kill()
+  }, START_LIMIT_MS)
 
   const terminal: Terminal = {
     events,
