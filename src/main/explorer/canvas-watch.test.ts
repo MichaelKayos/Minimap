@@ -65,10 +65,10 @@ describe('watchCanvasFiles', () => {
     expect(batches).toHaveLength(1)
 
     await writeFile(join(environment, 'vault', 'b.md'), 'B neu')
-    await vi.waitFor(() => expect(batches).toHaveLength(2))
+    // Ein halb geschriebener Zwischenstand kann davor kommen.
+    await vi.waitFor(() => expect(textOf(batches.at(-1)?.['b.md'])).toBe('B neu'))
     // Nur der neue Stand.
-    expect(Object.keys(batches[1] ?? {})).toEqual(['b.md'])
-    expect(textOf(batches[1]?.['b.md'])).toBe('B neu')
+    for (const batch of batches.slice(1)) expect(Object.keys(batch)).toEqual(['b.md'])
   })
 
   it('ersetzt die Menge und meldet nur Neues', async () => {
