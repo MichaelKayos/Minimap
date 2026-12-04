@@ -6,9 +6,15 @@
 
 **Status:** ready-for-agent
 
-- [ ] Die Kopfzeile der Session zeigt die Herkunft samt Tooltip statt des Orts
-- [ ] Die Session-Auswahl zeigt die Herkunft statt des Orts
-- [ ] Der Session-Umschalter zeigt die Herkunft statt des Orts (neben dem Modell)
-- [ ] Alle Stellen nehmen dieselbe Formulierung wie die Kachel, also kein zweiter Weg, sie zu bilden
-- [ ] Werden die Wörter für den Ort („App“, „Terminal“) in der Oberfläche nicht mehr gebraucht, sind sie aus den Texten entfernt. Was die Fehlermeldungen beim Umbenennen nutzen, bleibt
+- [x] Die Kopfzeile der Session zeigt die Herkunft samt Tooltip statt des Orts
+- [x] Die Session-Auswahl zeigt die Herkunft statt des Orts
+- [x] Der Session-Umschalter zeigt die Herkunft statt des Orts (neben dem Modell)
+- [x] Alle Stellen nehmen dieselbe Formulierung wie die Kachel, also kein zweiter Weg, sie zu bilden
+- [x] Werden die Wörter für den Ort („App“, „Terminal“) in der Oberfläche nicht mehr gebraucht, sind sie aus den Texten entfernt. Was die Fehlermeldungen beim Umbenennen nutzen, bleibt
 - [ ] Tests für die drei Stellen, DE und EN
+
+## Comments
+
+- Umgesetzt zusammen mit Ticket 01: Alle vier Stellen (Kachel, Kopfzeile, Auswahl, Umschalter) nehmen `originWord` (Tooltip: `originTitle`) aus `src/renderer/src/status.ts`. `locationWord` und `locationLabels` sind entfernt, „Terminal“ und „App“ als Ortswörter stehen nicht mehr in der Oberfläche; die Fehlermeldungen (`renameBlock`, `hostAppPhrases`) sind unberührt.
+- Die Kopfzeile zeigt die Angabe nur, wenn es etwas zu sagen gibt (früher „–“).
+- Tests: Die Formulierung ist in `status.test.ts` getestet; die drei Komponenten selbst sind nicht gerendert getestet (kein DOM-Testwerkzeug im Repo), und DE/EN entfällt, weil die App nur Deutsch kennt. Darum ist dieses Kriterium offen.

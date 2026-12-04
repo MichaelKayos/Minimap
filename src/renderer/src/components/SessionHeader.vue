@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import type { Half } from '../split-view'
-import { locationWord, statusClass, statusWord } from '../status'
+import { originTitle, originWord, statusClass, statusWord } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -50,7 +50,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
         <p class="facts">
           <span class="status-word" title="Status">{{ statusWord(session?.status) }}</span>
           <span v-if="session?.model" class="fact" title="Modell">{{ session.model }}</span>
-          <span class="fact" title="Ort">{{ locationWord(session?.location) }}</span>
+          <span v-if="session && originWord(session)" class="fact" :title="originTitle(session)">{{ originWord(session) }}</span>
           <span v-if="agentCount" class="fact">{{ agentCount }}</span>
         </p>
       </div>

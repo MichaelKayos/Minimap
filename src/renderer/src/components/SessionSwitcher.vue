@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
-import { locationWord, statusClass, statusWord } from '../status'
+import { originWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
@@ -39,7 +39,7 @@ const summary = computed(() => {
 
 function rowDetails(session: Session): string {
   if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
-  return [locationWord(session.location), session.model].filter(Boolean).join(' · ')
+  return [originWord(session), session.model].filter(Boolean).join(' · ')
 }
 
 function nameOf(session: Session): string {
