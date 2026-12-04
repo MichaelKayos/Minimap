@@ -32,6 +32,8 @@ export const environment = {
     ended: (count: number) => `Beendet (${count})`,
     archive: 'Archiv',
     countsLabel: 'Sessions je Status',
+    /** Die Zähler sind Filter (U6). */
+    filterHint: 'Nur diese zeigen, noch einmal klicken für alle',
     newSessionHint: 'Mit Alt+Klick erst die Optionen wählen',
     withOptions: 'Mit Optionen',
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,

@@ -237,6 +237,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   let startWindow
 
   before(async () => {
+    // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `it.only`, steht noch dessen Seite da.
+    await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
+    const retry = $('button=Erneut prüfen')
+    if (await retry.isExisting()) await retry.click()
     await expect($('h1=Startseite')).toBeDisplayed()
     startWindow = await browser.getWindowHandle()
   })
@@ -971,6 +975,143 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       console.log('ZWANZIG', JSON.stringify(measured))
       expect(new Set(measured.map(({ cols, rows }) => `${cols}x${rows}`)).size).toBe(1)
       expect(new Set(measured.map(({ cell }) => cell)).size).toBe(1)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('misst das Raster mit zwanzig Sessions bei 1920 × 1080 und 1200 × 800', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const many = (count) => Array.from({ length: count }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
+      id: `raster${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    /** Spalten, sichtbare Kacheln und die schmalste Kachel bei dieser Fenstergröße. */
+    const measure = async (width, height) => {
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.pause(400)
+        return await browser.execute(() => {
+          const raster = document.querySelector('.overview .raster')
+          const tiles = [...raster.querySelectorAll('article')]
+          const inView = tiles.filter((tile) => {
+            const box = tile.getBoundingClientRect()
+            return box.top >= 0 && box.bottom <= innerHeight && box.width > 0
+          })
+          return {
+            columns: getComputedStyle(raster).gridTemplateColumns.split(' ').length,
+            tiles: tiles.length,
+            visible: inView.length,
+            narrowest: Math.round(Math.min(...tiles.map((tile) => tile.getBoundingClientRect().width))),
+            // So viele Spalten des Terminals zeigt die schmalste Kachel mit Terminal.
+            shownColumns: Math.min(...tiles.filter((tile) => tile.querySelector('.live .host')).map((tile) => {
+              const host = tile.querySelector('.live .host')
+              const cell = host.minimapTerminal._core._renderService.dimensions.css.cell.width
+              const scale = host.getBoundingClientRect().width / host.offsetWidth
+              return Math.floor((tile.querySelector('.live').clientWidth - host.offsetLeft) / (cell * scale))
+            })),
+            // So viele Zeilen zeigt die Vorschau: Höhe des Ausschnitts durch die Höhe einer Zeile.
+            shownRows: Math.min(...tiles.filter((tile) => tile.querySelector('.live .host')).map((tile) => {
+              const host = tile.querySelector('.live .host')
+              const cell = host.minimapTerminal._core._renderService.dimensions.css.cell.height
+              const scale = host.getBoundingClientRect().width / host.offsetWidth
+              return Math.round((tile.querySelector('.live').clientHeight - 4) / (cell * scale) * 10) / 10
+            })),
+            liveHeight: Math.min(...tiles.map((tile) => tile.querySelector('.live')?.clientHeight ?? Infinity)),
+            cellHeight: document.querySelector('.live .host').minimapTerminal._core._renderService.dimensions.css.cell.height
+          }
+        })
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
+    }
+    const shoot = async (name) => {
+      const directory = process.env.MINIMAP_E2E_ASSETS
+      if (!directory) return
+      await mkdir(directory, { recursive: true })
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.pause(400)
+        await browser.saveScreenshot(join(directory, `${name}.png`))
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...many(3)]))
+      await openProject()
+      await browser.waitUntil(async () => (await $$('article.has-live .host:not(.waiting)').length) === 3,
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+      await shoot('raster-fuenf')
+      await browser.electron.execute(() => {
+        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
+        const delay = monitorEventLoopDelay({ resolution: 10 })
+        delay.enable()
+        globalThis.m12 = delay
+      })
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...many(20)]))
+      await browser.waitUntil(async () => (await $$('article.has-live').length) === 20, { timeout: 30_000 })
+      await browser.waitUntil(async () => (await $$('article.has-live .host:not(.waiting)').length) === 20,
+        { timeout: 90_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+      const main = await browser.electron.execute(() => {
+        const delay = globalThis.m12
+        delay.disable()
+        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6) }
+      })
+      const large = await measure(1920, 1080)
+      const small = await measure(1200, 800)
+      console.log('MESSUNG12', JSON.stringify({ large, small, main }))
+      await shoot('raster-zwanzig')
+      expect(main.mainMaxDelayMs).toBeLessThan(500)
+      expect(small.columns).toBe(2)
+      expect(small.shownColumns).toBeGreaterThanOrEqual(80)
+      expect(large.columns).toBeGreaterThan(2)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('filtert das Raster über die Zähler, mit der Tastatur, ohne Terminals zu verlieren', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const live = { sessionId: '00000000-0000-4000-8000-000000000003', id: 'filter12', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now() }
+    const shown = () => browser.execute(() => [...document.querySelectorAll('.overview .raster article')]
+      .filter((tile) => getComputedStyle(tile).display !== 'none')
+      .map((tile) => tile.querySelector('h2')?.textContent.trim()))
+    const filter = (word) => $(`//ul[@aria-label="Sessions je Status"]//button[contains(., "${word}")]`)
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), live]))
+      await openProject()
+      await expect($('article.has-live .host:not(.waiting) .xterm-screen')).toBeExisting()
+      await browser.execute(() => { document.querySelector('article.has-live .xterm-screen').minimapSeen = true })
+      // Erst wenn jede Kachel ihren Status hat; ohne Status bleibt eine Kachel immer sichtbar.
+      await expect(filter('frei')).toHaveText(expect.stringContaining('1 frei'))
+      const all = await shown()
+      expect(all).toHaveLength(3)
+
+      // Mit der Tastatur: Fokus auf den Zähler, Eingabe filtert, Leertaste hebt auf.
+      await browser.execute(() => document.querySelector('.count-filter')?.focus())
+      await expect(filter('braucht dich')).toBeFocused()
+      await browser.keys(Key.Enter)
+      await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'true')
+      expect(await shown()).toEqual([sessionTitles.review])
+      await expect($('.new-session')).toBeDisplayed()
+      await browser.keys(Key.Space)
+      await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'false')
+      expect(await shown()).toEqual(all)
+      // Das Terminal der ausgeblendeten Kachel blieb dasselbe.
+      expect(await browser.execute(() => !!document.querySelector('article.has-live .xterm-screen')?.minimapSeen)).toBe(true)
+
+      // Sortieren nach Status: Die Kacheln behalten ihre Größe (U6).
+      const sizes = () => browser.execute(() => [...document.querySelectorAll('.overview .raster > article')]
+        .map((tile) => `${Math.round(tile.offsetWidth)}x${Math.round(tile.offsetHeight)}`).sort())
+      const before = await sizes()
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), { ...live, status: 'busy' }]))
+      await browser.waitUntil(async () => (await shown()).indexOf(sessionTitles.finished) === 1,
+        { timeoutMsg: 'Die Kachel ist nicht nach vorn gerückt.' })
+      expect(await sizes()).toEqual(before)
     } finally {
       await writeFile(agentsFile, agents)
     }

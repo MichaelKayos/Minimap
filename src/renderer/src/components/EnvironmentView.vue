@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
-import { sessionStatuses } from '../../../shared/session'
+import { sessionStatuses, type SessionStatus } from '../../../shared/session'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
@@ -334,6 +334,24 @@ const counts = computed(() => {
   }))
 })
 const showCounts = computed(() => !!store.inRaster?.length && counts.value.every(({ count }) => count !== undefined))
+/**
+ * Die Zähler filtern das Raster, je Fenster (U6): Ein Klick zeigt nur Sessions
+ * mit diesem Status, ein zweiter wieder alle. Ausgeblendete Kacheln bleiben
+ * im Raster, damit ihre Terminals angehängt bleiben.
+ */
+const statusFilter = ref<SessionStatus>()
+function toggleFilter(status: SessionStatus): void {
+  statusFilter.value = statusFilter.value === status ? undefined : status
+}
+// Hat kein Session mehr diesen Status, zeigt das Raster wieder alle.
+watch(counts, (latest) => {
+  const active = latest.find(({ status }) => status === statusFilter.value)
+  if (statusFilter.value && !active?.count) statusFilter.value = undefined
+})
+/** Eine neue Session, deren Status noch fehlt, bleibt immer sichtbar. */
+function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
+  return !!statusFilter.value && !!session.status && session.status !== statusFilter.value
+}
 </script>
 
 <template>
@@ -408,8 +426,17 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
           <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
           <ul v-if="showCounts" class="counts" :aria-label="t.environment.view.countsLabel">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span><strong class="status-word">{{ count }}</strong> {{ statusWord(status) }}</span>
+              <button
+                type="button"
+                class="count-filter"
+                :aria-pressed="statusFilter === status"
+                :disabled="!count && statusFilter !== status"
+                :title="t.environment.view.filterHint"
+                @click="toggleFilter(status)"
+              >
+                <span class="status-dot" aria-hidden="true"></span>
+                <span><strong class="status-word">{{ count }}</strong> {{ statusWord(status) }}</span>
+              </button>
             </li>
           </ul>
         </div>
@@ -439,6 +466,7 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
           <SessionTile
             v-for="tile in tiles"
             :key="tile.key"
+            :class="{ 'filtered-out': filteredOut(tile.session) }"
             :session="tile.session"
             :provisional="tile.provisional"
             @open="openTile(tile)"
@@ -904,8 +932,6 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
 .raster {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1480px;
-  margin-inline: auto;
   padding-inline: var(--overview-padding);
 }
 
@@ -942,10 +968,37 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
   font-size: 12px;
 }
 
-.counts li {
+.count-filter {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+.count-filter:disabled {
+  cursor: default;
+}
+
+/* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
+.raster > .filtered-out {
+  display: none;
 }
 
 .status-dot {
@@ -965,10 +1018,15 @@ const showCounts = computed(() => !!store.inRaster?.length && counts.value.every
   gap: 8px;
 }
 
+/*
+ * So viele Spalten, wie Platz ist (U6). 428 px: Mit dem Maßstab 0,64 der
+ * Vorschau (TerminalPane.vue) zeigt eine Kachel 80 Spalten des Terminals
+ * (80 × 7,62 px × 0,64 + Ränder), und bei 1200 × 800 bleiben es zwei Spalten.
+ */
 .raster {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(205px, auto);
+  grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
+  grid-auto-rows: minmax(240px, auto);
   align-content: start;
   gap: 14px;
   padding-bottom: 36px;

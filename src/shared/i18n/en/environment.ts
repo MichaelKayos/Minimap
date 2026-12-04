@@ -30,6 +30,7 @@ export const environment: EnvironmentMessages = {
     ended: (count) => `Ended (${count})`,
     archive: 'Archive',
     countsLabel: 'Sessions by status',
+    filterHint: 'Show only these, click again for all',
     newSessionHint: 'Alt+click to choose options first',
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,

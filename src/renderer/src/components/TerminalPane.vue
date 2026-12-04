@@ -579,7 +579,10 @@ onUnmounted(() => {
   }
 }
 
-/* Aus 13px werden etwa 9px. Unten links bündig, der Rest ist abgeschnitten. */
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
 .preview {
   pointer-events: none;
 }
@@ -588,11 +591,11 @@ onUnmounted(() => {
   top: auto;
   right: auto;
   bottom: 4px;
-  left: 6px;
+  left: 4px;
   /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
   width: calc(100cqw - var(--terminal-frame-inset, 42px));
   height: calc(100cqh - var(--preview-toolbar-reserve, 0px) - var(--header-height) - var(--terminal-frame-inset, 42px));
-  transform: scale(0.7);
+  transform: scale(0.64);
   transform-origin: left bottom;
 }
 </style>
