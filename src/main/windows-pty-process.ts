@@ -13,13 +13,18 @@ export type { PtyMessage, PtyRequest } from './windows-pty-host'
  */
 const port = process.parentPort
 if (port) {
+  const require = createRequire(import.meta.url)
+  const packageFile = require.resolve('node-pty/package.json')
+  const conpty = () => {
+    const path = bundledConptyDll(packageFile, process.arch)
+    return { present: existsSync(path), path }
+  }
+  const nodePty = String((require(packageFile) as { version?: unknown }).version)
+  port.postMessage({ kind: 'hello', nodePty, conpty: conpty() } satisfies PtyMessage)
   const host = ptyHost({
     send: (message: PtyMessage) => port.postMessage(message),
     spawn: (file, args, options) => spawn(file, args, options),
-    conpty() {
-      const path = bundledConptyDll(createRequire(import.meta.url).resolve('node-pty/package.json'), process.arch)
-      return { present: existsSync(path), path }
-    },
+    conpty,
     killProcess(pid) {
       try {
         process.kill(pid)

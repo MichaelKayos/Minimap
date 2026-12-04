@@ -15,6 +15,8 @@ export type PtyMessage =
   | { kind: 'started'; id: number }
   | { kind: 'data'; id: number; data: string }
   | { kind: 'exit'; id: number; exitCode: number; signal?: number }
+  /** Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY. */
+  | { kind: 'hello'; nodePty: string; conpty: { present: boolean; path: string } }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */
   | { kind: 'conpty-missing'; path: string }
   /** Der Start ist gescheitert. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */

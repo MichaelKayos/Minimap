@@ -65,6 +65,21 @@ export function logError(operation: string, error: unknown): void {
   }
 }
 
+/** Eine Zeile zum Stand, keine Fehler. Nur Werte der App, nie Inhalte von Nutzern. */
+export function infoLine(operation: string, details: Record<string, unknown>, at: Date): string {
+  return JSON.stringify({ at: at.toISOString(), level: 'info', operation, ...details })
+}
+
+export function logInfo(operation: string, details: Record<string, unknown>): void {
+  console.log(`${operation}:`, details)
+  if (!folder) return
+  try {
+    append(folder, infoLine(operation, details, new Date()))
+  } catch (failure) {
+    console.error('Protokoll schreiben:', failure)
+  }
+}
+
 export const logger: Logger = { error: logError }
 
 /**

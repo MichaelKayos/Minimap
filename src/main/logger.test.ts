@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { errorLine, logError, logToFolder, logUncaught } from './logger'
+import { errorLine, logError, logInfo, logToFolder, logUncaught } from './logger'
 
 let folder: string
 
@@ -128,5 +128,14 @@ describe('logUncaught', () => {
     ])
     // Ein eigener Handler für uncaughtException nähme Electron den Fehlerdialog.
     expect(target.listenerCount('uncaughtException')).toBe(0)
+  })
+})
+
+describe('Zeilen zum Stand', () => {
+  it('schreibt Version und ConPTY des Helfers als eine Zeile', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    logToFolder(folder)
+    logInfo('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
+    expect(lines()).toEqual([expect.objectContaining({ level: 'info', operation: 'ConPTY-Helfer gestartet', nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })])
   })
 })

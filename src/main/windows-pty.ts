@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { CONNECTION_LOST_EXIT_CODE } from '../shared/terminal'
-import { logError } from './logger'
+import { logError, logInfo } from './logger'
 import { messages } from './messages'
 import { timeOperation } from './performance'
 import type { TerminalSpawner } from './terminals'
@@ -40,6 +40,14 @@ export function startPtyHelper(): UtilityProcess {
   const startedAt = Date.now()
   helper = child
   child.on('message', (message: PtyMessage) => {
+    if (message.kind === 'hello') {
+      logInfo('ConPTY-Helfer gestartet', {
+        nodePty: message.nodePty,
+        conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
+        ...(message.conpty.present ? {} : { missing: message.conpty.path })
+      })
+      return
+    }
     if (message.kind === 'conpty-missing') {
       if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
       reportedMissingConpty = true

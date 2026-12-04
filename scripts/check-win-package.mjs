@@ -1,15 +1,28 @@
-// Prüft nach `build:win`, dass die gepackte App das mitgelieferte ConPTY
-// enthält. Ohne die Dateien laufen Terminals mit dem in Windows eingebauten.
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+// Prüft nach `build:win`, dass die gepackte App den festgelegten Stand von
+// node-pty enthält: dieselbe Version wie in package.json, das native Modul und
+// das mitgelieferte ConPTY. Ohne ConPTY laufen Terminals mit dem eingebauten.
+//
+// `node scripts/check-win-package.mjs [Ordner der entpackten App]`
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
-const conpty = join(
-  import.meta.dirname, '..', 'dist', 'win-unpacked', 'resources', 'app.asar.unpacked',
-  'node_modules', 'node-pty', 'prebuilds', 'win32-x64', 'conpty'
-)
-const missing = ['conpty.dll', 'OpenConsole.exe'].filter((file) => !existsSync(join(conpty, file)))
-if (missing.length) {
-  console.error(`Im Paket fehlt das mitgelieferte ConPTY: ${missing.join(', ')} in ${conpty}`)
+const root = resolve(import.meta.dirname, '..')
+const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'win-unpacked'))
+const nodePty = join(unpacked, 'resources', 'app.asar.unpacked', 'node_modules', 'node-pty')
+const prebuilds = join(nodePty, 'prebuilds', 'win32-x64')
+
+const problems = []
+const wanted = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['node-pty']
+const packagedFile = join(nodePty, 'package.json')
+const packaged = existsSync(packagedFile) ? JSON.parse(readFileSync(packagedFile, 'utf8')).version : undefined
+if (packaged !== wanted) problems.push(`node-pty im Paket ist ${packaged ?? 'nicht vorhanden'}, package.json legt ${wanted} fest`)
+
+for (const file of ['conpty.node', join('conpty', 'conpty.dll'), join('conpty', 'OpenConsole.exe')]) {
+  if (!existsSync(join(prebuilds, file))) problems.push(`Im Paket fehlt ${file} in ${prebuilds}`)
+}
+
+if (problems.length) {
+  for (const problem of problems) console.error(problem)
   process.exit(1)
 }
-console.log('Mitgeliefertes ConPTY im Paket: conpty.dll und OpenConsole.exe')
+console.log(`Paket enthält node-pty ${packaged} mit conpty.node, conpty.dll und OpenConsole.exe`)
