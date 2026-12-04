@@ -106,9 +106,12 @@ function closed(): void {
         <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
       </div>
       <div class="actions">
-        <button type="button" class="button quiet" :disabled="pending" @click="cancel">{{ t.sessionDialogs.cancel }}</button>
+        <button type="button" class="button quiet" :disabled="pending" @click="cancel">
+          {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+        </button>
         <button type="submit" class="button primary confirm" :disabled="!possible">
           {{ pending ? t.sessionDialogs.rename.renaming : t.sessionDialogs.rename.rename }}
+          <kbd v-if="!pending">Enter</kbd>
         </button>
       </div>
     </form>

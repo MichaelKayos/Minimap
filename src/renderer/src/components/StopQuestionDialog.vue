@@ -48,9 +48,15 @@ onBeforeUnmount(() => answer(false))
       </button>
     </header>
     <p id="stop-question-detail" class="detail">{{ props.question.detail }}</p>
+    <!--
+      Der Fokus liegt auf „Abbrechen“: Enter oder ein Tippen, das eigentlich dem
+      Terminal galt, beendet nichts. „Beenden“ braucht einen Klick oder Tab.
+    -->
     <div class="actions">
-      <button type="button" class="button quiet" @click="answer(false)">{{ t.sessionDialogs.cancel }}</button>
-      <button type="button" class="button primary" autofocus @click="answer(true)">{{ t.sessionDialogs.stop.stop }}</button>
+      <button type="button" class="button quiet cancel" autofocus @click="answer(false)">
+        {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+      </button>
+      <button type="button" class="button danger confirm" @click="answer(true)">{{ t.sessionDialogs.stop.stop }}</button>
     </div>
   </dialog>
 </template>

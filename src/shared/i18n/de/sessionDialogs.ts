@@ -9,11 +9,26 @@ export const sessionDialogs = {
     title: 'Neue Session',
     folder: 'Startordner',
     model: 'Modell',
-    effort: 'Effort',
+    effort: 'Aufwand (Effort)',
     permissionMode: 'Berechtigungsmodus',
-    /** Die Wahl ohne Schalter; mit dem Wert, der dann aus den Claude-Einstellungen gilt. */
-    standard: (value: string | undefined) => (value ? `Standard (${value})` : 'Standard'),
+    /**
+     * Die Wahl ohne Schalter; mit dem Namen dessen, was dann aus den
+     * Claude-Einstellungen gilt (U11).
+     */
+    standard: (current: string | undefined) => (current ? `Standard – jetzt ${current}` : 'Standard'),
     bypassWarning: '– ohne jede Rückfrage',
+    /** Je Modus ein Name und eine Zeile, was er tut. Der Wert für `claude` steht daneben. */
+    permissionModes: {
+      manual: { name: 'Nachfragen', explanation: 'Fragt vor jeder Änderung an Dateien und vor Befehlen.' },
+      acceptEdits: { name: 'Änderungen annehmen', explanation: 'Ändert Dateien ohne Rückfrage, fragt vor Befehlen.' },
+      plan: { name: 'Nur planen', explanation: 'Liest und schlägt vor, ändert nichts.' },
+      auto: { name: 'Automatisch', explanation: 'Entscheidet selbst, was ohne Rückfrage geht, und fragt bei Riskantem.' },
+      dontAsk: { name: 'Nicht fragen', explanation: 'Fragt nie. Was nicht vorher erlaubt ist, lässt es.' },
+      bypassPermissions: { name: 'Alles erlauben', explanation: 'Tut alles ohne jede Rückfrage, auch Riskantes.' }
+    },
+    /** Weicht die gemerkte Wahl vom Standard ab: zurück auf „Standard“. */
+    reset: 'Zurücksetzen',
+    resetHint: 'Gemerkte Wahl für den Schnellstart vergessen',
     name: 'Name',
     prompt: 'Erste Nachricht',
     optional: '(optional)',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { choiceSummary } from '../new-session-options'
 import type { Environment } from '../../../shared/environment'
 import { sessionStatuses, type SessionStatus } from '../../../shared/session'
 import { api } from '../app/api'
@@ -361,12 +362,26 @@ onBeforeUnmount(() => {
 })
 
 let stopGo: (() => void) | undefined
+let stopNotices: (() => void) | undefined
+let stopChoices: (() => void) | undefined
+/** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
+const quickChoices = ref('')
 onMounted(() => {
   terminals.follow()
   void store.follow()
   stopGo = api.go.onRequested(goTo)
+  // Meldungen des Hauptprozesses für dieses Fenster (U8).
+  stopNotices = api.app.onNotice(({ message, detail }) => terminals.showNotice(message, detail))
+  stopChoices = api.newSession.onChoicesChanged((choices) => (quickChoices.value = choiceSummary(choices)))
+  api.newSession.choices()
+    .then((choices) => (quickChoices.value = choiceSummary(choices)))
+    .catch((error: unknown) => console.error('Gemerkte Wahl lesen:', error))
 })
-onBeforeUnmount(() => stopGo?.())
+onBeforeUnmount(() => {
+  stopGo?.()
+  stopNotices?.()
+  stopChoices?.()
+})
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */
 const counts = computed(() => {
@@ -469,8 +484,14 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
               >
                 <AppIcon name="history" /> {{ t.environment.view.ended(store.ended?.length ?? 0) }}
               </button>
-              <button type="button" class="button" @click="showSessionList('archive')">
-                <AppIcon name="archive" /> {{ t.environment.view.archive }}
+              <!-- Wie „Beendet“: mit Zahl, bei 0 aus (U13). -->
+              <button
+                type="button"
+                class="button"
+                :disabled="!store.archived?.length"
+                @click="showSessionList('archive')"
+              >
+                <AppIcon name="archive" /> {{ t.environment.view.archive(store.archived?.length ?? 0) }}
               </button>
             </div>
           </div>
@@ -501,6 +522,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
             >
               <span class="new-icon"><AppIcon name="plus" /></span>
               {{ t.environment.common.newSession }}
+              <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
+              <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
             </button>
             <button type="button" class="button quiet new-options" @click="terminals.openDialog">
               {{ t.environment.view.withOptions }}
@@ -685,9 +708,12 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       v-if="terminals.pendingStops.size || terminals.stopNotice || terminals.notice"
       class="operation-stack"
       :aria-label="t.environment.view.operations"
+      @mouseenter="terminals.holdNotices(true)"
+      @mouseleave="terminals.holdNotices(false)"
     >
       <section v-if="terminals.notice" class="operation window-notice" role="status">
-        <p>{{ terminals.notice }}</p>
+        <p>{{ terminals.notice.text }}</p>
+        <p v-if="terminals.notice.detail" class="notice-detail">{{ terminals.notice.detail }}</p>
         <button type="button" class="button quiet" @click="terminals.closeNotice">{{ t.environment.view.closeNotice }}</button>
       </section>
       <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
@@ -697,6 +723,16 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <section v-if="terminals.stopNotice" class="operation" role="status">
         <strong>{{ terminals.stopNotice.title }}</strong>
         <p>{{ terminals.stopNotice.success ? t.environment.view.stopped : t.environment.view.stopFailed }}</p>
+        <!-- Rückgängig: Die Unterhaltung blieb, sie läuft wieder an. -->
+        <button
+          v-if="terminals.stopNotice.success"
+          type="button"
+          class="button quiet undo-stop"
+          @click="terminals.undoStop"
+        >
+          <AppIcon name="play" />
+          {{ t.sessionDialogs.resume.resume }}
+        </button>
       </section>
     </aside>
   </div>
@@ -851,10 +887,18 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   color: var(--muted);
 }
 
-/* Der Stapel lässt Klicks durch, der Hinweis hat einen Knopf. */
-.window-notice {
+/*
+ * Der Stapel lässt Klicks durch. Hinweise nicht: Sie haben Knöpfe, und solange
+ * die Maus auf ihnen liegt, bleiben sie stehen.
+ */
+.operation[role='status'] {
   pointer-events: auto;
   justify-items: start;
+}
+
+.operation .notice-detail {
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
 .statusbar .ui-icon {
@@ -1151,6 +1195,15 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   border-radius: 8px;
   color: var(--accent);
   background: #263650;
+}
+
+.quick-choices {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 11px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .new-options {

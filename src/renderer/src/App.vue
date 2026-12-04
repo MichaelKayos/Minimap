@@ -132,6 +132,28 @@ textarea,
   background: #d7e4ff;
 }
 
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: #3a1214;
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled) {
+  border-color: #ffc4c6;
+  background: #ffc4c6;
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: 11px/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
 .button.quiet {
   border-color: transparent;
   background: transparent;

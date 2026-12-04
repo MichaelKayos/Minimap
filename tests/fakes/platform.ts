@@ -11,6 +11,8 @@ const isWindows = process.platform === 'win32'
 /** Mit diesem ersten Auftrag gelingt `claude --bg`. Wie in minimap.e2e.mjs. */
 const SLOW_START_PROMPT = 'langsamer Start'
 const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
+/** Wie in minimap.e2e.mjs: Ihr `claude --bg --resume` gelingt. */
+const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
 
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
@@ -32,6 +34,16 @@ export const platform: HostPlatform = {
       await writeFile(file, JSON.stringify([...agents, agent]))
       return { stdout: 'backgrounded · langsam', stderr: '', exitCode: 0 }
     }
+    // Diese Session lässt sich fortsetzen: „Fortsetzen“ im Hinweis nach dem Beenden (Feinschliff 16).
+    if (args[0] === '--bg' && args[1] === '--resume' && args[2] === RESUMABLE_SESSION) {
+      await pause(300)
+      const file = join(fixtureRoot, 'agents.json')
+      const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
+      const agent = { sessionId: RESUMABLE_SESSION, id: 'weiter16', kind: 'background', status: 'idle',
+        cwd: options?.cwd, startedAt: Date.now() }
+      await writeFile(file, JSON.stringify([...agents, agent]))
+      return { stdout: 'backgrounded · weiter16', stderr: '', exitCode: 0 }
+    }
     if (args[0] === '--bg') {
       await pause(2000)
       return {
@@ -39,6 +51,11 @@ export const platform: HostPlatform = {
         stderr: 'Workspace not trusted. Run `claude` once and accept the trust prompt.',
         exitCode: 1
       }
+    }
+    // Eine Session, deren Beenden scheitert (Feinschliff 16).
+    if (args[0] === 'stop' && args[1]?.startsWith('stopfehler')) {
+      await pause(300)
+      return { stdout: '', stderr: 'Error: could not reach the session', exitCode: 1 }
     }
     if (args[0] === 'stop') {
       await pause(1500)

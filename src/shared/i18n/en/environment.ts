@@ -30,7 +30,7 @@ export const environment: EnvironmentMessages = {
     grid: 'Grid',
     sessions: 'Sessions',
     ended: (count) => `Ended (${count})`,
-    archive: 'Archive',
+    archive: (count) => `Archive (${count})`,
     countsLabel: 'Sessions by status',
     filterHint: 'Show only these, click again for all',
     newSessionHint: (now, options) => `Click or ${now} starts right away, Alt+click or ${options} opens the options`,

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useSessionsStore } from '../stores/sessions'
+import { useTerminalsStore } from '../stores/terminals'
+import { formatTime } from '../format'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 
-/** Die Namen der archivierten Sessions der Umgebung. */
+/** Die archivierten Sessions der Umgebung. Ein Eintrag öffnet die Leseansicht (U13). */
 defineEmits<{ back: [] }>()
 
 const store = useSessionsStore()
+const terminals = useTerminalsStore()
 const t = useMessages()
 </script>
 
@@ -29,7 +32,12 @@ const t = useMessages()
       <p v-else-if="!store.archived" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
       <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>
-        <li v-for="session in store.archived" :key="session.id">{{ titleOf(session) }}</li>
+        <li v-for="session in store.archived" :key="session.id">
+          <button type="button" class="title" @click="terminals.openSession(session)">
+            <span class="name">{{ titleOf(session) }}</span>
+            <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
+          </button>
+        </li>
       </ul>
     </div>
   </div>
@@ -80,12 +88,34 @@ ul {
 }
 
 li {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.title {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
   min-height: 54px;
   padding: 8px 6px;
-  border-bottom: 1px solid var(--line);
+  font: inherit;
   font-weight: 630;
-  overflow-wrap: anywhere;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.title:hover .name {
+  color: var(--accent);
+}
+
+time {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 </style>

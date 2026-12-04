@@ -6,6 +6,7 @@ import {
   permissionModes,
   type ClaudeDefaults,
   type FolderList,
+  type NewSessionChoices,
   type NewSessionForm,
   type NewSessionRequest
 } from '../new-session'
@@ -43,6 +44,12 @@ export const newSession = {
   }),
   /** Womit der Dialog beginnt. */
   form: request('new-session.form', { in: none, out: type<NewSessionForm>() }),
+  /** Die gemerkte Wahl für den Schnellstart, blass auf der Karte (U10). */
+  choices: request('new-session.choices', { in: none, out: type<NewSessionChoices>() }),
+  /** „Zurücksetzen“ im Dialog: vergisst die gemerkte Wahl. */
+  resetChoices: request('new-session.reset-choices', { in: none, out: type<void>() }),
+  /** Die gemerkte Wahl hat sich geändert, durch einen Start aus dem Dialog oder „Zurücksetzen“. */
+  choicesChanged: event('new-session.choices-changed', type<NewSessionChoices>()),
   /** Die wählbaren Startordner der Umgebung. */
   folders: request('new-session.folders', { in: none, out: type<FolderList>() }),
   /**

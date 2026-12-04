@@ -25,8 +25,11 @@ export const useSessionsStore = defineStore('sessions', () => {
       .sort((a, b) => rasterRank(a.status) - rasterRank(b.status))
   )
   /** Beendete, die nicht archiviert sind. */
-  const ended = computed(() => sessions.value?.filter((s) => !s.archived && isEnded(s)))
-  const archived = computed(() => sessions.value?.filter(({ archived }) => archived))
+  /** Die neueste zuerst (U13). */
+  const newestFirst = <T extends { lastActivity: number }>(list: T[]): T[] =>
+    list.toSorted((a, b) => b.lastActivity - a.lastActivity)
+  const ended = computed(() => sessions.value && newestFirst(sessions.value.filter((s) => !s.archived && isEnded(s))))
+  const archived = computed(() => sessions.value && newestFirst(sessions.value.filter(({ archived }) => archived)))
   let following = false
 
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */

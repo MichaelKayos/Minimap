@@ -7,24 +7,33 @@ import { defaultsFrom, readShellVariables, settingsPlaces, type Variables } from
 import { listFolders, resolveFolder } from '../../folders'
 import { logError } from '../../logger'
 import { startNewSession, type RunInTerminal, type StartInput } from '../../new-session'
-import { rememberChoices, startChoices, toChoices } from '../../new-session-choices'
+import { forgetChoices, rememberChoices, startChoices, toChoices } from '../../new-session-choices'
 import { timeOperation } from '../../performance'
 import type { Platform } from '../../adapters/platform'
 import { sessionIdOfAttachId } from '../../sessions'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
 import type { TerminalSpawner } from '../../terminals'
 import type { AppRouter } from '../sender'
+import { publish } from '../publish'
+import type { WebContents } from 'electron'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf, reportSessionProgress } from './window'
 
 const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
 
+/** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
+async function announceChoices(sender: WebContents, environmentPath: string): Promise<void> {
+  const choices = await startChoices(choicesFilePath(), environmentPath)
+  if (!sender.isDestroyed()) publish(sender, newSession.choicesChanged, choices)
+}
+
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
-function dialogInput(environmentPath: string, request: NewSessionRequest): StartInput {
+function dialogInput(environmentPath: string, request: NewSessionRequest, sender: WebContents): StartInput {
   const choices = toChoices(request)
   try {
     rememberChoices(choicesFilePath(), environmentPath, choices)
+    void announceChoices(sender, environmentPath).catch((error: unknown) => logError('Wahl melden', error))
   } catch (error) {
     // Der Start geht vor.
     logError('Wahl für den Schnellstart merken', error)
@@ -46,7 +55,7 @@ export function routeNewSession(
       timeOperation('sessions:start', async () => {
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-        const input = request ? dialogInput(path, request) : await startChoices(choicesFilePath(), path)
+        const input = request ? dialogInput(path, request, sender) : await startChoices(choicesFilePath(), path)
         const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd) =>
           runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty))
         return startNewSession(
@@ -66,6 +75,12 @@ export function routeNewSession(
         // Wie beim Schnellstart.
         choices: await startChoices(choicesFilePath(), environmentPathOf(sender))
       }
+    }),
+    router.handle(newSession.choices, (_input, sender) => startChoices(choicesFilePath(), environmentPathOf(sender))),
+    router.handle(newSession.resetChoices, async (_input, sender) => {
+      const path = environmentPathOf(sender)
+      forgetChoices(choicesFilePath(), path)
+      await announceChoices(sender, path)
     }),
     router.handle(newSession.claudeDefaults, async ({ folder, model }, sender) => {
       const startFolder = await resolveFolder(environmentPathOf(sender), folder)

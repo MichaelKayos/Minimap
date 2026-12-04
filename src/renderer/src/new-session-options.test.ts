@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LANGUAGES, messagesFor } from '../../shared/i18n'
 import { efforts, models, permissionModes } from '../../shared/new-session'
-import { newSessionOptions } from './new-session-options'
+import { choiceSummary, differsFromStandard, newSessionOptions } from './new-session-options'
 
 const values = (options: { value: string }[]): string[] => options.map((option) => option.value)
 
@@ -15,15 +15,31 @@ describe('Auswahl im Dialog „Neue Session“', () => {
     }
   })
 
-  it('übersetzt nur „Standard“ und den Hinweis bei bypassPermissions', () => {
-    const de = newSessionOptions(messagesFor('de'), { model: 'opus' })
+  it('nennt Modelle beim Namen und sagt, was „Standard“ gerade ist (U11)', () => {
+    const de = newSessionOptions(messagesFor('de'), { model: 'opus', permissionMode: 'auto' })
     const en = newSessionOptions(messagesFor('en'), { model: 'opus' })
-    expect(de.models[0]?.label).toBe('Standard (opus)')
-    expect(en.models[0]?.label).toBe('Default (opus)')
+    expect(de.models.map((option) => option.label)).toEqual(['Standard – jetzt Opus', 'Fable', 'Opus', 'Sonnet', 'Haiku'])
+    expect(en.models[0]?.label).toBe('Default – currently Opus')
     expect(en.efforts[0]?.label).toBe('Default')
-    expect(en.models.slice(1).map((option) => option.label)).toEqual([...models])
-    expect(en.permissionModes.slice(1).map((option) => option.label)).toEqual([...permissionModes])
-    expect(de.permissionModes.find((option) => option.warning)?.value).toBe('bypassPermissions')
-    expect(en.permissionModes.find((option) => option.warning)?.warning).toBe('– without any prompts')
+    expect(de.permissionModes[0]?.label).toBe('Standard – jetzt Automatisch')
+  })
+
+  it.each(LANGUAGES)('erklärt jede Berechtigung in einer Zeile (%s)', (language) => {
+    const modes = newSessionOptions(messagesFor(language), {}).permissionModes.slice(1)
+    for (const mode of modes) {
+      expect(mode.label).not.toBe(mode.value)
+      expect(mode.explanation?.length).toBeGreaterThan(10)
+    }
+    expect(new Set(modes.map((mode) => mode.label)).size).toBe(modes.length)
+    expect(modes.filter((mode) => mode.warning).map((mode) => mode.value)).toEqual(['bypassPermissions'])
+  })
+})
+
+describe('gemerkte Wahl auf der Karte (U10)', () => {
+  it('zeigt nur, was vom Standard abweicht', () => {
+    expect(choiceSummary({ folder: 'src/api', model: 'opus', permissionMode: 'plan' })).toBe('opus · plan · src/api')
+    expect(choiceSummary({ folder: '' })).toBe('')
+    expect(differsFromStandard({ folder: '' })).toBe(false)
+    expect(differsFromStandard({ folder: '', effort: 'high' })).toBe(true)
   })
 })

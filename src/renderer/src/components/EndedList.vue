@@ -5,6 +5,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
+import { formatTime } from '../format'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import RenameButton from './RenameButton.vue'
@@ -41,8 +42,13 @@ onUnmounted(() => {
       <ul v-else>
         <li v-for="session in store.ended" :key="session.id">
           <div class="row">
+            <!-- Je Eintrag: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->
             <button type="button" class="title" @click="terminals.openSession(session)">
-              {{ titleOf(session) }}
+              <span class="name">{{ titleOf(session) }}</span>
+              <span class="meta">
+                <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
+                <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
+              </span>
             </button>
             <RenameButton :session="session" />
             <ResumeButton :session="session" />
@@ -128,8 +134,33 @@ li {
   overflow-wrap: anywhere;
 }
 
-.title:hover {
+.title:hover .name {
   color: var(--accent);
+}
+
+.name,
+.meta {
+  display: block;
+}
+
+.meta {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+time {
+  flex: none;
+}
+
+.last-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @container (max-width: 370px) {

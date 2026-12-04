@@ -18,6 +18,8 @@ const rectsOfSession = () => browser.execute(() =>
     return { selector, x, y, width, height }
   }))
 const switchTrigger = () => $('.context-top .switch-trigger')
+/** Ein Eintrag der Listen „Beendet“ und „Archiv“; sein Knopf trägt Name, Datum und letzte Nachricht. */
+const listEntry = (title) => $(`//li[.//span[contains(@class, "name") and normalize-space(.)="${title}"]]`)
 const switchPanel = () => $('.context-top .switch-panel')
 const endedButton = () => $('button*=Beendet (')
 const switchFolder = () => $('button=Ordner wechseln')
@@ -387,7 +389,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(preview()).toBeFocused()
 
       await backToGrid().click()
-      const archive = () => $('button=Archiv')
+      const archive = () => $('button*=Archiv (')
       await archive().click()
       await expect($('.archive h1')).toBeFocused()
       await backToGrid().click()
@@ -400,7 +402,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   it('zeigt das Transkript und führt archivierte Sessions im Archiv', async () => {
     await openProject()
     await endedButton().click()
-    await $(`button=${sessionTitles.finished}`).click()
+    // Je Eintrag Datum und eine Zeile der letzten Nachricht (Feinschliff 16, U13).
+    const entry = listEntry(sessionTitles.finished)
+    await expect(entry.$('time')).toHaveText(expect.stringMatching(/\d/))
+    await expect(entry.$('.last-message')).toHaveText(lastReply)
+    await entry.$('button.title').click()
     const history = $('[aria-label="Verlauf"]')
     await expect(history).toHaveText(expect.stringContaining(lastReply))
     await expect($(`h1=${sessionTitles.finished}`)).toBeDisplayed()
@@ -442,9 +448,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await capture('leseansicht')
 
     await backToGrid().click()
-    await $('button=Archiv').click()
+    // Mit Zahl; ein Eintrag öffnet die Leseansicht (U13).
+    await $('button=Archiv (1)').click()
     await expect($('h1=Archiv')).toBeDisplayed()
-    await expect($(`li=${sessionTitles.archived}`)).toBeDisplayed()
+    await listEntry(sessionTitles.archived).$('button.title').click()
+    await expect($(`h1=${sessionTitles.archived}`)).toBeDisplayed()
+    await expect($('[aria-label="Verlauf"]')).toHaveText(expect.stringContaining('Die Skizze hält die Ansichten'))
     await backToGrid().click()
     await expect(sessionHeading(sessionTitles.active)).toBeDisplayed()
   })
@@ -486,7 +495,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         }
       })
       await endedButton().click()
-      await $(`button=${sessionTitles.finished}`).click()
+      await listEntry(sessionTitles.finished).$('button.title').click()
       await browser.waitUntil(async () => (await plain()) === count && (await held()) === 1)
 
       // Die neuesten fünf sind dargestellt, die älteren noch Klartext.
@@ -550,13 +559,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Die Liste: nur beendete, nicht archivierte.
       await endedButton().click()
       await expect($('h1=Beendet')).toBeDisplayed()
-      await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
+      await expect(listEntry(sessionTitles.finished)).toBeDisplayed()
       await expect($(`*=${sessionTitles.archived}`)).not.toBeExisting()
 
       // Scheitert das Fortsetzen, bleibt der Eintrag samt Meldung.
       await $('button=Fortsetzen').click()
       await expect($('[role="alert"]')).toHaveText(expect.stringContaining('Fortsetzen nicht möglich'))
-      await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
+      await expect(listEntry(sessionTitles.finished)).toBeDisplayed()
 
       // Läuft sie danach, verschwindet sie aus der Liste und steht im Raster.
       const agent = { sessionId: finishedId, id: 'fortgesetzt', kind: 'background', status: 'idle',
@@ -1129,7 +1138,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
-  it('beendet eine Session über den Papierkorb auf der Kachel', async () => {
+  it('beendet eine Session über das Quadrat auf der Kachel', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
@@ -1140,8 +1149,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await withDialogs(async ({ message }) => {
         await openProject()
-        const trash = $('article.has-live button[aria-label="Session beenden"]')
-        await expect(trash).toBeDisplayed()
+        const stopOnTile = $('article.has-live button[aria-label="Session beenden"]')
+        await expect(stopOnTile).toBeDisplayed()
         // Unter Windows fragt die App nur, wenn die Kachel ihr Terminal schon
         // angehängt hat. Vorher wartet sie womöglich noch auf ihre Reihe.
         if (isWindows) {
@@ -1151,11 +1160,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
             { timeout: 30_000, timeoutMsg: 'Die Kachel zeigt ihr Terminal nicht.' }
           )
         }
-        await trash.click()
+        await stopOnTile.click()
         // Auf der Kachel öffnet der Klick nicht die Session.
         await expect($('.terminal-frame')).not.toBeDisplayed()
         // Unter Windows hat die Kachel ein Terminal, darum fragt die App nach.
-        if (isWindows) await $('dialog.stop-question').$('button=Beenden').click()
+        if (isWindows) await $('dialog.stop-question').$('button.confirm').click()
         await expect($('.operation-stack')).toHaveText(expect.stringContaining('Session beendet'))
         await message.update()
         expect(message.mock.calls).toEqual([])
@@ -1163,6 +1172,150 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     } finally {
       await writeFile(agentsFile, agents)
     }
+  })
+
+  describe('Rückfragen und Hinweise (Feinschliff 16)', () => {
+    it('erklärt jede Berechtigung im Dialog und zeigt die gemerkte Wahl auf der Karte', async () => {
+      const choicesFile = await browser.electron.execute((electron) =>
+        electron.app.getPath('userData') + '/new-session.json')
+      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      try {
+        await openProject()
+        await $('button.new-options').click()
+        const form = $('dialog.new-session-dialog')
+        await expect(form).toBeDisplayed()
+        await expect(form.$('.caption=Aufwand (Effort)')).toBeDisplayed()
+        // Jede Berechtigung: Name, Wert für claude in Schreibmaschinenschrift, eine Zeile Erklärung.
+        const modes = await form.$$('.modes label').map(async (label) => ({
+          code: await label.$('code').isExisting() ? await label.$('code').getText() : '',
+          explanation: await label.$('.mode-explanation').isExisting() ? await label.$('.mode-explanation').getText() : ''
+        }))
+        expect(modes.map(({ code }) => code))
+          .toEqual(['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'])
+        expect(modes.slice(1).every(({ explanation }) => explanation.length > 10)).toBe(true)
+        // Modelle beim Namen.
+        expect(await form.$$('select')[0].$$('option').map((option) => option.getText()))
+          .toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
+        await assetShot('16-neue-session-de')
+        await form.$$('select')[0].selectByAttribute('value', 'opus')
+        await form.$('input[value="plan"]').click()
+        // Mit diesem Auftrag gelingt der Start im Test (tests/fakes/platform.ts).
+        await form.$('textarea').setValue('langsamer Start')
+        await form.$('button*=Starten').click()
+        await expect(form).not.toExist()
+        await expect($('.start-steps')).not.toExist({ wait: 15_000 })
+        await backToGrid().click()
+        await expect($('.new-card .quick-choices')).toHaveText('opus · plan')
+        // „Zurücksetzen“ im Dialog vergisst sie.
+        await $('button.new-options').click()
+        await expect(form.$('button.reset')).toBeDisplayed()
+        await form.$('button.reset').click()
+        await expect($('.new-card .quick-choices')).not.toExist()
+        await expect(form.$('button.reset')).not.toExist()
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+      } finally {
+        await writeFile(agentsFile, agents)
+        await rm(choicesFile, { force: true })
+      }
+    })
+
+    /** Eine Session mit Transkript, die im Hintergrund läuft. Gibt die Aufräumarbeit zurück. */
+    async function backgroundSession(sessionId, id, title) {
+      const root = process.env.MINIMAP_E2E_ROOT
+      const agentsFile = join(root, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+      const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
+      await writeFile(transcript, [
+        { ...origin, type: 'user', message: { role: 'user', content: 'Probe' } },
+        { ...origin, type: 'assistant', message: { role: 'assistant', model: 'claude-sonnet-5-5',
+          content: [{ type: 'text', text: 'Erledigt.' }] } },
+        { type: 'custom-title', sessionId, customTitle: title }
+      ].map((line) => JSON.stringify(line)).join('\n') + '\n')
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents),
+        { sessionId, id, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      return async () => {
+        await writeFile(agentsFile, agents)
+        await rm(transcript, { force: true })
+      }
+    }
+
+    /** Beendet die Session über das Quadrat auf ihrer Kachel, unter Windows mit Rückfrage. */
+    async function stopOnTile(title, id) {
+      await browser.waitUntil(() => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)).then(() => true, () => false),
+        { timeoutMsg: 'Das Terminal der Session hing nicht an.' })
+      await $(`//article[.//h2[normalize-space(.)="${title}"]]`).$('button[aria-label="Session beenden"]').click()
+      if (isWindows) await $('dialog.stop-question').$('button.confirm').click()
+    }
+
+    it('zeigt ein gescheitertes Beenden als Hinweis im Fenster, ohne Dialog des Systems', async () => {
+      const title = 'Beenden scheitert'
+      const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000017', 'stopfehler17', title)
+      try {
+        await withDialogs(async ({ message }) => {
+          await openProject()
+          await stopOnTile(title, 'stopfehler17')
+          const notice = $('.operation-stack .window-notice')
+          await expect(notice).toHaveText(expect.stringContaining(`„${title}“ ließ sich nicht beenden.`))
+          await expect(notice.$('.notice-detail')).toHaveText(expect.stringContaining('could not reach the session'))
+          await message.update()
+          expect(message.mock.calls).toEqual([])
+          await notice.$('button=Schließen').click()
+          await expect(notice).not.toExist()
+        })
+      } finally {
+        await cleanUp()
+      }
+    })
+
+    it('setzt eine eben beendete Session über „Fortsetzen“ im Hinweis fort', async () => {
+      const title = 'Rückgängig-Probe'
+      const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000016', 'zurueck16', title)
+      try {
+        await openProject()
+        await stopOnTile(title, 'zurueck16')
+        const stack = $('.operation-stack')
+        await expect(stack).toHaveText(expect.stringContaining('Session beendet'))
+        // Solange die Maus auf dem Hinweis liegt, bleibt er, auch über seine 5 s hinaus.
+        await stack.$('button.undo-stop').moveTo()
+        await browser.pause(5600)
+        await expect(stack.$('button.undo-stop')).toBeDisplayed()
+        await stack.$('button.undo-stop').click()
+        // Das Fortsetzen hängt wieder ein Terminal an: das der neuen ID.
+        await browser.waitUntil(
+          () => readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16')).then(() => true, () => false),
+          { timeoutMsg: 'Die Session lief nicht wieder an.' })
+        await expect($('button.undo-stop')).not.toExist()
+      } finally {
+        await cleanUp()
+        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16'), { force: true })
+      }
+    })
+
+    it('öffnet die Rückfrage „Beenden“ mit Fokus auf „Abbrechen“; Enter beendet nicht', async function () {
+      // Nur unter Windows fragt die App bei einer Kachel mit Terminal.
+      if (!isWindows) this.skip()
+      const title = 'Rückfrage-Probe'
+      const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000018', 'frage18', title)
+      try {
+        await openProject()
+        await browser.waitUntil(() => readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-frage18')).then(() => true, () => false))
+        await $(`//article[.//h2[normalize-space(.)="${title}"]]`).$('button[aria-label="Session beenden"]').click()
+        const question = $('dialog.stop-question')
+        await expect(question).toBeDisplayed()
+        expect(await browser.execute(() => document.activeElement?.classList.contains('cancel'))).toBe(true)
+        await expect(question.$('button.confirm')).toHaveElementClass('danger')
+        await expect(question.$('button.cancel kbd')).toHaveText('Esc')
+        await browser.keys(Key.Enter)
+        await expect(question).not.toExist()
+        await expect($('.operation-stack')).not.toExist()
+        expect(await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')).toContain('frage18')
+      } finally {
+        await cleanUp()
+      }
+    })
   })
 
   it('zeigt das Terminal erst, wenn sein Bild steht, und gibt vorher Getipptes weiter', async () => {
@@ -1424,13 +1577,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           await stop.click()
           await expect(question).toBeDisplayed()
           await expect(question.$('h1')).toHaveText(expect.stringContaining('beenden?'))
-          await question.$('button=Abbrechen').click()
+          await question.$('button.cancel').click()
           await expect(question).not.toExist()
           await expect(stop).toBeEnabled()
           await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
         }
         await stop.click()
-        if (isWindows) await question.$('button=Beenden').click()
+        if (isWindows) await question.$('button.confirm').click()
         await expect($('.operation-stack')).toHaveText(expect.stringContaining('Claude Code beendet die Session'))
         await expect($('.operation-stack')).toHaveText(expect.stringContaining('Session beendet'))
         await message.update()
@@ -3365,12 +3518,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openProject()
       // Sie steht in der Liste „Beendet“. Erst die Abfrage sagt, dass sie nirgends läuft.
       await endedButton().click()
-      const pencil = $(`//li[.//button[text()="${sessionTitles.finished}"]]//button[contains(@class, "rename")]`)
+      const pencil = listEntry(sessionTitles.finished).$('button.rename')
       await expect(pencil).toHaveAttribute('aria-disabled', 'false')
       await pencil.click()
       await expect(nameField()).toHaveValue(sessionTitles.finished)
       await enterName('Startseite fertig')
-      await expect($('button=Startseite fertig')).toBeDisplayed()
+      await expect(listEntry('Startseite fertig')).toBeDisplayed()
       expect(await readFile(transcript, 'utf8'))
         .toContain('"customTitle":"Startseite fertig"')
     })
@@ -3411,11 +3564,6 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     before(() => mkdir(other, { recursive: true }))
 
-    /** Je Meldung ihr Text und ob sie an einem Fenster hängt. */
-    const messages = (mock) => mock.mock.calls.map((call) =>
-      ({ message: call.at(-1).message, overWindow: call.length === 2 })
-    )
-
     // Dass nichts geschieht, lässt sich nur abwarten. Bis dahin ist die Wahl
     // auch verarbeitet, und der nächste Klick öffnet die Auswahl wieder.
     const settle = () => browser.pause(500)
@@ -3439,8 +3587,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
         await pick(choose, missing)
         await openFolder().click()
-        await waitForCalls(message, 1)
-        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        // Als Hinweis auf der Startseite, nicht als Dialog des Systems (Feinschliff 16, U8).
+        await expect($('.start .window-notice')).toHaveText(expect.stringContaining(cannotOpen))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
         await expectWindows(startTitle)
         await expect($('h1=Startseite')).toBeDisplayed()
       })
@@ -3545,8 +3695,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
         await pick(choose, missing)
         await switchFolder().click()
-        await waitForCalls(message, 1)
-        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        await expect($('.operation-stack .window-notice')).toHaveText(expect.stringContaining(cannotOpen))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
         expect(await browser.getWindowHandles()).toEqual([first])
         await expectWindows(projectName)
       })

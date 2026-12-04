@@ -10,7 +10,7 @@ import {
 } from '../../../shared/new-session'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
-import { newSessionOptions } from '../new-session-options'
+import { differsFromStandard, newSessionOptions } from '../new-session-options'
 import { readableError, type ReadableError } from '../readable-error'
 import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
@@ -85,6 +85,23 @@ onMounted(() => {
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
 })
+
+/** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
+const changed = computed(() => differsFromStandard({
+  folder: input.folder,
+  model: input.model || undefined,
+  effort: input.effort || undefined,
+  permissionMode: input.permissionMode || undefined
+}))
+
+/** Zurück auf „Standard“, auch für den Schnellstart: Die gemerkte Wahl ist vergessen. */
+async function reset(): Promise<void> {
+  input.folder = ''
+  input.model = ''
+  input.effort = ''
+  input.permissionMode = ''
+  await api.newSession.resetChoices().catch((error: unknown) => (failure.value = readableError(error)))
+}
 
 function submit(): void {
   if (!ready.value || !folderSearch.value?.settle()) return
@@ -170,8 +187,14 @@ function keydown(event: KeyboardEvent): void {
             :class="{ danger: option.value === 'bypassPermissions' }"
           >
             <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
-            {{ option.label }}
-            <span v-if="option.warning">{{ option.warning }}</span>
+            <span class="mode">
+              <span class="mode-name">
+                {{ option.label }}
+                <code v-if="option.value">{{ option.value }}</code>
+                <span v-if="option.warning">{{ option.warning }}</span>
+              </span>
+              <small v-if="option.explanation" class="mode-explanation">{{ option.explanation }}</small>
+            </span>
           </label>
         </div>
       </fieldset>
@@ -188,6 +211,15 @@ function keydown(event: KeyboardEvent): void {
     </div>
 
     <div class="actions">
+      <button
+        v-if="changed"
+        type="button"
+        class="button quiet reset"
+        :title="t.sessionDialogs.newSession.resetHint"
+        @click="reset"
+      >
+        {{ t.sessionDialogs.newSession.reset }}
+      </button>
       <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
@@ -301,15 +333,42 @@ legend {
 
 .modes label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-height: 23px;
+  padding: 2px 0;
   font-size: 12px;
   cursor: pointer;
 }
 
+.mode {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Zwischen Elementen mit Zeilenumbruch fällt das Leerzeichen weg. */
+.mode-name > span {
+  margin-left: 4px;
+}
+
+.mode-name code {
+  margin-left: 4px;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+
+.mode-explanation {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.reset {
+  margin-right: auto;
+}
+
 .modes input {
-  margin: 0;
+  margin: 3px 0 0;
   accent-color: var(--accent);
 }
 
@@ -344,13 +403,5 @@ textarea {
   justify-content: flex-end;
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
-}
-
-kbd {
-  padding: 1px 5px;
-  font: 11px/1.5 var(--sans);
-  white-space: nowrap;
-  border: 1px solid currentColor;
-  border-radius: 4px;
 }
 </style>

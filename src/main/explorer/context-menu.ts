@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
-import { showMessage } from '../message-box'
+import { showNotice } from '../window-notice'
 import { messages } from '../messages'
 import type { PlatformId } from '../ports/host-platform'
 import { resolveEntry, type EntryPaths } from './entries'
@@ -20,11 +20,8 @@ export async function showEntryMenu(
   const window = contents.isDestroyed() ? null : BrowserWindow.fromWebContents(contents)
   if (!found || !window) return
 
-  const showError = (message: string): void => {
-    // Das Fenster kann inzwischen zu sein, etwa nach „Ordner wechseln“.
-    const parent = window.isDestroyed() ? null : window
-    void showMessage(parent, { type: 'error', message, detail: entry })
-  }
+  // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
+  const showError = (message: string): void => showNotice(window, { message, detail: entry })
   // Beim Klick neu geprüft: Das Menü kann lange offen sein.
   const withEntry = async (action: (paths: EntryPaths) => void | Promise<void>): Promise<void> => {
     const paths = await resolveEntry(environmentPath, entry)

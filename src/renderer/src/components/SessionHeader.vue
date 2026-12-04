@@ -111,7 +111,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
             <AppIcon name="rename" />
           </button>
           <button type="button" class="button stop" disabled :aria-label="t.environment.sessionHeader.stop">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
+            <AppIcon name="stop" />
             <span>{{ t.environment.sessionHeader.stop }}</span>
           </button>
         </template>
@@ -132,7 +132,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           :disabled="terminals.pendingStops.has(session!.id)"
           @click="terminals.stop(session!)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
+          <AppIcon name="stop" />
           <span>{{ t.environment.sessionHeader.stop }}</span>
         </button>
         <ResumeButton :session="session" />

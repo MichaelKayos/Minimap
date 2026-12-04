@@ -13,6 +13,7 @@ import {
   stopDiagnostics
 } from './diagnostics'
 import { showMessage } from './message-box'
+import { showNotice } from './window-notice'
 import type { HostPlatform, PlatformId } from './ports/host-platform'
 import { claudeVersionOf } from './about'
 import { environmentWindowContents, showStartWindow } from './windows'
@@ -55,8 +56,7 @@ async function changeDiagnostics(host: PlatformId, record: boolean): Promise<voi
     else await stopDiagnostics()
   } catch (error) {
     logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
-    void showMessage(BrowserWindow.getFocusedWindow(), {
-      type: 'error',
+    showNotice(BrowserWindow.getFocusedWindow(), {
       message: record ? messages().dialogs.diagnostics.startFailed : messages().dialogs.diagnostics.stopFailed
     })
   } finally {
@@ -77,7 +77,7 @@ async function openFolder(directory: string, operation: string, failed: string):
     if (error) throw new Error(error)
   } catch (error) {
     logError(operation, error)
-    void showMessage(BrowserWindow.getFocusedWindow(), { type: 'error', message: failed })
+    showNotice(BrowserWindow.getFocusedWindow(), { message: failed })
   }
 }
 

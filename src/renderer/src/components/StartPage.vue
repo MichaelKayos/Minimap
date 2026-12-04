@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
+import type { WindowNotice } from '../../../shared/contract/app'
 import type { SessionOverviews } from '../../../shared/session'
 import { api } from '../app/api'
 import { formatTime } from '../format'
@@ -27,6 +28,8 @@ const cards = computed(() =>
 )
 const unsubscribe: (() => void)[] = []
 const t = useMessages()
+/** Eine Meldung des Hauptprozesses für dieses Fenster, etwa ein Ordner, der sich nicht öffnen ließ (U8). */
+const notice = ref<WindowNotice>()
 
 async function loadOverviews(): Promise<void> {
   const revision = ++overviewRevision
@@ -57,7 +60,8 @@ onMounted(async () => {
       overviewRevision += 1
       overviews.value = latest
       overviewUnavailable.value = false
-    })
+    }),
+    api.app.onNotice((shown) => (notice.value = shown))
   )
   void loadOverviews()
   try {
@@ -185,7 +189,7 @@ async function openRecent(path: string): Promise<void> {
           :disabled="opening !== undefined"
           @click="forget(environment)"
         >
-          <AppIcon name="trash" />
+          <AppIcon name="close" />
         </button>
       </li>
     </ul>
@@ -194,6 +198,11 @@ async function openRecent(path: string): Promise<void> {
       {{ t.start.forgotten(forgotten.name) }}
       <button type="button" class="button quiet" @click="undoForget">{{ t.start.undo }}</button>
     </p>
+    <div v-if="notice" class="window-notice" role="alert">
+      <p>{{ notice.message }}</p>
+      <p v-if="notice.detail" class="notice-detail">{{ notice.detail }}</p>
+      <button type="button" class="button quiet" @click="notice = undefined">{{ t.environment.view.closeNotice }}</button>
+    </div>
     <p v-if="overviewUnavailable && cards?.length" class="muted" role="status">
       {{ t.start.overviewFailed }}
     </p>
@@ -245,6 +254,28 @@ header {
 
 .card.missing .folder {
   color: var(--muted);
+}
+
+.window-notice {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.window-notice p {
+  margin: 0;
+}
+
+.window-notice .notice-detail {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
 .undo {

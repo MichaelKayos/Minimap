@@ -1,21 +1,15 @@
 /** „Beenden“ aus einem Fenster: mit Rückfrage und Meldung. */
-import { BrowserWindow, type MessageBoxOptions, type WebContents } from 'electron'
+import type { WebContents } from 'electron'
 import type { StopPhase } from '../shared/session-progress'
-import { showMessage } from './message-box'
 import { messages } from './messages'
 import { timeOperation } from './performance'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'
+import { detailOf, showNotice } from './window-notice'
 
 /** Sessions, für die eine Rückfrage oder das Beenden noch läuft. */
 const requested = new Set<string>()
-
-/** Über dem Fenster, das gefragt hat, solange es offen ist. */
-function showOver(contents: WebContents, options: MessageBoxOptions): Promise<number> {
-  const window = contents.isDestroyed() ? null : BrowserWindow.fromWebContents(contents)
-  return showMessage(window, options)
-}
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
 function confirmed(contents: WebContents, title: string, attached = false): Promise<boolean> {
@@ -67,11 +61,8 @@ export async function stopFromWindow(
     else deps.schedulePush()
     return true
   } catch (error) {
-    await showOver(contents, {
-      type: 'error',
-      message: messages().dialogs.stop.failed(title),
-      detail: error instanceof Error ? error.message : String(error)
-    })
+    // Im Fenster, das gefragt hat (U8). Ist es zu, als Dialog.
+    showNotice(contents, { message: messages().dialogs.stop.failed(title), detail: detailOf(error) })
     return false
   } finally {
     requested.delete(sessionId)

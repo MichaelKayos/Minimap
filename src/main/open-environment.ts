@@ -7,7 +7,7 @@ import { access, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
-import { showMessage } from './message-box'
+import { detailOf, showNotice } from './window-notice'
 import { messages } from './messages'
 import {
   forgetEnvironment,
@@ -57,13 +57,9 @@ export async function openRecentEnvironment(path: string, origin: BrowserWindow 
   await openEnvironment(path, origin)
 }
 
-/** Über dem Fenster, solange es offen ist. */
+/** Als Hinweis im Fenster, solange es offen ist (U8); ohne Fenster als Dialog. */
 function showError(parent: BrowserWindow | null, message: string, error: unknown): void {
-  void showMessage(parent?.isDestroyed() ? null : parent, {
-    type: 'error',
-    message,
-    detail: error instanceof Error ? error.message : String(error)
-  })
+  showNotice(parent, { message, detail: detailOf(error) })
 }
 
 /**

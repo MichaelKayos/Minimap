@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { rememberChoices, rememberedChoices, startChoices, toChoices } from './new-session-choices'
+import { forgetChoices, rememberChoices, rememberedChoices, startChoices, toChoices } from './new-session-choices'
 
 let folder: string
 let file: string
@@ -80,6 +80,16 @@ describe('rememberChoices', () => {
     rememberChoices(file, environment, { folder: '', permissionMode: 'bypassPermissions' })
 
     expect(stored()[environment].permissionMode).toBeUndefined()
+  })
+})
+
+describe('forgetChoices', () => {
+  it('vergisst die Wahl dieser Umgebung und lässt andere stehen', () => {
+    rememberChoices(file, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(file, environment, { folder: 'app', model: 'opus' })
+    forgetChoices(file, environment)
+    expect(stored()).toEqual({ '/anderes': { folder: '', model: 'haiku' } })
+    expect(rememberedChoices(file, environment)).toEqual(toChoices(undefined))
   })
 })
 

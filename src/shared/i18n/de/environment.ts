@@ -32,7 +32,7 @@ export const environment = {
     grid: 'Raster',
     sessions: 'Sessions',
     ended: (count: number) => `Beendet (${count})`,
-    archive: 'Archiv',
+    archive: (count: number) => `Archiv (${count})`,
     countsLabel: 'Sessions je Status',
     /** Die Zähler sind Filter (U6). */
     filterHint: 'Nur diese zeigen, noch einmal klicken für alle',

@@ -6,7 +6,7 @@ import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
 /**
- * 🗑 auf der Kachel: beendet die Session wie „Beenden“ in der Kopfzeile, mit
+ * ■ auf der Kachel, dasselbe Zeichen wie in der Kopfzeile (U9): beendet die Session wie „Beenden“ in der Kopfzeile, mit
  * derselben Rückfrage. Die Unterhaltung bleibt. Nur bei laufenden Sessions;
  * gesperrt sagt der Hinweis, warum.
  */
@@ -37,7 +37,7 @@ function stop(): void {
     @keydown.enter.stop
     @keydown.space.stop
   >
-    <AppIcon name="trash" />
+    <AppIcon name="stop" />
   </button>
 </template>
 

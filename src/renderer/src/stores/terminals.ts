@@ -96,24 +96,62 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Sessions, deren Terminal nach einem Absturz schon von selbst neu anhängt. */
   const reconnected = new Set<string>()
   let reconnectNoticeShown = false
-  /** Ein Hinweis im Fenster, etwa warum die Ansicht wechselte. */
-  const notice = shallowRef<string>()
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  /**
+   * Ein Hinweis im Fenster, etwa warum die Ansicht wechselte, oder eine Meldung
+   * des Hauptprozesses (U8) mit dem, was das System sagte, als `detail`.
+   */
+  const notice = shallowRef<{ text: string; detail?: string | undefined }>()
+  /** Liegt die Maus auf den Hinweisen, bleiben sie stehen. */
+  let noticesHeld = false
+  const noticeTimer = expiring(() => (notice.value = undefined), 10_000)
 
-  function showNotice(text: string): void {
-    notice.value = text
-    clearTimeout(noticeTimer)
-    noticeTimer = setTimeout(() => (notice.value = undefined), 10_000)
+  function showNotice(text: string, detail?: string): void {
+    notice.value = { text, detail }
+    noticeTimer.restart()
   }
 
   function closeNotice(): void {
-    clearTimeout(noticeTimer)
+    noticeTimer.cancel()
     notice.value = undefined
   }
   const pendingStops = shallowReactive(new Map<string, PendingStop>())
-  const stopNotice = shallowRef<{ title: string; success: boolean }>()
+  /** Nach dem Beenden: mit `sessionId`, damit „Fortsetzen“ im Hinweis weiß, welche. */
+  const stopNotice = shallowRef<{ sessionId: string; title: string; success: boolean }>()
   let requestId = 0
-  let stopNoticeTimer: ReturnType<typeof setTimeout> | undefined
+  const stopNoticeTimer = expiring(() => (stopNotice.value = undefined), 5_000)
+
+  /**
+   * Ein Hinweis, der nach `ms` verschwindet, außer die Maus liegt darauf: Dann
+   * läuft die Zeit erst ab, wenn sie geht.
+   */
+  function expiring(clear: () => void, ms: number) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cancel = (): void => clearTimeout(timer)
+    const restart = (): void => {
+      cancel()
+      if (!noticesHeld) timer = setTimeout(clear, ms)
+    }
+    return { restart, cancel }
+  }
+
+  /** Die Maus liegt auf den Hinweisen (`true`) oder ging wieder (`false`). */
+  function holdNotices(held: boolean): void {
+    noticesHeld = held
+    for (const [shown, timer] of [[notice.value, noticeTimer], [stopNotice.value, stopNoticeTimer]] as const) {
+      if (!shown) continue
+      if (held) timer.cancel()
+      else timer.restart()
+    }
+  }
+
+  /** „Fortsetzen“ im Hinweis „Session beendet“. */
+  function undoStop(): void {
+    const shown = stopNotice.value
+    if (!shown?.success) return
+    stopNoticeTimer.cancel()
+    stopNotice.value = undefined
+    void resume(shown.sessionId)
+  }
   /** Rückfragen vor dem Beenden, die erste ist zu sehen. */
   const stopQuestions = shallowRef<StopQuestion[]>([])
   const stopQuestion = computed(() => stopQuestions.value[0])
@@ -688,9 +726,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     } finally {
       pendingStops.delete(id)
     }
-    stopNotice.value = { title: pending.title, success }
-    clearTimeout(stopNoticeTimer)
-    stopNoticeTimer = setTimeout(() => (stopNotice.value = undefined), 5_000)
+    stopNotice.value = { sessionId: id, title: pending.title, success }
+    stopNoticeTimer.restart()
   }
 
   /** Beantwortet die sichtbare Rückfrage. Danach kommt die nächste. */
@@ -1062,6 +1099,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     stopQuestion,
     answerStop,
     stopNotice,
+    holdNotices,
+    undoStop,
     showMenu,
     resume,
     resuming,
