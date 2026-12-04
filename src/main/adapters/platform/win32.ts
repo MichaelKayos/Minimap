@@ -1,37 +1,23 @@
-import { statSync } from 'node:fs'
 import { messages } from '../../../shared/i18n/current'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { timingSink } from '../../../shared/timing'
 import commandWorker from './win32-command?modulePath'
 import type { WindowsCommand, WindowsCommandResult } from './win32-command'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
+import { findClaudeLaunch, type ClaudeLaunch } from './win32-launch'
 
-function findExecutable(): string | undefined {
-  const pathEntries = (process.env['PATH'] ?? '').split(delimiter)
-  pathEntries.push(join(homedir(), '.local', 'bin'))
-  for (const entry of pathEntries) {
-    const directory = entry.trim().replace(/^"(.*)"$/, '$1')
-    // Der Arbeitsordner kann zu einem fremden Projekt gehören.
-    if (!isAbsolute(directory)) continue
-    const file = join(directory, 'claude.exe')
-    try {
-      if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file
-    } catch {
-      // Ein nicht zugänglicher PATH-Eintrag soll die weitere Suche nicht blockieren.
-    }
-  }
-  return undefined
+function findLaunch(): ClaudeLaunch | undefined {
+  return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
 }
 
-function executable(): string {
-  const file = findExecutable()
-  if (!file) throw new Error(messages().failures.platform.claudeExeMissing)
-  return file
+function launch(): ClaudeLaunch {
+  const found = findLaunch()
+  if (!found) throw new Error(messages().failures.platform.claudeExeMissing)
+  return found
 }
-
 /**
  * Die eine Umgebung für jeden Aufruf von `claude`, im Terminal wie über Pipes.
  * Unter macOS setzt node-pty `TERM` aus dem Namen des Terminals, unter Windows
@@ -96,16 +82,18 @@ function run(file: string, args: readonly string[], cwd?: string, command?: stri
 export const windowsPlatform: HostPlatform = {
   id: 'win32',
   async findClaude() {
-    const file = findExecutable()
-    return { stdout: file ?? '', stderr: '', exitCode: file ? 0 : 1 }
+    const found = findLaunch()
+    return { stdout: found?.found ?? '', stderr: '', exitCode: found ? 0 : 1 }
   },
   async runClaude(args, { cwd, timing } = {}) {
-    return run(executable(), args, cwd, timing)
+    const { file, prefixArgs } = launch()
+    return run(file, [...prefixArgs, ...args], cwd, timing)
   },
   claudeTerminal(args) {
+    const { file, prefixArgs } = launch()
     return {
-      file: executable(),
-      args: [...args],
+      file,
+      args: [...prefixArgs, ...args],
       env: claudeEnvironment(),
       // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
       outputFilter: (forward) => ({ receive: forward, release() {} })

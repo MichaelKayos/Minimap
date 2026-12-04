@@ -87,7 +87,7 @@ export const failures = {
     connectionLost: 'Die Terminalverbindung ist abgebrochen.'
   },
   platform: {
-    claudeExeMissing: 'claude.exe wurde weder im PATH noch im Benutzerordner gefunden.',
+    claudeExeMissing: 'Weder claude.exe noch claude.cmd wurde im PATH oder im Benutzerordner gefunden.',
     claudeTimeout: 'Zeitlimit für Claude Code überschritten.',
     claudeEnded: 'Claude Code wurde vorzeitig beendet.',
     workerEnded: (code: number) => `CLI-Arbeits-Thread wurde beendet (Code ${code}).`,

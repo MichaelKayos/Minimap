@@ -78,7 +78,7 @@ export const failures: FailuresMessages = {
     connectionLost: 'The terminal connection was lost.'
   },
   platform: {
-    claudeExeMissing: 'claude.exe was found neither in the PATH nor in the user folder.',
+    claudeExeMissing: 'Neither claude.exe nor claude.cmd was found in the PATH or in the user folder.',
     claudeTimeout: 'Claude Code timed out.',
     claudeEnded: 'Claude Code ended early.',
     workerEnded: (code) => `The CLI worker thread ended (code ${code}).`,
