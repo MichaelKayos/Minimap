@@ -5,9 +5,11 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
 import { terminalLookFor } from '../terminal-look'
+import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { screenOf } from '../terminal-screen'
 import LoadingNotice from './LoadingNotice.vue'
 
@@ -40,6 +42,8 @@ const terminal = new Terminal({
   linkHandler: { activate: openLink }
 })
 const fitAddon = new FitAddon()
+/** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
+const keys = terminalKeysFor(api.host)
 const cleanups: (() => void)[] = []
 
 /** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
@@ -74,6 +78,29 @@ function paste(text: string): void {
   terminal.focus()
 }
 let webgl: WebglAddon | undefined
+
+/** Was eine Taste oder ein Rechtsklick auslöst (`terminal-keys.ts`). */
+async function perform(action: TerminalAction): Promise<void> {
+  const { sessionId } = props
+  if (action.kind === 'copy') {
+    api.clipboard.writeText(terminal.getSelection())
+    terminal.clearSelection()
+  } else if (action.kind === 'send') {
+    api.terminal.write({ sessionId, data: action.data })
+  } else if (action.kind === 'paste') {
+    const text = await api.clipboard.readText()
+    if (text) paste(text)
+    // Nur ein Bild: Claude Code liest es mit Alt+V selbst aus der Zwischenablage.
+    else if (await api.clipboard.hasImage()) api.terminal.write({ sessionId, data: PASTE_IMAGE })
+  }
+}
+
+/** Rechtsklick nur im bedienbaren Terminal. */
+function contextMenu(event: MouseEvent): void {
+  if (!keys || !props.fullscreen || attachState.value !== 'running') return
+  event.preventDefault()
+  void perform(keys.mouseActionOf(terminal.hasSelection()))
+}
 
 /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
 function fit(): void {
@@ -216,6 +243,18 @@ onMounted(async () => {
   fit()
   activate()
   terminal.onData((data) => window.minimap.terminal.write({ sessionId: props.sessionId, data }))
+  if (keys) {
+    terminal.attachCustomKeyEventHandler((event) => {
+      const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
+      if (action.kind === 'pass') return true
+      // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
+      event.preventDefault()
+      void perform(action)
+      return false
+    })
+    element.addEventListener('contextmenu', contextMenu)
+    cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+  }
   terminal.onResize(({ cols, rows }) =>
     window.minimap.terminal.resize({ sessionId: props.sessionId, size: { cols, rows } })
   )

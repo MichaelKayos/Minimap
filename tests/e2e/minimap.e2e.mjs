@@ -1162,6 +1162,31 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
+    // Unter macOS fügt Cmd+V über das Menü ein, dort bleibt alles wie es war.
+    ;(isWindows ? it : it.skip)('fügt mit Strg+V Text ein und macht mit Umschalt+Enter eine neue Zeile', async () => {
+      await runInBackground('tasten03')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('tasten03')
+      const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+      try {
+        await browser.electron.execute((electron) => electron.clipboard.writeText('aus der Ablage'))
+        await browser.waitUntil(() => browser.execute(() => document.activeElement.className === 'xterm-helper-textarea'))
+        await browser.keys([Key.Ctrl, 'v'])
+        const pasted = '\x1b[200~aus der Ablage\x1b[201~'
+        await browser.waitUntil(async () => (await received('tasten03')) === pasted, {
+          timeoutMsg: 'Strg+V hat den Text nicht als Eingefügtes geschickt.'
+        })
+        await browser.keys([Key.Shift, Key.Enter])
+        await browser.waitUntil(async () => (await received('tasten03')) === `${pasted}\n`, {
+          timeoutMsg: 'Umschalt+Enter hat keine neue Zeile geschickt.'
+        })
+      } finally {
+        await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+      }
+    })
+
     it('nimmt nach einem gescheiterten attach keine Datei an', async () => {
       await runInBackground('kaputt03')
       await openProject()

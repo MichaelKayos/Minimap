@@ -29,16 +29,22 @@ Eine eigene Datei entscheidet je Tastendruck, was passiert, als reine Funktion: 
 
 **Status:** ready-for-agent
 
-- [ ] Unit-Tests für die Entscheidung je Taste, darunter: Strg+V, Strg+C mit und ohne Markierung, Umschalt+Enter, AltGr+Q bleibt unangetastet, Akzent-Taste bleibt unangetastet
-- [ ] E2E unter Windows: Text in der Zwischenablage, Strg+V, das nachgebaute `claude` zeigt ihn als Eingefügtes (mit Klammern), nicht als `^V`
-- [ ] E2E unter Windows: Umschalt+Enter ergibt im nachgebauten `claude` eine neue Zeile
+- [x] Unit-Tests für die Entscheidung je Taste, darunter: Strg+V, Strg+C mit und ohne Markierung, Umschalt+Enter, AltGr+Q bleibt unangetastet, Akzent-Taste bleibt unangetastet
+- [x] E2E unter Windows: Text in der Zwischenablage, Strg+V, das nachgebaute `claude` zeigt ihn als Eingefügtes (mit Klammern), nicht als `^V`
+- [x] E2E unter Windows: Umschalt+Enter ergibt im nachgebauten `claude` eine neue Zeile
 - [ ] Mit echtem `claude`: Text einfügen, mehrzeiligen Text einfügen, Bild einfügen (Strg+V und Alt+V), Umschalt+Enter, Strg+C bricht ab, Markieren mit Umschalt+Ziehen und Strg+C kopiert, Rechtsklick fügt ein
 - [ ] Deutsche Tastatur: `@ { } [ ] \ | ~ €` und `´` + Buchstabe kommen richtig an
-- [ ] Welche Folge für Umschalt+Enter gewählt wurde, steht unter „Comments“
-- [ ] Unter macOS ändert sich nichts: Der Handler wird dort nicht eingehängt, ein Unit-Test hält das fest
+- [x] Welche Folge für Umschalt+Enter gewählt wurde, steht unter „Comments“
+- [x] Unter macOS ändert sich nichts: Der Handler wird dort nicht eingehängt, ein Unit-Test hält das fest
 
 ## Comments
 
 - Warum Strg+V heute nichts einfügt: xterm.js bildet Strg+Buchstabe auf ein Steuerzeichen ab und verwirft das Ereignis (`src/common/input/Keyboard.ts`), darum feuert kein `paste`. Unter macOS trägt Cmd+V `metaKey`, das xterm.js nicht anfasst.
 - xterm.js 6.0.0 kennt weder Kitty-Tastatur noch win32-input-mode. Beides gibt es erst in den Betas. Der win32-Modus dort nimmt die Taste aus der US-Belegung (xterm.js #6169) und passt nicht zu deutschen Tastaturen.
 - Strg+Enter lässt sich ohne erweiterte Tastenkodierung nicht von Enter unterscheiden. Nicht Teil dieses Tickets.
+- Umgesetzt 4. Dezember 2026: `src/renderer/src/terminal-keys.ts` entscheidet je Taste als reine Funktion (`keyActionOf`, `mouseActionOf`), `terminalKeysFor(host)` gibt den Handler nur unter Windows. `TerminalPane.vue` hängt ihn ein, wenn es einen gibt, und führt die Aktion aus. Zwischenablage über den Hauptprozess: neuer Vertragsbereich `clipboard` (`readText`, `hasImage`, `writeText`), Electron 45 bietet dort nur die asynchrone API.
+- **Umschalt+Enter (E-4): `
+`.** Mit echtem `claude attach` (2.1.336, mitgeliefertes ConPTY) geprüft: `zeile1`, `
+`, `zeile2` ergibt zwei Zeilen in der Eingabe, nichts wird abgeschickt, Claude Code zeigt „ctrl+g to edit in Notepad“. Die anderen beiden Folgen waren damit nicht mehr nötig.
+- Echt geprüft in der App (Maschine 1): mehrzeiliger Text aus der Zwischenablage mit Strg+V kommt als zwei Zeilen in der Eingabe an, Umschalt+Enter macht eine dritte, Strg+C ohne Markierung leert die Eingabe, Rechtsklick ohne Markierung fügt ein.
+- Offen, darum bleibt der Status: Bild einfügen (Strg+V mit Bild, Alt+V) und Markieren mit Umschalt+Ziehen plus Strg+C sind nicht echt geprüft (die Fernsteuerung kann Umschalt beim Ziehen nicht halten). Die deutsche Tastatur (`@ { } [ ] \ | ~ €`, Akzent-Tasten) braucht einen Menschen an der Tastatur; der Handler lässt AltGr, Strg+Alt, `Dead` und Eingabe-Editoren laut Unit-Test durch. Der Hinweis zum Markieren mit Umschalt+Ziehen fehlt noch in der Doku der App.

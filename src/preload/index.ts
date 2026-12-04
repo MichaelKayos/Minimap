@@ -21,7 +21,8 @@ const api: MinimapApi = {
   },
   explorer: apiOf(contract.explorer),
   preview: apiOf(contract.preview),
-  search: apiOf(contract.search)
+  search: apiOf(contract.search),
+  clipboard: apiOf(contract.clipboard)
 }
 
 contextBridge.exposeInMainWorld('minimap', api)

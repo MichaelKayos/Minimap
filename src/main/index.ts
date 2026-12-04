@@ -42,6 +42,7 @@ import { createRouter } from './ipc/router'
 import { fromAppWindow } from './ipc/sender'
 import { trackWindowScopes } from './ipc/window-scope'
 import { routeApp } from './ipc/routes/app'
+import { routeClipboard } from './ipc/routes/clipboard'
 import { routeEnvironments } from './ipc/routes/environments'
 import { routeExplorer } from './ipc/routes/explorer'
 import { routePreview } from './ipc/routes/preview'
@@ -59,6 +60,7 @@ const router = createRouter(ipcMain, fromAppWindow, logError)
 
 function handleRequests(): void {
   routeApp(router, platform)
+  routeClipboard(router)
   routeEnvironments(router)
   routeNewSession(router, platform)
   routeExplorer(router)

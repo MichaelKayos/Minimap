@@ -2,6 +2,7 @@
 import type { HostInfo } from '../host'
 import type { TerminalData, TerminalExit, TerminalScreenRequest } from '../terminal'
 import { app } from './app'
+import { clipboard } from './clipboard'
 import type { ApiOf } from './define'
 import { environments } from './environments'
 import { explorer } from './explorer'
@@ -11,7 +12,7 @@ import { search } from './search'
 import { sessions } from './sessions'
 import { terminal } from './terminal'
 
-export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, search }
+export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, search, clipboard }
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {
