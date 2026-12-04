@@ -94,7 +94,7 @@ const platformObjectRestriction = {
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'out-e2e/**', 'dist/**', 'release/**', 'artifacts/**', 'coverage/**', '.scratch/**']
+    ignores: ['out/**', 'out-e2e/**', 'out-e2e-real/**', 'dist/**', 'release/**', 'artifacts/**', 'coverage/**', '.scratch/**']
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

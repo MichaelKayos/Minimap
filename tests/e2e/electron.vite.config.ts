@@ -8,7 +8,7 @@ export default defineConfig({
   renderer: { ...appConfig.renderer, define: { __MINIMAP_E2E__: 'true' } },
   main: {
     build: {
-      rollupOptions: { input: { index: resolve(import.meta.dirname, 'main.ts') } }
+rollupOptions: { input: { index: resolve(import.meta.dirname, 'main.ts') } }
     }
   }
 })

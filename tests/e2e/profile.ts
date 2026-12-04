@@ -1,8 +1,10 @@
 import { app } from 'electron'
-import { join } from 'node:path'
-import { fixtureRoot } from '../fakes/platform'
+import { isAbsolute, join } from 'node:path'
 
-const profile = join(fixtureRoot, 'profile')
+const root = process.env['MINIMAP_E2E_ROOT']
+if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein temporäres Testprofil.')
+
+const profile = join(root, 'profile')
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
 app.setPath('logs', join(profile, 'logs'))

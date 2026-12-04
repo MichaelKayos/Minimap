@@ -1,56 +1,85 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { access, copyFile, mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { delimiter, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { installFakeClaude } from '../fake-claude/install.mjs'
 import { seedFixtures } from './fixtures.mjs'
 
-const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-e2e-')))
-try {
-  await seedFixtures(root)
-  process.env.MINIMAP_E2E_ROOT = root
-  process.env.MINIMAP_E2E_NODE = process.execPath
-  process.env.CLAUDE_CONFIG_DIR = join(root, 'claude')
-  delete process.env.ELECTRON_RENDERER_URL
-  // Die Tests prüfen deutsche Texte: Die Sprache des Rechners darf nicht mitspielen.
-  process.env.MINIMAP_LANGUAGE = 'de'
+const screenshots = process.argv.includes('--screenshots')
+// `--real-only`: nur die zweite Stufe, etwa beim Arbeiten an ihr.
+const realOnly = process.argv.includes('--real-only')
 
-  const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
-  await mkdir(artifacts, { recursive: true })
-  process.env.MINIMAP_E2E_ARTIFACTS = await mkdtemp(join(artifacts, 'run-'))
-  console.log(`E2E-Protokolle: ${process.env.MINIMAP_E2E_ARTIFACTS}`)
+const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
+await mkdir(artifacts, { recursive: true })
+process.env.MINIMAP_E2E_ARTIFACTS = await mkdtemp(join(artifacts, 'run-'))
+console.log(`E2E-Protokolle: ${process.env.MINIMAP_E2E_ARTIFACTS}`)
+process.env.MINIMAP_E2E_NODE = process.execPath
+delete process.env.ELECTRON_RENDERER_URL
+// Die Tests prüfen deutsche Texte: Die Sprache des Rechners darf nicht mitspielen.
+process.env.MINIMAP_LANGUAGE = 'de'
 
-  const screenshots = process.argv.includes('--screenshots')
-  const staging = join(root, 'screenshots')
-  delete process.env.MINIMAP_E2E_SCREENSHOTS
-  if (screenshots) {
-    await mkdir(staging)
-    process.env.MINIMAP_E2E_SCREENSHOTS = staging
+/** Startet WebdriverIO für eine Stufe in einem eigenen, temporären Testprofil. */
+async function runStage(stage, prepare) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), `minimap-e2e-${stage}-`)))
+  const env = { ...process.env, MINIMAP_E2E_ROOT: root, MINIMAP_E2E_STAGE: stage, CLAUDE_CONFIG_DIR: join(root, 'claude') }
+  try {
+    const after = await prepare(root, env)
+    const cli = fileURLToPath(new URL('../bin/wdio.js', import.meta.resolve('@wdio/cli')))
+    const config = join(import.meta.dirname, 'wdio.conf.mjs')
+    const worker = spawn(process.execPath, [cli, 'run', config], { stdio: 'inherit', env })
+    const [exitCode, signal] = await once(worker, 'close')
+    if (exitCode !== 0) throw new Error(`WebdriverIO (${stage}) wurde mit ${signal ?? `Exit-Code ${exitCode}`} beendet.`)
+
+    // WDIO muss den Lauf einschließlich Session-Abbau abgeschlossen haben.
+    const { exitCode: runCode, passed, failed } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8'))
+    if (runCode !== 0 || passed < 1 || failed !== 0) {
+      throw new Error(`E2E (${stage}) fehlgeschlagen (${passed} Specs bestanden, ${failed} fehlgeschlagen, Exit-Code ${runCode}).`)
+    }
+    console.log(`E2E (${stage}) abgeschlossen: ${passed} Specs bestanden.`)
+    await after?.()
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
+}
 
-  const cli = fileURLToPath(new URL('../bin/wdio.js', import.meta.resolve('@wdio/cli')))
-  const config = join(import.meta.dirname, 'wdio.conf.mjs')
-  const worker = spawn(process.execPath, [cli, 'run', config], { stdio: 'inherit' })
-  const [exitCode, signal] = await once(worker, 'close')
-  if (exitCode !== 0) throw new Error(`WebdriverIO wurde mit ${signal ?? `Exit-Code ${exitCode}`} beendet.`)
+// Erste Stufe: Die Plattform ist ersetzt (tests/fakes/platform.ts).
+if (!realOnly) {
+  await runStage('fake', async (root, env) => {
+    await seedFixtures(root)
+    const staging = join(root, 'screenshots')
+    delete env.MINIMAP_E2E_SCREENSHOTS
+    if (screenshots) {
+      await mkdir(staging)
+      env.MINIMAP_E2E_SCREENSHOTS = staging
+      return () => copyScreenshots(staging)
+    }
+    return undefined
+  })
+}
 
-  // WDIO muss den Lauf einschließlich Session-Abbau abgeschlossen haben.
-  const { exitCode: runCode, passed, failed } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8'))
-  if (runCode !== 0 || passed < 1 || failed !== 0) {
-    throw new Error(`E2E fehlgeschlagen (${passed} Specs bestanden, ${failed} fehlgeschlagen, Exit-Code ${runCode}).`)
-  }
-  console.log(`E2E abgeschlossen: ${passed} Specs bestanden.`)
+// Zweite Stufe: echte Plattform, nur `claude` ist nachgebaut und liegt vorn im PATH.
+// Für die Bilder des README braucht es sie nicht.
+if (!screenshots) await runStage('real', async (root, env) => {
+  const project = join(root, 'Polarstern')
+  await mkdir(project, { recursive: true })
+  await mkdir(join(root, 'claude'), { recursive: true })
+  await mkdir(join(root, 'profile'), { recursive: true })
+  await writeFile(join(root, 'profile', 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
+  const bin = await installFakeClaude(root)
+  const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
+  env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
+  return undefined
+})
 
-  if (screenshots) {
-    const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png']
-    await Promise.all(files.map((file) => access(join(staging, file))))
-    const destination = process.env.MINIMAP_SCREENSHOT_OUTPUT_DIR
-      ?? resolve(import.meta.dirname, '../../docs/screenshots')
-    await mkdir(destination, { recursive: true })
-    await Promise.all(files.map((file) => copyFile(join(staging, file), join(destination, file))))
-    console.log(`README-Screenshots: ${destination}`)
-  }
-} finally {
-  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+/** Für `npm run screenshots`: aus dem Profil der ersten Stufe, bevor es gelöscht wird. */
+async function copyScreenshots(staging) {
+  const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png']
+  await Promise.all(files.map((file) => access(join(staging, file))))
+  const destination = process.env.MINIMAP_SCREENSHOT_OUTPUT_DIR
+    ?? resolve(import.meta.dirname, '../../docs/screenshots')
+  await mkdir(destination, { recursive: true })
+  await Promise.all(files.map((file) => copyFile(join(staging, file), join(destination, file))))
+  console.log(`README-Screenshots: ${destination}`)
 }

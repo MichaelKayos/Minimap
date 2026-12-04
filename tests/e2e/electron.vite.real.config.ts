@@ -1,0 +1,15 @@
+// Bau der zweiten E2E-Stufe (Ticket 18): echte Plattform, nachgebautes `claude`.
+// Ein eigener Bau statt eines zweiten Einstiegs: Mit zweien lägen die geteilten
+// Teile in einem Chunk, und der Pfad zur Oberfläche stimmte nicht mehr.
+import { resolve } from 'node:path'
+import { defineConfig } from 'electron-vite'
+import e2eConfig from './electron.vite.config'
+
+export default defineConfig({
+  ...e2eConfig,
+  main: {
+    build: {
+      rollupOptions: { input: { index: resolve(import.meta.dirname, 'main-real.ts') } }
+    }
+  }
+})

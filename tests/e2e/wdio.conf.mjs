@@ -4,12 +4,14 @@ import { join, resolve } from 'node:path'
 
 const root = process.env.MINIMAP_E2E_ROOT
 if (!root) throw new Error('Starte die Suite mit npm run test:e2e.')
+/** `real`: zweite Stufe mit echter Plattform und nachgebautem `claude` (Ticket 18). */
+const real = process.env.MINIMAP_E2E_STAGE === 'real'
 
 export const config = {
   runner: 'local',
   framework: 'mocha',
   reporters: ['spec'],
-  specs: ['./*.e2e.mjs'],
+  specs: [real ? './real/*.e2e.mjs' : './*.e2e.mjs'],
   maxInstances: 1,
   mochaOpts: { timeout: 45_000 },
   waitforTimeout: 10_000,
@@ -22,7 +24,7 @@ export const config = {
     browserName: 'electron',
     'wdio:chromedriverOptions': { allowedIps: ['127.0.0.1'] },
     'wdio:electronServiceOptions': {
-      appEntryPoint: resolve(import.meta.dirname, '../../out-e2e/main/index.js'),
+      appEntryPoint: resolve(import.meta.dirname, `../../${real ? 'out-e2e-real' : 'out-e2e'}/main/index.js`),
       appArgs: [`--user-data-dir=${join(root, 'profile')}`, '--force-device-scale-factor=1'],
       captureMainProcessLogs: true,
       captureRendererLogs: true,

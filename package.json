@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
-    "build:e2e": "electron-vite build --config tests/e2e/electron.vite.config.ts --outDir out-e2e",
+    "build:e2e": "electron-vite build --config tests/e2e/electron.vite.config.ts --outDir out-e2e && electron-vite build --config tests/e2e/electron.vite.real.config.ts --outDir out-e2e-real",
     "test:e2e": "npm run build:e2e && node tests/e2e/run.mjs",
     "screenshots": "npm run build:e2e && node tests/e2e/run.mjs --screenshots",
     "install-app": "npm run build && electron-builder --mac --arm64 && node scripts/install-app.mjs",
