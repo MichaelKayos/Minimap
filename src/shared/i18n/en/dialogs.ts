@@ -6,11 +6,17 @@ export const dialogs: DialogsMessages = {
     stopFailed: 'Could not save the whole recording.',
     folderFailed: 'Could not open the diagnostics folder.'
   },
+  appStart: {
+    failed: 'Minimap could not start.',
+    detail: (reason, logFolder) => `${reason}\n\nLog: ${logFolder}`
+  },
   quit: {
     stillRunning: (count) =>
-      count === 1 ? '1 session keeps running in the background.' : `${count} sessions keep running in the background.`,
-    keep: 'Keep Running',
-    stopAll: 'End All',
+      count === 1 ? 'Quit Minimap? 1 session is still working.' : `Quit Minimap? ${count} sessions are still working.`,
+    stillRunningDetail: 'Sessions you do not end keep running in the background. Minimap shows them again next time.',
+    keep: 'Keep Running in Background',
+    stopAll: (count) => (count === 1 ? 'End 1 Running' : `End ${count} Running`),
+    stopping: (count) => (count === 1 ? 'Ending 1 session …' : `Ending ${count} sessions …`),
     cancel: 'Cancel',
     stopFailed: (count) => (count === 1 ? 'Could not end 1 session.' : `Could not end ${count} sessions.`),
     stopFailedItem: (title, reason) => `"${title}": ${reason}`,

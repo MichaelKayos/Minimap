@@ -1,7 +1,7 @@
 /**
  * Die Rückfrage beim Beenden der App. Gezählt werden die Sessions mit Status
- * *läuft* im Raster der offenen Umgebungs-Fenster. Nur diese beendet „Alle
- * beenden“. Alles andere läuft im Hintergrund weiter.
+ * *läuft* im Raster der offenen Umgebungs-Fenster. Nur diese beendet „3
+ * laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3).
  */
 import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
@@ -34,11 +34,32 @@ async function ask(count: number): Promise<Choice> {
   const response = await showMessage(BrowserWindow.getFocusedWindow(), {
     type: 'question',
     message: text.stillRunning(count),
-    buttons: [text.keep, text.stopAll, text.cancel],
+    detail: text.stillRunningDetail,
+    buttons: [text.keep, text.stopAll(count), text.cancel],
     defaultId: 0,
     cancelId: 2
   })
   return choices[response] ?? 'cancel'
+}
+
+/**
+ * Fortschritt, solange Sessions enden: in der Taskleiste (unter macOS im Dock)
+ * und im Titel jedes Fensters. Gibt zurück, was ihn wieder entfernt.
+ */
+function showProgress(text: string): () => void {
+  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+  const titles = new Map(windows.map((window) => [window, window.getTitle()]))
+  for (const window of windows) {
+    window.setProgressBar(2, { mode: 'indeterminate' })
+    window.setTitle(`${titles.get(window)} – ${text}`)
+  }
+  return () => {
+    for (const [window, title] of titles) {
+      if (window.isDestroyed()) continue
+      window.setProgressBar(-1)
+      window.setTitle(title)
+    }
+  }
 }
 
 /**
@@ -47,6 +68,7 @@ async function ask(count: number): Promise<Choice> {
  */
 async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boolean> {
   const failures: string[] = []
+  const done = showProgress(messages().dialogs.quit.stopping(sessions.length))
   await Promise.all(
     sessions.map(async ({ id, title }) => {
       try {
@@ -57,7 +79,7 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
         failures.push(messages().dialogs.quit.stopFailedItem(title ?? '–', reason))
       }
     })
-  )
+  ).finally(done)
   if (!failures.length) return true
   await showMessage(BrowserWindow.getFocusedWindow(), {
     type: 'error',

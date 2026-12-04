@@ -57,6 +57,13 @@ function bringToFront(window: BrowserWindow): void {
   window.focus()
 }
 
+/** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
+export function bringAppToFront(): void {
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((open) => !open.isDestroyed())
+  if (window) bringToFront(window)
+  else showStartWindow()
+}
+
 export function focusWindowOf(contents: WebContents): void {
   const window = BrowserWindow.fromWebContents(contents)
   if (window) bringToFront(window)

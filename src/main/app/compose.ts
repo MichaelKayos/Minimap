@@ -5,7 +5,7 @@
  * aus `tests/fakes/`. Kein anderes Modul holt sich ein fertiges Plattform-Objekt.
  */
 import { setTimeout as pause } from 'node:timers/promises'
-import { app, BrowserWindow, ipcMain, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron'
 import { finishDiagnosticsOnQuit } from '../diagnostics'
 import { initLanguage } from '../language'
 import { installMenu } from '../menu'
@@ -34,7 +34,9 @@ import {
   pendingTerminalExits,
   terminalForRenaming
 } from '../terminals'
-import { showStartWindow } from '../windows'
+import { messages } from '../messages'
+import { bringAppToFront, showStartWindow } from '../windows'
+import { quitAfterTerminals } from './quit-drain'
 import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
 import { logError, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
@@ -65,6 +67,12 @@ const QUIT_WAIT_MS = 5_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
 export function compose({ platform, claudeData }: AppParts): void {
+  // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
+  // dieselben Sessions doppelt. Der zweite Start endet sofort.
+  if (!app.requestSingleInstanceLock()) {
+    app.exit(0)
+    return
+  }
   // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
   logToFolder(app.getPath('logs'))
   logUncaught()
@@ -135,22 +143,20 @@ export function compose({ platform, claudeData }: AppParts): void {
   // Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
   trackWindowScopes(app, logError)
   askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
-  let drainingTerminals = false
-  app.on('will-quit', (event) => {
-    detachAllTerminals()
-    if (platform.id !== 'win32') return
-    const exits = pendingTerminalExits()
-    if (!exits.length) return stopPtyHelper()
-    event.preventDefault()
-    if (drainingTerminals) return
-    drainingTerminals = true
-    const limit = new Promise((done) => setTimeout(done, QUIT_WAIT_MS))
-    void Promise.race([Promise.allSettled(exits), limit]).then(() => {
-      stopPtyHelper()
-      app.quit()
-    })
-  })
+  app.on('will-quit', quitAfterTerminals({
+    usesHelper: platform.id === 'win32',
+    detachAll: detachAllTerminals,
+    pendingExits: pendingTerminalExits,
+    stopHelper: stopPtyHelper,
+    quit: () => app.quit(),
+    waitMs: QUIT_WAIT_MS
+  }))
   finishDiagnosticsOnQuit()
+
+  // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2).
+  app.on('second-instance', () => {
+    if (app.isReady()) bringAppToFront()
+  })
 
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) =>
@@ -166,6 +172,12 @@ export function compose({ platform, claudeData }: AppParts): void {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) showStartWindow()
     })
+  }).catch((error: unknown) => {
+    // Sonst bliebe ein Prozess ohne Fenster zurück.
+    logError('Start der App', error)
+    const text = messages().dialogs.appStart
+    dialog.showErrorBox(text.failed, text.detail(error instanceof Error ? error.message : String(error), app.getPath('logs')))
+    app.exit(1)
   })
 
   // Auf macOS bleibt die App ohne Fenster im Dock.

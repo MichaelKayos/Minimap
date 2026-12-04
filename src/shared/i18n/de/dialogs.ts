@@ -5,11 +5,17 @@ export const dialogs = {
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
     folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.'
   },
+  appStart: {
+    failed: 'Minimap konnte nicht starten.',
+    detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`
+  },
   quit: {
     stillRunning: (count: number) =>
-      count === 1 ? '1 Session läuft weiter im Hintergrund.' : `${count} Sessions laufen weiter im Hintergrund.`,
-    keep: 'Weiterlaufen lassen',
-    stopAll: 'Alle beenden',
+      count === 1 ? 'Minimap beenden? 1 Session arbeitet noch.' : `Minimap beenden? ${count} Sessions arbeiten noch.`,
+    stillRunningDetail: 'Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.',
+    keep: 'Im Hintergrund weiterlaufen lassen',
+    stopAll: (count: number) => (count === 1 ? '1 laufende beenden' : `${count} laufende beenden`),
+    stopping: (count: number) => (count === 1 ? '1 Session wird beendet …' : `${count} Sessions werden beendet …`),
     cancel: 'Abbrechen',
     stopFailed: (count: number) =>
       count === 1 ? '1 Session ließ sich nicht beenden.' : `${count} Sessions ließen sich nicht beenden.`,
