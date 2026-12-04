@@ -193,7 +193,8 @@ const otherHalfSessionId = computed(() => {
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
   terminals.closeSearch()
-  terminals.showFile(path)
+  // Eine Canvas mit Änderungen fragt erst; der Fokus folgt der neuen Vorschau.
+  await terminals.showFile(path)
   explorer.reveal(path)
   closeSidebar()
   await focusFilePreview()
@@ -309,7 +310,8 @@ async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
 
 async function backToGrid(): Promise<void> {
   list.value = undefined
-  terminals.back()
+  // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
+  await terminals.back()
   await nextTick()
   if (fullscreen.value || list.value || terminals.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {

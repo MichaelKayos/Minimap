@@ -330,6 +330,22 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     await vi.waitFor(() => expect(store.previewPath).toBe('b.md'))
   })
 
+  it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
+    store.showFile('a.canvas')
+    store.registerLeaveGuard('primary', () => Promise.resolve(true))
+    await store.back()
+    expect(store.previewPath).toBeUndefined()
+    await store.showFile('b.md')
+    expect(store.previewPath).toBe('b.md')
+  })
+
+  it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
+    store.showFile('a.canvas')
+    store.registerLeaveGuard('primary', () => Promise.resolve(false))
+    await store.back()
+    expect(store.previewPath).toBe('a.canvas')
+  })
+
   it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
     const guard = vi.fn(() => Promise.resolve(false))
     store.showFile('a.canvas')

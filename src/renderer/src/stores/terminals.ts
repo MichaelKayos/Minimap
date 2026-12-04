@@ -1078,11 +1078,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
     for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
     return true
   }
-  /** Ohne Wächter läuft `fn` sofort und unverändert. */
-  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = ['primary', 'secondary']): (...args: A) => void {
+  /**
+   * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
+   * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
+   */
+  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = ['primary', 'secondary']): (...args: A) => Promise<void> {
     return (...args) => {
-      if (!halves.some((half) => leaveGuards.has(half))) return fn(...args)
-      void mayLeave(halves).then((ok) => {
+      if (!halves.some((half) => leaveGuards.has(half))) {
+        fn(...args)
+        return Promise.resolve()
+      }
+      return mayLeave(halves).then((ok) => {
         if (ok) fn(...args)
       })
     }

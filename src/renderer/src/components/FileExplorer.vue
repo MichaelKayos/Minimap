@@ -135,8 +135,8 @@ function clicked(row: EntryRow): void {
     store.toggle(row.path)
   } else if (row.kind === 'file') {
     measureAfterPaint('minimap.explorer.open-file')
-    terminals.showFile(row.path)
-    emit('open-file', row.path)
+    // Eine Canvas mit Änderungen fragt erst; wer danach den Fokus setzt, kommt erst nach dem Wechsel dran.
+    void terminals.showFile(row.path).then(() => emit('open-file', row.path))
   }
 }
 
