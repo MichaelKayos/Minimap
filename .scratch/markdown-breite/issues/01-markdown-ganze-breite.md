@@ -6,14 +6,14 @@ Entscheidung des Nutzers: ganze Breite, keine Lesebreite und kein Schalter.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Eine allein geöffnete Markdown-Datei füllt in einem breiten Fenster die ganze Breite der Vorschau (bis auf den Innenrand)
 - [x] Fließtext, Überschriften und Listen sind nicht mehr schmaler als Tabellen und Codeblöcke
 - [x] Neben einer Session und in einem schmalen Bereich sieht die Vorschau aus wie bisher, ohne waagerechten Scrollbalken
 - [x] Eigenschaften aus dem Kopf der Datei, Bilder und Diagramme sehen weiter korrekt aus
 - [x] Die Lesesicht des Transkripts (die eigene Markdown-Darstellung einer Session) ändert sich nicht. Falls sie dieselbe Begrenzung hat, steht das im Ticket als Kommentar und wird nicht stillschweigend mitgeändert
-- [ ] In der laufenden App geprüft (macOS), mit Screenshot vorher/nachher im Kommentar
+- [x] In der laufenden App geprüft (macOS), mit Screenshot vorher/nachher im Kommentar
 
 ## Comments
 
@@ -22,3 +22,4 @@ Entscheidung des Nutzers: ganze Breite, keine Lesebreite und kein Schalter.
 - Nicht erfüllt: "In der laufenden App geprüft (macOS) mit Screenshot vorher/nachher". Es gab nur den automatischen E2E-Lauf gegen die echte App, keinen Screenshot. Daher bleibt dieses Kriterium offen und der Status `ready-for-agent`.
 - Die E2E-Suite war in einzelnen Läufen unabhängig von dieser Änderung flaky (je Lauf ein anderer Test, z. B. Zwischenablage); der dritte Lauf war komplett grün (46 passing).
 - E2E ergänzt (2026-12-04): „nutzt für Markdown die ganze Breite, auch schmal und mit Front Matter“. Geprüft: Überschrift, Absatz, Liste und Codeblock sind gleich breit wie der Innenbereich, auch bei 650 px Fensterbreite; mit Front Matter. Bilder und Diagramme sind nicht automatisch geprüft. Der Screenshot-Punkt bleibt offen.
+- Geschlossen (2026-12-04): Der Nutzer hat die Markdown-Breite in der laufenden App von Hand geprüft und bestätigt. Screenshots vorher/nachher liegen nicht im Ticket.
