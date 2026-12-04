@@ -13,6 +13,7 @@ import { terminalLookFor } from '../terminal-look'
 import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
 import { screenOf } from '../terminal-screen'
+import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../terminal-sizing'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -187,12 +188,36 @@ function useWebgl(): void {
     addon.onContextLoss(() => {
       addon.dispose()
       webgl = undefined
+      // Ohne WebGL ist eine Zelle etwas anders breit: Die Spaltenzahl neu rechnen.
+      fit()
     })
     terminal.loadAddon(addon)
     webgl = addon
   } catch (error) {
     console.error('Terminal ohne WebGL:', error)
   }
+}
+
+/** Wie das Terminal seine Größe an die PTY gibt (`terminal-sizing.ts`). */
+const sizing = terminalSizingFor(api.host)
+/** Neue Größen für die PTY, ab dem Anhängen. */
+let resizes: ResizeThrottle | undefined
+
+const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()))
+
+/** Höchstens `ms` lang: bis die Schrift geladen ist und ein Bild lang die Größe gleich bleibt. */
+async function calmLayout(ms: number): Promise<void> {
+  const calm = (async () => {
+    await document.fonts.ready
+    let last = ''
+    for (;;) {
+      await nextFrame()
+      const now = `${host.value?.clientWidth}x${host.value?.clientHeight}`
+      if (now === last) return
+      last = now
+    }
+  })()
+  await Promise.race([calm, new Promise((done) => setTimeout(done, ms))])
 }
 
 async function attach(): Promise<void> {
@@ -220,7 +245,19 @@ async function attach(): Promise<void> {
     })
   )
   try {
+    // Erst wenn Schrift und Layout stehen: sonst folgt gleich eine zweite Größe.
+    if (sizing.layoutWaitMs !== undefined) {
+      await calmLayout(sizing.layoutWaitMs)
+      if (unmounted) return
+      fit()
+    }
     const size = { cols: terminal.cols, rows: terminal.rows }
+    // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
+    resizes = resizeThrottle(
+      (next) => window.minimap.terminal.resize({ sessionId, size: next }),
+      sizing.resizeIntervalMs,
+      size
+    )
     if (!(await window.minimap.terminal.attach({ sessionId, size }))) {
       await store.leaveToOtherWindow(sessionId)
     }
@@ -307,14 +344,13 @@ onMounted(async () => {
     element.addEventListener('contextmenu', contextMenu)
     cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
   }
-  terminal.onResize(({ cols, rows }) =>
-    window.minimap.terminal.resize({ sessionId: props.sessionId, size: { cols, rows } })
-  )
+  terminal.onResize((size) => resizes?.request(size))
   const observer = new ResizeObserver(resized)
   observer.observe(element)
   cleanups.push(() => {
     observer.disconnect()
     clearTimeout(fitTimer)
+    resizes?.dispose()
   })
   void attach()
 })

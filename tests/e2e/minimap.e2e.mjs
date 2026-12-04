@@ -601,6 +601,36 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('behält die Größe des Terminals beim Umzug zwischen Kachel und Vollbild', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'umzug', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    /** Spalten und Zeilen des Terminals an dieser Stelle. */
+    const sizeAt = (selector) => browser.execute((where) => {
+      const terminal = document.querySelector(where)?.minimapTerminal
+      return terminal && { cols: terminal.cols, rows: terminal.rows }
+    }, selector)
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+      await browser.waitUntil(async () => !!(await sizeAt('article.has-live .host')))
+      const inTile = await sizeAt('article.has-live .host')
+      await $('article.has-live button.open-session').click()
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      expect(await sizeAt('.terminal-frame .host')).toEqual(inTile)
+      await backToGrid().click()
+      await browser.waitUntil(async () => !!(await sizeAt('article.has-live .host')))
+      expect(await sizeAt('article.has-live .host')).toEqual(inTile)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   it('beendet eine Session über den Papierkorb auf der Kachel', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')

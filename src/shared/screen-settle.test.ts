@@ -80,6 +80,23 @@ describe('Was noch kein Bild ist', () => {
     expect(settled).toHaveBeenCalledOnce()
   })
 
+  it('die Stücke aus der App (claude attach 2.1.336, Windows) bis zum ersten Bild', () => {
+    const settled = vi.fn()
+    const screen = settleDetector(settled)
+    screen.receive('\u001b[1t')
+    screen.receive('\u001b[c\u001b[?1004h\u001b[?9001h')
+    vi.advanceTimersByTime(330)
+    screen.receive('\u001b[?1049h\u001b[2J\u001b[H\u001b[?1004h\u001b[?2004h\u001b[?2031h\u001b[?1000h\u001b[?1002h' +
+      '\u001b[?1003h\u001b[?1006h\u001b[?25l\r\n  \u001b[2mAttaching…\u001b[0m\r\n')
+    vi.advanceTimersByTime(2)
+    screen.receive('\u001b]7501;?\u0007')
+    vi.advanceTimersByTime(3_000)
+    expect(settled).not.toHaveBeenCalled()
+    screen.receive('\u001b[?25l\u001b[m\u001b[H\u001b[K\u001b[38;2;215;119;87m\r\n ▐\u001b[48;2;0;0;0m▛███▛█\u001b[m   \u001b[1mClaude Code')
+    vi.advanceTimersByTime(150)
+    expect(settled).toHaveBeenCalledOnce()
+  })
+
   it('eine über zwei Stücke geteilte Folge ist kein Bild', () => {
     const settled = vi.fn()
     const screen = settleDetector(settled)
