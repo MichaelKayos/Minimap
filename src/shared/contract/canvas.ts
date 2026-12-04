@@ -7,6 +7,12 @@ import { path } from './values'
 
 const slot = v.picklist(['primary', 'secondary'])
 
+/** Ein Dateiknoten: `path` ist sein Ziel relativ zur Umgebung (Vault-Wurzel plus Pfad im Knoten). */
+export interface CanvasFilePreview {
+  path: string
+  preview: FilePreview
+}
+
 /** So viele Dateiknoten einer Canvas hält die App höchstens aktuell. */
 export const MAX_CANVAS_FILES = 50
 
@@ -36,5 +42,5 @@ export const canvas = {
     in: v.object({ slot, canvasPath: path, files: v.pipe(v.array(path), v.maxLength(MAX_CANVAS_FILES)) })
   }),
   /** Der neue Stand von Dateiknoten, je Pfad wie im Knoten. Zuerst alle, danach die geänderten. */
-  files: event('canvas.files', type<{ slot: PreviewSlot; files: Record<string, FilePreview> }>())
+  files: event('canvas.files', type<{ slot: PreviewSlot; files: Record<string, CanvasFilePreview> }>())
 }

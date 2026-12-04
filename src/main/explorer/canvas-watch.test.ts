@@ -4,13 +4,14 @@ import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CanvasState } from '../../shared/canvas/model'
+import type { CanvasFilePreview } from '../../shared/contract/canvas'
 import type { FilePreview } from '../../shared/explorer'
 import { endScopeOf } from '../ipc/window-scope'
 import { showCanvas, watchCanvas, watchCanvasFiles, watchFilesOf } from './canvas-watch'
 
 let environment: string
 let states: CanvasState[]
-let batches: Record<string, FilePreview>[]
+let batches: Record<string, CanvasFilePreview>[]
 let closers: (() => void)[]
 
 beforeEach(async () => {
@@ -27,7 +28,8 @@ afterEach(async () => {
 
 const pause = (): Promise<void> => new Promise((done) => setTimeout(done, 100))
 
-function textOf(preview: FilePreview | undefined): string | undefined {
+function textOf(file: CanvasFilePreview | undefined): string | undefined {
+  const preview: FilePreview | undefined = file?.preview
   return preview?.kind === 'text' ? preview.text : undefined
 }
 
@@ -60,6 +62,8 @@ describe('watchCanvasFiles', () => {
     await vi.waitFor(() => expect(batches).toHaveLength(1))
     expect(Object.keys(batches[0] ?? {}).sort()).toEqual(['a.md', 'b.md'])
     expect(textOf(batches[0]?.['a.md'])).toBe('A')
+    // Der aufgelöste Pfad: Vault-Wurzel plus Pfad im Knoten.
+    expect(batches[0]?.['a.md']?.path).toBe('vault/a.md')
 
     await pause()
     expect(batches).toHaveLength(1)
@@ -98,7 +102,7 @@ describe('watchCanvasFiles', () => {
     closers.push(watcher.close)
     watcher.set(['../geheim.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
-    expect(batches[0]?.['../geheim.md']).toEqual({ kind: 'unavailable', reason: 'missing' })
+    expect(batches[0]?.['../geheim.md']?.preview).toEqual({ kind: 'unavailable', reason: 'missing' })
   })
 })
 

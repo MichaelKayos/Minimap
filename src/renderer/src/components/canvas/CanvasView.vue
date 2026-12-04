@@ -9,8 +9,8 @@ import { VueFlow } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
 import { computed, markRaw, onBeforeUnmount, onMounted, provide, shallowRef, watch } from 'vue'
 import type { CanvasDoc } from '../../../../shared/canvas/model'
-import type { FilePreview, PreviewSlot } from '../../../../shared/explorer'
-import { MAX_CANVAS_FILES } from '../../../../shared/contract/canvas'
+import type { PreviewSlot } from '../../../../shared/explorer'
+import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
 import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
@@ -67,7 +67,7 @@ const markerColors = computed(() => {
 })
 
 // --- Dateiknoten ---
-const files = shallowRef<Record<string, FilePreview>>({})
+const files = shallowRef<Record<string, CanvasFilePreview>>({})
 const images = shallowRef<Record<string, string>>({})
 const imageSources = new Map<string, { data: Uint8Array; url: string }>()
 
@@ -75,13 +75,13 @@ const imageSources = new Map<string, { data: Uint8Array; url: string }>()
 watch(files, (current) => {
   let changed = false
   for (const [path, entry] of imageSources) {
-    const now = current[path]
+    const now = current[path]?.preview
     if (now?.kind === 'image' && now.data === entry.data) continue
     URL.revokeObjectURL(entry.url)
     imageSources.delete(path)
     changed = true
   }
-  for (const [path, preview] of Object.entries(current)) {
+  for (const [path, { preview }] of Object.entries(current)) {
     if (preview.kind !== 'image' || imageSources.has(path)) continue
     const blob = new Blob([preview.data as Uint8Array<ArrayBuffer>], { type: preview.mimeType })
     imageSources.set(path, { data: preview.data, url: URL.createObjectURL(blob) })
@@ -127,7 +127,7 @@ const sources = computed<[string, string][]>(() => {
   for (const n of canvas.doc.value?.nodes ?? []) {
     if (n.type === 'text') entries.set(`n:${n.id}`, n.text ?? '')
     else if (n.type === 'file' && n.file && /\.(md|markdown)$/i.test(n.file)) {
-      const preview = files.value[n.file]
+      const preview = files.value[n.file]?.preview
       if (preview?.kind === 'text') entries.set(`f:${n.file}`, preview.text)
     }
   }
@@ -152,7 +152,8 @@ provide(canvasContextKey, {
   theme,
   uid,
   html: (key) => htmls.value[key],
-  file: (path) => files.value[path],
+  file: (path) => files.value[path]?.preview,
+  resolved: (path) => files.value[path]?.path,
   image: (path) => images.value[path],
   openFile: (path) => void api.preview.openFile(path).catch(() => undefined)
 } satisfies CanvasContext)

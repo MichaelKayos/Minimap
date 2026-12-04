@@ -5,8 +5,8 @@
  */
 import type { WebContents } from 'electron'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
-import { canvas as contract, MAX_CANVAS_FILES } from '../../shared/contract/canvas'
-import type { FilePreview, PreviewSlot } from '../../shared/explorer'
+import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
+import type { PreviewSlot } from '../../shared/explorer'
 import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import { logError } from '../logger'
@@ -74,7 +74,7 @@ function inVault(vault: string, file: string): string {
 export function watchCanvasFiles(
   environmentPath: string,
   canvasEntry: string,
-  show: (files: Record<string, FilePreview>) => void,
+  show: (files: Record<string, CanvasFilePreview>) => void,
   checkMs = CHECK_MS
 ): FilesWatcher {
   let closed = false
@@ -94,13 +94,13 @@ export function watchCanvasFiles(
         const state = `${entry}|${await stateOf(environmentPath, entry)}`
         if (known.get(file) !== state) changed.push([file, entry, state])
       }
-      const previews: Record<string, FilePreview> = {}
+      const previews: Record<string, CanvasFilePreview> = {}
       for (const [file, entry, state] of changed) {
         const preview = await readPreview(environmentPath, entry)
         // Inzwischen ersetzt: Das nächste Mal.
         if (closed || !files.includes(file)) continue
         known.set(file, state)
-        previews[file] = preview
+        previews[file] = { path: entry, preview }
       }
       if (!closed && Object.keys(previews).length > 0) show(previews)
     } catch (error) {

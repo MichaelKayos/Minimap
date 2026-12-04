@@ -57,6 +57,7 @@ const fileName = computed(() => {
   const path = filePath.value ?? ''
   return visibleName(path.slice(path.lastIndexOf('/') + 1))
 })
+const resolvedPath = computed(() => (filePath.value ? context.resolved(filePath.value) : undefined))
 const preview = computed(() => (filePath.value ? context.file(filePath.value) : undefined))
 const isMarkdownFile = computed(() => /\.(md|markdown)$/i.test(filePath.value ?? ''))
 const fileHtml = computed(() => (filePath.value ? context.html(`f:${filePath.value}`) : undefined))
@@ -135,7 +136,7 @@ const backgroundStyle = computed(() => {
       </div>
       <div v-else-if="node.type === 'file'" class="body file">
         <header class="file-head">
-          <button type="button" class="file-name" :title="t.files.canvas.openFile(fileName)" @click="filePath && context.openFile(filePath)">
+          <button type="button" class="file-name" :title="t.files.canvas.openFile(fileName)" @click="resolvedPath && context.openFile(resolvedPath)">
             {{ fileName }}
           </button>
         </header>
@@ -144,7 +145,7 @@ const backgroundStyle = computed(() => {
           type="button"
           class="card"
           :title="t.files.canvas.openFile(fileName)"
-          @click="filePath && context.openFile(filePath)"
+          @click="resolvedPath && context.openFile(resolvedPath)"
         >
           <strong>{{ fileName }}</strong>
           <span>{{ cardReason }}</span>

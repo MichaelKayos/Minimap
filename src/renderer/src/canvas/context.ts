@@ -10,9 +10,12 @@ export interface CanvasContext {
   /** Das gerenderte HTML eines Textknotens (`n:<id>`) oder einer Markdown-Datei (`f:<pfad>`). */
   html(key: string): string | undefined
   file(path: string): FilePreview | undefined
+  /** Das Ziel eines Dateiknotens relativ zur Umgebung, sobald es gemeldet ist. */
+  resolved(path: string): string | undefined
   /** Blob-Adresse eines Bildes aus `file`. */
   image(path: string): string | undefined
-  openFile(path: string): void
+  /** Öffnet die Datei (wie im Datei-Baum); `resolved` ist der Pfad aus `resolved()`. */
+  openFile(resolved: string): void
 }
 
 export const canvasContextKey: InjectionKey<CanvasContext> = Symbol('canvas')
