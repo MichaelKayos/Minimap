@@ -216,3 +216,25 @@ Wertung unsicher:
 `ready-for-human`, je mit einer Zeile, wer was tut: 09 (Bild aus dem Snipping Tool), 13 (Ziehen aus dem Explorer), 14 (Entscheidung zum Punkt „braucht dich“), 17 (Kontrastmodus), 19 (Test auf dem Mac), 22 (Start per Doppelklick), 24 (zehn Sessions mit genug Speicher).
 
 `ready-for-agent` mit Erklärung unter „Comments“: 10 (die Liste „Beendet“ lässt sich im E2E nicht prüfen, weil das SDK Transkripte ohne Prompt nicht listet), 23 (PR 7 und die Bilder im README), 25 (dieser Bericht; offen bleibt nur, was oben unter 7 steht).
+
+## 9. Nachlauf (4. Dezember 2026)
+
+Auftrag von Luis, weitergegeben aus der Session „Windows Terminal Integration Research“: `nachlauf/01` und `/02`, die offenen Prüfungen in `feinschliff/10` und `/23`. Abschnitt 8 oben ist damit zum Teil überholt: 10, 23 und 25 sind jetzt `resolved`.
+
+**Erledigt:**
+
+- `nachlauf/01` (`e673938`): `terminal.attach` und `showElsewhere` nur für Sessions der eigenen Umgebung, `clipboard.writeText` nur mit Fokus, Fehler der Oberfläche höchstens 20 je Fenster und Minute, Links höchstens fünf je Fenster und zehn Sekunden. Je Punkt ein Unit-Test, der vorher scheiterte. `resolved`.
+- `nachlauf/02` (`bd5e00f`): alle elf Punkte, Punkt 6 zuerst (`runClaude` wiederholt nur, wenn `claude` gar nicht startete). Punkt 9: Der Helfer startet nach drei gescheiterten Starts von Terminals neu; der Text für eine Meldung bei node-pty steht im Ticket, gesendet ist nichts. Punkt 3 hat keinen Test, der vorher scheitert (keine Testumgebung für Komponenten, Grund im Ticket). Punkt 11 mit `npm run screenshots` geprüft: Im Fuß der Bilder steht `C:\Projekte\Nordlicht`. `resolved`.
+- `feinschliff/10` (`df98f5f`, `3d53f0c`): Die Liste „Beendet“ nennt unbenannte Sessions wie Kachel und Vollbild. Unit-Test und Prüfung des Quelltexts, live mit echtem `claude` geprüft, Bilder `assets/abschluss/nachlauf-10-*.png`. `resolved`.
+- `feinschliff/23` (`6a2a817`): Die E2E-Suite schreibt mit `MINIMAP_E2E_SEEN` jeden sichtbaren Text mit. 93 von 160 zitierten Stellen der Doku kamen im vollen Lauf vor; Kontextmenü, Startseite und Rückfrage beim Beenden live im Paket gelesen; der Rest ist kein Text der Oberfläche, ein Menüpfad, nur unter macOS da oder nur in Sonderzuständen sichtbar und dann nur per Katalog belegt (Liste im Ticket). Vier Knopfnamen in `user-flows.md` und `electron-testing.md` trugen Zeichen, die die App nicht zeigt; berichtigt. `resolved`.
+
+**Fehler unterwegs:** `df98f5f` ging gepusht hinaus, obwohl `npm run check` rot war (ein Renderer-Test las mit `node:fs`, was die Typprüfung des Renderers nicht kennt). Der Push hing nicht am Ergebnis der Prüfung. Behoben in `3d53f0c`, der Test liegt jetzt unter `tests/lint/`.
+
+**`npm run check:full` am Ende:** grün. 115 Testdateien, 943 Unit-Tests grün, 7 übersprungen (Symlinks und `chmod` unter Windows); E2E `fake` 92, `real` 3, `sprache` 1, `englisch` 1; `build:win` mit Paketprüfung; Rauchtest: „Paket gestartet, Terminal angehängt, App beendet, kein Prozess übrig.“ Dazu `npm run screenshots` einmal grün (92 Fälle), drei der vier Bilder neu.
+
+**Offen bleibt:**
+
+- `nachlauf/03` (macOS-Paket, `npm run dev` neben der App) und `/04` (zehn Sessions auf 8 GB): nicht Teil dieses Auftrags.
+- Meldung bei node-pty: Text in `nachlauf/02`, Luis entscheidet, ob er sie sendet.
+- Alles aus Abschnitt 7 (Mac, Explorer, Kontrastmodus, Snipping Tool, Entscheidung „braucht dich“, zehn Sessions mit genug Speicher, GitHub Actions).
+- Die Änderungen dieses Nachlaufs, die macOS treffen (Titel beim Beenden, Hinweise an die Startseite, Grenzen für Links und Fehler), liefen nicht auf einem Mac.

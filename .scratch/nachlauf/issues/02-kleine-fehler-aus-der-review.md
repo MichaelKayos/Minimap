@@ -14,10 +14,10 @@
 10. Statusabfrage: Bei `EINVAL` aus `new Worker` steht nur „EINVAL“ im Protokoll. Lesbarer Text mit Hinweis auf Speicher.
 11. `docs/screenshots/`: Im Fuß steht der Pfad des Testordners unter `%TEMP%` mit dem Benutzernamen des Rechners. Die E2E für Bilder sollten einen neutralen Pfad zeigen (etwa `C:\Projekte\Nordlicht`, wie die Startseite `/Projekte/Nordlicht`). Im Bild „Neue Session“ steht hinter dem Dialog eine Kachel „Verbinden gescheitert“ aus einem früheren Fall.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Je Punkt ein Test, der vorher scheitert, oder unter „Comments“, warum keiner geht
-- [ ] `npm run check:full` grün
+- [x] `npm run check:full` grün
 
 ## Comments
 - Umgesetzt am 4. Dezember 2026, Punkt 6 zuerst. Bei „scheitert vorher“ lief der Test gegen den alten Code und scheiterte:
@@ -37,3 +37,4 @@
   Grundlage ist die Review (Ablauf in node-pty gelesen, nicht nachgestellt); vor dem Senden mit einer kleinen Nachstellung prüfen.
 
   > **Windows: pseudoconsole stays open when `new Worker` fails in `WindowsPtyAgent`** (1.2.0-beta.19). Under memory pressure (committed memory exhausted), `spawn()` threw `EINVAL` from `new Worker(...)` for the conout pipe. At that point the ConPTY handle and `OpenConsole.exe` had already been created, and nothing closes them, so every failed spawn leaves a pseudoconsole and a console host process behind. Expected: on any error after `CreatePseudoConsole`, close the pseudoconsole (and the pipes) before rethrowing. Seen in an Electron utility process hosting all PTYs of the app; repro: start PTYs until `new Worker` fails, then count `OpenConsole.exe`.
+- Abschluss (4. Dezember 2026): `npm run check:full` grün (943 Unit-Tests, 7 übersprungen; E2E fake 92, real 3, sprache 1, englisch 1; `build:win`; Rauchtest des Pakets). Punkt 11 geprüft: `npm run screenshots` grün, im Fuß der Bilder steht `C:\Projekte\Nordlicht`. Alle Kriterien abgehakt → `resolved`. Die Meldung bei node-pty bleibt Luis überlassen (Text oben).
