@@ -31,7 +31,6 @@ import SessionTile from './SessionTile.vue'
 import SplitDivider from './SplitDivider.vue'
 import StartSteps from './StartSteps.vue'
 import StartTerminal from './StartTerminal.vue'
-import SubagentList from './SubagentList.vue'
 import TerminalPane from './TerminalPane.vue'
 
 defineProps<{ environment: Environment }>()
@@ -52,17 +51,11 @@ const overviewHeading = ref<HTMLHeadingElement>()
 let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
 const list = ref<'archive' | 'ended'>()
-const activeSession = computed(() =>
-  store.sessions?.find(({ id }) => id === terminals.activeId)
-)
 /** Die Stelle für das Terminal im Vollbild. */
 const stage = ref<HTMLElement>()
 /** Die Stelle für das Terminal in der zweiten Hälfte. */
 const secondStage = ref<HTMLElement>()
 const secondSessionShown = computed(() => terminals.secondTerminalId)
-const secondSessionData = computed(() =>
-  store.sessions?.find(({ id }) => id === terminals.secondSession?.id)
-)
 
 function targetOf(sessionId: string): HTMLElement | undefined {
   if (sessionId === terminals.activeId) return stage.value
@@ -339,6 +332,7 @@ const counts = computed(() => {
     count: known ? store.inRaster?.filter((session) => session.status === status).length : undefined
   }))
 })
+const showCounts = computed(() => !!store.inRaster?.length && counts.value.every(({ count }) => count !== undefined))
 </script>
 
 <template>
@@ -347,7 +341,8 @@ const counts = computed(() => {
       <button type="button" class="brand" :title="t.environment.view.startPage" @click="showStartPage()">
         <BrandLogo /> Minimap
       </button>
-      <span class="environment-label" :title="environment.path">
+      <!-- Unter Windows steht der Ordner schon im Fenstertitel und in der Fußzeile (U5). -->
+      <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
       </span>
       <button
@@ -409,10 +404,11 @@ const counts = computed(() => {
               </button>
             </div>
           </div>
-          <ul class="counts" :aria-label="t.environment.view.countsLabel">
+          <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
+          <ul v-if="showCounts" class="counts" :aria-label="t.environment.view.countsLabel">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
               <span class="status-dot" aria-hidden="true"></span>
-              <span><strong class="status-word">{{ count ?? '–' }}</strong> {{ statusWord(status) }}</span>
+              <span><strong class="status-word">{{ count }}</strong> {{ statusWord(status) }}</span>
             </li>
           </ul>
         </div>
@@ -459,7 +455,6 @@ const counts = computed(() => {
           :session-id="terminals.activeId"
           :sessions="store.sessions ?? []"
         />
-        <SubagentList v-if="primaryTerminal" row :subagents="activeSession?.subagents" />
         <div class="terminal-frame">
           <div ref="stage" class="stage"></div>
           <!-- Verlangt Claude Code eine Bestätigung, fragt es in diesem Terminal selbst. -->
@@ -537,7 +532,6 @@ const counts = computed(() => {
           :sessions="store.sessions ?? []"
           half="secondary"
         />
-        <SubagentList row :subagents="secondSessionData?.subagents" />
         <div class="terminal-frame">
           <div ref="secondStage" class="stage"></div>
           <Transition :name="secondFade()">
@@ -787,7 +781,6 @@ const counts = computed(() => {
 
 .content {
   --header-height: 62px;
-  --subagent-row-height: 28px;
   --preview-toolbar-reserve: var(--workspace-toolbar-height);
   /* Rand des Rahmens (2 × 8px), Linie (2 × 1px) und Innenabstand (2 × 12px). */
   --terminal-frame-inset: 42px;

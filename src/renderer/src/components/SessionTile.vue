@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
-import { formatTime } from '../format'
+import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { currentStep, isComplete, stepLine } from '../start-steps'
-import { locationWord, statusClass, statusWord } from '../status'
+import { locationHint, locationWord, statusClass, statusHint, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -79,9 +79,16 @@ const surface = computed((): { text: string; retry: boolean } | undefined => {
   return isComplete(current) ? undefined : { text: stepLine(current), retry: false }
 })
 
-/** Bis zum Titel der gewünschte Name, bei einer neuen Session sonst „Neue Session“. */
+/** Bis zum Titel der gewünschte Name, bei einer neuen Session sonst „Neue Session“, nie „–“ (L3). */
 const titleText = computed(() => props.session.title || build.value?.name ||
-  (props.provisional || build.value?.fresh ? t.value.environment.common.newSession : '–'))
+  (props.provisional || build.value?.fresh ? t.value.environment.common.newSession : titleOf(props.session)))
+const statusText = computed(() => {
+  if (failed.value && starting.value) return t.value.environment.common.startFailed
+  if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
+  return statusWord(props.session.status)
+})
+/** „nirgends“ steht nicht da (U12). */
+const location = computed(() => props.provisional ? '' : locationWord(props.session.location))
 
 function open(): void {
   if (openable.value) emit('open')
@@ -121,15 +128,19 @@ function retry(): void {
       </div>
     </div>
     <p class="facts">
-      <span class="status-word" :title="t.environment.tile.status">
-        {{ failed && starting ? t.environment.common.startFailed
-          : starting || (build?.fresh && !session.status) ? t.environment.common.starting
-            : statusWord(session.status) }}
-      </span>
-      <span class="model" :title="session.model">{{ session.model ?? (provisional ? '' : '–') }}</span>
-      <time v-if="!provisional" :title="t.environment.tile.lastActivity">{{ formatTime(session.lastActivity) }}</time>
+      <span
+        class="status-word"
+        :class="{ empty: !statusText }"
+        :title="statusHint(session.status) ?? t.environment.tile.status"
+      >{{ statusText }}</span>
+      <span class="model" :title="session.model">{{ session.model }}</span>
+      <time
+        v-if="!provisional"
+        :datetime="new Date(session.lastActivity).toISOString()"
+        :title="`${t.environment.tile.lastActivity}: ${formatTime(session.lastActivity)}`"
+      >{{ formatWhen(session.lastActivity) }}</time>
     </p>
-    <p v-if="hasSurface" class="message" :title="session.lastMessage">{{ session.lastMessage ?? (provisional ? '' : '–') }}</p>
+    <p v-if="hasSurface" class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
     <div v-if="hasSurface" ref="slot" class="live">
       <div v-if="surface" class="surface" :class="{ failed: surface.retry }" :role="surface.retry ? 'alert' : 'status'">
@@ -140,7 +151,7 @@ function retry(): void {
       </div>
     </div>
     <div v-else class="summary">
-      <p class="message">{{ session.lastMessage ?? '–' }}</p>
+      <p v-if="session.lastMessage" class="message">{{ session.lastMessage }}</p>
       <p v-if="session.location === 'app'" class="elsewhere">{{ t.environment.tile.otherWindow }}</p>
       <p v-else-if="session.hostApp" class="elsewhere">
         {{ t.environment.tile.runsInHostApp(session.hostApp) }}
@@ -153,11 +164,11 @@ function retry(): void {
       </p>
     </div>
     <footer class="tile-meta">
-      <p v-if="!provisional" class="location" :title="t.environment.tile.location">
+      <p v-if="location" class="location" :title="locationHint(session.location) ?? t.environment.tile.location">
         <AppIcon v-if="session.location === 'background'" name="layers" />
         <AppIcon v-else-if="session.location === 'terminal'" name="terminal" />
         <AppIcon v-else-if="session.location === 'app'" name="app" />
-        {{ locationWord(session.location) }}
+        {{ location }}
       </p>
       <SubagentList :subagents="session.subagents" />
     </footer>
@@ -301,6 +312,10 @@ function retry(): void {
   align-items: center;
 }
 
+.facts .status-word.empty::before {
+  display: none;
+}
+
 .facts .status-word::before {
   width: 7px;
   height: 7px;
@@ -342,6 +357,8 @@ function retry(): void {
 
 .has-live .message {
   flex-shrink: 0;
+  /* Auch ohne Nachricht eine Zeile: Die Terminal-Fläche bleibt gleich groß (L3). */
+  min-height: 1lh;
   -webkit-line-clamp: 1;
 }
 
@@ -411,6 +428,8 @@ function retry(): void {
 .tile-meta {
   display: flex;
   flex-shrink: 0;
+  /* Auch ohne Ort und Subagents eine Zeile hoch. */
+  min-height: 16px;
   justify-content: space-between;
   align-items: flex-start;
   gap: 6px 12px;
@@ -418,6 +437,7 @@ function retry(): void {
 
 .tile-meta :deep(.subagents:not(.row)) {
   min-width: 0;
+  margin-left: auto;
   padding-left: 0;
   font-size: 11px;
 }

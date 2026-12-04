@@ -50,7 +50,8 @@ describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
       return !!project
     }, { timeoutMsg: 'Die Umgebung öffnete kein Fenster.' })
     await browser.switchToWindow(project)
-    await expect($('[aria-label="Sessions je Status"]')).toBeDisplayed()
+    // Ohne Sessions zeigt die Umgebung keine Zähler (Feinschliff 10), nur „Neue Session“.
+    await expect($('button*=Neue Session')).toBeDisplayed()
 
     await $('button*=Neue Session').click()
     await browser.waitUntil(called('--bg'), { timeoutMsg: '`claude --bg` kam nicht beim nachgebauten claude an.' })

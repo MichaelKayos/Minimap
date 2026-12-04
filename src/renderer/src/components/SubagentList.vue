@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { Subagent } from '../../../shared/session'
 import { useMessages } from '../i18n'
-import { subagentLabel } from '../status'
+import { subagentLabel, subagentName } from '../status'
 
 /**
  * Die Subagents einer Session mit Name und Subagent-Status: in der Kachel als
- * Liste, im Vollbild als Zeile. Beides ist begrenzt hoch und scrollt, damit
- * viele Subagents dem Terminal keinen Platz nehmen.
+ * Liste, in der Leseansicht als Zeile. Beides ist begrenzt hoch und scrollt.
+ * Im Vollbild stehen sie in der Kopfzeile (Feinschliff 10).
  */
 defineProps<{
   /** Fehlt, wenn sich nichts über sie sagen lässt. */
@@ -20,13 +20,14 @@ const t = useMessages()
   <ul v-if="subagents?.length" class="subagents" :class="{ row }" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->
-      <bdi class="name" :title="subagent.name">{{ subagent.name }}</bdi>
+      <bdi class="name" :title="subagentName(subagent)">{{ subagentName(subagent) }}</bdi>
       <span class="state" :class="`subagent-${subagent.status}`" :title="t.environment.subagents.status">
         {{ subagentLabel(subagent.status) }}
       </span>
     </li>
   </ul>
-  <p v-else class="subagents" :class="{ row }">{{ subagents ? t.environment.subagents.none : '–' }}</p>
+  <!-- Ohne Wissen über Subagents nichts, kein „–“ (L3). In der Zeile auch ohne Subagents nichts (L4). -->
+  <p v-else-if="subagents && !row" class="subagents">{{ t.environment.subagents.none }}</p>
 </template>
 
 <style scoped>
@@ -68,14 +69,14 @@ li {
   flex-shrink: 0;
 }
 
-/* Im Vollbild: immer genau eine Zeile. Davon hängt die Größe aller Terminals ab. */
+/* In der Leseansicht: eine Zeile, nur wenn es Subagents gibt. */
 .subagents.row {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 18px;
   box-sizing: border-box;
-  height: var(--subagent-row-height);
+  height: 28px;
   padding: 0 12px;
   overflow: auto hidden;
   white-space: nowrap;

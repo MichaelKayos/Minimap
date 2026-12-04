@@ -4,7 +4,7 @@ import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import type { Half } from '../split-view'
 import { isComplete } from '../start-steps'
-import { locationWord, statusClass, statusWord } from '../status'
+import { locationHint, locationWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -50,7 +50,7 @@ const statusText = computed(() => {
 const titleText = computed(() =>
   session.value?.title ||
   build.value?.name ||
-  (build.value?.fresh || starting.value ? t.value.environment.common.newSession : t.value.environment.common.untitled))
+  (build.value?.fresh || starting.value ? t.value.environment.common.newSession : titleOf(session.value)))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
 const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
 const stoppable = computed(() => {
@@ -62,6 +62,14 @@ const agentCount = computed(() => {
   if (!count) return ''
   return t.value.environment.sessionHeader.subagentCount(count)
 })
+/**
+ * Die Subagents stehen in der Kopfzeile, nicht in einer eigenen Zeile: So
+ * ändert das Terminal seine Größe nicht, wenn einer kommt (L4, U5). Namen und
+ * Status zeigt der Tooltip, je Zeile einer. Die Namen stammen vom Model: nur Text.
+ */
+const agentList = computed(() => session.value?.subagents
+  ?.map((subagent) => `${subagentName(subagent)} · ${subagentLabel(subagent.status)}`).join('\n'))
+const locationText = computed(() => locationWord(session.value?.location))
 const activeHalf = computed(() => !!terminals.splitView.second &&
   terminals.splitView.active === (props.half ?? 'primary'))
 </script>
@@ -79,12 +87,16 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           <bdi>{{ titleText }}</bdi>
         </h1>
         <p class="facts">
-          <span class="status-word" :title="t.environment.sessionHeader.status">{{ statusText }}</span>
+          <span
+            class="status-word"
+            :class="{ empty: !statusText }"
+            :title="statusHint(session?.status) ?? t.environment.sessionHeader.status"
+          >{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
-          <span v-if="session?.location" class="fact" :title="t.environment.sessionHeader.location">
-            {{ locationWord(session.location) }}
+          <span v-if="locationText" class="fact" :title="locationHint(session?.location) ?? t.environment.sessionHeader.location">
+            {{ locationText }}
           </span>
-          <span v-if="agentCount" class="fact">{{ agentCount }}</span>
+          <span v-if="agentCount" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
         </p>
       </div>
       <div class="actions">
@@ -212,6 +224,15 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
 
 .facts > * {
   flex: none;
+}
+
+/* Ohne Statuswort beginnt die Zeile mit der nächsten Angabe, ohne „·“ davor. */
+.status-word.empty {
+  display: none;
+}
+
+.status-word.empty + .fact::before {
+  content: none;
 }
 
 .status-word::before {

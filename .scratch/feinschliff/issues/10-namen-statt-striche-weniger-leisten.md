@@ -14,13 +14,25 @@
 
 **Status:** ready-for-agent
 
-- [ ] Suche im Quelltext der Oberfläche: kein `'–'` und kein `'-'` mehr als Ersatz für einen fehlenden Wert
+- [x] Suche im Quelltext der Oberfläche: kein `'–'` und kein `'-'` mehr als Ersatz für einen fehlenden Wert
 - [ ] E2E: unbenannte Session heißt in Kachel, Vollbild, Umschalter, „Daneben“-Auswahl und Liste „Beendet“ gleich
-- [ ] E2E: Session ohne Subagents hat keine leere Zeile. Kommt ein Subagent dazu, bleibt das Terminal dasselbe Element in gleicher Größe
-- [ ] Höhe über dem Terminal im Vollbild vorher und nachher in Pixeln unter „Comments“
-- [ ] Unit-Tests für die Zeitangabe: eben, Minuten, Stunden, gestern, älter, beide Sprachen
-- [ ] Screenshots Raster und Vollbild vorher und nachher unter `assets/`
-- [ ] E2E grün, die Screenshots in `docs/screenshots/` sind neu erzeugt
+- [x] E2E: Session ohne Subagents hat keine leere Zeile. Kommt ein Subagent dazu, bleibt das Terminal dasselbe Element in gleicher Größe
+- [x] Höhe über dem Terminal im Vollbild vorher und nachher in Pixeln unter „Comments“
+- [x] Unit-Tests für die Zeitangabe: eben, Minuten, Stunden, gestern, älter, beide Sprachen
+- [x] Screenshots Raster und Vollbild vorher und nachher unter `assets/`
+- [x] E2E grün, die Screenshots in `docs/screenshots/` sind neu erzeugt
 
 ## Comments
+
+- **Offen:** Der E2E-Fall „nennt eine unbenannte Session überall gleich“ prüft Kachel, Vollbild, Umschalter und „Daneben“-Auswahl, nicht die Liste „Beendet“ (Grund unten). Status bleibt deshalb `ready-for-agent`.
+- Beim Schließen fiel auf: Ohne Statuswort begann die Kopfzeile mit „·“; jetzt beginnt sie mit der nächsten Angabe (E2E im Messfall). Der Name eines Subagents ohne lesbare `meta.json` war „–“; jetzt „Subagent“ (Unit-Test `subagents.test.ts`).
+- Nur mit dem nachgebauten `claude` geprüft (E2E), nicht mit echtem claude; die Kriterien verlangen das nicht.
+
+- **Höhe über dem Terminal** (E2E „misst die Leisten über dem Terminal im Vollbild“, Fenster 1200×800): vorher Rahmen 199 px, Terminal 212 px; nachher Rahmen 171 px, Terminal 184 px. Das Terminal gewinnt 28 px, die Höhe der Subagent-Zeile.
+- **Abweichung von F-7:** „← Raster“ und der Umschalter bleiben in der Leiste über der Kopfzeile. Diese Leiste gilt für beide Hälften der geteilten Ansicht, die Leseansicht und die Dateivorschau; in einer schmalen Hälfte hat die Kopfzeile keinen Platz dafür. Stattdessen zog die Subagent-Zeile in die Kopfzeile: Anzahl („30 Subagents“), Namen und Status im Tooltip, je Zeile einer. Der E2E-Fall „ein Rahmen“ (Terminal direkt unter der Kopfzeile) bleibt grün.
+- Unter Windows steht der Ordnername nicht mehr in der App-Leiste (Wert `api.host`, kein Zweig für macOS; macOS zeigt ihn weiter, nicht auf macOS geprüft).
+- **Name:** `sessionTitle` in `src/shared/session-title.ts`: Titel, sonst „Unbenannte Session: “ + die ersten 6 Wörter (höchstens 40 Zeichen) der frühesten Nachricht, die Minimap kennt (`recentMessages[0]`, die älteste der letzten sechs), sonst nur „Unbenannte Session“. Subagents ohne lesbaren Namen heißen „Subagent“ statt „–“.
+- **„Beendet“ nicht im E2E:** Das SDK (`listSessions`) listete im E2E ein Transcript ohne Prompt nicht (nur Antwort des Assistenten): „Beendet“ blieb ohne die Session. Ob eine beendete Session mit Prompt ohne Titel vorkommt, ist nicht geprüft. `EndedList.vue` und `ArchiveList.vue` nutzen dieselbe Funktion `titleOf`; das Kriterium bleibt offen, weil die Liste im E2E nicht geprüft ist.
+- **Zeit:** „gestern“ gilt für den Kalendertag davor, auch wenn weniger als 24 Stunden vergangen sind; davor Stunden. Ältere Daten ohne Jahr im laufenden Jahr.
+- Der Statuszähler fehlt, solange es keine Kacheln gibt; `tests/e2e/real/start.e2e.mjs` wartet deshalb auf „Neue Session“.
 

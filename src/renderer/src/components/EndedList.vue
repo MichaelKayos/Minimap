@@ -3,6 +3,7 @@ import { onUnmounted } from 'vue'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
+import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
@@ -38,7 +39,7 @@ onUnmounted(() => {
         <li v-for="session in store.ended" :key="session.id">
           <div class="row">
             <button type="button" class="title" @click="terminals.openSession(session)">
-              {{ session.title ?? '–' }}
+              {{ titleOf(session) }}
             </button>
             <RenameButton :session="session" />
             <ResumeButton :session="session" />

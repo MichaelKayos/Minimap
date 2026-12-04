@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSessionsStore } from '../stores/sessions'
 import { useMessages } from '../i18n'
+import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
 
 /** Die Namen der archivierten Sessions der Umgebung. */
@@ -25,7 +26,7 @@ const t = useMessages()
       <p v-else-if="!store.archived" class="notice" role="status">{{ t.sessionDialogs.lists.loading }}</p>
       <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>
-        <li v-for="session in store.archived" :key="session.id">{{ session.title ?? '–' }}</li>
+        <li v-for="session in store.archived" :key="session.id">{{ titleOf(session) }}</li>
       </ul>
     </div>
   </div>

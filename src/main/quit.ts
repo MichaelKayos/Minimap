@@ -5,6 +5,7 @@
  */
 import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
+import { sessionTitle } from '../shared/session-title'
 import { showMessage } from './message-box'
 import { messages } from './messages'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
@@ -70,13 +71,14 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
   const failures: string[] = []
   const done = showProgress(messages().dialogs.quit.stopping(sessions.length))
   await Promise.all(
-    sessions.map(async ({ id, title }) => {
+    sessions.map(async (session) => {
+      const { id } = session
       try {
         const running = await runningOf(deps, id)
         if (running) await stopRunning(deps, running.id)
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error)
-        failures.push(messages().dialogs.quit.stopFailedItem(title ?? '–', reason))
+        failures.push(messages().dialogs.quit.stopFailedItem(sessionTitle(session, messages().environment.common.untitled), reason))
       }
     })
   ).finally(done)

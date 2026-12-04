@@ -15,8 +15,11 @@ import { isObject, parseLine, type Json } from './transcript-lines'
 
 export type { Ending, SubagentMeta } from '../../ports/claude-data'
 
-/** Gilt, solange sich eine Datei noch nie ganz lesen ließ. */
-export const UNREAD_META: SubagentMeta = { name: '–', ended: false }
+/**
+ * Gilt, solange sich eine Datei noch nie ganz lesen ließ. Ohne Namen sagt die
+ * Oberfläche „Subagent“, nie „–“ (L3).
+ */
+export const UNREAD_META: SubagentMeta = { name: '', ended: false }
 
 export function isSubagentMetaName(fileName: string): boolean {
   return fileName.startsWith('agent-') && fileName.endsWith('.meta.json')

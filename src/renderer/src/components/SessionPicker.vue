@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } f
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
 import { useMessages } from '../i18n'
-import { locationWord, statusClass, statusWord } from '../status'
+import { locationWord, statusClass, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import type { Side } from '../split-view'
 
@@ -31,7 +31,7 @@ const selected = computed(() => props.sessions.find(({ id }) => id === selectedI
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
   const words = t.value.environment.picker
-  const title = session.title ?? '–'
+  const title = titleOf(session)
   if (openHere.value.has(session.id)) return words.withReason(title, words.alreadyOpen)
   return unavailable(session) ? words.withReason(title, words.locationUnknown) : title
 }
@@ -103,7 +103,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           @dragstart="dragStart($event, session)"
           @dragend="terminals.fileDragEnded()"
         >
-          <h3 class="title">{{ session.title ?? '–' }}</h3>
+          <h3 class="title">{{ titleOf(session) }}</h3>
           <p class="facts">
             <span class="status-word">{{ statusWord(session.status) }}</span>
             <span>{{ locationWord(session.location) }}</span>
@@ -112,7 +112,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>
       </div>
       <div v-if="selected" class="placement">
-        <span>{{ selected.title || t.environment.common.untitled }}</span>
+        <span>{{ titleOf(selected) }}</span>
         <button ref="openLeft" type="button" class="button" :disabled="unavailable(selected)" @click="choose('left')">
           <span class="side-desktop">{{ t.environment.picker.openLeft }}</span>
           <span class="side-mobile">{{ t.environment.picker.openTop }}</span>

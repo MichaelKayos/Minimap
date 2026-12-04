@@ -12,11 +12,24 @@ export const status: StatusMessages = {
     finished: 'done',
     unknown: 'unknown'
   },
+  unnamedSubagent: 'Subagent',
   location: {
     app: 'App',
     terminal: 'Terminal',
     background: 'Background',
     nowhere: 'nowhere'
+  },
+  sessionHint: {
+    'needs-you': 'needs you: cannot go on without you, for example a permission or a question',
+    free: 'ready: done, waiting for your next message',
+    running: 'running: working, nothing for you to do',
+    ended: 'ended: the conversation is kept and can be resumed'
+  },
+  locationHint: {
+    app: 'App: running here in Minimap',
+    terminal: 'Terminal: running in another terminal',
+    background: 'Background: running in the background, no terminal open',
+    nowhere: 'nowhere: ended'
   },
   stopPhase: {
     checking: 'Minimap is checking whether the session is still running …',

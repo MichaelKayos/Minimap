@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef,
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { isComplete } from '../start-steps'
-import { locationWord, statusClass, statusWord } from '../status'
+import { locationWord, statusClass, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
@@ -50,7 +50,7 @@ function rowDetails(session: Session): string {
 }
 
 function nameOf(session: Session): string {
-  return session.title || t.value.environment.common.untitled
+  return titleOf(session)
 }
 
 function shortcutLabel(session: Session): string {

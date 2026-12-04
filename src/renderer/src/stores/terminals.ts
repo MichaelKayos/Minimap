@@ -17,6 +17,7 @@ import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/fa
 import { m } from '../i18n'
 import { insertTarget } from '../insert-target'
 import { reconnects } from '../reconnect'
+import { titleOf } from '../status'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
 import * as steps from '../start-steps'
@@ -624,9 +625,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
-  async function stop({ id, title }: Session): Promise<void> {
+  async function stop(session: Session): Promise<void> {
+    const { id } = session
     if (pendingStops.has(id)) return
-    const pending: PendingStop = { requestId: ++requestId, title: title || m().environment.common.untitled, phase: 'checking' }
+    const pending: PendingStop = { requestId: ++requestId, title: titleOf(session), phase: 'checking' }
     pendingStops.set(id, pending)
     let success: boolean
     try {
@@ -952,7 +954,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
         const shown = activeId.value === sessionId || secondTerminalId.value === sessionId
         remove(sessionId)
         if (shown) {
-          const title = lastSessions.find(({ id }) => id === sessionId)?.title || m().environment.common.untitled
+          const title = titleOf(lastSessions.find(({ id }) => id === sessionId))
           showNotice(m().environment.terminal.endedHere(title))
         }
       } else if (reconnects(exitCode, reconnected.has(sessionId))) {

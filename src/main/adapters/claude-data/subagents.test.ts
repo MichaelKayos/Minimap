@@ -35,10 +35,10 @@ describe('meta.json eines Subagents', () => {
     expect(meta(lines.metaRunning).name).toBe('general-purpose · Tests prüfen')
   })
 
-  it('nimmt, was da ist, und zeigt sonst „–“', () => {
+  it('nimmt, was da ist, und lässt den Namen sonst leer', () => {
     expect(meta('{"agentType":"Explore"}').name).toBe('Explore')
     expect(meta('{"description":"Suchen","name":7}').name).toBe('Suchen')
-    expect(meta('{"name":"  ","agentType":false}').name).toBe('–')
+    expect(meta('{"name":"  ","agentType":false}').name).toBe('')
   })
 
   it('macht aus dem Namen eine kurze Zeile ohne Steuerzeichen', () => {

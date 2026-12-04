@@ -122,7 +122,8 @@ async function switchToNewWindow(known, ready) {
   return handle
 }
 
-const environmentReady = '[aria-label="Sessions je Status"]'
+// Die Zähler fehlen ohne Sessions (Feinschliff 10). „Beendet (n)“ steht, sobald die Liste geladen ist.
+const environmentReady = 'button*=Beendet ('
 
 /** Datei → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
 async function showStartPage() {
@@ -629,6 +630,102 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await sizeAt('article.has-live .host')).toEqual(inTile)
     } finally {
       await writeFile(agentsFile, agents)
+    }
+  })
+
+  // Feinschliff 10: Was über dem Terminal liegt, in Pixeln, bei 1200 × 800.
+  it('misst die Leisten über dem Terminal im Vollbild', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'leisten10', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const shots = process.env.MINIMAP_E2E_SHOTS10
+    const shoot = async (name) => {
+      if (!shots) return
+      await mkdir(shots, { recursive: true })
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.pause(300)
+        await browser.saveScreenshot(join(shots, `${name}.png`))
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      await expect($('article.has-live .live .xterm-screen')).toBeExisting()
+      await shoot('raster')
+      await $('article.has-live button.open-session').click()
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      await browser.pause(300)
+      const above = await browser.execute(() => {
+        const top = (selector) => document.querySelector(selector)?.getBoundingClientRect().top
+        const window = 0
+        return {
+          frame: Math.round(top('.fullscreen:not(.hidden) .terminal-frame') - window),
+          terminal: Math.round(top('.pane:not(.preview) .host') - window)
+        }
+      })
+      await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      console.log(`MESSUNG10 ${JSON.stringify(above)}`)
+      // Die Angaben unter dem Namen beginnen nie mit „·“, auch ohne Statuswort.
+      const lead = await browser.execute(() => {
+        const shown = [...document.querySelectorAll('.fullscreen:not(.hidden) header.bar .facts > *')]
+          .find((element) => getComputedStyle(element).display !== 'none')
+        const before = shown && getComputedStyle(shown, '::before').content
+        return shown?.classList.contains('status-word') ? 'status' : before
+      })
+      expect(['status', 'none']).toContain(lead)
+      await shoot('vollbild')
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  // Feinschliff 10 (L3, U17): eine Session ohne Titel und ohne erste Frage, nur mit einer Antwort.
+  it('nennt eine unbenannte Session überall gleich', async () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const sessionId = '00000000-0000-4000-8000-000000000010'
+    const transcripts = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))
+    const transcript = join(transcripts, `${sessionId}.jsonl`)
+    const name = 'Unbenannte Session: Ich habe die Tests angesehen und …'
+    await writeFile(transcript, `${JSON.stringify({
+      sessionId, cwd: project, timestamp: new Date().toISOString(), type: 'assistant',
+      message: { role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text',
+        text: 'Ich habe die Tests angesehen und zwei Fehler gefunden.' }] }
+    })}\n`)
+    try {
+      // Ohne Prompt listet das SDK das Transcript nicht: Die Session kommt nur
+      // über ihren Hintergrund-Eintrag, wie eine eben gestartete.
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents),
+        { sessionId, id: 'namenlos10', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      await openProject()
+      const tile = $(`//article[.//h2[normalize-space(.)="${name}"]]`)
+      await expect(tile).toBeDisplayed()
+      await tile.$('button.open-session').click()
+      await expect($('header.bar h1')).toHaveText(name)
+      await switchTrigger().click()
+      await expect(switchPanel()).toHaveText(expect.stringContaining(name))
+      await browser.keys(Key.Escape)
+      await $('.fullscreen:not(.hidden) button.split-session').click()
+      await expect($(`.card*=${name.slice(0, 20)}`)).toBeDisplayed()
+      // Die offene Karte nennt dazu den Grund, warum sie gesperrt ist.
+      const cardTitles = await $$('.card').map((card) => card.getAttribute('title'))
+      expect(cardTitles.some((title) => title.startsWith(name))).toBe(true)
+      await browser.keys(Key.Escape)
+      await backToGrid().click()
+    } finally {
+      await writeFile(agentsFile, agents)
+      await rm(transcript, { force: true })
+      // Die Kachel geht, sonst zählen die Fälle danach eine zu viel.
+      await browser.waitUntil(async () => !(await $(`//h2[normalize-space(.)="${name}"]`).isExisting()),
+        { timeoutMsg: 'Die unbenannte Session blieb im Raster.' })
     }
   })
 
@@ -2522,24 +2619,28 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(overflow).toBeLessThanOrEqual(0)
 
       await tile().$('.live').click()
-      await expect(fullscreenRow()).toBeDisplayed()
+      // Keine eigene Zeile (L4, U5): Die Subagents stehen in der Kopfzeile, Namen im Tooltip.
       await waitForText(header, '30 Subagents')
-      expect(await lines('.subagents.row')).toHaveLength(30)
+      await expect(fullscreenRow()).not.toExist()
+      const listed = await header().$('.subagent-count').getAttribute('title')
+      expect(listed.split('\n')).toHaveLength(30)
+      expect(listed.split('\n')[0]).toMatch(/^general-purpose · Aufgabe 29 .* · läuft$/)
       expect(await terminalState()).toEqual({ ...before, same: true })
       const layout = await browser.execute(() => {
         const box = (selector) => document.querySelector(selector).getBoundingClientRect()
-        const row = box('.subagents.row')
         const pane = box('.pane:not(.preview)')
         const host = box('.pane:not(.preview) .host')
-        return { rowHeight: row.height, underHeader: row.top - box('header.bar').bottom,
-          terminalBelow: pane.top >= row.bottom, terminalFits: host.bottom <= pane.bottom }
+        const frame = document.querySelector('.fullscreen:not(.hidden) .terminal-frame')
+        // Zwischen Kopfzeile und Rahmen liegt nur dessen eigener Rand, keine Zeile.
+        const gap = frame.getBoundingClientRect().top - box('.fullscreen:not(.hidden) header.bar').bottom
+        return { underHeader: gap - parseFloat(getComputedStyle(frame).marginTop),
+          terminalFits: host.bottom <= pane.bottom }
       })
-      expect(layout).toEqual(
-        { rowHeight: 28, underHeader: 0, terminalBelow: true, terminalFits: true })
+      expect(layout).toEqual({ underHeader: 0, terminalFits: true })
 
       await rm(folder, { recursive: true, force: true })
-      await expect(fullscreenRow()).toHaveText('keine Subagents')
       await expect(header()).not.toHaveText(expect.stringContaining('Subagent'))
+      await expect($('.fullscreen:not(.hidden) .subagents')).not.toExist()
       expect(await terminalState()).toEqual({ ...before, same: true })
     })
   })
