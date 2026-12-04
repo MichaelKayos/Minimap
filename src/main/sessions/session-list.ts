@@ -162,16 +162,12 @@ async function summaryAcrossIds(
 ): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
   const { continuedIn: _own, ...summary } = own!
+  // Die Herkunft gilt über alle IDs, auch wenn die neue schon Nachrichten hat.
+  const origin = summary.origin ?? earlier.find((found) => found.origin)?.origin
   const before = summary.lastMessage ? undefined : earlier.find((found) => found.lastMessage)
-  if (!before) return summary
-  const { model, origin, lastMessage, recentMessages } = before
-  return {
-    ...summary,
-    model: summary.model ?? model,
-    origin: summary.origin ?? origin,
-    lastMessage,
-    recentMessages
-  }
+  if (!before) return origin ? { ...summary, origin } : summary
+  const { model, lastMessage, recentMessages } = before
+  return { ...summary, model: summary.model ?? model, origin, lastMessage, recentMessages }
 }
 
 /** Die laufenden zuerst: Die Kachel hat nur für wenige Zeilen Platz. */

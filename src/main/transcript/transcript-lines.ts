@@ -91,7 +91,9 @@ export function messageLine(line: string): MessageLine | undefined {
   if (!entry || (entry.type !== 'user' && entry.type !== 'assistant') || isHidden(entry)) {
     return undefined
   }
-  return { role: entry.type, message: isObject(entry.message) ? entry.message : {},
+  return {
+    role: entry.type,
+    message: isObject(entry.message) ? entry.message : {},
     entrypoint: entry.entrypoint
   }
 }
