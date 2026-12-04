@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
+
+/** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
+function fakePty(pid: number) {
+  const data: ((data: string) => void)[] = []
+  const exit: ((exit: { exitCode: number; signal?: number }) => void)[] = []
+  const pty = {
+    pid,
+    write: vi.fn(),
+    resize: vi.fn(),
+    kill: vi.fn(),
+    onData: (listener: (data: string) => void) => { data.push(listener) },
+    onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => { exit.push(listener) },
+    output: (text: string) => data.forEach((listener) => listener(text)),
+    end: (exitCode: number) => exit.forEach((listener) => listener({ exitCode }))
+  }
+  return pty satisfies FakeablePty & object
+}
+
+function setup() {
+  const sent: PtyMessage[] = []
+  const ptys: ReturnType<typeof fakePty>[] = []
+  const killProcess = vi.fn()
+  const host = ptyHost({
+    send: (message) => sent.push(message),
+    spawn: () => {
+      const pty = fakePty(100 + ptys.length)
+      ptys.push(pty)
+      return pty
+    },
+    conpty: () => ({ present: true, path: 'conpty.dll' }),
+    killProcess
+  })
+  const start = (id: number) => host.handle({ kind: 'start', id, file: 'claude', args: ['attach'], options: {} })
+  return { host, sent, ptys, start, killProcess }
+}
+
+describe('Ein Helfer für viele Terminals', () => {
+  it('zwei Terminals vertauschen keine Ausgabe', () => {
+    const { sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    ptys[1]!.output('zwei')
+    ptys[0]!.output('eins')
+    expect(sent.filter(({ kind }) => kind === 'data')).toEqual([
+      { kind: 'data', id: 2, data: 'zwei' },
+      { kind: 'data', id: 1, data: 'eins' }
+    ])
+    expect(sent.filter(({ kind }) => kind === 'started')).toEqual([
+      { kind: 'started', id: 1 }, { kind: 'started', id: 2 }
+    ])
+  })
+
+  it('Eingabe, Größe und Beenden gehen an die PTY mit der Nummer', () => {
+    const { host, ptys, start } = setup()
+    start(1)
+    start(2)
+    host.handle({ kind: 'write', id: 2, data: 'x' })
+    host.handle({ kind: 'resize', id: 1, cols: 80, rows: 24 })
+    host.handle({ kind: 'kill', id: 2 })
+    expect(ptys[1]!.write).toHaveBeenCalledWith('x')
+    expect(ptys[0]!.write).not.toHaveBeenCalled()
+    expect(ptys[0]!.resize).toHaveBeenCalledWith(80, 24)
+    expect(ptys[1]!.kill).toHaveBeenCalledOnce()
+    expect(ptys[0]!.kill).not.toHaveBeenCalled()
+  })
+
+  it('das Ende des einen lässt das andere laufen', () => {
+    const { host, sent, ptys, start } = setup()
+    start(1)
+    start(2)
+    ptys[0]!.end(0)
+    expect(sent).toContainEqual({ kind: 'exit', id: 1, exitCode: 0 })
+    // Nachrichten an das beendete Terminal gehen ins Leere.
+    host.handle({ kind: 'write', id: 1, data: 'weg' })
+    expect(ptys[0]!.write).not.toHaveBeenCalled()
+    host.handle({ kind: 'write', id: 2, data: 'da' })
+    ptys[1]!.output('weiter')
+    expect(ptys[1]!.write).toHaveBeenCalledWith('da')
+    expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter' })
+  })
+
+  it('ruft kill der PTY höchstens einmal, danach beendet es nur den Prozess', () => {
+    const { host, ptys, start, killProcess } = setup()
+    start(1)
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'force', id: 1 })
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    expect(killProcess).toHaveBeenCalledWith(100)
+  })
+
+  it('scheitert der Start, endet nur dieses Terminal mit Meldung', () => {
+    const sent: PtyMessage[] = []
+    const host = ptyHost({
+      send: (message) => sent.push(message),
+      spawn: () => { throw new Error('kaputt') },
+      conpty: () => ({ present: true, path: 'conpty.dll' }),
+      killProcess: vi.fn()
+    })
+    host.handle({ kind: 'start', id: 7, file: 'claude', args: [], options: {} })
+    expect(sent).toEqual([
+      { kind: 'data', id: 7, data: 'Öffnen nicht möglich: Error: kaputt\r\n' },
+      { kind: 'exit', id: 7, exitCode: 1 }
+    ])
+  })
+
+  it('meldet ein fehlendes ConPTY nur einmal', () => {
+    const sent: PtyMessage[] = []
+    const host = ptyHost({
+      send: (message) => sent.push(message),
+      spawn: () => fakePty(1),
+      conpty: () => ({ present: false, path: 'fehlt.dll' }),
+      killProcess: vi.fn()
+    })
+    host.handle({ kind: 'start', id: 1, file: 'claude', args: [], options: {} })
+    host.handle({ kind: 'start', id: 2, file: 'claude', args: [], options: {} })
+    expect(sent.filter(({ kind }) => kind === 'conpty-missing')).toHaveLength(1)
+  })
+})

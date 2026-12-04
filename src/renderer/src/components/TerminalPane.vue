@@ -6,6 +6,7 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
+import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { droppedMention, isFileDrag } from '../file-drag'
 import { useTerminalsStore } from '../stores/terminals'
@@ -67,6 +68,9 @@ const shown = computed(() => {
   return !build || isComplete(build)
 })
 store.buildStarted(props.sessionId)
+const CONNECTION_LOST = 'Die Terminalverbindung ist abgebrochen.'
+/** Der Prozess, der die Terminals hält, ist abgestürzt: „Neu verbinden“. */
+const connectionLost = ref(false)
 /** Wartet, bis es anhängen darf (`attach-queue.ts`). */
 const turn = store.turnKey(props.sessionId, store.attempts.get(props.sessionId) ?? 0)
 const queued = computed(() => store.waitsForTurn(props.sessionId))
@@ -244,6 +248,11 @@ async function attach(): Promise<void> {
       screen.dispose()
       store.attachDone(turn)
       if (exit.exitCode === 0) return
+      // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
+      if (exit.exitCode === CONNECTION_LOST_EXIT_CODE) {
+        connectionLost.value = true
+        return failBeforeShown(CONNECTION_LOST)
+      }
       const message = `„claude attach“ wurde beendet (Code ${exit.exitCode}).`
       failBeforeShown(message)
       terminal.write(`${toBottomLine}${message}`)
@@ -414,6 +423,10 @@ onUnmounted(() => {
     >
       <div ref="host" class="host" :class="{ waiting: !shown }"></div>
       <p v-if="queued && !fullscreen" class="queued">Wartet auf Verbindung …</p>
+      <div v-if="connectionLost && shown" class="lost" role="alert">
+        <p>{{ CONNECTION_LOST }}</p>
+        <button v-if="fullscreen" type="button" @click="store.retryAttach(sessionId)">Neu verbinden</button>
+      </div>
     </div>
   </Teleport>
 </template>
@@ -423,6 +436,36 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   overflow: hidden;
+}
+
+/* Über dem letzten Bild: Die Verbindung ist weg, die Session läuft weiter. */
+.lost {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.lost p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.preview .lost {
+  padding: 6px 8px;
+}
+
+.preview .lost p {
+  font-size: 11px;
 }
 
 /* Auf der Kachel statt eines leeren Terminals. */

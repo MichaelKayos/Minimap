@@ -1,39 +1,113 @@
 import { EventEmitter } from 'node:events'
-import { utilityProcess } from 'electron'
+import { utilityProcess, type UtilityProcess } from 'electron'
+import { CONNECTION_LOST_EXIT_CODE } from '../shared/terminal'
 import { logError } from './logger'
 import { timeOperation } from './performance'
 import type { TerminalSpawner } from './terminals'
 import helperPath from './windows-pty-process?modulePath'
-import type { PtyMessage, PtyRequest } from './windows-pty-process'
+import type { PtyMessage, PtyRequest } from './windows-pty-host'
 
+/** Ein Terminal im Helfer, aus Sicht des Hauptprozesses. */
+interface Terminal {
+  events: EventEmitter
+  exited: boolean
+  finish(exit: { exitCode: number; signal?: number }): void
+  started(): void
+}
+
+/** Kein Herzschlag nötig: `utilityProcess` meldet sein Ende. */
+const LOST_MESSAGE = '\r\nDie Terminalverbindung ist abgebrochen.\r\n'
+/** Stürzt der Helfer so schnell nach seinem Start ab, startet er erst mit dem nächsten Terminal neu. */
+const RESTART_COOLDOWN_MS = 1_000
+
+let helper: UtilityProcess | undefined
+let stopping = false
+let nextId = 0
+const terminals = new Map<number, Terminal>()
 /** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
 let reportedMissingConpty = false
 
-/** ConPTY lädt native Bibliotheken. Der Start läuft in einem eigenen Prozess. */
-export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
+/**
+ * Startet den Helfer für alle Terminals, falls er nicht schon läuft. Die App
+ * ruft das unter Windows beim Start, damit das erste Terminal nicht auf ihn
+ * wartet.
+ */
+export function startPtyHelper(): UtilityProcess {
+  if (helper) return helper
+  stopping = false
   const child = utilityProcess.fork(helperPath, [], { serviceName: 'Minimap ConPTY' })
+  const startedAt = Date.now()
+  helper = child
+  child.on('message', (message: PtyMessage) => {
+    if (message.kind === 'conpty-missing') {
+      if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
+      reportedMissingConpty = true
+      return
+    }
+    const terminal = terminals.get(message.id)
+    if (!terminal) return
+    if (message.kind === 'started') terminal.started()
+    else if (message.kind === 'data') terminal.events.emit('data', message.data)
+    else terminal.finish(message)
+  })
+  child.on('exit', (code) => {
+    if (helper === child) helper = undefined
+    // Alle Terminals dieses Helfers enden. Die Sessions gehören Claude Code und laufen weiter.
+    const lost = [...terminals.values()]
+    terminals.clear()
+    for (const terminal of lost) {
+      terminal.events.emit('data', LOST_MESSAGE)
+      terminal.finish({ exitCode: CONNECTION_LOST_EXIT_CODE })
+    }
+    if (stopping) return
+    logError('ConPTY-Helfer unerwartet beendet', `Code ${code}, ${lost.length} Terminals`)
+    if (Date.now() - startedAt >= RESTART_COOLDOWN_MS) startPtyHelper()
+  })
+  return child
+}
+
+/** Beim Beenden der App, nachdem die Terminals geendet haben. */
+export function stopPtyHelper(): void {
+  stopping = true
+  helper?.kill()
+  helper = undefined
+}
+
+/** ConPTY lädt native Bibliotheken. Alle Terminals laufen in einem gemeinsamen Helfer. */
+export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
+  const child = startPtyHelper()
+  const id = ++nextId
   const events = new EventEmitter()
-  let exited = false
-  let started = false
   let killed = false
   let markStarted!: () => void
   const ready = new Promise<void>((resolve) => (markStarted = resolve))
   void timeOperation('terminal:conpty-start', () => ready)
   const starting = setTimeout(() => {
     events.emit('data', 'Zeitlimit beim Verbinden des Terminals überschritten.\r\n')
-    child.kill()
+    send({ kind: 'force', id })
+    terminal.finish({ exitCode: 1 })
   }, 30_000)
 
-  function finish(exit: { exitCode: number; signal?: number }): void {
-    if (exited) return
-    exited = true
-    clearTimeout(starting)
-    markStarted()
-    events.emit('exit', exit)
+  const terminal: Terminal = {
+    events,
+    exited: false,
+    started() {
+      clearTimeout(starting)
+      markStarted()
+    },
+    finish(exit) {
+      if (terminal.exited) return
+      terminal.exited = true
+      terminals.delete(id)
+      clearTimeout(starting)
+      markStarted()
+      events.emit('exit', exit)
+    }
   }
+  terminals.set(id, terminal)
 
   function send(request: PtyRequest): void {
-    if (!exited) child.postMessage(request)
+    if (!terminal.exited) child.postMessage(request)
   }
 
   function subscribe<T>(name: string, listener: (event: T) => void) {
@@ -41,47 +115,24 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
     return { dispose: () => { events.off(name, listener) } }
   }
 
-  child.on('message', (message: PtyMessage) => {
-    if (message.kind === 'started') {
-      started = true
-      clearTimeout(starting)
-      markStarted()
-    } else if (message.kind === 'data') events.emit('data', message.data)
-    else if (message.kind === 'conpty-missing') {
-      if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
-      reportedMissingConpty = true
-    }
-    else {
-      finish(message)
-      // Die Ausgabe inklusive Exit-Meldung ist angekommen. Der Helfer kann enden.
-      child.kill()
-    }
-  })
-  child.on('exit', (code) => {
-    if (!started && !exited) {
-      events.emit('data', 'Öffnen nicht möglich: Der ConPTY-Helfer wurde beendet.\r\n')
-    }
-    finish({ exitCode: started ? code : code || 1 })
-  })
   try {
     // process.env ist ein spezielles Node-Objekt und nicht per IPC klonbar.
-    send({ kind: 'start', file, args, options: { ...options, ...(options.env === undefined ? {} : { env: { ...options.env } }) } })
+    send({ kind: 'start', id, file, args, options: { ...options, ...(options.env === undefined ? {} : { env: { ...options.env } }) } })
   } catch (error) {
+    terminals.delete(id)
     clearTimeout(starting)
     markStarted()
-    child.kill()
     throw error
   }
 
   return {
     ready,
-    write: (data) => send({ kind: 'write', data }),
-    resize: (cols, rows) => send({ kind: 'resize', cols, rows }),
+    write: (data) => send({ kind: 'write', id, data }),
+    resize: (cols, rows) => send({ kind: 'resize', id, cols, rows }),
     kill() {
-      // Die zweite Stufe beim Beenden trifft den Helfer, nicht noch einmal die PTY:
+      // Die zweite Stufe beim Beenden trifft den Prozess, nicht noch einmal die PTY:
       // Ein zweites kill lässt node-pty mit dem mitgelieferten ConPTY abstürzen (#983).
-      if (killed) child.kill()
-      else send({ kind: 'kill' })
+      send({ kind: killed ? 'force' : 'kill', id })
       killed = true
     },
     onData: (listener) => subscribe('data', listener),

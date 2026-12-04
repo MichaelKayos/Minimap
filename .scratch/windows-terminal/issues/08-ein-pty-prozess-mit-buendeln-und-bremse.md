@@ -14,13 +14,13 @@
 
 **Status:** ready-for-agent
 
-- [ ] Unter Windows läuft für alle Terminals ein Hilfsprozess (`app.getAppMetrics`), auch bei zehn Sessions
+- [x] Unter Windows läuft für alle Terminals ein Hilfsprozess (`app.getAppMetrics`), auch bei zehn Sessions
 - [ ] `terminal:conpty-start` ist beim ersten Terminal nicht langsamer als bei den folgenden: Der Helfer steht schon
-- [ ] Die Unit-Tests zu `terminals.ts` laufen unverändert. Neue Tests: zwei Terminals im selben Helfer vertauschen keine Ausgabe, das Ende des einen lässt das andere laufen
-- [ ] Test: Endet der Helfer, melden alle Terminals ihr Ende, und ein neues Anhängen geht danach
+- [x] Die Unit-Tests zu `terminals.ts` laufen unverändert. Neue Tests: zwei Terminals im selben Helfer vertauschen keine Ausgabe, das Ende des einen lässt das andere laufen
+- [x] Test: Endet der Helfer, melden alle Terminals ihr Ende, und ein neues Anhängen geht danach
 - [ ] Falls Schritt 2 und 3 gebaut werden: Unit-Tests für Bündeln (5 ms, letztes Stück sofort) und Bremse (Anhalten über 100 000, Weiterlaufen unter 5000). Mit echtem `claude` prüfen, dass `pause()` unter Windows wirkt und nichts verloren geht
-- [ ] Speicher und Startzeit vor und nach der Änderung stehen unter „Comments“
-- [ ] App beenden mit fünf offenen Terminals: kein `OpenConsole.exe`, `conhost.exe` oder `claude.exe attach` bleibt zurück
+- [x] Speicher und Startzeit vor und nach der Änderung stehen unter „Comments“
+- [x] App beenden mit fünf offenen Terminals: kein `OpenConsole.exe`, `conhost.exe` oder `claude.exe attach` bleibt zurück
 - [ ] Unter macOS ändert sich nichts: Dort startet node-pty weiter im Hauptprozess
 
 ## Comments
@@ -28,3 +28,18 @@
 - node-pty ist nicht für mehrere Threads gebaut, ein eigener Prozess ist der erprobte Weg (VS Code: `ptyHostMain.ts`).
 - `pty.spawn` blockiert unter Windows rund 70 bis 130 ms je Aufruf. In einem gemeinsamen Helfer blockiert das die anderen Terminals für diese Zeit, nicht mehr die Oberfläche. Mit Ticket 07 starten höchstens zwei zugleich.
 - Ob `pause()` unter Windows den Prozess wirklich bremst, ist nicht geprüft (siehe [Recherche](../research.md), Abschnitt 4).
+- Umgesetzt (2026-12-04): Schritte 1, 4 und 5. Schritte 2 und 3 (Bündeln, Bremse) nicht gebaut: Wie im Ticket verlangt erst Schritt 1 messen. Eine Aufzeichnung mit viel Ausgabe aus mehreren Sessions zugleich gibt es noch nicht; die Aufzeichnungen unten zeigen nur das Anhängen.
+  - `windows-pty-host.ts`: die Logik des Helfers, rein und getestet (`windows-pty-host.test.ts`). Viele PTYs nach Nummer, `force` als zweite Stufe beim Beenden (`process.kill(pid)` statt eines zweiten `pty.kill`, #983). `windows-pty-process.ts` ist nur noch der Einstieg im `utilityProcess`.
+  - `windows-pty.ts`: ein gemeinsamer Helfer, `startPtyHelper()` beim Start der App (`index.ts`, nur `win32`), `stopPtyHelper()` beim Beenden. Endet er unerwartet, bekommt jedes Terminal „Die Terminalverbindung ist abgebrochen.“ als Ausgabe und den Exit-Code `CONNECTION_LOST_EXIT_CODE` (`shared/terminal.ts`). Er startet sofort neu, außer er stürzte schon in der ersten Sekunde ab; dann erst mit dem nächsten Terminal, damit kein Kreislauf entsteht.
+  - `TerminalPane.vue`: Bei diesem Code steht unten über dem letzten Bild die Meldung, im Vollbild mit „Neu verbinden“ (`retryAttach`). Vor dem ersten Bild zeigen die Schritte aus Ticket 06 die Meldung mit „Erneut versuchen“. Den Absturz mit echtem Helfer habe ich nicht ausgelöst; nur Unit-Tests auf der Seite des Hauptprozesses.
+  - Beenden: `will-quit` wartet wie bisher auf `pendingTerminalExits`, jetzt höchstens 5 s, dann endet der Helfer. Die 250 ms „auf letzte Ausgabe“ habe ich nicht eigens gebaut: Der Helfer schickt `exit` erst nach der letzten Ausgabe derselben PTY, und `waitForExit` wartet auf `exit`.
+  - `index.ts` nimmt `platform.id` statt `process.platform` für den neuen Aufruf. Mit einem vierten `process.platform` meldete ESLint plötzlich auch die drei alten Stellen in `index.ts` (Regel „process.platform steht nur in src/main/app“), mit drei nicht. Warum, habe ich nicht geklärt.
+- Messungen mit echtem `claude` 2.1.336, `D:\Projects\test`, Diagnose-Aufzeichnung beim Öffnen der Umgebung:
+  - Vorher (Stand b5ed548, 9 Sessions): 9 Hilfsprozesse zu je 38–42 MB privat, zusammen rund 360 MB. `terminal:conpty-start` 211–360 ms je Terminal (der Prozessstart je Terminal steckt darin).
+  - Nachher, Lauf 2 (10 Sessions): ein Hilfsprozess mit 168 MB privat. `terminal:conpty-start` der Reihe nach 112, 189, 73, 138, 87, 159, 66, 140, 78, 148 ms. Das jeweils zweite eines Paares wartet auf das erste, weil ein Helfer nacheinander startet. Alle zehn hängen an, letztes Bild nach 4,7 s (vorher mit 9 Sessions 5,8 s).
+  - Nachher, Lauf 1 (8 Sessions, zwei hatten sich schon selbst beendet): erstes und zweites `conpty-start` 1 852 und 1 917 ms, danach 89–212 ms. In derselben Sekunde hing die Hauptschleife bis 966 ms, während die Umgebung lud (`claude.agents` 3,5 s, `sdk.listSessions` 1,4 s). Einzeln mit `ELECTRON_RUN_AS_NODE` gemessen dauert der erste Start im frischen Prozess 80 ms. Vermutlich kam die Meldung „started“ also nur spät im Hauptprozess an; geprüft ist das nicht.
+  - Darum bleibt „erstes nicht langsamer“ offen: In Lauf 2 war das erste 112 ms, die folgenden ersten eines Paares 66–87 ms; in Lauf 1 deutlich langsamer.
+  - Speicher aller Prozesse zusammen schwankt mit der GPU (vorher 1 291 MB, nachher 619–1 079 MB), taugt also nicht als Vergleich. Der Helfer allein: 360 → 168 MB.
+- Beenden mit sieben offenen Terminals (Fenster schließen): danach 0 `OpenConsole.exe`, 0 `claude.exe … attach`. `conhost.exe` vorher und nachher 16, alle von anderen Programmen oder den Sessions selbst (Eltern: `claude.exe` der Hintergrund-Sessions, `cmd.exe`, `codex.exe`, …). Mit zehn Terminals noch einmal: 0 `attach`, 0 `OpenConsole`.
+- E2E: 56 bestanden, 1 gescheitert (die bekannte „speichert eine Diagnoseaufzeichnung …“).
+- macOS nicht geprüft. Dort ändert sich nichts am Ablauf: `spawnPty` bleibt `undefined`, `startPtyHelper` läuft nur unter `win32`; der neue Exit-Code kommt dort nie vor.

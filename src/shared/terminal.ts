@@ -19,6 +19,13 @@ export interface TerminalData {
   data: string
 }
 
+/**
+ * Exit-Code, wenn die Verbindung zum Terminal abbrach, nicht `claude attach`
+ * selbst endete: Der Prozess, der die Terminals hält, ist abgestürzt. Die
+ * Session läuft weiter.
+ */
+export const CONNECTION_LOST_EXIT_CODE = -1000
+
 /** Das Terminal einer Session hat keinen `attach`-Prozess mehr. */
 export interface TerminalExit {
   sessionId: string

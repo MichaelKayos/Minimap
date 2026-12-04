@@ -35,7 +35,7 @@ import {
   terminalForRenaming
 } from './terminals'
 import { showStartWindow } from './windows'
-import { spawnWindowsPty } from './windows-pty'
+import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from './windows-pty'
 import { logError, logToFolder, logUncaught } from './logger'
 import { allowsPermission } from './permissions'
 import { createRouter } from './ipc/router'
@@ -120,15 +120,21 @@ nativeTheme.themeSource = 'dark'
 trackWindowScopes(app, logError)
 askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
 let drainingTerminals = false
+/** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
+const QUIT_WAIT_MS = 5_000
 app.on('will-quit', (event) => {
   detachAllTerminals()
   if (process.platform !== 'win32') return
   const exits = pendingTerminalExits()
-  if (!exits.length) return
+  if (!exits.length) return stopPtyHelper()
   event.preventDefault()
   if (drainingTerminals) return
   drainingTerminals = true
-  void Promise.allSettled(exits).then(() => app.quit())
+  const limit = new Promise((done) => setTimeout(done, QUIT_WAIT_MS))
+  void Promise.race([Promise.allSettled(exits), limit]).then(() => {
+    stopPtyHelper()
+    app.quit()
+  })
 })
 finishDiagnosticsOnQuit()
 
@@ -136,6 +142,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) =>
     decide(allowsPermission(permission))
   )
+  // Der Helfer für alle Terminals steht bereit, bevor das erste anhängt.
+  if (platform.id === 'win32') startPtyHelper()
   handleRequests()
   followAttachments()
   installMenu()
