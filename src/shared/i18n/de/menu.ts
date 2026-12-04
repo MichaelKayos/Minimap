@@ -1,4 +1,13 @@
-/** Das App-Menü. Die Standard-Einträge behalten ihre `role`, nur der Name kommt von hier. */
+/**
+ * Das App-Menü. Die Standard-Einträge behalten ihre `role`, nur der Name kommt
+ * von hier. Wo Windows und macOS andere Wörter haben, steht der Text je System
+ * (U14): Das Menü wählt nur nach `host`, es verzweigt nicht.
+ */
+export interface PerHost {
+  darwin: string
+  win32: string
+}
+
 export const menu = {
   app: {
     about: 'Über Minimap',
@@ -16,7 +25,8 @@ export const menu = {
     openFolder: 'Ordner öffnen …',
     startPage: 'Startseite',
     close: 'Fenster schließen',
-    quit: 'Beenden'
+    // Nicht nur „Beenden“: Das klänge wie „Session beenden“.
+    quit: 'Minimap beenden'
   },
   go: {
     label: 'Gehe zu',
@@ -27,15 +37,15 @@ export const menu = {
   },
   edit: {
     label: 'Bearbeiten',
-    undo: 'Widerrufen',
+    undo: { darwin: 'Widerrufen', win32: 'Rückgängig' } satisfies PerHost,
     redo: 'Wiederholen',
     cut: 'Ausschneiden',
     copy: 'Kopieren',
-    paste: 'Einsetzen',
+    paste: { darwin: 'Einsetzen', win32: 'Einfügen' } satisfies PerHost,
     selectAll: 'Alles auswählen'
   },
   view: {
-    label: 'Darstellung',
+    label: { darwin: 'Darstellung', win32: 'Ansicht' } satisfies PerHost,
     reload: 'Neu laden',
     forceReload: 'Neu laden ohne Zwischenspeicher',
     devTools: 'Entwicklerwerkzeuge',
@@ -44,8 +54,12 @@ export const menu = {
     zoomOut: 'Verkleinern',
     fullScreen: 'Vollbild'
   },
+  help: {
+    label: 'Hilfe',
+    about: 'Über Minimap',
+    logFolder: 'Protokoll-Ordner öffnen'
+  },
   diagnostics: {
-    label: 'Diagnose',
     start: 'Performance-Aufzeichnung starten',
     stop: 'Aufzeichnung speichern',
     openFolder: 'Diagnoseordner öffnen'

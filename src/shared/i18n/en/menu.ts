@@ -17,7 +17,7 @@ export const menu: MenuMessages = {
     openFolder: 'Open Folder …',
     startPage: 'Start Page',
     close: 'Close Window',
-    quit: 'Exit'
+    quit: 'Exit Minimap'
   },
   go: {
     label: 'Go',
@@ -28,15 +28,15 @@ export const menu: MenuMessages = {
   },
   edit: {
     label: 'Edit',
-    undo: 'Undo',
+    undo: { darwin: 'Undo', win32: 'Undo' },
     redo: 'Redo',
     cut: 'Cut',
     copy: 'Copy',
-    paste: 'Paste',
+    paste: { darwin: 'Paste', win32: 'Paste' },
     selectAll: 'Select All'
   },
   view: {
-    label: 'View',
+    label: { darwin: 'View', win32: 'View' },
     reload: 'Reload',
     forceReload: 'Force Reload',
     devTools: 'Developer Tools',
@@ -45,8 +45,12 @@ export const menu: MenuMessages = {
     zoomOut: 'Zoom Out',
     fullScreen: 'Full Screen'
   },
+  help: {
+    label: 'Help',
+    about: 'About Minimap',
+    logFolder: 'Open Log Folder'
+  },
   diagnostics: {
-    label: 'Diagnostics',
     start: 'Start Performance Recording',
     stop: 'Save Recording',
     openFolder: 'Open Diagnostics Folder'

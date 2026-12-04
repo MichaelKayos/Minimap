@@ -167,7 +167,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     if (platform.id === 'win32') startPtyHelper()
     handleRequests()
     followAttachments()
-    installMenu(platform.id)
+    installMenu(platform)
     showStartWindow()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) showStartWindow()

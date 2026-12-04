@@ -1605,11 +1605,42 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('merkt sich Größe und Lage des Fensters je Umgebung (Feinschliff 15)', async () => {
+    const boundsOf = () => browser.electron.execute((electron, wanted) => {
+      const window = electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(wanted))
+      return { bounds: window.getBounds(), minimum: window.getMinimumSize() }
+    }, projectName)
+    const stateFile = await browser.electron.execute((electron) =>
+      electron.app.getPath('userData') + '/window-state.json')
+    try {
+      await openProject()
+      expect((await boundsOf()).minimum).toEqual([640, 420])
+      const wanted = { x: 140, y: 90, width: 900, height: 620 }
+      await browser.electron.execute((electron, name, bounds) => {
+        electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).setBounds(bounds)
+      }, projectName, wanted)
+      await browser.waitUntil(async () => (await boundsOf()).bounds.width === wanted.width)
+      // Die Startseite hält die App offen, während das Fenster zu ist.
+      startWindow = await showStartPage()
+      await browser.electron.execute((electron, name) => {
+        electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).close()
+      }, projectName)
+      await expectWindows(startTitle)
+      await browser.switchToWindow(startWindow)
+      await openProject()
+      expect((await boundsOf()).bounds).toEqual(wanted)
+    } finally {
+      await rm(stateFile, { force: true })
+    }
+  })
+
   it('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
     const menu = await browser.electron.execute((electron) =>
       electron.Menu.getApplicationMenu().items.map((item) => item.label))
-    const own = ['Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Diagnose', 'Fenster']
-    expect(menu).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
+    // Feinschliff 15: Wörter je System, die Diagnose steht unter „Hilfe“.
+    expect(menu).toEqual(process.platform === 'darwin'
+      ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe']
+      : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
 
     const preferences = await browser.electron.execute((electron) => {
       const { sandbox, contextIsolation, nodeIntegration } =
@@ -1644,7 +1675,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   })
 
   it('schaltet ohne Neustart auf Englisch und zurück', async () => {
-    /** Wählt im Menü „Darstellung → Sprache“ den Eintrag mit diesem Namen. */
+    /** Wählt im Menü „Ansicht → Sprache“ den Eintrag mit diesem Namen. */
     const chooseLanguage = (label) => browser.electron.execute((electron, wanted) => {
       const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
       all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
@@ -1657,7 +1688,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await browser.electron.execute(() => { delete process.env.MINIMAP_LANGUAGE })
     try {
       await chooseLanguage('English')
-      const own = ['File', 'Edit', 'View', 'Go', 'Diagnostics', 'Window']
+      const own = ['File', 'Edit', 'View', 'Go', 'Window', 'Help']
       expect(await menuLabels()).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
       // Das offene Fenster folgt ohne Neuladen.
       await browser.switchToWindow(projectWindow)
@@ -1675,7 +1706,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       await chooseLanguage('Deutsch')
       await expect($('h1=Startseite')).toBeDisplayed()
-      expect((await menuLabels()).at(-1)).toBe('Fenster')
+      expect((await menuLabels()).at(-1)).toBe('Hilfe')
     } finally {
       await chooseLanguage('Deutsch').catch(() => undefined)
       await browser.electron.execute(() => { process.env.MINIMAP_LANGUAGE = 'de' })

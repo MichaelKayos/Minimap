@@ -9,6 +9,13 @@ export const dialogs = {
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
     folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.'
   },
+  about: {
+    message: 'Minimap',
+    /** `claude`: die gefundene Version, `null`, wenn keine gefunden wurde. */
+    detail: (minimap: string, electron: string, claude: string | null) =>
+      `Version ${minimap}\nElectron ${electron}\nClaude Code ${claude ?? 'nicht gefunden'}`,
+    logFolderFailed: 'Der Protokoll-Ordner ließ sich nicht öffnen.'
+  },
   appStart: {
     failed: 'Minimap konnte nicht starten.',
     detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`

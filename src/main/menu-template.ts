@@ -21,6 +21,9 @@ export interface MenuActions {
   startDiagnostics(): void
   stopDiagnostics(): void
   openDiagnosticFolder(): void
+  /** „Über Minimap“ unter Windows: die Versionen von Minimap, Electron und `claude`. */
+  about(window: BaseWindow | undefined): void
+  openLogFolder(): void
   setLanguage(setting: LanguageSetting): void
 }
 
@@ -39,6 +42,8 @@ export interface MenuState {
   recording: boolean
   /** Das Fenster vorn zeigt eine Umgebung; sonst sind ihre Einträge aus. */
   inEnvironment: boolean
+  /** Paketiert gibt es kein „Neu laden“ und keine Entwicklerwerkzeuge (L9). */
+  packaged: boolean
 }
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
@@ -46,7 +51,7 @@ const separator: MenuItemConstructorOptions = { type: 'separator' }
 export function menuTemplate(
   host: 'darwin' | 'win32',
   actions: MenuActions,
-  { messages, language, recording, inEnvironment }: MenuState
+  { messages, language, recording, inEnvironment, packaged }: MenuState
 ): MenuItemConstructorOptions[] {
   const mac = host === 'darwin'
   const key = (command: MenuCommand): string => acceleratorOf(host, command)
@@ -123,22 +128,27 @@ export function menuTemplate(
   const edit: MenuItemConstructorOptions = {
     label: m.edit.label,
     submenu: [
-      { role: 'undo', label: m.edit.undo },
+      { role: 'undo', label: m.edit.undo[host] },
       { role: 'redo', label: m.edit.redo },
       separator,
       { role: 'cut', label: m.edit.cut },
       { role: 'copy', label: m.edit.copy },
-      { role: 'paste', label: m.edit.paste },
+      { role: 'paste', label: m.edit.paste[host] },
       { role: 'selectAll', label: m.edit.selectAll }
     ]
   }
+  const developer: MenuItemConstructorOptions[] = packaged
+    ? []
+    : [
+        { role: 'reload', label: m.view.reload },
+        { role: 'forceReload', label: m.view.forceReload },
+        { role: 'toggleDevTools', label: m.view.devTools },
+        separator
+      ]
   const view: MenuItemConstructorOptions = {
-    label: m.view.label,
+    label: m.view.label[host],
     submenu: [
-      { role: 'reload', label: m.view.reload },
-      { role: 'forceReload', label: m.view.forceReload },
-      { role: 'toggleDevTools', label: m.view.devTools },
-      separator,
+      ...developer,
       { role: 'resetZoom', label: m.view.resetZoom },
       { role: 'zoomIn', label: m.view.zoomIn },
       { role: 'zoomOut', label: m.view.zoomOut },
@@ -156,12 +166,19 @@ export function menuTemplate(
       }
     ]
   }
-  const diagnostics: MenuItemConstructorOptions = {
-    label: m.diagnostics.label,
+  // Unter macOS steht „Über Minimap“ im App-Menü.
+  const about: MenuItemConstructorOptions[] = mac
+    ? []
+    : [{ label: m.help.about, click: (_item, window) => actions.about(window) }, separator]
+  const help: MenuItemConstructorOptions = {
+    role: 'help',
+    label: m.help.label,
     submenu: [
+      ...about,
+      { label: m.help.logFolder, click: () => actions.openLogFolder() },
+      separator,
       { id: 'diagnostics-start', label: m.diagnostics.start, enabled: !recording, click: () => actions.startDiagnostics() },
       { id: 'diagnostics-stop', label: m.diagnostics.stop, enabled: recording, click: () => actions.stopDiagnostics() },
-      separator,
       { label: m.diagnostics.openFolder, click: () => actions.openDiagnosticFolder() }
     ]
   }
@@ -179,5 +196,5 @@ export function menuTemplate(
         : [])
     ]
   }
-  return [...(mac ? [appMenu] : []), file, edit, view, go, diagnostics, window]
+  return [...(mac ? [appMenu] : []), file, edit, view, go, window, help]
 }

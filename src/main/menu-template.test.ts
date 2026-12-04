@@ -13,6 +13,8 @@ const actions: MenuActions = {
   startDiagnostics: vi.fn(),
   stopDiagnostics: vi.fn(),
   openDiagnosticFolder: vi.fn(),
+  about: vi.fn(),
+  openLogFolder: vi.fn(),
   setLanguage: vi.fn()
 }
 
@@ -21,6 +23,7 @@ const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => 
   language,
   recording: false,
   inEnvironment: true,
+  packaged: false,
   ...rest
 })
 
@@ -34,7 +37,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('gibt jedem Eintrag einen deutschen Namen', () => {
     const unnamed = all.filter((item) => item.type !== 'separator' && !item.label)
     expect(unnamed).toEqual([])
-    const english = /^(File|Edit|View|Window|Help|Undo|Redo|Cut|Copy|Paste|Select All|Close|Quit|Reload|Minimize|Zoom)$/
+    const english = /^(File|Edit|View|Window|Help|Undo|Redo|Cut|Copy|Paste|Select All|Close|Quit|Exit|Reload|Minimize|Zoom)$/
     expect(all.map((item) => item.label).filter((label) => label && english.test(label))).toEqual([])
   })
 
@@ -61,6 +64,8 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Session wechseln …', `${mod}+Shift+S`],
       ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
       ['Daneben öffnen …', `${mod}+Shift+D`],
+      ...(host === 'darwin' ? [] : [['Über Minimap', undefined]]),
+      ['Protokoll-Ordner öffnen', undefined],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
       ['Diagnoseordner öffnen', undefined]
@@ -101,6 +106,52 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     ])
     radios[2]!.click!(undefined as never, undefined, undefined as never)
     expect(actions.setLanguage).toHaveBeenCalledWith('en')
+  })
+})
+
+describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
+  const labels = (host: 'darwin' | 'win32', rest: Partial<MenuState> = {}, language: Language = 'de') =>
+    items(menuTemplate(host, actions, state(language, rest))).map((item) => item.label)
+
+  it('spricht unter Windows die Sprache von Windows, unter macOS die von macOS (U14)', () => {
+    expect(labels('win32')).toEqual(expect.arrayContaining(['Ansicht', 'Rückgängig', 'Einfügen']))
+    expect(labels('win32')).not.toEqual(expect.arrayContaining(['Darstellung']))
+    expect(labels('win32').filter((label) => label === 'Widerrufen' || label === 'Einsetzen')).toEqual([])
+    expect(labels('darwin')).toEqual(expect.arrayContaining(['Darstellung', 'Widerrufen', 'Einsetzen']))
+    expect(labels('darwin').filter((label) => label === 'Ansicht' || label === 'Rückgängig' || label === 'Einfügen'))
+      .toEqual([])
+  })
+
+  it.each(['darwin', 'win32'] as const)('zeigt paketiert keine Entwickler-Einträge (%s, L9)', (host) => {
+    const developer = ['Neu laden', 'Neu laden ohne Zwischenspeicher', 'Entwicklerwerkzeuge']
+    expect(labels(host, { packaged: false })).toEqual(expect.arrayContaining(developer))
+    expect(labels(host, { packaged: true }).filter((label) => developer.includes(label!))).toEqual([])
+    const roles = items(menuTemplate(host, actions, state('de', { packaged: true }))).map((item) => item.role)
+    expect(roles.filter((role) => role === 'reload' || role === 'forceReload' || role === 'toggleDevTools')).toEqual([])
+  })
+
+  it('hat unter Windows eine Hilfe mit „Über Minimap“, Protokoll und Diagnose', () => {
+    const help = menuTemplate('win32', actions, state('de')).find((item) => item.role === 'help')!
+    expect((help.submenu as MenuItemConstructorOptions[]).map((item) => item.label ?? '—')).toEqual([
+      'Über Minimap', '—', 'Protokoll-Ordner öffnen', '—',
+      'Performance-Aufzeichnung starten', 'Aufzeichnung speichern', 'Diagnoseordner öffnen'
+    ])
+    ;(help.submenu as MenuItemConstructorOptions[])[0]!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.about).toHaveBeenCalled()
+    // Unter macOS steht „Über Minimap“ im App-Menü, nicht doppelt.
+    expect(labels('darwin').filter((label) => label === 'Über Minimap')).toHaveLength(1)
+  })
+
+  it('nennt „Beenden“ eindeutig', () => {
+    expect(labels('win32')).toContain('Minimap beenden')
+    expect(labels('win32', {}, 'en')).toContain('Exit Minimap')
+    expect(labels('win32')).not.toContain('Beenden')
+  })
+
+  it('ordnet die Menüs gleich, macOS mit App-Menü vorn', () => {
+    const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('de')).map((item) => item.label)
+    expect(top('win32')).toEqual(['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
+    expect(top('darwin')).toEqual(['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe'])
   })
 })
 

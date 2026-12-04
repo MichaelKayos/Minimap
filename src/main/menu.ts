@@ -13,7 +13,8 @@ import {
   stopDiagnostics
 } from './diagnostics'
 import { showMessage } from './message-box'
-import type { PlatformId } from './ports/host-platform'
+import type { HostPlatform, PlatformId } from './ports/host-platform'
+import { claudeVersionOf } from './about'
 import { environmentWindowContents, showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
@@ -68,22 +69,39 @@ async function changeDiagnostics(host: PlatformId, record: boolean): Promise<voi
   }
 }
 
-async function showDiagnosticFolder(): Promise<void> {
+/** Öffnet einen Ordner; geht das nicht, sagt eine Meldung es. */
+async function openFolder(directory: string, operation: string, failed: string): Promise<void> {
   try {
-    const directory = diagnosticFolder()
     await mkdir(directory, { recursive: true })
     const error = await shell.openPath(directory)
     if (error) throw new Error(error)
   } catch (error) {
-    logError('diagnostics.open-folder', error)
-    void showMessage(BrowserWindow.getFocusedWindow(), {
-      type: 'error',
-      message: messages().dialogs.diagnostics.folderFailed
-    })
+    logError(operation, error)
+    void showMessage(BrowserWindow.getFocusedWindow(), { type: 'error', message: failed })
   }
 }
 
-function buildMenu(host: PlatformId): void {
+/** „Über Minimap“ unter Windows. Die Version von `claude` fragt es jedes Mal neu. */
+async function showAbout(platform: HostPlatform, window: BaseWindow | undefined): Promise<void> {
+  const claude = await platform.runClaude(['--version'])
+    .then(claudeVersionOf, (error: unknown) => {
+      logError('about.claude-version', error)
+      return null
+    })
+  const text = messages().dialogs.about
+  await showMessage(window ?? null, {
+    type: 'info',
+    message: text.message,
+    detail: text.detail(app.getVersion(), process.versions.electron, claude)
+  })
+}
+
+function showDiagnosticFolder(): Promise<void> {
+  return openFolder(diagnosticFolder(), 'diagnostics.open-folder', messages().dialogs.diagnostics.folderFailed)
+}
+
+function buildMenu(platform: HostPlatform): void {
+  const host = platform.id
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(host, {
@@ -101,24 +119,28 @@ function buildMenu(host: PlatformId): void {
         startDiagnostics: () => void changeDiagnostics(host, true),
         stopDiagnostics: () => void changeDiagnostics(host, false),
         openDiagnosticFolder: () => void showDiagnosticFolder(),
+        about: (window) => void showAbout(platform, window),
+        openLogFolder: () =>
+          void openFolder(app.getPath('logs'), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
         setLanguage: setLanguageSetting
       }, {
         messages: messages(),
         language: languageSetting(),
         recording: diagnosticsRecording(),
-        inEnvironment: focusedIsEnvironment()
+        inEnvironment: focusedIsEnvironment(),
+        packaged: app.isPackaged
       })
     )
   )
 }
 
 /** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
-export function installMenu(host: PlatformId): void {
-  buildMenu(host)
+export function installMenu(platform: HostPlatform): void {
+  buildMenu(platform)
   // Erst nach dem Anlegen: Das Fenster einer Umgebung ist dann als solches bekannt.
   app.on('browser-window-focus', () => setImmediate(updateEnvironmentItems))
   onLanguageChanged((language) => {
-    buildMenu(host)
+    buildMenu(platform)
     for (const window of BrowserWindow.getAllWindows()) {
       publish(window.webContents, appContract.languageChanged, language)
     }

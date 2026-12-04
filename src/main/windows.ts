@@ -7,16 +7,23 @@ import { LANGUAGE_ARGUMENT } from '../shared/i18n'
 import { publish } from './ipc/publish'
 import { currentLanguage } from './language'
 import { windowTitle } from './attention'
+import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
+import { rememberWindowState, windowStateOf } from './window-state-store'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
 const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
 
-function createWindow(title: string): BrowserWindow {
+/** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
+function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): BrowserWindow {
   const window = new BrowserWindow({
     title,
-    width: 1200,
-    height: 800,
+    width: state.width,
+    height: state.height,
+    // Ohne Lage stellt Electron das Fenster in die Mitte.
+    ...(state.x !== undefined && state.y !== undefined ? { x: state.x, y: state.y } : {}),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
     backgroundColor: '#111419',
     webPreferences: {
@@ -37,6 +44,7 @@ function createWindow(title: string): BrowserWindow {
   window.webContents.on('will-navigate', (event) => {
     if (event.url !== window.webContents.getURL()) event.preventDefault()
   })
+  if (state.maximized) window.maximize()
   // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
@@ -89,7 +97,8 @@ export function showEnvironmentWindow(environment: Environment): {
     bringToFront(open.window)
     return { window: open.window, opened: false }
   }
-  const window = createWindow(windowTitle(environment.name, 0))
+  const window = createWindow(windowTitle(environment.name, 0), windowStateOf(environment.path))
+  rememberWindowState(environment.path, window)
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
   return { window, opened: true }

@@ -9,6 +9,11 @@ export const dialogs: DialogsMessages = {
     stopFailed: 'Could not save the whole recording.',
     folderFailed: 'Could not open the diagnostics folder.'
   },
+  about: {
+    message: 'Minimap',
+    detail: (minimap, electron, claude) => `Version ${minimap}\nElectron ${electron}\nClaude Code ${claude ?? 'not found'}`,
+    logFolderFailed: 'Could not open the log folder.'
+  },
   appStart: {
     failed: 'Minimap could not start.',
     detail: (reason, logFolder) => `${reason}\n\nLog: ${logFolder}`
