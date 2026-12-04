@@ -4,6 +4,7 @@
  * Reine Funktionen, die Zeit kommt von außen.
  */
 import type { HostInfo } from '../../shared/host'
+import type { SessionStatus } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { currentLocale, m } from './i18n'
 
@@ -25,6 +26,8 @@ export interface Build {
   fresh: boolean
   /** Der gewünschte Name einer neuen Session. Er gilt, bis sie einen Titel hat. */
   name?: string
+  /** Der Status, den eine neue Session wohl bekommt: Bis sie einen hat, steht ihre Kachel dort. */
+  expected?: SessionStatus
   /** Claude Code weckt eine ruhende Session („Session is starting“). */
   waking: boolean
   /** Der Hintergrund-Dienst von Claude Code startet erst („Starting background service…“). */
@@ -53,10 +56,16 @@ function build(keys: StepKey[], fresh: boolean, now: number): Build {
   return { steps, startedAt: now, fresh, waking: false, typed: '' }
 }
 
-/** Eine neue Session ab dem Klick: alle Schritte, der erste läuft. */
-export function startBuild(now: number, name?: string): Build {
-  const started = build(['folder', 'started', 'found', 'connecting', 'drawing'], true, now)
-  return name ? { ...started, name } : started
+/**
+ * Eine neue Session ab dem Klick: alle Schritte, der erste läuft. Mit erstem
+ * Auftrag wird sie wohl „läuft“, sonst „frei“: Dort steht ihre Kachel.
+ */
+export function startBuild(now: number, request?: { name?: string; prompt?: string }): Build {
+  const started: Build = {
+    ...build(['folder', 'started', 'found', 'connecting', 'drawing'], true, now),
+    expected: request?.prompt?.trim() ? 'running' : 'free'
+  }
+  return request?.name ? { ...started, name: request.name } : started
 }
 
 /** Eine vorhandene Session öffnen: nur die beiden Schritte des Terminals. */

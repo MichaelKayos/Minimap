@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { sessionStatuses, type Session } from '../../../shared/session'
-
-/** Kleiner steht weiter vorn. Ohne bekannten Status direkt vor den beendeten. */
-function rasterRank({ status }: Session): number {
-  return status ? sessionStatuses.indexOf(status) : sessionStatuses.indexOf('ended') - 0.5
-}
+import type { Session } from '../../../shared/session'
+import { rasterRank } from '../raster-tiles'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -25,7 +21,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   const inRaster = computed(() =>
     sessions.value
       ?.filter((session) => !session.archived && !isEnded(session))
-      .sort((a, b) => rasterRank(a) - rasterRank(b))
+      .sort((a, b) => rasterRank(a.status) - rasterRank(b.status))
   )
   /** Beendete, die nicht archiviert sind. */
   const ended = computed(() => sessions.value?.filter((s) => !s.archived && isEnded(s)))

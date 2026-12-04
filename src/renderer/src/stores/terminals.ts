@@ -16,6 +16,7 @@ import { api } from '../app/api'
 import { confirmsInTerminal, unexpected, type Failure } from '../../../shared/failure'
 import { m } from '../i18n'
 import { insertTarget } from '../insert-target'
+import { reconnects } from '../reconnect'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
 import * as steps from '../start-steps'
@@ -90,6 +91,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const builds = shallowReactive(new Map<string, steps.Build>())
   /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
   const attempts = shallowReactive(new Map<string, number>())
+  /** Sessions, deren Terminal nach einem Absturz schon von selbst neu anhängt. */
+  const reconnected = new Set<string>()
+  let reconnectNoticeShown = false
+  /** Ein Hinweis im Fenster, etwa warum die Ansicht wechselte. */
+  const notice = shallowRef<string>()
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined
+
+  function showNotice(text: string): void {
+    notice.value = text
+    clearTimeout(noticeTimer)
+    noticeTimer = setTimeout(() => (notice.value = undefined), 10_000)
+  }
+
+  function closeNotice(): void {
+    clearTimeout(noticeTimer)
+    notice.value = undefined
+  }
   const pendingStops = shallowReactive(new Map<string, PendingStop>())
   const stopNotice = shallowRef<{ title: string; success: boolean }>()
   let requestId = 0
@@ -695,7 +713,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     const state: NewSessionState = {
-      requestId: ++requestId, phase: 'preparing', request, build: steps.startBuild(performance.now(), request?.name)
+      requestId: ++requestId, phase: 'preparing', request, build: steps.startBuild(performance.now(), request)
     }
     showNewSession(state)
     await launch(state)
@@ -738,7 +756,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const failed = newSession.value
     if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
     const now = performance.now()
-    const build = steps.reach(steps.startBuild(now, failed.request?.name), 'started', now)
+    const build = steps.reach(steps.startBuild(now, failed.request), 'started', now)
     showNewSession({ requestId: ++requestId, phase: 'launching', request: failed.request, inTerminal: true, build })
   }
 
@@ -801,13 +819,18 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!builds.has(sessionId)) builds.set(sessionId, steps.attachBuild(performance.now()))
   }
 
-  /** Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht, gescheitert. */
+  /**
+   * Das Terminal meldet seinen Schritt: erste Ausgabe, Wecken, das Bild steht,
+   * gescheitert. Nur das Terminal des laufenden Versuchs: Das eines älteren
+   * endet womöglich erst nach `retryAttach` und träfe sonst den neuen Aufbau.
+   */
   function buildProgress(
     sessionId: string,
-    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string }
+    event: 'output' | 'waking' | 'service' | 'turn' | 'settled' | { failure: string },
+    attempt: number
   ): void {
     const build = builds.get(sessionId)
-    if (!build) return
+    if (!build || (attempts.get(sessionId) ?? 0) !== attempt) return
     const now = performance.now()
     if (event === 'output') builds.set(sessionId, steps.reach(build, 'drawing', now))
     // Weckt `claude` die Session, ist der Dienst schon da.
@@ -815,7 +838,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else if (event === 'service') builds.set(sessionId, { ...build, service: true })
     // Die Session ist an der Reihe: Erst jetzt läuft die Uhr von „Terminal wird verbunden“ (T15).
     else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
-    else if (event === 'settled') builds.set(sessionId, steps.finish(build, now))
+    else if (event === 'settled') {
+      builds.set(sessionId, steps.finish(build, now))
+      // Wieder verbunden: Ein späterer Absturz verbindet wieder von selbst.
+      reconnected.delete(sessionId)
+    }
     else builds.set(sessionId, steps.fail(build, event.failure, now))
   }
 
@@ -919,9 +946,24 @@ export const useTerminalsStore = defineStore('terminals', () => {
     })
     window.minimap.terminal.onExit(({ sessionId, exitCode, stopping }) => {
       if (stopping) showStopped(sessionId)
-      // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet.
-      else if (exitCode === 0) remove(sessionId)
-      else fail(sessionId)
+      // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
+      // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
+      else if (exitCode === 0) {
+        const shown = activeId.value === sessionId || secondTerminalId.value === sessionId
+        remove(sessionId)
+        if (shown) {
+          const title = lastSessions.find(({ id }) => id === sessionId)?.title || m().environment.common.untitled
+          showNotice(m().environment.terminal.endedHere(title))
+        }
+      } else if (reconnects(exitCode, reconnected.has(sessionId))) {
+        // Der Prozess der Terminals war weg: einmal von selbst neu anhängen (T9).
+        reconnected.add(sessionId)
+        if (!reconnectNoticeShown) {
+          reconnectNoticeShown = true
+          showNotice(m().environment.terminal.reconnected)
+        }
+        retryAttach(sessionId)
+      } else fail(sessionId)
     })
   }
 
@@ -1004,6 +1046,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     follow,
     syncWithSessions,
     leaveToOtherWindow,
+    show,
+    notice,
+    closeNotice,
     setTileSlot,
     turnKey,
     waitsForTurn,

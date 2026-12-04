@@ -584,7 +584,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.start-steps li.failed')).toHaveText(expect.stringContaining('Session konnte nicht gestartet werden'))
       await expect($('.start-steps [role="alert"]')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
       await expect(question()).not.toExist()
-      await expect($('button=Erneut versuchen')).toBeDisplayed()
+      await expect($('.start-steps').$('button=Erneut versuchen')).toBeDisplayed()
       expect(await rectsOfSession()).toEqual(before)
       await capture('start-gescheitert')
 
@@ -641,13 +641,26 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
       await openProject()
+      // Alle 100 ms: Jede Terminal-Fläche zeigt ihr Bild oder sagt, was geschieht (T1).
+      await browser.execute(() => {
+        window.minimapEmpty = []
+        window.minimapSampler = setInterval(() => {
+          for (const live of document.querySelectorAll('article .live')) {
+            const shown = live.querySelector('.host:not(.waiting) .xterm-screen')
+            const told = live.querySelector('.surface .step')?.textContent.trim()
+            if (!shown && !told) window.minimapEmpty.push(live.closest('article').querySelector('h2')?.textContent.trim())
+          }
+        }, 100)
+      })
       await browser.waitUntil(async () => (await $$('article.has-live')).length === 10)
       // Unter Windows warten einige erst, am Ende zeigt jede ihr Terminal.
       await browser.waitUntil(
         () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) =>
-          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.queued'))),
+          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))),
         { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
       )
+      const empty = await browser.execute(() => { clearInterval(window.minimapSampler); return window.minimapEmpty })
+      expect(empty).toEqual([])
     } finally {
       await writeFile(agentsFile, agents)
     }
@@ -791,16 +804,173 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(alert()).not.toHaveText(expect.stringContaining('Attaching'))
       await capture('anhaengen-gescheitert')
       // „Erneut versuchen“ zeigt wieder die Schritte (T2), dann wieder Meldung und Knopf.
-      await $('button=Erneut versuchen').click()
+      await $('.start-steps').$('button=Erneut versuchen').click()
       await expect(alert()).not.toExist()
       await expect($('.start-steps li.running')).toBeDisplayed()
       await expect(alert()).toHaveText(expect.stringContaining('Fehler: keine Verbindung zur Session.'))
-      await expect($('button=Erneut versuchen')).toBeDisplayed()
+      await expect($('.start-steps').$('button=Erneut versuchen')).toBeDisplayed()
     } finally {
       await writeFile(agentsFile, agents)
       // Wer das Vollbild verlässt, schließt das gescheiterte Terminal.
       if (await backToGrid().isDisplayed()) await backToGrid().click()
       await expect($('//article[.//h2[normalize-space(.)="Startseite entwerfen"]][contains(@class,"has-live")]')).not.toExist()
+    }
+  })
+
+  it('zeigt auf der Kachel, wenn attach scheitert, und hängt über den Knopf neu an', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const failing = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert02', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${failing.id}`)
+    const surface = () => $('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//div[contains(@class,"surface")]')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
+      await openProject()
+      await expect(surface()).toHaveText(expect.stringContaining('Verbinden gescheitert'))
+      await expect(surface().$('button=Erneut versuchen')).toBeDisplayed()
+      await capture('kachel-gescheitert')
+      // Der Knopf hängt neu an: Das nachgebaute attach läuft wieder.
+      await rm(fixture)
+      await surface().$('button=Erneut versuchen').click()
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false),
+        { timeoutMsg: 'Der Knopf hat nicht neu angehängt.' })
+      // Es geht im Raster weiter, ohne ins Vollbild zu springen.
+      await expect($('.terminal-frame')).not.toBeDisplayed()
+      await expect(surface()).toHaveText(expect.stringContaining('Verbinden gescheitert'))
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  // Nur unter Windows laufen die Terminals in einem eigenen Helfer.
+  ;(isWindows ? it : it.skip)('verbindet nach einem Absturz des Helfers alle Terminals von selbst neu', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 3 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
+      id: `helfer${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    const fixtures = running.map(({ id }) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`))
+    const allStarted = () => Promise.all(fixtures.map((file) => readFile(file).then(() => true, () => false)))
+      .then((found) => found.every(Boolean))
+    const allShown = () => browser.execute(() => {
+      const tiles = [...document.querySelectorAll('article.has-live')]
+      return tiles.length === 3 && tiles.every((tile) =>
+        tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))
+    })
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(allStarted)
+      await browser.waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+      await Promise.all(fixtures.map((file) => rm(file)))
+      // Wie oft der Hinweis erscheint: Er soll einmal kommen, nicht je Terminal.
+      await browser.execute(() => {
+        window.minimapNotices = 0
+        let shown = false
+        window.minimapNoticeSampler = setInterval(() => {
+          const now = !!document.querySelector('.operation-stack .window-notice')
+          if (now && !shown) window.minimapNotices += 1
+          shown = now
+        }, 50)
+      })
+      const killed = await browser.electron.execute((electron) => {
+        const helper = electron.app.getAppMetrics().find((metric) => metric.name === 'Minimap ConPTY')
+        if (helper) process.kill(helper.pid)
+        return !!helper
+      })
+      expect(killed).toBe(true)
+      await expect($('.operation-stack .window-notice')).toHaveText(expect.stringContaining('Verbindung zu den Terminals war kurz weg'))
+      // Ohne Klick hängen alle drei neu an.
+      await browser.waitUntil(allStarted, { timeout: 30_000, timeoutMsg: 'Nicht alle Terminals haben neu angehängt.' })
+      await browser.waitUntil(allShown, { timeout: 30_000 }).catch(async () => {
+        const state = await browser.execute(() => [...document.querySelectorAll('article.tile.session')].map((tile) =>
+          `${tile.className} | ${tile.querySelector('h2')?.textContent.trim()} | ${tile.querySelector('.live')?.innerHTML.slice(0, 300)}`))
+        throw new Error(`Nicht jede Kachel zeigt wieder ihr Terminal.\n${state.join('\n')}`)
+      })
+      await expect($('button=Erneut versuchen')).not.toExist()
+      const notices = await browser.execute(() => { clearInterval(window.minimapNoticeSampler); return window.minimapNotices })
+      expect(notices).toBe(1)
+      await $('.operation-stack .window-notice button').click()
+      await expect($('.operation-stack .window-notice')).not.toExist()
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt im Vollbild „Neu verbinden“, wenn attach mit Fehler endet, und verbindet damit neu', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const broken = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'kaputt06', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${broken.id}`)
+    const banner = () => $('.terminal-frame .lost')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), broken]))
+      await openProject()
+      await $('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]').click()
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+      await expect($('.terminal-frame .host:not(.waiting)')).toExist()
+      await rm(fixture)
+      await expect(banner()).toHaveText(expect.stringContaining('Code 1'))
+      await capture('vollbild-beendet')
+      await banner().$('button=Neu verbinden').click()
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false),
+        { timeoutMsg: '„Neu verbinden“ hat nicht neu angehängt.' })
+      await expect(banner()).not.toExist()
+      await expect($('.terminal-frame .host:not(.waiting)')).toExist()
+    } finally {
+      await writeFile(agentsFile, agents)
+      if (await backToGrid().isDisplayed()) await backToGrid().click()
+    }
+  })
+
+  it('behält die startende Session im Raster an einer Stelle, auch wenn ihre ID kommt', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    /** Die Kacheln im Raster: Anzahl und Lage der markierten. */
+    const grid = () => browser.execute(() => {
+      const tiles = [...document.querySelectorAll('article.tile.session')]
+      const marked = tiles.find((tile) => tile.dataset.e2e === 'start')
+      const rect = marked?.getBoundingClientRect()
+      return {
+        count: tiles.length,
+        starting: document.querySelectorAll('.starting-tile').length,
+        marked: rect && { x: rect.x, y: rect.y, provisional: marked.classList.contains('starting-tile') },
+        markedLive: !!marked?.classList.contains('has-live')
+      }
+    })
+    try {
+      await openProject()
+      const before = (await grid()).count
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      const form = $('dialog[open]')
+      await form.$('textarea').setValue('langsamer Start')
+      await form.$('button*=Starten').click()
+      await expect($('.start-steps')).toBeDisplayed()
+      await backToGrid().click()
+      await expect($('.starting-tile')).toBeDisplayed()
+      await browser.execute(() => { document.querySelector('.starting-tile').dataset.e2e = 'start' })
+      const early = await grid()
+      expect(early.count).toBe(before + 1)
+      expect(early.starting).toBe(1)
+      // Die ID ist da, sobald die Kachel das Terminal trägt: dieselbe Kachel, an derselben Stelle.
+      await browser.waitUntil(async () => (await grid()).markedLive, { timeout: 15_000, timeoutMsg: 'Die Kachel bekam kein Terminal.' })
+      const late = await grid()
+      expect(late.count).toBe(before + 1)
+      expect({ x: late.marked.x, y: late.marked.y }).toEqual({ x: early.marked.x, y: early.marked.y })
+    } finally {
+      await writeFile(agentsFile, agents)
     }
   })
 

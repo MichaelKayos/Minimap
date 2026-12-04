@@ -5,7 +5,8 @@ import { sessionStatuses } from '../../../shared/session'
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
-import { isComplete, stepLine, type Build } from '../start-steps'
+import { rasterTiles, type RasterTile } from '../raster-tiles'
+import { isComplete, type Build } from '../start-steps'
 import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
@@ -145,6 +146,19 @@ function fadeOnlyWithin(sessionId: () => string | undefined): () => string {
 }
 const primaryFade = fadeOnlyWithin(() => terminals.activeId)
 const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
+
+/** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
+const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
+  sessions: store.inRaster,
+  newSession: terminals.newSession,
+  builds: terminals.builds
+}))
+
+function openTile({ session, provisional }: RasterTile): void {
+  if (!session.id) terminals.showStarting()
+  else if (provisional) terminals.show(session.id)
+  else terminals.openSession(session)
+}
 
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
 const startsInTerminal = computed(() => !terminals.activeId && terminals.newSessionShown &&
@@ -421,26 +435,13 @@ const counts = computed(() => {
             {{ t.environment.view.loadFailed(store.failure) }}
           </p>
           <LoadingNotice v-else-if="!store.sessions" :label="t.environment.view.loading" />
-          <!-- Die neue Session steht sofort im Raster, noch ohne ID. -->
-          <article
-            v-if="terminals.newSession"
-            class="starting-tile"
-            :class="{ failed: terminals.newSession.failure }"
-            @click="terminals.showStarting()"
-          >
-            <h2 class="title">
-              <button type="button" class="open-starting" @click.stop="terminals.showStarting()">
-                {{ terminals.newSession.request?.name || t.environment.common.newSession }}
-              </button>
-            </h2>
-            <p class="facts"><span class="status-word">{{ t.environment.common.starting }}</span></p>
-            <p class="step">{{ stepLine(terminals.newSession.build) }}</p>
-          </article>
+          <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
           <SessionTile
-            v-for="session in store.inRaster"
-            :key="session.id"
-            :session="session"
-            @open="terminals.openSession(session)"
+            v-for="tile in tiles"
+            :key="tile.key"
+            :session="tile.session"
+            :provisional="tile.provisional"
+            @open="openTile(tile)"
           />
         </div>
       </div>
@@ -603,7 +604,15 @@ const counts = computed(() => {
       </div>
     </main>
     <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
-    <aside v-if="terminals.pendingStops.size || terminals.stopNotice" class="operation-stack" :aria-label="t.environment.view.operations">
+    <aside
+      v-if="terminals.pendingStops.size || terminals.stopNotice || terminals.notice"
+      class="operation-stack"
+      :aria-label="t.environment.view.operations"
+    >
+      <section v-if="terminals.notice" class="operation window-notice" role="status">
+        <p>{{ terminals.notice }}</p>
+        <button type="button" class="button quiet" @click="terminals.closeNotice">{{ t.environment.view.closeNotice }}</button>
+      </section>
       <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
         <strong>{{ pending.title }}</strong>
         <LoadingNotice :label="stopPhaseLabel(pending.phase)" />
@@ -765,6 +774,12 @@ const counts = computed(() => {
   color: var(--muted);
 }
 
+/* Der Stapel lässt Klicks durch, der Hinweis hat einen Knopf. */
+.window-notice {
+  pointer-events: auto;
+  justify-items: start;
+}
+
 .statusbar .ui-icon {
   width: 13px;
   height: 13px;
@@ -886,61 +901,6 @@ const counts = computed(() => {
   .steps-leave-active {
     transition: none;
   }
-}
-
-/* Wie die Kachel einer Session (SessionTile.vue), bis die neue eine ID hat. */
-.starting-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  cursor: pointer;
-}
-
-.starting-tile:hover,
-.starting-tile:has(.open-starting:focus-visible) {
-  border-color: var(--accent);
-}
-
-.starting-tile .title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 670;
-}
-
-.open-starting {
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  cursor: pointer;
-}
-
-.starting-tile .facts,
-.starting-tile .step {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.starting-tile .step {
-  flex: 1;
-  min-height: 74px;
-  padding: 9px 10px;
-  font-family: var(--mono);
-  background: var(--base);
-  border-radius: 7px;
-}
-
-.starting-tile.failed .step {
-  color: var(--red);
 }
 
 .top,

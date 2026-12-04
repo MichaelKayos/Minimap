@@ -3,7 +3,7 @@ import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { formatTime } from '../format'
 import { useMessages } from '../i18n'
-import { isComplete, stepLine } from '../start-steps'
+import { currentStep, isComplete, stepLine } from '../start-steps'
 import { locationWord, statusClass, statusWord } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
@@ -11,25 +11,39 @@ import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
 
-const props = defineProps<{ session: Session }>()
+const props = defineProps<{
+  session: Session
+  /** Eine neue Session, die die Liste noch nicht kennt: Daten aus dem Start (T16). Ohne ID hat sie noch keine. */
+  provisional?: boolean
+}>()
 const emit = defineEmits<{ open: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
-const hasTerminal = computed(() => terminals.openIds.includes(props.session.id))
+const hasTerminal = computed(() => !!props.session.id && terminals.openIds.includes(props.session.id))
 // Auch die Meldung eines gescheiterten Terminals soll man öffnen können.
-const openable = computed(() => hasTerminal.value || canOpen(props.session))
+const openable = computed(() => props.provisional || hasTerminal.value || canOpen(props.session))
+/** Der Aufbau: ohne ID der des Starts. */
+const build = computed(() => props.session.id
+  ? terminals.builds.get(props.session.id)
+  : terminals.newSession?.build)
+/** Eine Terminal-Fläche hat die Kachel, sobald es ein Terminal gibt oder die Session startet. */
+const hasSurface = computed(() => hasTerminal.value || props.provisional)
 
 const slot = useTemplateRef('slot')
-watch(slot, (element) => terminals.setTileSlot(props.session.id, element ?? undefined), {
-  flush: 'post'
+// Ohne ID gibt es noch kein Terminal, das hierher ziehen könnte.
+watch([slot, () => props.session.id], ([element, id], [, before]) => {
+  if (before && before !== id) terminals.setTileSlot(before, undefined)
+  if (id) terminals.setTileSlot(id, element ?? undefined)
+}, { flush: 'post' })
+onUnmounted(() => {
+  if (props.session.id) terminals.setTileSlot(props.session.id, undefined)
 })
-onUnmounted(() => terminals.setTileSlot(props.session.id, undefined))
 
 // Sichtbare Kacheln hängen vor den übrigen an (`attach-queue.ts`).
 const tile = useTemplateRef('tile')
 const visibility = new IntersectionObserver(([entry]) => {
-  if (entry) terminals.setTileVisible(props.session.id, entry.isIntersecting)
+  if (entry && props.session.id) terminals.setTileVisible(props.session.id, entry.isIntersecting)
 })
 watch(tile, (element) => {
   visibility.disconnect()
@@ -37,23 +51,46 @@ watch(tile, (element) => {
 }, { flush: 'post' })
 onUnmounted(() => {
   visibility.disconnect()
-  terminals.setTileVisible(props.session.id, false)
+  if (props.session.id) terminals.setTileVisible(props.session.id, false)
 })
 /** Das Terminal wartet, bis es anhängen darf. */
 const queued = computed(() => terminals.waitsForTurn(props.session.id))
 
-/** Die neue Session heißt „startet“ und zeigt ihren Schritt, bis das Terminal steht. */
-const starting = computed(() => {
-  const build = terminals.builds.get(props.session.id)
-  return build?.fresh && !isComplete(build) ? build : undefined
+/** Die neue Session heißt „startet“, bis das Terminal steht, oder „gescheitert“. */
+const starting = computed(() => !!build.value?.fresh && !isComplete(build.value))
+const failed = computed(() => build.value?.failure !== undefined ||
+  (!props.session.id && !!terminals.newSession?.failure))
+
+/**
+ * Was die Terminal-Fläche zeigt, solange es kein Bild gibt (T1): den laufenden
+ * Schritt, „Wartet auf Verbindung …“ oder den Fehler mit „Erneut versuchen“.
+ * Nur hier, einmal.
+ */
+const surface = computed((): { text: string; retry: boolean } | undefined => {
+  if (!hasSurface.value) return undefined
+  const current = build.value
+  if (failed.value && current) {
+    const step = currentStep(current)
+    const connecting = step?.key === 'connecting' || step?.key === 'drawing'
+    return { text: connecting ? t.value.environment.tile.connectFailed : stepLine(current), retry: true }
+  }
+  if (queued.value) return { text: t.value.environment.terminal.waitingForTurn, retry: false }
+  if (!current) return { text: `${t.value.start.steps.connecting.running} …`, retry: false }
+  return isComplete(current) ? undefined : { text: stepLine(current), retry: false }
 })
-const stepText = computed(() => {
-  if (queued.value) return t.value.environment.terminal.waitingForTurn
-  return starting.value ? stepLine(starting.value) || undefined : undefined
-})
+
+/** Bis zum Titel der gewünschte Name, bei einer neuen Session sonst „Neue Session“. */
+const titleText = computed(() => props.session.title || build.value?.name ||
+  (props.provisional || build.value?.fresh ? t.value.environment.common.newSession : '–'))
 
 function open(): void {
   if (openable.value) emit('open')
+}
+
+/** Neue Session: der Start noch einmal; sonst das Terminal neu anhängen. */
+function retry(): void {
+  if (!props.session.id) void terminals.retryNewSession()
+  else terminals.retryAttach(props.session.id)
 }
 </script>
 
@@ -61,39 +98,47 @@ function open(): void {
   <article
     ref="tile"
     class="tile session"
-    :class="[statusClass(session.status), { openable, 'has-live': hasTerminal }]"
+    :class="[statusClass(session.status), { openable, 'has-live': hasTerminal, 'starting-tile': provisional, failed }]"
     @click="open"
-    @contextmenu.prevent="terminals.showMenu(session)"
+    @contextmenu.prevent="!provisional && terminals.showMenu(session)"
   >
     <div class="heading">
-      <h2 class="title" :title="session.title">
+      <h2 class="title" :title="titleText">
         <button
           v-if="openable"
           type="button"
           class="open-session"
-          :aria-label="session.title ? t.environment.tile.openNamed(session.title) : t.environment.tile.open"
+          :aria-label="titleText ? t.environment.tile.openNamed(titleText) : t.environment.tile.open"
           @click.stop="open"
         >
-          <span>{{ session.title ?? '–' }}</span>
+          <span>{{ titleText }}</span>
         </button>
-        <span v-else>{{ session.title ?? '–' }}</span>
+        <span v-else>{{ titleText }}</span>
       </h2>
-      <div class="heading-actions">
+      <div v-if="!provisional" class="heading-actions">
         <RenameButton :session="session" />
         <StopButton :session="session" />
       </div>
     </div>
     <p class="facts">
       <span class="status-word" :title="t.environment.tile.status">
-        {{ starting ? t.environment.common.starting : statusWord(session.status) }}
+        {{ failed && starting ? t.environment.common.startFailed
+          : starting || (build?.fresh && !session.status) ? t.environment.common.starting
+            : statusWord(session.status) }}
       </span>
-      <span class="model" :title="session.model">{{ session.model ?? '–' }}</span>
-      <time :title="t.environment.tile.lastActivity">{{ formatTime(session.lastActivity) }}</time>
+      <span class="model" :title="session.model">{{ session.model ?? (provisional ? '' : '–') }}</span>
+      <time v-if="!provisional" :title="t.environment.tile.lastActivity">{{ formatTime(session.lastActivity) }}</time>
     </p>
-    <p v-if="hasTerminal && stepText" class="message step">{{ stepText }}</p>
-    <p v-else-if="hasTerminal" class="message" :title="session.lastMessage">{{ session.lastMessage ?? '–' }}</p>
-    <!-- Hierher zieht das Live-Terminal der Session. -->
-    <div v-if="hasTerminal" ref="slot" class="live"></div>
+    <p v-if="hasSurface" class="message" :title="session.lastMessage">{{ session.lastMessage ?? (provisional ? '' : '–') }}</p>
+    <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
+    <div v-if="hasSurface" ref="slot" class="live">
+      <div v-if="surface" class="surface" :class="{ failed: surface.retry }" :role="surface.retry ? 'alert' : 'status'">
+        <p class="step">{{ surface.text }}</p>
+        <button v-if="surface.retry" type="button" class="button" @click.stop="retry">
+          {{ t.start.steps.retry }}
+        </button>
+      </div>
+    </div>
     <div v-else class="summary">
       <p class="message">{{ session.lastMessage ?? '–' }}</p>
       <p v-if="session.location === 'app'" class="elsewhere">{{ t.environment.tile.otherWindow }}</p>
@@ -108,7 +153,7 @@ function open(): void {
       </p>
     </div>
     <footer class="tile-meta">
-      <p class="location" :title="t.environment.tile.location">
+      <p v-if="!provisional" class="location" :title="t.environment.tile.location">
         <AppIcon v-if="session.location === 'background'" name="layers" />
         <AppIcon v-else-if="session.location === 'terminal'" name="terminal" />
         <AppIcon v-else-if="session.location === 'app'" name="app" />
@@ -314,6 +359,41 @@ function open(): void {
 .elsewhere {
   color: var(--muted);
   font-size: 11px;
+}
+
+/* Über der Terminal-Fläche, bis das Bild steht: Schritt oder Fehler, mittig (T1). */
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+  background: var(--base);
+}
+
+.surface .step {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.surface.failed .step {
+  color: var(--text);
+}
+
+.surface .button {
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+}
+
+.starting-tile {
+  cursor: pointer;
 }
 
 .transcript {

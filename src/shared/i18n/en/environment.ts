@@ -35,6 +35,7 @@ export const environment: EnvironmentMessages = {
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
     operations: 'Session operations',
+    closeNotice: 'Close',
     stopped: 'Session ended',
     stopFailed: 'Could not end the session.'
   },
@@ -54,6 +55,7 @@ export const environment: EnvironmentMessages = {
     location: 'Location',
     lastActivity: 'Last activity',
     otherWindow: 'Open in another window.',
+    connectFailed: 'Could not connect',
     runsInHostApp: (hostApp) => `Running ${hostApps[hostApp]}. Read-only here.`,
     typeBgBefore: 'Type',
     typeBgAfter: 'in the terminal to see it here live.',
@@ -103,7 +105,10 @@ export const environment: EnvironmentMessages = {
     openFailed: (error) => `Could not open: ${error}`,
     connectionLost: 'The terminal connection was lost.',
     waitingForTurn: 'Waiting to connect …',
-    reconnect: 'Reconnect'
+    reconnect: 'Reconnect',
+    reconnected: 'The connection to the terminals was briefly lost. Minimap is reconnecting them; the sessions kept running.',
+    endedHere: (title) =>
+      `"${title}": The terminal was detached or the session ended. That is why Minimap shows the grid again.`
   },
   takeOver: {
     title: 'Take over session',

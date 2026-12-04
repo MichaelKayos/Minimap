@@ -37,6 +37,7 @@ export const environment = {
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
     operations: 'Session-Vorgänge',
+    closeNotice: 'Schließen',
     stopped: 'Session beendet',
     stopFailed: 'Die Session ließ sich nicht beenden.'
   },
@@ -56,6 +57,8 @@ export const environment = {
     location: 'Ort',
     lastActivity: 'Letzte Aktivität',
     otherWindow: 'In einem anderen Fenster offen.',
+    /** Auf der Terminal-Fläche, wenn das Anhängen vor dem ersten Bild scheitert. */
+    connectFailed: 'Verbinden gescheitert',
     runsInHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}. Hier nur zum Lesen.`,
     /** Um `<code>/bg</code>` herum. */
     typeBgBefore: 'Im Terminal',
@@ -106,7 +109,12 @@ export const environment = {
     openFailed: (error: string) => `Öffnen nicht möglich: ${error}`,
     connectionLost: 'Die Terminalverbindung ist abgebrochen.',
     waitingForTurn: 'Wartet auf Verbindung …',
-    reconnect: 'Neu verbinden'
+    reconnect: 'Neu verbinden',
+    /** Einmal je Fenster, nachdem der Prozess der Terminals abgestürzt war. */
+    reconnected: 'Die Verbindung zu den Terminals war kurz weg. Minimap verbindet sie neu, die Sessions liefen weiter.',
+    /** Im Raster, wenn das Terminal im Vollbild ohne Fehler endete. */
+    endedHere: (title: string) =>
+      `„${title}“: Das Terminal wurde getrennt oder die Session beendet. Darum zeigt Minimap wieder das Raster.`
   },
   takeOver: {
     title: 'Session übernehmen',

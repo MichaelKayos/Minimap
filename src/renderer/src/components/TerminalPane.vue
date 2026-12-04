@@ -72,16 +72,17 @@ const shown = computed(() => {
 store.buildStarted(props.sessionId)
 /** Der Prozess, der die Terminals hält, ist abgestürzt: „Neu verbinden“. */
 const connectionLost = ref(false)
+/** `claude attach` endete mit einem Fehler, nachdem das Bild stand: „Neu verbinden“. */
+const endedWith = ref<string>()
 /** Wartet, bis es anhängen darf (`attach-queue.ts`). */
 const turn = store.turnKey(props.sessionId, store.attempts.get(props.sessionId) ?? 0)
-const queued = computed(() => store.waitsForTurn(props.sessionId))
-/** Meldet dem Aufbau, wann das Bild steht und ob Claude Code die Session weckt. */
-const screen = settleDetector(
-  () => store.buildProgress(props.sessionId, 'settled'),
-  (note) => store.buildProgress(props.sessionId, note)
-)
 /** Der Versuch, zu dem dieses Terminal gehört (`retryAttach`). */
 const attempt = store.attempts.get(props.sessionId) ?? 0
+/** Meldet dem Aufbau, wann das Bild steht und ob Claude Code die Session weckt. */
+const screen = settleDetector(
+  () => store.buildProgress(props.sessionId, 'settled', attempt),
+  (note) => store.buildProgress(props.sessionId, note, attempt)
+)
 
 /**
  * Bis zum ersten Bild geht alles in den Puffer des Aufbaus, in der
@@ -104,7 +105,7 @@ watch([shown, () => store.builds.get(props.sessionId)?.typed], ([visible], [wasV
 
 /** Scheitert vor dem ersten Bild: Die Meldung steht am Schritt. */
 function failBeforeShown(message: string): void {
-  if (!shown.value) store.buildProgress(props.sessionId, { failure: message })
+  if (!shown.value) store.buildProgress(props.sessionId, { failure: message }, attempt)
 }
 
 /**
@@ -251,7 +252,7 @@ async function attach(): Promise<void> {
     window.minimap.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') {
         setAttachState('running')
-        store.buildProgress(sessionId, 'output')
+        store.buildProgress(sessionId, 'output', attempt)
         store.attachDone(turn)
       }
       screen.receive(output.data)
@@ -272,6 +273,8 @@ async function attach(): Promise<void> {
         return failBeforeShown(m().environment.terminal.connectionLost)
       }
       const message = m().environment.terminal.attachEnded(exit.exitCode)
+      // Jedes Ende mit Fehler hat einen Weg weiter: das Banner mit „Neu verbinden“ (T9).
+      endedWith.value = message
       failWithScreen(message)
       terminal.write(`${toBottomLine}${message}`)
     })
@@ -280,7 +283,7 @@ async function attach(): Promise<void> {
     // Unter Windows hängen nur wenige zugleich an, die wichtigsten zuerst.
     await store.attachTurn(turn)
     if (unmounted) return
-    store.buildProgress(props.sessionId, 'turn')
+    store.buildProgress(props.sessionId, 'turn', attempt)
     // Kommt nie Ausgabe, ist nach der Obergrenze des Aufbaus trotzdem das nächste dran.
     const turnTimer = setTimeout(() => store.attachDone(turn), SETTLE_GIVE_UP_MS)
     cleanups.push(() => clearTimeout(turnTimer))
@@ -443,10 +446,11 @@ onUnmounted(() => {
       @drop="drop"
     >
       <div ref="host" class="host" :class="{ waiting: !shown }"></div>
-      <p v-if="queued && !fullscreen" class="queued">{{ m().environment.terminal.waitingForTurn }}</p>
-      <div v-if="connectionLost && shown" class="lost" role="alert">
-        <p>{{ m().environment.terminal.connectionLost }}</p>
-        <button v-if="fullscreen" type="button" @click="store.retryAttach(sessionId)">{{ m().environment.terminal.reconnect }}</button>
+      <div v-if="(connectionLost || endedWith) && shown" class="lost" role="alert">
+        <p>{{ connectionLost ? m().environment.terminal.connectionLost : endedWith }}</p>
+        <button v-if="fullscreen" type="button" class="button" @click="store.retryAttach(sessionId)">
+          {{ m().environment.terminal.reconnect }}
+        </button>
       </div>
     </div>
   </Teleport>
@@ -487,17 +491,6 @@ onUnmounted(() => {
 
 .preview .lost p {
   font-size: 11px;
-}
-
-/* Auf der Kachel statt eines leeren Terminals. */
-.queued {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--muted);
-  font-size: 11.5px;
 }
 
 /* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
