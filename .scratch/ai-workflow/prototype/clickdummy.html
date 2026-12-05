@@ -1,0 +1,2198 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow-Board · Minimap Clickdummy</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --base: #111419;
+    --sidebar: #15191f;
+    --surface: #1a1f27;
+    --inset: #13171d;
+    --hover: #242d39;
+    --line: #2b333e;
+    --strong: #445268;
+    --text: #ebeff5;
+    --muted: #a4afbf;
+    --subtle: #8c99ac;
+    --accent: #c3d6ff;
+    --selected: #23344e;
+    --amber: #f0bf78;
+    --green: #83d6af;
+    --blue: #a2bfff;
+    --violet: #c6b0ec;
+    --red: #ffa9ac;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--base);
+    scrollbar-color: #445268 var(--inset);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; }
+  h1, h2, h3, p { margin: 0; }
+  [hidden] { display: none !important; }
+  button, input, select, textarea { font: inherit; }
+  input, select, textarea { min-width: 0; color: var(--text); caret-color: var(--accent); background: var(--base); border: 1px solid var(--strong); border-radius: 6px; padding: 7px 9px; }
+  input::placeholder { color: var(--subtle); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  ::selection { background: #355484; color: white; }
+  button { color: inherit; cursor: pointer; }
+  button:disabled { opacity: .46; cursor: default; }
+  .icon { width: 16px; height: 16px; flex: none; vertical-align: middle; }
+  .button, .icon-button, .nav-button, .tree-button, .text-button {
+    display: inline-flex; align-items: center; gap: 7px; border: 1px solid transparent;
+    background: transparent; border-radius: 6px; text-decoration: none; color: inherit;
+  }
+  .button { justify-content: center; white-space: nowrap; border-color: var(--line); background: var(--surface); padding: 6px 11px; min-height: 34px; font-size: 13px; font-weight: 600; }
+  .button:hover:not(:disabled), .icon-button:hover:not(:disabled), .tree-button:hover, .nav-button:hover, .text-button:hover { background: var(--hover); border-color: var(--strong); color: var(--text); }
+  .primary { background: var(--accent); border-color: var(--accent); color: #17233a; }
+  .primary:hover:not(:disabled) { background: #d7e4ff; border-color: #d7e4ff; color: #17233a; }
+  .icon-button { justify-content: center; width: 28px; height: 28px; padding: 0; flex: none; color: var(--subtle); }
+  .text-button { padding: 3px 6px; color: var(--accent); }
+  .app { display: grid; height: 100%; grid-template: 52px minmax(0, 1fr) 30px / 252px minmax(0, 1fr); }
+  .app-header, .statusbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--sidebar); padding-inline: 16px; }
+  .app-header { border-bottom: 1px solid var(--line); }
+  .brand, .environment, .statusbar span, .summary-text { display: inline-flex; align-items: center; gap: 8px; }
+  .brand { font-weight: 700; font-size: 15px; }
+  .brand svg { width: 24px; height: 24px; }
+  .header-context { display: flex; align-items: center; gap: 8px; }
+  .prototype-label { color: var(--muted); font-size: 12px; }
+  .explorer-toggle { display: none; }
+  .explorer { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 17px 11px; border-right: 1px solid var(--line); background: var(--sidebar); }
+  .explorer h2 { font-size: 12px; margin: 0 7px 10px; }
+  .explorer-heading { display: flex; align-items: baseline; justify-content: space-between; padding-right: 5px; }
+  .tree-button { display: flex; width: 100%; padding: 6px 7px; text-align: left; color: var(--muted); font-size: 12px; }
+  .tree-button .icon { width: 14px; height: 14px; color: var(--accent); }
+  .tree-button[aria-current="true"] { color: var(--text); background: var(--selected); }
+  .tree-button[draggable="true"] { cursor: grab; }
+  .tree-button[draggable="true"]:active { cursor: grabbing; }
+  .tree-row { min-height: 28px; padding: 3px 5px 3px calc(5px + 13px * var(--depth, 0)); gap: 6px; }
+  .tree-row .tree-disclosure { flex: 0 0 12px; width: 12px; color: var(--subtle); }
+  .tree-row[aria-expanded="true"] .tree-disclosure { transform: rotate(90deg); }
+  .tree-row .tree-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tree-row.dotfile { color: var(--subtle); }
+  .tree-row.markdown .file-symbol { color: #b7c8e8; }
+  .tree-row.vue .file-symbol { color: var(--green); }
+  .tree-root { display: flex; gap: 7px; align-items: center; color: var(--text); font-size: 12px; font-weight: 650; margin: 0 8px 4px; overflow-wrap: anywhere; }
+  .tree-root .icon { color: var(--subtle); }
+  .explorer-search { display: flex; margin: 0 0 8px; width: 100%; justify-content: flex-start; color: var(--muted); background: var(--inset); }
+  .explorer-search kbd { margin-left: auto; border: 1px solid var(--strong); padding: 0 4px; border-radius: 4px; font-size: 11px; }
+  .folder-action { margin-bottom: 6px; }
+  .statusbar { border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .statusbar .icon { width: 13px; height: 13px; }
+  .workspace { min-width: 0; min-height: 0; overflow: auto; }
+  .workspace-head { padding: 0 27px; border-bottom: 1px solid var(--line); background: var(--base); }
+  .views { display: flex; gap: 19px; align-items: stretch; height: 44px; }
+  .nav-button { border-radius: 0; border-top: 0; border-left: 0; border-right: 0; border-bottom: 2px solid transparent; padding: 0 4px; color: var(--muted); font-size: 13px; }
+  .nav-button:hover { border-color: transparent; }
+  .nav-button[aria-current="page"] { color: var(--accent); border-color: var(--accent); font-weight: 650; }
+  .view-count, .count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .view-count { border-radius: 4px; padding: 0 4px; background: var(--surface); }
+  .content { padding: 25px 27px 24px; }
+  .heading, .summary, .toolbar, .filters, .actions, .column-head, .card-top, .card-footer {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .heading, .summary, .toolbar { justify-content: space-between; flex-wrap: wrap; }
+  .heading { margin-bottom: 17px; gap: 12px; }
+  h1 { font-size: 30px; font-weight: 690; letter-spacing: -.035em; line-height: 1.15; }
+  .subtitle { color: var(--muted); margin-top: 6px; font-size: 13px; }
+  .summary { justify-content: flex-start; gap: 9px 18px; font-size: 12px; color: var(--muted); padding-bottom: 17px; border-bottom: 1px solid var(--line); }
+  .summary-text { gap: 6px; }
+  .summary strong { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 650; }
+  .summary .open-dot { color: var(--accent); }
+  .summary .blocked-dot, .blocked { color: var(--amber); }
+  .summary .done-dot { color: var(--green); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; background: currentColor; }
+  .toolbar { margin: 14px 0; gap: 10px; }
+  .filters { flex-wrap: wrap; }
+  .filters label { font-size: 12px; color: var(--muted); }
+  .filters select { min-height: 32px; padding-block: 4px; }
+  .search { display: flex; align-items: center; position: relative; }
+  .search .icon { position: absolute; left: 9px; color: var(--subtle); pointer-events: none; }
+  .search input { width: 185px; min-height: 32px; padding: 4px 8px 4px 30px; }
+  .toggle { display: inline-flex; gap: 6px; align-items: center; min-height: 30px; padding-inline: 4px; white-space: nowrap; }
+  .toggle input { accent-color: var(--accent); }
+  .result-count { font-size: 12px; color: var(--subtle); }
+  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(155px, 1fr); gap: 10px; overflow-x: auto; padding: 2px 2px 13px; }
+  .column { min-width: 0; min-height: 370px; border: 1px solid var(--line); border-top-color: var(--stage-line); border-radius: 10px; background: var(--inset); padding: 0 8px 8px; }
+  .column.drop { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--selected); }
+  .column-head { min-height: 43px; padding-inline: 3px; }
+  .column-head .dot { color: var(--stage-color); }
+  .column-head h2 { font-size: 12px; font-weight: 670; overflow-wrap: anywhere; }
+  .column-head .count { margin-left: auto; padding: 0 3px; }
+  .cards { display: grid; gap: 8px; }
+  .card { position: relative; display: grid; gap: 8px; padding: 9px 10px 8px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .card:hover, .card:focus-within { border-color: var(--strong); }
+  .card[draggable="true"] { cursor: grab; }
+  .card.dragging { opacity: .45; }
+  .card-top, .card-footer { justify-content: space-between; font-size: 11px; color: var(--muted); min-width: 0; min-height: 20px; }
+  .card-top { align-items: baseline; gap: 4px; }
+  .ticket-id { color: var(--muted); font: 11px/1.45 var(--mono); white-space: nowrap; }
+  .kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card h3 { font-size: 13px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+  .card-title { width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; }
+  .card-title::after { position: absolute; inset: 0; content: ""; border-radius: 12px; }
+  .card-title:focus-visible { outline: none; }
+  .card-title:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card-description { color: var(--muted); font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-footer { border-top: 1px solid var(--line); padding-top: 6px; min-height: 34px; }
+  .card-footer .icon-button { position: relative; width: 26px; height: 25px; margin-left: auto; }
+  .inline-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; }
+  .inline-status .icon { width: 13px; height: 13px; }
+  .inline-status .dot { width: 6px; height: 6px; }
+  .running { color: var(--blue); }
+  .waiting { color: var(--amber); }
+  .ready, .closed { color: var(--green); }
+  .empty { color: var(--subtle); padding: 16px 9px; text-align: center; border: 1px dashed var(--line); border-radius: 7px; font-size: 12px; }
+  .panel { display: grid; gap: 13px; align-content: start; }
+  .session-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 20px; }
+  .session-card { min-width: 0; min-height: 178px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; align-content: start; gap: 9px; }
+  .session-card.status-waiting { border-color: #8d6a42; background: #231f1c; }
+  .session-card.status-ready { border-color: #5a8872; }
+  .session-card.status-running { border-color: #5876ad; }
+  .session-card .caption { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .session-card .caption .card-name { font: inherit; font-weight: inherit; border: 0; background: none; text-align: left; padding: 0; }
+  .session-card .caption .card-name:hover { color: var(--accent); }
+  .session-card .session-preview { min-height: 60px; }
+  .new-session-card { place-content: center; justify-items: center; border-style: dashed; background: var(--inset); }
+  .new-session-card .button { display: grid; justify-items: center; border: 0; background: transparent; padding: 10px 24px; }
+  .new-session-card .button .icon { width: 32px; height: 32px; padding: 8px; border-radius: 7px; color: var(--accent); background: var(--selected); }
+  .session-filter { border: 0; background: none; border-radius: 5px; padding: 3px 6px; }
+  .session-filter[aria-pressed="true"], .session-filter:hover { background: var(--surface); }
+  .session-card h2 { font-size: 15px; overflow-wrap: anywhere; }
+  .session-card p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .session-card .actions { justify-content: space-between; flex-wrap: wrap; }
+  .session-card .session-preview { padding: 8px 9px; border-radius: 6px; background: var(--inset); }
+  .features-layout { container: feature-overview / inline-size; min-width: 0; }
+  .features-heading { margin-bottom: 19px; }
+  .features-heading .actions, .folder-settings .actions { flex-wrap: wrap; }
+  .folder-settings .button { white-space: normal; text-align: left; }
+  .feature-list-heading { margin: 20px 0 7px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .feature-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .feature-list > li { min-width: 0; border-bottom: 1px solid var(--line); }
+  .feature-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 197px) 16px; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 13px 9px; text-align: left; background: none; border: 0; }
+  .feature-row:hover { background: var(--surface); }
+  .feature-row:focus-visible { outline-offset: -2px; }
+  .feature-row > .icon { color: var(--subtle); }
+  .feature-row:hover > .icon, .feature-row:focus-visible > .icon { color: var(--accent); }
+  .feature-identity { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 9px; min-width: 0; }
+  .feature-identity > .icon { margin-top: 3px; color: var(--accent); }
+  .feature-label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .feature-label strong { font-size: 15px; line-height: 1.35; }
+  .feature-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .feature-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; color: var(--muted); text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .feature-counts > span { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+  .feature-counts > .no-tickets { grid-column: 1 / -1; }
+  .feature-counts strong { color: var(--text); font-size: 14px; font-weight: 650; }
+  .feature-counts .blocked, .feature-counts .blocked strong { color: var(--amber); }
+  @container feature-overview (max-width: 670px) {
+    .feature-row { grid-template-columns: minmax(0, 1fr) 16px; gap: 8px; }
+    .feature-row > .icon { grid-column: 2; grid-row: 1; }
+    .feature-counts { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 3px 12px; padding-left: 25px; text-align: left; }
+    .feature-counts > span { display: inline-flex; gap: 4px; align-items: baseline; }
+    .feature-counts strong { font-size: 12px; }
+  }
+  .ref-list { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .ref-list li { display: flex; justify-content: space-between; align-items: center; min-width: 0; gap: 6px; }
+  .ref-list .text-button { padding-inline: 0; text-align: left; }
+  .ref-path { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+  .ref-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+  .ref-dropzone { display: flex; align-items: center; gap: 8px; border: 1px dashed var(--strong); border-radius: 7px; padding: 9px 10px; color: var(--muted); font-size: 12px; }
+  .ref-dropzone .icon { color: var(--accent); }
+  .file-dragging .ref-dropzone { border-color: var(--accent); }
+  .file-over .ref-dropzone { background: var(--selected); color: var(--text); border-color: var(--accent); }
+  .ref-controls { display: grid; gap: 6px; }
+  .ref-controls .ref-entry { margin-top: 6px; }
+  .ref-status { color: var(--muted); font-size: 12px; }
+  .board-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); }
+  dialog { color: var(--text); background: var(--sidebar); border: 1px solid var(--strong); border-radius: 12px; padding: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
+  dialog::backdrop { background: rgb(7 10 16 / 66%); }
+  dialog.drawer { margin: 52px 0 30px auto; width: min(500px, 100%); max-height: calc(100dvh - 82px); height: 100%; border-radius: 12px 0 0 12px; }
+  dialog.ticket-drawer { position: fixed; inset: 52px 0 auto auto; margin: 0; z-index: 2; }
+  dialog.ticket-drawer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .ticket-drawer #dialog-content { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+  .ticket-drawer .dialog-body { min-height: 0; overflow: auto; align-content: start; }
+  .ticket-drawer .dialog-foot { position: static; }
+  .dialog-head, .dialog-foot { position: sticky; z-index: 1; background: var(--sidebar); display: flex; align-items: center; gap: 8px; padding: 13px 18px; }
+  .dialog-head { top: 0; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .dialog-head:has(.ticket-tabs:not([hidden])) { display: block; padding-block-end: 0; }
+  .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; }
+  .dialog-head h2 { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+  .ticket-drawer .dialog-head h2 { font-size: 19px; letter-spacing: -.02em; }
+  .ticket-tabs { display: flex; gap: 15px; margin-top: 9px; }
+  .ticket-tab { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 3px; color: var(--muted); font-size: 12px; }
+  .ticket-tab[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+  .ticket-tab:hover { color: var(--text); }
+  .dialog-foot { bottom: 0; justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .dialog-body { padding: 18px; display: grid; gap: 14px; }
+  .dialog-body > section { display: grid; gap: 8px; }
+  .ticket-section { border-top: 1px solid var(--line); padding-top: 12px; }
+  .ticket-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .ticket-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 13px; align-items: start; margin: 0; }
+  .ticket-fields dt { font-size: 12px; color: var(--muted); }
+  .ticket-fields dd { margin: 3px 0 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+  .ticket-fields select { width: 100%; }
+  .ticket-lead { display: grid; gap: 6px; }
+  .ticket-lead p { font-size: 13px; }
+  .ticket-file { display: grid; gap: 10px; }
+  .ticket-check { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+  .ticket-check input { flex: none; accent-color: var(--accent); }
+  .dialog-body h3 { font-size: 13px; }
+  .dialog-body p { overflow-wrap: anywhere; }
+  .small { color: var(--muted); font-size: 12px; }
+  .path { font: 11px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .detail-line { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+  .field { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+  textarea { min-height: 75px; resize: vertical; }
+  .prompt { min-height: 190px; }
+  .form-grid { display: grid; gap: 10px; }
+  .config-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 32px); align-items: center; gap: 4px; }
+  .config-row .icon-button { width: 32px; height: 32px; }
+  .config-row input { width: 100%; }
+  .config-row .settings-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mapping { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 8px; }
+  .config-group { border-top: 1px solid var(--line); padding-top: 13px; }
+  details > summary { cursor: pointer; color: var(--accent); }
+  pre { margin: 0; padding: 12px; background: var(--base); border: 1px solid var(--line); border-radius: 6px; font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  details pre { margin-top: 8px; }
+  .notice { padding: 8px 10px; border: 1px solid #735b3d; border-radius: 6px; background: #262119; color: var(--amber); font-size: 12px; }
+  .notice ul { padding-left: 17px; margin: 3px 0 0; }
+  .guide-actions { display: grid; gap: 8px; }
+  .guide-actions button { justify-content: flex-start; white-space: normal; text-align: left; }
+  .guide-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--strong); background: var(--selected); padding: 7px 10px; margin-bottom: 12px; border-radius: 6px; font-size: 12px; }
+  .toast { position: fixed; right: 14px; bottom: 39px; max-width: min(420px, calc(100% - 28px)); color: var(--text); background: var(--selected); border: 1px solid var(--strong); border-radius: 7px; padding: 8px 12px; font-size: 13px; pointer-events: none; }
+  .help-mobile { display: none; }
+  @media (max-width: 1020px) {
+    .app { grid-template-columns: 218px minmax(0, 1fr); }
+    dialog.ticket-drawer { width: min(440px, calc(100vw - 218px)); }
+  }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .explorer-toggle, .help-mobile { display: inline-flex; }
+    .explorer { display: none; position: absolute; inset: 52px auto 30px 0; z-index: 3; width: min(252px, 85vw); }
+    .explorer.open { display: flex; }
+    dialog.ticket-drawer { width: 100%; }
+    .ref-dropzone { display: none; }
+  }
+  @media (max-width: 620px) {
+    .app-header, .statusbar { padding-inline: 11px; }
+    .workspace-head, .content { padding-inline: 13px; }
+    .content { padding-top: 18px; }
+    h1 { font-size: 25px; }
+    .board { grid-auto-columns: minmax(192px, 46vw); }
+    .search input { width: 145px; }
+    .heading .actions { flex-wrap: wrap; }
+    .session-grid { grid-template-columns: minmax(0, 1fr); }
+    .statusbar .device-path { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="app-header">
+    <div class="header-context">
+      <span class="brand">
+        <svg viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" rx="120" fill="#1e2530"/>
+          <g stroke-linecap="round" stroke-width="46"><path d="M110 104h196M110 408h236" stroke="#5a6578"/><path d="M160 218h170" stroke="#a2bfff"/><path d="M160 294h214" stroke="#f0bf78"/></g>
+          <rect x="84" y="164" width="344" height="184" rx="44" fill="#b7ceff" fill-opacity=".12" stroke="#b7ceff" stroke-width="24"/>
+        </svg>
+        Minimap
+      </span>
+    </div>
+    <div class="header-context"><span class="prototype-label">Clickdummy</span><button type="button" class="icon-button explorer-toggle" id="explorer-toggle" data-action="toggle-explorer" aria-label="Explorer" aria-controls="explorer" aria-expanded="false"></button></div>
+  </header>
+  <aside class="explorer" id="explorer" aria-label="Explorer">
+    <section>
+      <div class="explorer-heading"><h2>Explorer</h2><button class="icon-button" data-action="collapse-tree" id="collapse-tree" type="button" aria-label="Alle Ordner einklappen" title="Alle Ordner einklappen"></button></div>
+      <button type="button" class="button explorer-search" id="explorer-search" data-action="search-files"></button>
+      <button type="button" class="tree-button folder-action" id="explorer-open-folder" data-action="config" title="Feature-Ordner in der Workflow-Konfiguration"></button>
+      <p class="tree-root" id="root-folder">Minimap</p>
+      <div id="file-tree" aria-label="Dateien im Ordner Minimap"></div>
+    </section>
+  </aside>
+  <main class="workspace">
+    <div class="workspace-head">
+      <nav class="views" aria-label="Ansicht" id="views"></nav>
+    </div>
+    <section class="content" id="features-view" aria-labelledby="features-title" hidden>
+      <div class="features-layout">
+        <div class="heading features-heading">
+          <div>
+            <h1 id="features-title">Features</h1>
+            <p class="subtitle">Jedes Feature öffnet sein eigenes Workflow-Board.</p>
+          </div>
+          <div class="actions" id="feature-actions"></div>
+        </div>
+        <p id="feature-list-heading" class="feature-list-heading"></p>
+        <ul class="feature-list" id="feature-list" aria-labelledby="feature-list-heading"></ul>
+      </div>
+    </section>
+    <section class="content" id="board-view" aria-labelledby="board-title" hidden>
+      <div class="heading">
+        <div>
+          <h1 id="board-title" tabindex="-1"></h1>
+          <p class="subtitle path" id="board-path"></p>
+        </div>
+        <div class="actions" id="board-actions"></div>
+      </div>
+      <div class="summary" id="summary"></div>
+      <div class="toolbar">
+        <div class="filters">
+          <label class="search" id="search-label"><input id="search" type="search" placeholder="Tickets suchen" aria-label="Tickets suchen"></label>
+          <label class="toggle"><input id="open-only" type="checkbox"> Nur offene</label>
+        </div>
+        <span class="result-count" id="result-count"></span>
+      </div>
+      <div id="guide"></div>
+      <div id="board-empty" class="board-empty" hidden></div>
+      <div class="board" id="columns" aria-label="Workflow-Spalten" tabindex="0"></div>
+    </section>
+    <section class="content" id="sessions-view" aria-labelledby="sessions-title">
+      <div class="heading">
+        <div>
+          <h1 id="sessions-title">Sessions</h1>
+        </div>
+        <div class="actions" id="session-actions"></div>
+      </div>
+      <div class="summary" id="session-counts" aria-label="Sessions je Status"></div>
+      <div class="session-grid" id="sessions"></div>
+    </section>
+  </main>
+  <footer class="statusbar">
+    <span class="device-path" id="device-path"></span>
+    <span>Ticketänderungen bleiben im Clickdummy</span>
+  </footer>
+</div>
+<input id="feature-folder-input" type="file" webkitdirectory hidden>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head">
+    <div class="dialog-heading"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" type="button" aria-label="Schließen"></button></div>
+    <nav class="ticket-tabs" id="ticket-tabs" aria-label="Ticketansicht" hidden></nav>
+  </div>
+  <div id="dialog-content"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+// Interaktionsprototyp. Die Markdown-Beispiele und das Board bleiben im Arbeitsspeicher.
+  const sources = {
+    tracker: {
+      title: 'Issue-Tracker', path: 'docs/agents/issue-tracker.md',
+      body: 'Tickets liegen einzeln unter .scratch/<vorhaben>/issues/. Status und Abnahmekriterien stehen im Ticket. Abweichungen und Rückfragen kommen unter „Comments“. Erst wenn alle Kriterien geprüft sind, erhält das Ticket den Status resolved.'
+    },
+    triage: {
+      title: 'Triage-Labels', path: 'docs/agents/triage-labels.md',
+      body: 'needs-triage · needs-info · ready-for-agent · ready-for-human · wontfix. Für den Abschluss verwendet der Tracker resolved. Klärungs-Tickets können laut Workflow auch claimed sein.'
+    },
+    domain: {
+      title: 'Domain-Doku', path: 'docs/agents/domain.md',
+      body: 'Agenten lesen zu Beginn das Glossar und die passenden ADRs. Die Koordinations-Session hält getroffene Entscheidungen in Karte, Spezifikation, Glossar oder ADR fest.'
+    },
+    workflow: {
+      title: 'Mein AI-Workflow', path: 'docs/ai-workflow.md',
+      body: 'Fragen klären → Entscheidungen festschreiben → Bau-Tickets schneiden → je Ticket eine Bau-Session starten → Ergebnis unabhängig nachprüfen → Ticket schließen. Neue Tickets können in jeder Phase hinzukommen.'
+    }
+  };
+
+  const exampleProjects = [
+    {
+      id: 'ai-workflow', title: 'AI-Workflow', description: 'Vom Klärungs-Ticket bis zur Nachprüfung.',
+      map: 'Offene Fragen zur Datenquelle, zur Session-Verknüpfung und zum Abschließen von Tickets. Ergebnisse aus Klärungs-Tickets fließen hier in die Entscheidungen ein.',
+      spec: 'Das Workflow-Board ergänzt das Session-Raster. Eine Karte verweist auf ein Ticket. Stage und Session-IDs können im Frontmatter stehen. Offene Abhängigkeiten und Triage bleiben am Ticket sichtbar.'
+    },
+    {
+      id: 'session-raster', title: 'Session-Raster', description: 'Sessions im Ordner überblicken und zu Tickets zurückfinden.',
+      spec: 'Das Raster zeigt Sessions des gesamten Ordners und deren aktuellen Status. Ticket-Verknüpfungen führen bei Bedarf zurück zum Board.'
+    }
+  ];
+  const kinds = {
+    task: 'Bau-Ticket', research: 'Recherche', prototype: 'Prototyp', grilling: 'Klärung', review: 'Nachprüfung'
+  };
+  const roles = [
+    ['needs-triage', 'Triage nötig'], ['needs-info', 'Rückfrage offen'], ['ready-for-agent', 'Bereit für Agent'],
+    ['ready-for-human', 'Bereit für Mensch'], ['wontfix', 'Wird nicht umgesetzt'], ['claimed', 'Übernommen'], ['resolved', 'Geschlossen']
+  ];
+  const colors = {
+    slate: ['#a4afbf', '#566071'], violet: ['#c6b0ec', '#65537e'], blue: ['#a2bfff', '#516a9b'],
+    amber: ['#f0bf78', '#806339'], teal: ['#76cdc6', '#476c6f'], green: ['#83d6af', '#456e5d']
+  };
+  const explorerFiles = [
+    'README.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/user-flows.md',
+    'src/renderer/src/components/FileExplorer.vue',
+    'src/renderer/src/components/EnvironmentView.vue'
+  ];
+  const defaultConfig = {
+    featureRoot: '.scratch',
+    columns: [
+      { id: 'inbox', title: 'Eingang', color: 'slate' },
+      { id: 'clarify', title: 'Klären', color: 'violet' },
+      { id: 'ready', title: 'Bereit', color: 'blue' },
+      { id: 'build', title: 'Bauen', color: 'amber' },
+      { id: 'verify', title: 'Nachprüfen', color: 'teal' },
+      { id: 'closed', title: 'Geschlossen', color: 'green' }
+    ],
+    mapping: {
+      'needs-triage': 'inbox', 'needs-info': 'clarify', 'ready-for-agent': 'ready',
+      'ready-for-human': 'verify', wontfix: 'inbox', claimed: 'build', resolved: 'closed'
+    },
+    fallback: 'inbox',
+    sessionTarget: 'build',
+    prompt: 'Bearbeite {{datei}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nBerichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.'
+  };
+
+  function fixture(project, slug, title, description, options = {}, root = defaultConfig.featureRoot) {
+    const path = `${root}/${project}/issues/${slug}.md`;
+    const number = slug.split('-')[0];
+    const fields = {
+      type: options.type, stage: options.stage, blocked_by: options.blockedBy,
+      sessions: options.sessions, references: options.references
+    };
+    const lines = Object.entries(fields).filter(([, value]) => value !== undefined)
+      .map(([key, value]) => `${key}: ${Array.isArray(value) ? JSON.stringify(value) : value}`);
+    const checklist = (options.criteria ?? []).map(([checked, label]) => `- [${checked ? 'x' : ' '}] ${label}`).join('\n');
+    return [path, [
+      ...(lines.length ? ['---', ...lines, '---', ''] : []),
+      `# ${number}: ${title}`, '', `**What to build:** ${description}`, '',
+      `**Status:** ${options.status ?? 'needs-triage'}`,
+      ...(options.legacyDependency ? [`**Blocked by:** ${options.legacyDependency}`] : []),
+      ...(checklist ? ['', '## Abnahmekriterien', '', checklist] : []), '', '## Comments', ''
+    ].join('\n')];
+  }
+
+  function newState() {
+    const documents = Object.fromEntries([
+      fixture('ai-workflow', '08-status-offener-fragen', 'Offene Fragen hervorheben', 'Rückfragen sichtbar machen, die eine Entscheidung brauchen.'),
+      fixture('ai-workflow', '09-status-aus-abnahmeliste', 'Abnahme im Board zeigen', 'Offene Kriterien in der Vorschau eines Tickets anzeigen.'),
+      fixture('ai-workflow', '03-metadaten-klaeren', 'Frontmatter für Tickets klären', 'Welche Angaben gehören ins Ticket und welche in die Workflow-Konfiguration?', {
+        type: 'grilling', status: 'needs-info', stage: 'clarify', criteria: [[false, 'Feldnamen und Pflichtfelder festhalten']]
+      }),
+      fixture('ai-workflow', '04-workflow-regeln', 'Quellen und Schreibregeln prüfen', 'Die Regeln aus docs/agents für Ticket-Dateien und Status zusammenführen.', {
+        type: 'research', status: 'claimed', stage: 'clarify'
+      }),
+      fixture('ai-workflow', '05-session-auftrag', 'Session-Auftrag vorbereiten', 'Ticketpfad, Spezifikation und die passende Agenten-Doku in den Auftrag übernehmen.', {
+        type: 'task', status: 'ready-for-agent', references: ['docs/ai-workflow.md', 'docs/agents/issue-tracker.md'],
+        criteria: [[false, 'Auftrag enthält den Ticketpfad'], [false, 'Start erscheint im Session-Raster']]
+      }),
+      fixture('ai-workflow', '06-markdown-import', 'Markdown-Tickets einlesen', 'Bestehende Tickets und neue Metadaten auf dasselbe Board bringen.', {
+        status: 'ready-for-agent', legacyDependency: '03'
+      }),
+      fixture('ai-workflow', '07-konfiguration', 'Spalten konfigurierbar machen', 'Spalten umbenennen, anordnen und den Triage-Status zuordnen.', {
+        type: 'prototype', stage: 'build', status: 'claimed', sessions: ['demo-07']
+      }),
+      fixture('ai-workflow', '10-session-referenz', 'Session-Verknüpfung anzeigen', 'Vom Ticket ins Raster und von der Session zurück zum Ticket.', {
+        type: 'task', status: 'ready-for-agent', stage: 'build', blockedBy: ['01'], sessions: ['demo-10']
+      }),
+      fixture('ai-workflow', '02-ticketformate', 'Ticketformate nachprüfen', 'Ein altes und ein neues Ticket gegen die Tracker-Regeln prüfen.', {
+        type: 'review', status: 'ready-for-human', criteria: [[true, 'Bestehende Status-Zeile wird gelesen'], [false, 'Abnahme am Ticket im Board prüfen']]
+      }),
+      fixture('ai-workflow', '01-workflow-lesen', 'Workflow dokumentieren', 'Den Ablauf vom Klärungs-Ticket bis zum Schließen festhalten.', {
+        type: 'task', status: 'resolved', criteria: [[true, 'Ablauf in docs/ai-workflow.md beschrieben']]
+      }),
+      fixture('session-raster', '01-status-im-raster', 'Status im Raster anzeigen', 'Laufende und wartende Sessions auf einen Blick erkennen.', {
+        status: 'resolved', criteria: [[true, 'Status auf Session-Kacheln sichtbar']]
+      }),
+      fixture('session-raster', '02-ticket-verlinken', 'Zum Ticket zurückspringen', 'Die zugehörige Karte direkt aus der Session heraus öffnen.', {
+        type: 'task', status: 'ready-for-agent'
+      }),
+      fixture('session-raster', '03-raster-sichten', 'Raster mit mehreren Sessions sichten', 'Wartende Sessions unter laufenden Sessions wiederfinden.', {
+        type: 'review', status: 'ready-for-human'
+      })
+    ]);
+    return {
+      documents,
+      projects: structuredClone(exampleProjects),
+      config: structuredClone(defaultConfig),
+      nextSession: 1,
+      sessions: [
+        { id: 'demo-07', name: 'Workflow-Konfiguration', status: 'running', excerpt: 'Ich prüfe, ob die Status-Zuordnung beim Umordnen stabil bleibt.' },
+        { id: 'demo-10', name: 'Session-Referenz', status: 'waiting', excerpt: 'Soll eine Karte mehrere Sessions zeigen oder nur die aktuelle?' },
+        { id: 'demo-coordination', name: 'AI-Workflow koordinieren', status: 'ready', excerpt: 'Die Spezifikation liegt vor. Als Nächstes können wir den Session-Auftrag ausprobieren.' }
+      ],
+      history: [
+        { id: 'demo-ended', name: 'Workflow-Dokumentation', status: 'ended', excerpt: 'Der Ablauf ist in docs/ai-workflow.md festgehalten.' },
+        { id: 'demo-archive', name: 'Erster Raster-Entwurf', status: 'archived', excerpt: 'Die Anordnung der Session-Kacheln ist dokumentiert.' }
+      ]
+    };
+  }
+
+  const issueFilename = /^\d+-[^/]+\.md$/i;
+
+  function normalizeMarkdown(content) {
+    return content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  }
+
+  function scalar(value) {
+    if (typeof value !== 'string' || !value) return '';
+    if (value.startsWith('"')) {
+      try { return String(JSON.parse(value)); } catch {}
+    }
+    if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replace(/''/g, "'");
+    return value;
+  }
+
+  function frontmatterField(frontmatter, key) {
+    const start = frontmatter.match(new RegExp(`^${key}:[ \\t]*(.*)$`, 'm'));
+    if (!start) return undefined;
+    if (start[1].trim()) return start[1].trim();
+    const rest = frontmatter.slice(start.index + start[0].length);
+    const list = rest.match(/^(?:\n[ \t]*-[ \t]+[^\n]+)+/)?.[0];
+    return list ? [...list.matchAll(/^[ \t]*-[ \t]+(.+)$/gm)].map(item => scalar(item[1].trim())) : '';
+  }
+
+  function legacyBlockers(line = '') {
+    const ids = new Set();
+    const plain = line.replace(/\[(#?\d+)\]\([^)]*\)/g, '$1').replace(/\([^)]*\)/g, '').split(';')[0];
+    const range = plain.match(/^\s*(\d+)\s+(?:bis|to)\s+(\d+)\s*$/i);
+    if (range) {
+      const first = Number(range[1]);
+      const last = Number(range[2]);
+      if (last >= first && last - first < 200) {
+        for (let id = first; id <= last; id++) ids.add(String(id).padStart(2, '0'));
+      }
+      return [...ids];
+    }
+    for (const token of plain.split(',')) {
+      const id = token.match(/^\s*[`#]*(\d+)(?!\d)(?:[`#]*\s*$)/)?.[1];
+      if (id) ids.add(id.padStart(2, '0'));
+    }
+    return [...ids];
+  }
+
+  function featureDescription(spec) {
+    if (!spec) return '';
+    const { body, frontmatter } = splitMarkdown(spec);
+    const description = scalar(frontmatterField(frontmatter, 'description'));
+    if (description) return description;
+    const paragraphs = body.trim().split(/\n\s*\n/);
+    const first = paragraphs.find(text => /^[^\s#\[>|*-]/.test(text));
+    return first?.replace(/\s+/g, ' ').slice(0, 180) ?? '';
+  }
+
+  function featureFromFiles(id, spec, map) {
+    const parts = spec ? splitMarkdown(spec) : { body: '', frontmatter: '' };
+    const title = scalar(frontmatterField(parts.frontmatter, 'title')) || parts.body.match(/^#\s+(.+)$/m)?.[1];
+    const fallback = id.replace(/[-_]+/g, ' ').replace(/^./u, letter => letter.toLocaleUpperCase('de'));
+    return { id, title: title || fallback, description: featureDescription(spec), spec, map };
+  }
+
+  async function optionalFile(directory, name) {
+    try {
+      const handle = await directory.getFileHandle(name);
+      return normalizeMarkdown(await (await handle.getFile()).text());
+    } catch (error) {
+      if (error.name === 'NotFoundError') return undefined;
+      throw error;
+    }
+  }
+
+  async function optionalSubfolder(directory, name) {
+    try {
+      return await directory.getDirectoryHandle(name);
+    } catch (error) {
+      if (error.name === 'NotFoundError' || error.name === 'TypeMismatchError') return undefined;
+      throw error;
+    }
+  }
+
+  async function readFeatureDirectory(directory, root) {
+    const projects = [];
+    const documents = {};
+    for await (const entry of directory.values()) {
+      if (entry.kind !== 'directory' || relativePath(entry.name) !== entry.name || entry.name.startsWith('.')) continue;
+      const issues = await optionalSubfolder(entry, 'issues');
+      const [spec, map] = await Promise.all(['spec.md', 'map.md'].map(name => optionalFile(entry, name)));
+      if (!issues && spec === undefined && map === undefined) continue;
+      projects.push({ ...featureFromFiles(entry.name, spec, map), hasIssues: Boolean(issues) });
+      if (!issues) continue;
+      for await (const file of issues.values()) {
+        if (file.kind !== 'file' || !issueFilename.test(file.name)) continue;
+        documents[`${root}/${entry.name}/issues/${file.name}`] = normalizeMarkdown(await (await file.getFile()).text());
+      }
+    }
+    return { projects, documents };
+  }
+
+  async function readFeatureFileList(files, root) {
+    const features = new Map();
+    const documents = {};
+    const expected = root.split('/').at(-1);
+    if (files.length && files[0].webkitRelativePath.split('/')[0] !== expected) {
+      throw new Error(`Wähle den Ordner „${expected}“ aus der Konfiguration.`);
+    }
+    await Promise.all(files.map(async file => {
+      const [, id, directoryOrFile, filename, ...rest] = file.webkitRelativePath.split('/');
+      if (!id || id.startsWith('.') || relativePath(id) !== id || !directoryOrFile || rest.length) return;
+      const isIssue = directoryOrFile === 'issues' && issueFilename.test(filename ?? '');
+      const isFeatureDoc = filename === undefined && /^(spec|map)\.md$/.test(directoryOrFile);
+      if (!isIssue && !isFeatureDoc) return;
+      const feature = features.get(id) ?? {};
+      features.set(id, feature);
+      const markdown = normalizeMarkdown(await file.text());
+      if (isIssue) documents[`${root}/${id}/issues/${filename}`] = markdown;
+      else feature[directoryOrFile.slice(0, -3)] = markdown;
+    }));
+    return { projects: [...features].map(([id, docs]) => featureFromFiles(id, docs.spec, docs.map)), documents };
+  }
+
+  function featureMarkdown(title, description) {
+    const heading = title.replace(/[\\`*_[\]<>!]/g, '\\$&');
+    const header = ['---', `title: ${JSON.stringify(title)}`, ...(description ? [`description: ${JSON.stringify(description)}`] : []), '---', ''].join('\n');
+    return `${header}\n# ${heading}\n${description ? `\n## Beschreibung\n\n${description}\n` : ''}\n## Tickets\n\n[Tickets zu diesem Feature](issues/)\n`;
+  }
+
+  async function writeFeature(directory, id, markdown) {
+    if (await directory.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+      throw new Error('Der Browser hat keine Schreibberechtigung für diesen Ordner erteilt.');
+    }
+    for await (const entry of directory.values()) {
+      if (entry.name.toLowerCase() === id) throw new Error('Ein Eintrag mit diesem Ordnernamen existiert bereits.');
+    }
+    const feature = await directory.getDirectoryHandle(id, { create: true });
+    const spec = await feature.getFileHandle('spec.md', { create: true });
+    const writer = await spec.createWritable();
+    try {
+      await writer.write(markdown);
+      await writer.close();
+    } catch (error) {
+      try { await writer.abort(); } catch {}
+      throw error;
+    }
+    try {
+      await feature.getDirectoryHandle('issues', { create: true });
+    } catch {
+      return { issueFolderCreated: false };
+    }
+    return { issueFolderCreated: true };
+  }
+  function splitMarkdown(markdown) {
+    const match = markdown.match(/^---[ \t]*\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/);
+    if (!match) return { frontmatter: '', body: markdown };
+    return { frontmatter: match[1] ?? '', body: markdown.slice(match[0].length) };
+  }
+
+  function legacyField(body, label) {
+    return body.match(new RegExp(`^(?:\\*\\*)?${label}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'im'))?.[1].trim();
+  }
+
+  function readList(value) {
+    if (Array.isArray(value)) return value;
+    if (!value) return [];
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.filter(item => typeof item === 'string' || typeof item === 'number').map(String).filter(Boolean);
+    } catch {
+      // Ältere Beispiele können eine YAML-Liste mit unquotierten Einträgen verwenden.
+    }
+    return value.replace(/^\[|\]$/g, '').split(',')
+      .map(item => item.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+  }
+
+  function readTicket(path, markdown) {
+    const { frontmatter, body } = splitMarkdown(markdown);
+    const field = key => frontmatterField(frontmatter, key);
+    const [project, , filename] = path.split('/').slice(-3);
+    const number = filename.match(/^\d+/)[0].padStart(2, '0');
+    const statusText = scalar(field('status')) || legacyField(body, 'Status') || '';
+    const criteria = [...body.matchAll(/^- \[([ xX])\] (.+)$/gm)].map(([, check, label]) => ({ checked: check !== ' ', label }));
+    return {
+      path, project, number, markdown, body, frontmatter, criteria,
+      title: scalar(field('title')) || body.match(/^# (?:\d+:\s*)?(.+)$/m)?.[1] || filename.slice(0, -3),
+      description: scalar(field('description')) || legacyField(body, 'What to build') || '',
+      type: scalar(field('type')) || legacyField(body, 'Type') || 'task',
+      status: statusText.match(/^[`*_]*([\w-]+)/)?.[1].toLowerCase() ?? 'needs-triage',
+      statusText,
+      stage: scalar(field('stage')),
+      blockers: field('blocked_by') === undefined
+        ? legacyBlockers(legacyField(body, 'Blocked by'))
+        : readList(field('blocked_by')).map(value => value.padStart(2, '0')),
+      sessionIds: readList(field('sessions')),
+      references: readList(field('references')).map(value => relativePath(value)).filter(Boolean)
+    };
+  }
+
+  function ticketsFor(model, project) {
+    return Object.entries(model.documents).map(([path, markdown]) => readTicket(path, markdown))
+      .filter(ticket => !project || ticket.project === project);
+  }
+
+  function columnFor(ticket, config) {
+    if (ticket.status === 'resolved') return config.mapping.resolved;
+    const valid = config.columns.some(column => column.id === ticket.stage);
+    if (valid && ticket.stage !== config.mapping.resolved) return ticket.stage;
+    return Object.hasOwn(config.mapping, ticket.status) ? config.mapping[ticket.status] : config.fallback;
+  }
+
+  function blockersFor(ticket, tickets) {
+    return ticket.blockers.map(number => ({
+      number, ticket: tickets.find(item => item.project === ticket.project && item.number === number)
+    })).filter(blocker => blocker.ticket?.status !== 'resolved');
+  }
+
+  function changeField(markdown, name, value) {
+    const { frontmatter, body } = splitMarkdown(markdown);
+    const line = `${name}: ${value}`;
+    const pattern = new RegExp(`^${name}:[^\\n]*(?:\\n[ \\t]*-[ \\t]+[^\\n]*)*`, 'm');
+    const changed = pattern.test(frontmatter) ? frontmatter.replace(pattern, () => line)
+      : [frontmatter, line].filter(Boolean).join('\n');
+    return `---\n${changed}\n---\n${frontmatter ? body : `\n${body}`}`;
+  }
+
+  function relativePath(value, folder = false) {
+    let path = value.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+    if (folder) path = path.replace(/\/+$/, '');
+    const invalid = path.split('/').some(part => !part || /[:<>|"*?\u0000-\u001f]|[ .]$/.test(part)
+      || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part));
+    return invalid ? '' : path;
+  }
+
+  function relocateFeatureRoot(model, root) {
+    const current = model.config.featureRoot;
+    if (root === current) return;
+    const tickets = ticketsFor(model);
+    const featureFiles = model.projects.flatMap(feature => ['map', 'spec']
+      .filter(id => feature[id]).map(id => `${current}/${feature.id}/${id}.md`));
+    const moved = new Map([...featureFiles, ...tickets.map(ticket => ticket.path)]
+      .map(path => [path, root + path.slice(current.length)]));
+    model.documents = Object.fromEntries(tickets.map(ticket => {
+      const references = [...new Set(ticket.references.map(path => moved.get(path) ?? path))];
+      const changed = references.length !== ticket.references.length
+        || references.some((path, index) => path !== ticket.references[index]);
+      return [moved.get(ticket.path), changed ? changeField(ticket.markdown, 'references', JSON.stringify(references)) : ticket.markdown];
+    }));
+  }
+
+  function closeTicket(ticket) {
+    const { body, frontmatter } = splitMarkdown(ticket.markdown);
+    if (/^status:/m.test(frontmatter)) return changeField(ticket.markdown, 'status', 'resolved');
+    const marker = /^(?:\*\*)?Status:(?:\*\*)?[^\n]*$/im;
+    const changed = marker.test(body) ? body.replace(marker, '**Status:** resolved') : body.replace('\n', '\n\n**Status:** resolved\n');
+    return frontmatter ? `---\n${frontmatter}\n---\n${changed}` : changed;
+  }
+
+  function taskFor(ticket, project, config) {
+    const tasks = {
+      grilling: 'Kläre die offene Frage gemeinsam mit mir. Halte die Antwort im Ticket und die Entscheidung in der Karte fest.',
+      research: 'Recherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest.',
+      prototype: 'Baue einen Clickdummy für die Frage im Ticket. Notiere, was sich damit prüfen lässt.',
+      review: 'Prüfe Commit, Kriterien und Prüfberichte. Halte fest, was noch von Hand geprüft werden muss.',
+      task: 'Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest.'
+    };
+    const values = {
+      datei: ticket.path,
+      spezifikation: project.spec ? `${config.featureRoot}/${project.id}/spec.md` : 'die Dokumentation zum Feature',
+      referenzen: ticket.references.length
+        ? `Dateireferenzen:\n${ticket.references.map(path => `- ${path}`).join('\n')}\n\n` : '',
+      auftrag: tasks[ticket.type] ?? tasks.task
+    };
+    return config.prompt.replace(/\{\{(datei|spezifikation|referenzen|auftrag)\}\}/g, (_, field) => values[field]);
+  }
+  const icons = {
+    chevron: '<path d="m8 4 5 6-5 6"/>',
+    collapse: '<path d="M5 5h10v10H5zM8 10h4M8 3h9v9"/>',
+    board: '<rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="M7.5 3v14m5-14v14"/>',
+    grid: '<rect x="3" y="3" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/>',
+    folder: '<path d="M2.5 15V5a1 1 0 0 1 1-1H8l2 2h6.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/>',
+    file: '<path d="M5 2.5h6.5L15 6v11.5H5zM11 2.5V6h4M7.5 10h5m-5 3h5"/>',
+    layers: '<path d="m3 7 7-4 7 4-7 4-7-4Zm0 3 7 4 7-4m-14 3 7 4 7-4"/>',
+    search: '<circle cx="8.5" cy="8.5" r="4.8"/><path d="m12 12 4 4"/>',
+    settings: '<path d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/>',
+    plus: '<path d="M10 4v12M4 10h12"/>',
+    close: '<path d="m5 5 10 10M5 15 15 5"/>',
+    play: '<path d="M6 3.5 16 10 6 16.5z"/>',
+    link: '<path d="M8.5 7H6a3 3 0 1 0 0 6h2.5m3-6H14a3 3 0 1 1 0 6h-2.5M7 10h6"/>',
+    lock: '<rect x="5" y="8.5" width="10" height="8" rx="2"/><path d="M7 8.5V6a3 3 0 0 1 6 0v2.5"/>',
+    check: '<path d="m4.5 10 3.7 3.6 7.3-7.3"/>',
+    up: '<path d="m5 11 5-5 5 5"/>',
+    down: '<path d="m5 8 5 5 5-5"/>',
+    arrow: '<path d="M4 10h11m-5-5 5 5-5 5"/>',
+    terminal: '<rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="m5.5 7.5 2.5 2.5-2.5 2.5m4.5 0h4"/>',
+    help: '<circle cx="10" cy="10" r="7"/><path d="M8 8a2 2 0 1 1 3.2 1.6c-.7.4-1.2.9-1.2 1.9m0 2v.1"/>'
+  };
+  const labels = { running: 'läuft', waiting: 'braucht dich', ready: 'frei', ended: 'beendet', archived: 'archiviert' };
+  const $ = id => document.getElementById(id);
+  const icon = name => `<svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+  const button = (action, label, glyph, css = 'button', key = '') =>
+    `<button type="button" class="${css}" data-action="${action}" data-key="${escape(key)}">${glyph ? icon(glyph) : ''}${escape(label)}</button>`;
+  const iconButton = (action, label, glyph, key = '', disabled = false) =>
+    `<button type="button" class="icon-button" data-action="${action}" data-key="${escape(key)}" aria-label="${escape(label)}" title="${escape(label)}"${disabled ? ' disabled' : ''}>${icon(glyph)}</button>`;
+  const stateTag = session => `<span class="inline-status ${session.status}"><span class="dot"></span>${labels[session.status]}</span>`;
+  const displayId = ticket => `#${ticket.number}`;
+
+  let state = newState();
+  let view = 'sessions';
+  let projectId;
+  let draft;
+  let dialogContext = {};
+  let dragPath;
+  let draggedFile;
+  let toastTimer;
+  let guide = '';
+  let selectedSessionStatus = '';
+
+  const project = (id = projectId) => state.projects.find(item => item.id === id);
+  const featureFolder = id => `${state.config.featureRoot}/${id}`;
+  const ticketAt = path => state.documents[path] ? readTicket(path, state.documents[path]) : undefined;
+  const linkedSessions = ticket => ticket.sessionIds.map(id => state.sessions.find(session => session.id === id)).filter(Boolean);
+  const openBlockers = ticket => blockersFor(ticket, ticketsFor(state, ticket.project));
+  const canStart = ticket => ticket.status !== 'resolved' && ticket.status !== 'wontfix' && openBlockers(ticket).length === 0;
+  const canMove = (ticket, target) => ticket.status !== 'resolved' && target !== state.config.mapping.resolved
+    && state.config.columns.some(column => column.id === target);
+  const columnTitle = id => state.config.columns.find(column => column.id === id)?.title ?? id;
+  const options = (values, selected) => values.map(([value, name]) =>
+    `<option value="${escape(value)}"${value === selected ? ' selected' : ''}>${escape(name)}</option>`).join('');
+
+  function notify(message) {
+    $('toast').hidden = false;
+    $('toast').textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3600);
+  }
+
+  function renderNavigation() {
+    $('views').innerHTML = [
+      ['sessions', 'Sessions', 'grid'],
+      ['features', 'Features', 'folder'],
+      ...(projectId ? [['board', 'Workflow-Board', 'board']] : [])
+    ].map(([id, title, glyph]) =>
+      `<button type="button" class="nav-button" data-action="view" data-key="${id}"${view === id ? ' aria-current="page"' : ''}>
+        ${icon(glyph)}${title}${id === 'sessions' ? ` <span class="view-count">${state.sessions.length}</span>` : ''}
+      </button>`).join('');
+    $('features-view').hidden = view !== 'features';
+    $('board-view').hidden = view !== 'board';
+    $('sessions-view').hidden = view !== 'sessions';
+  }
+
+  const treeCollator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+  const expandedFolders = new Set();
+
+  function explorerEntries() {
+    const files = new Set([...Object.values(sources).map(source => source.path), ...explorerFiles, ...Object.keys(state.documents)]);
+    for (const feature of state.projects) {
+      for (const id of ['map', 'spec']) {
+        if (feature[id] !== undefined) files.add(`${featureFolder(feature.id)}/${id}.md`);
+      }
+    }
+    return [...files].sort(treeCollator.compare);
+  }
+
+  function renderExplorer() {
+    const tree = new Map();
+    function insert(path, directory) {
+      const parts = path.split('/');
+      let children = tree;
+      parts.forEach((name, index) => {
+        if (!children.has(name)) children.set(name, { directory: directory || index < parts.length - 1, children: new Map() });
+        children = children.get(name).children;
+      });
+    }
+    insert(state.config.featureRoot, true);
+    for (const feature of state.projects) {
+      insert(featureFolder(feature.id), true);
+      if (feature.hasIssues) insert(`${featureFolder(feature.id)}/issues`, true);
+    }
+    for (const file of explorerEntries()) insert(file, false);
+    function branch(children, parent = '', depth = 0) {
+      return [...children].sort(([a, first], [b, second]) =>
+        Number(second.directory) - Number(first.directory) || treeCollator.compare(a, b)
+      ).map(([name, entry]) => {
+        const path = parent ? `${parent}/${name}` : name;
+        if (!entry.directory) return explorerFile(path, depth);
+        const open = expandedFolders.has(path);
+        return `<button type="button" class="tree-button tree-row${name.startsWith('.') ? ' dotfile' : ''}" style="--depth:${depth}"
+            data-action="toggle-folder" data-key="${escape(path)}" aria-expanded="${open}" title="${escape(path)}">
+          <span class="tree-disclosure">${icon('chevron')}</span>${icon('folder')}<span class="tree-name">${escape(name)}</span>
+        </button>${open ? branch(entry.children, path, depth + 1) : ''}`;
+      }).join('');
+    }
+    $('file-tree').innerHTML = branch(tree);
+  }
+
+  function explorerFile(path, depth = 0, fullLabel = false) {
+    const name = path.split('/').at(-1);
+    const kind = name.endsWith('.md') ? ' markdown' : name.endsWith('.vue') ? ' vue' : '';
+    return `<button type="button" class="tree-button tree-row${kind}" data-action="open-explorer-entry" data-key="${escape(path)}"
+      style="--depth:${depth}" draggable="true" data-file-path="${escape(path)}" title="${escape(path)}">
+      <span class="tree-disclosure"></span><span class="file-symbol">${icon('file')}</span>
+      <span class="tree-name">${escape(fullLabel ? path : name)}</span></button>`;
+  }
+
+  function toggleExplorerFolder(path) {
+    if (expandedFolders.has(path)) expandedFolders.delete(path);
+    else expandedFolders.add(path);
+    renderExplorer();
+    [...$('file-tree').querySelectorAll('[data-action="toggle-folder"]')].find(button => button.dataset.key === path)?.focus();
+  }
+
+  let localFolder;
+  let localData = false;
+  let busyWithFolder = false;
+
+  let folderSelection = 0;
+  let folderToAuthorize;
+  let folderFileSelection;
+  let folderFeedback = {};
+
+  function folderStorage(mode, operation, key = location.pathname) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('minimap-workflow-folders', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('selection');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const database = open.result;
+        const transaction = database.transaction('selection', mode);
+        let request;
+        transaction.oncomplete = () => {
+          database.close();
+          resolve(request.result);
+        };
+        transaction.onabort = () => {
+          database.close();
+          reject(transaction.error ?? new Error('Die Ordnerauswahl konnte nicht gespeichert werden.'));
+        };
+        try {
+          request = operation(transaction.objectStore('selection'), key);
+        } catch (error) {
+          transaction.abort();
+          reject(error);
+        }
+      };
+    });
+  }
+
+  async function rememberFeatureFolder(root, directory) {
+    try {
+      await folderStorage('readwrite', (store, key) => store.put({ root, directory }, key));
+    } catch {
+      if (directory && directory === localFolder) {
+        importFeedback('Dieser Browser konnte die Ordnerauswahl nicht für das nächste Öffnen speichern.', true);
+      }
+    }
+  }
+
+  function folderPermissionNeeded(directory, root) {
+    folderToAuthorize = { directory, root };
+    importFeedback('Erlaube den Lesezugriff, um die Tickets aus deinem gewählten Ordner zu laden.');
+    if (dialogContext.type !== 'config') notify('Zum Einlesen der Tickets öffne die Workflow-Konfiguration und wähle „Zugriff erlauben“.');
+  }
+
+  async function restoreFeatureFolder() {
+    const selection = folderSelection;
+    try {
+      let saved = await folderStorage('readonly', (store, key) => store.get(key));
+      const moved = !saved;
+      if (moved) {
+        const oldPath = new URL(repositoryFileUrl('docs/ai-workflow/clickdummy.html'), location.href).pathname;
+        saved = await folderStorage('readonly', (store, key) => store.get(key), oldPath);
+      }
+      if (!saved || selection !== folderSelection || relativePath(saved.root, true) !== saved.root) return;
+      if (moved) void rememberFeatureFolder(saved.root, saved.directory);
+      if (saved.directory?.kind === 'directory') {
+        localData = true;
+        state.projects = [];
+        state.documents = {};
+        if (view === 'board') view = 'features';
+        projectId = undefined;
+      } else {
+        relocateFeatureRoot(state, saved.root);
+      }
+      state.config.featureRoot = saved.root;
+      render();
+      const directory = saved.directory;
+      if (directory?.kind !== 'directory') return;
+      const permission = await directory.queryPermission({ mode: 'read' });
+      if (selection !== folderSelection) return;
+      if (permission === 'granted') {
+        await loadLocalData(() => readFeatureDirectory(directory, saved.root), directory, saved.root, false);
+      } else {
+        folderPermissionNeeded(directory, saved.root);
+      }
+    } catch {
+      if (localData && selection === folderSelection) {
+        importFeedback('Der gespeicherte Ordner ist nicht erreichbar. Wähle den Feature-Ordner erneut aus.', true);
+      }
+    }
+  }
+
+  async function allowRememberedFolder() {
+    if (!folderToAuthorize || busyWithFolder) return;
+    const { directory, root } = folderToAuthorize;
+    const selection = folderSelection;
+    try {
+      const permission = await directory.requestPermission({ mode: 'read' });
+      if (selection !== folderSelection) return;
+      if (permission === 'granted') {
+        if (await loadLocalData(() => readFeatureDirectory(directory, root), directory, root)) {
+          await rememberFeatureFolder(root, directory);
+        }
+      } else {
+        importFeedback('Der Browser hat den Lesezugriff nicht erteilt. Du kannst den Ordner erneut auswählen.', true);
+      }
+    } catch {
+      if (selection === folderSelection) {
+        importFeedback('Der gespeicherte Ordner ist nicht erreichbar. Wähle den Feature-Ordner erneut aus.', true);
+      }
+    }
+  }
+
+  function importFeedback(message, error = false, offerFilePicker = false) {
+    folderFeedback = { message, error, offerFilePicker };
+    renderFolderSettings();
+  }
+
+  function applyLocalData(result, directory, root, announce) {
+    state.config.featureRoot = root;
+    const field = $('feature-root');
+    if (field && relativePath(field.value, true) === root) {
+      draft.featureRoot = root;
+      field.value = root;
+    }
+    result.projects.sort((a, b) => treeCollator.compare(a.title, b.title));
+    state.projects = result.projects;
+    state.documents = Object.fromEntries(Object.entries(result.documents)
+      .sort(([a], [b]) => treeCollator.compare(a, b)));
+    localFolder = directory;
+    localData = true;
+    folderToAuthorize = undefined;
+    if (projectId && !project(projectId)) {
+      projectId = undefined;
+      if (view === 'board') view = 'features';
+    }
+    const tickets = Object.keys(state.documents).length;
+    const features = state.projects.length;
+    render();
+    const message = announce
+      ? `${features} ${features === 1 ? 'Feature' : 'Features'} und ${tickets} ${tickets === 1 ? 'Ticket' : 'Tickets'} eingelesen.`
+      : '';
+    const inSettings = dialogContext.type === 'config';
+    importFeedback(inSettings ? message : '');
+    if (message && !inSettings) notify(message);
+  }
+
+  async function loadLocalData(read, directory, root, announce = true) {
+    if (busyWithFolder) return false;
+    const selection = folderSelection;
+    busyWithFolder = true;
+    $('feature-list').setAttribute('aria-busy', 'true');
+    importFeedback(`${root}/ wird eingelesen …`);
+    const previousState = state;
+    const previousRoot = state.config.featureRoot;
+    try {
+      const result = await read();
+      if (state !== previousState || state.config.featureRoot !== previousRoot || selection !== folderSelection) return false;
+      applyLocalData(result, directory, root, announce);
+      return true;
+    } catch (error) {
+      if (selection !== folderSelection) return false;
+      if (directory && ['NotAllowedError', 'SecurityError'].includes(error.name)) {
+        folderPermissionNeeded(directory, root);
+      } else {
+        importFeedback(error.name === 'NotFoundError'
+          ? 'Der Feature-Ordner ist nicht mehr erreichbar. Wähle ihn erneut aus.'
+          : error.message || 'Der Feature-Ordner konnte nicht eingelesen werden.', true);
+      }
+      return false;
+    } finally {
+      busyWithFolder = false;
+      $('feature-list').removeAttribute('aria-busy');
+      renderFolderSettings();
+    }
+  }
+
+  async function selectFeatureFolder() {
+    if (busyWithFolder) return;
+    const root = selectedFeatureRoot();
+    if (!root) return;
+    const selection = ++folderSelection;
+    if (!window.showDirectoryPicker) {
+      pickFeatureFiles(root, selection);
+      return;
+    }
+    try {
+      const chosen = await window.showDirectoryPicker({ id: 'minimap-workflow-features', mode: 'read' });
+      const parts = root.split('/');
+      let directory = chosen;
+      if (chosen.name === 'Minimap' && chosen.name !== parts.at(-1)) {
+        for (const part of parts) {
+          directory = await optionalSubfolder(directory, part);
+          if (!directory) throw new Error(`Der konfigurierte Ordner „${root}“ fehlt im ausgewählten Minimap-Ordner.`);
+        }
+      } else if (chosen.name !== parts.at(-1)) {
+        throw new Error(`Wähle den konfigurierten Ordner „${root}“ aus.`);
+      }
+      if (selection !== folderSelection) return;
+      if (await loadLocalData(() => readFeatureDirectory(directory, root), directory, root)) {
+        await rememberFeatureFolder(root, directory);
+      }
+    } catch (error) {
+      if (error.name === 'AbortError' || selection !== folderSelection) return;
+      if (error.name === 'SecurityError' || error.name === 'NotAllowedError') {
+        importFeedback('Das Öffnen des Ordners ist hier eingeschränkt. Du kannst seine Tickets über die Dateiauswahl einlesen.', true, true);
+      } else {
+        importFeedback(error.message || 'Der Feature-Ordner konnte nicht verbunden werden.', true);
+      }
+    }
+  }
+
+  function selectedFeatureRoot() {
+    const field = $('feature-root');
+    const root = relativePath(field?.value ?? state.config.featureRoot, true);
+    if (!root && field) {
+      field.setCustomValidity('Gib einen relativen Ordnerpfad ein, etwa docs/features.');
+      field.reportValidity();
+    }
+    return root;
+  }
+
+  function pickFeatureFiles(root, selection) {
+    folderFileSelection = { root, selection };
+    $('feature-folder-input').click();
+  }
+
+  $('feature-folder-input').addEventListener('cancel', () => { folderFileSelection = undefined; });
+  $('feature-folder-input').addEventListener('change', async event => {
+    const files = [...event.target.files];
+    event.target.value = '';
+    const pending = folderFileSelection;
+    folderFileSelection = undefined;
+    if (!files.length) return;
+    if (pending && pending.selection !== folderSelection) return;
+    const root = pending?.root ?? state.config.featureRoot;
+    if (!pending) folderSelection++;
+    if (await loadLocalData(() => readFeatureFileList(files, root), undefined, root)) {
+      await rememberFeatureFolder(root);
+    }
+  });
+  function renderFolderSettings() {
+    const field = $('feature-root');
+    if (!field) return;
+    const root = relativePath(field.value, true);
+    field.disabled = busyWithFolder;
+    field.form.querySelector('[type="submit"]').disabled = busyWithFolder;
+    $('select-feature-folder').disabled = busyWithFolder;
+    $('allow-feature-folder').hidden = !folderToAuthorize || folderToAuthorize.root !== root;
+    $('allow-feature-folder').disabled = busyWithFolder;
+    const reload = $('reload-features');
+    reload.hidden = !localFolder || root !== state.config.featureRoot;
+    reload.disabled = busyWithFolder;
+    $('import-message').hidden = !folderFeedback.message;
+    $('import-message').classList.toggle('notice', Boolean(folderFeedback.error));
+    $('import-message').textContent = folderFeedback.message ?? '';
+    $('import-file-list').hidden = !folderFeedback.offerFilePicker;
+    $('import-file-list').disabled = busyWithFolder;
+  }
+
+  function renderFeatures() {
+    const count = state.projects.length;
+    $('feature-list-heading').textContent = `${count} ${count === 1 ? 'Feature' : 'Features'}`;
+    $('feature-list').innerHTML = state.projects.length ? state.projects.map(feature => {
+      const tickets = ticketsFor(state, feature.id);
+      const closed = tickets.filter(ticket => ticket.status === 'resolved').length;
+      const blocked = tickets.filter(ticket => ticket.status !== 'resolved' && openBlockers(ticket).length).length;
+      const counts = tickets.length
+        ? `<span><strong>${tickets.length - closed}</strong> offen</span>
+           <span${blocked ? ' class="blocked"' : ''}><strong>${blocked}</strong> blockiert</span>
+           <span><strong>${closed}</strong> geschlossen</span>`
+        : '<span class="no-tickets">Keine Tickets</span>';
+      return `<li><button type="button" class="feature-row" data-action="project" data-key="${escape(feature.id)}">
+        <span class="feature-identity">
+          ${icon('folder')}
+          <span class="feature-label">
+            <strong>${escape(feature.title)}</strong>
+            <span class="path">${escape(featureFolder(feature.id))}/</span>
+            ${feature.description ? `<span class="small feature-description">${ticketText(feature.description)}</span>` : ''}
+          </span>
+        </span>
+        <span class="feature-counts">${counts}</span>
+        ${icon('arrow')}
+      </button></li>`;
+    }).join('') : '<li class="empty">Keine Features in diesem Ordner.</li>';
+  }
+
+  function folderSlug(title) {
+    return title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '');
+  }
+
+  function showNewFeature() {
+    if (localData && !localFolder) {
+      openDialog('Neues Feature', `<div class="dialog-body"><p>Wähle den Feature-Ordner in Edge oder Chrome aus, damit der Clickdummy dort <code>spec.md</code> anlegen kann.</p></div>
+        <div class="dialog-foot">${button('config', 'Workflow konfigurieren', 'settings', 'button primary')}</div>`, {}, false);
+      return;
+    }
+    openDialog('Neues Feature', `<form data-form="feature">
+      <div class="dialog-body">
+        <label class="field">Name<input name="title" maxlength="80" required autofocus></label>
+        <label class="field">Ordnername<input name="slug" maxlength="40" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required spellcheck="false" aria-describedby="feature-folder-preview"></label>
+        <p class="path" id="feature-folder-preview">${escape(state.config.featureRoot)}/&lt;ordnername&gt;/issues/</p>
+        <label class="field">Beschreibung (optional)<textarea name="description" rows="2" maxlength="160"></textarea></label>
+        <p class="small">${localFolder ? 'Legt spec.md mit Name und Beschreibung im Feature-Ordner an.' : 'Beispielmodus. Das Feature bleibt bis zum Neuladen im Clickdummy.'}</p>
+        <p class="notice" id="feature-write-error" role="status" hidden></p>
+      </div>
+      <div class="dialog-foot">${button('close', 'Abbrechen', '', 'button')}<button class="button primary" type="submit">${icon('folder')}Feature anlegen</button></div>
+    </form>`, { type: 'feature' }, false);
+  }
+
+  function renderTicketReferences(ticket) {
+    const feature = project(ticket.project);
+    const suggestions = explorerEntries().filter(path => !ticket.references.includes(path));
+    const entries = ticket.references.map((path, index) => {
+      const label = `<span class="path">${escape(path)}</span>`;
+      const knownSource = Object.entries(sources).find(([, source]) => source.path === path);
+      const href = repositoryFileUrl(path);
+      const featureFile = ['map', 'spec'].find(id => feature[id] && path === `${featureFolder(feature.id)}/${id}.md`);
+      const linkedTicket = ticketAt(path);
+      const content = knownSource || featureFile || linkedTicket
+        ? button(knownSource ? 'source' : featureFile ? 'reference' : 'ticket', path, 'file', 'text-button ref-path path', knownSource?.[0] ?? featureFile ?? path)
+        : `<a class="text-button ref-path" href="${escape(href)}" target="_blank" rel="noopener">${icon('file')}${label}</a>`;
+      return `<li>${content}${iconButton('remove-file', `Dateireferenz ${path} entfernen`, 'close', index)}</li>`;
+    }).join('');
+    return `<section class="ticket-section" aria-labelledby="file-references">
+      <div class="ticket-section-head"><h3 id="file-references">Dateireferenzen</h3><span class="small">${ticket.references.length} verknüpft</span></div>
+      <div class="ref-dropzone">${icon('link')}Datei aus dem Explorer hierher ziehen</div>
+      ${entries ? `<ul class="ref-list">${entries}</ul>` : ''}
+      <p class="ref-status" id="reference-feedback" role="status" hidden></p>
+      <div class="ref-controls">
+        <details id="reference-select">${suggestions.length ? `
+          <summary>Datei auswählen</summary>
+          <form class="ref-entry" data-form="reference">
+            <label class="field">Datei im Explorer<select id="reference-choice" name="path" required>
+              <option value="">Datei auswählen</option>${options(suggestions.map(path => [path, path]))}
+            </select></label>
+            <button class="button" type="submit">${icon('plus')}Hinzufügen</button>
+          </form>` : '<summary>Datei auswählen</summary><p class="small">Alle Explorer-Dateien sind verknüpft.</p>'}
+        </details>
+        <details id="reference-manual">
+          <summary>Pfad eingeben</summary>
+          <form class="ref-entry" data-form="reference">
+            <label class="field">Pfad im Ordner<input id="file-reference" name="path" maxlength="300" required spellcheck="false" placeholder="docs/beispiel.md"></label>
+            <button class="button" type="submit">${icon('plus')}Hinzufügen</button>
+          </form>
+        </details>
+      </div>
+    </section>`;
+  }
+
+  function fileFeedback(message) {
+    const feedback = $('reference-feedback');
+    feedback.hidden = false;
+    feedback.textContent = message;
+  }
+
+  function saveFileReferences(ticket, references, focusId) {
+    const position = $('ticket-details').scrollTop;
+    const selectOpen = $('reference-select').open;
+    const manualOpen = $('reference-manual').open;
+    state.documents[ticket.path] = changeField(ticket.markdown, 'references', JSON.stringify(references));
+    showTicket(ticket.path);
+    $('reference-select').open = selectOpen;
+    $('reference-manual').open = manualOpen;
+    $('ticket-details').scrollTop = position;
+    if (focusId) ($(focusId) ?? $('reference-select').querySelector('summary')).focus({ preventScroll: true });
+    renderBoard();
+  }
+
+  function attachFile(path, focusId) {
+    const ticket = ticketAt(dialogContext.path);
+    if (ticket.references.includes(path)) {
+      fileFeedback('Diese Datei ist bereits verknüpft.');
+      return;
+    }
+    saveFileReferences(ticket, [...ticket.references, path], focusId);
+    fileFeedback('Datei zum Ticket hinzugefügt.');
+  }
+  function renderBoard() {
+    const tickets = ticketsFor(state, projectId);
+    $('board-title').textContent = project().title;
+    $('board-path').textContent = `${featureFolder(projectId)}/issues/`;
+    const query = $('search').value.toLocaleLowerCase('de').trim();
+    const shown = tickets.filter(ticket => (
+      !($('open-only').checked && ticket.status === 'resolved')
+      && (!query || `${displayId(ticket)} ${ticket.title} ${ticket.description} ${ticket.status} ${kinds[ticket.type] ?? ticket.type} ${ticket.references.join(' ')}`.toLocaleLowerCase('de').includes(query))
+    ));
+    const done = tickets.filter(ticket => ticket.status === 'resolved').length;
+    const blocked = tickets.filter(ticket => ticket.status !== 'resolved' && openBlockers(ticket).length).length;
+    const active = tickets.filter(ticket => linkedSessions(ticket).some(session => session.status !== 'ready')).length;
+    $('summary').innerHTML = `<span class="summary-text"><span class="dot open-dot"></span><strong>${tickets.length - done}</strong> offen</span>
+      <span class="summary-text"><span class="dot blocked-dot"></span><strong>${blocked}</strong> blockiert</span>
+      <span class="summary-text"><span class="dot done-dot"></span><strong>${done}</strong> geschlossen</span>
+      <span class="summary-text">${icon('terminal')}<strong>${active}</strong> mit laufender oder wartender Session</span>`;
+    $('result-count').textContent = `${shown.length} von ${tickets.length} Tickets`;
+    $('board-empty').hidden = tickets.length > 0;
+    $('board-empty').textContent = tickets.length ? '' : 'Dieses Feature hat noch keine Tickets.';
+    $('guide').innerHTML = guide ? `<div class="guide-banner"><span>${escape(guide)}</span>${iconButton('dismiss-guide', 'Hinweis schließen', 'close')}</div>` : '';
+    $('columns').innerHTML = state.config.columns.map(column => {
+      const [color, line] = colors[column.color];
+      const cards = shown.filter(ticket => columnFor(ticket, state.config) === column.id);
+      return `<section class="column" data-column="${column.id}" style="--stage-color:${color};--stage-line:${line}" aria-labelledby="heading-${column.id}">
+        <div class="column-head"><span class="dot"></span><h2 id="heading-${column.id}">${escape(column.title)}</h2><span class="count">${cards.length}</span></div>
+        <div class="cards">${cards.length ? cards.map(renderCard).join('') : '<p class="empty">Keine Tickets</p>'}</div>
+      </section>`;
+    }).join('');
+  }
+
+  function renderCard(ticket) {
+    const sessions = linkedSessions(ticket);
+    const current = sessions.at(-1);
+    const blocked = openBlockers(ticket);
+    const isClosed = ticket.status === 'resolved';
+    const footer = isClosed
+      ? `<span class="inline-status closed">${icon('check')} resolved</span>`
+      : blocked.length
+        ? `<span class="inline-status blocked">${icon('lock')} Blockiert · ${blocked.map(item => `#${escape(item.number)}`).join(', ')}</span>`
+        : current ? stateTag(current) : `<span>${escape(ticket.status)}</span>`;
+    const action = isClosed || blocked.length ? '' : current
+      ? iconButton('session', `Session zu ${displayId(ticket)} öffnen`, 'terminal', current.id)
+      : canStart(ticket) ? iconButton('start', `Session für ${displayId(ticket)} starten`, 'play', ticket.path) : '';
+    return `<article class="card" data-ticket="${escape(ticket.path)}" draggable="${!isClosed}">
+      <div class="card-top"><span class="ticket-id">${displayId(ticket)}</span><span class="kind">${escape(kinds[ticket.type] ?? ticket.type)}</span></div>
+      <h3>${button('ticket', ticket.title, '', 'card-title', ticket.path)}</h3>
+      <p class="card-description">${escape(ticket.description)}</p>
+      <div class="card-footer">${footer}${action}</div>
+    </article>`;
+  }
+
+  function renderSessions() {
+    const tickets = ticketsFor(state);
+    const order = ['waiting', 'ready', 'running'];
+    $('session-actions').innerHTML = ['ended', 'archived'].map((status, index) =>
+      button('history', `${index ? 'Archiv' : 'Beendet'} (${state.history.filter(session => session.status === status).length})`, index ? 'folder' : '', 'button', status)).join('');
+    $('session-counts').innerHTML = order.map(status => {
+      const count = state.sessions.filter(session => session.status === status).length;
+      return `<button type="button" class="session-filter inline-status ${status}" data-action="filter-session" data-key="${status}" aria-pressed="${selectedSessionStatus === status}">
+        <span class="dot"></span>${count} ${status === 'waiting' && count !== 1 ? 'brauchen dich' : labels[status]}</button>`;
+    }).join('');
+    const displayed = state.sessions.filter(session => !selectedSessionStatus || session.status === selectedSessionStatus)
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    $('sessions').innerHTML = `<article class="session-card new-session-card">
+      ${button('start-free', 'Neue Session', 'plus')}
+      ${button('start-options', 'Mit Optionen', '', 'text-button')}
+    </article>` + displayed.map(session => {
+      const ticket = tickets.find(item => item.sessionIds.includes(session.id));
+      return `<article class="session-card status-${session.status}">
+        <div class="caption"><h2>${button('session', session.name, '', 'card-name', session.id)}</h2></div>
+        <div class="caption">${stateTag(session)}<span class="small">${escape(session.model ?? 'claude-sonnet-5-5')}</span></div>
+        <p class="session-preview">${escape(session.excerpt)}</p>
+        <div class="actions">
+          <span class="inline-status">${icon('terminal')}App</span>
+          ${ticket ? button('ticket-on-board', `${project(ticket.project).title} · ${displayId(ticket)}`, 'link', 'text-button', ticket.path) : '<span class="small">keine Subagents</span>'}
+        </div>
+      </article>`;
+    }).join('');
+  }
+
+  function render() {
+    renderExplorer();
+    renderNavigation();
+    if (view === 'features') renderFeatures();
+    if (view === 'board') renderBoard();
+    if (view === 'sessions') renderSessions();
+  }
+
+  function showView(destination) {
+    if (dialogContext.type === 'ticket') closeDialog();
+    view = destination;
+    render();
+    document.querySelector('.workspace').scrollTop = 0;
+    $('views').querySelector('[aria-current]').focus();
+  }
+
+  function showProject(id) {
+    if (dialogContext.type === 'ticket') closeDialog();
+    if (id !== projectId) {
+      projectId = id;
+      $('search').value = '';
+      $('open-only').checked = false;
+      guide = '';
+      $('columns').scrollLeft = 0;
+    }
+    view = 'board';
+    render();
+    document.querySelector('.workspace').scrollTop = 0;
+  }
+
+  function openDialog(title, html, context = {}, drawer = true) {
+    const dialog = $('dialog');
+    const ticketDrawer = context.type === 'ticket';
+    if (dialog.open && dialog.matches(':modal') === ticketDrawer) dialog.close();
+    dialogContext = context;
+    dialog.classList.toggle('drawer', drawer);
+    dialog.classList.toggle('ticket-drawer', ticketDrawer);
+    $('ticket-tabs').hidden = !ticketDrawer;
+    $('dialog-title').textContent = title;
+    $('dialog-content').innerHTML = html;
+    if (!dialog.open) {
+      if (ticketDrawer) dialog.show();
+      else dialog.showModal();
+    }
+    ($('dialog-content').querySelector('[autofocus]') ?? $('close-dialog')).focus();
+  }
+
+  function showTicketTab(name) {
+    dialogContext.tab = name;
+    $('ticket-details').hidden = name !== 'details';
+    $('ticket-markdown').hidden = name !== 'markdown';
+    for (const control of $('ticket-tabs').querySelectorAll('button')) {
+      control.setAttribute('aria-pressed', control.dataset.key === name);
+    }
+  }
+
+  function ticketText(text) {
+    return text.replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
+      .split(/(`[^`\n]+`)/g)
+      .map((part, index) => index % 2 ? `<code>${escape(part.slice(1, -1))}</code>` : escape(part)).join('');
+  }
+
+  function closeDialog() {
+    $('dialog').close();
+    dialogContext = {};
+    if (document.activeElement === document.body) {
+      $('views').querySelector('[aria-current]')?.focus();
+    }
+  }
+
+  function showTicket(path) {
+    const ticket = ticketAt(path);
+    const config = state.config;
+    const blockers = openBlockers(ticket);
+    const sessions = linkedSessions(ticket);
+    const closed = ticket.status === 'resolved';
+    const canClose = !closed && ticket.criteria.length > 0 && ticket.criteria.every(item => item.checked) && blockers.length === 0;
+    const availableColumns = config.columns.filter(column => canMove(ticket, column.id));
+    const mapped = !ticket.stage || !config.columns.some(column => column.id === ticket.stage) || ticket.stage === config.mapping.resolved;
+    const origin = closed || mapped ? 'Aus dem Tracker-Status' : 'Aus Frontmatter · stage';
+    const tab = path === dialogContext.path ? dialogContext.tab ?? 'details' : 'details';
+    const accepted = ticket.criteria.filter(item => item.checked).length;
+    openDialog(`${displayId(ticket)} · ${ticket.title}`, `
+      <div class="dialog-body" id="ticket-details">
+        <div class="ticket-lead">
+          <span class="small">${escape(project(ticket.project).title)} · ${escape(kinds[ticket.type] ?? ticket.type)}</span>
+          ${ticket.description ? `<p>${ticketText(ticket.description)}</p>` : ''}
+        </div>
+        <dl class="ticket-fields">
+          <div><dt><label for="ticket-stage">Workflow-Spalte</label></dt><dd>
+            ${closed ? escape(columnTitle(columnFor(ticket, config))) : `<select id="ticket-stage">${options(availableColumns.map(column => [column.id, column.title]), columnFor(ticket, config))}</select>`}
+            <span class="small">${origin}</span>
+          </dd></div>
+          <div><dt>Triage-Status</dt><dd><code>${escape(ticket.status)}</code>
+            ${ticket.statusText && ticket.statusText !== ticket.status ? `<span class="small">${ticketText(ticket.statusText.replace(/^[`*_]*[\w-]+[`*_]*\s*[—–:-]?\s*/, '') || ticket.statusText)}</span>` : ''}
+          </dd></div>
+        </dl>
+        ${blockers.length && !closed ? `<div class="notice"><strong>Blockiert durch</strong><ul>${blockers.map(item => `<li>${
+          item.ticket ? button('ticket', `${displayId(item.ticket)} ${item.ticket.title}`, '', 'text-button', item.ticket.path) : `#${escape(item.number)} · Ticket fehlt`
+        }</li>`).join('')}</ul></div>` : ''}
+        ${renderTicketReferences(ticket)}
+        ${ticket.criteria.length ? `<section class="ticket-section">
+          <div class="ticket-section-head"><h3>Abnahmekriterien</h3><span class="small">${accepted} von ${ticket.criteria.length} geprüft</span></div>
+          ${ticket.criteria.map((item, index) =>
+          `<label class="ticket-check"><input type="checkbox" data-criterion="${index}"${item.checked ? ' checked' : ''}${closed ? ' disabled' : ''}><span>${ticketText(item.label)}</span></label>`
+        ).join('')}</section>` : ''}
+        <section class="ticket-section">
+          <h3>Verknüpfte Sessions</h3>
+          ${sessions.length ? sessions.map(session => `<div class="detail-line">${button('session', session.name, 'terminal', 'text-button', session.id)}${stateTag(session)}</div>`).join('') : '<p class="small">Noch keine Session zu diesem Ticket.</p>'}
+        </section>
+      </div>
+      <div class="dialog-body ticket-file" id="ticket-markdown" hidden>
+        <p class="path">${escape(ticket.path)}</p><pre>${escape(ticket.markdown)}</pre>
+      </div>
+      <div class="dialog-foot">
+        ${canClose ? button('resolve-ticket', 'Ticket schließen', 'check', 'button', ticket.path) : ''}
+        ${canStart(ticket) ? button('start', 'Session starten', 'play', 'button primary', ticket.path) : ''}
+        ${!canClose && !canStart(ticket) ? button('close', 'Schließen', '', 'button') : ''}
+      </div>`, { type: 'ticket', path, tab });
+    showTicketTab(tab);
+  }
+
+  function showStart(path) {
+    const ticket = path ? ticketAt(path) : undefined;
+    if (path && (!ticket || !canStart(ticket))) return;
+    const context = ticket ? project(ticket.project) : undefined;
+    const target = state.config.sessionTarget;
+    const offerMove = ticket && target && target !== columnFor(ticket, state.config) && canMove(ticket, target);
+    const defaultMove = ticket?.type === 'task' && ticket.status === 'ready-for-agent';
+    openDialog('Neue Session', `<form data-form="start">
+      <div class="dialog-body">
+        ${ticket ? `<p class="path">${escape(path)}</p>` : ''}
+        ${ticket && linkedSessions(ticket).length ? '<p class="notice">Dieses Ticket hat bereits eine verknüpfte Session.</p>' : ''}
+        <label class="field">Startordner<select name="folder"><option>Minimap (ganzer Ordner)</option><option>docs</option><option>src</option></select></label>
+        <label class="field">Modell<select name="model"><option value="">Standard</option><option>claude-sonnet-5-5</option></select></label>
+        <label class="field">Name${ticket ? '' : ' (optional)'}<input name="name" value="${ticket ? escape(`${displayId(ticket)} ${ticket.title}`) : ''}" maxlength="100" autofocus></label>
+        <label class="field">Erste Nachricht${ticket ? '' : ' (optional)'}<textarea name="prompt" class="prompt"${ticket ? ' required' : ''}>${ticket ? escape(taskFor(ticket, context, state.config)) : ''}</textarea></label>
+        ${offerMove ? `<label class="toggle"><input name="move" type="checkbox"${defaultMove ? ' checked' : ''}> Ticket nach „${escape(columnTitle(target))}“ verschieben</label>` : ''}
+        ${ticket ? '<p class="small">Der simulierte Start verknüpft die Session mit dem Ticket und zeigt sie im Raster.</p>' : ''}
+      </div>
+      <div class="dialog-foot">${ticket ? button('ticket', 'Zurück zum Ticket', '', 'button', path) : button('close', 'Abbrechen', '', 'button')}<button class="button primary" type="submit">${icon('play')}Starten</button></div>
+    </form>`, { type: 'start', path }, false);
+  }
+
+  function showSession(id) {
+    const session = [...state.sessions, ...state.history].find(item => item.id === id);
+    if (!session) return;
+    const ticket = ticketsFor(state).find(item => item.sessionIds.includes(id));
+    openDialog(session.name, `<div class="dialog-body">
+      <div class="detail-line">${stateTag(session)}<span class="small">Simulierte Session</span></div>
+      ${ticket ? `<p class="path">${escape(ticket.path)}</p>` : ''}
+      <pre>${escape(session.prompt ?? session.excerpt)}</pre>
+    </div><div class="dialog-foot">
+      ${ticket ? button('ticket-on-board', 'Ticket im Board öffnen', 'board', 'button', ticket.path) : ''}
+      ${button('open-grid', 'Zum Session-Raster', 'grid', 'button primary')}
+    </div>`, { type: 'session' });
+  }
+
+  function showHistory(status) {
+    const entries = state.history.filter(session => session.status === status);
+    openDialog(status === 'ended' ? 'Beendet' : 'Archiv', `<div class="dialog-body guide-actions">
+      ${entries.map(session => button('session', session.name, 'terminal', 'button', session.id)).join('')}
+    </div>`);
+  }
+
+  function showNewTicket() {
+    const context = project();
+    openDialog('Neues Ticket', `<form data-form="ticket">
+      <div class="dialog-body">
+        <p class="path">${escape(featureFolder(context.id))}/issues/</p>
+        <label class="field">Titel<input name="title" required maxlength="100" autofocus></label>
+        <label class="field">Typ<select name="type">${options(Object.entries(kinds), 'task')}</select></label>
+        <label class="field">Beschreibung<textarea name="description" rows="3" required></textarea></label>
+        <p class="small">Das Ticket erhält die nächste freie Nummer und den Status <code>needs-triage</code>.</p>
+      </div>
+      <div class="dialog-foot">${button('close', 'Abbrechen', '', 'button')}<button class="button primary" type="submit">${icon('plus')}Ticket anlegen</button></div>
+    </form>`, { type: 'new', project: context.id }, false);
+  }
+  function showConfig() {
+    const choices = draft.columns.map(column => [column.id, column.title || column.id]);
+    const openChoices = choices.filter(([id]) => id !== draft.mapping.resolved);
+    const help = 'Neue Spalten erhalten eine stabile ID. Ein Ticket nutzt zuerst stage, sonst die Status-Zuordnung. resolved hat Vorrang.';
+    const dialog = `
+      <form data-form="config">
+        <div class="dialog-body">
+          <p class="small">Konfiguration für den Ordner Minimap. ${help}</p>
+          <section class="folder-settings" aria-labelledby="config-folder-title">
+            <h3 id="config-folder-title">Ticket-Ordner</h3>
+            <label class="field">Basisordner für Features
+              <input id="feature-root" data-config-key="featureRoot" value="${escape(draft.featureRoot)}" spellcheck="false" maxlength="160" required aria-describedby="feature-root-help">
+            </label>
+            <p class="small" id="feature-root-help">Relativer Pfad im Ordner Minimap, etwa <code>.scratch</code> oder <code>docs/features</code>. Wähle den Ordner aus, um seine Markdown-Tickets einzulesen.</p>
+            <div class="actions">
+              <button id="select-feature-folder" type="button" class="button" data-action="open-feature-folder">${icon('folder')}Feature-Ordner auswählen</button>
+              <button id="allow-feature-folder" type="button" class="button" data-action="allow-feature-folder" hidden>Zugriff erlauben</button>
+              <button id="reload-features" type="button" class="button" data-action="reload-features" hidden>Erneut einlesen</button>
+              <button id="import-file-list" type="button" class="button" data-action="import-file-list" hidden>Mit Dateiauswahl laden</button>
+            </div>
+            <p id="import-message" class="small" role="status" hidden></p>
+          </section>
+          <section aria-labelledby="config-columns">
+            <h3 id="config-columns">Spalten und Reihenfolge</h3>
+            ${draft.columns.map((column, index) => {
+              const referenced = ticketsFor(state).some(ticket => ticket.stage === column.id && ticket.status !== 'resolved');
+              const required = column.id === draft.mapping.resolved || draft.columns.length <= 2;
+              return `<div class="config-row">
+                <label class="settings-name">
+                  <span class="dot" style="color:${colors[column.color][0]}"></span>
+                  <input value="${escape(column.title)}" aria-label="Name der Spalte ${index + 1}" data-column-title="${column.id}" maxlength="25" required>
+                </label>
+                ${iconButton('column-up', `${column.title} nach links`, 'up', column.id, index === 0)}
+                ${iconButton('column-down', `${column.title} nach rechts`, 'down', column.id, index === draft.columns.length - 1)}
+                ${iconButton('column-remove', referenced ? `${column.title} enthält Tickets mit stage` : `${column.title} entfernen`, 'close', column.id, referenced || required)}
+              </div>`;
+            }).join('')}
+            <div class="actions">${button('column-add', 'Spalte hinzufügen', 'plus')}</div>
+          </section>
+          <section class="config-group">
+            <h3>Status-Zuordnung</h3>
+            <label class="mapping"><span class="small">Unbekannter Status</span><select data-config-key="fallback">${options(openChoices, draft.fallback)}</select></label>
+            ${roles.map(([id]) => `<label class="mapping"><code>${id}</code><select data-role="${id}">${options(id === 'resolved' ? choices : openChoices, draft.mapping[id])}</select></label>`).join('')}
+          </section>
+          <section class="config-group">
+            <h3>Session-Start</h3>
+            <label class="field">Vorgeschlagene Zielspalte
+              <select data-config-key="sessionTarget">${options([['', 'Spalte beibehalten'], ...openChoices], draft.sessionTarget)}</select>
+            </label>
+            <label class="field">Vorlage für die erste Nachricht
+              <textarea data-config-key="prompt" rows="5" required>${escape(draft.prompt)}</textarea>
+            </label>
+            <p class="small">Platzhalter <code>{{datei}}</code>, <code>{{spezifikation}}</code>, <code>{{referenzen}}</code> und <code>{{auftrag}}</code>.</p>
+          </section>
+        </div>
+        <div class="dialog-foot">${button('close', 'Abbrechen', '', 'button')}<button class="button primary" type="submit">Übernehmen</button></div>
+      </form>`;
+    openDialog('Workflow konfigurieren', dialog, { type: 'config' });
+    renderFolderSettings();
+  }
+
+  function editColumns(action, id) {
+    const index = draft.columns.findIndex(column => column.id === id);
+    let focus = `[data-action="${action}"][data-key="${id}"]`;
+    if (action === 'column-add') {
+      let suffix = 1;
+      while (draft.columns.some(column => column.id === `stage-${suffix}`) ||
+        ticketsFor(state).some(ticket => ticket.stage === `stage-${suffix}`)) suffix++;
+      const newId = `stage-${suffix}`;
+      draft.columns.push({ id: newId, title: 'Neue Spalte', color: 'slate' });
+      focus = `[data-column-title="${newId}"]`;
+    } else if (action === 'column-remove') {
+      draft.columns.splice(index, 1);
+      const replacement = draft.columns.find(column => column.id !== draft.mapping.resolved).id;
+      if (draft.fallback === id) draft.fallback = replacement;
+      if (draft.sessionTarget === id) draft.sessionTarget = '';
+      for (const [status, column] of Object.entries(draft.mapping)) {
+        if (column === id) draft.mapping[status] = draft.fallback;
+      }
+      focus = '[data-action="column-add"]';
+    } else {
+      const other = index + (action === 'column-up' ? -1 : 1);
+      [draft.columns[index], draft.columns[other]] = [draft.columns[other], draft.columns[index]];
+      focus = `[data-column-title="${id}"]`;
+    }
+    const position = $('dialog').scrollTop;
+    showConfig();
+    $('dialog').scrollTop = position;
+    $('dialog-content').querySelector(focus)?.focus();
+  }
+
+  function changeResolvedColumn(id) {
+    const previous = draft.mapping.resolved;
+    draft.mapping.resolved = id;
+    if (draft.fallback === id) draft.fallback = previous;
+    if (draft.sessionTarget === id) draft.sessionTarget = '';
+    for (const [status, column] of Object.entries(draft.mapping)) {
+      if (status !== 'resolved' && column === id) draft.mapping[status] = previous;
+    }
+    const position = $('dialog').scrollTop;
+    showConfig();
+    $('dialog').scrollTop = position;
+    $('dialog-content').querySelector('[data-role="resolved"]').focus();
+  }
+
+  function repositoryFileUrl(path) {
+    return `../../../${path.split('/').map(encodeURIComponent).join('/')}`;
+  }
+
+  function showSource(id) {
+    const source = sources[id];
+    const relative = repositoryFileUrl(source.path);
+    openDialog(source.title, `<div class="dialog-body">
+      <p class="path">${source.path}</p><p>${source.body}</p>
+      <a class="text-button" href="${relative}">${icon('file')}Originaldatei öffnen</a>
+    </div>`);
+  }
+
+  function showExplorerFile(path) {
+    const href = repositoryFileUrl(path);
+    openDialog(path.split('/').at(-1), `<div class="dialog-body">
+      <p class="path">${escape(path)}</p>
+      <a class="text-button" href="${escape(href)}" target="_blank" rel="noopener">${icon('file')}Originaldatei öffnen</a>
+    </div>`);
+  }
+
+  function openExplorerEntry(path) {
+    const source = Object.entries(sources).find(([, source]) => source.path === path);
+    if (source) {
+      showSource(source[0]);
+      return;
+    }
+    const ticket = ticketAt(path);
+    const feature = state.projects.find(item => path === `${featureFolder(item.id)}/spec.md` || path === `${featureFolder(item.id)}/map.md`);
+    const markdown = ticket?.markdown ?? feature?.[path.endsWith('/spec.md') ? 'spec' : 'map'];
+    if (markdown === undefined) {
+      showExplorerFile(path);
+      return;
+    }
+    openDialog(path.split('/').at(-1), `<div class="dialog-body"><p class="path">${escape(path)}</p><pre>${escape(markdown)}</pre></div>
+      ${ticket || feature ? `<div class="dialog-foot">${ticket
+        ? button('ticket-on-board', 'Ticket im Board öffnen', 'board', 'button', path)
+        : button('project', 'Workflow-Board öffnen', 'board', 'button', feature.id)}</div>` : ''}`);
+  }
+
+  function searchExplorerFiles() {
+    openDialog('Datei suchen', `<div class="dialog-body">
+      <input id="explorer-query" aria-label="Dateiname oder Pfad" placeholder="Dateiname oder Pfad" type="search" autofocus>
+      <div id="explorer-results">${explorerEntries().map(path => explorerFile(path, 0, true)).join('')}</div>
+      <p class="small" id="explorer-empty" hidden>Keine passende Datei.</p>
+    </div>`, { type: 'file-search' }, false);
+  }
+
+  function setExplorerOpen(open) {
+    $('explorer').classList.toggle('open', open);
+    $('explorer-toggle').setAttribute('aria-expanded', open);
+  }
+
+  function startSession({ ticket, name = '', prompt = '', model, folder, move } = {}) {
+    const id = `demo-new-${state.nextSession++}`;
+    state.sessions.push({
+      id, name: name.trim() || ticket?.title || 'Neue Session',
+      prompt, model, folder, status: 'running', excerpt: prompt.split('\n')[0] || 'Session gestartet.'
+    });
+    if (ticket) {
+      state.documents[ticket.path] = changeField(ticket.markdown, 'sessions', JSON.stringify([...ticket.sessionIds, id]));
+      if (move && canMove(ticket, state.config.sessionTarget)) {
+        state.documents[ticket.path] = changeField(state.documents[ticket.path], 'stage', state.config.sessionTarget);
+      }
+    }
+    selectedSessionStatus = '';
+    if ($('dialog').open) closeDialog();
+    showView('sessions');
+    notify(ticket ? `Session für ${displayId(ticket)} im Raster gestartet.` : 'Neue Session im Raster gestartet.');
+  }
+
+  function showReference(id) {
+    const context = dialogContext.type === 'ticket' ? project(ticketAt(dialogContext.path).project) : project();
+    openDialog(id === 'map' ? 'Karte' : 'Spezifikation', `<div class="dialog-body">
+      <p class="path">${escape(featureFolder(context.id))}/${id}.md</p><p>${escape(context[id])}</p>
+      <p class="small">Beispieldokument für den Clickdummy.</p>
+    </div>`);
+  }
+
+  function showExamples() {
+    openDialog('Beispielabläufe', `<div class="dialog-body">
+      <p>Wie greifen Board, Session-Raster und der Markdown-Tracker im Alltag ineinander?</p>
+      <div class="guide-actions">
+        ${button('scenario', 'Session aus einem Ticket starten', 'play', 'button', 'ready')}
+        ${button('scenario', 'Ein blockiertes Ticket nachvollziehen', 'lock', 'button', 'blocked')}
+        ${button('scenario', 'Ein nachgeprüftes Ticket schließen', 'check', 'button', 'verify')}
+        ${button('scenario', 'Spalten und Status-Zuordnung anpassen', 'settings', 'button', 'config')}
+      </div>
+      <p class="small">Jedes Beispiel beginnt mit den ursprünglichen Beispieldaten.</p>
+      <section>
+        <h3>Workflow-Quellen</h3>
+        <div class="actions" style="flex-wrap:wrap">${Object.entries(sources).map(([id, source]) => button('source', source.title, 'file', 'text-button', id)).join('')}</div>
+      </section>
+      </div>
+      <div class="dialog-foot">${button('reset', 'Demo zurücksetzen', '', 'button')}</div>`);
+  }
+
+  function reset() {
+    folderSelection++;
+    folderToAuthorize = undefined;
+    localFolder = undefined;
+    localData = false;
+    expandedFolders.clear();
+    importFeedback('');
+    state = newState();
+    guide = '';
+    $('search').value = '';
+    $('open-only').checked = false;
+    projectId = undefined;
+    view = 'sessions';
+    selectedSessionStatus = '';
+    render();
+    $('columns').scrollLeft = 0;
+  }
+
+  function startScenario(id) {
+    reset();
+    showProject('ai-workflow');
+    const prefix = `${featureFolder('ai-workflow')}/issues/`;
+    const scenarios = {
+      ready: ['05-session-auftrag', 'Prüfe den Session-Auftrag. Wechsle nach dem Start ins Raster und von dort zurück zum Ticket.'],
+      blocked: ['06-markdown-import', 'Öffne die Abhängigkeit #03. Prüfe ihr Kriterium und schließe sie, um #06 freizugeben.'],
+      verify: ['02-ticketformate', 'Hake das letzte geprüfte Kriterium ab. „Ticket schließen“ schreibt resolved und verschiebt die Karte.'],
+      config: ['', 'Benenne eine Spalte um oder ordne ready-for-agent einer anderen Spalte zu. Vergleiche die Karten mit und ohne stage.']
+    };
+    const [slug, instruction] = scenarios[id];
+    guide = instruction;
+    renderBoard();
+    if (id === 'config') {
+      draft = structuredClone(state.config);
+      showConfig();
+    } else {
+      showTicket(`${prefix}${slug}.md`);
+    }
+  }
+
+  function moveTicket(path, target) {
+    const ticket = ticketAt(path);
+    if (!ticket || !canMove(ticket, target) || target === columnFor(ticket, state.config)) return false;
+    state.documents[path] = changeField(ticket.markdown, 'stage', target);
+    renderBoard();
+    notify(`${displayId(ticket)} ist jetzt in „${columnTitle(target)}“.`);
+    return true;
+  }
+
+  document.addEventListener('click', event => {
+    const control = event.target.closest('button[data-action]');
+    if (!control) return;
+    const { action, key } = control.dataset;
+    switch (action) {
+      case 'view': showView(key); break;
+      case 'project':
+        if ($('dialog').open) closeDialog();
+        showProject(key); setExplorerOpen(false); $('board-title').focus();
+        break;
+      case 'ticket': showTicket(key); break;
+      case 'ticket-tab': showTicketTab(key); break;
+      case 'ticket-on-board': {
+        $('search').value = '';
+        $('open-only').checked = false;
+        showProject(ticketAt(key).project);
+        const card = [...columns.querySelectorAll('.card')].find(item => item.dataset.ticket === key);
+        card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        showTicket(key);
+        break;
+      }
+      case 'new': showNewTicket(); break;
+      case 'new-feature': showNewFeature(); break;
+      case 'open-feature-folder': void selectFeatureFolder(); break;
+      case 'allow-feature-folder': void allowRememberedFolder(); break;
+      case 'import-file-list': {
+        const root = selectedFeatureRoot();
+        if (root) pickFeatureFiles(root, ++folderSelection);
+        break;
+      }
+      case 'reload-features': {
+        const directory = localFolder;
+        const root = state.config.featureRoot;
+        if (directory) void loadLocalData(() => readFeatureDirectory(directory, root), directory, root);
+        break;
+      }
+      case 'toggle-folder': toggleExplorerFolder(key); break;
+      case 'collapse-tree': expandedFolders.clear(); renderExplorer(); break;
+      case 'open-explorer-entry': openExplorerEntry(key); break;
+      case 'start-free': event.altKey ? showStart() : startSession(); break;
+      case 'start-options': showStart(); break;
+      case 'history': showHistory(key); break;
+      case 'filter-session':
+        selectedSessionStatus = selectedSessionStatus === key ? '' : key;
+        renderSessions();
+        $('session-counts').querySelector(`[data-key="${key}"]`).focus();
+        break;
+      case 'remove-file': {
+        const ticket = ticketAt(dialogContext.path);
+        saveFileReferences(ticket, ticket.references.filter((_, index) => index !== Number(key)), 'reference-choice');
+        fileFeedback('Dateireferenz entfernt.');
+        break;
+      }
+      case 'start': showStart(key); break;
+      case 'session': showSession(key); break;
+      case 'open-grid': closeDialog(); showView('sessions'); break;
+      case 'reference': showReference(key); break;
+      case 'source': showSource(key); break;
+      case 'explorer-file': showExplorerFile(key); break;
+      case 'search-files': searchExplorerFiles(); break;
+      case 'toggle-explorer': setExplorerOpen(!$('explorer').classList.contains('open')); break;
+      case 'examples': showExamples(); break;
+      case 'scenario': startScenario(key); break;
+      case 'config': draft = structuredClone(state.config); showConfig(); break;
+      case 'column-add':
+      case 'column-remove':
+      case 'column-up':
+      case 'column-down': editColumns(action, key); break;
+      case 'resolve-ticket': {
+        const ticket = ticketAt(key);
+        state.documents[key] = closeTicket(ticket);
+        renderBoard();
+        showTicket(key);
+        notify(`${displayId(ticket)} geschlossen.`);
+        break;
+      }
+      case 'dismiss-guide': guide = ''; renderBoard(); $('board-title').setAttribute('tabindex', '-1'); $('board-title').focus(); break;
+      case 'reset': closeDialog(); reset(); notify('Beispieldaten wiederhergestellt.'); break;
+      case 'close': closeDialog(); break;
+    }
+  });
+
+  $('dialog').addEventListener('cancel', event => {
+    event.preventDefault();
+    closeDialog();
+  });
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p' && !$('dialog').matches(':modal')) {
+      event.preventDefault();
+      searchExplorerFiles();
+      return;
+    }
+    if (event.key === 'Escape' && dialogContext.type === 'ticket') {
+      event.preventDefault();
+      closeDialog();
+    }
+  });
+  $('close-dialog').addEventListener('click', closeDialog);
+
+  $('search').addEventListener('input', renderBoard);
+  $('open-only').addEventListener('change', renderBoard);
+
+  $('dialog').addEventListener('input', event => {
+    const field = event.target;
+    if (field.id === 'explorer-query') {
+      const query = field.value.trim().toLocaleLowerCase('de');
+      const files = [...$('explorer-results').querySelectorAll('[data-file-path]')];
+      for (const file of files) file.hidden = !file.dataset.filePath.toLocaleLowerCase('de').includes(query);
+      $('explorer-empty').hidden = files.some(file => !file.hidden);
+      return;
+    }
+    if (field.id === 'file-reference') field.setCustomValidity('');
+    if (dialogContext.type === 'feature') {
+      const { title, slug } = field.form.elements;
+      if (field === slug) dialogContext.slugEdited = Boolean(slug.value);
+      if (field === title && !dialogContext.slugEdited) slug.value = folderSlug(title.value);
+      field.setCustomValidity('');
+      slug.setCustomValidity('');
+      $('feature-folder-preview').textContent = `${state.config.featureRoot}/${slug.value || '<ordnername>'}/issues/`;
+      return;
+    }
+    if (dialogContext.type !== 'config') return;
+    if (field.dataset.columnTitle) {
+      draft.columns.find(column => column.id === field.dataset.columnTitle).title = field.value;
+      field.setCustomValidity('');
+    }
+    if (field.dataset.configKey === 'prompt') draft.prompt = field.value;
+    if (field.id === 'feature-root') {
+      draft.featureRoot = field.value;
+      field.setCustomValidity('');
+      renderFolderSettings();
+    }
+  });
+
+  $('dialog').addEventListener('change', event => {
+    const field = event.target;
+    if (field.id === 'ticket-stage') {
+      const path = dialogContext.path;
+      if (moveTicket(path, field.value)) {
+        showTicket(path);
+        $('ticket-stage').focus();
+      }
+    } else if (field.dataset.criterion !== undefined) {
+      const index = Number(field.dataset.criterion);
+      const path = dialogContext.path;
+      let current = -1;
+      state.documents[path] = state.documents[path].replace(/^- \[[ xX]\] /gm, match => {
+        current++;
+        return current === index ? `- [${field.checked ? 'x' : ' '}] ` : match;
+      });
+      showTicket(path);
+      $('dialog-content').querySelector(`[data-criterion="${index}"]`).focus();
+    } else if (field.dataset.role) {
+      const role = field.dataset.role;
+      if (role === 'resolved') changeResolvedColumn(field.value);
+      else draft.mapping[role] = field.value;
+    } else if (field.dataset.configKey) {
+      draft[field.dataset.configKey] = field.value;
+    } else if (field.dataset.columnTitle) {
+      const id = field.dataset.columnTitle;
+      $('dialog-content').querySelectorAll(`option[value="${id}"]`).forEach(option => {
+        option.textContent = field.value || id;
+      });
+    }
+  });
+
+  $('dialog').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    const values = new FormData(form);
+    if (form.dataset.form === 'feature') {
+      const title = String(values.get('title')).trim();
+      const id = String(values.get('slug'));
+      const { title: input, slug } = form.elements;
+      if (!title) {
+        input.setCustomValidity('Gib dem Feature einen Namen.');
+        input.reportValidity();
+        return;
+      }
+      if (project(id) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(id)) {
+        slug.setCustomValidity(project(id) ? 'Ein Feature mit diesem Ordnernamen existiert bereits.' : 'Windows reserviert diesen Ordnernamen.');
+        slug.reportValidity();
+        return;
+      }
+      const description = String(values.get('description')).trim();
+      const spec = featureMarkdown(title, description);
+      const directory = localFolder;
+      let written;
+      if (directory) {
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+          written = await writeFeature(directory, id, spec);
+        } catch (error) {
+          const feedback = form.querySelector('#feature-write-error');
+          feedback.hidden = false;
+          feedback.textContent = error.name === 'Error' ? error.message : 'Die Spezifikation konnte nicht geschrieben werden. Prüfe den Ordner und seine Berechtigungen.';
+          return;
+        } finally {
+          submit.disabled = false;
+        }
+        if (directory !== localFolder) return;
+      }
+      state.projects.push({ id, title, description, spec, hasIssues: written?.issueFolderCreated ?? true });
+      closeDialog();
+      showProject(id);
+      $('board-title').focus();
+      notify(written && !written.issueFolderCreated
+        ? 'spec.md gespeichert. Der Unterordner issues/ konnte nicht angelegt werden.'
+        : `Feature „${title}“ angelegt.`);
+      return;
+    }
+    if (form.dataset.form === 'reference') {
+      const input = form.elements.path;
+      const path = relativePath(input.value);
+      if (!path) {
+        input.setCustomValidity('Gib einen Dateipfad innerhalb des Ordners ein, etwa docs/beispiel.md.');
+        input.reportValidity();
+        return;
+      }
+      attachFile(path, input.id);
+      return;
+    }
+    if (form.dataset.form === 'config') {
+      if (busyWithFolder) return;
+      const root = relativePath(draft.featureRoot, true);
+      if (!root) {
+        $('feature-root').setCustomValidity('Gib einen relativen Ordnerpfad ein, etwa docs/features.');
+        $('feature-root').reportValidity();
+        return;
+      }
+      const invalid = draft.columns.find(column => !column.title.trim());
+      if (invalid) {
+        const input = form.querySelector(`[data-column-title="${invalid.id}"]`);
+        input.setCustomValidity('Gib der Spalte einen Namen.');
+        input.reportValidity();
+        return;
+      }
+      for (const column of draft.columns) column.title = column.title.trim();
+      const rootChanged = root !== state.config.featureRoot;
+      if (rootChanged) {
+        folderSelection++;
+        folderToAuthorize = undefined;
+      }
+      if (localData && rootChanged) {
+        localFolder = undefined;
+        state.documents = {};
+        state.projects = [];
+        projectId = undefined;
+        view = 'features';
+        importFeedback(`Wähle den neuen Basisordner „${root}“, um seine Tickets einzulesen.`);
+      } else {
+        relocateFeatureRoot(state, root);
+      }
+      draft.featureRoot = root;
+      state.config = draft;
+      closeDialog();
+      render();
+      notify('Workflow übernommen.');
+      if (rootChanged) await rememberFeatureFolder(root);
+      return;
+    }
+    if (form.dataset.form === 'start') {
+      const { path } = dialogContext;
+      const ticket = path ? ticketAt(path) : undefined;
+      if (path && (!ticket || !canStart(ticket))) return;
+      startSession({
+        ticket, name: String(values.get('name')), prompt: String(values.get('prompt')).trim(),
+        model: values.get('model') || undefined, folder: values.get('folder'), move: values.has('move')
+      });
+      return;
+    }
+    if (form.dataset.form === 'ticket') {
+      const title = String(values.get('title')).trim();
+      const description = String(values.get('description')).trim().replace(/\s*\n\s*/g, ' ');
+      if (!title || !description) {
+        notify('Titel und Beschreibung brauchen Text.');
+        return;
+      }
+      const { project: destination } = dialogContext;
+      const usedNumbers = new Set(ticketsFor(state, destination).map(ticket => Number(ticket.number)));
+      let next = 1;
+      while (usedNumbers.has(next)) next++;
+      const number = String(next).padStart(2, '0');
+      const slug = folderSlug(title) || 'ticket';
+      const [path, markdown] = fixture(destination, `${number}-${slug}`, title, description, { type: values.get('type') }, state.config.featureRoot);
+      state.documents[path] = markdown;
+      $('search').value = '';
+      $('open-only').checked = false;
+      renderBoard();
+      showTicket(path);
+      notify(`Ticket #${number} angelegt.`);
+    }
+  });
+
+  const fileDragType = 'application/x-minimap-file-path';
+  document.querySelector('.explorer').addEventListener('dragstart', event => {
+    const file = event.target.closest('[data-file-path]');
+    if (!file) return;
+    draggedFile = file.dataset.filePath;
+    event.dataTransfer.setData(fileDragType, draggedFile);
+    event.dataTransfer.effectAllowed = 'copy';
+    $('dialog').classList.add('file-dragging');
+  });
+  function clearFileDrag() {
+    draggedFile = undefined;
+    $('dialog').classList.remove('file-dragging', 'file-over');
+  }
+  document.addEventListener('dragend', clearFileDrag);
+  $('dialog').addEventListener('dragover', event => {
+    if (!draggedFile || dialogContext.type !== 'ticket') return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    if (dialogContext.tab === 'markdown') showTicketTab('details');
+    $('dialog').classList.add('file-over');
+  });
+  $('dialog').addEventListener('dragleave', event => {
+    if (!$('dialog').contains(event.relatedTarget)) $('dialog').classList.remove('file-over');
+  });
+  $('dialog').addEventListener('drop', event => {
+    if (!draggedFile || dialogContext.type !== 'ticket') return;
+    event.preventDefault();
+    const path = event.dataTransfer.getData(fileDragType);
+    if (path === draggedFile) attachFile(path);
+    clearFileDrag();
+  });
+
+  const columns = $('columns');
+  columns.addEventListener('dragstart', event => {
+    const card = event.target.closest('.card');
+    if (!card || !card.draggable) return;
+    dragPath = card.dataset.ticket;
+    event.dataTransfer.setData('text/plain', dragPath);
+    event.dataTransfer.effectAllowed = 'move';
+    card.classList.add('dragging');
+  });
+  function clearDrag() {
+    columns.querySelectorAll('.drop, .dragging').forEach(element => element.classList.remove('drop', 'dragging'));
+    dragPath = undefined;
+  }
+  columns.addEventListener('dragover', event => {
+    const column = event.target.closest('.column');
+    if (!column || !dragPath || !canMove(ticketAt(dragPath), column.dataset.column)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    columns.querySelector('.drop')?.classList.remove('drop');
+    column.classList.add('drop');
+  });
+  columns.addEventListener('dragleave', event => {
+    const column = event.target.closest('.column');
+    if (column && !column.contains(event.relatedTarget)) column.classList.remove('drop');
+  });
+  columns.addEventListener('drop', event => {
+    const column = event.target.closest('.column');
+    if (!column || !dragPath) return;
+    event.preventDefault();
+    moveTicket(dragPath, column.dataset.column);
+    clearDrag();
+  });
+  columns.addEventListener('dragend', clearDrag);
+
+  $('device-path').innerHTML = `${icon('folder')}C:\\Projects\\Minimap · main`;
+  $('root-folder').innerHTML = `${icon('folder')}Minimap`;
+  $('explorer-search').innerHTML = `${icon('search')}Datei suchen <kbd>Ctrl+P</kbd>`;
+  $('explorer-open-folder').innerHTML = `${icon('folder')}Ordner wechseln`;
+  $('collapse-tree').innerHTML = icon('collapse');
+  $('explorer-toggle').innerHTML = icon('folder');
+  $('close-dialog').innerHTML = icon('close');
+  $('ticket-tabs').innerHTML = `${button('ticket-tab', 'Übersicht', '', 'ticket-tab', 'details')}
+    ${button('ticket-tab', 'Markdown', 'file', 'ticket-tab', 'markdown')}`;
+  $('search-label').insertAdjacentHTML('afterbegin', icon('search'));
+  $('feature-actions').innerHTML = `${iconButton('examples', 'Beispielabläufe und Quellen', 'help')}
+    ${iconButton('config', 'Workflow konfigurieren', 'settings')}
+    ${button('new-feature', 'Neues Feature', 'plus', 'button primary')}`;
+  $('board-actions').innerHTML = `${iconButton('examples', 'Beispielabläufe und Quellen', 'help').replace('icon-button', 'icon-button help-mobile')}
+    ${button('new', 'Neues Ticket', 'plus', 'button primary')}`;
+  render();
+  void restoreFeatureFolder();
+</script>
+</body>
+</html>
