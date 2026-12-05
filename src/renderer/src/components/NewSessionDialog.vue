@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import {
-  efforts,
-  models,
-  permissionModes,
   type ClaudeDefaults,
   type Effort,
   type FolderList,
   type Model,
-  type NewSessionForm,
   type NewSessionRequest,
   type PermissionMode
 } from '../../../shared/new-session'
+import { api } from '../app/api'
+import { useMessages } from '../i18n'
+import { differsFromStandard, newSessionOptions } from '../new-session-options'
+import { readableError, type ReadableError } from '../readable-error'
+import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
+import { reportError } from '../report-error'
 
 /** Der Dialog „Neue Session“, als Fenster über dem Raster. */
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest] }>()
@@ -36,12 +39,12 @@ const folders = ref<FolderList>()
 const defaults = ref<ClaudeDefaults>({})
 /** Erst mit den gemerkten Werten darf der Dialog starten. */
 const ready = ref(false)
-const failure = ref('')
-const shortcut = ref<Pick<NewSessionForm, 'shortcutModifier' | 'startShortcut'>>()
+const failure = ref<ReadableError>()
+const shortcut = shortcutsFor(api.host)
 
-function standard(value: string | undefined): string {
-  return value ? `Standard (${value})` : 'Standard'
-}
+const t = useMessages()
+/** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
+const options = computed(() => newSessionOptions(t.value, defaults.value))
 
 // Die Einstellungen eines Projekts hängen am Startordner, der Effort auch am
 // Model. Erst wenn die gemerkte Wahl da ist, steht beides fest.
@@ -52,10 +55,10 @@ watch(
     let outdated = false
     onCleanup(() => (outdated = true))
     defaults.value = {}
-    const found = await window.minimap
-      .claudeDefaults(folder, model || undefined)
+    const found = await api
+      .newSession.claudeDefaults({ folder, model: model || undefined })
       .catch((error: unknown) => {
-        console.error('Claude-Einstellungen lesen:', error)
+        reportError('Claude-Einstellungen lesen', error)
         return {}
       })
     if (!outdated) defaults.value = found
@@ -64,11 +67,10 @@ watch(
 
 async function load(): Promise<void> {
   const [form, environment] = await Promise.all([
-    window.minimap.newSessionForm(),
-    window.minimap.windowEnvironment()
+    api.newSession.form(),
+    api.app.environment()
   ])
   environmentName.value = environment?.name ?? ''
-  shortcut.value = form
   input.folder = form.choices.folder
   input.model = form.choices.model ?? ''
   input.effort = form.choices.effort ?? ''
@@ -78,12 +80,29 @@ async function load(): Promise<void> {
 
 onMounted(() => {
   dialog.value!.showModal()
-  load().catch((error: unknown) => (failure.value = String(error)))
-  window.minimap
-    .newSessionFolders()
+  load().catch((error: unknown) => (failure.value = readableError(error)))
+  api
+    .newSession.folders()
     .then((list) => (folders.value = list))
-    .catch((error: unknown) => (failure.value = String(error)))
+    .catch((error: unknown) => (failure.value = readableError(error)))
 })
+
+/** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
+const changed = computed(() => differsFromStandard({
+  folder: input.folder,
+  model: input.model || undefined,
+  effort: input.effort || undefined,
+  permissionMode: input.permissionMode || undefined
+}))
+
+/** Zurück auf „Standard“, auch für den Schnellstart: Die gemerkte Wahl ist vergessen. */
+async function reset(): Promise<void> {
+  input.folder = ''
+  input.model = ''
+  input.effort = ''
+  input.permissionMode = ''
+  await api.newSession.resetChoices().catch((error: unknown) => (failure.value = readableError(error)))
+}
 
 function submit(): void {
   if (!ready.value || !folderSearch.value?.settle()) return
@@ -98,8 +117,7 @@ function submit(): void {
 }
 
 function keydown(event: KeyboardEvent): void {
-  const modifier = shortcut.value?.shortcutModifier
-  if (event.key !== 'Enter' || !modifier || !event[modifier]) return
+  if (event.key !== 'Enter' || !event[shortcut.modifier]) return
   event.preventDefault()
   if (!event.repeat && !event.isComposing) submit()
 }
@@ -120,16 +138,19 @@ function keydown(event: KeyboardEvent): void {
     @keydown="keydown"
   >
     <header class="dialog-heading">
-      <h1 id="new-session-title">Neue Session</h1>
-      <button type="button" class="button quiet close" aria-label="Dialog schließen" @click="$emit('cancel')">
+      <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
+      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="$emit('cancel')">
         <AppIcon name="close" />
       </button>
     </header>
     <div class="fields">
-      <p v-if="failure" class="failure" role="alert">{{ failure }}</p>
+      <div v-if="failure" class="failure" role="alert">
+        {{ failure.text }}
+        <ErrorDetails :error="failure" />
+      </div>
 
       <div class="field">
-        <span class="caption">Startordner</span>
+        <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
         <FolderSearch
           ref="folderSearch"
           v-model="input.folder"
@@ -140,56 +161,71 @@ function keydown(event: KeyboardEvent): void {
 
       <div class="pair">
         <label class="field">
-          <span class="caption">Modell</span>
+          <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
           <select v-model="input.model">
-            <option value="">{{ standard(defaults.model) }}</option>
-            <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
+            <option v-for="option in options.models" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
           </select>
         </label>
         <label class="field">
-          <span class="caption">Effort</span>
+          <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
           <select v-model="input.effort">
-            <option value="">{{ standard(defaults.effort) }}</option>
-            <option v-for="effort in efforts" :key="effort" :value="effort">{{ effort }}</option>
+            <option v-for="option in options.efforts" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
           </select>
         </label>
       </div>
 
       <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
       <fieldset class="field">
-        <legend class="caption">Berechtigungsmodus</legend>
+        <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
         <div class="modes">
-          <label>
-            <input v-model="input.permissionMode" type="radio" name="permission-mode" value="" />
-            {{ standard(defaults.permissionMode) }}
-          </label>
           <label
-            v-for="mode in permissionModes"
-            :key="mode"
-            :class="{ danger: mode === 'bypassPermissions' }"
+            v-for="option in options.permissionModes"
+            :key="option.value"
+            :class="{ danger: option.value === 'bypassPermissions' }"
           >
-            <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="mode" />
-            {{ mode }}
-            <span v-if="mode === 'bypassPermissions'">– ohne jede Rückfrage</span>
+            <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
+            <span class="mode">
+              <span class="mode-name">
+                {{ option.label }}
+                <code v-if="option.value">{{ option.value }}</code>
+                <span v-if="option.warning">{{ option.warning }}</span>
+              </span>
+              <small v-if="option.explanation" class="mode-explanation">{{ option.explanation }}</small>
+            </span>
           </label>
         </div>
       </fieldset>
 
       <label class="field">
-        <span class="caption">Name <small>(optional)</small></span>
+        <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
         <input v-model="input.name" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
-        <span class="caption">Erste Nachricht <small>(optional)</small></span>
+        <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
         <textarea v-model="input.prompt" rows="3" autofocus></textarea>
       </label>
     </div>
 
     <div class="actions">
-      <button type="button" class="button quiet" @click="$emit('cancel')">Abbrechen <kbd>Esc</kbd></button>
+      <button
+        v-if="changed"
+        type="button"
+        class="button quiet reset"
+        :title="t.sessionDialogs.newSession.resetHint"
+        aria-describedby="new-session-reset-hint"
+        @click="reset"
+      >
+        {{ t.sessionDialogs.newSession.reset }}
+      </button>
+      <span v-if="changed" id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
+      <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
-        Starten <kbd>{{ shortcut?.startShortcut }}</kbd>
+        {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>
   </dialog>
@@ -203,8 +239,8 @@ function keydown(event: KeyboardEvent): void {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
   overflow: auto;
 }
 
@@ -214,7 +250,7 @@ function keydown(event: KeyboardEvent): void {
 }
 
 .new-session-dialog::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 .dialog-heading,
@@ -241,7 +277,7 @@ function keydown(event: KeyboardEvent): void {
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-l);
 }
 
 .close {
@@ -267,7 +303,7 @@ h1 {
 
 .caption {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   font-weight: 600;
 }
 
@@ -285,7 +321,7 @@ fieldset {
   margin: 0;
   padding: 4px 9px 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
 }
 
 legend {
@@ -300,15 +336,42 @@ legend {
 
 .modes label {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-height: 23px;
-  font-size: 12px;
+  padding: 2px 0;
+  font-size: var(--text-s);
   cursor: pointer;
 }
 
+.mode {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Zwischen Elementen mit Zeilenumbruch fällt das Leerzeichen weg. */
+.mode-name > span {
+  margin-left: 4px;
+}
+
+.mode-name code {
+  margin-left: 4px;
+  color: var(--muted);
+  font: var(--text-s) var(--mono);
+}
+
+.mode-explanation {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.reset {
+  margin-right: auto;
+}
+
 .modes input {
-  margin: 0;
+  margin: 3px 0 0;
   accent-color: var(--accent);
 }
 
@@ -331,8 +394,8 @@ textarea,
   font: inherit;
   color: var(--text);
   background: var(--inset);
-  border: 1px solid #414c5f;
-  border-radius: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
 }
 
 textarea {
@@ -343,13 +406,5 @@ textarea {
   justify-content: flex-end;
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
-}
-
-kbd {
-  padding: 1px 5px;
-  font: 11px/1.5 var(--sans);
-  white-space: nowrap;
-  border: 1px solid currentColor;
-  border-radius: 4px;
 }
 </style>

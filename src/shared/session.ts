@@ -1,3 +1,6 @@
+import type { Failure } from './failure'
+import type { Messages } from './i18n'
+
 /** Die vier Status, der dringendste zuerst. */
 export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
 
@@ -25,39 +28,32 @@ export function originOfEntrypoint(entrypoint: unknown): Origin | undefined {
 /** Ein Programm, in dem eine Session ohne Terminal läuft. */
 export type HostApp = 'desktop' | 'vscode'
 
-/** Wo eine Session ohne Terminal läuft, als Teil eines Satzes. */
-export const hostAppPhrases: Record<HostApp, string> = {
-  desktop: 'in der Claude-Desktop-App',
-  vscode: 'in VS Code'
-}
-
 /**
  * Warum sich eine Session gerade nicht umbenennen lässt, sonst `undefined`.
  * Laufend benennt sie sich nur selbst um, über `/rename` im Terminal der App.
  * Das tippt die App nur bei *frei*: Sonst landete es etwa in einer
  * Erlaubnis-Abfrage. Von außen darf sie nur schreiben, wenn nichts läuft.
+ * Der Grund steht in der Sprache von `m`.
  */
-export function renameBlock({
-  location,
-  status,
-  hostApp
-}: Pick<Session, 'location' | 'status' | 'hostApp'>): string | undefined {
+export function renameBlock(
+  { location, status, hostApp }: Pick<Session, 'location' | 'status' | 'hostApp'>,
+  m: Messages
+): string | undefined {
+  const text = m.failures.renameBlock
   if (location === 'nowhere') return undefined
   if (location === 'app') {
-    return status === 'free' ? undefined : 'Geht, sobald die Session frei ist.'
+    return status === 'free' ? undefined : text.notFree
   }
-  if (location === 'background') return 'Geht, sobald die App angehängt ist.'
-  if (location !== 'terminal') return 'Der Ort der Session ist noch unbekannt.'
-  return hostApp
-    ? `Läuft ${hostAppPhrases[hostApp]}, dort umbenennen.`
-    : 'Im Terminal /rename tippen.'
+  if (location === 'background') return text.notAttached
+  if (location !== 'terminal') return text.unknownLocation
+  return hostApp ? text.inHostApp(hostApp) : text.inTerminal
 }
 
 /** Was die Startseite über die Sessions einer Umgebung zeigt. */
 export interface SessionOverview {
   count: number
   /** Der dringendste Status. Fehlt ohne Sessions oder wenn er noch offen ist. */
-  status?: SessionStatus
+  status?: SessionStatus | undefined
 }
 
 /** Nach dem Pfad der Umgebung. */
@@ -73,21 +69,21 @@ export interface Session {
   /** Archivierte Sessions stehen nicht im Raster, sondern nur im Archiv. */
   archived: boolean
   // Was sich nicht feststellen lässt, fehlt.
-  status?: SessionStatus
-  location?: SessionLocation
+  status?: SessionStatus | undefined
+  location?: SessionLocation | undefined
   /** Fehlt, wenn das Transkript sie nicht nennt. */
-  origin?: Origin
+  origin?: Origin | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
-  hostApp?: HostApp
+  hostApp?: HostApp | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
-  replaces?: string[]
-  title?: string
-  model?: string
-  lastMessage?: string
+  replaces?: string[] | undefined
+  title?: string | undefined
+  model?: string | undefined
+  lastMessage?: string | undefined
   /** Die letzten Nachrichten, die älteste zuerst. Für Kacheln ohne Terminal. */
-  recentMessages?: string[]
+  recentMessages?: string[] | undefined
   /** Fehlt ohne Transkript: Dann lässt sich nichts über sie sagen. */
-  subagents?: Subagent[]
+  subagents?: Subagent[] | undefined
 }
 
 /** Was ein Subagent gerade tut. */
@@ -123,9 +119,17 @@ export type StartSessionResult = { ok: true; sessionId: string } | StartSessionF
 
 export interface StartSessionFailure {
   ok: false
-  failure: string
-  /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  workspaceTrustCommand?: string
+  failure: Failure
+}
+
+/**
+ * Die Rückfrage vor dem Beenden. Der Hauptprozess entscheidet, ob sie nötig
+ * ist; das Fenster zeigt sie in seiner Oberfläche und antwortet mit der Nummer.
+ */
+export interface StopQuestion {
+  requestId: number
+  message: string
+  detail: string
 }
 
 export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
@@ -149,7 +153,7 @@ export type ResumeSessionResult =
   | { outcome: 'resumed' }
   /** Ein anderes Fenster hat sie schon oder setzt sie gerade fort. */
   | { outcome: 'elsewhere' }
-  | { outcome: 'failed'; failure: string }
+  | { outcome: 'failed'; failure: Failure }
 
 /** Ergebnis von „Umbenennen“. */
-export type RenameSessionResult = { ok: true } | { ok: false; failure: string }
+export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }

@@ -7,10 +7,14 @@ import { watch, type FSWatcher } from 'chokidar'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { explorer } from '../../shared/contract/explorer'
+import { publish } from '../ipc/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
+import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
+import { logError } from '../logger'
+import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -28,10 +32,10 @@ const RETRY_MS = 2_000
 
 /** Ein gezeigter Ordner eines Fensters. */
 class FolderView {
-  private watcher?: FSWatcher
+  private watcher?: FSWatcher | undefined
   /** Inode und Pfad des beobachteten Ordners. */
-  private watchedKey?: string
-  private timer?: NodeJS.Timeout
+  private watchedKey?: string | undefined
+  private timer?: NodeJS.Timeout | undefined
   private retry?: NodeJS.Timeout
   private reading = false
   /** Während des Lesens hat sich vielleicht noch etwas geändert. */
@@ -79,7 +83,7 @@ class FolderView {
       })
       // Was sich bis hierher geändert hat, hat chokidar nicht gemeldet.
       .on('ready', () => this.schedule())
-      .on('error', (error) => console.error(`Beobachten von ${path}:`, error))
+      .on('error', (error) => logError(`Beobachten von ${path}`, error))
   }
 
   schedule(): void {
@@ -106,13 +110,15 @@ class FolderView {
     const listing: ExplorerListing = { folder: this.folder }
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
-      const path = await resolveFolder(this.environmentPath, this.folder)
-      await this.follow(path)
-      if (path) listing.entries = await readEntries(this.environmentPath, path)
+      await timeOperation('explorer.read-folder', async () => {
+        const path = await resolveFolder(this.environmentPath, this.folder)
+        await this.follow(path)
+        if (path) listing.entries = await readEntries(this.environmentPath, path)
+      })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
       if (!this.sentState) {
-        console.error(`Lesen von ${join(this.environmentPath, this.folder)}:`, error)
+        logError(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
     this.readMs = performance.now() - startedAt
@@ -121,7 +127,7 @@ class FolderView {
     const state = JSON.stringify(listing)
     if (state !== this.sentState) {
       this.sentState = state
-      this.contents.send(channels.explorerListing, listing)
+      publish(this.contents, explorer.listing, listing)
     }
     if (this.stale) {
       this.stale = false
@@ -138,7 +144,17 @@ class FolderView {
   }
 }
 
-const viewsByContents = new Map<WebContents, Map<string, FolderView>>()
+/** Die Ordner, die ein Fenster gerade zeigt. Sie enden mit ihm. */
+class ExplorerOfWindow implements Disposable {
+  readonly views = new Map<string, FolderView>()
+
+  dispose(): void {
+    for (const view of this.views.values()) view.close()
+    this.views.clear()
+  }
+}
+
+const explorers = new WindowPart<ExplorerOfWindow>()
 
 /**
  * Ab jetzt zeigt das Fenster genau diese Ordner. Für jeden neuen kommt sein
@@ -149,8 +165,7 @@ export function showExplorerFolders(
   folders: readonly string[],
   contents: WebContents
 ): void {
-  const views = viewsByContents.get(contents) ?? new Map<string, FolderView>()
-  viewsByContents.set(contents, views)
+  const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.
   const entryTouched = (folder: string, name: string): void => {
     const touched = childPath(folder, name)
@@ -168,9 +183,4 @@ export function showExplorerFolders(
     if (views.has(folder)) continue
     views.set(folder, new FolderView(environmentPath, folder, contents, entryTouched))
   }
-}
-
-export function closeExplorerOf(contents: WebContents): void {
-  for (const view of viewsByContents.get(contents)?.values() ?? []) view.close()
-  viewsByContents.delete(contents)
 }

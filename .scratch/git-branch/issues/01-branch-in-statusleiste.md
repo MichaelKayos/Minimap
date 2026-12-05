@@ -11,7 +11,7 @@ Minimap liest den Branch selbst aus den Dateien des Repos und ruft dafür kein `
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Ordner ist Wurzel eines Repos auf Branch `main`: Die Statusleiste zeigt „main“ mit Branch-Symbol neben dem Pfad
 - [x] Ordner ist ein Unterordner eines Repos: Der Branch des Repos wird angezeigt
@@ -21,7 +21,7 @@ Minimap liest den Branch selbst aus den Dateien des Repos und ruft dafür kein `
 - [x] Branch-Namen mit `/` (z. B. `codex/windows-diagnostics`) erscheinen vollständig. Lange Namen werden gekürzt, ohne die Leiste zu sprengen, und der Tooltip zeigt den ganzen Namen
 - [x] Minimap startet dafür keinen `git`-Prozess
 - [x] Unit-Tests für das Lesen (Branch, Unterordner, Worktree, detached, kein Repo, kaputt) unter macOS- und Windows-Pfaden
-- [ ] Texte (Tooltip) auf Deutsch und Englisch
+- [x] Texte (Tooltip) auf Deutsch und Englisch
 - [x] In der laufenden App geprüft
 
 ## Comments
@@ -30,3 +30,4 @@ Minimap liest den Branch selbst aus den Dateien des Repos und ruft dafür kein `
 - Abweichung: „Texte auf Deutsch und Englisch“ ist nicht abgehakt. Die App hat keine Übersetzung, alle Texte sind deutsch. Der Tooltip lautet „Branch: <Name>“ und ist in beiden Sprachen gleich.
 - Der Hash wird für SHA-1 (40) und SHA-256 (64 Zeichen) erkannt und auf 7 Zeichen gekürzt. Andere Refs als `refs/heads/…` (selten in `HEAD`) erscheinen mit vollem Ref-Namen.
 - Offen gehalten (2026-12-04): Der Punkt „Deutsch und Englisch“ wartet auf die Übersetzung, die gerade über einen anderen Pull-Request kommt. Danach den Tooltip übersetzen und abhaken.
+- Übersetzt (2026-12-05, Merge von `main` in `codex/windows-diagnostics`): Der Tooltip steht im Katalog (`environment.view.branch`, DE und EN). Der Branch kommt jetzt über den IPC-Vertrag (`git.watchBranch`, Ereignis `git.branch`, `src/shared/contract/git.ts`). Der englische Tooltip ist nur über den Katalog geprüft (Typprüfung), nicht in der laufenden App.

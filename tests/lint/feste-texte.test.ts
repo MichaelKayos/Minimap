@@ -1,0 +1,205 @@
+// Text der Oberfläche kommt aus dem Katalog in src/shared/i18n (docs/adr/0005).
+// Dieser Wächter findet festen Text, der daran vorbeigeht:
+//
+// - in Vorlagen von .vue: Text zwischen Tags und die Attribute title,
+//   aria-label, placeholder, label, alt, ohne `:` davor;
+// - in Code von Hauptprozess, Preload und Oberfläche: Zeichenketten mit
+//   Umlaut oder ß, und deutsche Sätze ohne Umlaut (häufige Wörter);
+// - im Hauptprozess: `new Error(` mit einem Satz. Was über IPC geht, ist ein
+//   `Failed` mit Art und Text aus dem Katalog (Feinschliff 17, A8).
+//
+// Ausnahmen stehen in `allowed` mit Begründung: Logs und Diagnose bleiben
+// deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/i18n/spec.md,
+// Abschnitt 3).
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const root = process.cwd()
+
+/** Datei (mit /) und ein Stück der Zeile, das die Ausnahme trifft. */
+const allowed: { file: string; text: string; why: string }[] = [
+  { file: 'src/main/ipc/routes/terminal.ts', text: 'Keine kurze ID', why: 'Log, erste Zeile des Satzes' },
+  { file: 'src/main/adapters/platform/darwin.ts', text: 'Variablen der Login-Shell', why: 'Log: Der Fehler geht nur ins Protokoll' },
+  { file: 'src/main/adapters/platform/index.ts', text: 'Minimap läuft nur unter macOS und Windows', why: 'Beim Laden des Moduls, bevor es eine Sprache gibt' },
+  { file: 'src/main/explorer/preview-watch.ts', text: 'nach außen', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
+  { file: 'src/main/explorer/preview-watch.ts', text: 'ohne Ziel', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
+  { file: 'src/main/explorer/preview-watch.ts', text: 'fehlt', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
+  { file: 'src/main/ipc/routes/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
+  { file: 'src/renderer/src/components/EnvironmentView.vue', text: ': Minimap', why: 'Name der App' },
+  { file: 'src/main/sessions/index.ts', text: 'initSessions fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' }
+]
+
+function files(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return entry.name === 'i18n' && directory.endsWith(`shared`) ? [] : files(path)
+    return /\.(ts|vue)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [path] : []
+  })
+}
+
+const sources = ['src/main', 'src/preload', 'src/renderer/src', 'src/shared']
+  .flatMap((directory) => files(join(root, directory)))
+  .map((path) => ({ file: relative(root, path).split(sep).join('/'), text: readFileSync(path, 'utf8') }))
+
+/** Ohne Kommentare, Zeile für Zeile mit Nummer. Grob, aber für diesen Zweck genug. */
+function codeLines(text: string): { line: number; code: string }[] {
+  let inBlock = false
+  return text.split('\n').flatMap((raw, index) => {
+    let code = raw
+    if (inBlock) {
+      const end = code.indexOf('*/')
+      if (end < 0) return []
+      code = code.slice(end + 2)
+      inBlock = false
+    }
+    code = code.replace(/\/\*.*?\*\//g, '')
+    const start = code.indexOf('/*')
+    if (start >= 0) {
+      inBlock = true
+      code = code.slice(0, start)
+    }
+    code = code.replace(/(^|[^:'"`])\/\/.*$/, '$1').replace(/<!--.*?-->/g, '')
+    return code.trim() ? [{ line: index + 1, code }] : []
+  })
+}
+
+const LETTERS = /\p{L}{2,}/u
+const UMLAUT = /[äöüÄÖÜß]/
+/**
+ * Häufige deutsche Wörter, die es im Englischen nicht gibt. So fällt auch ein
+ * Satz ohne Umlaut auf, etwa „Die Session ist weg.“
+ */
+const GERMAN_WORDS = /(?<![\p{L}\w.-])(der|das|und|nicht|ist|ein|eine|einen|einem|einer|kein|keine|keinen|wird|werden|wurde|sich|auf|noch|nur|oder|auch|zu|im|den|dem|des|sind|beim|vom|zum|zur|nach|ohne|kann|konnte|bitte|gibt|fehlt|hat|haben|leer)(?![\p{L}\w-])/u
+const isGerman = (text: string): boolean => UMLAUT.test(text) || GERMAN_WORDS.test(text)
+
+/** Die Vorlage einer .vue-Datei und die Zeile, in der sie beginnt. */
+function template(text: string): { start: number; body: string } | undefined {
+  const lines = text.split('\n')
+  const start = lines.findIndex((line) => line.startsWith('<template'))
+  const end = lines.findLastIndex((line) => line.startsWith('</template>'))
+  if (start < 0 || end < 0) return undefined
+  return { start: start + 2, body: lines.slice(start + 1, end).join('\n') }
+}
+
+/**
+ * Text zwischen Tags, ohne Kommentare, `{{ … }}` und den Inhalt von <kbd> und
+ * <code> (Tasten und Befehle bleiben, wie sie sind). Dazu feste Attribute, die
+ * man liest.
+ */
+function templateFindings(file: string, text: string): string[] {
+  const found = template(text)
+  if (!found) return []
+  const lineAt = (offset: number): number => found.start + found.body.slice(0, offset).split('\n').length - 1
+  // Gleich lang ersetzen, damit die Zeilen stimmen.
+  const blank = (match: string): string => match.replace(/[^\n]/g, ' ')
+  const body = found.body
+    .replace(/<!--[\s\S]*?-->/g, blank)
+    .replace(/\{\{[\s\S]*?\}\}/g, blank)
+    .replace(/<(kbd|code)\b[^>]*>[\s\S]*?<\/\1>/g, blank)
+  const findings: string[] = []
+  // Tags samt Attributen überspringen; dazwischen steht Text.
+  for (const match of body.matchAll(/>([^<>]+)</g)) {
+    let offset = match.index! + 1
+    for (const piece of match[1]!.split('\n')) {
+      if (LETTERS.test(piece)) findings.push(`${file}:${lineAt(offset)}: ${piece.trim()}`)
+      offset += piece.length + 1
+    }
+  }
+  for (const match of body.matchAll(/(?<![:\w-])(title|aria-label|placeholder|label|alt)="([^"]*)"/g)) {
+    if (LETTERS.test(match[2]!)) findings.push(`${file}:${lineAt(match.index!)}: ${match[1]}="${match[2]}"`)
+  }
+  return findings.sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]))
+}
+
+/** Protokoll und Konsole bleiben deutsch (.scratch/i18n/spec.md, Abschnitt 3). */
+const LOG_CALL = /\b(logError|logInfo|logWarn|reportError|log\.(error|info)|console\.(error|warn|info|log))\(/
+
+function scriptFindings(file: string, text: string): string[] {
+  const script = file.endsWith('.vue')
+    ? text.replace(/<template[\s\S]*<\/template>/, (block) => block.replace(/[^\n]/g, ''))
+    : text
+  return codeLines(script).filter(({ code }) => !LOG_CALL.test(code)).flatMap(({ line, code }) =>
+    [...code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)]
+      .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
+      .filter(isGerman)
+      .map((literal) => `${file}:${line}: ${literal}`))
+}
+
+/**
+ * Im Hauptprozess: `new Error(` mit einem Satz als Text. Ein Fehler mit
+ * Meldung geht als `Failed` mit Art, sein Text kommt aus dem Katalog.
+ */
+function errorFindings(file: string, text: string): string[] {
+  if (!file.startsWith('src/main/')) return []
+  return codeLines(text).flatMap(({ line, code }) =>
+    [...code.matchAll(/new Error\(\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`)/g)]
+      .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
+      .filter((literal) => /\p{L}{2,}[^\p{L}]+\p{L}{2,}/u.test(literal.replace(/\$\{[^}]*\}/g, '')))
+      .map((literal) => `${file}:${line}: new Error(${literal})`))
+}
+
+function isAllowed(finding: string): boolean {
+  return allowed.some(({ file, text }) => finding.startsWith(`${file}:`) && finding.includes(text))
+}
+
+function findingsOf(file: string, text: string): string[] {
+  return [
+    ...(file.endsWith('.vue') ? templateFindings(file, text) : []),
+    ...scriptFindings(file, text),
+    ...errorFindings(file, text)
+  ]
+}
+
+describe('Fester Text an der Oberfläche', () => {
+  it('kommt nur aus dem Katalog', () => {
+    const findings = sources.flatMap(({ file, text }) => findingsOf(file, text))
+    expect(findings.filter((finding) => !isAllowed(finding))).toEqual([])
+  })
+
+  it('jede Ausnahme wird noch gebraucht', () => {
+    const findings = sources.flatMap(({ file, text }) => findingsOf(file, text))
+    const unused = allowed.filter(({ file, text }) =>
+      !findings.some((finding) => finding.startsWith(`${file}:`) && finding.includes(text)))
+    expect(unused).toEqual([])
+  })
+
+  it('findet einen neuen deutschen Text in einer Komponente', () => {
+    const probe = '<template>\n  <button title="Schließen">Öffnen</button>\n</template>\n'
+    expect(templateFindings('src/renderer/src/components/Probe.vue', probe)).toEqual([
+      'src/renderer/src/components/Probe.vue:2: Öffnen',
+      'src/renderer/src/components/Probe.vue:2: title="Schließen"'
+    ])
+    expect(scriptFindings('src/main/probe.ts', "const label = 'Datei öffnen'\n")).toEqual([
+      'src/main/probe.ts:1: Datei öffnen'
+    ])
+  })
+
+  it('findet einen deutschen Satz ohne Umlaut (Feinschliff 17)', () => {
+    expect(scriptFindings('src/main/probe.ts', "const text = 'Die Session ist weg.'\n")).toEqual([
+      'src/main/probe.ts:1: Die Session ist weg.'
+    ])
+    expect(scriptFindings('src/renderer/src/probe.ts', "const text = `Ordner ${name} fehlt`\n")).toEqual([
+      'src/renderer/src/probe.ts:1: Ordner ${name} fehlt'
+    ])
+    // Englisch, Schlüssel und Kanäle bleiben unbemerkt.
+    expect(scriptFindings('src/main/probe.ts', [
+      "const a = 'The session is gone.'",
+      "const b = 'sessions:stop.cli'",
+      "const c = 'die'",
+      "logInfo('attention.alert')"
+    ].join('\n'))).toEqual([])
+  })
+
+  it('findet new Error mit einem Satz im Hauptprozess (Feinschliff 17)', () => {
+    expect(errorFindings('src/main/probe.ts', "throw new Error(`Unexpected ID: ${value}`)\n")).toEqual([
+      'src/main/probe.ts:1: new Error(Unexpected ID: ${value})'
+    ])
+    expect(errorFindings('src/main/probe.ts', [
+      'throw new Error(messages().failures.common.unknown)',
+      "reject(new Error(message.error))",
+      "new Error('a')"
+    ].join('\n'))).toEqual([])
+    expect(errorFindings('src/renderer/src/probe.ts', "throw new Error('Not here at all')\n")).toEqual([])
+  })
+})

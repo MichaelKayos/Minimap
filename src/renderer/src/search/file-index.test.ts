@@ -16,6 +16,20 @@ describe('FileIndex', () => {
     expect(search(['src/main.ts'], 'niam')).toEqual([])
   })
 
+  it('stellt Treffer aus .git und node_modules hinter alle anderen, auch ohne Eingabe', () => {
+    const files = ['node_modules/pkg/index.ts', '.git/hooks/index.ts', 'src/tief/weiter/unten/index.ts', 'a/node_modules_x/index.ts']
+    expect(search(files, 'index.ts')).toEqual([
+      'a/node_modules_x/index.ts',
+      'src/tief/weiter/unten/index.ts',
+      // Unter sich wie sonst auch: der kürzere Pfad zuerst.
+      '.git/hooks/index.ts',
+      'node_modules/pkg/index.ts'
+    ])
+    expect(search(['node_modules/a.ts', 'b.ts', 'x/.git/c'], '')).toEqual(['b.ts', 'node_modules/a.ts', 'x/.git/c'])
+    // Unter Windows mit „\\“ getrennt.
+    expect(search(['node_modules\\a.ts', 'b\\a.ts'], 'a.ts')).toEqual(['b\\a.ts', 'node_modules\\a.ts'])
+  })
+
   it('stellt Treffer im Namen vor Treffer quer durch den Pfad', () => {
     expect(search(['main/andere.ts', 'src/main.ts'], 'main')).toEqual([
       'src/main.ts',

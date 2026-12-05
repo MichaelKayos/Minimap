@@ -1,12 +1,22 @@
 <script setup lang="ts">
+import { onWindowNotice } from '../window-notices'
+import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { choiceSummary } from '../new-session-options'
 import type { Environment } from '../../../shared/environment'
-import { sessionStatuses } from '../../../shared/session'
-import { statusClass, statusLabels } from '../status'
+import { sessionStatuses, type SessionStatus } from '../../../shared/session'
+import { announce, buildAnnouncement } from '../announcer'
+import { api } from '../app/api'
+import { useMessages } from '../i18n'
+import { measureAfterPaint } from '../performance'
+import { rasterTiles, type RasterTile } from '../raster-tiles'
+import { isComplete, type Build } from '../start-steps'
+import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
-import { useTerminalsStore } from '../stores/terminals'
+import { canOpen, useTerminalsStore } from '../stores/terminals'
+import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ReadingView from './ReadingView.vue'
@@ -14,19 +24,23 @@ import ArchiveList from './ArchiveList.vue'
 import AskDialog from './AskDialog.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
+import ErrorDetails from './ErrorDetails.vue'
 import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
 import FileSearch from './FileSearch.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
-import NewSessionView from './NewSessionView.vue'
 import RenameDialog from './RenameDialog.vue'
+import StopQuestionDialog from './StopQuestionDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionPicker from './SessionPicker.vue'
 import SessionSwitcher from './SessionSwitcher.vue'
 import SessionTile from './SessionTile.vue'
 import SplitDivider from './SplitDivider.vue'
-import SubagentList from './SubagentList.vue'
+import StartSteps from './StartSteps.vue'
+import StartTerminal from './StartTerminal.vue'
 import TerminalPane from './TerminalPane.vue'
+import { reportError } from '../report-error'
 
 defineProps<{ environment: Environment }>()
 
@@ -37,6 +51,7 @@ let stopGitBranch: (() => void) | undefined
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const t = useMessages()
 const edits = useEditingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
 const narrow = ref(drawerLayout.matches)
@@ -50,17 +65,11 @@ const overviewHeading = ref<HTMLHeadingElement>()
 let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
 const list = ref<'archive' | 'ended'>()
-const activeSession = computed(() =>
-  store.sessions?.find(({ id }) => id === terminals.activeId)
-)
 /** Die Stelle für das Terminal im Vollbild. */
 const stage = ref<HTMLElement>()
 /** Die Stelle für das Terminal in der zweiten Hälfte. */
 const secondStage = ref<HTMLElement>()
 const secondSessionShown = computed(() => terminals.secondTerminalId)
-const secondSessionData = computed(() =>
-  store.sessions?.find(({ id }) => id === terminals.secondSession?.id)
-)
 
 function targetOf(sessionId: string): HTMLElement | undefined {
   if (sessionId === terminals.activeId) return stage.value
@@ -78,6 +87,9 @@ watch(
   },
   { immediate: true, flush: 'post' }
 )
+
+// Terminals hängen in der Reihenfolge des Rasters an (`attach-queue.ts`).
+watch(() => (store.inRaster ?? []).map(({ id }) => id), (ids) => terminals.setTileOrder(ids), { immediate: true })
 
 /** Ist der Hauptbereich geteilt, oder halbiert er sich schon beim Ziehen? */
 const halved = computed(() => terminals.layout.primary !== 'full')
@@ -110,7 +122,72 @@ const fullscreen = computed(
     !!terminals.previewPath ||
     terminals.newSessionShown
 )
-const contextToolbar = computed(() => fullscreen.value && !terminals.newSessionShown)
+const contextToolbar = fullscreen
+/** Die erste Hälfte zeigt eine Session, auch die neue ohne ID. */
+const primaryTerminal = computed(() => !!terminals.activeId || terminals.newSessionShown)
+/** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
+function building(build: Build | undefined): Build | undefined {
+  return build && !isComplete(build) ? build : undefined
+}
+const primaryBuild = computed(() => building(terminals.activeId
+  ? terminals.builds.get(terminals.activeId)
+  : terminals.newSessionShown ? terminals.newSession?.build : undefined))
+const secondBuild = computed(() =>
+  building(secondSessionShown.value ? terminals.builds.get(secondSessionShown.value) : undefined))
+
+// Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
+watch(
+  () => terminals.activeId
+    ? terminals.builds.get(terminals.activeId)
+    : terminals.newSessionShown ? terminals.newSession?.build : undefined,
+  (next, previous) => announce(buildAnnouncement(previous, next, t.value))
+)
+watch(
+  () => secondSessionShown.value ? terminals.builds.get(secondSessionShown.value) : undefined,
+  (next, previous) => announce(buildAnnouncement(previous, next, t.value))
+)
+
+/**
+ * Die Schritte blenden nur über dem Terminal ihrer eigenen Session aus. Wechselt
+ * die Hälfte zu einer anderen Session, verschwinden sie sofort (T18). Die neue
+ * Session, die ihre ID bekommt, bleibt dieselbe.
+ */
+function fadeOnlyWithin(sessionId: () => string | undefined): () => string {
+  const fade = ref(true)
+  let frame = 0
+  watch(sessionId, (_now, before) => {
+    if (before === undefined) return
+    fade.value = false
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => (fade.value = true))
+  }, { flush: 'pre' })
+  return () => (fade.value ? 'steps' : 'steps-switch')
+}
+const primaryFade = fadeOnlyWithin(() => terminals.activeId)
+const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
+
+/** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
+const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
+  sessions: store.inRaster,
+  newSession: terminals.newSession,
+  builds: terminals.builds
+}))
+
+function openTile({ session, provisional }: RasterTile): void {
+  if (!session.id) terminals.showStarting()
+  else if (provisional) terminals.show(session.id)
+  else terminals.openSession(session)
+}
+
+/** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
+const startsInTerminal = computed(() => !terminals.activeId && terminals.newSessionShown &&
+  !!terminals.newSession?.inTerminal && !terminals.newSession.failure)
+
+/** „Erneut versuchen“ am gescheiterten Schritt: Start oder Verbinden. */
+function retryPrimary(): void {
+  if (terminals.activeId) terminals.retryAttach(terminals.activeId)
+  else void terminals.retryNewSession()
+}
 const primarySessionId = computed(() => terminals.activeId ?? terminals.readingId)
 const activeContextSessionId = computed(() =>
   terminals.primaryHasKeys ? primarySessionId.value : terminals.secondSession?.id
@@ -123,16 +200,65 @@ const otherHalfSessionId = computed(() => {
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
   terminals.closeSearch()
-  terminals.showFile(path)
+  // Eine Canvas mit Änderungen fragt erst; der Fokus folgt der neuen Vorschau.
+  await terminals.showFile(path)
   explorer.reveal(path)
   closeSidebar()
   await focusFilePreview()
 }
 
 /** Die gemeinsame Leiste wechselt die aktive Hälfte. */
-function openById(sessionId: string): void {
+async function openById(sessionId: string): Promise<void> {
   const session = store.sessions?.find(({ id }) => id === sessionId)
-  if (session) terminals.switchSession(session)
+  if (!session) return
+  const startedAt = performance.now()
+  await terminals.switchSession(session)
+  measureAfterPaint('minimap.sessions.switch', startedAt)
+}
+
+const switcher = ref<InstanceType<typeof SessionSwitcher>>()
+
+/** „Session wechseln …“: die Liste oben, im Raster die erste Kachel. */
+async function focusSwitcher(): Promise<void> {
+  if (contextToolbar.value) return switcher.value?.open()
+  if (list.value) await backToGrid()
+  overview.value?.querySelector<HTMLElement>('.raster > article:not(.filtered-out) .open-session')?.focus()
+}
+
+/** „Nächste Session, die dich braucht“: reihum in der Folge des Rasters. */
+function openNextNeedingYou(): void {
+  const waiting = tiles.value.map(({ session }) => session)
+    .filter((session) => session.id && session.status === 'needs-you' && canOpen(session))
+  const current = waiting.findIndex(({ id }) => id === activeContextSessionId.value)
+  const next = waiting[(current + 1) % Math.max(waiting.length, 1)]
+  if (!next || next.id === activeContextSessionId.value) {
+    terminals.showNotice(t.value.environment.view.noneNeedsYou)
+    return
+  }
+  list.value = undefined
+  if (fullscreen.value) void openById(next.id)
+  else terminals.openSession(next)
+}
+
+/** „Daneben öffnen …“: das Popup mit dem Raster, wie der Knopf in der Kopfzeile. */
+function openBeside(): void {
+  if (!terminals.activeId && !terminals.readingId && !terminals.previewPath) {
+    terminals.showNotice(t.value.environment.view.besideNeedsContent)
+    return
+  }
+  terminals.openPicker()
+}
+
+/** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal. */
+function goTo(command: GoCommand): void {
+  // Ein Dialog oder die Suche liegt darüber und behält die Tastatur.
+  if (terminals.dialogOpen || terminals.searchOpen || terminals.renameId) return
+  if (command === 'backToGrid') {
+    terminals.closePicker()
+    void backToGrid()
+  } else if (command === 'switchSession') void focusSwitcher()
+  else if (command === 'nextNeedsYou') openNextNeedingYou()
+  else openBeside()
 }
 
 async function toggleSidebar(): Promise<void> {
@@ -191,7 +317,8 @@ async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
 
 async function backToGrid(): Promise<void> {
   list.value = undefined
-  terminals.back()
+  // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
+  await terminals.back()
   await nextTick()
   if (fullscreen.value || list.value || terminals.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
@@ -216,8 +343,11 @@ watch(
 
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey) terminals.openDialog()
-  else void terminals.startNewSession()
+  if (event.altKey) return terminals.openDialog()
+  // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
+  const clickedAt = performance.now()
+  void terminals.startNewSession()
+  measureAfterPaint('minimap.sessions.new-frame', clickedAt)
 }
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
@@ -234,7 +364,8 @@ watch(
 )
 
 // Im Template gibt es `window` nicht.
-const { chooseEnvironment, showStartPage } = window.minimap
+const { showStartPage } = api.app
+const { choose: chooseEnvironment } = api.environments
 
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
@@ -255,12 +386,29 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
 })
 
+let stopGo: (() => void) | undefined
+let stopNotices: (() => void) | undefined
+let stopChoices: (() => void) | undefined
+/** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
+const quickChoices = ref('')
 onMounted(() => {
   edits.follow()
   terminals.follow()
   void store.follow()
-  stopGitBranch = window.minimap.onGitBranch((branch) => (gitBranch.value = branch))
-  window.minimap.watchGitBranch()
+  stopGo = api.go.onRequested(goTo)
+  // Meldungen des Hauptprozesses für dieses Fenster (U8).
+  stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
+  stopChoices = api.newSession.onChoicesChanged((choices) => (quickChoices.value = choiceSummary(choices)))
+  api.newSession.choices()
+    .then((choices) => (quickChoices.value = choiceSummary(choices)))
+    .catch((error: unknown) => reportError('Gemerkte Wahl lesen', error))
+  stopGitBranch = api.git.onBranch((branch) => (gitBranch.value = branch))
+  api.git.watchBranch()
+})
+onBeforeUnmount(() => {
+  stopGo?.()
+  stopNotices?.()
+  stopChoices?.()
 })
 
 /** Je Status die Zahl der Sessions. Ohne bekannten Stand fehlt sie. */
@@ -278,22 +426,42 @@ const counts = computed(() => {
     count: known ? store.inRaster?.filter((session) => session.status === status).length : undefined
   }))
 })
+const showCounts = computed(() => !!store.inRaster?.length && counts.value.every(({ count }) => count !== undefined))
+/**
+ * Die Zähler filtern das Raster, je Fenster (U6): Ein Klick zeigt nur Sessions
+ * mit diesem Status, ein zweiter wieder alle. Ausgeblendete Kacheln bleiben
+ * im Raster, damit ihre Terminals angehängt bleiben.
+ */
+const statusFilter = ref<SessionStatus>()
+function toggleFilter(status: SessionStatus): void {
+  statusFilter.value = statusFilter.value === status ? undefined : status
+}
+// Hat kein Session mehr diesen Status, zeigt das Raster wieder alle.
+watch(counts, (latest) => {
+  const active = latest.find(({ status }) => status === statusFilter.value)
+  if (statusFilter.value && !active?.count) statusFilter.value = undefined
+})
+/** Eine neue Session, deren Status noch fehlt, bleibt immer sichtbar. */
+function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
+  return !!statusFilter.value && !!session.status && session.status !== statusFilter.value
+}
 </script>
 
 <template>
   <div class="environment">
     <header class="app-header">
-      <button type="button" class="brand" title="Startseite" @click="showStartPage()">
+      <button type="button" class="brand" :title="t.environment.view.startPage" @click="showStartPage()">
         <BrandLogo /> Minimap
       </button>
-      <span class="environment-label" :title="environment.path">
+      <!-- Unter Windows steht der Ordner schon im Fenstertitel und in der Fußzeile (U5). -->
+      <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
       </span>
       <button
         ref="sidebarToggle"
         type="button"
         class="button quiet sidebar-toggle"
-        aria-label="Explorer"
+        :aria-label="t.environment.view.explorer"
         aria-controls="environment-explorer"
         :aria-expanded="drawerVisible"
         @click="toggleSidebar"
@@ -304,21 +472,22 @@ const counts = computed(() => {
     <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
     <aside id="environment-explorer" ref="sidebar" class="explorer" :class="{ 'drawer-open': drawerVisible }"
-      aria-label="Explorer" tabindex="-1">
+      :aria-label="t.environment.view.explorer" tabindex="-1">
       <FileExplorer :environment-name="environment.name" @open-file="openFileFromDrawer">
         <template #folder-action>
-          <button type="button" class="button quiet switch-folder" @click="chooseEnvironment()">
-            <AppIcon name="folder" /> Ordner wechseln
+          <button type="button" class="button quiet switch-folder" :title="shortcut.titled(t.environment.view.switchFolder, 'openFolder')" @click="chooseEnvironment()">
+            <AppIcon name="folder" /> {{ t.environment.view.switchFolder }}
           </button>
         </template>
       </FileExplorer>
     </aside>
-    <main class="workspace" aria-label="Arbeitsbereich" :inert="drawerVisible">
+    <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" title="Zurück zum Raster" @click="backToGrid">
-          <AppIcon name="back" /> Raster
+        <button type="button" class="button quiet back" :title="shortcut.titled(t.environment.view.backToGrid, 'backToGrid')" @click="backToGrid">
+          <AppIcon name="back" /> {{ t.environment.view.grid }}
         </button>
         <SessionSwitcher
+          ref="switcher"
           :sessions="store.inRaster ?? []"
           :active-id="activeContextSessionId"
           :other-half-id="otherHalfSessionId"
@@ -333,7 +502,7 @@ const counts = computed(() => {
       <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list }" @focusin="rememberOverviewFocus">
         <div class="top">
           <div class="overview-title">
-            <h1 ref="overviewHeading" tabindex="-1">Sessions</h1>
+            <h1 ref="overviewHeading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
             <div class="list-buttons">
               <button
                 type="button"
@@ -341,17 +510,35 @@ const counts = computed(() => {
                 :disabled="!store.ended?.length"
                 @click="showSessionList('ended')"
               >
-                <AppIcon name="history" /> Beendet ({{ store.ended?.length ?? 0 }})
+                <AppIcon name="history" /> {{ t.environment.view.ended(store.ended?.length ?? 0) }}
               </button>
-              <button type="button" class="button" @click="showSessionList('archive')">
-                <AppIcon name="archive" /> Archiv
+              <!-- Wie „Beendet“: mit Zahl, bei 0 aus (U13). -->
+              <button
+                type="button"
+                class="button"
+                :disabled="!store.archived?.length"
+                @click="showSessionList('archive')"
+              >
+                <AppIcon name="archive" /> {{ t.environment.view.archive(store.archived?.length ?? 0) }}
               </button>
             </div>
           </div>
-          <ul class="counts" aria-label="Sessions je Status">
+          <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
+          <span v-if="showCounts" id="count-filter-hint" class="visually-hidden">{{ t.environment.view.filterHint }}</span>
+          <ul v-if="showCounts" class="counts" :aria-label="t.environment.view.countsLabel">
             <li v-for="{ status, count } in counts" :key="status" :class="statusClass(status)">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span><strong class="status-word">{{ count ?? '–' }}</strong> {{ statusLabels[status] }}</span>
+              <button
+                type="button"
+                class="count-filter"
+                :aria-pressed="statusFilter === status"
+                :disabled="!count && statusFilter !== status"
+                :title="t.environment.view.filterHint"
+                aria-describedby="count-filter-hint"
+                @click="toggleFilter(status)"
+              >
+                <span class="status-dot" aria-hidden="true"></span>
+                <span><strong class="status-word">{{ count }}</strong> {{ statusWord(status) }}</span>
+              </button>
             </li>
           </ul>
         </div>
@@ -360,25 +547,38 @@ const counts = computed(() => {
             <button
               type="button"
               class="new-session"
-              title="Mit Alt+Klick erst die Optionen wählen"
+              :title="t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
+              aria-describedby="new-session-hint"
               @click="newSessionClicked"
             >
               <span class="new-icon"><AppIcon name="plus" /></span>
-              Neue Session
+              {{ t.environment.common.newSession }}
+              <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
+              <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
             </button>
             <button type="button" class="button quiet new-options" @click="terminals.openDialog">
-              Mit Optionen
+              {{ t.environment.view.withOptions }}
             </button>
+            <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
+            <span id="new-session-hint" class="visually-hidden">
+              {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
+            </span>
           </div>
-          <p v-if="store.failure" class="notice" role="alert">
-            Die Sessions ließen sich nicht laden: {{ store.failure }}
-          </p>
-          <p v-else-if="!store.sessions" class="notice" role="status">Sessions werden geladen …</p>
+          <div v-if="store.failure" class="notice" role="alert">
+            {{ t.environment.view.loadFailed(store.failure.text) }}
+            <ErrorDetails :error="store.failure" />
+          </div>
+          <LoadingNotice v-else-if="!store.sessions" :label="t.environment.view.loading" />
+          <!-- Ein leeres Raster sagt den nächsten Schritt (L7, U4). -->
+          <p v-else-if="!tiles.length" class="notice empty-raster">{{ t.environment.view.empty }}</p>
+          <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
           <SessionTile
-            v-for="session in store.inRaster"
-            :key="session.id"
-            :session="session"
-            @open="terminals.openSession(session)"
+            v-for="tile in tiles"
+            :key="tile.key"
+            :class="{ 'filtered-out': filteredOut(tile.session) }"
+            :session="tile.session"
+            :provisional="tile.provisional"
+            @open="openTile(tile)"
           />
         </div>
       </div>
@@ -386,18 +586,37 @@ const counts = computed(() => {
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
       <div
         class="fullscreen"
-        :class="[{ hidden: !terminals.activeId }, terminals.activeId && primaryClass]"
-        :style="terminals.activeId ? primaryStyle : undefined"
+        :class="[{ hidden: !primaryTerminal }, primaryTerminal && primaryClass]"
+        :style="primaryTerminal ? primaryStyle : undefined"
         @pointerdown.capture="terminals.activateHalf('primary')"
         @focusin="terminals.activateHalf('primary')"
       >
         <SessionHeader
-          v-if="terminals.activeId"
+          v-if="primaryTerminal"
           :session-id="terminals.activeId"
           :sessions="store.sessions ?? []"
         />
-        <SubagentList v-if="terminals.activeId" row :subagents="activeSession?.subagents" />
-        <div class="terminal-frame"><div ref="stage" class="stage"></div></div>
+        <div class="terminal-frame">
+          <div ref="stage" class="stage"></div>
+          <!-- Verlangt Claude Code eine Bestätigung, fragt es in diesem Terminal selbst. -->
+          <StartTerminal
+            v-if="startsInTerminal"
+            :key="terminals.newSession!.requestId"
+            :request-id="terminals.newSession!.requestId"
+            @ready="terminals.startInTerminal"
+          />
+          <Transition :name="primaryFade()">
+            <StartSteps
+              v-if="primaryBuild && !startsInTerminal"
+              :build="primaryBuild"
+              :failure="terminals.activeId ? undefined : terminals.newSession?.failure"
+              :takes-keys="!terminals.activeId"
+              @retry="retryPrimary"
+              @confirm="terminals.confirmNewSession"
+              @key="(event) => terminals.typeAhead(event, terminals.activeId)"
+            />
+          </Transition>
+        </div>
       </div>
       <ReadingView
         v-if="terminals.readingId"
@@ -454,8 +673,17 @@ const counts = computed(() => {
           :sessions="store.sessions ?? []"
           half="secondary"
         />
-        <SubagentList row :subagents="secondSessionData?.subagents" />
-        <div class="terminal-frame"><div ref="secondStage" class="stage"></div></div>
+        <div class="terminal-frame">
+          <div ref="secondStage" class="stage"></div>
+          <Transition :name="secondFade()">
+            <StartSteps
+              v-if="secondBuild"
+              :build="secondBuild"
+              @retry="terminals.retryAttach(secondSessionShown!)"
+              @key="(event) => terminals.typeAhead(event, secondSessionShown)"
+            />
+          </Transition>
+        </div>
       </div>
       <ReadingView
         v-if="terminals.secondSession?.reading"
@@ -475,12 +703,6 @@ const counts = computed(() => {
       <SplitDivider v-if="terminals.splitView.second" />
       <EdgeDropZones v-if="terminals.zonesShown" />
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
-      <NewSessionView
-        v-if="terminals.newSession && terminals.newSessionShown"
-        :failure="terminals.newSession.failure"
-        @back="backToGrid"
-        @retry="terminals.retryNewSession"
-      />
       <NewSessionDialog
         v-if="terminals.dialogOpen"
         @cancel="terminals.closeDialog"
@@ -493,6 +715,12 @@ const counts = computed(() => {
         :sessions="store.sessions ?? []"
         @close="terminals.closeRename"
       />
+      <StopQuestionDialog
+        v-if="terminals.stopQuestion"
+        :key="terminals.stopQuestion.requestId"
+        :question="terminals.stopQuestion"
+        @answer="terminals.answerStop"
+      />
       <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
       <FileSearch
         v-if="terminals.searchOpen"
@@ -503,7 +731,7 @@ const counts = computed(() => {
       <div class="parking" inert>
         <TerminalPane
           v-for="id in terminals.openIds"
-          :key="id"
+          :key="`${id}#${terminals.attempts.get(id) ?? 0}`"
           :session-id="id"
           :fullscreen="id === terminals.activeId || id === secondSessionShown"
           :target="targetOf(id)"
@@ -513,10 +741,41 @@ const counts = computed(() => {
     </main>
     <footer class="statusbar">
       <AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span>
-      <span v-if="gitBranch" class="branch" :title="`Branch: ${gitBranch}`">
+      <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
         <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
       </span>
     </footer>
+    <aside
+      v-if="terminals.pendingStops.size || terminals.stopNotice || terminals.notice"
+      class="operation-stack"
+      :aria-label="t.environment.view.operations"
+      @mouseenter="terminals.holdNotices(true)"
+      @mouseleave="terminals.holdNotices(false)"
+    >
+      <section v-if="terminals.notice" class="operation window-notice" role="status">
+        <p>{{ terminals.notice.text }}</p>
+        <p v-if="terminals.notice.detail" class="notice-detail">{{ terminals.notice.detail }}</p>
+        <button type="button" class="button quiet" @click="terminals.closeNotice">{{ t.environment.view.closeNotice }}</button>
+      </section>
+      <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
+        <strong>{{ pending.title }}</strong>
+        <LoadingNotice :label="stopPhaseLabel(pending.phase)" />
+      </section>
+      <section v-if="terminals.stopNotice" class="operation" role="status">
+        <strong>{{ terminals.stopNotice.title }}</strong>
+        <p>{{ terminals.stopNotice.success ? t.environment.view.stopped : t.environment.view.stopFailed }}</p>
+        <!-- Rückgängig: Die Unterhaltung blieb, sie läuft wieder an. -->
+        <button
+          v-if="terminals.stopNotice.success"
+          type="button"
+          class="button quiet undo-stop"
+          @click="terminals.undoStop"
+        >
+          <AppIcon name="play" />
+          {{ t.sessionDialogs.resume.resume }}
+        </button>
+      </section>
+    </aside>
   </div>
 </template>
 
@@ -548,8 +807,8 @@ const counts = computed(() => {
   color: var(--text);
   background: transparent;
   border: 0;
-  border-radius: 4px;
-  font-size: 15px;
+  border-radius: var(--radius-s);
+  font-size: var(--text-l);
   font-weight: 720;
   letter-spacing: -.025em;
   cursor: pointer;
@@ -573,7 +832,7 @@ const counts = computed(() => {
   padding-left: 18px;
   border-left: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .environment-label span,
@@ -601,7 +860,7 @@ const counts = computed(() => {
 .switch-folder {
   min-height: 30px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .workspace {
@@ -640,7 +899,47 @@ const counts = computed(() => {
   background: var(--sidebar);
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-s);
+}
+
+.operation-stack {
+  position: absolute;
+  right: 12px;
+  bottom: 42px;
+  z-index: 24;
+  display: grid;
+  gap: 6px;
+  width: min(340px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.operation {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+}
+
+.operation p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/*
+ * Der Stapel lässt Klicks durch. Hinweise nicht: Sie haben Knöpfe, und solange
+ * die Maus auf ihnen liegt, bleiben sie stehen.
+ */
+.operation[role='status'] {
+  pointer-events: auto;
+  justify-items: start;
+}
+
+.operation .notice-detail {
+  font-family: var(--mono);
+  font-size: var(--text-s);
 }
 
 .statusbar .branch {
@@ -665,9 +964,9 @@ const counts = computed(() => {
 
 .content {
   --header-height: 62px;
-  --subagent-row-height: 28px;
   --preview-toolbar-reserve: var(--workspace-toolbar-height);
-  --terminal-frame-inset: 18px;
+  /* Rand des Rahmens (2 × 8px), Linie (2 × 1px) und Innenabstand (2 × 12px). */
+  --terminal-frame-inset: 42px;
   flex: 1;
   position: relative;
   display: grid;
@@ -721,7 +1020,7 @@ const counts = computed(() => {
 
 /* Nur wenn geteilt ist: Genau eine Hälfte ist aktiv. */
 .current {
-  box-shadow: inset 0 2px #8daeee;
+  box-shadow: inset 0 2px var(--line-accent);
 }
 
 .hidden,
@@ -743,12 +1042,12 @@ const counts = computed(() => {
   display: grid;
   margin: 8px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   overflow: hidden;
 }
 
 .terminal-frame:focus-within {
-  border-color: #667995;
+  border-color: var(--line-hover);
 }
 
 .terminal-frame:has(.drop-ready) {
@@ -761,12 +1060,29 @@ const counts = computed(() => {
   min-height: 0;
 }
 
+/* Die Schritte liegen über dem Terminal und blenden aus, sobald sein Bild steht. */
+.terminal-frame > .start-steps {
+  grid-area: 1 / 1;
+}
+
+.steps-leave-active {
+  transition: opacity 120ms ease-out;
+}
+
+.steps-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps-leave-active {
+    transition: none;
+  }
+}
+
 .top,
 .raster {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1480px;
-  margin-inline: auto;
   padding-inline: var(--overview-padding);
 }
 
@@ -785,7 +1101,7 @@ const counts = computed(() => {
 
 .overview-title h1 {
   margin: 0;
-  font-size: 29px;
+  font-size: var(--text-display);
   font-weight: 690;
   letter-spacing: -.035em;
   line-height: 1.2;
@@ -800,13 +1116,40 @@ const counts = computed(() => {
   border-bottom: 1px solid var(--line);
   list-style: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
-.counts li {
+.count-filter {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+.count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+.count-filter:disabled {
+  cursor: default;
+}
+
+/* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
+.raster > .filtered-out {
+  display: none;
 }
 
 .status-dot {
@@ -826,10 +1169,15 @@ const counts = computed(() => {
   gap: 8px;
 }
 
+/*
+ * So viele Spalten, wie Platz ist (U6). 428 px: Mit dem Maßstab 0,64 der
+ * Vorschau (TerminalPane.vue) zeigt eine Kachel 80 Spalten des Terminals
+ * (80 × 7,62 px × 0,64 + Ränder), und bei 1200 × 800 bleiben es zwei Spalten.
+ */
 .raster {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(205px, auto);
+  grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
+  grid-auto-rows: minmax(240px, auto);
   align-content: start;
   gap: 14px;
   padding-bottom: 36px;
@@ -841,6 +1189,13 @@ const counts = computed(() => {
   overflow-wrap: anywhere;
 }
 
+/* Neben der Karte „Neue Session“, mittig zu ihr. */
+.empty-raster {
+  align-self: center;
+  max-width: 36ch;
+  line-height: 1.5;
+}
+
 .new-card {
   position: relative;
   display: flex;
@@ -849,9 +1204,9 @@ const counts = computed(() => {
   justify-content: center;
   gap: 7px;
   min-height: 178px;
-  border: 1px dashed #46546a;
-  border-radius: 12px;
-  background: #151b24;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
 }
 
 .new-session {
@@ -862,7 +1217,7 @@ const counts = computed(() => {
   color: var(--text);
   background: transparent;
   border: 0;
-  font-size: 15px;
+  font-size: var(--text-l);
   font-weight: 670;
   cursor: pointer;
 }
@@ -870,7 +1225,7 @@ const counts = computed(() => {
 .new-session::after {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   content: '';
 }
 
@@ -884,8 +1239,8 @@ const counts = computed(() => {
 }
 
 .new-card:hover {
-  border-color: #7a92bc;
-  background: #1a2331;
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
 }
 
 .new-icon {
@@ -893,9 +1248,18 @@ const counts = computed(() => {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   color: var(--accent);
-  background: #263650;
+  background: var(--selected);
+}
+
+.quick-choices {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 var(--text-s) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .new-options {
@@ -903,7 +1267,7 @@ const counts = computed(() => {
   min-height: 26px;
   padding: 3px 8px;
   margin-top: -12px;
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 @media (max-width: 1000px) {
@@ -939,7 +1303,7 @@ const counts = computed(() => {
 
   .sidebar-scrim {
     display: block;
-    background: #080a0e80;
+    background: var(--backdrop);
     border: 0;
   }
 
@@ -966,5 +1330,12 @@ const counts = computed(() => {
   .half { width: auto; height: var(--main-share); justify-self: stretch; }
   .at-left { align-self: start; }
   .at-right { align-self: end; }
+}
+
+/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+@media (forced-colors: active) {
+  .status-dot {
+    border: 1px solid CanvasText;
+  }
 }
 </style>

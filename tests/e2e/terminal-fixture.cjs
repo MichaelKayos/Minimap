@@ -3,7 +3,13 @@ const { appendFileSync, existsSync, writeFileSync } = require('node:fs')
 const [file, attachId] = process.argv.slice(2)
 writeFileSync(file, '')
 
-if (attachId.startsWith('kaputt')) {
+if (attachId.startsWith('scheitert')) {
+  // Wie ein `claude attach`, das vor dem ersten Bild mit einem Grund aufgibt.
+  setTimeout(() => {
+    process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
+    process.stdout.write('Fehler: keine Verbindung zur Session.\r\n\r\nSpäter erneut versuchen.\r\n', () => process.exit(2))
+  }, 800)
+} else if (attachId.startsWith('kaputt')) {
   // Scheitert erst, wenn der Test die Datei löscht.
   process.stdout.write('Gleich Schluss.')
   const timer = setInterval(() => {
@@ -11,9 +17,83 @@ if (attachId.startsWith('kaputt')) {
     clearInterval(timer)
     process.exitCode = 1
   }, 50)
+} else if (attachId.startsWith('flut')) {
+  // Viel Ausgabe auf einmal (Feinschliff 08): sobald es `<file>-los` gibt, 5 MB in farbigen Zeilen.
+  process.stdout.write('Bereit für die Flut.\r\n')
+  const timer = setInterval(() => {
+    if (!existsSync(`${file}-los`)) return
+    clearInterval(timer)
+    const line = (n) => `\x1b[38;2;215;119;87m${String(n).padStart(6, '0')}\x1b[0m ${'Ausgabe einer langen Liste mit Text '.repeat(2)}\r\n`
+    let written = 0
+    let n = 0
+    const pump = () => {
+      while (written < 5 * 1024 * 1024) {
+        const chunk = Array.from({ length: 50 }, () => line(++n)).join('')
+        written += Buffer.byteLength(chunk)
+        if (!process.stdout.write(chunk)) return process.stdout.once('drain', pump)
+      }
+      process.stdout.write(`ENDE ${n}\r\n`)
+    }
+    pump()
+  }, 20)
+  process.stdin.setRawMode(true)
+  process.stdin.resume()
+} else if (attachId.startsWith('echt')) {
+  // Näher am echten `claude attach` (Feinschliff 21): erst die Platzhalter-Zeilen
+  // aus Ticket 04 im zweiten Bildschirm, dann jedes Bild als synchronisierte
+  // Ausgabe (`ESC[?2026h` … `ESC[?2026l`), nach jeder Größenänderung neu.
+  process.stdin.setRawMode(true)
+  process.stdin.on('data', (data) => appendFileSync(file, data))
+  const frame = () => {
+    const { columns, rows } = process.stdout
+    process.stdout.write(`\x1b[?2026h\x1b[2J\x1b[H\x1b[38;2;215;119;87mRahmen\x1b[0m\r\nGröße ${columns}x${rows}\r\n${'─'.repeat(columns)}\r\nBereit.\x1b[?2026l`)
+  }
+  process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mStarting background service…\x1b[0m\r\n')
+  setTimeout(() => {
+    process.stdout.write('\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
+    setTimeout(() => {
+      frame()
+      process.stdout.on('resize', frame)
+    }, 400)
+  }, 400)
+} else if (attachId.startsWith('zoegert')) {
+  // Hält seinen Platz beim Anhängen (Feinschliff 21): kein Bild, bis es `<file>-los` gibt.
+  process.stdin.setRawMode(true)
+  process.stdin.resume()
+  const timer = setInterval(() => {
+    if (!existsSync(`${file}-los`)) return
+    clearInterval(timer)
+    process.stdout.write('Endlich dran.\r\n')
+  }, 50)
+} else if (attachId.startsWith('link')) {
+  // Links wie mit FORCE_HYPERLINK (OSC 8): einer, dessen Text ein anderes Ziel nennt, und einer, dessen Text das Ziel ist.
+  const link = (target, text) => `\x1b]8;;${target}\x1b\\${text}\x1b]8;;\x1b\\`
+  process.stdin.setRawMode(true)
+  process.stdin.on('data', (data) => appendFileSync(file, data))
+  process.stdout.write(`Hilfe: ${link('https://evil.example.net/x', 'docs.example.com/hilfe')}\r\n`)
+  process.stdout.write(`Gleich: ${link('https://example.com/gleich', 'https://example.com/gleich')}\r\n`)
+} else if (attachId.startsWith('echo')) {
+  // Gibt jede Eingabe sofort zurück, wie ein Prompt: für die Zeit vom Tastendruck bis zum Echo.
+  process.stdin.setRawMode(true)
+  process.stdout.write('Echo bereit.\r\n')
+  process.stdin.on('data', (data) => process.stdout.write(data))
 } else {
   process.stdin.setRawMode(true)
   process.stdin.on('data', (data) => appendFileSync(file, data))
-  // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
-  process.stdout.write('\x1b[?2004hBereit.')
+  const draw = () => {
+    // Eine farbige Zeile wie bei Claude Code: Truecolor für den Vordergrund.
+    process.stdout.write('\x1b[38;2;215;119;87mFarbe\x1b[0m\r\n')
+    // Wie Claude markiert das Terminal eingefügten Text als Bracketed Paste.
+    process.stdout.write('\x1b[?2004hBereit.')
+    // Wie Claude Code im Vollbild: jede Mausbewegung melden, SGR-Koordinaten.
+    if (attachId.startsWith('maus')) process.stdout.write('\x1b[?1003h\x1b[?1006h')
+  }
+  if (attachId.startsWith('langsam')) {
+    // Wie `claude attach`: erst „Attaching…“ im zweiten Bildschirm, das Bild später.
+    process.stdout.write('\x1b[?1049h\x1b[2J\x1b[H\r\n  \x1b[2mAttaching…\x1b[0m\r\n')
+    setTimeout(() => {
+      process.stdout.write('\x1b[2J\x1b[H')
+      draw()
+    }, 1500)
+  } else draw()
 }

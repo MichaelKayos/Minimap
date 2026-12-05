@@ -7,23 +7,67 @@ import { access, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
-import { showMessage } from './message-box'
-import { listRecentEnvironments, rememberEnvironment, toEnvironment } from './recent-environments'
+import { isFolderNow } from './folders'
+import { detailOf, showNotice } from './window-notice'
+import { messages } from '../shared/i18n/current'
+import {
+  forgetEnvironment,
+  isRecentEnvironment,
+  listRecentEnvironments,
+  markMissing,
+  rememberEnvironment,
+  restoreEnvironment,
+  toEnvironment
+} from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
 const recentFilePath = (): string => join(app.getPath('userData'), 'environments.json')
 
+/** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {
-  return listRecentEnvironments(recentFilePath())
+  return markMissing(listRecentEnvironments(recentFilePath()), isFolderNow)
 }
 
-/** Über dem Fenster, solange es offen ist. */
+/** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
+const forgotten = new Map<string, number>()
+
+/** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
+export function forgetRecentEnvironment(path: string): void {
+  const removed = forgetEnvironment(recentFilePath(), path)
+  if (removed) forgotten.set(removed.path, removed.openedAt)
+  updateStartWindow(recentEnvironments())
+}
+
+/**
+ * Holt einen eben entfernten Eintrag zurück (U19). Pfad und Zeit kommen aus dem
+ * Hauptprozess, nicht aus der Oberfläche: Sie kann so keinen fremden Pfad in die
+ * Liste schreiben, den die App danach bei jedem Start prüft.
+ */
+export function restoreRecentEnvironment(entry: { path: string }): void {
+  const openedAt = forgotten.get(entry.path)
+  if (openedAt === undefined) return
+  forgotten.delete(entry.path)
+  restoreEnvironment(recentFilePath(), { path: entry.path, openedAt })
+  updateStartWindow(recentEnvironments())
+}
+
+/**
+ * Öffnet einen Eintrag der Liste. Pfade, die nicht in der Liste stehen, öffnet
+ * die Oberfläche nicht: Neue Ordner kommen nur über den Dialog. Fehlt sein Ordner
+ * inzwischen, zeigt die Startseite das an der Karte, ohne System-Dialog (U19).
+ */
+export async function openRecentEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
+  if (!isRecentEnvironment(recentFilePath(), path)) return
+  if (!isFolderNow(path)) {
+    updateStartWindow(recentEnvironments())
+    return
+  }
+  await openEnvironment(path, origin)
+}
+
+/** Als Hinweis im Fenster, solange es offen ist (U8); ohne Fenster als Dialog. */
 function showError(parent: BrowserWindow | null, message: string, error: unknown): void {
-  void showMessage(parent?.isDestroyed() ? null : parent, {
-    type: 'error',
-    message,
-    detail: error instanceof Error ? error.message : String(error)
-  })
+  showNotice(parent, { message, detail: detailOf(error) })
 }
 
 /**
@@ -36,11 +80,11 @@ export async function openEnvironment(path: string, origin: BrowserWindow | null
   try {
     // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
     resolved = await realpath(path)
-    if (!(await stat(resolved)).isDirectory()) throw new Error(`Kein Ordner: ${path}`)
+    if (!(await stat(resolved)).isDirectory()) throw new Error(messages().dialogs.environment.notAFolder(path))
     // Ohne diese Rechte bliebe der Explorer leer.
     await access(resolved, constants.R_OK | constants.X_OK)
   } catch (error) {
-    showError(origin, 'Dieser Ordner lässt sich nicht öffnen.', error)
+    showError(origin, messages().dialogs.environment.cannotOpen, error)
     return
   }
   // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
@@ -60,7 +104,7 @@ export async function openEnvironment(path: string, origin: BrowserWindow | null
   if (origin && !origin.isDestroyed()) origin.close()
   // An dem Fenster, das bleibt.
   if (notSaved) {
-    showError(window, 'Die Liste der Umgebungen ließ sich nicht speichern.', notSaved.error)
+    showError(window, messages().dialogs.environment.notSaved, notSaved.error)
   }
 }
 

@@ -3,6 +3,7 @@ import { constants } from 'node:fs'
 import { lstat, open, realpath, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { PREVIEW_TEXT_BYTES, type SaveResult } from '../../shared/explorer'
+import { messages } from '../../shared/i18n/current'
 import { isInside } from '../folders'
 import { resolveEntry } from './entries'
 import { hashOf, readStart } from './preview'
@@ -31,8 +32,6 @@ export function encodeLike(text: string, current: Uint8Array | undefined): Buffe
 
 type Where = { path: string; exists: boolean } | { problem: string }
 
-const outsideProblem = 'Der Pfad liegt nicht in der Umgebung.'
-
 /**
  * Wo die Datei liegt. Wie beim Lesen zählt das aufgelöste Ziel, und es muss in
  * der Umgebung liegen. Eine Datei, die es nicht mehr gibt, legt die App an
@@ -44,19 +43,17 @@ async function whereToWrite(environmentPath: string, entry: unknown): Promise<Wh
   if (found) {
     const exists = await realpath(found.path).catch(() => undefined)
     return {
-      problem: exists
-        ? 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.'
-        : 'Das Ziel des Verweises gibt es nicht.'
+      problem: exists ? messages().failures.save.linkOutside : messages().failures.save.linkMissing
     }
   }
-  if (typeof entry !== 'string') return { problem: 'Der Pfad ist ungültig.' }
+  if (typeof entry !== 'string') return { problem: messages().failures.save.invalidPath }
   const full = join(environmentPath, entry)
   if (full === join(environmentPath) || !isInside(environmentPath, full)) {
-    return { problem: outsideProblem }
+    return { problem: messages().failures.save.outside }
   }
   try {
     const path = join(await realpath(dirname(full)), basename(full))
-    if (!isInside(environmentPath, path)) return { problem: outsideProblem }
+    if (!isInside(environmentPath, path)) return { problem: messages().failures.save.outside }
     try {
       await lstat(path)
     } catch (error) {
@@ -64,25 +61,26 @@ async function whereToWrite(environmentPath: string, entry: unknown): Promise<Wh
       throw error
     }
     // Es gibt den Eintrag, `resolveEntry` hat ihn aber abgelehnt.
-    return { problem: outsideProblem }
+    return { problem: messages().failures.save.outside }
   } catch {
-    return { problem: 'Der Ordner dieser Datei gibt es nicht mehr.' }
+    return { problem: messages().failures.save.folderGone }
   }
 }
 
 function describe(error: unknown): string {
+  const text = messages().failures.save
   switch ((error as NodeJS.ErrnoException).code) {
     case 'EACCES':
     case 'EPERM':
-      return 'Dafür fehlen die Rechte.'
+      return text.noPermission
     case 'EROFS':
-      return 'Das Laufwerk ist nur lesbar.'
+      return text.readOnly
     case 'ENOSPC':
-      return 'Es ist kein Speicherplatz mehr frei.'
+      return text.diskFull
     case 'EISDIR':
-      return 'Das ist ein Ordner.'
+      return text.isFolder
     case 'EEXIST':
-      return 'Die Datei gibt es inzwischen.'
+      return text.existsNow
     default:
       return error instanceof Error ? error.message : String(error)
   }
@@ -126,7 +124,7 @@ export async function saveFile(
   overwrite: unknown
 ): Promise<SaveResult> {
   if (typeof text !== 'string' || (expectedHash !== null && typeof expectedHash !== 'string')) {
-    return failed('Die Eingabe ist ungültig.')
+    return failed(messages().failures.save.invalidInput)
   }
   const where = await whereToWrite(environmentPath, entry)
   if ('problem' in where) return failed(where.problem)
@@ -136,15 +134,15 @@ export async function saveFile(
   try {
     const opened = await openForWriting(where.path, where.exists)
     file = opened.file
-    if (!(await file.stat()).isFile()) return failed('Das ist keine normale Datei.')
+    if (!(await file.stat()).isFile()) return failed(messages().failures.save.notAFile)
     // Eine neue Datei ist leer: Dann gibt es nichts zu vergleichen.
     const current = opened.created ? undefined : await readStart(file, PREVIEW_TEXT_BYTES + 1)
     if (current && overwrite !== true && hashOf(current) !== expectedHash) {
-      return { ok: false, reason: 'changed', message: 'Die Datei wurde außerhalb geändert.' }
+      return { ok: false, reason: 'changed', message: messages().failures.save.changed }
     }
     const bytes = encodeLike(text, current?.length ? current : undefined)
     if (bytes.length > PREVIEW_TEXT_BYTES) {
-      return failed('Die Datei wäre größer als 1 MB. So große Dateien bearbeitet die App nicht.')
+      return failed(messages().failures.save.tooLarge)
     }
     await file.truncate(0)
     await file.writeFile(bytes)

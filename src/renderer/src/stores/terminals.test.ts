@@ -1,0 +1,386 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ResumeSessionResult, Session } from '../../../shared/session'
+import type { TerminalExit } from '../../../shared/terminal'
+import { useEditingStore } from './editing'
+import { useTerminalsStore } from './terminals'
+
+/** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
+const api = vi.hoisted(() => {
+  const listen = () => vi.fn()
+  return {
+    host: { id: 'win32' as const },
+    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
+    sessions: {
+      resume: vi.fn(),
+      stop: vi.fn(),
+      answerStop: vi.fn(),
+      showMenu: vi.fn(),
+      onMenuChosen: listen(),
+      onProgress: listen(),
+      onStopQuestion: listen()
+    },
+    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
+    search: { onRequested: listen() },
+    explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen() },
+    clipboard: { readText: vi.fn() },
+    app: {
+      onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),
+      answerLeave: vi.fn<(answer: { requestId: number; allowed: boolean }) => void>()
+    },
+    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
+  }
+})
+vi.mock('../app/api', () => ({ api }))
+
+const session = (id: string, location: Session['location'] = 'background'): Session => ({
+  id, cwd: '/umgebung', lastActivity: 0, archived: false, location, title: `Titel ${id}`
+})
+
+let store: ReturnType<typeof useTerminalsStore>
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.terminal.showElsewhere.mockResolvedValue(false)
+  setActivePinia(createPinia())
+  store = useTerminalsStore()
+})
+
+describe('Aufbau je Session', () => {
+  it('beginnt mit den beiden Schritten des Anhängens, aber nur, wenn es noch keinen gibt', () => {
+    store.buildStarted('a')
+    const first = store.builds.get('a')!
+    expect(first.steps.map(({ key }) => key)).toEqual(['connecting', 'drawing'])
+    store.buildStarted('a')
+    expect(store.builds.get('a')).toBe(first)
+    expect(store.builds.has('b')).toBe(false)
+  })
+
+  it('folgt den Schritten des Terminals bis zum ruhigen Bild', () => {
+    store.buildStarted('a')
+    store.buildProgress('a', 'turn', 0)
+    expect(store.builds.get('a')!.steps[0]).toMatchObject({ key: 'connecting', state: 'running' })
+    store.buildProgress('a', 'waking', 0)
+    expect(store.builds.get('a')).toMatchObject({ waking: true, service: false })
+    store.buildProgress('a', 'output', 0)
+    expect(store.builds.get('a')!.steps.map(({ state }) => state)).toEqual(['done', 'running'])
+    store.buildProgress('a', 'settled', 0)
+    expect(store.builds.get('a')!.steps.map(({ state }) => state)).toEqual(['done', 'done'])
+  })
+
+  it('ein gescheitertes Terminal hält seinen Grund fest', () => {
+    store.buildStarted('a')
+    store.buildProgress('a', 'turn', 0)
+    store.buildProgress('a', { failure: 'kaputt' }, 0)
+    expect(store.builds.get('a')).toMatchObject({ failure: 'kaputt' })
+    expect(store.builds.get('a')!.steps[0]!.state).toBe('failed')
+  })
+
+  it('nach „Erneut versuchen“ zählt nur noch das Terminal des neuen Versuchs (T2)', () => {
+    store.buildStarted('a')
+    store.buildProgress('a', { failure: 'kaputt' }, 0)
+    store.retryAttach('a')
+    expect(store.attempts.get('a')).toBe(1)
+    expect(store.builds.get('a')!.failure).toBeUndefined()
+    const fresh = store.builds.get('a')
+    // Das alte Terminal meldet sich noch und geht dann.
+    store.buildProgress('a', 'output', 0)
+    store.buildProgress('a', { failure: 'alt' }, 0)
+    store.buildEnded('a', 0)
+    expect(store.builds.get('a')).toBe(fresh)
+    store.buildProgress('a', 'output', 1)
+    expect(store.builds.get('a')!.steps.map(({ state }) => state)).toEqual(['done', 'running'])
+    store.buildEnded('a', 1)
+    expect(store.builds.has('a')).toBe(false)
+  })
+
+  it('hält vor dem ersten Bild Getipptes zurück und gibt es einmal heraus', () => {
+    // Ohne Aufbau geht alles gleich an die Session.
+    expect(store.typeEarly('a', 'x', false)).toBe('x')
+    store.buildStarted('a')
+    expect(store.typeEarly('a', 'hal', false)).toBeUndefined()
+    expect(store.typeEarly('a', 'lo', false)).toBeUndefined()
+    expect(store.takeTyped('a')).toBe('hallo')
+    expect(store.takeTyped('a')).toBe('')
+    // Steht das Bild, geht es durch.
+    expect(store.typeEarly('a', 'y', true)).toBe('y')
+  })
+
+  it('eine neue Session setzt den Aufbau ihres Starts fort und kommt ins Vollbild', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await store.startNewSession({ name: 'Neu' } as never)
+    expect(api.newSession.start).toHaveBeenCalledOnce()
+    expect(store.newSession).toBeUndefined()
+    expect(store.activeId).toBe('neu')
+    expect(store.openIds).toEqual(['neu'])
+    const build = store.builds.get('neu')!
+    // Die Schritte des Starts bleiben, „verbinden“ läuft.
+    expect(build.steps.map(({ key }) => key)).toEqual(['folder', 'started', 'found', 'connecting', 'drawing'])
+    expect(build.steps.find(({ key }) => key === 'connecting')!.state).toBe('running')
+    expect(build.name).toBe('Neu')
+  })
+
+  it('scheitert der Start, bleibt der Fehler mit seinem Schritt stehen', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
+    await store.startNewSession()
+    expect(store.newSession?.failure).toEqual({ kind: 'cli-failed', message: 'geht nicht' })
+    expect(store.newSession?.build.failure).toBe('geht nicht')
+    expect(store.newSessionShown).toBe(true)
+    expect(store.openIds).toEqual([])
+  })
+})
+
+describe('Rang beim Anhängen', () => {
+  /** Bis alle Zusagen eingelöst sind, auch die, die Pinia um Aktionen legt. */
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
+
+  /** Bittet für jede Session ums Anhängen; `started` sagt, wer in welcher Reihenfolge dran kam. */
+  function request(...sessionIds: string[]): string[] {
+    const started: string[] = []
+    for (const id of sessionIds) void store.attachTurn(store.turnKey(id, 0)).then(() => started.push(id))
+    return started
+  }
+
+  it('unter Windows zwei zugleich, danach sichtbare Kacheln vor den übrigen, in der Reihenfolge des Rasters', async () => {
+    store.setTileOrder(['a', 'b', 'unsichtbar', 'zweite', 'erste'])
+    store.setTileVisible('erste', true)
+    store.setTileVisible('zweite', true)
+    await settle()
+    const started = request('a', 'b', 'unsichtbar', 'erste', 'zweite')
+    await settle()
+    expect(started).toEqual(['a', 'b'])
+    expect(store.waitsForTurn('unsichtbar')).toBe(true)
+    expect(store.waitsForTurn('a')).toBe(false)
+
+    store.attachDone(store.turnKey('a', 0))
+    await settle()
+    // Unter den sichtbaren zählt der Platz im Raster, nicht die Reihenfolge der Bitten.
+    expect(started).toEqual(['a', 'b', 'zweite'])
+    store.attachDone(store.turnKey('b', 0))
+    store.attachDone(store.turnKey('zweite', 0))
+    await settle()
+    expect(started).toEqual(['a', 'b', 'zweite', 'erste', 'unsichtbar'])
+    expect(store.waitsForTurn('unsichtbar')).toBe(false)
+  })
+
+  it('die Session im Vollbild wartet nie, auch wenn alle Plätze belegt sind', async () => {
+    store.setTileOrder(['a', 'b', 'c'])
+    const started = request('a', 'b', 'c')
+    await settle()
+    expect(started).toEqual(['a', 'b'])
+    store.show('c')
+    // Die Reihenfolge ändert sich erst mit dem nächsten Durchlauf.
+    await settle()
+    expect(started).toEqual(['a', 'b', 'c'])
+    expect(store.waitsForTurn('c')).toBe(false)
+  })
+
+  it('ein neuer Versuch wartet für sich, der alte zählt nicht mehr', async () => {
+    store.setTileOrder(['a', 'b', 'c'])
+    request('a', 'b', 'c')
+    await settle()
+    expect(store.waitsForTurn('c')).toBe(true)
+    store.retryAttach('c')
+    // `waitsForTurn` fragt nach dem laufenden Versuch: Für den hat noch keiner gebeten.
+    expect(store.waitsForTurn('c')).toBe(false)
+    void store.attachTurn(store.turnKey('c', 1))
+    expect(store.waitsForTurn('c')).toBe(true)
+  })
+})
+
+describe('Beenden und Fortsetzen', () => {
+  it('nimmt einer beendeten Session im Vollbild das Terminal und zeigt die Leseansicht', async () => {
+    let answer: (stopped: boolean) => void = () => {}
+    api.sessions.stop.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    await store.open('a')
+    expect(store.activeId).toBe('a')
+
+    const stopping = store.stop(session('a'))
+    expect(store.pendingStops.get('a')).toMatchObject({ title: 'Titel a', phase: 'checking' })
+    // Ein zweites „Beenden“ fragt nicht noch einmal.
+    await store.stop(session('a'))
+    expect(api.sessions.stop).toHaveBeenCalledOnce()
+    expect(api.sessions.stop).toHaveBeenCalledWith({ sessionId: 'a', title: 'Titel a', requestId: expect.any(Number) })
+
+    answer(true)
+    await stopping
+    expect(store.pendingStops.has('a')).toBe(false)
+    expect(store.activeId).toBeUndefined()
+    expect(store.readingId).toBe('a')
+    expect(store.openIds).toEqual([])
+    expect(store.stopNotice).toEqual({ sessionId: 'a', title: 'Titel a', success: true })
+  })
+
+  it('abgebrochen bleibt alles, wie es war, ohne Hinweis', async () => {
+    api.sessions.stop.mockResolvedValue(false)
+    await store.open('a')
+    await store.stop(session('a'))
+    expect(store.activeId).toBe('a')
+    expect(store.openIds).toEqual(['a'])
+    expect(store.stopNotice).toBeUndefined()
+    expect(store.pendingStops.size).toBe(0)
+  })
+
+  it('gescheitert bleibt das Terminal und der Hinweis sagt es', async () => {
+    api.sessions.stop.mockRejectedValue(new Error('nein'))
+    await store.open('a')
+    await store.stop(session('a'))
+    expect(store.activeId).toBe('a')
+    expect(store.stopNotice).toEqual({ sessionId: 'a', title: 'Titel a', success: false })
+    // „Fortsetzen“ gibt es nur nach einem gelungenen Beenden.
+    store.undoStop()
+    expect(api.sessions.resume).not.toHaveBeenCalled()
+  })
+
+  it('„Fortsetzen“ im Hinweis bringt die beendete Session wieder ins Vollbild', async () => {
+    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
+    await store.open('a')
+    await store.stop(session('a'))
+    expect(store.readingId).toBe('a')
+
+    store.undoStop()
+    expect(store.stopNotice).toBeUndefined()
+    expect(store.resuming.has('a')).toBe(true)
+    await vi.waitFor(() => expect(store.activeId).toBe('a'))
+    expect(api.sessions.resume).toHaveBeenCalledWith('a')
+    expect(store.resuming.has('a')).toBe(false)
+    expect(store.readingId).toBeUndefined()
+    expect(store.openIds).toEqual(['a'])
+  })
+
+  it('ein zweites Fortsetzen derselben Session während des ersten fragt nicht noch einmal', async () => {
+    let answer: (result: ResumeSessionResult) => void = () => {}
+    api.sessions.resume.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const first = store.resume('a')
+    await store.resume('a')
+    expect(api.sessions.resume).toHaveBeenCalledOnce()
+    answer({ outcome: 'resumed' })
+    await first
+    // Wer nicht hinsah, bekommt nur das Terminal, kein Vollbild.
+    expect(store.activeId).toBeUndefined()
+    expect(store.openIds).toEqual(['a'])
+  })
+
+  it('scheitert das Fortsetzen, zeigt die Leseansicht den Grund, statt des Vollbilds', async () => {
+    api.sessions.resume.mockResolvedValue({ outcome: 'failed', failure: { kind: 'gone', message: 'weg' } })
+    await store.open('a')
+    await store.resume('a')
+    expect(store.activeId).toBeUndefined()
+    expect(store.readingId).toBe('a')
+    expect(store.resumeFailures.get('a')).toBe('weg')
+    expect(store.resuming.has('a')).toBe(false)
+  })
+
+  it('setzt ein anderes Fenster sie fort, bleibt hier alles, wie es war', async () => {
+    api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
+    store.openSession(session('a', 'nowhere'))
+    await store.resume('a')
+    expect(store.readingId).toBe('a')
+    expect(store.openIds).toEqual([])
+    expect(store.resumeFailures.size).toBe(0)
+  })
+
+  it('wirft die Brücke, gilt das als gescheitert', async () => {
+    api.sessions.resume.mockRejectedValue(new Error('Brücke kaputt'))
+    await store.resume('a')
+    expect(store.resumeFailures.get('a')).toContain('Brücke kaputt')
+  })
+
+  it('endet das Terminal beim Beenden aus einem anderen Fenster, zeigt dieses die Leseansicht', async () => {
+    store.follow()
+    const onExit = api.terminal.onExit.mock.calls[0]![0] as (exit: TerminalExit) => void
+    await store.open('a')
+    onExit({ sessionId: 'a', exitCode: 0, stopping: true })
+    expect(store.readingId).toBe('a')
+    expect(store.openIds).toEqual([])
+    expect(store.notice).toBeUndefined()
+  })
+})
+
+describe('Hinweise unter der Maus (Nachlauf 02)', () => {
+  it('verschwindet der letzte Hinweis per Klick, laufen spätere wieder von selbst ab', () => {
+    vi.useFakeTimers()
+    try {
+      store.showNotice('erster')
+      store.holdNotices(true)
+      // Der Klick schließt ihn; die Leiste verschwindet ohne `mouseleave`.
+      store.closeNotice()
+      store.showNotice('zweiter')
+      vi.advanceTimersByTime(10_000)
+      expect(store.notice).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
+  it('ohne Wächter wechselt der Hauptbereich sofort', () => {
+    store.showFile('a.canvas')
+    store.back()
+    expect(store.previewPath).toBeUndefined()
+  })
+
+  it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
+    store.showFile('a.canvas')
+    let answer = false
+    const guard = vi.fn(() => Promise.resolve(answer))
+    store.registerLeaveGuard('primary', guard)
+    store.back()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(guard).toHaveBeenCalled()
+    expect(store.previewPath).toBe('a.canvas')
+    answer = true
+    store.showFile('b.md')
+    await vi.waitFor(() => expect(store.previewPath).toBe('b.md'))
+  })
+
+  it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
+    store.showFile('a.canvas')
+    store.registerLeaveGuard('primary', () => Promise.resolve(true))
+    await store.back()
+    expect(store.previewPath).toBeUndefined()
+    await store.showFile('b.md')
+    expect(store.previewPath).toBe('b.md')
+  })
+
+  it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
+    store.showFile('a.canvas')
+    store.registerLeaveGuard('primary', () => Promise.resolve(false))
+    await store.back()
+    expect(store.previewPath).toBe('a.canvas')
+  })
+
+  it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    store.showFile('a.canvas')
+    store.registerLeaveGuard('primary', guard)
+    store.unregisterLeaveGuard('primary', guard)
+    store.back()
+    expect(store.previewPath).toBeUndefined()
+  })
+})
+
+describe('Fenster schließen oder App beenden mit einer Canvas', () => {
+  /** Der Hauptprozess fragt; die Antwort des Fensters. */
+  async function askToLeave(): Promise<boolean> {
+    useEditingStore().follow()
+    const [listener] = api.app.onLeaveRequested.mock.lastCall ?? []
+    listener?.(7)
+    await vi.waitFor(() => expect(api.app.answerLeave).toHaveBeenCalled())
+    return api.app.answerLeave.mock.lastCall?.[0].allowed ?? true
+  }
+
+  it('fragt auch den Wächter der Canvas und bleibt offen, wenn er ablehnt', async () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    store.registerLeaveGuard('secondary', guard)
+    expect(await askToLeave()).toBe(false)
+    expect(guard).toHaveBeenCalled()
+  })
+
+  it('stimmt der Wächter zu, darf das Fenster gehen', async () => {
+    store.registerLeaveGuard('primary', () => Promise.resolve(true))
+    expect(await askToLeave()).toBe(true)
+  })
+})

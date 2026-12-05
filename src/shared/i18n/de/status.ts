@@ -1,0 +1,48 @@
+/** Die Wörter für Status, Subagent-Status und Herkunft wie im Glossar. */
+export const status = {
+  session: {
+    'needs-you': 'braucht dich',
+    free: 'frei',
+    running: 'läuft',
+    ended: 'beendet'
+  },
+  subagent: {
+    running: 'läuft',
+    finished: 'fertig',
+    unknown: 'unbekannt'
+  },
+  /** Ein Subagent, dessen Namen Minimap noch nicht lesen konnte. */
+  unnamedSubagent: 'Subagent',
+  /** Woher eine Session kommt (Herkunft im Glossar). */
+  origin: {
+    app: 'App',
+    vscode: 'VS Code',
+    cli: 'CLI'
+  },
+  /** Zusatz zur Herkunft, wenn die Session im Hintergrund läuft. */
+  originBackground: 'Hintergrund',
+  /** Tooltip am Status, die Sätze aus dem Glossar (U12). */
+  sessionHint: {
+    'needs-you': 'braucht dich: kann ohne dich nicht weiter, etwa wegen einer Erlaubnis oder Frage',
+    free: 'frei: fertig, wartet auf deine nächste Nachricht',
+    running: 'läuft: arbeitet, du musst nichts tun',
+    ended: 'beendet: die Unterhaltung bleibt und lässt sich fortsetzen'
+  },
+  /** Tooltip an der Herkunft. */
+  originHint: {
+    app: 'Herkunft: in der Claude-Desktop-App gestartet.',
+    vscode: 'Herkunft: in der VS-Code-Erweiterung gestartet.',
+    cli: 'Herkunft: im Terminal gestartet.'
+  },
+  originBackgroundHint: 'Läuft im Hintergrund.',
+  originUnknown: 'Herkunft unbekannt.',
+  stopPhase: {
+    checking: 'Minimap prüft, ob die Session noch läuft …',
+    confirming: 'Wartet auf Bestätigung …',
+    disconnecting: 'Die Terminalverbindung wird getrennt …',
+    verifying: 'Minimap prüft den Status nach dem Trennen …',
+    stopping: 'Claude Code beendet die Session …'
+  }
+}
+
+export type StatusMessages = typeof status

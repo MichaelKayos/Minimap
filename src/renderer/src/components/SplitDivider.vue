@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useMessages } from '../i18n'
 import { minShare } from '../split-view'
 import { useTerminalsStore } from '../stores/terminals'
 
@@ -10,6 +11,7 @@ import { useTerminalsStore } from '../stores/terminals'
  * darum verhindert `mousedown.prevent`, dass der Klick den Fokus nimmt.
  */
 const terminals = useTerminalsStore()
+const t = useMessages()
 const handle = ref<HTMLElement>()
 const stacked = matchMedia('(max-width: 560px)')
 const verticalDivider = ref(!stacked.matches)
@@ -65,7 +67,7 @@ onBeforeUnmount(() => {
     role="separator"
     tabindex="0"
     :aria-orientation="verticalDivider ? 'vertical' : 'horizontal'"
-    aria-label="Teiler zwischen den Hälften"
+    :aria-label="t.environment.split.divider"
     :aria-valuenow="Math.round(terminals.shares.left)"
     :aria-valuemin="minShare"
     :aria-valuemax="100 - minShare"

@@ -4,7 +4,8 @@
  * entschieden hat.
  */
 import type { WebContents } from 'electron'
-import { channels } from '../shared/channels'
+import { leaveRequested } from '../shared/contract/app'
+import { publish } from './ipc/publish'
 
 let nextRequest = 1
 const pending = new Map<number, { contents: WebContents; answer(allowed: boolean): void }>()
@@ -27,12 +28,12 @@ export function askToLeave(contents: WebContents): Promise<boolean> {
     contents.once('destroyed', gone)
     contents.once('render-process-gone', gone)
     pending.set(id, { contents, answer: done })
-    contents.send(channels.leaveRequested, id)
+    publish(contents, leaveRequested, id)
   })
 }
 
 /** Nur das Fenster, das gefragt wurde, antwortet. */
-export function answerLeave(requestId: unknown, allowed: unknown, from: WebContents): void {
-  const request = typeof requestId === 'number' ? pending.get(requestId) : undefined
-  if (request?.contents === from) request.answer(allowed === true)
+export function answerLeave(requestId: number, allowed: boolean, from: WebContents): void {
+  const request = pending.get(requestId)
+  if (request?.contents === from) request.answer(allowed)
 }

@@ -26,7 +26,15 @@ export interface FileHitResult {
 
 interface IndexedFile extends Candidate {
   path: string
+  /** Liegt in `.git` oder `node_modules`: steht hinter allen anderen Treffern. */
+  buried: boolean
 }
+
+/** Ordner, deren Dateien man selten sucht. */
+const BURIED = /(^|[\\/])(\.git|node_modules)[\\/]/
+
+/** Weit genug unten, dass kein anderer Treffer dahinter rutscht. */
+const BURIED_PENALTY = 1e12
 
 export class FileIndex {
   private readonly files: IndexedFile[] = []
@@ -37,7 +45,7 @@ export class FileIndex {
   /** Prüft nur die neuen Dateien gegen die laufende Suche. */
   add(paths: readonly string[]): void {
     for (const path of paths) {
-      const file = { path, ...candidateOf(path) }
+      const file = { path, ...candidateOf(path), buried: BURIED.test(path) }
       this.files.push(file)
       const name = file.text.slice(file.nameStart)
       this.nameCounts.set(name, (this.nameCounts.get(name) ?? 0) + 1)
@@ -51,11 +59,15 @@ export class FileIndex {
     for (const file of this.files) this.rank(file)
   }
 
-  /** Ohne Eingabe passt jede Datei und steht in der Reihenfolge der Liste. */
+  /**
+   * Ohne Eingabe passt jede Datei und steht in der Reihenfolge der Liste,
+   * die aus `.git` und `node_modules` dahinter.
+   */
   private rank(file: IndexedFile): void {
-    if (!this.pieces.length) return this.best.add(file, 0, 0)
+    const penalty = file.buried ? BURIED_PENALTY : 0
+    if (!this.pieces.length) return this.best.add(file, -penalty, 0)
     const score = scoreOf(file, this.pieces)
-    if (score !== undefined) this.best.add(file, score, file.text.length)
+    if (score !== undefined) this.best.add(file, score - penalty, file.text.length)
   }
 
   result(): FileHitResult {

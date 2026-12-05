@@ -4,10 +4,31 @@ export interface TerminalSize {
   rows: number
 }
 
+/**
+ * Ausgabe aus dem Terminal, in dem `claude --bg` beim Start einer neuen
+ * Session eine Bestätigung verlangt. `requestId` ist die des Starts.
+ */
+export interface StartTerminalData {
+  requestId: number
+  data: string
+}
+
 /** Ausgabe aus dem Terminal einer Session. */
 export interface TerminalData {
   sessionId: string
   data: string
+}
+
+/**
+ * Exit-Code, wenn die Verbindung zum Terminal abbrach, nicht `claude attach`
+ * selbst endete: Der Prozess, der die Terminals hält, ist abgestürzt. Die
+ * Session läuft weiter.
+ */
+export const CONNECTION_LOST_EXIT_CODE = -1000
+
+/** Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell. */
+export function exitCodeOf(exit: { exitCode: number; signal?: number | undefined }): number {
+  return exit.signal ? 128 + exit.signal : exit.exitCode
 }
 
 /** Das Terminal einer Session hat keinen `attach`-Prozess mehr. */

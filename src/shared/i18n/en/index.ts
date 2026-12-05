@@ -1,0 +1,13 @@
+/** Der englische Katalog. Fehlt ein Eintrag aus `de`, scheitert die Typprüfung. */
+import type { Messages } from '../de'
+import { dialogs } from './dialogs'
+import { environment } from './environment'
+import { failures } from './failures'
+import { files } from './files'
+import { language } from './language'
+import { menu } from './menu'
+import { sessionDialogs } from './sessionDialogs'
+import { start } from './start'
+import { status } from './status'
+
+export const en: Messages = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs }

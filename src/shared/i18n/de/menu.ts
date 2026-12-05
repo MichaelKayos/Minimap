@@ -1,0 +1,77 @@
+/**
+ * Das App-Menü. Die Standard-Einträge behalten ihre `role`, nur der Name kommt
+ * von hier. Wo Windows und macOS andere Wörter haben, steht der Text je System
+ * (U14): Das Menü wählt nur nach `host`, es verzweigt nicht.
+ */
+export interface PerHost {
+  darwin: string
+  win32: string
+}
+
+export const menu = {
+  app: {
+    about: 'Über Minimap',
+    services: 'Dienste',
+    hide: 'Minimap ausblenden',
+    hideOthers: 'Andere ausblenden',
+    unhide: 'Alle einblenden',
+    quit: 'Minimap beenden'
+  },
+  file: {
+    label: 'Datei',
+    newSession: 'Neue Session',
+    newSessionDialog: 'Neue Session mit Optionen …',
+    fileSearch: 'Datei suchen …',
+    openFolder: 'Ordner öffnen …',
+    save: 'Speichern',
+    autoSave: 'Automatisch speichern',
+    startPage: 'Startseite',
+    close: 'Fenster schließen',
+    // Nicht nur „Beenden“: Das klänge wie „Session beenden“.
+    quit: 'Minimap beenden'
+  },
+  go: {
+    label: 'Gehe zu',
+    backToGrid: 'Zurück zum Raster',
+    switchSession: 'Session wechseln …',
+    nextNeedsYou: 'Nächste Session, die dich braucht',
+    openBeside: 'Daneben öffnen …'
+  },
+  edit: {
+    label: 'Bearbeiten',
+    undo: { darwin: 'Widerrufen', win32: 'Rückgängig' } satisfies PerHost,
+    redo: 'Wiederholen',
+    cut: 'Ausschneiden',
+    copy: 'Kopieren',
+    paste: { darwin: 'Einsetzen', win32: 'Einfügen' } satisfies PerHost,
+    selectAll: 'Alles auswählen'
+  },
+  view: {
+    label: { darwin: 'Darstellung', win32: 'Ansicht' } satisfies PerHost,
+    reload: 'Neu laden',
+    forceReload: 'Neu laden ohne Zwischenspeicher',
+    devTools: 'Entwicklerwerkzeuge',
+    resetZoom: 'Originalgröße',
+    zoomIn: 'Vergrößern',
+    zoomOut: 'Verkleinern',
+    fullScreen: 'Vollbild'
+  },
+  help: {
+    label: 'Hilfe',
+    about: 'Über Minimap',
+    logFolder: 'Protokoll-Ordner öffnen'
+  },
+  diagnostics: {
+    start: 'Performance-Aufzeichnung starten',
+    stop: 'Aufzeichnung speichern',
+    openFolder: 'Diagnoseordner öffnen'
+  },
+  window: {
+    label: 'Fenster',
+    minimize: 'Minimieren',
+    zoom: 'Zoomen',
+    front: 'Alle nach vorn bringen'
+  }
+}
+
+export type MenuMessages = typeof menu

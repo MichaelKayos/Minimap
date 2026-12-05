@@ -1,0 +1,70 @@
+import type { SessionDialogsMessages } from '../de/sessionDialogs'
+
+export const sessionDialogs: SessionDialogsMessages = {
+  closeDialog: 'Close dialog',
+  cancel: 'Cancel',
+  newSession: {
+    title: 'New session',
+    folder: 'Start folder',
+    model: 'Model',
+    effort: 'Effort',
+    permissionMode: 'Permission mode',
+    standard: (current) => (current ? `Default – currently ${current}` : 'Default'),
+    bypassWarning: '– without any prompts',
+    permissionModes: {
+      manual: { name: 'Ask', explanation: 'Asks before every file change and every command.' },
+      acceptEdits: { name: 'Accept edits', explanation: 'Edits files without asking, asks before commands.' },
+      plan: { name: 'Plan only', explanation: 'Reads and proposes, changes nothing.' },
+      auto: { name: 'Automatic', explanation: 'Decides what is safe without asking and asks about risky steps.' },
+      dontAsk: { name: "Don't ask", explanation: 'Never asks. Skips whatever is not allowed beforehand.' },
+      bypassPermissions: { name: 'Allow everything', explanation: 'Does everything without any prompt, risky steps too.' }
+    },
+    reset: 'Reset',
+    resetHint: 'Forget the remembered choice for quick start',
+    name: 'Name',
+    prompt: 'First message',
+    optional: '(optional)',
+    start: 'Start'
+  },
+  rename: {
+    title: 'Rename session',
+    newName: 'New name',
+    gone: 'The session is no longer available.',
+    renaming: 'Renaming …',
+    rename: 'Rename',
+    blocked: (reason) => `Rename: ${reason}`
+  },
+  stop: {
+    stop: 'End',
+    stopSession: 'End session',
+    stopping: 'Ending',
+    blocked: (reason) => `End: ${reason}`
+  },
+  resume: {
+    resume: 'Resume',
+    resuming: 'Resuming …',
+    failed: (reason) => `Could not resume: ${reason}`
+  },
+  startupHint: {
+    title: 'Minimap cannot start yet',
+    install: (shell) => `Install it with this command ${shell}:`,
+    update: (shell) => `Update it with this command ${shell}:`,
+    shell: { darwin: 'in the terminal', win32: 'in PowerShell' },
+    copy: 'Copy',
+    copied: 'Copied',
+    help: 'Installation help',
+    details: 'Message:',
+    checking: 'Checking …',
+    retry: 'Check again'
+  },
+  lists: {
+    backToGrid: 'Back to the grid',
+    grid: 'Grid',
+    archive: 'Archive',
+    ended: 'Ended',
+    loadFailed: (error) => `Could not load the sessions: ${error}`,
+    loading: 'Loading sessions …',
+    noArchived: 'No archived sessions.',
+    noEnded: 'No ended sessions.'
+  }
+}

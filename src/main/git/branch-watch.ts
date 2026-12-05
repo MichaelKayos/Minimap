@@ -6,7 +6,9 @@
  * ergibt nur den Stand, den die Anzeige beim nächsten Nachsehen vorfindet.
  */
 import type { WebContents } from 'electron'
-import { channels } from '../../shared/channels'
+import { git } from '../../shared/contract/git'
+import { publish } from '../ipc/publish'
+import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import { nodeGitFiles, readGitBranch, type GitFiles } from './branch'
 
 /** So oft sieht die App nach dem Branch. */
@@ -42,21 +44,26 @@ export function watchGitBranch(
   }
 }
 
-/** Je Fenster läuft höchstens ein Wächter. */
-const closeByContents = new Map<WebContents, () => void>()
+/** Je Fenster läuft höchstens ein Wächter. Er endet mit dem Fenster. */
+class BranchOfWindow implements Disposable {
+  close: (() => void) | undefined
 
-export function closeGitBranchOf(contents: WebContents): void {
-  closeByContents.get(contents)?.()
-  closeByContents.delete(contents)
+  dispose(): void {
+    this.close?.()
+    this.close = undefined
+  }
 }
+
+const branches = new WindowPart<BranchOfWindow>()
 
 /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
 export function showGitBranch(environmentPath: string, contents: WebContents): void {
-  closeGitBranchOf(contents)
-  closeByContents.set(
-    contents,
-    watchGitBranch(environmentPath, (branch) => {
-      if (!contents.isDestroyed()) contents.send(channels.gitBranch, branch)
-    })
-  )
+  const scope = scopeOf(contents)
+  const watcher = branches.of(scope, () => new BranchOfWindow())
+  watcher.dispose()
+  // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
+  if (!scope.alive) return
+  watcher.close = watchGitBranch(environmentPath, (branch) => {
+    if (!contents.isDestroyed()) publish(contents, git.branch, branch)
+  })
 }
