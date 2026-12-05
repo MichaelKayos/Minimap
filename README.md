@@ -88,3 +88,10 @@ npm run screenshots
 ```
 
 `npm run test:e2e` prüft die wichtigsten Abläufe in Electron mit synthetischen Daten. `npm run screenshots` aktualisiert die vier README-Bilder nach einem erfolgreichen Testlauf. Werkzeugvergleich, CI und weitere Testfälle stehen in der [Electron-Testdokumentation](docs/electron-testing.md).
+
+## Lizenz und Hinweise
+
+- **Lizenz:** Minimap steht unter der [MIT-Lizenz](LICENSE).
+- **Inoffiziell:** Minimap wird nicht von Anthropic entwickelt, unterstützt oder empfohlen. „Claude“ und „Claude Code“ sind Namen beziehungsweise Marken von Anthropic. Minimap startet das lokal installierte Claude Code, bringt es aber nicht mit.
+- **Claude Agent SDK:** Minimap nutzt das Paket `@anthropic-ai/claude-agent-sdk`, um Sessions aufzulisten. Es gehört **nicht** zu diesem Repository und steht **nicht** unter der MIT-Lizenz. `npm ci` installiert es, und seine Nutzung unterliegt den [Bedingungen von Anthropic](https://code.claude.com/docs/en/legal-and-compliance).
+- **Weitere Abhängigkeiten** behalten ihre eigenen Lizenzen.

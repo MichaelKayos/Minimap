@@ -3,6 +3,7 @@
   "productName": "Minimap",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Private Desktop-App für lokale Claude-Code-Sessions",
   "type": "module",
   "main": "out/main/index.js",
