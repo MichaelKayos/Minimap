@@ -4,6 +4,7 @@
  * Felder, prüft jedes davon und übergeht alles, was er nicht versteht.
  */
 import { open } from 'node:fs/promises'
+import { originOfEntrypoint } from '../../../shared/session'
 import type { TranscriptSummary } from '../../ports/claude-data'
 import { asTyped, continuationLine, MARKERS, messageLine, textOf } from './transcript-lines'
 
@@ -32,7 +33,8 @@ export function summarizeTranscript(text: string): TranscriptSummary {
     if (!spoken) summary.continuedIn ??= continuationLine(lines[i]!)
     const found = messageLine(lines[i]!)
     if (!found) continue
-    const { role, message } = found
+    const { role, message, entrypoint } = found
+    summary.origin ??= originOfEntrypoint(entrypoint)
     // „<synthetic>“ steht an Zeilen, die Claude Code ohne Model erzeugt hat.
     const { model } = message
     if (role === 'assistant' && typeof model === 'string' && model !== '<synthetic>') {

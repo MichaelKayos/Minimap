@@ -14,6 +14,17 @@ export function runsInBackground(location: SessionLocation | undefined): boolean
   return location === 'app' || location === 'background'
 }
 
+/** Aus welcher Oberfläche eine Session gestartet wurde. Unabhängig von Ort und Status. */
+export type Origin = 'app' | 'vscode' | 'cli'
+
+/** Die Herkunft zum `entrypoint` im Transkript: Alles außer App und VS Code gilt als CLI. */
+export function originOfEntrypoint(entrypoint: unknown): Origin | undefined {
+  if (typeof entrypoint !== 'string' || !entrypoint) return undefined
+  if (entrypoint === 'claude-desktop' || entrypoint === 'claude-desktop-3p') return 'app'
+  if (entrypoint === 'claude-vscode') return 'vscode'
+  return 'cli'
+}
+
 /** Ein Programm, in dem eine Session ohne Terminal läuft. */
 export type HostApp = 'desktop' | 'vscode'
 
@@ -60,6 +71,8 @@ export interface Session {
   // Was sich nicht feststellen lässt, fehlt.
   status?: SessionStatus | undefined
   location?: SessionLocation | undefined
+  /** Fehlt, wenn das Transkript sie nicht nennt. */
+  origin?: Origin | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
   hostApp?: HostApp | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */

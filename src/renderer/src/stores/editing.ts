@@ -1,0 +1,199 @@
+import { defineStore } from 'pinia'
+import { ref, shallowReactive, shallowRef } from 'vue'
+import { api } from '../app/api'
+import { m } from '../i18n'
+import type { Half } from '../split-view'
+
+/** Was eine offene Datei dem Fenster für die Rückfragen verrät. */
+export interface EditGuard {
+  /** Die Datei, relativ zur Umgebung. */
+  path: string
+  /** Der Name der Datei für die Rückfrage. */
+  name: string
+  /** Es gibt ungespeicherte Änderungen. */
+  isDirty(): boolean
+  /** Das automatische Speichern darf es versuchen: Es steht keine Entscheidung zur Änderung von außen aus. */
+  canAutoSave(): boolean
+  /** `true`: Nichts ist mehr ungespeichert. Meldungen zeigt die Datei selbst. */
+  save(): Promise<boolean>
+  /** Wie `save`, doch ohne Rückfrage: Hat sich die Datei geändert, bleibt es beim Hinweis. */
+  autoSave(): Promise<boolean>
+  /** Die Änderungen, falls es welche gibt, so wie eine neue Ansicht der Datei sie übernimmt. */
+  snapshot(): HeldDraft | undefined
+}
+
+/** Die Änderungen einer Ansicht, die ohne Rückfrage weichen musste, bis die Datei wieder aufgeht. */
+export interface HeldDraft {
+  draft: string
+  base: { text: string | undefined; hash: string | null }
+}
+
+export interface AskChoice {
+  id: string
+  label: string
+}
+
+export interface Ask {
+  /** Jede Rückfrage hat eine neue Nummer, damit sich ihr Dialog neu aufbaut. */
+  id: number
+  message: string
+  detail?: string
+  choices: AskChoice[]
+  /** Esc und das Schließen des Dialogs wählen dies. */
+  cancelId: string
+  resolve(id: string): void
+}
+
+/** Rückfrage „Speichern, Verwerfen, Abbrechen“. */
+export type UnsavedChoice = 'save' | 'discard' | 'cancel'
+
+/**
+ * Die Dateien im Editor und was beim Verlassen mit ihren ungespeicherten
+ * Änderungen geschieht. Jede offene Datei meldet sich je Hälfte an.
+ */
+export const useEditingStore = defineStore('editing', () => {
+  /** „Automatisch speichern“, für die ganze App. */
+  const autoSave = ref(false)
+  const guards = shallowReactive(new Map<Half, EditGuard>())
+  /** Die Rückfrage, die gerade zu sehen ist. */
+  const asking = shallowRef<Ask>()
+  const held = new Map<string, HeldDraft>()
+  let queue: Promise<unknown> = Promise.resolve()
+  let askCount = 0
+  let following = false
+
+  function register(half: Half, guard: EditGuard): void {
+    guards.set(half, guard)
+  }
+
+  /** Nur wenn noch `guard` eingetragen ist, nicht die Datei, die inzwischen in der Hälfte steht. */
+  function unregister(half: Half, guard: EditGuard): void {
+    if (guards.get(half) === guard) guards.delete(half)
+  }
+
+  /**
+   * Die Datei einer Hälfte zieht in die andere um, etwa weil die andere Hälfte
+   * schließt. Ihre Änderungen warten, bis die neue Ansicht sie übernimmt.
+   */
+  function carry(half: Half): void {
+    const guard = guards.get(half)
+    const snapshot = guard?.isDirty() ? guard.snapshot() : undefined
+    if (!guard || !snapshot) return
+    held.set(guard.path, snapshot)
+  }
+
+  /** Die Änderungen, die für die Datei warten. */
+  function take(path: string): HeldDraft | undefined {
+    const draft = held.get(path)
+    held.delete(path)
+    return draft
+  }
+
+  /** Eine Rückfrage nach der anderen: Zwei Dialoge zugleich gäbe es nicht. */
+  function ask(question: Omit<Ask, 'id' | 'resolve'>): Promise<string> {
+    const shown = new Promise<string>((resolve) => {
+      queue = queue.then(
+        () =>
+          new Promise<void>((done) => {
+            asking.value = {
+              ...question,
+              id: ++askCount,
+              resolve(id) {
+                asking.value = undefined
+                resolve(id)
+                done()
+              }
+            }
+            // Eine Rückfrage zu einem Fenster im Hintergrund soll man sehen.
+            api.app.focusWindow()
+          })
+      )
+    })
+    return shown
+  }
+
+  async function askUnsaved(name: string): Promise<UnsavedChoice> {
+    const text = m().files.editing
+    return (await ask({
+      message: text.unsaved(name),
+      detail: text.unsavedDetail,
+      choices: [
+        { id: 'save', label: text.save },
+        { id: 'discard', label: text.discard },
+        { id: 'cancel', label: text.cancel }
+      ],
+      cancelId: 'cancel'
+    })) as UnsavedChoice
+  }
+
+  /** Die Datei ist nicht mehr, wie der Editor sie geladen hat. `true`: Überschreiben. */
+  async function askOverwrite(name: string): Promise<boolean> {
+    const text = m().files.editing
+    return (
+      (await ask({
+        message: text.changedOutside(name),
+        detail: text.changedOutsideDetail,
+        choices: [
+          { id: 'overwrite', label: text.overwrite },
+          { id: 'cancel', label: text.cancel }
+        ],
+        cancelId: 'cancel'
+      })) === 'overwrite'
+    )
+  }
+
+  /** Ob in einer der Hälften ungespeicherte Änderungen stehen. */
+  function hasUnsaved(halves: readonly Half[] = ['primary', 'secondary']): boolean {
+    return halves.some((half) => guards.get(half)?.isDirty())
+  }
+
+  /**
+   * Prüft vor einem Weg, der die Dateien der Hälften verlässt, ob das geht. Ist
+   * „Automatisch speichern“ an, speichert die App sofort und fragt nicht. Gelingt
+   * es nicht, oder ist es aus, fragt sie für jede Datei. Erst wenn alle
+   * entschieden sind, wird gespeichert und verworfen: Mit „Abbrechen“ bleibt
+   * alles, wie es war.
+   */
+  async function confirmLeave(halves: readonly Half[] = ['primary', 'secondary']): Promise<boolean> {
+    const open = halves.flatMap((half) => {
+      const guard = guards.get(half)
+      return guard?.isDirty() ? [guard] : []
+    })
+    const toSave: EditGuard[] = []
+    for (const guard of open) {
+      if (autoSave.value && guard.canAutoSave() && (await guard.autoSave())) continue
+      const choice = await askUnsaved(guard.name)
+      if (choice === 'cancel') return false
+      if (choice === 'save') toSave.push(guard)
+    }
+    for (const guard of toSave) if (!(await guard.save())) return false
+    return true
+  }
+
+  /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
+  function follow(): void {
+    if (following) return
+    following = true
+    void api.preview.autoSave().then((on) => (autoSave.value = on))
+    api.preview.onAutoSaveChanged((on) => (autoSave.value = on))
+    // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
+    api.app.onLeaveRequested((requestId) => {
+      void confirmLeave()
+        .catch(() => false)
+        .then((allowed) => api.app.answerLeave({ requestId, allowed }))
+    })
+  }
+
+  return {
+    autoSave,
+    asking,
+    register,
+    unregister,
+    carry,
+    take,
+    askOverwrite,
+    hasUnsaved,
+    confirmLeave,
+    follow
+  }
+})

@@ -1,4 +1,4 @@
-/** Die Wörter für Status, Subagent-Status und Ort wie im Glossar. */
+/** Die Wörter für Status, Subagent-Status und Herkunft wie im Glossar. */
 export const status = {
   session: {
     'needs-you': 'braucht dich',
@@ -13,12 +13,14 @@ export const status = {
   },
   /** Ein Subagent, dessen Namen Minimap noch nicht lesen konnte. */
   unnamedSubagent: 'Subagent',
-  location: {
+  /** Woher eine Session kommt (Herkunft im Glossar). */
+  origin: {
     app: 'App',
-    terminal: 'Terminal',
-    background: 'Hintergrund',
-    nowhere: 'nirgends'
+    vscode: 'VS Code',
+    cli: 'CLI'
   },
+  /** Zusatz zur Herkunft, wenn die Session im Hintergrund läuft. */
+  originBackground: 'Hintergrund',
   /** Tooltip am Status, die Sätze aus dem Glossar (U12). */
   sessionHint: {
     'needs-you': 'braucht dich: kann ohne dich nicht weiter, etwa wegen einer Erlaubnis oder Frage',
@@ -26,13 +28,14 @@ export const status = {
     running: 'läuft: arbeitet, du musst nichts tun',
     ended: 'beendet: die Unterhaltung bleibt und lässt sich fortsetzen'
   },
-  /** Tooltip am Ort. „nirgends“ wird nicht gezeigt. */
-  locationHint: {
-    app: 'App: läuft hier in Minimap',
-    terminal: 'Terminal: läuft in einem anderen Terminal',
-    background: 'Hintergrund: läuft im Hintergrund, ohne offenes Terminal',
-    nowhere: 'nirgends: beendet'
+  /** Tooltip an der Herkunft. */
+  originHint: {
+    app: 'Herkunft: in der Claude-Desktop-App gestartet.',
+    vscode: 'Herkunft: in der VS-Code-Erweiterung gestartet.',
+    cli: 'Herkunft: im Terminal gestartet.'
   },
+  originBackgroundHint: 'Läuft im Hintergrund.',
+  originUnknown: 'Herkunft unbekannt.',
   stopPhase: {
     checking: 'Minimap prüft, ob die Session noch läuft …',
     confirming: 'Wartet auf Bestätigung …',

@@ -51,6 +51,7 @@ import { routeApp } from '../ipc/routes/app'
 import { routeClipboard } from '../ipc/routes/clipboard'
 import { routeEnvironments } from '../ipc/routes/environments'
 import { routeExplorer } from '../ipc/routes/explorer'
+import { routeGit } from '../ipc/routes/git'
 import { routePreview } from '../ipc/routes/preview'
 import { routeSearch } from '../ipc/routes/search'
 import { routeNewSession } from '../ipc/routes/new-session'
@@ -124,6 +125,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     const spawnPty = ptySpawnerFor(platform.id, spawnWindowsPty)
     routeNewSession(router, { platform, cli, data: claudeData, sessionIdOf: sessionIdOfAttachId, spawnPty })
     routeExplorer(router, platform.id)
+    routeGit(router)
     routePreview(router, platform.id)
     routeSearch(router)
     routeTerminal(router, { platform, data: claudeData, spawnPty })

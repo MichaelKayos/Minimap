@@ -1,5 +1,7 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
+import { PREVIEW_TEXT_BYTES } from '../explorer'
+import { app } from './app'
 import { preview } from './preview'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
@@ -10,5 +12,29 @@ describe('Vertrag Vorschau', () => {
     expect(accepts(preview.show.input, { slot: 'secondary' })).toBe(true)
     expect(accepts(preview.show.input, { slot: 'third', path: 'a.txt' })).toBe(false)
     expect(accepts(preview.show.input, { slot: 'primary', path: 3 })).toBe(false)
+  })
+
+  it('nimmt zum Speichern Pfad, Text, Stand und Überschreiben', () => {
+    const save = (input: Record<string, unknown>) =>
+      accepts(preview.save.input, { path: 'a.txt', text: 'neu', expectedHash: 'abc', overwrite: false, ...input })
+    expect(save({})).toBe(true)
+    // `null`: Die Datei sollte fehlen.
+    expect(save({ expectedHash: null })).toBe(true)
+    expect(save({ path: '' })).toBe(false)
+    expect(save({ expectedHash: undefined })).toBe(false)
+    expect(save({ overwrite: 'ja' })).toBe(false)
+    expect(save({ text: 3 })).toBe(false)
+    // Etwas zu groß sagt der Hauptprozess selbst; nur weit darüber ist die Seite kaputt.
+    expect(save({ text: 'x'.repeat(PREVIEW_TEXT_BYTES + 1) })).toBe(true)
+    expect(save({ text: 'x'.repeat(2 * PREVIEW_TEXT_BYTES + 1) })).toBe(false)
+  })
+})
+
+describe('Vertrag Verlassen', () => {
+  it('nimmt die Antwort auf die Frage, ob das Fenster schließen darf', () => {
+    expect(accepts(app.answerLeave.input, { requestId: 3, allowed: true })).toBe(true)
+    expect(accepts(app.answerLeave.input, { requestId: 3, allowed: 'ja' })).toBe(false)
+    expect(accepts(app.answerLeave.input, { requestId: 1.5, allowed: false })).toBe(false)
+    expect(accepts(app.focusWindow.input, undefined)).toBe(true)
   })
 })

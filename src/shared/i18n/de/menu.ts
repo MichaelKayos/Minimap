@@ -23,6 +23,8 @@ export const menu = {
     newSessionDialog: 'Neue Session mit Optionen …',
     fileSearch: 'Datei suchen …',
     openFolder: 'Ordner öffnen …',
+    save: 'Speichern',
+    autoSave: 'Automatisch speichern',
     startPage: 'Startseite',
     close: 'Fenster schließen',
     // Nicht nur „Beenden“: Das klänge wie „Session beenden“.

@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef,
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { isComplete } from '../start-steps'
-import { locationWord, statusClass, statusWord, titleOf } from '../status'
+import { originWord, statusClass, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
@@ -47,7 +47,7 @@ const summary = computed(() => t.value.environment.switcher.summary(available.va
 
 function rowDetails(session: Session): string {
   if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
-  return [locationWord(session.location), session.model].filter(Boolean).join(' · ')
+  return [originWord(session), session.model].filter(Boolean).join(' · ')
 }
 
 function nameOf(session: Session): string {

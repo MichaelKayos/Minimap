@@ -4,7 +4,7 @@ import type { Session } from '../../../shared/session'
 import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
-import { locationHint, locationWord, statusClass, statusHint, statusWord, titleOf } from '../status'
+import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -83,8 +83,8 @@ const statusText = computed(() => {
   if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
   return statusWord(props.session.status)
 })
-/** „nirgends“ steht nicht da (U12). */
-const location = computed(() => props.provisional ? '' : locationWord(props.session.location))
+/** Die Herkunft, „–“, wenn sich nichts sagen lässt. Fehlt nur bei einer startenden Session. */
+const origin = computed(() => props.provisional ? '' : originWord(props.session))
 
 function open(): void {
   if (openable.value) emit('open')
@@ -160,11 +160,9 @@ function retry(): void {
       </p>
     </div>
     <footer class="tile-meta">
-      <p v-if="location" class="location" :title="locationHint(session.location) ?? t.environment.tile.location">
-        <AppIcon v-if="session.location === 'background'" name="layers" />
-        <AppIcon v-else-if="session.location === 'terminal'" name="terminal" />
-        <AppIcon v-else-if="session.location === 'app'" name="app" />
-        {{ location }}
+      <p v-if="origin" class="location" :title="originTitle(session)">
+        <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
+        {{ origin }}
       </p>
       <SubagentList :subagents="session.subagents" />
     </footer>

@@ -16,10 +16,41 @@ import { currentLanguage } from './language'
 import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
+import { askToLeave } from './leave'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
 const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
+
+/** Die App beendet sich: Die Fenster fragen nicht mehr, das ist schon geschehen. */
+let quitting = false
+
+export function allowClosing(): void {
+  quitting = true
+}
+
+/**
+ * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
+ * Änderungen nach. Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt
+ * es offen.
+ */
+function askBeforeClosing(window: BrowserWindow): void {
+  let confirmed = false
+  let asking = false
+  window.on('close', (event) => {
+    if (quitting || confirmed) return
+    event.preventDefault()
+    if (asking) return
+    asking = true
+    void askToLeave(window.webContents)
+      .then((allowed) => {
+        if (!allowed || window.isDestroyed()) return
+        confirmed = true
+        window.close()
+      })
+      .finally(() => (asking = false))
+  })
+}
 
 /** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
 function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): BrowserWindow {
@@ -142,6 +173,7 @@ export function showEnvironmentWindow(environment: Environment): {
   }
   const window = createWindow(windowTitle(environment.name, 0), windowStateOf(environment.path))
   rememberWindowState(environment.path, window)
+  askBeforeClosing(window)
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
   return { window, opened: true }

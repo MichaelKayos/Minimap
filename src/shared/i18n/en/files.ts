@@ -52,7 +52,7 @@ export const files: FilesMessages = {
     source: 'Source',
     closeHalf: 'Close this half',
     more: 'More actions for the file',
-    truncated: (size) => `The file is large. Only the beginning is shown (${size}).`,
+    truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',
     openFailed: (error) => `Could not open: ${error}`,
     content: 'File content',
@@ -64,6 +64,26 @@ export const files: FilesMessages = {
     outside: 'The link points to a target outside the folder.',
     unreadable: 'Could not read the file.',
     imageBroken: 'Could not display the image.'
+  },
+  editing: {
+    textArea: 'Text of the file',
+    unsavedMark: 'Unsaved changes',
+    notice: {
+      changed: 'The file was changed outside the app.',
+      missing: 'The file was deleted or renamed outside the app. Saving creates it again.',
+      unreadable: 'The file was changed outside the app and is no longer editable text.'
+    },
+    reload: 'Reload',
+    keepMine: 'Keep My Version',
+    saveFailed: (reason) => `Saving failed: ${reason}`,
+    unsaved: (name) => `“${name}” has unsaved changes.`,
+    unsavedDetail: 'Save or discard them?',
+    changedOutside: (name) => `“${name}” was changed outside the app.`,
+    changedOutsideDetail: 'Saving overwrites the changes made outside the app.',
+    save: 'Save',
+    discard: 'Discard',
+    overwrite: 'Overwrite',
+    cancel: 'Cancel'
   },
   markdown: {
     properties: 'Properties',

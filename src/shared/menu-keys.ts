@@ -16,6 +16,7 @@ export type MenuCommand =
   | 'newSessionDialog'
   | 'fileSearch'
   | 'openFolder'
+  | 'save'
   | 'backToGrid'
   | 'switchSession'
   | 'nextNeedsYou'
@@ -28,6 +29,7 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
     newSessionDialog: 'Command+Shift+N',
     fileSearch: 'Command+P',
     openFolder: 'Command+O',
+    save: 'Command+S',
     backToGrid: 'Command+Shift+G',
     switchSession: 'Command+Shift+S',
     nextNeedsYou: 'Command+Shift+A',
@@ -38,6 +40,8 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
     newSessionDialog: 'Control+Shift+N',
     fileSearch: 'Control+P',
     openFolder: 'Control+Shift+O',
+    // Wie „Datei suchen“ mit Strg allein: So kennt man „Speichern“ überall.
+    save: 'Control+S',
     backToGrid: 'Control+Shift+G',
     switchSession: 'Control+Shift+S',
     nextNeedsYou: 'Control+Shift+A',

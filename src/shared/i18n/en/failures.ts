@@ -92,6 +92,22 @@ export const failures: FailuresMessages = {
   explorer: {
     outside: 'The target is missing or outside the folder.'
   },
+  save: {
+    outside: 'The path is not inside the folder.',
+    linkOutside: 'The link points to a target outside the folder.',
+    linkMissing: 'The target of the link does not exist.',
+    invalidPath: 'The path is not valid.',
+    folderGone: 'The folder of this file no longer exists.',
+    noPermission: 'You do not have permission to do this.',
+    readOnly: 'The drive is read-only.',
+    diskFull: 'There is no free space left.',
+    isFolder: 'This is a folder.',
+    existsNow: 'The file exists now.',
+    invalidInput: 'The input is not valid.',
+    notAFile: 'This is not a regular file.',
+    changed: 'The file was changed outside the app.',
+    tooLarge: 'The file would be larger than 1 MB. The app does not edit files that large.'
+  },
   router: {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,
     tooManyArguments: 'more than one argument',

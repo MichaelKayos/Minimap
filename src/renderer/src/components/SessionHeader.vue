@@ -4,7 +4,7 @@ import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import type { Half } from '../split-view'
 import { isComplete } from '../start-steps'
-import { locationHint, locationWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
+import { originTitle, originWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import RenameButton from './RenameButton.vue'
@@ -69,7 +69,7 @@ const agentCount = computed(() => {
  */
 const agentList = computed(() => session.value?.subagents
   ?.map((subagent) => `${subagentName(subagent)} · ${subagentLabel(subagent.status)}`).join('\n'))
-const locationText = computed(() => locationWord(session.value?.location))
+const originText = computed(() => originWord(session.value ?? {}))
 const activeHalf = computed(() => !!terminals.splitView.second &&
   terminals.splitView.active === (props.half ?? 'primary'))
 </script>
@@ -93,8 +93,8 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
             :title="statusHint(session?.status) ?? t.environment.sessionHeader.status"
           >{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
-          <span v-if="locationText" class="fact" :title="locationHint(session?.location) ?? t.environment.sessionHeader.location">
-            {{ locationText }}
+          <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
+            {{ originText }}
           </span>
           <span v-if="agentCount" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
         </p>

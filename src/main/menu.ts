@@ -4,6 +4,8 @@ import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
 import { go } from '../shared/contract/go'
+import { preview } from '../shared/contract/preview'
+import { autoSaveOn, setAutoSave } from './auto-save'
 import { chooseEnvironment } from './open-environment'
 import { publish } from './ipc/publish'
 import {
@@ -108,6 +110,8 @@ function buildMenu(platform: HostPlatform): void {
         newSession: (window) => request(window, newSession.requested),
         newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => request(window, search.requested),
+        save: (window) => request(window, preview.saveRequested),
+        setAutoSave,
         openFolder: (window) => {
           const origin = window instanceof BrowserWindow ? window : null
           chooseEnvironment(origin).catch((error: unknown) => logError('menu.open-folder', error))
@@ -128,7 +132,8 @@ function buildMenu(platform: HostPlatform): void {
         language: languageSetting(),
         recording: diagnosticsRecording(),
         inEnvironment: focusedIsEnvironment(),
-        packaged: app.isPackaged
+        packaged: app.isPackaged,
+        autoSave: autoSaveOn()
       })
     )
   )

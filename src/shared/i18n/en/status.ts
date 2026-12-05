@@ -13,24 +13,25 @@ export const status: StatusMessages = {
     unknown: 'unknown'
   },
   unnamedSubagent: 'Subagent',
-  location: {
+  origin: {
     app: 'App',
-    terminal: 'Terminal',
-    background: 'Background',
-    nowhere: 'nowhere'
+    vscode: 'VS Code',
+    cli: 'CLI'
   },
+  originBackground: 'Background',
   sessionHint: {
     'needs-you': "needs you: can't continue without you, for example a permission or a question",
     free: 'ready: done, waiting for your next message',
     running: 'running: working, nothing for you to do',
     ended: 'ended: the conversation is kept and can be resumed'
   },
-  locationHint: {
-    app: 'App: running here in Minimap',
-    terminal: 'Terminal: running in another terminal',
-    background: 'Background: running in the background, no terminal open',
-    nowhere: 'nowhere: ended'
+  originHint: {
+    app: 'Origin: started in the Claude desktop app.',
+    vscode: 'Origin: started in the VS Code extension.',
+    cli: 'Origin: started in a terminal.'
   },
+  originBackgroundHint: 'Running in the background.',
+  originUnknown: 'Origin unknown.',
   stopPhase: {
     checking: 'Minimap is checking whether the session is still running …',
     confirming: 'Waiting for confirmation …',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   PREVIEW_IMAGE_BYTES,
   PREVIEW_TEXT_BYTES,
@@ -8,10 +8,13 @@ import {
 } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
+import { createAutoSaver } from '../preview/auto-saver'
+import { createEditModel, type Notice } from '../preview/edit-model'
 import { languageOf } from '../preview/language'
-import { lineCount, lineDigits } from '../preview/line-count'
+import { editorLines, lineCount, lineDigits, longestLine } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
+import { useEditingStore, type EditGuard } from '../stores/editing'
 import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
@@ -21,7 +24,8 @@ import SplitSessionButton from './SplitSessionButton.vue'
 import { api } from '../app/api'
 
 /**
- * Eine Datei der Umgebung, nur zum Lesen. Für jede Datei entsteht die Ansicht
+ * Eine Datei der Umgebung. Text, den die Vorschau ganz lesen kann, ist selbst der
+ * Editor; alles andere ist nur zum Lesen. Für jede Datei entsteht die Ansicht
  * neu. Der Inhalt ist nicht vertrauenswürdig.
  */
 const props = withDefaults(
@@ -42,6 +46,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
+const edits = useEditingStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
 const pathLabel = visibleName(props.path)
@@ -54,8 +59,107 @@ const showSource = ref(false)
 /** Warum sich die Datei nicht im Standardprogramm öffnen ließ. */
 const openFailure = ref('')
 
-const text = computed(() => (preview.value?.kind === 'text' ? preview.value.text : undefined))
+/** Der Text im Editor und was beim Speichern und bei Änderungen von außen gilt. */
+const model = createEditModel({
+  path: props.path,
+  save: (path, text, expectedHash, overwrite) =>
+    api.preview.save({ path, text, expectedHash, overwrite }).catch((error: unknown) => ({
+      ok: false as const,
+      reason: 'failed' as const,
+      message: error instanceof Error ? error.message : String(error)
+    })),
+  confirmOverwrite: () => edits.askOverwrite(label),
+  show(shown) {
+    preview.value = shown
+    openFailure.value = ''
+  }
+})
+const editable = model.editing
+const dirty = model.dirty
+const area = useTemplateRef<HTMLTextAreaElement>('area')
+
+const autoSaver = createAutoSaver({
+  enabled: () => edits.autoSave,
+  // Steht eine Entscheidung zur Änderung von außen aus, wartet das Speichern.
+  ready: () => model.dirty.value && !model.notice.value,
+  save: () => model.save({ silent: true })
+})
+
+/** Cmd+S, und beim Verlassen. Gespeichert wird sofort. */
+function saveNow(): Promise<boolean> {
+  autoSaver.cancel()
+  return model.save()
+}
+
+const guard: EditGuard = {
+  path: props.path,
+  name: label,
+  isDirty: () => model.dirty.value,
+  canAutoSave: () => !model.notice.value,
+  save: saveNow,
+  autoSave: () => {
+    autoSaver.cancel()
+    return model.save({ silent: true })
+  },
+  snapshot: () =>
+    model.base.value ? { draft: model.draft.value, base: model.base.value } : undefined
+}
+
+const text = computed(() => {
+  if (editable.value) return model.draft.value
+  return preview.value?.kind === 'text' ? preview.value.text : undefined
+})
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
+
+const noticeText = computed(() => {
+  const texts: Record<Notice, string> = t.value.files.editing.notice
+  return model.notice.value ? texts[model.notice.value] : ''
+})
+
+function onInput(event: Event): void {
+  model.draft.value = (event.target as HTMLTextAreaElement).value
+  autoSaver.touch()
+}
+
+function reloadFromDisk(): void {
+  autoSaver.cancel()
+  model.reload()
+}
+
+function keepMine(): void {
+  model.keep()
+  // Die Wahl ist getroffen: Das automatische Speichern darf wieder.
+  if (model.dirty.value) autoSaver.touch()
+}
+
+// Wird es eingeschaltet, während es Änderungen gibt, speichert es auch diese.
+watch(
+  () => edits.autoSave,
+  (on) => {
+    if (on && model.dirty.value) autoSaver.touch()
+    else autoSaver.cancel()
+  }
+)
+
+/** Der Hauptprozess meldet jeden neuen Stand der Datei. */
+function received(update: FilePreview): void {
+  const field = area.value
+  const caret =
+    field && document.activeElement === field
+      ? { start: field.selectionStart, end: field.selectionEnd }
+      : undefined
+  model.accept(update)
+  // Auch wenn der Editor den Stand nicht übernimmt: Bis hier war nichts zu sehen.
+  if (!preview.value) preview.value = update
+  openFailure.value = ''
+  // Lädt der Editor nach, rückt die Schreibmarke so wenig wie möglich.
+  if (caret) {
+    void nextTick(() => {
+      const length = area.value?.value.length ?? 0
+      area.value?.setSelectionRange(Math.min(caret.start, length), Math.min(caret.end, length))
+    })
+  }
+}
 
 /** Die Zeilennummern als ein Text, eine je Zeile. */
 const numbers = computed(() => {
@@ -65,6 +169,11 @@ const numbers = computed(() => {
 })
 /** So breit wie die längste Nummer, gleich ob die Farben schon da sind. */
 const digits = computed(() => lineDigits(text.value ?? ''))
+/** Der Editor liegt über der Darstellung und ist so groß wie sie. */
+const editorSize = computed(() => ({
+  '--lines': editorLines(text.value ?? ''),
+  '--cols': longestLine(text.value ?? '')
+}))
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed<RenderJob | undefined>(() => {
@@ -118,6 +227,8 @@ const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
 
 /** „Keine Vorschau“ und warum, falls es etwas zu sagen gibt. */
 const nothing = computed<{ reason?: string } | undefined>(() => {
+  // Ungespeicherte Änderungen bleiben im Editor, was die Datei auch wird.
+  if (editable.value) return undefined
   const current = preview.value
   const texts = t.value.files.preview
   if (current?.kind === 'none') {
@@ -137,6 +248,7 @@ const nothing = computed<{ reason?: string } | undefined>(() => {
   return imageBroken.value ? { reason: texts.imageBroken } : undefined
 })
 const canOpen = computed(() => preview.value?.kind !== 'unavailable')
+const isImage = computed(() => !editable.value && preview.value?.kind === 'image')
 const truncated = computed(() => preview.value?.kind === 'text' && preview.value.truncated)
 
 async function openFile(): Promise<void> {
@@ -150,18 +262,30 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || !props.active) return
   // In der geteilten Ansicht schließt Esc nur diese Hälfte.
   if (terminals.dialogOpen || terminals.pickerOpen) return
+  if (document.querySelector('dialog:modal')) return
+  // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
+  event.preventDefault()
   if (props.split) emit('close')
   else emit('back')
 }
 
+// Zog die Datei in die andere Hälfte um, gelten ihre Änderungen weiter.
+const held = edits.take(props.path)
+if (held) model.restore(held)
+
 let unsubscribe: (() => void) | undefined
+let unsubscribeSave: (() => void) | undefined
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  edits.register(props.half, guard)
   unsubscribe = api.preview.onUpdate((update) => {
     // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
     if (update.slot !== props.half || update.path !== props.path) return
-    preview.value = update.preview
-    openFailure.value = ''
+    received(update.preview)
+  })
+  // Nur die aktive Hälfte reagiert auf Cmd+S.
+  unsubscribeSave = api.preview.onSaveRequested(() => {
+    if (props.active && editable.value) void saveNow()
   })
   api.preview.show({ slot: props.half, path: props.path })
 })
@@ -169,6 +293,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
+  unsubscribeSave?.()
+  autoSaver.cancel()
+  edits.unregister(props.half, guard)
   api.preview.show({ slot: props.half })
   renderer.close()
   dropImage()
@@ -182,7 +309,17 @@ onBeforeUnmount(() => {
         {{ t.files.preview.back }}
       </button>
       <div class="file-label">
-        <h1 class="name" :title="label"><FileGlyph :name="name" /><bdi>{{ label }}</bdi></h1>
+        <h1 class="name" :title="label">
+          <FileGlyph :name="name" /><bdi>{{ label }}</bdi
+          ><span
+            v-if="dirty"
+            class="dirty"
+            role="img"
+            :aria-label="t.files.editing.unsavedMark"
+            :title="t.files.editing.unsavedMark"
+            >*</span
+          >
+        </h1>
         <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
       </div>
       <div class="preview-actions">
@@ -222,6 +359,14 @@ onBeforeUnmount(() => {
       <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
     </p>
     <p v-if="openFailure" class="banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
+    <p v-if="model.notice.value" class="banner" role="alert">
+      {{ noticeText }}
+      <button type="button" class="button" @click="reloadFromDisk">{{ t.files.editing.reload }}</button>
+      <button type="button" class="button" @click="keepMine">{{ t.files.editing.keepMine }}</button>
+    </p>
+    <p v-if="model.failure.value" class="banner failure" role="alert">
+      {{ t.files.editing.saveFailed(model.failure.value) }}
+    </p>
     <div class="body" tabindex="0" :aria-label="t.files.preview.content">
       <LoadingNotice v-if="!preview" class="notice" :label="t.files.preview.reading" />
       <div v-else-if="nothing" class="nothing">
@@ -231,7 +376,7 @@ onBeforeUnmount(() => {
           {{ t.files.preview.openExternally }}
         </button>
       </div>
-      <div v-else-if="preview.kind === 'image'" class="image">
+      <div v-else-if="isImage" class="image">
         <img
           v-if="imageUrl"
           :src="imageUrl"
@@ -244,8 +389,27 @@ onBeforeUnmount(() => {
       <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />
       <div v-else class="numbered" :style="{ '--digits': digits }">
         <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
-        <!-- Das HTML ist maskiert, siehe `preview/highlight.ts`. -->
-        <div v-if="html !== undefined" class="code" v-html="html"></div>
+        <!--
+          Der Editor ist ein durchsichtiges Textfeld über der eingefärbten
+          Darstellung und deckt sie genau. Das HTML ist maskiert, siehe
+          `preview/highlight.ts`.
+        -->
+        <div v-if="editable" class="code editor" :style="editorSize">
+          <div v-if="html !== undefined" class="layer" v-html="html"></div>
+          <pre v-else class="layer plain">{{ text }}</pre>
+          <textarea
+            ref="area"
+            class="input"
+            :aria-label="t.files.editing.textArea"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            wrap="off"
+            :value="text"
+            @input="onInput"
+          ></textarea>
+        </div>
+        <div v-else-if="html !== undefined" class="code" v-html="html"></div>
         <pre v-else class="code">{{ text }}</pre>
       </div>
     </div>
@@ -293,6 +457,11 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: var(--text-l);
   font-weight: 670;
+}
+
+.dirty {
+  flex-shrink: 0;
+  color: var(--amber);
 }
 
 .name bdi,
@@ -475,6 +644,7 @@ onBeforeUnmount(() => {
 }
 
 pre.code,
+.layer.plain,
 .code :deep(pre) {
   min-height: 100%;
   box-sizing: border-box;
@@ -484,13 +654,51 @@ pre.code,
   tab-size: 4;
 }
 
-.markdown {
-  max-width: 116ch;
-  padding: 16px clamp(16px, 4vw, 40px) 24px;
+/* Die Darstellung gibt die Größe vor, das Textfeld liegt genau darüber. */
+.editor {
+  position: relative;
+  min-width: calc(var(--cols) * 1ch + 32px);
+  min-height: calc(var(--lines) * 22px + 24px);
 }
 
-.markdown :deep(> :not(table, pre, .diagram)) {
-  max-width: 75ch;
+/* Kopiert wird der Text des Textfelds, nicht zusätzlich der der Darstellung. */
+.layer {
+  user-select: none;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 22px;
+  color: transparent;
+  white-space: pre;
+  tab-size: 4;
+  resize: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+  caret-color: var(--text);
+}
+
+.input::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.banner.failure {
+  color: var(--red);
+}
+
+.markdown {
+  padding: 16px clamp(16px, 4vw, 40px) 24px;
 }
 
 @container (max-width: 280px) {

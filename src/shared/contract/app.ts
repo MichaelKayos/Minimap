@@ -4,6 +4,7 @@ import type { Environment } from '../environment'
 import type { Language } from '../i18n'
 import * as v from 'valibot'
 import { event, message, none, request, type } from './define'
+import { requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
 export const uiErrorReport = v.strictObject({
@@ -35,8 +36,22 @@ export const app = {
    */
   notice: event('app.notice', type<WindowNotice>()),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
-  reportError: message('app.report-error', { in: uiErrorReport })
+  reportError: message('app.report-error', { in: uiErrorReport }),
+  /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
+  answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
+  /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
+  focusWindow: message('app.focus-window', { in: none })
 }
+
+// Nicht unter `app`: Das Preload-Skript antwortet selbst, solange die
+// Oberfläche nicht angemeldet ist. Sie hat dann nichts zu verlieren.
+
+/**
+ * Der Hauptprozess will das Fenster schließen oder die App beenden und fragt,
+ * ob das geht. Der Wert ist die ID der Frage; die Antwort kommt mit
+ * `app.answerLeave`.
+ */
+export const leaveRequested = event('app.leave-requested', type<number>())
 
 export interface WindowNotice {
   message: string

@@ -103,6 +103,23 @@ export const failures = {
   explorer: {
     outside: 'Das Ziel fehlt oder liegt außerhalb des Ordners.'
   },
+  /** Warum „Speichern“ in der Vorschau nicht ging (`SaveResult.message`). */
+  save: {
+    outside: 'Der Pfad liegt nicht in der Umgebung.',
+    linkOutside: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',
+    linkMissing: 'Das Ziel des Verweises gibt es nicht.',
+    invalidPath: 'Der Pfad ist ungültig.',
+    folderGone: 'Der Ordner dieser Datei gibt es nicht mehr.',
+    noPermission: 'Dafür fehlen die Rechte.',
+    readOnly: 'Das Laufwerk ist nur lesbar.',
+    diskFull: 'Es ist kein Speicherplatz mehr frei.',
+    isFolder: 'Das ist ein Ordner.',
+    existsNow: 'Die Datei gibt es inzwischen.',
+    invalidInput: 'Die Eingabe ist ungültig.',
+    notAFile: 'Das ist keine normale Datei.',
+    changed: 'Die Datei wurde außerhalb geändert.',
+    tooLarge: 'Die Datei wäre größer als 1 MB. So große Dateien bearbeitet die App nicht.'
+  },
   /** Abgewiesene Anfragen über IPC. Sie stehen auch im Protokoll. */
   router: {
     invalidInput: (channel: string, issue: string) => `Ungültige Eingabe für ${channel}: ${issue}`,

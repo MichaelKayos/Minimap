@@ -15,6 +15,8 @@ export const menu: MenuMessages = {
     newSessionDialog: 'New Session with Options …',
     fileSearch: 'Find File …',
     openFolder: 'Open Folder …',
+    save: 'Save',
+    autoSave: 'Auto Save',
     startPage: 'Home',
     close: 'Close Window',
     quit: 'Exit Minimap'

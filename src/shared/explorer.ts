@@ -31,8 +31,12 @@ export const PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024
 
 /** Was die Vorschau von einer Datei zeigt. */
 export type FilePreview =
-  /** `truncated`: Das ist nur der Anfang. */
-  | { kind: 'text'; text: string; truncated: boolean }
+  /**
+   * `truncated`: Das ist nur der Anfang, und der Text lässt sich nicht
+   * bearbeiten. `hash` kennzeichnet die gelesenen Bytes: Beim Speichern prüft
+   * die App damit, ob sich die Datei seitdem geändert hat.
+   */
+  | { kind: 'text'; text: string; truncated: boolean; hash: string }
   | { kind: 'image'; mimeType: string; data: Uint8Array }
   /** „Keine Vorschau“; das Standardprogramm kann die Datei trotzdem öffnen. */
   | { kind: 'none'; tooLarge?: boolean }
@@ -52,6 +56,16 @@ export interface PreviewUpdate {
   path: string
   preview: FilePreview
 }
+
+/** Das Ergebnis von „Speichern“. */
+export type SaveResult =
+  /** `hash` kennzeichnet die geschriebenen Bytes wie `FilePreview`. */
+  | { ok: true; hash: string }
+  /**
+   * `changed`: Die Datei ist nicht mehr so, wie der Editor sie geladen hat.
+   * Geschrieben wurde nichts. `failed`: Es ließ sich nicht schreiben.
+   */
+  | { ok: false; reason: 'changed' | 'failed'; message: string }
 
 /**
  * Mehr Dateien durchsucht die Suche nicht, etwa wenn die Umgebung der
