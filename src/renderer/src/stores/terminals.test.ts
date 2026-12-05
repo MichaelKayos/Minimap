@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResumeSessionResult, Session } from '../../../shared/session'
 import type { TerminalExit } from '../../../shared/terminal'
+import { useEditingStore } from './editing'
 import { useTerminalsStore } from './terminals'
 
 /** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
@@ -22,7 +23,12 @@ const api = vi.hoisted(() => {
     newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
     search: { onRequested: listen() },
     explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen() },
-    clipboard: { readText: vi.fn() }
+    clipboard: { readText: vi.fn() },
+    app: {
+      onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),
+      answerLeave: vi.fn<(answer: { requestId: number; allowed: boolean }) => void>()
+    },
+    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
   }
 })
 vi.mock('../app/api', () => ({ api }))
@@ -353,5 +359,28 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     store.unregisterLeaveGuard('primary', guard)
     store.back()
     expect(store.previewPath).toBeUndefined()
+  })
+})
+
+describe('Fenster schließen oder App beenden mit einer Canvas', () => {
+  /** Der Hauptprozess fragt; die Antwort des Fensters. */
+  async function askToLeave(): Promise<boolean> {
+    useEditingStore().follow()
+    const [listener] = api.app.onLeaveRequested.mock.lastCall ?? []
+    listener?.(7)
+    await vi.waitFor(() => expect(api.app.answerLeave).toHaveBeenCalled())
+    return api.app.answerLeave.mock.lastCall?.[0].allowed ?? true
+  }
+
+  it('fragt auch den Wächter der Canvas und bleibt offen, wenn er ablehnt', async () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    store.registerLeaveGuard('secondary', guard)
+    expect(await askToLeave()).toBe(false)
+    expect(guard).toHaveBeenCalled()
+  })
+
+  it('stimmt der Wächter zu, darf das Fenster gehen', async () => {
+    store.registerLeaveGuard('primary', () => Promise.resolve(true))
+    expect(await askToLeave()).toBe(true)
   })
 })

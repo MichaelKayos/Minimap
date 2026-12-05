@@ -61,6 +61,20 @@ export const useEditingStore = defineStore('editing', () => {
   let queue: Promise<unknown> = Promise.resolve()
   let askCount = 0
   let following = false
+  /** Weitere Ansichten, die vor dem Schließen gefragt werden, etwa eine Canvas (`terminals.registerLeaveGuard`). */
+  const leaveChecks = new Set<() => Promise<boolean>>()
+
+  /** Fragt `check` vor dem Schließen des Fensters und dem Beenden, vor den Dateien im Editor. */
+  function addLeaveCheck(check: () => Promise<boolean>): () => void {
+    leaveChecks.add(check)
+    return () => leaveChecks.delete(check)
+  }
+
+  /** Fenster schließen, App beenden: erst die weiteren Ansichten, dann die Dateien im Editor. */
+  async function confirmWindowLeave(): Promise<boolean> {
+    for (const check of leaveChecks) if (!(await check())) return false
+    return confirmLeave()
+  }
 
   function register(half: Half, guard: EditGuard): void {
     guards.set(half, guard)
@@ -178,7 +192,7 @@ export const useEditingStore = defineStore('editing', () => {
     api.preview.onAutoSaveChanged((on) => (autoSave.value = on))
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
     api.app.onLeaveRequested((requestId) => {
-      void confirmLeave()
+      void confirmWindowLeave()
         .catch(() => false)
         .then((allowed) => api.app.answerLeave({ requestId, allowed }))
     })
@@ -186,6 +200,7 @@ export const useEditingStore = defineStore('editing', () => {
 
   return {
     autoSave,
+    addLeaveCheck,
     asking,
     register,
     unregister,

@@ -1146,6 +1146,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
     return true
   }
+  // Auch Fenster schließen und App beenden fragen die Canvas, nicht nur die Wege im Hauptbereich.
+  editing.addLeaveCheck(() => mayLeave(['primary', 'secondary']))
   /**
    * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
    * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
