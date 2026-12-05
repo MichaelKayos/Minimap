@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { hostAppPhrases, type HistoryEntry, type Session } from '../../../shared/session'
+import type { HistoryEntry, Session } from '../../../shared/session'
+import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
+import { readableError, type ReadableError } from '../readable-error'
 import { createRenderer } from '../preview/renderer'
 import { useTerminalsStore } from '../stores/terminals'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
+import ErrorDetails from './ErrorDetails.vue'
+import LoadingNotice from './LoadingNotice.vue'
 import SubagentList from './SubagentList.vue'
 import TakeOverHint from './TakeOverHint.vue'
+import { api } from '../app/api'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = withDefaults(
@@ -24,9 +29,10 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
+const t = useMessages()
 const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
 const history = shallowRef<HistoryEntry[]>()
-const failure = ref('')
+const failure = ref<ReadableError>()
 const scroller = ref<HTMLElement>()
 const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
 // Übernehmen geht nur aus einem Terminal: Dort lässt sich `/bg` tippen.
@@ -73,6 +79,12 @@ async function keepingPlace(change: () => void): Promise<void> {
  */
 const rendered = shallowRef(new Map<string, string | null>())
 /**
+ * Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei
+ * scheiterten. Die Darstellung fügt eigenen Text ein (etwa „Bild:“): Nach dem
+ * Umschalten kommen alle noch einmal dran, das alte HTML bleibt bis dahin stehen.
+ */
+let current = new Set<string>()
+/**
  * So viele Nachrichten stellt der Arbeits-Thread auf einmal dar. Wenige: Läuft
  * ein Auftrag in die Zeitgrenze, bleiben nur sie Klartext.
  */
@@ -86,33 +98,44 @@ const renderer = createRenderer((job, result) => {
     history.value?.flatMap((entry) => (entry.kind === 'message' ? [entry.text] : []))
   )
   const next = new Map([...rendered.value].filter(([text]) => shown.has(text)))
-  job.texts.forEach((text, index) => next.set(text, result.htmls?.[index] ?? null))
+  current = new Set([...current].filter((text) => shown.has(text)))
+  // Ein Auftrag von vor dem Umschalten: besser als Klartext, aber nicht fertig.
+  const upToDate = job.uiLanguage === currentLanguage()
+  job.texts.forEach((text, index) => {
+    const html = result.htmls?.[index] ?? null
+    if (upToDate || html !== null || !next.has(text)) next.set(text, html)
+    if (upToDate) current.add(text)
+  })
   void keepingPlace(() => (rendered.value = next))
   renderMore()
 })
 // Immer nur ein Auftrag zugleich: So stellt ein Live-Update nichts doppelt dar.
 function renderMore(): void {
   if (rendering || !history.value) return
-  const texts = textsToRender(history.value, rendered.value, BATCH_SIZE)
+  const texts = textsToRender(history.value, current, BATCH_SIZE)
   if (!texts.length) return
   rendering = true
-  renderer.render({ kind: 'markdowns', texts })
+  renderer.render({ kind: 'markdowns', texts, uiLanguage: currentLanguage() })
 }
+watch(currentLanguage, () => {
+  current = new Set()
+  renderMore()
+})
 
 let requested = 0
 async function load(): Promise<void> {
   const thisRequest = ++requested
   try {
-    const entries = await window.minimap.history(props.sessionId)
+    const entries = await api.sessions.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
     if (thisRequest !== requested) return
     await keepingPlace(() => {
       history.value = entries
-      failure.value = ''
+      failure.value = undefined
     })
     renderMore()
   } catch (error) {
-    if (thisRequest === requested) failure.value = String(error)
+    if (thisRequest === requested) failure.value = readableError(error)
   }
 }
 
@@ -146,24 +169,26 @@ onUnmounted(() => {
     />
     <SubagentList row :subagents="session?.subagents" />
     <p v-if="hostApp" class="banner">
-      Läuft {{ hostAppPhrases[hostApp] }}. Kein „Übernehmen“: Das geht nur aus einem Terminal mit
-      <code>/bg</code>. Du kannst hier mitlesen und die Session fortsetzen, sobald sie beendet ist.
+      {{ t.files.reading.hostApp(hostApp) }} <code>/bg</code>{{ t.files.reading.hostAppAfter }}
     </p>
     <p v-else-if="canTakeOver" class="banner">
-      Diese Session läuft in einem Terminal. Tippe dort <code>/bg</code>, um sie zu übernehmen.
+      {{ t.files.reading.terminal }} <code>/bg</code>{{ t.files.reading.terminalAfter }}
     </p>
     <p v-if="resumeFailure" class="banner failure" role="alert">
-      Fortsetzen nicht möglich: {{ resumeFailure }}
+      {{ t.files.reading.resumeFailed(resumeFailure) }}
     </p>
-    <div ref="scroller" class="chat" tabindex="0" aria-label="Verlauf">
-      <p v-if="failure" class="notice">Der Verlauf ließ sich nicht laden: {{ failure }}</p>
-      <p v-else-if="!history" class="notice">Verlauf wird geladen …</p>
-      <p v-else-if="!history.length" class="notice">Noch keine Nachrichten.</p>
+    <div ref="scroller" class="chat" tabindex="0" :aria-label="t.files.reading.history">
+      <div v-if="failure" class="notice">
+        <p>{{ t.files.reading.loadFailed(failure.text) }}</p>
+        <ErrorDetails :error="failure" />
+      </div>
+      <LoadingNotice v-else-if="!history" class="notice" :label="t.files.reading.loading" />
+      <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
       <template v-else>
         <template v-for="(entry, index) in history" :key="index">
           <template v-if="entry.kind === 'message'">
             <div class="message" :class="[entry.role, { plain: !rendered.get(entry.text) }]">
-              <span class="author">{{ entry.role === 'user' ? 'Du' : 'Claude' }}</span>
+              <span class="author">{{ entry.role === 'user' ? t.files.reading.you : t.files.reading.claude }}</span>
               <MarkdownView
                 v-if="rendered.get(entry.text)"
                 class="message-body"
@@ -174,7 +199,7 @@ onUnmounted(() => {
             </div>
           </template>
           <p v-else class="tool" :class="{ subagent: entry.subagent }">
-            {{ entry.subagent ? 'Subagent' : 'Werkzeug' }}: {{ entry.name }}
+            {{ entry.subagent ? t.files.reading.subagent : t.files.reading.tool }}: {{ entry.name }}
           </p>
         </template>
       </template>
@@ -197,17 +222,17 @@ onUnmounted(() => {
   padding: 10px 12px;
   overflow: auto;
   overflow-wrap: anywhere;
-  border: 1px solid #685437;
-  border-radius: 7px;
-  background: #251f18;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+  background: var(--amber-bg);
   color: var(--amber);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 /* Die Meldung von `claude` hat eigene Zeilen. */
 .failure {
-  border-color: #704849;
-  background: #2b2023;
+  border-color: var(--red-line);
+  background: var(--red-bg);
   color: var(--red);
   white-space: pre-wrap;
 }
@@ -244,7 +269,7 @@ onUnmounted(() => {
   display: block;
   margin-bottom: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   font-weight: 650;
 }
 
@@ -276,7 +301,7 @@ onUnmounted(() => {
   padding: 7px 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

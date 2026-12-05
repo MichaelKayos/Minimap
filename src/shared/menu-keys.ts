@@ -1,0 +1,72 @@
+/**
+ * Die Kürzel der Menü-Befehle, je System. Das Menü und die Tooltips lesen sie
+ * hier, und das Terminal unter Windows lässt die mit Strg+Umschalt durch.
+ *
+ * Unter Windows nimmt Strg+Umschalt+Buchstabe `claude` nichts weg: Das Terminal
+ * schickt dafür dasselbe Steuerzeichen wie für Strg+Buchstabe, und das bleibt
+ * für Claude Code. Strg+O allein ist dort „Transcript zeigen“, darum öffnet
+ * Strg+Umschalt+O den Ordner. Unter macOS gilt Cmd, das xterm.js nie anfasst.
+ */
+import type { HostInfo } from './host'
+
+type PlatformId = HostInfo['id']
+
+export type MenuCommand =
+  | 'newSession'
+  | 'newSessionDialog'
+  | 'fileSearch'
+  | 'openFolder'
+  | 'save'
+  | 'backToGrid'
+  | 'switchSession'
+  | 'nextNeedsYou'
+  | 'openBeside'
+
+/** Als Wert je System, nicht als Zweig: So bleibt jedes System für sich prüfbar. */
+const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string } } = {
+  darwin: {
+    newSession: 'Command+N',
+    newSessionDialog: 'Command+Shift+N',
+    fileSearch: 'Command+P',
+    openFolder: 'Command+O',
+    save: 'Command+S',
+    backToGrid: 'Command+Shift+G',
+    switchSession: 'Command+Shift+S',
+    nextNeedsYou: 'Command+Shift+A',
+    openBeside: 'Command+Shift+D'
+  },
+  win32: {
+    newSession: 'Control+N',
+    newSessionDialog: 'Control+Shift+N',
+    fileSearch: 'Control+P',
+    openFolder: 'Control+Shift+O',
+    // Wie „Datei suchen“ mit Strg allein: So kennt man „Speichern“ überall.
+    save: 'Control+S',
+    backToGrid: 'Control+Shift+G',
+    switchSession: 'Control+Shift+S',
+    nextNeedsYou: 'Control+Shift+A',
+    openBeside: 'Control+Shift+D'
+  }
+}
+
+/** Für `accelerator` im Menü von Electron. */
+export function acceleratorOf(host: PlatformId, command: MenuCommand): string {
+  return ACCELERATORS[host][command]
+}
+
+/** So, wie das Menü das Kürzel schreibt: `Ctrl+Shift+G` bzw. `Cmd+Shift+G`. */
+export function shortcutLabelOf(host: PlatformId, command: MenuCommand): string {
+  return acceleratorOf(host, command).replace('Control', 'Ctrl').replace('Command', 'Cmd')
+}
+
+/**
+ * Die Buchstaben, die mit Strg+Umschalt zum Menü gehören. Das Terminal gibt sie
+ * nicht an `claude` weiter, damit das Menü sie bekommt.
+ */
+export function menuLettersWithCtrlShift(host: PlatformId): ReadonlySet<string> {
+  const letters = Object.values(ACCELERATORS[host]).flatMap((accelerator) => {
+    const match = /^Control\+Shift\+([A-Z])$/.exec(accelerator)
+    return match ? [match[1]!.toLowerCase()] : []
+  })
+  return new Set(letters)
+}

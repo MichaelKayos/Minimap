@@ -1,14 +1,20 @@
 /** Prüfung beim Start: Passt das installierte `claude`? Ohne Versionsvergleich. */
 import type { ClaudeCheckResult, ClaudeProblem } from '../shared/claude-check'
-import type { Platform, ShellResult } from './platform'
+import { commandNames, isAgentList, isAttachHelp } from './adapters/claude-cli'
+import type { ClaudeCli, ShellResult } from './ports/claude-cli'
+import type { HostPlatform } from './ports/host-platform'
+import type { Messages } from '../shared/i18n'
+import { messages } from '../shared/i18n/current'
 
-type CheckPlatform = Pick<Platform, 'findClaude' | 'runClaude' | 'claudeInstallCommand'>
+type CheckPlatform = Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>
+type CheckCli = Pick<ClaudeCli, 'probeList' | 'probeAttach'>
 
 interface Step {
   command: string
-  run(platform: CheckPlatform): Promise<ShellResult>
+  run(platform: CheckPlatform, cli: CheckCli): Promise<ShellResult>
   passed(result: ShellResult): boolean
-  missing: string
+  /** In der Sprache der App, darum erst beim Prüfen. */
+  missing(text: Messages['failures']['claudeCheck']): string
   fix: 'install' | 'update'
 }
 
@@ -17,40 +23,30 @@ const steps: Step[] = [
     command: 'claude',
     run: (platform) => platform.findClaude(),
     passed: () => true,
-    missing: 'Der Befehl „claude“ wurde nicht gefunden.',
+    missing: (text) => text.notFound,
     fix: 'install'
   },
   {
-    command: 'claude agents --json',
-    run: (platform) => platform.runClaude(['agents', '--json']),
-    passed: ({ stdout }) => isJsonArray(stdout),
-    missing: '„claude agents --json“ liefert keine Liste der Sessions.',
+    command: commandNames.list,
+    run: (_platform, cli) => cli.probeList(),
+    passed: ({ stdout }) => isAgentList(stdout),
+    missing: (text) => text.noList(commandNames.list),
     fix: 'update'
   },
   {
-    command: 'claude attach --help',
-    run: (platform) => platform.runClaude(['attach', '--help']),
-    // Bei einem unbekannten Unterbefehl zeigt claude die allgemeine Hilfe und
-    // endet trotzdem mit 0. Darum muss die Hilfe zu „attach“ gehören.
-    passed: ({ stdout }) => /^Usage: claude attach\b/m.test(stdout),
-    missing: '„claude attach“ wird nicht unterstützt.',
+    command: commandNames.attachHelp,
+    run: (_platform, cli) => cli.probeAttach(),
+    passed: ({ stdout }) => isAttachHelp(stdout),
+    missing: (text) => text.noAttach,
     fix: 'update'
   }
 ]
 
-function isJsonArray(text: string): boolean {
-  try {
-    return Array.isArray(JSON.parse(text))
-  } catch {
-    return false
-  }
-}
-
 /** Führt die Schritte nacheinander aus und hört beim ersten Fehler auf. */
-export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckResult> {
+export async function checkClaude(platform: CheckPlatform, cli: CheckCli): Promise<ClaudeCheckResult> {
   const fixes: Record<Step['fix'], ClaudeProblem['fix']> = {
-    install: { action: 'Installieren', command: platform.claudeInstallCommand },
-    update: { action: 'Aktualisieren', command: 'claude update' }
+    install: { kind: 'install', command: platform.claudeInstallCommand },
+    update: { kind: 'update', command: 'claude update' }
   }
   for (const step of steps) {
     const problem = (missing: string, details: string): ClaudeCheckResult => ({
@@ -60,13 +56,13 @@ export async function checkClaude(platform: CheckPlatform): Promise<ClaudeCheckR
       details: details.trim()
     })
     try {
-      const result = await step.run(platform)
+      const result = await step.run(platform, cli)
       if (result.exitCode !== 0 || !step.passed(result)) {
-        return problem(step.missing, result.stderr || result.stdout)
+        return problem(step.missing(messages().failures.claudeCheck), result.stderr || result.stdout)
       }
     } catch (error) {
       return problem(
-        `Minimap konnte „${step.command}“ nicht ausführen.`,
+        messages().failures.claudeCheck.couldNotRun(step.command),
         error instanceof Error ? error.message : String(error)
       )
     }

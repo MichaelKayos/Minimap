@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { measureAfterPaint } from '../performance'
 import {
   computed,
   onBeforeUnmount,
@@ -10,11 +11,15 @@ import {
 } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../shared/explorer'
 import { queryPieces } from '../fuzzy'
+import { currentLocale, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
+import LoadingNotice from './LoadingNotice.vue'
+import { reportError } from '../report-error'
+import { api } from '../app/api'
 
 /**
  * Die Suche nach Dateinamen, wie Cmd+P in VS Code. Bei jedem Öffnen liest die
@@ -24,7 +29,9 @@ const emit = defineEmits<{ close: []; open: [path: string] }>()
 
 const query = ref('')
 const state = shallowRef<SearchState>()
-const failure = ref('')
+/** Der Arbeits-Thread der Suche ist ausgefallen. */
+const failed = ref(false)
+const t = useMessages()
 const current = computed(() => state.value?.input === query.value ? state.value : undefined)
 const hits = computed(() => current.value?.hits ?? [])
 const pieces = computed(() => queryPieces(query.value))
@@ -39,6 +46,7 @@ const highlighted = computed(() =>
 )
 /** Enter kam, bevor die Treffer zur Eingabe da waren. */
 let enterPending = false
+let queryStartedAt: number | undefined
 
 const dialog = useTemplateRef('dialog')
 const field = useTemplateRef('field')
@@ -57,6 +65,7 @@ let worker: Worker | undefined
 const ask = (request: SearchRequest): void => worker?.postMessage(request)
 
 watch(query, (input) => {
+  queryStartedAt = performance.now()
   chosen.value = undefined
   enterPending = false
   ask({ kind: 'query', input })
@@ -75,6 +84,10 @@ function enter(): void {
 
 function received(next: SearchState): void {
   state.value = next
+  if (next.input === query.value && queryStartedAt !== undefined && (next.done || next.hits.length)) {
+    measureAfterPaint('minimap.search.results', queryStartedAt)
+    queryStartedAt = undefined
+  }
   if (!enterPending || next.input !== query.value) return
   if (next.hits.length) {
     enterPending = false
@@ -162,18 +175,18 @@ onMounted(() => {
   worker = new Worker(new URL('../search/search.worker.ts', import.meta.url), { type: 'module' })
   worker.onmessage = ({ data }: MessageEvent<SearchState>) => received(data)
   worker.onerror = (event) => {
-    console.error('Arbeits-Thread der Suche:', event.message)
+    reportError('Arbeits-Thread der Suche', event.message)
     enterPending = false
-    failure.value = 'Die Suche ist ausgefallen.'
+    failed.value = true
   }
-  unsubscribe = window.minimap.onFileList((chunk) => {
+  unsubscribe = api.search.onFiles((chunk) => {
     if (chunk.searchId !== searchId) return
     ask({ kind: 'files', ...chunk })
   })
-  window.minimap.startFileSearch(searchId)
+  api.search.start(searchId)
 })
 onBeforeUnmount(() => {
-  window.minimap.stopFileSearch()
+  api.search.stop()
   unsubscribe?.()
   worker?.terminate()
   // Gibt den Fokus dorthin zurück, wo er vorher war.
@@ -189,7 +202,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialog"
     class="file-search"
-    aria-label="Datei suchen"
+    :aria-label="t.files.fileSearch.label"
     @cancel.prevent="$emit('close')"
     @mousedown="pressed"
     @click="clicked"
@@ -206,21 +219,21 @@ onBeforeUnmount(() => {
           v-model="query"
           type="text"
           role="combobox"
-          aria-label="Dateiname oder Pfad"
+          :aria-label="t.files.fileSearch.field"
           aria-expanded="true"
           aria-controls="file-hits"
           aria-autocomplete="list"
           :aria-activedescendant="hits.length ? `file-hit-${highlighted}` : undefined"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Dateiname oder Pfad …"
+          :placeholder="t.files.fileSearch.placeholder"
         />
-        <button class="close" type="button" aria-label="Dateisuche schließen" @click="$emit('close')">
+        <button class="close" type="button" :aria-label="t.files.fileSearch.close" @click="$emit('close')">
           <AppIcon name="close" />
         </button>
       </div>
-      <div class="results" :aria-busy="!failure && !current?.done">
-        <ul id="file-hits" ref="list" role="listbox" aria-label="Treffer">
+      <div class="results" :aria-busy="!failed && !current?.done">
+        <ul id="file-hits" ref="list" role="listbox" :aria-label="t.files.fileSearch.hits">
           <li
             v-for="({ hit, name }, index) in labeledHits"
             :id="`file-hit-${index}`"
@@ -243,22 +256,21 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
-      <p v-if="failure" class="hint" role="alert">{{ failure }}</p>
-      <p v-else-if="state && !current" class="hint" role="status">Treffer werden aktualisiert …</p>
-      <p v-else-if="!current?.done" class="hint" role="status">Dateien werden gelesen …</p>
+      <p v-if="failed" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
+      <LoadingNotice v-else-if="state && !current" class="hint" :label="t.files.fileSearch.updating" />
+      <LoadingNotice v-else-if="!current?.done" class="hint" :label="t.files.fileSearch.reading" />
       <p v-else-if="!hits.length" class="hint" role="status">
-        Keine Datei passt.
+        {{ t.files.fileSearch.noMatch }}
       </p>
       <p v-if="state?.unreadable" class="hint">
-        Nicht lesbare Ordner: {{ state.unreadable }}. Ihre Dateien fehlen in der Suche.
+        {{ t.files.fileSearch.unreadable(state.unreadable) }}
       </p>
       <p v-if="state?.truncated" class="hint">
-        Die Umgebung hat mehr als {{ MAX_SEARCH_FILES.toLocaleString('de') }} Dateien. Die tiefsten
-        fehlen in der Suche.
+        {{ t.files.fileSearch.tooManyFiles(MAX_SEARCH_FILES, MAX_SEARCH_FILES.toLocaleString(currentLocale())) }}
       </p>
       <footer class="search-footer">
-        <span v-if="current">{{ current.more ? `Erste ${SHOWN_FILE_HITS} Treffer` : `${hits.length} ${hits.length === 1 ? 'Datei' : 'Dateien'}` }}</span>
-        <span><kbd>↑</kbd> <kbd>↓</kbd> wählen · <kbd>Enter</kbd> öffnen</span>
+        <span v-if="current">{{ current.more ? t.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.files.fileSearch.fileCount(hits.length) }}</span>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }}</span>
       </footer>
     </div>
   </dialog>
@@ -273,12 +285,12 @@ onBeforeUnmount(() => {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
 }
 
 .file-search::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 .search-input-line {
@@ -291,7 +303,7 @@ onBeforeUnmount(() => {
 }
 
 .search-input-line:has(input:focus-visible) {
-  border-bottom-color: #53647d;
+  border-bottom-color: var(--line-hover);
 }
 
 input {
@@ -330,7 +342,7 @@ input::placeholder {
   color: var(--muted);
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
@@ -357,7 +369,7 @@ li {
   gap: 9px;
   padding: 7px 9px;
   white-space: nowrap;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
@@ -382,7 +394,7 @@ li.highlighted {
 
 .folder {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--text-s);
 }
 
 mark {
@@ -395,7 +407,7 @@ mark {
   margin: 0;
   padding: 5px 13px 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 
 .search-footer {
@@ -406,7 +418,7 @@ mark {
   padding: 8px 12px;
   color: var(--muted);
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--text-s);
 }
 
 .search-footer > :last-child {
@@ -415,8 +427,8 @@ mark {
 
 kbd {
   padding: 1px 5px;
-  border: 1px solid #3b4656;
-  border-radius: 4px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
   font: inherit;
 }
 </style>

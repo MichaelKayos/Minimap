@@ -14,7 +14,7 @@ export type Content =
 
 export interface SplitView {
   /** Über dieser Randzone schwebt gerade eine Datei. Noch ist nichts geöffnet. */
-  hovering?: Side
+  hovering?: Side | undefined
   /** Geteilt: Wo die zweite Hälfte liegt und was sie zeigt. */
   second?: { side: Side; content: Content }
   /** Nur eine Hälfte bekommt die Tastatur. */
@@ -62,7 +62,7 @@ export function activate(view: SplitView, half: Half): SplitView {
  * ✕ einer Hälfte: Die andere wird wieder Vollbild. Schließt man die erste, ist
  * die zweite Hälfte jetzt die einzige Ansicht; `promote` nennt sie.
  */
-export function close(view: SplitView, half: Half): { view: SplitView; promote?: Content } {
+export function close(view: SplitView, half: Half): { view: SplitView; promote?: Content | undefined } {
   if (!view.second) return { view }
   return { view: whole, promote: half === 'primary' ? view.second.content : undefined }
 }

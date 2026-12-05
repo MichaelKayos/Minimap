@@ -1,0 +1,121 @@
+import type { HostInfo } from '../../shared/host'
+import { menuLettersWithCtrlShift } from '../../shared/menu-keys'
+
+/** Was der Handler von einem Tastendruck wissen muss. */
+export interface KeyInput {
+  type: string
+  key: string
+  code: string
+  ctrlKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+  metaKey: boolean
+  isComposing: boolean
+  keyCode: number
+  /** `getModifierState('AltGraph')`: AltGr auf deutscher Tastatur. */
+  altGraph: boolean
+}
+
+export function keyInputOf(event: KeyboardEvent): KeyInput {
+  const { type, key, code, ctrlKey, shiftKey, altKey, metaKey, isComposing, keyCode } = event
+  return { type, key, code, ctrlKey, shiftKey, altKey, metaKey, isComposing, keyCode, altGraph: event.getModifierState('AltGraph') }
+}
+
+export type TerminalAction =
+  /** xterm.js behandelt die Taste wie immer. */
+  | { kind: 'pass' }
+  /** Text der Zwischenablage einfügen; liegt dort nur ein Bild, Claude Code lesen lassen. */
+  | { kind: 'paste' }
+  /** Die Markierung kopieren und aufheben. */
+  | { kind: 'copy' }
+  /** Diese Zeichen statt der Taste an die Session schicken. */
+  | { kind: 'send'; data: string }
+  /** Nichts tun, auch nicht an die Session schicken. */
+  | { kind: 'ignore' }
+  /**
+   * Ein Kürzel des Menüs: xterm.js lässt die Taste liegen, ohne sie abzufangen,
+   * und das Menü bekommt sie.
+   */
+  | { kind: 'menu' }
+
+const PASS: TerminalAction = { kind: 'pass' }
+
+/** Strg+Umschalt+Buchstabe für das Menü. Strg+Buchstabe allein bleibt bei `claude`. */
+const MENU_LETTERS = menuLettersWithCtrlShift('win32')
+
+/**
+ * Umschalt+Enter: eine neue Zeile in der Eingabe, ohne abzuschicken. Mit
+ * echtem `claude attach` geprüft (E-4): `\n` (wie Strg+J) tut genau das.
+ */
+const NEW_LINE = '\n'
+
+/** Alt+V: So liest Claude Code unter Windows ein Bild aus der Zwischenablage selbst. */
+export const PASTE_IMAGE = '\u001bv'
+
+/**
+ * Was eine Taste im Terminal unter Windows tut, wie in Windows Terminal und
+ * VS Code. xterm.js macht aus Strg+V sonst das Steuerzeichen 0x16, und
+ * Umschalt+Enter schickt die Eingabe ab.
+ *
+ * Nie angefasst: AltGr und Strg+Alt (auf deutscher Tastatur `@ { } [ ] \ | ~ €`),
+ * Akzent-Tasten und Eingaben eines Eingabe-Editors. Jede Strg-Regel verlangt
+ * darum `!altKey`.
+ */
+export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
+  if (event.type !== 'keydown') return PASS
+  if (event.isComposing || event.keyCode === 229 || event.key === 'Dead' || event.altGraph) return PASS
+  if (event.metaKey) return PASS
+  const letter = letterOf(event)
+  if (event.ctrlKey && !event.altKey) {
+    if (letter === 'v') return { kind: 'paste' }
+    if (letter === 'c' && hasSelection) return { kind: 'copy' }
+    // Strg+Umschalt+C schickt nie ^C; ohne Markierung bleibt die Zwischenablage, wie sie ist (T14).
+    if (letter === 'c' && event.shiftKey) return { kind: 'ignore' }
+    if (event.shiftKey && MENU_LETTERS.has(letter)) return { kind: 'menu' }
+    return PASS
+  }
+  if (event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey) {
+    return { kind: 'send', data: NEW_LINE }
+  }
+  return PASS
+}
+
+/**
+ * Der Buchstabe der Taste. Gibt das Layout keinen lateinischen her (etwa
+ * Kyrillisch), zählt die Taste selbst (`KeyV`), wie bei Windows Terminal (T14).
+ */
+function letterOf(event: KeyInput): string {
+  const letter = event.key.toLowerCase()
+  if (/^[a-z]$/.test(letter)) return letter
+  const code = /^Key([A-Z])$/.exec(event.code)
+  return code ? code[1]!.toLowerCase() : letter
+}
+
+/** Rechtsklick: Ist Text markiert, kopieren, sonst einfügen. */
+export function mouseActionOf(hasSelection: boolean): TerminalAction {
+  return hasSelection ? { kind: 'copy' } : { kind: 'paste' }
+}
+
+/**
+ * Dateien und Ordner aus dem Windows-Explorer, losgelassen über dem Terminal:
+ * ihre Pfade für die Eingabe, wie in Windows Terminal. Mit Leerzeichen in
+ * Anführungszeichen, dahinter ein Leerzeichen, das trennt, was folgt (U21).
+ */
+export function droppedPathsText(paths: readonly string[]): string {
+  const quoted = paths.filter(Boolean).map((path) => (/\s/.test(path) ? `"${path}"` : path))
+  return quoted.length ? `${quoted.join(' ')} ` : ''
+}
+
+export interface TerminalKeys {
+  keyActionOf: typeof keyActionOf
+  mouseActionOf: typeof mouseActionOf
+  droppedPathsText: typeof droppedPathsText
+}
+
+/**
+ * Nur unter Windows. Unter macOS trägt Cmd+V `metaKey`, das xterm.js nicht
+ * anfasst, und alles bleibt wie es ist, auch das Ziehen aus dem Finder.
+ */
+export function terminalKeysFor(host: Pick<HostInfo, 'id'>): TerminalKeys | undefined {
+  return host.id === 'win32' ? { keyActionOf, mouseActionOf, droppedPathsText } : undefined
+}

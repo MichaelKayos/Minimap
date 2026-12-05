@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { originOfEntrypoint, type Session } from '../../shared/session'
+import { setLanguage } from './i18n'
 import { originIcon, originTitle, originWord } from './status'
 
 type Where = Pick<Session, 'origin' | 'location'>
@@ -49,5 +50,19 @@ describe('Angabe der Herkunft in Kachel, Kopfzeile, Auswahl und Umschalter', () 
       'Herkunft: im Terminal gestartet. Läuft im Hintergrund.'
     )
     expect(originTitle({})).toBe('Herkunft unbekannt.')
+  })
+})
+
+describe('Herkunft auf Englisch', () => {
+  afterEach(() => setLanguage('de'))
+
+  it('nennt Wort und Tooltip in der Sprache der App', () => {
+    setLanguage('en')
+    expect(originWord({ origin: 'cli', location: 'background' })).toBe('CLI · Background')
+    expect(originTitle({ origin: 'vscode' })).toBe('Origin: started in the VS Code extension.')
+    expect(originTitle({ origin: 'app', location: 'background' })).toBe(
+      'Origin: started in the Claude desktop app. Running in the background.'
+    )
+    expect(originTitle({})).toBe('Origin unknown.')
   })
 })

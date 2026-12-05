@@ -1,12 +1,30 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
+import { statSync } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import type { FolderList } from '../shared/new-session'
 
 /** Mehr listet die App nicht auf, etwa wenn die Umgebung der Benutzerordner ist. */
 const MAX_FOLDERS = 100_000
-/** So viele Ordner liest sie gleichzeitig. */
-const PARALLEL_READS = 32
+/** So viele Ordner liest die App gleichzeitig. */
+export const PARALLEL_READS = 32
+
+/** Ob es den Pfad gibt und er ein Ordner ist, auch über einen Verweis. Was sich nicht lesen lässt, ist keiner. */
+export async function isFolder(path: string): Promise<boolean> {
+  return stat(path).then(
+    (stats) => stats.isDirectory(),
+    () => false
+  )
+}
+
+/** Wie `isFolder`, aber sofort: für Listen, die ohne Warten entstehen. */
+export function isFolderNow(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
 
 /** Liegt der Ordner in der Umgebung, auch in einem Unterordner? */
 export function isInside(environmentPath: string, folder: string): boolean {

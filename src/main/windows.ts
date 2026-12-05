@@ -1,8 +1,21 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
 import { app, BrowserWindow, shell, type WebContents } from 'electron'
-import { channels } from '../shared/channels'
+import { appPageMatcher } from './app-page'
+import { LINKS_PER_WINDOW, mayNavigate, openOutside } from './window-guards'
+import { rateLimit } from './rate-limit'
+import { logError, logInfo } from './logger'
+import { showMessage } from './message-box'
+import { messages } from '../shared/i18n/current'
+import { watchPageHealth } from './page-health'
+import { environments as contract } from '../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../shared/environment'
+import { LANGUAGE_ARGUMENT } from '../shared/i18n'
+import { publish } from './ipc/publish'
+import { currentLanguage } from './language'
+import { windowTitle } from './attention'
+import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
+import { rememberWindowState, windowStateOf } from './window-state-store'
 import { askToLeave } from './leave'
 
 let startWindow: BrowserWindow | undefined
@@ -39,15 +52,27 @@ function askBeforeClosing(window: BrowserWindow): void {
   })
 }
 
-function createWindow(title: string): BrowserWindow {
+/** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
+function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): BrowserWindow {
   const window = new BrowserWindow({
     title,
-    width: 1200,
-    height: 800,
+    width: state.width,
+    height: state.height,
+    // Ohne Lage stellt Electron das Fenster in die Mitte.
+    ...(state.x !== undefined && state.y !== undefined ? { x: state.x, y: state.y } : {}),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
     backgroundColor: '#111419',
     webPreferences: {
-      preload: join(import.meta.dirname, '../preload/index.cjs')
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      // Die Standardwerte von Electron, ausdrücklich: Die Oberfläche kommt nur
+      // über die Brücke im Preload an den Hauptprozess.
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      // So kennt die Seite ihre Sprache schon beim ersten Bild.
+      additionalArguments: [`${LANGUAGE_ARGUMENT}${currentLanguage()}`]
     }
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
@@ -55,27 +80,71 @@ function createWindow(title: string): BrowserWindow {
   // Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
   // einer Vorschau. Neu laden darf die Seite sich selbst.
   window.webContents.on('will-navigate', (event) => {
-    if (event.url !== window.webContents.getURL()) event.preventDefault()
+    if (!mayNavigate(event.url, window.webContents.getURL())) event.preventDefault()
   })
+  if (state.maximized) window.maximize()
+  // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
+  watchPageHealth(
+    window.webContents,
+    async () => {
+      const text = messages().dialogs.crash
+      const answer = await showMessage(window, {
+        type: 'error',
+        message: text.message,
+        detail: text.detail,
+        buttons: [text.reload, text.close],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      })
+      return answer === 0 ? 'reload' : 'close'
+    },
+    () => window.close(),
+    { error: logError, info: logInfo }
+  )
   // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
+  // Nur http und https, ohne Zugangsdaten (A2).
+  const links = rateLimit(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
+  window.webContents.setWindowOpenHandler(({ url }) =>
+    openOutside(url, (address) => void shell.openExternal(address), () => links.take(Date.now()).allowed)
+  )
 
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devServerUrl) {
+  const devServerUrl = appDevServerUrl()
+  if (devServerUrl) {
     window.loadURL(devServerUrl)
   } else {
-    window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+    window.loadFile(APP_INDEX)
   }
   return window
+}
+
+/** Die Seite der App im Paket. */
+const APP_INDEX = join(import.meta.dirname, '../renderer/index.html')
+
+/** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
+function appDevServerUrl(): string | undefined {
+  return app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
+}
+
+let appPage: ((url: string) => boolean) | undefined
+
+/** Zeigt dieser Rahmen die Seite der App? Andere Seiten dürfen nichts anfragen (A12). */
+export function isAppPage(url: string): boolean {
+  appPage ??= appPageMatcher(APP_INDEX, appDevServerUrl())
+  return appPage(url)
 }
 
 function bringToFront(window: BrowserWindow): void {
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
+}
+
+/** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
+export function bringAppToFront(): void {
+  const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((open) => !open.isDestroyed())
+  if (window) bringToFront(window)
+  else showStartWindow()
 }
 
 export function focusWindowOf(contents: WebContents): void {
@@ -102,7 +171,8 @@ export function showEnvironmentWindow(environment: Environment): {
     bringToFront(open.window)
     return { window: open.window, opened: false }
   }
-  const window = createWindow(environment.name)
+  const window = createWindow(windowTitle(environment.name, 0), windowStateOf(environment.path))
+  rememberWindowState(environment.path, window)
   askBeforeClosing(window)
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
@@ -129,5 +199,5 @@ export function startWindowContents(): WebContents | undefined {
 }
 
 export function updateStartWindow(environments: RecentEnvironment[]): void {
-  startWindow?.webContents.send(channels.recentEnvironmentsChanged, environments)
+  if (startWindow) publish(startWindow.webContents, contract.recentChanged, environments)
 }

@@ -83,7 +83,8 @@ describe('readPreview', () => {
     expect(await readPreview(environment, await file(name, content))).toEqual({ kind: 'none' })
   })
 
-  it.skipIf(process.platform === 'win32')('wartet nicht auf eine FIFO-Datei', async () => {
+  it('wartet nicht auf eine FIFO-Datei', async ({ skip }) => {
+    if (process.platform === 'win32') skip('Windows kennt kein mkfifo.')
     execFileSync('mkfifo', [join(environment, 'pipe')])
     expect(await readPreview(environment, 'pipe')).toEqual({ kind: 'none' })
   })

@@ -4,14 +4,14 @@
 
 **Blocked by:** 01 (Herkunft im Raster anzeigen)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Die Kopfzeile der Session zeigt die Herkunft samt Tooltip statt des Orts
 - [x] Die Session-Auswahl zeigt die Herkunft statt des Orts
 - [x] Der Session-Umschalter zeigt die Herkunft statt des Orts (neben dem Modell)
 - [x] Alle Stellen nehmen dieselbe Formulierung wie die Kachel, also kein zweiter Weg, sie zu bilden
 - [x] Werden die Wörter für den Ort („App“, „Terminal“) in der Oberfläche nicht mehr gebraucht, sind sie aus den Texten entfernt. Was die Fehlermeldungen beim Umbenennen nutzen, bleibt
-- [ ] Tests für die drei Stellen, DE und EN
+- [x] Tests für die drei Stellen, DE und EN
 
 ## Comments
 
@@ -20,3 +20,4 @@
 - Tests: Die Formulierung ist in `status.test.ts` getestet; die drei Komponenten selbst sind nicht gerendert getestet (kein DOM-Testwerkzeug im Repo), und DE/EN entfällt, weil die App nur Deutsch kennt. Darum ist dieses Kriterium offen.
 - E2E ergänzt (2026-12-04, `describe('Herkunft')`): Kopfzeile (Wort und Tooltip), Session-Auswahl und Umschalter (neben dem Modell) sind gerendert geprüft. Damit fehlt an diesem Kriterium nur noch DE und EN.
 - Offen gehalten (2026-12-04): Der Teil „DE und EN“ wartet auf die Übersetzung, die gerade über einen anderen Pull-Request kommt.
+- Übersetzt (2026-12-05, Merge von `main` in `codex/windows-diagnostics`): Deutsch ist gerendert per E2E geprüft, Englisch nur über die gemeinsame Formulierung (`originWord`/`originTitle`) im Unit-Test `status.test.ts`; die drei Komponenten sind auf Englisch nicht gerendert geprüft.

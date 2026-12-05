@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
+import { api } from '../app/api'
+import { m } from '../i18n'
 import type { Half } from '../split-view'
 
 /** Was eine offene Datei dem Fenster für die Rückfragen verrät. */
@@ -59,6 +61,20 @@ export const useEditingStore = defineStore('editing', () => {
   let queue: Promise<unknown> = Promise.resolve()
   let askCount = 0
   let following = false
+  /** Weitere Ansichten, die vor dem Schließen gefragt werden, etwa eine Canvas (`terminals.registerLeaveGuard`). */
+  const leaveChecks = new Set<() => Promise<boolean>>()
+
+  /** Fragt `check` vor dem Schließen des Fensters und dem Beenden, vor den Dateien im Editor. */
+  function addLeaveCheck(check: () => Promise<boolean>): () => void {
+    leaveChecks.add(check)
+    return () => leaveChecks.delete(check)
+  }
+
+  /** Fenster schließen, App beenden: erst die weiteren Ansichten, dann die Dateien im Editor. */
+  async function confirmWindowLeave(): Promise<boolean> {
+    for (const check of leaveChecks) if (!(await check())) return false
+    return confirmLeave()
+  }
 
   function register(half: Half, guard: EditGuard): void {
     guards.set(half, guard)
@@ -103,7 +119,7 @@ export const useEditingStore = defineStore('editing', () => {
               }
             }
             // Eine Rückfrage zu einem Fenster im Hintergrund soll man sehen.
-            window.minimap.focusWindow()
+            api.app.focusWindow()
           })
       )
     })
@@ -111,13 +127,14 @@ export const useEditingStore = defineStore('editing', () => {
   }
 
   async function askUnsaved(name: string): Promise<UnsavedChoice> {
+    const text = m().files.editing
     return (await ask({
-      message: `„${name}“ hat ungespeicherte Änderungen.`,
-      detail: 'Speichern oder verwerfen?',
+      message: text.unsaved(name),
+      detail: text.unsavedDetail,
       choices: [
-        { id: 'save', label: 'Speichern' },
-        { id: 'discard', label: 'Verwerfen' },
-        { id: 'cancel', label: 'Abbrechen' }
+        { id: 'save', label: text.save },
+        { id: 'discard', label: text.discard },
+        { id: 'cancel', label: text.cancel }
       ],
       cancelId: 'cancel'
     })) as UnsavedChoice
@@ -125,13 +142,14 @@ export const useEditingStore = defineStore('editing', () => {
 
   /** Die Datei ist nicht mehr, wie der Editor sie geladen hat. `true`: Überschreiben. */
   async function askOverwrite(name: string): Promise<boolean> {
+    const text = m().files.editing
     return (
       (await ask({
-        message: `„${name}“ wurde außerhalb geändert.`,
-        detail: 'Speichern überschreibt die Änderungen von außen.',
+        message: text.changedOutside(name),
+        detail: text.changedOutsideDetail,
         choices: [
-          { id: 'overwrite', label: 'Überschreiben' },
-          { id: 'cancel', label: 'Abbrechen' }
+          { id: 'overwrite', label: text.overwrite },
+          { id: 'cancel', label: text.cancel }
         ],
         cancelId: 'cancel'
       })) === 'overwrite'
@@ -170,18 +188,19 @@ export const useEditingStore = defineStore('editing', () => {
   function follow(): void {
     if (following) return
     following = true
-    void window.minimap.autoSave().then((on) => (autoSave.value = on))
-    window.minimap.onAutoSaveChanged((on) => (autoSave.value = on))
+    void api.preview.autoSave().then((on) => (autoSave.value = on))
+    api.preview.onAutoSaveChanged((on) => (autoSave.value = on))
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
-    window.minimap.onLeaveRequested((requestId) => {
-      void confirmLeave()
+    api.app.onLeaveRequested((requestId) => {
+      void confirmWindowLeave()
         .catch(() => false)
-        .then((allowed) => window.minimap.answerLeave(requestId, allowed))
+        .then((allowed) => api.app.answerLeave({ requestId, allowed }))
     })
   }
 
   return {
     autoSave,
+    addLeaveCheck,
     asking,
     register,
     unregister,

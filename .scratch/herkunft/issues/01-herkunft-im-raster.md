@@ -8,7 +8,7 @@ Neuer Glossarbegriff **Herkunft** (_English_: Origin): aus welcher Oberfläche e
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Minimap liest die Herkunft jeder Session aus dem `entrypoint` ihres Transkripts. Wie bei den übrigen Dateien von Claude Code geschieht das nur im Adapter `claude-data`, und nur dieses eine Feld wird ausgewertet
 - [x] Eine Session aus Claude Desktop zeigt in der Kachel „App“ mit App-Symbol, auch wenn sie läuft
@@ -16,8 +16,8 @@ Neuer Glossarbegriff **Herkunft** (_English_: Origin): aus welcher Oberfläche e
 - [x] Eine CLI-Session zeigt „CLI“ mit Terminal-Symbol, egal ob sie in Minimap, in einem anderen Terminal oder gar nicht mehr läuft
 - [x] Eine Hintergrund-Session zeigt „CLI · Hintergrund“ (bzw. die Herkunft plus „Hintergrund“)
 - [x] Ohne lesbare Herkunft zeigt die Kachel „–“ wie zuvor beim Ort und keinen Fehler (geändert 2026-12-04, vorher: keine Angabe)
-- [ ] Tooltip der Angabe erklärt die Herkunft (DE und EN)
-- [ ] Texte auf Deutsch und Englisch; `GLOSSARY.md` hat den Begriff **Herkunft**
+- [x] Tooltip der Angabe erklärt die Herkunft (DE und EN)
+- [x] Texte auf Deutsch und Englisch; `GLOSSARY.md` hat den Begriff **Herkunft**
 - [x] Unit-Tests für die Zuordnung `entrypoint` → Herkunft und für die Kachel (Desktop, VS Code, CLI, Hintergrund, unbekannt)
 - [x] Der Satz „Läuft in der Claude-Desktop-App. Hier nur zum Lesen.“ in der Kachel bleibt wie bisher
 
@@ -32,3 +32,4 @@ Neuer Glossarbegriff **Herkunft** (_English_: Origin): aus welcher Oberfläche e
 - `npm run test:e2e`: ein bis zwei Tests schlagen wechselhaft fehl („verändert mit vielen Subagents weder Terminal noch seine Größe“, „nummeriert die Zeilen…“), auch ohne diese Änderung (im Ausgangsstand geprüft).
 - Neues Symbol „code“ in `AppIcon.vue` für VS Code.
 - Offen gehalten (2026-12-04): Die Punkte zu DE und EN warten auf die Übersetzung, die gerade über einen anderen Pull-Request kommt. Danach Tooltip und Wörter übersetzen und abhaken.
+- Übersetzt (2026-12-05, Merge von `main` in `codex/windows-diagnostics`): Wörter und Tooltips stehen im Katalog (`status.origin`, `status.originBackground`, `status.originHint`, `status.originBackgroundHint`, `status.originUnknown`, DE und EN); die Ortswörter (`status.location`, `status.locationHint`) sind entfernt. Der Leser liegt jetzt im Adapter `src/main/adapters/claude-data/jsonl-reader.ts`. Englisch ist per Unit-Test (`status.test.ts`) geprüft, nicht in der laufenden App. Das „–“ ohne Herkunft bleibt wie vom Nutzer entschieden, obwohl der Feinschliff (L3) sonst keine Striche zeigt.

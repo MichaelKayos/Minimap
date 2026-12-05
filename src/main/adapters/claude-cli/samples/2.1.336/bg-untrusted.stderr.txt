@@ -1,0 +1,1 @@
+Workspace not trusted. Run `claude` in C:\Users\nutzer\AppData\Local\Temp\minimap-untrusted-acafd1 once and accept the trust prompt, then retry.

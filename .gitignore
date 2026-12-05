@@ -1,6 +1,7 @@
 node_modules/
 out/
 out-e2e/
+out-e2e-real/
 dist/
 artifacts/e2e/
 .DS_Store
@@ -13,3 +14,6 @@ artifacts/e2e/
 
 # Protokolle
 *.log
+
+# Von scripts/licenses.mjs erzeugt
+build/licenses/

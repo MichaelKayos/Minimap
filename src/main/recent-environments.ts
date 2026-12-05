@@ -28,10 +28,36 @@ export function listRecentEnvironments(file: string): RecentEnvironment[] {
     .map(({ path, openedAt }) => ({ ...toEnvironment(path), openedAt }))
 }
 
+/** Gibt den entfernten Eintrag zurück: Nur er lässt sich danach zurückholen. */
+export function forgetEnvironment(file: string, path: string): StoredEntry | undefined {
+  const entries = readEntries(file)
+  const removed = entries.find((entry) => entry.path === path)
+  if (!removed) return undefined
+  writeJsonFile(file, entries.filter((entry) => entry.path !== path))
+  return { path: removed.path, openedAt: removed.openedAt }
+}
+
+/** Steht der Pfad in der Liste? Die Oberfläche darf nur solche Umgebungen öffnen, ohne Dialog. */
+export function isRecentEnvironment(file: string, path: string): boolean {
+  return readEntries(file).some((entry) => entry.path === path)
+}
+
 export function rememberEnvironment(file: string, path: string): void {
   const entries: StoredEntry[] = [
     { path, openedAt: Date.now() },
     ...readEntries(file).filter((entry) => entry.path !== path)
   ]
   writeJsonFile(file, entries)
+}
+
+/** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück, außer er ist schon wieder da (U19). */
+export function restoreEnvironment(file: string, entry: StoredEntry): void {
+  const entries = readEntries(file)
+  if (entries.some(({ path }) => path === entry.path)) return
+  writeJsonFile(file, [...entries, { path: entry.path, openedAt: entry.openedAt }])
+}
+
+/** Markiert die Einträge, deren Ordner fehlt. Die Startseite zeigt sie mit Hinweis (U19). */
+export function markMissing(list: RecentEnvironment[], isFolder: (path: string) => boolean): RecentEnvironment[] {
+  return list.map((environment) => (isFolder(environment.path) ? environment : { ...environment, missing: true }))
 }

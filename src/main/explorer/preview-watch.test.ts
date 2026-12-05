@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../tests/file-symlink'
 import type { FilePreview } from '../../shared/explorer'
-import { watchPreview } from './preview-watch'
+import type { WebContents } from 'electron'
+import { endScopeOf } from '../ipc/window-scope'
+import { showPreview, watchPreview } from './preview-watch'
 
 let environment: string
 let seen: FilePreview[]
@@ -37,6 +39,21 @@ async function shows(expected: string): Promise<void> {
 
 const pause = (): Promise<void> => new Promise((done) => setTimeout(done, 100))
 
+/**
+ * Ersetzt eine Datei wie ein Editor. Unter Windows scheitert das mit EPERM, solange die Vorschau
+ * das Ziel gerade liest; Editoren versuchen es dann kurz danach wieder.
+ */
+async function replace(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM' || attempt === 10) throw error
+      await new Promise((done) => setTimeout(done, 20))
+    }
+  }
+}
+
 describe('watchPreview', () => {
   it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
@@ -59,7 +76,7 @@ describe('watchPreview', () => {
 
     // So speichern viele Editoren.
     await writeFile(join(folder, 'entwurf'), 'neu')
-    await rename(join(folder, 'entwurf'), join(folder, 'a.txt'))
+    await replace(join(folder, 'entwurf'), join(folder, 'a.txt'))
     await shows('neu')
 
     await rm(folder, { recursive: true })
@@ -111,5 +128,22 @@ describe('watchPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'zwei')
     await pause()
     expect(seen).toHaveLength(1)
+  })
+})
+
+describe('showPreview', () => {
+  it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
+    await writeFile(join(environment, 'a.txt'), 'eins')
+    const send = vi.fn()
+    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+    showPreview(environment, 'primary', 'a.txt', contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+
+    endScopeOf(contents)
+    await writeFile(join(environment, 'a.txt'), 'zwei, länger')
+    // Länger als ein Prüfabstand.
+    await new Promise((done) => setTimeout(done, 700))
+
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })

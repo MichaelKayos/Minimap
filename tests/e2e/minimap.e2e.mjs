@@ -1,16 +1,33 @@
 import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
-import { appendFile, chmod, mkdir, readFile, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
+import { access, appendFile, chmod, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
-import { lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
+import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
 const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
 const projectCard = () => $(`button*=${projectName}`)
 const explorerRow = (name) => $(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => $(`h2=${title}`)
 const backToGrid = () => $('main button.back')
+/** Lage und Größe von Kopfzeile und Terminal-Rahmen der Session im Vollbild. */
+const rectsOfSession = () => browser.execute(() =>
+  ['.fullscreen:not(.hidden) .bar', '.fullscreen:not(.hidden) .terminal-frame'].map((selector) => {
+    const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+    return { selector, x, y, width, height }
+  }))
 const switchTrigger = () => $('.context-top .switch-trigger')
+/** Der Live-Bereich des Fensters (T17). Versteckt, deshalb über textContent. */
+const liveText = () => browser.execute(() => document.querySelector('#live-region')?.textContent ?? '')
+const expectLive = (text) => browser.waitUntil(async () => (await liveText()) === text,
+  { timeoutMsg: `Live-Bereich sagt nicht „${text}“` })
+/** Wie oft ein Text in allen Live-Bereichen der Seite steht. */
+const timesAnnounced = (text) => browser.execute((wanted) =>
+  [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
+    .reduce((count, region) => count + ((region.textContent ?? '').split(wanted).length - 1), 0), text)
+/** Ein Eintrag der Listen „Beendet“ und „Archiv“; sein Knopf trägt Name, Datum und letzte Nachricht. */
+const listEntry = (title) => $(`//li[.//span[contains(@class, "name") and normalize-space(.)="${title}"]]`)
 const switchPanel = () => $('.context-top .switch-panel')
 const endedButton = () => $('button*=Beendet (')
 const switchFolder = () => $('button=Ordner wechseln')
@@ -66,10 +83,17 @@ async function copyContents(selector) {
   }
 }
 
-/** Die Titel aller offenen Fenster, aus dem Hauptprozess. */
+/**
+ * Die offenen Fenster, aus dem Hauptprozess: Startseite „Minimap“, sonst der
+ * Name der Umgebung, ohne „(2) “ davor und „ – Minimap“ dahinter.
+ */
 const windowTitles = () => browser.electron.execute((electron) =>
-  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle()).sort()
+  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')).sort()
 )
+/** Der ganze Titel des Fensters dieser Umgebung. */
+const fullTitle = (name) => browser.electron.execute((electron, wanted) =>
+  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle())
+    .find((title) => title.replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === wanted), name)
 
 async function expectWindows(...titles) {
   const expected = JSON.stringify(titles.sort())
@@ -89,7 +113,7 @@ async function expectWindows(...titles) {
  */
 async function watchFocus(title) {
   await browser.electron.execute((electron, wanted) => {
-    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === wanted)
+    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === wanted)
     const focus = window.focus.bind(window)
     globalThis.minimapFocusCalls = 0
     window.focus = () => {
@@ -115,13 +139,14 @@ async function switchToNewWindow(known, ready) {
   return handle
 }
 
-const environmentReady = '[aria-label="Sessions je Status"]'
+// Die Zähler fehlen ohne Sessions (Feinschliff 10). „Beendet (n)“ steht, sobald die Liste geladen ist.
+const environmentReady = 'button*=Beendet ('
 
-/** File → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
+/** Datei → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
 async function showStartPage() {
   const known = await browser.getWindowHandles()
   await browser.electron.execute((electron) => {
-    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
     file.submenu.items.find((item) => item.label === 'Startseite').click()
   })
   return switchToNewWindow(known, 'h1=Startseite')
@@ -150,14 +175,51 @@ async function waitForCalls(mock, count) {
   }, { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
 }
 
-async function capture(name) {
-  const directory = process.env.MINIMAP_E2E_SCREENSHOTS
+const diagnosticsReady = (action) => browser.electron.execute((electron, id) =>
+  electron.Menu.getApplicationMenu().getMenuItemById(id).enabled, action)
+
+async function recordDiagnostics() {
+  const directory = await browser.electron.execute((electron) => {
+    electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-start').click()
+    return electron.app.getPath('userData')
+  })
+  await browser.waitUntil(() => diagnosticsReady('diagnostics-stop'))
+  return directory
+}
+
+async function saveDiagnostics(directory) {
+  await browser.electron.execute((electron) => electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-stop').click())
+  await browser.waitUntil(() => diagnosticsReady('diagnostics-start'))
+  const root = join(directory, 'diagnostics')
+  const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
+  const trace = join(root, folders.map((item) => item.name).sort().at(-1))
+  const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  return { trace, events }
+}
+
+/** Bilder für ein Ticket unter `.scratch`, nur mit MINIMAP_E2E_ASSETS. */
+async function assetShot(name) {
+  const directory = process.env.MINIMAP_E2E_ASSETS
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await capture(name, directory)
+}
+
+async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
   if (!directory) return
   await browser.sendCommand('Emulation.setDeviceMetricsOverride', {
     width: 1200,
     height: 800,
     deviceScaleFactor: 1,
     mobile: false
+  })
+  // Im Bild ein neutraler Pfad statt des Testordners unter %TEMP% mit dem Namen des Nutzers (Nachlauf 02).
+  const shownPath = await browser.execute(() => {
+    const path = document.querySelector('.statusbar span')
+    if (!path) return null
+    const real = path.textContent
+    path.textContent = navigator.userAgent.includes('Windows') ? 'C:\\Projekte\\Nordlicht' : '/Projekte/Nordlicht'
+    return real
   })
   try {
     await browser.execute(async () => {
@@ -167,13 +229,54 @@ async function capture(name) {
     await browser.saveScreenshot(join(directory, `${name}.png`))
   } finally {
     await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+    if (shownPath !== null) {
+      await browser.execute((real) => {
+        const path = document.querySelector('.statusbar span')
+        if (path) path.textContent = real
+      }, shownPath)
+    }
   }
 }
 
+// Der erste Fall des Laufs: Das Testprofil beginnt ohne `claude` (fixtures.mjs).
+// Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
+describe('Erster Start ohne claude', () => {
+  it('zeigt den Befehl zum Kopieren, nennt PowerShell unter Windows und prüft erneut', async () => {
+    const flag = join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt')
+    try {
+      await expect($('h1=Minimap kann noch nicht starten')).toBeDisplayed()
+      // Unter Windows gehört der Befehl in PowerShell (U18).
+      const shell = isWindows ? 'in PowerShell' : 'im Terminal'
+      await expect($('.hint')).toHaveText(expect.stringContaining(`Installieren mit diesem Befehl ${shell}:`))
+      await expect($('.hint')).toHaveText(expect.stringContaining(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'))
+      await expect($('.hint').$('a=Hilfe zur Installation')).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
+      await browser.electron.execute((electron) => electron.clipboard.writeText(''))
+      await $('.hint').$('button=Kopieren').click()
+      await expect($('.hint').$('button=Kopiert')).toBeDisplayed()
+      await browser.waitUntil(async () =>
+        (await browser.electron.execute((electron) => electron.clipboard.readText())) ===
+          (isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'),
+      { timeoutMsg: 'Der Befehl kam nicht in die Zwischenablage.' })
+      await assetShot('claude-fehlt')
+    } finally {
+      await rm(flag, { force: true })
+    }
+    await $('button=Erneut prüfen').click()
+    await expect($('h1=Startseite')).toBeDisplayed()
+  })
+})
+
 describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   let startWindow
+  /** Die Liste der Sessions, wie die Vorlage sie anlegt. */
+  let seededAgents
 
   before(async () => {
+    seededAgents = await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')
+    // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `it.only`, steht noch dessen Seite da.
+    await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
+    const retry = $('button=Erneut prüfen')
+    if (await retry.isExisting()) await retry.click()
     await expect($('h1=Startseite')).toBeDisplayed()
     startWindow = await browser.getWindowHandle()
   })
@@ -181,20 +284,34 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   async function findStartWindow() {
     for (const handle of await browser.getWindowHandles()) {
       await browser.switchToWindow(handle)
-      if (await $('h1=Startseite').isExisting()) return handle
+      if (await $('h1=Startseite').isExisting().catch(() => false)) return handle
     }
     throw new Error('Das Fenster mit der Startseite fehlt.')
   }
 
-  // Jeder Fall beginnt mit der Startseite als einzigem Fenster.
+  // Jeder Fall beginnt mit der Startseite als einzigem Fenster und den Sessions der Vorlage.
   afterEach(async () => {
+    // Bricht Mocha einen Fall wegen der Zeit ab, läuft dessen `finally` nicht mehr rechtzeitig:
+    // Seine Sessions blieben sonst in der Liste, und die Fälle danach griffen deren Kacheln.
+    await writeFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), seededAgents)
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
     // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
     startWindow = await findStartWindow()
+    let stuck = false
     for (const handle of await browser.getWindowHandles()) {
       if (handle === startWindow) continue
-      await browser.switchToWindow(handle)
-      await browser.closeWindow()
+      try {
+        await browser.switchToWindow(handle)
+        await browser.closeWindow()
+      } catch {
+        // Ein Fenster, dessen Oberfläche abstürzte, kann der Treiber nicht mehr bedienen (Feinschliff 19).
+        stuck = true
+      }
+    }
+    if (stuck) {
+      await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()
+        .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)
+      await expectWindows(startTitle)
     }
     await browser.switchToWindow(startWindow)
   })
@@ -211,6 +328,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     } catch (error) {
       // Der Inspector kann vor der letzten Antwort oder beim Abgleich der Mocks schließen.
       const disconnected = error.message === 'WebSocket connection has been closed' ||
+        error.message === 'Cannot find context with specified id' ||
         error.message === "WebSocket is not connected. Call 'connect()' before using this method"
       if (!disconnected) throw error
     }
@@ -240,6 +358,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
   it('öffnet die Umgebung einmal und zeigt Sessions nach Status', async () => {
     await expect(projectCard()).toHaveText(expect.stringContaining('3 Sessions'))
+    // Erster Start: Logo und zwei Sätze, was Minimap tut und was als Nächstes (L8, U4).
+    await expect($('.start .logo')).toBeDisplayed()
+    await expect($('.start .intro p')).toHaveText(
+      'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.')
+    await assetShot('startseite')
     if (process.env.MINIMAP_E2E_SCREENSHOTS) {
       // Der temporäre Pfad kann den lokalen Benutzernamen enthalten.
       await browser.execute((name) => {
@@ -308,7 +431,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(preview()).toBeFocused()
 
       await backToGrid().click()
-      const archive = () => $('button=Archiv')
+      const archive = () => $('button*=Archiv (')
       await archive().click()
       await expect($('.archive h1')).toBeFocused()
       await backToGrid().click()
@@ -321,7 +444,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   it('zeigt das Transkript und führt archivierte Sessions im Archiv', async () => {
     await openProject()
     await endedButton().click()
-    await $(`button=${sessionTitles.finished}`).click()
+    // Je Eintrag Datum und eine Zeile der letzten Nachricht (Feinschliff 16, U13).
+    const entry = listEntry(sessionTitles.finished)
+    await expect(entry.$('time')).toHaveText(expect.stringMatching(/\d/))
+    await expect(entry.$('.last-message')).toHaveText(lastReply)
+    await entry.$('button.title').click()
     const history = $('[aria-label="Verlauf"]')
     await expect(history).toHaveText(expect.stringContaining(lastReply))
     await expect($(`h1=${sessionTitles.finished}`)).toBeDisplayed()
@@ -363,9 +490,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await capture('leseansicht')
 
     await backToGrid().click()
-    await $('button=Archiv').click()
+    // Mit Zahl; ein Eintrag öffnet die Leseansicht (U13).
+    await $('button=Archiv (1)').click()
     await expect($('h1=Archiv')).toBeDisplayed()
-    await expect($(`li=${sessionTitles.archived}`)).toBeDisplayed()
+    await listEntry(sessionTitles.archived).$('button.title').click()
+    await expect($(`h1=${sessionTitles.archived}`)).toBeDisplayed()
+    await expect($('[aria-label="Verlauf"]')).toHaveText(expect.stringContaining('Die Skizze hält die Ansichten'))
     await backToGrid().click()
     await expect(sessionHeading(sessionTitles.active)).toBeDisplayed()
   })
@@ -407,7 +537,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         }
       })
       await endedButton().click()
-      await $(`button=${sessionTitles.finished}`).click()
+      await listEntry(sessionTitles.finished).$('button.title').click()
       await browser.waitUntil(async () => (await plain()) === count && (await held()) === 1)
 
       // Die neuesten fünf sind dargestellt, die älteren noch Klartext.
@@ -471,13 +601,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Die Liste: nur beendete, nicht archivierte.
       await endedButton().click()
       await expect($('h1=Beendet')).toBeDisplayed()
-      await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
+      await expect(listEntry(sessionTitles.finished)).toBeDisplayed()
       await expect($(`*=${sessionTitles.archived}`)).not.toBeExisting()
 
       // Scheitert das Fortsetzen, bleibt der Eintrag samt Meldung.
       await $('button=Fortsetzen').click()
       await expect($('[role="alert"]')).toHaveText(expect.stringContaining('Fortsetzen nicht möglich'))
-      await expect($(`button=${sessionTitles.finished}`)).toBeDisplayed()
+      await expect(listEntry(sessionTitles.finished)).toBeDisplayed()
 
       // Läuft sie danach, verschwindet sie aus der Liste und steht im Raster.
       const agent = { sessionId: finishedId, id: 'fortgesetzt', kind: 'background', status: 'idle',
@@ -542,27 +672,1232 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(branch()).not.toBeExisting()
   })
 
-  it('zeigt einen konkreten Befehl für die fehlende Workspace-Bestätigung', async () => {
-    await openProject()
-    await $('button*=Neue Session').click()
-    await expect($('h2=Ordner in Claude Code bestätigen')).toBeDisplayed()
+  it('zeigt den Start in einem Rahmen und lässt Claude Code dort nach dem Vertrauen fragen', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const question = () => $('.start-terminal')
+    /** Was das Terminal zeigt, als Text. */
+    const shown = () => browser.execute(() =>
+      document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')
+    try {
+      await openProject()
+      await $('button*=Neue Session').click()
+      // Der Rahmen steht sofort und sieht aus wie eine Session.
+      await expect($('.fullscreen:not(.hidden) .bar .status-word')).toHaveText('startet')
+      await expectLive('Session wird gestartet …')
+      await expect($('.start-steps li.done')).toHaveText(expect.stringContaining('Startordner geprüft'))
+      const before = await rectsOfSession()
+      await capture('start-schritte')
+      // Im Raster steht die neue Session als Kachel, ohne Meldung in der Ecke.
+      await backToGrid().click()
+      await expect($('.starting-tile .status-word')).toHaveText('startet')
+      await expect($('.starting-tile .step')).toHaveText('Session wird gestartet …')
+      await expect($('.operation-stack')).not.toExist()
 
-    const command = process.platform === 'win32'
-      ? `Set-Location -LiteralPath '${project.replaceAll("'", "''")}'; if ($?) { claude }`
-      : `cd -- '${project.replaceAll("'", "'\\''")}' && claude`
-    await expect($('pre code')).toHaveText(command)
-    // Die Testsession schreibt dabei nichts in die Zwischenablage des Nutzers.
-    await browser.execute(() => {
-      navigator.clipboard.writeText = async (text) => { document.body.dataset.copiedCommand = text }
+      // Ohne Bestätigung geht es gleich ins Terminal, auch vom Raster aus, im selben Rahmen.
+      await expect(question()).toBeDisplayed()
+      await browser.waitUntil(async () => (await shown()).includes('Vertraust du diesem Ordner?'))
+      expect(await rectsOfSession()).toEqual(before)
+      await expect($('button=Befehl kopieren')).not.toExist()
+
+      // Ablehnen: keine Session, die Meldung steht am Schritt, die Bestätigung wieder zur Wahl.
+      await browser.keys('n')
+      await expect($('.start-steps li.failed')).toHaveText(expect.stringContaining('Session konnte nicht gestartet werden'))
+      await expect($('.start-steps .failure .reason')).toHaveText(expect.stringContaining('ohne neue Session aufgehört'))
+      // Der Fehler steht genau einmal im Live-Bereich, mit seinem Schritt (T17).
+      await browser.waitUntil(async () => (await liveText()).includes('ohne neue Session aufgehört'))
+      expect(await liveText()).toMatch(/^Session konnte nicht gestartet werden: /)
+      expect(await timesAnnounced('ohne neue Session aufgehört')).toBe(1)
+      await expect(question()).not.toExist()
+      await expect($('.start-steps').$('button=Erneut versuchen')).toBeDisplayed()
+      expect(await rectsOfSession()).toEqual(before)
+      await capture('start-gescheitert')
+
+      await $('button=In Minimap bestätigen').click()
+      await browser.waitUntil(async () => (await shown()).includes('Vertraust du diesem Ordner?'))
+      await browser.keys('j')
+      // Die neue Session öffnet sich im selben Rahmen mit ihrem Terminal.
+      await expect(question()).not.toExist()
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      await browser.waitUntil(async () => (await readFile(agentsFile, 'utf8')).includes('vertraut1'))
+      expect(await rectsOfSession()).toEqual(before)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('behält die Größe des Terminals beim Umzug zwischen Kachel und Vollbild', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'umzug', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    /** Spalten und Zeilen des Terminals an dieser Stelle. */
+    const sizeAt = (selector) => browser.execute((where) => {
+      const terminal = document.querySelector(where)?.minimapTerminal
+      return terminal && { cols: terminal.cols, rows: terminal.rows }
+    }, selector)
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+      await browser.waitUntil(async () => !!(await sizeAt('article.has-live .host')))
+      const inTile = await sizeAt('article.has-live .host')
+      await $('article.has-live button.open-session').click()
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      expect(await sizeAt('.terminal-frame .host')).toEqual(inTile)
+      await backToGrid().click()
+      await browser.waitUntil(async () => !!(await sizeAt('article.has-live .host')))
+      expect(await sizeAt('article.has-live .host')).toEqual(inTile)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt nach Platzhaltern und synchronisierter Ausgabe das Bild und zeichnet nach einer Größenänderung neu (Feinschliff 21)', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    // `echt` in terminal-fixture.cjs: Platzhalter, dann jedes Bild in ESC[?2026h … ESC[?2026l.
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000002121', id: 'echt21', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    /** Was das Terminal im Vollbild zeigt, und seine Größe. */
+    const screen = () => browser.execute(() => {
+      const terminal = document.querySelector('.terminal-frame .host')?.minimapTerminal
+      if (!terminal) return undefined
+      const buffer = terminal.buffer.active
+      const lines = []
+      for (let row = 0; row < buffer.length; row += 1) lines.push(buffer.getLine(row)?.translateToString(true) ?? '')
+      return { text: lines.join('\n'), size: `${terminal.cols}x${terminal.rows}` }
     })
-    await $('button=Befehl kopieren').click()
-    await expect($('[role="status"]')).toHaveText('Befehl kopiert.')
-    await expect($('body')).toHaveAttribute('data-copied-command', command)
-    await expect($('button=Erneut versuchen')).toBeDisplayed()
+    const drawnAtSize = async () => {
+      const shown = await screen()
+      return !!shown && shown.text.includes(`Größe ${shown.size}`)
+    }
+    const windowSize = () => browser.electron.execute((electron) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht'))?.getSize())
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      // Die Kachel dieser Session: Ihr Terminal zeigt schon ein Bild der Vorlage. Eine Kachel
+      // aus dem Fall davor kann noch kurz stehen, bis die Liste der Sessions neu kommt.
+      const tile = await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll('article.has-live')]
+        .findIndex((article) => {
+          const buffer = article.querySelector('.host')?.minimapTerminal?.buffer.active
+          if (!buffer) return false
+          for (let row = 0; row < buffer.length; row += 1) if (buffer.getLine(row)?.translateToString(true).includes('Größe ')) return true
+          return false
+        })).then((index) => (index >= 0 ? index + 1 : false)), { timeout: 20_000, timeoutMsg: 'Keine Kachel zeigt das Bild der Vorlage.' })
+      await $$('article.has-live')[tile - 1].$('button.open-session').click()
+      await browser.waitUntil(drawnAtSize, { timeout: 20_000 }).catch(async () => {
+        const tiles = await browser.execute(() => [...document.querySelectorAll('article.has-live')].map((tile) => tile.querySelector('h2')?.textContent.trim()))
+        throw new Error(`Das Bild nach den Platzhaltern fehlt. Terminal: ${JSON.stringify(await screen())}; Kacheln: ${JSON.stringify(tiles)}`)
+      })
+      const first = await screen()
+      // Die Platzhalter stehen nicht mehr im Terminal, und die Fläche davor ist weg.
+      expect(first.text).not.toContain('Starting background service')
+      expect(first.text).not.toContain('Attaching')
+      await expect($('.terminal-frame .surface')).not.toExist()
+
+      const [width, height] = await windowSize()
+      await browser.electron.execute((electron, w, h) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht')).setSize(w, h), width - 240, height - 120)
+      try {
+        await browser.waitUntil(async () => (await screen()).size !== first.size, { timeoutMsg: 'Das Terminal ändert seine Größe nicht.' })
+        await browser.waitUntil(drawnAtSize, { timeoutMsg: 'Nach der Größenänderung zeichnet attach nicht neu.' })
+      } finally {
+        await browser.electron.execute((electron, w, h) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), width, height)
+      }
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  // Feinschliff 10: Was über dem Terminal liegt, in Pixeln, bei 1200 × 800.
+  it('misst die Leisten über dem Terminal im Vollbild', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'leisten10', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const shots = process.env.MINIMAP_E2E_SHOTS10
+    const shoot = async (name) => {
+      if (!shots) return
+      await mkdir(shots, { recursive: true })
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.pause(300)
+        await browser.saveScreenshot(join(shots, `${name}.png`))
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      // Die Kachel dieser Session, am Namen erkannt. Eine Kachel aus dem Fall davor kann noch
+      // kurz stehen, bis die Liste der Sessions neu kommt; sie zu öffnen scheitert.
+      const tile = $(`//article[contains(@class,"has-live")][.//h2[normalize-space(.)="${sessionTitles.finished}"]]`)
+      await expect(tile.$('.live .xterm-screen')).toBeExisting()
+      await shoot('raster')
+      await tile.$('button.open-session').click()
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      await browser.pause(300)
+      const above = await browser.execute(() => {
+        const top = (selector) => document.querySelector(selector)?.getBoundingClientRect().top
+        const window = 0
+        return {
+          frame: Math.round(top('.fullscreen:not(.hidden) .terminal-frame') - window),
+          terminal: Math.round(top('.pane:not(.preview) .host') - window)
+        }
+      })
+      await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      console.log(`MESSUNG10 ${JSON.stringify(above)}`)
+      // Die Angaben unter dem Namen beginnen nie mit „·“, auch ohne Statuswort.
+      const lead = await browser.execute(() => {
+        const shown = [...document.querySelectorAll('.fullscreen:not(.hidden) header.bar .facts > *')]
+          .find((element) => getComputedStyle(element).display !== 'none')
+        const before = shown && getComputedStyle(shown, '::before').content
+        return shown?.classList.contains('status-word') ? 'status' : before
+      })
+      expect(['status', 'none']).toContain(lead)
+      await shoot('vollbild')
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  // Feinschliff 10 (L3, U17): eine Session ohne Titel und ohne erste Frage, nur mit einer Antwort.
+  it('nennt eine unbenannte Session überall gleich', async () => {
+    const root = process.env.MINIMAP_E2E_ROOT
+    const agentsFile = join(root, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const sessionId = '00000000-0000-4000-8000-000000000010'
+    const transcripts = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))
+    const transcript = join(transcripts, `${sessionId}.jsonl`)
+    const name = 'Unbenannte Session: Ich habe die Tests angesehen und …'
+    await writeFile(transcript, `${JSON.stringify({
+      sessionId, cwd: project, timestamp: new Date().toISOString(), type: 'assistant',
+      message: { role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text',
+        text: 'Ich habe die Tests angesehen und zwei Fehler gefunden.' }] }
+    })}\n`)
+    try {
+      // Ohne Prompt listet das SDK das Transcript nicht: Die Session kommt nur
+      // über ihren Hintergrund-Eintrag, wie eine eben gestartete.
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents),
+        { sessionId, id: 'namenlos10', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      await openProject()
+      const tile = $(`//article[.//h2[normalize-space(.)="${name}"]]`)
+      await expect(tile).toBeDisplayed()
+      await tile.$('button.open-session').click()
+      await expect($('header.bar h1')).toHaveText(name)
+      // Das eben geöffnete Terminal holt sich den Fokus nachträglich und schließt
+      // dabei eine zu früh geöffnete Liste wieder: klicken, bis sie offen bleibt und
+      // den Namen zeigt. Text und Sichtbarkeit in einem Schritt, sonst schließt sie dazwischen.
+      let listed = ''
+      await browser.waitUntil(async () => {
+        if (!(await switchPanel().isDisplayed())) await switchTrigger().click()
+        listed = await browser.execute(() => document.querySelector('.context-top .switch-panel')?.textContent ?? '')
+        return listed.includes(name)
+      }, { timeoutMsg: 'Die Liste der Sessions ging nicht auf oder nennt die Session nicht.' })
+      expect(listed).toContain(name)
+      await browser.keys(Key.Escape)
+      await $('.fullscreen:not(.hidden) button.split-session').click()
+      await expect($(`.card*=${name.slice(0, 20)}`)).toBeDisplayed()
+      // Die offene Karte nennt dazu den Grund, warum sie gesperrt ist.
+      const cardTitles = await $$('.card').map((card) => card.getAttribute('title'))
+      expect(cardTitles.some((title) => title.startsWith(name))).toBe(true)
+      await browser.keys(Key.Escape)
+      await backToGrid().click()
+    } finally {
+      await writeFile(agentsFile, agents)
+      await rm(transcript, { force: true })
+      // Die Kachel geht, sonst zählen die Fälle danach eine zu viel.
+      await browser.waitUntil(async () => !(await $(`//h2[normalize-space(.)="${name}"]`).isExisting()),
+        { timeoutMsg: 'Die unbenannte Session blieb im Raster.' })
+    }
+  })
+
+  it('hängt zehn Sessions an, bis jede Kachel ihr Terminal zeigt', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 10 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
+      id: `zehn${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      // Alle 100 ms: Jede Terminal-Fläche zeigt ihr Bild oder sagt, was geschieht (T1).
+      await browser.execute(() => {
+        window.minimapEmpty = []
+        window.minimapSampler = setInterval(() => {
+          for (const live of document.querySelectorAll('article .live')) {
+            const shown = live.querySelector('.host:not(.waiting) .xterm-screen')
+            const told = live.querySelector('.surface .step')?.textContent.trim()
+            if (!shown && !told) window.minimapEmpty.push(live.closest('article').querySelector('h2')?.textContent.trim())
+          }
+        }, 100)
+      })
+      await browser.waitUntil(async () => (await $$('article.has-live')).length === 10)
+      // Unter Windows warten einige erst, am Ende zeigt jede ihr Terminal.
+      await browser.waitUntil(
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) =>
+          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))),
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
+      )
+      const empty = await browser.execute(() => { clearInterval(window.minimapSampler); return window.minimapEmpty })
+      expect(empty).toEqual([])
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  /**
+   * Drei Sessions, deren `attach` kein Bild schickt, bis der Test es erlaubt
+   * (`zoegert` in terminal-fixture.cjs). Unter Windows hängen zwei zugleich an
+   * (`attachLimitFor`), die dritte wartet auf ihre Reihe.
+   */
+  async function withHeldAttaches(run) {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const held = Array.from({ length: 3 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000021${String(index).padStart(2, '0')}`,
+      id: `zoegert${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() + index
+    }))
+    const release = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...held]))
+      await openProject()
+      await browser.waitUntil(async () => (await $$('article.has-live')).length >= 3)
+      await run({ release: () => Promise.all(held.map(({ id }) => writeFile(`${release}${id}-los`, ''))) })
+    } finally {
+      await writeFile(agentsFile, agents)
+      await Promise.all(held.map(({ id }) => rm(`${release}${id}-los`, { force: true })))
+    }
+  }
+
+  /** Die Kacheln, die „Wartet auf Verbindung …“ zeigen, und wie oft der Text darin steht. */
+  const waitingTiles = () => browser.execute((text) =>
+    [...document.querySelectorAll('article.has-live')]
+      .map((tile) => ({ title: tile.querySelector('h2')?.textContent.trim(), times: tile.innerText.split(text).length - 1 }))
+      .filter(({ times }) => times > 0), 'Wartet auf Verbindung …')
+
+  it('zeigt auf einer wartenden Kachel einmal „Wartet auf Verbindung …“ und hängt sie an, sobald sie dran ist (Feinschliff 21)', async function () {
+    if (!isWindows) this.skip()
+    await withHeldAttaches(async ({ release }) => {
+      await browser.waitUntil(async () => (await waitingTiles()).length > 0,
+        { timeoutMsg: 'Keine Kachel wartet auf ihre Reihe.' })
+      // T15: Der Text steht einmal, auf der Fläche, nicht noch in der Zeile darüber.
+      for (const tile of await waitingTiles()) expect(tile.times).toBe(1)
+      await release()
+      await browser.waitUntil(
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) =>
+          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))),
+        { timeout: 20_000, timeoutMsg: 'Die wartende Kachel hängt nicht an.' })
+      expect(await waitingTiles()).toEqual([])
+    })
+  })
+
+  it('bewegt mit „weniger Bewegung“ nichts: kein Pulsieren, kein Überblenden, kein drehender Kreis (Feinschliff 21)', async () => {
+    /** Laufende CSS-Animationen und Übergänge mit Dauer, für die Fehlermeldung benannt. */
+    const moving = () => browser.execute(() => [
+      ...document.getAnimations().map((animation) => `${animation.animationName ?? animation.transitionProperty}@${animation.effect?.target?.className}`),
+      ...[...document.querySelectorAll('.host')].filter((host) => getComputedStyle(host).transitionDuration !== '0s').map(() => 'Überblenden .host')
+    ])
+    await withHeldAttaches(async ({ release }) => {
+      // Ausdrücklich ohne die Einstellung: Wo Windows Animationen abschaltet (Server, Runner in CI),
+      // meldet Chromium sie von sich aus als gesetzt.
+      await browser.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      // Dann pulsiert der Rahmen der Session, die auf dich wartet: Die Prüfung sieht Bewegung.
+      await browser.waitUntil(async () => (await moving()).length > 0, { timeoutMsg: 'Ohne „weniger Bewegung“ bewegt sich nichts; die Prüfung taugt nicht.' })
+      await browser.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      try {
+        await browser.waitUntil(async () => (await moving()).length === 0,
+          { timeoutMsg: 'Mit „weniger Bewegung“ bewegt sich noch etwas.' }).catch(async (error) => {
+          throw new Error(`${error.message} ${JSON.stringify(await moving())}`)
+        })
+        // Im Vollbild einer Session, die gerade anhängt, läuft ein Schritt: sonst mit drehendem Kreis.
+        await browser.execute(() => [...document.querySelectorAll('article.has-live')]
+          .find((tile) => !tile.innerText.includes('Wartet auf Verbindung'))?.querySelector('button.open-session')?.click())
+        await expect($('.fullscreen:not(.hidden) .running')).toExist()
+        // Eine vorhandene Session zeigt dieselbe Schrittliste wie ein Start, mit den letzten beiden Schritten (Windows-Terminal 06).
+        expect(await $$('.fullscreen:not(.hidden) .start-steps .steps > li').length).toBe(2)
+        expect(await moving()).toEqual([])
+        await release()
+        await browser.waitUntil(
+          () => browser.execute(() => [...document.querySelectorAll('article.has-live')].every((tile) => !tile.querySelector('.surface'))),
+          { timeout: 20_000 })
+        expect(await moving()).toEqual([])
+      } finally {
+        await browser.sendCommand('Emulation.setEmulatedMedia', { features: [] })
+      }
+    })
+  })
+
+  it('lässt die offene Liste „Session wechseln“ im Fokus, wenn das Terminal dahinter fertig anhängt (Feinschliff 25)', async () => {
+    await withHeldAttaches(async ({ release }) => {
+      await browser.execute(() => [...document.querySelectorAll('article.has-live')]
+        .find((tile) => !tile.innerText.includes('Wartet auf Verbindung'))?.querySelector('button.open-session')?.click())
+      await expect($('.fullscreen:not(.hidden) .start-steps')).toExist()
+      await switchTrigger().click()
+      const inPanel = () => browser.execute(() => !!document.activeElement?.closest('.switch-panel'))
+      await browser.waitUntil(inPanel, { timeoutMsg: 'Die Liste hat nach dem Öffnen nicht den Fokus.' })
+      await release()
+      await browser.waitUntil(
+        () => browser.execute(() => !!document.querySelector('.fullscreen:not(.hidden) .host:not(.waiting) .xterm-screen') &&
+          !document.querySelector('.fullscreen:not(.hidden) .start-steps')),
+        { timeout: 20_000, timeoutMsg: 'Das Terminal im Vollbild hängt nicht an.' })
+      // Ein Takt für das Aktivieren des Terminals nach dem ersten Bild.
+      await browser.pause(300)
+      expect(await inPanel()).toBe(true)
+      await expect(switchPanel()).toBeDisplayed()
+      await browser.keys(Key.Escape)
+    })
+  })
+
+  it('rechnet beim Ziehen am Fensterrand die Kacheln erst am Ende neu', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 10 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000004${String(index).padStart(2, '0')}`,
+      id: `ziehen${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    const fits = () => browser.execute(() => [...document.querySelectorAll('article.has-live .host')]
+      .map((host) => host.minimapFits ?? 0))
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(
+        () => browser.execute(() => {
+          const tiles = [...document.querySelectorAll('article.has-live')]
+          return tiles.length === 10 && tiles.every((tile) => tile.querySelector('.host:not(.waiting) .xterm-screen'))
+        }),
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
+      )
+      await browser.pause(500)
+      const before = await fits()
+      // Wie Ziehen am Fensterrand: 30 Schritte zu je 16 ms, 8 px schmaler.
+      await browser.electron.execute(async (electron, title) => {
+        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+        const bounds = window.getBounds()
+        for (let step = 1; step <= 30; step++) {
+          window.setBounds({ ...bounds, width: bounds.width - step * 8 })
+          await new Promise((done) => setTimeout(done, 16))
+        }
+      }, projectName)
+      await browser.pause(1_000)
+      const after = await fits()
+      const perTile = after.map((count, index) => count - before[index])
+      console.log('FITS beim Ziehen je Kachel', JSON.stringify(perTile))
+      if (isWindows) expect(Math.max(...perTile)).toBeLessThanOrEqual(2)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('bleibt bedienbar, wenn drei Sessions zugleich je 5 MB ausgeben', async function () {
+    this.timeout(180_000)
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const ids = ['flut0', 'flut1', 'flut2', 'echo0']
+    const running = ids.map((id, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000005${String(index).padStart(2, '0')}`,
+      id, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    const fixture = (id) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)
+    const echoSession = running[3].sessionId
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(
+        () => browser.execute(() => {
+          const tiles = [...document.querySelectorAll('article.has-live')]
+          return tiles.length === 4 && tiles.every((tile) => tile.querySelector('.host:not(.waiting) .xterm-screen'))
+        }),
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' }
+      )
+      // Messen: längste Aufgabe der Oberfläche, Verzögerung im Hauptprozess, IPC je Sekunde, Echo.
+      await browser.execute((session) => {
+        window.m08 = { tasks: [], echoes: [], data: 0, ended: 0 }
+        new PerformanceObserver((list) => window.m08.tasks.push(...list.getEntries().map((e) => e.duration)))
+          .observe({ type: 'longtask' })
+        window.m08.echo = async () => {
+          for (let i = 0; i < 20; i++) {
+            const mark = String.fromCharCode(97 + (i % 26))
+            const start = performance.now()
+            await new Promise((done) => {
+              const stop = window.minimap.terminal.onData(session, ({ data }) => {
+                if (!data.includes(mark)) return
+                stop()
+                done()
+              })
+              window.minimap.terminal.write({ sessionId: session, data: mark })
+            })
+            window.m08.echoes.push(performance.now() - start)
+            await new Promise((done) => setTimeout(done, 20))
+          }
+        }
+      }, echoSession)
+      await browser.electron.execute((electron, title) => {
+        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
+        const delay = monitorEventLoopDelay({ resolution: 10 })
+        delay.enable()
+        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+        const send = window.webContents.send.bind(window.webContents)
+        globalThis.m08 = { delay, data: 0, startedAt: Date.now(), restore: () => { window.webContents.send = send } }
+        window.webContents.send = (channel, ...args) => {
+          if (channel === 'terminal.data') globalThis.m08.data += 1
+          send(channel, ...args)
+        }
+      }, projectName)
+      const started = Date.now()
+      await Promise.all(ids.slice(0, 3).map((id) => writeFile(`${fixture(id)}-los`, '')))
+      await browser.execute(() => { window.m08.echoRun = window.m08.echo() })
+      // Fertig, wenn jede Flut ihr Ende gezeigt hat.
+      // Aus dem Puffer gelesen: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
+      await browser.waitUntil(
+        () => browser.execute(() => [...document.querySelectorAll('article.has-live .host')].filter((host) => {
+          const buffer = host.minimapTerminal?.buffer.active
+          if (!buffer) return false
+          for (let row = Math.max(0, buffer.length - 200); row < buffer.length; row += 1) {
+            if (/ENDE \d+/.test(buffer.getLine(row)?.translateToString(true) ?? '')) return true
+          }
+          return false
+        }).length === 3),
+        { timeout: 120_000, interval: 250, timeoutMsg: 'Nicht jede Flut kam bis zum Ende.' }
+      )
+      const seconds = (Date.now() - started) / 1000
+      await browser.execute(() => window.m08.echoRun)
+      const ui = await browser.execute(() => ({
+        longestTaskMs: Math.round(Math.max(0, ...window.m08.tasks)),
+        tasksOver50: window.m08.tasks.filter((d) => d > 50).length,
+        echoMs: window.m08.echoes.map(Math.round),
+        longtask: PerformanceObserver.supportedEntryTypes.includes('longtask')
+      }))
+      const main = await browser.electron.execute(() => {
+        const { delay, data, startedAt, restore } = globalThis.m08
+        restore()
+        delay.disable()
+        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6), dataMessages: data, seconds: (Date.now() - startedAt) / 1000 }
+      })
+      const echo = [...ui.echoMs].sort((a, b) => a - b)
+      console.log('MESSUNG08', JSON.stringify({
+        floodSeconds: seconds,
+        longtaskSupported: ui.longtask,
+        uiLongestTaskMs: ui.longestTaskMs,
+        uiTasksOver50: ui.tasksOver50,
+        mainMaxDelayMs: main.mainMaxDelayMs,
+        mainP99Ms: main.mainP99Ms,
+        ipcDataPerSecond: Math.round(main.dataMessages / main.seconds),
+        ipcDataTotal: main.dataMessages,
+        echoMedianMs: echo[Math.floor(echo.length / 2)],
+        echoMaxMs: echo.at(-1)
+      }))
+    } finally {
+      await writeFile(agentsFile, agents)
+      await Promise.all(ids.slice(0, 3).map((id) => rm(`${fixture(id)}-los`, { force: true })))
+    }
+  })
+
+  it('behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzahl', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 20 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, '0')}`,
+      id: `zwanzig${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    /** Je Kachel: Spalten, Zeilen, Breite einer Zelle und ob WebGL zeichnet. */
+    const tiles = () => browser.execute(() => [...document.querySelectorAll('article.has-live .host')].map((host) => {
+      const terminal = host.minimapTerminal
+      const cell = terminal?._core?._renderService?.dimensions?.css?.cell
+      return {
+        cols: terminal?.cols,
+        rows: terminal?.rows,
+        cell: cell && Math.round(cell.width * 1000) / 1000,
+        webgl: !!host.querySelector('canvas'),
+        shown: !host.classList.contains('waiting')
+      }
+    }))
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(async () => (await tiles()).length === 20)
+      await browser.waitUntil(async () => (await tiles()).every((tile) => tile.shown), {
+        timeout: 60_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.'
+      })
+      // Verlorene Kontexte melden sich erst nach einem Bild.
+      await browser.pause(1_000)
+      const measured = await tiles()
+      console.log('ZWANZIG', JSON.stringify(measured))
+      expect(new Set(measured.map(({ cols, rows }) => `${cols}x${rows}`)).size).toBe(1)
+      expect(new Set(measured.map(({ cell }) => cell)).size).toBe(1)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('misst das Raster mit zwanzig Sessions bei 1920 × 1080 und 1200 × 800', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const many = (count) => Array.from({ length: count }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
+      id: `raster${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    /** Spalten, sichtbare Kacheln und die schmalste Kachel bei dieser Fenstergröße. */
+    const measure = async (width, height) => {
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.pause(400)
+        return await browser.execute(() => {
+          const raster = document.querySelector('.overview .raster')
+          const tiles = [...raster.querySelectorAll('article')]
+          const inView = tiles.filter((tile) => {
+            const box = tile.getBoundingClientRect()
+            return box.top >= 0 && box.bottom <= innerHeight && box.width > 0
+          })
+          return {
+            columns: getComputedStyle(raster).gridTemplateColumns.split(' ').length,
+            tiles: tiles.length,
+            visible: inView.length,
+            narrowest: Math.round(Math.min(...tiles.map((tile) => tile.getBoundingClientRect().width))),
+            // So viele Spalten des Terminals zeigt die schmalste Kachel mit Terminal.
+            shownColumns: Math.min(...tiles.filter((tile) => tile.querySelector('.live .host')).map((tile) => {
+              const host = tile.querySelector('.live .host')
+              const cell = host.minimapTerminal._core._renderService.dimensions.css.cell.width
+              const scale = host.getBoundingClientRect().width / host.offsetWidth
+              return Math.floor((tile.querySelector('.live').clientWidth - host.offsetLeft) / (cell * scale))
+            })),
+            // So viele Zeilen zeigt die Vorschau: Höhe des Ausschnitts durch die Höhe einer Zeile.
+            shownRows: Math.min(...tiles.filter((tile) => tile.querySelector('.live .host')).map((tile) => {
+              const host = tile.querySelector('.live .host')
+              const cell = host.minimapTerminal._core._renderService.dimensions.css.cell.height
+              const scale = host.getBoundingClientRect().width / host.offsetWidth
+              return Math.round((tile.querySelector('.live').clientHeight - 4) / (cell * scale) * 10) / 10
+            })),
+            liveHeight: Math.min(...tiles.map((tile) => tile.querySelector('.live')?.clientHeight ?? Infinity)),
+            cellHeight: document.querySelector('.live .host').minimapTerminal._core._renderService.dimensions.css.cell.height
+          }
+        })
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
+    }
+    const shoot = async (name) => {
+      const directory = process.env.MINIMAP_E2E_ASSETS
+      if (!directory) return
+      await mkdir(directory, { recursive: true })
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.pause(400)
+        await browser.saveScreenshot(join(directory, `${name}.png`))
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...many(3)]))
+      await openProject()
+      await browser.waitUntil(async () => (await $$('article.has-live .host:not(.waiting)').length) === 3,
+        { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+      await shoot('raster-fuenf')
+      await browser.electron.execute(() => {
+        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
+        const delay = monitorEventLoopDelay({ resolution: 10 })
+        delay.enable()
+        globalThis.m12 = delay
+      })
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...many(20)]))
+      await browser.waitUntil(async () => (await $$('article.has-live').length) === 20, { timeout: 30_000 })
+      await browser.waitUntil(async () => (await $$('article.has-live .host:not(.waiting)').length) === 20,
+        { timeout: 90_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+      const main = await browser.electron.execute(() => {
+        const delay = globalThis.m12
+        delay.disable()
+        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6) }
+      })
+      const large = await measure(1920, 1080)
+      const small = await measure(1200, 800)
+      console.log('MESSUNG12', JSON.stringify({ large, small, main }))
+      await shoot('raster-zwanzig')
+      expect(main.mainMaxDelayMs).toBeLessThan(500)
+      expect(small.columns).toBe(2)
+      expect(small.shownColumns).toBeGreaterThanOrEqual(80)
+      expect(large.columns).toBeGreaterThan(2)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('filtert das Raster über die Zähler, mit der Tastatur, ohne Terminals zu verlieren', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const live = { sessionId: '00000000-0000-4000-8000-000000000003', id: 'filter12', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now() }
+    const shown = () => browser.execute(() => [...document.querySelectorAll('.overview .raster article')]
+      .filter((tile) => getComputedStyle(tile).display !== 'none')
+      .map((tile) => tile.querySelector('h2')?.textContent.trim()))
+    const filter = (word) => $(`//ul[@aria-label="Sessions je Status"]//button[contains(., "${word}")]`)
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), live]))
+      await openProject()
+      await expect($('article.has-live .host:not(.waiting) .xterm-screen')).toBeExisting()
+      await browser.execute(() => { document.querySelector('article.has-live .xterm-screen').minimapSeen = true })
+      // Erst wenn jede Kachel ihren Status hat; ohne Status bleibt eine Kachel immer sichtbar.
+      await expect(filter('frei')).toHaveText(expect.stringContaining('1 frei'))
+      const all = await shown()
+      expect(all).toHaveLength(3)
+
+      // Mit der Tastatur: Fokus auf den Zähler, Eingabe filtert, Leertaste hebt auf.
+      await browser.execute(() => document.querySelector('.count-filter')?.focus())
+      await expect(filter('braucht dich')).toBeFocused()
+      await browser.keys(Key.Enter)
+      await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'true')
+      expect(await shown()).toEqual([sessionTitles.review])
+      await expect($('.new-session')).toBeDisplayed()
+      await browser.keys(Key.Space)
+      await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'false')
+      expect(await shown()).toEqual(all)
+      // Das Terminal der ausgeblendeten Kachel blieb dasselbe.
+      expect(await browser.execute(() => !!document.querySelector('article.has-live .xterm-screen')?.minimapSeen)).toBe(true)
+
+      // Sortieren nach Status: Die Kacheln behalten ihre Größe (U6).
+      const sizes = () => browser.execute(() => [...document.querySelectorAll('.overview .raster > article')]
+        .map((tile) => `${Math.round(tile.offsetWidth)}x${Math.round(tile.offsetHeight)}`).sort())
+      const before = await sizes()
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), { ...live, status: 'busy' }]))
+      await browser.waitUntil(async () => (await shown()).indexOf(sessionTitles.finished) === 1,
+        { timeoutMsg: 'Die Kachel ist nicht nach vorn gerückt.' })
+      expect(await sizes()).toEqual(before)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('beendet eine Session über das Quadrat auf der Kachel', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'kachel-stop', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await withDialogs(async ({ message }) => {
+        await openProject()
+        const stopOnTile = $('article.has-live button[aria-label="Session beenden"]')
+        await expect(stopOnTile).toBeDisplayed()
+        // Unter Windows fragt die App nur, wenn die Kachel ihr Terminal schon
+        // angehängt hat. Vorher wartet sie womöglich noch auf ihre Reihe.
+        if (isWindows) {
+          await browser.waitUntil(
+            () => browser.execute(() => !!document.querySelector('article.has-live')
+              ?.querySelector('.host:not(.waiting) .xterm-screen')),
+            { timeout: 30_000, timeoutMsg: 'Die Kachel zeigt ihr Terminal nicht.' }
+          )
+        }
+        await stopOnTile.click()
+        // Auf der Kachel öffnet der Klick nicht die Session.
+        await expect($('.terminal-frame')).not.toBeDisplayed()
+        // Unter Windows hat die Kachel ein Terminal, darum fragt die App nach.
+        if (isWindows) await $('dialog.stop-question').$('button.confirm').click()
+        await expect($('.operation-stack')).toHaveText(expect.stringContaining('Session beendet'))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+      })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  describe('Rückfragen und Hinweise (Feinschliff 16)', () => {
+    it('erklärt jede Berechtigung im Dialog und zeigt die gemerkte Wahl auf der Karte', async () => {
+      const choicesFile = await browser.electron.execute((electron) =>
+        electron.app.getPath('userData') + '/new-session.json')
+      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      try {
+        await openProject()
+        await $('button.new-options').click()
+        const form = $('dialog.new-session-dialog')
+        await expect(form).toBeDisplayed()
+        await expect(form.$('.caption=Aufwand (Effort)')).toBeDisplayed()
+        // Jede Berechtigung: Name, Wert für claude in Schreibmaschinenschrift, eine Zeile Erklärung.
+        const modes = await form.$$('.modes label').map(async (label) => ({
+          code: await label.$('code').isExisting() ? await label.$('code').getText() : '',
+          explanation: await label.$('.mode-explanation').isExisting() ? await label.$('.mode-explanation').getText() : ''
+        }))
+        expect(modes.map(({ code }) => code))
+          .toEqual(['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'])
+        expect(modes.slice(1).every(({ explanation }) => explanation.length > 10)).toBe(true)
+        // Modelle beim Namen.
+        expect(await form.$$('select')[0].$$('option').map((option) => option.getText()))
+          .toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
+        await assetShot('16-neue-session-de')
+        await form.$$('select')[0].selectByAttribute('value', 'opus')
+        await form.$('input[value="plan"]').click()
+        // Mit diesem Auftrag gelingt der Start im Test (tests/fakes/platform.ts).
+        await form.$('textarea').setValue('langsamer Start')
+        await form.$('button*=Starten').click()
+        await expect(form).not.toExist()
+        await expect($('.start-steps')).not.toExist({ wait: 15_000 })
+        await backToGrid().click()
+        await expect($('.new-card .quick-choices')).toHaveText('opus · plan')
+        // „Zurücksetzen“ im Dialog vergisst sie.
+        await $('button.new-options').click()
+        await expect(form.$('button.reset')).toBeDisplayed()
+        await form.$('button.reset').click()
+        await expect($('.new-card .quick-choices')).not.toExist()
+        await expect(form.$('button.reset')).not.toExist()
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+      } finally {
+        await writeFile(agentsFile, agents)
+        await rm(choicesFile, { force: true })
+      }
+    })
+
+    /** Eine Session mit Transkript, die im Hintergrund läuft. Gibt die Aufräumarbeit zurück. */
+    async function backgroundSession(sessionId, id, title) {
+      const root = process.env.MINIMAP_E2E_ROOT
+      const agentsFile = join(root, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+      const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
+      await writeFile(transcript, [
+        { ...origin, type: 'user', message: { role: 'user', content: 'Probe' } },
+        { ...origin, type: 'assistant', message: { role: 'assistant', model: 'claude-sonnet-5-5',
+          content: [{ type: 'text', text: 'Erledigt.' }] } },
+        { type: 'custom-title', sessionId, customTitle: title }
+      ].map((line) => JSON.stringify(line)).join('\n') + '\n')
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents),
+        { sessionId, id, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      return async () => {
+        await writeFile(agentsFile, agents)
+        await rm(transcript, { force: true })
+      }
+    }
+
+    /** Beendet die Session über das Quadrat auf ihrer Kachel, unter Windows mit Rückfrage. */
+    async function stopOnTile(title, id) {
+      await browser.waitUntil(() => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)).then(() => true, () => false),
+        { timeoutMsg: 'Das Terminal der Session hing nicht an.' })
+      await $(`//article[.//h2[normalize-space(.)="${title}"]]`).$('button[aria-label="Session beenden"]').click()
+      if (isWindows) await $('dialog.stop-question').$('button.confirm').click()
+    }
+
+    it('zeigt ein gescheitertes Beenden als Hinweis im Fenster, ohne Dialog des Systems', async () => {
+      const title = 'Beenden scheitert'
+      const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000017', 'stopfehler17', title)
+      try {
+        await withDialogs(async ({ message }) => {
+          await openProject()
+          await stopOnTile(title, 'stopfehler17')
+          const notice = $('.operation-stack .window-notice')
+          await expect(notice).toHaveText(expect.stringContaining(`„${title}“ ließ sich nicht beenden.`))
+          await expect(notice.$('.notice-detail')).toHaveText(expect.stringContaining('could not reach the session'))
+          await message.update()
+          expect(message.mock.calls).toEqual([])
+          await notice.$('button=Schließen').click()
+          await expect(notice).not.toExist()
+        })
+      } finally {
+        await cleanUp()
+      }
+    })
+
+    it('setzt eine eben beendete Session über „Fortsetzen“ im Hinweis fort', async () => {
+      const title = 'Rückgängig-Probe'
+      const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000016', 'zurueck16', title)
+      try {
+        await openProject()
+        await stopOnTile(title, 'zurueck16')
+        const stack = $('.operation-stack')
+        await expect(stack).toHaveText(expect.stringContaining('Session beendet'))
+        // Solange die Maus auf dem Hinweis liegt, bleibt er, auch über seine 5 s hinaus.
+        await stack.$('button.undo-stop').moveTo()
+        await browser.pause(5600)
+        await expect(stack.$('button.undo-stop')).toBeDisplayed()
+        await stack.$('button.undo-stop').click()
+        // Das Fortsetzen hängt wieder ein Terminal an: das der neuen ID.
+        await browser.waitUntil(
+          () => readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16')).then(() => true, () => false),
+          { timeoutMsg: 'Die Session lief nicht wieder an.' })
+        await expect($('button.undo-stop')).not.toExist()
+      } finally {
+        await cleanUp()
+        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16'), { force: true })
+      }
+    })
+
+    it('öffnet die Rückfrage „Beenden“ mit Fokus auf „Abbrechen“; Enter beendet nicht', async function () {
+      // Nur unter Windows fragt die App bei einer Kachel mit Terminal.
+      if (!isWindows) this.skip()
+      const title = 'Rückfrage-Probe'
+      const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000018', 'frage18', title)
+      try {
+        await openProject()
+        await browser.waitUntil(() => readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-frage18')).then(() => true, () => false))
+        await $(`//article[.//h2[normalize-space(.)="${title}"]]`).$('button[aria-label="Session beenden"]').click()
+        const question = $('dialog.stop-question')
+        await expect(question).toBeDisplayed()
+        expect(await browser.execute(() => document.activeElement?.classList.contains('cancel'))).toBe(true)
+        await expect(question.$('button.confirm')).toHaveElementClass('danger')
+        await expect(question.$('button.cancel kbd')).toHaveText('Esc')
+        await browser.keys(Key.Enter)
+        await expect(question).not.toExist()
+        await expect($('.operation-stack')).not.toExist()
+        expect(await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')).toContain('frage18')
+      } finally {
+        await cleanUp()
+      }
+    })
+  })
+
+  it('zeigt das Terminal erst, wenn sein Bild steht, und gibt vorher Getipptes weiter', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    try {
+      await openProject()
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      const form = $('dialog[open]')
+      await form.$('textarea').setValue('langsamer Start')
+      await form.$('button*=Starten').click()
+      await expectLive('Session wird gestartet …')
+      const before = await rectsOfSession()
+      /** Wo die Zeilen der Schrittliste stehen: Keine kommt, geht oder rückt (T6). */
+      const stepRows = () => browser.execute(() => [...document.querySelectorAll('.start-steps .label')]
+        .map((label) => { const { top, left } = label.getBoundingClientRect(); return [top, left] }))
+      const rowsBefore = await stepRows()
+      expect(rowsBefore).toHaveLength(5)
+      // Vor dem ersten Bild getippt: Es geht nicht verloren.
+      await browser.keys('früh')
+      // „Attaching…“ ist schon da, aber noch kein Bild.
+      await expectLive('Claude Code wird geladen …')
+      expect(await stepRows()).toEqual(rowsBefore)
+      await expect($('.terminal-frame .host.waiting')).toExist()
+      // Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3).
+      await $('.start-steps .steps').click()
+      await browser.keys(' klick')
+      await expect($('.start-steps .typed')).toHaveText('früh klick')
+      await capture('start-erstes-bild')
+      await expect($('.start-steps')).not.toExist()
+      // Der Abschluss steht im Live-Bereich, auch wenn die Schritte schon weg sind (T17).
+      await expectLive('Session bereit')
+      await expect($('.terminal-frame .host:not(.waiting)')).toExist()
+      await expect($('.fullscreen:not(.hidden) .bar .status-word')).not.toHaveText('startet')
+      expect(await rectsOfSession()).toEqual(before)
+      const fixture = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-langsam')
+      await browser.waitUntil(async () => (await readFile(fixture, 'utf8').catch(() => '')).includes('klick'))
+      expect(await readFile(fixture, 'utf8')).toContain('\x1b[200~früh klick\x1b[201~')
+      // Steht das Bild, liegt der Fokus im Terminal.
+      expect(await browser.execute(() => !!document.activeElement?.closest('.terminal-frame .xterm'))).toBe(true)
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt den Grund, wenn attach vor dem ersten Bild endet, und versucht es erneut', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const failing = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert01', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const alert = () => $('.start-steps .failure .reason')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
+      await openProject()
+      // Genau diese Kachel: Vom Fall davor kann noch ein Terminal offen sein.
+      await $('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]').click()
+      // Der Grund aus dem Terminal steht am Schritt, ohne „Attaching…“ (T8).
+      await expect(alert()).toHaveText(expect.stringContaining('Fehler: keine Verbindung zur Session.'))
+      await expect(alert()).toHaveText(expect.stringContaining('Später erneut versuchen.'))
+      await expect(alert()).not.toHaveText(expect.stringContaining('Attaching'))
+      await capture('anhaengen-gescheitert')
+      // „Erneut versuchen“ zeigt wieder die Schritte (T2), dann wieder Meldung und Knopf.
+      await $('.start-steps').$('button=Erneut versuchen').click()
+      await expect(alert()).not.toExist()
+      await expect($('.start-steps li.running')).toBeDisplayed()
+      await expect(alert()).toHaveText(expect.stringContaining('Fehler: keine Verbindung zur Session.'))
+      await expect($('.start-steps').$('button=Erneut versuchen')).toBeDisplayed()
+    } finally {
+      await writeFile(agentsFile, agents)
+      // Wer das Vollbild verlässt, schließt das gescheiterte Terminal.
+      if (await backToGrid().isDisplayed()) await backToGrid().click()
+      await expect($('//article[.//h2[normalize-space(.)="Startseite entwerfen"]][contains(@class,"has-live")]')).not.toExist()
+    }
+  })
+
+  it('zeigt auf der Kachel, wenn attach scheitert, und hängt über den Knopf neu an', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const failing = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert02', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${failing.id}`)
+    const surface = () => $('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//div[contains(@class,"surface")]')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
+      await openProject()
+      await expect(surface()).toHaveText(expect.stringContaining('Verbinden gescheitert'))
+      await expect(surface().$('button=Erneut versuchen')).toBeDisplayed()
+      await capture('kachel-gescheitert')
+      // Der Knopf hängt neu an: Das nachgebaute attach läuft wieder.
+      await rm(fixture)
+      await surface().$('button=Erneut versuchen').click()
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false),
+        { timeoutMsg: 'Der Knopf hat nicht neu angehängt.' })
+      // Es geht im Raster weiter, ohne ins Vollbild zu springen.
+      await expect($('.terminal-frame')).not.toBeDisplayed()
+      await expect(surface()).toHaveText(expect.stringContaining('Verbinden gescheitert'))
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  // Nur unter Windows laufen die Terminals in einem eigenen Helfer.
+  ;(isWindows ? it : it.skip)('verbindet nach einem Absturz des Helfers alle Terminals von selbst neu', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = Array.from({ length: 3 }, (_, index) => ({
+      sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
+      id: `helfer${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+    }))
+    const fixtures = running.map(({ id }) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`))
+    const allStarted = () => Promise.all(fixtures.map((file) => readFile(file).then(() => true, () => false)))
+      .then((found) => found.every(Boolean))
+    const allShown = () => browser.execute(() => {
+      const tiles = [...document.querySelectorAll('article.has-live')]
+      return tiles.length === 3 && tiles.every((tile) =>
+        tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))
+    })
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+      await openProject()
+      await browser.waitUntil(allStarted)
+      await browser.waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+      await Promise.all(fixtures.map((file) => rm(file)))
+      // Wie oft der Hinweis erscheint: Er soll einmal kommen, nicht je Terminal.
+      await browser.execute(() => {
+        window.minimapNotices = 0
+        let shown = false
+        window.minimapNoticeSampler = setInterval(() => {
+          const now = !!document.querySelector('.operation-stack .window-notice')
+          if (now && !shown) window.minimapNotices += 1
+          shown = now
+        }, 50)
+      })
+      const killed = await browser.electron.execute((electron) => {
+        const helper = electron.app.getAppMetrics().find((metric) => metric.name === 'Minimap ConPTY')
+        if (helper) process.kill(helper.pid)
+        return !!helper
+      })
+      expect(killed).toBe(true)
+      await expect($('.operation-stack .window-notice')).toHaveText(expect.stringContaining('Verbindung zu den Terminals war kurz weg'))
+      // Ohne Klick hängen alle drei neu an.
+      await browser.waitUntil(allStarted, { timeout: 30_000, timeoutMsg: 'Nicht alle Terminals haben neu angehängt.' })
+      await browser.waitUntil(allShown, { timeout: 30_000 }).catch(async () => {
+        const state = await browser.execute(() => [...document.querySelectorAll('article.tile.session')].map((tile) =>
+          `${tile.className} | ${tile.querySelector('h2')?.textContent.trim()} | ${tile.querySelector('.live')?.innerHTML.slice(0, 300)}`))
+        throw new Error(`Nicht jede Kachel zeigt wieder ihr Terminal.\n${state.join('\n')}`)
+      })
+      await expect($('button=Erneut versuchen')).not.toExist()
+      const notices = await browser.execute(() => { clearInterval(window.minimapNoticeSampler); return window.minimapNotices })
+      expect(notices).toBe(1)
+      await $('.operation-stack .window-notice button').click()
+      await expect($('.operation-stack .window-notice')).not.toExist()
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt im Vollbild „Neu verbinden“, wenn attach mit Fehler endet, und verbindet damit neu', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const broken = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'kaputt06', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${broken.id}`)
+    const banner = () => $('.terminal-frame .lost')
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), broken]))
+      await openProject()
+      await $('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]').click()
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+      await expect($('.terminal-frame .host:not(.waiting)')).toExist()
+      await rm(fixture)
+      await expect(banner()).toHaveText(expect.stringContaining('Code 1'))
+      await capture('vollbild-beendet')
+      await banner().$('button=Neu verbinden').click()
+      await browser.waitUntil(() => readFile(fixture).then(() => true, () => false),
+        { timeoutMsg: '„Neu verbinden“ hat nicht neu angehängt.' })
+      await expect(banner()).not.toExist()
+      await expect($('.terminal-frame .host:not(.waiting)')).toExist()
+    } finally {
+      await writeFile(agentsFile, agents)
+      if (await backToGrid().isDisplayed()) await backToGrid().click()
+    }
+  })
+
+  it('behält die startende Session im Raster an einer Stelle, auch wenn ihre ID kommt', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    /** Die Kacheln im Raster: Anzahl und Lage der markierten. */
+    const grid = () => browser.execute(() => {
+      const tiles = [...document.querySelectorAll('article.tile.session')]
+      const marked = tiles.find((tile) => tile.dataset.e2e === 'start')
+      const rect = marked?.getBoundingClientRect()
+      return {
+        count: tiles.length,
+        starting: document.querySelectorAll('.starting-tile').length,
+        marked: rect && { x: rect.x, y: rect.y, provisional: marked.classList.contains('starting-tile') },
+        markedLive: !!marked?.classList.contains('has-live')
+      }
+    })
+    try {
+      await openProject()
+      // Erst zählen, wenn das Raster die Liste zeigt: Eine Kachel aus dem Fall davor kann
+      // noch kurz stehen und verschwindet sonst mitten im Fall.
+      const listed = JSON.parse(agents).length
+      await browser.waitUntil(async () => (await grid()).count === listed,
+        { timeoutMsg: 'Das Raster zeigt nicht die Sessions aus der Liste.' })
+      const before = (await grid()).count
+      await browser.action('key').down(Key.Alt).perform(true)
+      try {
+        await $('button*=Neue Session').click()
+      } finally {
+        await browser.action('key').up(Key.Alt).perform()
+      }
+      const form = $('dialog[open]')
+      await form.$('textarea').setValue('langsamer Start')
+      await form.$('button*=Starten').click()
+      await expect($('.start-steps')).toBeDisplayed()
+      await backToGrid().click()
+      await expect($('.starting-tile')).toBeDisplayed()
+      await browser.execute(() => { document.querySelector('.starting-tile').dataset.e2e = 'start' })
+      const early = await grid()
+      expect(early.count).toBe(before + 1)
+      expect(early.starting).toBe(1)
+      // Die ID ist da, sobald die Kachel das Terminal trägt: dieselbe Kachel, an derselben Stelle.
+      await browser.waitUntil(async () => (await grid()).markedLive, { timeout: 15_000, timeoutMsg: 'Die Kachel bekam kein Terminal.' })
+      const late = await grid()
+      expect(late.count).toBe(before + 1)
+      expect({ x: late.marked.x, y: late.marked.y }).toEqual({ x: early.marked.x, y: early.marked.y })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'feedback-stop', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await withDialogs(async ({ message }) => {
+        await openProject()
+        // Erst wenn ihr Terminal anhängt, läuft sie hier sicher im Hintergrund.
+        const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
+        await browser.waitUntil(() => readFile(fixture).then(() => true, () => false))
+        await sessionHeading(sessionTitles.finished).click()
+        const stop = $('button[aria-label="Beenden"]')
+        await expect(stop).toBeEnabled()
+        const directory = await recordDiagnostics()
+        // Die Rückfrage steht in der Oberfläche, nicht als Meldung des Systems.
+        const question = $('dialog.stop-question')
+        if (isWindows) {
+          await stop.click()
+          await expect(question).toBeDisplayed()
+          await expect(question.$('h1')).toHaveText(expect.stringContaining('beenden?'))
+          await question.$('button.cancel').click()
+          await expect(question).not.toExist()
+          await expect(stop).toBeEnabled()
+          await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+        }
+        await stop.click()
+        if (isWindows) await question.$('button.confirm').click()
+        await expect($('.operation-stack')).toHaveText(expect.stringContaining('Claude Code beendet die Session'))
+        await expect($('.operation-stack')).toHaveText(expect.stringContaining('Session beendet'))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+        const { events } = await saveDiagnostics(directory)
+        const operations = events.filter(({ operation }) => operation?.startsWith('sessions:stop.'))
+          .map(({ operation }) => operation)
+        expect(operations).toEqual(isWindows
+          ? ['sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli']
+          : ['sessions:stop.lookup', 'sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli'])
+      })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt die Farben aus claude attach und stellt xterm.js auf die Plattform ein', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    const running = {
+      sessionId: '00000000-0000-4000-8000-000000000003', id: 'farbe01', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }
+    try {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
+      await openProject()
+      // Erst wenn die Kachel ihr Terminal hat, läuft die Session aus Sicht der App.
+      await expect($('article.has-live')).toBeDisplayed()
+      await $('article.has-live').click()
+      await expect($('.pane:not(.preview)')).toBeDisplayed()
+      /** Die Zelle mit dem „F“ der farbigen Zeile und die Einstellungen des Terminals. */
+      const look = () => browser.execute(() => {
+        const terminal = document.querySelector('.pane:not(.preview) .host')?.minimapTerminal
+        if (!terminal) return undefined
+        const buffer = terminal.buffer.active
+        for (let row = 0; row < buffer.length; row += 1) {
+          const line = buffer.getLine(row)
+          const column = line?.translateToString().indexOf('Farbe') ?? -1
+          if (column < 0) continue
+          const cell = line.getCell(column)
+          return {
+            rgb: cell.isFgRGB(), color: cell.getFgColor(),
+            windowsPty: terminal.options.windowsPty ?? null,
+            font: terminal.options.fontFamily,
+            foreground: terminal.options.theme?.foreground
+          }
+        }
+        return undefined
+      })
+      await browser.waitUntil(async () => !!(await look()), { timeoutMsg: 'Die farbige Zeile kam nicht an.' })
+      const seen = await look()
+      expect(seen).toMatchObject({ rgb: true, color: 0xd77757, foreground: '#ebeff5' })
+      if (isWindows) {
+        expect(seen.windowsPty).toEqual({ backend: 'conpty', buildNumber: expect.any(Number) })
+        expect(seen.windowsPty.buildNumber).toBeGreaterThan(0)
+        expect(seen.font).toMatch(/^"Cascadia Mono"/)
+      } else {
+        // Nicht gesetzt: Es bleibt die Vorgabe von xterm.js, ein leeres Objekt.
+        expect(seen.windowsPty).toEqual({})
+        expect(seen.font).toMatch(/^Menlo/)
+      }
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
   })
 
   const preview = () => $('[aria-label="Inhalt der Datei"]')
-  const coloredCode = () => preview().$('.code span[style*="color"]')
+  const coloredCode =() => preview().$('.code span[style*="color"]')
 
   async function expectGrid() {
     await expect(preview()).not.toBeExisting()
@@ -589,6 +1924,126 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(preview().$('.code')).toHaveText('export const views = ["Start", "Projekt"]')
     await backToGrid().click()
     await expectGrid()
+  })
+
+  const canvasFile = join(project, 'plan.canvas')
+  const readCanvas = async () => JSON.parse(await readFile(canvasFile, 'utf8'))
+  const nodeCenter = (id) => browser.execute((nodeId) => {
+    const box = document.querySelector(`.vue-flow__node[data-id="${nodeId}"]`).getBoundingClientRect()
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  }, id)
+  async function openCanvas() {
+    await openProject()
+    // Fenster so klein wie im CI-Runner: Dort bricht die Stilleiste um, und Ziehen nahe am Rand schiebt den Ausschnitt.
+    await browser.electron.execute((electron, name) => {
+      const window = electron.BrowserWindow.getAllWindows()
+        .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name)
+      window?.setContentSize(1008, 655)
+    }, projectName)
+    await explorerRow('plan.canvas').click()
+    await expect($('.canvas-view')).toBeDisplayed()
+    await expect($('.vue-flow__node[data-id="n3"]')).toBeDisplayed()
+    // Das erste Einpassen läuft nach dem Zeichnen; erst danach stehen die Knoten still.
+    await browser.pause(1000)
+  }
+
+  it('Canvas: öffnen, verschieben, von außen ändern', async () => {
+    try {
+      await openCanvas()
+      await expect($('.vue-flow__node[data-id="n1"]')).toHaveText(expect.stringContaining('Eins'))
+      const before = (await readCanvas()).nodes.find((node) => node.id === 'n3')
+      const at = await nodeCenter('n3')
+      // Nach rechts oben: n3 liegt unten, Ziehen zum unteren Rand würde den Ausschnitt mitschieben.
+      await browser.action('pointer').move({ x: at.x, y: at.y }).down()
+        .move({ x: at.x + 20, y: at.y - 10, duration: 100 }).move({ x: at.x + 80, y: at.y - 40, duration: 200 }).up().perform()
+      await browser.waitUntil(async () => (await readCanvas()).nodes.find((node) => node.id === 'n3').x > before.x,
+        { timeout: 3000, timeoutMsg: 'Das neue x des verschobenen Knotens steht nicht in der Datei.' })
+      const moved = (await readCanvas()).nodes.find((node) => node.id === 'n3')
+
+      const standing = await nodeCenter('n3')
+      const outside = (await readFile(canvasFile, 'utf8')).replace('Eins', 'Von außen geändert')
+      await writeFile(canvasFile, outside)
+      await browser.waitUntil(() => browser.execute(() => document.querySelector('.vue-flow__node[data-id="n1"]')?.textContent.includes('Von außen geändert')),
+        { timeout: 5000, timeoutMsg: 'Der von außen geänderte Text erscheint nicht.' })
+      const after = await nodeCenter('n3')
+      expect(Math.abs(after.x - standing.x)).toBeLessThan(3)
+      expect(Math.abs(after.y - standing.y)).toBeLessThan(3)
+      expect((await readCanvas()).nodes.find((node) => node.id === 'n3').x).toBe(moved.x)
+    } finally {
+      await writeFile(canvasFile, canvasPlan)
+    }
+  })
+
+  it('Canvas: Doppelklick legt einen Textknoten mit Fokus an, Ziehen vom Griff legt eine Kante an', async () => {
+    try {
+      await openCanvas()
+      // Eine freie Stelle der Fläche: dort liegt weder ein Knoten noch eine Leiste.
+      const freeSpot = () => browser.execute(() => {
+        const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
+        const cx = pane.x + pane.width / 2
+        const cy = pane.y + pane.height / 2
+        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
+          if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
+        }
+        return null
+      })
+      const free = await freeSpot()
+      expect(free).not.toBeNull()
+      await $('.vue-flow__pane').doubleClick(free)
+      await expect($('.canvas-view textarea')).toBeFocused()
+      await browser.keys('Neuer Knoten')
+      await browser.keys(Key.Escape)
+      await browser.waitUntil(async () => (await readFile(canvasFile, 'utf8')).includes('Neuer Knoten'),
+        { timeout: 3000, timeoutMsg: 'Der Text des neuen Knotens steht nicht in der Datei.' })
+      expect((await readCanvas()).nodes).toHaveLength(4)
+
+      // Vom rechten Griff an n3 auf die Mitte von n2. Erst die Auswahl aufheben:
+      // Im schmalen Fenster bricht die Stilleiste um und verdeckt sonst n2.
+      const blank = await freeSpot()
+      expect(blank).not.toBeNull()
+      await $('.vue-flow__pane').click(blank)
+      await expect($('.canvas-bars select')).not.toBeExisting()
+      const handle = await browser.execute(() => {
+        const box = document.querySelector('.vue-flow__node[data-id="n3"] .vue-flow__handle-right').getBoundingClientRect()
+        return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+      })
+      const target = await nodeCenter('n2')
+      await browser.action('pointer').move({ x: handle.x - 30, y: handle.y }).move({ x: handle.x, y: handle.y, duration: 100 }).down()
+        .move({ x: handle.x + 30, y: handle.y - 10, duration: 100 }).move({ x: target.x, y: target.y, duration: 300 }).up().perform()
+      await browser.waitUntil(async () => ((await readCanvas()).edges ?? []).length === 1,
+        { timeout: 3000, timeoutMsg: 'Die Kante steht nicht in der Datei.' })
+      const [edge] = (await readCanvas()).edges
+      expect(edge.fromNode).toBe('n3')
+      expect(edge.toNode).toBe('n2')
+
+      // Das Ende der Kante von n2 auf die Mitte von n1 umhängen: id und Anfang bleiben.
+      // Ein Klick auf die freie Fläche hebt die Auswahl auf, damit die Stilleiste das Ende nicht verdeckt.
+      const empty = await freeSpot()
+      expect(empty).not.toBeNull()
+      await $('.vue-flow__pane').click(empty)
+      await expect($('.canvas-bars select')).not.toBeExisting()
+      const end = await browser.execute((edgeId) => {
+        const circle = document.querySelector(`.vue-flow__edge[data-id="${edgeId}"] .vue-flow__edgeupdater-target`)
+        if (!circle) return null
+        const box = circle.getBoundingClientRect()
+        const x = Math.round(box.x + box.width / 2)
+        const y = Math.round(box.y + box.height / 2)
+        const top = document.elementFromPoint(x, y)
+        return { x, y, covered: top === circle ? '' : `${top?.tagName} ${top?.getAttribute('class')}` }
+      }, edge.id)
+      expect(end).not.toBeNull()
+      expect(end.covered).toBe('')
+      const other = await nodeCenter('n1')
+      await browser.action('pointer').move({ x: end.x, y: end.y }).down()
+        .move({ x: end.x - 20, y: end.y - 20, duration: 100 }).move({ x: other.x, y: other.y, duration: 300 }).up().perform()
+      await browser.waitUntil(async () => (await readCanvas()).edges?.[0]?.toNode === 'n1',
+        { timeout: 3000, timeoutMsg: 'Die umgehängte Kante steht nicht in der Datei.' })
+      const edges = (await readCanvas()).edges
+      expect(edges).toHaveLength(1)
+      expect(edges[0]).toMatchObject({ id: edge.id, fromNode: 'n3', fromSide: edge.fromSide, toNode: 'n1' })
+    } finally {
+      await writeFile(canvasFile, canvasPlan)
+    }
   })
 
   it('nutzt für Markdown die ganze Breite, auch schmal und mit Front Matter', async () => {
@@ -640,6 +2095,264 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   })
 
   const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')
+
+  it('bricht lange Inhalte in Markdown-Tabellen um', async () => {
+    const file = 'breite-tabelle.md'
+    const path = join(project, file)
+    const value = 'langer-pfad/'.repeat(55)
+    await writeFile(path, `| Pfad | Inhalt |\n| --- | --- |\n| Quelle | \`${value}\` |\n`)
+    try {
+      await openProject()
+      await explorerRow(file).click()
+      const cell = $('.file-preview article td:last-child')
+      await expect(cell).toHaveText(value)
+      expect(await browser.execute(() => {
+        const cell = document.querySelector('.file-preview article td:last-child')
+        const table = cell.closest('table')
+        const body = table.closest('.body')
+        return cell.scrollWidth <= cell.clientWidth + 1 &&
+          table.scrollWidth <= table.clientWidth + 1 && body.scrollWidth <= body.clientWidth + 1
+      })).toBe(true)
+    } finally {
+      await rm(path, { force: true })
+    }
+  })
+
+  it('speichert eine Diagnoseaufzeichnung mit Prozesswerten und Session-Zeitmessungen', async () => {
+    const directory = await recordDiagnostics()
+    await openProject()
+    await expect(sessionHeading(sessionTitles.review)).toBeDisplayed()
+    const { trace, events } = await saveDiagnostics(directory)
+    expect(events.some(event => event.kind === 'sample' && event.processes.length > 0)).toBe(true)
+    expect(events.some(event => event.kind === 'span' && event.operation === 'sessions:list')).toBe(true)
+    const chromium = await readFile(join(trace, 'chromium.pftrace'))
+    expect(chromium.length).toBeGreaterThan(100)
+    expect(chromium[0]).toBe(0x0a)
+  })
+
+  it('schreibt Fehler des Hauptprozesses ins Protokoll', async () => {
+    const logs = await browser.electron.execute((electron) => {
+      // Absichtlich ohne catch: Die App soll die Ablehnung selbst bemerken.
+      void Promise.reject(new Error('Probe für das Protokoll'))
+      return electron.app.getPath('logs')
+    })
+    const entries = async () => {
+      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
+      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+    }
+    await browser.waitUntil(async () => (await entries()).some((entry) => entry.message === 'Probe für das Protokoll'), {
+      timeoutMsg: 'Die Ablehnung fehlt in main.log.'
+    })
+    const entry = (await entries()).find((item) => item.message === 'Probe für das Protokoll')
+    expect(entry.operation).toBe('Unbehandelte Ablehnung')
+    expect(entry.type).toBe('Error')
+  })
+
+  it('protokolliert Fehler der Oberfläche und bietet nach einem Absturz „Neu laden“ (Feinschliff 19)', async () => {
+    const logs = await browser.electron.execute((electron) => electron.app.getPath('logs'))
+    const entries = async () => {
+      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
+      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+    }
+    // Eine Session im Hintergrund, damit eine Kachel ein Terminal zeigt.
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
+      sessionId: '00000000-0000-4000-8000-000000000019', id: 'echo19', kind: 'background',
+      status: 'idle', cwd: project, startedAt: Date.now()
+    }]))
+    try {
+      await withDialogs(async ({ message }) => {
+        await openProject()
+        await expect($('article.has-live')).toBeDisplayed()
+
+        // Ein Fehler, den in der Oberfläche niemand fängt, steht im Protokoll des Hauptprozesses.
+        // Würfe und Ablehnungen aus Code, den WebDriver einschleust, meldet Chromium der Seite
+        // nicht (gemessen), Inline-Skripte sperrt die CSP. Darum löst der Fall die Ereignisse
+        // selbst aus, wie Chromium es bei einem Fehler der App täte: Weg ab dem Listener.
+        await browser.execute(() => {
+          window.dispatchEvent(new ErrorEvent('error', { error: new Error('Probe der Oberfläche'), message: 'Probe der Oberfläche' }))
+          const promise = Promise.reject(new Error('Probe einer Ablehnung'))
+          promise.catch(() => {})
+          window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise, reason: new Error('Probe einer Ablehnung') }))
+        })
+        const logged = (message) => async () => (await entries()).find((entry) => entry.message === message)
+        await browser.waitUntil(logged('Probe der Oberfläche'), { timeoutMsg: 'Der Fehler der Oberfläche fehlt in main.log.' })
+        await browser.waitUntil(logged('Probe einer Ablehnung'), { timeoutMsg: 'Die Ablehnung der Oberfläche fehlt in main.log.' })
+        const reported = await logged('Probe der Oberfläche')()
+        expect(reported.operation).toBe('renderer: Nicht abgefangener Fehler')
+        expect(reported.frames.length).toBeGreaterThan(0)
+        expect((await logged('Probe einer Ablehnung')()).operation).toBe('renderer: Unbehandelte Ablehnung')
+
+        // Absturz: Das Fenster fragt, „Neu laden“ holt die Oberfläche samt Terminals zurück.
+        // Der Treiber steht dabei auf der Startseite: Am abgestürzten Tab bliebe er hängen („tab crashed“).
+        await showStartPage()
+        await browser.electron.execute((electron, name) => {
+          const page = electron.BrowserWindow.getAllWindows()
+            .find((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name).webContents
+          globalThis.minimapCrashed = page
+          setTimeout(() => page.forcefullyCrashRenderer(), 100)
+        }, projectName)
+        await waitForCalls(message, 1)
+        const [, options] = message.mock.calls[0]
+        expect(options.message).toBe('Die Ansicht ist abgestürzt')
+        expect(options.buttons).toEqual(['Neu laden', 'Fenster schließen'])
+        expect(options.defaultId).toBe(0)
+        await browser.waitUntil(async () => (await entries()).some((entry) => entry.operation === 'Oberfläche abgestürzt'), {
+          timeoutMsg: 'Der Absturz fehlt in main.log.'
+        })
+
+        // Die neu geladene Seite liest der Fall über den Hauptprozess, der Treiber bleibt auf der Startseite.
+        const terminalText = () => browser.electron.execute(() => {
+          const page = globalThis.minimapCrashed
+          if (page.isDestroyed() || page.isCrashed() || page.isLoading()) return ''
+          return page.executeJavaScript("(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()")
+        }).catch(() => '')
+        await browser.waitUntil(async () => (await terminalText()).includes('Echo bereit.'), {
+          timeout: 20_000,
+          timeoutMsg: 'Nach dem Neuladen zeigt das Terminal nichts.'
+        })
+      })
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('zeigt im Titel, wie viele Sessions dich brauchen (Feinschliff 14)', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    // Den Stand macht der Test selbst: Keine Session wartet, dann eine, dann zwei.
+    const answered = JSON.parse(agents).map((agent) => agent.status === 'waiting' ? { ...agent, status: 'busy' } : agent)
+    const waiting = (id, sessionId) => ({ sessionId, id, kind: 'background', status: 'waiting', cwd: project, startedAt: Date.now() })
+    const titleIs = (expected, timeoutMsg) => browser.waitUntil(async () => (await fullTitle(projectName)) === expected,
+      { timeoutMsg }).catch(async (error) => { throw new Error(`${error.message} Titel: ${await fullTitle(projectName)}`) })
+    try {
+      await writeFile(agentsFile, JSON.stringify(answered))
+      await openProject()
+      await titleIs(`${projectName} – Minimap`, 'Ohne wartende Session steht eine Zahl im Titel.')
+      await writeFile(agentsFile, JSON.stringify([...answered, waiting('wartet14a', '00000000-0000-4000-8000-000000000003')]))
+      await titleIs(`(1) ${projectName} – Minimap`, 'Die Zahl kam nicht in den Titel.')
+      await writeFile(agentsFile, JSON.stringify([...answered, waiting('wartet14a', '00000000-0000-4000-8000-000000000003'),
+        { ...JSON.parse(agents).find((agent) => agent.status === 'waiting'), status: 'waiting' }]))
+      await titleIs(`(2) ${projectName} – Minimap`, 'Die Zahl stieg nicht auf 2.')
+      // Antwortet jemand, verschwindet die Zahl wieder.
+      await writeFile(agentsFile, JSON.stringify(answered))
+      await titleIs(`${projectName} – Minimap`, 'Die Zahl blieb im Titel.')
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
+  it('merkt sich Größe und Lage des Fensters je Umgebung (Feinschliff 15)', async () => {
+    const boundsOf = () => browser.electron.execute((electron, wanted) => {
+      const window = electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(wanted))
+      return { bounds: window.getBounds(), minimum: window.getMinimumSize() }
+    }, projectName)
+    const stateFile = await browser.electron.execute((electron) =>
+      electron.app.getPath('userData') + '/window-state.json')
+    try {
+      await openProject()
+      expect((await boundsOf()).minimum).toEqual([640, 420])
+      // Innerhalb des Bildschirms, auch auf einem kleinen (Runner in CI: 1024 × 768):
+      // macOS schiebt ein Fenster, das hinausragt, zurück, und die Lage wäre eine andere.
+      const area = await browser.electron.execute((electron) => electron.screen.getPrimaryDisplay().workArea)
+      const wanted = { x: area.x + 40, y: area.y + 30, width: 720, height: 480 }
+      await browser.electron.execute((electron, name, bounds) => {
+        electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).setBounds(bounds)
+      }, projectName, wanted)
+      await browser.waitUntil(async () => (await boundsOf()).bounds.width === wanted.width)
+      // Die Startseite hält die App offen, während das Fenster zu ist.
+      startWindow = await showStartPage()
+      await browser.electron.execute((electron, name) => {
+        electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).close()
+      }, projectName)
+      await expectWindows(startTitle)
+      await browser.switchToWindow(startWindow)
+      await openProject()
+      expect((await boundsOf()).bounds).toEqual(wanted)
+    } finally {
+      await rm(stateFile, { force: true })
+    }
+  })
+
+  it('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
+    const menu = await browser.electron.execute((electron) =>
+      electron.Menu.getApplicationMenu().items.map((item) => item.label))
+    // Feinschliff 15: Wörter je System, die Diagnose steht unter „Hilfe“.
+    expect(menu).toEqual(process.platform === 'darwin'
+      ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe']
+      : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
+
+    const preferences = await browser.electron.execute((electron) => {
+      const { sandbox, contextIsolation, nodeIntegration } =
+        electron.BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences()
+      return { sandbox, contextIsolation, nodeIntegration }
+    })
+    expect(preferences).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false })
+
+    expect(await browser.execute(() => Notification.requestPermission())).toBe('denied')
+
+    const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+    try {
+      // Wie die Knöpfe „Kopieren“: nach einem echten Klick.
+      await browser.execute(() => {
+        const button = document.createElement('button')
+        button.id = 'probe-kopieren'
+        button.textContent = 'Probe kopieren'
+        button.onclick = () => navigator.clipboard.writeText('Probe Zwischenablage').then(
+          () => { button.dataset.result = 'ok' },
+          (error) => { button.dataset.result = String(error) }
+        )
+        document.body.append(button)
+      })
+      await $('#probe-kopieren').click()
+      await browser.waitUntil(async () => (await $('#probe-kopieren').getAttribute('data-result')) !== null)
+      expect(await $('#probe-kopieren').getAttribute('data-result')).toBe('ok')
+      expect(await browser.electron.execute((electron) => electron.clipboard.readText())).toBe('Probe Zwischenablage')
+    } finally {
+      await browser.execute(() => document.getElementById('probe-kopieren')?.remove())
+      await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+    }
+  })
+
+  it('schaltet ohne Neustart auf Englisch und zurück', async () => {
+    /** Wählt im Menü „Ansicht → Sprache“ den Eintrag mit diesem Namen. */
+    const chooseLanguage = (label) => browser.electron.execute((electron, wanted) => {
+      const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
+      all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
+    }, label)
+    const menuLabels = () => browser.electron.execute((electron) =>
+      electron.Menu.getApplicationMenu().items.map((item) => item.label))
+
+    const projectWindow = await openProject()
+    // run.mjs nagelt Deutsch fest; das Umschalten im Menü soll hier wirken.
+    await browser.electron.execute(() => { delete process.env.MINIMAP_LANGUAGE })
+    try {
+      await chooseLanguage('English')
+      const own = ['File', 'Edit', 'View', 'Go', 'Window', 'Help']
+      expect(await menuLabels()).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
+      // Das offene Fenster folgt ohne Neuladen.
+      await browser.switchToWindow(projectWindow)
+      await browser.waitUntil(async () => (await browser.execute(() => document.documentElement.lang)) === 'en')
+      await expect($('[aria-label="Sessions by status"]')).toBeDisplayed()
+      // Ein neues Fenster öffnet gleich auf Englisch.
+      const known = await browser.getWindowHandles()
+      await browser.electron.execute((electron) => {
+        const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+        file.submenu.items.find((item) => item.label === 'Home').click()
+      })
+      await switchToNewWindow(known, 'h1=Home')
+      // Schon beim Laden, nicht erst über die Nachfrage danach: kein Aufblitzen.
+      expect(await browser.execute(() => window.minimap.language)).toBe('en')
+
+      await chooseLanguage('Deutsch')
+      await expect($('h1=Startseite')).toBeDisplayed()
+      expect((await menuLabels()).at(-1)).toBe('Hilfe')
+    } finally {
+      await chooseLanguage('Deutsch').catch(() => undefined)
+      await browser.electron.execute(() => { process.env.MINIMAP_LANGUAGE = 'de' })
+    }
+  })
 
   it('nummeriert die Zeilen in Code und Text, aber nicht in gerendertem Markdown', async () => {
     const plain = join(project, 'zeilen.txt')
@@ -799,7 +2512,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       if (hasOutsideLink) {
         await explorerRow('draussen.txt').click()
-        await expect(preview()).toHaveText(expect.stringContaining('außerhalb der Umgebung'))
+        await expect(preview()).toHaveText(expect.stringContaining('außerhalb des Ordners'))
         await expect($('button=Im Standardprogramm öffnen')).not.toBeExisting()
       }
       await browser.keys(Key.Escape)
@@ -826,9 +2539,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     /** Ein Eintrag im File-Menü, so wie das Kürzel ihn auslöst. Echte Tasten erreichen das Menü von macOS nicht. */
     const chooseInFileMenu = (label) => browser.electron.execute((electron, wanted, title) => {
-      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
       const item = file.submenu.items.find((entry) => entry.label === wanted)
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
       item.click(undefined, window)
       return [item.accelerator, item.checked]
     }, label, projectName)
@@ -1143,8 +2856,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         const search = () => $('dialog.file-search')
         const findFile = async () => {
           await browser.electron.execute((electron, title) => {
-            const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
-            const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+            const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
+            const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
             file.submenu.items.find(({ label }) => label === 'Datei suchen …').click(undefined, window)
           }, projectName)
           await search().$('input').setValue('p2.txt')
@@ -1187,8 +2900,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
         // Cmd+N verlässt den Hauptbereich ebenso.
         await browser.electron.execute((electron, title) => {
-          const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
-          const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+          const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
+          const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
           file.submenu.items.find(({ label }) => label === 'Neue Session').click(undefined, window)
         }, projectName)
         await choose('Abbrechen')
@@ -1235,7 +2948,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await explorerRow('fenster.txt').click()
         await typeAtEnd('!')
         const closeWindow = () => browser.electron.execute((electron, title) => {
-          electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title).close()
+          electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title).close()
         }, projectName)
 
         await closeWindow()
@@ -1717,6 +3430,119 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
+    // Unter macOS fügt Cmd+V über das Menü ein, dort bleibt alles wie es war.
+    ;(isWindows ? it : it.skip)('fügt mit Strg+V Text ein und macht mit Umschalt+Enter eine neue Zeile', async () => {
+      await runInBackground('tasten03')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('tasten03')
+      const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+      try {
+        await browser.electron.execute((electron) => electron.clipboard.writeText('aus der Ablage'))
+        await browser.waitUntil(() => browser.execute(() => document.activeElement.className === 'xterm-helper-textarea'))
+        await browser.keys([Key.Ctrl, 'v'])
+        const pasted = '\x1b[200~aus der Ablage\x1b[201~'
+        await browser.waitUntil(async () => (await received('tasten03')) === pasted, {
+          timeoutMsg: 'Strg+V hat den Text nicht als Eingefügtes geschickt.'
+        })
+        await browser.keys([Key.Shift, Key.Enter])
+        await browser.waitUntil(async () => (await received('tasten03')) === `${pasted}\n`, {
+          timeoutMsg: 'Umschalt+Enter hat keine neue Zeile geschickt.'
+        })
+      } finally {
+        await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+      }
+    })
+
+    // Wie aus dem Snipping Tool (nur Bild) und dem Explorer (Dateien), über .NET gesetzt.
+    ;(isWindows ? it : it.skip)('fügt mit Strg+V Bild, Dateien und nichts Einfügbares richtig ein (T14)', async () => {
+      const windowsClipboard = (script) => execFileSync('powershell', [
+        '-NoProfile', '-STA', '-Command',
+        `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ${script}`
+      ])
+      await runInBackground('tasten09')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('tasten09')
+      const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+      const notice = () => $('.pane:not(.preview) .paste-notice')
+      try {
+        await browser.waitUntil(() => browser.execute(() => document.activeElement.className === 'xterm-helper-textarea'))
+        windowsClipboard('$b = New-Object System.Drawing.Bitmap 4,4; [System.Windows.Forms.Clipboard]::SetImage($b)')
+        await browser.keys([Key.Ctrl, 'v'])
+        await browser.waitUntil(async () => (await received('tasten09')) === '\x1bv', {
+          timeoutMsg: 'Strg+V hat bei einem Bild kein Alt+V geschickt.'
+        })
+        windowsClipboard([
+          '$c = New-Object System.Collections.Specialized.StringCollection',
+          "[void]$c.Add('C:\\Ordner mit Leerzeichen\\a.txt'); [void]$c.Add('C:\\b.txt')",
+          '[System.Windows.Forms.Clipboard]::SetFileDropList($c)'
+        ].join('; '))
+        await browser.keys([Key.Ctrl, 'v'])
+        const paths = '\x1b[200~"C:\\Ordner mit Leerzeichen\\a.txt" C:\\b.txt \x1b[201~'
+        await browser.waitUntil(async () => (await received('tasten09')) === `\x1bv${paths}`, {
+          timeoutMsg: 'Strg+V hat kopierte Dateien nicht als Pfade eingefügt.'
+        })
+        await browser.electron.execute((electron) => electron.clipboard.clear())
+        await browser.keys([Key.Ctrl, 'v'])
+        await expect(notice()).toBeDisplayed()
+        await expect(notice()).toHaveText(expect.stringContaining('Nichts zum Einfügen'))
+        expect(await received('tasten09')).toBe(`\x1bv${paths}`)
+        await notice().waitForDisplayed({ reverse: true, timeout: 5_000 })
+      } finally {
+        await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+      }
+    })
+
+    // Claude Code fügt im Mausmodus bei einem gemeldeten Rechtsklick selbst ein: Das gäbe es doppelt.
+    ;(isWindows ? it : it.skip)('fügt mit Rechtsklick einmal ein und meldet die rechte Taste nicht im Mausmodus (T14)', async () => {
+      await runInBackground('maus09')
+      await openProject()
+      await tile().click()
+      await expect(terminal()).toBeDisplayed()
+      await attachStarted('maus09')
+      await browser.waitUntil(() => browser.execute(() =>
+        !!document.querySelector('.fullscreen:not(.hidden) .xterm.enable-mouse-events')))
+      const before = await browser.electron.execute((electron) => electron.clipboard.readText())
+      try {
+        await browser.electron.execute((electron) => electron.clipboard.writeText('rechts'))
+        await browser.waitUntil(() => browser.execute(() => !document.querySelector('.start-steps')))
+        await $('.pane:not(.preview) .host').click({ button: 'right' })
+        // Bewegungen ohne Taste (SGR: Bit 32 und Taste 3, mit Umschalt usw.) darf claude sehen, Tasten nicht.
+        const withoutMoves = async () => (await received('maus09'))
+          // eslint-disable-next-line no-control-regex -- Mausmeldungen sind Steuerfolgen.
+          .replace(/\x1b\[<(\d+);\d+;\d+M/g, (report, code) => ((code & 35) === 35 ? '' : report))
+        await browser.waitUntil(async () => (await withoutMoves()).includes('rechts'))
+        // Etwas Zeit für eine verspätete Meldung der Maus.
+        await browser.pause(300)
+        expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
+
+        // Umschalt+Ziehen markiert „Farbe“. Danach geht die Maus weiter, wie zum Rechtsklick.
+        const row = await browser.execute(() => {
+          const rect = document.querySelector('.pane:not(.preview) .xterm-rows > div > span').getBoundingClientRect()
+          return { x: Math.round(rect.left + 2), right: Math.round(rect.right - 2), y: Math.round(rect.top + rect.height / 2) }
+        })
+        await browser.actions([
+          browser.action('key').down(Key.Shift).pause(10).pause(10).pause(10).pause(10).up(Key.Shift),
+          browser.action('pointer')
+            .move({ x: row.x, y: row.y }).down({ button: 0 }).move({ x: row.right, y: row.y, duration: 100 }).up({ button: 0 }).pause(10)
+        ])
+        await browser.action('pointer').move({ x: row.right + 40, y: row.y + 30, duration: 100 }).perform()
+        await browser.action('pointer')
+          .move({ x: row.right + 40, y: row.y + 30 }).down({ button: 2 }).up({ button: 2 }).perform()
+        await browser.waitUntil(async () =>
+          (await browser.electron.execute((electron) => electron.clipboard.readText())) === 'Farbe', {
+          timeoutMsg: 'Nach dem Bewegen der Maus kopierte der Rechtsklick die Markierung nicht.'
+        })
+        await browser.pause(300)
+        expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
+      } finally {
+        await browser.electron.execute((electron, text) => electron.clipboard.writeText(text), before)
+      }
+    })
+
     it('nimmt nach einem gescheiterten attach keine Datei an', async () => {
       await runInBackground('kaputt03')
       await openProject()
@@ -1729,6 +3555,166 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await browser.waitUntil(async () => !(await acceptsDrag()), {
         timeoutMsg: 'Nach dem Ende von attach nimmt das Terminal noch Dateien an.'
       })
+    })
+  })
+
+  describe('Links und Öffnen absichern (Feinschliff 18)', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    let agents
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+    })
+
+    /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
+    const centerOf = (text) => browser.execute((wanted) => {
+      // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
+      const host = document.querySelector('.pane:not(.preview) .host')
+      const terminal = host?.minimapTerminal
+      const cell = terminal?._core?._renderService?.dimensions?.css?.cell
+      const screen = host?.querySelector('.xterm-screen')?.getBoundingClientRect()
+      if (!terminal || !cell || !screen) return undefined
+      const buffer = terminal.buffer.active
+      for (let row = 0; row < terminal.rows; row += 1) {
+        const at = (buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? '').indexOf(wanted)
+        if (at < 0) continue
+        return {
+          x: Math.round(screen.x + (at + wanted.length / 2) * cell.width),
+          y: Math.round(screen.y + (row + 0.5) * cell.height)
+        }
+      }
+      return undefined
+    }, text)
+
+    /** Fährt über den Text, bis xterm den Link erkannt hat (das Ziel steht dann daneben). */
+    async function hoverAndClick(text) {
+      let point
+      await browser.waitUntil(async () => {
+        point = await centerOf(text)
+        await browser.action('pointer')
+          // Erst auf eine leere Zelle derselben Zeile: xterm meldet das Darüberfahren nur beim Wechsel der Zelle.
+          .move({ origin: 'viewport', x: point.x + 300, y: point.y })
+          .pause(50)
+          .move({ origin: 'viewport', x: point.x, y: point.y })
+          .pause(150)
+          .perform(true)
+        return $('.link-tip').isExisting()
+      }, { timeout: 10000, interval: 300 })
+      return point
+    }
+
+    /** Klickt an der Stelle, in einer Folge mit der Bewegung: xterm will Drücken und Loslassen auf demselben Link. */
+    const clickAt = (point) => browser.action('pointer')
+      .move({ origin: 'viewport', x: point.x, y: point.y })
+      .pause(100)
+      .down()
+      .pause(50)
+      .up()
+      .perform()
+
+    it('fragt vor einem Link, dessen Text ein anderes Ziel nennt, und öffnet einen ehrlichen direkt', async () => {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
+        sessionId: '00000000-0000-4000-8000-000000000003', id: 'link18', kind: 'background',
+        status: 'idle', cwd: project, startedAt: Date.now()
+      }]))
+      const external = await browser.electron.mock('shell', 'openExternal')
+      try {
+        await external.mockResolvedValue()
+        await openProject()
+        await $('article.has-live').click()
+        await browser.waitUntil(() => received('link18').then(() => true, () => false))
+        await browser.waitUntil(async () => !!(await centerOf('docs.example.com/hilfe')))
+
+        // Über dem Link steht sein echtes Ziel.
+        const hidden = await hoverAndClick('docs.example.com/hilfe')
+        await expect($('.link-tip')).toHaveText('https://evil.example.net/x')
+        await clickAt(hidden)
+        const question = $('dialog.link-question')
+        await expect(question).toBeDisplayed()
+        await expect(question.$('code.address')).toHaveText('https://evil.example.net/x')
+        await expect(question.$('button.cancel')).toBeFocused()
+        await capture('link-rueckfrage')
+        // Bis „Öffnen“ geht nichts an den Browser.
+        await browser.pause(300)
+        await external.update()
+        expect(external.mock.calls).toEqual([])
+        // Esc lehnt ab: nichts öffnet, der Fokus ist zurück im Terminal.
+        await browser.keys('Escape')
+        await expect(question).not.toExist()
+        await expect($('.pane:not(.preview) .xterm-helper-textarea')).toBeFocused()
+        await external.update()
+        expect(external.mock.calls).toEqual([])
+
+        await clickAt(await hoverAndClick('docs.example.com/hilfe'))
+        await expect(question).toBeDisplayed()
+        await question.$('button.confirm').click()
+        await waitForCalls(external, 1)
+        expect(external.mock.calls).toEqual([['https://evil.example.net/x']])
+        await expect(question).not.toExist()
+
+        // Nennt der Text das Ziel, öffnet der Klick ohne Rückfrage.
+        await clickAt(await hoverAndClick('https://example.com/gleich'))
+        await waitForCalls(external, 2)
+        expect(external.mock.calls[1]).toEqual(['https://example.com/gleich'])
+        await expect($('dialog.link-question')).not.toExist()
+      } finally {
+        await external.mockRestore()
+        await writeFile(agentsFile, agents)
+        if (await backToGrid().isDisplayed()) await backToGrid().click()
+      }
+    })
+
+    it('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
+      const script = join(project, 'start18.bat')
+      await writeFile(script, '@echo off\r\necho Hallo\r\n')
+      const openPath = await browser.electron.mock('shell', 'openPath')
+      const showItem = await browser.electron.mock('shell', 'showItemInFolder')
+      try {
+        await openPath.mockResolvedValue('')
+        await withDialogs(async ({ message }) => {
+          await openProject()
+          // Abbrechen: nichts startet, nichts wird gezeigt.
+          await message.mockResolvedValue({ response: 2 })
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(message, 1)
+          const [, options] = message.mock.calls[0]
+          expect(options.message).toBe('„start18.bat“ kann ein Programm starten. Trotzdem öffnen?')
+          expect(options.buttons).toEqual([isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen', 'Öffnen', 'Abbrechen'])
+          expect(options.defaultId).toBe(0)
+          expect(options.cancelId).toBe(2)
+          await browser.pause(300)
+          await openPath.update()
+          await showItem.update()
+          expect(openPath.mock.calls).toEqual([])
+          expect(showItem.mock.calls).toEqual([])
+
+          // Die Vorgabe zeigt die Datei im Ordner, statt sie zu starten.
+          await message.mockResolvedValue({ response: 0 })
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(showItem, 1)
+          await openPath.update()
+          expect(openPath.mock.calls).toEqual([])
+
+          // Erst „Öffnen“ startet sie.
+          await message.mockResolvedValue({ response: 1 })
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(openPath, 1)
+          expect(openPath.mock.calls[0][0]).toMatch(/start18\.bat$/)
+        })
+      } finally {
+        await restoreMenus()
+        await openPath.mockRestore()
+        await showItem.mockRestore()
+        await rm(script, { force: true })
+      }
     })
   })
 
@@ -1805,11 +3791,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
 
     it('fügt über das Menü nur in die aktive Hälfte ein', async () => {
-      await runInBackground('geteilt4')
+      await runInBackground('geteilt8')
       await openProject()
       await tile().click()
       await expect(terminalHost()).toBeDisplayed()
-      await attachStarted('geteilt4')
+      await attachStarted('geteilt8')
       await dragToEdge(fileRow('README.md'), 'right')
       await release()
       await expect(previews()).toBeElementsArrayOfSize(1)
@@ -1821,8 +3807,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await browser.waitUntil(async () =>
           (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled))
         await chooseInEntryMenu('In Session einfügen')
-        await browser.waitUntil(async () => (await received('geteilt4')).includes(second))
-        expect(await received('geteilt4')).toBe(`\x1b[200~@${second} \x1b[201~`)
+        await browser.waitUntil(async () => (await received('geteilt8')).includes(second))
+        expect(await received('geteilt8')).toBe(`\x1b[200~@${second} \x1b[201~`)
       } finally {
         await restoreMenus()
       }
@@ -2001,10 +3987,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       let now = await rects()
       expect(share(now.previews[0], now.content)).toBe(70)
       expect(Math.abs(now.previews[0].x - (now.content.x + now.content.width * 0.3))).toBeLessThanOrEqual(2)
-      // Das Terminal passt seine Größe an.
+      // Das Terminal passt seine Größe an. Rahmen und Innenabstand nehmen 42px.
       await browser.waitUntil(async () => {
         const { terminal, session } = await rects()
-        return terminal.width < session.width && terminal.width > session.width - 20
+        return terminal.width < session.width && terminal.width > session.width - 50
       })
       // Der Teiler macht keine Hälfte aktiv, und nichts kam in der Session an.
       await expect($('.file-preview.current')).toExist()
@@ -2071,6 +4057,186 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Mit der Tastatur durch die App (Feinschliff 13)', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
+    const tile = () => $('article.has-live')
+    const terminalFocused = () => browser.waitUntil(() =>
+      browser.execute(() => document.activeElement?.className === 'xterm-helper-textarea'),
+    { timeoutMsg: 'Das Terminal hat den Fokus nicht.' })
+    let agents
+
+    async function runInBackground(attachId) {
+      const agent = {
+        sessionId: '00000000-0000-4000-8000-000000000003',
+        id: attachId,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
+    }
+    const attachStarted = (attachId) =>
+      browser.waitUntil(() => received(attachId).then(() => true, () => false))
+
+    /**
+     * Ein echter Tastendruck im Fenster der Umgebung, wie von der Tastatur: Er
+     * geht erst an die Seite und nur, wenn sie ihn nicht abfängt, ans Menü.
+     */
+    const press = (keyCode, modifiers) => browser.electron.execute((electron, title, keyCode, modifiers) => {
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+      window.focus()
+      window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+      window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+    }, projectName, keyCode, modifiers)
+    const ctrlShift = ['control', 'shift']
+
+    async function backToTerminal() {
+      if (await $('h1=Sessions').isDisplayed()) await tile().click()
+      await expect($('.pane:not(.preview) .host')).toBeDisplayed()
+      await $('.pane:not(.preview) .host').click()
+      await terminalFocused()
+    }
+
+    before(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+    })
+
+    after(async () => {
+      await writeFile(agentsFile, agents)
+    })
+
+    // Unter macOS gilt Cmd, das xterm.js nicht anfasst; echte Tasten erreichen
+    // das Menü von macOS im Test nicht. Die Werte prüft dort `menu-template.test.ts`.
+    ;(isWindows ? it : it.skip)('führt aus dem Vollbild-Terminal mit jedem Kürzel zum Ziel, ohne dass die PTY etwas bekommt', async () => {
+      await runInBackground('kuerzel13')
+      await openProject()
+      await tile().click()
+      await attachStarted('kuerzel13')
+      await backToTerminal()
+      const before = await received('kuerzel13')
+      await withDialogs(async ({ choose }) => {
+        // Strg+Umschalt+G: zurück ins Raster.
+        await press('G', ctrlShift)
+        await expect($('h1=Sessions')).toBeDisplayed()
+        await expect($('.pane:not(.preview) .host')).not.toBeDisplayed()
+
+        // Strg+Umschalt+S: die Liste oben auf, der Fokus darin.
+        await backToTerminal()
+        await press('S', ctrlShift)
+        await expect($('.switch-panel')).toBeDisplayed()
+        await browser.waitUntil(() => browser.execute(() => !!document.activeElement?.closest('.switch-panel')),
+          { timeoutMsg: 'Der Fokus steht nicht in der Liste.' })
+        await browser.keys(Key.Escape)
+        await expect($('.switch-panel')).not.toBeDisplayed()
+
+        // Strg+Umschalt+D: das Popup „Session daneben öffnen“.
+        await backToTerminal()
+        await press('D', ctrlShift)
+        await expect($('h2=Session daneben öffnen')).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect($('h2=Session daneben öffnen')).not.toBeExisting()
+
+        // Strg+Umschalt+O: die Ordnerauswahl (Strg+O allein bleibt bei claude).
+        await backToTerminal()
+        await press('O', ctrlShift)
+        await waitForCalls(choose, 1)
+
+        // Strg+Umschalt+A: die Session, die dich braucht.
+        await backToTerminal()
+        await press('A', ctrlShift)
+        await expect($('h1.title')).toHaveText(expect.stringContaining(sessionTitles.review))
+      })
+      // Nichts davon kam als Zeichen bei claude an.
+      await browser.pause(300)
+      expect(await received('kuerzel13')).toBe(before)
+
+      // Gegenprobe: Strg+O ohne Umschalt geht weiter an claude (^O).
+      await press('G', ctrlShift)
+      await expect($('h1=Sessions')).toBeDisplayed()
+      await backToTerminal()
+      await press('O', ['control'])
+      await browser.waitUntil(async () => (await received('kuerzel13')) === `${before}\x0f`,
+        { timeoutMsg: 'Strg+O kam nicht bei claude an.' })
+    })
+
+    it('öffnet eine Datei über „Daneben öffnen“ im Kontextmenü in der zweiten Hälfte', async () => {
+      await runInBackground('daneben13')
+      await openProject()
+      await tile().click()
+      await attachStarted('daneben13')
+      try {
+        const items = await menuOf(fileRow('README.md'))
+        expect(items).toContainEqual(['Daneben öffnen', true])
+        await chooseInEntryMenu('Daneben öffnen')
+        await expect($$('.file-preview')).toBeElementsArrayOfSize(1)
+        await expect($('.pane:not(.preview) .host')).toBeDisplayed()
+        const { content, preview } = await browser.execute(() => {
+          const box = (element) => {
+            const rect = element.getBoundingClientRect()
+            return { x: Math.round(rect.x), width: Math.round(rect.width) }
+          }
+          return { content: box(document.querySelector('.content')), preview: box(document.querySelector('.file-preview')) }
+        })
+        // Rechts, halb so breit wie der Hauptbereich.
+        expect(Math.abs(preview.width * 2 - content.width)).toBeLessThanOrEqual(4)
+        expect(Math.abs(preview.x - (content.x + content.width / 2))).toBeLessThanOrEqual(4)
+        // Ein Ordner hat keine Vorschau: dort ist der Eintrag aus.
+        const folder = await menuOf($('[role="treeitem"][aria-expanded]'))
+        expect(folder).toContainEqual(['Daneben öffnen', false])
+
+        // Dasselbe Menü über ⋯ in der Kopfzeile der Vorschau.
+        await $('.file-preview button[aria-label="Weitere Aktionen für die Datei"]').click()
+        await browser.waitUntil(() => browser.electron.execute(() => !!globalThis.minimapMenu))
+        const header = await browser.electron.execute(() =>
+          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+        expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
+          isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen', 'Pfad kopieren'])
+        expect(header).toContainEqual(['Daneben öffnen', false])
+      } finally {
+        await restoreMenus()
+        await $('button*=Raster').click()
+      }
+    })
+
+    it('zeigt die Kürzel in den Tooltips', async () => {
+      await runInBackground('tooltip13')
+      await openProject()
+      const mod = isWindows ? 'Ctrl' : 'Cmd'
+      await expect($('.new-session')).toHaveAttribute('title',
+        `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`)
+      await expect($('button.switch-folder')).toHaveAttribute('title',
+        `Ordner wechseln (${isWindows ? 'Ctrl+Shift+O' : 'Cmd+O'})`)
+      await tile().click()
+      await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zum Raster (${mod}+Shift+G)`)
+      await expect($('.switch-trigger')).toHaveAttribute('title', `Session wechseln (${mod}+Shift+S)`)
+      await expect($('button[aria-label="Daneben"]')).toHaveAttribute('title', expect.stringContaining(`(${mod}+Shift+D)`))
+      await $('.context-top button.back').click()
+
+      // Auf Englisch dieselben Kürzel.
+      const chooseLanguage = (label) => browser.electron.execute((electron, wanted) => {
+        const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
+        all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
+      }, label)
+      const fixed = await browser.electron.execute(() => process.env.MINIMAP_LANGUAGE)
+      await browser.electron.execute(() => { delete process.env.MINIMAP_LANGUAGE })
+      try {
+        await chooseLanguage('English')
+        await expect($('.new-session')).toHaveAttribute('title',
+          `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
+        await tile().click()
+        await expect($('.context-top button.back')).toHaveAttribute('title', `Back to the grid (${mod}+Shift+G)`)
+        await $('.context-top button.back').click()
+      } finally {
+        await chooseLanguage('Deutsch')
+        await browser.electron.execute((_electron, value) => { process.env.MINIMAP_LANGUAGE = value }, fixed)
+      }
+    })
+  })
+
   describe('Session aus dem Raster-Popup daneben ziehen', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>
@@ -2080,7 +4246,6 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const card = (number) => $(`[data-session="${idOf(number)}"]`)
     const popup = () => $('[role="dialog"][aria-label="Session daneben öffnen"]')
     const pickerButtons = () => $$('button.split-session')
-    const first = () => $('.fullscreen:not(.second-half):not(.hidden)')
     const secondHalf = () => $('.second-half')
     const zone = (side) => $(`[data-zone="${side}"]`)
     const fileRow = (name) => $(`[role="treeitem"][title="${name}"]`)
@@ -2205,10 +4370,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const split = await rects()
       expect(isHalf(split.first, split.content, 'left')).toBe(true)
       expect(isHalf(split.second, split.content, 'right')).toBe(true)
-      // Der Knopf ist in beiden Kopfzeilen ausgegraut.
+      // Der Knopf ist in beiden Kopfzeilen ausgegraut, bleibt aber erreichbar und nennt den Grund (U25).
       const buttons = await pickerButtons()
       expect(buttons).toHaveLength(2)
-      for (const button of buttons) await expect(button).toBeDisabled()
+      for (const button of buttons) {
+        await expect(button).toHaveAttribute('aria-disabled', 'true')
+        const reason = await browser.execute((element) =>
+          document.getElementById(element.getAttribute('aria-describedby'))?.textContent ?? '', button)
+        expect(reason).toBe('Es sind bereits zwei Hälften geöffnet.')
+      }
 
       // Die neue Hälfte ist aktiv.
       await expect($('.second-half.current')).toExist()
@@ -2304,7 +4474,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await startedFrom(1, 'claude-desktop')
       await startedFrom(2, 'claude-vscode')
       await startedFrom(3, 'cli')
-      // Session 3 läuft im Hintergrund: Nur so öffnet sie sich im Vollbild.
+      // Session 3 läuft im Hintergrund: Nur so öffnet sie sich im Vollbild. Minimap hängt
+      // sich gleich an; dann ist ihr Ort *App*, und der Zusatz „Hintergrund“ entfällt (wie
+      // „CLI in Minimap“ in status.test.ts). Den Zusatz prüft status.test.ts.
       const background = { sessionId: idOf(3), id: 'origin03', kind: 'background', status: 'busy',
         cwd: project, startedAt: Date.now() }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
@@ -2318,9 +4490,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(tile(sessionTitles.active)).toHaveText('VS Code')
       await expect(tile(sessionTitles.active)).toHaveAttribute('title',
         'Herkunft: in der VS-Code-Erweiterung gestartet.')
-      await expect(tile(sessionTitles.finished)).toHaveText('CLI · Hintergrund')
-      await expect(tile(sessionTitles.finished)).toHaveAttribute('title',
-        'Herkunft: im Terminal gestartet. Läuft im Hintergrund.')
+      await expect(tile(sessionTitles.finished)).toHaveText('CLI')
+      await expect(tile(sessionTitles.finished)).toHaveAttribute('title', 'Herkunft: im Terminal gestartet.')
       const icons = await browser.execute((titles) => titles.map((title) => {
         const card = [...document.querySelectorAll('article')]
           .find((article) => article.querySelector('h2')?.textContent.trim() === title)
@@ -2334,8 +4505,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const facts = $('header.bar .facts')
       await expect(facts).toBeDisplayed()
       const origin = facts.$('span[title^="Herkunft"]')
-      await expect(origin).toHaveText('CLI · Hintergrund')
-      await expect(origin).toHaveAttribute('title', 'Herkunft: im Terminal gestartet. Läuft im Hintergrund.')
+      await expect(origin).toHaveText('CLI')
+      await expect(origin).toHaveAttribute('title', 'Herkunft: im Terminal gestartet.')
 
       // Umschalter: neben dem Modell. Die wartende Session zeigt dort ihre letzte Nachricht.
       await switchTrigger().click()
@@ -2472,24 +4643,28 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(overflow).toBeLessThanOrEqual(0)
 
       await tile().$('.live').click()
-      await expect(fullscreenRow()).toBeDisplayed()
+      // Keine eigene Zeile (L4, U5): Die Subagents stehen in der Kopfzeile, Namen im Tooltip.
       await waitForText(header, '30 Subagents')
-      expect(await lines('.subagents.row')).toHaveLength(30)
+      await expect(fullscreenRow()).not.toExist()
+      const listed = await header().$('.subagent-count').getAttribute('title')
+      expect(listed.split('\n')).toHaveLength(30)
+      expect(listed.split('\n')[0]).toMatch(/^general-purpose · Aufgabe 29 .* · läuft$/)
       expect(await terminalState()).toEqual({ ...before, same: true })
       const layout = await browser.execute(() => {
         const box = (selector) => document.querySelector(selector).getBoundingClientRect()
-        const row = box('.subagents.row')
         const pane = box('.pane:not(.preview)')
         const host = box('.pane:not(.preview) .host')
-        return { rowHeight: row.height, underHeader: row.top - box('header.bar').bottom,
-          terminalBelow: pane.top >= row.bottom, terminalFits: host.bottom <= pane.bottom }
+        const frame = document.querySelector('.fullscreen:not(.hidden) .terminal-frame')
+        // Zwischen Kopfzeile und Rahmen liegt nur dessen eigener Rand, keine Zeile.
+        const gap = frame.getBoundingClientRect().top - box('.fullscreen:not(.hidden) header.bar').bottom
+        return { underHeader: gap - parseFloat(getComputedStyle(frame).marginTop),
+          terminalFits: host.bottom <= pane.bottom }
       })
-      expect(layout).toEqual(
-        { rowHeight: 28, underHeader: 0, terminalBelow: true, terminalFits: true })
+      expect(layout).toEqual({ underHeader: 0, terminalFits: true })
 
       await rm(folder, { recursive: true, force: true })
-      await expect(fullscreenRow()).toHaveText('keine Subagents')
       await expect(header()).not.toHaveText(expect.stringContaining('Subagent'))
+      await expect($('.fullscreen:not(.hidden) .subagents')).not.toExist()
       expect(await terminalState()).toEqual({ ...before, same: true })
     })
   })
@@ -2504,9 +4679,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     /** „Datei suchen“ im Menü. Echte Tasten erreichen das Menü von macOS nicht. */
     const chooseInMenu = () => browser.electron.execute((electron, title) => {
-      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
+      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
       const item = file.submenu.items.find(({ label }) => label === 'Datei suchen …')
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === title)
+      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
       item.click(undefined, window)
       return item.accelerator
     }, projectName)
@@ -2538,6 +4713,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         writeFile(join(project, 'node_modules', 'paket', 'tief-im-paket.js'), ''),
         writeFile(join(project, '.git', 'HEAD'), 'ref')
       ])
+    })
+
+    it('zeigt einen Namen aus dem Projekt vor demselben aus node_modules (Feinschliff 13)', async () => {
+      // Länger als der Pfad in node_modules: Ohne Rangfolge stünde dieser vorn.
+      const deep = join(project, 'tief', 'tiefer', 'am-tiefsten')
+      await mkdir(deep, { recursive: true })
+      await writeFile(join(deep, 'tief-im-paket.js'), '')
+      try {
+        await openProject()
+        await $('button[aria-label="Datei suchen"]').click()
+        await field().setValue('tief-im-paket')
+        await browser.waitUntil(async () => (await hits()).length === 2, { timeoutMsg: 'Es sind nicht zwei Treffer.' })
+        const texts = await hits().map((hit) => hit.getText())
+        expect(texts[0]).toContain('tief/tiefer/am-tiefsten')
+        expect(texts[1]).toContain('node_modules/paket')
+        await browser.keys(Key.Escape)
+      } finally {
+        await rm(join(project, 'tief'), { recursive: true, force: true })
+      }
     })
 
     it('öffnet mit der Lupe, zeigt bei Enter die Datei und scrollt im Baum zu ihr', async () => {
@@ -2579,7 +4773,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
       await openProject()
-      expect(await chooseInMenu()).toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')
+      // Electron zeigt es je System als Strg+P bzw. ⌘P.
+      expect(await chooseInMenu()).toBe(isWindows ? 'Control+P' : 'Command+P')
+      // Die Oberfläche schreibt es selbst so wie das Menü.
+      expect(await browser.execute(() => document.querySelector('.search-trigger kbd')?.textContent))
+        .toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')
       await field().setValue('tiefimpaket')
       await expect(firstHit()).toHaveText('tief-im-paket.js')
       await field().setValue('HEAD')
@@ -2764,12 +4962,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openProject()
       // Sie steht in der Liste „Beendet“. Erst die Abfrage sagt, dass sie nirgends läuft.
       await endedButton().click()
-      const pencil = $(`//li[.//button[text()="${sessionTitles.finished}"]]//button[contains(@class, "rename")]`)
+      const pencil = listEntry(sessionTitles.finished).$('button.rename')
       await expect(pencil).toHaveAttribute('aria-disabled', 'false')
       await pencil.click()
       await expect(nameField()).toHaveValue(sessionTitles.finished)
       await enterName('Startseite fertig')
-      await expect($('button=Startseite fertig')).toBeDisplayed()
+      await expect(listEntry('Startseite fertig')).toBeDisplayed()
       expect(await readFile(transcript, 'utf8'))
         .toContain('"customTitle":"Startseite fertig"')
     })
@@ -2810,11 +5008,6 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     before(() => mkdir(other, { recursive: true }))
 
-    /** Je Meldung ihr Text und ob sie an einem Fenster hängt. */
-    const messages = (mock) => mock.mock.calls.map((call) =>
-      ({ message: call.at(-1).message, overWindow: call.length === 2 })
-    )
-
     // Dass nichts geschieht, lässt sich nur abwarten. Bis dahin ist die Wahl
     // auch verarbeitet, und der nächste Klick öffnet die Auswahl wieder.
     const settle = () => browser.pause(500)
@@ -2838,8 +5031,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
         await pick(choose, missing)
         await openFolder().click()
-        await waitForCalls(message, 1)
-        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        // Als Hinweis auf der Startseite, nicht als Dialog des Systems (Feinschliff 16, U8).
+        await expect($('.start .window-notice')).toHaveText(expect.stringContaining(cannotOpen))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
         await expectWindows(startTitle)
         await expect($('h1=Startseite')).toBeDisplayed()
       })
@@ -2855,6 +5050,75 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await message.update()
         expect(message.mock.calls).toEqual([])
       })
+    })
+
+    it('entfernt eine Umgebung aus der Liste der Startseite, nicht den Ordner', async () => {
+      await withDialogs(async ({ choose }) => {
+        await pick(choose, other)
+        await openFolder().click()
+        await switchToNewWindow([startWindow], environmentReady)
+      })
+      startWindow = await showStartPage()
+      await expect($(`button*=${otherName}`)).toBeDisplayed()
+
+      await $(`button[aria-label="${otherName} aus der Liste entfernen"]`).click()
+      await expect($(`button*=${otherName}`)).not.toExist()
+      await expect(projectCard()).toBeDisplayed()
+      await access(other)
+      // Ein Klick nimmt das Entfernen zurück (U19).
+      await expect($('.undo')).toHaveText(expect.stringContaining(`${otherName} aus der Liste entfernt.`))
+      await $('.undo').$('button=Rückgängig').click()
+      await expect($(`button*=${otherName}`)).toBeDisplayed()
+      await $(`button[aria-label="${otherName} aus der Liste entfernen"]`).click()
+      await expect($(`button*=${otherName}`)).not.toExist()
+    })
+
+    it('zeigt einen gelöschten Ordner an seiner Karte, ohne System-Dialog', async () => {
+      const goneName = 'Westlicht'
+      const gone = join(process.env.MINIMAP_E2E_ROOT, goneName)
+      await mkdir(gone, { recursive: true })
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, gone)
+        await openFolder().click()
+        await switchToNewWindow([startWindow], environmentReady)
+        startWindow = await showStartPage()
+        await rm(gone, { recursive: true })
+        // Die Karte stammt von vorher. Der Klick merkt, dass der Ordner fehlt (U19).
+        await $(`button*=${goneName}`).click()
+        const card = $(`//div[contains(@class,"missing")][.//*[normalize-space(.)="${goneName}"]]`)
+        await expect(card).toHaveText(expect.stringContaining('Ordner nicht gefunden'))
+        await settle()
+        await message.update()
+        expect(message.mock.calls).toEqual([])
+        await assetShot('ordner-fehlt')
+        await card.$('button=Aus der Liste entfernen').click()
+        await expect(card).not.toExist()
+      })
+    })
+
+    it('sagt in einem leeren Ordner den nächsten Schritt, auch im Explorer', async () => {
+      const emptyName = 'Leerlicht'
+      const empty = join(process.env.MINIMAP_E2E_ROOT, emptyName)
+      await mkdir(join(empty, 'leer'), { recursive: true })
+      try {
+        await withDialogs(async ({ choose }) => {
+          await pick(choose, empty)
+          await openFolder().click()
+          await switchToNewWindow([startWindow], environmentReady)
+        })
+        // Ohne Sessions: kein Zähler, sondern was als Nächstes geht (L7, U4).
+        await expect($('.empty-raster')).toHaveText(
+          'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.')
+        await expect($('[aria-label="Sessions je Status"]')).not.toExist()
+        await explorerRow('leer').click()
+        await expect($('.row.note').$('span=Ordner ist leer')).toBeDisplayed()
+        await assetShot('ordner-leer')
+        startWindow = await showStartPage()
+        await $(`button[aria-label="${emptyName} aus der Liste entfernen"]`).click()
+        await expect($(`button*=${emptyName}`)).not.toExist()
+      } finally {
+        await rm(empty, { recursive: true, force: true })
+      }
     })
 
     it('behält das Fenster bei Abbruch, Fehler und demselben Ordner', async () => {
@@ -2875,8 +5139,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
         await pick(choose, missing)
         await switchFolder().click()
-        await waitForCalls(message, 1)
-        expect(messages(message)).toEqual([{ message: cannotOpen, overWindow: true }])
+        await expect($('.operation-stack .window-notice')).toHaveText(expect.stringContaining(cannotOpen))
+        await message.update()
+        expect(message.mock.calls).toEqual([])
         expect(await browser.getWindowHandles()).toEqual([first])
         await expectWindows(projectName)
       })
@@ -2904,8 +5169,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('öffnet auch bei schnellen Doppelklicks nur ein Fenster', async () => {
       await browser.execute((path) => {
-        void window.minimap.openEnvironment(path)
-        void window.minimap.openEnvironment(path)
+        void window.minimap.environments.open(path)
+        void window.minimap.environments.open(path)
       }, project)
       const first = await switchToProjectWindow()
 
@@ -2916,8 +5181,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           return { canceled: true, filePaths: [] }
         })
         await browser.execute(() => {
-          void window.minimap.chooseEnvironment()
-          void window.minimap.chooseEnvironment()
+          void window.minimap.environments.choose()
+          void window.minimap.environments.choose()
         })
         // Länger als der Dialog offen ist: Ein zweiter wäre bis dahin gezählt.
         await browser.pause(1000)

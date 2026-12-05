@@ -1,0 +1,131 @@
+import { readFileSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import { isAbsolute, join, resolve } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import type { HostPlatform } from '../../src/main/ports/host-platform'
+
+const root = process.env['MINIMAP_E2E_ROOT']
+if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein temporäres Testprofil.')
+export const fixtureRoot = root
+const isWindows = process.platform === 'win32'
+/** Mit diesem ersten Auftrag gelingt `claude --bg`. Wie in minimap.e2e.mjs. */
+const SLOW_START_PROMPT = 'langsamer Start'
+const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
+/** Wie in minimap.e2e.mjs: Ihr `claude --bg --resume` gelingt. */
+const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
+
+// Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
+export const platform: HostPlatform = {
+  id: isWindows ? 'win32' : 'darwin',
+  async findClaude() {
+    // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
+    const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)
+    // Wie die echte Suche unter Windows: ohne Meldung, die Seite zeigt dann keine.
+    if (missing) return { stdout: '', stderr: '', exitCode: 1 }
+    return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
+  },
+  async runClaude(args, options) {
+    // Ein gelungener Start: Die Session steht danach in `claude agents --json`.
+    if (args[0] === '--bg' && args.includes(SLOW_START_PROMPT)) {
+      await pause(1000)
+      const file = join(fixtureRoot, 'agents.json')
+      const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
+      const agent = { sessionId: SLOW_START_SESSION, id: 'langsam', kind: 'background', status: 'idle',
+        cwd: options?.cwd, startedAt: Date.now() }
+      await writeFile(file, JSON.stringify([...agents, agent]))
+      return { stdout: 'backgrounded · langsam', stderr: '', exitCode: 0 }
+    }
+    // Diese Session lässt sich fortsetzen: „Fortsetzen“ im Hinweis nach dem Beenden (Feinschliff 16).
+    if (args[0] === '--bg' && args[1] === '--resume' && args[2] === RESUMABLE_SESSION) {
+      await pause(300)
+      const file = join(fixtureRoot, 'agents.json')
+      const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
+      const agent = { sessionId: RESUMABLE_SESSION, id: 'weiter16', kind: 'background', status: 'idle',
+        cwd: options?.cwd, startedAt: Date.now() }
+      await writeFile(file, JSON.stringify([...agents, agent]))
+      return { stdout: 'backgrounded · weiter16', stderr: '', exitCode: 0 }
+    }
+    if (args[0] === '--bg') {
+      await pause(2000)
+      return {
+        stdout: '',
+        stderr: 'Workspace not trusted. Run `claude` once and accept the trust prompt.',
+        exitCode: 1
+      }
+    }
+    // Eine Session, deren Beenden scheitert (Feinschliff 16).
+    if (args[0] === 'stop' && args[1]?.startsWith('stopfehler')) {
+      await pause(300)
+      return { stdout: '', stderr: 'Error: could not reach the session', exitCode: 1 }
+    }
+    if (args[0] === 'stop') {
+      await pause(1500)
+      const file = join(fixtureRoot, 'agents.json')
+      const agents: { id: string }[] = JSON.parse(await readFile(file, 'utf8'))
+      await writeFile(file, JSON.stringify(agents.filter(({ id }) => id !== args[1])))
+      return { stdout: '', stderr: '', exitCode: 0 }
+    }
+    switch (JSON.stringify(args)) {
+      case '["agents","--json"]':
+      case '["agents","--json","--all"]':
+        return {
+          stdout: await readFile(join(fixtureRoot, 'agents.json'), 'utf8'),
+          stderr: '',
+          exitCode: 0
+        }
+      case '["attach","--help"]':
+        return { stdout: 'Usage: claude attach', stderr: '', exitCode: 0 }
+      default:
+        throw new Error(`Kein Testdatensatz für Claude Code: ${args.join(' ')}`)
+    }
+  },
+  claudeTerminal([command, attachId]) {
+    const node = process.env['MINIMAP_E2E_NODE']
+    if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
+    // Start im Terminal: fragt wie Claude Code nach dem Vertrauen in den Ordner.
+    if (command === '--bg') {
+      return {
+        file: node,
+        args: [
+          resolve(import.meta.dirname, '../../tests/e2e/fake-claude-bg.cjs'),
+          join(fixtureRoot, 'agents.json')
+        ],
+        env: process.env,
+        outputFilter: (forward) => ({ receive: forward, release() {} })
+      }
+    }
+    if (command !== 'attach' || !attachId || !/^[\w-]+$/.test(attachId)) {
+      throw new Error('Kein Testdatensatz für diesen Terminal-Befehl.')
+    }
+    // `eingabe…` zeigt eine Eingabe wie claude. Den Aufruf schreibt der Test.
+    if (attachId.startsWith('eingabe')) {
+      const call: string[] = JSON.parse(readFileSync(join(fixtureRoot, `${attachId}.json`), 'utf8'))
+      return {
+        file: node,
+        args: [resolve(import.meta.dirname, '../../tests/e2e/fake-claude-prompt.cjs'), ...call],
+        env: process.env,
+        outputFilter: (forward) => ({ receive: forward, release() {} })
+      }
+    }
+    return {
+      file: node,
+      args: [
+        resolve(import.meta.dirname, '../../tests/e2e/terminal-fixture.cjs'),
+        join(fixtureRoot, `eingabe-${attachId}`),
+        attachId
+      ],
+      env: process.env,
+      outputFilter: (forward) => ({ receive: forward, release() {} })
+    }
+  },
+  async shellVariables() {
+    return {}
+  },
+  readsLocalSettingsAtRepositoryRoot: !isWindows,
+  canSignalTerminalProcess: !isWindows,
+  claudeDir: () => join(fixtureRoot, 'claude'),
+  managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
+  desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
+  // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
+  claudeInstallCommand: isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash',
+}

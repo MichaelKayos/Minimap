@@ -6,9 +6,11 @@
     "lib": ["ES2023"],
     "types": ["node", "electron-vite/node"],
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["electron.vite.config.ts", "src/main/**/*.ts", "src/preload/**/*.ts", "src/shared/**/*.ts", "tests/e2e/**/*.ts"]
+  "include": ["electron.vite.config.ts", "src/main/**/*.ts", "src/preload/**/*.ts", "src/shared/**/*.ts", "tests/e2e/**/*.ts", "tests/fakes/**/*.ts", "tests/fake-claude/**/*.ts", "tests/lint/**/*.ts"]
 }

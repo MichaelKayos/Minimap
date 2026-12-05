@@ -5,7 +5,6 @@
  * Führt `/bg` eine Session unter neuer ID weiter, zählt nur noch diese.
  * Archiviert ist, was das SDK oder die Desktop-App so nennt.
  */
-import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
 import {
   sessionStatuses,
   type Session,
@@ -14,23 +13,21 @@ import {
   type Subagent
 } from '../../shared/session'
 import { isInside } from '../folders'
-import type { TranscriptSummary } from '../transcript/jsonl-reader'
-import { subagentStatus } from '../transcript/subagents'
+import type {
+  DesktopArchive,
+  FoundSubagent,
+  LocatedSession,
+  TranscriptIndex,
+  TranscriptSummary
+} from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
 import { continuationsAmong } from './continuations'
-import type { DesktopArchive } from './desktop-archive'
-import type { FoundSubagent, TranscriptIndex } from './transcripts'
+import { subagentStatus } from './subagent-status'
 
-export type LocatedSession = SDKSessionInfo & { cwd: string }
-
-/** Die Sessions aller Projekte, für die ein Arbeitsordner bekannt ist. */
-export async function listAllSessions(): Promise<LocatedSession[]> {
-  const all = await listSessions()
-  return all.filter((info): info is LocatedSession => !!info.cwd)
-}
+export type { LocatedSession } from '../ports/claude-data'
 
 /** Teilt SDK-Abfragen und bewahrt den letzten Stand kurz für die Oberfläche auf. */
-export function cacheSessionList(reuseMs: number, load = listAllSessions) {
+export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSession[]>) {
   let version = 0
   let cached: { version: number; startedAt: number; expiresAt: number; sessions: LocatedSession[] } | undefined
   let pending: { version: number; startedAt: number; result: Promise<LocatedSession[]> } | undefined
@@ -97,6 +94,16 @@ function sessionsInside(
   return [...all, ...unrecorded(all, activity)].filter((info) =>
     isInside(environmentPath, info.cwd)
   )
+}
+
+/** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
+export function isSessionInside(
+  environmentPath: string,
+  sessionId: string,
+  all: LocatedSession[],
+  activity: ActivityWatch
+): boolean {
+  return sessionsInside(environmentPath, all, activity).some((info) => info.sessionId === sessionId)
 }
 
 interface CurrentSessions {

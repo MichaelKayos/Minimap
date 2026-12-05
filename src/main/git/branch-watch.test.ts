@@ -30,6 +30,23 @@ const lastIs = (expected: string | undefined) => (): void => {
 const pause = (ms = 100): Promise<void> => new Promise((done) => setTimeout(done, ms))
 const head = (text: string): Promise<void> => writeFile(join(environment, '.git', 'HEAD'), text)
 
+/**
+ * Ersetzt eine Datei wie Git. Unter Windows scheitert das mit EPERM, solange der
+ * Wächter das Ziel gerade liest; Git versucht es dann kurz danach wieder. Die
+ * Pausen sind ungleich lang: Im Takt des Wächters träfe jeder Versuch wieder
+ * auf ein Lesen.
+ */
+async function replace(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM' || attempt === 50) throw error
+      await pause(1 + (attempt % 7) * 3)
+    }
+  }
+}
+
 describe('watchGitBranch', () => {
   it('meldet den Stand, auch ohne Repo, und danach nur Änderungen', async () => {
     watch()
@@ -92,7 +109,7 @@ describe('watchGitBranch', () => {
     // Wie bei einem Rebase: Git schreibt `HEAD` über eine Sperrdatei neu.
     for (let step = 0; step < 30; step++) {
       await writeFile(join(environment, '.git', 'HEAD.lock'), `ref: refs/heads/s${step}\n`)
-      await rename(join(environment, '.git', 'HEAD.lock'), join(environment, '.git', 'HEAD'))
+      await replace(join(environment, '.git', 'HEAD.lock'), join(environment, '.git', 'HEAD'))
     }
     await head('ref: refs/heads/fertig\n')
     await vi.waitFor(lastIs('fertig'))

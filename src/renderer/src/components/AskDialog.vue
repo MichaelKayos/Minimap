@@ -47,12 +47,12 @@ const choose = (id: string): void => props.ask.resolve(id)
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid #45536b;
-  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
 }
 
 .ask-dialog::backdrop {
-  background: #0a0d13b8;
+  background: var(--backdrop);
 }
 
 .text {

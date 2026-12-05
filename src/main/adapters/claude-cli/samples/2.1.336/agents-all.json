@@ -1,0 +1,37 @@
+[
+  {
+    "pid": 24864,
+    "cwd": "D:\\Projects\\Minimap",
+    "kind": "interactive",
+    "startedAt": 1796328131206,
+    "sessionId": "7678091c-e49b-4482-a343-25d7e1c23136",
+    "name": "Interaktive Session",
+    "status": "busy"
+  },
+  {
+    "id": "1340d990",
+    "cwd": "D:\\Projects\\test",
+    "kind": "background",
+    "startedAt": 1796328575723,
+    "sessionId": "1340d990-d80c-416a-9480-4a67ac4f218c",
+    "name": "farbtest-ohne-term",
+    "state": "stopped"
+  },
+  {
+    "id": "a115b498",
+    "cwd": "D:\\Projects\\test",
+    "kind": "background",
+    "startedAt": 1796333102071,
+    "sessionId": "a115b498-c53a-44ae-9226-ab582332cd0e",
+    "state": "stopped"
+  },
+  {
+    "id": "c1b2e8e8",
+    "cwd": "D:\\Projects\\test",
+    "kind": "background",
+    "startedAt": 1796330846971,
+    "sessionId": "c1b2e8e8-837f-412a-b271-d52da97f1b54",
+    "name": "farbtest-aussehen",
+    "state": "done"
+  }
+]

@@ -1,0 +1,220 @@
+/**
+ * Das Menü der App, je Sprache und Plattform. Das App-Menü gibt es nur unter
+ * macOS; unter Windows beendet „Datei → Beenden“ die App.
+ *
+ * Die Standard-Einträge kommen über ihre `role`, damit Kurzbefehle und
+ * Verhalten von Electron bleiben. Nur der Name kommt aus dem Katalog.
+ */
+import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
+import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '../shared/i18n'
+import type { GoCommand } from '../shared/contract/go'
+import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
+
+export interface MenuActions {
+  newSession(window: BaseWindow | undefined): void
+  newSessionDialog(window: BaseWindow | undefined): void
+  fileSearch(window: BaseWindow | undefined): void
+  openFolder(window: BaseWindow | undefined): void
+  /** „Speichern“ geht an die Vorschau des Fensters. */
+  save(window: BaseWindow | undefined): void
+  /** Der Schalter „Automatisch speichern“ gilt für die ganze App. */
+  setAutoSave(on: boolean): void
+  /** Die Befehle unter „Gehe zu“ gehen an das Fenster der Umgebung. */
+  go(window: BaseWindow | undefined, command: GoCommand): void
+  startPage(): void
+  startDiagnostics(): void
+  stopDiagnostics(): void
+  openDiagnosticFolder(): void
+  /** „Über Minimap“ unter Windows: die Versionen von Minimap, Electron und `claude`. */
+  about(window: BaseWindow | undefined): void
+  openLogFolder(): void
+  setLanguage(setting: LanguageSetting): void
+}
+
+/**
+ * Die Einträge, die nur im Fenster einer Umgebung etwas tun können. Im Fenster
+ * der Startseite sind sie aus (U14).
+ */
+export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'save', 'go-backToGrid',
+  'go-switchSession', 'go-nextNeedsYou', 'go-openBeside'] as const
+
+/** Was das Menü außer den Befehlen braucht. */
+export interface MenuState {
+  messages: Messages
+  language: LanguageSetting
+  /** Eine Aufzeichnung läuft: „Aufzeichnung speichern“ ist an, „starten“ aus. */
+  recording: boolean
+  /** Das Fenster vorn zeigt eine Umgebung; sonst sind ihre Einträge aus. */
+  inEnvironment: boolean
+  /** Paketiert gibt es kein „Neu laden“ und keine Entwicklerwerkzeuge (L9). */
+  packaged: boolean
+  /** „Automatisch speichern“ ist an. */
+  autoSave: boolean
+}
+
+const separator: MenuItemConstructorOptions = { type: 'separator' }
+
+export function menuTemplate(
+  host: 'darwin' | 'win32',
+  actions: MenuActions,
+  { messages, language, recording, inEnvironment, packaged, autoSave }: MenuState
+): MenuItemConstructorOptions[] {
+  const mac = host === 'darwin'
+  const key = (command: MenuCommand): string => acceleratorOf(host, command)
+  const m = messages.menu
+  const appMenu: MenuItemConstructorOptions = {
+    role: 'appMenu',
+    label: 'Minimap',
+    submenu: [
+      { role: 'about', label: m.app.about },
+      separator,
+      { role: 'services', label: m.app.services },
+      separator,
+      { role: 'hide', label: m.app.hide },
+      { role: 'hideOthers', label: m.app.hideOthers },
+      { role: 'unhide', label: m.app.unhide },
+      separator,
+      { role: 'quit', label: m.app.quit }
+    ]
+  }
+  // Die Startseite schließt sich, sobald eine Umgebung offen ist. Ohne den
+  // Eintrag „Startseite“ käme man dann nicht zu ihr zurück.
+  const file: MenuItemConstructorOptions = {
+    label: m.file.label,
+    submenu: [
+      {
+        id: 'new-session',
+        label: m.file.newSession,
+        accelerator: key('newSession'),
+        enabled: inEnvironment,
+        click: (_item, window) => actions.newSession(window)
+      },
+      {
+        id: 'new-session-dialog',
+        label: m.file.newSessionDialog,
+        accelerator: key('newSessionDialog'),
+        enabled: inEnvironment,
+        click: (_item, window) => actions.newSessionDialog(window)
+      },
+      {
+        id: 'file-search',
+        label: m.file.fileSearch,
+        accelerator: key('fileSearch'),
+        enabled: inEnvironment,
+        click: (_item, window) => actions.fileSearch(window)
+      },
+      {
+        label: m.file.openFolder,
+        accelerator: key('openFolder'),
+        click: (_item, window) => actions.openFolder(window)
+      },
+      {
+        id: 'save',
+        label: m.file.save,
+        accelerator: key('save'),
+        enabled: inEnvironment,
+        click: (_item, window) => actions.save(window)
+      },
+      {
+        id: 'auto-save',
+        label: m.file.autoSave,
+        type: 'checkbox',
+        checked: autoSave,
+        click: (item) => actions.setAutoSave(item.checked)
+      },
+      { label: m.file.startPage, click: () => actions.startPage() },
+      separator,
+      { role: 'close', label: m.file.close },
+      ...(mac ? [] : [{ role: 'quit', label: m.file.quit } satisfies MenuItemConstructorOptions])
+    ]
+  }
+  const goItem = (command: GoCommand): MenuItemConstructorOptions => ({
+    id: `go-${command}`,
+    label: m.go[command],
+    accelerator: key(command),
+    enabled: inEnvironment,
+    click: (_item, window) => actions.go(window, command)
+  })
+  const go: MenuItemConstructorOptions = {
+    label: m.go.label,
+    submenu: [
+      goItem('backToGrid'),
+      goItem('switchSession'),
+      goItem('nextNeedsYou'),
+      separator,
+      goItem('openBeside')
+    ]
+  }
+  const edit: MenuItemConstructorOptions = {
+    label: m.edit.label,
+    submenu: [
+      { role: 'undo', label: m.edit.undo[host] },
+      { role: 'redo', label: m.edit.redo },
+      separator,
+      { role: 'cut', label: m.edit.cut },
+      { role: 'copy', label: m.edit.copy },
+      { role: 'paste', label: m.edit.paste[host] },
+      { role: 'selectAll', label: m.edit.selectAll }
+    ]
+  }
+  const developer: MenuItemConstructorOptions[] = packaged
+    ? []
+    : [
+        { role: 'reload', label: m.view.reload },
+        { role: 'forceReload', label: m.view.forceReload },
+        { role: 'toggleDevTools', label: m.view.devTools },
+        separator
+      ]
+  const view: MenuItemConstructorOptions = {
+    label: m.view.label[host],
+    submenu: [
+      ...developer,
+      { role: 'resetZoom', label: m.view.resetZoom },
+      { role: 'zoomIn', label: m.view.zoomIn },
+      { role: 'zoomOut', label: m.view.zoomOut },
+      separator,
+      { role: 'togglefullscreen', label: m.view.fullScreen },
+      separator,
+      {
+        label: messages.language.menu,
+        submenu: (['system', ...LANGUAGES] as const).map((setting) => ({
+          type: 'radio',
+          label: setting === 'system' ? messages.language.system : languageNames[setting],
+          checked: setting === language,
+          click: () => actions.setLanguage(setting)
+        }))
+      }
+    ]
+  }
+  // Unter macOS steht „Über Minimap“ im App-Menü.
+  const about: MenuItemConstructorOptions[] = mac
+    ? []
+    : [{ label: m.help.about, click: (_item, window) => actions.about(window) }, separator]
+  const help: MenuItemConstructorOptions = {
+    role: 'help',
+    label: m.help.label,
+    submenu: [
+      ...about,
+      { label: m.help.logFolder, click: () => actions.openLogFolder() },
+      separator,
+      { id: 'diagnostics-start', label: m.diagnostics.start, enabled: !recording, click: () => actions.startDiagnostics() },
+      { id: 'diagnostics-stop', label: m.diagnostics.stop, enabled: recording, click: () => actions.stopDiagnostics() },
+      { label: m.diagnostics.openFolder, click: () => actions.openDiagnosticFolder() }
+    ]
+  }
+  const window: MenuItemConstructorOptions = {
+    role: 'windowMenu',
+    label: m.window.label,
+    submenu: [
+      { role: 'minimize', label: m.window.minimize },
+      ...(mac
+        ? ([
+            { role: 'zoom', label: m.window.zoom },
+            separator,
+            { role: 'front', label: m.window.front }
+          ] satisfies MenuItemConstructorOptions[])
+        : [])
+    ]
+  }
+  return [...(mac ? [appMenu] : []), file, edit, view, go, window, help]
+}
