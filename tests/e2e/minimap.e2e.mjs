@@ -972,7 +972,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...held]))
       await openProject()
-      await browser.waitUntil(async () => (await $$('article.has-live')).length >= 3)
+      // Genau diese drei: Ein neues Fenster zeigt bis zur nächsten Abfrage noch den Stand
+      // von davor, etwa die zehn Sessions des Falls davor, die es nicht mehr gibt.
+      await browser.waitUntil(async () => (await $$('article.has-live').length) === held.length,
+        { timeoutMsg: 'Die Kacheln zeigen nicht genau die wartenden Sessions.' })
       await run({ release: () => Promise.all(held.map(({ id }) => writeFile(`${release}${id}-los`, ''))) })
     } finally {
       await writeFile(agentsFile, agents)
