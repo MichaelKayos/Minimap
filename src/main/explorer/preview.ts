@@ -1,4 +1,5 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, realpath, type FileHandle } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -20,8 +21,11 @@ const neverText = new Set(['.pdf'])
 const missing: FilePreview = { kind: 'unavailable', reason: 'missing' }
 const noPreview: FilePreview = { kind: 'none' }
 
+/** Kennzeichnet Bytes. Zwei Stände mit gleichem Kennzeichen gelten als gleich. */
+export const hashOf = (bytes: Uint8Array): string => createHash('sha1').update(bytes).digest('hex')
+
 /** Höchstens `length` Bytes vom Anfang. */
-async function readStart(file: FileHandle, length: number): Promise<Uint8Array> {
+export async function readStart(file: FileHandle, length: number): Promise<Uint8Array> {
   const buffer = new Uint8Array(length)
   let filled = 0
   while (filled < length) {
@@ -60,7 +64,7 @@ async function previewOf(file: FileHandle, extension: string): Promise<FilePrevi
   const bytes = await readStart(file, PREVIEW_TEXT_BYTES + 1)
   const cut = truncated || bytes.length > PREVIEW_TEXT_BYTES
   const text = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
-  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut }
+  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: hashOf(bytes) }
 }
 
 /**

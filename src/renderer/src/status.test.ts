@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { originOfEntrypoint, type Session } from '../../shared/session'
+import { setLanguage } from './i18n'
+import { originIcon, originTitle, originWord } from './status'
+
+type Where = Pick<Session, 'origin' | 'location'>
+
+describe('Herkunft aus dem entrypoint', () => {
+  it.each([
+    ['claude-desktop', 'app'],
+    ['claude-desktop-3p', 'app'],
+    ['claude-vscode', 'vscode'],
+    ['cli', 'cli'],
+    ['sdk-cli', 'cli']
+  ])('%s ist %s', (entrypoint, origin) => {
+    expect(originOfEntrypoint(entrypoint)).toBe(origin)
+  })
+
+  it('fehlt, wenn nichts Lesbares dasteht', () => {
+    for (const value of [undefined, null, '', 7, {}]) {
+      expect(originOfEntrypoint(value)).toBeUndefined()
+    }
+  })
+})
+
+describe('Angabe der Herkunft in Kachel, Kopfzeile, Auswahl und Umschalter', () => {
+  const cases: [string, Where, string, string | undefined][] = [
+    ['App, auch wenn sie läuft', { origin: 'app', location: 'terminal' }, 'App', 'app'],
+    ['App im Hintergrund', { origin: 'app', location: 'app' }, 'App', 'app'],
+    ['VS Code', { origin: 'vscode', location: 'terminal' }, 'VS Code', 'code'],
+    ['CLI in Minimap', { origin: 'cli', location: 'app' }, 'CLI', 'terminal'],
+    ['CLI im fremden Terminal', { origin: 'cli', location: 'terminal' }, 'CLI', 'terminal'],
+    ['CLI, beendet', { origin: 'cli', location: 'nowhere' }, 'CLI', 'terminal'],
+    ['CLI im Hintergrund', { origin: 'cli', location: 'background' }, 'CLI · Hintergrund', 'terminal'],
+    ['App im Hintergrund (bg)', { origin: 'app', location: 'background' }, 'App · Hintergrund', 'app'],
+    ['unbekannt', {}, '–', undefined],
+    ['unbekannt, beendet', { location: 'nowhere' }, '–', undefined],
+    ['unbekannt im Hintergrund', { location: 'background' }, 'Hintergrund', 'layers']
+  ]
+
+  it.each(cases)('%s', (_name, session, word, icon) => {
+    expect(originWord(session)).toBe(word)
+    expect(originIcon(session)).toBe(icon)
+  })
+
+  it('erklärt die Herkunft im Tooltip', () => {
+    expect(originTitle({ origin: 'app' })).toBe('Herkunft: in der Claude-Desktop-App gestartet.')
+    expect(originTitle({ origin: 'vscode' })).toBe('Herkunft: in der VS-Code-Erweiterung gestartet.')
+    expect(originTitle({ origin: 'cli', location: 'background' })).toBe(
+      'Herkunft: im Terminal gestartet. Läuft im Hintergrund.'
+    )
+    expect(originTitle({})).toBe('Herkunft unbekannt.')
+  })
+})
+
+describe('Herkunft auf Englisch', () => {
+  afterEach(() => setLanguage('de'))
+
+  it('nennt Wort und Tooltip in der Sprache der App', () => {
+    setLanguage('en')
+    expect(originWord({ origin: 'cli', location: 'background' })).toBe('CLI · Background')
+    expect(originTitle({ origin: 'vscode' })).toBe('Origin: started in the VS Code extension.')
+    expect(originTitle({ origin: 'app', location: 'background' })).toBe(
+      'Origin: started in the Claude desktop app. Running in the background.'
+    )
+    expect(originTitle({})).toBe('Origin unknown.')
+  })
+})

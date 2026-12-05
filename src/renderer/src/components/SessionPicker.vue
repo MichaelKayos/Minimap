@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } f
 import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
 import { useMessages } from '../i18n'
-import { locationWord, statusClass, statusWord, titleOf } from '../status'
+import { originWord, statusClass, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import type { Side } from '../split-view'
 
@@ -106,7 +106,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <h3 class="title">{{ titleOf(session) }}</h3>
           <p class="facts">
             <span class="status-word">{{ statusWord(session.status) }}</span>
-            <span>{{ locationWord(session.location) }}</span>
+            <span>{{ originWord(session) }}</span>
           </p>
         </article>
         <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>

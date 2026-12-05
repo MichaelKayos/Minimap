@@ -5,7 +5,7 @@
  * sind nur hierüber erreichbar. Umgesetzt in `adapters/claude-data/`.
  */
 import type { ClaudeDefaults, Model } from '../../shared/new-session'
-import type { HistoryEntry, HostApp } from '../../shared/session'
+import type { HistoryEntry, HostApp, Origin } from '../../shared/session'
 import type { AttachId } from './claude-cli'
 
 /** Eine Session aus dem Agent SDK, deren Arbeitsordner bekannt ist. */
@@ -22,6 +22,8 @@ export interface LocatedSession {
 
 export interface TranscriptSummary {
   model?: string | undefined
+  /** Aus dem `entrypoint` der jüngsten Zeile, die ihn nennt. */
+  origin?: Origin | undefined
   lastMessage?: string | undefined
   /** Die letzten Nachrichten, die älteste zuerst. */
   recentMessages?: string[] | undefined

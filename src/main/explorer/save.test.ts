@@ -1,0 +1,178 @@
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { tryFileSymlink } from '../../../tests/file-symlink'
+import { PREVIEW_TEXT_BYTES } from '../../shared/explorer'
+import { readPreview } from './preview'
+import { encodeLike, lineEndingOf, saveFile } from './save'
+
+let root: string
+let environment: string
+
+beforeAll(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-save-')))
+  environment = join(root, 'projekt')
+  await mkdir(join(environment, 'docs'), { recursive: true })
+  await writeFile(join(root, 'geheim.txt'), 'geheim')
+})
+
+afterAll(() => rm(root, { recursive: true, force: true }))
+
+/** Legt die Datei an und gibt den Stand, den ein Editor geladen hätte. */
+async function load(name: string, content: string | Uint8Array): Promise<string> {
+  await writeFile(join(environment, name), content)
+  const preview = await readPreview(environment, name)
+  if (preview.kind !== 'text') throw new Error('Kein Text')
+  return preview.hash
+}
+
+const onDisk = (name: string): Promise<string> => readFile(join(environment, name), 'utf8')
+
+describe('encodeLike', () => {
+  it('behält Zeilenende und BOM der Datei', () => {
+    const bytes = (text: string, current?: string): string =>
+      encodeLike(text, current === undefined ? undefined : Buffer.from(current)).toString()
+    expect(bytes('a\nb\n', 'x\r\ny\r\n')).toBe('a\r\nb\r\n')
+    expect(bytes('a\nb', 'x\ny')).toBe('a\nb')
+    expect(bytes('a\nb', '﻿x\ny')).toBe('﻿a\nb')
+    expect(bytes('a\nb')).toBe('a\nb')
+  })
+
+  it('nimmt das erste Zeilenende als maßgeblich', () => {
+    expect(lineEndingOf('a\r\nb\nc')).toBe('\r\n')
+    expect(lineEndingOf('a\nb\r\nc')).toBe('\n')
+    expect(lineEndingOf('ohne')).toBe('\n')
+  })
+})
+
+describe('saveFile', () => {
+  it('schreibt den Text und gibt den neuen Stand zurück', async () => {
+    const hash = await load('a.txt', 'alt\n')
+    const result = await saveFile(environment, 'a.txt', 'neu\n', hash, false)
+    expect(await onDisk('a.txt')).toBe('neu\n')
+    // Derselbe Stand, den ein Neulesen meldet.
+    const preview = await readPreview(environment, 'a.txt')
+    expect(result).toEqual({ ok: true, hash: preview.kind === 'text' ? preview.hash : '' })
+  })
+
+  it('schreibt in einen Unterordner', async () => {
+    const hash = await load('docs/b.txt', 'alt')
+    expect((await saveFile(environment, 'docs/b.txt', 'neu', hash, false)).ok).toBe(true)
+    expect(await onDisk('docs/b.txt')).toBe('neu')
+  })
+
+  it('behält CRLF und den fehlenden abschließenden Zeilenumbruch', async () => {
+    const hash = await load('crlf.txt', 'eins\r\nzwei')
+    await saveFile(environment, 'crlf.txt', 'eins\nzwei\ndrei', hash, false)
+    expect(await onDisk('crlf.txt')).toBe('eins\r\nzwei\r\ndrei')
+  })
+
+  it('behält den abschließenden Zeilenumbruch und entfernt ihn, wenn der Text ihn nicht hat', async () => {
+    const hash = await load('ende.txt', 'a\n')
+    const next = await saveFile(environment, 'ende.txt', 'a\nb\n', hash, false)
+    expect(await onDisk('ende.txt')).toBe('a\nb\n')
+    if (!next.ok) throw new Error('Speichern ging nicht')
+    await saveFile(environment, 'ende.txt', 'a\nb', next.hash, false)
+    expect(await onDisk('ende.txt')).toBe('a\nb')
+  })
+
+  it('behält die BOM', async () => {
+    const hash = await load('bom.txt', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('Grüße')]))
+    await saveFile(environment, 'bom.txt', 'Grüße!', hash, false)
+    expect([...(await readFile(join(environment, 'bom.txt'))).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    expect((await onDisk('bom.txt')).slice(1)).toBe('Grüße!')
+  })
+
+  it('schreibt nichts, wenn sich die Datei inzwischen geändert hat', async () => {
+    const hash = await load('konflikt.txt', 'geladen')
+    await writeFile(join(environment, 'konflikt.txt'), 'von außen')
+    expect(await saveFile(environment, 'konflikt.txt', 'meine', hash, false)).toMatchObject({
+      ok: false,
+      reason: 'changed'
+    })
+    expect(await onDisk('konflikt.txt')).toBe('von außen')
+    // Mit ausdrücklicher Zustimmung geht es.
+    expect((await saveFile(environment, 'konflikt.txt', 'meine', hash, true)).ok).toBe(true)
+    expect(await onDisk('konflikt.txt')).toBe('meine')
+  })
+
+  it('merkt auch, dass eine geladene Datei inzwischen leer ist', async () => {
+    const hash = await load('geleert.txt', 'Inhalt')
+    await writeFile(join(environment, 'geleert.txt'), '')
+    expect(await saveFile(environment, 'geleert.txt', 'neu', hash, false)).toMatchObject({
+      reason: 'changed'
+    })
+  })
+
+  it('legt eine gelöschte Datei an ihrem Pfad neu an', async () => {
+    const hash = await load('weg.txt', 'alt')
+    await rm(join(environment, 'weg.txt'))
+    expect((await saveFile(environment, 'weg.txt', 'neu\n', hash, false)).ok).toBe(true)
+    expect(await onDisk('weg.txt')).toBe('neu\n')
+  })
+
+  it('legt keine Datei an, wenn dort inzwischen eine liegt und nichts erwartet war', async () => {
+    await load('da.txt', 'da')
+    expect(await saveFile(environment, 'da.txt', 'neu', null, false)).toMatchObject({
+      reason: 'changed'
+    })
+  })
+
+  it('meldet einen fehlenden Ordner', async () => {
+    expect(await saveFile(environment, 'nirgends/x.txt', 'a', 'x', false)).toMatchObject({
+      ok: false,
+      reason: 'failed'
+    })
+  })
+
+  it.each(['../geheim.txt', '', 'docs/../../geheim.txt', '/etc/hosts'])(
+    'schreibt nicht nach %j',
+    async (entry) => {
+      const result = await saveFile(environment, entry, 'x', 'x', true)
+      expect(result.ok).toBe(false)
+      expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
+    }
+  )
+
+  it('folgt keinem Verweis nach außen', async () => {
+    if (!(await tryFileSymlink(join(root, 'geheim.txt'), join(environment, 'nach-aussen.txt')))) return
+    const result = await saveFile(environment, 'nach-aussen.txt', 'x', 'x', true)
+    expect(result).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
+  })
+
+  it('schreibt über einen Verweis in die Umgebung ins Ziel', async () => {
+    const hash = await load('ziel.txt', 'alt')
+    if (!(await tryFileSymlink(join(environment, 'ziel.txt'), join(environment, 'nach-innen.txt')))) return
+    expect((await saveFile(environment, 'nach-innen.txt', 'neu', hash, false)).ok).toBe(true)
+    expect(await onDisk('ziel.txt')).toBe('neu')
+  })
+
+  it('schreibt keine Datei über 1 MB', async () => {
+    const hash = await load('klein.txt', 'a')
+    const result = await saveFile(environment, 'klein.txt', 'a'.repeat(PREVIEW_TEXT_BYTES + 1), hash, false)
+    expect(result).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await onDisk('klein.txt')).toBe('a')
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'meldet fehlende Rechte und lässt die Datei unverändert',
+    async () => {
+      const hash = await load('schreibgeschuetzt.txt', 'alt')
+      await chmod(join(environment, 'schreibgeschuetzt.txt'), 0o444)
+      expect(await saveFile(environment, 'schreibgeschuetzt.txt', 'neu', hash, false)).toEqual({
+        ok: false,
+        reason: 'failed',
+        message: 'Dafür fehlen die Rechte.'
+      })
+      expect(await onDisk('schreibgeschuetzt.txt')).toBe('alt')
+    }
+  )
+
+  it('lehnt ungültige Eingaben ab', async () => {
+    expect(await saveFile(environment, 'a.txt', 5, 'x', false)).toMatchObject({ ok: false })
+    expect(await saveFile(environment, 5, 'x', 'x', false)).toMatchObject({ ok: false })
+    expect(await saveFile(environment, 'a.txt', 'x', 5, false)).toMatchObject({ ok: false })
+  })
+})

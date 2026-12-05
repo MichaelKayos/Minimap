@@ -81,6 +81,8 @@ export function continuationLine(line: string): string | undefined {
 export interface MessageLine {
   role: 'user' | 'assistant'
   message: Json
+  /** Der Wert des Feldes `entrypoint`, ungeprüft. */
+  entrypoint: unknown
 }
 
 /** Die Nachricht einer Zeile. Zeilen, die nicht zum Gespräch gehören, fehlen. */
@@ -89,5 +91,9 @@ export function messageLine(line: string): MessageLine | undefined {
   if (!entry || (entry.type !== 'user' && entry.type !== 'assistant') || isHidden(entry)) {
     return undefined
   }
-  return { role: entry.type, message: isObject(entry.message) ? entry.message : {} }
+  return {
+    role: entry.type,
+    message: isObject(entry.message) ? entry.message : {},
+    entrypoint: entry.entrypoint
+  }
 }

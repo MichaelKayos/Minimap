@@ -8,6 +8,8 @@ const actions: MenuActions = {
   newSessionDialog: vi.fn(),
   fileSearch: vi.fn(),
   openFolder: vi.fn(),
+  save: vi.fn(),
+  setAutoSave: vi.fn(),
   go: vi.fn(),
   startPage: vi.fn(),
   startDiagnostics: vi.fn(),
@@ -24,6 +26,7 @@ const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => 
   recording: false,
   inEnvironment: true,
   packaged: false,
+  autoSave: false,
   ...rest
 })
 
@@ -50,7 +53,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   })
 
   it('führt die eigenen Befehle mit ihren Kurzbefehlen', () => {
-    const own = all.filter((item) => item.click && item.type !== 'radio')
+    const own = all.filter((item) => item.click && item.type !== 'radio' && item.type !== 'checkbox')
     // Unter Windows Strg+Umschalt, damit Strg+Buchstabe bei claude bleibt;
     // unter macOS Cmd wie bisher, „Ordner öffnen“ mit Cmd+O.
     const mod = host === 'darwin' ? 'Command' : 'Control'
@@ -59,6 +62,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Neue Session mit Optionen …', `${mod}+Shift+N`],
       ['Datei suchen …', `${mod}+P`],
       ['Ordner öffnen …', host === 'darwin' ? 'Command+O' : 'Control+Shift+O'],
+      ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
       ['Zurück zum Raster', `${mod}+Shift+G`],
       ['Session wechseln …', `${mod}+Shift+S`],
@@ -75,7 +79,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('schaltet im Fenster der Startseite ab, was nur in einer Umgebung geht (U14)', () => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
-    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Zurück zum Raster',
+    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Speichern', 'Zurück zum Raster',
       'Session wechseln …', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })
@@ -83,6 +87,17 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
     all.find((item) => item.label === 'Daneben öffnen …')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(undefined, 'openBeside')
+  })
+
+  it('schaltet „Automatisch speichern“ und zeigt den Stand', () => {
+    const toggle = (on: boolean) =>
+      items(menuTemplate(host, actions, state('de', { autoSave: on }))).find((item) => item.id === 'auto-save')!
+    expect(toggle(false)).toMatchObject({ type: 'checkbox', checked: false, label: 'Automatisch speichern' })
+    expect(toggle(true).checked).toBe(true)
+    toggle(false).click!({ checked: true } as never, undefined, undefined as never)
+    expect(actions.setAutoSave).toHaveBeenCalledWith(true)
+    all.find((item) => item.id === 'save')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.save).toHaveBeenCalledWith(undefined)
   })
 
   it('kennt die Einträge für die Diagnose an ihrer ID', () => {

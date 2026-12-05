@@ -13,6 +13,7 @@ import { resolveEntry } from './entries'
 import { readPreview } from './preview'
 import { logError } from '../logger'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { writes } from './write-guard'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
@@ -51,10 +52,18 @@ export function watchPreview(
   async function check(): Promise<void> {
     try {
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
-      const state = await stateOf(environmentPath, entry)
+      // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
+      const stamp = writes.stamp()
+      const state = writes.busy() ? shown : await stateOf(environmentPath, entry)
       if (!closed && state !== shown) {
         const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
         if (closed) return
+        // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
+        // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
+        if (writes.busy() || writes.stamp() !== stamp) {
+          timer = setTimeout(() => void check(), checkMs)
+          return
+        }
         shown = state
         show(preview)
       }

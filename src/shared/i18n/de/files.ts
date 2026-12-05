@@ -53,7 +53,8 @@ export const files = {
     source: 'Quelltext',
     closeHalf: 'Diese Hälfte schließen',
     more: 'Weitere Aktionen für die Datei',
-    truncated: (size: string) => `Die Datei ist groß. Hier steht nur der Anfang (${size}).`,
+    truncated: (size: string) =>
+      `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
     openExternally: 'Im Standardprogramm öffnen',
     openFailed: (error: string) => `Ließ sich nicht öffnen: ${error}`,
     content: 'Inhalt der Datei',
@@ -147,6 +148,27 @@ export const files = {
       retry: 'Erneut versuchen',
       discard: 'Die Änderungen an der Canvas ließen sich nicht speichern. Änderungen verwerfen?'
     }
+  },
+  /** Bearbeiten in der Vorschau: Speichern, Änderungen von außen, Rückfragen. */
+  editing: {
+    textArea: 'Text der Datei',
+    unsavedMark: 'Ungespeicherte Änderungen',
+    notice: {
+      changed: 'Die Datei wurde außerhalb geändert.',
+      missing: 'Die Datei wurde außerhalb gelöscht oder umbenannt. Speichern legt sie neu an.',
+      unreadable: 'Die Datei wurde außerhalb geändert und ist kein bearbeitbarer Text mehr.'
+    },
+    reload: 'Neu laden',
+    keepMine: 'Meine Fassung behalten',
+    saveFailed: (reason: string) => `Das Speichern ist fehlgeschlagen: ${reason}`,
+    unsaved: (name: string) => `„${name}“ hat ungespeicherte Änderungen.`,
+    unsavedDetail: 'Speichern oder verwerfen?',
+    changedOutside: (name: string) => `„${name}“ wurde außerhalb geändert.`,
+    changedOutsideDetail: 'Speichern überschreibt die Änderungen von außen.',
+    save: 'Speichern',
+    discard: 'Verwerfen',
+    overwrite: 'Überschreiben',
+    cancel: 'Abbrechen'
   },
   /** Im HTML aus dem Arbeits-Thread der Vorschau (`preview/markdown.ts`). */
   markdown: {

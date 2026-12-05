@@ -16,6 +16,11 @@ describe('Kürzel des Menüs', () => {
     expect(acceleratorOf('darwin', 'openFolder')).toBe('Command+O')
   })
 
+  it('speichert mit Cmd+S bzw. Ctrl+S', () => {
+    expect(acceleratorOf('darwin', 'save')).toBe('Command+S')
+    expect(acceleratorOf('win32', 'save')).toBe('Control+S')
+  })
+
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
     expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual(['a', 'd', 'g', 'n', 'o', 's'])
     // Unter macOS gilt Cmd, das xterm.js ohnehin nicht anfasst.

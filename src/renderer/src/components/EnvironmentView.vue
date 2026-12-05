@@ -12,6 +12,7 @@ import { measureAfterPaint } from '../performance'
 import { rasterTiles, type RasterTile } from '../raster-tiles'
 import { isComplete, type Build } from '../start-steps'
 import { statusClass, statusWord, stopPhaseLabel } from '../status'
+import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
@@ -20,6 +21,7 @@ import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
+import AskDialog from './AskDialog.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
 import ErrorDetails from './ErrorDetails.vue'
@@ -42,10 +44,15 @@ import { reportError } from '../report-error'
 
 defineProps<{ environment: Environment }>()
 
+/** Der Git-Branch der Umgebung, solange sie zu einem Repo gehört. */
+const gitBranch = ref<string>()
+let stopGitBranch: (() => void) | undefined
+
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
 const t = useMessages()
+const edits = useEditingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
 const narrow = ref(drawerLayout.matches)
 const sidebarOpen = ref(false)
@@ -372,6 +379,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  stopGitBranch?.()
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
@@ -384,6 +392,7 @@ let stopChoices: (() => void) | undefined
 /** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
 const quickChoices = ref('')
 onMounted(() => {
+  edits.follow()
   terminals.follow()
   void store.follow()
   stopGo = api.go.onRequested(goTo)
@@ -393,6 +402,8 @@ onMounted(() => {
   api.newSession.choices()
     .then((choices) => (quickChoices.value = choiceSummary(choices)))
     .catch((error: unknown) => reportError('Gemerkte Wahl lesen', error))
+  stopGitBranch = api.git.onBranch((branch) => (gitBranch.value = branch))
+  api.git.watchBranch()
 })
 onBeforeUnmount(() => {
   stopGo?.()
@@ -710,6 +721,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
         :question="terminals.stopQuestion"
         @answer="terminals.answerStop"
       />
+      <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
       <FileSearch
         v-if="terminals.searchOpen"
         @close="terminals.closeSearch"
@@ -727,7 +739,12 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       </div>
       </div>
     </main>
-    <footer class="statusbar"><AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span></footer>
+    <footer class="statusbar">
+      <AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span>
+      <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
+        <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
+      </span>
+    </footer>
     <aside
       v-if="terminals.pendingStops.size || terminals.stopNotice || terminals.notice"
       class="operation-stack"
@@ -925,7 +942,22 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   font-size: var(--text-s);
 }
 
+.statusbar .branch {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 40%;
+  margin-left: 10px;
+}
+
+.statusbar .branch span {
+  min-width: 0;
+}
+
 .statusbar .ui-icon {
+  flex: none;
   width: 13px;
   height: 13px;
 }

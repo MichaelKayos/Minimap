@@ -1,9 +1,9 @@
 /**
- * Die Wörter für Status, Subagent-Status und Ort, in der Sprache der App. Die
- * Farben stehen in `status.css`. Funktionen statt Tabellen: Sie folgen einem
+ * Die Wörter für Status, Subagent-Status und Herkunft, in der Sprache der App.
+ * Die Farben stehen in `status.css`. Funktionen statt Tabellen: Sie folgen einem
  * Wechsel der Sprache. Fehlt ein Wert, ist das Wort leer: kein „–“ (L3).
  */
-import type { Session, SessionLocation, SessionStatus, Subagent, SubagentStatus } from '../../shared/session'
+import type { Origin, Session, SessionStatus, Subagent, SubagentStatus } from '../../shared/session'
 import type { StopPhase } from '../../shared/session-progress'
 import { sessionTitle } from '../../shared/session-title'
 import { m } from './i18n'
@@ -36,17 +36,40 @@ export function statusHint(status: SessionStatus | undefined): string | undefine
   return status && m().status.sessionHint[status]
 }
 
-/** Das Wort für den Ort. „nirgends“ und ein fehlender Ort bleiben leer (U12). */
-export function locationWord(location: SessionLocation | undefined): string {
-  return location && location !== 'nowhere' ? m().status.location[location] : ''
-}
-
-/** Der Satz zum Ort, für den Tooltip. */
-export function locationHint(location: SessionLocation | undefined): string | undefined {
-  return location && m().status.locationHint[location]
-}
-
 /** Wie die Session heißt, nie „–“ (L3, U17). */
 export function titleOf(session: Pick<Session, 'title' | 'lastMessage' | 'recentMessages'> | undefined): string {
   return sessionTitle(session, m().environment.common.untitled)
+}
+
+type SessionOrigin = Pick<Session, 'origin' | 'location'>
+type OriginIcon = 'app' | 'code' | 'terminal' | 'layers'
+
+const originIcons: Record<Origin, OriginIcon> = { app: 'app', vscode: 'code', cli: 'terminal' }
+
+/** Das Symbol (nach `AppIcon`) zur Angabe. Ohne Herkunft das für den Hintergrund. */
+export function originIcon({ origin, location }: SessionOrigin): OriginIcon | undefined {
+  if (origin) return originIcons[origin]
+  return location === 'background' ? 'layers' : undefined
+}
+
+/**
+ * Woher die Session kommt, bei Hintergrund-Sessions mit dem Zusatz „Hintergrund“.
+ * „–“, wenn sich nichts sagen lässt, wie zuvor beim Ort: So hat es der Nutzer
+ * für die Herkunft entschieden (.scratch/herkunft/issues/01-herkunft-im-raster.md),
+ * abweichend von L3. Alle Stellen der Oberfläche nehmen diesen Text.
+ */
+export function originWord({ origin, location }: SessionOrigin): string {
+  const words = m().status
+  const word = [origin && words.origin[origin], location === 'background' && words.originBackground]
+    .filter(Boolean)
+    .join(' · ')
+  return word || '–'
+}
+
+/** Der Tooltip zur Angabe. */
+export function originTitle({ origin, location }: SessionOrigin): string {
+  const words = m().status
+  const background = location === 'background' ? words.originBackgroundHint : undefined
+  const from = origin && words.originHint[origin]
+  return [from, background].filter(Boolean).join(' ') || words.originUnknown
 }

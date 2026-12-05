@@ -41,7 +41,8 @@ export const environment: EnvironmentMessages = {
     operations: 'Session operations',
     closeNotice: 'Close',
     stopped: 'Session ended',
-    stopFailed: 'Could not end the session.'
+    stopFailed: 'Could not end the session.',
+    branch: (name) => `Branch: ${name}`
   },
   sessionHeader: {
     status: 'Status',

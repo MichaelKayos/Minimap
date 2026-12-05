@@ -46,7 +46,9 @@ export const environment = {
     operations: 'Session-Vorgänge',
     closeNotice: 'Schließen',
     stopped: 'Session beendet',
-    stopFailed: 'Die Session ließ sich nicht beenden.'
+    stopFailed: 'Die Session ließ sich nicht beenden.',
+    /** Tooltip am Git-Branch in der Statusleiste. */
+    branch: (name: string) => `Branch: ${name}`
   },
   sessionHeader: {
     status: 'Status',

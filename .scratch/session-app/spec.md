@@ -203,7 +203,7 @@ Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
 
 ### 5.5 Datei ansehen
 
-- Klick auf eine Datei zeigt sie **nur lesend** im Hauptbereich, mit Name und Pfad.
+- Klick auf eine Datei zeigt sie im Hauptbereich, mit Name und Pfad. Text lässt sich dort direkt bearbeiten (Abschnitt 8.2), alles andere nur ansehen.
 - ◀ Raster oder Esc führt zurück.
 
 ### 5.6 Leseansicht
@@ -293,7 +293,7 @@ Quellen: [Fenster-Layout](issues/04-fenster-layout.md), [Wie verhält sich der D
 
 - Stil wie in VS Code. Kopf „EXPLORER“ mit dem Namen der Umgebung, Lupe für die Suche, Knopf „Alle zuklappen“.
 - Ordner auf- und zuklappbar, Ordner vor Dateien, Hilfslinien für die Einrückung, Symbol je Dateityp.
-- **Nur zum Lesen.**
+- **Der Baum selbst ist nur zum Lesen:** Er legt nichts an, benennt nichts um und löscht nichts. Text bearbeitet man in der Vorschau (Abschnitt 8.2).
 - **Alles sichtbar**, auch `.git`, `.DS_Store` und `node_modules`. `.gitignore` spielt keine Rolle.
 - Versteckte Dateien (Name beginnt mit Punkt) sind **blass**.
 - **Live:** neue, gelöschte und umbenannte Dateien erscheinen sofort. Keine Markierung für geänderte Dateien.
@@ -302,8 +302,8 @@ Quellen: [Fenster-Layout](issues/04-fenster-layout.md), [Wie verhält sich der D
 
 | Dateiart | Anzeige |
 |---|---|
-| Code und Text | mit Syntaxfarben (Shiki) |
-| Markdown | gerendert, Umschalter auf Quelltext |
+| Code und Text | mit Syntaxfarben (Shiki), direkt bearbeitbar |
+| Markdown | gerendert, Umschalter auf Quelltext; der Quelltext lässt sich bearbeiten |
 | Bilder (png, jpg, gif, svg, webp) | als Bild |
 | alles andere, auch PDF | „Keine Vorschau“ und Knopf „Im Standardprogramm öffnen“ |
 | ab etwa 1 MB | nur der Anfang, Hinweis und Knopf „Im Standardprogramm öffnen“ |
@@ -318,6 +318,46 @@ Ergänzt beim Bau von [Datei-Vorschau](issues/34-datei-vorschau.md):
 - Ein SVG erscheint nur als Bild, darin läuft kein Skript.
 - Ein Verweis auf ein Ziel außerhalb der Umgebung zeigt keinen Inhalt und keinen Knopf zum Öffnen.
 - Die App sieht zweimal je Sekunde nach der offenen Datei. So merkt sie auch Ersetzen, Neuanlegen und umgebogene Verweise.
+
+Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](issues/52-textdatei-direkt-bearbeiten.md), [Ungespeicherte Änderungen nicht verlieren](issues/53-ungespeicherte-aenderungen-nicht-verlieren.md), [Datei ändert sich außerhalb, während sie offen ist](issues/54-aenderung-von-aussen-waehrend-des-bearbeitens.md) und [Automatisch speichern](issues/55-automatisch-speichern.md):
+
+**Bearbeiten und Speichern**
+
+- Die Vorschau eines Textes ist selbst der Editor, ohne Knopf und ohne Wechsel des Modus. Ein Klick setzt die Schreibmarke. Syntaxfarben und Zeilennummern bleiben beim Tippen. Undo, Redo, Markieren, Kopieren und Einfügen sind die des Systems; die Zeilennummern kommen nicht in die Zwischenablage.
+- Bei Markdown bleibt „Gerendert“ die Standardansicht und nur zum Lesen. „Quelltext“ ist bearbeitbar. Ungespeicherte Änderungen gehen beim Umschalten nicht verloren, „Gerendert“ zeigt den ungespeicherten Stand.
+- Bearbeitbar ist genau, was die Vorschau ganz als Text erkennt. Nur lesbar bleiben gekürzte große Dateien (Hinweis „… lässt sich nicht bearbeiten“), Dateien ohne Vorschau und Verweise nach außen (jeweils mit ihrem Grund).
+- Solange es ungespeicherte Änderungen gibt, steht ein `*` hinter dem Dateinamen. Es verschwindet nach dem Speichern und auch, wenn man die Änderung von Hand rückgängig macht.
+- **Cmd+S** (Menü „Datei › Speichern“) speichert die Datei der aktiven Hälfte. Eine Session im Vollbild reagiert nicht darauf.
+- Geschrieben wird nur eine Datei, deren aufgelöstes Ziel in der Umgebung liegt, mit den Prüfungen des Lesens: kein Verweis nach außen und kein Folgen eines inzwischen umgebogenen Verweises. Fehlt die Datei, legt die App sie an ihrem Pfad neu an, wenn ihr Ordner noch da ist.
+- Zeilenende (LF, CRLF), BOM und ein vorhandener oder fehlender abschließender Zeilenumbruch bleiben erhalten. Das Zeilenende der Datei bestimmt der erste Zeilenumbruch; gemischte Zeilenenden werden dabei vereinheitlicht. Die App schreibt höchstens 1 MB.
+- Schlägt das Speichern fehl, etwa wegen fehlender Rechte, erscheint eine Meldung. Der `*` bleibt, der Text im Editor auch.
+- Die Datei wird an Ort und Stelle überschrieben, nicht ersetzt: Rechte und Verweise bleiben, wie sie sind. Während der Hauptprozess schreibt, liest die Vorschau nicht mit, damit sie keinen halben Stand als Änderung von außen deutet.
+
+**Ungespeicherte Änderungen nicht verlieren**
+
+- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie verlässt, mit **Speichern**, **Verwerfen** und **Abbrechen**: Esc, „◀ Raster“, eine andere Datei oder Session in derselben Hälfte (Explorer, Cmd+P, Session-Wechsel), Schließen der Hälfte (✕), „Neue Session“, Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Ohne ungespeicherte Änderungen fragt die App nie.
+- „Speichern“ speichert und geht dann den Weg. Scheitert das Speichern, bleibt die Datei offen. „Verwerfen“ geht den Weg ohne Schreiben. „Abbrechen“ und Esc im Dialog lassen alles, wie es war.
+- Mehrere geänderte Dateien (geteilte Ansicht, mehrere Fenster) fragt die App einzeln, eine nach der anderen. Mit „Abbrechen“ bei einer bleibt alles offen. Gespeichert wird erst, wenn alle entschieden sind.
+- Beim Wechseln der Umgebung öffnet sich das neue Fenster, bevor das alte fragt. Bricht man dort ab, bleiben beide offen.
+- Zusammenspiel mit der Rückfrage beim Beenden (Abschnitt 9.7): Cmd+Q fragt zuerst nach ungespeicherten Dateien, Fenster für Fenster. Erst wenn alle zugestimmt haben, kommt die Rückfrage zu den laufenden Sessions. Ein „Abbrechen“ in einer der beiden beendet die App nicht.
+- Zieht eine Datei in die andere Hälfte um, etwa weil die erste Hälfte schließt, behält sie ihre Änderungen ohne Rückfrage.
+
+**Änderung von außen**
+
+- Ohne `*` erscheint eine Änderung von außen wie bisher von selbst. Schreibmarke und Scrollstand bleiben möglichst stehen.
+- Mit `*` überschreibt die App nichts still, weder den Editor noch die Datei. Ein Hinweis „Die Datei wurde außerhalb geändert.“ bietet **Neu laden** (eigene Änderungen verwerfen) und **Meine Fassung behalten**. Nach der zweiten Wahl gilt der Stand der Datei als bekannt: Speichern überschreibt ohne weitere Rückfrage.
+- Ändert sich die Datei außerhalb zu genau dem Text im Editor, gibt es nichts zu entscheiden.
+- Speichern über einen Stand, der sich seit dem Laden geändert hat, fragt mit **Überschreiben** und **Abbrechen** nach. Die App erkennt das am Inhalt, nicht am Zeitstempel.
+- Die eigene Speicherung löst keinen Hinweis aus.
+- Wird die Datei gelöscht oder umbenannt: Ohne `*` zeigt die Vorschau wie bisher „Diese Datei gibt es nicht (mehr).“. Mit `*` bleibt der Text im Editor, ein Hinweis nennt das, und Speichern legt die Datei am Pfad neu an.
+- Wird die Datei zu etwas, das sich nicht bearbeiten lässt (zu groß, kein UTF-8, ein Verweis nach außen), bleibt der Text im Editor und ein Hinweis nennt das. Speichern fragt dann nach.
+
+**Automatisch speichern**
+
+- Im Menü „Datei › Automatisch speichern“, standardmäßig aus, damit eine laufende Session keine halbfertigen Stände sieht. Der Schalter gilt für die ganze App, nicht je Umgebung, und bleibt über einen Neustart (`settings.json` im Datenordner der App).
+- Ist er an, speichert die App eine Sekunde nach der letzten Eingabe, nicht laufend beim Tippen. Der `*` erscheint beim Tippen und verschwindet danach. Cmd+S speichert weiter sofort.
+- Beim Verlassen der Datei speichert die App sofort und fragt nicht, auf allen Wegen der Rückfrage oben. Schlägt das automatische Speichern fehl, erscheint eine Meldung und der `*` bleibt. Beim Verlassen kommt dann doch die Rückfrage.
+- Hat sich die Datei außerhalb geändert, während es eigene Änderungen gibt, überschreibt das automatische Speichern sie nicht. Es pausiert, bis man im Hinweis gewählt hat; „Meine Fassung behalten“ lässt es danach speichern.
 
 ### 8.3 Rechtsklick auf Datei oder Ordner
 
@@ -445,6 +485,7 @@ Ergänzt beim Bau von [Umbenennen](issues/31-umbenennen.md):
 
 ### 9.7 App beenden (Cmd+Q)
 
+- Zuerst fragt jedes Fenster mit ungespeicherten Dateien nach (Abschnitt 8.2).
 - Mindestens eine Session *läuft*: Rückfrage „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen].
 - Sonst beendet sich die App ohne Rückfrage; die Sessions bleiben im Hintergrund.
 - Auf Entscheidung des Nutzers beim Bau von [Beenden](issues/30-beenden-menue-und-app-beenden.md):
@@ -460,6 +501,7 @@ Ergänzt beim Bau von [Umbenennen](issues/31-umbenennen.md):
 | Cmd+Shift+N | Dialog „Neue Session“ |
 | Cmd+Enter / Esc | im Dialog: starten / abbrechen |
 | Cmd+P | Suche nach Dateinamen |
+| Cmd+S | Datei der aktiven Hälfte speichern (Abschnitt 8.2) |
 | Esc | zurück zum Raster (aus der Dateivorschau; im Vollbild geht Esc an die Session) |
 | Cmd+Q | App beenden (Abschnitt 9.7) |
 
@@ -482,7 +524,7 @@ Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind
 Übernommen aus dem Abschnitt „Out of scope“ der [Karte](map.md).
 
 - Benachrichtigungen außerhalb des Fensters (macOS-Mitteilung, Dock-Zahl, Ton).
-- Dateien bearbeiten; der Explorer ist nur zum Ansehen da.
+- Dateien anlegen, umbenennen, löschen und alles außer Text bearbeiten; der Explorer ist zum Ansehen da. Text lässt sich in der Vorschau bearbeiten (Abschnitt 8.2).
 - Volltextsuche in Dateien.
 - Git-Oberfläche.
 - Cloud-Sessions (claude.ai/code).

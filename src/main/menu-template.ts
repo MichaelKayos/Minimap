@@ -15,6 +15,10 @@ export interface MenuActions {
   newSessionDialog(window: BaseWindow | undefined): void
   fileSearch(window: BaseWindow | undefined): void
   openFolder(window: BaseWindow | undefined): void
+  /** „Speichern“ geht an die Vorschau des Fensters. */
+  save(window: BaseWindow | undefined): void
+  /** Der Schalter „Automatisch speichern“ gilt für die ganze App. */
+  setAutoSave(on: boolean): void
   /** Die Befehle unter „Gehe zu“ gehen an das Fenster der Umgebung. */
   go(window: BaseWindow | undefined, command: GoCommand): void
   startPage(): void
@@ -31,7 +35,7 @@ export interface MenuActions {
  * Die Einträge, die nur im Fenster einer Umgebung etwas tun können. Im Fenster
  * der Startseite sind sie aus (U14).
  */
-export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'go-backToGrid',
+export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'save', 'go-backToGrid',
   'go-switchSession', 'go-nextNeedsYou', 'go-openBeside'] as const
 
 /** Was das Menü außer den Befehlen braucht. */
@@ -44,6 +48,8 @@ export interface MenuState {
   inEnvironment: boolean
   /** Paketiert gibt es kein „Neu laden“ und keine Entwicklerwerkzeuge (L9). */
   packaged: boolean
+  /** „Automatisch speichern“ ist an. */
+  autoSave: boolean
 }
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
@@ -51,7 +57,7 @@ const separator: MenuItemConstructorOptions = { type: 'separator' }
 export function menuTemplate(
   host: 'darwin' | 'win32',
   actions: MenuActions,
-  { messages, language, recording, inEnvironment, packaged }: MenuState
+  { messages, language, recording, inEnvironment, packaged, autoSave }: MenuState
 ): MenuItemConstructorOptions[] {
   const mac = host === 'darwin'
   const key = (command: MenuCommand): string => acceleratorOf(host, command)
@@ -101,6 +107,20 @@ export function menuTemplate(
         label: m.file.openFolder,
         accelerator: key('openFolder'),
         click: (_item, window) => actions.openFolder(window)
+      },
+      {
+        id: 'save',
+        label: m.file.save,
+        accelerator: key('save'),
+        enabled: inEnvironment,
+        click: (_item, window) => actions.save(window)
+      },
+      {
+        id: 'auto-save',
+        label: m.file.autoSave,
+        type: 'checkbox',
+        checked: autoSave,
+        click: (item) => actions.setAutoSave(item.checked)
       },
       { label: m.file.startPage, click: () => actions.startPage() },
       separator,
