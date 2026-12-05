@@ -4,6 +4,12 @@ So ist Minimap entstanden: **Ich entscheide, die Agenten klären, bauen und prü
 
 Dieses Dokument beschreibt den Ablauf, wie er tatsächlich lief, einschließlich der Stellen, an denen er nachgebessert werden musste (Abschnitt „Was nicht rund lief“).
 
+Der [Workflow-Board-Clickdummy](../.scratch/ai-workflow/prototype/clickdummy.html) ergänzt das Session-Raster um **Features** mit eigenem Board. Unter **Workflow konfigurieren → Ticket-Ordner** öffnet **Feature-Ordner auswählen** die Ordnerauswahl. Voreingestellt ist `.scratch/`. Tickets mit einer vorhandenen `Status:`-Zeile lassen sich auch ohne Frontmatter anzeigen. Beim Anlegen eines Features im ausgewählten Ordner schreibt der Clickdummy nach Freigabe durch den Browser eine `spec.md` mit Name und Beschreibung. Ticket- und Session-Änderungen werden im Clickdummy simuliert. Dateireferenzen lassen sich aus dem Explorer ins Ticket ziehen.
+
+Mit einer gespeicherten Ordnerfreigabe liest der Clickdummy beim nächsten Öffnen die aktuellen Tickets ein. Falls der Browser die Freigabe erneut verlangt, kannst du sie in der Workflow-Konfiguration über **Zugriff erlauben** bestätigen.
+
+Die [Spezifikation und Umsetzungstickets](../.scratch/ai-workflow/spec.md) beschreiben den Einbau in Minimap.
+
 ## Kurzfassung
 
 1. **Klären:** Offene Fragen werden einzeln als Tickets auf einer Karte gesammelt und abgearbeitet, durch Befragung, Recherche, Prototyp oder Messung.
