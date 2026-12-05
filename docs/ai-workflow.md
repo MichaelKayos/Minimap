@@ -1,34 +1,51 @@
 # Mein AI-Workflow
 
-So entsteht Minimap: Ich entscheide, die Agenten recherchieren, prüfen und bauen. Alles, was dabei entschieden wird, landet als Markdown im Repo. So kann jede neue Session dort weitermachen, wo die letzte aufgehört hat.
+So ist Minimap entstanden: **Ich entscheide, die Agenten klären, bauen und prüfen.** Alles, was dabei entschieden oder festgestellt wird, landet als Markdown im Repo. So kann jede neue Session dort weitermachen, wo die letzte aufgehört hat.
+
+Dieses Dokument beschreibt den Ablauf, wie er tatsächlich lief, einschließlich der Stellen, an denen er nachgebessert werden musste (Abschnitt „Was nicht rund lief“).
 
 ## Kurzfassung
 
-1. **Klären:** Offene Fragen werden einzeln als Tickets auf einer Karte gesammelt und abgearbeitet, durch Recherche, Prototyp, Messung oder Befragung.
-2. **Festschreiben:** Die Antworten fließen in Spezifikation, Glossar und ADRs.
-3. **Schneiden:** Die Spezifikation wird in kleine, nummerierte Bau-Tickets mit Abnahmekriterien zerlegt.
-4. **Bauen:** Ein Agent setzt ein Ticket um, isoliert in einem eigenen Worktree, mit Tests.
-5. **Prüfen und schließen:** Kriterien abhaken, Lücken offen benennen, von Hand in der App prüfen, dann `resolved`.
-6. **Zurückblicken:** Reviews (Architektur, Clickdummy, Code) erzeugen neue Tickets.
+1. **Klären:** Offene Fragen werden einzeln als Tickets auf einer Karte gesammelt und abgearbeitet, durch Befragung, Recherche, Prototyp oder Messung.
+2. **Festschreiben:** Die Antworten fließen in eine Spezifikation, das Glossar und ADRs. Lücken werden als neue Tickets angelegt, nicht still entschieden.
+3. **Schneiden:** Die Spezifikation wird in kleine Bau-Tickets mit Abnahmekriterien zerlegt, jedes mit seinen Abhängigkeiten. **Auch nach der Spezifikation kommen jederzeit neue Tickets direkt hinzu** (Wünsche, Fehler, Review-Befunde) und werden genauso abgearbeitet.
+4. **Bauen:** Pro Bau-Ticket läuft eine **eigene Session**. Sie setzt das Ticket um, prüft mit Typecheck und Tests und lässt zwei unabhängige Reviews laufen. Dann committet sie.
+5. **Nachprüfen:** Eine **Koordinations-Session** liest den Bericht, prüft Commit, Typecheck, Tests und Build selbst nach und legt mir die Entscheidungen und Grenzen vor.
+6. **Schließen und zurückblicken:** Kriterien abhaken, Ungeprüftes benennen, `resolved` setzen. Neue Ideen und Review-Befunde werden wieder zu Tickets.
 
 ```
-Frage ──► Karte (map.md) ──► Klärungs-Tickets ──► spec.md / GLOSSARY.md / ADR
-                                                        │
-                                                        ▼
-            Review ◄── Prüfung in der App ◄── Umsetzung ◄── Bau-Tickets
-              │                                              ▲
-              └──────────────── neue Tickets ────────────────┘
+Frage ──► Karte ──► Klärungs-Tickets ──► Spezifikation / Glossar / ADR
+                                                │
+                                                ▼
+                                          Bau-Tickets
+                                                │
+         ┌──────────────────────────────────────┘
+         ▼
+   Bau-Session ──► Reviews ──► Commit ──► Nachprüfung ──► Ticket schließen
+         ▲                                     │
+         └──── neue Tickets direkt, ◄──────────┘
+               aus Ideen, Fehlern, Reviews
+               und Entscheidungen
 ```
+
+## Wer macht was
+
+| Rolle | Aufgabe |
+|---|---|
+| **Ich** | Entscheide alles Offene, gebe neue Ideen vor, prüfe von Hand in der laufenden App, was nur ein Mensch prüfen kann. |
+| **Koordinations-Session** | Die Session, mit der ich spreche. Schneidet neue Ideen zu Tickets, startet je Ticket eine Bau-Session mit einem Auftrag, prüft deren Ergebnis nach und fasst es für mich zusammen. Sie baut keine Bau-Tickets selbst, damit ihr Kontext frei bleibt, pflegt aber Dokumente wie Spezifikation, README und Tickets. |
+| **Bau-Session** | Setzt genau ein Ticket um, von der Lektüre der Spezifikation bis zum Commit. |
+| **Reviewer** (Subagents) | Zwei lesende Prüfer je Ticket: einer gegen die Standards des Repos, einer gegen Ticket und Spezifikation. |
+| **Recherche-Agent** | Liest Primärquellen im Hintergrund und schreibt das Ergebnis nach `research/`. |
+| **Codex** | Zweiter Agent für größere, abgegrenzte Pakete als eigener Branch `codex/…` mit Pull Request, etwa Windows, Ende-zu-Ende-Tests, Arbeitsordner-Vertrauen und der Clickdummy. |
 
 ## Werkzeuge
 
 | Werkzeug | Wofür |
 |---|---|
-| **Claude Code** | Hauptagent: Klärung, Recherche, Umsetzung, Tests, Reviews. Läuft im Terminal, im Hintergrund (`--bg`) und in Minimap selbst. |
-| **Skills von mattpocock** | Feste Abläufe: `grilling`, `domain-modeling`, `research`, `prototype`, `tdd`, `code-review`, `diagnosing-bugs`, `codebase-design`, `pr`. |
-| **Codex** | Zweiter Agent für einzelne größere Pakete (z. B. Windows-Integration, Clickdummy-Oberfläche), jeweils als eigener Branch `codex/…` mit Pull Request. |
-| **Git-Worktrees** | Jede Agenten-Session arbeitet in `.claude/worktrees/<name>`, damit parallele Sessions sich nicht in die Quere kommen. |
-| **Minimap** | Das Produkt ist zugleich mein Werkzeug: Es zeigt alle Sessions eines Projekts und wer gerade auf mich wartet. |
+| **Claude Code** (Desktop-App) | Alle genannten Claude-Rollen. Die Koordination und die Bau-Sessions sind getrennte Sessions. |
+| **Skills von mattpocock** | Feste Abläufe: `grilling`, `domain-modeling`, `research`, `prototype`, `to-tickets`, `implement`, `tdd`, `code-review`, `diagnosing-bugs`, `codebase-design`, `pr`. |
+| **Minimap selbst** | Das Produkt ist zugleich mein Werkzeug: Es zeigt, welche Sessions laufen und welche auf mich warten. |
 
 ## Wo das Wissen liegt
 
@@ -36,81 +53,167 @@ Alles liegt als Markdown im Repo. Es gibt kein externes Ticketsystem.
 
 | Datei | Inhalt |
 |---|---|
-| `CLAUDE.md` | Einstieg für jeden Agenten: wo Tickets, Labels und Domain-Doku liegen. |
-| `docs/agents/` | Spielregeln für die Agenten: [Issue-Tracker](agents/issue-tracker.md), [Triage-Labels](agents/triage-labels.md), [Domain-Doku](agents/domain.md). |
-| `GLOSSARY.md` | Die Fachbegriffe (Umgebung, Session, Subagent, Herkunft …). Agenten verwenden genau diese Wörter. |
+| `CLAUDE.md` | Einstieg für jeden Agenten: wo Tickets, Labels und Domain-Doku liegen, und die Pflicht, Tickets nach dem Bauen zu schließen. |
+| `docs/agents/` | Spielregeln: [Issue-Tracker](agents/issue-tracker.md) (inklusive [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)), [Triage-Labels](agents/triage-labels.md), [Domain-Doku](agents/domain.md). |
+| `GLOSSARY.md` | Die Fachbegriffe. Agenten verwenden genau diese Wörter. |
 | `docs/adr/` | Architekturentscheidungen, z. B. [Electron statt Tauri](adr/0001-electron-statt-tauri.md). |
-| `.scratch/<feature>/` | Ein Ordner pro Vorhaben: `map.md`, `spec.md`, `issues/`, `research/`, `prototype/`. |
+| `.scratch/session-app/` | Das Hauptvorhaben: `map.md`, `spec.md`, `issues/`, `research/`, `prototype/`. |
+| `.scratch/<vorhaben>/` | Kleinere Vorhaben bekommen keine Karte, nur Tickets (`herkunft`, `git-branch`, `markdown-breite`). |
 | `docs/user-flows.md`, `docs/clickdummy.html` | Was die App kann und wie sie aussehen soll. |
 | `docs/review/` | Architektur-Review mit Umsetzungsplan. |
+| `docs/electron-testing.md` | Wie die Ende-zu-Ende-Tests laufen. |
 
-## Phase 1: Klären (Wayfinding)
+## Phase 1: Klären
 
-Ein großes Vorhaben beginnt mit einer **Karte** (`.scratch/<vorhaben>/map.md`). Sie enthält das Ziel, Notizen, die bisherigen Entscheidungen und die offenen Fragen.
-
-Jede offene Frage wird ein **Klärungs-Ticket** in `issues/NN-<slug>.md` mit einem Typ:
+Ein großes Vorhaben beginnt mit einer **Karte** (`map.md`) mit Ziel, Notizen, bisherigen Entscheidungen und offenen Fragen. Jede offene Frage wird ein **Klärungs-Ticket**. Für Minimap waren es 17: acht `grilling`, sechs `research`, zwei `task` und ein `prototype`.
 
 | Typ | Was passiert | Beispiel |
 |---|---|---|
-| `research` | Agent liest Primärquellen und schreibt das Ergebnis nach `research/` | Lokale Session-Daten, Terminal-Einbettung |
-| `prototype` | Wegwerf-Prototyp, um eine Frage zu beantworten | `PROTOTYPE-fenster-layout.html` |
-| `task` | Etwas ausprobieren oder messen | Speicher pro `claude attach` gemessen (~135 MB) |
 | `grilling` | Der Agent befragt mich, bis die Entscheidung steht | Electron oder Terminal-App? |
+| `research` | Agent liest Primärquellen, Ergebnis nach `research/` | Lokale Session-Daten, Terminal-Einbettung |
+| `prototype` | Wegwerf-Prototyp beantwortet eine Frage | Fenster-Layout in drei Varianten |
+| `task` | Etwas ausprobieren oder messen | Speicher pro `claude attach` (etwa 135 MB) |
 
 Regeln:
 
-- `Blocked by:` sagt, welche Tickets vorher fertig sein müssen. Das nächste Ticket ist das erste offene, nicht blockierte.
-- Ein Agent setzt `Status: claimed`, bevor er anfängt, und `resolved`, wenn die Antwort unter `## Answer` steht.
-- Jede Antwort bekommt eine Zeile mit Link unter „Decisions so far“ in der Karte.
-- Bei Gesprächs-Tickets laufen immer `grilling` und `domain-modeling` mit, damit neue Begriffe sofort ins Glossar und Entscheidungen in ADRs kommen.
-- Antworten an mich kommen auf Deutsch.
+- `Blocked by:` nennt, was vorher fertig sein muss.
+- Ein Agent setzt `Status: claimed`, bevor er beginnt, und `resolved`, wenn die Antwort unter `## Answer` steht.
+- Jede Antwort bekommt eine Zeile mit Link in der Karte unter „Decisions so far“.
+- Bei Gesprächs-Tickets laufen `grilling` und `domain-modeling` mit, damit neue Begriffe sofort ins Glossar kommen.
 
 ## Phase 2: Festschreiben
 
-Sobald genug entschieden ist, setzt ein Ticket die **Spezifikation** zusammen (`spec.md`). Lücken werden mit ⚠️ markiert und als neue Tickets angelegt. Jedes dieser Tickets trägt seine Antwort direkt in die Spezifikation ein. Ziel: Alles ist entschieden, bevor gebaut wird.
+Ein eigenes Ticket setzt die **Spezifikation** (`spec.md`) aus den Antworten zusammen und entscheidet dabei nichts neu. Lücken oder Widersprüche werden mit ⚠️ markiert und als neue Tickets angelegt. Jedes dieser Tickets trägt seine Antwort direkt in die Spezifikation ein. Ziel: Alles Wesentliche ist entschieden, bevor gebaut wird.
+
+Auch später bleibt die Spezifikation die Quelle: Ändert eine Entscheidung etwas (z. B. die Sortierung nach Status oder `Esc` im Terminal), wird sie im selben Zug angepasst.
 
 ## Phase 3: Bau-Tickets schneiden
 
-Die Spezifikation wird in kleine, senkrecht geschnittene Tickets zerlegt. Jedes liefert etwas, das man in der App sieht. Jedes Ticket hat:
+Die Spezifikation wird in senkrecht geschnittene Tickets zerlegt, jedes liefert etwas, das man in der App sieht. Für Minimap entstanden so zuerst die Tickets 18 bis 36, vom Gerüst über Startseite, Raster, Terminal und Sessions bis zum Explorer. Jedes Ticket hat:
 
 - **What to build:** was der Nutzer danach sieht oder tun kann
 - **Blocked by:** Abhängigkeiten
-- **Status:** ein Label aus der Triage-Liste (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`)
+- **Status:** `ready-for-agent`, später `resolved`
 - **Abnahmekriterien** als Checkliste
-- **`## Comments`** für Verlauf, Abweichungen und Grenzen
+- **`## Comments`** für Abweichungen, Grenzen und Entscheidungen beim Bauen
 
-Kleinere Vorhaben bekommen keine Karte, nur einen eigenen Ordner mit Tickets (z. B. `.scratch/herkunft/`, `.scratch/git-branch/`).
+### Neue Ideen während des Baus
+
+Neue Wünsche gehen denselben Weg, in kleinen Schritten:
+
+1. Ich nenne die Idee.
+2. Die Koordinations-Session erkundet den Code und legt einen **Entwurf** vor, mit Titel, Abhängigkeiten, Kriterien und ausdrücklich benannten **Annahmen** („Meine Annahmen, bitte prüfen“), auch mit den Nachteilen.
+3. Ich korrigiere oder bestätige.
+4. Erst dann entstehen die Ticketdatei und die Änderung in der Spezifikation.
+
+So entstanden z. B. die Tickets zum Archiv (37), zur Sortierung nach Status (38) und zum Ordnerwechsel (39). Lücken in meiner Beschreibung fallen dabei auf, etwa ein fehlender Status in einer Reihenfolge.
+
+### Neue Tickets nach der Spezifikation
+
+Die Spezifikation ist der Start, nicht das Ende. **Neue Tickets können jederzeit direkt dazukommen**, ohne dass vorher die Karte, eine Klärungsrunde oder eine neue Spezifikation nötig wäre:
+
+- **Woher sie kommen:** eigene Wünsche und Ideen, Fehler, Befunde aus Reviews, Lücken, die beim Bauen auffallen, und Folgearbeiten aus Berichten (die Tickets 40 bis 44 entstanden zum Beispiel nach der Spezifikation).
+- **Wohin sie kommen:** als nächste freie Nummer in dasselbe `issues/`. Kleine, in sich geschlossene Vorhaben bekommen einen eigenen Ordner unter `.scratch/`, der nur Tickets enthält.
+- **Wie sie aussehen:** wie jedes Bau-Ticket mit What to build, Blocked by, Abnahmekriterien und Status `ready-for-agent`. Reicht die Beschreibung nicht, kommt vorher der Entwurf mit Annahmen (siehe oben).
+- **Wie sie abgearbeitet werden:** genau wie die Tickets aus der Spezifikation, also mit Phase 4 bis 6: eigene Bau-Session, zwei Reviews, Nachprüfung, Schließen.
+- **Was mit der Spezifikation passiert:** Ändert ein neues Ticket etwas, das dort steht, wird die Spezifikation im selben Zug nachgeführt. Bleibt das aus, ist sie veraltet (siehe „Was nicht rund lief“). Ein Ticket, das nur Neues ergänzt, braucht keine Änderung dort.
+- **Wenn es ein altes Ticket überholt:** Das alte bleibt abgehakt und bekommt einen Hinweis mit Link auf das neue.
 
 ## Phase 4: Bauen
 
-- Ein Agent nimmt ein Ticket mit `ready-for-agent` und arbeitet in einem eigenen **Worktree**. Mehrere Agenten können parallel an verschiedenen Tickets arbeiten. Ihre Branches werden danach zusammengeführt.
-- Gebaut wird nach Möglichkeit testgetrieben (`tdd`): Vitest für die Logik, WDIO-E2E-Tests gegen die echte Electron-App (siehe [electron-testing.md](electron-testing.md)).
-- Pro Ticket ein Commit mit deutscher Nachricht, z. B. „Ticket 47: Teiler zwischen den Hälften verschieben“.
-- Fehler werden mit `diagnosing-bugs` systematisch eingegrenzt statt geraten.
+Der Kern des Workflows, der sich pro Ticket wiederholt:
 
-## Phase 5: Prüfen und schließen
+1. **Anstoßen:** Ich rufe `/implement` mit dem Ticket auf. Die Koordinations-Session fragt, ob das Ticket in einer neuen Session oder in ihr selbst gebaut werden soll. Bei den Bau-Tickets wählte ich jedes Mal die neue Session.
+2. **Auftrag:** Die Koordination schreibt den Auftrag aus zwei Teilen: **was fertig sein soll** (Ticket, Spezifikationsabschnitte, „Prüfe mit Code-Review und committe“) und **Hintergrund**, den eine frische Session sonst nicht hat: Stand von `main`, die betroffenen Dateien, Erkenntnisse aus früheren Tickets, Risiken und Sicherheitsregeln fürs Testen.
+3. **Bauen:** Die Bau-Session setzt das Ticket um, testgetrieben, wo es vereinbart ist, und lässt laufend Typecheck und Tests laufen.
+4. **Zwei Reviews parallel:** Ein Reviewer prüft gegen die Standards und Smells des Repos, ein zweiter gegen Ticket und Spezifikation (bei sicherheitsrelevanten Tickets zusätzlich auf Sicherheit). Sie liefern getrennte Berichte und werden nicht gemischt. Die Bau-Session wartet auf beide, bevor sie Fehler behebt, damit sich nichts unter den Reviewern ändert.
+5. **Commit:** Ein Commit pro Ticket mit deutscher Nachricht, z. B. „Umbenennen (Ticket 31)“. Brauchen die Review-Befunde einen eigenen Schritt, gibt es einen weiteren Commit.
+6. **Bericht:** Kurz und ehrlich: was geht, was selbst entschieden wurde, was nur gegen Nachbauten getestet ist, was offen bleibt.
 
-Das Schließen gehört zur Umsetzung (siehe [Closing implementation tickets](agents/issue-tracker.md#closing-implementation-tickets)):
+### Entscheidungen, die beim Bauen auftauchen
+
+Wo Spezifikation und Code die Antwort nicht hergeben, **entscheidet die Bau-Session nicht still**. Sie nennt die Entscheidung im Bericht oder fragt mich. Beispiele:
+
+- `Esc` im Terminal geht an die Session statt zurück ins Raster. Zurück führt nur „◀ Raster“.
+- Nach `Ctrl+Z` hängt sich die App sofort wieder an (von der Bau-Session festgelegt, von mir nicht ausdrücklich bestätigt).
+- Eine beendete Session wird mit `claude --bg --resume` im Hintergrund fortgesetzt und nicht direkt in der PTY, damit sie das Schließen des Fensters überlebt. Preis: Läuft sie doch schon, entsteht eine Kopie, die die App wieder entfernt.
+- Bilder in der Vorschau erscheinen bis 20 MB ganz, die 1-MB-Grenze gilt nur für Text.
+
+### Sicherheitsregeln fürs Testen
+
+Minimap arbeitet mit meinen echten Sessions. Deshalb steht in jedem Auftrag:
+
+- Nur **selbst angelegte Wegwerf-Sessions** in einem eigenen Testordner oder ein **nachgebautes `claude`** (über eine eigene Shell-Konfiguration) verwenden. Nie echte Sessions beschreiben, umbenennen, stoppen oder fortsetzen.
+- Den Hintergrund-Dienst nicht stoppen, die installierte Minimap nicht beenden, keine Vertrauensabfrage für mich bestätigen, die Zwischenablage möglichst nicht überschreiben.
+- Den Projektordner selbst nicht mit echtem `claude` in der App öffnen, denn die App hängt sich an laufende Hintergrund-Sessions an und ändert deren Terminal-Größe.
+- Danach alles aufräumen. Dateinamen, Transkripte und Eingaben sind nicht vertrauenswürdig: Sie dürfen nie etwas ausführen oder abschicken.
+- Transkripte sind privat: In Testdaten und Commits landen nur Zeilenstruktur und ersetzte Inhalte.
+
+### Parallele Sessions
+
+Standardmäßig teilen sich die Sessions den Projektordner. Für die Tickets 19 bis 39 lief meist **eine** Bau-Session zur Zeit, direkt auf dem Hauptbranch. Läuft zusätzlich eine zweite:
+
+- Sie arbeitet nach Möglichkeit in einem eigenen **Worktree** (`.claude/worktrees/`) und nennt am Ende ihren Branch. Im Verlauf des Projekts sind so Branches `worktree-agent-…` entstanden, die in `worktree-close-ticket-42` zusammengeführt wurden.
+- Teilen sich zwei Sessions den Ordner, ändert jede nur ihre eigenen Dateien, committet gezielt, wechselt keinen Branch und verwirft nichts Fremdes.
+- Der Koordination ist dann klar, dass der Arbeitsordner unfertige Änderungen enthält: Sie prüft den Commit **allein in einer sauberen Kopie** (`git archive`), nicht den gemischten Stand.
+
+### Tests
+
+- Die Spezifikation sah zuerst nur Vitest für den JSONL-Leser vor, die Oberfläche wurde von Hand geprüft.
+- Später kamen Unit-Tests für weitere Logik und **Ende-zu-Ende-Tests gegen die echte Electron-App** dazu (Codex, siehe [electron-testing.md](electron-testing.md)). Sie laufen mit synthetischen Daten und einem nachgebauten `claude`.
+- Folge: Vieles ist belegt, aber **gegen ein nachgebautes `claude`**, nicht gegen die echte Umgebung. Das steht dann im Ticket.
+
+## Phase 5: Nachprüfen
+
+Auf jeden Bau-Bericht folgt die Nachprüfung der Koordination, **ohne dem Bericht blind zu trauen**:
+
+- Der Commit existiert, `git status` zeigt keine fremden Änderungen, `git show --stat` passt zum Ticket.
+- Typecheck, Unit-Tests und Build laufen selbst durch. Die Ende-zu-Ende-Tests laufen nicht jedes Mal, sondern bei Bedarf und zum Abschluss.
+- Bei neuen Testdaten aus echten Transkripten eine Mustersuche nach persönlichen Angaben (Namen, E-Mail-Adressen, Benutzerpfade, Zugangsschlüssel).
+- Den Bericht lesen und für mich zusammenfassen: was die Session behauptet, was ich nachgeprüft habe, was nur nachgestellt ist, was ich **von Hand** ausprobieren soll, und ob die Entscheidungen zu mir passen.
+
+Mein Teil: Was nur ein Mensch prüfen kann (echte Tastendrücke, native Dialoge, Aussehen, echte Sessions), prüfe ich in der installierten App. Das wird im Ticket vermerkt.
+
+## Phase 6: Schließen
+
+Das Schließen gehört zur Umsetzung (siehe [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)):
 
 - Nur Kriterien abhaken, die umgesetzt **und** geprüft sind.
 - Sind alle abgehakt: `Status: resolved`. Sonst bleibt der Status, und ein Kommentar sagt, was fehlt.
-- Abweichungen, bekannte Grenzen und Ungeprüftes kommen in die Kommentare, z. B. „nur gegen ein nachgebautes `claude` getestet“ oder „E2E war flaky“.
-- Was nur ein Mensch prüfen kann, prüfe ich von Hand in der laufenden App. Das wird im Ticket mit Datum vermerkt.
+- Abweichungen, bekannte Grenzen und Ungeprüftes kommen in `## Comments`.
+- Wird ein Kriterium später durch ein anderes Ticket überholt, bleibt es abgehakt und bekommt einen Hinweis mit Link.
 
 Ehrlichkeit vor Vollständigkeit: Ein offenes Kriterium mit Begründung ist besser als ein Haken, der nicht stimmt.
 
-## Phase 6: Zurückblicken
+## Phase 7: Zurückblicken
 
 - **Architektur-Review** (`docs/review/`): Ein Agent liest den ganzen Code, beschreibt Befunde und macht daraus einen Umsetzungsplan.
-- **Clickdummy-Review** (`docs/clickdummy-review.md`): Meine Anmerkungen zum HTML-Clickdummy als Checkliste.
-- **Code-Review** (`code-review`): prüft einen Branch gegen die Standards des Repos und gegen das Ticket.
+- **Clickdummy** (`docs/clickdummy.html`, `docs/clickdummy-review.md`): Entwurf der Oberfläche als HTML, meine Anmerkungen als Checkliste.
+- **Code-Review** (`code-review`): prüft einen Branch gegen die Standards und gegen das Ticket.
+- **Nachtrag zur Spezifikation:** Weicht sie nach einem Ticket vom Verhalten der App ab, wird sie nachgeführt oder als Lücke benannt.
 
 Aus jedem Review werden neue Tickets, und der Kreislauf beginnt von vorn.
 
+## Recherche im Hintergrund
+
+Kann eine Frage ohne mich beantwortet werden, wird sie nicht in der Hauptsession gelesen, sondern an einen **Recherche-Agenten im Hintergrund** gegeben. Er prüft nur Primärquellen (Dokumentation, installierter Code, lokale Daten, nur lesend), trennt „dokumentiert“, „lokal beobachtet“ und „ungeprüft“ und schreibt das Ergebnis nach `research/`. Beispiel: „Kann Minimap archivierte Sessions erkennen?“ Das Ergebnis war ein Teil-Ja mit klaren Lücken und führte zu Ticket 37.
+
+## Was nicht rund lief
+
+Der Workflow ist nicht von Anfang an so gelaufen. Diese Schwächen zeigten sich und sind behoben oder benannt:
+
+- **Tickets blieben offen.** `/implement` verlangt Umsetzen, Prüfen, Review und Commit, aber kein Schließen. Auch fertig gebaute Tickets blieben auf `ready-for-agent`, die meisten ohne Häkchen, einzelne uneinheitlich mit `resolved` oder `done`. Seit dem 1. Dezember 2026 gibt es die Regel „Tickets schließen“, und die alten Tickets sind nachgepflegt.
+- **Die Spezifikation hinkte nach.** Ticket 42 (beendete Sessions hinter einem Button) änderte das Verhalten, ohne die Spezifikation anzupassen. Solche Abweichungen müssen im selben Zug nachgeführt werden.
+- **Bau-Sessions teilten sich einen Ordner,** ohne dass das im Auftrag stand. Erst als zwei Tickets parallel liefen (32 und 35), kam die Verhaltensregel in den Auftrag.
+- **Viel ist nur gegen Nachbauten geprüft.** Das ist gewollt, weil echte Sessions geschützt werden, aber es bleibt eine Lücke. Sie wird im Ticket genannt und von mir von Hand geschlossen.
+- **Offen gelassene Randfälle** (z. B. beim Ordnerwechsel mitten in einem Start) stehen als Kommentar im Ticket, nicht in einem eigenen Ticket. Das kann später nötig werden.
+
 ## Grundsätze
 
-- **Ich entscheide, die Agenten arbeiten zu.** Offene Entscheidungen werden zu `grilling`-Tickets und nicht stillschweigend vom Agenten getroffen.
+- **Ich entscheide, die Agenten arbeiten zu.** Offene Entscheidungen werden Fragen an mich und nicht stillschweigend vom Agenten getroffen.
 - **Alles steht im Repo.** Jede neue Session findet über `CLAUDE.md` den Weg zu Tickets, Glossar und Entscheidungen.
+- **Trennen, was sich stört.** Koordination, Bauen und Prüfen laufen in getrennten Kontexten, die Reviews unabhängig voneinander.
+- **Nachprüfen statt glauben.** Ein Bericht ist eine Behauptung, kein Beleg.
+- **Echte Daten sind tabu.** Getestet wird an Wegwerf-Daten und Nachbauten.
 - **Eine Sprache.** Begriffe kommen aus dem Glossar. Tickets, Doku und Commits sind auf Deutsch.
-- **Kleine Schritte.** Ein Ticket, ein Worktree, ein Commit.
 - **Offen über Grenzen.** Was nicht geprüft ist, steht im Ticket.
