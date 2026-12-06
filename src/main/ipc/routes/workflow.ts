@@ -10,7 +10,7 @@ import { resolveEntry } from '../../explorer/entries'
 import { saveWorkflowConfig, workflowConfig, workflowDefaults } from '../../workflow/config-store'
 import { resolveRoot } from '../../workflow/read'
 import { refreshWorkflow, showWorkflow } from '../../workflow/watch'
-import { checkReference, createFeature, createTicket, updateTicket } from '../../workflow/write'
+import { checkReference, createFeature, createTicket, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
@@ -70,6 +70,12 @@ export function routeWorkflow(router: AppRouter): Disposable {
       const result = await createFeature(environmentPath, config, input, currentLanguage())
       // Ein eben angelegter Basisordner braucht einen Wächter.
       showWorkflow(environmentPath, config.root, sender)
+      refreshWorkflow(sender)
+      return result
+    }),
+    router.handle(workflow.sunsetFeature, async (input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await setFeatureSunset(environmentPath, configOf(environmentPath), input, currentLanguage())
       refreshWorkflow(sender)
       return result
     }),

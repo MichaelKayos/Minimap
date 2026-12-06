@@ -12,7 +12,10 @@ defineEmits<{ back: [] }>()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
-const shown = computed(() => workflow.features.filter((feature) => matchesFeature(feature, workflow.featureQuery)))
+/** Eingestellte nur mit „Eingestellte zeigen“. */
+const visible = computed(() => workflow.features.filter((feature) => workflow.showSunset || !feature.sunset))
+const sunsetCount = computed(() => workflow.features.filter(({ sunset }) => sunset).length)
+const shown = computed(() => visible.value.filter((feature) => matchesFeature(feature, workflow.featureQuery)))
 const searching = computed(() => workflow.featureQuery.trim() !== '')
 
 /** Enter in der Suche öffnet den ersten Treffer. */
@@ -65,9 +68,10 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
             aria-controls="feature-list"
             @keydown.enter.prevent="openFirst"
           />
+          <label v-if="sunsetCount" class="toggle"><input v-model="workflow.showSunset" type="checkbox" /> {{ t.workflow.features.showSunset(sunsetCount) }}</label>
         </div>
         <p id="feature-list-heading" class="list-heading" role="status">
-          {{ searching ? t.workflow.features.shown(shown.length, workflow.features.length) : t.workflow.features.count(workflow.features.length) }}
+          {{ searching ? t.workflow.features.shown(shown.length, visible.length) : t.workflow.features.count(visible.length) }}
         </p>
         <ul v-if="shown.length" id="feature-list" class="feature-list" aria-labelledby="feature-list-heading">
           <li v-for="feature in shown" :key="feature.id">
@@ -75,7 +79,7 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
               <span class="identity">
                 <AppIcon name="folder" />
                 <span class="label">
-                  <strong>{{ feature.title }}</strong>
+                  <strong>{{ feature.title }}<span v-if="feature.sunset" class="badge">{{ t.workflow.features.sunsetBadge }}</span></strong>
                   <span class="path">{{ feature.path }}/</span>
                   <span v-if="feature.description" class="description">{{ feature.description }}</span>
                 </span>
@@ -92,7 +96,8 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
             </button>
           </li>
         </ul>
-        <p v-else-if="workflow.features.length" class="empty">{{ t.workflow.features.noMatch(workflow.featureQuery.trim()) }}</p>
+        <p v-else-if="visible.length" class="empty">{{ t.workflow.features.noMatch(workflow.featureQuery.trim()) }}</p>
+        <p v-else-if="sunsetCount" class="empty">{{ t.workflow.features.allSunset }}</p>
         <div v-else class="empty">
           <p>{{ t.workflow.features.empty }}</p>
           <p class="hint">{{ t.workflow.features.emptyHint(workflow.snapshot.root) }}</p>
@@ -104,7 +109,28 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
 
 <style scoped>
 .filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
   margin-bottom: 10px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.badge {
+  margin-inline-start: 8px;
+  padding: 1px 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: normal;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
 }
 
 .search {

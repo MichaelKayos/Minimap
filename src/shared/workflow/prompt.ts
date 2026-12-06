@@ -39,6 +39,33 @@ const tasks: Record<Language, Record<string, string>> = {
   }
 }
 
+/**
+ * Was der Status vor dem Typ verlangt (docs/agents/triage-labels.md): Ein Ticket
+ * in der Triage wird geklärt, nicht umgesetzt. Erst `ready-for-agent`,
+ * `claimed` oder ein Ticket ohne Status bekommt den Auftrag seines Typs.
+ */
+export type SessionPhase = 'triage' | 'info' | 'human' | 'work'
+
+export function sessionPhase(ticket: Pick<Ticket, 'status'>): SessionPhase {
+  if (ticket.status === 'needs-triage') return 'triage'
+  if (ticket.status === 'needs-info') return 'info'
+  if (ticket.status === 'ready-for-human') return 'human'
+  return 'work'
+}
+
+const phaseTasks: Record<Language, Record<Exclude<SessionPhase, 'work'>, string>> = {
+  de: {
+    triage: 'Triagiere das Ticket nach docs/agents/triage-labels.md, setze es noch nicht um. Prüfe es gegen Spezifikation und Karte und kläre offene Punkte mit mir, immer nur eine Frage auf einmal. Schärfe Beschreibung und Abnahmekriterien und setze danach den Status: ready-for-agent, ready-for-human, needs-info oder wontfix.',
+    info: 'Dem Ticket fehlen Angaben, setze es noch nicht um. Frag mich danach, immer nur eine Frage auf einmal, halte die Antworten im Ticket fest und triagiere es danach neu nach docs/agents/triage-labels.md.',
+    human: 'Das Ticket ist für die Umsetzung durch einen Menschen vorgesehen (ready-for-human). Setze es nicht selbstständig um: Unterstütze mich mit Erklärungen, Hinweisen und Prüfungen, wenn ich darum bitte.'
+  },
+  en: {
+    triage: 'Triage the ticket following docs/agents/triage-labels.md; do not implement it yet. Check it against the spec and the map and resolve open points with me, one question at a time. Sharpen the description and acceptance criteria, then set the status: ready-for-agent, ready-for-human, needs-info or wontfix.',
+    info: 'The ticket is missing information; do not implement it yet. Ask me for it, one question at a time, record the answers in the ticket and then triage it again following docs/agents/triage-labels.md.',
+    human: 'The ticket is meant to be implemented by a human (ready-for-human). Do not implement it on your own: support me with explanations, pointers and checks when I ask.'
+  }
+}
+
 const labels: Record<Language, { references: string; featureDocs: string; description: string }> = {
   de: { references: 'Dateireferenzen:', featureDocs: 'die Dokumentation zum Feature', description: 'Bisherige Beschreibung:' },
   en: { references: 'File references:', featureDocs: 'the feature documentation', description: 'Description so far:' }
@@ -58,6 +85,12 @@ export const firstTickets: Record<Language, { title: string; description: string
   }
 }
 
+/** Der Vermerk unter „Comments“, wenn „Feature einstellen“ ein offenes Ticket auf `wontfix` setzt. Text der Datei. */
+export const sunsetNotes: Record<Language, (date: string, previous: string, reason: string) => string> = {
+  de: (date, previous, reason) => `${date}: Auf wontfix gesetzt, weil das Feature eingestellt wurde${reason ? ` (${reason})` : ''}. Status vorher: ${previous || 'keiner'}.`,
+  en: (date, previous, reason) => `${date}: Set to wontfix because the feature was sunset${reason ? ` (${reason})` : ''}. Previous status: ${previous || 'none'}.`
+}
+
 /** Überschrift der Kriterien in neuen Tickets und Abschnitt „Tickets“ in neuen `spec.md`. */
 export const fileHeadings: Record<Language, { criteria: string; tickets: string }> = {
   de: { criteria: 'Abnahmekriterien', tickets: 'Tickets' },
@@ -65,7 +98,8 @@ export const fileHeadings: Record<Language, { criteria: string; tickets: string 
 }
 
 /**
- * Füllt die Vorlage. Platzhalter gibt es deutsch und englisch:
+ * Füllt die Vorlage. `{{auftrag}}` folgt erst dem Status, dann dem Typ
+ * (`sessionPhase`). Platzhalter gibt es deutsch und englisch:
  * `{{datei}}`/`{{file}}`, `{{spezifikation}}`/`{{spec}}`,
  * `{{referenzen}}`/`{{references}}`, `{{auftrag}}`/`{{task}}`.
  */
@@ -80,7 +114,8 @@ export function sessionPrompt(
   const references = ticket.references.length
     ? `${text.references}\n${ticket.references.map((path) => `- ${path}`).join('\n')}\n\n`
     : ''
-  const task = tasks[language][ticket.type] ?? tasks[language].task!
+  const phase = sessionPhase(ticket)
+  const task = phase === 'work' ? tasks[language][ticket.type] ?? tasks[language].task! : phaseTasks[language][phase]
   const values: Record<string, string> = {
     datei: ticket.path, file: ticket.path,
     spezifikation: spec, spec,

@@ -17,5 +17,6 @@
 ## Comments
 
 - Wie bei Ticket 11: Gestartet wird im Ordner der Umgebung mit Model, Effort und Berechtigungen aus „Neue Session“. Danach gilt der Ordner der Umgebung als gemerkter Startordner.
+- Später geändert (Ticket 14): Ob die Session startet, entscheidet ein Haken im Dialog mit der Einstellung als Vorgabe. Ein neues Ticket steht in der Triage und wechselt darum nicht mehr in die Zielspalte.
 - „Session starten“ im Ticket öffnet weiter den Dialog mit allen Optionen.
 - Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

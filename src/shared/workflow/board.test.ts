@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { canMove, canStartSession, closeRefusal, columnOf, countTickets, matchesFeature, nextNumber, openBlockers } from './board'
+import { canMove, canStartSession, closeRefusal, columnOf, countTickets, isOpenWork, matchesFeature, nextNumber, openBlockers } from './board'
 import { changeResolvedColumn, defaultConfig, moveColumn, newColumnId, normalizeConfig, removeColumn } from './config'
 import type { Ticket } from './model'
 import { relativePath } from './paths'
-import { defaultFeaturePrompts, featureSessionPrompt, sessionPrompt } from './prompt'
+import { defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}')
@@ -11,7 +11,7 @@ const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftr
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
   return {
     path: `.scratch/f/issues/${number}-t.md`, feature: 'f', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [],
+    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
     markdown: '', hash: '', ...fields
   }
 }
@@ -41,7 +41,7 @@ describe('Blockaden und Zähler', () => {
     expect(openBlockers(tickets[3]!, tickets)).toEqual([{ number: '09', ticket: undefined }])
   })
   it('zählt blockierte zu den offenen', () => {
-    expect(countTickets(tickets.slice(0, 4))).toEqual({ open: 3, blocked: 2, closed: 1 })
+    expect(countTickets(tickets.slice(0, 4))).toEqual({ open: 3, blocked: 2, closed: 1, archived: 0 })
   })
   it('schließt nur mit allen Kriterien und ohne Blockade', () => {
     const done = [{ checked: true, label: 'a' }]
@@ -66,7 +66,7 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = { id: 'ai-workflow', path: '.scratch/ai-workflow', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true }
+  const feature = { id: 'ai-workflow', path: '.scratch/ai-workflow', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '' }
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -124,6 +124,23 @@ describe('Einstellungen', () => {
   })
 })
 
+describe('Archiv', () => {
+  it('zählt Archivierte für sich, sperrt sie und lässt nur archivierte erledigte Abhängigkeiten gelten', () => {
+    const done = ticket('01', { status: 'archived', archivedFrom: 'resolved — fertig' })
+    const dropped = ticket('02', { status: 'archived', archivedFrom: 'needs-triage' })
+    const waiting = ticket('03', { blockedBy: ['01'] })
+    const stuck = ticket('04', { blockedBy: ['02'] })
+    const all = [done, dropped, waiting, stuck]
+    expect(countTickets(all)).toEqual({ open: 2, blocked: 1, closed: 0, archived: 2 })
+    expect(openBlockers(waiting, all)).toEqual([])
+    expect(openBlockers(stuck, all).map(({ number }) => number)).toEqual(['02'])
+    expect(canMove(dropped, 'build', config)).toBe(false)
+    expect(canStartSession(dropped, all)).toBe(false)
+    expect(closeRefusal(dropped, all)).toBe('closed')
+    expect(all.filter(isOpenWork).map(({ number }) => number)).toEqual(['03', '04'])
+  })
+})
+
 describe('Pfade und erste Nachricht', () => {
   it.each([
     ['.scratch', '.scratch'], ['./docs\\features/', 'docs/features'], ['../x', undefined], ['/etc', undefined],
@@ -132,11 +149,25 @@ describe('Pfade und erste Nachricht', () => {
 
   it('füllt die Vorlage mit Ticket, Spezifikation, Referenzen und Auftrag', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '' }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
       'P .scratch/f/issues/02-t.md .scratch/f/spec.md Dateireferenzen:\n- docs/a.md\n\nRecherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest. {{unbekannt}}'
     )
     expect(sessionPrompt(ticket('02'), { ...feature, hasSpec: false }, config, 'en')).toContain('the feature documentation')
+  })
+
+  it('verlangt in der Triage keine Umsetzung: Erst der Status, dann der Typ', () => {
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '' }
+    const real = { ...config, prompt: defaultPrompts.en }
+    const fresh = sessionPrompt(ticket('01', { status: 'needs-triage' }), feature, real, 'en')
+    expect(fresh).toContain('Triage the ticket following docs/agents/triage-labels.md; do not implement it yet.')
+    expect(fresh).not.toContain('Implement the ticket')
+    expect(sessionPrompt(ticket('01', { status: 'needs-info' }), feature, real, 'de')).toContain('Dem Ticket fehlen Angaben, setze es noch nicht um.')
+    expect(sessionPrompt(ticket('01', { status: 'ready-for-human' }), feature, real, 'en')).toContain('Do not implement it on your own')
+    expect(sessionPrompt(ticket('01', { status: 'ready-for-agent' }), feature, real, 'en')).toContain('Implement the ticket.')
+    expect(sessionPrompt(ticket('01', { status: 'claimed', type: 'research' }), feature, real, 'en')).toContain('Research the question')
+    expect(['needs-triage', 'needs-info', 'ready-for-human', 'ready-for-agent', 'claimed', ''].map((status) => sessionPhase({ status })))
+      .toEqual(['triage', 'info', 'human', 'work', 'work', 'work'])
   })
 
   it('füllt die Vorlage für ein neues Feature', () => {

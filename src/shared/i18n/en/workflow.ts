@@ -55,13 +55,17 @@ export const workflow: Messages['workflow'] = {
     missingRootHint: '"New feature" creates it.',
     unreadable: (paths) =>
       paths.length === 1 ? `One file could not be read: ${paths[0]}` : `${paths.length} files could not be read: ${paths.join(', ')}`,
-    openFeature: (title) => `Open board ${title}`
+    openFeature: (title) => `Open board ${title}`,
+    showSunset: (count) => `Show sunset features (${count})`,
+    sunsetBadge: 'Sunset',
+    allSunset: 'All features in this folder are sunset.'
   },
   counts: {
     open: 'open',
     blocked: 'blocked',
     closed: 'closed',
     withSession: 'with a running or waiting session',
+    archived: 'archived',
     label: 'Tickets by state'
   },
   board: {
@@ -80,7 +84,16 @@ export const workflow: Messages['workflow'] = {
     startSession: (id) => `Start a session for ${id}`,
     openSession: (id) => `Open the session for ${id}`,
     moved: (id, column) => `${id} is now in "${column}".`,
-    dragHint: 'Drag cards between columns. With the keyboard: open the ticket and choose the column.'
+    dragHint: 'Drag cards between columns. With the keyboard: open the ticket and choose the column.',
+    showArchived: 'Show archive',
+    archiveColumn: 'Archive',
+    archived: 'archived',
+    sunsetFeature: 'Sunset feature',
+    sunsetNotice: (reason) => (reason ? `This feature is sunset: ${reason}` : 'This feature is sunset.'),
+    sunsetHint: 'New tickets, moves and sessions are not possible here.',
+    revive: 'Revive',
+    closeNotice: 'Dismiss',
+    revived: 'The feature is active again. Tickets set to wontfix stay as they are.'
   },
   ticket: {
     label: 'Ticket details',
@@ -122,6 +135,12 @@ export const workflow: Messages['workflow'] = {
     noSessions: 'No session for this ticket yet.',
     unknownSession: (id) => `Session ${id.slice(0, 8)} (no longer listed)`,
     resolve: 'Close ticket',
+    archive: 'Archive',
+    archiveConfirm: (id) => `${id} is still open. Archive it anyway? You can restore it at any time.`,
+    archived: (id) => `${id} is archived.`,
+    archivedNotice: (previous) => (previous ? `Archived · previously ${previous}` : 'Archived'),
+    restore: 'Restore',
+    restored: (id) => `${id} is restored.`,
     resolveHint: {
       criteria: 'You can close the ticket once all acceptance criteria are checked.',
       blocked: 'You can close the ticket once all dependencies are resolved.',
@@ -155,7 +174,7 @@ export const workflow: Messages['workflow'] = {
     hint: (column) => `The ticket gets the next free number and the status needs-triage, and lands in "${column}".`,
     create: 'Create ticket',
     created: (path) => `Created ticket ${path}.`,
-    withSession: 'A session then starts on it right away.',
+    startSession: 'Start a session on the ticket right away',
     sessionFailed: (message) => `The ticket was created, but the session could not start: ${message}`
   },
   newFeature: {
@@ -202,7 +221,7 @@ export const workflow: Messages['workflow'] = {
     prompt: 'Template for the first message',
     placeholders: 'Placeholders: {{file}}, {{spec}}, {{references}} and {{task}} (German: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}).',
     ticketSession: 'Start a session right away on "New ticket"',
-    ticketSessionHint: 'Starts a session on the new ticket with the template above and links it. Unchecked, only the file is created.',
+    ticketSessionHint: 'Starts a session on the new ticket with the template above and links it. This is the default for the checkbox in the "New ticket" dialog; unchecked, only the file is created.',
     featureSession: 'Start a session right away on "New feature"',
     featureSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
     featurePrompt: 'Template for the first message about a new feature',
@@ -210,6 +229,20 @@ export const workflow: Messages['workflow'] = {
     cancel: 'Cancel',
     save: 'Apply',
     saved: 'Workflow settings saved.'
+  },
+  sunset: {
+    title: 'Sunset feature',
+    reason: 'Reason (optional)',
+    openTickets: (count) => count === 0
+      ? 'There are no open tickets.'
+      : `${count === 1 ? '1 open ticket is' : `${count} open tickets are`} set to wontfix, with a note under "Comments".`,
+    hint: 'spec.md gets the status sunset. The folder stays where it is; you can revive the feature at any time.',
+    confirm: 'Sunset feature',
+    done: (count) => count === 0 ? 'The feature is sunset.' : `The feature is sunset; ${count === 1 ? '1 ticket is' : `${count} tickets are`} now wontfix.`,
+    failed: (message, count) => `Sunsetting failed: ${message}. ${count === 1 ? '1 ticket is' : `${count} tickets are`} already wontfix; spec.md is unchanged.`,
+    gone: 'This feature no longer exists.',
+    outside: 'The feature folder is not inside the ticket folder.',
+    newTicket: 'The feature is sunset: new tickets are not possible here.'
   },
   start: {
     preset: (id) => `From ticket ${id}`,

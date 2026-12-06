@@ -54,13 +54,17 @@ export const workflow = {
     missingRootHint: '„Neues Feature“ legt ihn an.',
     unreadable: (paths: readonly string[]) =>
       paths.length === 1 ? `Eine Datei ließ sich nicht lesen: ${paths[0]}` : `${paths.length} Dateien ließen sich nicht lesen: ${paths.join(', ')}`,
-    openFeature: (title: string) => `Board ${title} öffnen`
+    openFeature: (title: string) => `Board ${title} öffnen`,
+    showSunset: (count: number) => `Eingestellte zeigen (${count})`,
+    sunsetBadge: 'Eingestellt',
+    allSunset: 'Alle Features in diesem Ordner sind eingestellt.'
   },
   counts: {
     open: 'offen',
     blocked: 'blockiert',
     closed: 'geschlossen',
     withSession: 'mit laufender oder wartender Session',
+    archived: 'archiviert',
     label: 'Tickets je Zustand'
   },
   board: {
@@ -79,7 +83,16 @@ export const workflow = {
     startSession: (id: string) => `Session für ${id} starten`,
     openSession: (id: string) => `Session zu ${id} öffnen`,
     moved: (id: string, column: string) => `${id} ist jetzt in „${column}“.`,
-    dragHint: 'Karten lassen sich zwischen Spalten ziehen. Mit der Tastatur: Ticket öffnen und die Spalte wählen.'
+    dragHint: 'Karten lassen sich zwischen Spalten ziehen. Mit der Tastatur: Ticket öffnen und die Spalte wählen.',
+    showArchived: 'Archiv zeigen',
+    archiveColumn: 'Archiv',
+    archived: 'archiviert',
+    sunsetFeature: 'Feature einstellen',
+    sunsetNotice: (reason: string) => (reason ? `Dieses Feature ist eingestellt: ${reason}` : 'Dieses Feature ist eingestellt.'),
+    sunsetHint: 'Neue Tickets, Verschieben und Sessions gehen hier nicht.',
+    revive: 'Wiederbeleben',
+    closeNotice: 'Ausblenden',
+    revived: 'Das Feature ist wieder aktiv. Tickets mit wontfix bleiben, wie sie sind.'
   },
   ticket: {
     label: 'Ticket-Details',
@@ -121,6 +134,12 @@ export const workflow = {
     noSessions: 'Noch keine Session zu diesem Ticket.',
     unknownSession: (id: string) => `Session ${id.slice(0, 8)} (nicht mehr in der Liste)`,
     resolve: 'Ticket schließen',
+    archive: 'Archivieren',
+    archiveConfirm: (id: string) => `${id} ist noch offen. Trotzdem archivieren? Wiederherstellen geht jederzeit.`,
+    archived: (id: string) => `${id} ist archiviert.`,
+    archivedNotice: (previous: string) => (previous ? `Archiviert · vorher ${previous}` : 'Archiviert'),
+    restore: 'Wiederherstellen',
+    restored: (id: string) => `${id} ist wiederhergestellt.`,
     resolveHint: {
       criteria: 'Schließen geht, wenn alle Abnahmekriterien geprüft sind.',
       blocked: 'Schließen geht, wenn alle Abhängigkeiten aufgelöst sind.',
@@ -154,7 +173,7 @@ export const workflow = {
     hint: (column: string) => `Das Ticket erhält die nächste freie Nummer und den Status needs-triage und landet in „${column}“.`,
     create: 'Ticket anlegen',
     created: (path: string) => `Ticket ${path} angelegt.`,
-    withSession: 'Danach startet gleich eine Session daran.',
+    startSession: 'Danach gleich eine Session am Ticket starten',
     sessionFailed: (message: string) => `Das Ticket ist angelegt, die Session ließ sich aber nicht starten: ${message}`
   },
   newFeature: {
@@ -201,7 +220,7 @@ export const workflow = {
     prompt: 'Vorlage für die erste Nachricht',
     placeholders: 'Platzhalter: {{datei}}, {{spezifikation}}, {{referenzen}} und {{auftrag}} (englisch: {{file}}, {{spec}}, {{references}}, {{task}}).',
     ticketSession: 'Bei „Neues Ticket“ gleich eine Session starten',
-    ticketSessionHint: 'Startet am neuen Ticket eine Session mit der Vorlage oben und verknüpft sie. Ohne Haken entsteht nur die Datei.',
+    ticketSessionHint: 'Startet am neuen Ticket eine Session mit der Vorlage oben und verknüpft sie. Das ist die Vorgabe für den Haken im Dialog „Neues Ticket“; ohne entsteht nur die Datei.',
     featureSession: 'Bei „Neues Feature“ gleich eine Session starten',
     featureSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
     featurePrompt: 'Vorlage für die erste Nachricht zu einem neuen Feature',
@@ -209,6 +228,20 @@ export const workflow = {
     cancel: 'Abbrechen',
     save: 'Übernehmen',
     saved: 'Workflow-Einstellungen gespeichert.'
+  },
+  sunset: {
+    title: 'Feature einstellen',
+    reason: 'Grund (optional)',
+    openTickets: (count: number) => count === 0
+      ? 'Es gibt keine offenen Tickets.'
+      : `${count === 1 ? '1 offenes Ticket wird' : `${count} offene Tickets werden`} auf wontfix gesetzt, mit einem Vermerk unter „Comments“.`,
+    hint: 'spec.md bekommt den Status sunset. Der Ordner bleibt, wo er ist; Wiederbeleben geht jederzeit.',
+    confirm: 'Feature einstellen',
+    done: (count: number) => count === 0 ? 'Das Feature ist eingestellt.' : `Das Feature ist eingestellt, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} jetzt wontfix.`,
+    failed: (message: string, count: number) => `Einstellen ist gescheitert: ${message}. ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon wontfix; spec.md ist unverändert.`,
+    gone: 'Dieses Feature gibt es nicht mehr.',
+    outside: 'Der Feature-Ordner liegt nicht im Ticket-Ordner.',
+    newTicket: 'Das Feature ist eingestellt: Neue Tickets gehen hier nicht.'
   },
   start: {
     preset: (id: string) => `Aus Ticket ${id}`,

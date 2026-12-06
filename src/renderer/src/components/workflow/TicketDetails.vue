@@ -4,7 +4,8 @@
  * Board bleiben bedienbar, Dateien lassen sich aus dem Explorer hierher ziehen.
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { canMove, canStartSession, closeRefusal, columnFromStage, columnOf, isClosed, openBlockers } from '../../../../shared/workflow/board'
+import { canMove, canStartSession, closeRefusal, columnFromStage, columnOf, isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
+import { statusWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { pathProblem, relativePath } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
 import { droppedPath, isFileDrag } from '../../file-drag'
@@ -25,7 +26,13 @@ const panel = useTemplateRef('panel')
 
 const ticket = computed(() => workflow.ticket)
 const config = computed(() => workflow.config)
-const closed = computed(() => !!ticket.value && isClosed(ticket.value))
+const archived = computed(() => !!ticket.value && isArchived(ticket.value))
+const sunset = computed(() => !!ticket.value && workflow.isSunset(ticket.value.feature))
+/**
+ * Geschlossen, archiviert oder im eingestellten Feature: nur lesen.
+ * Archivieren und Wiederherstellen gehen trotzdem.
+ */
+const closed = computed(() => !!ticket.value && (isClosed(ticket.value) || archived.value || sunset.value))
 const blockers = computed(() => (ticket.value ? openBlockers(ticket.value, workflow.tickets) : []))
 const column = computed(() => (ticket.value && config.value ? columnOf(ticket.value, config.value) : ''))
 const columnChoices = computed(() => {
@@ -35,7 +42,7 @@ const columnChoices = computed(() => {
   return settings.columns.filter(({ id }) => id === column.value || canMove(current, id, settings))
 })
 const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
-const canStart = computed(() => !!ticket.value && canStartSession(ticket.value, workflow.tickets))
+const canStart = computed(() => !!ticket.value && !sunset.value && canStartSession(ticket.value, workflow.tickets))
 const checkedCount = computed(() => ticket.value?.criteria.filter(({ checked }) => checked).length ?? 0)
 const linked = computed(() => (ticket.value?.sessions ?? []).map((id) => ({
   id,
@@ -142,6 +149,15 @@ async function setCriterion(event: Event, index: number, label: string): Promise
   box.checked = !!ticket.value?.criteria.find((criterion, at) => at === index && criterion.label === label)?.checked
 }
 
+/** Ein offenes Ticket erst nach Rückfrage: Archivieren lässt es von Board und Zählern verschwinden. */
+function archive(): void {
+  const current = ticket.value
+  if (!current) return
+  const open = !isClosed(current) && current.status !== 'wontfix'
+  if (open && !window.confirm(t.value.workflow.ticket.archiveConfirm(`#${current.number}`))) return
+  void workflow.archiveTicket(current.path)
+}
+
 function resolve(): void {
   const current = ticket.value
   if (current) void workflow.update(current.path, { kind: 'resolve' }, t.value.workflow.ticket.resolved(`#${current.number}`))
@@ -191,11 +207,12 @@ function keydown(event: KeyboardEvent): void {
           <div>
             <dt><label for="ticket-column">{{ t.workflow.ticket.column }}</label></dt>
             <dd>
-              <span v-if="closed">{{ workflow.columnTitle(column) }}</span>
+              <span v-if="archived">{{ t.workflow.ticket.archivedNotice(trackerStatus(ticket.archivedFrom)) }}</span>
+              <span v-else-if="closed">{{ workflow.columnTitle(column) }}</span>
               <select v-else id="ticket-column" :value="column" :disabled="busy" @change="setColumn">
                 <option v-for="choice in columnChoices" :key="choice.id" :value="choice.id">{{ choice.title }}</option>
               </select>
-              <small>{{ config && columnFromStage(ticket, config) ? t.workflow.ticket.fromStage : t.workflow.ticket.fromStatus }}</small>
+              <small v-if="!archived">{{ config && columnFromStage(ticket, config) ? t.workflow.ticket.fromStage : t.workflow.ticket.fromStatus }}</small>
             </dd>
           </div>
           <div>
@@ -323,6 +340,12 @@ function keydown(event: KeyboardEvent): void {
     </div>
 
     <footer>
+      <button v-if="archived" type="button" class="button" :disabled="busy" @click="workflow.restoreTicket(ticket.path)">
+        <AppIcon name="history" /> {{ t.workflow.ticket.restore }}
+      </button>
+      <button v-else type="button" class="button quiet archive-action" :disabled="busy" @click="archive">
+        <AppIcon name="archive" /> {{ t.workflow.ticket.archive }}
+      </button>
       <span v-if="!closed && refusal" class="muted hint">{{ t.workflow.ticket.resolveHint[refusal] }}</span>
       <button v-if="!closed" type="button" class="button" :disabled="!!refusal || busy" @click="resolve">
         <AppIcon name="check" /> {{ t.workflow.ticket.resolve }}
@@ -624,6 +647,11 @@ h3 {
 }
 
 /* Die Session-Aktion bleibt auch bei langen Tickets erreichbar. */
+/* Seltener und folgenreicher als Schließen und Starten: abgesetzt links. */
+.archive-action {
+  margin-inline-end: auto;
+}
+
 footer {
   display: flex;
   flex-wrap: wrap;

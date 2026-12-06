@@ -18,6 +18,8 @@ const title = ref('')
 const type = ref<string>('task')
 const description = ref('')
 const busy = ref(false)
+// Vorgabe aus der Ordner-Einstellung, je Ticket abwählbar.
+const startSession = ref(!!workflow.config?.ticketSession)
 const problem = ref<string>()
 const folder = computed(() => (workflow.feature ? `${workflow.feature.path}/issues/` : ''))
 
@@ -31,13 +33,14 @@ async function create(): Promise<void> {
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
-      // Ist es eingestellt, startet gleich eine Session am neuen Ticket.
-      workflow.openCreated(result.path, t.value.workflow.newTicket.created(result.path), !!workflow.config?.ticketSession)
+      // Mit Haken startet gleich eine Session am neuen Ticket.
+      workflow.openCreated(result.path, t.value.workflow.newTicket.created(result.path), startSession.value)
       return
     }
     problem.value = result.kind === 'failed'
       ? t.value.workflow.ticket.writeFailed(result.message)
-      : result.kind === 'invalid' && result.reason === 'root' ? t.value.workflow.newFeature.invalidRoot : t.value.workflow.newFeature.invalidName
+      : result.kind !== 'invalid' || result.reason === 'name' || result.reason === 'reserved' ? t.value.workflow.newFeature.invalidName
+        : result.reason === 'sunset' ? t.value.workflow.sunset.newTicket : t.value.workflow.newFeature.invalidRoot
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -63,7 +66,11 @@ async function create(): Promise<void> {
       <span class="caption">{{ t.workflow.newTicket.description }}</span>
       <textarea v-model="description" rows="4" maxlength="5000"></textarea>
     </label>
-    <p class="hint">{{ t.workflow.newTicket.hint(workflow.columnTitle(workflow.config?.fallback ?? '')) }}<template v-if="workflow.config?.ticketSession"> {{ t.workflow.newTicket.withSession }}</template></p>
+    <p class="hint">{{ t.workflow.newTicket.hint(workflow.columnTitle(workflow.config?.fallback ?? '')) }}</p>
+    <label class="toggle">
+      <input v-model="startSession" type="checkbox" />
+      {{ t.workflow.newTicket.startSession }}
+    </label>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }}</button>
@@ -73,3 +80,11 @@ async function create(): Promise<void> {
     </template>
   </WorkflowDialog>
 </template>
+
+<style scoped>
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+</style>

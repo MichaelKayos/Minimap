@@ -2,7 +2,7 @@
 /** Das Board eines Features: Zähler, Suche, Filter und die Spalten mit ihren Karten. */
 import { computed, ref } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { canMove, canStartSession, columnOf, countTickets, isClosed, matchesQuery, openBlockers } from '../../../../shared/workflow/board'
+import { canMove, canStartSession, columnOf, countTickets, isArchived, isClosed, matchesQuery, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { statusClass, statusWord } from '../../status'
@@ -18,9 +18,14 @@ const t = useMessages()
 
 const all = computed(() => workflow.featureTickets)
 const issuesFolder = computed(() => (workflow.feature ? `${workflow.feature.path}/issues/` : ''))
-const shown = computed(() => all.value.filter((ticket) =>
+const matching = computed(() => all.value.filter((ticket) =>
   !(workflow.openOnly && isClosed(ticket)) && matchesQuery(ticket, workflow.query, workflow.typeName(ticket.type))))
+/** Archivierte nur mit „Archiv zeigen“, dann in ihrer eigenen Spalte. */
+const shown = computed(() => matching.value.filter((ticket) => workflow.showArchived || !isArchived(ticket)))
 const counts = computed(() => countTickets(all.value, workflow.tickets))
+/** Eingestellt: keine neue Arbeit, nur Lesen, Archivieren und Wiederbeleben. */
+const sunset = computed(() => !!workflow.feature?.sunset)
+const canWork = (ticket: Ticket): boolean => !sunset.value && !isClosed(ticket) && !isArchived(ticket)
 
 /** Die neueste verknüpfte Session, die es noch gibt. */
 function sessionOf(ticket: Ticket): Session | undefined {
@@ -38,10 +43,16 @@ const withSession = computed(() => all.value.filter((ticket) => {
 const columns = computed(() => {
   const config = workflow.config
   if (!config) return []
-  return config.columns.map((column) => ({
+  const active = shown.value.filter((ticket) => !isArchived(ticket))
+  const columns = config.columns.map((column) => ({
     ...column,
-    cards: shown.value.filter((ticket) => columnOf(ticket, config) === column.id)
+    archive: false,
+    cards: active.filter((ticket) => columnOf(ticket, config) === column.id)
   }))
+  if (!workflow.showArchived) return columns
+  // Keine Spalte der Einstellungen (deren IDs beginnen nie mit `_`): Hierher lässt sich nichts ziehen.
+  const archived = { id: '_archive', title: t.value.workflow.board.archiveColumn, color: 'slate' as const, archive: true }
+  return [...columns, { ...archived, cards: shown.value.filter(isArchived) }]
 })
 
 const blockersOf = (ticket: Ticket): string[] => openBlockers(ticket, workflow.tickets).map(({ number }) => number)
@@ -56,13 +67,14 @@ const dragged = ref<string>()
 const over = ref<string>()
 
 function dragStart(event: DragEvent, ticket: Ticket): void {
-  if (!event.dataTransfer || isClosed(ticket)) return
+  if (!event.dataTransfer || !canWork(ticket)) return
   dragged.value = ticket.path
   event.dataTransfer.setData(DRAG_TYPE, '1')
   event.dataTransfer.effectAllowed = 'move'
 }
 
 function canDropOn(column: string): boolean {
+  if (sunset.value) return false
   const ticket = all.value.find(({ path }) => path === dragged.value)
   return !!ticket && !!workflow.config && canMove(ticket, column, workflow.config)
 }
@@ -100,7 +112,13 @@ function dragEnd(): void {
           <p v-if="workflow.feature" class="path">{{ issuesFolder }}</p>
         </div>
         <div class="actions">
-          <button type="button" class="button primary" :disabled="!workflow.feature" @click="workflow.newTicketOpen = true">
+          <button v-if="sunset" type="button" class="button" @click="workflow.featureId && workflow.setSunset(workflow.featureId, undefined)">
+            <AppIcon name="history" /> {{ t.workflow.board.revive }}
+          </button>
+          <button v-else type="button" class="button quiet" :disabled="!workflow.feature" @click="workflow.sunsetOpen = true">
+            <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
+          </button>
+          <button type="button" class="button primary" :disabled="!workflow.feature || sunset" @click="workflow.newTicketOpen = true">
             <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
           </button>
         </div>
@@ -110,13 +128,22 @@ function dragEnd(): void {
         <li><span class="dot blocked"></span><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}</li>
         <li><span class="dot closed"></span><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}</li>
         <li><AppIcon name="terminal" /><strong>{{ withSession }}</strong> {{ t.workflow.counts.withSession }}</li>
+        <li v-if="counts.archived"><AppIcon name="archive" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}</li>
       </ul>
       <div class="filters">
         <input v-model="workflow.query" type="search" class="search" :placeholder="t.workflow.board.search" :aria-label="t.workflow.board.search" />
         <label class="toggle"><input v-model="workflow.openOnly" type="checkbox" /> {{ t.workflow.board.openOnly }}</label>
+        <label v-if="counts.archived" class="toggle"><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label>
         <span class="result-count" role="status">{{ t.workflow.board.shown(shown.length, all.length) }}</span>
       </div>
     </header>
+    <p v-if="workflow.boardNotice" class="notice board-notice result" :class="{ error: workflow.boardNotice.error }" role="status">
+      {{ workflow.boardNotice.text }}
+      <button type="button" class="text-button" @click="workflow.boardNotice = undefined">{{ t.workflow.board.closeNotice }}</button>
+    </p>
+    <p v-if="sunset" class="notice board-notice sunset" role="status">
+      <strong>{{ t.workflow.board.sunsetNotice(workflow.feature?.sunsetReason ?? '') }}</strong> {{ t.workflow.board.sunsetHint }}
+    </p>
     <p v-if="!workflow.feature" class="notice board-notice">{{ t.workflow.board.gone }}</p>
     <p v-else-if="!all.length" class="notice board-notice">{{ t.workflow.board.empty }}</p>
     <div class="columns" role="group" :aria-label="t.workflow.board.columns" :aria-describedby="'board-drag-hint'">
@@ -125,7 +152,7 @@ function dragEnd(): void {
         v-for="column in columns"
         :key="column.id"
         class="column"
-        :class="[`color-${column.color}`, { over: over === column.id }]"
+        :class="[`color-${column.color}`, { over: over === column.id, archive: column.archive }]"
         :aria-labelledby="`column-${column.id}`"
         @dragover="dragOver($event, column.id)"
         @dragleave="over === column.id && (over = undefined)"
@@ -142,7 +169,7 @@ function dragEnd(): void {
             :key="ticket.path"
             class="card"
             :class="{ selected: ticket.path === workflow.ticketPath, dragging: ticket.path === dragged }"
-            :draggable="!isClosed(ticket)"
+            :draggable="canWork(ticket)"
             @dragstart="dragStart($event, ticket)"
             @dragend="dragEnd"
           >
@@ -157,14 +184,15 @@ function dragEnd(): void {
             </h3>
             <p v-if="ticket.description" class="card-description">{{ ticket.description }}</p>
             <div class="card-footer">
-              <span v-if="isClosed(ticket)" class="state closed"><AppIcon name="check" /> {{ t.workflow.board.resolved }}</span>
+              <span v-if="isArchived(ticket)" class="state"><AppIcon name="archive" /> {{ t.workflow.board.archived }}</span>
+              <span v-else-if="isClosed(ticket)" class="state closed"><AppIcon name="check" /> {{ t.workflow.board.resolved }}</span>
               <span v-else-if="blockersOf(ticket).length" class="state blocked"><AppIcon name="lock" /> {{ t.workflow.board.blocked(blockersOf(ticket)) }}</span>
               <span v-else-if="sessionOf(ticket)" class="state" :class="statusClass(sessionOf(ticket)!.status)">
                 <span class="status-dot"></span> {{ statusWord(sessionOf(ticket)!.status) }}
               </span>
               <span v-else class="state">{{ ticket.status || t.workflow.board.noStatus }}</span>
               <button
-                v-if="!isClosed(ticket) && sessionOf(ticket)"
+                v-if="!isClosed(ticket) && !isArchived(ticket) && sessionOf(ticket)"
                 type="button"
                 class="icon-button"
                 :aria-label="t.workflow.board.openSession(`#${ticket.number}`)"
@@ -174,7 +202,7 @@ function dragEnd(): void {
                 <AppIcon name="terminal" />
               </button>
               <button
-                v-else-if="canStartSession(ticket, workflow.tickets)"
+                v-else-if="!sunset && canStartSession(ticket, workflow.tickets)"
                 type="button"
                 class="icon-button"
                 :aria-label="t.workflow.board.startSession(`#${ticket.number}`)"
@@ -268,6 +296,26 @@ function dragEnd(): void {
 /* Eingerückt wie Kopf und Spalten; schlägt die allgemeine Regel für `.notice` in WorkflowView. */
 .board-page .board-notice {
   margin: 0 clamp(14px, 3.2vw, 48px) 10px;
+}
+
+.board-page .board-notice.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--text);
+}
+
+.board-page .board-notice.error {
+  color: var(--red);
+}
+
+.board-page .board-notice.sunset strong {
+  color: var(--text);
+}
+
+.column.archive {
+  border-style: dashed;
 }
 
 .columns {

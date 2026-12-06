@@ -8,7 +8,7 @@ import type { Ticket } from '../../shared/workflow/model'
 import { hashOf } from '../explorer/canvas-file'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
 import { readWorkflow, resolveRoot } from './read'
-import { checkReference, createFeature, createTicket, updateTicket } from './write'
+import { checkReference, createFeature, createTicket, setFeatureSunset, updateTicket } from './write'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P', 'F')
@@ -179,11 +179,12 @@ describe('Schreiben', () => {
       updateTicket(environment, config, path, hash, { kind: 'criterion', index: 0, label: 'a', checked: true }, 'de'),
       updateTicket(environment, config, path, hash, { kind: 'linkSession', sessionId: 's-1' }, 'de')
     ])
+    // Welche zuerst drankommt, ist offen (das Auflösen des Pfads davor ist asynchron).
     // Die zweite sieht den neuen Stand und schreibt nicht darüber.
-    expect([tick.kind, link.kind]).toEqual(['saved', 'changed'])
+    expect([tick.kind, link.kind].sort()).toEqual(['changed', 'saved'])
     const text = await readFile(join(environment, path), 'utf8')
-    expect(text).toContain('- [x] a')
-    expect(text).not.toContain('sessions:')
+    expect(text.includes('- [x] a')).toBe(tick.kind === 'saved')
+    expect(text.includes('sessions:')).toBe(link.kind === 'saved')
   })
 
   it('findet ein verschobenes Kriterium am Namen und weist ein fehlendes ab', async () => {
@@ -251,6 +252,61 @@ describe('Schreiben', () => {
     expect(await createFeature(environment, other, { slug: 'Groß', title: 'x', description: '' }, 'de')).toEqual({ kind: 'invalid', reason: 'name' })
     expect(await createFeature(environment, other, { slug: 'con', title: 'x', description: '' }, 'de')).toEqual({ kind: 'invalid', reason: 'reserved' })
     expect(await createFeature(environment, { ...config, root: '../x' }, { slug: 'a', title: 'x', description: '' }, 'de')).toEqual({ kind: 'invalid', reason: 'root' })
+  })
+})
+
+describe('Archiv und eingestellte Features', () => {
+  it('archiviert jedes Ticket und stellt den vorherigen Status samt Kommentar wieder her', async () => {
+    const path = '.scratch/a/issues/01-eins.md'
+    const original = ticketText('needs-info — wartet auf Nutzer')
+    await put(path, original)
+    let ticket = await ticketAt(path)
+    const archived = await updateTicket(environment, config, path, ticket.hash, { kind: 'archive' }, 'de')
+    expect(archived).toMatchObject({ kind: 'saved', ticket: { status: 'archived', archivedFrom: 'needs-info — wartet auf Nutzer' } })
+    ticket = await ticketAt(path)
+    // Archiviert: weder verschieben noch schließen.
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')).toEqual({ kind: 'refused', reason: 'column' })
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')).toEqual({ kind: 'refused', reason: 'closed' })
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'restore' }, 'de')).toMatchObject({ kind: 'saved', ticket: { status: 'needs-info' } })
+    expect(await readFile(join(environment, path), 'utf8')).toBe(original)
+  })
+
+  it('stellt ein Feature ein: offene Tickets werden wontfix, dann bekommt spec.md den Status', async () => {
+    await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
+    await put('.scratch/a/issues/01-eins.md', ticketText('needs-triage'))
+    await put('.scratch/a/issues/02-zwei.md', ticketText('resolved').replace('01: Eins', '02: Zwei'))
+    await put('.scratch/a/issues/03-drei.md', ticketText('archived').replace('01: Eins', '03: Drei'))
+    const result = await setFeatureSunset(environment, config, { feature: 'a', reason: 'Ersetzt  durch B' }, 'de')
+    expect(result).toEqual({ kind: 'saved', tickets: 1 })
+    const one = await readFile(join(environment, '.scratch/a/issues/01-eins.md'), 'utf8')
+    expect(one).toContain('**Status:** wontfix')
+    expect(one).toMatch(/## Comments\n\nalt\n- \d{4}-\d{2}-\d{2}: Auf wontfix gesetzt, weil das Feature eingestellt wurde \(Ersetzt durch B\)\. Status vorher: needs-triage\.\n$/)
+    expect((await ticketAt('.scratch/a/issues/02-zwei.md')).status).toBe('resolved')
+    expect((await ticketAt('.scratch/a/issues/03-drei.md')).status).toBe('archived')
+    expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8')).toBe('# Alpha\n\n**Status:** sunset\n**Sunset reason:** Ersetzt durch B\n\nText.\n')
+    const feature = (await readWorkflow(environment, '.scratch')).features[0]!
+    expect(feature).toMatchObject({ sunset: true, sunsetReason: 'Ersetzt durch B' })
+
+    // Keine neue Arbeit im eingestellten Feature.
+    expect(await createTicket(environment, config, { feature: 'a', title: 'Neu', type: 'task', description: '' }, 'de'))
+      .toEqual({ kind: 'invalid', reason: 'sunset' })
+
+    // Wiederbeleben: aktiv, ohne Grund; wontfix bleibt.
+    expect(await setFeatureSunset(environment, config, { feature: 'a' }, 'de')).toEqual({ kind: 'saved', tickets: 0 })
+    expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8')).toBe('# Alpha\n\n**Status:** active\n\nText.\n')
+    expect((await readWorkflow(environment, '.scratch')).features[0]).toMatchObject({ sunset: false, sunsetReason: '' })
+    expect((await ticketAt('.scratch/a/issues/01-eins.md')).status).toBe('wontfix')
+  })
+
+  it('legt beim Einstellen eine fehlende spec.md an und weist fremde Features ab', async () => {
+    await put('.scratch/b/issues/01-eins.md', ticketText('ready-for-agent'))
+    expect(await setFeatureSunset(environment, config, { feature: 'b', reason: '' }, 'en')).toEqual({ kind: 'saved', tickets: 1 })
+    const spec = await readFile(join(environment, '.scratch/b/spec.md'), 'utf8')
+    expect(spec).toContain('**Status:** sunset')
+    expect(spec).not.toContain('Sunset reason')
+    expect(await readFile(join(environment, '.scratch/b/issues/01-eins.md'), 'utf8')).toContain('Previous status: ready-for-agent.')
+    expect(await setFeatureSunset(environment, config, { feature: 'fehlt', reason: '' }, 'de')).toEqual({ kind: 'refused', reason: 'gone' })
+    expect(await setFeatureSunset(environment, config, { feature: '../x', reason: '' }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
   })
 })
 

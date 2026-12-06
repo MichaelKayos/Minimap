@@ -659,6 +659,18 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const card = (number) => $(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
     const details = () => $('aside.ticket-details')
+    /**
+     * Zurück zur Feature-Übersicht. In einem schmalen Fenster (Windows in CI)
+     * liegen offene Ticket-Details über dem Board: erst schließen.
+     */
+    const backToFeatures = async () => {
+      const close = $('aside.ticket-details button[aria-label="Ticket-Details schließen"]')
+      if (await close.isExisting()) {
+        await close.click()
+        await expect($('aside.ticket-details')).not.toBeExisting()
+      }
+      await $('.board-page button.back').click()
+    }
     const waitForFile = (path, check, timeoutMsg) =>
       browser.waitUntil(async () => check(await readFile(path, 'utf8').catch(() => '')), { timeoutMsg })
 
@@ -823,7 +835,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await writeFile(agentsFile, agents)
 
         // Suche in der Übersicht; Enter öffnet den ersten Treffer, die Suche bleibt beim Zurückgehen.
-        await $('.board-page button.back').click()
+        await backToFeatures()
         const featureSearch = $('input[aria-label="Features suchen"]')
         await featureSearch.click()
         await browser.keys('beta')
@@ -831,7 +843,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('button.feature-row*=Alpha')).not.toBeExisting()
         await browser.keys(Key.Enter)
         await expect($('h1=Beta Ändern')).toBeDisplayed()
-        await $('.board-page button.back').click()
+        await backToFeatures()
         await expect(featureSearch).toHaveValue('beta')
         await featureSearch.click()
         await browser.keys([Key.End, Key.Backspace, Key.Backspace, Key.Backspace, Key.Backspace, 'x', 'y', 'z'])
@@ -882,10 +894,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await backToGrid().click()
         await expect(details().$('h2')).toHaveText('#04 · Vier')
         if (!isWindows) await details().$('button=Erneut verknüpfen').click()
-        // Das Ticket bekommt die Session-ID und die Spalte „Bauen“.
-        await waitForFile(ticket('04-vier.md'), (text) => /sessions: \["[^"]+"\]/.test(text) && text.includes('stage: build'),
-          'Session-ID oder stage fehlt am Ticket')
-        await expect($('section.column*=Bauen').$('.ticket-id=#04')).toBeDisplayed()
+        // Das Ticket bekommt die Session-ID. Es steht noch in der Triage und bleibt darum im Eingang.
+        await waitForFile(ticket('04-vier.md'), (text) => /sessions: \["[^"]+"\]/.test(text), 'Session-ID fehlt am Ticket')
+        expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('stage:')
+        await expect($('section.column*=Eingang').$('.ticket-id=#04')).toBeDisplayed()
 
         // „Session starten“ füllt den Dialog aus dem Ticket; Abbrechen ändert nichts.
         const linkedText = await readFile(ticket('04-vier.md'), 'utf8')
@@ -894,6 +906,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(form.$('input[type="text"]:not([role="combobox"])')).toHaveValue('#04 Vier')
         await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/04-vier.md'))
         await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/spec.md'))
+        // Triagieren statt umsetzen, und ohne Wechsel in „Bauen“.
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('Triagiere das Ticket'))
+        await expect(form.$('textarea')).not.toHaveValue(expect.stringContaining('Setze das Ticket um'))
+        await expect(form).not.toHaveText(expect.stringContaining('Bauen'))
         await expect(form).toHaveText(expect.stringContaining('bereits eine verknüpfte Session'))
         await browser.keys(Key.Escape)
         expect(await readFile(ticket('04-vier.md'), 'utf8')).toBe(linkedText)
@@ -905,9 +921,77 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await $('.bar .ticket-link').click()
         await expect(details().$('h2')).toHaveText('#04 · Vier')
         await expect(details().$('.sessions button')).toBeDisplayed()
+
+        // Der Haken im Dialog folgt der Einstellung und gilt je Ticket: abgewählt keine Session.
+        await $('.board-page').$('button*=Neues Ticket').click()
+        const startBox = $('dialog[open]').$('label*=Session am Ticket starten').$('input')
+        await expect(startBox).toBeChecked()
+        await startBox.click()
+        await $('dialog[open] input[type="text"]').setValue('Elf')
+        await $('dialog[open]').$('button*=Ticket anlegen').click()
+        await expect(details().$('h2')).toHaveText('#05 · Elf')
+        await expect($('.start-terminal')).not.toBeExisting()
+        expect(await readFile(ticket('05-elf.md'), 'utf8')).not.toContain('sessions:')
       } finally {
         await writeFile(agentsFile, agents)
       }
+    })
+
+    it('archiviert Tickets, stellt das Feature ein und belebt es wieder (ai-workflow/15, 16)', async () => {
+      const spec = join(scratch, 'alpha', 'spec.md')
+      await openProject()
+      await $('button*=Features').click()
+      await $('button.feature-row*=Alpha').click()
+      await expect($('h1=Alpha')).toBeDisplayed()
+
+      // Ein offenes Ticket erst nach Rückfrage: Abbrechen lässt es, wie es ist.
+      await card('02').$('button.card-title').click()
+      await browser.execute(() => { window.confirm = () => false })
+      await details().$('button*=Archivieren').click()
+      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** ready-for-agent — mit Kommentar')
+      await browser.execute(() => { window.confirm = () => true })
+      await details().$('button*=Archivieren').click()
+      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** archived') &&
+        text.includes('archived_from: "ready-for-agent — mit Kommentar"'), 'Ticket nicht archiviert')
+      await expect(card('02')).not.toBeExisting()
+      await expect($('.board-page .summary').$('li*=archiviert').$('strong')).toHaveText('1')
+      await expect(details()).toHaveText(expect.stringContaining('Archiviert · vorher ready-for-agent'))
+      await $('label*=Archiv zeigen').click()
+      await expect($('section.column.archive').$('.ticket-id=#02')).toBeDisplayed()
+      await details().$('button*=Wiederherstellen').click()
+      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent — mit Kommentar') &&
+        !text.includes('archived_from'), 'Ticket nicht wiederhergestellt')
+      await expect($('section.column*=Bereit').$('.ticket-id=#02')).toBeDisplayed()
+
+      // Einstellen: Die offenen Tickets werden wontfix, dann bekommt spec.md den Status.
+      await $('.board-page').$('button*=Feature einstellen').click()
+      await expect($('dialog[open]')).toHaveText(expect.stringContaining('2 offene Tickets werden auf wontfix gesetzt'))
+      await $('dialog[open] textarea').setValue('Ersetzt durch Beta')
+      await $('dialog[open]').$('button*=Feature einstellen').click()
+      await waitForFile(spec, (text) => text.includes('**Status:** sunset') && text.includes('**Sunset reason:** Ersetzt durch Beta'),
+        'spec.md nicht eingestellt')
+      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** wontfix')
+      expect(await readFile(ticket('03-drei.md'), 'utf8')).toContain('Status vorher: needs-info.')
+      expect(await readFile(ticket('01-eins.md'), 'utf8')).toContain('**Status:** resolved')
+      await expect($('.board-notice.sunset')).toHaveText(expect.stringContaining('Ersetzt durch Beta'))
+      await expect($('.board-notice.result')).toHaveText(expect.stringContaining('2 Tickets sind jetzt wontfix'))
+      // Nur lesen: Die Details des offenen Tickets bieten keine Spalte und keine Kriterien zum Ändern.
+      await expect(details().$('#ticket-column')).not.toBeExisting()
+      await expect(details().$('button*=Archivieren')).toBeEnabled()
+      await expect($('.board-page').$('button*=Neues Ticket')).toBeDisabled()
+
+      // Die Übersicht blendet es aus, bis „Eingestellte zeigen“.
+      await backToFeatures()
+      await expect($('button.feature-row*=Alpha')).not.toBeExisting()
+      await expect($('p.empty*=eingestellt')).toBeDisplayed()
+      await $('label*=Eingestellte zeigen').click()
+      await expect($('button.feature-row*=Alpha')).toHaveText(expect.stringContaining('Eingestellt'))
+      await $('button.feature-row*=Alpha').click()
+      await $('.board-page').$('button*=Wiederbeleben').click()
+      await waitForFile(spec, (text) => text.includes('**Status:** active') && !text.includes('Sunset reason'), 'nicht wiederbelebt')
+      await expect($('.board-page').$('button*=Neues Ticket')).toBeEnabled()
+      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** wontfix')
+      await backToFeatures()
     })
 
     it('speichert Basisordner und Spalten je Umgebung und liest nach dem Wiederöffnen vom neuen Ort', async () => {
@@ -940,12 +1024,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('.start-terminal')).not.toBeExisting()
         expect(await readdir(join(project, 'docs', 'features', 'delta', 'issues'))).toEqual([])
         await $('button*=Neues Ticket').click()
+        await expect($('dialog[open]').$('label*=Session am Ticket starten').$('input')).not.toBeChecked()
         await $('dialog[open] input').setValue('Eins')
         await $('dialog[open]').$('button*=Ticket anlegen').click()
         await expect($('aside.ticket-details h2')).toHaveText('#01 · Eins')
         await expect($('.start-terminal')).not.toBeExisting()
         expect(await readFile(join(project, 'docs', 'features', 'delta', 'issues', '01-eins.md'), 'utf8')).not.toContain('sessions:')
-        await $('.board-page button.back').click()
+        await backToFeatures()
 
         await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()
           .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)

@@ -79,6 +79,8 @@ export interface Ticket {
   criteria: Criterion[]
   references: string[]
   sessions: string[]
+  /** Die Statuszeile vor dem Archivieren (Frontmatter `archived_from`), sonst leer. */
+  archivedFrom: string
   markdown: string
   /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
   hash: string
@@ -94,6 +96,10 @@ export interface Feature {
   hasSpec: boolean
   hasMap: boolean
   hasIssues: boolean
+  /** Eingestellt: `Status: sunset` in `spec.md`. */
+  sunset: boolean
+  /** Der Grund dazu (`Sunset reason`), sonst leer. */
+  sunsetReason: string
 }
 
 /** Warum der Basisordner nicht gelesen werden kann. */
@@ -116,6 +122,9 @@ export type TicketChange =
   | { kind: 'addCriterion'; label: string }
   | { kind: 'removeCriterion'; index: number; label: string }
   | { kind: 'resolve' }
+  /** Status `archived`; der bisherige bleibt in `archived_from` für `restore`. */
+  | { kind: 'archive' }
+  | { kind: 'restore' }
   /** Referenzen als Änderung, nicht als ganze Liste: Was andere ergänzt haben, bleibt. */
   | { kind: 'addReference'; path: string }
   | { kind: 'removeReference'; path: string }
@@ -128,10 +137,17 @@ export type TicketWriteResult =
   | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'outside' | 'unsupported' | 'gone' | 'limit' }
   | { kind: 'failed'; message: string }
 
+/** Ergebnis von Einstellen und Wiederbeleben eines Features. `tickets`: so viele wurden `wontfix`. */
+export type SunsetResult =
+  | { kind: 'saved'; tickets: number }
+  | { kind: 'refused'; reason: 'outside' | 'gone' }
+  /** Teilzustand: `tickets` sind schon `wontfix`, `spec.md` ist unverändert. */
+  | { kind: 'failed'; message: string; tickets: number }
+
 export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */
   | { kind: 'created'; path: string; ticket?: string | undefined }
   | { kind: 'exists'; path: string }
-  | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' }
+  | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */
   | { kind: 'failed'; message: string; created: string[] }

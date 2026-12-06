@@ -225,14 +225,20 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
     criteria: criteriaOf(body),
     references: [...new Set(readList(frontmatterField(frontmatter, 'references')))],
     sessions: [...new Set(readList(frontmatterField(frontmatter, 'sessions')))],
+    archivedFrom: field('archived_from'),
     markdown,
     hash
   }
 }
 
-/** Titel und Beschreibung eines Features aus `spec.md`, ersatzweise aus dem Ordnernamen. */
-export function featureInfo(id: string, spec: string | undefined): { title: string; description: string } {
+/**
+ * Titel, Beschreibung und ob es eingestellt ist: aus `spec.md`, ersatzweise
+ * aus dem Ordnernamen.
+ */
+export function featureInfo(id: string, spec: string | undefined): { title: string; description: string; sunset: boolean; sunsetReason: string } {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
+  const sunset = statusWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
+  const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
   const title = fieldText(frontmatter, 'title') || /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim()
   const fallback = id.replace(/[-_]+/g, ' ').replace(/^./u, (letter) => letter.toLocaleUpperCase())
   let description = fieldText(frontmatter, 'description')
@@ -241,7 +247,7 @@ export function featureInfo(id: string, spec: string | undefined): { title: stri
     const paragraph = body.trim().split(/\n\s*\n/).find((text) => /^[^\s#[>|*\-<]/.test(text))
     description = paragraph?.replace(/\s+/g, ' ').slice(0, 180) ?? ''
   }
-  return { title: title || fallback, description }
+  return { title: title || fallback, description, sunset, sunsetReason }
 }
 
 /** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest. */
@@ -264,6 +270,20 @@ export function setField(markdown: string, name: string, value: string | readonl
       ? frontmatter.replace(pattern, () => line)
       : [frontmatter, line].filter(Boolean).join('\n')
     return `---\n${changed}\n---\n${body}`
+  })
+}
+
+/** Entfernt ein Feld aus dem Frontmatter. Bleibt keins übrig, entfällt das Frontmatter. */
+export function removeField(markdown: string, name: string): string {
+  return edit(markdown, (text) => {
+    const { frontmatter, body } = splitMarkdown(text)
+    if (frontmatter === undefined) return text
+    const pattern = new RegExp(`^${escapeRegExp(name)}:[^\\n]*(?:\\n[ \\t]*-[ \\t]+[^\\n]*)*\\n?`, 'm')
+    const lines = `${frontmatter}\n`
+    if (!pattern.test(lines)) return text
+    const changed = lines.replace(pattern, '').replace(/\n$/, '')
+    // `setField` hat vor ein Ticket ohne Frontmatter eine Leerzeile gesetzt.
+    return changed.trim() ? `---\n${changed}\n---\n${body}` : body.replace(/^\n/, '')
   })
 }
 
@@ -330,6 +350,62 @@ export function setStatus(markdown: string, status: string): string {
     const heading = /^#[ \t]+[^\n]*\n/m.exec(parts.body)
     const at = heading ? heading.index + heading[0].length : 0
     return head + parts.body.slice(0, at) + `\n**Status:** ${status}\n` + (heading ? '' : '\n') + parts.body.slice(at)
+  })
+}
+
+/** Archiviert ein Ticket. `previous`: die bisherige Statuszeile, für `restoreTicket`. */
+export function archiveTicket(markdown: string, previous: string): string {
+  const next = setStatus(markdown, 'archived')
+  return previous ? setField(next, 'archived_from', previous) : next
+}
+
+/** Holt ein Ticket aus dem Archiv: mit dem gemerkten Status, sonst `needs-triage`. */
+export function restoreTicket(markdown: string, previous: string): string {
+  return removeField(setStatus(markdown, previous || 'needs-triage'), 'archived_from')
+}
+
+const LEGACY_SUNSET_REASON = /^(?:\*\*)?Sunset reason:(?:\*\*)?[^\n]*\n?/im
+
+/**
+ * Stellt ein Feature ein (`reason` gesetzt, auch leer) oder belebt es wieder
+ * (`undefined`): Status `sunset` oder `active` in `spec.md`, der Grund daneben.
+ */
+export function setSunset(markdown: string, reason: string | undefined): string {
+  const text = reason?.replace(/\s+/g, ' ').trim()
+  const next = setStatus(markdown, reason === undefined ? 'active' : 'sunset')
+  if (frontmatterField(splitMarkdown(normalize(next)).frontmatter, 'status') !== undefined) {
+    return text ? setField(next, 'sunset_reason', text) : removeField(next, 'sunset_reason')
+  }
+  return edit(next, (whole) => {
+    const parts = splitMarkdown(whole)
+    const head = whole.slice(0, whole.length - parts.body.length)
+    let body = parts.body
+    const old = LEGACY_SUNSET_REASON.exec(ticketPart(body))
+    if (old) body = body.slice(0, old.index) + body.slice(old.index + old[0].length)
+    const status = text ? LEGACY_STATUS.exec(ticketPart(body)) : undefined
+    if (status) {
+      const end = status.index + status[0].length
+      body = body.slice(0, end) + `\n**Sunset reason:** ${text}` + body.slice(end)
+    }
+    return head + body
+  })
+}
+
+/** Hängt eine Zeile an den Abschnitt „Comments“ an; ohne ihn entsteht er am Ende. */
+export function appendComment(markdown: string, note: string): string {
+  const line = `- ${note.replace(/\s+/g, ' ').trim()}`
+  return edit(markdown, (text) => {
+    const { body } = splitMarkdown(text)
+    const head = text.slice(0, text.length - body.length)
+    const comments = new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+    if (!comments) return head + body.replace(/\n*$/, '\n\n') + `## Comments\n\n${line}\n`
+    const start = comments.index + comments[0].length
+    const following = /\n#{1,2}[ \t]/.exec(body.slice(start))
+    const end = following ? start + following.index : body.length
+    const before = body.slice(0, end).replace(/\s*$/, '')
+    const after = body.slice(end).replace(/^\n+/, '')
+    const gap = before.length === start ? '\n\n' : '\n'
+    return head + before + gap + line + '\n' + (after ? `\n${after}` : '')
   })
 }
 

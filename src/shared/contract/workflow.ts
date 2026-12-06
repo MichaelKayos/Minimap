@@ -5,6 +5,7 @@ import {
   columnColors,
   triageStatuses,
   type CreateResult,
+  type SunsetResult,
   type RootProblem,
   type TicketChange,
   type TicketWriteResult,
@@ -45,6 +46,8 @@ const change: v.GenericSchema<TicketChange> = v.variant('kind', [
   v.object({ kind: v.literal('addCriterion'), label: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)) }),
   v.object({ kind: v.literal('removeCriterion'), index, label: criterionLabel }),
   v.object({ kind: v.literal('resolve') }),
+  v.object({ kind: v.literal('archive') }),
+  v.object({ kind: v.literal('restore') }),
   v.object({ kind: v.literal('addReference'), path: filledPath }),
   v.object({ kind: v.literal('removeReference'), path: filledPath }),
   v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) })
@@ -90,6 +93,17 @@ export const workflow = {
       complete: v.optional(v.boolean())
     }),
     out: type<CreateResult>()
+  }),
+  /**
+   * Stellt ein Feature ein (`reason`, auch leer) oder belebt es wieder (ohne):
+   * Offene Tickets werden dabei `wontfix`, `spec.md` bekommt den Status.
+   */
+  sunsetFeature: request('workflow.sunset-feature', {
+    in: v.object({
+      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      reason: v.optional(text(500))
+    }),
+    out: type<SunsetResult>()
   }),
   /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
   existing: request('workflow.existing', {

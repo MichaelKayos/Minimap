@@ -9,6 +9,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import FeatureList from './FeatureList.vue'
 import NewFeatureDialog from './NewFeatureDialog.vue'
 import NewTicketDialog from './NewTicketDialog.vue'
+import SunsetFeatureDialog from './SunsetFeatureDialog.vue'
 import TicketDetails from './TicketDetails.vue'
 import WorkflowBoard from './WorkflowBoard.vue'
 import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
@@ -35,6 +36,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
     <WorkflowConfigDialog v-if="workflow.configOpen" @close="workflow.configOpen = false" />
     <NewFeatureDialog v-if="workflow.newFeatureOpen" @close="workflow.newFeatureOpen = false" />
     <NewTicketDialog v-if="workflow.newTicketOpen" @close="workflow.newTicketOpen = false" />
+    <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
   </div>
 </template>
 

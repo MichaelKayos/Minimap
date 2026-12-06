@@ -1,7 +1,17 @@
 /** Regeln des Boards: Spalte, Blockaden, Zähler und was mit einem Ticket geht. */
+import { statusWord } from './markdown'
 import type { Feature, Ticket, WorkflowConfig } from './model'
 
 export const isClosed = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'resolved'
+export const isArchived = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'archived'
+
+/** Erledigt für Abhängigkeiten: geschlossen, auch wenn es danach archiviert wurde. */
+const isDone = (ticket: Pick<Ticket, 'status' | 'archivedFrom'>): boolean =>
+  isClosed(ticket) || (isArchived(ticket) && statusWord(ticket.archivedFrom) === 'resolved')
+
+/** Wird ein offenes Ticket bei „Feature einstellen“ zu `wontfix`? */
+export const isOpenWork = (ticket: Pick<Ticket, 'status'>): boolean =>
+  !isClosed(ticket) && !isArchived(ticket) && ticket.status !== 'wontfix'
 
 /**
  * Die Spalte eines Tickets. `resolved` hat Vorrang, dann `stage`, wenn es die
@@ -34,34 +44,38 @@ export function openBlockers(ticket: Ticket, tickets: readonly Ticket[]): Blocke
       number,
       ticket: tickets.find((other) => other.feature === ticket.feature && other.number === number && other.path !== ticket.path)
     }))
-    .filter(({ ticket: blocker }) => !blocker || !isClosed(blocker))
+    .filter(({ ticket: blocker }) => !blocker || !isDone(blocker))
 }
 
 export interface TicketCounts {
-  /** Alle nicht geschlossenen, auch die blockierten. */
+  /** Alle nicht geschlossenen und nicht archivierten, auch die blockierten. */
   open: number
   blocked: number
   closed: number
+  /** Zählen zu keinem der anderen. */
+  archived: number
 }
 
 export function countTickets(tickets: readonly Ticket[], all: readonly Ticket[] = tickets): TicketCounts {
   let closed = 0
   let blocked = 0
+  let archived = 0
   for (const ticket of tickets) {
-    if (isClosed(ticket)) closed++
+    if (isArchived(ticket)) archived++
+    else if (isClosed(ticket)) closed++
     else if (openBlockers(ticket, all).length) blocked++
   }
-  return { open: tickets.length - closed, blocked, closed }
+  return { open: tickets.length - closed - archived, blocked, closed, archived }
 }
 
-/** Ein Ticket darf in diese Spalte: nicht geschlossen, nicht in die geschlossene Spalte. */
+/** Ein Ticket darf in diese Spalte: nicht geschlossen oder archiviert, nicht in die geschlossene Spalte. */
 export function canMove(ticket: Ticket, target: string, config: WorkflowConfig): boolean {
-  return !isClosed(ticket) && target !== config.mapping.resolved && config.columns.some(({ id }) => id === target)
+  return !isClosed(ticket) && !isArchived(ticket) && target !== config.mapping.resolved && config.columns.some(({ id }) => id === target)
 }
 
 /** Schließen geht, wenn alle Kriterien geprüft und alle Abhängigkeiten aufgelöst sind. */
 export function closeRefusal(ticket: Ticket, tickets: readonly Ticket[]): 'closed' | 'criteria' | 'blocked' | undefined {
-  if (isClosed(ticket)) return 'closed'
+  if (isClosed(ticket) || isArchived(ticket)) return 'closed'
   if (!ticket.criteria.length || ticket.criteria.some(({ checked }) => !checked)) return 'criteria'
   if (openBlockers(ticket, tickets).length) return 'blocked'
   return undefined
@@ -69,7 +83,7 @@ export function closeRefusal(ticket: Ticket, tickets: readonly Ticket[]): 'close
 
 /** Eine Session lässt sich starten, solange das Ticket offen und nicht blockiert ist. */
 export function canStartSession(ticket: Ticket, tickets: readonly Ticket[]): boolean {
-  return !isClosed(ticket) && ticket.status !== 'wontfix' && !openBlockers(ticket, tickets).length
+  return !isClosed(ticket) && !isArchived(ticket) && ticket.status !== 'wontfix' && !openBlockers(ticket, tickets).length
 }
 
 /** Für die Suche: Nummer, Titel, Beschreibung, Status, Typ und Referenzen. */

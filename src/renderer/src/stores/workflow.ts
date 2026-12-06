@@ -7,7 +7,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { canMove, columnOf, ticketOfSession } from '../../../shared/workflow/board'
 import type { Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
-import { featureSessionPrompt, sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
+import { featureSessionPrompt, sessionName, sessionPhase, sessionPrompt } from '../../../shared/workflow/prompt'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
@@ -35,6 +35,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
   const featureQuery = ref('')
   const openOnly = ref(false)
+  /** Archivierte Tickets in einer eigenen Spalte zeigen. */
+  const showArchived = ref(false)
+  /** Eingestellte Features in der Übersicht zeigen. */
+  const showSunset = ref(false)
   /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
   const ticketNotice = ref<{ text: string; error: boolean }>()
   const conflict = shallowRef<Conflict>()
@@ -43,6 +47,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
   const newTicketOpen = ref(false)
+  const sunsetOpen = ref(false)
+  /** Ergebnis von Einstellen und Wiederbeleben, unter dem Kopf des Boards: Eine Ecke läge über den Ticket-Details. */
+  const boardNotice = ref<{ text: string; error: boolean }>()
   /** Tickets, an denen gerade geschrieben wird: keine zweite Änderung am selben Ticket. */
   const saving = ref(new Set<string>())
   const isBusy = (path: string): boolean => saving.value.has(path)
@@ -62,6 +69,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const featureTickets = computed(() =>
     tickets.value.filter((ticket) => ticket.feature === featureId.value).sort((a, b) => Number(a.number) - Number(b.number)))
   const ticket = computed(() => tickets.value.find(({ path }) => path === ticketPath.value))
+
+  /** Ein eingestelltes Feature bekommt keine neue Arbeit: keine Session, kein neues Ticket. */
+  const isSunset = (id: string | undefined): boolean => !!features.value.find((one) => one.id === id)?.sunset
 
   function ticketsOf(id: string): Ticket[] {
     return tickets.value.filter(({ feature: owner }) => owner === id)
@@ -96,14 +106,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function showFeatures(): void {
     openWhenRead = undefined
+    boardNotice.value = undefined
     view.value = 'features'
     ticketPath.value = undefined
   }
 
   function showBoard(id: string): void {
     if (id !== featureId.value) {
+      boardNotice.value = undefined
       query.value = ''
       openOnly.value = false
+      showArchived.value = false
       ticketPath.value = undefined
     }
     featureId.value = id
@@ -138,7 +151,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   /**
    * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit
-   * `start` startet dann gleich eine Session daran (Einstellung `ticketSession`).
+   * `start` startet dann gleich eine Session daran (Haken im Dialog, Vorgabe `ticketSession`).
    */
   function openCreated(path: string, notice: string, start = false): void {
     if (!tickets.value.some((one) => one.path === path)) {
@@ -241,10 +254,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function startSession(path: string): void {
     const found = tickets.value.find((one) => one.path === path)
     const settings = config.value
-    if (!found || !settings) return
+    if (!found || !settings || isSunset(found.feature)) return
     const owner = features.value.find(({ id }) => id === found.feature)
     const target = settings.sessionTarget
-    const moveTo = target && target !== columnOf(found, settings) && canMove(found, target, settings)
+    // Ein Ticket in der Triage bleibt in seiner Spalte: Die Session klärt es erst.
+    const moveTo = target && sessionPhase(found) === 'work' && target !== columnOf(found, settings) && canMove(found, target, settings)
       ? { id: target, title: columnTitle(target) }
       : undefined
     terminals.openDialog({
@@ -263,15 +277,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /**
    * Nach „Neues Ticket“ gleich eine Session am Ticket, ohne Dialog: mit der
    * Vorlage für Tickets und den gemerkten Optionen, im Ordner der Umgebung.
-   * Nach dem Start hängt sie am Ticket, das in die Zielspalte wechselt.
+   * Nach dem Start hängt sie am Ticket. Ein neues Ticket steht in der Triage:
+   * Die Session triagiert es und es bleibt in seiner Spalte (`sessionPhase`).
    */
   async function startTicketSession(path: string): Promise<void> {
     const found = tickets.value.find((one) => one.path === path)
     const settings = config.value
-    if (!found || !settings?.ticketSession) return
+    if (!found || !settings || isSunset(found.feature)) return
     const owner = features.value.find(({ id }) => id === found.feature)
     const target = settings.sessionTarget
-    const stage = target && target !== columnOf(found, settings) && canMove(found, target, settings) ? target : undefined
+    const stage = target && sessionPhase(found) === 'work' && target !== columnOf(found, settings) && canMove(found, target, settings) ? target : undefined
     try {
       const { choices } = await api.newSession.form()
       await terminals.startNewSession({
@@ -337,6 +352,39 @@ export const useWorkflowStore = defineStore('workflow', () => {
     terminals.showNotice(m().workflow.ticket.linkFailed)
   }
 
+  function archiveTicket(path: string): Promise<boolean> {
+    const found = tickets.value.find((one) => one.path === path)
+    return found ? update(path, { kind: 'archive' }, m().workflow.ticket.archived(`#${found.number}`)) : Promise.resolve(false)
+  }
+
+  function restoreTicket(path: string): Promise<boolean> {
+    const found = tickets.value.find((one) => one.path === path)
+    return found ? update(path, { kind: 'restore' }, m().workflow.ticket.restored(`#${found.number}`)) : Promise.resolve(false)
+  }
+
+  /**
+   * Stellt das Feature ein (`reason`, auch leer) oder belebt es wieder
+   * (`undefined`). `true`, wenn `spec.md` geschrieben ist.
+   */
+  async function setSunset(id: string, reason: string | undefined): Promise<boolean> {
+    const text = m().workflow
+    try {
+      const result = await api.workflow.sunsetFeature({ feature: id, reason })
+      if (result.kind === 'saved') {
+        // Was das offene Ticket zuletzt meldete, stimmt danach nicht mehr.
+        ticketNotice.value = undefined
+        boardNotice.value = { text: reason === undefined ? text.board.revived : text.sunset.done(result.tickets), error: false }
+        return true
+      }
+      const failure = result.kind === 'failed' ? text.sunset.failed(result.message, result.tickets) : text.sunset[result.reason]
+      boardNotice.value = { text: failure, error: true }
+    } catch (error) {
+      reportError('Feature einstellen', error)
+      boardNotice.value = { text: text.sunset.failed(errorText(error), 0), error: true }
+    }
+    return false
+  }
+
   function retryLink(sessionId: string): void {
     const pending = failedLinks.value.get(sessionId)
     if (pending) void linkSession(pending)
@@ -358,6 +406,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     query,
     featureQuery,
     openOnly,
+    showArchived,
+    showSunset,
+    boardNotice,
     ticketNotice,
     conflict,
     failedLinks,
@@ -365,7 +416,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     configOpen,
     newFeatureOpen,
     newTicketOpen,
+    sunsetOpen,
     isBusy,
+    isSunset,
     typeName,
     columnTitle,
     follow,
@@ -384,6 +437,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     moveTicket,
     startSession,
     startFeatureSession,
+    archiveTicket,
+    restoreTicket,
+    setSunset,
     retryLink
   }
 })

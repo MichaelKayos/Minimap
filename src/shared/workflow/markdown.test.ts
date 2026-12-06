@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
   addCriterion,
+  appendComment,
+  archiveTicket,
   featureInfo,
   featureMarkdown,
   folderSlug,
   legacyBlockers,
   readTicket,
   removeCriterion,
+  removeField,
+  restoreTicket,
   setCriterion,
   setField,
   setStatus,
+  setSunset,
   splitMarkdown,
   ticketMarkdown
 } from './markdown'
@@ -196,17 +201,52 @@ describe('Neue Dateien', () => {
 
   it('schreibt eine spec.md mit Name und Beschreibung', () => {
     const text = featureMarkdown('Mein "Feature"', 'Kurz gesagt.', 'Tickets')
-    expect(featureInfo('mein-feature', text)).toEqual({ title: 'Mein "Feature"', description: 'Kurz gesagt.' })
+    expect(featureInfo('mein-feature', text)).toEqual({ title: 'Mein "Feature"', description: 'Kurz gesagt.', sunset: false, sunsetReason: '' })
     expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
   })
 
   it('nimmt sonst die Überschrift, den ersten Absatz oder den Ordnernamen', () => {
-    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({ title: 'Titel', description: 'Erster Absatz weiter.' })
-    expect(featureInfo('ai-workflow', undefined)).toEqual({ title: 'Ai workflow', description: '' })
+    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({ title: 'Titel', description: 'Erster Absatz weiter.', sunset: false, sunsetReason: '' })
+    expect(featureInfo('ai-workflow', undefined)).toEqual({ title: 'Ai workflow', description: '', sunset: false, sunsetReason: '' })
   })
 
   it('macht aus einem Namen einen Ordnernamen', () => {
     expect(folderSlug('Größere Übersicht für Ärger!')).toBe('groessere-uebersicht-fuer-aerger')
     expect(folderSlug('  --Café--  ')).toBe('cafe')
+  })
+})
+
+describe('Archiv und Einstellen', () => {
+  it('archiviert über Frontmatter und stellt die Datei Zeichen für Zeichen wieder her', () => {
+    const text = '---\ntitle: T\n---\n# 01: T\n\n**Status:** claimed\n'
+    const archived = archiveTicket(text, 'claimed')
+    expect(archived).toBe('---\ntitle: T\narchived_from: claimed\n---\n# 01: T\n\n**Status:** archived\n')
+    expect(restoreTicket(archived, 'claimed')).toBe(text)
+    // Ohne gemerkten Status: needs-triage.
+    expect(restoreTicket('# 01: T\n\n**Status:** archived\n', '')).toBe('# 01: T\n\n**Status:** needs-triage\n')
+  })
+
+  it('entfernt ein Feld samt Liste und mit ihm leeres Frontmatter', () => {
+    expect(removeField('---\na: 1\nb:\n  - x\n  - y\nc: 3\n---\nText\n', 'b')).toBe('---\na: 1\nc: 3\n---\nText\n')
+    expect(removeField('---\na: 1\n---\n\nText\n', 'a')).toBe('Text\n')
+    expect(removeField('Text\n', 'a')).toBe('Text\n')
+  })
+
+  it('setzt Status und Grund in der Form, die spec.md schon hat', () => {
+    const front = '---\ntitle: A\nstatus: active\n---\n# A\n'
+    expect(setSunset(front, 'Weil.')).toBe('---\ntitle: A\nstatus: sunset\nsunset_reason: Weil.\n---\n# A\n')
+    expect(setSunset(setSunset(front, 'Weil.'), undefined)).toBe(front)
+    expect(featureInfo('a', setSunset(front, 'Weil.'))).toMatchObject({ sunset: true, sunsetReason: 'Weil.' })
+    const plain = '# A\n\nText.\n'
+    expect(setSunset(plain, '')).toBe('# A\n\n**Status:** sunset\n\nText.\n')
+    expect(setSunset(setSunset(plain, 'Alt'), 'Neu')).toBe('# A\n\n**Status:** sunset\n**Sunset reason:** Neu\n\nText.\n')
+    expect(featureInfo('a', plain)).toMatchObject({ sunset: false, sunsetReason: '' })
+  })
+
+  it('hängt Vermerke an „Comments“ an, vor dem nächsten Abschnitt, oder legt ihn an', () => {
+    expect(appendComment('# T\n', 'neu')).toBe('# T\n\n## Comments\n\n- neu\n')
+    expect(appendComment('# T\n\n## Comments\n', 'neu')).toBe('# T\n\n## Comments\n\n- neu\n')
+    expect(appendComment('# T\n\n## Comments\n\n- alt\n\n## Answer\n\nJa.\n', 'neu'))
+      .toBe('# T\n\n## Comments\n\n- alt\n- neu\n\n## Answer\n\nJa.\n')
   })
 })

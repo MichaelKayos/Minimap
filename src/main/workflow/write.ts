@@ -9,23 +9,28 @@ import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
-import { canMove, closeRefusal, nextNumber } from '../../shared/workflow/board'
+import { canMove, closeRefusal, isArchived, isOpenWork, nextNumber } from '../../shared/workflow/board'
 import {
   addCriterion,
+  appendComment,
+  archiveTicket,
+  featureInfo,
   featureMarkdown,
   folderSlug,
   ISSUE_FILE,
   readTicket,
   removeCriterion,
+  restoreTicket,
   setCriterion,
   setField,
   setStatus,
+  setSunset,
   ticketLocation,
   ticketMarkdown
 } from '../../shared/workflow/markdown'
-import type { CreateResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
+import type { CreateResult, SunsetResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
-import { fileHeadings, firstTickets } from '../../shared/workflow/prompt'
+import { fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
 import { hashOf, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
@@ -97,6 +102,9 @@ function criterionIndex(ticket: Ticket, change: { index: number; label: string }
   return found < 0 ? undefined : found
 }
 
+/** Dazu, was die Oberfläche schicken darf: `wontfix` beim Einstellen eines Features. */
+type Change = TicketChange | { kind: 'wontfix'; note: string }
+
 type Applied = { text: string } | { refused: Extract<TicketWriteResult, { kind: 'refused' }>['reason'] }
 
 async function applyChange(
@@ -104,10 +112,16 @@ async function applyChange(
   config: WorkflowConfig,
   ticket: Ticket,
   text: string,
-  change: TicketChange,
+  change: Change,
   language: Language
 ): Promise<Applied> {
   switch (change.kind) {
+    case 'archive':
+      return { text: isArchived(ticket) ? text : archiveTicket(text, ticket.statusText || ticket.status) }
+    case 'restore':
+      return { text: isArchived(ticket) ? restoreTicket(text, ticket.archivedFrom) : text }
+    case 'wontfix':
+      return { text: isOpenWork(ticket) ? appendComment(setStatus(text, 'wontfix'), change.note) : text }
     case 'stage':
       if (!canMove(ticket, change.stage, config)) return { refused: 'column' }
       return { text: setField(text, 'stage', change.stage) }
@@ -177,7 +191,7 @@ async function writeTicket(
   path: string,
   target: string,
   hash: string,
-  change: TicketChange,
+  change: Change,
   language: Language
 ): Promise<TicketWriteResult> {
   const text = await readText(target)
@@ -235,6 +249,8 @@ export async function createTicket(
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
   const featureFolder = await resolveEntry(environmentPath, joinPath(config.root, input.feature))
   if (!featureFolder?.target) return { kind: 'invalid', reason: 'root' }
+  // Ein eingestelltes Feature bekommt keine neue Arbeit.
+  if (featureInfo(input.feature, await readText(join(featureFolder.target, 'spec.md'))).sunset) return { kind: 'invalid', reason: 'sunset' }
   const issues = join(featureFolder.target, 'issues')
   const created: string[] = []
   try {
@@ -372,4 +388,84 @@ export async function createFeature(
   } finally {
     writes.end()
   }
+}
+
+/** So oft versucht „Feature einstellen“ ein Ticket, das sich gerade ändert. */
+const SUNSET_TRIES = 3
+
+/**
+ * Stellt ein Feature ein (`reason` gesetzt, auch leer) oder belebt es wieder
+ * (`undefined`). Beim Einstellen werden zuerst die offenen Tickets `wontfix`,
+ * jedes mit einem Vermerk; erst dann bekommt `spec.md` den Status. So bleibt
+ * ein Feature nach einem Fehler aktiv, und ein zweiter Versuch macht weiter.
+ */
+export async function setFeatureSunset(
+  environmentPath: string,
+  config: WorkflowConfig,
+  input: { feature: string; reason?: string | undefined },
+  language: Language
+): Promise<SunsetResult> {
+  if (relativePath(input.feature) !== input.feature || input.feature.includes('/')) return { kind: 'refused', reason: 'outside' }
+  const { features, tickets } = await readWorkflow(environmentPath, config.root)
+  const feature = features.find(({ id }) => id === input.feature)
+  if (!feature) return { kind: 'refused', reason: 'gone' }
+  const folder = (await resolveEntry(environmentPath, feature.path))?.target
+  if (!folder) return { kind: 'refused', reason: 'outside' }
+
+  let done = 0
+  if (input.reason !== undefined) {
+    const date = new Date().toISOString().slice(0, 10)
+    for (const ticket of tickets.filter((one) => one.feature === feature.id && isOpenWork(one))) {
+      const note = sunsetNotes[language](date, ticket.status, input.reason.replace(/\s+/g, ' ').trim())
+      const result = await wontfix(environmentPath, config, ticket.path, note, language)
+      if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: done }
+      if (result.kind === 'saved') done++
+    }
+  }
+
+  const spec = join(folder, 'spec.md')
+  return serially(spec, async () => {
+    const current = await readText(spec)
+    const text = current ?? featureMarkdown(feature.title, feature.description, fileHeadings[language].tickets)
+    const next = setSunset(text, input.reason)
+    if (next === current) return { kind: 'saved', tickets: done }
+    const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
+    writes.begin()
+    try {
+      if (current === undefined) {
+        await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
+      } else {
+        await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
+        await replaceFile(temp, spec)
+      }
+      return { kind: 'saved', tickets: done }
+    } catch (error) {
+      await rm(temp, { force: true }).catch(() => undefined)
+      return { kind: 'failed', message: message(error), tickets: done }
+    } finally {
+      writes.end()
+    }
+  })
+}
+
+/** Setzt ein Ticket auf `wontfix`. Ändert es sich gerade, mit dem neuen Stand noch einmal. */
+async function wontfix(
+  environmentPath: string,
+  config: WorkflowConfig,
+  path: string,
+  note: string,
+  language: Language
+): Promise<{ kind: 'saved' | 'skipped' } | { kind: 'failed'; message: string }> {
+  const target = await ticketTarget(environmentPath, config, path)
+  if (!target) return { kind: 'skipped' }
+  for (let attempt = 0; attempt < SUNSET_TRIES; attempt++) {
+    const text = await readText(target)
+    if (text === undefined) return { kind: 'skipped' }
+    const result = await serially(target, () =>
+      writeTicket(environmentPath, config, path, target, hashOf(text), { kind: 'wontfix', note }, language))
+    if (result.kind === 'saved') return { kind: result.ticket.status === 'wontfix' ? 'saved' : 'skipped' }
+    if (result.kind === 'failed') return result
+    if (result.kind === 'refused') return { kind: 'skipped' }
+  }
+  return { kind: 'failed', message: path }
 }

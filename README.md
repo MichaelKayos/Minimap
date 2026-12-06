@@ -61,7 +61,7 @@ As of 6 December 2026. Version 1 is built. Since then, further plans followed, e
 | [Canvas view](docs/superpowers/specs/2026-12-04-canvas-design.md) | Open, edit and save `.canvas` files ([ADR 0009](docs/adr/0009-vue-flow-fuer-canvas.md)) | built |
 | Smaller features | [Git branch in the status bar](.scratch/git-branch/issues/), [origin of a session](.scratch/herkunft/issues/), [full-width Markdown](.scratch/markdown-breite/issues/) | built. Open: live update of the branch (git-branch 02) |
 | [HTML preview](.scratch/html-vorschau/spec.md) | View `.html` files rendered, with scripts and without network | approved, **not built yet** (tickets `ready-for-agent`) |
-| [Workflow board](.scratch/ai-workflow/spec.md) | Features and a Kanban board for Markdown tickets, sessions started from a ticket; reference is the [click dummy](docs/clickdummy.html) | specified, **not built yet** (tickets `ready-for-agent`) |
+| [Workflow board](.scratch/ai-workflow/spec.md) | Features and a Kanban board for Markdown tickets, sessions started from a ticket, archiving tickets and sunsetting features; reference is the [click dummy](docs/clickdummy.html) | built. Open: checks on Windows and macOS ([ticket 09](.scratch/ai-workflow/issues/09-integrierte-abloeufe-pruefen.md)) |
 
 What is open in a ticket and why is written in its comments. `ready-for-human` means: only what a human, a Mac or the owner of the repository must do is missing; the status line says who does what.
 
@@ -118,6 +118,19 @@ The screenshots show the fictional project Nordlicht in the Electron test build.
 ![Reading view with the history of an ended session](docs/screenshots/leseansicht.png)
 
 ![Dialog for setting up a new session](docs/screenshots/neue-session.png)
+
+</details>
+
+### Workflow board
+
+**Features** next to the session grid lists the features of a folder (by default `.scratch/`) with their open, blocked and closed tickets. A feature opens its own Kanban board; the tickets are the Markdown files under `<feature>/issues/`, and every change is written back to them. From a ticket, a session starts with the ticket, its spec and its file references; a ticket still in triage gets a triage task, not an implementation task.
+
+![Board of the feature Alpha with the details of ticket #02](docs/screenshots/workflow-ticket.png)
+
+<details>
+<summary>Feature overview</summary>
+
+![Feature overview with ticket counts per feature](docs/screenshots/workflow-features.png)
 
 </details>
 
