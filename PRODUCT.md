@@ -1,0 +1,75 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+Minimap is an Electron desktop app (Vue 3 renderer) for macOS on Apple silicon and Windows x64, with Linux x64 experimental. The interface is built with web technology but behaves as a desktop app: windows, menus, native file dialogs and keyboard shortcuts per OS (Cmd on macOS, Ctrl on Windows and Linux).
+
+## Users
+
+Developer teams who build their projects with Claude Code agents. Each developer works in a project folder on their own machine and runs several agent sessions in parallel, often for many hours a day.
+
+Version 1 began as a private, single-user app. The repository is now public under the MIT license, and future work designs for developer teams. Each developer runs Minimap on their own machine; how a team shares sessions, backlog or decisions inside the app is not designed yet (see Capabilities and Constraints).
+
+## Product Purpose
+
+Minimap is meant to be a new kind of AI IDE: you develop your project together with your agents, and everything you need for that lives in one window. You open a project folder (in the code an **environment**, in the UI a **folder**) and see three things side by side:
+
+- **The project:** a file explorer with preview and plain text editing, Markdown, `.canvas` files and the Git branch.
+- **The agents:** every local Claude Code **session** in that folder, started in the app or outside it, as a grid of tiles with status, location, origin and subagents, each running the normal `claude` program in an embedded terminal.
+- **The backlog:** the project's Markdown tickets under `.scratch/`, shown as features with a workflow board, from which a session starts with the right context.
+
+Success means a developer sees at once what needs them, whether a session or a ticket, picks up exactly there, and moves the project forward through agents without juggling several tools.
+
+## Positioning
+
+What a terminal or VS Code with Claude Code beside it does not give you:
+
+- **One picture of the project.** Files, documentation, backlog and all sessions of a folder are one view, not several tools to switch between.
+- **Agent-first, not editor-first.** The agents move the project forward. The developer steers, decides and reviews. Minimap is deliberately not a full code editor.
+- **The workflow from ticket to session is built in.** Clarify, specify, cut into tickets, build in one session per ticket, review and close: the tracker files, their statuses and the session prompts follow this flow instead of leaving it to convention (`docs/ai-workflow.md`, `docs/agents/`).
+- **A calm overview of many sessions.** Many parallel sessions stay legible: status by word and color, what needs you first, no notifications and no sound.
+
+## Operating Context
+
+- Long working days with several Claude Code sessions running in parallel in one folder, some started in the app, some in other terminals or in VS Code.
+- The developer switches between watching tiles, typing into a session in full screen, reading Markdown specs, dragging files from the explorer into a session's chat, and moving tickets on the board.
+- The backlog is plain Markdown in the repository (`.scratch/<feature>/spec.md`, `issues/NN-*.md`) and is also edited by agents and by hand outside the app. The app must read what others wrote and must not overwrite changes it did not see.
+- Closing a window or the app leaves attached sessions running in the background.
+
+## Capabilities and Constraints
+
+- **Built:** session grid with status, location, origin and subagents; starting, reading, taking over, stopping, resuming and renaming sessions; embedded terminal; file explorer with preview, plain text editing and `.canvas`; Git branch in the status bar; workflow board with features, tickets, board and list views, bug tickets, archiving, sunsetting and sessions started from tickets.
+- **Restrained toward Claude Code:** no hooks and no changes to the Claude configuration. Minimap does not rebuild Claude Code; it runs the normal `claude` program.
+- **Careful with running work:** never two processes writing into the same session; never overwrite a file changed outside the app.
+- **Not in version 1:** no full code editor (no completion or language tooling), no full-text search, no Git interface, no cloud sessions, no cost or token display.
+- **Terminology** is fixed in `GLOSSARY.md` (Umgebung/folder, Session, Subagent, Status with exactly four words: needs you, ready, running, ended). The UI uses these words, in German and English.
+- **Languages:** German and English, following the system language until the user picks one in the menu.
+- **Open decision:** what Minimap offers teams beyond each developer's own copy. The shared backlog already works through the repository (tickets are Markdown files under version control); sharing sessions or presence between developers inside the app is not designed or decided.
+
+## Brand Commitments
+
+- Name: **Minimap**.
+- Logo files exist in `docs/brand/` (`minimap-logo.svg`, `minimap-logo-klein.svg` and earlier concepts).
+- Voice: plain, calm and precise. Status is always also a word, never color alone. Notices appear in the window; nothing interrupts with notifications or sound.
+
+## Evidence on Hand
+
+- Screenshots of the real app in `docs/screenshots/` (start page, session grid, reading view, new session dialog, workflow board).
+- User flows with sitemap and shortcuts in `docs/user-flows.md`; decisions in `docs/adr/`; plans and tickets under `.scratch/`.
+- The repository is public under the MIT license (`LICENSE`). No known users besides the owner, no testimonials, no customers, no metrics. Future work must not invent any.
+
+## Product Principles
+
+1. **The project is the center.** Not the code editor and not the agent chat alone: files, documentation, backlog and sessions belong to one picture.
+2. **What needs you comes first.** Every view answers "where am I needed?" before anything else.
+3. **Calm, not intrusive.** Nothing interrupts; state is legible at a glance and always also in words.
+4. **Restraint toward Claude Code and running work.** Add a view onto the agents' work; never change how they run and never lose work someone else did.
+5. **Files are the truth.** Backlog, specs and decisions live as Markdown in the repository, readable and editable without the app.
+
+## Accessibility & Inclusion
+
+Keep today's level, no formal standard: status is always also shown as a word, everything is usable by keyboard, and text keeps readable contrast in the dark interface.

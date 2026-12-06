@@ -15,7 +15,7 @@ Beides greift ineinander: Soll ein Agent mit einer Datei arbeiten, ziehst du sie
 
 Der Mittelpunkt ist dabei nicht der Code-Editor, sondern die Zusammenarbeit mit den Agenten. Du siehst sofort, wer dich braucht, und machst genau dort weiter.
 
-Minimap ist eine private Desktop-App.
+Minimap ist eine Open-Source-Desktop-App (MIT-Lizenz). Version 1 entstand als private App für einen Nutzer; das Repository ist inzwischen öffentlich, und Minimap richtet sich an Entwicklerteams, die mit Claude-Code-Agenten arbeiten.
 
 ### Was Minimap leisten soll
 
@@ -37,7 +37,7 @@ Minimap ist eine private Desktop-App.
 - kein Datei-Editor, keine Volltextsuche und keine Git-Oberfläche
 - keine Ansicht für Cloud-Sessions
 - keine Anzeige von Kosten oder Token-Verbrauch
-- kein Werkzeug für mehrere Benutzer, kein Produkt zum Verkauf oder Verteilen
+- noch keine Team-Funktionen in der App: Jede Entwicklerin und jeder Entwickler nutzt Minimap auf dem eigenen Rechner; der Backlog ist über das Repository geteilt, Sessions im Team zu teilen ist aber noch nicht entworfen
 
 Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Unter Linux (x64) läuft Minimap versuchsweise: Wie unter macOS fragt Minimap einmal die Login-Shell (bash oder zsh), wo `claude` liegt, und wie unter Windows gelten Kürzel mit Strg. Gebaut und geprüft wird zurzeit nur unter Windows, siehe [Stand](#stand-und-details).
 

@@ -16,7 +16,7 @@ The two interlock: if an agent should work with a file, you simply drag it from 
 
 The center is your project, not the code editor and not the agent chat alone. Files, documentation, backlog and sessions belong to one picture, and the agents are the way you move the project forward. You see at once what needs you, whether a session or a ticket, and pick up exactly there.
 
-Minimap is a private desktop app.
+Minimap is an open-source desktop app (MIT license). Version 1 began as a private, single-user app; the repository is now public, and Minimap is meant for developer teams who build with Claude Code agents.
 
 > Today the app is strongest on the session side. The project side (explorer, preview, editing, canvas) is built; the backlog is still a plan.
 
@@ -40,7 +40,7 @@ Minimap is a private desktop app.
 - not a full code editor: text editing is plain, with no completion or language tooling; no full-text search and no Git interface
 - no view for cloud sessions
 - no display of cost or token usage
-- not a tool for several users, not a product to sell or distribute
+- no team features in the app yet: each developer runs Minimap on their own machine; the backlog is shared through the repository, but sharing sessions between team members inside the app is not designed yet
 
 Minimap runs on macOS with Apple silicon and on Windows x64. On Linux (x64) it runs experimentally: Minimap asks your login shell (bash or zsh) once where `claude` is, like on macOS, and uses Ctrl shortcuts like on Windows. It is built and tested on both systems; the current focus is on macOS, see [Status](#status-and-details).
 
