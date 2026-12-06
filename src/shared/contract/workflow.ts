@@ -70,6 +70,11 @@ export const workflow = {
   saveConfig: request('workflow.save-config', { in: config, out: type<SaveConfigResult>() }),
   /** Die Einstellungen haben sich geändert, auch aus einem anderen Fenster derselben Umgebung. */
   configChanged: event('workflow.config-changed', type<WorkflowConfig>()),
+  /** Der Filter „Nur offene“: gilt für alle Boards, gemerkt in den Einstellungen des Nutzers. */
+  openOnly: request('workflow.open-only', { in: none, out: type<boolean>() }),
+  setOpenOnly: message('workflow.set-open-only', { in: v.boolean() }),
+  /** „Nur offene“ wurde umgeschaltet, auch in einem anderen Fenster. */
+  openOnlyChanged: event('workflow.open-only-changed', type<boolean>()),
   /** Prüft einen Basisordner, ohne zu speichern. `undefined`: taugt. */
   checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | undefined>() }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */

@@ -142,7 +142,7 @@ function dragEnd(): void {
       </ul>
       <div class="filters">
         <input v-model="workflow.query" type="search" class="search" :placeholder="t.workflow.board.search" :aria-label="t.workflow.board.search" />
-        <label class="toggle"><input v-model="workflow.openOnly" type="checkbox" /> {{ t.workflow.board.openOnly }}</label>
+        <label class="toggle"><input :checked="workflow.openOnly" type="checkbox" @change="workflow.setOpenOnly(($event.target as HTMLInputElement).checked)" /> {{ t.workflow.board.openOnly }}</label>
         <label v-if="counts.archived" class="toggle"><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label>
         <span class="result-count" role="status">
           {{ t.workflow.board.shown(shown.length, all.length) }}<template v-if="closedHidden"> · {{ t.workflow.board.closedHidden(closedHidden) }}</template>
@@ -283,6 +283,8 @@ function dragEnd(): void {
 .dot.closed { --stage-color: var(--green); }
 
 .filters {
+  /* Volle Breite: Sonst wächst die Zeile mit dem Zähler, und der Schalter springt beim Umschalten in die Zeile darüber. */
+  align-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -719,10 +719,27 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('input[type="search"]').click()
       await browser.keys([Key.End, Key.Backspace, Key.Backspace, Key.Backspace, Key.Backspace])
       await expect($('.result-count')).toHaveText('3 von 3 Tickets')
+      const toggleTop = () => browser.execute(() => Math.round(document.querySelector('.filters .toggle').getBoundingClientRect().top))
+      const top = await toggleTop()
       await $('label*=Nur offene').click()
       await expect(card('01')).not.toBeExisting()
       // Ohne Geschlossene keine geschlossene Spalte; der Zähler sagt, was fehlt.
       await expect($('section.column*=Geschlossen')).not.toBeExisting()
+      await expect($('.result-count')).toHaveText('2 von 3 Tickets · 1 geschlossen ausgeblendet')
+      // Der Schalter bleibt, wo er war, auch wenn der Zähler länger wird.
+      expect(await toggleTop()).toBe(top)
+      // Gemerkt in den Einstellungen des Nutzers und in jedem Board gleich.
+      const settingsFile = join(await browser.electron.execute((electron) => electron.app.getPath('userData')), 'settings.json')
+      await waitForFile(settingsFile, (text) => text.includes('"workflowOpenOnly"') && JSON.parse(text).workflowOpenOnly === true,
+        '„Nur offene“ fehlt in settings.json')
+      await mkdir(join(scratch, 'gamma', 'issues'), { recursive: true })
+      await writeFile(join(scratch, 'gamma', 'spec.md'), '---\ndescription: "Zweites Feature."\n---\n# Gamma\n')
+      await backToFeatures()
+      await $('button.feature-row*=Gamma').click()
+      await expect($('h1=Gamma')).toBeDisplayed()
+      await expect($('label*=Nur offene').$('input')).toBeSelected()
+      await backToFeatures()
+      await $('button.feature-row*=Alpha').click()
       await expect($('.result-count')).toHaveText('2 von 3 Tickets · 1 geschlossen ausgeblendet')
       // Dasselbe per Tastatur: Tab von der Suche zum Filter, Leertaste schaltet.
       await $('input[type="search"]').click()
@@ -732,6 +749,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(card('01')).toBeExisting()
       await expect($('section.column*=Geschlossen')).toBeExisting()
       await expect($('.result-count')).toHaveText('3 von 3 Tickets')
+      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowOpenOnly === false, '„Nur offene“ bleibt in settings.json an')
 
       await card('02').$('.card-title').click()
       await expect(details()).toHaveText(expect.stringContaining('mit Kommentar'))

@@ -34,6 +34,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
   const featureQuery = ref('')
+  /** „Nur offene“: für alle Boards gleich, der Hauptprozess merkt es sich. */
   const openOnly = ref(false)
   /** Archivierte Tickets in einer eigenen Spalte zeigen. */
   const showArchived = ref(false)
@@ -100,6 +101,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       }
     })
     api.workflow.onConfigChanged((next) => (config.value = next))
+    api.workflow.onOpenOnlyChanged((next) => (openOnly.value = next))
+    api.workflow.openOnly().then((next) => (openOnly.value = next)).catch((error: unknown) => reportError('Workflow-Filter lesen', error))
     api.workflow.config().then((next) => (config.value = next)).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
     api.workflow.show()
     terminals.onTicketSessionStarted((link, sessionId) => void linkSession({ ...link, sessionId }))
@@ -112,11 +115,15 @@ export const useWorkflowStore = defineStore('workflow', () => {
     ticketPath.value = undefined
   }
 
+  function setOpenOnly(value: boolean): void {
+    openOnly.value = value
+    api.workflow.setOpenOnly(value)
+  }
+
   function showBoard(id: string): void {
     if (id !== featureId.value) {
       boardNotice.value = undefined
       query.value = ''
-      openOnly.value = false
       showArchived.value = false
       ticketPath.value = undefined
     }
@@ -425,6 +432,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     query,
     featureQuery,
     openOnly,
+    setOpenOnly,
     showArchived,
     showSunset,
     boardNotice,
