@@ -61,3 +61,4 @@
 - **Nebenbei:** `stores/terminals.ts` griff 12-mal direkt auf `window.minimap` zu (durch Suppressions erlaubt). Durch die Änderung meldete eslint sie; jetzt über `api`, die Suppressions für `terminals.ts` und `FileExplorer.vue` sind weg.
 - Beim ersten vollen E2E-Lauf fielen zwei alte Tests einmal aus („behält die startende Session …“, „zeigt die Farben aus claude attach …“), allein zweimal und im nächsten vollen Lauf grün.
 
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../technik/issues/35-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

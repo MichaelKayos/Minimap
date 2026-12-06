@@ -38,3 +38,5 @@ stage: build
   - Unter Linux lief die geänderte Fassung nicht.
   - ESLint und Vitest übergehen jetzt `.claude/worktrees/`. Danach waren Typprüfung und ESLint sauber. Bei Vitest liefen 1345 Tests grün, einer scheiterte: `src/main/git/branch-watch.test.ts` „endet beim richtigen Stand …“. Er lief danach einzeln dreimal grün, schwankt also unter Last. Mit dieser Änderung hat er nichts zu tun.
   - `npm ls` im Worktree ließ sich nicht prüfen, weil `node_modules` dort nur verlinkt war.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../technik/issues/35-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../technik/issues/36-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

@@ -40,3 +40,4 @@ Luis prüft auf einem Mac, dass `claude` dort wie vorher gefunden wird und eine 
 - **`diagnostics/`:** `pruneRecordings` hält die letzten zehn, Unit-Test.
 - Fehler in Arbeits-Threads der Vorschau bleiben in deren Konsole (dort gibt es die Brücke nicht).
 - Offen: macOS. `darwin.ts` sucht `claude` wie vorher (Auflösung unverändert); einen neuen Test, der das festhält, gibt es nicht, und auf einem Mac ist nichts geprüft.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](36-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

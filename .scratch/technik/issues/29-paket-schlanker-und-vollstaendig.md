@@ -33,3 +33,4 @@
 - Offen: „startet aus dem Explorer und zeigt eine Session mit echtem `claude`“. Für den Explorer fehlt mir der Zugriff; **Luis** startet `dist\win-unpacked\Minimap.exe` per Doppelklick und öffnet eine Session. Der Start des Pakets mit echtem `claude` folgt in Ticket 24.
 - macOS: `npm run install-app` nicht geprüft (kein Mac), `mac.files` unverändert.
 - Nachtrag 4. Dezember 2026 (Feinschliff 24): `npm run build:win` grün; das Paket lief für die Messungen mit echtem `claude` und bis zu zehn Sessions (einmal ohne Neustart von 15:49 bis zum Ende der Messung), gestartet mit `Start-Process` und bereinigter Umgebung (wie aus dem Explorer, aber nicht aus dem Explorer). Offen bleibt nur der Doppelklick im Explorer, darum `ready-for-human`.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](35-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

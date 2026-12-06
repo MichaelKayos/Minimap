@@ -15,3 +15,4 @@
 - [ ] Lizenzen im macOS-Paket
 
 ## Comments
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](36-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.

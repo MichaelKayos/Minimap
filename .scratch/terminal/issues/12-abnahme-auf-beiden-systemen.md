@@ -50,3 +50,7 @@ Seit dem letzten Lauf auf einem Mac hat sich dort viel geändert, geprüft ist d
 
 ## Comments
 - Nachtrag 4. Dezember 2026 (Feinschliff 24): Die Zielwerte aus `spec.md` Abschnitt 6 haben jetzt eine Spalte „Nachher“ mit Aufzeichnung (`technik/assets/feinschliff/24-messung/`). Fünf von sieben erreicht; verfehlt: erste Ausgabe nach dem Start der PTY (Median 348 bis 365 ms statt unter 300 ms, Rest liegt in `claude attach`) und Hauptschleife beim Öffnen mit zehn Sessions (80 % statt 99 % unter 50 ms, Rechner ohne freien Zusagespeicher). Kriterium 4 darum nicht abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter Windows ist Teil der [Windows-Abnahme in einer Sitzung](../../technik/issues/35-windows-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Prüfung unter macOS ist Teil der [macOS-Abnahme in einer Sitzung](../../technik/issues/36-macos-abnahme-in-einer-sitzung.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Messung ist Teil von [Zehn Sessions auf einem Rechner mit genug Speicher messen](19-zehn-sessions-mit-genug-speicher-messen.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Ob die verfehlten Zielwerte und die Bremse so bleiben, entscheidet [Verfehlte Zielwerte und die Bremse: entscheiden](21-verfehlte-zielwerte-und-bremse-entscheiden.md).

@@ -16,3 +16,5 @@ Zu klären, nicht sicher zu bauen:
 - [ ] Messung zu 3 mit Aufzeichnung
 
 ## Comments
+- Gebündelt (6. Dezember 2026): Die Messung ist Teil von [Zehn Sessions auf einem Rechner mit genug Speicher messen](19-zehn-sessions-mit-genug-speicher-messen.md) und wird hier abgehakt.
+- Gebündelt (6. Dezember 2026): Die Entscheidung zu Punkt 1 und 2 fällt in [Speicher bei vielen Sessions: entscheiden](20-speicher-bei-vielen-sessions-entscheiden.md).
