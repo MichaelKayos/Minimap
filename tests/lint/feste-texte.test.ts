@@ -20,8 +20,8 @@ const root = process.cwd()
 /** Datei (mit /) und ein Stück der Zeile, das die Ausnahme trifft. */
 const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/ipc/routes/terminal.ts', text: 'Keine kurze ID', why: 'Log, erste Zeile des Satzes' },
-  { file: 'src/main/adapters/platform/darwin.ts', text: 'Variablen der Login-Shell', why: 'Log: Der Fehler geht nur ins Protokoll' },
-  { file: 'src/main/adapters/platform/index.ts', text: 'Minimap läuft nur unter macOS und Windows', why: 'Beim Laden des Moduls, bevor es eine Sprache gibt' },
+  { file: 'src/main/adapters/platform/unix.ts', text: 'Variablen der Login-Shell', why: 'Log: Der Fehler geht nur ins Protokoll' },
+  { file: 'src/main/adapters/platform/index.ts', text: 'Minimap läuft nur unter macOS, Windows und Linux', why: 'Beim Laden des Moduls, bevor es eine Sprache gibt' },
   { file: 'src/main/explorer/preview-watch.ts', text: 'nach außen', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
   { file: 'src/main/explorer/preview-watch.ts', text: 'ohne Ziel', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
   { file: 'src/main/explorer/preview-watch.ts', text: 'fehlt', why: 'Wert zum Vergleichen, wird nicht gezeigt' },

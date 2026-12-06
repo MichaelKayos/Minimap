@@ -47,16 +47,14 @@ export const dialogs: DialogsMessages = {
     openBeside: 'Open Beside',
     openDefault: 'Open in Default App',
     copyPath: 'Copy Path',
-    showInFinder: 'Show in Finder',
-    showInExplorer: 'Show in File Explorer',
+    showInFolder: { darwin: 'Show in Finder', win32: 'Show in File Explorer', linux: 'Show in File Manager' },
     gone: 'This entry no longer exists.',
     openFailed: (reason) => `Could not open: ${reason}`
   },
   runProgram: {
     question: (name) => `"${name}" can run a program. Open it anyway?`,
     detail: 'Programs and scripts from a project can do anything you can do. Only open them if you know where they come from.',
-    showInFinder: 'Show in Finder',
-    showInExplorer: 'Show in File Explorer',
+    showInFolder: { darwin: 'Show in Finder', win32: 'Show in File Explorer', linux: 'Show in File Manager' },
     open: 'Open',
     cancel: 'Cancel'
   },

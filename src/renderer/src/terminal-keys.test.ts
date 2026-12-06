@@ -78,8 +78,12 @@ describe('Tasten je System', () => {
     expect(terminalKeysFor({ id: 'darwin' })).toBeUndefined()
   })
 
-  it('hängt unter Windows den Handler ein', () => {
-    expect(terminalKeysFor({ id: 'win32' })).toEqual({ keyActionOf, mouseActionOf, droppedPathsText })
+  it('hängt unter Windows den Handler ein; ein Bild holt Claude Code mit Alt+V', () => {
+    expect(terminalKeysFor({ id: 'win32' })).toEqual({ pasteImage: '\u001bv', keyActionOf, mouseActionOf, droppedPathsText })
+  })
+
+  it('hängt unter Linux denselben Handler ein; ein Bild holt Claude Code mit Strg+V', () => {
+    expect(terminalKeysFor({ id: 'linux' })).toEqual({ pasteImage: '\u0016', keyActionOf, mouseActionOf, droppedPathsText })
   })
 })
 

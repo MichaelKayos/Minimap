@@ -1,8 +1,8 @@
 /**
  * Die Kürzel der Menü-Befehle, je System. Das Menü und die Tooltips lesen sie
- * hier, und das Terminal unter Windows lässt die mit Strg+Umschalt durch.
+ * hier, und das Terminal unter Windows und Linux lässt die mit Strg+Umschalt durch.
  *
- * Unter Windows nimmt Strg+Umschalt+Buchstabe `claude` nichts weg: Das Terminal
+ * Unter Windows und Linux nimmt Strg+Umschalt+Buchstabe `claude` nichts weg: Das Terminal
  * schickt dafür dasselbe Steuerzeichen wie für Strg+Buchstabe, und das bleibt
  * für Claude Code. Strg+O allein ist dort „Transcript zeigen“, darum öffnet
  * Strg+Umschalt+O den Ordner. Unter macOS gilt Cmd, das xterm.js nie anfasst.
@@ -22,6 +22,20 @@ export type MenuCommand =
   | 'nextNeedsYou'
   | 'openBeside'
 
+/** Windows und Linux: Strg, und Strg+Umschalt dort, wo Strg allein `claude` gehört. */
+const CONTROL: { [command in MenuCommand]: string } = {
+  newSession: 'Control+N',
+  newSessionDialog: 'Control+Shift+N',
+  fileSearch: 'Control+P',
+  openFolder: 'Control+Shift+O',
+  // Wie „Datei suchen“ mit Strg allein: So kennt man „Speichern“ überall.
+  save: 'Control+S',
+  backToGrid: 'Control+Shift+G',
+  switchSession: 'Control+Shift+S',
+  nextNeedsYou: 'Control+Shift+A',
+  openBeside: 'Control+Shift+D'
+}
+
 /** Als Wert je System, nicht als Zweig: So bleibt jedes System für sich prüfbar. */
 const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string } } = {
   darwin: {
@@ -35,18 +49,8 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
     nextNeedsYou: 'Command+Shift+A',
     openBeside: 'Command+Shift+D'
   },
-  win32: {
-    newSession: 'Control+N',
-    newSessionDialog: 'Control+Shift+N',
-    fileSearch: 'Control+P',
-    openFolder: 'Control+Shift+O',
-    // Wie „Datei suchen“ mit Strg allein: So kennt man „Speichern“ überall.
-    save: 'Control+S',
-    backToGrid: 'Control+Shift+G',
-    switchSession: 'Control+Shift+S',
-    nextNeedsYou: 'Control+Shift+A',
-    openBeside: 'Control+Shift+D'
-  }
+  win32: CONTROL,
+  linux: CONTROL
 }
 
 /** Für `accelerator` im Menü von Electron. */

@@ -50,8 +50,7 @@ export const dialogs = {
     openBeside: 'Daneben öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',
-    showInFinder: 'Im Finder zeigen',
-    showInExplorer: 'Im Datei-Explorer zeigen',
+    showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     gone: 'Diesen Eintrag gibt es nicht mehr.',
     openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`
   },
@@ -59,8 +58,7 @@ export const dialogs = {
   runProgram: {
     question: (name: string) => `„${name}“ kann ein Programm starten. Trotzdem öffnen?`,
     detail: 'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
-    showInFinder: 'Im Finder zeigen',
-    showInExplorer: 'Im Datei-Explorer zeigen',
+    showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     open: 'Öffnen',
     cancel: 'Abbrechen'
   },

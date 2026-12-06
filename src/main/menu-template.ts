@@ -9,6 +9,7 @@ import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '../shared/i18n'
 import type { GoCommand } from '../shared/contract/go'
 import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
+import type { PlatformId } from './ports/host-platform'
 
 export interface MenuActions {
   newSession(window: BaseWindow | undefined): void
@@ -55,7 +56,7 @@ export interface MenuState {
 const separator: MenuItemConstructorOptions = { type: 'separator' }
 
 export function menuTemplate(
-  host: 'darwin' | 'win32',
+  host: PlatformId,
   actions: MenuActions,
   { messages, language, recording, inEnvironment, packaged, autoSave }: MenuState
 ): MenuItemConstructorOptions[] {

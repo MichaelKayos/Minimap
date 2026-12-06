@@ -1,7 +1,8 @@
 /**
  * Merken, wenn eine Session dich braucht, während Minimap nicht vorn ist (U2,
  * F-6): Zahl im Fenstertitel, unter Windows ein blinkender Knopf in der
- * Taskleiste und ein Punkt auf dem Symbol, unter macOS das Dock.
+ * Taskleiste und ein Punkt auf dem Symbol, unter macOS das Dock, unter Linux
+ * der Dringlichkeits-Hinweis des Fensters.
  *
  * Die Entscheidung, wann es auslöst, ist eine reine Funktion über alten und
  * neuen Stand. Nur der Wechsel *auf* „braucht dich“ zählt, nicht jede Abfrage.
@@ -50,7 +51,9 @@ export interface AttentionSignals {
 /** Als Wert je System, nicht als Zweig. */
 const SIGNALS: Record<PlatformId, AttentionSignals> = {
   win32: { flashFrame: true, overlayIcon: true, dock: false },
-  darwin: { flashFrame: false, overlayIcon: false, dock: true }
+  darwin: { flashFrame: false, overlayIcon: false, dock: true },
+  // Unter Linux setzt `flashFrame` den Dringlichkeits-Hinweis des Fensters.
+  linux: { flashFrame: true, overlayIcon: false, dock: false }
 }
 
 export function signalsFor(host: PlatformId): AttentionSignals {

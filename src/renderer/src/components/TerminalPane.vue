@@ -16,7 +16,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
-import { keyInputOf, PASTE_IMAGE, terminalKeysFor, type TerminalAction } from '../terminal-keys'
+import { keyInputOf, terminalKeysFor, type TerminalAction } from '../terminal-keys'
 import { isComplete } from '../start-steps'
 import { linkNamesTarget, textInRange } from '../terminal-links'
 import LinkQuestionDialog from './LinkQuestionDialog.vue'
@@ -188,8 +188,8 @@ async function perform(action: TerminalAction): Promise<void> {
   } else if (action.kind === 'paste') {
     const content = await api.clipboard.readPaste()
     if (content.kind === 'text') paste(content.text)
-    // Nur ein Bild: Claude Code liest es mit Alt+V selbst aus der Zwischenablage.
-    else if (content.kind === 'image') api.terminal.write({ sessionId, data: PASTE_IMAGE })
+    // Nur ein Bild: Claude Code liest es selbst aus der Zwischenablage (Alt+V bzw. Strg+V).
+    else if (content.kind === 'image' && keys) api.terminal.write({ sessionId, data: keys.pasteImage })
     else if (content.kind === 'files') paste(pathsAsText(content.paths))
     else showPasteNotice()
   }

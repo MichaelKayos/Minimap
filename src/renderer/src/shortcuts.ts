@@ -16,7 +16,7 @@ export interface Shortcuts {
 export function shortcutsFor(host: Pick<HostInfo, 'id'>): Shortcuts {
   const command = (name: MenuCommand): string => shortcutLabelOf(host.id, name)
   const titled = (text: string, name: MenuCommand): string => `${text} (${command(name)})`
-  return host.id === 'win32'
-    ? { modifier: 'ctrlKey', label: (key) => `Ctrl+${key}`, command, titled }
-    : { modifier: 'metaKey', label: (key) => `Cmd+${key}`, command, titled }
+  return host.id === 'darwin'
+    ? { modifier: 'metaKey', label: (key) => `Cmd+${key}`, command, titled }
+    : { modifier: 'ctrlKey', label: (key) => `Ctrl+${key}`, command, titled }
 }
