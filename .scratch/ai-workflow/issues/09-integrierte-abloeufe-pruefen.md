@@ -9,7 +9,7 @@ stage: build
 
 **Blocked by:** 05, 06, 07, 08
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — manuelle Prüfung auf Windows und macOS
 
 ## Abnahmekriterien
 
@@ -28,4 +28,11 @@ stage: build
 - `npm run check` brach unter Windows bei ESLint ab. Gemeldet wurden nur Dateien in den Worktrees anderer Sessions unter `.claude/worktrees/`. Ohne diese Dateien (`eslint . --ignore-pattern ".claude/**"`) war ESLint sauber. Eine Zusammenfassung des Unit-Test-Laufs lag nicht vor. Die Unit-Tests gelten hier deshalb als nicht geprüft.
 - **Offen, manuell unter Windows:** Explorer-Drop einer Datei aus dem Minimap-Explorer in ein Ticket, Tastaturbedienung von Board, Suche, Filter und Dialogen, schmales Fenster um 640 px sowie das bestehende Session-Raster neben dem Board. Die E2E prüfen nur Teile davon, mit nachgebautem Ziehen, und ersetzen die manuelle Prüfung nicht.
 - **Offen, manuell unter macOS:** dieselben vier Punkte. Unter macOS lief bisher auch keine E2E-Stufe, siehe `docs/electron-testing.md` im Abschnitt „CI“.
-- Kriterium 3 bleibt deshalb offen, ebenso der Status.
+- Kriterium 3 bleibt deshalb offen. Der Status steht auf `ready-for-human`, weil nur noch die manuelle Prüfung fehlt.
+- Nachtrag vom selben Tag:
+  - Das Rennen an Zeile 821 behebt Ticket 22.
+  - Die drei Fehlerfälle laufen jetzt auch unter Windows. `lockTicket` in `tests/e2e/minimap.e2e.mjs` macht dort die Ticket-Datei schreibgeschützt, dann scheitert das Ersetzen. Unter Linux und macOS bleibt der schreibgeschützte Ordner.
+  - Geprüft unter Windows: zwei Einzelläufe des Blocks, beide mit allen vier Fällen grün. Den Fehlerfall prüft der Test dabei auch: Es bleibt keine temporäre Datei liegen.
+  - Unter Linux lief die geänderte Fassung nicht.
+  - ESLint und Vitest übergehen jetzt `.claude/worktrees/`. Danach waren Typprüfung und ESLint sauber. Bei Vitest liefen 1345 Tests grün, einer scheiterte: `src/main/git/branch-watch.test.ts` „endet beim richtigen Stand …“. Er lief danach einzeln dreimal grün, schwankt also unter Last. Mit dieser Änderung hat er nichts zu tun.
+  - `npm ls` im Worktree ließ sich nicht prüfen, weil `node_modules` dort nur verlinkt war.

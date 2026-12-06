@@ -2,7 +2,7 @@ import { $, $$, browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
 import { access, appendFile, chmod, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
@@ -34,6 +34,18 @@ const switchFolder = () => $('button=Ordner wechseln')
 const openFolder = () => $('button*=Ordner öffnen')
 const startTitle = 'Minimap'
 const isWindows = process.platform === 'win32'
+
+/**
+ * Sperrt das Schreiben eines Tickets und gibt das Entsperren zurück. Minimap ersetzt
+ * die Datei über eine temporäre Datei im selben Ordner. Unter Linux und macOS
+ * verhindert das ein schreibgeschützter Ordner; unter Windows greift `chmod` an
+ * Ordnern nicht, dort scheitert das Ersetzen an der schreibgeschützten Datei.
+ */
+async function lockTicket(file) {
+  const target = isWindows ? file : dirname(file)
+  await chmod(target, isWindows ? 0o444 : 0o555)
+  return () => chmod(target, isWindows ? 0o666 : 0o755)
+}
 
 /**
  * Das Rechtsklick-Menü einer Zeile im Baum. Das Menü steht im Hauptprozess und
@@ -770,18 +782,20 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await resize(width, height)
       }
       // Schreibfehler: Die Datei bleibt, wie sie ist, und das Ticket nennt den Grund.
-      if (!isWindows) {
+      {
         const before = await readFile(ticket('02-zwei.md'), 'utf8')
-        await chmod(join(scratch, 'alpha', 'issues'), 0o555)
+        const unlock = await lockTicket(ticket('02-zwei.md'))
         try {
           await $('#ticket-column').selectByAttribute('value', 'verify')
           await expect(details().$('.ticket-notice.error')).toHaveText(expect.stringContaining('Speichern gescheitert'))
           // Das Feld zeigt wieder die Spalte aus der Datei.
           await expect($('#ticket-column')).toHaveValue('ready')
         } finally {
-          await chmod(join(scratch, 'alpha', 'issues'), 0o755)
+          await unlock()
         }
         expect(await readFile(ticket('02-zwei.md'), 'utf8')).toBe(before)
+        // Keine temporäre Datei bleibt liegen.
+        expect((await readdir(dirname(ticket('02-zwei.md')))).filter((name) => name.endsWith('.tmp'))).toEqual([])
       }
       // Spalte wählen: `stage` kommt ins Frontmatter, der Rest bleibt.
       await $('#ticket-column').selectByAttribute('value', 'build')
@@ -905,24 +919,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
         // Bestätigt, aber der Ticket-Ordner ist schreibgeschützt: Die Session läuft,
         // die Verknüpfung scheitert und lässt sich wiederholen.
-        const issues = join(scratch, 'alpha', 'issues')
-        if (!isWindows) await chmod(issues, 0o555)
+        const unlock = await lockTicket(ticket('04-vier.md'))
         try {
           await $('button=In Minimap bestätigen').click()
           await browser.waitUntil(async () => (await browser.execute(() =>
             document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
           await browser.keys('j')
           await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
-          if (!isWindows) {
-            await expect($('.window-notice')).toHaveText(expect.stringContaining('Verknüpfung mit dem Ticket ist gescheitert'))
-            expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('sessions:')
-          }
+          await expect($('.window-notice')).toHaveText(expect.stringContaining('Verknüpfung mit dem Ticket ist gescheitert'))
+          expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('sessions:')
         } finally {
-          if (!isWindows) await chmod(issues, 0o755)
+          await unlock()
         }
         await backToGrid().click()
         await expect(details().$('h2')).toHaveText('#04 · Vier')
-        if (!isWindows) await details().$('button=Erneut verknüpfen').click()
+        await details().$('button=Erneut verknüpfen').click()
         // Das Ticket bekommt die Session-ID. Es steht noch in der Triage und bleibt darum im Eingang.
         await waitForFile(ticket('04-vier.md'), (text) => /sessions: \["[^"]+"\]/.test(text), 'Session-ID fehlt am Ticket')
         expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('stage:')
