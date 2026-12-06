@@ -1,3 +1,8 @@
+---
+title: "Minimap – Spezifikation v1"
+description: "Minimap zeigt die lokalen Claude-Code-Sessions einer Umgebung, startet neue und stellt jede in einem eingebetteten Terminal samt Datei-Explorer dar."
+---
+
 # Minimap – Spezifikation v1
 
 Stand: 2026-11-28. Zusammengesetzt aus den Tickets der Karte [Session-App (Minimap)](map.md). Die Begriffe kommen aus [GLOSSARY.md](../../GLOSSARY.md). Jeder Abschnitt nennt das Ticket, in dem die Entscheidung steht.

@@ -1,3 +1,7 @@
+---
+description: "Wie sieht die v1-Spezifikation von Minimap aus, die alle Entscheidungen der Karte zusammenfasst?"
+---
+
 # Spezifikation zusammensetzen
 
 Map: [Session-App (Minimap)](../map.md)

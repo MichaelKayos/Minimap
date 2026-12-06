@@ -1,3 +1,7 @@
+---
+description: "Wie kommt die Electron-App auf den Mac (Paketierung, Signierung, Updates), und was prüft sie beim Start?"
+---
+
 # Installation und Start auf dem eigenen Mac
 
 Map: [Session-App](../map.md)

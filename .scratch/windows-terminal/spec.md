@@ -1,3 +1,8 @@
+---
+title: "Terminal unter Windows: so glatt wie unter macOS"
+description: "Das Terminal unter Windows soll sich beim Start und im Wechsel mehrerer Sessions so glatt anfühlen wie unter macOS."
+---
+
 # Terminal unter Windows: so glatt wie unter macOS
 
 Stand: 3. Dezember 2026. Grundlage: [research.md](research.md). Tickets: [issues/](issues/).

@@ -1,3 +1,8 @@
+---
+title: "Workflow-Board für Markdown-Tickets"
+description: "Das Workflow-Board zeigt die Features und Tickets eines Ordners als Kanban-Board und startet aus einer Karte eine Session mit dem passenden Auftrag."
+---
+
 # Workflow-Board für Markdown-Tickets
 
 ## Ziel

@@ -1,3 +1,7 @@
+---
+description: "Kann eine laufende Claude-Code-Session aus einem anderen Terminal übernommen oder mitgeschrieben werden, und mit welchen Einschränkungen?"
+---
+
 # Kann eine fremde, laufende Session übernommen oder mitgeschrieben werden?
 
 Map: [Session-App](../map.md)

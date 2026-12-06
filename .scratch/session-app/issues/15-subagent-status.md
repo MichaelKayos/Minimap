@@ -1,3 +1,7 @@
+---
+description: "Woran erkennt die App den Status eines Subagents (läuft, fertig, unbekannt), und woher kommt sein Anzeigename?"
+---
+
 # Woran erkennt die App den Status eines Subagents?
 
 Map: [Session-App (Minimap)](../map.md)

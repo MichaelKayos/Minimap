@@ -1,3 +1,7 @@
+---
+description: "Wie viel Speicher und CPU kostet es, an jede laufende Session per claude attach angehängt zu bleiben, und braucht es eine Obergrenze?"
+---
+
 # Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?
 
 Map: [Session-App (Minimap)](../map.md)

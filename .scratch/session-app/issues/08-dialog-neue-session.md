@@ -1,3 +1,7 @@
+---
+description: "Welche Startoptionen bietet der Dialog Neue Session, was merkt sich die App pro Umgebung, und wie startet eine neue Session?"
+---
+
 # Dialog „Neue Session“
 
 Map: [Session-App](../map.md)

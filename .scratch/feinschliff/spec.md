@@ -1,3 +1,8 @@
+---
+title: "Feinschliff: vom funktionierenden Stand zum fertigen Produkt"
+description: "Der Feinschliff räumt Minimap vom funktionierenden Stand zum fertigen Produkt auf: Start, Kacheln, Fehler und Beenden fühlen sich in jedem Zustand fertig an."
+---
+
 # Feinschliff: vom funktionierenden Stand zum fertigen Produkt
 
 Stand: 4. Dezember 2026. Grundlage: [review.md](review.md) (Befunde mit Nummern). Tickets: [issues/](issues/).

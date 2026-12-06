@@ -1,3 +1,7 @@
+---
+description: "Wo und in welchem Format legt Claude Code Sessions und Subagents lokal ab, und woran liest eine fremde App deren Status ab?"
+---
+
 # Wie speichert Claude Code Sessions und Subagents lokal?
 
 Map: [Session-App](../map.md)

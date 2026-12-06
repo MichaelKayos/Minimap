@@ -1,3 +1,8 @@
+---
+title: "HTML-Vorschau: HTML-Dateien gerendert ansehen"
+description: "HTML-Dateien erscheinen in der Vorschau gerendert wie im Browser, mit laufenden Skripten und einem Umschalter zum Quelltext."
+---
+
 # HTML-Vorschau: HTML-Dateien gerendert ansehen
 
 Stand: 4. Dezember 2026, freigegeben. Plan: [plan.md](plan.md). Tickets: [issues/](issues/).

@@ -1,3 +1,7 @@
+---
+description: "Mit welchem Framework, welcher Sprache und welcher Terminal-Bibliothek wird die App gebaut, und wie liest sie die Session-Daten?"
+---
+
 # Technik festlegen
 
 Map: [Session-App](../map.md)

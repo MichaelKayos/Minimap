@@ -1,3 +1,7 @@
+---
+description: "Lässt sich die Oberfläche statt mit Electron als Terminal-App (TUI) umsetzen, und welcher Kandidat schneidet am besten ab?"
+---
+
 # Lässt sich die Oberfläche als Terminal-App umsetzen?
 
 Map: [Session-App](../map.md)

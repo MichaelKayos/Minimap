@@ -1,3 +1,7 @@
+---
+description: "Wie ist das Umgebungs-Fenster mit Explorer, Kachel-Raster, Vollbild und Startseite aufgebaut, und welche Layout-Variante wird gewählt?"
+---
+
 # Fenster-Layout
 
 Map: [Session-App](../map.md)

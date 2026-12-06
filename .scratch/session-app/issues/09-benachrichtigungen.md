@@ -1,3 +1,7 @@
+---
+description: "Wie und bei welchen Statuswechseln gibt die App Bescheid, wenn eine Session auf den Nutzer wartet, und welche Farben gelten dafür?"
+---
+
 # Benachrichtigungen, wenn eine Session wartet
 
 Map: [Session-App](../map.md)

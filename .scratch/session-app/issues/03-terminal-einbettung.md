@@ -1,3 +1,7 @@
+---
+description: "Welche Desktop-Technik bettet ein vollwertiges Terminal mit PTY für das interaktive claude-Programm auf macOS und Windows am besten ein?"
+---
+
 # Plattformübergreifende Terminal-Einbettung
 
 Map: [Session-App](../map.md)

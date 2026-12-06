@@ -1,3 +1,7 @@
+---
+description: "Bleibt die App bei Electron, oder wird sie als Terminal-App gebaut?"
+---
+
 # Electron oder Terminal-App?
 
 Map: [Session-App](../map.md)

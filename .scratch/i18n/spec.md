@@ -1,3 +1,8 @@
+---
+title: "Mehrsprachigkeit: Deutsch und Englisch"
+description: "Minimap spricht Deutsch und Englisch, folgt beim ersten Start der Systemsprache und lässt sich im Menü sofort umstellen."
+---
+
 # Mehrsprachigkeit: Deutsch und Englisch
 
 Stand: 4. Dezember 2026. Tickets: [issues/](issues/).

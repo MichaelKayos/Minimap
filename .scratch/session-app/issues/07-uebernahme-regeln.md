@@ -1,3 +1,7 @@
+---
+description: "Welche Aktionen bietet die App für Sessions außerhalb der App je Ort, und wie verhindert sie zwei Schreiber in dieselbe Session?"
+---
+
 # Regeln für fremde, laufende Sessions
 
 Map: [Session-App](../map.md)

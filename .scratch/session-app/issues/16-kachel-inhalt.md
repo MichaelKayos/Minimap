@@ -1,3 +1,7 @@
+---
+description: "Was zeigt eine Kachel je Ort, welche Knöpfe hat sie, und welche Status-Wörter und Umbenennen-Wege gelten für Subagents und Sessions?"
+---
+
 # Was zeigt eine Kachel?
 
 Map: [Session-App (Minimap)](../map.md)

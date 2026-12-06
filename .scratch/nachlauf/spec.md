@@ -1,3 +1,8 @@
+---
+title: "Nachlauf: was die Abschluss-Review des Feinschliffs fand"
+description: "Der Nachlauf sammelt die kleinen Restbefunde der Abschluss-Review des Feinschliffs: kleine Fehler, Härtung und offene macOS-Fragen."
+---
+
 # Nachlauf: was die Abschluss-Review des Feinschliffs fand
 
 Stand: 4. Dezember 2026. Grundlage: [feinschliff/abschluss.md](../feinschliff/abschluss.md), Abschnitt „Code-Reviews“. Tickets: [issues/](issues/).

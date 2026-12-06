@@ -1,3 +1,7 @@
+---
+description: "Wie verhält sich der Datei-Explorer beim Ansehen von Dateien in Bezug auf Vorschau, Sichtbarkeit, Live-Aktualisierung, Aktionen und Suche?"
+---
+
 # Wie verhält sich der Datei-Explorer?
 
 Map: [Session-App](../map.md)

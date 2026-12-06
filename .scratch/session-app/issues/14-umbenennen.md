@@ -1,3 +1,7 @@
+---
+description: "Wie benennt die App eine Session um, und geht das in jedem Ort (App, Hintergrund, Terminal, beendet) ohne zwei Schreiber?"
+---
+
 # Wie benennt die App eine Session um?
 
 Map: [Session-App (Minimap)](../map.md)
