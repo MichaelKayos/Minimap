@@ -857,12 +857,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(details().$('li.missing')).not.toBeExisting()
 
       // Parallel geändert: Minimap schreibt nichts und bietet das erneute Anwenden an.
+      // Das Board hält neue Stände an, sonst meldet der Wächter die Änderung von
+      // außen womöglich vor dem Klick, und es gäbe keinen Konflikt (ai-workflow/22).
       const before = await readFile(ticket('02-zwei.md'), 'utf8')
       const outside = before.replace('## Comments\n', '## Comments\n\nVon außen.\n')
-      await writeFile(ticket('02-zwei.md'), outside)
-      await details().$('.criteria li:nth-child(1) input').click()
-      await expect(details()).toHaveText(expect.stringContaining('inzwischen geändert'))
-      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toBe(outside)
+      await browser.execute(() => window.minimapHoldWorkflow(true))
+      try {
+        await writeFile(ticket('02-zwei.md'), outside)
+        // Länger als der Wächter sammelt (120 ms): Ohne Anhalten hätte das Board jetzt den neuen Stand.
+        await browser.pause(600)
+        await details().$('.criteria li:nth-child(1) input').click()
+        await expect(details()).toHaveText(expect.stringContaining('inzwischen geändert'))
+        expect(await readFile(ticket('02-zwei.md'), 'utf8')).toBe(outside)
+      } finally {
+        await browser.execute(() => window.minimapHoldWorkflow(false))
+      }
       await $('button=Änderung erneut anwenden').click()
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('- [x] a') && text.includes('Von außen.'), 'Kriterium fehlt')
 

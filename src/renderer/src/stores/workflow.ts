@@ -87,11 +87,33 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const columnTitle = (id: string): string => config.value?.columns.find((column) => column.id === id)?.title ?? id
 
   let following = false
+  /** Nur im E2E-Build: angehaltene Stände, siehe `follow`. */
+  const e2eHold: { on: boolean; held?: WorkflowSnapshot | undefined } = { on: false }
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   function follow(): void {
     if (following) return
     following = true
     api.workflow.onSnapshot((next) => {
+      if (__MINIMAP_E2E__ && e2eHold.on) {
+        e2eHold.held = next
+        return
+      }
+      useSnapshot(next)
+    })
+    // Nur im E2E-Build: Der Test hält neue Stände an, damit das Board beim
+    // Schreiben sicher den alten Hash kennt (ai-workflow/22). Loslassen liefert
+    // den letzten angehaltenen Stand nach.
+    if (__MINIMAP_E2E__) {
+      Object.assign(window, {
+        minimapHoldWorkflow: (on: boolean) => {
+          e2eHold.on = on
+          const held = e2eHold.held
+          e2eHold.held = undefined
+          if (!on && held) useSnapshot(held)
+        }
+      })
+    }
+    function useSnapshot(next: WorkflowSnapshot): void {
       snapshot.value = next
       const wanted = openWhenRead
       if (wanted && 'ticket' in wanted && next.tickets.some(({ path }) => path === wanted.ticket)) {
@@ -103,7 +125,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         openWhenRead = undefined
         showBoard(wanted.feature)
       }
-    })
+    }
     api.workflow.onConfigChanged((next) => (config.value = next))
     const usePreferences = (next: BoardPreferences): void => {
       openOnly.value = next.openOnly
