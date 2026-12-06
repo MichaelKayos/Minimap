@@ -36,4 +36,5 @@
 | [19](issues/19-nur-offene-ohne-geschlossene-spalte.md) | „Nur offene“ ohne geschlossene Spalte | 03 |
 | [20](issues/20-tracker-dateien-im-board-format.md) | Tracker-Dateien im Format des Boards | 18 |
 | [21](issues/21-nur-offene-gemerkt.md) | „Nur offene“ gemerkt und ohne Springen | 19 |
-| [22](issues/22-bug-tickets.md) | Bug-Tickets | 13, 14 |
+| [22](issues/22-parallele-aenderung-im-test-ohne-rennen.md) | Parallele Änderung im Test ohne Rennen | 09 |
+| [23](issues/23-bug-tickets.md) | Bug-Tickets | 13, 14 |

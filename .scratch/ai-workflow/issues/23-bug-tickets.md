@@ -1,4 +1,4 @@
-# 22: Bug-Tickets
+# 23: Bug-Tickets
 
 **What to build:** **Neuer Bug** im Board legt ein Ticket vom Typ `bug` mit eigenen Feldern an, und eine Session dazu stellt den Fehler zuerst nach, bevor sie ihn behebt. Siehe [Spezifikation](../spec.md).
 
