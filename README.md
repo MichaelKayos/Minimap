@@ -1,119 +1,129 @@
 # Minimap
 
-## Produktvision
+[Deutsch](README.de.md) · English
 
-**Minimap soll eine neue Art von AI-IDE werden: Du entwickelst dein Projekt gemeinsam mit deinen Agenten, und alles, was du dafür brauchst, liegt in einem Fenster.**
+## Product vision
 
-Du öffnest ein Projektverzeichnis, in Minimap eine **Umgebung**. Dort hast du zweierlei nebeneinander:
+**Minimap is meant to be a new kind of AI IDE: you develop your project together with your agents, and everything you need for that lives in one window.**
 
-- **Dein Projekt.** Im Datei-Explorer bewegst du dich durch die Dateien und liest sie direkt in der App, etwa die Projektdokumentation in Markdown.
-- **Deine Agenten.** Du siehst alle Claude-Code-**Sessions** in diesem Verzeichnis, egal ob sie in der App oder außerhalb gestartet wurden. Mit ihnen entwickelst du das Projekt weiter.
+You open a project directory, in Minimap an **environment**. There you have three things side by side:
 
-Beides greift ineinander: Soll ein Agent mit einer Datei arbeiten, ziehst du sie aus dem Explorer einfach in den Chat. Du musst dafür nicht mehrere Werkzeuge offen haben und zwischen ihnen wechseln.
+- **Your project.** In the file explorer you move through the files and read them right in the app, for example the project documentation in Markdown. Text files can be edited in place.
+- **Your agents.** You see all Claude Code **sessions** in this directory, whether they were started in the app or outside it. You use them to keep developing the project.
+- **Your backlog (planned).** The issues of the project, kept as Markdown files, appear as features with a Kanban board. From a ticket you start a session with the right context. See the [workflow board plan](.scratch/ai-workflow/spec.md).
 
-Der Mittelpunkt ist dabei nicht der Code-Editor, sondern die Zusammenarbeit mit den Agenten. Du siehst sofort, wer dich braucht, und machst genau dort weiter.
+The two interlock: if an agent should work with a file, you simply drag it from the explorer into the chat. You don't need several tools open and switch between them.
 
-Minimap ist eine private Desktop-App.
+The center is your project, not the code editor and not the agent chat alone. Files, documentation, backlog and sessions belong to one picture, and the agents are the way you move the project forward. You see at once what needs you, whether a session or a ticket, and pick up exactly there.
 
-### Was Minimap leisten soll
+Minimap is a private desktop app.
 
-- **Überblick behalten.** Ein Fenster zeigt eine Umgebung mit ihren Sessions als Raster aus Kacheln. Was dich braucht, steht vorn.
-- **Den Stand sofort verstehen.** Jede Session hat einen **Status** (*braucht dich*, *frei*, *läuft*, *beendet*) und einen **Ort**. Der Status ist an Farbe und Wort erkennbar. Auch die Helfer einer Session, ihre **Subagents**, sollen sichtbar sein.
-- **Live zusehen.** Sessions im Hintergrund laufen sichtbar in ihrer Kachel mit. Ein Klick öffnet das Vollbild.
-- **Arbeiten wie gewohnt.** Im eingebetteten Terminal läuft das normale `claude`-Programm. Minimap baut Claude Code nicht nach.
-- **Sessions steuern.** Neue Sessions starten, fremde Sessions lesen oder übernehmen, Sessions beenden, fortsetzen und umbenennen.
-- **Das Projekt im Blick.** Der Datei-Explorer steht neben den Sessions: Dateien finden, ansehen und in den Chat einer Session ziehen.
+> Today the app is strongest on the session side. The project side (explorer, preview, editing, canvas) is built; the backlog is still a plan.
 
-### Grundsätze
+### What Minimap is meant to do
 
-- **Zurückhaltend gegenüber Claude Code:** keine Hooks und keine Änderungen an der Claude-Konfiguration.
-- **Vorsicht mit laufender Arbeit:** Schließt du ein Fenster oder die App, laufen angehängte Sessions im Hintergrund weiter. Die App soll verhindern, dass zwei Prozesse in dieselbe Session schreiben.
-- **Ruhig statt aufdringlich:** Hinweise erscheinen im Fenster, ohne Mitteilungen und ohne Ton. Braucht dich eine Session, während Minimap nicht vorn ist, trägt der Fenstertitel die Zahl, und unter Windows blinkt der Knopf in der Taskleiste. Unter macOS springt das Dock-Symbol einmal und trägt die Zahl (nicht auf einem Mac geprüft). Der Status steht immer auch als Wort da, nie nur als Farbe.
+- **Keep the overview.** One window shows an environment with its sessions as a grid of tiles. What needs you comes first.
+- **Understand the state at once.** Every session has a **status** (*needs you*, *idle*, *running*, *ended*), a **location** and an **origin** (which interface it was started from). Status is recognizable by color and word. The helpers of a session, its **subagents**, are visible too.
+- **Watch live.** Sessions in the background run visibly inside their tile. One click opens the full screen.
+- **Work as usual.** The embedded terminal runs the normal `claude` program. Minimap does not rebuild Claude Code.
+- **Control sessions.** Start new sessions, read or take over outside sessions, stop, resume and rename sessions.
+- **Keep the project in view.** The file explorer sits next to the sessions: find files, view them, edit text files, open `.canvas` files, and drag files into a session's chat. The status bar shows the current Git branch.
 
-### Was Minimap in Version 1 nicht ist
+### Principles
 
-- kein Datei-Editor, keine Volltextsuche und keine Git-Oberfläche
-- keine Ansicht für Cloud-Sessions
-- keine Anzeige von Kosten oder Token-Verbrauch
-- kein Werkzeug für mehrere Benutzer, kein Produkt zum Verkauf oder Verteilen
+- **Restrained toward Claude Code:** no hooks and no changes to the Claude configuration.
+- **Careful with running work:** if you close a window or the app, attached sessions keep running in the background. The app is meant to prevent two processes from writing into the same session.
+- **Calm instead of intrusive:** notices appear in the window, without notifications and without sound. If a session needs you while Minimap is not in front, the window title carries the count, and on Windows the taskbar button flashes. On macOS the Dock icon bounces once and carries the count. Status is always also shown as a word, never as color alone.
 
-Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Linux ist außerhalb des geplanten Umfangs. Gebaut und geprüft wird zurzeit nur unter Windows, siehe [Stand](#stand-und-details).
+### What Minimap is not in version 1
 
-Die Oberfläche gibt es auf Deutsch und Englisch. Ohne Wahl folgt sie der Sprache des Systems. Umschalten geht im Menü **Ansicht › Sprache** (macOS: **Darstellung › Sprache**) ohne Neustart; die Wahl bleibt über einen Neustart.
+- not a full code editor: text editing is plain, with no completion or language tooling; no full-text search and no Git interface
+- no view for cloud sessions
+- no display of cost or token usage
+- not a tool for several users, not a product to sell or distribute
 
-## Stand und Details
+Minimap runs on macOS with Apple silicon and on Windows x64. Linux is outside the planned scope. It is built and tested on both systems; the current focus is on macOS, see [Status](#status-and-details).
 
-Stand 4. Dezember 2026. Version 1 ist gebaut. Danach kamen vier Pläne, jeder mit eigenen Tickets unter `.scratch/`:
+The interface is available in German and English. Without a choice it follows the system language. Switch it in the menu **View › Language** (macOS: **Darstellung › Sprache**) without a restart; the choice survives a restart.
 
-| Plan | Worum es geht | Stand |
+## Status and details
+
+As of 6 December 2026. Version 1 is built. Since then, further plans followed, each with its own tickets under `.scratch/`. (The plans and tickets are written in German.)
+
+| Plan | What it is about | Status |
 | --- | --- | --- |
-| [Session-App](.scratch/session-app/spec.md) | Umfang von Version 1 | gebaut. Offen: beendete Sessions hinter einem Knopf (42) und Dateien bearbeiten (52 bis 55) |
-| [Architektur](docs/review/spec.md), [Tickets](.scratch/architektur/issues/) | Grenzen im Code, IPC-Vertrag, Ports und Adapter, Tests | umgesetzt. Offen bleibt, was einen Menschen braucht: CI (siehe unten), macOS, ein Vergleich der Farben auf einer zweiten Windows-Maschine |
-| [Terminal unter Windows](.scratch/windows-terminal/spec.md) | Start, Tastatur, Größe, ein PTY-Helfer, Schrift | umgesetzt. Offen: Messungen am Paket, echte Skalierung 125 % und 150 %, deutsche Tastatur, Abnahme (Ticket 10) |
-| [Mehrsprachigkeit](.scratch/i18n/spec.md) | Deutsch und Englisch | umgesetzt. Offen: drei Kriterien in der laufenden App, die Abnahme durch einen Menschen |
-| [Feinschliff](.scratch/feinschliff/spec.md) | Befunde aus der [Review](.scratch/feinschliff/review.md) vom 4. Dezember 2026 | in Arbeit |
+| [Session app](.scratch/session-app/spec.md) | Scope of version 1, including the list of ended sessions and editing text files | built |
+| [Architecture](docs/review/spec.md), [tickets](.scratch/architektur/issues/) | Boundaries in the code, IPC contract, ports and adapters, tests | implemented. Still open is what needs a human: CI (see below), a few checks on a Mac, a color comparison on a second Windows machine |
+| [Terminal on Windows](.scratch/windows-terminal/spec.md) | Startup, keyboard, size, one PTY helper, font | implemented. Open: measurements on the package, real 125 % and 150 % scaling, German keyboard, acceptance (ticket 10) |
+| [Internationalization](.scratch/i18n/spec.md) | German and English | implemented. Open: three criteria in the running app, human acceptance |
+| [Polish](.scratch/feinschliff/spec.md) | Findings from the [review](.scratch/feinschliff/review.md) of 4 December 2026 | implemented, see the [closing report](.scratch/feinschliff/abschluss.md). Open: seven checks only a human can do, plus two agent checks |
+| [Follow-up](.scratch/nachlauf/spec.md) | Smaller findings from the final review of the polish work | partly done, the rest waits on a human or a Mac |
+| [Canvas view](docs/superpowers/specs/2026-12-04-canvas-design.md) | Open, edit and save `.canvas` files ([ADR 0009](docs/adr/0009-vue-flow-fuer-canvas.md)) | built |
+| Smaller features | [Git branch in the status bar](.scratch/git-branch/issues/), [origin of a session](.scratch/herkunft/issues/), [full-width Markdown](.scratch/markdown-breite/issues/) | built. Open: live update of the branch (git-branch 02) |
+| [HTML preview](.scratch/html-vorschau/spec.md) | View `.html` files rendered, with scripts and without network | approved, **not built yet** (tickets `ready-for-agent`) |
+| [Workflow board](.scratch/ai-workflow/spec.md) | Features and a Kanban board for Markdown tickets, sessions started from a ticket; reference is the [click dummy](docs/clickdummy.html) | specified, **not built yet** (tickets `ready-for-agent`) |
 
-Was in einem Ticket offen ist und warum, steht in seinen Kommentaren. `ready-for-human` heißt: Es fehlt nur noch, was ein Mensch, ein Mac oder der Besitzer des Repositorys tun muss; die Zeile mit dem Status sagt, wer was.
+What is open in a ticket and why is written in its comments. `ready-for-human` means: only what a human, a Mac or the owner of the repository must do is missing; the status line says who does what.
 
-**Nicht geprüft:** macOS. Alles nach Version 1 wurde nur unter Windows gebaut und geprüft, darunter node-pty `1.2.0-beta.19` ([ADR 0006](docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)) und das neue Auflösen von `claude` über die Login-Shell ([ADR 0007](docs/adr/0007-claude-einmal-ueber-die-login-shell-aufloesen.md)). Unter macOS belegen das nur Unit-Tests. **CI läuft nicht:** GitHub Actions legt für das Repository keine Jobs an; geprüft wird lokal mit `npm run check` (siehe unten).
+**Verification:** Minimap is built and tested on macOS and Windows; the current focus is on macOS. Some checks (E2E, package smoke test, measurements) have so far mostly been run on Windows, and the remaining macOS points are the `ready-for-human` tickets. **CI is not confirmed to run:** the repository has workflows ([`checks.yml`](.github/workflows/checks.yml) for type check and unit tests on macOS and Windows, [`electron-e2e.yml`](.github/workflows/electron-e2e.yml) for E2E), but GitHub had created no jobs for them and nobody has checked that since. Until then, verification is local with `npm run check` (see below).
 
-Die Begriffe erklärt das [Glossar](GLOSSARY.md). Was die App heute kann, beschreiben die [User Flows](docs/user-flows.md) mit einer Sitemap und einer Tabelle der Kürzel. Entscheidungen stehen in [docs/adr/](docs/adr/).
+The [glossary](GLOSSARY.md) explains the terms. The [user flows](docs/user-flows.md) describe what the app can do today, with a sitemap and a table of shortcuts. Decisions are in [docs/adr/](docs/adr/). How the project itself is developed with agents is described in [My AI workflow](docs/ai-workflow.md).
 
-## Lokal starten
+## Running locally
 
-Du brauchst Node.js 24 und ein lokal installiertes Claude Code mit `claude agents` und `claude attach`. Unter Windows sucht Minimap im `PATH` und in `%USERPROFILE%\.local\bin` nach `claude.exe` oder `claude.cmd`. Eine `claude.cmd`, wie sie eine Installation über npm anlegt, startet Minimap nicht über `cmd.exe`, sondern liest daraus das Ziel und startet das direkt. Unter macOS fragt Minimap einmal die Login-Shell, wo `claude` liegt; änderst du dort etwas, wirkt es nach **Erneut prüfen** oder einem Neustart der App. Melde dich bei Claude Code im Terminal an, wenn du dort noch kein Konto verbunden hast. [Claude Code installieren](https://code.claude.com/docs/en/setup#install-claude-code)
+You need Node.js 24 and a locally installed Claude Code with `claude agents` and `claude attach`. On Windows, Minimap looks for `claude.exe` or `claude.cmd` in the `PATH` and in `%USERPROFILE%\.local\bin`. For a `claude.cmd` as created by an installation through npm, Minimap does not start it through `cmd.exe`; it reads the target out of it and starts that directly. On macOS, Minimap asks the login shell once where `claude` is; if you change something there, it takes effect after **Check again** or a restart of the app. Sign in to Claude Code in the terminal if you have not connected an account there yet. [Install Claude Code](https://code.claude.com/docs/en/setup#install-claude-code)
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE.
+On Windows, `npm run build:win` creates a locally runnable x64 app. Afterwards open `dist/win-unpacked/Minimap.exe`. Keep the other files in that folder next to the EXE. On a Mac, `npm run install-app` builds the app and installs it.
 
-Für kurze Messungen öffne **Hilfe → Performance-Aufzeichnung starten**, wiederhole die langsame Aktion und wähle **Aufzeichnung speichern**. Über **Diagnoseordner öffnen** findest du `chromium.pftrace` für Perfetto und `operations.jsonl` mit Zeitmessungen, Electron-Prozesswerten und Verzögerungen im Hauptprozess. Fehler des Hauptprozesses stehen auch ohne Aufzeichnung in `main.log` im Protokollordner der App, unter Windows `%APPDATA%\Minimap\logs`, unter macOS `~/Library/Logs/Minimap`. Inhalte aus Transkripten oder Terminals stehen dort nicht.
+For short measurements, open **Help → Start performance recording**, repeat the slow action and choose **Save recording**. Through **Open diagnostics folder** you find `chromium.pftrace` for Perfetto and `operations.jsonl` with timings, Electron process values and delays in the main process. Errors of the main process are also in `main.log` in the app's log folder even without a recording, on Windows `%APPDATA%\Minimap\logs`, on macOS `~/Library/Logs/Minimap`. Content from transcripts or terminals is not logged there.
 
-### Vertrauen in den Ordner
+### Trusting the folder
 
-Vor dem ersten Start im Hintergrund kann Claude Code eine Bestätigung verlangen, etwa ob du dem Startordner vertraust. Minimap startet die Session dann noch einmal in einem Terminal im selben Rahmen, und Claude Code fragt dort selbst. Entscheide dort; die Session startet danach von selbst. Lehnst du ab, steht am Schritt **In Minimap bestätigen** und **Erneut versuchen**.
+Before the first start in the background, Claude Code may ask for a confirmation, for example whether you trust the starting folder. Minimap then starts the session once more in a terminal within the same frame, and Claude Code asks there itself. Decide there; the session then starts on its own. If you decline, the step shows **Confirm in Minimap** and **Try again**.
 
-### Tasten im Terminal unter Windows
+### Keys in the terminal on Windows
 
-Im Terminal gelten die Tasten von Windows Terminal und VS Code:
+In the terminal, the keys of Windows Terminal and VS Code apply:
 
-| Taste | Wirkung |
+| Key | Effect |
 | --- | --- |
-| Strg+V | fügt den Text der Zwischenablage ein. Liegt dort nur ein Bild, liest Claude Code es selbst (wie Alt+V) |
-| Strg+C | mit Markierung: kopieren. Ohne: an `claude`, bricht ab oder leert die Eingabe |
-| Strg+Umschalt+C | kopiert die Markierung, schickt nie Strg+C |
-| Umschalt+Enter | neue Zeile in der Eingabe, ohne abzuschicken |
-| Umschalt+Ziehen | markiert Text, auch wenn `claude` die Maus nutzt |
-| Rechtsklick | mit Markierung: kopieren. Ohne: einfügen |
-| Strg+Umschalt mit G, S, A, D, O, N | gehen ans Menü, nicht an `claude` (Tabelle in den [User Flows](docs/user-flows.md#tastenkürzel)) |
+| Ctrl+V | pastes the clipboard text. If only an image is there, Claude Code reads it itself (like Alt+V) |
+| Ctrl+C | with a selection: copy. Without: goes to `claude`, interrupts or clears the input |
+| Ctrl+Shift+C | copies the selection, never sends Ctrl+C |
+| Shift+Enter | new line in the input without sending |
+| Shift+drag | selects text, even if `claude` uses the mouse |
+| Right click | with a selection: copy. Without: paste |
+| Ctrl+Shift with G, S, A, D, O, N | go to the menu, not to `claude` (table in the [user flows](docs/user-flows.md#tastenkürzel)) |
 
-Alle anderen Tasten gehen an `claude`, auch Strg+O, Strg+N und Esc. AltGr-Zeichen und Akzent-Tasten fasst Minimap nicht an. Unter macOS bleibt es bei Cmd+C und Cmd+V, wie xterm.js sie behandelt.
+All other keys go to `claude`, including Ctrl+O, Ctrl+N and Esc. Minimap does not touch AltGr characters and accent keys. On macOS it stays with Cmd+C and Cmd+V, as xterm.js handles them.
 
-## Einblick in die App
+## A look at the app
 
-Die Screenshots zeigen das fiktive Projekt Nordlicht im Electron-Testbuild.
+The screenshots show the fictional project Nordlicht in the Electron test build.
 
-### Session-Raster und Explorer
+### Session grid and explorer
 
-![Session-Raster mit Statusübersicht, Explorer und Aktionen](docs/screenshots/session-raster.png)
+![Session grid with status overview, explorer and actions](docs/screenshots/session-raster.png)
 
 <details>
-<summary>Startseite, Leseansicht und Dialog für neue Sessions</summary>
+<summary>Start page, reading view and dialog for new sessions</summary>
 
-![Startseite mit dem zuletzt geöffneten Beispielprojekt Nordlicht](docs/screenshots/startseite.png)
+![Start page with the most recently opened sample project Nordlicht](docs/screenshots/startseite.png)
 
-![Leseansicht mit dem Verlauf einer beendeten Session](docs/screenshots/leseansicht.png)
+![Reading view with the history of an ended session](docs/screenshots/leseansicht.png)
 
-![Dialog zum Einrichten einer neuen Session](docs/screenshots/neue-session.png)
+![Dialog for setting up a new session](docs/screenshots/neue-session.png)
 
 </details>
 
-## Automatisiert testen
+## Automated testing
 
-Mit Node.js 24 im Projektordner ausführen.
+Run in the project folder with Node.js 24.
 
 ```sh
 npm ci
@@ -122,12 +132,11 @@ npm run test:e2e
 npm run screenshots
 ```
 
-`npm run test:e2e` prüft die wichtigsten Abläufe in Electron mit synthetischen Daten. `npm run screenshots` aktualisiert die vier README-Bilder nach einem erfolgreichen Testlauf. Werkzeugvergleich, CI und weitere Testfälle stehen in der [Electron-Testdokumentation](docs/electron-testing.md).
-`npm run check` prüft Abhängigkeiten, Typen, ESLint und die Unit-Tests und nennt am Ende die übersprungenen Tests mit Grund. Weil CI nicht läuft, ist das der Ersatz. `npm run check:full` hängt E2E, `build:win` mit Paketprüfung und einen Start der paketierten App an (nur Windows). `npm run test:e2e` prüft die Abläufe in Electron in vier Stufen: mit nachgebauter Plattform, mit echter Plattform und nachgebautem `claude`, und zweimal für die Sprache. `npm run screenshots` aktualisiert die vier README-Bilder nach einem erfolgreichen Lauf der ersten Stufe. Stufen, Werkzeuge und CI beschreibt die [Electron-Testdokumentation](docs/electron-testing.md).
+`npm run check` verifies dependencies, types, ESLint and the unit tests, and lists the skipped tests with reasons at the end. Since CI is not confirmed to run, this is the substitute. `npm run check:full` adds E2E, `build:win` with package check, and a start of the packaged app (Windows only). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the four README images after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
 
-## Lizenz und Hinweise
+## License and notes
 
-- **Lizenz:** Minimap steht unter der [MIT-Lizenz](LICENSE).
-- **Inoffiziell:** Minimap wird nicht von Anthropic entwickelt, unterstützt oder empfohlen. „Claude“ und „Claude Code“ sind Namen beziehungsweise Marken von Anthropic. Minimap startet das lokal installierte Claude Code, bringt es aber nicht mit.
-- **Claude Agent SDK:** Minimap nutzt das Paket `@anthropic-ai/claude-agent-sdk`, um Sessions aufzulisten. Es gehört **nicht** zu diesem Repository und steht **nicht** unter der MIT-Lizenz. `npm ci` installiert es, und seine Nutzung unterliegt den [Bedingungen von Anthropic](https://code.claude.com/docs/en/legal-and-compliance).
-- **Weitere Abhängigkeiten** behalten ihre eigenen Lizenzen.
+- **License:** Minimap is under the [MIT license](LICENSE).
+- **Unofficial:** Minimap is not developed, supported or endorsed by Anthropic. "Claude" and "Claude Code" are names or trademarks of Anthropic. Minimap starts the locally installed Claude Code but does not bring it along.
+- **Claude Agent SDK:** Minimap uses the package `@anthropic-ai/claude-agent-sdk` to list sessions. It does **not** belong to this repository and is **not** under the MIT license. `npm ci` installs it, and its use is subject to [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
+- **Other dependencies** keep their own licenses.
