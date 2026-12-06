@@ -75,7 +75,8 @@ describe('Einlesen', () => {
 
   it('weist Pfade außerhalb der Umgebung ab, auch über Verweise', async () => {
     await mkdir(join(temp, 'draussen'), { recursive: true })
-    await symlink(join(temp, 'draussen'), join(environment, 'link'), 'dir')
+    // Unter Windows braucht ein Ordner-Symlink Rechte, eine Junction nicht.
+    await symlink(join(temp, 'draussen'), join(environment, 'link'), process.platform === 'win32' ? 'junction' : 'dir')
     expect(await resolveRoot(environment, '../draussen')).toEqual({ problem: 'invalid' })
     expect(await resolveRoot(environment, 'link')).toEqual({ problem: 'outside' })
     expect(await resolveRoot(environment, 'fehlt')).toEqual({ problem: 'missing' })
