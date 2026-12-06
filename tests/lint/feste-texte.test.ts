@@ -29,8 +29,11 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/renderer/src/components/EnvironmentView.vue', text: ': Minimap', why: 'Name der App' },
   { file: 'src/main/sessions/index.ts', text: 'initSessions fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
-  ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'die Dokumentation zum Feature']
-    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text für claude: Vorgabe der ersten Nachricht' }))
+  ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'die Dokumentation zum Feature', 'Wir beginnen das Feature']
+    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text für claude: Vorgabe der ersten Nachricht' })),
+  // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
+  ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind']
+    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche' }))
 ]
 
 function files(directory: string): string[] {

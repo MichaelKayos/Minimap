@@ -265,7 +265,8 @@ function dragEnd(): void {
   font-size: var(--text-s);
 }
 
-.board-notice {
+/* Eingerückt wie Kopf und Spalten; schlägt die allgemeine Regel für `.notice` in WorkflowView. */
+.board-page .board-notice {
   margin: 0 clamp(14px, 3.2vw, 48px) 10px;
 }
 

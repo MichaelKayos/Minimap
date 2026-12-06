@@ -25,7 +25,7 @@ import {
 } from '../../shared/workflow/markdown'
 import type { CreateResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
-import { fileHeadings } from '../../shared/workflow/prompt'
+import { fileHeadings, firstTickets } from '../../shared/workflow/prompt'
 import { hashOf, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
@@ -225,7 +225,7 @@ function inboxStatus(config: WorkflowConfig): { status: string; stage?: string }
 export async function createTicket(
   environmentPath: string,
   config: WorkflowConfig,
-  input: { feature: string; title: string; type: string; description: string },
+  input: { feature: string; title: string; type: string; description: string; criteria?: readonly string[] | undefined },
   language: Language
 ): Promise<CreateResult> {
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
@@ -248,7 +248,7 @@ export async function createTicket(
 
 async function writeNewTicket(
   config: WorkflowConfig,
-  input: { feature: string; title: string; type: string; description: string },
+  input: { feature: string; title: string; type: string; description: string; criteria?: readonly string[] | undefined },
   issues: string,
   created: string[],
   language: Language
@@ -266,7 +266,7 @@ async function writeNewTicket(
     const name = `${number}-${slug}.md`
     let text = ticketMarkdown({
       number, title: input.title, type: input.type, description: input.description, status,
-      criteriaHeading: fileHeadings[language].criteria
+      criteriaHeading: fileHeadings[language].criteria, criteria: input.criteria
     })
     if (stage) text = setField(text, 'stage', stage)
     writes.begin()
@@ -280,6 +280,27 @@ async function writeNewTicket(
     }
   }
   return { kind: 'failed', message: 'EEXIST', created }
+}
+
+/**
+ * Mit `featureSession` bekommt ein neues Feature das Ticket „Erstes Konzept“,
+ * an dem die Session zum Feature hängt. Nur in einen leeren `issues/`-Ordner:
+ * Beim Ergänzen eines Teilzustands entsteht kein zweites. Scheitert es, bleibt
+ * das Feature trotzdem angelegt.
+ */
+async function firstTicket(
+  environmentPath: string,
+  config: WorkflowConfig,
+  feature: string,
+  issues: string,
+  language: Language
+): Promise<string | undefined> {
+  if (!config.featureSession) return undefined
+  const names = await readdir(issues).catch(() => undefined)
+  if (!names || names.some((name) => ISSUE_FILE.test(name))) return undefined
+  const text = firstTickets[language]
+  const result = await createTicket(environmentPath, config, { feature, type: 'grilling', ...text }, language)
+  return result.kind === 'created' ? result.path : undefined
 }
 
 /**
@@ -345,7 +366,7 @@ export async function createFeature(
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
-    return { kind: 'created', path: folder }
+    return { kind: 'created', path: folder, ticket: await firstTicket(environmentPath, config, input.slug, join(target, 'issues'), language) }
   } catch (error) {
     return { kind: 'failed', message: message(error), created }
   } finally {

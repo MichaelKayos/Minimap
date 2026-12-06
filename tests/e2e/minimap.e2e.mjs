@@ -804,9 +804,23 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await $('dialog[open] input').setValue('Beta Ändern')
         await expect($('#feature-result')).toHaveText('.scratch/beta-aendern/spec.md · issues/')
         await $('dialog[open]').$('button*=Feature anlegen').click()
-        await expect($('h1=Beta Ändern')).toBeDisplayed()
+        // Erst entstehen die Dateien samt Ticket „Erstes Konzept“, dann startet gleich eine Session daran.
+        await expect($('.start-terminal')).toBeDisplayed()
         expect(await readFile(join(scratch, 'beta-aendern', 'spec.md'), 'utf8')).toContain('title: "Beta Ändern"')
-        await access(join(scratch, 'beta-aendern', 'issues'))
+        const concept = join(scratch, 'beta-aendern', 'issues', '01-erstes-konzept.md')
+        expect(await readFile(concept, 'utf8')).toContain('# 01: Erstes Konzept')
+        await browser.waitUntil(async () => (await browser.execute(() =>
+          document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+        await browser.keys('j')
+        await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+        // Die Session hängt am Ticket, das in die Zielspalte wechselt.
+        await waitForFile(concept, (text) => /sessions: \["[^"]+"\]/.test(text) && text.includes('stage: build'), 'Session fehlt am Ticket „Erstes Konzept“')
+        await expect($('.bar .ticket-link')).toHaveText('#01')
+        await backToGrid().click()
+        await expect($('h1=Beta Ändern')).toBeDisplayed()
+        await expect($('section.column*=Bauen').$('.ticket-id=#01')).toBeDisplayed()
+        // Die nachgebaute CLI gibt jedem Start dieselbe ID: Für den Start aus dem Ticket weiter unten fällt diese Session weg.
+        await writeFile(agentsFile, agents)
 
         // Suche in der Übersicht; Enter öffnet den ersten Treffer, die Suche bleibt beim Zurückgehen.
         await $('.board-page button.back').click()
@@ -914,8 +928,18 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await root.setValue('docs/features')
         await expect($('#workflow-root-state')).toHaveText('Ordner gefunden.')
         await $('input[aria-label="Name der Spalte 4"]').setValue('Umsetzen')
+        // Ohne Session zum Feature: „Neues Feature“ legt nur Ordner und Dateien an.
+        await $('dialog[open]').$('label*=gleich eine Session starten').click()
+        await expect($('dialog[open]').$('textarea*=Wir beginnen das Feature')).not.toBeExisting()
         await $('dialog[open]').$('button=Übernehmen').click()
         await expect($('button.feature-row*=Gamma')).toBeDisplayed()
+        await $('button*=Neues Feature').click()
+        await $('dialog[open] input').setValue('Delta')
+        await $('dialog[open]').$('button*=Feature anlegen').click()
+        await expect($('h1=Delta')).toBeDisplayed()
+        await expect($('.start-terminal')).not.toBeExisting()
+        expect(await readdir(join(project, 'docs', 'features', 'delta', 'issues'))).toEqual([])
+        await $('.board-page button.back').click()
 
         await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()
           .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)

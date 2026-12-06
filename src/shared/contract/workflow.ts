@@ -29,7 +29,9 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
   mapping: v.object(Object.fromEntries(triageStatuses.map((status) => [status, columnId])) as Record<(typeof triageStatuses)[number], typeof columnId>),
   fallback: columnId,
   sessionTarget: columnId,
-  prompt: text(MAX_PROMPT_TEMPLATE)
+  prompt: text(MAX_PROMPT_TEMPLATE),
+  featureSession: v.boolean(),
+  featurePrompt: text(MAX_PROMPT_TEMPLATE)
 })
 
 const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))

@@ -85,7 +85,7 @@ function setMapping(status: TriageStatus, column: string): void {
 /** Einen fehlenden Ordner legt „Neues Feature“ an; er hält das Speichern nicht auf. */
 const rootError = computed(() => !!rootProblem.value && rootProblem.value !== 'missing')
 const valid = computed(() =>
-  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim())
+  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim() && (!draft.value.featureSession || !!draft.value.featurePrompt.trim()))
 
 async function save(): Promise<void> {
   if (!draft.value || !valid.value || busy.value) return
@@ -200,6 +200,21 @@ async function save(): Promise<void> {
       <textarea :value="draft.prompt" rows="7" maxlength="10000" required @input="change({ ...draft, prompt: ($event.target as HTMLTextAreaElement).value })"></textarea>
       <small>{{ t.workflow.config.placeholders }}</small>
     </label>
+    <label class="toggle">
+      <input
+        type="checkbox"
+        :checked="draft.featureSession"
+        aria-describedby="workflow-feature-session-hint"
+        @change="change({ ...draft, featureSession: ($event.target as HTMLInputElement).checked })"
+      />
+      {{ t.workflow.config.featureSession }}
+    </label>
+    <small id="workflow-feature-session-hint" class="toggle-hint">{{ t.workflow.config.featureSessionHint }}</small>
+    <label v-if="draft.featureSession" class="field">
+      <span class="caption">{{ t.workflow.config.featurePrompt }}</span>
+      <textarea :value="draft.featurePrompt" rows="7" maxlength="10000" required @input="change({ ...draft, featurePrompt: ($event.target as HTMLTextAreaElement).value })"></textarea>
+      <small>{{ t.workflow.config.featurePlaceholders }}</small>
+    </label>
     <p v-if="failure" class="error" role="alert">{{ failure }}</p>
 
     <template #actions>
@@ -210,6 +225,19 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.toggle-hint {
+  display: block;
+  margin: 2px 0 6px 26px;
+  color: var(--muted);
+}
+
 .columns {
   display: flex;
   flex-direction: column;

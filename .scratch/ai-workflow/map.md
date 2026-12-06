@@ -24,3 +24,6 @@
 | [07](issues/07-dateien-am-ticket-referenzieren.md) | Dateien aus dem Explorer referenzieren | 03, 06 |
 | [08](issues/08-session-aus-ticket-starten.md) | Session starten und mit Ticket verknüpfen | 03, 04, 06, 07 |
 | [09](issues/09-integrierte-abloeufe-pruefen.md) | Integrierte Abläufe auf Windows und macOS abnehmen | 05, 06, 07, 08 |
+| [10](issues/10-features-suchen.md) | Features in der Übersicht suchen | 03 |
+| [11](issues/11-session-zum-neuen-feature.md) | Neues Feature mit Ticket „Erstes Konzept“ und Session | 04, 05, 08 |
+| [12](issues/12-feinschliff-board-und-dialog.md) | Feinschliff an Board und Dialog „Neue Session“ | 03, 06, 08 |

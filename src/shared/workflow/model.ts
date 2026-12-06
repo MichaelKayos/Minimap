@@ -42,6 +42,13 @@ export interface WorkflowConfig {
   sessionTarget: string
   /** Vorlage für die erste Nachricht einer Session aus einem Ticket. */
   prompt: string
+  /**
+   * Ob „Neues Feature“ gleich das Ticket „Erstes Konzept“ anlegt und dazu eine
+   * Session startet, die das Feature mit dem Nutzer klärt.
+   */
+  featureSession: boolean
+  /** Vorlage für die erste Nachricht dieser Session. */
+  featurePrompt: string
 }
 
 export interface Criterion {
@@ -120,7 +127,8 @@ export type TicketWriteResult =
   | { kind: 'failed'; message: string }
 
 export type CreateResult =
-  | { kind: 'created'; path: string }
+  /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */
+  | { kind: 'created'; path: string; ticket?: string | undefined }
   | { kind: 'exists'; path: string }
   | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */

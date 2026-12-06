@@ -353,6 +353,7 @@ export function ticketMarkdown(input: {
   description: string
   status: string
   criteriaHeading: string
+  criteria?: readonly string[] | undefined
 }): string {
   const description = input.description.replace(/\s*\n\s*/g, ' ').trim()
   return [
@@ -366,6 +367,7 @@ export function ticketMarkdown(input: {
     '',
     `## ${input.criteriaHeading}`,
     '',
+    ...(input.criteria?.length ? [...input.criteria.map((label) => `- [ ] ${label.replace(/\s+/g, ' ').trim()}`), ''] : []),
     '## Comments',
     ''
   ].join('\n')

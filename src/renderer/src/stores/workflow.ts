@@ -7,7 +7,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { canMove, columnOf, ticketOfSession } from '../../../shared/workflow/board'
 import type { Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
-import { sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
+import { featureSessionPrompt, sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
@@ -255,6 +255,32 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
+   * Nach dem Anlegen eines Features gleich eine Session mit der Vorlage für
+   * Features, wenn die Einstellung es will: Sie fragt den Nutzer nach dem
+   * Feature und schreibt daraus Spezifikation und Tickets. Model, Effort und Berechtigungen sind die
+   * gemerkten; gestartet wird im Ordner der Umgebung, weil die Pfade der
+   * Vorlage relativ zu ihm sind.
+   */
+  async function startFeatureSession(feature: { title: string; path: string; description: string; ticket?: string | undefined }): Promise<void> {
+    const settings = config.value
+    if (!settings?.featureSession) return
+    try {
+      const { choices } = await api.newSession.form()
+      // Wie beim Start aus einem Ticket: Nach dem Start hängt die Session am Ticket „Erstes Konzept“, das in die Zielspalte wechselt.
+      const ticket = feature.ticket ? { path: feature.ticket, stage: settings.sessionTarget || undefined } : undefined
+      await terminals.startNewSession({
+        ...choices,
+        folder: '',
+        name: feature.title,
+        prompt: featureSessionPrompt(feature, settings, currentLanguage())
+      }, ticket)
+    } catch (error) {
+      reportError('Session zum Feature starten', error)
+      terminals.showNotice(m().workflow.newFeature.sessionFailed(errorText(error)))
+    }
+  }
+
+  /**
    * Nach dem Start: Session-ID ans Ticket, auf Wunsch neue Spalte. Ändert sich
    * die Datei gleichzeitig, versucht die App es einmal mit dem neuen Stand:
    * Die Verknüpfung ergänzt nur. Scheitert es, bleibt sie zum Wiederholen.
@@ -323,6 +349,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     discardConflict,
     moveTicket,
     startSession,
+    startFeatureSession,
     retryLink
   }
 })

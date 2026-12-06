@@ -12,6 +12,15 @@ export const defaultPrompts: Record<Language, string> = {
   en: 'Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under "Comments".'
 }
 
+/**
+ * Die erste Nachricht der Session, die ein eben angelegtes Feature mit dem
+ * Nutzer klärt und daraus Spezifikation und Tickets macht.
+ */
+export const defaultFeaturePrompts: Record<Language, string> = {
+  de: 'Wir beginnen das Feature „{{name}}“ in {{ordner}}/. Dein Ticket ist {{ticket}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md, falls es sie gibt. Die Spezifikation steht in {{spezifikation}}.\n\n{{beschreibung}}Frag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, immer nur eine Frage auf einmal. Halte die Antworten in der Spezifikation fest und den Stand im Ticket. Wenn das Bild klar ist, schlag mir Tickets vor und lege sie nach meiner Zustimmung unter {{ordner}}/issues/ an.',
+  en: 'We are starting the feature "{{name}}" in {{folder}}/. Your ticket is {{ticket}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in {{spec}}.\n\n{{description}}Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under {{folder}}/issues/.'
+}
+
 /** Was je Ticket-Typ zu tun ist. */
 const tasks: Record<Language, Record<string, string>> = {
   de: {
@@ -30,9 +39,23 @@ const tasks: Record<Language, Record<string, string>> = {
   }
 }
 
-const labels: Record<Language, { references: string; featureDocs: string }> = {
-  de: { references: 'Dateireferenzen:', featureDocs: 'die Dokumentation zum Feature' },
-  en: { references: 'File references:', featureDocs: 'the feature documentation' }
+const labels: Record<Language, { references: string; featureDocs: string; description: string }> = {
+  de: { references: 'Dateireferenzen:', featureDocs: 'die Dokumentation zum Feature', description: 'Bisherige Beschreibung:' },
+  en: { references: 'File references:', featureDocs: 'the feature documentation', description: 'Description so far:' }
+}
+
+/** Das erste Ticket eines neuen Features, wenn dazu eine Session startet. Text der Datei, nicht der Oberfläche. */
+export const firstTickets: Record<Language, { title: string; description: string; criteria: string[] }> = {
+  de: {
+    title: 'Erstes Konzept',
+    description: 'Ziel, Nutzer, Umfang, Grenzen und offene Fragen des Features gemeinsam klären und in der Spezifikation festhalten. Daraus die ersten Tickets ableiten.',
+    criteria: ['Die Spezifikation beschreibt Ziel, Umfang und Grenzen.', 'Offene Fragen sind beantwortet oder als Ticket festgehalten.', 'Die ersten Tickets sind angelegt.']
+  },
+  en: {
+    title: 'Initial concept',
+    description: 'Clarify the goal, users, scope, limits and open questions of the feature together and record them in the spec. Derive the first tickets from it.',
+    criteria: ['The spec describes the goal, scope and limits.', 'Open questions are answered or recorded as a ticket.', 'The first tickets are created.']
+  }
 }
 
 /** Überschrift der Kriterien in neuen Tickets und Abschnitt „Tickets“ in neuen `spec.md`. */
@@ -65,6 +88,29 @@ export function sessionPrompt(
     auftrag: task, task
   }
   return config.prompt.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+}
+
+/**
+ * Füllt die Vorlage für ein neues Feature. Platzhalter: `{{name}}`,
+ * `{{ordner}}`/`{{folder}}`, `{{spezifikation}}`/`{{spec}}`,
+ * `{{beschreibung}}`/`{{description}}` (leer ohne Beschreibung), `{{ticket}}`
+ * (das Ticket „Erstes Konzept“, sonst die Spezifikation).
+ */
+export function featureSessionPrompt(
+  feature: { title: string; path: string; description: string; ticket?: string | undefined },
+  config: WorkflowConfig,
+  language: Language
+): string {
+  const spec = `${feature.path}/spec.md`
+  const description = feature.description.trim() ? `${labels[language].description} ${feature.description.trim()}\n\n` : ''
+  const values: Record<string, string> = {
+    name: feature.title,
+    ordner: feature.path, folder: feature.path,
+    spezifikation: spec, spec,
+    beschreibung: description, description,
+    ticket: feature.ticket ?? spec
+  }
+  return config.featurePrompt.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
 }
 
 /** Der vorgeschlagene Name einer Session. */

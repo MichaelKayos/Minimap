@@ -25,14 +25,16 @@ const defaultMapping: Record<TriageStatus, DefaultColumnId> = {
   resolved: 'closed'
 }
 
-export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: string): WorkflowConfig {
+export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: string, featurePrompt: string): WorkflowConfig {
   return {
     root: DEFAULT_ROOT,
     columns: defaultColumnIds.map((id) => ({ id, title: titles[id], color: defaultColors[id] })),
     mapping: { ...defaultMapping },
     fallback: 'inbox',
     sessionTarget: 'build',
-    prompt
+    prompt,
+    featureSession: true,
+    featurePrompt
   }
 }
 
@@ -76,7 +78,13 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
     : input.sessionTarget === undefined && has(fallback.sessionTarget) && fallback.sessionTarget !== resolved ? fallback.sessionTarget : ''
   const root = typeof input.root === 'string' ? relativePath(input.root) : undefined
   const prompt = typeof input.prompt === 'string' && input.prompt.trim() ? input.prompt.slice(0, MAX_PROMPT_TEMPLATE) : fallback.prompt
-  return { root: root ?? fallback.root, columns: usable, mapping, fallback: fallbackColumn, sessionTarget: target, prompt }
+  const featurePrompt = typeof input.featurePrompt === 'string' && input.featurePrompt.trim()
+    ? input.featurePrompt.slice(0, MAX_PROMPT_TEMPLATE)
+    : fallback.featurePrompt
+  const featureSession = typeof input.featureSession === 'boolean' ? input.featureSession : fallback.featureSession
+  return {
+    root: root ?? fallback.root, columns: usable, mapping, fallback: fallbackColumn, sessionTarget: target, prompt, featureSession, featurePrompt
+  }
 }
 
 /** Eine neue Spalten-ID, die weder eine Spalte noch ein `stage` eines Tickets schon trägt. */

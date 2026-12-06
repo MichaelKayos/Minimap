@@ -1,5 +1,9 @@
 <script setup lang="ts">
-/** „Neues Feature“: Name, Ordnername und Beschreibung; legt spec.md und issues/ an. */
+/**
+ * „Neues Feature“: Name, Ordnername und Beschreibung; legt spec.md und issues/
+ * an. Ist es eingestellt, kommt das Ticket „Erstes Konzept“ dazu, und gleich
+ * startet eine Session daran, die nach dem Feature fragt.
+ */
 import { computed, ref } from 'vue'
 import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../../shared/workflow/model'
@@ -59,6 +63,7 @@ async function create(complete = false): Promise<void> {
     if (result.kind === 'created') {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
+      void workflow.startFeatureSession({ title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket })
       return
     }
     problem.value = describe(result)
@@ -99,7 +104,7 @@ async function create(complete = false): Promise<void> {
       <span class="caption">{{ t.workflow.newFeature.description }}</span>
       <textarea v-model="description" rows="3" maxlength="2000"></textarea>
     </label>
-    <p class="hint">{{ t.workflow.newFeature.hint }}</p>
+    <p class="hint">{{ workflow.config?.featureSession ? t.workflow.newFeature.hintWithSession : t.workflow.newFeature.hint }}</p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions>
       <button v-if="offerComplete" type="button" class="button" :disabled="busy" @click="create(true)">

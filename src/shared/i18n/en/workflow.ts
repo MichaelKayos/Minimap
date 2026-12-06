@@ -164,6 +164,7 @@ export const workflow: Messages['workflow'] = {
     description: 'Description (optional)',
     result: 'Result',
     hint: 'Creates the folder with spec.md (name and description) and issues/. Existing folders stay unchanged.',
+    hintWithSession: 'Creates the folder with spec.md (name and description), issues/ and the ticket "Initial concept", then starts a session on it that asks you about the feature. Existing folders stay unchanged.',
     create: 'Create feature',
     exists: 'An entry with this folder name already exists. It stays unchanged.',
     invalidName: 'The folder name is not valid.',
@@ -171,7 +172,8 @@ export const workflow: Messages['workflow'] = {
     invalidRoot: 'The ticket folder in the configuration is not usable. Check it under "Configure workflow".',
     partial: (created) =>
       created.length ? `Partly created: ${created.join(', ')}. Existing content stayed unchanged.` : 'Nothing was created.',
-    complete: 'Add what is missing'
+    complete: 'Add what is missing',
+    sessionFailed: (message) => `The feature was created, but the session could not start: ${message}`
   },
   config: {
     title: 'Configure workflow',
@@ -197,6 +199,10 @@ export const workflow: Messages['workflow'] = {
     keepColumn: 'Keep column',
     prompt: 'Template for the first message',
     placeholders: 'Placeholders: {{file}}, {{spec}}, {{references}} and {{task}} (German: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}).',
+    featureSession: 'Start a session right away on "New feature"',
+    featureSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
+    featurePrompt: 'Template for the first message about a new feature',
+    featurePlaceholders: 'Placeholders: {{name}}, {{folder}}, {{spec}}, {{description}} and {{ticket}} (German: {{ordner}}, {{spezifikation}}, {{beschreibung}}).',
     cancel: 'Cancel',
     save: 'Apply',
     saved: 'Workflow settings saved.'

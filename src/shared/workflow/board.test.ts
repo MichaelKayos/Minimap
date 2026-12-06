@@ -3,10 +3,10 @@ import { canMove, canStartSession, closeRefusal, columnOf, countTickets, matches
 import { changeResolvedColumn, defaultConfig, moveColumn, newColumnId, normalizeConfig, removeColumn } from './config'
 import type { Ticket } from './model'
 import { relativePath } from './paths'
-import { sessionPrompt } from './prompt'
+import { defaultFeaturePrompts, featureSessionPrompt, sessionPrompt } from './prompt'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}')
+const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}')
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
   return {
@@ -99,6 +99,9 @@ describe('Einstellungen', () => {
   it('fällt bei Unsinn auf die Vorgabe zurück', () => {
     expect(normalizeConfig('kaputt', config)).toEqual(config)
     expect(normalizeConfig({ root: '../draußen' }, config).root).toBe('.scratch')
+    // Gespeichert vor der Vorlage für Features: Sie kommt aus der Vorgabe.
+    expect(normalizeConfig({ ...config, featurePrompt: undefined }, config).featurePrompt).toBe(config.featurePrompt)
+    expect(normalizeConfig({ ...config, featurePrompt: 'Eigene' }, config).featurePrompt).toBe('Eigene')
   })
   it('entfernt Spalten, ohne Zuordnungen ins Leere zeigen zu lassen', () => {
     const changed = removeColumn(config, 'inbox')
@@ -131,5 +134,18 @@ describe('Pfade und erste Nachricht', () => {
       'P .scratch/f/issues/02-t.md .scratch/f/spec.md Dateireferenzen:\n- docs/a.md\n\nRecherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest. {{unbekannt}}'
     )
     expect(sessionPrompt(ticket('02'), { ...feature, hasSpec: false }, config, 'en')).toContain('the feature documentation')
+  })
+
+  it('füllt die Vorlage für ein neues Feature', () => {
+    const feature = { title: 'Beta', path: '.scratch/beta', description: 'Kurz.' }
+    expect(featureSessionPrompt(feature, config, 'de')).toBe('F Beta .scratch/beta .scratch/beta/spec.md Bisherige Beschreibung: Kurz.\n\n{{x}}')
+    expect(featureSessionPrompt({ ...feature, description: '' }, config, 'en')).toBe('F Beta .scratch/beta .scratch/beta/spec.md {{x}}')
+    // Die Vorgaben nutzen nur Platzhalter, die es gibt.
+    const english = featureSessionPrompt(feature, { ...config, featurePrompt: defaultFeaturePrompts.en }, 'en')
+    const german = featureSessionPrompt(feature, { ...config, featurePrompt: defaultFeaturePrompts.de }, 'de')
+    expect(english + german).not.toMatch(/\{\{/)
+    expect(german).toContain('„Beta“ in .scratch/beta/')
+    expect(featureSessionPrompt({ ...feature, ticket: '.scratch/beta/issues/01-erstes-konzept.md' }, { ...config, featurePrompt: defaultFeaturePrompts.de }, 'de'))
+      .toContain('Dein Ticket ist .scratch/beta/issues/01-erstes-konzept.md.')
   })
 })

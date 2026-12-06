@@ -11,7 +11,7 @@ import { readWorkflow, resolveRoot } from './read'
 import { checkReference, createFeature, createTicket, updateTicket } from './write'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const config = defaultConfig(titles, 'P')
+const config = defaultConfig(titles, 'P', 'F')
 
 let temp: string
 let environment: string
@@ -216,8 +216,24 @@ describe('Schreiben', () => {
     expect(columnOf(created, config)).toBe('inbox')
   })
 
+  it('legt mit Session zum Feature das Ticket „Erstes Konzept“ an, ohne Session nicht', async () => {
+    expect(await createFeature(environment, config, { slug: 'mit', title: 'Mit', description: '' }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/mit', ticket: '.scratch/mit/issues/01-erstes-konzept.md' })
+    const first = await ticketAt('.scratch/mit/issues/01-erstes-konzept.md')
+    expect(first).toMatchObject({ title: 'Erstes Konzept', type: 'grilling', status: 'needs-triage' })
+    expect(first.criteria.map(({ checked }) => checked)).toEqual([false, false, false])
+    // Beim Ergänzen eines Teilzustands entsteht kein zweites.
+    const again = await createFeature(environment, config, { slug: 'mit', title: 'Mit', description: '', complete: true }, 'en')
+    expect(again).toEqual({ kind: 'created', path: '.scratch/mit' })
+    expect(await readdir(join(environment, '.scratch/mit/issues'))).toEqual(['01-erstes-konzept.md'])
+
+    expect(await createFeature(environment, { ...config, featureSession: false }, { slug: 'ohne', title: 'Ohne', description: '' }, 'en'))
+      .toEqual({ kind: 'created', path: '.scratch/ohne' })
+    expect(await readdir(join(environment, '.scratch/ohne/issues'))).toEqual([])
+  })
+
   it('legt ein Feature an, auch mit fehlendem Basisordner, und lässt Vorhandenes stehen', async () => {
-    const other = { ...config, root: 'docs/features' }
+    const other = { ...config, root: 'docs/features', featureSession: false }
     expect(await createFeature(environment, other, { slug: 'neu', title: 'Neu', description: 'Kurz.' }, 'de')).toEqual({ kind: 'created', path: 'docs/features/neu' })
     const spec = await readFile(join(environment, 'docs/features/neu/spec.md'), 'utf8')
     expect(spec).toContain('title: "Neu"')

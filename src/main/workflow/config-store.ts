@@ -3,12 +3,12 @@ import type { Language } from '../../shared/i18n'
 import { messagesFor } from '../../shared/i18n'
 import { defaultConfig, normalizeConfig } from '../../shared/workflow/config'
 import type { WorkflowConfig } from '../../shared/workflow/model'
-import { defaultPrompts } from '../../shared/workflow/prompt'
+import { defaultFeaturePrompts, defaultPrompts } from '../../shared/workflow/prompt'
 import { asObject, readJsonFile, writeJsonFile } from '../json-file'
 
 /** Was gilt, bis der Nutzer etwas speichert. Spaltennamen und Vorlage folgen der Sprache. */
 export function workflowDefaults(language: Language): WorkflowConfig {
-  return defaultConfig(messagesFor(language).workflow.defaultColumns, defaultPrompts[language])
+  return defaultConfig(messagesFor(language).workflow.defaultColumns, defaultPrompts[language], defaultFeaturePrompts[language])
 }
 
 /** Ohne gespeicherten Eintrag gilt die Vorgabe. Von Hand Geändertes wird geprüft. */

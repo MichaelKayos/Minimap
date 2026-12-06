@@ -163,6 +163,7 @@ export const workflow = {
     description: 'Beschreibung (optional)',
     result: 'Ergebnis',
     hint: 'Legt den Ordner mit spec.md (Name und Beschreibung) und issues/ an. Vorhandene Ordner bleiben unverändert.',
+    hintWithSession: 'Legt den Ordner mit spec.md (Name und Beschreibung), issues/ und dem Ticket „Erstes Konzept“ an und startet dazu eine Session, die dich nach dem Feature fragt. Vorhandene Ordner bleiben unverändert.',
     create: 'Feature anlegen',
     exists: 'Ein Eintrag mit diesem Ordnernamen existiert bereits. Er bleibt unverändert.',
     invalidName: 'Der Ordnername ist ungültig.',
@@ -170,7 +171,8 @@ export const workflow = {
     invalidRoot: 'Der Ticket-Ordner aus der Konfiguration taugt nicht. Prüfe ihn unter „Workflow konfigurieren“.',
     partial: (created: readonly string[]) =>
       created.length ? `Teilweise angelegt: ${created.join(', ')}. Vorhandene Inhalte blieben unverändert.` : 'Nichts angelegt.',
-    complete: 'Fehlendes ergänzen'
+    complete: 'Fehlendes ergänzen',
+    sessionFailed: (message: string) => `Das Feature ist angelegt, die Session ließ sich aber nicht starten: ${message}`
   },
   config: {
     title: 'Workflow konfigurieren',
@@ -196,6 +198,10 @@ export const workflow = {
     keepColumn: 'Spalte beibehalten',
     prompt: 'Vorlage für die erste Nachricht',
     placeholders: 'Platzhalter: {{datei}}, {{spezifikation}}, {{referenzen}} und {{auftrag}} (englisch: {{file}}, {{spec}}, {{references}}, {{task}}).',
+    featureSession: 'Bei „Neues Feature“ gleich eine Session starten',
+    featureSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
+    featurePrompt: 'Vorlage für die erste Nachricht zu einem neuen Feature',
+    featurePlaceholders: 'Platzhalter: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}} und {{ticket}} (englisch: {{folder}}, {{spec}}, {{description}}).',
     cancel: 'Abbrechen',
     save: 'Übernehmen',
     saved: 'Workflow-Einstellungen gespeichert.'
