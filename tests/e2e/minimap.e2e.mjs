@@ -982,7 +982,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(bugForm.$('select')).not.toBeExisting()
         await bugForm.$('label*=Session am Ticket starten').$('input').click()
         await bugForm.$('input[type="text"]').setValue('Absturz')
+        // Ohne „Was passiert“ geht es nicht; Erwartet und Schritte sind optional.
+        await expect(bugForm.$('button*=Bug anlegen')).toBeDisabled()
         await bugForm.$('label*=Was passiert').$('textarea').setValue('Die App stürzt ab.')
+        await expect(bugForm.$('button*=Bug anlegen')).toBeEnabled()
         await bugForm.$('label*=Was passieren sollte').$('textarea').setValue('Die Datei öffnet sich.')
         await bugForm.$('label*=Schritte zum Nachstellen').$('textarea').setValue('1. Datei öffnen')
         await bugForm.$('button*=Bug anlegen').click()

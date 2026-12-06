@@ -27,6 +27,8 @@ const expected = ref('')
 const steps = ref('')
 // Bugs entstehen über „Neuer Bug“ mit ihren eigenen Feldern.
 const types = ticketTypes.filter((value) => value !== 'bug')
+// Ein Bug braucht außer dem Titel nur, was passiert.
+const ready = computed(() => !!title.value.trim() && (!props.bug || !!actual.value.trim()))
 const text = computed(() => (props.bug ? t.value.workflow.newBug : t.value.workflow.newTicket))
 const busy = ref(false)
 // Vorgabe aus der Ordner-Einstellung, je Ticket abwählbar.
@@ -36,7 +38,7 @@ const folder = computed(() => (workflow.feature ? `${workflow.feature.path}/issu
 
 async function create(): Promise<void> {
   const feature = workflow.featureId
-  if (busy.value || !feature || !title.value.trim()) return
+  if (busy.value || !feature || !ready.value) return
   busy.value = true
   problem.value = undefined
   try {
@@ -72,7 +74,7 @@ async function create(): Promise<void> {
     <template v-if="bug">
       <label class="field">
         <span class="caption">{{ t.workflow.newBug.actual }}</span>
-        <textarea v-model="actual" rows="3" maxlength="5000"></textarea>
+        <textarea v-model="actual" rows="3" maxlength="5000" required></textarea>
       </label>
       <label class="field">
         <span class="caption">{{ t.workflow.newBug.expected }}</span>
@@ -103,7 +105,7 @@ async function create(): Promise<void> {
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }}</button>
-      <button type="submit" class="button primary" :disabled="busy || !title.trim()">
+      <button type="submit" class="button primary" :disabled="busy || !ready">
         <AppIcon :name="bug ? 'bug' : 'plus'" /> {{ text.create }}
       </button>
     </template>

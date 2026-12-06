@@ -187,10 +187,10 @@ export const workflow: Messages['workflow'] = {
   newBug: {
     title: 'New bug',
     actual: 'What happens',
-    expected: 'What should happen',
-    steps: 'Steps to reproduce',
+    expected: 'What should happen (optional)',
+    steps: 'Steps to reproduce (optional)',
     stepsPlaceholder: '1. …\n2. …',
-    hint: (column) => `The bug becomes a ticket of type Bug with the next free number and the status needs-triage, and lands in "${column}". The details become sections of the ticket, plus two criteria for the fix.`,
+    hint: (column) => `The bug becomes a ticket of type Bug with the next free number and the status needs-triage, and lands in "${column}". The details become sections of the ticket, plus criteria for the fix.`,
     create: 'Create bug',
     created: (path) => `Created bug ${path}.`
   },

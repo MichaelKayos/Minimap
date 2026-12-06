@@ -186,10 +186,10 @@ export const workflow = {
   newBug: {
     title: 'Neuer Bug',
     actual: 'Was passiert',
-    expected: 'Was passieren sollte',
-    steps: 'Schritte zum Nachstellen',
+    expected: 'Was passieren sollte (optional)',
+    steps: 'Schritte zum Nachstellen (optional)',
     stepsPlaceholder: '1. …\n2. …',
-    hint: (column: string) => `Der Bug wird ein Ticket vom Typ Bug mit der nächsten freien Nummer und dem Status needs-triage und landet in „${column}“. Die Angaben stehen als eigene Abschnitte im Ticket, dazu zwei Kriterien für die Behebung.`,
+    hint: (column: string) => `Der Bug wird ein Ticket vom Typ Bug mit der nächsten freien Nummer und dem Status needs-triage und landet in „${column}“. Die Angaben stehen als eigene Abschnitte im Ticket, dazu Kriterien für die Behebung.`,
     create: 'Bug anlegen',
     created: (path: string) => `Bug ${path} angelegt.`
   },

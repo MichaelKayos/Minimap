@@ -296,7 +296,8 @@ async function writeNewTicket(
     let text = ticketMarkdown({
       number, title: input.title, type: input.type, description: input.description, status,
       criteriaHeading: headings.criteria,
-      criteria: input.criteria ?? (bug ? bugCriteria[language] : undefined),
+      // Das Kriterium zu den Schritten nur, wenn es Schritte gibt.
+      criteria: input.criteria ?? (bug ? bugCriteria[language].slice(0, bug.steps.trim() ? 2 : 1) : undefined),
       sections: bug && [
         { heading: headings.actual, body: bug.actual },
         { heading: headings.expected, body: bug.expected },

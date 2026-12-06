@@ -232,6 +232,12 @@ describe('Schreiben', () => {
     // Englisch: englische Überschriften.
     await createTicket(environment, config, { feature: 'a', title: 'Crash', type: 'bug', description: '', bug }, 'en')
     expect(await readFile(join(environment, '.scratch/a/issues/02-crash.md'), 'utf8')).toContain('## Steps to reproduce')
+    // Erwartet und Schritte sind optional: ohne sie keine Abschnitte und kein Kriterium zu den Schritten.
+    await createTicket(environment, config, { feature: 'a', title: 'Kurz', type: 'bug', description: 'Hängt.', bug: { actual: 'Hängt.', expected: '', steps: ' ' } }, 'de')
+    const short = await readFile(join(environment, '.scratch/a/issues/03-kurz.md'), 'utf8')
+    expect(short).toContain('## Was passiert\n\nHängt.\n\n## Abnahmekriterien')
+    expect(short).not.toContain('Was passieren sollte')
+    expect((await ticketAt('.scratch/a/issues/03-kurz.md')).criteria.map(({ label }) => label)).toEqual(bugCriteria.de.slice(0, 1))
   })
 
   it('legt mit Session zum Feature das Ticket „Erstes Konzept“ an, ohne Session nicht', async () => {
