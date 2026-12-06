@@ -14,6 +14,7 @@ import {
   addCriterion,
   appendComment,
   archiveTicket,
+  editFeatureSpec,
   featureInfo,
   featureMarkdown,
   folderSlug,
@@ -28,7 +29,7 @@ import {
   ticketLocation,
   ticketMarkdown
 } from '../../shared/workflow/markdown'
-import type { CreateResult, SunsetResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
+import type { CreateResult, FeatureEditResult, SunsetResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
 import { fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
 import { hashOf, replaceFile } from '../explorer/canvas-file'
@@ -468,4 +469,58 @@ async function wontfix(
     if (result.kind === 'refused') return { kind: 'skipped' }
   }
   return { kind: 'failed', message: path }
+}
+
+/**
+ * „Feature bearbeiten“: Name und Beschreibung in `spec.md`, wenn sie noch den
+ * Stand `hash` hat (leer: Es gab keine). Der Ordner bleibt, wie er ist.
+ */
+export async function editFeature(
+  environmentPath: string,
+  config: WorkflowConfig,
+  input: { feature: string; hash: string; title: string; description: string },
+  language: Language
+): Promise<FeatureEditResult> {
+  if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
+    return { kind: 'refused', reason: 'outside' }
+  }
+  const { features } = await readWorkflow(environmentPath, config.root)
+  const feature = features.find(({ id }) => id === input.feature)
+  if (!feature) return { kind: 'refused', reason: 'gone' }
+  const folder = (await resolveEntry(environmentPath, feature.path))?.target
+  if (!folder) return { kind: 'refused', reason: 'outside' }
+  const spec = join(folder, 'spec.md')
+  return serially(spec, async () => {
+    const current = await readText(spec)
+    if ((current === undefined ? '' : hashOf(current)) !== input.hash) return { kind: 'changed' }
+    const before = { title: feature.title, description: feature.description }
+    const after = { title: input.title, description: input.description }
+    const next = current === undefined
+      ? featureMarkdown(after.title, after.description.trim(), fileHeadings[language].tickets)
+      : editFeatureSpec(current, before, after)
+    if (next === current) return { kind: 'saved' }
+    const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
+    writes.begin()
+    try {
+      if (current === undefined) {
+        await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
+        return { kind: 'saved' }
+      }
+      await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
+      // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
+      const again = await readText(spec)
+      if (again === undefined || hashOf(again) !== input.hash) {
+        await rm(temp, { force: true })
+        return { kind: 'changed' }
+      }
+      await replaceFile(temp, spec)
+      return { kind: 'saved' }
+    } catch (error) {
+      await rm(temp, { force: true }).catch(() => undefined)
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'changed' }
+      return { kind: 'failed', message: message(error) }
+    } finally {
+      writes.end()
+    }
+  })
 }

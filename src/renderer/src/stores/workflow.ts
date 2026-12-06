@@ -48,6 +48,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const newFeatureOpen = ref(false)
   const newTicketOpen = ref(false)
   const sunsetOpen = ref(false)
+  const editFeatureOpen = ref(false)
   /** Ergebnis von Einstellen und Wiederbeleben, unter dem Kopf des Boards: Eine Ecke läge über den Ticket-Details. */
   const boardNotice = ref<{ text: string; error: boolean }>()
   /** Tickets, an denen gerade geschrieben wird: keine zweite Änderung am selben Ticket. */
@@ -334,10 +335,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   async function startBoardSession(id: string): Promise<void> {
     const owner = features.value.find((one) => one.id === id)
-    if (!owner || owner.sunset) return
+    const settings = config.value
+    if (!owner || owner.sunset || !settings) return
     try {
       const { choices } = await api.newSession.form()
-      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt: boardSessionPrompt(owner, currentLanguage()) })
+      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt: boardSessionPrompt(owner, settings, currentLanguage()) })
     } catch (error) {
       reportError('Session im Feature starten', error)
       terminals.showNotice(m().workflow.board.sessionFailed(errorText(error)))
@@ -434,6 +436,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     newFeatureOpen,
     newTicketOpen,
     sunsetOpen,
+    editFeatureOpen,
     isBusy,
     isSunset,
     typeName,

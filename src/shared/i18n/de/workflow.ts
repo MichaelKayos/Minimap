@@ -90,6 +90,7 @@ export const workflow = {
     sunsetFeature: 'Feature einstellen',
     sunsetNotice: (reason: string) => (reason ? `Dieses Feature ist eingestellt: ${reason}` : 'Dieses Feature ist eingestellt.'),
     sunsetHint: 'Neue Tickets, Verschieben und Sessions gehen hier nicht.',
+    editFeature: 'Bearbeiten',
     newSession: 'Neue Session',
     newSessionHint: 'Startet gleich eine Session im Rahmen des Features, ohne Ticket. Sie wartet auf deine nächste Nachricht, etwa einen Screenshot.',
     sessionFailed: (message: string) => `Die Session ließ sich nicht starten: ${message}`,
@@ -228,9 +229,22 @@ export const workflow = {
     featureSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
     featurePrompt: 'Vorlage für die erste Nachricht zu einem neuen Feature',
     featurePlaceholders: 'Platzhalter: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}} und {{ticket}} (englisch: {{folder}}, {{spec}}, {{description}}).',
+    boardPrompt: 'Vorlage für die erste Nachricht von „Neue Session“ im Board eines Features',
+    boardPlaceholders: 'Platzhalter: {{name}}, {{ordner}} und {{spezifikation}} (englisch: {{folder}}, {{spec}}).',
     cancel: 'Abbrechen',
     save: 'Übernehmen',
     saved: 'Workflow-Einstellungen gespeichert.'
+  },
+  editFeature: {
+    title: 'Feature bearbeiten',
+    name: 'Name',
+    description: 'Beschreibung',
+    hint: (folder: string) => `Gespeichert wird in spec.md. Der Ordner bleibt ${folder}, damit Tickets, Sessions und Verweise darauf gültig bleiben.`,
+    save: 'Speichern',
+    saved: 'Feature gespeichert.',
+    changed: 'spec.md hat sich inzwischen geändert. Speichern übernimmt deine Eingaben in den neuen Stand.',
+    gone: 'Dieses Feature gibt es nicht mehr.',
+    outside: 'Der Feature-Ordner liegt nicht im Ticket-Ordner.'
   },
   sunset: {
     title: 'Feature einstellen',

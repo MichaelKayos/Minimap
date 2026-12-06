@@ -5,6 +5,7 @@ import {
   columnColors,
   triageStatuses,
   type CreateResult,
+  type FeatureEditResult,
   type SunsetResult,
   type RootProblem,
   type TicketChange,
@@ -33,7 +34,8 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
   prompt: text(MAX_PROMPT_TEMPLATE),
   ticketSession: v.boolean(),
   featureSession: v.boolean(),
-  featurePrompt: text(MAX_PROMPT_TEMPLATE)
+  featurePrompt: text(MAX_PROMPT_TEMPLATE),
+  boardPrompt: text(MAX_PROMPT_TEMPLATE)
 })
 
 const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))
@@ -93,6 +95,16 @@ export const workflow = {
       complete: v.optional(v.boolean())
     }),
     out: type<CreateResult>()
+  }),
+  /** Name und Beschreibung eines Features in `spec.md`, wenn sie noch den Stand `hash` hat. */
+  editFeature: request('workflow.edit-feature', {
+    in: v.object({
+      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      hash: text(128),
+      title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_NAME)),
+      description: text(2_000)
+    }),
+    out: type<FeatureEditResult>()
   }),
   /**
    * Stellt ein Feature ein (`reason`, auch leer) oder belebt es wieder (ohne):

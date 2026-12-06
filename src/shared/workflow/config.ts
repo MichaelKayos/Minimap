@@ -25,7 +25,7 @@ const defaultMapping: Record<TriageStatus, DefaultColumnId> = {
   resolved: 'closed'
 }
 
-export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: string, featurePrompt: string): WorkflowConfig {
+export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: string, featurePrompt: string, boardPrompt: string): WorkflowConfig {
   return {
     root: DEFAULT_ROOT,
     columns: defaultColumnIds.map((id) => ({ id, title: titles[id], color: defaultColors[id] })),
@@ -35,7 +35,8 @@ export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: s
     prompt,
     ticketSession: true,
     featureSession: true,
-    featurePrompt
+    featurePrompt,
+    boardPrompt
   }
 }
 
@@ -82,11 +83,14 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
   const featurePrompt = typeof input.featurePrompt === 'string' && input.featurePrompt.trim()
     ? input.featurePrompt.slice(0, MAX_PROMPT_TEMPLATE)
     : fallback.featurePrompt
+  const boardPrompt = typeof input.boardPrompt === 'string' && input.boardPrompt.trim()
+    ? input.boardPrompt.slice(0, MAX_PROMPT_TEMPLATE)
+    : fallback.boardPrompt
   const featureSession = typeof input.featureSession === 'boolean' ? input.featureSession : fallback.featureSession
   const ticketSession = typeof input.ticketSession === 'boolean' ? input.ticketSession : fallback.ticketSession
   return {
     root: root ?? fallback.root, columns: usable, mapping, fallback: fallbackColumn, sessionTarget: target,
-    prompt, ticketSession, featureSession, featurePrompt
+    prompt, ticketSession, featureSession, featurePrompt, boardPrompt
   }
 }
 

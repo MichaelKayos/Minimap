@@ -91,6 +91,7 @@ export const workflow: Messages['workflow'] = {
     sunsetFeature: 'Sunset feature',
     sunsetNotice: (reason) => (reason ? `This feature is sunset: ${reason}` : 'This feature is sunset.'),
     sunsetHint: 'New tickets, moves and sessions are not possible here.',
+    editFeature: 'Edit',
     newSession: 'New session',
     newSessionHint: 'Starts a session in the context of the feature right away, without a ticket. It waits for your next message, such as a screenshot.',
     sessionFailed: (message) => `The session could not start: ${message}`,
@@ -229,9 +230,22 @@ export const workflow: Messages['workflow'] = {
     featureSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
     featurePrompt: 'Template for the first message about a new feature',
     featurePlaceholders: 'Placeholders: {{name}}, {{folder}}, {{spec}}, {{description}} and {{ticket}} (German: {{ordner}}, {{spezifikation}}, {{beschreibung}}).',
+    boardPrompt: 'Template for the first message of "New session" on a feature board',
+    boardPlaceholders: 'Placeholders: {{name}}, {{folder}} and {{spec}} (German: {{ordner}}, {{spezifikation}}).',
     cancel: 'Cancel',
     save: 'Apply',
     saved: 'Workflow settings saved.'
+  },
+  editFeature: {
+    title: 'Edit feature',
+    name: 'Name',
+    description: 'Description',
+    hint: (folder) => `Saved in spec.md. The folder stays ${folder}, so tickets, sessions and links to it stay valid.`,
+    save: 'Save',
+    saved: 'Feature saved.',
+    changed: 'spec.md has changed in the meantime. Saving applies your input to the new version.',
+    gone: 'This feature no longer exists.',
+    outside: 'The feature folder is not inside the ticket folder.'
   },
   sunset: {
     title: 'Sunset feature',

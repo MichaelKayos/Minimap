@@ -86,22 +86,29 @@ export const firstTickets: Record<Language, { title: string; description: string
 }
 
 /**
- * Die erste Nachricht von „Neue Session“ im Board: der Rahmen des Features,
- * ohne Ticket. Die Session wartet auf die nächste Nachricht, etwa einen
- * Screenshot aus dem Test, und hält sich an den Workflow.
+ * Die Vorgabe für die erste Nachricht von „Neue Session“ im Board: der Rahmen
+ * des Features, ohne Ticket. Die Session wartet auf die nächste Nachricht,
+ * etwa einen Screenshot aus dem Test, und hält sich an den Workflow.
  */
-const boardSessionPrompts: Record<Language, (name: string, folder: string, spec: string) => string> = {
-  de: (name, folder, spec) =>
-    `Wir arbeiten am Feature „${name}“ in ${folder}/. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Die Spezifikation steht in ${spec}, die Tickets unter ${folder}/issues/.\n\n` +
-    `Ich teste das Feature gerade und schicke dir gleich, was mir auffällt, oft als Screenshot. Warte auf meine nächste Nachricht. Kleine Korrekturen setzt du direkt um; wird daraus mehr, schlag mir zuerst ein Ticket unter ${folder}/issues/ vor.`,
-  en: (name, folder, spec) =>
-    `We are working on the feature "${name}" in ${folder}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in ${spec}, the tickets are under ${folder}/issues/.\n\n` +
-    `I am testing the feature and will send you what I notice next, often as a screenshot. Wait for my next message. Make small fixes directly; if it turns into more, first propose a ticket under ${folder}/issues/.`
+export const defaultBoardPrompts: Record<Language, string> = {
+  de: 'Wir arbeiten am Feature „{{name}}“ in {{ordner}}/. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Die Spezifikation steht in {{spezifikation}}, die Tickets unter {{ordner}}/issues/.\n\n' +
+    'Ich teste das Feature gerade und schicke dir gleich, was mir auffällt, oft als Screenshot. Warte auf meine nächste Nachricht. Kleine Korrekturen setzt du direkt um; wird daraus mehr, schlag mir zuerst ein Ticket unter {{ordner}}/issues/ vor.',
+  en: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\n' +
+    'I am testing the feature and will send you what I notice next, often as a screenshot. Wait for my next message. Make small fixes directly; if it turns into more, first propose a ticket under {{folder}}/issues/.'
 }
 
-export function boardSessionPrompt(feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, language: Language): string {
+/**
+ * Füllt die Vorlage für „Neue Session“ im Board. Platzhalter: `{{name}}`,
+ * `{{ordner}}`/`{{folder}}`, `{{spezifikation}}`/`{{spec}}`.
+ */
+export function boardSessionPrompt(feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, config: WorkflowConfig, language: Language): string {
   const spec = feature.hasSpec ? `${feature.path}/spec.md` : labels[language].featureDocs
-  return boardSessionPrompts[language](feature.title, feature.path, spec)
+  const values: Record<string, string> = {
+    name: feature.title,
+    ordner: feature.path, folder: feature.path,
+    spezifikation: spec, spec
+  }
+  return config.boardPrompt.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
 }
 
 /** Der Vermerk unter „Comments“, wenn „Feature einstellen“ ein offenes Ticket auf `wontfix` setzt. Text der Datei. */

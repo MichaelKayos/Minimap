@@ -969,6 +969,22 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent — mit Kommentar') &&
         !text.includes('archived_from'), 'Ticket nicht wiederhergestellt')
       await expect($('section.column*=Bereit').$('.ticket-id=#02')).toBeDisplayed()
+      // Nichts mehr im Archiv: Spalte und Schalter verschwinden zusammen.
+      await expect($('section.column.archive')).not.toBeExisting()
+      await expect($('label*=Archiv zeigen')).not.toBeExisting()
+
+      // Bearbeiten: Name und Beschreibung in spec.md, der Ordner bleibt.
+      await closeDetails()
+      await $('.board-page').$('button*=Bearbeiten').click()
+      await expect($('dialog[open] input[type="text"]')).toHaveValue('Alpha')
+      await expect($('dialog[open] textarea')).toHaveValue('Erstes Feature.')
+      await $('dialog[open] input[type="text"]').setValue('Alpha Zwei')
+      await $('dialog[open] textarea').setValue('Zweite Fassung.')
+      await $('dialog[open]').$('button*=Speichern').click()
+      await expect($('h1=Alpha Zwei')).toBeDisplayed()
+      await expect($('.board-notice.result')).toHaveText(expect.stringContaining('Feature gespeichert.'))
+      expect(await readFile(spec, 'utf8')).toBe('---\ntitle: "Alpha Zwei"\ndescription: "Zweite Fassung."\n---\n\n# Alpha Zwei\n\nZweite Fassung.\n')
+      await expect($('.board-page .path')).toHaveText('.scratch/alpha/issues/')
 
       // Einstellen: Die offenen Tickets werden wontfix, dann bekommt spec.md den Status.
       await closeDetails()
@@ -1035,7 +1051,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         // Ohne Sessions: „Neues Feature“ und „Neues Ticket“ legen nur Dateien an.
         await $('dialog[open]').$('label*=„Neues Feature“ gleich').click()
         await $('dialog[open]').$('label*=„Neues Ticket“ gleich').click()
-        await expect($('dialog[open]').$('textarea*=Wir beginnen das Feature')).not.toBeExisting()
+        // Die Felder tragen ihren Text als `value`, nicht als Inhalt: darum über die Werte.
+        const templates = () => browser.execute(() => [...document.querySelectorAll('dialog[open] textarea')].map((area) => area.value))
+        await browser.waitUntil(async () => !(await templates()).some((value) => value.includes('Wir beginnen das Feature')),
+          { timeoutMsg: 'Vorlage für neue Features ist noch sichtbar' })
+        // Die Vorlage für „Neue Session“ im Board bleibt: Den Knopf gibt es auch ohne die beiden Haken.
+        expect((await templates()).some((value) => value.includes('Wir arbeiten am Feature „{{name}}“'))).toBe(true)
         await $('dialog[open]').$('button=Übernehmen').click()
         await expect($('button.feature-row*=Gamma')).toBeDisplayed()
         await $('button*=Neues Feature').click()

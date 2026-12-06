@@ -49,7 +49,8 @@ const columns = computed(() => {
     archive: false,
     cards: active.filter((ticket) => columnOf(ticket, config) === column.id)
   }))
-  if (!workflow.showArchived) return columns
+  // Ohne Archivierte auch keine Spalte: Den Schalter dafür gibt es dann nicht.
+  if (!workflow.showArchived || !counts.value.archived) return columns
   // Keine Spalte der Einstellungen (deren IDs beginnen nie mit `_`): Hierher lässt sich nichts ziehen.
   const archived = { id: '_archive', title: t.value.workflow.board.archiveColumn, color: 'slate' as const, archive: true }
   return [...columns, { ...archived, cards: shown.value.filter(isArchived) }]
@@ -112,6 +113,9 @@ function dragEnd(): void {
           <p v-if="workflow.feature" class="path">{{ issuesFolder }}</p>
         </div>
         <div class="actions">
+          <button type="button" class="button quiet" :disabled="!workflow.feature" @click="workflow.editFeatureOpen = true">
+            <AppIcon name="rename" /> {{ t.workflow.board.editFeature }}
+          </button>
           <button v-if="sunset" type="button" class="button" @click="workflow.featureId && workflow.setSunset(workflow.featureId, undefined)">
             <AppIcon name="history" /> {{ t.workflow.board.revive }}
           </button>

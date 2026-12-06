@@ -3,10 +3,10 @@ import { canMove, canStartSession, closeRefusal, columnOf, countTickets, isOpenW
 import { changeResolvedColumn, defaultConfig, moveColumn, newColumnId, normalizeConfig, removeColumn } from './config'
 import type { Ticket } from './model'
 import { relativePath } from './paths'
-import { boardSessionPrompt, defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
+import { boardSessionPrompt, defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}')
+const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}', 'B {{name}} {{folder}} {{spezifikation}} {{y}}')
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
   return {
@@ -66,7 +66,7 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = { id: 'ai-workflow', path: '.scratch/ai-workflow', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '' }
+  const feature = { id: 'ai-workflow', path: '.scratch/ai-workflow', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -102,6 +102,9 @@ describe('Einstellungen', () => {
     // Gespeichert vor der Vorlage für Features: Sie kommt aus der Vorgabe.
     expect(normalizeConfig({ ...config, featurePrompt: undefined }, config).featurePrompt).toBe(config.featurePrompt)
     expect(normalizeConfig({ ...config, featurePrompt: 'Eigene' }, config).featurePrompt).toBe('Eigene')
+    expect(normalizeConfig({ ...config, boardPrompt: undefined }, config).boardPrompt).toBe(config.boardPrompt)
+    expect(normalizeConfig({ ...config, boardPrompt: '  ' }, config).boardPrompt).toBe(config.boardPrompt)
+    expect(normalizeConfig({ ...config, boardPrompt: 'Eigene' }, config).boardPrompt).toBe('Eigene')
     // Sessions bei „Neues Ticket“ und „Neues Feature“: an, bis jemand sie abschaltet.
     expect(normalizeConfig({ ...config, ticketSession: undefined, featureSession: undefined }, config)).toMatchObject({ ticketSession: true, featureSession: true })
     expect(normalizeConfig({ ...config, ticketSession: false }, config).ticketSession).toBe(false)
@@ -149,7 +152,7 @@ describe('Pfade und erste Nachricht', () => {
 
   it('füllt die Vorlage mit Ticket, Spezifikation, Referenzen und Auftrag', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '' }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
       'P .scratch/f/issues/02-t.md .scratch/f/spec.md Dateireferenzen:\n- docs/a.md\n\nRecherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest. {{unbekannt}}'
     )
@@ -157,7 +160,7 @@ describe('Pfade und erste Nachricht', () => {
   })
 
   it('verlangt in der Triage keine Umsetzung: Erst der Status, dann der Typ', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '' }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
     const real = { ...config, prompt: defaultPrompts.en }
     const fresh = sessionPrompt(ticket('01', { status: 'needs-triage' }), feature, real, 'en')
     expect(fresh).toContain('Triage the ticket following docs/agents/triage-labels.md; do not implement it yet.')
@@ -172,12 +175,14 @@ describe('Pfade und erste Nachricht', () => {
 
   it('gibt „Neue Session“ im Board den Rahmen des Features, ohne Ticket und ohne Auftrag', () => {
     const feature = { title: 'Alpha', path: '.scratch/alpha', hasSpec: true }
-    const de = boardSessionPrompt(feature, 'de')
+    // Die eigene Vorlage mit deutschen und englischen Platzhaltern; Unbekanntes bleibt stehen.
+    expect(boardSessionPrompt(feature, config, 'de')).toBe('B Alpha .scratch/alpha .scratch/alpha/spec.md {{y}}')
+    const de = boardSessionPrompt(feature, { ...config, boardPrompt: defaultBoardPrompts.de }, 'de')
     expect(de).toContain('Feature „Alpha“ in .scratch/alpha/')
     expect(de).toContain('.scratch/alpha/spec.md')
     expect(de).toContain('Warte auf meine nächste Nachricht.')
     expect(de).toContain('schlag mir zuerst ein Ticket unter .scratch/alpha/issues/ vor')
-    expect(boardSessionPrompt({ ...feature, hasSpec: false }, 'en')).toContain('The spec is in the feature documentation')
+    expect(boardSessionPrompt({ ...feature, hasSpec: false }, { ...config, boardPrompt: defaultBoardPrompts.en }, 'en')).toContain('The spec is in the feature documentation')
   })
 
   it('füllt die Vorlage für ein neues Feature', () => {

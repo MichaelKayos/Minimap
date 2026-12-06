@@ -108,7 +108,10 @@ async function readFeature(
     spec = read.text
     if (spec === undefined) snapshot.unreadable.push(joinPath(folder, 'spec.md'))
   }
-  const feature: Feature = { id, path: folder, ...featureInfo(id, spec), hasSpec, hasMap, hasIssues: !!issueEntries }
+  const feature: Feature = {
+    id, path: folder, ...featureInfo(id, spec), hasSpec, hasMap, hasIssues: !!issueEntries,
+    specHash: spec === undefined ? '' : hashOf(spec)
+  }
   snapshot.features.push(feature)
 
   const files = (issueEntries?.files ?? []).filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)

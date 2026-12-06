@@ -391,6 +391,50 @@ export function setSunset(markdown: string, reason: string | undefined): string 
   })
 }
 
+/**
+ * Neuer Name und neue Beschreibung eines Features in `spec.md`: im
+ * Frontmatter, dazu Überschrift und erster Absatz, solange sie noch den alten
+ * Stand zeigen (so schreibt sie „Neues Feature“). Eigener Text bleibt.
+ */
+export function editFeatureSpec(
+  markdown: string,
+  before: { title: string; description: string },
+  after: { title: string; description: string }
+): string {
+  const title = after.title.replace(/\s+/g, ' ').trim()
+  const description = after.description.trim()
+  const same = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+  let next = edit(markdown, (text) => {
+    const parts = splitMarkdown(text)
+    const head = text.slice(0, text.length - parts.body.length)
+    let body = parts.body
+    const heading = /^#[ \t]+(.+)$/m.exec(body)
+    const shown = heading?.[1]?.replace(/\\([\\`*_[\]<>!#])/g, '$1') ?? ''
+    if (heading && same(shown, before.title)) {
+      body = body.slice(0, heading.index) + `# ${headingText(title)}` + body.slice(heading.index + heading[0].length)
+    }
+    if (before.description.trim()) {
+      // Der erste Absatz aus Text, wie `featureInfo` ihn liest.
+      const blocks = body.split(/(\n\s*\n)/)
+      const at = blocks.findIndex((block, index) => index % 2 === 0 && /^[^\s#[>|*\-<]/.test(block.trim()) && block.trim() !== '')
+      if (at >= 0 && same(blocks[at]!, before.description)) {
+        if (description) {
+          blocks[at] = blocks[at]!.replace(/\S[\s\S]*\S|\S/, description)
+        } else {
+          blocks.splice(at, 2)
+        }
+        body = blocks.join('')
+      }
+    }
+    return head + body
+  })
+  // Unverändertes bleibt, wie es geschrieben steht.
+  const frontmatter = splitMarkdown(normalize(next)).frontmatter
+  if (fieldText(frontmatter, 'title') !== title) next = setField(next, 'title', title)
+  if (!description) return removeField(next, 'description')
+  return fieldText(frontmatter, 'description') === description ? next : setField(next, 'description', description)
+}
+
 /** Hängt eine Zeile an den Abschnitt „Comments“ an; ohne ihn entsteht er am Ende. */
 export function appendComment(markdown: string, note: string): string {
   const line = `- ${note.replace(/\s+/g, ' ').trim()}`

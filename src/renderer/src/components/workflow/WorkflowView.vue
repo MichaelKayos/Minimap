@@ -6,6 +6,7 @@
  */
 import { nextTick, watch } from 'vue'
 import { useWorkflowStore } from '../../stores/workflow'
+import EditFeatureDialog from './EditFeatureDialog.vue'
 import FeatureList from './FeatureList.vue'
 import NewFeatureDialog from './NewFeatureDialog.vue'
 import NewTicketDialog from './NewTicketDialog.vue'
@@ -37,6 +38,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
     <NewFeatureDialog v-if="workflow.newFeatureOpen" @close="workflow.newFeatureOpen = false" />
     <NewTicketDialog v-if="workflow.newTicketOpen" @close="workflow.newTicketOpen = false" />
     <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
+    <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
   </div>
 </template>
 

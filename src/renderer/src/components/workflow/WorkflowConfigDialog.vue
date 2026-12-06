@@ -85,7 +85,7 @@ function setMapping(status: TriageStatus, column: string): void {
 /** Einen fehlenden Ordner legt „Neues Feature“ an; er hält das Speichern nicht auf. */
 const rootError = computed(() => !!rootProblem.value && rootProblem.value !== 'missing')
 const valid = computed(() =>
-  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim() && (!draft.value.featureSession || !!draft.value.featurePrompt.trim()))
+  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim() && (!draft.value.featureSession || !!draft.value.featurePrompt.trim()) && !!draft.value.boardPrompt.trim())
 
 async function save(): Promise<void> {
   if (!draft.value || !valid.value || busy.value) return
@@ -224,6 +224,11 @@ async function save(): Promise<void> {
       <span class="caption">{{ t.workflow.config.featurePrompt }}</span>
       <textarea :value="draft.featurePrompt" rows="7" maxlength="10000" required @input="change({ ...draft, featurePrompt: ($event.target as HTMLTextAreaElement).value })"></textarea>
       <small>{{ t.workflow.config.featurePlaceholders }}</small>
+    </label>
+    <label class="field">
+      <span class="caption">{{ t.workflow.config.boardPrompt }}</span>
+      <textarea :value="draft.boardPrompt" rows="6" maxlength="10000" required @input="change({ ...draft, boardPrompt: ($event.target as HTMLTextAreaElement).value })"></textarea>
+      <small>{{ t.workflow.config.boardPlaceholders }}</small>
     </label>
     <p v-if="failure" class="error" role="alert">{{ failure }}</p>
 

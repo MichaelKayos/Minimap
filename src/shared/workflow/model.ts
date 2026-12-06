@@ -51,6 +51,8 @@ export interface WorkflowConfig {
   featureSession: boolean
   /** Vorlage für die erste Nachricht dieser Session. */
   featurePrompt: string
+  /** Vorlage für die erste Nachricht von „Neue Session“ im Board eines Features. */
+  boardPrompt: string
 }
 
 export interface Criterion {
@@ -100,6 +102,8 @@ export interface Feature {
   sunset: boolean
   /** Der Grund dazu (`Sunset reason`), sonst leer. */
   sunsetReason: string
+  /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
+  specHash: string
 }
 
 /** Warum der Basisordner nicht gelesen werden kann. */
@@ -143,6 +147,14 @@ export type SunsetResult =
   | { kind: 'refused'; reason: 'outside' | 'gone' }
   /** Teilzustand: `tickets` sind schon `wontfix`, `spec.md` ist unverändert. */
   | { kind: 'failed'; message: string; tickets: number }
+
+/** Ergebnis von „Feature bearbeiten“. */
+export type FeatureEditResult =
+  | { kind: 'saved' }
+  /** `spec.md` hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
+  | { kind: 'changed' }
+  | { kind: 'refused'; reason: 'outside' | 'gone' }
+  | { kind: 'failed'; message: string }
 
 export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */

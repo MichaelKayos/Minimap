@@ -3,6 +3,7 @@ import {
   addCriterion,
   appendComment,
   archiveTicket,
+  editFeatureSpec,
   featureInfo,
   featureMarkdown,
   folderSlug,
@@ -248,5 +249,27 @@ describe('Archiv und Einstellen', () => {
     expect(appendComment('# T\n\n## Comments\n', 'neu')).toBe('# T\n\n## Comments\n\n- neu\n')
     expect(appendComment('# T\n\n## Comments\n\n- alt\n\n## Answer\n\nJa.\n', 'neu'))
       .toBe('# T\n\n## Comments\n\n- alt\n- neu\n\n## Answer\n\nJa.\n')
+  })
+})
+
+describe('Feature bearbeiten', () => {
+  it('ändert Name und Beschreibung samt Überschrift und erstem Absatz einer spec.md aus „Neues Feature“', () => {
+    const before = featureMarkdown('Alpha', 'Erstes Feature.', 'Tickets')
+    const after = editFeatureSpec(before, { title: 'Alpha', description: 'Erstes Feature.' }, { title: 'Alpha *neu*', description: 'Zweite Fassung.' })
+    expect(after).toBe(featureMarkdown('Alpha *neu*', 'Zweite Fassung.', 'Tickets'))
+    expect(featureInfo('alpha', after)).toMatchObject({ title: 'Alpha *neu*', description: 'Zweite Fassung.' })
+  })
+
+  it('lässt eigenen Text stehen und schreibt Name und Beschreibung ins Frontmatter', () => {
+    const legacy = '# Workflow-Board für Minimap\n\nEin langer eigener Absatz.\n\n## Ziel\n\nText.\n'
+    const after = editFeatureSpec(legacy, { title: 'Anderer Titel', description: 'Kurz.' }, { title: 'Board', description: 'Neu.' })
+    expect(after).toBe('---\ntitle: Board\ndescription: Neu.\n---\n\n# Workflow-Board für Minimap\n\nEin langer eigener Absatz.\n\n## Ziel\n\nText.\n')
+    expect(featureInfo('x', after)).toMatchObject({ title: 'Board', description: 'Neu.' })
+  })
+
+  it('entfernt eine geleerte Beschreibung aus Frontmatter und Text', () => {
+    const before = featureMarkdown('Alpha', 'Weg damit.', 'Tickets')
+    const after = editFeatureSpec(before, { title: 'Alpha', description: 'Weg damit.' }, { title: 'Alpha', description: '' })
+    expect(after).toBe(featureMarkdown('Alpha', '', 'Tickets'))
   })
 })

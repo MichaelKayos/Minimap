@@ -8,10 +8,10 @@ import type { Ticket } from '../../shared/workflow/model'
 import { hashOf } from '../explorer/canvas-file'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
 import { readWorkflow, resolveRoot } from './read'
-import { checkReference, createFeature, createTicket, setFeatureSunset, updateTicket } from './write'
+import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from './write'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const config = defaultConfig(titles, 'P', 'F')
+const config = defaultConfig(titles, 'P', 'F', 'B')
 
 let temp: string
 let environment: string
@@ -308,6 +308,27 @@ describe('Archiv und eingestellte Features', () => {
     expect(await readFile(join(environment, '.scratch/b/issues/01-eins.md'), 'utf8')).toContain('Previous status: ready-for-agent.')
     expect(await setFeatureSunset(environment, config, { feature: 'fehlt', reason: '' }, 'de')).toEqual({ kind: 'refused', reason: 'gone' })
     expect(await setFeatureSunset(environment, config, { feature: '../x', reason: '' }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
+  })
+})
+
+describe('Feature bearbeiten', () => {
+  it('schreibt Name und Beschreibung nur auf den gelesenen Stand und legt eine fehlende spec.md an', async () => {
+    await put('.scratch/a/spec.md', '# Alpha\n\nErstes Feature.\n')
+    let feature = (await readWorkflow(environment, '.scratch')).features[0]!
+    const input = { feature: 'a', hash: feature.specHash, title: 'Alpha 2', description: 'Neu.' }
+    // Inzwischen geändert: bleibt, wie es ist.
+    await put('.scratch/a/spec.md', '# Alpha\n\nErstes Feature.\n\nVon außen.\n')
+    expect(await editFeature(environment, config, input, 'de')).toEqual({ kind: 'changed' })
+    expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8')).toContain('Von außen.')
+    feature = (await readWorkflow(environment, '.scratch')).features[0]!
+    expect(await editFeature(environment, config, { ...input, hash: feature.specHash }, 'de')).toEqual({ kind: 'saved' })
+    expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8'))
+      .toBe('---\ntitle: "Alpha 2"\ndescription: Neu.\n---\n\n# Alpha 2\n\nNeu.\n\nVon außen.\n')
+
+    await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
+    expect(await editFeature(environment, config, { feature: 'b', hash: '', title: 'Beta', description: '' }, 'de')).toEqual({ kind: 'saved' })
+    expect((await readWorkflow(environment, '.scratch')).features.find(({ id }) => id === 'b')).toMatchObject({ title: 'Beta', hasSpec: true })
+    expect(await editFeature(environment, config, { feature: 'fehlt', hash: '', title: 'X', description: '' }, 'de')).toEqual({ kind: 'refused', reason: 'gone' })
   })
 })
 
