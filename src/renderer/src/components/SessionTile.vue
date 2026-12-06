@@ -7,6 +7,7 @@ import { connectingLine, failureLine, isComplete, stepLine } from '../start-step
 import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
+import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
@@ -164,6 +165,7 @@ function retry(): void {
         <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
         {{ origin }}
       </p>
+      <TicketLink v-if="!provisional" :session-id="session.id" />
       <SubagentList :subagents="session.subagents" />
     </footer>
   </article>

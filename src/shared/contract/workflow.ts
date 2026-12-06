@@ -1,0 +1,93 @@
+/** Vertrag für den Bereich Workflow-Board (.scratch/ai-workflow/spec.md). */
+import * as v from 'valibot'
+import { MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_PROMPT_TEMPLATE } from '../workflow/config'
+import {
+  columnColors,
+  triageStatuses,
+  type CreateResult,
+  type RootProblem,
+  type TicketChange,
+  type TicketWriteResult,
+  type WorkflowConfig,
+  type WorkflowSnapshot
+} from '../workflow/model'
+import { event, message, none, request, type } from './define'
+import { filledPath, MAX_NAME, path, sessionId } from './values'
+
+/** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
+export const MAX_REFERENCE_PATHS = 200
+
+const columnId = v.pipe(v.string(), v.maxLength(40))
+const text = (max: number): v.GenericSchema<string> => v.pipe(v.string(), v.maxLength(max))
+
+const config: v.GenericSchema<WorkflowConfig> = v.object({
+  root: path,
+  columns: v.pipe(
+    v.array(v.object({ id: columnId, title: text(MAX_COLUMN_TITLE), color: v.picklist(columnColors) })),
+    v.maxLength(MAX_COLUMNS)
+  ),
+  mapping: v.object(Object.fromEntries(triageStatuses.map((status) => [status, columnId])) as Record<(typeof triageStatuses)[number], typeof columnId>),
+  fallback: columnId,
+  sessionTarget: columnId,
+  prompt: text(MAX_PROMPT_TEMPLATE)
+})
+
+const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))
+
+const change: v.GenericSchema<TicketChange> = v.variant('kind', [
+  v.object({ kind: v.literal('stage'), stage: columnId }),
+  v.object({ kind: v.literal('criterion'), index, checked: v.boolean() }),
+  v.object({ kind: v.literal('addCriterion'), label: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)) }),
+  v.object({ kind: v.literal('removeCriterion'), index }),
+  v.object({ kind: v.literal('resolve') }),
+  v.object({ kind: v.literal('references'), references: v.pipe(v.array(filledPath), v.maxLength(MAX_REFERENCE_PATHS)) }),
+  v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) })
+])
+
+export type SaveConfigResult = { kind: 'saved'; config: WorkflowConfig } | { kind: 'invalid'; problem: RootProblem }
+
+export const workflow = {
+  /**
+   * Das Fenster zeigt den Workflow seiner Umgebung. Der Stand kommt über
+   * `snapshot`, danach bei jeder Änderung im Basisordner. Dort vorher anmelden.
+   */
+  show: message('workflow.show', { in: none }),
+  snapshot: event('workflow.snapshot', type<WorkflowSnapshot>()),
+  /** Die Einstellungen der Umgebung dieses Fensters. */
+  config: request('workflow.config', { in: none, out: type<WorkflowConfig>() }),
+  /** Speichert sie, wenn der Basisordner taugt; sonst kommt der Grund. */
+  saveConfig: request('workflow.save-config', { in: config, out: type<SaveConfigResult>() }),
+  /** Die Einstellungen haben sich geändert, auch aus einem anderen Fenster derselben Umgebung. */
+  configChanged: event('workflow.config-changed', type<WorkflowConfig>()),
+  /** Prüft einen Basisordner, ohne zu speichern. `undefined`: taugt. */
+  checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | undefined>() }),
+  /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
+  update: request('workflow.update', {
+    in: v.object({ path: filledPath, hash: text(128), change }),
+    out: type<TicketWriteResult>()
+  }),
+  createTicket: request('workflow.create-ticket', {
+    in: v.object({
+      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)),
+      type: v.pipe(v.string(), v.regex(/^[a-z][a-z-]{0,30}$/)),
+      description: text(5_000)
+    }),
+    out: type<CreateResult>()
+  }),
+  /** `complete`: Einen vorhandenen Ordner nur um Fehlendes ergänzen. */
+  createFeature: request('workflow.create-feature', {
+    in: v.object({
+      slug: v.pipe(v.string(), v.maxLength(60)),
+      title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_NAME)),
+      description: text(2_000),
+      complete: v.optional(v.boolean())
+    }),
+    out: type<CreateResult>()
+  }),
+  /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
+  existing: request('workflow.existing', {
+    in: v.pipe(v.array(path), v.maxLength(MAX_REFERENCE_PATHS)),
+    out: type<Record<string, boolean>>()
+  })
+}

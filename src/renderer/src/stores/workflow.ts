@@ -1,0 +1,299 @@
+/**
+ * Das Workflow-Board eines Fensters: der gelesene Stand der Features und
+ * Tickets, was gerade zu sehen ist, und die Änderungen an Tickets
+ * (.scratch/ai-workflow/spec.md).
+ */
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef } from 'vue'
+import { canMove, columnOf, ticketOfSession } from '../../../shared/workflow/board'
+import type { Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
+import { sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
+import { api } from '../app/api'
+import { currentLanguage, m } from '../i18n'
+import { errorText } from '../readable-error'
+import { reportError } from '../report-error'
+import { useTerminalsStore, type TicketLink } from './terminals'
+
+export type WorkflowView = 'features' | 'board'
+
+/** Eine Änderung, die nicht geschrieben wurde, weil sich die Datei inzwischen geändert hat. */
+export interface Conflict {
+  path: string
+  change: TicketChange
+}
+
+export const useWorkflowStore = defineStore('workflow', () => {
+  const terminals = useTerminalsStore()
+
+  const snapshot = shallowRef<WorkflowSnapshot>()
+  const config = shallowRef<WorkflowConfig>()
+  const view = ref<WorkflowView>()
+  const featureId = ref<string>()
+  const ticketPath = ref<string>()
+  const tab = ref<'overview' | 'markdown'>('overview')
+  const query = ref('')
+  const openOnly = ref(false)
+  /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
+  const ticketNotice = ref<{ text: string; error: boolean }>()
+  const conflict = shallowRef<Conflict>()
+  /** Sessions, deren Verknüpfung nach dem Start scheiterte, je Ticket. */
+  const failedLinks = ref(new Map<string, TicketLink & { sessionId: string }>())
+  const configOpen = ref(false)
+  const newFeatureOpen = ref(false)
+  const newTicketOpen = ref(false)
+  /** Während des Schreibens keine zweite Änderung am selben Ticket. */
+  const busy = ref(false)
+  /** Ein eben angelegtes Ticket, das sich öffnet, sobald der Wächter es gelesen hat. */
+  let openWhenRead: { path: string; notice: string } | undefined
+
+  const tickets = computed(() => snapshot.value?.tickets ?? [])
+  const features = computed(() => snapshot.value?.features ?? [])
+  const feature = computed(() => features.value.find(({ id }) => id === featureId.value))
+  const featureTickets = computed(() =>
+    tickets.value.filter((ticket) => ticket.feature === featureId.value).sort((a, b) => Number(a.number) - Number(b.number)))
+  const ticket = computed(() => tickets.value.find(({ path }) => path === ticketPath.value))
+
+  function ticketsOf(id: string): Ticket[] {
+    return tickets.value.filter(({ feature: owner }) => owner === id)
+  }
+
+  const typeName = (type: string): string => m().workflow.types[type] ?? type
+  const columnTitle = (id: string): string => config.value?.columns.find((column) => column.id === id)?.title ?? id
+
+  let following = false
+  /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
+  function follow(): void {
+    if (following) return
+    following = true
+    api.workflow.onSnapshot((next) => {
+      snapshot.value = next
+      const wanted = openWhenRead
+      if (wanted && next.tickets.some(({ path }) => path === wanted.path)) {
+        openWhenRead = undefined
+        openTicket(wanted.path)
+        notify(wanted.notice)
+      }
+    })
+    api.workflow.onConfigChanged((next) => (config.value = next))
+    api.workflow.config().then((next) => (config.value = next)).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
+    api.workflow.show()
+    terminals.onTicketSessionStarted((link, sessionId) => void linkSession({ ...link, sessionId }))
+  }
+
+  function showFeatures(): void {
+    view.value = 'features'
+    ticketPath.value = undefined
+  }
+
+  function showBoard(id: string): void {
+    if (id !== featureId.value) {
+      query.value = ''
+      openOnly.value = false
+      ticketPath.value = undefined
+    }
+    featureId.value = id
+    view.value = 'board'
+  }
+
+  function close(): void {
+    view.value = undefined
+    ticketPath.value = undefined
+  }
+
+  function openTicket(path: string): void {
+    const found = tickets.value.find((one) => one.path === path)
+    if (!found) return
+    showBoard(found.feature)
+    if (ticketPath.value !== path) {
+      tab.value = 'overview'
+      ticketNotice.value = undefined
+      conflict.value = undefined
+    }
+    ticketPath.value = path
+  }
+
+  /** Aus einer Session zum Ticket: Das Vollbild weicht dem Board. */
+  function openTicketOfSession(sessionId: string): void {
+    const found = ticketOfSession(tickets.value, sessionId)
+    if (!found) return
+    terminals.back()
+    openTicket(found.path)
+  }
+
+  function openCreated(path: string, notice: string): void {
+    if (!tickets.value.some((one) => one.path === path)) {
+      openWhenRead = { path, notice }
+      return
+    }
+    openTicket(path)
+    notify(notice)
+  }
+
+  function closeTicket(): void {
+    ticketPath.value = undefined
+    ticketNotice.value = undefined
+    conflict.value = undefined
+  }
+
+  /** Setzt den Stand eines Tickets sofort, bis der Wächter den Ordner neu gelesen hat. */
+  function replaceTicket(next: Ticket): void {
+    const current = snapshot.value
+    if (!current) return
+    snapshot.value = { ...current, tickets: current.tickets.map((one) => (one.path === next.path ? next : one)) }
+  }
+
+  function notify(text: string, error = false): void {
+    ticketNotice.value = { text, error }
+  }
+
+  /**
+   * Schreibt eine Änderung. Hat sich die Datei geändert, bleibt sie, wie sie
+   * ist: Die Ansicht zeigt den neuen Stand, die Änderung bleibt zum erneuten
+   * Anwenden stehen. `true`, wenn sie geschrieben ist.
+   */
+  async function update(path: string, change: TicketChange, success?: string): Promise<boolean> {
+    const current = tickets.value.find((one) => one.path === path)
+    if (!current || busy.value) return false
+    busy.value = true
+    try {
+      const result = await api.workflow.update({ path, hash: current.hash, change })
+      const text = m().workflow.ticket
+      if (result.kind === 'saved') {
+        replaceTicket(result.ticket)
+        if (conflict.value?.path === path) conflict.value = undefined
+        if (path === ticketPath.value) ticketNotice.value = success ? { text: success, error: false } : undefined
+        return true
+      }
+      if (result.kind === 'changed') {
+        if (result.ticket) replaceTicket(result.ticket)
+        conflict.value = { path, change }
+        if (path === ticketPath.value) notify(text.conflict, true)
+        else terminals.showNotice(text.conflict)
+        return false
+      }
+      const message = result.kind === 'refused' ? text.refused[result.reason] : text.writeFailed(result.message)
+      if (path === ticketPath.value) notify(message, true)
+      else terminals.showNotice(message)
+      return false
+    } catch (error) {
+      const message = m().workflow.ticket.writeFailed(errorText(error))
+      if (path === ticketPath.value) notify(message, true)
+      else terminals.showNotice(message)
+      return false
+    } finally {
+      busy.value = false
+    }
+  }
+
+  /** Die zurückgestellte Änderung auf den aktuellen Stand anwenden. */
+  function reapply(): void {
+    const pending = conflict.value
+    if (!pending) return
+    conflict.value = undefined
+    void update(pending.path, pending.change)
+  }
+
+  function discardConflict(): void {
+    conflict.value = undefined
+    ticketNotice.value = undefined
+  }
+
+  async function moveTicket(path: string, stage: string): Promise<void> {
+    const found = tickets.value.find((one) => one.path === path)
+    if (!found || !config.value || columnOf(found, config.value) === stage) return
+    const done = await update(path, { kind: 'stage', stage }, m().workflow.board.moved(`#${found.number}`, columnTitle(stage)))
+    if (done && path !== ticketPath.value) terminals.showNotice(m().workflow.board.moved(`#${found.number}`, columnTitle(stage)))
+  }
+
+  /** Öffnet den Dialog „Neue Session“ mit Name und Auftrag aus dem Ticket. */
+  function startSession(path: string): void {
+    const found = tickets.value.find((one) => one.path === path)
+    const settings = config.value
+    if (!found || !settings) return
+    const owner = features.value.find(({ id }) => id === found.feature)
+    const target = settings.sessionTarget
+    const moveTo = target && target !== columnOf(found, settings) && canMove(found, target, settings)
+      ? { id: target, title: columnTitle(target) }
+      : undefined
+    terminals.openDialog({
+      name: sessionName(found),
+      prompt: sessionPrompt(found, owner, settings, currentLanguage()),
+      ticket: {
+        path,
+        label: `#${found.number}`,
+        moveTo,
+        defaultMove: !!moveTo,
+        alreadyLinked: found.sessions.length > 0
+      }
+    })
+  }
+
+  /**
+   * Nach dem Start: Session-ID ans Ticket, auf Wunsch neue Spalte. Ändert sich
+   * die Datei gleichzeitig, versucht die App es einmal mit dem neuen Stand:
+   * Die Verknüpfung ergänzt nur. Scheitert es, bleibt sie zum Wiederholen.
+   */
+  async function linkSession(link: TicketLink & { sessionId: string }): Promise<void> {
+    const change: TicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = tickets.value.find((one) => one.path === link.path)
+      if (!current) break
+      const result = await api.workflow.update({ path: link.path, hash: current.hash, change }).catch(() => undefined)
+      if (result?.kind === 'saved') {
+        replaceTicket(result.ticket)
+        failedLinks.value.delete(link.path)
+        return
+      }
+      if (result?.kind !== 'changed' || !result.ticket) break
+      replaceTicket(result.ticket)
+    }
+    failedLinks.value.set(link.path, link)
+    terminals.showNotice(m().workflow.ticket.linkFailed)
+  }
+
+  function retryLink(path: string): void {
+    const pending = failedLinks.value.get(path)
+    if (pending) void linkSession(pending)
+  }
+
+  return {
+    snapshot,
+    config,
+    view,
+    featureId,
+    feature,
+    features,
+    tickets,
+    featureTickets,
+    ticketsOf,
+    ticketPath,
+    ticket,
+    tab,
+    query,
+    openOnly,
+    ticketNotice,
+    conflict,
+    failedLinks,
+    configOpen,
+    newFeatureOpen,
+    newTicketOpen,
+    busy,
+    typeName,
+    columnTitle,
+    follow,
+    showFeatures,
+    showBoard,
+    close,
+    openTicket,
+    openTicketOfSession,
+    openCreated,
+    closeTicket,
+    notify,
+    update,
+    reapply,
+    discardConflict,
+    moveTicket,
+    startSession,
+    retryLink
+  }
+})

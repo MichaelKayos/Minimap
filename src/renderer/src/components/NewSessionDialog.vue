@@ -17,9 +17,11 @@ import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
 import { reportError } from '../report-error'
+import type { DialogPreset, TicketLink } from '../stores/terminals'
 
-/** Der Dialog „Neue Session“, als Fenster über dem Raster. */
-const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest] }>()
+/** Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein Ticket vorbefüllt. */
+const props = defineProps<{ preset?: DialogPreset | undefined }>()
+const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: TicketLink] }>()
 
 const dialog = useTemplateRef('dialog')
 const folderSearch = useTemplateRef('folderSearch')
@@ -30,10 +32,12 @@ const input = reactive({
   model: '' as Model | '',
   effort: '' as Effort | '',
   permissionMode: '' as PermissionMode | '',
-  // Jedes Mal leer.
-  name: '',
-  prompt: ''
+  // Jedes Mal leer, außer aus einem Ticket.
+  name: props.preset?.name ?? '',
+  prompt: props.preset?.prompt ?? ''
 })
+/** Das Ticket wechselt beim Start in die Zielspalte. */
+const moveTicket = ref(props.preset?.ticket.defaultMove ?? false)
 const environmentName = ref('')
 const folders = ref<FolderList>()
 const defaults = ref<ClaudeDefaults>({})
@@ -113,6 +117,9 @@ function submit(): void {
     permissionMode: input.permissionMode || undefined,
     name: input.name,
     prompt: input.prompt
+  }, props.preset && {
+    path: props.preset.ticket.path,
+    stage: moveTicket.value ? props.preset.ticket.moveTo?.id : undefined
   })
 }
 
@@ -144,6 +151,10 @@ function keydown(event: KeyboardEvent): void {
       </button>
     </header>
     <div class="fields">
+      <div v-if="preset" class="ticket-preset">
+        <p class="ticket-path"><AppIcon name="file" /> {{ t.workflow.start.preset(preset.ticket.label) }} · <code>{{ preset.ticket.path }}</code></p>
+        <p v-if="preset.ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
+      </div>
       <div v-if="failure" class="failure" role="alert">
         {{ failure.text }}
         <ErrorDetails :error="failure" />
@@ -207,7 +218,12 @@ function keydown(event: KeyboardEvent): void {
 
       <label class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-        <textarea v-model="input.prompt" rows="3" autofocus></textarea>
+        <textarea v-model="input.prompt" :rows="preset ? 9 : 3" autofocus></textarea>
+      </label>
+
+      <label v-if="preset?.ticket.moveTo" class="move-ticket">
+        <input v-model="moveTicket" type="checkbox" />
+        {{ t.workflow.start.move(preset.ticket.moveTo.title) }}
       </label>
     </div>
 
@@ -278,6 +294,29 @@ function keydown(event: KeyboardEvent): void {
 h1 {
   margin: 0;
   font-size: var(--text-l);
+}
+
+.ticket-preset p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.linked-notice {
+  margin-top: 6px !important;
+  color: var(--amber, var(--text));
+}
+
+.move-ticket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .close {

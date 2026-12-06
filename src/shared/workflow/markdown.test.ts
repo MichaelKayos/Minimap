@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addCriterion,
+  featureInfo,
+  featureMarkdown,
+  folderSlug,
+  legacyBlockers,
+  readTicket,
+  removeCriterion,
+  setCriterion,
+  setField,
+  setStatus,
+  splitMarkdown,
+  ticketMarkdown
+} from './markdown'
+
+const legacy = `# 03: Feature-Übersicht anzeigen
+
+**What to build:** Neben dem Raster gibt es **Features**.
+
+**Blocked by:** 02
+
+**Status:** ready-for-human — Luis prüft auf einem Mac (siehe \`feinschliff/24\`)
+
+## Abnahmekriterien
+
+- [x] Liste zeigt Pfad
+- [ ] Filter per Tastatur
+
+## Comments
+`
+
+const path = '.scratch/ai-workflow/issues/03-feature-uebersicht.md'
+
+describe('Tickets lesen', () => {
+  it('liest ein Ticket ohne Frontmatter wie der Tracker', () => {
+    const ticket = readTicket(path, legacy, 'h')!
+    expect(ticket).toMatchObject({
+      feature: 'ai-workflow',
+      number: '03',
+      title: 'Feature-Übersicht anzeigen',
+      description: 'Neben dem Raster gibt es **Features**.',
+      type: 'task',
+      status: 'ready-for-human',
+      stage: '',
+      blockedBy: ['02'],
+      references: [],
+      sessions: [],
+      hash: 'h'
+    })
+    expect(ticket.statusText).toContain('Luis prüft')
+    expect(ticket.criteria).toEqual([
+      { checked: true, label: 'Liste zeigt Pfad' },
+      { checked: false, label: 'Filter per Tastatur' }
+    ])
+  })
+
+  it('nimmt Frontmatter vor den Zeilen im Text', () => {
+    const text = `---
+title: "Neuer Titel"
+type: research
+stage: build
+status: claimed
+blocked_by: [1, "04"]
+references:
+  - docs/a.md
+  - "docs/b c.md"
+sessions: ["s-1", "s-1"]
+custom: bleibt
+---
+${legacy}`
+    const ticket = readTicket(path, text, 'h')!
+    expect(ticket).toMatchObject({
+      title: 'Neuer Titel',
+      type: 'research',
+      stage: 'build',
+      status: 'claimed',
+      blockedBy: ['01', '04'],
+      references: ['docs/a.md', 'docs/b c.md'],
+      sessions: ['s-1']
+    })
+  })
+
+  it('liest Zeilen ohne Fettdruck, Windows-Zeilenenden und fehlenden Status', () => {
+    const ticket = readTicket('x/f/issues/7-a.md', '\uFEFF# 7: A\r\n\r\nType: grilling\r\nBlocked by: \r\n', 'h')!
+    expect(ticket).toMatchObject({ number: '07', title: 'A', type: 'grilling', status: '', blockedBy: [] })
+  })
+
+  it('weist Dateien außerhalb von <feature>/issues/ ab', () => {
+    expect(readTicket('.scratch/f/spec.md', '# x', 'h')).toBeUndefined()
+    expect(readTicket('.scratch/f/issues/notes.md', '# x', 'h')).toBeUndefined()
+  })
+})
+
+describe('Abhängigkeiten aus dem Repo', () => {
+  it.each([
+    ['01, 02, 03', ['01', '02', '03']],
+    ['01 bis 22', Array.from({ length: 22 }, (_, i) => String(i + 1).padStart(2, '0'))],
+    ['01 (Branch in der Statusleiste anzeigen)', ['01']],
+    ['[02](02-ci-bei-push-und-pull-request.md) (für den Lauf in CI)', ['02']],
+    ['[09](09-vertrag-und-router.md), [10](10-fenster-bereich-und-disposable.md)', ['09', '10']],
+    ['3, #4; danach 7', ['03', '04']],
+    ['', []],
+    ['keine', []]
+  ])('%s', (line, expected) => {
+    expect(legacyBlockers(line)).toEqual(expected)
+  })
+})
+
+describe('Tickets ändern', () => {
+  it('legt Frontmatter an und lässt den Text gleich', () => {
+    const changed = setField(legacy, 'stage', 'build')
+    expect(changed).toBe(`---\nstage: build\n---\n\n${legacy}`)
+    expect(readTicket(path, changed, 'h')!.stage).toBe('build')
+  })
+
+  it('ersetzt ein Feld samt Liste und behält unbekannte Felder', () => {
+    const text = '---\nfoo: 1\nreferences:\n  - a.md\n  - b.md\nbar: x\n---\n# 01: T\n'
+    const changed = setField(text, 'references', ['c.md'])
+    expect(changed).toBe('---\nfoo: 1\nreferences: ["c.md"]\nbar: x\n---\n# 01: T\n')
+  })
+
+  it('setzt Werte mit Sonderzeichen in Anführungszeichen', () => {
+    expect(setField('# x\n', 'stage', 'yes')).toContain('stage: "yes"')
+    expect(setField('# x\n', 'stage', 'a: b')).toContain('stage: "a: b"')
+  })
+
+  it('behält Windows-Zeilenenden und die Marke am Anfang', () => {
+    const text = '\uFEFF# 01: T\r\n\r\n- [ ] a\r\n'
+    const changed = setCriterion(setField(text, 'stage', 'x'), 0, true)
+    expect(changed).toBe('\uFEFF---\r\nstage: x\r\n---\r\n\r\n# 01: T\r\n\r\n- [x] a\r\n')
+  })
+
+  it('hakt genau ein Kriterium an und keines im Frontmatter', () => {
+    const changed = setCriterion(legacy, 1, true)
+    expect(changed).toContain('- [x] Liste zeigt Pfad\n- [x] Filter per Tastatur')
+    expect(setCriterion(changed, 0, false)).toContain('- [ ] Liste zeigt Pfad\n- [x] Filter')
+  })
+
+  it('fügt Kriterien an die Liste an oder legt den Abschnitt vor „Comments“ an', () => {
+    expect(addCriterion(legacy, 'Neu', 'Abnahmekriterien')).toContain('- [ ] Filter per Tastatur\n- [ ] Neu\n')
+    const bare = '# 01: T\n\n## Comments\n\nalt\n'
+    expect(addCriterion(bare, 'Neu', 'Acceptance criteria')).toBe('# 01: T\n\n## Acceptance criteria\n\n- [ ] Neu\n\n## Comments\n\nalt\n')
+    expect(addCriterion('# 01: T', 'Neu', 'K')).toBe('# 01: T\n\n## K\n\n- [ ] Neu\n')
+  })
+
+  it('entfernt ein Kriterium', () => {
+    expect(removeCriterion(legacy, 0)).toContain('## Abnahmekriterien\n\n- [ ] Filter per Tastatur\n\n## Comments')
+  })
+
+  it('setzt den Status an seiner Quelle und entfernt den Kommentar dahinter', () => {
+    expect(setStatus(legacy, 'resolved')).toContain('**Status:** resolved\n')
+    expect(setStatus(legacy, 'resolved')).not.toContain('Luis prüft')
+    expect(setStatus('Status: needs-info\n', 'resolved')).toBe('Status: resolved\n')
+    const front = '---\nstatus: claimed\n---\n# 01: T\n\n**Status:** claimed\n'
+    expect(setStatus(front, 'resolved')).toBe('---\nstatus: resolved\n---\n# 01: T\n\n**Status:** claimed\n')
+    expect(setStatus('# 01: T\n\nText\n', 'resolved')).toBe('# 01: T\n\n**Status:** resolved\n\nText\n')
+  })
+})
+
+describe('Neue Dateien', () => {
+  it('schreibt ein Ticket, das sich selbst wieder liest', () => {
+    const text = ticketMarkdown({
+      number: '04', title: 'Spalten *ändern*', type: 'task', description: 'Mehrere\nZeilen', status: 'needs-triage', criteriaHeading: 'Abnahmekriterien'
+    })
+    expect(readTicket('r/f/issues/04-spalten.md', text, 'h')).toMatchObject({
+      title: 'Spalten \\*ändern\\*', description: 'Mehrere Zeilen', status: 'needs-triage', type: 'task'
+    })
+  })
+
+  it('schreibt eine spec.md mit Name und Beschreibung', () => {
+    const text = featureMarkdown('Mein "Feature"', 'Kurz gesagt.', 'Tickets')
+    expect(featureInfo('mein-feature', text)).toEqual({ title: 'Mein "Feature"', description: 'Kurz gesagt.' })
+    expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
+  })
+
+  it('nimmt sonst die Überschrift, den ersten Absatz oder den Ordnernamen', () => {
+    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({ title: 'Titel', description: 'Erster Absatz weiter.' })
+    expect(featureInfo('ai-workflow', undefined)).toEqual({ title: 'Ai workflow', description: '' })
+  })
+
+  it('macht aus einem Namen einen Ordnernamen', () => {
+    expect(folderSlug('Größere Übersicht für Ärger!')).toBe('groessere-uebersicht-fuer-aerger')
+    expect(folderSlug('  --Café--  ')).toBe('cafe')
+  })
+})

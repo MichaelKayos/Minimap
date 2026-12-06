@@ -27,7 +27,10 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/explorer/preview-watch.ts', text: 'fehlt', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
   { file: 'src/main/ipc/routes/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
   { file: 'src/renderer/src/components/EnvironmentView.vue', text: ': Minimap', why: 'Name der App' },
-  { file: 'src/main/sessions/index.ts', text: 'initSessions fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' }
+  { file: 'src/main/sessions/index.ts', text: 'initSessions fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
+  // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
+  ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'die Dokumentation zum Feature']
+    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text für claude: Vorgabe der ersten Nachricht' }))
 ]
 
 function files(directory: string): string[] {

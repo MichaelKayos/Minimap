@@ -16,6 +16,8 @@ import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { useWorkflowStore } from '../stores/workflow'
+import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
@@ -51,6 +53,7 @@ let stopGitBranch: (() => void) | undefined
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const workflow = useWorkflowStore()
 const t = useMessages()
 const edits = useEditingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
@@ -221,7 +224,7 @@ const switcher = ref<InstanceType<typeof SessionSwitcher>>()
 /** „Session wechseln …“: die Liste oben, im Raster die erste Kachel. */
 async function focusSwitcher(): Promise<void> {
   if (contextToolbar.value) return switcher.value?.open()
-  if (list.value) await backToGrid()
+  if (list.value || workflow.view) await backToGrid()
   overview.value?.querySelector<HTMLElement>('.raster > article:not(.filtered-out) .open-session')?.focus()
 }
 
@@ -305,6 +308,7 @@ function rememberOverviewFocus(event: FocusEvent): void {
 }
 
 async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
+  workflow.close()
   list.value = kind
   await nextTick()
   if (list.value !== kind || fullscreen.value) return
@@ -316,11 +320,14 @@ async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
 }
 
 async function backToGrid(): Promise<void> {
+  // Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board.
+  // Vom Board selbst zurück ins Raster.
+  if (!fullscreen.value) workflow.close()
   list.value = undefined
   // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
   await terminals.back()
   await nextTick()
-  if (fullscreen.value || list.value || terminals.dialogOpen || drawerVisible.value) return
+  if (fullscreen.value || list.value || workflow.view || terminals.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
   } else overviewHeading.value?.focus({ preventScroll: true })
@@ -394,6 +401,7 @@ const quickChoices = ref('')
 onMounted(() => {
   edits.follow()
   terminals.follow()
+  workflow.follow()
   void store.follow()
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
@@ -499,11 +507,14 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list }" @focusin="rememberOverviewFocus">
+      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list || !!workflow.view }" @focusin="rememberOverviewFocus">
         <div class="top">
           <div class="overview-title">
             <h1 ref="overviewHeading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
             <div class="list-buttons">
+              <button type="button" class="button" :title="t.workflow.features.openHint" @click="list = undefined; workflow.showFeatures()">
+                <AppIcon name="board" /> {{ t.workflow.features.open }}
+              </button>
               <button
                 type="button"
                 class="button"
@@ -556,7 +567,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
               <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
               <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
             </button>
-            <button type="button" class="button quiet new-options" @click="terminals.openDialog">
+            <button type="button" class="button quiet new-options" @click="terminals.openDialog()">
               {{ t.environment.view.withOptions }}
             </button>
             <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
@@ -584,6 +595,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       </div>
       <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
+      <WorkflowView v-if="workflow.view" v-show="!fullscreen" @back="backToGrid" />
       <div
         class="fullscreen"
         :class="[{ hidden: !primaryTerminal }, primaryTerminal && primaryClass]"
@@ -705,6 +717,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
       <NewSessionDialog
         v-if="terminals.dialogOpen"
+        :preset="terminals.dialogPreset"
         @cancel="terminals.closeDialog"
         @start="terminals.submitDialog"
       />

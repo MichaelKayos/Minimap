@@ -1,0 +1,133 @@
+/**
+ * Beobachtet je Fenster den Basisordner seiner Umgebung und meldet bei jeder
+ * Änderung den neuen Stand aller Features und Tickets.
+ */
+import { watch, type FSWatcher } from 'chokidar'
+import type { WebContents } from 'electron'
+import { workflow } from '../../shared/contract/workflow'
+import type { WorkflowSnapshot } from '../../shared/workflow/model'
+import { publish } from '../ipc/publish'
+import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { logError } from '../logger'
+import { readWorkflow, resolveRoot } from './read'
+
+/** So lange sammelt die App Änderungen, bevor sie neu liest. */
+const COLLECT_MS = 120
+/** Gibt es den Basisordner nicht, sieht die App so oft nach, ob er entstanden ist. */
+const RETRY_MS = 2_000
+
+class WorkflowOfWindow implements Disposable {
+  private watcher?: FSWatcher | undefined
+  private timer?: NodeJS.Timeout | undefined
+  private retry?: NodeJS.Timeout | undefined
+  private reading = false
+  private stale = false
+  private closed = false
+  private sent?: string | undefined
+  private key = ''
+  /** Zählt Änderungen. Ein Lesen, das eine neuere überholt hat, meldet nichts: Sein Stand ist alt. */
+  private changes = 0
+
+  constructor(private readonly contents: WebContents) {}
+
+  /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
+  show(environmentPath: string, root: string): void {
+    const key = `${environmentPath}\0${root}`
+    if (key === this.key) {
+      this.schedule()
+      return
+    }
+    this.key = key
+    this.sent = undefined
+    void this.watcher?.close()
+    this.watcher = undefined
+    clearTimeout(this.retry)
+    void this.start(environmentPath, root)
+  }
+
+  private async start(environmentPath: string, root: string): Promise<void> {
+    const key = this.key
+    const resolved = await resolveRoot(environmentPath, root)
+    if (this.closed || key !== this.key) return
+    if ('path' in resolved) {
+      // Feature-Ordner, `issues/` und die Dateien darin.
+      this.watcher = watch(resolved.path, { depth: 2, ignoreInitial: true, followSymlinks: false, atomic: false })
+      this.watcher
+        .on('all', () => this.schedule())
+        .on('error', (error) => logError(`Beobachten von ${resolved.path}`, error))
+    }
+    await this.read()
+  }
+
+  schedule(): void {
+    if (this.closed) return
+    this.changes++
+    this.timer ??= setTimeout(() => {
+      this.timer = undefined
+      void this.read()
+    }, COLLECT_MS)
+  }
+
+  /** Immer nur einmal zur Zeit, damit kein alter Stand den neuen überholt. */
+  private async read(): Promise<void> {
+    if (this.reading) {
+      this.stale = true
+      return
+    }
+    this.reading = true
+    const key = this.key
+    const changes = this.changes
+    const [environmentPath = '', root = ''] = key.split('\0')
+    let snapshot: WorkflowSnapshot
+    try {
+      snapshot = await readWorkflow(environmentPath, root)
+    } catch (error) {
+      logError(`Workflow lesen in ${environmentPath}`, error)
+      snapshot = { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
+    }
+    this.reading = false
+    if (this.closed) return
+    // Inzwischen geändert, etwa durch ein eigenes Schreiben: Das nächste Lesen meldet den neuen Stand.
+    const overtaken = changes !== this.changes
+    if (key === this.key && !overtaken) {
+      const state = JSON.stringify(snapshot)
+      if (state !== this.sent && !this.contents.isDestroyed()) {
+        this.sent = state
+        publish(this.contents, workflow.snapshot, snapshot)
+      }
+      // Ohne Basisordner meldet kein Wächter, wenn er entsteht.
+      clearTimeout(this.retry)
+      if (snapshot.problem) {
+        this.retry = setTimeout(() => {
+          if (key !== this.key) return
+          // Neu anfangen: Vielleicht gibt es den Ordner jetzt, dann braucht er einen Wächter.
+          this.key = ''
+          this.show(environmentPath, root)
+        }, RETRY_MS)
+      }
+    }
+    if (this.stale) {
+      this.stale = false
+      this.schedule()
+    }
+  }
+
+  dispose(): void {
+    this.closed = true
+    clearTimeout(this.timer)
+    clearTimeout(this.retry)
+    void this.watcher?.close()
+  }
+}
+
+const watchers = new WindowPart<WorkflowOfWindow>()
+
+/** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
+export function showWorkflow(environmentPath: string, root: string, contents: WebContents): void {
+  watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents)).show(environmentPath, root)
+}
+
+/** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
+export function refreshWorkflow(contents: WebContents): void {
+  watchers.find(scopeOf(contents))?.schedule()
+}

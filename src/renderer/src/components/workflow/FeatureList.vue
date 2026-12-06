@@ -1,0 +1,192 @@
+<script setup lang="ts">
+/** Die Feature-Übersicht: Aktionen und die Liste der Features mit ihren Zählern. */
+import { countTickets } from '../../../../shared/workflow/board'
+import { useMessages } from '../../i18n'
+import { useWorkflowStore } from '../../stores/workflow'
+import AppIcon from '../AppIcon.vue'
+import LoadingNotice from '../LoadingNotice.vue'
+
+defineEmits<{ back: [] }>()
+
+const workflow = useWorkflowStore()
+const t = useMessages()
+
+function countsOf(id: string): ReturnType<typeof countTickets> & { total: number } {
+  const own = workflow.ticketsOf(id)
+  return { ...countTickets(own, workflow.tickets), total: own.length }
+}
+</script>
+
+<template>
+  <section class="workflow-page features" aria-labelledby="features-title">
+    <header>
+      <button type="button" class="button quiet back" @click="$emit('back')">
+        <AppIcon name="back" /> {{ t.workflow.features.back }}
+      </button>
+      <div class="title-row">
+        <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>
+        <div class="actions">
+          <button type="button" class="button" @click="workflow.newFeatureOpen = true">
+            <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
+          </button>
+          <button type="button" class="button" @click="workflow.configOpen = true">
+            <AppIcon name="settings" /> {{ t.workflow.features.configure }}
+          </button>
+        </div>
+      </div>
+    </header>
+    <div class="body">
+      <LoadingNotice v-if="!workflow.snapshot" :label="t.workflow.features.loading" />
+      <template v-else>
+        <p v-if="workflow.snapshot.problem" class="notice" role="status">
+          {{ t.workflow.features.rootProblem(workflow.snapshot.root, workflow.snapshot.problem) }}
+          <template v-if="workflow.snapshot.problem === 'missing'"> {{ t.workflow.features.missingRootHint }}</template>
+        </p>
+        <p v-if="workflow.snapshot.unreadable.length" class="notice" role="status">
+          {{ t.workflow.features.unreadable(workflow.snapshot.unreadable) }}
+        </p>
+        <p id="feature-list-heading" class="list-heading">{{ t.workflow.features.count(workflow.features.length) }}</p>
+        <ul v-if="workflow.features.length" class="feature-list" aria-labelledby="feature-list-heading">
+          <li v-for="feature in workflow.features" :key="feature.id">
+            <button type="button" class="feature-row" :aria-label="t.workflow.features.openFeature(feature.title)" @click="workflow.showBoard(feature.id)">
+              <span class="identity">
+                <AppIcon name="folder" />
+                <span class="label">
+                  <strong>{{ feature.title }}</strong>
+                  <span class="path">{{ feature.path }}/</span>
+                  <span v-if="feature.description" class="description">{{ feature.description }}</span>
+                </span>
+              </span>
+              <span class="counts">
+                <template v-if="countsOf(feature.id).total">
+                  <span><strong>{{ countsOf(feature.id).open }}</strong> {{ t.workflow.counts.open }}</span>
+                  <span :class="{ blocked: countsOf(feature.id).blocked }"><strong>{{ countsOf(feature.id).blocked }}</strong> {{ t.workflow.counts.blocked }}</span>
+                  <span><strong>{{ countsOf(feature.id).closed }}</strong> {{ t.workflow.counts.closed }}</span>
+                </template>
+                <span v-else class="none">{{ t.workflow.features.noTickets }}</span>
+              </span>
+              <AppIcon name="arrow" class="go" />
+            </button>
+          </li>
+        </ul>
+        <div v-else class="empty">
+          <p>{{ t.workflow.features.empty }}</p>
+          <p class="hint">{{ t.workflow.features.emptyHint(workflow.snapshot.root) }}</p>
+        </div>
+      </template>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.feature-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.feature-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.feature-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 12px 8px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.feature-row:hover {
+  background: var(--hover);
+}
+
+.feature-row:hover strong {
+  color: var(--accent);
+}
+
+.identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.identity > .ui-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.path {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
+.description {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.counts strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts .blocked,
+.counts .blocked strong {
+  color: var(--amber);
+}
+
+.go {
+  color: var(--muted);
+}
+
+.empty .hint {
+  color: var(--muted);
+}
+
+/* Schmale Ansicht: Die Zähler wandern unter den Namen. */
+@container workflow (max-width: 620px) {
+  .feature-row {
+    grid-template-columns: minmax(0, 1fr) 20px;
+  }
+
+  .counts {
+    grid-column: 1;
+    padding-left: 30px;
+  }
+
+  .go {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+</style>

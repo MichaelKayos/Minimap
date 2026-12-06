@@ -1,0 +1,136 @@
+/**
+ * Liest Features und Tickets aus dem Basisordner der Umgebung
+ * (.scratch/ai-workflow/issues/02-markdown-tracker-einlesen.md). Gelesen wird
+ * nur, was nach dem Auflösen von Verweisen in der Umgebung liegt.
+ */
+import { constants } from 'node:fs'
+import { open, readdir, realpath, stat, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
+import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
+import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
+import { joinPath, relativePath } from '../../shared/workflow/paths'
+import { hashOf } from '../explorer/canvas-file'
+import { resolveEntry } from '../explorer/entries'
+import { isInside } from '../folders'
+
+/** Größer ist kein Ticket, das ein Mensch pflegt. */
+export const MAX_TICKET_BYTES = 1_000_000
+/** So viele Tickets liest die App je Feature höchstens. */
+const MAX_TICKETS = 2_000
+/** Und so viele Features. */
+const MAX_FEATURES = 500
+
+/** Der Text einer Datei, wenn sie eine normale Datei aus UTF-8 ist. */
+export async function readText(target: string): Promise<string | undefined> {
+  let file: FileHandle | undefined
+  try {
+    file = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+    const stats = await file.stat()
+    if (!stats.isFile() || stats.size > MAX_TICKET_BYTES) return undefined
+    const bytes = await file.readFile()
+    if (bytes.includes(0)) return undefined
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    return undefined
+  } finally {
+    await file?.close()
+  }
+}
+
+/** Ob es die Datei gibt (`missing` sonst), und ihr Text, wenn er lesbar ist. */
+export async function readEntryText(environmentPath: string, entry: string): Promise<{ text?: string | undefined; missing: boolean }> {
+  const found = await resolveEntry(environmentPath, entry)
+  if (!found?.target) return { missing: !found }
+  return { text: await readText(found.target), missing: false }
+}
+
+/** Der Basisordner auf der Platte, oder warum es ihn nicht gibt. */
+export async function resolveRoot(
+  environmentPath: string,
+  root: string
+): Promise<{ path: string } | { problem: RootProblem }> {
+  const relative = relativePath(root)
+  if (relative === undefined) return { problem: 'invalid' }
+  const full = join(environmentPath, ...relative.split('/'))
+  if (!isInside(environmentPath, full)) return { problem: 'outside' }
+  let real: string
+  try {
+    real = await realpath(full)
+  } catch (error) {
+    return { problem: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable' }
+  }
+  const environmentReal = await realpath(environmentPath).catch(() => environmentPath)
+  if (!isInside(environmentReal, real)) return { problem: 'outside' }
+  const stats = await stat(real).catch(() => undefined)
+  if (!stats) return { problem: 'unreadable' }
+  if (!stats.isDirectory()) return { problem: 'not-folder' }
+  return { path: real }
+}
+
+/** Unterordner und Dateien eines Ordners, ohne versteckte Einträge. */
+async function entriesOf(folder: string): Promise<{ folders: string[]; files: string[] } | undefined> {
+  try {
+    const entries = await readdir(folder, { withFileTypes: true })
+    const visible = entries.filter(({ name }) => !name.startsWith('.'))
+    return {
+      // Verweise prüft `resolveEntry` beim Lesen der Dateien darin.
+      folders: visible.filter((entry) => entry.isDirectory() || entry.isSymbolicLink()).map(({ name }) => name).sort(),
+      files: visible.filter((entry) => entry.isFile() || entry.isSymbolicLink()).map(({ name }) => name).sort()
+    }
+  } catch {
+    return undefined
+  }
+}
+
+/** Liest ein Feature in `snapshot`. Ein Ordner ohne `spec.md`, `map.md` und `issues/` ist keines. */
+async function readFeature(
+  environmentPath: string,
+  root: string,
+  id: string,
+  snapshot: WorkflowSnapshot
+): Promise<void> {
+  const folder = joinPath(root, id)
+  const found = await resolveEntry(environmentPath, folder)
+  if (!found?.target) return
+  const entries = await entriesOf(found.target)
+  if (!entries) return
+  const issues = entries.folders.includes('issues') ? await resolveEntry(environmentPath, joinPath(folder, 'issues')) : undefined
+  const issueEntries = issues?.target ? await entriesOf(issues.target) : undefined
+  const hasSpec = entries.files.includes('spec.md')
+  const hasMap = entries.files.includes('map.md')
+  if (!hasSpec && !hasMap && !issueEntries) return
+
+  let spec: string | undefined
+  if (hasSpec) {
+    const read = await readEntryText(environmentPath, joinPath(folder, 'spec.md'))
+    spec = read.text
+    if (spec === undefined) snapshot.unreadable.push(joinPath(folder, 'spec.md'))
+  }
+  const feature: Feature = { id, path: folder, ...featureInfo(id, spec), hasSpec, hasMap, hasIssues: !!issueEntries }
+  snapshot.features.push(feature)
+
+  const files = (issueEntries?.files ?? []).filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
+  const tickets = await Promise.all(files.map(async (name): Promise<Ticket | string> => {
+    const path = joinPath(folder, 'issues', name)
+    const { text } = await readEntryText(environmentPath, path)
+    return (text === undefined ? undefined : readTicket(path, text, hashOf(text))) ?? path
+  }))
+  for (const ticket of tickets) {
+    if (typeof ticket === 'string') snapshot.unreadable.push(ticket)
+    else snapshot.tickets.push(ticket)
+  }
+}
+
+/** Alle Features unter `root`, mit ihren Tickets. Ein Fehler betrifft nur seine Datei. */
+export async function readWorkflow(environmentPath: string, root: string): Promise<WorkflowSnapshot> {
+  const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
+  const resolved = await resolveRoot(environmentPath, root)
+  if ('problem' in resolved) return { ...snapshot, problem: resolved.problem }
+  const relative = relativePath(root)!
+  const entries = await entriesOf(resolved.path)
+  if (!entries) return { ...snapshot, problem: 'unreadable' }
+  for (const id of entries.folders.slice(0, MAX_FEATURES)) {
+    await readFeature(environmentPath, relative, id, snapshot)
+  }
+  return { ...snapshot, root: relative }
+}

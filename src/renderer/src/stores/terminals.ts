@@ -55,6 +55,29 @@ interface NewSessionState {
   inTerminal?: boolean
   /** Die Schritte bis hierher. Mit der ID gehen sie an `builds`. */
   build: steps.Build
+  /** Aus einem Ticket gestartet: Erst nach dem Start wird es verknüpft. */
+  ticket?: TicketLink | undefined
+}
+
+/** Welches Ticket eine neue Session bekommt und in welche Spalte es dabei wechselt. */
+export interface TicketLink {
+  path: string
+  stage?: string | undefined
+}
+
+/** Womit der Dialog „Neue Session“ für ein Ticket beginnt. */
+export interface DialogPreset {
+  name: string
+  prompt: string
+  ticket: {
+    path: string
+    /** „#03“ */
+    label: string
+    /** Die Zielspalte aus der Konfiguration, falls das Ticket dorthin kann. */
+    moveTo?: { id: string; title: string } | undefined
+    defaultMove: boolean
+    alreadyLinked: boolean
+  }
 }
 
 interface PendingStop {
@@ -169,6 +192,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const stopQuestion = computed(() => stopQuestions.value[0])
   /** Der Dialog „Neue Session“ ist offen. */
   const dialogOpen = ref(false)
+  /** Vorbelegung des Dialogs, solange er für ein Ticket offen ist. */
+  const dialogPreset = shallowRef<DialogPreset>()
+  /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
+  let linkTicket: ((link: TicketLink, sessionId: string) => void) | undefined
+  function onTicketSessionStarted(link: (link: TicketLink, sessionId: string) => void): void {
+    linkTicket = link
+  }
   /** Die Session im Dialog „Umbenennen“. */
   const renameId = ref<string>()
   /**
@@ -859,20 +889,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * Dialog, ohne als Schnellstart. Läuft schon ein Start, kommt nur er wieder
    * nach vorn.
    */
-  function startNewSession(request?: NewSessionRequest): Promise<void> {
+  function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     return new Promise((resolve) => {
-      leaving(allHalves, () => resolve(startNewSessionNow(request)))
+      leaving(allHalves, () => resolve(startNewSessionNow(request, ticket)))
     })
   }
 
-  async function startNewSessionNow(request?: NewSessionRequest): Promise<void> {
+  async function startNewSessionNow(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     // Der offene Dialog startet nur über sich selbst. Während „Umbenennen“
     // offen ist, wechselt nichts darunter.
     if (dialogOpen.value || renameId.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     const state: NewSessionState = {
-      requestId: ++requestId, request, build: steps.startBuild(performance.now(), request)
+      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
     }
     showNewSession(state)
     await launch(state)
@@ -904,6 +934,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     add(result.sessionId)
     if (wanted) activate(result.sessionId)
+    // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
+    if (current.ticket) linkTicket?.(current.ticket, result.sessionId)
   }
 
   /**
@@ -916,7 +948,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogOpen.value || renameId.value) return
     const now = performance.now()
     const build = steps.reach(steps.startBuild(now, failed.request), 'started', now)
-    showNewSession({ requestId: ++requestId, request: failed.request, inTerminal: true, build })
+    showNewSession({ requestId: ++requestId, request: failed.request, ticket: failed.ticket, inTerminal: true, build })
   }
 
   function startInTerminal(size: TerminalSize): void {
@@ -1026,23 +1058,24 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
   function retryNewSession(): Promise<void> {
-    return startNewSessionNow(newSession.value?.request)
+    return startNewSessionNow(newSession.value?.request, newSession.value?.ticket)
   }
 
   /**
    * Öffnet den Dialog über dem Raster. Während eines Starts zeigt die App nur
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
-  function openDialog(): void {
+  function openDialog(preset?: DialogPreset): void {
     if (dialogOpen.value || renameId.value || stopQuestion.value) return
-    leaving(allHalves, openDialogNow)
+    leaving(allHalves, () => openDialogNow(preset))
   }
 
-  function openDialogNow(): void {
+  function openDialogNow(preset?: DialogPreset): void {
     if (dialogOpen.value || renameId.value || stopQuestion.value) return
     closeSearch()
     if (isStarting()) return showNewSession(newSession.value!)
     back()
+    dialogPreset.value = preset
     dialogOpen.value = true
   }
 
@@ -1061,12 +1094,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function closeDialog(): void {
     dialogOpen.value = false
+    dialogPreset.value = undefined
   }
 
-  /** Startet mit der Eingabe aus dem Dialog. */
-  function submitDialog(request: NewSessionRequest): void {
+  /** Startet mit der Eingabe aus dem Dialog, für ein Ticket mit `ticket`. */
+  function submitDialog(request: NewSessionRequest, ticket?: TicketLink): void {
     closeDialog()
-    void startNewSession(request)
+    void startNewSession(request, ticket)
   }
 
   function fail(sessionId: string): void {
@@ -1099,7 +1133,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     })
     api.search.onRequested(openSearch)
     api.newSession.onRequested(() => void startNewSession())
-    api.newSession.onDialogRequested(openDialog)
+    api.newSession.onDialogRequested(() => openDialog())
     api.explorer.onInsertChosen(entryInsertChosen)
     api.explorer.onBesideChosen(entryBesideChosen)
     api.sessions.onMenuChosen(choose)
@@ -1239,6 +1273,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     buildEnded,
     retryAttach,
     dialogOpen,
+    dialogPreset,
+    onTicketSessionStarted,
     openDialog,
     closeDialog,
     submitDialog,

@@ -1,0 +1,210 @@
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { columnOf } from '../../shared/workflow/board'
+import { defaultConfig } from '../../shared/workflow/config'
+import type { Ticket } from '../../shared/workflow/model'
+import { hashOf } from '../explorer/canvas-file'
+import { workflowConfig, saveWorkflowConfig } from './config-store'
+import { readWorkflow, resolveRoot } from './read'
+import { checkReference, createFeature, createTicket, updateTicket } from './write'
+
+const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const config = defaultConfig(titles, 'P')
+
+let temp: string
+let environment: string
+
+beforeAll(async () => {
+  temp = await realpath(await mkdtemp(join(tmpdir(), 'minimap-workflow-')))
+})
+afterAll(() => rm(temp, { recursive: true, force: true }))
+
+let counter = 0
+beforeEach(async () => {
+  environment = join(temp, `env-${++counter}`)
+  await mkdir(join(environment, '.scratch'), { recursive: true })
+})
+
+async function put(path: string, text: string): Promise<void> {
+  await mkdir(join(environment, path, '..'), { recursive: true })
+  await writeFile(join(environment, path), text)
+}
+
+const ticketText = (status: string, extra = ''): string =>
+  `# 01: Eins\n\n**What to build:** Etwas.\n\n**Status:** ${status}\n${extra}\n## Abnahmekriterien\n\n- [ ] a\n- [ ] b\n\n## Comments\n\nalt\n`
+
+async function ticketAt(path: string): Promise<Ticket> {
+  const snapshot = await readWorkflow(environment, '.scratch')
+  return snapshot.tickets.find((ticket) => ticket.path === path)!
+}
+
+describe('Einlesen', () => {
+  it('findet Features mit spec.md, map.md oder issues/ und ihre nummerierten Tickets', async () => {
+    await put('.scratch/a/spec.md', '---\ntitle: Alpha\n---\n# Egal\n\nBeschreibung A.\n')
+    await put('.scratch/a/issues/01-eins.md', ticketText('resolved'))
+    await put('.scratch/a/issues/02-zwei.md', '# 02: Zwei\n\n**Blocked by:** 01\n')
+    await put('.scratch/a/issues/notiz.md', '# keine Nummer')
+    await put('.scratch/b/map.md', '# Karte')
+    await put('.scratch/c/readme.md', '# kein Feature')
+    await mkdir(join(environment, '.scratch/d/issues'), { recursive: true })
+    await mkdir(join(environment, '.scratch/.versteckt/issues'), { recursive: true })
+    const snapshot = await readWorkflow(environment, '.scratch')
+    expect(snapshot.problem).toBeUndefined()
+    expect(snapshot.features.map(({ id, title, description, path }) => ({ id, title, description, path }))).toEqual([
+      { id: 'a', title: 'Alpha', description: 'Beschreibung A.', path: '.scratch/a' },
+      { id: 'b', title: 'B', description: '', path: '.scratch/b' },
+      { id: 'd', title: 'D', description: '', path: '.scratch/d' }
+    ])
+    expect(snapshot.tickets.map(({ path, status, blockedBy }) => ({ path, status, blockedBy }))).toEqual([
+      { path: '.scratch/a/issues/01-eins.md', status: 'resolved', blockedBy: [] },
+      { path: '.scratch/a/issues/02-zwei.md', status: '', blockedBy: ['01'] }
+    ])
+    // Ohne Status landet die Karte in der Auffangspalte.
+    expect(columnOf(snapshot.tickets[1]!, config)).toBe('inbox')
+  })
+
+  it('meldet unlesbare Dateien mit Pfad und zeigt die übrigen', async () => {
+    await put('.scratch/a/issues/01-eins.md', ticketText('ready-for-agent'))
+    await writeFile(join(environment, '.scratch/a/issues/02-binaer.md'), Buffer.from([0x23, 0, 0xff]))
+    const snapshot = await readWorkflow(environment, '.scratch')
+    expect(snapshot.tickets).toHaveLength(1)
+    expect(snapshot.unreadable).toEqual(['.scratch/a/issues/02-binaer.md'])
+  })
+
+  it('weist Pfade außerhalb der Umgebung ab, auch über Verweise', async () => {
+    await mkdir(join(temp, 'draussen'), { recursive: true })
+    await symlink(join(temp, 'draussen'), join(environment, 'link'), 'dir')
+    expect(await resolveRoot(environment, '../draussen')).toEqual({ problem: 'invalid' })
+    expect(await resolveRoot(environment, 'link')).toEqual({ problem: 'outside' })
+    expect(await resolveRoot(environment, 'fehlt')).toEqual({ problem: 'missing' })
+    await put('datei', 'x')
+    expect(await resolveRoot(environment, 'datei')).toEqual({ problem: 'not-folder' })
+    expect((await readWorkflow(environment, 'link')).problem).toBe('outside')
+    expect(await checkReference(environment, 'link/x.md')).toBeUndefined()
+    expect(await checkReference(environment, 'docs/fehlt.md')).toBe('docs/fehlt.md')
+    expect(await checkReference(environment, '../x.md')).toBeUndefined()
+  })
+
+  it('liest alle Tracker-Dateien dieses Repos ohne Fehler', async () => {
+    const repo = process.cwd()
+    const snapshot = await readWorkflow(repo, '.scratch')
+    expect(snapshot.problem).toBeUndefined()
+    expect(snapshot.unreadable).toEqual([])
+    expect(snapshot.features.map(({ id }) => id)).toContain('ai-workflow')
+    const own = snapshot.tickets.filter(({ feature }) => feature === 'ai-workflow')
+    expect(own.find(({ number }) => number === '03')).toMatchObject({ blockedBy: ['02'], title: 'Feature-Übersicht, Board und Ticket-Details anzeigen' })
+    // Jede Datei mit Nummer ist eine Karte.
+    let files = 0
+    for (const feature of snapshot.features.filter(({ hasIssues }) => hasIssues)) {
+      files += (await readdir(join(repo, feature.path, 'issues'))).filter((name) => /^\d+-.+\.md$/i.test(name)).length
+    }
+    expect(snapshot.tickets).toHaveLength(files)
+    // Statuskommentare: Das Wort vorn zählt.
+    expect(snapshot.tickets.every(({ status }) => /^[a-z-]*$/.test(status))).toBe(true)
+  })
+})
+
+describe('Schreiben', () => {
+  const path = '.scratch/a/issues/01-eins.md'
+
+  it('setzt stage und lässt den übrigen Inhalt stehen', async () => {
+    await put(path, `---\nunbekannt: bleibt\n---\n${ticketText('ready-for-agent')}`)
+    const ticket = await ticketAt(path)
+    const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')
+    expect(result.kind).toBe('saved')
+    const text = await readFile(join(environment, path), 'utf8')
+    expect(text).toBe(`---\nunbekannt: bleibt\nstage: build\n---\n${ticketText('ready-for-agent')}`)
+  })
+
+  it('schreibt nicht über eine parallele Änderung', async () => {
+    await put(path, ticketText('ready-for-agent'))
+    const ticket = await ticketAt(path)
+    await put(path, ticketText('needs-info'))
+    const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')
+    expect(result).toMatchObject({ kind: 'changed', ticket: { status: 'needs-info' } })
+    expect(await readFile(join(environment, path), 'utf8')).toBe(ticketText('needs-info'))
+  })
+
+  it('schließt erst mit allen Kriterien und ohne offene Abhängigkeit', async () => {
+    await put(path, ticketText('ready-for-agent', '**Blocked by:** 02\n'))
+    await put('.scratch/a/issues/02-zwei.md', ticketText('ready-for-agent'))
+    let ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')).toEqual({ kind: 'refused', reason: 'criteria' })
+    for (const index of [0, 1]) {
+      const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'criterion', index, checked: true }, 'de')
+      if (result.kind !== 'saved') throw new Error(result.kind)
+      ticket = result.ticket
+    }
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')).toEqual({ kind: 'refused', reason: 'blocked' })
+    await put('.scratch/a/issues/02-zwei.md', ticketText('resolved'))
+    const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
+    expect(result).toMatchObject({ kind: 'saved', ticket: { status: 'resolved' } })
+    expect(await readFile(join(environment, path), 'utf8')).toContain('**Status:** resolved\n')
+  })
+
+  it('verweigert die geschlossene Spalte, Pfade draußen und fremde Dateien', async () => {
+    await put(path, ticketText('ready-for-agent'))
+    const { hash } = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, hash, { kind: 'stage', stage: 'closed' }, 'de')).toEqual({ kind: 'refused', reason: 'column' })
+    expect(await updateTicket(environment, config, path, hash, { kind: 'references', references: ['../x'] }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
+    await put('.scratch/a/spec.md', '# A')
+    expect(await updateTicket(environment, config, '.scratch/a/spec.md', hashOf('# A'), { kind: 'stage', stage: 'build' }, 'de'))
+      .toEqual({ kind: 'refused', reason: 'outside' })
+  })
+
+  it('speichert Referenzen ohne Doppel und verknüpft Sessions samt Spalte', async () => {
+    await put(path, ticketText('ready-for-agent'))
+    let { hash } = await ticketAt(path)
+    const result = await updateTicket(environment, config, path, hash, { kind: 'references', references: ['docs/a.md', './docs/a.md', 'b.md'] }, 'de')
+    if (result.kind !== 'saved') throw new Error(result.kind)
+    expect(result.ticket.references).toEqual(['docs/a.md', 'b.md'])
+    hash = result.ticket.hash
+    const linked = await updateTicket(environment, config, path, hash, { kind: 'linkSession', sessionId: 's-1', stage: 'build' }, 'de')
+    expect(linked).toMatchObject({ kind: 'saved', ticket: { sessions: ['s-1'], stage: 'build' } })
+  })
+
+  it('legt Tickets mit freier Nummer an, ohne etwas zu überschreiben', async () => {
+    await put('.scratch/a/spec.md', '# A')
+    await put('.scratch/a/issues/07-alt.md', '# 07: Alt')
+    const results = await Promise.all([1, 2, 3].map(() =>
+      createTicket(environment, config, { feature: 'a', title: 'Neu', type: 'task', description: 'D' }, 'de')))
+    expect(results.map(({ kind }) => kind)).toEqual(['created', 'created', 'created'])
+    expect((await readdir(join(environment, '.scratch/a/issues'))).sort()).toEqual(['07-alt.md', '08-neu.md', '09-neu.md', '10-neu.md'])
+    const created = await ticketAt('.scratch/a/issues/08-neu.md')
+    expect(created).toMatchObject({ status: 'needs-triage', title: 'Neu', description: 'D', type: 'task' })
+    expect(columnOf(created, config)).toBe('inbox')
+  })
+
+  it('legt ein Feature an, auch mit fehlendem Basisordner, und lässt Vorhandenes stehen', async () => {
+    const other = { ...config, root: 'docs/features' }
+    expect(await createFeature(environment, other, { slug: 'neu', title: 'Neu', description: 'Kurz.' }, 'de')).toEqual({ kind: 'created', path: 'docs/features/neu' })
+    const spec = await readFile(join(environment, 'docs/features/neu/spec.md'), 'utf8')
+    expect(spec).toContain('title: "Neu"')
+    expect(spec).toContain('Kurz.')
+    expect((await readWorkflow(environment, 'docs/features')).features.map(({ id }) => id)).toEqual(['neu'])
+
+    await put('docs/features/alt/notiz.md', 'bleibt')
+    expect(await createFeature(environment, other, { slug: 'alt', title: 'Alt', description: '' }, 'de')).toEqual({ kind: 'exists', path: 'docs/features/alt' })
+    expect(await readdir(join(environment, 'docs/features/alt'))).toEqual(['notiz.md'])
+    // Der Weg aus einem Teilzustand ergänzt nur.
+    expect(await createFeature(environment, other, { slug: 'alt', title: 'Alt', description: '', complete: true }, 'de')).toEqual({ kind: 'created', path: 'docs/features/alt' })
+    expect((await readdir(join(environment, 'docs/features/alt'))).sort()).toEqual(['issues', 'notiz.md', 'spec.md'])
+    expect(await readFile(join(environment, 'docs/features/alt/notiz.md'), 'utf8')).toBe('bleibt')
+
+    expect(await createFeature(environment, other, { slug: 'Groß', title: 'x', description: '' }, 'de')).toEqual({ kind: 'invalid', reason: 'name' })
+    expect(await createFeature(environment, other, { slug: 'con', title: 'x', description: '' }, 'de')).toEqual({ kind: 'invalid', reason: 'reserved' })
+    expect(await createFeature(environment, { ...config, root: '../x' }, { slug: 'a', title: 'x', description: '' }, 'de')).toEqual({ kind: 'invalid', reason: 'root' })
+  })
+})
+
+describe('Einstellungen je Umgebung', () => {
+  it('speichert und lädt je Umgebung', async () => {
+    const file = join(temp, 'workflow.json')
+    expect(workflowConfig(file, '/a', 'en').columns[0]!.title).toBe('Inbox')
+    saveWorkflowConfig(file, '/a', { ...config, root: 'docs/features' }, 'de')
+    expect(workflowConfig(file, '/a', 'de').root).toBe('docs/features')
+    expect(workflowConfig(file, '/b', 'de').root).toBe('.scratch')
+  })
+})

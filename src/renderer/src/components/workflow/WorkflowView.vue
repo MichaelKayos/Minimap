@@ -1,0 +1,169 @@
+<script setup lang="ts">
+/**
+ * Features und Board statt des Session-Rasters, neben dem Explorer
+ * (.scratch/ai-workflow/issues/03-feature-uebersicht-und-board.md). Die
+ * Ticket-Details stehen neben dem Board; bei schmaler Ansicht darüber.
+ */
+import { nextTick, watch } from 'vue'
+import { useWorkflowStore } from '../../stores/workflow'
+import FeatureList from './FeatureList.vue'
+import NewFeatureDialog from './NewFeatureDialog.vue'
+import NewTicketDialog from './NewTicketDialog.vue'
+import TicketDetails from './TicketDetails.vue'
+import WorkflowBoard from './WorkflowBoard.vue'
+import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
+
+defineEmits<{ back: [] }>()
+
+const workflow = useWorkflowStore()
+
+// Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift.
+watch(() => [workflow.view, workflow.featureId], async () => {
+  await nextTick()
+  const heading = document.querySelector<HTMLElement>(workflow.view === 'board' ? '#board-title' : '#features-title')
+  heading?.focus({ preventScroll: true })
+}, { immediate: true })
+</script>
+
+<template>
+  <div class="workflow" :class="{ 'with-details': workflow.view === 'board' && !!workflow.ticketPath }">
+    <FeatureList v-if="workflow.view === 'features'" @back="$emit('back')" />
+    <template v-else-if="workflow.view === 'board'">
+      <WorkflowBoard />
+      <TicketDetails />
+    </template>
+    <WorkflowConfigDialog v-if="workflow.configOpen" @close="workflow.configOpen = false" />
+    <NewFeatureDialog v-if="workflow.newFeatureOpen" @close="workflow.newFeatureOpen = false" />
+    <NewTicketDialog v-if="workflow.newTicketOpen" @close="workflow.newTicketOpen = false" />
+  </div>
+</template>
+
+<style>
+/* Gemeinsam für Übersicht, Board und Details. Nicht `scoped`: Die Teile sind eigene Komponenten. */
+.workflow {
+  container: workflow / inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.workflow.with-details {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+}
+
+@container workflow (max-width: 760px) {
+  .workflow.with-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow.with-details > .ticket-details {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-left: 0;
+  }
+}
+
+.workflow-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.workflow-page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 24px clamp(14px, 3.2vw, 48px) 12px;
+}
+
+.workflow-page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.workflow-page h1 {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.workflow-page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workflow-page > .body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px clamp(14px, 3.2vw, 48px) 18px;
+  overflow: auto;
+}
+
+.workflow .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.workflow .list-heading {
+  margin: 6px 0 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.workflow .icon-button,
+.workflow-dialog .icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.workflow .icon-button:hover:not(:disabled),
+.workflow-dialog .icon-button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.workflow .icon-button:disabled,
+.workflow-dialog .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.workflow .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.workflow .text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+</style>

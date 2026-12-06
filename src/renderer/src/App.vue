@@ -64,6 +64,9 @@ onMounted(async () => {
   --green: #83d6af;
   --blue: #a2bfff;
   --red: #ffa9ac;
+  /* Weitere Farben der Spalten im Workflow-Board. */
+  --violet: #c6b0ec;
+  --teal: #76cdc6;
   /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
   --line-strong: #45536b;
   --field-line: #414c5f;

@@ -653,6 +653,265 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
+  describe('Workflow-Board (ai-workflow/09)', () => {
+    const scratch = join(project, '.scratch')
+    const ticket = (name) => join(scratch, 'alpha', 'issues', name)
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const card = (number) => $(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
+    const details = () => $('aside.ticket-details')
+    const waitForFile = (path, check, timeoutMsg) =>
+      browser.waitUntil(async () => check(await readFile(path, 'utf8').catch(() => '')), { timeoutMsg })
+
+    beforeEach(async () => {
+      await rm(scratch, { recursive: true, force: true })
+      await mkdir(join(scratch, 'alpha', 'issues'), { recursive: true })
+      // Alte Tracker-Dateien ohne Frontmatter, wie im Repo.
+      await writeFile(join(scratch, 'alpha', 'spec.md'), '# Alpha\n\nErstes Feature.\n')
+      await writeFile(ticket('01-eins.md'), '# 01: Eins\n\n**What to build:** Grundlage.\n\n**Status:** resolved\n\n- [x] fertig\n')
+      await writeFile(ticket('02-zwei.md'),
+        '# 02: Zwei\n\n**What to build:** Baut auf Eins auf.\n\n**Blocked by:** 01\n\n' +
+        '**Status:** ready-for-agent — mit Kommentar\n\n## Abnahmekriterien\n\n- [ ] a\n- [ ] b\n\n## Comments\n')
+      // Ein langer Titel mit einem langen Wort für die Prüfung im schmalen Fenster.
+      await writeFile(ticket('03-drei.md'), '# 03: Drei mit einem langen Titel und der ' +
+        'Donaudampfschifffahrtsgesellschaftskapitänsmützenhalterungsvorschrift\n\n**Blocked by:** 09\n\n**Status:** needs-info\n')
+    })
+
+    after(async () => {
+      await rm(scratch, { recursive: true, force: true })
+      await rm(join(project, 'docs', 'features'), { recursive: true, force: true })
+    })
+
+    it('liest alte Tickets, schreibt Spalte, Referenz und Kriterien und erkennt parallele Änderungen', async () => {
+      await openProject()
+      await $('button*=Features').click()
+      const row = $('button.feature-row*=Alpha')
+      await expect(row).toHaveText(expect.stringContaining('.scratch/alpha/'))
+      await expect(row).toHaveText(expect.stringContaining('2 offen'))
+      await expect(row).toHaveText(expect.stringContaining('1 blockiert'))
+      await expect(row).toHaveText(expect.stringContaining('1 geschlossen'))
+      await capture('workflow-features')
+      await row.click()
+
+      await expect($('h1=Alpha')).toBeDisplayed()
+      await expect($('section.column*=Bereit').$('.ticket-id=#02')).toBeDisplayed()
+      await expect(card('03')).toHaveText(expect.stringContaining('Blockiert · #09'))
+      await $('input[type="search"]').setValue('zwei')
+      await expect($('.result-count')).toHaveText('1 von 3 Tickets')
+      // Leeren per Tastatur: `clearValue` löst kein `input` aus.
+      await $('input[type="search"]').click()
+      await browser.keys([Key.End, Key.Backspace, Key.Backspace, Key.Backspace, Key.Backspace])
+      await expect($('.result-count')).toHaveText('3 von 3 Tickets')
+      await $('label*=Nur offene').click()
+      await expect(card('01')).not.toBeExisting()
+      // Dasselbe per Tastatur: Tab von der Suche zum Filter, Leertaste schaltet.
+      await $('input[type="search"]').click()
+      await browser.keys(Key.Tab)
+      await expect($('label*=Nur offene').$('input')).toBeFocused()
+      await browser.keys(Key.Space)
+      await expect(card('01')).toBeExisting()
+
+      await card('02').$('.card-title').click()
+      await expect(details()).toHaveText(expect.stringContaining('mit Kommentar'))
+      await capture('workflow-ticket')
+      // Schmales Fenster: Board und Ticket laufen nicht seitlich über.
+      const [width, height] = await browser.electron.execute((electron) => electron.BrowserWindow.getAllWindows()
+        .find((window) => window.getTitle().includes('Nordlicht')).getSize())
+      const resize = (w, h) => browser.electron.execute((electron, w, h) => electron.BrowserWindow.getAllWindows()
+        .find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), w, h)
+      await resize(640, height)
+      try {
+        await browser.waitUntil(() => browser.execute(() => window.innerWidth <= 640), { timeoutMsg: 'Das Fenster wird nicht schmal.' })
+        const overflow = await browser.execute(() => [document.documentElement, document.querySelector('.workflow')]
+          .some((element) => element.scrollWidth > element.clientWidth))
+        expect(overflow).toBe(false)
+        await expect(details()).toBeDisplayed()
+      } finally {
+        await resize(width, height)
+      }
+      // Schreibfehler: Die Datei bleibt, wie sie ist, und das Ticket nennt den Grund.
+      if (!isWindows) {
+        const before = await readFile(ticket('02-zwei.md'), 'utf8')
+        await chmod(join(scratch, 'alpha', 'issues'), 0o555)
+        try {
+          await $('#ticket-column').selectByAttribute('value', 'verify')
+          await expect(details().$('.ticket-notice.error')).toHaveText(expect.stringContaining('Speichern gescheitert'))
+        } finally {
+          await chmod(join(scratch, 'alpha', 'issues'), 0o755)
+        }
+        expect(await readFile(ticket('02-zwei.md'), 'utf8')).toBe(before)
+      }
+      // Spalte wählen: `stage` kommt ins Frontmatter, der Rest bleibt.
+      await $('#ticket-column').selectByAttribute('value', 'build')
+      await waitForFile(ticket('02-zwei.md'), (text) => text.startsWith('---\nstage: build\n---\n') && text.includes('— mit Kommentar'),
+        'stage fehlt in der Datei')
+      await expect($('section.column*=Bauen').$('.ticket-id=#02')).toBeDisplayed()
+
+      // Eine Datei aus dem Explorer aufs Ticket ziehen, eine zweite als Pfad, der fehlt.
+      await explorerRow('README.md').dragAndDrop(details().$('.dropzone'))
+      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('references: ["README.md"]'), 'Referenz fehlt')
+      // Dieselbe Datei per Tastatur über die Dateiauswahl: kein zweiter Eintrag.
+      await browser.execute(() => Array.from(document.querySelectorAll('aside.ticket-details button'))
+        .find((button) => button.textContent.includes('Datei auswählen')).focus())
+      await browser.keys(Key.Enter)
+      await expect($('dialog.file-search input')).toBeFocused()
+      await browser.keys('README')
+      await browser.waitUntil(async () => (await $('dialog.file-search').getText()).includes('README.md'))
+      await browser.keys(Key.Enter)
+      await expect($('dialog.file-search')).not.toBeDisplayed()
+      await expect(details().$$('.references li')).toBeElementsArrayOfSize(1)
+      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('references: ["README.md"]\n')
+      await $('#ticket-reference-path').setValue('docs/fehlt.md')
+      await $('button=Hinzufügen').click()
+      await expect(details().$('li.missing')).toHaveText(expect.stringContaining('docs/fehlt.md'))
+      await $('#ticket-reference-path').setValue('../draussen.md')
+      await $('button=Hinzufügen').click()
+      await expect(details()).toHaveText(expect.stringContaining('nicht in diesem Ordner'))
+      await details().$('button[aria-label="Dateireferenz docs/fehlt.md entfernen"]').click()
+      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('references: ["README.md"]\n'), 'Referenz nicht entfernt')
+      await expect(details().$('li.missing')).not.toBeExisting()
+
+      // Parallel geändert: Minimap schreibt nichts und bietet das erneute Anwenden an.
+      const before = await readFile(ticket('02-zwei.md'), 'utf8')
+      const outside = before.replace('## Comments\n', '## Comments\n\nVon außen.\n')
+      await writeFile(ticket('02-zwei.md'), outside)
+      await details().$('.criteria li:nth-child(1) input').click()
+      await expect(details()).toHaveText(expect.stringContaining('inzwischen geändert'))
+      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toBe(outside)
+      await $('button=Änderung erneut anwenden').click()
+      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('- [x] a') && text.includes('Von außen.'), 'Kriterium fehlt')
+
+      // Schließen erst mit allen Kriterien.
+      await expect($('button*=Ticket schließen')).toBeDisabled()
+      await details().$('.criteria li:nth-child(2) input').click()
+      await expect($('button*=Ticket schließen')).toBeEnabled()
+      await $('button*=Ticket schließen').click()
+      await waitForFile(ticket('02-zwei.md'), (text) => /\*\*Status:\*\* resolved\n/.test(text), 'Status resolved fehlt')
+      await expect($('section.column*=Geschlossen').$('.ticket-id=#02')).toBeDisplayed()
+
+      // Eine Referenz öffnet die Vorschau.
+      await details().$('button.reference*=README.md').click()
+      await expect($('.file-preview [aria-label="Inhalt der Datei"]')).toBeDisplayed()
+    })
+
+    it('legt Feature und Ticket an, startet daraus eine Session und springt zwischen beiden', async () => {
+      const agents = await readFile(agentsFile, 'utf8')
+      try {
+        await openProject()
+        await $('button*=Features').click()
+        await $('button*=Neues Feature').click()
+        await $('dialog[open] input').setValue('Beta Ändern')
+        await expect($('#feature-result')).toHaveText('.scratch/beta-aendern/spec.md · issues/')
+        await $('dialog[open]').$('button*=Feature anlegen').click()
+        await expect($('h1=Beta Ändern')).toBeDisplayed()
+        expect(await readFile(join(scratch, 'beta-aendern', 'spec.md'), 'utf8')).toContain('title: "Beta Ändern"')
+        await access(join(scratch, 'beta-aendern', 'issues'))
+
+        // Namenskollision: Vorhandenes bleibt.
+        await $('.board-page button.back').click()
+        await $('button*=Neues Feature').click()
+        await $('dialog[open] input').setValue('Alpha')
+        await $('dialog[open]').$('button*=Feature anlegen').click()
+        await expect($('dialog[open] .error')).toHaveText(expect.stringContaining('existiert bereits'))
+        await browser.keys(Key.Escape)
+        expect(await readFile(join(scratch, 'alpha', 'spec.md'), 'utf8')).toBe('# Alpha\n\nErstes Feature.\n')
+
+        await $('button.feature-row*=Alpha').click()
+        await $('button*=Neues Ticket').click()
+        await $('dialog[open] input').setValue('Vier')
+        await $('dialog[open] textarea').setValue('Neu aus dem Board.')
+        await $('dialog[open]').$('button*=Ticket anlegen').click()
+        await expect(details().$('h2')).toHaveText('#04 · Vier')
+        expect(await readFile(ticket('04-vier.md'), 'utf8')).toContain('**Status:** needs-triage')
+        await expect($('section.column*=Eingang').$('.ticket-id=#04')).toBeDisplayed()
+
+        // Abbruch und abgelehnter Start lassen das Ticket, wie es ist.
+        await details().$('button*=Session starten').click()
+        const form = $('dialog[open]')
+        await expect(form.$('input[type="text"]:not([role="combobox"])')).toHaveValue('#04 Vier')
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/04-vier.md'))
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/spec.md'))
+        await browser.keys(Key.Escape)
+        await details().$('button*=Session starten').click()
+        await expect(form.$('label*=nach „Bauen“')).toBeDisplayed()
+        await form.$('button*=Starten').click()
+        // Die nachgebaute CLI fragt nach dem Vertrauen: Nein.
+        await expect($('.start-terminal')).toBeDisplayed()
+        await browser.waitUntil(async () => (await browser.execute(() =>
+          document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+        await browser.keys('n')
+        await expect($('.start-steps li.failed')).toBeDisplayed()
+        expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('sessions:')
+
+        // Bestätigt, aber der Ticket-Ordner ist schreibgeschützt: Die Session läuft,
+        // die Verknüpfung scheitert und lässt sich wiederholen.
+        const issues = join(scratch, 'alpha', 'issues')
+        if (!isWindows) await chmod(issues, 0o555)
+        try {
+          await $('button=In Minimap bestätigen').click()
+          await browser.waitUntil(async () => (await browser.execute(() =>
+            document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+          await browser.keys('j')
+          await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+          if (!isWindows) {
+            await expect($('.window-notice')).toHaveText(expect.stringContaining('Verknüpfung mit dem Ticket ist gescheitert'))
+            expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('sessions:')
+          }
+        } finally {
+          if (!isWindows) await chmod(issues, 0o755)
+        }
+        await backToGrid().click()
+        await expect(details().$('h2')).toHaveText('#04 · Vier')
+        if (!isWindows) await details().$('button=Erneut verknüpfen').click()
+        // Das Ticket bekommt die Session-ID und die Spalte „Bauen“.
+        await waitForFile(ticket('04-vier.md'), (text) => /sessions: \["[^"]+"\]/.test(text) && text.includes('stage: build'),
+          'Session-ID oder stage fehlt am Ticket')
+        await expect($('section.column*=Bauen').$('.ticket-id=#04')).toBeDisplayed()
+
+        // Vom Ticket zur Session und zurück.
+        await details().$('.sessions button').click()
+        await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+        await expect($('.bar .ticket-link')).toHaveText('#04')
+        await $('.bar .ticket-link').click()
+        await expect(details().$('h2')).toHaveText('#04 · Vier')
+        await expect(details().$('.sessions button')).toBeDisplayed()
+      } finally {
+        await writeFile(agentsFile, agents)
+      }
+    })
+
+    it('speichert Basisordner und Spalten je Umgebung und liest nach dem Wiederöffnen vom neuen Ort', async () => {
+      await mkdir(join(project, 'docs', 'features', 'gamma', 'issues'), { recursive: true })
+      await writeFile(join(project, 'docs', 'features', 'gamma', 'issues', '01-g.md'), '# 01: G\n\n**Status:** claimed\n')
+      try {
+        await openProject()
+        await $('button*=Features').click()
+        await $('button*=Workflow konfigurieren').click()
+        const root = $('dialog[open] input')
+        await root.setValue('../außen')
+        await expect($('#workflow-root-state')).toHaveText(expect.stringContaining('ungültig'))
+        await root.setValue('docs/fehlt')
+        await expect($('#workflow-root-state')).toHaveText(expect.stringContaining('gibt es nicht'))
+        await root.setValue('docs/features')
+        await expect($('#workflow-root-state')).toHaveText('Ordner gefunden.')
+        await $('input[aria-label="Name der Spalte 4"]').setValue('Umsetzen')
+        await $('dialog[open]').$('button=Übernehmen').click()
+        await expect($('button.feature-row*=Gamma')).toBeDisplayed()
+
+        await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()
+          .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)
+        await expectWindows()
+        startWindow = await showStartPage()
+        await openProject()
+        await $('button*=Features').click()
+        await $('button.feature-row*=Gamma').click()
+        await expect($('section.column*=Umsetzen').$('.ticket-id=#01')).toBeDisplayed()
+      } finally {
+        // Zurücksetzen für die anderen Fälle.
+        await rm(join(process.env.MINIMAP_E2E_ROOT, 'profile', 'workflow.json'), { force: true })
+      }
+    })
+  })
+
   it('zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel', async () => {
     const gitDir = join(project, '.git')
     const branch = () => $('.statusbar .branch')

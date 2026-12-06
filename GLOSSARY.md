@@ -80,6 +80,21 @@ Was geschieht, wenn sich eine Canvas von außen ändert, während eigene Änderu
 _Avoid_: Abgleichen, Überschreiben
 _English_: Merge
 
+**Feature**:
+Ein Ordner im Basisordner des Workflows (Standard `.scratch/`) mit `spec.md`, `map.md` oder `issues/`. Sein Name kommt aus dem Titel der `spec.md`, sonst aus dem Ordnernamen. Im Code `Feature` (`src/shared/workflow/`).
+_Avoid_: Vorhaben, Projekt, Epic
+_English_: Feature
+
+**Ticket**:
+Eine Datei `issues/NN-slug.md` in einem Feature, im Format des lokalen Trackers (`docs/agents/issue-tracker.md`). Ihr Pfad relativ zur Umgebung identifiziert sie; der *Triage-Status* steht in `Status:`, die Spalte des Boards optional als `stage` im Frontmatter.
+_Avoid_: Issue (in der Oberfläche), Karte (das ist nur seine Darstellung im Board), Aufgabe
+_English_: Ticket
+
+**Workflow-Board**:
+Die Ansicht eines Features mit seinen Tickets in Spalten, erreichbar über **Features** neben dem Session-Raster. Die Spalten haben stabile IDs und sind je Umgebung einstellbar. Hat nichts mit einer Canvas zu tun.
+_Avoid_: Board (allein, wegen Canvas), Kanban
+_English_: Board (in der Oberfläche, wo der Zusammenhang klar ist)
+
 ## Für Entwickler
 
 **Das Bild steht**:

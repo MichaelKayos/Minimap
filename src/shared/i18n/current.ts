@@ -17,3 +17,8 @@ export function messages(): Messages {
 export function useLanguage(language: Language): void {
   current = language
 }
+
+/** Die Sprache dieses Prozesses, etwa für Vorgaben, die nicht aus dem Katalog kommen. */
+export function currentLanguage(): Language {
+  return current
+}

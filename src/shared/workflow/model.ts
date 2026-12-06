@@ -1,0 +1,124 @@
+/**
+ * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
+ * (.scratch/ai-workflow/spec.md). Pfade sind relativ zur Umgebung, mit `/`.
+ */
+
+/** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
+export const triageStatuses = [
+  'needs-triage',
+  'needs-info',
+  'ready-for-agent',
+  'ready-for-human',
+  'wontfix',
+  'claimed',
+  'resolved'
+] as const
+
+export type TriageStatus = (typeof triageStatuses)[number]
+
+/** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
+export const ticketTypes = ['task', 'research', 'prototype', 'grilling', 'review'] as const
+
+export const columnColors = ['slate', 'violet', 'blue', 'amber', 'teal', 'green'] as const
+export type ColumnColor = (typeof columnColors)[number]
+
+export interface WorkflowColumn {
+  /** Bleibt bei Umbenennen und Umordnen gleich; steht als `stage` in Tickets. */
+  id: string
+  title: string
+  color: ColumnColor
+}
+
+/** Was die App je Umgebung speichert. */
+export interface WorkflowConfig {
+  /** Der Basisordner der Features, relativ zur Umgebung, ohne `/` am Ende. */
+  root: string
+  columns: WorkflowColumn[]
+  /** Spalte je Tracker-Status. */
+  mapping: Record<TriageStatus, string>
+  /** Für einen fehlenden oder unbekannten Status. */
+  fallback: string
+  /** Wohin ein Ticket beim Session-Start wechseln kann. `''`: Spalte behalten. */
+  sessionTarget: string
+  /** Vorlage für die erste Nachricht einer Session aus einem Ticket. */
+  prompt: string
+}
+
+export interface Criterion {
+  checked: boolean
+  label: string
+}
+
+export interface Ticket {
+  /** Relativ zur Umgebung, identifiziert die Karte. */
+  path: string
+  /** Ordnername des Features. */
+  feature: string
+  /** Die Nummer aus dem Dateinamen, mindestens zweistellig. */
+  number: string
+  title: string
+  description: string
+  type: string
+  /** Das Statuswort in Kleinbuchstaben, leer ohne verwertbaren Status. */
+  status: string
+  /** Die ganze Statuszeile, auch mit Kommentar dahinter. */
+  statusText: string
+  /** Spalten-ID aus dem Frontmatter. */
+  stage: string
+  /** Nummern im selben Feature. */
+  blockedBy: string[]
+  criteria: Criterion[]
+  references: string[]
+  sessions: string[]
+  markdown: string
+  /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
+  hash: string
+}
+
+export interface Feature {
+  /** Ordnername. */
+  id: string
+  /** Ordner relativ zur Umgebung. */
+  path: string
+  title: string
+  description: string
+  hasSpec: boolean
+  hasMap: boolean
+  hasIssues: boolean
+}
+
+/** Warum der Basisordner nicht gelesen werden kann. */
+export type RootProblem = 'invalid' | 'outside' | 'missing' | 'not-folder' | 'unreadable'
+
+export interface WorkflowSnapshot {
+  root: string
+  problem?: RootProblem | undefined
+  features: Feature[]
+  tickets: Ticket[]
+  /** Dateien, die sich nicht lesen ließen. Die übrigen Karten erscheinen trotzdem. */
+  unreadable: string[]
+}
+
+/** Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. */
+export type TicketChange =
+  | { kind: 'stage'; stage: string }
+  | { kind: 'criterion'; index: number; checked: boolean }
+  | { kind: 'addCriterion'; label: string }
+  | { kind: 'removeCriterion'; index: number }
+  | { kind: 'resolve' }
+  | { kind: 'references'; references: string[] }
+  | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
+
+export type TicketWriteResult =
+  | { kind: 'saved'; ticket: Ticket }
+  /** Die Datei hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
+  | { kind: 'changed'; ticket?: Ticket | undefined }
+  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'outside' }
+  | { kind: 'failed'; message: string }
+
+export type CreateResult =
+  | { kind: 'created'; path: string }
+  | { kind: 'exists'; path: string }
+  | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' }
+  /** Teilzustand: Was schon angelegt ist, steht in `created`. */
+  | { kind: 'failed'; message: string; created: string[] }
