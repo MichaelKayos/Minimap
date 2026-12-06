@@ -241,12 +241,8 @@ export function featureInfo(id: string, spec: string | undefined): { title: stri
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
   const title = fieldText(frontmatter, 'title') || /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim()
   const fallback = id.replace(/[-_]+/g, ' ').replace(/^./u, (letter) => letter.toLocaleUpperCase())
-  let description = fieldText(frontmatter, 'description')
-  if (!description) {
-    // Der erste Absatz aus Text, ohne Überschrift, Liste, Zitat oder Tabelle.
-    const paragraph = body.trim().split(/\n\s*\n/).find((text) => /^[^\s#[>|*\-<]/.test(text))
-    description = paragraph?.replace(/\s+/g, ' ').slice(0, 180) ?? ''
-  }
+  // Die Beschreibung steht nur im Frontmatter, nie im Text.
+  const description = fieldText(frontmatter, 'description')
   return { title: title || fallback, description, sunset, sunsetReason }
 }
 
@@ -392,41 +388,21 @@ export function setSunset(markdown: string, reason: string | undefined): string 
 }
 
 /**
- * Neuer Name und neue Beschreibung eines Features in `spec.md`: im
- * Frontmatter, dazu Überschrift und erster Absatz, solange sie noch den alten
- * Stand zeigen (so schreibt sie „Neues Feature“). Eigener Text bleibt.
+ * Neuer Name und neue Beschreibung eines Features in `spec.md`. Beide stehen
+ * im Frontmatter, die Beschreibung nur dort. Die Überschrift ändert sich mit,
+ * solange sie noch den alten Namen zeigt; der übrige Text bleibt.
  */
-export function editFeatureSpec(
-  markdown: string,
-  before: { title: string; description: string },
-  after: { title: string; description: string }
-): string {
+export function editFeatureSpec(markdown: string, before: { title: string }, after: { title: string; description: string }): string {
   const title = after.title.replace(/\s+/g, ' ').trim()
   const description = after.description.trim()
   const same = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
   let next = edit(markdown, (text) => {
     const parts = splitMarkdown(text)
     const head = text.slice(0, text.length - parts.body.length)
-    let body = parts.body
-    const heading = /^#[ \t]+(.+)$/m.exec(body)
+    const heading = /^#[ \t]+(.+)$/m.exec(parts.body)
     const shown = heading?.[1]?.replace(/\\([\\`*_[\]<>!#])/g, '$1') ?? ''
-    if (heading && same(shown, before.title)) {
-      body = body.slice(0, heading.index) + `# ${headingText(title)}` + body.slice(heading.index + heading[0].length)
-    }
-    if (before.description.trim()) {
-      // Der erste Absatz aus Text, wie `featureInfo` ihn liest.
-      const blocks = body.split(/(\n\s*\n)/)
-      const at = blocks.findIndex((block, index) => index % 2 === 0 && /^[^\s#[>|*\-<]/.test(block.trim()) && block.trim() !== '')
-      if (at >= 0 && same(blocks[at]!, before.description)) {
-        if (description) {
-          blocks[at] = blocks[at]!.replace(/\S[\s\S]*\S|\S/, description)
-        } else {
-          blocks.splice(at, 2)
-        }
-        body = blocks.join('')
-      }
-    }
-    return head + body
+    if (!heading || !same(shown, before.title)) return text
+    return head + parts.body.slice(0, heading.index) + `# ${headingText(title)}` + parts.body.slice(heading.index + heading[0].length)
   })
   // Unverändertes bleibt, wie es geschrieben steht.
   const frontmatter = splitMarkdown(normalize(next)).frontmatter
@@ -462,7 +438,8 @@ function headingText(title: string): string {
 export function featureMarkdown(title: string, description: string, ticketsHeading: string): string {
   title = title.replace(/\s+/g, ' ').trim()
   const header = ['---', `title: ${JSON.stringify(title)}`, ...(description ? [`description: ${JSON.stringify(description)}`] : []), '---', '']
-  return [...header, `# ${headingText(title)}`, '', ...(description ? [description, ''] : []), `## ${ticketsHeading}`, '', '[issues/](issues/)', ''].join('\n')
+  // Die Beschreibung nur im Frontmatter.
+  return [...header, `# ${headingText(title)}`, '', `## ${ticketsHeading}`, '', '[issues/](issues/)', ''].join('\n')
 }
 
 /** Der Text eines neuen Tickets im Format des Trackers. */

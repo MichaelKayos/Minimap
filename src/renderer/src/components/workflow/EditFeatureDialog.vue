@@ -22,6 +22,23 @@ const description = ref(workflow.feature?.description ?? '')
 const busy = ref(false)
 const problem = ref<string>()
 
+/* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
+function sunset(): void {
+  emit('close')
+  workflow.sunsetOpen = true
+}
+
+async function revive(): Promise<void> {
+  const id = workflow.featureId
+  if (busy.value || !id) return
+  busy.value = true
+  try {
+    if (await workflow.setSunset(id, undefined)) emit('close')
+  } finally {
+    busy.value = false
+  }
+}
+
 async function save(): Promise<void> {
   const feature = workflow.feature
   if (busy.value || !feature || !title.value.trim()) return
@@ -58,6 +75,12 @@ async function save(): Promise<void> {
     <p class="hint">{{ t.workflow.editFeature.hint(`${workflow.feature?.path ?? ''}/`) }}</p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions>
+      <button v-if="workflow.feature?.sunset" type="button" class="button side-action" :disabled="busy" @click="revive">
+        <AppIcon name="history" /> {{ t.workflow.board.revive }}
+      </button>
+      <button v-else type="button" class="button danger side-action" :disabled="busy || !workflow.feature" @click="sunset">
+        <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
+      </button>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }}</button>
       <button type="submit" class="button primary" :disabled="busy || !title.trim()">
         <AppIcon name="check" /> {{ t.workflow.editFeature.save }}
@@ -65,3 +88,10 @@ async function save(): Promise<void> {
     </template>
   </WorkflowDialog>
 </template>
+
+<style scoped>
+/* Abgesetzt links: folgenreicher als Speichern. */
+.side-action {
+  margin-inline-end: auto;
+}
+</style>

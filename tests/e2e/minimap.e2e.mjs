@@ -682,7 +682,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await rm(scratch, { recursive: true, force: true })
       await mkdir(join(scratch, 'alpha', 'issues'), { recursive: true })
       // Alte Tracker-Dateien ohne Frontmatter, wie im Repo.
-      await writeFile(join(scratch, 'alpha', 'spec.md'), '# Alpha\n\nErstes Feature.\n')
+      // Die Beschreibung eines Features steht nur im Frontmatter.
+      await writeFile(join(scratch, 'alpha', 'spec.md'), '---\ndescription: "Erstes Feature."\n---\n# Alpha\n')
       await writeFile(ticket('01-eins.md'), '# 01: Eins\n\n**What to build:** Grundlage.\n\n**Status:** resolved\n\n- [x] fertig\n')
       await writeFile(ticket('02-zwei.md'),
         '# 02: Zwei\n\n**What to build:** Baut auf Eins auf.\n\n**Blocked by:** 01\n\n' +
@@ -702,6 +703,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('button*=Features').click()
       const row = $('button.feature-row*=Alpha')
       await expect(row).toHaveText(expect.stringContaining('.scratch/alpha/'))
+      await expect(row).toHaveText(expect.stringContaining('Erstes Feature.'))
       await expect(row).toHaveText(expect.stringContaining('2 offen'))
       await expect(row).toHaveText(expect.stringContaining('1 blockiert'))
       await expect(row).toHaveText(expect.stringContaining('1 geschlossen'))
@@ -719,12 +721,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.result-count')).toHaveText('3 von 3 Tickets')
       await $('label*=Nur offene').click()
       await expect(card('01')).not.toBeExisting()
+      // Ohne Geschlossene keine geschlossene Spalte; der Zähler sagt, was fehlt.
+      await expect($('section.column*=Geschlossen')).not.toBeExisting()
+      await expect($('.result-count')).toHaveText('2 von 3 Tickets · 1 geschlossen ausgeblendet')
       // Dasselbe per Tastatur: Tab von der Suche zum Filter, Leertaste schaltet.
       await $('input[type="search"]').click()
       await browser.keys(Key.Tab)
       await expect($('label*=Nur offene').$('input')).toBeFocused()
       await browser.keys(Key.Space)
       await expect(card('01')).toBeExisting()
+      await expect($('section.column*=Geschlossen')).toBeExisting()
+      await expect($('.result-count')).toHaveText('3 von 3 Tickets')
 
       await card('02').$('.card-title').click()
       await expect(details()).toHaveText(expect.stringContaining('mit Kommentar'))
@@ -861,7 +868,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await $('dialog[open]').$('button*=Feature anlegen').click()
         await expect($('dialog[open] .error')).toHaveText(expect.stringContaining('existiert bereits'))
         await browser.keys(Key.Escape)
-        expect(await readFile(join(scratch, 'alpha', 'spec.md'), 'utf8')).toBe('# Alpha\n\nErstes Feature.\n')
+        expect(await readFile(join(scratch, 'alpha', 'spec.md'), 'utf8')).toBe('---\ndescription: "Erstes Feature."\n---\n# Alpha\n')
 
         await $('button.feature-row*=Alpha').click()
         await $('button*=Neues Ticket').click()
@@ -983,12 +990,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('dialog[open]').$('button*=Speichern').click()
       await expect($('h1=Alpha Zwei')).toBeDisplayed()
       await expect($('.board-notice.result')).toHaveText(expect.stringContaining('Feature gespeichert.'))
-      expect(await readFile(spec, 'utf8')).toBe('---\ntitle: "Alpha Zwei"\ndescription: "Zweite Fassung."\n---\n\n# Alpha Zwei\n\nZweite Fassung.\n')
+      expect(await readFile(spec, 'utf8')).toBe('---\ndescription: "Zweite Fassung."\ntitle: "Alpha Zwei"\n---\n# Alpha Zwei\n')
       await expect($('.board-page .path')).toHaveText('.scratch/alpha/issues/')
 
       // Einstellen: Die offenen Tickets werden wontfix, dann bekommt spec.md den Status.
       await closeDetails()
-      await $('.board-page').$('button*=Feature einstellen').click()
+      // Einstellen und Wiederbeleben stehen im Dialog „Bearbeiten“, nicht im Board.
+      await expect($('.board-page').$('button*=Feature einstellen')).not.toBeExisting()
+      await $('.board-page').$('button*=Bearbeiten').click()
+      await $('dialog[open]').$('button*=Feature einstellen').click()
+      await expect($('dialog[open]').$('h1=Feature einstellen')).toBeDisplayed()
       await expect($('dialog[open]')).toHaveText(expect.stringContaining('2 offene Tickets werden auf wontfix gesetzt'))
       await $('dialog[open] textarea').setValue('Ersetzt durch Beta')
       await $('dialog[open]').$('button*=Feature einstellen').click()
@@ -1013,7 +1024,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('label*=Eingestellte zeigen').click()
       await expect($('button.feature-row*=Alpha')).toHaveText(expect.stringContaining('Eingestellt'))
       await $('button.feature-row*=Alpha').click()
-      await $('.board-page').$('button*=Wiederbeleben').click()
+      await $('.board-page').$('button*=Bearbeiten').click()
+      await $('dialog[open]').$('button*=Wiederbeleben').click()
       await waitForFile(spec, (text) => text.includes('**Status:** active') && !text.includes('Sunset reason'), 'nicht wiederbelebt')
       await expect($('.board-page').$('button*=Neues Ticket')).toBeEnabled()
       expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** wontfix')

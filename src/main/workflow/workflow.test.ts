@@ -42,7 +42,7 @@ async function ticketAt(path: string): Promise<Ticket> {
 
 describe('Einlesen', () => {
   it('findet Features mit spec.md, map.md oder issues/ und ihre nummerierten Tickets', async () => {
-    await put('.scratch/a/spec.md', '---\ntitle: Alpha\n---\n# Egal\n\nBeschreibung A.\n')
+    await put('.scratch/a/spec.md', '---\ntitle: Alpha\ndescription: Beschreibung A.\n---\n# Egal\n\nNur Text.\n')
     await put('.scratch/a/issues/01-eins.md', ticketText('resolved'))
     await put('.scratch/a/issues/02-zwei.md', '# 02: Zwei\n\n**Blocked by:** 01\n')
     await put('.scratch/a/issues/notiz.md', '# keine Nummer')
@@ -323,7 +323,7 @@ describe('Feature bearbeiten', () => {
     feature = (await readWorkflow(environment, '.scratch')).features[0]!
     expect(await editFeature(environment, config, { ...input, hash: feature.specHash }, 'de')).toEqual({ kind: 'saved' })
     expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8'))
-      .toBe('---\ntitle: "Alpha 2"\ndescription: Neu.\n---\n\n# Alpha 2\n\nNeu.\n\nVon außen.\n')
+      .toBe('---\ntitle: "Alpha 2"\ndescription: Neu.\n---\n\n# Alpha 2\n\nErstes Feature.\n\nVon außen.\n')
 
     await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
     expect(await editFeature(environment, config, { feature: 'b', hash: '', title: 'Beta', description: '' }, 'de')).toEqual({ kind: 'saved' })

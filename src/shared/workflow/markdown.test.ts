@@ -204,10 +204,13 @@ describe('Neue Dateien', () => {
     const text = featureMarkdown('Mein "Feature"', 'Kurz gesagt.', 'Tickets')
     expect(featureInfo('mein-feature', text)).toEqual({ title: 'Mein "Feature"', description: 'Kurz gesagt.', sunset: false, sunsetReason: '' })
     expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
+    // Die Beschreibung steht nur im Frontmatter.
+    expect(splitMarkdown(text).body).not.toContain('Kurz gesagt.')
   })
 
-  it('nimmt sonst die Überschrift, den ersten Absatz oder den Ordnernamen', () => {
-    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({ title: 'Titel', description: 'Erster Absatz weiter.', sunset: false, sunsetReason: '' })
+  it('nimmt sonst die Überschrift oder den Ordnernamen; die Beschreibung nur aus dem Frontmatter', () => {
+    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({ title: 'Titel', description: '', sunset: false, sunsetReason: '' })
+    expect(featureInfo('x', '---\ndescription: "Kurz."\n---\n# Titel\n\nAbsatz.\n')).toMatchObject({ description: 'Kurz.' })
     expect(featureInfo('ai-workflow', undefined)).toEqual({ title: 'Ai workflow', description: '', sunset: false, sunsetReason: '' })
   })
 
@@ -253,23 +256,22 @@ describe('Archiv und Einstellen', () => {
 })
 
 describe('Feature bearbeiten', () => {
-  it('ändert Name und Beschreibung samt Überschrift und erstem Absatz einer spec.md aus „Neues Feature“', () => {
+  it('ändert Name und Beschreibung einer spec.md aus „Neues Feature“, die Beschreibung nur im Frontmatter', () => {
     const before = featureMarkdown('Alpha', 'Erstes Feature.', 'Tickets')
-    const after = editFeatureSpec(before, { title: 'Alpha', description: 'Erstes Feature.' }, { title: 'Alpha *neu*', description: 'Zweite Fassung.' })
+    const after = editFeatureSpec(before, { title: 'Alpha' }, { title: 'Alpha *neu*', description: 'Zweite Fassung.' })
     expect(after).toBe(featureMarkdown('Alpha *neu*', 'Zweite Fassung.', 'Tickets'))
     expect(featureInfo('alpha', after)).toMatchObject({ title: 'Alpha *neu*', description: 'Zweite Fassung.' })
   })
 
-  it('lässt eigenen Text stehen und schreibt Name und Beschreibung ins Frontmatter', () => {
-    const legacy = '# Workflow-Board für Minimap\n\nEin langer eigener Absatz.\n\n## Ziel\n\nText.\n'
-    const after = editFeatureSpec(legacy, { title: 'Anderer Titel', description: 'Kurz.' }, { title: 'Board', description: 'Neu.' })
-    expect(after).toBe('---\ntitle: Board\ndescription: Neu.\n---\n\n# Workflow-Board für Minimap\n\nEin langer eigener Absatz.\n\n## Ziel\n\nText.\n')
+  it('lässt den Text samt erstem Absatz stehen und schreibt ins Frontmatter', () => {
+    const legacy = '# Workflow-Board für Minimap\n\nEin eigener Absatz.\n\n## Ziel\n\nText.\n'
+    const after = editFeatureSpec(legacy, { title: 'Anderer Titel' }, { title: 'Board', description: 'Neu.' })
+    expect(after).toBe('---\ntitle: Board\ndescription: Neu.\n---\n\n# Workflow-Board für Minimap\n\nEin eigener Absatz.\n\n## Ziel\n\nText.\n')
     expect(featureInfo('x', after)).toMatchObject({ title: 'Board', description: 'Neu.' })
   })
 
-  it('entfernt eine geleerte Beschreibung aus Frontmatter und Text', () => {
+  it('entfernt eine geleerte Beschreibung aus dem Frontmatter', () => {
     const before = featureMarkdown('Alpha', 'Weg damit.', 'Tickets')
-    const after = editFeatureSpec(before, { title: 'Alpha', description: 'Weg damit.' }, { title: 'Alpha', description: '' })
-    expect(after).toBe(featureMarkdown('Alpha', '', 'Tickets'))
+    expect(editFeatureSpec(before, { title: 'Alpha' }, { title: 'Alpha', description: '' })).toBe(featureMarkdown('Alpha', '', 'Tickets'))
   })
 })

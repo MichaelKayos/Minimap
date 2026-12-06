@@ -33,3 +33,4 @@
 | [16](issues/16-features-einstellen.md) | Features einstellen | 03, 06, 15 |
 | [17](issues/17-neue-session-im-feature.md) | Neue Session im Feature | 11, 14 |
 | [18](issues/18-feature-bearbeiten.md) | Feature bearbeiten | 03, 06 |
+| [19](issues/19-nur-offene-ohne-geschlossene-spalte.md) | „Nur offene“ ohne geschlossene Spalte | 03 |

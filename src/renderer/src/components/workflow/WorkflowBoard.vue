@@ -23,6 +23,8 @@ const matching = computed(() => all.value.filter((ticket) =>
 /** Archivierte nur mit „Archiv zeigen“, dann in ihrer eigenen Spalte. */
 const shown = computed(() => matching.value.filter((ticket) => workflow.showArchived || !isArchived(ticket)))
 const counts = computed(() => countTickets(all.value, workflow.tickets))
+/** Wie viele geschlossene „Nur offene“ gerade ausblendet, für den Zähler. */
+const closedHidden = computed(() => (workflow.openOnly ? all.value.filter(isClosed).length : 0))
 /** Eingestellt: keine neue Arbeit, nur Lesen, Archivieren und Wiederbeleben. */
 const sunset = computed(() => !!workflow.feature?.sunset)
 const canWork = (ticket: Ticket): boolean => !sunset.value && !isClosed(ticket) && !isArchived(ticket)
@@ -48,7 +50,8 @@ const columns = computed(() => {
     ...column,
     archive: false,
     cards: active.filter((ticket) => columnOf(ticket, config) === column.id)
-  }))
+  // „Nur offene“ blendet die geschlossene Spalte aus, solange darin nichts Offenes steht.
+  })).filter((column) => !(workflow.openOnly && column.id === config.mapping.resolved && !column.cards.length))
   // Ohne Archivierte auch keine Spalte: Den Schalter dafür gibt es dann nicht.
   if (!workflow.showArchived || !counts.value.archived) return columns
   // Keine Spalte der Einstellungen (deren IDs beginnen nie mit `_`): Hierher lässt sich nichts ziehen.
@@ -116,12 +119,6 @@ function dragEnd(): void {
           <button type="button" class="button quiet" :disabled="!workflow.feature" @click="workflow.editFeatureOpen = true">
             <AppIcon name="rename" /> {{ t.workflow.board.editFeature }}
           </button>
-          <button v-if="sunset" type="button" class="button" @click="workflow.featureId && workflow.setSunset(workflow.featureId, undefined)">
-            <AppIcon name="history" /> {{ t.workflow.board.revive }}
-          </button>
-          <button v-else type="button" class="button quiet" :disabled="!workflow.feature" @click="workflow.sunsetOpen = true">
-            <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
-          </button>
           <button
             type="button"
             class="button"
@@ -147,7 +144,9 @@ function dragEnd(): void {
         <input v-model="workflow.query" type="search" class="search" :placeholder="t.workflow.board.search" :aria-label="t.workflow.board.search" />
         <label class="toggle"><input v-model="workflow.openOnly" type="checkbox" /> {{ t.workflow.board.openOnly }}</label>
         <label v-if="counts.archived" class="toggle"><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label>
-        <span class="result-count" role="status">{{ t.workflow.board.shown(shown.length, all.length) }}</span>
+        <span class="result-count" role="status">
+          {{ t.workflow.board.shown(shown.length, all.length) }}<template v-if="closedHidden"> · {{ t.workflow.board.closedHidden(closedHidden) }}</template>
+        </span>
       </div>
     </header>
     <p v-if="workflow.boardNotice" class="notice board-notice result" :class="{ error: workflow.boardNotice.error }" role="status">

@@ -493,7 +493,7 @@ export async function editFeature(
   return serially(spec, async () => {
     const current = await readText(spec)
     if ((current === undefined ? '' : hashOf(current)) !== input.hash) return { kind: 'changed' }
-    const before = { title: feature.title, description: feature.description }
+    const before = { title: feature.title }
     const after = { title: input.title, description: input.description }
     const next = current === undefined
       ? featureMarkdown(after.title, after.description.trim(), fileHeadings[language].tickets)
