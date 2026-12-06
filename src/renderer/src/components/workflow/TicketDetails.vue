@@ -5,7 +5,7 @@
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { canMove, canStartSession, closeRefusal, columnFromStage, columnOf, isClosed, openBlockers } from '../../../../shared/workflow/board'
-import { relativePath } from '../../../../shared/workflow/paths'
+import { pathProblem, relativePath } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
 import { droppedPath, isFileDrag } from '../../file-drag'
 import { useMessages } from '../../i18n'
@@ -41,7 +41,8 @@ const linked = computed(() => (ticket.value?.sessions ?? []).map((id) => ({
   id,
   session: sessions.sessions?.find((session) => session.id === id)
 })))
-const failedLink = computed(() => (ticket.value ? workflow.failedLinks.get(ticket.value.path) : undefined))
+const failedLinks = computed(() => (ticket.value ? workflow.failedLinksOf(ticket.value.path) : []))
+const busy = computed(() => !!ticket.value && workflow.isBusy(ticket.value.path))
 /** Die Statuszeile ohne das Wort vorn, falls dahinter ein Kommentar steht. */
 const statusComment = computed(() => {
   const text = ticket.value?.statusText ?? ''
@@ -71,22 +72,19 @@ watch(() => workflow.ticketPath, async (path) => {
   panel.value?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
 }, { immediate: true })
 
-function setReferences(references: string[], success: string): void {
-  if (ticket.value) void workflow.update(ticket.value.path, { kind: 'references', references }, success)
-}
-
 function addReference(path: string): void {
   const current = ticket.value
   if (!current) return
   const relative = relativePath(path)
-  if (!relative) return workflow.notify(t.value.workflow.ticket.outside, true)
+  if (!relative) {
+    return workflow.notify(pathProblem(path) === 'unsupported' ? t.value.workflow.ticket.unsupported : t.value.workflow.ticket.outside, true)
+  }
   if (current.references.includes(relative)) return workflow.notify(t.value.workflow.ticket.alreadyLinked)
-  setReferences([...current.references, relative], t.value.workflow.ticket.linked)
+  void workflow.update(current.path, { kind: 'addReference', path: relative }, t.value.workflow.ticket.linked)
 }
 
 function removeReference(path: string): void {
-  if (!ticket.value) return
-  setReferences(ticket.value.references.filter((one) => one !== path), t.value.workflow.ticket.unlinked)
+  if (ticket.value) void workflow.update(ticket.value.path, { kind: 'removeReference', path }, t.value.workflow.ticket.unlinked)
 }
 
 /* Ziehen aus dem Explorer. */
@@ -129,9 +127,19 @@ function addCriterion(): void {
   })
 }
 
-function setColumn(event: Event): void {
-  const stage = (event.target as HTMLSelectElement).value
-  if (ticket.value) void workflow.moveTicket(ticket.value.path, stage)
+/* Scheitert das Speichern, zeigt das Feld wieder, was in der Datei steht. */
+async function setColumn(event: Event): Promise<void> {
+  const select = event.target as HTMLSelectElement
+  if (ticket.value) await workflow.moveTicket(ticket.value.path, select.value)
+  select.value = column.value
+}
+
+async function setCriterion(event: Event, index: number, label: string): Promise<void> {
+  const box = event.target as HTMLInputElement
+  const current = ticket.value
+  if (!current) return
+  await workflow.update(current.path, { kind: 'criterion', index, label, checked: box.checked })
+  box.checked = !!ticket.value?.criteria.find((criterion, at) => at === index && criterion.label === label)?.checked
 }
 
 function resolve(): void {
@@ -167,13 +175,13 @@ function keydown(event: KeyboardEvent): void {
     <div v-if="workflow.ticketNotice || workflow.conflict" class="ticket-notice" :class="{ error: workflow.ticketNotice?.error }" role="status">
       <p v-if="workflow.ticketNotice">{{ workflow.ticketNotice.text }}</p>
       <div v-if="workflow.conflict?.path === ticket.path" class="notice-actions">
-        <button type="button" class="button" :disabled="workflow.busy" @click="workflow.reapply()">{{ t.workflow.ticket.reapply }}</button>
+        <button type="button" class="button" :disabled="busy" @click="workflow.reapply()">{{ t.workflow.ticket.reapply }}</button>
         <button type="button" class="button quiet" @click="workflow.discardConflict()">{{ t.workflow.ticket.discard }}</button>
       </div>
     </div>
-    <div v-if="failedLink" class="ticket-notice error" role="status">
+    <div v-for="link in failedLinks" :key="link.sessionId" class="ticket-notice error" role="status">
       <p>{{ t.workflow.ticket.linkFailed }}</p>
-      <button type="button" class="button" @click="workflow.retryLink(ticket.path)">{{ t.workflow.ticket.retryLink }}</button>
+      <button type="button" class="button" @click="workflow.retryLink(link.sessionId)">{{ t.workflow.ticket.retryLink }}</button>
     </div>
 
     <div ref="panel" class="panel-body">
@@ -184,7 +192,7 @@ function keydown(event: KeyboardEvent): void {
             <dt><label for="ticket-column">{{ t.workflow.ticket.column }}</label></dt>
             <dd>
               <span v-if="closed">{{ workflow.columnTitle(column) }}</span>
-              <select v-else id="ticket-column" :value="column" :disabled="workflow.busy" @change="setColumn">
+              <select v-else id="ticket-column" :value="column" :disabled="busy" @change="setColumn">
                 <option v-for="choice in columnChoices" :key="choice.id" :value="choice.id">{{ choice.title }}</option>
               </select>
               <small>{{ config && columnFromStage(ticket, config) ? t.workflow.ticket.fromStage : t.workflow.ticket.fromStatus }}</small>
@@ -239,7 +247,7 @@ function keydown(event: KeyboardEvent): void {
                 class="icon-button"
                 :aria-label="t.workflow.ticket.removeReference(path)"
                 :title="t.workflow.ticket.removeReference(path)"
-                :disabled="workflow.busy"
+                :disabled="busy"
                 @click="removeReference(path)"
               >
                 <AppIcon name="close" />
@@ -251,7 +259,7 @@ function keydown(event: KeyboardEvent): void {
             <form class="manual" @submit.prevent="addManual">
               <label class="visually-hidden" for="ticket-reference-path">{{ t.workflow.ticket.pathLabel }}</label>
               <input id="ticket-reference-path" v-model="manualPath" type="text" spellcheck="false" maxlength="4096" :placeholder="t.workflow.ticket.enterPath" />
-              <button type="submit" class="button" :disabled="!manualPath.trim() || workflow.busy"><AppIcon name="plus" /> {{ t.workflow.ticket.add }}</button>
+              <button type="submit" class="button" :disabled="!manualPath.trim() || busy"><AppIcon name="plus" /> {{ t.workflow.ticket.add }}</button>
             </form>
           </div>
         </section>
@@ -267,8 +275,8 @@ function keydown(event: KeyboardEvent): void {
                 <input
                   type="checkbox"
                   :checked="criterion.checked"
-                  :disabled="closed || workflow.busy"
-                  @change="workflow.update(ticket.path, { kind: 'criterion', index, checked: ($event.target as HTMLInputElement).checked })"
+                  :disabled="closed || busy"
+                  @change="setCriterion($event, index, criterion.label)"
                 />
                 <span>{{ criterion.label }}</span>
               </label>
@@ -278,8 +286,8 @@ function keydown(event: KeyboardEvent): void {
                 class="icon-button"
                 :aria-label="t.workflow.ticket.removeCriterion(criterion.label)"
                 :title="t.workflow.ticket.removeCriterion(criterion.label)"
-                :disabled="workflow.busy"
-                @click="workflow.update(ticket.path, { kind: 'removeCriterion', index })"
+                :disabled="busy"
+                @click="workflow.update(ticket.path, { kind: 'removeCriterion', index, label: criterion.label })"
               >
                 <AppIcon name="close" />
               </button>
@@ -288,7 +296,7 @@ function keydown(event: KeyboardEvent): void {
           <form v-if="!closed" class="manual" @submit.prevent="addCriterion">
             <label class="visually-hidden" for="ticket-new-criterion">{{ t.workflow.ticket.newCriterion }}</label>
             <input id="ticket-new-criterion" v-model="newCriterion" type="text" maxlength="500" :placeholder="t.workflow.ticket.newCriterion" />
-            <button type="submit" class="button" :disabled="!newCriterion.trim() || workflow.busy"><AppIcon name="plus" /> {{ t.workflow.ticket.addCriterion }}</button>
+            <button type="submit" class="button" :disabled="!newCriterion.trim() || busy"><AppIcon name="plus" /> {{ t.workflow.ticket.addCriterion }}</button>
           </form>
         </section>
 
@@ -316,7 +324,7 @@ function keydown(event: KeyboardEvent): void {
 
     <footer>
       <span v-if="!closed && refusal" class="muted hint">{{ t.workflow.ticket.resolveHint[refusal] }}</span>
-      <button v-if="!closed" type="button" class="button" :disabled="!!refusal || workflow.busy" @click="resolve">
+      <button v-if="!closed" type="button" class="button" :disabled="!!refusal || busy" @click="resolve">
         <AppIcon name="check" /> {{ t.workflow.ticket.resolve }}
       </button>
       <button v-if="canStart" type="button" class="button primary" @click="workflow.startSession(ticket.path)">

@@ -158,6 +158,32 @@ describe('Tickets ändern', () => {
   })
 })
 
+describe('Was nur Text ist', () => {
+  const text = '# 01: T\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] a\n\n```md\n- [ ] im Code\n```\n\n' +
+    '## Comments\n\n- [ ] eine Idee\nStatus: done heißt hier etwas anderes\n'
+
+  it('zählt Checklisten in Code-Blöcken und unter „Comments“ nicht als Kriterien', () => {
+    expect(readTicket(path, text, 'h')!.criteria).toEqual([{ checked: false, label: 'a' }])
+    expect(addCriterion(text, 'neu', 'K')).toContain('- [ ] a\n- [ ] neu\n\n```md')
+    expect(setCriterion(text, 0, true)).toContain('- [x] a\n')
+    expect(setCriterion(text, 0, true)).toContain('- [ ] eine Idee')
+    expect(removeCriterion(text, 0)).toContain('## Abnahmekriterien\n\n\n```md\n- [ ] im Code')
+  })
+
+  it('liest und setzt den Status nur im Kopf des Tickets', () => {
+    const late = '# 01: T\n\n## Comments\n\nStatus: done heißt hier etwas anderes\n'
+    expect(readTicket(path, late, 'h')!.status).toBe('')
+    expect(setStatus(late, 'resolved')).toBe('# 01: T\n\n**Status:** resolved\n\n## Comments\n\nStatus: done heißt hier etwas anderes\n')
+    expect(setStatus(text, 'resolved')).toContain('Status: done heißt hier etwas anderes')
+  })
+
+  it('macht aus Zeilenumbrüchen im Titel ein Leerzeichen', () => {
+    const ticket = ticketMarkdown({ number: '03', title: 'Foo\nBar', type: 'task', description: '', status: 'needs-triage', criteriaHeading: 'K' })
+    expect(ticket.startsWith('# 03: Foo Bar\n')).toBe(true)
+    expect(featureInfo('x', featureMarkdown('A\nB', '', 'T')).title).toBe('A B')
+  })
+})
+
 describe('Neue Dateien', () => {
   it('schreibt ein Ticket, das sich selbst wieder liest', () => {
     const text = ticketMarkdown({

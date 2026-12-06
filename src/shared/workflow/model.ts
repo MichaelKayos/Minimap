@@ -102,18 +102,21 @@ export interface WorkflowSnapshot {
 /** Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. */
 export type TicketChange =
   | { kind: 'stage'; stage: string }
-  | { kind: 'criterion'; index: number; checked: boolean }
+  /** `label` sagt, welches Kriterium gemeint ist; die Stelle allein kann sich verschoben haben. */
+  | { kind: 'criterion'; index: number; label: string; checked: boolean }
   | { kind: 'addCriterion'; label: string }
-  | { kind: 'removeCriterion'; index: number }
+  | { kind: 'removeCriterion'; index: number; label: string }
   | { kind: 'resolve' }
-  | { kind: 'references'; references: string[] }
+  /** Referenzen als Änderung, nicht als ganze Liste: Was andere ergänzt haben, bleibt. */
+  | { kind: 'addReference'; path: string }
+  | { kind: 'removeReference'; path: string }
   | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
 
 export type TicketWriteResult =
   | { kind: 'saved'; ticket: Ticket }
   /** Die Datei hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
   | { kind: 'changed'; ticket?: Ticket | undefined }
-  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'outside' }
+  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'outside' | 'unsupported' | 'gone' | 'limit' }
   | { kind: 'failed'; message: string }
 
 export type CreateResult =

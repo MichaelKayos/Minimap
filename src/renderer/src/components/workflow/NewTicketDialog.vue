@@ -62,7 +62,7 @@ async function create(): Promise<void> {
       <span class="caption">{{ t.workflow.newTicket.description }}</span>
       <textarea v-model="description" rows="4" maxlength="5000"></textarea>
     </label>
-    <p class="hint">{{ t.workflow.newTicket.hint }}</p>
+    <p class="hint">{{ t.workflow.newTicket.hint(workflow.columnTitle(workflow.config?.fallback ?? '')) }}</p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }}</button>

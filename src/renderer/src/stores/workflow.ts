@@ -32,19 +32,29 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const ticketPath = ref<string>()
   const tab = ref<'overview' | 'markdown'>('overview')
   const query = ref('')
+  /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
+  const featureQuery = ref('')
   const openOnly = ref(false)
   /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
   const ticketNotice = ref<{ text: string; error: boolean }>()
   const conflict = shallowRef<Conflict>()
-  /** Sessions, deren Verknüpfung nach dem Start scheiterte, je Ticket. */
+  /** Sessions, deren Verknüpfung nach dem Start scheiterte, je Session. */
   const failedLinks = ref(new Map<string, TicketLink & { sessionId: string }>())
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
   const newTicketOpen = ref(false)
-  /** Während des Schreibens keine zweite Änderung am selben Ticket. */
-  const busy = ref(false)
-  /** Ein eben angelegtes Ticket, das sich öffnet, sobald der Wächter es gelesen hat. */
-  let openWhenRead: { path: string; notice: string } | undefined
+  /** Tickets, an denen gerade geschrieben wird: keine zweite Änderung am selben Ticket. */
+  const saving = ref(new Set<string>())
+  const isBusy = (path: string): boolean => saving.value.has(path)
+  /**
+   * Eben Angelegtes, das sich öffnet, sobald der Wächter es gelesen hat. Wer
+   * vorher woanders hingeht, will es nicht mehr sehen.
+   */
+  let openWhenRead: { ticket: string; notice: string } | { feature: string } | undefined
+
+  /** Die gescheiterten Verknüpfungen eines Tickets. */
+  const failedLinksOf = (path: string): (TicketLink & { sessionId: string })[] =>
+    [...failedLinks.value.values()].filter((link) => link.path === path)
 
   const tickets = computed(() => snapshot.value?.tickets ?? [])
   const features = computed(() => snapshot.value?.features ?? [])
@@ -68,10 +78,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
     api.workflow.onSnapshot((next) => {
       snapshot.value = next
       const wanted = openWhenRead
-      if (wanted && next.tickets.some(({ path }) => path === wanted.path)) {
+      if (wanted && 'ticket' in wanted && next.tickets.some(({ path }) => path === wanted.ticket)) {
         openWhenRead = undefined
-        openTicket(wanted.path)
+        openTicket(wanted.ticket)
         notify(wanted.notice)
+      } else if (wanted && 'feature' in wanted && next.features.some(({ id }) => id === wanted.feature)) {
+        openWhenRead = undefined
+        showBoard(wanted.feature)
       }
     })
     api.workflow.onConfigChanged((next) => (config.value = next))
@@ -81,6 +94,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   function showFeatures(): void {
+    openWhenRead = undefined
     view.value = 'features'
     ticketPath.value = undefined
   }
@@ -96,6 +110,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   function close(): void {
+    openWhenRead = undefined
     view.value = undefined
     ticketPath.value = undefined
   }
@@ -122,11 +137,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function openCreated(path: string, notice: string): void {
     if (!tickets.value.some((one) => one.path === path)) {
-      openWhenRead = { path, notice }
+      openWhenRead = { ticket: path, notice }
       return
     }
     openTicket(path)
     notify(notice)
+  }
+
+  /** Ein eben angelegtes Feature: sein Board, sobald der Wächter es gelesen hat. */
+  function openCreatedFeature(id: string): void {
+    if (features.value.some((one) => one.id === id)) showBoard(id)
+    else openWhenRead = { feature: id }
   }
 
   function closeTicket(): void {
@@ -153,8 +174,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   async function update(path: string, change: TicketChange, success?: string): Promise<boolean> {
     const current = tickets.value.find((one) => one.path === path)
-    if (!current || busy.value) return false
-    busy.value = true
+    if (!current) return false
+    if (saving.value.has(path)) {
+      if (path === ticketPath.value) notify(m().workflow.ticket.saving)
+      else terminals.showNotice(m().workflow.ticket.saving)
+      return false
+    }
+    saving.value.add(path)
     try {
       const result = await api.workflow.update({ path, hash: current.hash, change })
       const text = m().workflow.ticket
@@ -181,7 +207,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       else terminals.showNotice(message)
       return false
     } finally {
-      busy.value = false
+      saving.value.delete(path)
     }
   }
 
@@ -241,18 +267,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const result = await api.workflow.update({ path: link.path, hash: current.hash, change }).catch(() => undefined)
       if (result?.kind === 'saved') {
         replaceTicket(result.ticket)
-        failedLinks.value.delete(link.path)
+        failedLinks.value.delete(link.sessionId)
         return
       }
       if (result?.kind !== 'changed' || !result.ticket) break
       replaceTicket(result.ticket)
     }
-    failedLinks.value.set(link.path, link)
+    failedLinks.value.set(link.sessionId, link)
     terminals.showNotice(m().workflow.ticket.linkFailed)
   }
 
-  function retryLink(path: string): void {
-    const pending = failedLinks.value.get(path)
+  function retryLink(sessionId: string): void {
+    const pending = failedLinks.value.get(sessionId)
     if (pending) void linkSession(pending)
   }
 
@@ -270,14 +296,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
     ticket,
     tab,
     query,
+    featureQuery,
     openOnly,
     ticketNotice,
     conflict,
     failedLinks,
+    failedLinksOf,
     configOpen,
     newFeatureOpen,
     newTicketOpen,
-    busy,
+    isBusy,
     typeName,
     columnTitle,
     follow,
@@ -287,6 +315,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openTicket,
     openTicketOfSession,
     openCreated,
+    openCreatedFeature,
     closeTicket,
     notify,
     update,

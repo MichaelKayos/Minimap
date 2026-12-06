@@ -19,6 +19,8 @@ export const MAX_TICKET_BYTES = 1_000_000
 const MAX_TICKETS = 2_000
 /** Und so viele Features. */
 const MAX_FEATURES = 500
+/** So viele Tickets liest die App zugleich, damit große Features nicht an die Grenze offener Dateien stoßen. */
+const PARALLEL_READS = 32
 
 /** Der Text einer Datei, wenn sie eine normale Datei aus UTF-8 ist. */
 export async function readText(target: string): Promise<string | undefined> {
@@ -110,11 +112,14 @@ async function readFeature(
   snapshot.features.push(feature)
 
   const files = (issueEntries?.files ?? []).filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
-  const tickets = await Promise.all(files.map(async (name): Promise<Ticket | string> => {
-    const path = joinPath(folder, 'issues', name)
-    const { text } = await readEntryText(environmentPath, path)
-    return (text === undefined ? undefined : readTicket(path, text, hashOf(text))) ?? path
-  }))
+  const tickets: (Ticket | string)[] = []
+  for (let next = 0; next < files.length; next += PARALLEL_READS) {
+    tickets.push(...await Promise.all(files.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
+      const path = joinPath(folder, 'issues', name)
+      const { text } = await readEntryText(environmentPath, path)
+      return (text === undefined ? undefined : readTicket(path, text, hashOf(text))) ?? path
+    })))
+  }
   for (const ticket of tickets) {
     if (typeof ticket === 'string') snapshot.unreadable.push(ticket)
     else snapshot.tickets.push(ticket)

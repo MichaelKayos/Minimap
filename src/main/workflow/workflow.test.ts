@@ -133,7 +133,7 @@ describe('Schreiben', () => {
     let ticket = await ticketAt(path)
     expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')).toEqual({ kind: 'refused', reason: 'criteria' })
     for (const index of [0, 1]) {
-      const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'criterion', index, checked: true }, 'de')
+      const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'criterion', index, label: ['a', 'b'][index]!, checked: true }, 'de')
       if (result.kind !== 'saved') throw new Error(result.kind)
       ticket = result.ticket
     }
@@ -148,7 +148,8 @@ describe('Schreiben', () => {
     await put(path, ticketText('ready-for-agent'))
     const { hash } = await ticketAt(path)
     expect(await updateTicket(environment, config, path, hash, { kind: 'stage', stage: 'closed' }, 'de')).toEqual({ kind: 'refused', reason: 'column' })
-    expect(await updateTicket(environment, config, path, hash, { kind: 'references', references: ['../x'] }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
+    expect(await updateTicket(environment, config, path, hash, { kind: 'addReference', path: '../x' }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
+    expect(await updateTicket(environment, config, path, hash, { kind: 'addReference', path: 'notes: 1.md' }, 'de')).toEqual({ kind: 'refused', reason: 'unsupported' })
     await put('.scratch/a/spec.md', '# A')
     expect(await updateTicket(environment, config, '.scratch/a/spec.md', hashOf('# A'), { kind: 'stage', stage: 'build' }, 'de'))
       .toEqual({ kind: 'refused', reason: 'outside' })
@@ -157,12 +158,45 @@ describe('Schreiben', () => {
   it('speichert Referenzen ohne Doppel und verknüpft Sessions samt Spalte', async () => {
     await put(path, ticketText('ready-for-agent'))
     let { hash } = await ticketAt(path)
-    const result = await updateTicket(environment, config, path, hash, { kind: 'references', references: ['docs/a.md', './docs/a.md', 'b.md'] }, 'de')
-    if (result.kind !== 'saved') throw new Error(result.kind)
-    expect(result.ticket.references).toEqual(['docs/a.md', 'b.md'])
-    hash = result.ticket.hash
+    for (const reference of ['docs/a.md', './docs/a.md', 'b.md']) {
+      const result = await updateTicket(environment, config, path, hash, { kind: 'addReference', path: reference }, 'de')
+      if (result.kind !== 'saved') throw new Error(result.kind)
+      hash = result.ticket.hash
+    }
+    expect((await ticketAt(path)).references).toEqual(['docs/a.md', 'b.md'])
+    const removed = await updateTicket(environment, config, path, hash, { kind: 'removeReference', path: 'docs/a.md' }, 'de')
+    if (removed.kind !== 'saved') throw new Error(removed.kind)
+    expect(removed.ticket.references).toEqual(['b.md'])
+    hash = removed.ticket.hash
     const linked = await updateTicket(environment, config, path, hash, { kind: 'linkSession', sessionId: 's-1', stage: 'build' }, 'de')
     expect(linked).toMatchObject({ kind: 'saved', ticket: { sessions: ['s-1'], stage: 'build' } })
+  })
+
+  it('schreibt gleichzeitige Änderungen nacheinander und verliert keine', async () => {
+    await put(path, ticketText('ready-for-agent'))
+    const { hash } = await ticketAt(path)
+    const [tick, link] = await Promise.all([
+      updateTicket(environment, config, path, hash, { kind: 'criterion', index: 0, label: 'a', checked: true }, 'de'),
+      updateTicket(environment, config, path, hash, { kind: 'linkSession', sessionId: 's-1' }, 'de')
+    ])
+    // Die zweite sieht den neuen Stand und schreibt nicht darüber.
+    expect([tick.kind, link.kind]).toEqual(['saved', 'changed'])
+    const text = await readFile(join(environment, path), 'utf8')
+    expect(text).toContain('- [x] a')
+    expect(text).not.toContain('sessions:')
+  })
+
+  it('findet ein verschobenes Kriterium am Namen und weist ein fehlendes ab', async () => {
+    await put(path, ticketText('ready-for-agent'))
+    const before = await ticketAt(path)
+    await put(path, ticketText('ready-for-agent').replace('- [ ] a\n', '- [ ] neu\n- [ ] a\n'))
+    const { hash } = await ticketAt(path)
+    // Gemeint war „b“ an Stelle 1; dort steht jetzt „a“.
+    const removed = await updateTicket(environment, config, path, hash, { kind: 'removeCriterion', index: 1, label: before.criteria[1]!.label }, 'de')
+    if (removed.kind !== 'saved') throw new Error(removed.kind)
+    expect(removed.ticket.criteria.map(({ label }) => label)).toEqual(['neu', 'a'])
+    expect(await updateTicket(environment, config, path, removed.ticket.hash, { kind: 'criterion', index: 0, label: 'weg', checked: true }, 'de'))
+      .toEqual({ kind: 'refused', reason: 'gone' })
   })
 
   it('legt Tickets mit freier Nummer an, ohne etwas zu überschreiben', async () => {
@@ -172,6 +206,11 @@ describe('Schreiben', () => {
       createTicket(environment, config, { feature: 'a', title: 'Neu', type: 'task', description: 'D' }, 'de')))
     expect(results.map(({ kind }) => kind)).toEqual(['created', 'created', 'created'])
     expect((await readdir(join(environment, '.scratch/a/issues'))).sort()).toEqual(['07-alt.md', '08-neu.md', '09-neu.md', '10-neu.md'])
+    // Auch mit verschiedenen Namen gleichzeitig: jede Nummer nur einmal.
+    await Promise.all(['Eins', 'Zwei', 'Drei'].map((title) =>
+      createTicket(environment, config, { feature: 'a', title, type: 'task', description: '' }, 'de')))
+    const numbers = (await readdir(join(environment, '.scratch/a/issues'))).map((name) => name.slice(0, 2))
+    expect(new Set(numbers).size).toBe(numbers.length)
     const created = await ticketAt('.scratch/a/issues/08-neu.md')
     expect(created).toMatchObject({ status: 'needs-triage', title: 'Neu', description: 'D', type: 'task' })
     expect(columnOf(created, config)).toBe('inbox')

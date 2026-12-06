@@ -249,7 +249,7 @@ function keydown(event: KeyboardEvent): void {
 
 <style scoped>
 .new-session-dialog {
-  width: min(470px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
   box-sizing: border-box;
   padding: 0;

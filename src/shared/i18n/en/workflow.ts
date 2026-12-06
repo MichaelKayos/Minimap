@@ -44,6 +44,9 @@ export const workflow: Messages['workflow'] = {
     newFeature: 'New feature',
     configure: 'Configure workflow',
     count: (count) => (count === 1 ? '1 feature' : `${count} features`),
+    search: 'Search features',
+    shown: (shown, all) => `${shown} of ${all === 1 ? '1 feature' : `${all} features`}`,
+    noMatch: (query) => `No feature matches "${query}".`,
     empty: 'No features in this folder.',
     emptyHint: (root) => `A feature is a folder under ${root}/ with spec.md, map.md or issues/.`,
     noTickets: 'No tickets',
@@ -107,6 +110,8 @@ export const workflow: Messages['workflow'] = {
     linked: 'File added to the ticket.',
     unlinked: 'File reference removed.',
     outside: 'The path is not inside this folder.',
+    unsupported: 'Minimap cannot link this file name: it contains a character Windows does not allow.',
+    saving: 'The ticket is being saved. Please wait a moment.',
     folderNotFile: 'Only files can be linked.',
     criteria: 'Acceptance criteria',
     criteriaCount: (checked, all) => `${checked} of ${all} checked`,
@@ -124,7 +129,6 @@ export const workflow: Messages['workflow'] = {
     },
     resolved: (id) => `${id} closed.`,
     startSession: 'Start session',
-    openSession: 'Open session',
     gone: 'This ticket no longer exists. It was probably moved or deleted.',
     conflict: 'The file has changed in the meantime. Minimap wrote nothing and now shows the current state.',
     reapply: 'Apply change again',
@@ -134,7 +138,10 @@ export const workflow: Messages['workflow'] = {
       criteria: 'Refused: not all acceptance criteria are checked.',
       closed: 'Refused: the ticket is closed.',
       column: 'Refused: the ticket cannot go into this column.',
-      outside: 'Refused: the path is outside the folder.'
+      outside: 'Refused: the path is outside the folder.',
+      unsupported: 'Refused: the file name contains a character Windows does not allow.',
+      gone: 'Refused: this criterion is no longer in the file.',
+      limit: 'Refused: the ticket already has the maximum number of file references.'
     },
     writeFailed: (message) => `Saving failed: ${message}`,
     linkFailed: 'The session is running, but linking it to the ticket failed.',
@@ -145,7 +152,7 @@ export const workflow: Messages['workflow'] = {
     name: 'Title',
     type: 'Type',
     description: 'Description',
-    hint: 'The ticket gets the next free number and the status needs-triage, and lands in the inbox.',
+    hint: (column) => `The ticket gets the next free number and the status needs-triage, and lands in "${column}".`,
     create: 'Create ticket',
     created: (path) => `Created ticket ${path}.`
   },
@@ -197,13 +204,11 @@ export const workflow: Messages['workflow'] = {
   start: {
     preset: (id) => `From ticket ${id}`,
     move: (column) => `Move ticket to "${column}"`,
-    alreadyLinked: 'This ticket already has a linked session.',
-    started: (id) => `Session for ${id} started and linked.`
+    alreadyLinked: 'This ticket already has a linked session.'
   },
   session: {
     ticket: (id, title) => `Ticket ${id}: ${title}`,
     openTicket: (id) => `Open ticket ${id} on the board`
   },
-  cancel: 'Cancel',
-  closeNotice: 'Close notice'
+  cancel: 'Cancel'
 }

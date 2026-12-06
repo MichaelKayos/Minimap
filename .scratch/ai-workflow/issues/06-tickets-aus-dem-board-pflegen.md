@@ -15,7 +15,12 @@
 
 ## Comments
 
-- Bekannte Grenze: Legen zwei Fenster gleichzeitig in einem Feature Tickets mit unterschiedlichem Slug an, können beide dieselbe Nummer bekommen. Überschrieben wird nichts, weil die Datei mit `wx` angelegt wird. Nur ein gleicher Dateiname führt zu einer neuen Nummer.
+- Gleichzeitige Anlage: Der Hauptprozess legt Tickets je `issues/`-Ordner nacheinander an. Zwei Fenster bekommen also verschiedene Nummern, auch bei verschiedenen Namen (Unit-Test). Programme außerhalb von Minimap können trotzdem dieselbe Nummer vergeben; überschrieben wird wegen `wx` nichts.
 - Parallele Änderung: Die App schreibt nicht, zeigt den Stand der Datei und hält die eigene Änderung zurück. Der Nutzer kann sie mit **Änderung erneut anwenden** auf den neuen Stand setzen oder verwerfen. Vor dem Ersetzen prüft die App den Hash ein zweites Mal.
 - Ein Schreibfehler (schreibgeschützter Ordner) lässt die Datei unverändert und nennt den Grund im Ticket (E2E, nicht unter Windows).
 - Geprüft unter Linux: Typecheck, Lint, Unit-Tests (`src/shared/workflow/*.test.ts`, `src/main/workflow/workflow.test.ts`) und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Nach einem Review (6. Dezember 2026) nachgebessert:
+  - Schreibvorgänge der App an derselben Datei laufen nacheinander. Vorher konnten Verknüpfung und Haken gleichzeitig „gespeichert“ melden, und einer ging verloren.
+  - Kriterien werden über Stelle und Namen angesprochen. Referenzen gehen als einzelne Änderung, nicht als ganze Liste. So entfernt **Änderung erneut anwenden** nichts, was andere inzwischen ergänzt haben.
+  - Checklisten unter „Comments“ und in Code-Blöcken zählen nicht als Kriterien. Eine `Status:`-Zeile dort ändert das Schließen nicht.
+  - Scheitert das Speichern, zeigen Haken und Spaltenwahl wieder den Stand der Datei (E2E).

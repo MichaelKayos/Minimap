@@ -82,8 +82,10 @@ function setMapping(status: TriageStatus, column: string): void {
   change({ ...draft.value, mapping: { ...draft.value.mapping, [status]: column } })
 }
 
+/** Einen fehlenden Ordner legt „Neues Feature“ an; er hält das Speichern nicht auf. */
+const rootError = computed(() => !!rootProblem.value && rootProblem.value !== 'missing')
 const valid = computed(() =>
-  !!draft.value && rootChecked.value && !rootProblem.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim())
+  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim())
 
 async function save(): Promise<void> {
   if (!draft.value || !valid.value || busy.value) return
@@ -120,12 +122,15 @@ async function save(): Promise<void> {
         maxlength="400"
         required
         autofocus
-        :aria-invalid="!!rootProblem"
+        :aria-invalid="rootError"
         aria-describedby="workflow-root-state"
         @input="change({ ...draft, root: ($event.target as HTMLInputElement).value })"
       />
-      <small id="workflow-root-state" :class="{ error: !!rootProblem }" role="status">
-        <template v-if="rootProblem">{{ t.workflow.features.rootProblem(draft.root, rootProblem) }}</template>
+      <small id="workflow-root-state" :class="{ error: rootError }" role="status">
+        <template v-if="rootProblem">
+          {{ t.workflow.features.rootProblem(draft.root, rootProblem) }}
+          <template v-if="rootProblem === 'missing'"> {{ t.workflow.features.missingRootHint }}</template>
+        </template>
         <template v-else-if="rootChecked">{{ t.workflow.config.rootOk }}</template>
         <template v-else>{{ t.workflow.config.rootHint }}</template>
       </small>

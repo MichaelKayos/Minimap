@@ -1,5 +1,5 @@
 /** Regeln des Boards: Spalte, Blockaden, Zähler und was mit einem Ticket geht. */
-import type { Ticket, WorkflowConfig } from './model'
+import type { Feature, Ticket, WorkflowConfig } from './model'
 
 export const isClosed = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'resolved'
 
@@ -77,6 +77,16 @@ export function matchesQuery(ticket: Ticket, query: string, typeName: string): b
   const wanted = query.trim().toLocaleLowerCase()
   if (!wanted) return true
   return [`#${ticket.number}`, ticket.title, ticket.description, ticket.status, typeName, ...ticket.references]
+    .join(' ')
+    .toLocaleLowerCase()
+    .includes(wanted)
+}
+
+/** Ob ein Feature zur Suche passt: Name, Ordner, Pfad oder Beschreibung. */
+export function matchesFeature(feature: Feature, query: string): boolean {
+  const wanted = query.trim().toLocaleLowerCase()
+  if (!wanted) return true
+  return [feature.title, feature.id, feature.path, feature.description]
     .join(' ')
     .toLocaleLowerCase()
     .includes(wanted)

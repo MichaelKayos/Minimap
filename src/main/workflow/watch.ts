@@ -15,6 +15,8 @@ import { readWorkflow, resolveRoot } from './read'
 const COLLECT_MS = 120
 /** Gibt es den Basisordner nicht, sieht die App so oft nach, ob er entstanden ist. */
 const RETRY_MS = 2_000
+/** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
+const HOLD_MS = 1_000
 
 class WorkflowOfWindow implements Disposable {
   private watcher?: FSWatcher | undefined
@@ -27,6 +29,8 @@ class WorkflowOfWindow implements Disposable {
   private key = ''
   /** Zählt Änderungen. Ein Lesen, das eine neuere überholt hat, meldet nichts: Sein Stand ist alt. */
   private changes = 0
+  /** Wann zuletzt ein Stand ging. Ändert sich ständig etwas, geht spätestens nach `HOLD_MS` doch einer. */
+  private sentAt = 0
 
   constructor(private readonly contents: WebContents) {}
 
@@ -39,6 +43,11 @@ class WorkflowOfWindow implements Disposable {
     }
     this.key = key
     this.sent = undefined
+    this.restart(environmentPath, root)
+  }
+
+  /** Neuer Wächter für denselben Ordner. Ein unveränderter Stand geht nicht noch einmal ans Fenster. */
+  private restart(environmentPath: string, root: string): void {
     void this.watcher?.close()
     this.watcher = undefined
     clearTimeout(this.retry)
@@ -88,21 +97,21 @@ class WorkflowOfWindow implements Disposable {
     this.reading = false
     if (this.closed) return
     // Inzwischen geändert, etwa durch ein eigenes Schreiben: Das nächste Lesen meldet den neuen Stand.
-    const overtaken = changes !== this.changes
+    // Hört das Ändern nicht auf, geht nach `HOLD_MS` trotzdem dieser Stand, damit das Board nicht stehen bleibt.
+    const overtaken = changes !== this.changes && Date.now() - this.sentAt < HOLD_MS
     if (key === this.key && !overtaken) {
       const state = JSON.stringify(snapshot)
       if (state !== this.sent && !this.contents.isDestroyed()) {
         this.sent = state
+        this.sentAt = Date.now()
         publish(this.contents, workflow.snapshot, snapshot)
       }
       // Ohne Basisordner meldet kein Wächter, wenn er entsteht.
       clearTimeout(this.retry)
       if (snapshot.problem) {
         this.retry = setTimeout(() => {
-          if (key !== this.key) return
           // Neu anfangen: Vielleicht gibt es den Ordner jetzt, dann braucht er einen Wächter.
-          this.key = ''
-          this.show(environmentPath, root)
+          if (key === this.key && !this.closed) this.restart(environmentPath, root)
         }, RETRY_MS)
       }
     }

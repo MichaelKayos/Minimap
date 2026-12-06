@@ -38,7 +38,11 @@ export function routeWorkflow(router: AppRouter): Disposable {
       const wanted = normalizeConfig(input, workflowDefaults(language))
       // Ein unbrauchbarer Pfad fällt beim Prüfen auf die Vorgabe zurück; das hier meldet ihn.
       const resolved = await resolveRoot(environmentPath, input.root)
-      if ('problem' in resolved) return { kind: 'invalid' as const, problem: resolved.problem }
+      // Ein Ordner, den es noch nicht gibt, ist erlaubt: „Neues Feature“ legt ihn an. Nur nicht hinter einem Verweis nach draußen.
+      const problem = 'problem' in resolved && resolved.problem === 'missing' && (await checkReference(environmentPath, input.root)) === undefined
+        ? 'outside' as const
+        : 'problem' in resolved && resolved.problem !== 'missing' ? resolved.problem : undefined
+      if (problem) return { kind: 'invalid' as const, problem }
       const config = saveWorkflowConfig(configFilePath(), environmentPath, wanted, language)
       // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
       for (const { environment, contents } of environmentWindowContents()) {

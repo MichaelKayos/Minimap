@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canMove, canStartSession, closeRefusal, columnOf, countTickets, nextNumber, openBlockers } from './board'
+import { canMove, canStartSession, closeRefusal, columnOf, countTickets, matchesFeature, nextNumber, openBlockers } from './board'
 import { changeResolvedColumn, defaultConfig, moveColumn, newColumnId, normalizeConfig, removeColumn } from './config'
 import type { Ticket } from './model'
 import { relativePath } from './paths'
@@ -62,6 +62,19 @@ describe('Blockaden und Zähler', () => {
     expect(nextNumber([])).toBe('01')
     expect(nextNumber(['01', '09', '03'])).toBe('10')
     expect(nextNumber(['099'])).toBe('100')
+  })
+})
+
+describe('Feature-Suche', () => {
+  const feature = { id: 'ai-workflow', path: '.scratch/ai-workflow', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true }
+
+  it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
+    expect(matchesFeature(feature, '')).toBe(true)
+    expect(matchesFeature(feature, '  board ')).toBe(true)
+    expect(matchesFeature(feature, 'AI-WORK')).toBe(true)
+    expect(matchesFeature(feature, '.scratch/')).toBe(true)
+    expect(matchesFeature(feature, 'raster')).toBe(true)
+    expect(matchesFeature(feature, 'canvas')).toBe(false)
   })
 })
 

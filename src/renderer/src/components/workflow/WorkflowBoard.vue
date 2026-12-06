@@ -119,7 +119,7 @@ function dragEnd(): void {
     </header>
     <p v-if="!workflow.feature" class="notice board-notice">{{ t.workflow.board.gone }}</p>
     <p v-else-if="!all.length" class="notice board-notice">{{ t.workflow.board.empty }}</p>
-    <div class="columns" :aria-label="t.workflow.board.columns" :aria-describedby="'board-drag-hint'">
+    <div class="columns" role="group" :aria-label="t.workflow.board.columns" :aria-describedby="'board-drag-hint'">
       <span id="board-drag-hint" class="visually-hidden">{{ t.workflow.board.dragHint }}</span>
       <section
         v-for="column in columns"

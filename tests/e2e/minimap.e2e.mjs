@@ -735,6 +735,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         try {
           await $('#ticket-column').selectByAttribute('value', 'verify')
           await expect(details().$('.ticket-notice.error')).toHaveText(expect.stringContaining('Speichern gescheitert'))
+          // Das Feld zeigt wieder die Spalte aus der Datei.
+          await expect($('#ticket-column')).toHaveValue('ready')
         } finally {
           await chmod(join(scratch, 'alpha', 'issues'), 0o755)
         }
@@ -806,8 +808,24 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(await readFile(join(scratch, 'beta-aendern', 'spec.md'), 'utf8')).toContain('title: "Beta Ändern"')
         await access(join(scratch, 'beta-aendern', 'issues'))
 
-        // Namenskollision: Vorhandenes bleibt.
+        // Suche in der Übersicht; Enter öffnet den ersten Treffer, die Suche bleibt beim Zurückgehen.
         await $('.board-page button.back').click()
+        const featureSearch = $('input[aria-label="Features suchen"]')
+        await featureSearch.click()
+        await browser.keys('beta')
+        await expect($('#feature-list-heading')).toHaveText('1 von 2 Features')
+        await expect($('button.feature-row*=Alpha')).not.toBeExisting()
+        await browser.keys(Key.Enter)
+        await expect($('h1=Beta Ändern')).toBeDisplayed()
+        await $('.board-page button.back').click()
+        await expect(featureSearch).toHaveValue('beta')
+        await featureSearch.click()
+        await browser.keys([Key.End, Key.Backspace, Key.Backspace, Key.Backspace, Key.Backspace, 'x', 'y', 'z'])
+        await expect($('.features .empty')).toHaveText('Kein Feature passt zu „xyz“.')
+        await browser.keys([Key.Backspace, Key.Backspace, Key.Backspace])
+        await expect($('#feature-list-heading')).toHaveText('2 Features')
+
+        // Namenskollision: Vorhandenes bleibt.
         await $('button*=Neues Feature').click()
         await $('dialog[open] input').setValue('Alpha')
         await $('dialog[open]').$('button*=Feature anlegen').click()
@@ -891,6 +909,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('#workflow-root-state')).toHaveText(expect.stringContaining('ungültig'))
         await root.setValue('docs/fehlt')
         await expect($('#workflow-root-state')).toHaveText(expect.stringContaining('gibt es nicht'))
+        // Einen fehlenden Ordner legt „Neues Feature“ an: Speichern geht trotzdem.
+        await expect($('dialog[open]').$('button=Übernehmen')).toBeEnabled()
         await root.setValue('docs/features')
         await expect($('#workflow-root-state')).toHaveText('Ordner gefunden.')
         await $('input[aria-label="Name der Spalte 4"]').setValue('Umsetzen')

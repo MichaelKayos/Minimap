@@ -33,14 +33,17 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
 })
 
 const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))
+/** Wie die Datei es nennt; kann leer sein. */
+const criterionLabel = v.pipe(v.string(), v.maxLength(5_000))
 
 const change: v.GenericSchema<TicketChange> = v.variant('kind', [
   v.object({ kind: v.literal('stage'), stage: columnId }),
-  v.object({ kind: v.literal('criterion'), index, checked: v.boolean() }),
+  v.object({ kind: v.literal('criterion'), index, label: criterionLabel, checked: v.boolean() }),
   v.object({ kind: v.literal('addCriterion'), label: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)) }),
-  v.object({ kind: v.literal('removeCriterion'), index }),
+  v.object({ kind: v.literal('removeCriterion'), index, label: criterionLabel }),
   v.object({ kind: v.literal('resolve') }),
-  v.object({ kind: v.literal('references'), references: v.pipe(v.array(filledPath), v.maxLength(MAX_REFERENCE_PATHS)) }),
+  v.object({ kind: v.literal('addReference'), path: filledPath }),
+  v.object({ kind: v.literal('removeReference'), path: filledPath }),
   v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) })
 ])
 

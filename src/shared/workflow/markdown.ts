@@ -96,7 +96,43 @@ export function readList(value: string | string[] | undefined): string[] {
 
 /** `**Label:** Wert` oder `Label: Wert` im Text eines Tickets. */
 export function legacyField(body: string, label: string): string | undefined {
-  return new RegExp(`^(?:\\*\\*)?${escapeRegExp(label)}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'mi').exec(body)?.[1]?.trim()
+  return new RegExp(`^(?:\\*\\*)?${escapeRegExp(label)}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'mi').exec(ticketPart(body))?.[1]?.trim()
+}
+
+/** Ein Abschnitt für Kommentare: Was darin steht, gehört nicht zu den Angaben des Tickets. */
+const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
+
+/**
+ * Der Text ohne Code-Blöcke und ohne den Abschnitt „Comments“: Diese Teile
+ * werden zu Leerzeichen, Zeilen und Stellen bleiben gleich. Nur im Rest
+ * stehen Status, Abhängigkeiten und Kriterien; dieselben Zeilen in einem
+ * Kommentar oder Beispiel sind Text.
+ */
+export function ticketPart(body: string): string {
+  const skipped: [number, number][] = []
+  let fence: number | undefined
+  let comments: number | undefined
+  let offset = 0
+  for (const line of body.split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) {
+      if (fence === undefined) fence = offset
+      else {
+        skipped.push([fence, offset + line.length])
+        fence = undefined
+      }
+    } else if (fence === undefined && /^#{1,2}[ \t]/.test(line)) {
+      if (comments !== undefined) skipped.push([comments, offset])
+      comments = COMMENTS_HEADING.test(line) ? offset : undefined
+    }
+    offset += line.length + 1
+  }
+  if (fence !== undefined) skipped.push([fence, body.length])
+  if (comments !== undefined) skipped.push([comments, body.length])
+  let masked = body
+  for (const [from, to] of skipped) {
+    masked = masked.slice(0, from) + masked.slice(from, to).replace(/[^\n]/g, ' ') + masked.slice(to)
+  }
+  return masked
 }
 
 /** Höchstens so viele Nummern ergibt ein Bereich. */
@@ -132,9 +168,20 @@ export function legacyBlockers(line = ''): string[] {
 
 /** Checklisten-Zeilen, in der Reihenfolge der Datei. */
 const CRITERION = /^([ \t]*[-*] \[)([ xX])(\] )(.*)$/gm
+/** Die Checklisten-Zeilen, die Kriterien sind (siehe `ticketPart`), mit ihrer Stelle im Text. */
+function criterionMatches(body: string): RegExpMatchArray[] {
+  return [...ticketPart(body).matchAll(CRITERION)]
+}
 
 export function criteriaOf(body: string): Criterion[] {
-  return [...body.matchAll(CRITERION)].map((match) => ({ checked: match[2] !== ' ', label: (match[4] ?? '').trim() }))
+  return criterionMatches(body).map((match) => ({ checked: match[2] !== ' ', label: (match[4] ?? '').trim() }))
+}
+
+/** Ersetzt die Zeile des Kriteriums `index`; `line` bekommt die gefundene Zeile. */
+function replaceCriterion(body: string, index: number, line: (match: RegExpMatchArray) => string): string {
+  const match = criterionMatches(body)[index]
+  if (match?.index === undefined) return body
+  return body.slice(0, match.index) + line(match) + body.slice(match.index + match[0].length)
 }
 
 /** Das Statuswort vorn, ohne Formatierung: „resolved — siehe unten“ ergibt `resolved`. */
@@ -224,11 +271,7 @@ export function setField(markdown: string, name: string, value: string | readonl
 export function setCriterion(markdown: string, index: number, checked: boolean): string {
   return edit(markdown, (text) => {
     const { body } = splitMarkdown(text)
-    let current = -1
-    const changed = body.replace(CRITERION, (match, start: string, _mark: string, end: string, label: string) => {
-      current++
-      return current === index ? `${start}${checked ? 'x' : ' '}${end}${label}` : match
-    })
+    const changed = replaceCriterion(body, index, (match) => `${match[1]}${checked ? 'x' : ' '}${match[3]}${match[4]}`)
     return text.slice(0, text.length - body.length) + changed
   })
 }
@@ -237,12 +280,11 @@ export function setCriterion(markdown: string, index: number, checked: boolean):
 export function removeCriterion(markdown: string, index: number): string {
   return edit(markdown, (text) => {
     const { body } = splitMarkdown(text)
-    let current = -1
-    const changed = body.replace(new RegExp(`${CRITERION.source}\\n?`, 'gm'), (match) => {
-      current++
-      return current === index ? '' : match
-    })
-    return text.slice(0, text.length - body.length) + changed
+    const match = criterionMatches(body)[index]
+    if (match?.index === undefined) return text
+    // Mit dem Zeilenende dahinter.
+    const end = match.index + match[0].length + (body[match.index + match[0].length] === '\n' ? 1 : 0)
+    return text.slice(0, text.length - body.length) + body.slice(0, match.index) + body.slice(end)
   })
 }
 
@@ -255,14 +297,13 @@ export function addCriterion(markdown: string, label: string, heading: string): 
   return edit(markdown, (text) => {
     const { body } = splitMarkdown(text)
     const head = text.slice(0, text.length - body.length)
-    const matches = [...body.matchAll(CRITERION)]
-    const last = matches.at(-1)
+    const last = criterionMatches(body).at(-1)
     if (last?.index !== undefined) {
       const end = last.index + last[0].length
       return head + body.slice(0, end) + `\n${line}` + body.slice(end)
     }
     const section = `## ${heading}\n\n${line}\n\n`
-    const comments = /^## Comments[ \t]*$/m.exec(body)
+    const comments = new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
     if (comments) return head + body.slice(0, comments.index) + section + body.slice(comments.index)
     return head + body.replace(/\n*$/, '\n\n') + section.replace(/\n+$/, '\n')
   })
@@ -281,8 +322,10 @@ export function setStatus(markdown: string, status: string): string {
   return edit(markdown, (text) => {
     const parts = splitMarkdown(text)
     const head = text.slice(0, text.length - parts.body.length)
-    if (LEGACY_STATUS.test(parts.body)) {
-      return head + parts.body.replace(LEGACY_STATUS, (_match, label: string) => `${label}${status}`)
+    const found = LEGACY_STATUS.exec(ticketPart(parts.body))
+    if (found) {
+      const end = found.index + found[0].length
+      return head + parts.body.slice(0, found.index) + `${found[1]}${status}` + parts.body.slice(end)
     }
     const heading = /^#[ \t]+[^\n]*\n/m.exec(parts.body)
     const at = heading ? heading.index + heading[0].length : 0
@@ -292,11 +335,12 @@ export function setStatus(markdown: string, status: string): string {
 
 /** Eine Überschrift, die Markdown-Zeichen im Namen nicht auswertet. */
 function headingText(title: string): string {
-  return title.replace(/[\\`*_[\]<>!#]/g, '\\$&')
+  return title.replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>!#]/g, '\\$&')
 }
 
 /** Der Text einer neuen `spec.md`. */
 export function featureMarkdown(title: string, description: string, ticketsHeading: string): string {
+  title = title.replace(/\s+/g, ' ').trim()
   const header = ['---', `title: ${JSON.stringify(title)}`, ...(description ? [`description: ${JSON.stringify(description)}`] : []), '---', '']
   return [...header, `# ${headingText(title)}`, '', ...(description ? [description, ''] : []), `## ${ticketsHeading}`, '', '[issues/](issues/)', ''].join('\n')
 }

@@ -26,6 +26,17 @@ export function relativePath(value: string, allowEmpty = false): string | undefi
   return valid ? path : undefined
 }
 
+/**
+ * Warum `relativePath` einen Pfad abweist: `outside` für absolute Pfade und
+ * `..`, `unsupported` für Namen, die Windows nicht kennt. Sonst `undefined`.
+ */
+export function pathProblem(value: string): 'outside' | 'unsupported' | undefined {
+  if (relativePath(value) !== undefined) return undefined
+  const path = value.trim().replace(/\\/g, '/')
+  if (!path || path.startsWith('/') || /^[a-z]:/i.test(path) || path.split('/').includes('..')) return 'outside'
+  return 'unsupported'
+}
+
 /** Ein Ordnername für ein Feature: klein, Ziffern und Bindestriche. */
 export const FEATURE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

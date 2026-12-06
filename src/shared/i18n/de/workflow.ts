@@ -43,6 +43,9 @@ export const workflow = {
     newFeature: 'Neues Feature',
     configure: 'Workflow konfigurieren',
     count: (count: number) => (count === 1 ? '1 Feature' : `${count} Features`),
+    search: 'Features suchen',
+    shown: (shown: number, all: number) => `${shown} von ${all === 1 ? '1 Feature' : `${all} Features`}`,
+    noMatch: (query: string) => `Kein Feature passt zu „${query}“.`,
     empty: 'Keine Features in diesem Ordner.',
     emptyHint: (root: string) => `Ein Feature ist ein Ordner unter ${root}/ mit spec.md, map.md oder issues/.`,
     noTickets: 'Keine Tickets',
@@ -106,6 +109,8 @@ export const workflow = {
     linked: 'Datei zum Ticket hinzugefügt.',
     unlinked: 'Dateireferenz entfernt.',
     outside: 'Der Pfad liegt nicht in diesem Ordner.',
+    unsupported: 'Diesen Dateinamen kann Minimap nicht verknüpfen: Er enthält ein Zeichen, das Windows nicht erlaubt.',
+    saving: 'Das Ticket wird gerade gespeichert. Bitte einen Moment warten.',
     folderNotFile: 'Nur Dateien lassen sich verknüpfen.',
     criteria: 'Abnahmekriterien',
     criteriaCount: (checked: number, all: number) => `${checked} von ${all} geprüft`,
@@ -123,7 +128,6 @@ export const workflow = {
     },
     resolved: (id: string) => `${id} geschlossen.`,
     startSession: 'Session starten',
-    openSession: 'Session öffnen',
     gone: 'Das Ticket gibt es nicht mehr. Es wurde vermutlich verschoben oder gelöscht.',
     conflict: 'Die Datei wurde inzwischen geändert. Minimap hat nichts geschrieben und zeigt jetzt den aktuellen Stand.',
     reapply: 'Änderung erneut anwenden',
@@ -133,7 +137,10 @@ export const workflow = {
       criteria: 'Abgelehnt: Nicht alle Abnahmekriterien sind geprüft.',
       closed: 'Abgelehnt: Das Ticket ist geschlossen.',
       column: 'Abgelehnt: In diese Spalte kann das Ticket nicht.',
-      outside: 'Abgelehnt: Der Pfad liegt außerhalb des Ordners.'
+      outside: 'Abgelehnt: Der Pfad liegt außerhalb des Ordners.',
+      unsupported: 'Abgelehnt: Der Dateiname enthält ein Zeichen, das Windows nicht erlaubt.',
+      gone: 'Abgelehnt: Dieses Kriterium steht nicht mehr in der Datei.',
+      limit: 'Abgelehnt: Das Ticket hat schon die größte Zahl an Dateireferenzen.'
     },
     writeFailed: (message: string) => `Speichern gescheitert: ${message}`,
     linkFailed: 'Die Session läuft, aber die Verknüpfung mit dem Ticket ist gescheitert.',
@@ -144,7 +151,7 @@ export const workflow = {
     name: 'Titel',
     type: 'Typ',
     description: 'Beschreibung',
-    hint: 'Das Ticket erhält die nächste freie Nummer und den Status needs-triage und landet im Eingang.',
+    hint: (column: string) => `Das Ticket erhält die nächste freie Nummer und den Status needs-triage und landet in „${column}“.`,
     create: 'Ticket anlegen',
     created: (path: string) => `Ticket ${path} angelegt.`
   },
@@ -196,13 +203,11 @@ export const workflow = {
   start: {
     preset: (id: string) => `Aus Ticket ${id}`,
     move: (column: string) => `Ticket nach „${column}“ verschieben`,
-    alreadyLinked: 'Dieses Ticket hat bereits eine verknüpfte Session.',
-    started: (id: string) => `Session für ${id} gestartet und verknüpft.`
+    alreadyLinked: 'Dieses Ticket hat bereits eine verknüpfte Session.'
   },
   session: {
     ticket: (id: string, title: string) => `Ticket ${id}: ${title}`,
     openTicket: (id: string) => `Ticket ${id} im Board öffnen`
   },
-  cancel: 'Abbrechen',
-  closeNotice: 'Hinweis schließen'
+  cancel: 'Abbrechen'
 }

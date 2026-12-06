@@ -6,7 +6,7 @@
  * Neue Dateien entstehen mit `wx`, überschreiben also nie etwas.
  */
 import { randomBytes } from 'node:crypto'
-import { lstat, mkdir, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { canMove, closeRefusal, nextNumber } from '../../shared/workflow/board'
@@ -24,9 +24,9 @@ import {
   ticketMarkdown
 } from '../../shared/workflow/markdown'
 import type { CreateResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
-import { FEATURE_SLUG, isReservedName, joinPath, relativePath } from '../../shared/workflow/paths'
+import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
-import { hashOf } from '../explorer/canvas-file'
+import { hashOf, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { isInside } from '../folders'
@@ -39,16 +39,22 @@ const CREATE_TRIES = 20
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** Unter Windows scheitert das Ersetzen, solange ein anderes Programm die Datei hält. */
-async function replaceFile(temp: string, target: string): Promise<void> {
-  try {
-    await rename(temp, target)
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code !== 'EPERM' && code !== 'EBUSY') throw error
-    await new Promise((done) => setTimeout(done, 50))
-    await rename(temp, target)
-  }
+const queues = new Map<string, Promise<unknown>>()
+
+/**
+ * Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Alle
+ * Fenster schreiben über diesen Prozess: So liegt zwischen Vergleich und
+ * Ersetzen kein zweiter Schreibvorgang der App, und zwei gleichzeitig
+ * angelegte Tickets bekommen verschiedene Nummern.
+ */
+function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
+  const tail = result.then(() => undefined, () => undefined)
+  queues.set(key, tail)
+  void tail.then(() => {
+    if (queues.get(key) === tail) queues.delete(key)
+  })
+  return result
 }
 
 /** Ein Ticket im Basisordner, als aufgelöstes Ziel in der Umgebung. */
@@ -80,6 +86,17 @@ export async function checkReference(environmentPath: string, path: string): Pro
   return undefined
 }
 
+/**
+ * Wo das gemeinte Kriterium jetzt steht: an seiner Stelle, wenn der Name noch
+ * passt, sonst das erste mit diesem Namen. `undefined`, wenn es fehlt.
+ */
+function criterionIndex(ticket: Ticket, change: { index: number; label: string }): number | undefined {
+  const label = change.label.trim()
+  if (ticket.criteria[change.index]?.label === label) return change.index
+  const found = ticket.criteria.findIndex((criterion) => criterion.label === label)
+  return found < 0 ? undefined : found
+}
+
 type Applied = { text: string } | { refused: Extract<TicketWriteResult, { kind: 'refused' }>['reason'] }
 
 async function applyChange(
@@ -94,24 +111,37 @@ async function applyChange(
     case 'stage':
       if (!canMove(ticket, change.stage, config)) return { refused: 'column' }
       return { text: setField(text, 'stage', change.stage) }
-    case 'criterion':
-      if (change.index >= ticket.criteria.length) return { text }
-      return { text: setCriterion(text, change.index, change.checked) }
+    case 'criterion': {
+      const index = criterionIndex(ticket, change)
+      if (index === undefined) return { refused: 'gone' }
+      return { text: setCriterion(text, index, change.checked) }
+    }
     case 'addCriterion':
       return { text: addCriterion(text, change.label, fileHeadings[language].criteria) }
-    case 'removeCriterion':
-      if (change.index >= ticket.criteria.length) return { text }
-      return { text: removeCriterion(text, change.index) }
+    case 'removeCriterion': {
+      const index = criterionIndex(ticket, change)
+      if (index === undefined) return { refused: 'gone' }
+      return { text: removeCriterion(text, index) }
+    }
     case 'resolve': {
       const { tickets } = await readWorkflow(environmentPath, config.root)
       const refusal = closeRefusal(ticket, tickets.map((one) => (one.path === ticket.path ? ticket : one)))
       if (refusal) return { refused: refusal }
       return { text: setStatus(text, 'resolved') }
     }
-    case 'references': {
-      const checked = await Promise.all(change.references.map((path) => checkReference(environmentPath, path)))
-      if (checked.some((path) => path === undefined)) return { refused: 'outside' }
-      return { text: setField(text, 'references', [...new Set(checked as string[])].slice(0, MAX_REFERENCES)) }
+    case 'addReference': {
+      const problem = pathProblem(change.path)
+      if (problem) return { refused: problem }
+      const checked = await checkReference(environmentPath, change.path)
+      if (checked === undefined) return { refused: 'outside' }
+      if (ticket.references.includes(checked)) return { text }
+      if (ticket.references.length >= MAX_REFERENCES) return { refused: 'limit' }
+      return { text: setField(text, 'references', [...ticket.references, checked]) }
+    }
+    case 'removeReference': {
+      const path = relativePath(change.path) ?? change.path
+      if (!ticket.references.includes(path)) return { text }
+      return { text: setField(text, 'references', ticket.references.filter((one) => one !== path)) }
     }
     case 'linkSession': {
       const sessions = [...new Set([...ticket.sessions, change.sessionId])]
@@ -138,6 +168,18 @@ export async function updateTicket(
 ): Promise<TicketWriteResult> {
   const target = await ticketTarget(environmentPath, config, path)
   if (!target) return { kind: 'refused', reason: 'outside' }
+  return serially(target, () => writeTicket(environmentPath, config, path, target, hash, change, language))
+}
+
+async function writeTicket(
+  environmentPath: string,
+  config: WorkflowConfig,
+  path: string,
+  target: string,
+  hash: string,
+  change: TicketChange,
+  language: Language
+): Promise<TicketWriteResult> {
   const text = await readText(target)
   if (text === undefined) return { kind: 'changed' }
   const ticket = readTicket(path, text, hashOf(text))
@@ -201,6 +243,16 @@ export async function createTicket(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return { kind: 'failed', message: message(error), created }
   }
+  return serially(issues, () => writeNewTicket(config, input, issues, created, language))
+}
+
+async function writeNewTicket(
+  config: WorkflowConfig,
+  input: { feature: string; title: string; type: string; description: string },
+  issues: string,
+  created: string[],
+  language: Language
+): Promise<CreateResult> {
   const slug = folderSlug(input.title) || 'ticket'
   const { status, stage } = inboxStatus(config)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
@@ -249,6 +301,8 @@ export async function createFeature(
 
   let root = await resolveRoot(environmentPath, config.root)
   if ('problem' in root && root.problem === 'missing') {
+    // Erst prüfen, wohin der vorhandene Teil des Pfads zeigt: Nichts entsteht außerhalb.
+    if ((await checkReference(environmentPath, config.root)) === undefined) return { kind: 'invalid', reason: 'root' }
     const full = join(environmentPath, ...config.root.split('/'))
     try {
       await mkdir(full, { recursive: true })

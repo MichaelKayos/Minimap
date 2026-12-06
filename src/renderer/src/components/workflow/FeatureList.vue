@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Die Feature-Übersicht: Aktionen und die Liste der Features mit ihren Zählern. */
-import { countTickets } from '../../../../shared/workflow/board'
+import { computed } from 'vue'
+import { countTickets, matchesFeature } from '../../../../shared/workflow/board'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
@@ -10,6 +11,15 @@ defineEmits<{ back: [] }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
+
+const shown = computed(() => workflow.features.filter((feature) => matchesFeature(feature, workflow.featureQuery)))
+const searching = computed(() => workflow.featureQuery.trim() !== '')
+
+/** Enter in der Suche öffnet den ersten Treffer. */
+function openFirst(): void {
+  const first = shown.value[0]
+  if (first) workflow.showBoard(first.id)
+}
 
 function countsOf(id: string): ReturnType<typeof countTickets> & { total: number } {
   const own = workflow.ticketsOf(id)
@@ -29,7 +39,7 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
           <button type="button" class="button" @click="workflow.newFeatureOpen = true">
             <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
           </button>
-          <button type="button" class="button" @click="workflow.configOpen = true">
+          <button type="button" class="button" :disabled="!workflow.config" @click="workflow.configOpen = true">
             <AppIcon name="settings" /> {{ t.workflow.features.configure }}
           </button>
         </div>
@@ -45,9 +55,22 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
         <p v-if="workflow.snapshot.unreadable.length" class="notice" role="status">
           {{ t.workflow.features.unreadable(workflow.snapshot.unreadable) }}
         </p>
-        <p id="feature-list-heading" class="list-heading">{{ t.workflow.features.count(workflow.features.length) }}</p>
-        <ul v-if="workflow.features.length" class="feature-list" aria-labelledby="feature-list-heading">
-          <li v-for="feature in workflow.features" :key="feature.id">
+        <div v-if="workflow.features.length" class="filters">
+          <input
+            v-model="workflow.featureQuery"
+            type="search"
+            class="search"
+            :placeholder="t.workflow.features.search"
+            :aria-label="t.workflow.features.search"
+            aria-controls="feature-list"
+            @keydown.enter.prevent="openFirst"
+          />
+        </div>
+        <p id="feature-list-heading" class="list-heading" role="status">
+          {{ searching ? t.workflow.features.shown(shown.length, workflow.features.length) : t.workflow.features.count(workflow.features.length) }}
+        </p>
+        <ul v-if="shown.length" id="feature-list" class="feature-list" aria-labelledby="feature-list-heading">
+          <li v-for="feature in shown" :key="feature.id">
             <button type="button" class="feature-row" :aria-label="t.workflow.features.openFeature(feature.title)" @click="workflow.showBoard(feature.id)">
               <span class="identity">
                 <AppIcon name="folder" />
@@ -69,6 +92,7 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
             </button>
           </li>
         </ul>
+        <p v-else-if="workflow.features.length" class="empty">{{ t.workflow.features.noMatch(workflow.featureQuery.trim()) }}</p>
         <div v-else class="empty">
           <p>{{ t.workflow.features.empty }}</p>
           <p class="hint">{{ t.workflow.features.emptyHint(workflow.snapshot.root) }}</p>
@@ -79,6 +103,14 @@ function countsOf(id: string): ReturnType<typeof countTickets> & { total: number
 </template>
 
 <style scoped>
+.filters {
+  margin-bottom: 10px;
+}
+
+.search {
+  width: min(320px, 100%);
+}
+
 .feature-list {
   margin: 0;
   padding: 0;

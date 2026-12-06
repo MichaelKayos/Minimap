@@ -58,7 +58,7 @@ async function create(complete = false): Promise<void> {
     })
     if (result.kind === 'created') {
       emit('close')
-      workflow.showBoard(shownSlug.value)
+      workflow.openCreatedFeature(shownSlug.value)
       return
     }
     problem.value = describe(result)
