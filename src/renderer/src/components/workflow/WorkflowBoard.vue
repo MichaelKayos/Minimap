@@ -118,6 +118,15 @@ function dragEnd(): void {
           <button v-else type="button" class="button quiet" :disabled="!workflow.feature" @click="workflow.sunsetOpen = true">
             <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
           </button>
+          <button
+            type="button"
+            class="button"
+            :disabled="!workflow.feature || sunset"
+            :title="t.workflow.board.newSessionHint"
+            @click="workflow.featureId && workflow.startBoardSession(workflow.featureId)"
+          >
+            <AppIcon name="terminal" /> {{ t.workflow.board.newSession }}
+          </button>
           <button type="button" class="button primary" :disabled="!workflow.feature || sunset" @click="workflow.newTicketOpen = true">
             <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
           </button>

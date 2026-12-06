@@ -3,7 +3,7 @@ import { canMove, canStartSession, closeRefusal, columnOf, countTickets, isOpenW
 import { changeResolvedColumn, defaultConfig, moveColumn, newColumnId, normalizeConfig, removeColumn } from './config'
 import type { Ticket } from './model'
 import { relativePath } from './paths'
-import { defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
+import { boardSessionPrompt, defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}')
@@ -168,6 +168,16 @@ describe('Pfade und erste Nachricht', () => {
     expect(sessionPrompt(ticket('01', { status: 'claimed', type: 'research' }), feature, real, 'en')).toContain('Research the question')
     expect(['needs-triage', 'needs-info', 'ready-for-human', 'ready-for-agent', 'claimed', ''].map((status) => sessionPhase({ status })))
       .toEqual(['triage', 'info', 'human', 'work', 'work', 'work'])
+  })
+
+  it('gibt „Neue Session“ im Board den Rahmen des Features, ohne Ticket und ohne Auftrag', () => {
+    const feature = { title: 'Alpha', path: '.scratch/alpha', hasSpec: true }
+    const de = boardSessionPrompt(feature, 'de')
+    expect(de).toContain('Feature „Alpha“ in .scratch/alpha/')
+    expect(de).toContain('.scratch/alpha/spec.md')
+    expect(de).toContain('Warte auf meine nächste Nachricht.')
+    expect(de).toContain('schlag mir zuerst ein Ticket unter .scratch/alpha/issues/ vor')
+    expect(boardSessionPrompt({ ...feature, hasSpec: false }, 'en')).toContain('The spec is in the feature documentation')
   })
 
   it('füllt die Vorlage für ein neues Feature', () => {

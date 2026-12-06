@@ -660,15 +660,19 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const card = (number) => $(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
     const details = () => $('aside.ticket-details')
     /**
-     * Zurück zur Feature-Übersicht. In einem schmalen Fenster (Windows in CI)
-     * liegen offene Ticket-Details über dem Board: erst schließen.
+     * In einem schmalen Fenster (Windows in CI) liegen offene Ticket-Details
+     * über dem Board: vor Klicks ins Board erst schließen.
      */
-    const backToFeatures = async () => {
+    const closeDetails = async () => {
       const close = $('aside.ticket-details button[aria-label="Ticket-Details schließen"]')
       if (await close.isExisting()) {
         await close.click()
         await expect($('aside.ticket-details')).not.toBeExisting()
       }
+    }
+    /** Zurück zur Feature-Übersicht. */
+    const backToFeatures = async () => {
+      await closeDetails()
       await $('.board-page button.back').click()
     }
     const waitForFile = (path, check, timeoutMsg) =>
@@ -923,6 +927,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(details().$('.sessions button')).toBeDisplayed()
 
         // Der Haken im Dialog folgt der Einstellung und gilt je Ticket: abgewählt keine Session.
+        await closeDetails()
         await $('.board-page').$('button*=Neues Ticket').click()
         const startBox = $('dialog[open]').$('label*=Session am Ticket starten').$('input')
         await expect(startBox).toBeChecked()
@@ -956,14 +961,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(card('02')).not.toBeExisting()
       await expect($('.board-page .summary').$('li*=archiviert').$('strong')).toHaveText('1')
       await expect(details()).toHaveText(expect.stringContaining('Archiviert · vorher ready-for-agent'))
+      await closeDetails()
       await $('label*=Archiv zeigen').click()
       await expect($('section.column.archive').$('.ticket-id=#02')).toBeDisplayed()
+      await $('section.column.archive').$('button.card-title').click()
       await details().$('button*=Wiederherstellen').click()
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent — mit Kommentar') &&
         !text.includes('archived_from'), 'Ticket nicht wiederhergestellt')
       await expect($('section.column*=Bereit').$('.ticket-id=#02')).toBeDisplayed()
 
       // Einstellen: Die offenen Tickets werden wontfix, dann bekommt spec.md den Status.
+      await closeDetails()
       await $('.board-page').$('button*=Feature einstellen').click()
       await expect($('dialog[open]')).toHaveText(expect.stringContaining('2 offene Tickets werden auf wontfix gesetzt'))
       await $('dialog[open] textarea').setValue('Ersetzt durch Beta')
@@ -975,7 +983,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await readFile(ticket('01-eins.md'), 'utf8')).toContain('**Status:** resolved')
       await expect($('.board-notice.sunset')).toHaveText(expect.stringContaining('Ersetzt durch Beta'))
       await expect($('.board-notice.result')).toHaveText(expect.stringContaining('2 Tickets sind jetzt wontfix'))
-      // Nur lesen: Die Details des offenen Tickets bieten keine Spalte und keine Kriterien zum Ändern.
+      // Nur lesen: Die Details eines offenen Tickets bieten keine Spalte und keine Kriterien zum Ändern.
+      await card('02').$('button.card-title').click()
+      await expect(details().$('h2')).toHaveText('#02 · Zwei')
       await expect(details().$('#ticket-column')).not.toBeExisting()
       await expect(details().$('button*=Archivieren')).toBeEnabled()
       await expect($('.board-page').$('button*=Neues Ticket')).toBeDisabled()
@@ -991,7 +1001,18 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await waitForFile(spec, (text) => text.includes('**Status:** active') && !text.includes('Sunset reason'), 'nicht wiederbelebt')
       await expect($('.board-page').$('button*=Neues Ticket')).toBeEnabled()
       expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** wontfix')
-      await backToFeatures()
+
+      // „Neue Session“ im Board startet gleich, ohne Dialog und ohne Ticket. Abgelehnt bleibt nichts zurück.
+      const before = await Promise.all(['01-eins.md', '02-zwei.md', '03-drei.md'].map((name) => readFile(ticket(name), 'utf8')))
+      await closeDetails()
+      await $('.board-page').$('button*=Neue Session').click()
+      await expect($('.start-terminal')).toBeDisplayed()
+      await expect($('dialog[open]')).not.toBeExisting()
+      await browser.waitUntil(async () => (await browser.execute(() =>
+        document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+      await browser.keys('n')
+      await expect($('.start-steps li.failed')).toBeDisplayed()
+      expect(await Promise.all(['01-eins.md', '02-zwei.md', '03-drei.md'].map((name) => readFile(ticket(name), 'utf8')))).toEqual(before)
     })
 
     it('speichert Basisordner und Spalten je Umgebung und liest nach dem Wiederöffnen vom neuen Ort', async () => {
@@ -1032,10 +1053,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(await readFile(join(project, 'docs', 'features', 'delta', 'issues', '01-eins.md'), 'utf8')).not.toContain('sessions:')
         await backToFeatures()
 
+        // Erst auf die Startseite wechseln, dann das Projektfenster schließen: Der Treiber
+        // braucht ein offenes Fenster, sonst fehlt ihm der Kontext (Windows in CI).
+        startWindow = await showStartPage()
         await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()
           .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)
-        await expectWindows()
-        startWindow = await showStartPage()
+        await expectWindows(startTitle)
         await openProject()
         await $('button*=Features').click()
         await $('button.feature-row*=Gamma').click()

@@ -91,6 +91,9 @@ export const workflow: Messages['workflow'] = {
     sunsetFeature: 'Sunset feature',
     sunsetNotice: (reason) => (reason ? `This feature is sunset: ${reason}` : 'This feature is sunset.'),
     sunsetHint: 'New tickets, moves and sessions are not possible here.',
+    newSession: 'New session',
+    newSessionHint: 'Starts a session in the context of the feature right away, without a ticket. It waits for your next message, such as a screenshot.',
+    sessionFailed: (message) => `The session could not start: ${message}`,
     revive: 'Revive',
     closeNotice: 'Dismiss',
     revived: 'The feature is active again. Tickets set to wontfix stay as they are.'

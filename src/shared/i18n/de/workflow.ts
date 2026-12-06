@@ -90,6 +90,9 @@ export const workflow = {
     sunsetFeature: 'Feature einstellen',
     sunsetNotice: (reason: string) => (reason ? `Dieses Feature ist eingestellt: ${reason}` : 'Dieses Feature ist eingestellt.'),
     sunsetHint: 'Neue Tickets, Verschieben und Sessions gehen hier nicht.',
+    newSession: 'Neue Session',
+    newSessionHint: 'Startet gleich eine Session im Rahmen des Features, ohne Ticket. Sie wartet auf deine nächste Nachricht, etwa einen Screenshot.',
+    sessionFailed: (message: string) => `Die Session ließ sich nicht starten: ${message}`,
     revive: 'Wiederbeleben',
     closeNotice: 'Ausblenden',
     revived: 'Das Feature ist wieder aktiv. Tickets mit wontfix bleiben, wie sie sind.'

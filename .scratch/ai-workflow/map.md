@@ -31,3 +31,4 @@
 | [14](issues/14-session-folgt-dem-workflow.md) | Session zum Ticket folgt dem Workflow | 13 |
 | [15](issues/15-tickets-archivieren.md) | Tickets archivieren | 06, 08 |
 | [16](issues/16-features-einstellen.md) | Features einstellen | 03, 06, 15 |
+| [17](issues/17-neue-session-im-feature.md) | Neue Session im Feature | 11, 14 |

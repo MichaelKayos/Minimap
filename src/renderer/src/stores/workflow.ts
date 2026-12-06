@@ -7,7 +7,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { canMove, columnOf, ticketOfSession } from '../../../shared/workflow/board'
 import type { Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
-import { featureSessionPrompt, sessionName, sessionPhase, sessionPrompt } from '../../../shared/workflow/prompt'
+import { boardSessionPrompt, featureSessionPrompt, sessionName, sessionPhase, sessionPrompt } from '../../../shared/workflow/prompt'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
@@ -328,6 +328,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
+   * „Neue Session“ im Board: gleich eine Session im Rahmen des Features, ohne
+   * Ticket und ohne Dialog, mit den gemerkten Optionen. Für Befunde beim
+   * Testen, die erst in der Session zum Ticket werden.
+   */
+  async function startBoardSession(id: string): Promise<void> {
+    const owner = features.value.find((one) => one.id === id)
+    if (!owner || owner.sunset) return
+    try {
+      const { choices } = await api.newSession.form()
+      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt: boardSessionPrompt(owner, currentLanguage()) })
+    } catch (error) {
+      reportError('Session im Feature starten', error)
+      terminals.showNotice(m().workflow.board.sessionFailed(errorText(error)))
+    }
+  }
+
+  /**
    * Nach dem Start: Session-ID ans Ticket, auf Wunsch neue Spalte. Ändert sich
    * die Datei gleichzeitig, versucht die App es einmal mit dem neuen Stand:
    * Die Verknüpfung ergänzt nur. Scheitert es, bleibt sie zum Wiederholen.
@@ -437,6 +454,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     moveTicket,
     startSession,
     startFeatureSession,
+    startBoardSession,
     archiveTicket,
     restoreTicket,
     setSunset,
