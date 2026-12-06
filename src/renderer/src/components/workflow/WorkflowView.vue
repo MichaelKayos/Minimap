@@ -152,6 +152,44 @@ watch(() => [workflow.view, workflow.featureId], async () => {
   cursor: default;
 }
 
+/* Eingabefelder wie im Dialog „Neue Session“, statt der Browser-Vorgabe. */
+.workflow :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+.workflow-dialog :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+.workflow :is(input, select, textarea)::placeholder,
+.workflow-dialog :is(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+.workflow :is(input, select, textarea):disabled,
+.workflow-dialog :is(input, select, textarea):disabled {
+  opacity: 0.6;
+}
+
+.workflow :is(input, select, textarea)[aria-invalid='true'],
+.workflow-dialog :is(input, select, textarea)[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.workflow textarea,
+.workflow-dialog textarea {
+  resize: vertical;
+}
+
+.workflow :is(input[type='checkbox'], input[type='radio']),
+.workflow-dialog :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
 .workflow .text-button {
   display: inline-flex;
   align-items: center;
