@@ -10,7 +10,7 @@
  */
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { isArchived, isClosed, type Blocker } from '../../../../shared/workflow/board'
+import { blockerLabel, isArchived, isClosed, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { statusClass, statusHint, statusWord } from '../../status'
@@ -69,16 +69,16 @@ function openSession(): void {
     </span>
     <span v-else-if="blockers.length" class="state blocked">
       <AppIcon name="lock" /> {{ t.workflow.board.blockedWord }} ·
-      <template v-for="(blocker, index) in blockers" :key="blocker.number">
+      <template v-for="(blocker, index) in blockers" :key="blocker.id">
         <button
           v-if="blocker.ticket"
           type="button"
           class="blocker"
-          :aria-label="t.workflow.board.blockerOpen(`#${blocker.number}`)"
+          :aria-label="t.workflow.board.blockerOpen(blockerLabel(blocker))"
           :title="blocker.ticket.title"
           @click="workflow.openTicket(blocker.ticket.path)"
-        >#{{ blocker.number }}</button>
-        <span v-else class="blocker missing">#{{ blocker.number }}</span>
+        >{{ blockerLabel(blocker) }}</button>
+        <span v-else class="blocker missing">{{ blockerLabel(blocker) }}</span>
         <template v-if="index < blockers.length - 1">, </template>
       </template>
     </span>

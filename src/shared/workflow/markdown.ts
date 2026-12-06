@@ -140,14 +140,35 @@ const MAX_RANGE = 200
 
 const pad = (number: string | number): string => String(number).padStart(2, '0')
 
+/** Ein Feature-Ordner vor der Nummer, wie in `sessions/28`. */
+const FEATURE_PREFIX = String.raw`[a-z0-9][a-z0-9._-]*`
+const BLOCKER = new RegExp(String.raw`^#?(?:(${FEATURE_PREFIX})\/#?)?(\d+)$`, 'i')
+
 /**
- * Die Nummern aus `**Blocked by:** 02, 03` und ähnlichem: auch Links wie
- * `[02](…)`, Kommentare in Klammern oder hinter `;` und Bereiche wie `05 bis 09`.
+ * Eine Abhängigkeit als ID: `04` im selben Feature, `sessions/28` in einem anderen.
+ * `undefined`, wenn der Text keine ist.
+ */
+export function blockerId(raw: string): string | undefined {
+  const match = BLOCKER.exec(raw.trim())
+  if (!match?.[2]) return undefined
+  return match[1] ? `${match[1]}/${pad(match[2])}` : pad(match[2])
+}
+
+/** Zerlegt eine ID aus `blockerId` in Feature (fehlt im selben Feature) und Nummer. */
+export function splitBlockerId(id: string): { feature?: string | undefined; number: string } {
+  const slash = id.lastIndexOf('/')
+  return slash < 0 ? { number: id } : { feature: id.slice(0, slash), number: id.slice(slash + 1) }
+}
+
+/**
+ * Die Abhängigkeiten aus `**Blocked by:** 02, 03` und ähnlichem: auch Links wie
+ * `[02](…)`, Kommentare in Klammern oder hinter `;`, Bereiche wie `05 bis 09`
+ * und Tickets anderer Features als `sessions/28` (auch verlinkt oder in Backticks).
  */
 export function legacyBlockers(line = ''): string[] {
   const ids = new Set<string>()
   const plain = line
-    .replace(/\[(#?\d+)\]\([^)]*\)/g, '$1')
+    .replace(new RegExp(String.raw`\[(#?(?:${FEATURE_PREFIX}\/#?)?\d+)\]\([^)]*\)`, 'gi'), '$1')
     .replace(/\([^)]*\)/g, '')
     .split(';')[0] ?? ''
   const range = /^\s*#?(\d+)\s*(?:bis|to|-|–)\s*#?(\d+)\s*$/i.exec(plain)
@@ -160,8 +181,8 @@ export function legacyBlockers(line = ''): string[] {
     return [...ids]
   }
   for (const token of plain.split(',')) {
-    const id = /^\s*[`#]*(\d+)(?!\d)[`#]*\s*$/.exec(token)?.[1]
-    if (id) ids.add(pad(id))
+    const id = blockerId(token.replace(/`/g, ''))
+    if (id) ids.add(id)
   }
   return [...ids]
 }
@@ -275,7 +296,7 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
     stage: field('stage'),
     blockedBy: blockedByField === undefined
       ? legacyBlockers(legacyField(body, 'Blocked by'))
-      : readList(blockedByField).map((value) => pad(value.replace(/^#/, ''))),
+      : readList(blockedByField).map((value) => blockerId(value) ?? pad(value.replace(/^#/, ''))),
     criteria: criteriaOf(body),
     references: [...new Set(readList(frontmatterField(frontmatter, 'references')))],
     sessions: [...new Set(readList(frontmatterField(frontmatter, 'sessions')))],

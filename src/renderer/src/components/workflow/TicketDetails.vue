@@ -9,7 +9,7 @@
  * Kommentare. Unten eine Zeile Aktionen mit dem, was sie bewirken.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { canMove, closeRefusal, columnFromStage, columnOf, inTriage, isArchived, isClosed, openBlockers, sessionMove } from '../../../../shared/workflow/board'
+import { blockerLabel, canMove, closeRefusal, columnFromStage, columnOf, inTriage, isArchived, isClosed, openBlockers, sessionMove } from '../../../../shared/workflow/board'
 import type { Criterion } from '../../../../shared/workflow/model'
 import { statusWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { api } from '../../app/api'
@@ -310,12 +310,12 @@ function keydown(event: KeyboardEvent): void {
             <dt>{{ t.workflow.ticket.blockedBy }}</dt>
             <dd class="blockers">
               <ul class="plain">
-                <li v-for="blocker in blockers" :key="blocker.number">
+                <li v-for="blocker in blockers" :key="blocker.id">
                   <AppIcon name="lock" />
                   <button v-if="blocker.ticket" type="button" class="text-button blocker" @click="workflow.openTicket(blocker.ticket.path)">
-                    <span class="mono">#{{ blocker.number }}</span> <span>{{ blocker.ticket.title }}</span>
+                    <span class="mono">{{ blockerLabel(blocker) }}</span> <span>{{ blocker.ticket.title }}</span>
                   </button>
-                  <span v-else class="muted">{{ t.workflow.ticket.missingTicket(blocker.number) }}</span>
+                  <span v-else class="muted">{{ t.workflow.ticket.missingTicket(blockerLabel(blocker)) }}</span>
                 </li>
               </ul>
             </dd>

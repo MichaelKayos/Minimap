@@ -74,7 +74,7 @@ title: "Neuer Titel"
 type: research
 stage: build
 status: claimed
-blocked_by: [1, "04"]
+blocked_by: [1, "04", sessions/7]
 references:
   - docs/a.md
   - "docs/b c.md"
@@ -88,7 +88,7 @@ ${legacy}`
       type: 'research',
       stage: 'build',
       status: 'claimed',
-      blockedBy: ['01', '04'],
+      blockedBy: ['01', '04', 'sessions/07'],
       references: ['docs/a.md', 'docs/b c.md'],
       sessions: ['s-1']
     })
@@ -113,6 +113,10 @@ describe('Abhängigkeiten aus dem Repo', () => {
     ['[02](02-ci-bei-push-und-pull-request.md) (für den Lauf in CI)', ['02']],
     ['[09](09-vertrag-und-router.md), [10](10-fenster-bereich-und-disposable.md)', ['09', '10']],
     ['3, #4; danach 7', ['03', '04']],
+    ['04, sessions/28', ['04', 'sessions/28']],
+    ['`app-rahmen/3`, technik/#12 (CI)', ['app-rahmen/03', 'technik/12']],
+    ['[sessions/28](../../sessions/issues/28-start-ansicht.md), [05](05-a.md)', ['sessions/28', '05']],
+    ['None (can start immediately). Profitiert von 02', []],
     ['', []],
     ['keine', []]
   ])('%s', (line, expected) => {

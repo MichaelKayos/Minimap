@@ -1,5 +1,5 @@
 /** Regeln des Boards: Spalte, Blockaden, Zähler und was mit einem Ticket geht. */
-import { statusWord } from './markdown'
+import { splitBlockerId, statusWord } from './markdown'
 import { sessionStatuses, type Session, type SessionStatus } from '../session'
 import type { Feature, Ticket, WorkflowConfig } from './model'
 
@@ -46,18 +46,34 @@ export function columnFromStage(ticket: Pick<Ticket, 'status' | 'stage'>, config
 }
 
 export interface Blocker {
+  /** Wie in `blockedBy`: `04` im selben Feature, `sessions/28` in einem anderen. */
+  id: string
+  /** Feature-Ordner des blockierenden Tickets. */
+  feature: string
   number: string
+  /** Steht das blockierende Ticket in einem anderen Feature? */
+  elsewhere: boolean
   /** Fehlt, wenn es kein Ticket mit der Nummer im Feature gibt. */
   ticket?: Ticket | undefined
 }
 
-/** Die offenen oder fehlenden Abhängigkeiten im selben Feature. */
+/** So heißt eine Abhängigkeit auf der Karte: `#04` im selben Feature, `sessions #28` sonst. */
+export const blockerLabel = (blocker: Pick<Blocker, 'feature' | 'number' | 'elsewhere'>): string =>
+  blocker.elsewhere ? `${blocker.feature} #${blocker.number}` : `#${blocker.number}`
+
+/** Die offenen oder fehlenden Abhängigkeiten, im selben Feature und in anderen. */
 export function openBlockers(ticket: Ticket, tickets: readonly Ticket[]): Blocker[] {
   return ticket.blockedBy
-    .map((number) => ({
-      number,
-      ticket: tickets.find((other) => other.feature === ticket.feature && other.number === number && other.path !== ticket.path)
-    }))
+    .map((id) => {
+      const { feature = ticket.feature, number } = splitBlockerId(id)
+      return {
+        id,
+        feature,
+        number,
+        elsewhere: feature !== ticket.feature,
+        ticket: tickets.find((other) => other.feature === feature && other.number === number && other.path !== ticket.path)
+      }
+    })
     .filter(({ ticket: blocker }) => !blocker || !isDone(blocker))
 }
 

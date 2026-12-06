@@ -142,7 +142,7 @@ export interface Ticket {
   statusText: string
   /** Spalten-ID aus dem Frontmatter. */
   stage: string
-  /** Nummern im selben Feature. */
+  /** Abhängigkeiten: `04` im selben Feature, `sessions/28` in einem anderen (siehe `blockerId`). */
   blockedBy: string[]
   criteria: Criterion[]
   references: string[]

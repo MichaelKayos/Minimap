@@ -33,7 +33,7 @@ Bestehende Tickets bleiben ohne Migration sichtbar. Minimap liest Überschrift, 
 | --- | --- |
 | `title`, `description`, `type` | Angaben für Karte und Ticket-Details |
 | `stage` | Stabile Spalten-ID, hat bei offenen Tickets Vorrang vor der Status-Zuordnung |
-| `blocked_by` | Ticketnummern im selben Feature |
+| `blocked_by` | Ticketnummern im selben Feature, `<feature>/NN` für ein Ticket in einem anderen |
 | `references` | Dateipfade relativ zur Umgebung |
 | `sessions` | IDs zugeordneter Sessions |
 

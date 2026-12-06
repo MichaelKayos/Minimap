@@ -16,6 +16,7 @@ import {
   nextNumber,
   nextStart,
   openBlockers,
+  blockerLabel,
   restorableTickets,
   reviewColumn,
   sessionLookup,
@@ -72,7 +73,24 @@ describe('Blockaden und Zähler', () => {
   it('zeigt offene und fehlende Abhängigkeiten im selben Feature', () => {
     expect(openBlockers(tickets[1]!, tickets)).toEqual([])
     expect(openBlockers(tickets[2]!, tickets).map(({ number }) => number)).toEqual(['02'])
-    expect(openBlockers(tickets[3]!, tickets)).toEqual([{ number: '09', ticket: undefined }])
+    expect(openBlockers(tickets[3]!, tickets)).toEqual([{ id: '09', feature: 'f', number: '09', elsewhere: false, ticket: undefined }])
+  })
+  it('löst Abhängigkeiten in anderen Features auf', () => {
+    const fremd = ticket('28', { feature: 'sessions', path: '.scratch/sessions/issues/28-s.md' })
+    const fertig = ticket('03', { feature: 'sessions', path: '.scratch/sessions/issues/03-s.md', status: 'resolved' })
+    const all = [fremd, fertig, ticket('28')]
+    const waiting = ticket('12', { blockedBy: ['sessions/28', 'sessions/03', 'fehlt/01', 'f/28'] })
+    const blockers = openBlockers(waiting, all)
+    expect(blockers.map(({ id, ticket: found }) => [id, found?.path])).toEqual([
+      ['sessions/28', '.scratch/sessions/issues/28-s.md'],
+      ['fehlt/01', undefined],
+      ['f/28', '.scratch/f/issues/28-t.md']
+    ])
+    expect(blockers.map(blockerLabel)).toEqual(['sessions #28', 'fehlt #01', '#28'])
+    expect(canStartSession(waiting, all)).toBe(false)
+    expect(countTickets([waiting], all).blocked).toBe(1)
+    expect(openBlockers(ticket('12', { blockedBy: ['sessions/03'] }), all)).toEqual([])
+    expect(closeRefusal(ticket('12', { criteria: [{ checked: true, label: 'a' }], blockedBy: ['sessions/28'] }), all)).toBe('blocked')
   })
   it('zählt blockierte zu den offenen', () => {
     expect(countTickets(tickets.slice(0, 4))).toEqual({ open: 3, blocked: 2, closed: 1, archived: 0 })
