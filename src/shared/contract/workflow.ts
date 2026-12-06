@@ -4,6 +4,7 @@ import { MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_PROMPT_TEMPLATE } from '../workflow/
 import {
   columnColors,
   triageStatuses,
+  type BoardPreferences,
   type CreateResult,
   type FeatureEditResult,
   type SunsetResult,
@@ -70,11 +71,13 @@ export const workflow = {
   saveConfig: request('workflow.save-config', { in: config, out: type<SaveConfigResult>() }),
   /** Die Einstellungen haben sich geändert, auch aus einem anderen Fenster derselben Umgebung. */
   configChanged: event('workflow.config-changed', type<WorkflowConfig>()),
-  /** Der Filter „Nur offene“: gilt für alle Boards, gemerkt in den Einstellungen des Nutzers. */
-  openOnly: request('workflow.open-only', { in: none, out: type<boolean>() }),
-  setOpenOnly: message('workflow.set-open-only', { in: v.boolean() }),
-  /** „Nur offene“ wurde umgeschaltet, auch in einem anderen Fenster. */
-  openOnlyChanged: event('workflow.open-only-changed', type<boolean>()),
+  /** „Nur offene“ und Board oder Liste: gilt für alle Boards, gemerkt in den Einstellungen des Nutzers. */
+  preferences: request('workflow.preferences', { in: none, out: type<BoardPreferences>() }),
+  setPreferences: message('workflow.set-preferences', {
+    in: v.partial(v.object({ openOnly: v.boolean(), layout: v.picklist(['board', 'list']) }))
+  }),
+  /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
+  preferencesChanged: event('workflow.preferences-changed', type<BoardPreferences>()),
   /** Prüft einen Basisordner, ohne zu speichern. `undefined`: taugt. */
   checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | undefined>() }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */

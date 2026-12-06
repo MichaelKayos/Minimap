@@ -6,7 +6,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { canMove, columnOf, ticketOfSession } from '../../../shared/workflow/board'
-import type { Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
+import type { BoardPreferences, Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
 import { boardSessionPrompt, featureSessionPrompt, sessionName, sessionPhase, sessionPrompt } from '../../../shared/workflow/prompt'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
@@ -36,6 +36,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const featureQuery = ref('')
   /** „Nur offene“: für alle Boards gleich, der Hauptprozess merkt es sich. */
   const openOnly = ref(false)
+  /** Board oder Liste: ebenso für alle Boards gleich. */
+  const layout = ref<BoardPreferences['layout']>('board')
   /** Archivierte Tickets in einer eigenen Spalte zeigen. */
   const showArchived = ref(false)
   /** Eingestellte Features in der Übersicht zeigen. */
@@ -103,8 +105,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
       }
     })
     api.workflow.onConfigChanged((next) => (config.value = next))
-    api.workflow.onOpenOnlyChanged((next) => (openOnly.value = next))
-    api.workflow.openOnly().then((next) => (openOnly.value = next)).catch((error: unknown) => reportError('Workflow-Filter lesen', error))
+    const usePreferences = (next: BoardPreferences): void => {
+      openOnly.value = next.openOnly
+      layout.value = next.layout
+    }
+    api.workflow.onPreferencesChanged(usePreferences)
+    api.workflow.preferences().then(usePreferences).catch((error: unknown) => reportError('Workflow-Ansicht lesen', error))
     api.workflow.config().then((next) => (config.value = next)).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
     api.workflow.show()
     terminals.onTicketSessionStarted((link, sessionId) => void linkSession({ ...link, sessionId }))
@@ -119,7 +125,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function setOpenOnly(value: boolean): void {
     openOnly.value = value
-    api.workflow.setOpenOnly(value)
+    api.workflow.setPreferences({ openOnly: value })
+  }
+
+  function setLayout(value: BoardPreferences['layout']): void {
+    layout.value = value
+    api.workflow.setPreferences({ layout: value })
   }
 
   function showBoard(id: string): void {
@@ -435,6 +446,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     featureQuery,
     openOnly,
     setOpenOnly,
+    layout,
+    setLayout,
     showArchived,
     showSunset,
     boardNotice,

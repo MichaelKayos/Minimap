@@ -17,6 +17,14 @@ export const triageStatuses = [
 export type TriageStatus = (typeof triageStatuses)[number]
 
 /** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
+/** Wie der Nutzer Boards sieht. Gilt für alle Boards und Fenster. */
+export interface BoardPreferences {
+  /** „Nur offene“: geschlossene Tickets ausblenden. */
+  openOnly: boolean
+  /** Spalten oder eine Liste. */
+  layout: 'board' | 'list'
+}
+
 export const ticketTypes = ['task', 'bug', 'research', 'prototype', 'grilling', 'review'] as const
 
 export const columnColors = ['slate', 'violet', 'blue', 'amber', 'teal', 'green'] as const

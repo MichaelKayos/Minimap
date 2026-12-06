@@ -1,19 +1,17 @@
 <script setup lang="ts">
-/** Das Board eines Features: Zähler, Suche, Filter und die Spalten mit ihren Karten. */
+/** Das Board eines Features: Zähler, Suche, Filter und die Spalten mit ihren Karten, oder dieselben Tickets als Liste. */
 import { computed, ref } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { canMove, canStartSession, columnOf, countTickets, isArchived, isClosed, matchesQuery, openBlockers } from '../../../../shared/workflow/board'
+import { canMove, columnOf, countTickets, isArchived, isClosed, matchesQuery, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
-import { statusClass, statusWord } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
-import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import TicketState from './TicketState.vue'
 
 const workflow = useWorkflowStore()
 const sessions = useSessionsStore()
-const terminals = useTerminalsStore()
 const t = useMessages()
 
 const all = computed(() => workflow.featureTickets)
@@ -61,9 +59,14 @@ const columns = computed(() => {
 
 const blockersOf = (ticket: Ticket): string[] => openBlockers(ticket, workflow.tickets).map(({ number }) => number)
 
-function openSession(session: Session): void {
-  if (canOpen(session)) terminals.openSession(session)
-}
+/**
+ * Die Liste: dieselben Tickets wie in den Spalten, in deren Reihenfolge und
+ * darin nach Nummer, Archivierte zuletzt.
+ */
+const rows = computed(() => columns.value.flatMap((column) =>
+  [...column.cards]
+    .sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number))
+    .map((ticket) => ({ ticket, column }))))
 
 /* Ziehen zwischen Spalten. Nur innerhalb dieses Boards: Die Marke trägt den Pfad nicht. */
 const DRAG_TYPE = 'application/x-minimap-ticket'
@@ -147,6 +150,14 @@ function dragEnd(): void {
         <input v-model="workflow.query" type="search" class="search" :placeholder="t.workflow.board.search" :aria-label="t.workflow.board.search" />
         <label class="toggle"><input :checked="workflow.openOnly" type="checkbox" @change="workflow.setOpenOnly(($event.target as HTMLInputElement).checked)" /> {{ t.workflow.board.openOnly }}</label>
         <label v-if="counts.archived" class="toggle"><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label>
+        <div class="layout" role="group" :aria-label="t.workflow.board.layout">
+          <button type="button" :aria-pressed="workflow.layout === 'board'" @click="workflow.setLayout('board')">
+            <AppIcon name="board" /> {{ t.workflow.board.layoutBoard }}
+          </button>
+          <button type="button" :aria-pressed="workflow.layout === 'list'" @click="workflow.setLayout('list')">
+            <AppIcon name="list" /> {{ t.workflow.board.layoutList }}
+          </button>
+        </div>
         <span class="result-count" role="status">
           {{ t.workflow.board.shown(shown.length, all.length) }}<template v-if="closedHidden"> · {{ t.workflow.board.closedHidden(closedHidden) }}</template>
         </span>
@@ -161,7 +172,7 @@ function dragEnd(): void {
     </p>
     <p v-if="!workflow.feature" class="notice board-notice">{{ t.workflow.board.gone }}</p>
     <p v-else-if="!all.length" class="notice board-notice">{{ t.workflow.board.empty }}</p>
-    <div class="columns" role="group" :aria-label="t.workflow.board.columns" :aria-describedby="'board-drag-hint'">
+    <div v-if="workflow.layout === 'board'" class="columns" role="group" :aria-label="t.workflow.board.columns" :aria-describedby="'board-drag-hint'">
       <span id="board-drag-hint" class="visually-hidden">{{ t.workflow.board.dragHint }}</span>
       <section
         v-for="column in columns"
@@ -199,38 +210,46 @@ function dragEnd(): void {
             </h3>
             <p v-if="ticket.description" class="card-description">{{ ticket.description }}</p>
             <div class="card-footer">
-              <span v-if="isArchived(ticket)" class="state"><AppIcon name="archive" /> {{ t.workflow.board.archived }}</span>
-              <span v-else-if="isClosed(ticket)" class="state closed"><AppIcon name="check" /> {{ t.workflow.board.resolved }}</span>
-              <span v-else-if="blockersOf(ticket).length" class="state blocked"><AppIcon name="lock" /> {{ t.workflow.board.blocked(blockersOf(ticket)) }}</span>
-              <span v-else-if="sessionOf(ticket)" class="state" :class="statusClass(sessionOf(ticket)!.status)">
-                <span class="status-dot"></span> {{ statusWord(sessionOf(ticket)!.status) }}
-              </span>
-              <span v-else class="state">{{ ticket.status || t.workflow.board.noStatus }}</span>
-              <button
-                v-if="!isClosed(ticket) && !isArchived(ticket) && sessionOf(ticket)"
-                type="button"
-                class="icon-button"
-                :aria-label="t.workflow.board.openSession(`#${ticket.number}`)"
-                :title="t.workflow.board.openSession(`#${ticket.number}`)"
-                @click="openSession(sessionOf(ticket)!)"
-              >
-                <AppIcon name="terminal" />
-              </button>
-              <button
-                v-else-if="!sunset && canStartSession(ticket, workflow.tickets)"
-                type="button"
-                class="icon-button"
-                :aria-label="t.workflow.board.startSession(`#${ticket.number}`)"
-                :title="t.workflow.board.startSession(`#${ticket.number}`)"
-                @click="workflow.startSession(ticket.path)"
-              >
-                <AppIcon name="play" />
-              </button>
+              <TicketState :ticket="ticket" :session="sessionOf(ticket)" :blockers="blockersOf(ticket)" :sunset="sunset" />
             </div>
           </article>
           <p v-if="!column.cards.length" class="empty">{{ t.workflow.board.noCards }}</p>
         </div>
       </section>
+    </div>
+    <div v-else class="list-wrap">
+      <table class="ticket-list" :aria-label="t.workflow.board.listLabel">
+        <thead>
+          <tr>
+            <th scope="col" class="number">{{ t.workflow.board.listNumber }}</th>
+            <th scope="col">{{ t.workflow.board.listTitle }}</th>
+            <th scope="col" class="type">{{ t.workflow.board.listType }}</th>
+            <th scope="col">{{ t.workflow.board.listColumn }}</th>
+            <th scope="col">{{ t.workflow.board.listState }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="{ ticket, column } in rows"
+            :key="ticket.path"
+            :class="[`color-${column.color}`, { selected: ticket.path === workflow.ticketPath, archive: column.archive }]"
+          >
+            <td class="number"><span class="ticket-id">#{{ ticket.number }}</span></td>
+            <td class="title">
+              <button type="button" class="card-title" :aria-current="ticket.path === workflow.ticketPath || undefined" @click="workflow.openTicket(ticket.path)">
+                {{ ticket.title }}
+              </button>
+              <p v-if="ticket.description" class="card-description">{{ ticket.description }}</p>
+            </td>
+            <td class="type">
+              <span class="kind" :class="{ bug: ticket.type === 'bug' }"><AppIcon v-if="ticket.type === 'bug'" name="bug" />{{ workflow.typeName(ticket.type) }}</span>
+            </td>
+            <td><span class="column-name"><span class="dot"></span> {{ column.title }}</span></td>
+            <td><div class="row-state"><TicketState :ticket="ticket" :session="sessionOf(ticket)" :blockers="blockersOf(ticket)" :sunset="sunset" /></div></td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="!rows.length" class="empty">{{ t.workflow.board.noCards }}</p>
     </div>
   </section>
 </template>
@@ -359,12 +378,12 @@ function dragEnd(): void {
   border-color: var(--accent);
 }
 
-.column.color-slate { --stage-color: var(--muted); }
-.column.color-violet { --stage-color: var(--violet); }
-.column.color-blue { --stage-color: var(--blue); }
-.column.color-amber { --stage-color: var(--amber); }
-.column.color-teal { --stage-color: var(--teal); }
-.column.color-green { --stage-color: var(--green); }
+.column.color-slate, tr.color-slate { --stage-color: var(--muted); }
+.column.color-violet, tr.color-violet { --stage-color: var(--violet); }
+.column.color-blue, tr.color-blue { --stage-color: var(--blue); }
+.column.color-amber, tr.color-amber { --stage-color: var(--amber); }
+.column.color-teal, tr.color-teal { --stage-color: var(--teal); }
+.column.color-green, tr.color-green { --stage-color: var(--green); }
 
 .column-head {
   display: flex;
@@ -480,22 +499,114 @@ function dragEnd(): void {
   color: var(--muted);
 }
 
-.state {
+/* Board oder Liste. */
+.layout {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.layout button {
   display: flex;
   align-items: center;
   gap: 5px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
 }
 
-.state.closed { color: var(--green); }
-.state.blocked { color: var(--amber); }
+.layout button + button {
+  border-left: 1px solid var(--line);
+}
 
-.state .status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-color, var(--muted));
+.layout button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.list-wrap {
+  flex: 1;
+  min-height: 0;
+  padding: 4px clamp(14px, 3.2vw, 48px) 18px;
+  overflow: auto;
+}
+
+.ticket-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-s);
+}
+
+.ticket-list th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ticket-list td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.ticket-list tr.selected td {
+  background: var(--selected);
+}
+
+.ticket-list tr.archive td {
+  opacity: 0.7;
+}
+
+.ticket-list .number,
+.ticket-list .type,
+.ticket-list .column-name,
+.row-state {
+  white-space: nowrap;
+}
+
+.ticket-list .title {
+  min-width: 200px;
+}
+
+.ticket-list tbody tr:hover td {
+  background: var(--hover);
+}
+
+.ticket-list .title .card-description {
+  margin: 2px 0 0;
+}
+
+.column-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.column-name .dot {
+  background: var(--stage-color, var(--muted));
+}
+
+.row-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  color: var(--muted);
+}
+
+/* Schmal: Typ steht dann nicht in eigener Spalte. */
+@media (width <= 720px) {
+  .ticket-list .type { display: none; }
 }
 
 .empty {

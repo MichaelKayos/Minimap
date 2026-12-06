@@ -38,3 +38,4 @@
 | [21](issues/21-nur-offene-gemerkt.md) | „Nur offene“ gemerkt und ohne Springen | 19 |
 | [22](issues/22-parallele-aenderung-im-test-ohne-rennen.md) | Parallele Änderung im Test ohne Rennen | 09 |
 | [23](issues/23-bug-tickets.md) | Bug-Tickets | 13, 14 |
+| [24](issues/24-listenansicht.md) | Listenansicht im Feature | 21 |

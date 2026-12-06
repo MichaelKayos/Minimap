@@ -763,6 +763,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.result-count')).toHaveText('3 von 3 Tickets')
       await waitForFile(settingsFile, (text) => JSON.parse(text).workflowOpenOnly === false, '„Nur offene“ bleibt in settings.json an')
 
+      // Liste: dieselben Tickets in der Reihenfolge der Spalten, mit Suche und Filter; gemerkt wie „Nur offene“.
+      await $('.layout').$('button*=Liste').click()
+      await expect($('.columns')).not.toBeExisting()
+      const listed = () => browser.execute(() => [...document.querySelectorAll('.ticket-list tbody tr')]
+        .map((row) => `${row.querySelector('.ticket-id').textContent} ${row.querySelector('.column-name').textContent.trim()}`))
+      await browser.waitUntil(async () => (await listed()).length === 3, { timeoutMsg: 'Die Liste zeigt nicht alle Tickets.' })
+      expect(await listed()).toEqual(['#03 Klären', '#02 Bereit', '#01 Geschlossen'])
+      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowLayout === 'list', 'Die Liste fehlt in settings.json')
+      await $('label*=Nur offene').click()
+      await browser.waitUntil(async () => (await listed()).length === 2, { timeoutMsg: '„Nur offene“ wirkt nicht auf die Liste.' })
+      await $('label*=Nur offene').click()
+      await $('.ticket-list').$('button*=Zwei').click()
+      await expect(details().$('h2')).toHaveText('#02 · Zwei')
+      await expect($('.ticket-list tr.selected .ticket-id')).toHaveText('#02')
+      await closeDetails()
+      await $('.layout').$('button*=Board').click()
+      await expect($('.columns')).toBeDisplayed()
+      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowLayout === 'board', 'Das Board fehlt in settings.json')
+
       await card('02').$('.card-title').click()
       await expect(details()).toHaveText(expect.stringContaining('mit Kommentar'))
       await capture('workflow-ticket')
@@ -777,6 +796,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         const overflow = await browser.execute(() => [document.documentElement, document.querySelector('.workflow')]
           .some((element) => element.scrollWidth > element.clientWidth))
         expect(overflow).toBe(false)
+        await expect(details()).toBeDisplayed()
+        // Die Liste ebenso: Sie rollt in sich, die Seite läuft nicht über.
+        await closeDetails()
+        await $('.layout').$('button*=Liste').click()
+        await expect($('.ticket-list')).toBeDisplayed()
+        const listOverflow = await browser.execute(() => [document.documentElement, document.querySelector('.workflow')]
+          .some((element) => element.scrollWidth > element.clientWidth))
+        expect(listOverflow).toBe(false)
+        await $('.layout').$('button*=Board').click()
+        await card('02').$('.card-title').click()
         await expect(details()).toBeDisplayed()
       } finally {
         await resize(width, height)
@@ -997,6 +1026,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(bugText).toContain('## Was passiert\n\nDie App stürzt ab.\n\n## Was passieren sollte\n\nDie Datei öffnet sich.\n\n## Schritte zum Nachstellen\n\n1. Datei öffnen\n')
         expect(bugText).toContain('- [ ] Ein Test stellt den Fehler nach')
         await expect(card('06').$('.kind.bug')).toHaveText('Bug')
+        await closeDetails()
+        await $('.layout').$('button*=Liste').click()
+        await expect($('.ticket-list').$('.kind.bug')).toHaveText('Bug')
+        await $('.layout').$('button*=Board').click()
         // Im Dialog „Neues Ticket“ gibt es den Typ Bug nicht: Dafür ist der eigene Knopf da.
         await closeDetails()
         await $('.board-page').$('button*=Neues Ticket').click()
@@ -1029,6 +1062,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await closeDetails()
       await $('label*=Archiv zeigen').click()
       await expect($('section.column.archive').$('.ticket-id=#02')).toBeDisplayed()
+      // In der Liste steht es zuletzt, in der Spalte „Archiv“.
+      await $('.layout').$('button*=Liste').click()
+      await expect($('.ticket-list tbody tr:last-child .column-name')).toHaveText('Archiv')
+      await expect($('.ticket-list tbody tr:last-child .ticket-id')).toHaveText('#02')
+      await $('.layout').$('button*=Board').click()
       await $('section.column.archive').$('button.card-title').click()
       await details().$('button*=Wiederherstellen').click()
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent — mit Kommentar') &&

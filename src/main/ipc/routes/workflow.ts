@@ -9,7 +9,7 @@ import { environmentOf, environmentWindowContents } from '../../windows'
 import { resolveEntry } from '../../explorer/entries'
 import { saveWorkflowConfig, workflowConfig, workflowDefaults } from '../../workflow/config-store'
 import { resolveRoot } from '../../workflow/read'
-import { openOnlyOn, setOpenOnly } from '../../workflow/open-only'
+import { boardPreferences, setBoardPreferences } from '../../workflow/preferences'
 import { refreshWorkflow, showWorkflow } from '../../workflow/watch'
 import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
@@ -29,8 +29,8 @@ export function routeWorkflow(router: AppRouter): Disposable {
       if (environment) showWorkflow(environment.path, configOf(environment.path).root, sender)
     }),
     router.handle(workflow.config, (_input, sender) => configOf(environmentPathOf(sender))),
-    router.handle(workflow.openOnly, () => openOnlyOn()),
-    router.on(workflow.setOpenOnly, (value) => setOpenOnly(value)),
+    router.handle(workflow.preferences, () => boardPreferences()),
+    router.on(workflow.setPreferences, (change) => setBoardPreferences(change)),
     router.handle(workflow.checkRoot, async (root, sender) => {
       const resolved = await resolveRoot(environmentPathOf(sender), root)
       return 'problem' in resolved ? resolved.problem : undefined
