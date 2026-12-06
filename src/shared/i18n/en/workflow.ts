@@ -84,6 +84,12 @@ export const workflow: Messages['workflow'] = {
     listType: 'Type',
     listColumn: 'Column',
     listState: 'State',
+    // Board and list: hints on cards and rows, empty states.
+    hintReferences: (count) => (count === 1 ? '1 file reference' : `${count} file references`),
+    hintCriteria: (checked, all) => `${checked} of ${all} acceptance criteria checked`,
+    hintSessions: (count) => (count === 1 ? '1 linked session' : `${count} linked sessions`),
+    noMatch: 'No ticket matches the search and filter.',
+    dropHere: 'Drop here',
     shown: (shown, all) => `${shown} of ${tickets(all)}`,
     closedHidden: (count) => `${count} closed hidden`,
     empty: 'This feature has no tickets yet.',
@@ -182,6 +188,15 @@ export const workflow: Messages['workflow'] = {
     linkFailed: 'The session is running, but linking it to the ticket failed.',
     retryLink: 'Link again'
   },
+  // Ticket details: "read only" hint at the top of the panel.
+  ticketDetails: {
+    readOnly: 'Read only',
+    readOnlyReason: {
+      archived: 'The ticket is archived. Restoring makes it editable again.',
+      sunset: 'The feature is sunset. Archiving still works.',
+      closed: 'The ticket is closed. Archiving still works.'
+    }
+  },
   newTicket: {
     title: 'New ticket',
     name: 'Title',
@@ -256,7 +271,18 @@ export const workflow: Messages['workflow'] = {
     boardPlaceholders: 'Placeholders: {{name}}, {{folder}} and {{spec}} (German: {{ordner}}, {{spezifikation}}).',
     cancel: 'Cancel',
     save: 'Apply',
-    saved: 'Workflow settings saved.'
+    saved: 'Workflow settings saved.',
+    // Redesign of the "Configure workflow" dialog
+    columnsHint: 'The order matches the board from left to right. The ID is written as stage into tickets and stays the same when you rename a column.',
+    columnCount: (count, max) => `${count} of ${max} columns`,
+    closedColumn: 'Closed',
+    mappingHint: 'For tickets without stage: the column a ticket with this status goes to.',
+    sessionTicket: 'Sessions on tickets',
+    sessionFeature: 'New features',
+    sessionBoard: 'Feature board',
+    blockedRoot: 'Check the base folder to apply.',
+    blockedTitle: 'Every column needs a name.',
+    blockedPrompt: 'No template may be empty.'
   },
   editFeature: {
     title: 'Edit feature',

@@ -83,6 +83,12 @@ export const workflow = {
     listType: 'Typ',
     listColumn: 'Spalte',
     listState: 'Stand',
+    // Board und Liste: Hinweise auf Karten und Zeilen, leere Zustände.
+    hintReferences: (count: number) => (count === 1 ? '1 Dateireferenz' : `${count} Dateireferenzen`),
+    hintCriteria: (checked: number, all: number) => `${checked} von ${all} Abnahmekriterien geprüft`,
+    hintSessions: (count: number) => (count === 1 ? '1 verknüpfte Session' : `${count} verknüpfte Sessions`),
+    noMatch: 'Kein Ticket passt zu Suche und Filter.',
+    dropHere: 'Hier ablegen',
     shown: (shown: number, all: number) => `${shown} von ${tickets(all)}`,
     closedHidden: (count: number) => `${count} geschlossen ausgeblendet`,
     empty: 'Dieses Feature hat noch keine Tickets.',
@@ -181,6 +187,15 @@ export const workflow = {
     linkFailed: 'Die Session läuft, aber die Verknüpfung mit dem Ticket ist gescheitert.',
     retryLink: 'Erneut verknüpfen'
   },
+  // Ticket-Details: Hinweis „nur lesen“ oben im Panel.
+  ticketDetails: {
+    readOnly: 'Nur lesen',
+    readOnlyReason: {
+      archived: 'Das Ticket ist archiviert. Wiederherstellen macht es wieder bearbeitbar.',
+      sunset: 'Das Feature ist eingestellt. Archivieren geht weiterhin.',
+      closed: 'Das Ticket ist geschlossen. Archivieren geht weiterhin.'
+    }
+  },
   newTicket: {
     title: 'Neues Ticket',
     name: 'Titel',
@@ -255,7 +270,18 @@ export const workflow = {
     boardPlaceholders: 'Platzhalter: {{name}}, {{ordner}} und {{spezifikation}} (englisch: {{folder}}, {{spec}}).',
     cancel: 'Abbrechen',
     save: 'Übernehmen',
-    saved: 'Workflow-Einstellungen gespeichert.'
+    saved: 'Workflow-Einstellungen gespeichert.',
+    // Neugestaltung des Dialogs „Workflow konfigurieren“
+    columnsHint: 'Die Reihenfolge entspricht dem Board von links nach rechts. Die ID steht als stage in Tickets und bleibt beim Umbenennen gleich.',
+    columnCount: (count: number, max: number) => `${count} von ${max} Spalten`,
+    closedColumn: 'Geschlossen',
+    mappingHint: 'Für Tickets ohne stage: In welche Spalte ein Ticket mit diesem Status kommt.',
+    sessionTicket: 'Sessions an Tickets',
+    sessionFeature: 'Neue Features',
+    sessionBoard: 'Board eines Features',
+    blockedRoot: 'Prüf den Basisordner, um zu übernehmen.',
+    blockedTitle: 'Jede Spalte braucht einen Namen.',
+    blockedPrompt: 'Keine Vorlage darf leer sein.'
   },
   editFeature: {
     title: 'Feature bearbeiten',
