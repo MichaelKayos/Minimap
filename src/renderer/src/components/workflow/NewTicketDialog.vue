@@ -31,7 +31,8 @@ async function create(): Promise<void> {
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
-      workflow.openCreated(result.path, t.value.workflow.newTicket.created(result.path))
+      // Ist es eingestellt, startet gleich eine Session am neuen Ticket.
+      workflow.openCreated(result.path, t.value.workflow.newTicket.created(result.path), !!workflow.config?.ticketSession)
       return
     }
     problem.value = result.kind === 'failed'
@@ -62,7 +63,7 @@ async function create(): Promise<void> {
       <span class="caption">{{ t.workflow.newTicket.description }}</span>
       <textarea v-model="description" rows="4" maxlength="5000"></textarea>
     </label>
-    <p class="hint">{{ t.workflow.newTicket.hint(workflow.columnTitle(workflow.config?.fallback ?? '')) }}</p>
+    <p class="hint">{{ t.workflow.newTicket.hint(workflow.columnTitle(workflow.config?.fallback ?? '')) }}<template v-if="workflow.config?.ticketSession"> {{ t.workflow.newTicket.withSession }}</template></p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }}</button>

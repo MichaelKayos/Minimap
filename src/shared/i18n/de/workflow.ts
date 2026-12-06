@@ -153,7 +153,9 @@ export const workflow = {
     description: 'Beschreibung',
     hint: (column: string) => `Das Ticket erhält die nächste freie Nummer und den Status needs-triage und landet in „${column}“.`,
     create: 'Ticket anlegen',
-    created: (path: string) => `Ticket ${path} angelegt.`
+    created: (path: string) => `Ticket ${path} angelegt.`,
+    withSession: 'Danach startet gleich eine Session daran.',
+    sessionFailed: (message: string) => `Das Ticket ist angelegt, die Session ließ sich aber nicht starten: ${message}`
   },
   newFeature: {
     title: 'Neues Feature',
@@ -198,6 +200,8 @@ export const workflow = {
     keepColumn: 'Spalte beibehalten',
     prompt: 'Vorlage für die erste Nachricht',
     placeholders: 'Platzhalter: {{datei}}, {{spezifikation}}, {{referenzen}} und {{auftrag}} (englisch: {{file}}, {{spec}}, {{references}}, {{task}}).',
+    ticketSession: 'Bei „Neues Ticket“ gleich eine Session starten',
+    ticketSessionHint: 'Startet am neuen Ticket eine Session mit der Vorlage oben und verknüpft sie. Ohne Haken entsteht nur die Datei.',
     featureSession: 'Bei „Neues Feature“ gleich eine Session starten',
     featureSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
     featurePrompt: 'Vorlage für die erste Nachricht zu einem neuen Feature',

@@ -154,7 +154,9 @@ export const workflow: Messages['workflow'] = {
     description: 'Description',
     hint: (column) => `The ticket gets the next free number and the status needs-triage, and lands in "${column}".`,
     create: 'Create ticket',
-    created: (path) => `Created ticket ${path}.`
+    created: (path) => `Created ticket ${path}.`,
+    withSession: 'A session then starts on it right away.',
+    sessionFailed: (message) => `The ticket was created, but the session could not start: ${message}`
   },
   newFeature: {
     title: 'New feature',
@@ -199,6 +201,8 @@ export const workflow: Messages['workflow'] = {
     keepColumn: 'Keep column',
     prompt: 'Template for the first message',
     placeholders: 'Placeholders: {{file}}, {{spec}}, {{references}} and {{task}} (German: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}).',
+    ticketSession: 'Start a session right away on "New ticket"',
+    ticketSessionHint: 'Starts a session on the new ticket with the template above and links it. Unchecked, only the file is created.',
     featureSession: 'Start a session right away on "New feature"',
     featureSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
     featurePrompt: 'Template for the first message about a new feature',

@@ -102,6 +102,9 @@ describe('Einstellungen', () => {
     // Gespeichert vor der Vorlage für Features: Sie kommt aus der Vorgabe.
     expect(normalizeConfig({ ...config, featurePrompt: undefined }, config).featurePrompt).toBe(config.featurePrompt)
     expect(normalizeConfig({ ...config, featurePrompt: 'Eigene' }, config).featurePrompt).toBe('Eigene')
+    // Sessions bei „Neues Ticket“ und „Neues Feature“: an, bis jemand sie abschaltet.
+    expect(normalizeConfig({ ...config, ticketSession: undefined, featureSession: undefined }, config)).toMatchObject({ ticketSession: true, featureSession: true })
+    expect(normalizeConfig({ ...config, ticketSession: false }, config).ticketSession).toBe(false)
   })
   it('entfernt Spalten, ohne Zuordnungen ins Leere zeigen zu lassen', () => {
     const changed = removeColumn(config, 'inbox')

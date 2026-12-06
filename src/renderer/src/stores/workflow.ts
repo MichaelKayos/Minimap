@@ -50,7 +50,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Eben Angelegtes, das sich öffnet, sobald der Wächter es gelesen hat. Wer
    * vorher woanders hingeht, will es nicht mehr sehen.
    */
-  let openWhenRead: { ticket: string; notice: string } | { feature: string } | undefined
+  let openWhenRead: { ticket: string; notice: string; start: boolean } | { feature: string } | undefined
 
   /** Die gescheiterten Verknüpfungen eines Tickets. */
   const failedLinksOf = (path: string): (TicketLink & { sessionId: string })[] =>
@@ -82,6 +82,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         openWhenRead = undefined
         openTicket(wanted.ticket)
         notify(wanted.notice)
+        if (wanted.start) void startTicketSession(wanted.ticket)
       } else if (wanted && 'feature' in wanted && next.features.some(({ id }) => id === wanted.feature)) {
         openWhenRead = undefined
         showBoard(wanted.feature)
@@ -135,13 +136,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openTicket(found.path)
   }
 
-  function openCreated(path: string, notice: string): void {
+  /**
+   * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit
+   * `start` startet dann gleich eine Session daran (Einstellung `ticketSession`).
+   */
+  function openCreated(path: string, notice: string, start = false): void {
     if (!tickets.value.some((one) => one.path === path)) {
-      openWhenRead = { ticket: path, notice }
+      openWhenRead = { ticket: path, notice, start }
       return
     }
     openTicket(path)
     notify(notice)
+    if (start) void startTicketSession(path)
   }
 
   /** Ein eben angelegtes Feature: sein Board, sobald der Wächter es gelesen hat. */
@@ -255,10 +261,36 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
+   * Nach „Neues Ticket“ gleich eine Session am Ticket, ohne Dialog: mit der
+   * Vorlage für Tickets und den gemerkten Optionen, im Ordner der Umgebung.
+   * Nach dem Start hängt sie am Ticket, das in die Zielspalte wechselt.
+   */
+  async function startTicketSession(path: string): Promise<void> {
+    const found = tickets.value.find((one) => one.path === path)
+    const settings = config.value
+    if (!found || !settings?.ticketSession) return
+    const owner = features.value.find(({ id }) => id === found.feature)
+    const target = settings.sessionTarget
+    const stage = target && target !== columnOf(found, settings) && canMove(found, target, settings) ? target : undefined
+    try {
+      const { choices } = await api.newSession.form()
+      await terminals.startNewSession({
+        ...choices,
+        folder: '',
+        name: sessionName(found),
+        prompt: sessionPrompt(found, owner, settings, currentLanguage())
+      }, { path, stage })
+    } catch (error) {
+      reportError('Session zum Ticket starten', error)
+      terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
+    }
+  }
+
+  /**
    * Nach dem Anlegen eines Features gleich eine Session mit der Vorlage für
    * Features, wenn die Einstellung es will: Sie fragt den Nutzer nach dem
-   * Feature und schreibt daraus Spezifikation und Tickets. Model, Effort und Berechtigungen sind die
-   * gemerkten; gestartet wird im Ordner der Umgebung, weil die Pfade der
+   * Feature und schreibt daraus Spezifikation und Tickets. Model, Effort und
+   * Berechtigungen sind die gemerkten; gestartet wird im Ordner der Umgebung, weil die Pfade der
    * Vorlage relativ zu ihm sind.
    */
   async function startFeatureSession(feature: { title: string; path: string; description: string; ticket?: string | undefined }): Promise<void> {
@@ -294,6 +326,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (result?.kind === 'saved') {
         replaceTicket(result.ticket)
         failedLinks.value.delete(link.sessionId)
+        // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
+        if (terminals.notice?.text === m().workflow.ticket.linkFailed) terminals.closeNotice()
         return
       }
       if (result?.kind !== 'changed' || !result.ticket) break

@@ -30,6 +30,7 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
   fallback: columnId,
   sessionTarget: columnId,
   prompt: text(MAX_PROMPT_TEMPLATE),
+  ticketSession: v.boolean(),
   featureSession: v.boolean(),
   featurePrompt: text(MAX_PROMPT_TEMPLATE)
 })

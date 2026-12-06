@@ -203,6 +203,16 @@ async function save(): Promise<void> {
     <label class="toggle">
       <input
         type="checkbox"
+        :checked="draft.ticketSession"
+        aria-describedby="workflow-ticket-session-hint"
+        @change="change({ ...draft, ticketSession: ($event.target as HTMLInputElement).checked })"
+      />
+      {{ t.workflow.config.ticketSession }}
+    </label>
+    <small id="workflow-ticket-session-hint" class="toggle-hint">{{ t.workflow.config.ticketSessionHint }}</small>
+    <label class="toggle">
+      <input
+        type="checkbox"
         :checked="draft.featureSession"
         aria-describedby="workflow-feature-session-hint"
         @change="change({ ...draft, featureSession: ($event.target as HTMLInputElement).checked })"

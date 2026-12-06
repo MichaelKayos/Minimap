@@ -27,3 +27,4 @@
 | [10](issues/10-features-suchen.md) | Features in der Übersicht suchen | 03 |
 | [11](issues/11-session-zum-neuen-feature.md) | Neues Feature mit Ticket „Erstes Konzept“ und Session | 04, 05, 08 |
 | [12](issues/12-feinschliff-board-und-dialog.md) | Feinschliff an Board und Dialog „Neue Session“ | 03, 06, 08 |
+| [13](issues/13-session-zum-neuen-ticket.md) | Neues Ticket mit Session starten | 06, 08, 11 |

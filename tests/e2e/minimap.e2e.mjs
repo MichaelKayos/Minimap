@@ -852,22 +852,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await $('dialog[open] input').setValue('Vier')
         await $('dialog[open] textarea').setValue('Neu aus dem Board.')
         await $('dialog[open]').$('button*=Ticket anlegen').click()
-        await expect(details().$('h2')).toHaveText('#04 · Vier')
-        expect(await readFile(ticket('04-vier.md'), 'utf8')).toContain('**Status:** needs-triage')
-        await expect($('section.column*=Eingang').$('.ticket-id=#04')).toBeDisplayed()
-
-        // Abbruch und abgelehnter Start lassen das Ticket, wie es ist.
-        await details().$('button*=Session starten').click()
-        const form = $('dialog[open]')
-        await expect(form.$('input[type="text"]:not([role="combobox"])')).toHaveValue('#04 Vier')
-        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/04-vier.md'))
-        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/spec.md'))
-        await browser.keys(Key.Escape)
-        await details().$('button*=Session starten').click()
-        await expect(form.$('label*=nach „Bauen“')).toBeDisplayed()
-        await form.$('button*=Starten').click()
-        // Die nachgebaute CLI fragt nach dem Vertrauen: Nein.
+        // Erst entsteht die Datei, dann startet gleich eine Session am Ticket.
         await expect($('.start-terminal')).toBeDisplayed()
+        expect(await readFile(ticket('04-vier.md'), 'utf8')).toContain('**Status:** needs-triage')
+        // Die nachgebaute CLI fragt nach dem Vertrauen: Nein. Ein abgelehnter Start lässt das Ticket, wie es ist.
         await browser.waitUntil(async () => (await browser.execute(() =>
           document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
         await browser.keys('n')
@@ -899,6 +887,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           'Session-ID oder stage fehlt am Ticket')
         await expect($('section.column*=Bauen').$('.ticket-id=#04')).toBeDisplayed()
 
+        // „Session starten“ füllt den Dialog aus dem Ticket; Abbrechen ändert nichts.
+        const linkedText = await readFile(ticket('04-vier.md'), 'utf8')
+        await details().$('button*=Session starten').click()
+        const form = $('dialog[open]')
+        await expect(form.$('input[type="text"]:not([role="combobox"])')).toHaveValue('#04 Vier')
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/04-vier.md'))
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/spec.md'))
+        await expect(form).toHaveText(expect.stringContaining('bereits eine verknüpfte Session'))
+        await browser.keys(Key.Escape)
+        expect(await readFile(ticket('04-vier.md'), 'utf8')).toBe(linkedText)
+
         // Vom Ticket zur Session und zurück.
         await details().$('.sessions button').click()
         await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
@@ -928,8 +927,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await root.setValue('docs/features')
         await expect($('#workflow-root-state')).toHaveText('Ordner gefunden.')
         await $('input[aria-label="Name der Spalte 4"]').setValue('Umsetzen')
-        // Ohne Session zum Feature: „Neues Feature“ legt nur Ordner und Dateien an.
-        await $('dialog[open]').$('label*=gleich eine Session starten').click()
+        // Ohne Sessions: „Neues Feature“ und „Neues Ticket“ legen nur Dateien an.
+        await $('dialog[open]').$('label*=„Neues Feature“ gleich').click()
+        await $('dialog[open]').$('label*=„Neues Ticket“ gleich').click()
         await expect($('dialog[open]').$('textarea*=Wir beginnen das Feature')).not.toBeExisting()
         await $('dialog[open]').$('button=Übernehmen').click()
         await expect($('button.feature-row*=Gamma')).toBeDisplayed()
@@ -939,6 +939,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('h1=Delta')).toBeDisplayed()
         await expect($('.start-terminal')).not.toBeExisting()
         expect(await readdir(join(project, 'docs', 'features', 'delta', 'issues'))).toEqual([])
+        await $('button*=Neues Ticket').click()
+        await $('dialog[open] input').setValue('Eins')
+        await $('dialog[open]').$('button*=Ticket anlegen').click()
+        await expect($('aside.ticket-details h2')).toHaveText('#01 · Eins')
+        await expect($('.start-terminal')).not.toBeExisting()
+        expect(await readFile(join(project, 'docs', 'features', 'delta', 'issues', '01-eins.md'), 'utf8')).not.toContain('sessions:')
         await $('.board-page button.back').click()
 
         await browser.electron.execute((electron, start) => electron.BrowserWindow.getAllWindows()

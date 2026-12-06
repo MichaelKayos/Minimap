@@ -33,6 +33,7 @@ export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: s
     fallback: 'inbox',
     sessionTarget: 'build',
     prompt,
+    ticketSession: true,
     featureSession: true,
     featurePrompt
   }
@@ -82,8 +83,10 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
     ? input.featurePrompt.slice(0, MAX_PROMPT_TEMPLATE)
     : fallback.featurePrompt
   const featureSession = typeof input.featureSession === 'boolean' ? input.featureSession : fallback.featureSession
+  const ticketSession = typeof input.ticketSession === 'boolean' ? input.ticketSession : fallback.ticketSession
   return {
-    root: root ?? fallback.root, columns: usable, mapping, fallback: fallbackColumn, sessionTarget: target, prompt, featureSession, featurePrompt
+    root: root ?? fallback.root, columns: usable, mapping, fallback: fallbackColumn, sessionTarget: target,
+    prompt, ticketSession, featureSession, featurePrompt
   }
 }
 

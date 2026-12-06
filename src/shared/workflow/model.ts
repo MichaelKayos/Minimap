@@ -42,6 +42,8 @@ export interface WorkflowConfig {
   sessionTarget: string
   /** Vorlage für die erste Nachricht einer Session aus einem Ticket. */
   prompt: string
+  /** Ob „Neues Ticket“ gleich eine Session an dem neuen Ticket startet. */
+  ticketSession: boolean
   /**
    * Ob „Neues Feature“ gleich das Ticket „Erstes Konzept“ anlegt und dazu eine
    * Session startet, die das Feature mit dem Nutzer klärt.

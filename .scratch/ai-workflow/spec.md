@@ -38,6 +38,7 @@ Bestehende Tickets bleiben ohne Migration sichtbar. Minimap liest Überschrift, 
 
 - **Neues Feature** legt im eingestellten Basisordner einen neuen Unterordner mit `spec.md` und `issues/` an. Die Markdown-Spezifikation enthält Name und Beschreibung. Vorhandene Ordner oder Dateien bleiben bei Namenskollisionen erhalten. Ist es eingestellt (Standard), kommt das Ticket „Erstes Konzept“ dazu, und gleich startet daran eine Session, die den Nutzer nach dem Feature fragt. Ihre erste Nachricht ist je Umgebung einstellbar.
 - Die Feature-Übersicht hat eine Suche nach Name, Ordner, Pfad und Beschreibung.
+- **Neues Ticket** startet ebenso gleich eine Session am neuen Ticket, wenn es eingestellt ist (Standard). Sie hängt danach am Ticket.
 - Dateien aus dem Minimap-Explorer lassen sich in ein geöffnetes Ticket ziehen oder per Dateiauswahl hinzufügen. Das Ticket speichert relative Pfade, zeigt eine Referenz je Datei und erlaubt das Entfernen der Verknüpfung. Die Dateivorschau und die Drag-and-drop-Ziele für Sessions bleiben nutzbar.
 - **Session starten** öffnet die Startoptionen mit vorbefülltem Namen und erster Nachricht. Der Auftrag verlinkt auf Ticket, Spezifikation, vorhandene Dateireferenzen und die passende Agenten-Doku. Der Nutzer bestätigt den Start. Bei Erfolg erscheint die Session im Raster und am Ticket. Der Rücksprung funktioniert in beide Richtungen. Bei einem Startfehler bleibt die Karte in ihrer Spalte und erhält keine Session-ID.
 
