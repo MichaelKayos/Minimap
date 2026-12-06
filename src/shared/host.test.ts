@@ -12,3 +12,7 @@ it('lässt eine unlesbare Build-Nummer weg, statt eine falsche zu raten', () => 
 it('führt alles außer Windows wie bisher als macOS', () => {
   expect(hostInfo('darwin', '15.3')).toEqual({ id: 'darwin' })
 })
+
+it('erkennt Linux', () => {
+  expect(hostInfo('linux', '6.8.0')).toEqual({ id: 'linux' })
+})

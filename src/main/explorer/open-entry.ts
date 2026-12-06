@@ -30,7 +30,7 @@ export const documentExtensions: ReadonlySet<string> = new Set([
  * Startet eine Datei mit gesetztem Ausführungsrecht beim Öffnen ein Programm?
  * Unter macOS ja (Terminal führt sie aus), unter Windows zählt nur die Endung.
  */
-export const executableBitRuns: Record<PlatformId, boolean> = { win32: false, darwin: true }
+export const executableBitRuns: Record<PlatformId, boolean> = { win32: false, darwin: true, linux: true }
 
 /** Was über ein Ziel des Öffnens bekannt ist. */
 export interface OpenTarget {
@@ -85,7 +85,7 @@ export async function openEntry(
       type: 'warning',
       message: text.question(basename(found.path)),
       detail: text.detail,
-      buttons: [host === 'darwin' ? text.showInFinder : text.showInExplorer, text.open, text.cancel],
+      buttons: [text.showInFolder[host], text.open, text.cancel],
       defaultId: SHOW_IN_FOLDER,
       cancelId: CANCEL,
       noLink: true

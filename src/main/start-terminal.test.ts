@@ -116,3 +116,17 @@ describe('claude --bg im Terminal des Fensters', () => {
     expect(stdout.endsWith('backgrounded · abc')).toBe(true)
   })
 })
+
+describe('Start-Terminal: die App beendet den Prozess selbst', () => {
+  it('beendet den Prozess, sobald `stop` auslöst, und liefert sein Ende', async () => {
+    const { owner } = window()
+    const { pty, spawn } = fakePty()
+    const stop = new AbortController()
+    const run = runInStartTerminal(platform, ['--dangerously-skip-permissions'], '/tmp', size, owner, 1, spawn, stop.signal)
+    expect(pty.kill).not.toHaveBeenCalled()
+    stop.abort()
+    expect(pty.kill).toHaveBeenCalledOnce()
+    expect(await run).toMatchObject({ exitCode: 1 })
+    endScopeOf(owner)
+  })
+})

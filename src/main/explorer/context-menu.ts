@@ -61,7 +61,7 @@ export async function showEntryMenu(
         })
     },
     {
-      label: host === 'darwin' ? text.showInFinder : text.showInExplorer,
+      label: text.showInFolder[host],
       click: () => void withEntry(({ path }) => shell.showItemInFolder(path))
     },
     {

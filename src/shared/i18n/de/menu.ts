@@ -1,11 +1,12 @@
 /**
  * Das App-Menü. Die Standard-Einträge behalten ihre `role`, nur der Name kommt
- * von hier. Wo Windows und macOS andere Wörter haben, steht der Text je System
+ * von hier. Wo Windows, Linux und macOS andere Wörter haben, steht der Text je System
  * (U14): Das Menü wählt nur nach `host`, es verzweigt nicht.
  */
 export interface PerHost {
   darwin: string
   win32: string
+  linux: string
 }
 
 export const menu = {
@@ -39,15 +40,15 @@ export const menu = {
   },
   edit: {
     label: 'Bearbeiten',
-    undo: { darwin: 'Widerrufen', win32: 'Rückgängig' } satisfies PerHost,
+    undo: { darwin: 'Widerrufen', win32: 'Rückgängig', linux: 'Rückgängig' } satisfies PerHost,
     redo: 'Wiederholen',
     cut: 'Ausschneiden',
     copy: 'Kopieren',
-    paste: { darwin: 'Einsetzen', win32: 'Einfügen' } satisfies PerHost,
+    paste: { darwin: 'Einsetzen', win32: 'Einfügen', linux: 'Einfügen' } satisfies PerHost,
     selectAll: 'Alles auswählen'
   },
   view: {
-    label: { darwin: 'Darstellung', win32: 'Ansicht' } satisfies PerHost,
+    label: { darwin: 'Darstellung', win32: 'Ansicht', linux: 'Ansicht' } satisfies PerHost,
     reload: 'Neu laden',
     forceReload: 'Neu laden ohne Zwischenspeicher',
     devTools: 'Entwicklerwerkzeuge',

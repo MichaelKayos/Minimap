@@ -79,7 +79,8 @@ export function runInStartTerminal(
   size: TerminalSize,
   owner: WebContents,
   requestId: number,
-  spawnPty: TerminalSpawner = spawn
+  spawnPty: TerminalSpawner = spawn,
+  stop?: AbortSignal
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
   const key = keyOf(owner, requestId)
@@ -111,9 +112,14 @@ export function runInStartTerminal(
   // Schließt, stürzt oder lädt das Fenster neu, endet sein Bereich und mit ihm der Prozess.
   const scope = scopeOf(owner)
   const cancel = scope.own({ dispose: () => kill(terminal) })
+  // Die App beendet den Prozess selbst, etwa sobald der Hinweis bestätigt ist.
+  const stopNow = (): void => kill(terminal)
+  if (stop?.aborted) stopNow()
+  else stop?.addEventListener('abort', stopNow, { once: true })
 
   return new Promise((resolve) => {
     pty.onExit((exit) => {
+      stop?.removeEventListener('abort', stopNow)
       output.release()
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)

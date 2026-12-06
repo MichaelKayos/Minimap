@@ -39,7 +39,9 @@ type TerminalLook = Required<Pick<ITerminalOptions, 'fontFamily' | 'fontSize'>> 
  * die Spaltenzahl: Menlo gibt es unter Windows nicht.
  */
 export function terminalLookFor(host: HostInfo): TerminalLook {
-  if (host.id !== 'win32') return { fontFamily: 'Menlo, monospace', fontSize: 13, theme }
+  if (host.id === 'darwin') return { fontFamily: 'Menlo, monospace', fontSize: 13, theme }
+  // Linux: Menlo gibt es nicht, die mitgelieferte Schrift schon (`terminalDrawingFor`).
+  if (host.id === 'linux') return { fontFamily: '"Cascadia Mono", "DejaVu Sans Mono", monospace', fontSize: 13, theme }
   return {
     fontFamily: '"Cascadia Mono", Consolas, monospace',
     fontSize: 13,
@@ -69,6 +71,9 @@ export interface TerminalDrawing {
  * ob Windows Terminal installiert ist (ADR 0004).
  */
 export function terminalDrawingFor(host: Pick<HostInfo, 'id'>): TerminalDrawing {
-  if (host.id !== 'win32') return { webgl: true }
+  if (host.id === 'darwin') return { webgl: true }
+  // Linux: mit WebGL wie macOS, aber mit der mitgelieferten Schrift, damit die
+  // Spaltenzahl nicht von den installierten Schriften abhängt.
+  if (host.id === 'linux') return { webgl: true, font: { family: 'Cascadia Mono', source: cascadiaMono } }
   return { webgl: false, font: { family: 'Cascadia Mono', source: cascadiaMono } }
 }

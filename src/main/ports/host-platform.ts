@@ -1,11 +1,11 @@
 /**
  * Naht „Plattform“: nur das, was sich je System wirklich unterscheidet.
  * Texte und Kürzel für Oberfläche und Menü stehen dort, nach `id`.
- * Umgesetzt in `adapters/platform/` (`darwin.ts`, `win32.ts`).
+ * Umgesetzt in `adapters/platform/` (`darwin.ts`, `linux.ts`, `win32.ts`).
  */
 import type { ClaudeProcess, ShellResult } from './claude-cli'
 
-export type PlatformId = 'darwin' | 'win32'
+export type PlatformId = 'darwin' | 'win32' | 'linux'
 
 export interface HostPlatform extends ClaudeProcess {
   /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */

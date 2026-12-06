@@ -30,15 +30,15 @@ export const menu: MenuMessages = {
   },
   edit: {
     label: 'Edit',
-    undo: { darwin: 'Undo', win32: 'Undo' },
+    undo: { darwin: 'Undo', win32: 'Undo', linux: 'Undo' },
     redo: 'Redo',
     cut: 'Cut',
     copy: 'Copy',
-    paste: { darwin: 'Paste', win32: 'Paste' },
+    paste: { darwin: 'Paste', win32: 'Paste', linux: 'Paste' },
     selectAll: 'Select All'
   },
   view: {
-    label: { darwin: 'View', win32: 'View' },
+    label: { darwin: 'View', win32: 'View', linux: 'View' },
     reload: 'Reload',
     forceReload: 'Force Reload',
     devTools: 'Developer Tools',

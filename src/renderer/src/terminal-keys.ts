@@ -49,12 +49,15 @@ const MENU_LETTERS = menuLettersWithCtrlShift('win32')
  */
 const NEW_LINE = '\n'
 
-/** Alt+V: So liest Claude Code unter Windows ein Bild aus der Zwischenablage selbst. */
-export const PASTE_IMAGE = '\u001bv'
+/**
+ * So liest Claude Code ein Bild aus der Zwischenablage selbst: unter Windows
+ * mit Alt+V, unter Linux mit Strg+V (das Steuerzeichen 0x16).
+ */
+export const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
 
 /**
- * Was eine Taste im Terminal unter Windows tut, wie in Windows Terminal und
- * VS Code. xterm.js macht aus Strg+V sonst das Steuerzeichen 0x16, und
+ * Was eine Taste im Terminal unter Windows und Linux tut, wie in Windows
+ * Terminal und VS Code. xterm.js macht aus Strg+V sonst das Steuerzeichen 0x16, und
  * Umschalt+Enter schickt die Eingabe ab.
  *
  * Nie angefasst: AltGr und Strg+Alt (auf deutscher Tastatur `@ { } [ ] \ | ~ €`),
@@ -107,15 +110,19 @@ export function droppedPathsText(paths: readonly string[]): string {
 }
 
 export interface TerminalKeys {
+  /** Was Claude Code bekommt, wenn in der Zwischenablage nur ein Bild liegt. */
+  pasteImage: string
   keyActionOf: typeof keyActionOf
   mouseActionOf: typeof mouseActionOf
   droppedPathsText: typeof droppedPathsText
 }
 
 /**
- * Nur unter Windows. Unter macOS trägt Cmd+V `metaKey`, das xterm.js nicht
- * anfasst, und alles bleibt wie es ist, auch das Ziehen aus dem Finder.
+ * Unter Windows und Linux, wo die Kürzel der App Strg tragen. Unter macOS trägt
+ * Cmd+V `metaKey`, das xterm.js nicht anfasst, und alles bleibt wie es ist,
+ * auch das Ziehen aus dem Finder.
  */
 export function terminalKeysFor(host: Pick<HostInfo, 'id'>): TerminalKeys | undefined {
-  return host.id === 'win32' ? { keyActionOf, mouseActionOf, droppedPathsText } : undefined
+  if (host.id === 'darwin') return undefined
+  return { pasteImage: PASTE_IMAGE[host.id], keyActionOf, mouseActionOf, droppedPathsText }
 }

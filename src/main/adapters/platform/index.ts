@@ -4,13 +4,15 @@
  */
 import type { HostPlatform } from '../../ports/host-platform'
 import { macPlatform } from './darwin'
+import { linuxPlatform } from './linux'
 import { windowsPlatform } from './win32'
 
 /** Andere Systeme bekämen sonst still die Variante für macOS. */
 export function platformFor(id: string): HostPlatform {
   if (id === 'win32') return windowsPlatform
   if (id === 'darwin') return macPlatform
-  throw new Error(`Minimap läuft nur unter macOS und Windows, nicht unter „${id}“.`)
+  if (id === 'linux') return linuxPlatform
+  throw new Error(`Minimap läuft nur unter macOS, Windows und Linux, nicht unter „${id}“.`)
 }
 
 export const platform: HostPlatform = platformFor(process.platform)

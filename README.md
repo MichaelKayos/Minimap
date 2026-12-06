@@ -42,7 +42,7 @@ Minimap is a private desktop app.
 - no display of cost or token usage
 - not a tool for several users, not a product to sell or distribute
 
-Minimap runs on macOS with Apple silicon and on Windows x64. Linux is outside the planned scope. It is built and tested on both systems; the current focus is on macOS, see [Status](#status-and-details).
+Minimap runs on macOS with Apple silicon and on Windows x64. On Linux (x64) it runs experimentally: Minimap asks your login shell (bash or zsh) once where `claude` is, like on macOS, and uses Ctrl shortcuts like on Windows. It is built and tested on both systems; the current focus is on macOS, see [Status](#status-and-details).
 
 The interface is available in German and English. Without a choice it follows the system language. Switch it in the menu **View › Language** (macOS: **Darstellung › Sprache**) without a restart; the choice survives a restart.
 
@@ -78,9 +78,9 @@ npm ci
 npm run dev
 ```
 
-On Windows, `npm run build:win` creates a locally runnable x64 app. Afterwards open `dist/win-unpacked/Minimap.exe`. Keep the other files in that folder next to the EXE. On a Mac, `npm run install-app` builds the app and installs it.
+On Windows, `npm run build:win` creates a locally runnable x64 app. Afterwards open `dist/win-unpacked/Minimap.exe`. Keep the other files in that folder next to the EXE. On a Mac, `npm run install-app` builds the app and installs it. On Linux, `npm run build:linux` creates `dist/linux-unpacked/minimap` and an AppImage in `dist/`.
 
-For short measurements, open **Help → Start performance recording**, repeat the slow action and choose **Save recording**. Through **Open diagnostics folder** you find `chromium.pftrace` for Perfetto and `operations.jsonl` with timings, Electron process values and delays in the main process. Errors of the main process are also in `main.log` in the app's log folder even without a recording, on Windows `%APPDATA%\Minimap\logs`, on macOS `~/Library/Logs/Minimap`. Content from transcripts or terminals is not logged there.
+For short measurements, open **Help → Start performance recording**, repeat the slow action and choose **Save recording**. Through **Open diagnostics folder** you find `chromium.pftrace` for Perfetto and `operations.jsonl` with timings, Electron process values and delays in the main process. Errors of the main process are also in `main.log` in the app's log folder even without a recording, on Windows `%APPDATA%\Minimap\logs`, on macOS `~/Library/Logs/Minimap`, on Linux `~/.config/Minimap/logs`. Content from transcripts or terminals is not logged there.
 
 ### Trusting the folder
 

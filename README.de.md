@@ -39,7 +39,7 @@ Minimap ist eine private Desktop-App.
 - keine Anzeige von Kosten oder Token-Verbrauch
 - kein Werkzeug für mehrere Benutzer, kein Produkt zum Verkauf oder Verteilen
 
-Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Linux ist außerhalb des geplanten Umfangs. Gebaut und geprüft wird zurzeit nur unter Windows, siehe [Stand](#stand-und-details).
+Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Unter Linux (x64) läuft Minimap versuchsweise: Wie unter macOS fragt Minimap einmal die Login-Shell (bash oder zsh), wo `claude` liegt, und wie unter Windows gelten Kürzel mit Strg. Gebaut und geprüft wird zurzeit nur unter Windows, siehe [Stand](#stand-und-details).
 
 Die Oberfläche gibt es auf Deutsch und Englisch. Ohne Wahl folgt sie der Sprache des Systems. Umschalten geht im Menü **Ansicht › Sprache** (macOS: **Darstellung › Sprache**) ohne Neustart; die Wahl bleibt über einen Neustart.
 
@@ -70,9 +70,9 @@ npm ci
 npm run dev
 ```
 
-Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE.
+Unter Windows erstellt `npm run build:win` eine lokal startbare x64-App. Öffne danach `dist/win-unpacked/Minimap.exe`. Lass die übrigen Dateien in diesem Ordner bei der EXE. Unter Linux erstellt `npm run build:linux` den Ordner `dist/linux-unpacked/minimap` und ein AppImage in `dist/`.
 
-Für kurze Messungen öffne **Hilfe → Performance-Aufzeichnung starten**, wiederhole die langsame Aktion und wähle **Aufzeichnung speichern**. Über **Diagnoseordner öffnen** findest du `chromium.pftrace` für Perfetto und `operations.jsonl` mit Zeitmessungen, Electron-Prozesswerten und Verzögerungen im Hauptprozess. Fehler des Hauptprozesses stehen auch ohne Aufzeichnung in `main.log` im Protokollordner der App, unter Windows `%APPDATA%\Minimap\logs`, unter macOS `~/Library/Logs/Minimap`. Inhalte aus Transkripten oder Terminals stehen dort nicht.
+Für kurze Messungen öffne **Hilfe → Performance-Aufzeichnung starten**, wiederhole die langsame Aktion und wähle **Aufzeichnung speichern**. Über **Diagnoseordner öffnen** findest du `chromium.pftrace` für Perfetto und `operations.jsonl` mit Zeitmessungen, Electron-Prozesswerten und Verzögerungen im Hauptprozess. Fehler des Hauptprozesses stehen auch ohne Aufzeichnung in `main.log` im Protokollordner der App, unter Windows `%APPDATA%\Minimap\logs`, unter macOS `~/Library/Logs/Minimap`, unter Linux `~/.config/Minimap/logs`. Inhalte aus Transkripten oder Terminals stehen dort nicht.
 
 ### Vertrauen in den Ordner
 

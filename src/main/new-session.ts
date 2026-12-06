@@ -9,7 +9,7 @@ import { messages } from '../shared/i18n/current'
 import type { StartSessionResult } from '../shared/session'
 import type { StartPhase } from '../shared/session-progress'
 import { timeOperation } from '../shared/timing'
-import { backgroundedAttachId, commandNames, newSessionArguments } from './adapters/claude-cli'
+import { backgroundedAttachId, bypassDisclaimerArguments, commandNames, newSessionArguments } from './adapters/claude-cli'
 import { resolveFolder } from './folders'
 import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from './ports/claude-cli'
 import type { ClaudeData } from './ports/claude-data'
@@ -32,16 +32,68 @@ export type { StartInput }
 export interface NewSessionDependencies {
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'startInBackground'>
-  data: Pick<ClaudeData, 'startedSessionId'>
+  data: Pick<ClaudeData, 'startedSessionId' | 'bypassDisclaimerAccepted'>
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
   sessionIdOf(attachId: string): Promise<string | undefined>
 }
 
-/** `claude --bg` in einem Terminal, das das Fenster zeigt (start-terminal.ts). */
-export type RunInTerminal = (args: readonly string[], cwd: string) => Promise<ShellResult>
+/**
+ * `claude` in einem Terminal, das das Fenster zeigt (start-terminal.ts). `stop`
+ * beendet den Prozess vorzeitig.
+ */
+export type RunInTerminal = (args: readonly string[], cwd: string, stop?: AbortSignal) => Promise<ShellResult>
+
+/** So oft schaut die App nach, ob der Hinweis zu `bypassPermissions` bestätigt ist. */
+export const BYPASS_POLL_MS = 250
+
+/**
+ * Vor einem Start mit `bypassPermissions` im Terminal: `claude --bg` verlangt
+ * den bestätigten Hinweis, zeigt ihn aber nie selbst, auch nicht in einem
+ * Terminal. Darum fragt die App erst ohne Terminal. Verlangt Claude Code den
+ * Hinweis, zeigt es ihn interaktiv im Terminal; sobald der Nutzer bestätigt,
+ * beendet die App diesen Prozess, und der Start geht weiter.
+ *
+ * Gibt die Session zurück, wenn sie schon ohne Terminal startete. `undefined`:
+ * Der Start geht im Terminal weiter, etwa weil der Ordner noch bestätigt werden muss.
+ */
+async function confirmBypassDisclaimer(
+  run: RunInTerminal,
+  { cli, data }: Pick<NewSessionDependencies, 'cli' | 'data'>,
+  input: StartInput,
+  cwd: string
+): Promise<Backgrounded | undefined> {
+  try {
+    return await cli.startInBackground(input, cwd)
+  } catch (error) {
+    // Etwas anderes, etwa der Ordner: Der Start im Terminal fragt danach.
+    if (failureOf(error).kind !== 'bypass-disclaimer') return undefined
+  }
+  const accepted = new AbortController()
+  const timer = setInterval(() => {
+    if (data.bypassDisclaimerAccepted()) accepted.abort()
+  }, BYPASS_POLL_MS)
+  try {
+    await run(bypassDisclaimerArguments, cwd, accepted.signal)
+  } finally {
+    clearInterval(timer)
+  }
+  if (!data.bypassDisclaimerAccepted()) {
+    throw new Failed('cli-failed', messages().failures.newSession.bypassDeclined)
+  }
+  return undefined
+}
 
 /** Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
-async function runInTerminal(run: RunInTerminal, input: StartInput, cwd: string): Promise<Backgrounded> {
+async function runInTerminal(
+  run: RunInTerminal,
+  dependencies: Pick<NewSessionDependencies, 'cli' | 'data'>,
+  input: StartInput,
+  cwd: string
+): Promise<Backgrounded> {
+  if (input.permissionMode === 'bypassPermissions') {
+    const started = await confirmBypassDisclaimer(run, dependencies, input, cwd)
+    if (started) return started
+  }
   const { stdout, exitCode } = await run(newSessionArguments(input), cwd)
   const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {
@@ -51,12 +103,13 @@ async function runInTerminal(run: RunInTerminal, input: StartInput, cwd: string)
 }
 
 async function start(
-  { platform, cli, data, sessionIdOf }: NewSessionDependencies,
+  dependencies: NewSessionDependencies,
   environmentPath: string,
   input: StartInput,
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined
 ): Promise<{ sessionId: string; attachId: AttachId }> {
+  const { platform, cli, data, sessionIdOf } = dependencies
   const cwd = await resolveFolder(environmentPath, input.folder)
   if (!cwd) {
     throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
@@ -64,7 +117,7 @@ async function start(
   progress('launching')
   const launchedAt = Date.now()
   const { attachId, output } = await timeOperation('sessions:start.cli', () =>
-    viaTerminal ? runInTerminal(viaTerminal, input, cwd) : cli.startInBackground(input, cwd)
+    viaTerminal ? runInTerminal(viaTerminal, dependencies, input, cwd) : cli.startInBackground(input, cwd)
   )
   // Die App führt jede Session unter ihrer vollen ID.
   const text = messages().failures.newSession

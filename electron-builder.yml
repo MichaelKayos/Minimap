@@ -49,3 +49,23 @@ win:
   extraResources:
     - from: build/licenses
       to: licenses
+# Linux: ein Ordner zum Starten (dist/linux-unpacked/minimap) und ein AppImage.
+# Wie unter Windows die volle Liste, damit nicht das ganze Repository ins Paket kommt.
+linux:
+  icon: build/icon.png
+  category: Development
+  target:
+    - target: dir
+    - target: AppImage
+  files:
+    - out/**
+    - package.json
+    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+    - "!node_modules/node-pty/prebuilds/{darwin-*,win32-*}/**"
+    - "!node_modules/node-pty/build/**"
+    - "!node_modules/**/*.{pdb,map}"
+    - "!node_modules/node-pty/lib/**/*.test.js"
+  extraResources:
+    - from: build/licenses
+      to: licenses
