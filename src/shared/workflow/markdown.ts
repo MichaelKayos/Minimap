@@ -442,6 +442,23 @@ export function featureMarkdown(title: string, description: string, ticketsHeadi
   return [...header, `# ${headingText(title)}`, '', `## ${ticketsHeading}`, '', '[issues/](issues/)', ''].join('\n')
 }
 
+/**
+ * Freier Text für einen Abschnitt eines neuen Tickets. Zeilen, die das Board
+ * als Kriterium, Status oder Überschrift lesen würde, werden entschärft.
+ */
+function sectionBody(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trimEnd()
+      .replace(/^(\s*[-*+]\s+)\[([ xX])\]/, '$1\\[$2]')
+      .replace(/^(\s*)(#{1,6}\s)/, '$1\\$2')
+      .replace(/^(\s*)(\*\*)?(Status|Type|Blocked by|What to build):/i, '$1\\$2$3:'))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 /** Der Text eines neuen Tickets im Format des Trackers. */
 export function ticketMarkdown(input: {
   number: string
@@ -451,8 +468,13 @@ export function ticketMarkdown(input: {
   status: string
   criteriaHeading: string
   criteria?: readonly string[] | undefined
+  /** Abschnitte vor den Kriterien, etwa die eines Bugs. Leere fallen weg. */
+  sections?: readonly { heading: string; body: string }[] | undefined
 }): string {
   const description = input.description.replace(/\s*\n\s*/g, ' ').trim()
+  const sections = (input.sections ?? [])
+    .map(({ heading, body }) => ({ heading, body: sectionBody(body) }))
+    .filter(({ body }) => body)
   return [
     `# ${input.number}: ${headingText(input.title.trim())}`,
     '',
@@ -462,6 +484,7 @@ export function ticketMarkdown(input: {
     '',
     `**Status:** ${input.status}`,
     '',
+    ...sections.flatMap(({ heading, body }) => [`## ${heading}`, '', body, '']),
     `## ${input.criteriaHeading}`,
     '',
     ...(input.criteria?.length ? [...input.criteria.map((label) => `- [ ] ${label.replace(/\s+/g, ' ').trim()}`), ''] : []),

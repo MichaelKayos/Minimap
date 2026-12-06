@@ -1,0 +1,24 @@
+# 22: Bug-Tickets
+
+**What to build:** **Neuer Bug** im Board legt ein Ticket vom Typ `bug` mit eigenen Feldern an, und eine Session dazu stellt den Fehler zuerst nach, bevor sie ihn behebt. Siehe [Spezifikation](../spec.md).
+
+**Type:** task
+
+**Blocked by:** 13, 14
+
+**Status:** resolved
+
+## Abnahmekriterien
+
+- [x] Neben **Neues Ticket** gibt es **Neuer Bug**; im eingestellten Feature ist der Knopf gesperrt.
+- [x] Der Dialog fragt Titel, was passiert, was passieren sollte und die Schritte zum Nachstellen ab, ohne Typ-Auswahl; der Haken für die Session gilt wie bei **Neues Ticket**.
+- [x] Das Ticket hat `**Type:** bug`, „Was passiert“ als Beschreibung und die drei Angaben als Abschnitte vor den Abnahmekriterien; leere fallen weg. Zeilen darin, die das Board als Kriterium, Status oder Überschrift lesen würde, sind entschärft.
+- [x] Ein neuer Bug bekommt zwei Kriterien: Ein Test stellt den Fehler nach und läuft nach der Behebung durch; mit den Schritten tritt er nicht mehr auf.
+- [x] Die Karte zeigt den Typ Bug rot mit eigenem Symbol.
+- [x] Der Auftrag eines Bugs in der Umsetzung: nachstellen, scheiternder Test, Ursache beheben, Kriterien prüfen. In der Triage gilt wie sonst der Auftrag des Status.
+- [x] Im Dialog **Neues Ticket** fehlt der Typ Bug. `docs/agents/issue-tracker.md` beschreibt Typ und Abschnitte.
+
+## Comments
+
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (Abschnitte, Entschärfen, Anlegen deutsch und englisch, Auftrag) und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` (Dialog, Datei, Karte, gesperrt im eingestellten Feature). Nicht unter Windows und macOS geprüft (siehe 09).
+- Screenshots aus dem Dialog fehlen in `docs/screenshots`; README und Screenshots zeigen das Board ohne Bug.

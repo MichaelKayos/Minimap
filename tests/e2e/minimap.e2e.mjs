@@ -973,6 +973,32 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(details().$('h2')).toHaveText('#05 · Elf')
         await expect($('.start-terminal')).not.toBeExisting()
         expect(await readFile(ticket('05-elf.md'), 'utf8')).not.toContain('sessions:')
+
+        // „Neuer Bug“: Typ Bug, die Angaben als Abschnitte, Kriterien für die Behebung, rot markiert auf der Karte.
+        await closeDetails()
+        await $('.board-page').$('button*=Neuer Bug').click()
+        const bugForm = $('dialog[open]')
+        await expect(bugForm.$('h1')).toHaveText('Neuer Bug')
+        await expect(bugForm.$('select')).not.toBeExisting()
+        await bugForm.$('label*=Session am Ticket starten').$('input').click()
+        await bugForm.$('input[type="text"]').setValue('Absturz')
+        await bugForm.$('label*=Was passiert').$('textarea').setValue('Die App stürzt ab.')
+        await bugForm.$('label*=Was passieren sollte').$('textarea').setValue('Die Datei öffnet sich.')
+        await bugForm.$('label*=Schritte zum Nachstellen').$('textarea').setValue('1. Datei öffnen')
+        await bugForm.$('button*=Bug anlegen').click()
+        await expect(details().$('h2')).toHaveText('#06 · Absturz')
+        await expect($('.start-terminal')).not.toBeExisting()
+        const bugText = await readFile(ticket('06-absturz.md'), 'utf8')
+        expect(bugText).toContain('**Type:** bug')
+        expect(bugText).toContain('**What to build:** Die App stürzt ab.')
+        expect(bugText).toContain('## Was passiert\n\nDie App stürzt ab.\n\n## Was passieren sollte\n\nDie Datei öffnet sich.\n\n## Schritte zum Nachstellen\n\n1. Datei öffnen\n')
+        expect(bugText).toContain('- [ ] Ein Test stellt den Fehler nach')
+        await expect(card('06').$('.kind.bug')).toHaveText('Bug')
+        // Im Dialog „Neues Ticket“ gibt es den Typ Bug nicht: Dafür ist der eigene Knopf da.
+        await closeDetails()
+        await $('.board-page').$('button*=Neues Ticket').click()
+        await expect($('dialog[open] select').$('option[value="bug"]')).not.toBeExisting()
+        await browser.keys(Key.Escape)
       } finally {
         await writeFile(agentsFile, agents)
       }
@@ -1045,6 +1071,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(details().$('#ticket-column')).not.toBeExisting()
       await expect(details().$('button*=Archivieren')).toBeEnabled()
       await expect($('.board-page').$('button*=Neues Ticket')).toBeDisabled()
+      await expect($('.board-page').$('button*=Neuer Bug')).toBeDisabled()
 
       // Die Übersicht blendet es aus, bis „Eingestellte zeigen“.
       await backToFeatures()

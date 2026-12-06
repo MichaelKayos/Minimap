@@ -34,7 +34,11 @@ const allowed: { file: string; text: string; why: string }[] = [
   // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
   ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind']
     .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche' })),
-  { file: 'src/shared/workflow/prompt.ts', text: 'Auf wontfix gesetzt', why: 'Vermerk in der Ticket-Datei beim Einstellen eines Features, nicht der Oberfläche' }
+  { file: 'src/shared/workflow/prompt.ts', text: 'Auf wontfix gesetzt', why: 'Vermerk in der Ticket-Datei beim Einstellen eines Features, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Behebe den Fehler im Ticket', why: 'Auftrag eines Bug-Tickets an claude, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Schritte zum Nachstellen', why: 'Überschrift in der Datei eines Bug-Tickets, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Ein Test stellt den Fehler nach', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' }
 ]
 
 function files(directory: string): string[] {

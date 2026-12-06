@@ -27,7 +27,8 @@ const paths = {
   check: 'm4.5 10 3.7 3.6 7.3-7.3',
   settings: 'M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4',
   left: 'm12 5-5 5 5 5',
-  arrow: 'M4 10h11m-5-5 5 5-5 5'
+  arrow: 'M4 10h11m-5-5 5 5-5 5',
+  bug: 'M7.5 6.5a2.5 2.5 0 0 1 5 0M6.5 8.5h7v3.5a3.5 3.5 0 0 1-7 0V8.5ZM10 8.5v7M3.5 9.5h3m7 0h3M4 14.5h2.6m6.8 0H16M6 4l1.5 2.3M14 4l-1.5 2.3'
 }
 
 defineProps<{ name: keyof typeof paths }>()

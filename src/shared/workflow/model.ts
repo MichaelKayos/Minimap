@@ -17,7 +17,7 @@ export const triageStatuses = [
 export type TriageStatus = (typeof triageStatuses)[number]
 
 /** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
-export const ticketTypes = ['task', 'research', 'prototype', 'grilling', 'review'] as const
+export const ticketTypes = ['task', 'bug', 'research', 'prototype', 'grilling', 'review'] as const
 
 export const columnColors = ['slate', 'violet', 'blue', 'amber', 'teal', 'green'] as const
 export type ColumnColor = (typeof columnColors)[number]

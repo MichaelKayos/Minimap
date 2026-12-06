@@ -31,7 +31,7 @@ import {
 } from '../../shared/workflow/markdown'
 import type { CreateResult, FeatureEditResult, SunsetResult, Ticket, TicketChange, TicketWriteResult, WorkflowConfig } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
-import { fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
+import { bugCriteria, fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
 import { hashOf, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
@@ -237,10 +237,20 @@ function inboxStatus(config: WorkflowConfig): { status: string; stage?: string }
  * Legt ein Ticket mit der nächsten freien Nummer an. Legt jemand gleichzeitig
  * eine Datei mit demselben Namen an, nimmt die App die nächste Nummer.
  */
+/** Was ein neues Ticket mitbringt. `bug`: die Angaben eines Bugs, je ein Abschnitt. */
+export interface NewTicket {
+  feature: string
+  title: string
+  type: string
+  description: string
+  criteria?: readonly string[] | undefined
+  bug?: { actual: string; expected: string; steps: string } | undefined
+}
+
 export async function createTicket(
   environmentPath: string,
   config: WorkflowConfig,
-  input: { feature: string; title: string; type: string; description: string; criteria?: readonly string[] | undefined },
+  input: NewTicket,
   language: Language
 ): Promise<CreateResult> {
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
@@ -265,7 +275,7 @@ export async function createTicket(
 
 async function writeNewTicket(
   config: WorkflowConfig,
-  input: { feature: string; title: string; type: string; description: string; criteria?: readonly string[] | undefined },
+  input: NewTicket,
   issues: string,
   created: string[],
   language: Language
@@ -281,9 +291,17 @@ async function writeNewTicket(
     }
     const number = nextNumber(names.map((name) => ISSUE_FILE.exec(name)?.[1] ?? '0'))
     const name = `${number}-${slug}.md`
+    const headings = fileHeadings[language]
+    const bug = input.bug
     let text = ticketMarkdown({
       number, title: input.title, type: input.type, description: input.description, status,
-      criteriaHeading: fileHeadings[language].criteria, criteria: input.criteria
+      criteriaHeading: headings.criteria,
+      criteria: input.criteria ?? (bug ? bugCriteria[language] : undefined),
+      sections: bug && [
+        { heading: headings.actual, body: bug.actual },
+        { heading: headings.expected, body: bug.expected },
+        { heading: headings.steps, body: bug.steps }
+      ]
     })
     if (stage) text = setField(text, 'stage', stage)
     writes.begin()

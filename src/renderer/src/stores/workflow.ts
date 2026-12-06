@@ -48,6 +48,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
   const newTicketOpen = ref(false)
+  /** „Neuer Bug“: derselbe Dialog mit den Feldern eines Bugs. */
+  const newBugOpen = ref(false)
   const sunsetOpen = ref(false)
   const editFeatureOpen = ref(false)
   /** Ergebnis von Einstellen und Wiederbeleben, unter dem Kopf des Boards: Eine Ecke läge über den Ticket-Details. */
@@ -443,6 +445,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     configOpen,
     newFeatureOpen,
     newTicketOpen,
+    newBugOpen,
     sunsetOpen,
     editFeatureOpen,
     isBusy,

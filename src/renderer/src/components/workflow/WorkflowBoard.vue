@@ -128,6 +128,9 @@ function dragEnd(): void {
           >
             <AppIcon name="terminal" /> {{ t.workflow.board.newSession }}
           </button>
+          <button type="button" class="button" :disabled="!workflow.feature || sunset" @click="workflow.newBugOpen = true">
+            <AppIcon name="bug" /> {{ t.workflow.board.newBug }}
+          </button>
           <button type="button" class="button primary" :disabled="!workflow.feature || sunset" @click="workflow.newTicketOpen = true">
             <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
           </button>
@@ -187,7 +190,7 @@ function dragEnd(): void {
           >
             <div class="card-top">
               <span class="ticket-id">#{{ ticket.number }}</span>
-              <span class="kind">{{ workflow.typeName(ticket.type) }}</span>
+              <span class="kind" :class="{ bug: ticket.type === 'bug' }"><AppIcon v-if="ticket.type === 'bug'" name="bug" />{{ workflow.typeName(ticket.type) }}</span>
             </div>
             <h3>
               <button type="button" class="card-title" :aria-current="ticket.path === workflow.ticketPath || undefined" @click="workflow.openTicket(ticket.path)">
@@ -421,6 +424,14 @@ function dragEnd(): void {
   gap: 8px;
   color: var(--muted);
   font-size: var(--text-s);
+}
+
+.kind.bug {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--red);
+  font-weight: 600;
 }
 
 .ticket-id {

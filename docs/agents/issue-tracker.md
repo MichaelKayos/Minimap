@@ -58,7 +58,8 @@ Tickets use tracker lines in the body, not frontmatter, for their own data. This
 
 - `# NN: Title`: the number matches the file name.
 - `**What to build:**` is the description on the board's card. A ticket that asks a question instead (wayfinding: research, grilling, prototype) may put its one-sentence description in frontmatter as `description: "…"` instead.
-- `**Type:**` is one of `task`, `research`, `prototype`, `grilling`, `review`. Without it a ticket counts as `task`.
+- `**Type:**` is one of `task`, `bug`, `research`, `prototype`, `grilling`, `review`. Without it a ticket counts as `task`.
+- A `bug` ticket has three sections between the tracker lines and the criteria: `## Was passiert` (its first sentence is also the `**What to build:**` line), `## Was passieren sollte` and `## Schritte zum Nachstellen` (English: `What happens`, `What should happen`, `Steps to reproduce`). Its criteria say that a test reproduces the bug and passes after the fix, and that the steps no longer show it. Fixing it starts with reproducing it and a failing test.
 - `**Blocked by:**` lists ticket numbers of the same feature, or is left out.
 - `**Status:**` is one of the strings in `triage-labels.md`, plus `claimed`, `resolved` and `archived`. Only the first word counts; a comment after it (`ready-for-human — waits for a Mac`) is allowed.
 - Criteria are `- [ ]` / `- [x]` items before `## Comments`, under `## Abnahmekriterien` (the tickets in this repo are German; the board writes the heading in the app's language). Checklists under `## Comments` or inside code blocks are not criteria, and a `Status:` there is not the ticket's status.

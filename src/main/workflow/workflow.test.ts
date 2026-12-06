@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { columnOf } from '../../shared/workflow/board'
 import { defaultConfig } from '../../shared/workflow/config'
 import type { Ticket } from '../../shared/workflow/model'
+import { bugCriteria } from '../../shared/workflow/prompt'
 import { hashOf } from '../explorer/canvas-file'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
 import { readWorkflow, resolveRoot } from './read'
@@ -216,6 +217,21 @@ describe('Schreiben', () => {
     const created = await ticketAt('.scratch/a/issues/08-neu.md')
     expect(created).toMatchObject({ status: 'needs-triage', title: 'Neu', description: 'D', type: 'task' })
     expect(columnOf(created, config)).toBe('inbox')
+  })
+
+  it('legt einen Bug mit seinen Abschnitten und Kriterien für die Behebung an', async () => {
+    await put('.scratch/a/spec.md', '# A')
+    const bug = { actual: 'Stürzt ab.', expected: 'Öffnet die Datei.', steps: '1. Datei öffnen' }
+    expect(await createTicket(environment, config, { feature: 'a', title: 'Absturz', type: 'bug', description: bug.actual, bug }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/a/issues/01-absturz.md' })
+    const text = await readFile(join(environment, '.scratch/a/issues/01-absturz.md'), 'utf8')
+    expect(text).toContain('## Was passiert\n\nStürzt ab.\n\n## Was passieren sollte\n\nÖffnet die Datei.\n\n## Schritte zum Nachstellen\n\n1. Datei öffnen\n')
+    const created = await ticketAt('.scratch/a/issues/01-absturz.md')
+    expect(created).toMatchObject({ type: 'bug', status: 'needs-triage', description: 'Stürzt ab.' })
+    expect(created.criteria.map(({ label }) => label)).toEqual(bugCriteria.de)
+    // Englisch: englische Überschriften.
+    await createTicket(environment, config, { feature: 'a', title: 'Crash', type: 'bug', description: '', bug }, 'en')
+    expect(await readFile(join(environment, '.scratch/a/issues/02-crash.md'), 'utf8')).toContain('## Steps to reproduce')
   })
 
   it('legt mit Session zum Feature das Ticket „Erstes Konzept“ an, ohne Session nicht', async () => {

@@ -169,6 +169,10 @@ describe('Pfade und erste Nachricht', () => {
     expect(sessionPrompt(ticket('01', { status: 'ready-for-human' }), feature, real, 'en')).toContain('Do not implement it on your own')
     expect(sessionPrompt(ticket('01', { status: 'ready-for-agent' }), feature, real, 'en')).toContain('Implement the ticket.')
     expect(sessionPrompt(ticket('01', { status: 'claimed', type: 'research' }), feature, real, 'en')).toContain('Research the question')
+    // Ein Bug wird erst nachgestellt und mit einem Test belegt, dann behoben.
+    expect(sessionPrompt(ticket('01', { status: 'ready-for-agent', type: 'bug' }), feature, real, 'en'))
+      .toContain('First reproduce it with the steps and write a test that fails because of it.')
+    expect(sessionPrompt(ticket('01', { status: 'needs-triage', type: 'bug' }), feature, real, 'en')).not.toContain('Fix the bug')
     expect(['needs-triage', 'needs-info', 'ready-for-human', 'ready-for-agent', 'claimed', ''].map((status) => sessionPhase({ status })))
       .toEqual(['triage', 'info', 'human', 'work', 'work', 'work'])
   })

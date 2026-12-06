@@ -37,6 +37,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
     <WorkflowConfigDialog v-if="workflow.configOpen" @close="workflow.configOpen = false" />
     <NewFeatureDialog v-if="workflow.newFeatureOpen" @close="workflow.newFeatureOpen = false" />
     <NewTicketDialog v-if="workflow.newTicketOpen" @close="workflow.newTicketOpen = false" />
+    <NewTicketDialog v-if="workflow.newBugOpen" bug @close="workflow.newBugOpen = false" />
     <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
     <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
   </div>

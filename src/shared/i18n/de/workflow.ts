@@ -22,6 +22,7 @@ export const workflow = {
   },
   types: {
     task: 'Bau-Ticket',
+    bug: 'Bug',
     research: 'Recherche',
     prototype: 'Prototyp',
     grilling: 'Klärung',
@@ -70,6 +71,7 @@ export const workflow = {
   board: {
     back: 'Features',
     newTicket: 'Neues Ticket',
+    newBug: 'Neuer Bug',
     search: 'Tickets suchen',
     openOnly: 'Nur offene',
     shown: (shown: number, all: number) => `${shown} von ${tickets(all)}`,
@@ -180,6 +182,16 @@ export const workflow = {
     created: (path: string) => `Ticket ${path} angelegt.`,
     startSession: 'Danach gleich eine Session am Ticket starten',
     sessionFailed: (message: string) => `Das Ticket ist angelegt, die Session ließ sich aber nicht starten: ${message}`
+  },
+  newBug: {
+    title: 'Neuer Bug',
+    actual: 'Was passiert',
+    expected: 'Was passieren sollte',
+    steps: 'Schritte zum Nachstellen',
+    stepsPlaceholder: '1. …\n2. …',
+    hint: (column: string) => `Der Bug wird ein Ticket vom Typ Bug mit der nächsten freien Nummer und dem Status needs-triage und landet in „${column}“. Die Angaben stehen als eigene Abschnitte im Ticket, dazu zwei Kriterien für die Behebung.`,
+    create: 'Bug anlegen',
+    created: (path: string) => `Bug ${path} angelegt.`
   },
   newFeature: {
     title: 'Neues Feature',

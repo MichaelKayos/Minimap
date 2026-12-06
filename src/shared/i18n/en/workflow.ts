@@ -23,6 +23,7 @@ export const workflow: Messages['workflow'] = {
   },
   types: {
     task: 'Build ticket',
+    bug: 'Bug',
     research: 'Research',
     prototype: 'Prototype',
     grilling: 'Clarification',
@@ -71,6 +72,7 @@ export const workflow: Messages['workflow'] = {
   board: {
     back: 'Features',
     newTicket: 'New ticket',
+    newBug: 'New bug',
     search: 'Search tickets',
     openOnly: 'Open only',
     shown: (shown, all) => `${shown} of ${tickets(all)}`,
@@ -181,6 +183,16 @@ export const workflow: Messages['workflow'] = {
     created: (path) => `Created ticket ${path}.`,
     startSession: 'Start a session on the ticket right away',
     sessionFailed: (message) => `The ticket was created, but the session could not start: ${message}`
+  },
+  newBug: {
+    title: 'New bug',
+    actual: 'What happens',
+    expected: 'What should happen',
+    steps: 'Steps to reproduce',
+    stepsPlaceholder: '1. …\n2. …',
+    hint: (column) => `The bug becomes a ticket of type Bug with the next free number and the status needs-triage, and lands in "${column}". The details become sections of the ticket, plus two criteria for the fix.`,
+    create: 'Create bug',
+    created: (path) => `Created bug ${path}.`
   },
   newFeature: {
     title: 'New feature',

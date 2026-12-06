@@ -28,14 +28,16 @@ const tasks: Record<Language, Record<string, string>> = {
     research: 'Recherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest.',
     prototype: 'Baue einen Clickdummy für die Frage im Ticket. Notiere, was sich damit prüfen lässt.',
     review: 'Prüfe Commit, Kriterien und Prüfberichte. Halte fest, was noch von Hand geprüft werden muss.',
-    task: 'Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest.'
+    task: 'Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest.',
+    bug: 'Behebe den Fehler im Ticket. Stelle ihn zuerst mit den Schritten nach und schreibe einen Test, der an ihm scheitert. Behebe dann die Ursache, prüfe die Abnahmekriterien und halte Ursache und Ergebnis im Ticket fest.'
   },
   en: {
     grilling: 'Resolve the open question together with me. Record the answer in the ticket and the decision in the map.',
     research: 'Research the question using primary sources. Record findings and open points in the ticket.',
     prototype: 'Build a clickable prototype for the question in the ticket. Note what it lets us check.',
     review: 'Review the commit, criteria and test reports. Record what still needs a manual check.',
-    task: 'Implement the ticket. Check the acceptance criteria and record the results in the ticket.'
+    task: 'Implement the ticket. Check the acceptance criteria and record the results in the ticket.',
+    bug: 'Fix the bug in the ticket. First reproduce it with the steps and write a test that fails because of it. Then fix the cause, check the acceptance criteria and record the cause and the result in the ticket.'
   }
 }
 
@@ -118,9 +120,15 @@ export const sunsetNotes: Record<Language, (date: string, previous: string, reas
 }
 
 /** Überschrift der Kriterien in neuen Tickets und Abschnitt „Tickets“ in neuen `spec.md`. */
-export const fileHeadings: Record<Language, { criteria: string; tickets: string }> = {
-  de: { criteria: 'Abnahmekriterien', tickets: 'Tickets' },
-  en: { criteria: 'Acceptance criteria', tickets: 'Tickets' }
+export const fileHeadings: Record<Language, { criteria: string; tickets: string; actual: string; expected: string; steps: string }> = {
+  de: { criteria: 'Abnahmekriterien', tickets: 'Tickets', actual: 'Was passiert', expected: 'Was passieren sollte', steps: 'Schritte zum Nachstellen' },
+  en: { criteria: 'Acceptance criteria', tickets: 'Tickets', actual: 'What happens', expected: 'What should happen', steps: 'Steps to reproduce' }
+}
+
+/** Die Kriterien eines neuen Bug-Tickets. Text der Datei, nicht der Oberfläche. */
+export const bugCriteria: Record<Language, string[]> = {
+  de: ['Ein Test stellt den Fehler nach und läuft nach der Behebung durch.', 'Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf.'],
+  en: ['A test reproduces the bug and passes after the fix.', 'Following the steps to reproduce no longer shows the bug.']
 }
 
 /**

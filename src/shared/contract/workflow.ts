@@ -87,7 +87,9 @@ export const workflow = {
       feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
       title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)),
       type: v.pipe(v.string(), v.regex(/^[a-z][a-z-]{0,30}$/)),
-      description: text(5_000)
+      description: text(5_000),
+      /** Die Angaben eines Bugs: je ein Abschnitt im Ticket, dazu Kriterien für die Behebung. */
+      bug: v.optional(v.object({ actual: text(5_000), expected: text(5_000), steps: text(5_000) }))
     }),
     out: type<CreateResult>()
   }),
