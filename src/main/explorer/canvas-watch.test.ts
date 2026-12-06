@@ -7,7 +7,14 @@ import type { CanvasState } from '../../shared/canvas/model'
 import type { CanvasFilePreview } from '../../shared/contract/canvas'
 import type { FilePreview } from '../../shared/explorer'
 import { endScopeOf } from '../ipc/window-scope'
-import { showCanvas, watchCanvas, watchCanvasFiles, watchFilesOf } from './canvas-watch'
+import {
+  nodeCanvasFiles,
+  showCanvas,
+  watchCanvas,
+  watchCanvasFiles,
+  watchFilesOf,
+  type CanvasFiles
+} from './canvas-watch'
 
 let environment: string
 let states: CanvasState[]
@@ -56,7 +63,7 @@ describe('watchCanvasFiles', () => {
     await mkdir(join(environment, 'vault', '.obsidian'), { recursive: true })
     await writeFile(join(environment, 'vault', 'a.md'), 'A')
     await writeFile(join(environment, 'vault', 'b.md'), 'B')
-    const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), 20)
+    const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
     closers.push(watcher.close)
     watcher.set(['a.md', 'b.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
@@ -78,7 +85,7 @@ describe('watchCanvasFiles', () => {
   it('ersetzt die Menge und meldet nur Neues', async () => {
     await writeFile(join(environment, 'a.md'), 'A')
     await writeFile(join(environment, 'b.md'), 'B')
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), 20)
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
     closers.push(watcher.close)
     watcher.set(['a.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
@@ -88,17 +95,35 @@ describe('watchCanvasFiles', () => {
   })
 
   it('meldet höchstens 50 Dateien', async () => {
-    const names = Array.from({ length: 60 }, (_, index) => `n${index}.md`)
-    for (const name of names) await writeFile(join(environment, name), name)
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), 20)
-    closers.push(watcher.close)
-    watcher.set(names)
-    await vi.waitFor(() => expect(batches).toHaveLength(1))
-    expect(Object.keys(batches[0] ?? {})).toHaveLength(50)
+    // Mit echten Dateien braucht der erste Durchgang unter Last über eine
+    // Sekunde. Hier geht es nur um die Grenze: Dateien im Speicher, Zeit von Hand.
+    vi.useFakeTimers()
+    try {
+      const names = Array.from({ length: 60 }, (_, index) => `n${index}.md`)
+      const asked = new Set<string>()
+      const inMemory: CanvasFiles = {
+        vaultRoot: async () => '',
+        state: async (_, entry) => {
+          asked.add(entry)
+          return 'fest'
+        },
+        preview: async (_, entry) => ({ kind: 'text', text: entry, truncated: false, hash: entry })
+      }
+      const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), inMemory, 20)
+      closers.push(watcher.close)
+      watcher.set(names)
+      // Mehrere Prüfabstände: Auch später kommt nichts mehr dazu.
+      await vi.advanceTimersByTimeAsync(100)
+      expect(batches).toHaveLength(1)
+      expect(Object.keys(batches[0] ?? {})).toEqual(names.slice(0, 50))
+      expect([...asked].sort()).toEqual(names.slice(0, 50).sort())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('findet Dateien nicht außerhalb des Ordners', async () => {
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), 20)
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
     closers.push(watcher.close)
     watcher.set(['../geheim.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
