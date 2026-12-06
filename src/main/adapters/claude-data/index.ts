@@ -11,7 +11,7 @@ import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
 import { liveJobAttachId, startedSessionId } from './jobs'
-import { defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
+import { bypassDisclaimerAccepted, defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
 import { watchTranscripts } from './transcripts'
 
 export type {
@@ -52,6 +52,7 @@ export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: Sess
     startedSessionId: (attachId, cwd, launchedAt) => startedSessionId(places.claudeDir(), attachId, cwd, launchedAt),
     liveJobAttachId: (sessionId) => liveJobAttachId(places.claudeDir(), sessionId),
     settingsVariables: variableNames,
+    bypassDisclaimerAccepted: () => bypassDisclaimerAccepted(places.claudeDir()),
     // Nur die bekannten Namen zählen; die übrigen liest `defaultsFrom` nicht.
     claudeDefaults: (startFolder, shell, chosenModel) =>
       defaultsFrom(startFolder, settingsPlaces(places), shell as Variables, chosenModel)

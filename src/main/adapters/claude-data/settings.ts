@@ -276,3 +276,13 @@ export function settingsPlaces(sources: SettingsSources): SettingsPlaces {
     atRepositoryRoot: sources.readsLocalSettingsAtRepositoryRoot
   }
 }
+
+/**
+ * Ob der Hinweis zu `bypassPermissions` bestätigt ist. Claude Code schreibt dafür
+ * `skipDangerousModePermissionPrompt: true` in die Einstellungen des Nutzers
+ * (geprüft mit Claude Code 2.1.337); `--bg` verlangt das vor einem Start ohne
+ * Rückfragen.
+ */
+export function bypassDisclaimerAccepted(userFolder: string): boolean {
+  return readSettings(join(userFolder, 'settings.json'))['skipDangerousModePermissionPrompt'] === true
+}

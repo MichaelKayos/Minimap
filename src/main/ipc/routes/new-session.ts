@@ -59,8 +59,8 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
         const input = request ? dialogInput(path, request, sender) : await startChoices(choicesFilePath(), path)
-        const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd) =>
-          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty))
+        const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd, stop) =>
+          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty, stop))
         return startNewSession(
           dependencies,
           path,

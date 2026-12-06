@@ -103,6 +103,8 @@ export interface ClaudeData {
   liveJobAttachId(sessionId: string): Promise<AttachId | undefined>
   /** Die Umgebungsvariablen, nach denen sich die Einstellungen richten. */
   readonly settingsVariables: readonly string[]
+  /** Ob der Nutzer den Hinweis zu `bypassPermissions` in Claude Code bestätigt hat. */
+  bypassDisclaimerAccepted(): boolean
   /**
    * Was ohne Schalter nach den Einstellungen von Claude Code gälte. `shell`: die
    * Werte von `settingsVariables`, so wie Claude Code sie bekommt. `chosenModel`:

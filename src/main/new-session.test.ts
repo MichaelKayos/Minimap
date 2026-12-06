@@ -175,3 +175,79 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     })
   })
 })
+
+describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () => {
+  const input = { folder: '', permissionMode: 'bypassPermissions' } as const
+  const bgArgs = ['--bg', '--permission-mode=bypassPermissions']
+  const disclaimer = {
+    stdout: '',
+    stderr: '--bg with bypassPermissions requires accepting the disclaimer first. Run `claude --dangerously-skip-permissions` once interactively.',
+    exitCode: 1
+  }
+  const backgrounded = { stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }
+
+  /** Ein leerer Ordner für die Daten von Claude Code und ein Ordner zum Starten. */
+  async function withFolders(test: (claudeDir: string, cwd: string) => Promise<void>): Promise<void> {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-bypass-')))
+    const owner = { isDestroyed: () => false } as WebContents
+    try {
+      await test(root, root)
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(root, { force: true, recursive: true })
+    }
+  }
+
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+
+  it('zeigt den Hinweis interaktiv, beendet nach der Bestätigung und startet dann', () =>
+    withFolders(async (claudeDir, cwd) => {
+      const runClaude = vi.fn(async () => disclaimer)
+      const viaTerminal = vi.fn(async (args: readonly string[], _cwd: string, stop?: AbortSignal) => {
+        if (args.includes('--bg')) return backgrounded
+        // Der Nutzer bestätigt: Claude Code schreibt die Einstellung und läuft weiter, bis die App es beendet.
+        await writeFile(join(claudeDir, 'settings.json'), JSON.stringify({ skipDangerousModePermissionPrompt: true }))
+        await new Promise<void>((resolve) => stop?.addEventListener('abort', () => resolve()))
+        return { stdout: '', stderr: '', exitCode: 0 }
+      })
+      const result = await startNewSession(
+        dependencies(runClaude, lookup, claudeDir), cwd, input, { isDestroyed: () => false } as WebContents, () => {}, viaTerminal
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(viaTerminal.mock.calls.map(([args]) => args)).toEqual([['--dangerously-skip-permissions'], bgArgs])
+    }))
+
+  it('bleibt beim Fehler stehen, wenn der Nutzer den Hinweis ablehnt', () =>
+    withFolders(async (claudeDir, cwd) => {
+      const viaTerminal = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+      const result = await startNewSession(
+        dependencies(vi.fn(async () => disclaimer), lookup, claudeDir), cwd, input, {} as WebContents, () => {}, viaTerminal
+      )
+      expect(result).toMatchObject({
+        ok: false,
+        failure: { kind: 'cli-failed', message: expect.stringContaining('nicht bestätigt') }
+      })
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--dangerously-skip-permissions'], cwd, expect.any(AbortSignal))
+    }))
+
+  it('startet ohne Terminal, wenn der Hinweis schon bestätigt ist', () =>
+    withFolders(async (claudeDir, cwd) => {
+      const viaTerminal = vi.fn()
+      const result = await startNewSession(
+        dependencies(vi.fn(async () => backgrounded), lookup, claudeDir), cwd, input, { isDestroyed: () => false } as WebContents, () => {}, viaTerminal
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(viaTerminal).not.toHaveBeenCalled()
+    }))
+
+  it('fragt im Terminal nach dem Ordner, wenn das der Grund ist', () =>
+    withFolders(async (claudeDir, cwd) => {
+      const untrusted = { stdout: '', stderr: 'Workspace not trusted. Run `claude` once.', exitCode: 1 }
+      const viaTerminal = vi.fn(async () => backgrounded)
+      const result = await startNewSession(
+        dependencies(vi.fn(async () => untrusted), lookup, claudeDir), cwd, input, { isDestroyed: () => false } as WebContents, () => {}, viaTerminal
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)
+    }))
+})

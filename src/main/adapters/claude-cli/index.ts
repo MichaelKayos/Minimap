@@ -108,6 +108,12 @@ export function isAttachHelp(output: string): boolean {
 }
 
 /** Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter. */
+/**
+ * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
+ * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
+ */
+export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
+
 export function newSessionArguments(input: StartInput): string[] {
   // Ein Nullzeichen passt in keinen Befehl.
   const clean = (text = ''): string => text.replaceAll('\0', '')
