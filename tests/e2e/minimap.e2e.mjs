@@ -749,7 +749,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   })
 
   it('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {
-    const names = ['loeschen-1.md', 'loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md', 'loeschen-5.md']
+    const names = ['loeschen-1.md', 'loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md', 'loeschen-5.txt']
     for (const name of names) await writeFile(join(project, name), `# ${name}\n`)
     const row = (name) => $(`#environment-explorer [role="treeitem"][title="${name}"]`)
     const dialog = () => $('dialog.ask-dialog')
@@ -823,7 +823,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await browser.waitUntil(async () => (await cursor()) === 'loeschen-4.md')
 
       // Ungespeicherte Änderungen: eigener Knopf, und die Rückfrage sagt, dass sie verloren gehen.
-      await row('loeschen-5.md').click()
+      await row('loeschen-5.txt').click()
+      await expect($('.file-preview [aria-label="Text der Datei"]')).toBeDisplayed()
       await browser.execute(() => {
         const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
         field.focus()
@@ -831,17 +832,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       })
       await browser.keys('ungespeichert')
       await expect($('.file-preview .dirty')).toBeDisplayed()
-      await menuOf(row('loeschen-5.md'))
+      await menuOf(row('loeschen-5.txt'))
       await chooseInEntryMenu('Löschen …')
       await expect(dialog()).toBeDisplayed()
-      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Ungespeicherte Änderungen gehen verloren: loeschen-5.md'))
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Ungespeicherte Änderungen gehen verloren: loeschen-5.txt'))
       // Vorgewählt ist hier „Abbrechen“: Enter löscht nicht gleich.
       await expect(dialog().$('button=Abbrechen')).toBeFocused()
       await dialog().$('button=Trotzdem löschen').click()
       await expect(dialog()).not.toExist()
-      await expect(row('loeschen-5.md')).not.toExist()
+      await expect(row('loeschen-5.txt')).not.toExist()
       await expect($('.file-preview')).not.toExist()
-      expect(await exists('loeschen-5.md')).toBe(false)
+      expect(await exists('loeschen-5.txt')).toBe(false)
     } finally {
       for (const name of names) await rm(join(project, name), { force: true })
       await restoreMenus()
@@ -5393,7 +5394,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         const header = await browser.electron.execute(() =>
           globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
         expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
-          showInFolder, 'Pfad kopieren'])
+          showInFolder, 'Pfad kopieren', '', 'Löschen …'])
         expect(header).toContainEqual(['Daneben öffnen', false])
       } finally {
         await restoreMenus()
