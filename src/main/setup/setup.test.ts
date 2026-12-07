@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -158,18 +158,18 @@ describe('Abbruch und Fortsetzen', () => {
     expect((await record()).files['AGENTS.md']).toMatchObject({ mode: 'file', hash: hashText(agents) })
   })
 
-  it('nennt, was vor einem Fehler schon angelegt wurde', async (test) => {
-    // Unter Windows greift `chmod` an Ordnern nicht; als root gibt es keine fehlenden Rechte.
-    if (process.platform === 'win32' || process.getuid?.() === 0) test.skip('braucht einen schreibgeschützten Ordner (nicht unter Windows oder als root)')
-    await mkdir(join(environment, 'docs', 'agents'), { recursive: true })
-    await chmod(join(environment, 'docs', 'agents'), 0o500)
-    try {
-      const result = await runSetup(environment, undefined, context)
-      expect(result).toMatchObject({ kind: 'failed', path: 'docs/agents/issue-tracker.md', created: ['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md'] })
-      expect(await setupState(environment)).toEqual({ configured: false })
-    } finally {
-      await chmod(join(environment, 'docs', 'agents'), 0o700)
-    }
+  it('nennt, was vor einem Fehler schon angelegt wurde, und setzt danach fort', async () => {
+    // Eine Datei `docs` lässt `docs/agents/` nicht entstehen, auf jedem System.
+    await writeFile(join(environment, 'docs'), 'kein Ordner')
+    const result = await runSetup(environment, undefined, context)
+    expect(result).toMatchObject({ kind: 'failed', path: 'docs/agents/issue-tracker.md', reason: 'error', created: ['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md'] })
+    expect(await setupState(environment)).toEqual({ configured: false })
+    await rm(join(environment, 'docs'))
+    expect(await runSetup(environment, undefined, context)).toEqual({
+      kind: 'done',
+      created: ['docs/agents/issue-tracker.md', 'docs/agents/triage-labels.md', 'docs/agents/domain.md', '.scratch', REPO_CONFIG_PATH, SETUP_PATH]
+    })
+    expect(Object.values((await record()).files).map(({ mode }) => mode)).toEqual(['file', 'file', 'file', 'file', 'file', 'file'])
   })
 })
 

@@ -6126,7 +6126,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   describe('Projekt einrichten (app-rahmen/22)', () => {
     const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
     const setupDialog = () => $('dialog[open].setup-dialog')
-    const planRow = (path) => setupDialog().$(`//li[code[normalize-space(.)="${path}"]]`)
+    const planRow = (path) => setupDialog().$('ul.plan').$(`./li[code[normalize-space(.)="${path}"]]`)
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
     const openOther = async (path) => {
       await withDialogs(async ({ choose }) => {
@@ -6197,6 +6197,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openOther(withClaude)
       await $('.setup-hint').$('button[aria-label="Hinweis für diesen Ordner ausblenden"]').click()
       await expect($('.setup-hint')).not.toBeExisting()
+      // Gemerkt im Benutzerdatenordner, nicht im Ordner.
+      const settings = join(await browser.electron.execute((electron) => electron.app.getPath('userData')), 'settings.json')
+      await browser.waitUntil(async () => (JSON.parse(await readFile(settings, 'utf8').catch(() => '{}')).setupHintDismissed ?? [])
+        .some((path) => path.endsWith('Westwind')), { timeoutMsg: 'Das Ausblenden steht nicht in settings.json' })
 
       // Ohne Hinweis über das Menü.
       await setupFromMenu('Westwind')
@@ -6211,6 +6215,34 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(setup.agentFile).toBe('CLAUDE.md')
       expect(setup.files['CLAUDE.md'].mode).toBe('section')
       expect(setup.files['GLOSSARY.md'].mode).toBe('skipped')
+      await setupDialog().$('button=Schließen').click()
+    })
+
+    it('nennt nach einem Fehler, was schon angelegt ist, und setzt beim nächsten Versuch fort', async () => {
+      const broken = folder('Suedwind')
+      await rm(broken, { recursive: true, force: true })
+      await mkdir(broken, { recursive: true })
+      // Eine Datei `docs` lässt `docs/agents/` nicht entstehen.
+      await writeFile(join(broken, 'docs'), 'kein Ordner')
+      await openOther(broken)
+      await $('.setup-hint').$('button=Projekt einrichten …').click()
+      await browser.waitUntil(() => setupDialog().$('button[type="submit"]').isEnabled(), { timeoutMsg: '„Einrichten“ bleibt gesperrt' })
+      await setupDialog().$('button[type="submit"]').click()
+      const failure = setupDialog().$('.outcome.error')
+      await expect(failure).toHaveText(expect.stringContaining('Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert'))
+      await expect(failure).toHaveText(expect.stringContaining('AGENTS.md'))
+      await expect(failure).toHaveText(expect.stringContaining('Ein neuer Versuch setzt fort'))
+      await expect(access(join(broken, '.minimap', 'setup.json'))).rejects.toThrow()
+      await expect($('.setup-hint')).toBeDisplayed()
+      // Was schon da ist, steht jetzt als angelegt in der Liste.
+      await expect(planRow('AGENTS.md')).toHaveText(expect.stringContaining('schon angelegt'))
+      const agents = await readFile(join(broken, 'AGENTS.md'), 'utf8')
+
+      await rm(join(broken, 'docs'))
+      await $('#setup-root').setValue('.scratch')
+      await confirm()
+      expect(await readFile(join(broken, 'AGENTS.md'), 'utf8')).toBe(agents)
+      expect(JSON.parse(await readFile(join(broken, '.minimap', 'setup.json'), 'utf8')).files['AGENTS.md'].mode).toBe('file')
       await setupDialog().$('button=Schließen').click()
     })
   })
