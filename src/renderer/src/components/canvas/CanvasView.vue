@@ -10,6 +10,7 @@ import {
   VueFlow,
   setupVueFlow,
   useVueFlowStore,
+  type ConnectEndEvent,
   type Connection,
   type EdgeReconnectEvent,
   type EdgeReconnectStartEvent,
@@ -481,7 +482,7 @@ function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined
  * Nähe eines Anschlusses. Die Seite ist die, deren Rand dem Zeiger am nächsten liegt. Das gilt beim Anlegen
  * wie beim Umhängen.
  */
-function onConnectEnd(event?: MouseEvent | TouchEvent): void {
+function onConnectEnd({ event }: ConnectEndEvent): void {
   const from = connecting
   const moved = reconnecting
   connecting = undefined
