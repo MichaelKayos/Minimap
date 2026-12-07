@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Klick-Dummy: Session-Vorlagen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Wegwerf-Prototyp für session-templates/01. Farben aus src/renderer/src/App.vue. */
+:root {
+  color-scheme: dark;
+  --base: #111419; --sidebar: #15191f; --surface: #1a1f27; --inset: #13171d; --hover: #242c36;
+  --line: #2b333e; --text: #ebeff5; --muted: #a4afbf; --hidden: #7e899a; --accent: #b7ceff;
+  --selected: #23344e; --amber: #f0bf78; --green: #83d6af; --blue: #a2bfff;
+  --stage-slate: #a4afbf; --stage-violet: #c6b0ec; --stage-teal: #76cdc6; --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e; --stage-stone: #c0b5aa;
+  --line-strong: #45536b; --field-line: #414c5f; --line-hover: #53647d; --line-accent: #7896ca;
+  --backdrop: #0a0d13b8; --accent-bg: #1a2331; --amber-bg: #251f18; --amber-line: #685437;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --radius-s: 4px; --radius-m: 7px; --radius-l: 12px; --radius-round: 999px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.proto-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: var(--amber-bg); border-bottom: 1px solid var(--amber-line); font-size: 13px; color: var(--amber); }
+.proto-bar b { color: var(--text); }
+.proto-bar .sp { flex: 1; }
+header { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--sidebar); }
+header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+header .feature { color: var(--muted); font-size: 13px; }
+header .sp { flex: 1; }
+.button { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-m); background: var(--surface); cursor: pointer; font-size: 13px; }
+.button:hover { border-color: var(--line-hover); background: var(--hover); }
+.button.primary { background: var(--accent-bg); border-color: var(--line-accent); color: var(--accent); }
+.button.primary:hover { background: var(--selected); }
+.button.ghost { border-color: transparent; background: transparent; }
+/* Split-Button: links Standard starten, rechts Auswahl öffnen. */
+.split { display: inline-flex; }
+.split .button:first-child { border-radius: var(--radius-m) 0 0 var(--radius-m); }
+.split .button.arrow { border-radius: 0 var(--radius-m) var(--radius-m) 0; border-left-width: 0; padding: 0 8px; }
+.split .tpl { color: var(--muted); font-size: 12px; }
+main { display: grid; grid-template-columns: 1fr 360px; height: calc(100vh - 100px); }
+.board { display: flex; gap: 12px; padding: 16px; overflow: auto; }
+.column { width: 230px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.column h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.column h2 .dot { width: 8px; height: 8px; border-radius: 50%; }
+.column h2 .count { color: var(--hidden); font-weight: 400; margin-left: auto; }
+.cards { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 8px; }
+.card { padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; transition: border-color 120ms; }
+.card:hover { border-color: var(--line-hover); }
+.card.selected { background: var(--selected); border-color: var(--line-accent); }
+.card.flash { animation: flash 1.2s ease; }
+@keyframes flash { 0% { border-color: var(--green); } 100% { border-color: var(--line); } }
+.card .id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.card .title { font-size: 13px; font-weight: 600; margin: 2px 0; }
+.card .desc { font-size: 12px; color: var(--muted); }
+.type { font-size: 11px; padding: 1px 6px; border-radius: var(--radius-round); border: 1px solid var(--line-strong); color: var(--muted); margin-left: 6px; }
+aside { border-left: 1px solid var(--line); background: var(--sidebar); padding: 18px; overflow: auto; }
+aside h3 { margin: 0 0 4px; font-size: 16px; }
+aside .meta { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+aside .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: var(--radius-round); border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.badge.repo { color: var(--blue); border-color: #3e5378; }
+.badge.local { color: var(--stage-orchid); border-color: #6b4f66; }
+.badge.default { color: var(--green); border-color: #3f6b58; }
+/* Dialoge */
+.backdrop { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: center; justify-content: center; z-index: 10; }
+#picker { z-index: 11; }
+.backdrop.open { display: flex; }
+.dialog { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(920px, 94vw); max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px #0008; }
+.dialog.narrow { width: min(640px, 94vw); }
+.dialog > h2 { margin: 0; padding: 16px 20px 4px; font-size: 16px; }
+.dialog > .sub { padding: 0 20px 12px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.dialog .body { padding: 16px 20px; overflow: auto; flex: 1; }
+.dialog footer { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); }
+.dialog footer .sp { flex: 1; }
+.picker { display: grid; grid-template-columns: 260px 1fr; gap: 16px; min-height: 380px; }
+.tpl-list { display: flex; flex-direction: column; gap: 6px; }
+.tpl-item { text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--inset); cursor: pointer; }
+.tpl-item:hover { border-color: var(--line-hover); }
+.tpl-item.active { background: var(--selected); border-color: var(--line-accent); }
+.tpl-item .row { display: flex; gap: 6px; align-items: center; }
+.tpl-item .name { font-weight: 600; font-size: 13px; flex: 1; }
+.tpl-item .d { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.preview { display: flex; flex-direction: column; gap: 8px; }
+.preview .info { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+textarea { width: 100%; min-height: 300px; resize: vertical; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); padding: 10px; font: 12.5px/1.5 var(--mono); }
+textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.edited { color: var(--amber); font-size: 12px; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+label.field input, label.field select { height: 32px; padding: 0 8px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); color: var(--text); font-size: 13px; }
+.checks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text); }
+.checks label { display: inline-flex; gap: 6px; align-items: center; }
+.tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 10px; cursor: pointer; color: var(--muted); }
+.tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.config { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+.path { font: 12px var(--mono); color: var(--hidden); }
+.note { font-size: 12px; padding: 8px 10px; border-radius: var(--radius-m); background: var(--accent-bg); border: 1px solid #33456a; color: var(--accent); margin-bottom: 12px; }
+.entries { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--inset); }
+.entry { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; min-height: 36px; color: var(--text); font-size: 13px; }
+.entry > .badge { justify-self: start; }
+.entry + .entry { border-top: 1px solid var(--line); }
+.entry label { display: inline-flex; gap: 6px; align-items: center; }
+.entry:not(.on) label { color: var(--muted); }
+.link { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px; padding: 0; }
+.link:hover { text-decoration: underline; }
+.defaults { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; font-size: 13px; }
+.defaults select { height: 30px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); padding: 0 6px; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid #3f6b58; color: var(--text); padding: 10px 16px; border-radius: var(--radius-m); font-size: 13px; display: none; z-index: 20; max-width: 640px; }
+.toast.show { display: block; }
+.toast b { color: var(--green); }
+.inline-start { display: flex; gap: 8px; align-items: center; margin-top: 6px; padding: 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <span>Klick-Dummy <b>session-templates/01</b> · Beispieldaten, nichts wird gespeichert.</span>
+  <span class="sp"></span>
+  <span>Einstiege: Ticket wählen → Start-Knopf (Bug #07: nur Bug-Vorlagen) · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Neue Session“ · Vorlagen unter „Workflow konfigurieren“</span>
+</div>
+<header>
+  <h1>Workflow-Board</h1>
+  <span class="feature">Feature: Session Templates</span>
+  <span class="sp"></span>
+  <span class="split" id="split-board"></span>
+  <button class="button" data-open="newTicket">Neues Ticket</button>
+  <button class="button" data-open="newBug">Neuer Bug</button>
+  <button class="button" data-open="newFeature">Neues Feature</button>
+  <button class="button ghost" data-open="config">⚙ Workflow konfigurieren</button>
+</header>
+<main>
+  <div class="board" id="board"></div>
+  <aside id="details"></aside>
+</main>
+
+<!-- Auswahldialog -->
+<div class="backdrop" id="picker">
+  <div class="dialog">
+    <h2 id="picker-title">Session mit Vorlage starten</h2>
+    <div class="sub" id="picker-sub"></div>
+    <div class="body">
+      <div class="picker">
+        <div class="tpl-list" id="picker-list"></div>
+        <div class="preview">
+          <div class="info" id="picker-info"></div>
+          <textarea id="picker-text" spellcheck="false"></textarea>
+          <div class="small muted">Änderungen gelten nur für diese Session; die Vorlage bleibt, wie sie ist. <span class="edited" id="picker-edited"></span></div>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <button class="button ghost" id="picker-reset">Text zurücksetzen</button>
+      <span class="sp"></span>
+      <button class="button" data-close>Abbrechen</button>
+      <button class="button primary" id="picker-start">Session starten</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Neues Ticket / Neues Feature -->
+<div class="backdrop" id="create">
+  <div class="dialog narrow">
+    <h2 id="create-title"></h2>
+    <div class="sub" id="create-sub"></div>
+    <div class="body">
+      <label class="field">Titel<input id="create-name"></label>
+      <label class="field" for-desc>Beschreibung<input id="create-desc"></label>
+      <div class="checks"><label><input type="checkbox" id="create-session" checked> Gleich eine Session starten</label></div>
+    </div>
+    <footer>
+      <span class="sp"></span>
+      <button class="button" data-close>Abbrechen</button>
+      <button class="button" id="create-only">Anlegen</button>
+      <span class="split" id="split-create"></span>
+    </footer>
+  </div>
+</div>
+
+<!-- Workflow konfigurieren -->
+<div class="backdrop" id="config">
+  <div class="dialog">
+    <h2>Workflow konfigurieren</h2>
+    <div class="sub">Gespeichert in <span class="path">.minimap/workflow.json</span> und <span class="path">.minimap/templates/</span></div>
+    <div class="tabs">
+      <button data-tab="columns">Spalten</button>
+      <button data-tab="status">Status</button>
+      <button data-tab="templates" class="active">Vorlagen</button>
+    </div>
+    <div class="body" id="config-body"></div>
+    <footer>
+      <span class="small muted" id="config-hint"></span>
+      <span class="sp"></span>
+      <button class="button" data-close>Schließen</button>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ENTRIES = {
+  ticket: 'Ticket',
+  bugCard: 'Bug-Ticket',
+  feature: 'Neues Feature',
+  board: 'Session im Feature',
+  newTicket: 'Neues Ticket',
+  newBug: 'Neuer Bug',
+};
+const COLUMNS = [
+  { id: 'inbox', title: 'Inbox', color: 'slate' },
+  { id: 'clarify', title: 'Clarify', color: 'violet' },
+  { id: 'ready', title: 'Ready', color: 'orchid' },
+  { id: 'build', title: 'Build', color: 'moss' },
+  { id: 'verify', title: 'Verify', color: 'teal' },
+  { id: 'closed', title: 'Closed', color: 'stone' },
+];
+const KEEP = '';
+
+let templates = [
+  { id: 'ticket-bearbeiten', name: 'Ticket bearbeiten', origin: 'repo', description: 'Ein Ticket allgemein bearbeiten und das Ergebnis berichten.',
+    entries: ['ticket', 'newTicket'], defaults: ['ticket', 'newTicket'], target: 'build',
+    prompt: 'Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under "Comments".' },
+  { id: 'feature-klaeren', name: 'Feature klären', origin: 'repo', description: 'Ziel, Nutzer und Umfang erfragen, dann Tickets vorschlagen.',
+    entries: ['feature'], defaults: ['feature'], target: 'clarify',
+    prompt: 'We are starting the feature "{{name}}" in {{folder}}/. Your ticket is {{ticket}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in {{spec}}.\n\n{{description}}Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under {{folder}}/issues/.' },
+  { id: 'neue-session', name: 'Neue Session', origin: 'repo', description: 'Schlichte Session im Kontext des Features; wartet auf meinen Auftrag.',
+    entries: ['board'], defaults: ['board'], target: KEEP,
+    prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\nWait for my next message.' },
+  { id: 'feature-testen', name: 'Feature testen', origin: 'repo', description: 'Ich teste das Feature und schicke, was mir auffällt.',
+    entries: ['board'], defaults: [], target: KEEP,
+    prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\nI am testing the feature and will send you what I notice next, often as a screenshot. Wait for my next message. Make small fixes directly; if it turns into more, first propose a ticket under {{folder}}/issues/.' },
+  { id: 'grilling', name: 'Grilling', origin: 'repo', description: 'Plan oder Idee mit /grilling hart hinterfragen.',
+    entries: ['ticket', 'feature'], defaults: [], target: 'clarify',
+    prompt: '/grilling {{file}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}.\n\n{{task}}\n\nRecord every decision in the spec and the open questions under "Comments" in the ticket.' },
+  { id: 'umsetzen', name: 'Umsetzen', origin: 'repo', description: 'Ticket test-first mit /tdd umsetzen, danach in Nachprüfen.',
+    entries: ['ticket', 'newTicket'], defaults: [], target: 'verify',
+    prompt: '/tdd Implement {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nTick the met criteria, follow "Closing implementation tickets" and commit.' },
+  { id: 'review', name: 'Review', origin: 'repo', description: 'Umgesetztes Ticket mit /code-review prüfen.',
+    entries: ['ticket'], defaults: [], target: 'verify',
+    prompt: '/code-review Review the work for {{file}} against {{spec}}.\n\nRead docs/agents/issue-tracker.md, "When reviewing". Verify every ticked criterion yourself; resolve the ticket or send it back to build.' },
+  { id: 'bug-diagnose', name: 'Bug-Diagnose', origin: 'repo', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.',
+    entries: ['bugCard', 'newBug'], defaults: ['bugCard', 'newBug'], target: 'build',
+    prompt: '/diagnosing-bugs {{file}}\n\nRead CLAUDE.md first. Reproduce the bug with a failing test before fixing it.\n\n{{task}}' },
+  { id: 'recherche', name: 'Recherche', origin: 'repo', description: 'Frage mit /research an Primärquellen klären.',
+    entries: ['ticket', 'feature'], defaults: [], target: 'clarify',
+    prompt: '/research {{task}}\n\nWrite the findings to {{folder}}/research/ and link them from {{file}}.' },
+  { id: 'umsetzen', name: 'Umsetzen', origin: 'local', description: 'Meine Variante: wie Repo, aber erst einen Plan zeigen.',
+    entries: ['ticket', 'newTicket'], defaults: [], target: 'build',
+    prompt: '/tdd Implement {{file}}.\n\nShow me a short plan first and wait for my OK.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}' },
+];
+
+const tickets = [
+  { id: '01', slug: 'session-templates-prototype', title: 'Session Templates Prototype', type: 'prototype', col: 'build', desc: 'Klick-Dummy für den Ablauf.' },
+  { id: '02', slug: 'workflow-json-nach-minimap', title: 'workflow.json nach .minimap/ verschieben', type: 'task', col: 'inbox', desc: 'Nur noch .minimap/workflow.json lesen.' },
+  { id: '03', slug: 'vorlagen-modell-und-ablage', title: 'Vorlagen: Modell und Ablage', type: 'task', col: 'inbox', desc: 'Markdown-Dateien unter .minimap/templates/.' },
+  { id: '04', slug: 'migration-und-startvorlagen', title: 'Migration und Startvorlagen', type: 'task', col: 'ready', desc: 'Alte Prompts werden Vorlagen.' },
+  { id: '05', slug: 'auswahl-an-allen-einstiegen', title: 'Vorlagen-Auswahl an allen Einstiegen', type: 'task', col: 'ready', desc: 'Split-Button und Dialog.' },
+  { id: '06', slug: 'reiter-vorlagen', title: 'Reiter „Vorlagen“', type: 'task', col: 'verify', desc: 'Vorlagen im Dialog pflegen.' },
+  { id: '07', slug: 'auswahl-hinter-dialog', title: 'Auswahl öffnet hinter dem Dialog', type: 'bug', col: 'inbox', desc: 'Pfeil in „Neues Ticket“ öffnet die Vorlagen verdeckt.' },
+];
+let selected = tickets[0];
+const FOLDER = '.scratch/session-templates';
+
+/* Wirksame Liste: lokal überschreibt gleichnamige Repo-Vorlage. */
+function effective() {
+  const local = new Set(templates.filter(t => t.origin === 'local').map(t => t.name));
+  return templates.filter(t => t.origin === 'local' || !local.has(t.name));
+}
+function count(n) { return `${n} ${n === 1 ? 'Vorlage' : 'Vorlagen'}`; }
+function cardEntry() { return selected.type === 'bug' ? 'bugCard' : 'ticket'; }
+function forEntry(entry) { return effective().filter(t => t.entries.includes(entry)); }
+function defaultFor(entry) { const list = forEntry(entry); return list.find(t => t.defaults.includes(entry)) || list[0]; }
+function colTitle(id) { return id ? COLUMNS.find(c => c.id === id).title : 'bleibt'; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function context(entry, extra = {}) {
+  const t = extra.ticket || selected;
+  const file = `${FOLDER}/issues/${t.id}-${t.slug}.md`;
+  return {
+    file, ticket: file, spec: `${FOLDER}/spec.md`, folder: FOLDER, name: extra.name || 'Session Templates',
+    references: '', task: extra.task || `Ticket ${t.id}: ${t.title}. ${t.desc}`,
+    description: extra.description ? extra.description + '\n\n' : '',
+  };
+}
+function fill(prompt, ctx) { return prompt.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in ctx ? ctx[k] : m)); }
+
+/* Board */
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = COLUMNS.map(c => {
+    const cards = tickets.filter(t => t.col === c.id);
+    return `<section class="column"><h2><span class="dot" style="background:var(--stage-${c.color})"></span>${c.title}<span class="count">${cards.length}</span></h2>
+      <div class="cards">${cards.map(t => `<div class="card ${t === selected ? 'selected' : ''} ${t.flash ? 'flash' : ''}" data-ticket="${t.id}">
+        <div class="id">#${t.id}<span class="type">${t.type}</span></div><div class="title">${esc(t.title)}</div><div class="desc">${esc(t.desc)}</div></div>`).join('')}</div></section>`;
+  }).join('');
+  tickets.forEach(t => (t.flash = false));
+  board.querySelectorAll('.card').forEach(el => el.onclick = () => { selected = tickets.find(t => t.id === el.dataset.ticket); render(); });
+}
+function renderDetails() {
+  const t = selected;
+  document.getElementById('details').innerHTML = `
+    <h3>#${t.id} ${esc(t.title)}</h3>
+    <div class="meta">${t.type} · Spalte ${colTitle(t.col)}</div>
+    <div class="actions"><span class="split" id="split-ticket"></span></div>
+    <p class="small muted">Der Knopf zeigt die Standard-Vorlage für ${selected.type === 'bug' ? 'Bug-Tickets (nur Bug-Vorlagen)' : 'Tickets'}. Der Pfeil öffnet die Auswahl mit Vorschau.</p>
+    <p>${esc(t.desc)}</p>`;
+  splitButton(document.getElementById('split-ticket'), cardEntry(), '', () => ({}));
+}
+function splitButton(host, entry, label, extra) {
+  const def = defaultFor(entry);
+  host.innerHTML = `<button class="button primary" title="${def ? 'Session mit der Vorlage „' + esc(def.name) + '“ starten' : 'Keine Vorlage für diesen Einstieg'}">▶ ${label}${def ? esc(def.name) : 'Keine Vorlage'}</button><button class="button primary arrow" title="Vorlage wählen">▾</button>`;
+  const [main, arrow] = host.querySelectorAll('button');
+  main.onclick = () => def && start(entry, def, fill(def.prompt, context(entry, extra())), extra());
+  arrow.onclick = () => openPicker(entry, extra);
+}
+function render() {
+  renderBoard(); renderDetails();
+  splitButton(document.getElementById('split-board'), 'board', '', () => ({}));
+}
+
+/* Start */
+function start(entry, tpl, text, extra = {}) {
+  close();
+  if ((entry === 'newTicket' || entry === 'newBug') && extra.ticket && !tickets.includes(extra.ticket)) { tickets.push(extra.ticket); selected = extra.ticket; }
+  const t = entry === 'feature' ? null : extra.ticket || (entry === 'ticket' || entry === 'bugCard' ? selected : null);
+  let moved = entry === 'feature' ? ' · neues Feature angelegt, Ticket „Erstes Konzept“' : '';
+  if (t && tpl.target && t.col !== tpl.target) { t.col = tpl.target; t.flash = true; moved = ` · #${t.id} → <b>${colTitle(tpl.target)}</b>`; }
+  else if (t) moved = ` · #${t.id} bleibt in ${colTitle(t.col)}`;
+  toast(`Session gestartet (${ENTRIES[entry]}) mit Vorlage <b>${esc(tpl.name)}</b> <span class="badge ${tpl.origin}">${tpl.origin === 'repo' ? 'Repo' : 'Lokal'}</span>${moved}<br><span class="small muted">${esc(text.split('\n')[0].slice(0, 110))}…</span>`);
+  render();
+}
+function toast(html) { const el = document.getElementById('toast'); el.innerHTML = html; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 5000); }
+
+/* Auswahldialog */
+let pick = null;
+function openPicker(entry, extra) {
+  const ex = typeof extra === 'function' ? extra() : extra;
+  pick = { entry, extra: ex, tpl: defaultFor(entry) };
+  document.getElementById('picker-title').textContent = `Session starten: ${ENTRIES[entry]}`;
+  document.getElementById('picker-sub').innerHTML = ex.ticket || entry === 'ticket' || entry === 'bugCard'
+    ? `Für Ticket #${(ex.ticket || selected).id} ${esc((ex.ticket || selected).title)} · ${count(forEntry(entry).length)} für diesen Einstieg`
+    : `Feature „${esc(ex.name || 'Session Templates')}“ · ${count(forEntry(entry).length)} für diesen Einstieg`;
+  renderPicker(true);
+  open('picker');
+}
+function renderPicker(resetText) {
+  const list = forEntry(pick.entry);
+  document.getElementById('picker-list').innerHTML = list.map(t => `<button class="tpl-item ${t === pick.tpl ? 'active' : ''}" data-i="${templates.indexOf(t)}">
+    <div class="row"><span class="name">${esc(t.name)}</span>${t.defaults.includes(pick.entry) ? '<span class="badge default">Standard</span>' : ''}<span class="badge ${t.origin}">${t.origin === 'repo' ? 'Repo' : 'Lokal'}</span></div>
+    <div class="d">${esc(t.description)}</div></button>`).join('');
+  document.querySelectorAll('#picker-list .tpl-item').forEach(el => el.onclick = () => {
+    const ta = document.getElementById('picker-text');
+    if (pick.dirty && !confirm('Den geänderten Text verwerfen und die andere Vorlage zeigen?')) return;
+    pick.tpl = templates[+el.dataset.i]; renderPicker(true); ta.focus();
+  });
+  const t = pick.tpl;
+  document.getElementById('picker-info').innerHTML = `<span class="badge ${t.origin}">${t.origin === 'repo' ? 'Repo' : 'Lokal'}</span>
+    <span class="path">${t.origin === 'repo' ? '.minimap/templates/' + t.id + '.md' : '(Benutzerdaten)/templates/' + t.id + '.md'}</span>
+    <span>· Zielspalte: <b>${colTitle(t.target)}</b></span>`;
+  if (resetText) { document.getElementById('picker-text').value = fill(t.prompt, context(pick.entry, pick.extra)); pick.dirty = false; }
+  document.getElementById('picker-edited').textContent = pick.dirty ? '· Für diese Session geändert' : '';
+}
+document.getElementById('picker-text').oninput = () => { pick.dirty = true; document.getElementById('picker-edited').textContent = '· Für diese Session geändert'; };
+document.getElementById('picker-reset').onclick = () => renderPicker(true);
+document.getElementById('picker-start').onclick = () => start(pick.entry, pick.tpl, document.getElementById('picker-text').value, pick.extra);
+
+/* Neues Ticket / Feature */
+let createEntry = null;
+function openCreate(entry) {
+  createEntry = entry;
+  const isTicket = entry === 'newTicket', isBug = entry === 'newBug';
+  document.getElementById('create-title').textContent = isBug ? 'Neuer Bug' : isTicket ? 'Neues Ticket' : 'Neues Feature';
+  document.getElementById('create-sub').textContent = isTicket || isBug ? `In ${FOLDER}/issues/` : 'Legt einen Bereich unter .scratch/ mit einem ersten Ticket an.';
+  document.querySelector('label[for-desc]').firstChild.textContent = isBug ? 'Was passiert' : 'Beschreibung';
+  document.getElementById('create-name').value = isBug ? 'Standard-Vorlage startet nicht' : isTicket ? 'Vorlagen exportieren' : 'Vorlagen-Galerie';
+  document.getElementById('create-desc').value = isBug ? 'Klick auf „Session starten“ tut nichts, wenn keine Vorlage Standard ist.' : isTicket ? 'Eine Vorlage als Datei weitergeben.' : 'Vorlagen aus anderen Repos übernehmen.';
+  document.getElementById('create-session').checked = true;
+  renderCreateSplit();
+  open('create');
+}
+function createExtra() {
+  const name = document.getElementById('create-name').value, desc = document.getElementById('create-desc').value;
+  if (createEntry === 'newTicket' || createEntry === 'newBug') {
+    const id = String(tickets.length + 1).padStart(2, '0');
+    return { ticket: { id, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: name, type: createEntry === 'newBug' ? 'bug' : 'task', col: 'inbox', desc }, task: `${name}. ${desc}` };
+  }
+  return { name, description: desc, ticket: { id: '01', slug: 'erstes-konzept', title: 'Erstes Konzept', type: 'grilling', col: 'inbox', desc } };
+}
+function renderCreateSplit() {
+  const host = document.getElementById('split-create');
+  if (!document.getElementById('create-session').checked) { host.innerHTML = ''; return; }
+  splitButton(host, createEntry, 'Anlegen + ', createExtra);
+}
+document.getElementById('create-session').onchange = renderCreateSplit;
+document.getElementById('create-only').onclick = () => { if (createEntry !== 'feature') tickets.push(createExtra().ticket); close(); render(); toast('Angelegt, ohne Session.'); };
+
+/* Workflow konfigurieren: Reiter Vorlagen */
+let cfg = { tab: 'templates', index: 0 };
+function renderConfig() {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === cfg.tab));
+  const body = document.getElementById('config-body');
+  document.getElementById('config-hint').textContent = cfg.tab === 'templates' ? 'Änderungen werden sofort in die Datei der Vorlage geschrieben.' : '';
+  if (cfg.tab !== 'templates') { body.innerHTML = `<p class="muted">Nicht Teil des Klick-Dummys.</p>`; return; }
+  const shadowed = new Set(templates.filter(t => t.origin === 'local').map(t => t.name));
+  const t = templates[cfg.index];
+  body.innerHTML = `<div class="config">
+    <div>
+      <div class="tpl-list">${templates.map((x, i) => `<button class="tpl-item ${i === cfg.index ? 'active' : ''}" data-i="${i}">
+        <div class="row"><span class="name">${esc(x.name)}</span>${effective().includes(x) && Object.keys(ENTRIES).some(e => defaultFor(e) === x) ? '<span class="badge default">Standard</span>' : ''}<span class="badge ${x.origin}">${x.origin === 'repo' ? 'Repo' : 'Lokal'}</span></div>
+        <div class="d">${x.entries.map(e => ENTRIES[e]).join(', ')}${x.origin === 'repo' && shadowed.has(x.name) ? ' · <span style="color:var(--amber)">von lokaler Vorlage überschrieben</span>' : ''}</div></button>`).join('')}</div>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="button" id="cfg-new">+ Neue Vorlage</button></div>
+    </div>
+    <div>
+      ${t.origin === 'local' && templates.some(x => x.origin === 'repo' && x.name === t.name) ? '<div class="note">Diese lokale Vorlage heißt wie eine Repo-Vorlage und gilt deshalb nur für dich an ihrer Stelle.</div>' : ''}
+      ${t.origin === 'repo' && shadowed.has(t.name) ? '<div class="note">Für dich gilt die lokale Vorlage gleichen Namens. Andere im Team sehen diese hier.</div>' : ''}
+      <label class="field">Name<input data-f="name" value="${esc(t.name)}"></label>
+      <label class="field">Beschreibung (steht in der Auswahl)<input data-f="description" value="${esc(t.description)}"></label>
+      <div class="field">Einstiege
+        <div class="entries">${Object.keys(ENTRIES).map(e => {
+          const on = t.entries.includes(e), def = defaultFor(e), isDef = on && def === t;
+          return `<div class="entry ${on ? 'on' : ''}">
+            <label><input type="checkbox" data-entry="${e}" ${on ? 'checked' : ''}> ${ENTRIES[e]}</label>
+            ${!on ? '<span class="muted small">nicht angeboten</span>'
+              : isDef ? '<span class="badge default">Standard</span>'
+              : `<span class="small muted">Standard: ${def ? esc(def.name) : '–'}</span><button class="link" data-make-default="${e}">Zum Standard machen</button>`}
+          </div>`; }).join('')}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label class="field">Zielspalte beim Start<select data-f="target"><option value="">Spalte bleibt</option>${COLUMNS.map(c => `<option value="${c.id}" ${t.target === c.id ? 'selected' : ''}>${c.title}</option>`).join('')}</select></label>
+        <label class="field">Gespeichert<select data-f="origin"><option value="repo" ${t.origin === 'repo' ? 'selected' : ''}>Im Repo (für alle)</option><option value="local" ${t.origin === 'local' ? 'selected' : ''}>Lokal (nur für mich)</option></select></label>
+      </div>
+      <label class="field">Prompt · Platzhalter: {{file}} {{spec}} {{folder}} {{name}} {{ticket}} {{task}} {{references}} {{description}} · Skills direkt in den Text schreiben, z. B. /tdd
+        <textarea data-f="prompt" spellcheck="false" style="min-height:200px">${esc(t.prompt)}</textarea></label>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="path">${t.origin === 'repo' ? '.minimap/templates/' + t.id + '.md' : '(Benutzerdaten)/templates/' + t.id + '.md'}</span>
+        <button class="button" id="cfg-delete">Vorlage löschen</button>
+      </div>
+    </div></div>`;
+  body.querySelectorAll('.tpl-list .tpl-item').forEach(el => el.onclick = () => { cfg.index = +el.dataset.i; renderConfig(); });
+  body.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { t[el.dataset.f] = el.value; if (el.dataset.f !== 'prompt') renderConfig(); render(); });
+  body.querySelectorAll('[data-entry]').forEach(el => el.onchange = () => {
+    t.entries = el.checked ? [...t.entries, el.dataset.entry] : t.entries.filter(e => e !== el.dataset.entry);
+    t.defaults = t.defaults.filter(e => t.entries.includes(e)); renderConfig(); render();
+  });
+  body.querySelectorAll('[data-make-default]').forEach(el => el.onclick = () => {
+    const e = el.dataset.makeDefault; effective().forEach(x => (x.defaults = x.defaults.filter(d => d !== e)));
+    t.defaults.push(e); renderConfig(); render();
+  });
+  body.querySelector('#cfg-new').onclick = () => {
+    templates.push({ id: 'neue-vorlage', name: 'Neue Vorlage', origin: 'local', description: '', entries: ['ticket'], defaults: [], target: '', prompt: 'Work on {{file}}.\n\n' });
+    cfg.index = templates.length - 1; renderConfig(); render();
+  };
+  body.querySelector('#cfg-delete').onclick = () => {
+    if (!confirm(`Vorlage „${t.name}“ löschen? Die Datei wird entfernt.`)) return;
+    templates.splice(cfg.index, 1); cfg.index = 0; renderConfig(); render();
+  };
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { cfg.tab = b.dataset.tab; renderConfig(); });
+
+/* Dialoge öffnen und schließen */
+/* Dialoge stapeln: der zuletzt geöffnete liegt oben, Abbrechen und Escape schließen nur ihn. */
+const stack = [];
+function open(id) { const el = document.getElementById(id); if (stack.includes(id)) stack.splice(stack.indexOf(id), 1); stack.push(id); el.style.zIndex = 10 + stack.length; el.classList.add('open'); }
+function closeTop(id = stack[stack.length - 1]) { if (!id) return; document.getElementById(id).classList.remove('open'); stack.splice(stack.indexOf(id), 1); }
+function close() { stack.length = 0; document.querySelectorAll('.backdrop').forEach(b => b.classList.remove('open')); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeTop(b.closest('.backdrop').id));
+document.querySelectorAll('.backdrop').forEach(b => b.onclick = e => { if (e.target === b) closeTop(b.id); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTop(); });
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+  const what = b.dataset.open;
+  if (what === 'config') { renderConfig(); open('config'); } else openCreate(what);
+});
+
+render();
+</script>
+</body>
+</html>

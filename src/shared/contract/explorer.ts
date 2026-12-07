@@ -1,8 +1,12 @@
 /** Vertrag für den Bereich Explorer. */
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
+import type { DeleteOutcome } from '../explorer-delete'
 import { event, message, request, type } from './define'
-import { MAX_SHOWN_FOLDERS, path } from './values'
+import { MAX_SHOWN_FOLDERS, filledPath, path } from './values'
+
+/** So viele Einträge löscht ein Aufruf höchstens. */
+export const MAX_DELETED = 10_000
 
 export const explorer = {
   /**
@@ -17,12 +21,33 @@ export const explorer = {
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
    * Wählt man es, kommt der Pfad über `insertChosen` zurück, sofern es den
    * Eintrag noch gibt. `canOpenBeside`: ebenso „Daneben öffnen“ über
-   * `besideChosen`.
+   * `besideChosen`. `newSession`: „Neue Session mit Datei…“ steht im Menü
+   * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
+   * über `newSessionChosen`. `newSessionFiles`: so viele markierte Dateien
+   * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
+   * Eintrag ihre Zahl.
    */
   showMenu: request('explorer.show-menu', {
-    in: v.object({ path, canInsert: v.boolean(), canOpenBeside: v.boolean() }),
+    in: v.object({
+      path,
+      canInsert: v.boolean(),
+      canOpenBeside: v.boolean(),
+      newSession: v.boolean(),
+      newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
+    }),
     out: type<void>()
   }),
   insertChosen: event('explorer.insert-chosen', type<string>()),
-  besideChosen: event('explorer.beside-chosen', type<string>())
+  besideChosen: event('explorer.beside-chosen', type<string>()),
+  newSessionChosen: event('explorer.new-session-chosen', type<string>()),
+  /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
+  deleteChosen: event('explorer.delete-chosen', type<string>()),
+  /**
+   * Löscht die Einträge, ohne zu fragen: Gefragt hat die Oberfläche. Ohne
+   * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.
+   */
+  delete: request('explorer.delete', {
+    in: v.object({ paths: v.pipe(v.array(filledPath), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
+    out: type<DeleteOutcome[]>()
+  })
 }

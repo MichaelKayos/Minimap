@@ -27,7 +27,7 @@ afterAll(() => rm(temp, { recursive: true, force: true }))
 let counter = 0
 beforeEach(async () => {
   environment = join(temp, `env-${++counter}`)
-  await mkdir(join(environment, '.scratch'), { recursive: true })
+  await mkdir(join(environment, '.minimap'), { recursive: true })
 })
 
 async function put(path: string, text: string): Promise<void> {
@@ -527,9 +527,9 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect((await workflowConfigState(local(), environment, 'de')).hash).toBeUndefined()
   })
 
-  it('liest .scratch/workflow.json mit denselben Prüfungen wie die lokale, auch alte Farben', async () => {
+  it('liest .minimap/workflow.json mit denselben Prüfungen wie die lokale, auch alte Farben', async () => {
     const columns = config.columns.map((column) => (column.id === 'build' ? { ...column, color: 'amber' } : column))
-    await put('.scratch/workflow.json', JSON.stringify({ version: 1, root: 'docs/features', columns, mapping: config.mapping, fallback: 'inbox' }))
+    await put('.minimap/workflow.json', JSON.stringify({ version: 1, root: 'docs/features', columns, mapping: config.mapping, fallback: 'inbox' }))
     const state = await workflowConfigState(local(), environment, 'de')
     expect(state.source).toBe('repo')
     expect(state.hash).toMatch(/./)
@@ -539,17 +539,27 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(state.config.prompt).toContain('{{datei}}')
   })
 
+  it('liest .scratch/workflow.json nicht mehr und legt .minimap beim Anlegen an', async () => {
+    await put('.scratch/workflow.json', JSON.stringify({ version: 1, root: 'alt' }))
+    expect(await readRepoConfig(environment, 'de')).toEqual({ kind: 'none' })
+    expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local' })
+    // Auch unabhängig vom Basisordner `root`: Die Datei liegt immer unter `.minimap`.
+    expect(await writeRepoConfig(environment, { ...config, root: 'docs/features' }, null)).toMatchObject({ kind: 'saved' })
+    expect(JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')).root).toBe('docs/features')
+    expect(JSON.parse(await readFile(join(environment, '.scratch/workflow.json'), 'utf8')).root).toBe('alt')
+  })
+
   it('fällt bei einer kaputten Datei oder neueren Fassung auf die lokale zurück und sagt es', async () => {
-    await put('.scratch/workflow.json', '{ kaputt')
+    await put('.minimap/workflow.json', '{ kaputt')
     expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', problem: 'invalid' })
-    await put('.scratch/workflow.json', JSON.stringify({ version: 2 }))
+    await put('.minimap/workflow.json', JSON.stringify({ version: 2 }))
     expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', problem: 'version' })
   })
 
   it('schreibt stabiles JSON und nie über eine fremde Änderung', async () => {
     const created = await writeRepoConfig(environment, config, null)
     expect(created.kind).toBe('saved')
-    const text = await readFile(join(environment, '.scratch/workflow.json'), 'utf8')
+    const text = await readFile(join(environment, '.minimap/workflow.json'), 'utf8')
     expect(text).toBe(repoConfigText(config))
     expect(text.endsWith('}\n')).toBe(true)
     expect(Object.keys(JSON.parse(text))).toEqual(['version', 'root', 'columns', 'mapping', 'fallback', 'sessionTarget', 'ticketSession', 'featureSession', 'prompt', 'featurePrompt', 'boardPrompt'])
@@ -560,13 +570,24 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(await writeRepoConfig(environment, { ...config, root: 'docs' }, read.hash)).toMatchObject({ kind: 'saved' })
     // Der alte Stand gilt nicht mehr.
     expect(await writeRepoConfig(environment, { ...config, root: 'anders' }, read.hash)).toEqual({ kind: 'changed' })
-    expect(JSON.parse(await readFile(join(environment, '.scratch/workflow.json'), 'utf8')).root).toBe('docs')
+    expect(JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')).root).toBe('docs')
+  })
+
+  it('lässt prompt, featurePrompt und boardPrompt weg, wenn es Datei-Vorlagen gibt', async () => {
+    expect(Object.keys(JSON.parse(repoConfigText(config, false)))).toEqual(['version', 'root', 'columns', 'mapping', 'fallback', 'sessionTarget', 'ticketSession', 'featureSession'])
+    expect(await writeRepoConfig(environment, config, null, false)).toMatchObject({ kind: 'saved' })
+    const written = JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8'))
+    expect(written).not.toHaveProperty('prompt')
+    expect(written).not.toHaveProperty('featurePrompt')
+    expect(written).not.toHaveProperty('boardPrompt')
+    // Die Datei bleibt lesbar; die Texte fallen auf die Vorgabe zurück.
+    expect(await readRepoConfig(environment, 'de')).toMatchObject({ kind: 'ok' })
   })
 
   it('schreibt nicht durch einen Verweis nach draußen', async () => {
     await mkdir(join(temp, `aussen-${counter}`), { recursive: true })
-    await rm(join(environment, '.scratch'), { recursive: true, force: true })
-    await symlink(join(temp, `aussen-${counter}`), join(environment, '.scratch'), process.platform === 'win32' ? 'junction' : 'dir')
+    await rm(join(environment, '.minimap'), { recursive: true, force: true })
+    await symlink(join(temp, `aussen-${counter}`), join(environment, '.minimap'), process.platform === 'win32' ? 'junction' : 'dir')
     expect(await writeRepoConfig(environment, config, null)).toEqual({ kind: 'refused' })
     expect(await readdir(join(temp, `aussen-${counter}`))).toEqual([])
   })

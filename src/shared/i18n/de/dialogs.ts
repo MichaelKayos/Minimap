@@ -47,12 +47,16 @@ export const dialogs = {
   },
   entryMenu: {
     insert: 'In Session einfügen',
+    newSession: 'Neue Session mit Datei…',
+    /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
+    newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,
     openBeside: 'Daneben öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',
     showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     gone: 'Diesen Eintrag gibt es nicht mehr.',
-    openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`
+    openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`,
+    delete: 'Löschen …'
   },
   // Vor „Im Standardprogramm öffnen“ bei einer Datei, die ein Programm startet (A11).
   runProgram: {

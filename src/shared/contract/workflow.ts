@@ -20,6 +20,19 @@ import {
   type WorkflowConfig,
   type WorkflowSnapshot
 } from '../workflow/model'
+import {
+  isTemplateId,
+  MAX_TEMPLATE_DESCRIPTION,
+  MAX_TEMPLATE_ID,
+  MAX_TEMPLATE_NAME,
+  MAX_TEMPLATE_PROMPT,
+  templateEntries,
+  type SeedEntry,
+  type TemplateContent,
+  type TemplateDeleteResult,
+  type TemplateLists,
+  type TemplateWriteResult
+} from '../workflow/templates'
 import { event, message, none, request, type } from './define'
 import { filledPath, MAX_NAME, path, sessionId } from './values'
 
@@ -73,8 +86,22 @@ const image = v.object({
   )
 })
 
-/** Das Kennzeichen eines gelesenen Stands von `.scratch/workflow.json`. */
+/** Das Kennzeichen eines gelesenen Stands von `.minimap/workflow.json`. */
 const configHash = text(128)
+
+/** Eine Session-Vorlage: ID (Dateiname), Ort und Inhalt (session-templates/03). */
+const templateId = v.pipe(v.string(), v.maxLength(MAX_TEMPLATE_ID), v.check(isTemplateId))
+const templateOrigin = v.picklist(['repo', 'local'])
+const templateEntryList = v.pipe(v.array(v.picklist(templateEntries)), v.maxLength(templateEntries.length))
+const templateContent: v.GenericSchema<TemplateContent> = v.object({
+  name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_TEMPLATE_NAME)),
+  description: text(MAX_TEMPLATE_DESCRIPTION),
+  entries: templateEntryList,
+  defaults: templateEntryList,
+  /** Fehlt: `sessionTarget` der Konfiguration; `''`: Das Ticket bleibt stehen. */
+  target: v.optional(columnId),
+  prompt: text(MAX_TEMPLATE_PROMPT)
+})
 
 /** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
 export interface PendingLink {
@@ -87,7 +114,7 @@ export type SaveConfigResult =
   | { kind: 'saved'; state: WorkflowConfigState }
   | { kind: 'invalid'; problem: RootProblem }
   /**
-   * `.scratch/workflow.json` hat sich seit dem gelesenen Stand geändert, ist
+   * `.minimap/workflow.json` hat sich seit dem gelesenen Stand geändert, ist
    * entstanden oder verschwunden. Nichts ist geschrieben; `state` ist der neue Stand.
    */
   | { kind: 'changed'; state: WorkflowConfigState }
@@ -96,7 +123,7 @@ export type SaveConfigResult =
 /** Ergebnis von „Im Repository speichern“. */
 export type StoreInRepoResult =
   | { kind: 'saved'; state: WorkflowConfigState }
-  /** Es gibt `.scratch/workflow.json` schon; sie bleibt, wie sie ist. */
+  /** Es gibt `.minimap/workflow.json` schon; sie bleibt, wie sie ist. */
   | { kind: 'exists'; state: WorkflowConfigState }
   /** `.scratch` führt über einen Verweis aus dem Ordner hinaus. */
   | { kind: 'refused' }
@@ -111,7 +138,7 @@ export const workflow = {
   snapshot: event('workflow.snapshot', type<WorkflowSnapshot>()),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:
-   * `.scratch/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
+   * `.minimap/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
    */
   config: request('workflow.config', { in: none, out: type<WorkflowConfigState>() }),
   /**
@@ -123,9 +150,9 @@ export const workflow = {
     in: v.object({ config, hash: v.optional(configHash) }),
     out: type<SaveConfigResult>()
   }),
-  /** Legt `.scratch/workflow.json` aus der lokalen Konfiguration an. Eine vorhandene bleibt. */
+  /** Legt `.minimap/workflow.json` aus der lokalen Konfiguration an. Eine vorhandene bleibt. */
   storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: type<StoreInRepoResult>() }),
-  /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.scratch/workflow.json`. */
+  /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.minimap/workflow.json`. */
   configChanged: event('workflow.config-changed', type<WorkflowConfigState>()),
   /**
    * „Nur offene“, Board oder Liste und die letzte Wahl „Danach gleich eine
@@ -220,6 +247,38 @@ export const workflow = {
   forgetLink: message('workflow.forget-link', { in: v.object({ sessionId }) }),
   /** Die gescheiterten Verknüpfungen haben sich geändert, auch aus einem anderen Fenster. */
   pendingLinksChanged: event('workflow.pending-links-changed', type<PendingLink[]>()),
+  /**
+   * Die Session-Vorlagen der Umgebung dieses Fensters: aus `.minimap/templates/`
+   * und aus `templates/` im Benutzerdatenordner, noch nicht zusammengeführt
+   * (`mergeTemplates`). Danach kommen Änderungen über `templatesChanged`;
+   * beobachtet wird ab `show`.
+   */
+  templates: request('workflow.templates', { in: none, out: type<TemplateLists>() }),
+  /** Die Vorlagen haben sich geändert: von außen, aus einem anderen Fenster oder durch eigenes Schreiben. */
+  templatesChanged: event('workflow.templates-changed', type<TemplateLists>()),
+  /**
+   * Schreibt eine Vorlage nach `<id>.md` im Repository (`repo`) oder lokal.
+   * `hash`: `null` legt nur an und überschreibt nie; ein Kennzeichen schreibt nur
+   * über diesen gelesenen Stand; ohne wird ersetzt.
+   */
+  saveTemplate: request('workflow.save-template', {
+    in: v.object({ origin: templateOrigin, id: templateId, template: templateContent, hash: v.optional(v.nullable(text(128))) }),
+    out: type<TemplateWriteResult>()
+  }),
+  /** Löscht eine Vorlage; mit `hash` nur, wenn die Datei noch diesen Stand hat. */
+  deleteTemplate: request('workflow.delete-template', {
+    in: v.object({ origin: templateOrigin, id: templateId, hash: v.optional(text(128)) }),
+    out: type<TemplateDeleteResult>()
+  }),
+  /**
+   * Der eingebaute Satz (`builtinTemplates`, mit den alten Prompts der
+   * Konfiguration) als Dateien: `plan` sagt nur, was `seed` täte, und schreibt
+   * nichts; `seed` legt an, was es noch nicht gibt, überschreibt nie und
+   * schreibt nicht durch Verweise aus dem Ordner hinaus. Je Vorlage `create`
+   * oder `skip` mit Grund (`SeedEntry`). Danach kommt `templatesChanged`.
+   */
+  planTemplates: request('workflow.plan-templates', { in: v.object({ origin: templateOrigin }), out: type<SeedEntry[]>() }),
+  seedTemplates: request('workflow.seed-templates', { in: v.object({ origin: templateOrigin }), out: type<SeedEntry[]>() }),
   /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
   existing: request('workflow.existing', {
     in: v.pipe(v.array(path), v.maxLength(MAX_REFERENCE_PATHS)),

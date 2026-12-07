@@ -272,7 +272,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 - **Corner Style:** 7px.
 - **Background:** `surface`, `selected` for the open ticket.
 - **Border:** 1px `line` all round. No column colour on the card: the dot in the column header is the only column marker. A card whose linked session needs you takes the tile's *needs you* treatment (`status-amber-line` frame, `status-amber-bg` ground) with the word "braucht dich"; a running one shows the word and a blue dot, no frame.
-- **Content:** mono ticket number, type only when it is not the default task (Bug in `red` with an icon), title, one line of description (full text in the tooltip), and a footer with the ticket state as a word (the tracker value in the tooltip), the session state and a start button named for the phase ("Triagieren", "Klären", "Begleiten", "Umsetzen", "Nachprüfen").
+- **Content:** mono ticket number, type only when it is not the default task (Bug in `red` with an icon), title, one line of description (full text in the tooltip), and a footer with the ticket state as a word (the tracker value in the tooltip), the session state and a split start button named for the default session template of the card ("Ticket bearbeiten", "Bug-Diagnose"; the phase in the tooltip), whose arrow opens the template picker.
 
 ### Dialogs
 
@@ -282,7 +282,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 ### Navigation
 
 - **Back link:** a quiet button with a left arrow above the page heading.
-- **Segmented switch:** for views such as Board | Liste: joined buttons in a 1px `line` frame, the pressed one on `selected` with `text`, the rest `muted`.
+- **Segmented switch:** for views such as Board | Liste: joined buttons in a 1px `line` frame, the pressed one on `selected` with `text`, the rest `muted`. The tabs "Workflow | Vorlagen" of "Workflow konfigurieren" use the same look as a `tablist` (arrow keys switch).
 - **Session switcher and shortcuts:** status-coloured chips; *needs you* uses the amber ground and line.
 
 ## Do's and Don'ts

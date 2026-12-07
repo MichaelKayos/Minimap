@@ -74,11 +74,14 @@ export interface TicketLink {
   stage?: string | undefined
 }
 
-/** Womit der Dialog „Neue Session“ für ein Ticket beginnt. */
+/**
+ * Womit der Dialog „Neue Session“ beginnt: für ein Ticket, oder nur mit einem
+ * Prompt aus einer Vorlage ohne Feature (session-templates/07 und 08).
+ */
 export interface DialogPreset {
   name: string
   prompt: string
-  ticket: {
+  ticket?: {
     path: string
     /** „#03“ */
     label: string
@@ -89,6 +92,8 @@ export interface DialogPreset {
     /** Was die Session tut (`sessionPhase`): Name des Starts („Triagieren“) und ein Satz dazu. */
     phase?: { action: string; explain: string } | undefined
   }
+  /** Ohne Ticket-Block mit einem Ticket verknüpfen, wie der Start aus „Neues Feature“ (session-templates/11). */
+  link?: TicketLink | undefined
 }
 
 interface PendingStop {
@@ -599,20 +604,54 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
-  let entryMenu: { path: string; mention: string | undefined } | undefined
+  let entryMenu:
+    | { path: string; mention: string | undefined; targets: string[]; sessionFiles: { path: string; mention: string }[] }
+    | undefined
 
   /**
    * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
    * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
-   * der Eintrag aus.
+   * der Eintrag aus. `targets`: was „Löschen …“ löscht, ohne Angabe nur der
+   * Eintrag (dateien/24). `sessionFiles`: was „Neue Session mit Datei…“
+   * erwähnt (`sessionFiles` in `mention.ts`); ohne Angabe oder leer fehlt
+   * der Eintrag (session-templates/08 und 10).
    */
-  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean): void {
-    entryMenu = { path, mention }
+  function showEntryMenu(
+    path: string,
+    mention: string | undefined,
+    canOpenBeside: boolean,
+    { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
+  ): void {
+    entryMenu = { path, mention, targets, sessionFiles }
     void api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
-      canOpenBeside
+      canOpenBeside,
+      newSession: sessionFiles.length > 0,
+      ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
+  }
+
+  /**
+   * „Neue Session mit Datei…“ (session-templates/08): Die Auswahl der Vorlagen
+   * für eine Session ohne Feature ist offen, mit dieser Datei. Danach öffnet
+   * sich „Neue Session“ mit dem Prompt.
+   */
+  const fileSession = shallowRef<{ paths: string[]; mention: string }>()
+
+  /**
+   * Liest die Dateien selbst aus dem Menü, nicht über `entryMenuTargets`: Die
+   * Ziele von „Löschen …“ enthalten auch Ordner (session-templates/10).
+   */
+  function entryNewSessionChosen(path: string): void {
+    if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
+    const files = entryMenu.sessionFiles
+    entryMenu = undefined
+    fileSession.value = { paths: files.map((file) => file.path), mention: files.map((file) => file.mention).join(' ') }
+  }
+
+  function closeFileSession(): void {
+    fileSession.value = undefined
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
@@ -621,6 +660,25 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const { mention } = entryMenu
     entryMenu = undefined
     insertText(`${mention} `)
+  }
+
+  /** Was „Löschen …“ im zuletzt gezeigten Menü löscht, falls es das Menü zu `path` war. */
+  function entryMenuTargets(path: string): string[] | undefined {
+    if (entryMenu?.path !== path) return undefined
+    const { targets } = entryMenu
+    entryMenu = undefined
+    return targets
+  }
+
+  /**
+   * Schließt die Hälften mit gelöschten Dateien, ohne zu fragen: Die Rückfrage
+   * zum Löschen hat Ungespeichertes schon genannt (dateien/24).
+   */
+  function closeDeletedFiles(gone: (path: string) => boolean): void {
+    if (secondPath.value !== undefined && gone(secondPath.value)) closeHalfNow('secondary')
+    if (previewPath.value === undefined || !gone(previewPath.value)) return
+    if (splitView.value.second) closeHalfNow('primary')
+    else activate(undefined)
   }
 
   function entryBesideChosen(path: string): void {
@@ -1175,6 +1233,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     api.newSession.onDialogRequested(() => openDialog())
     api.explorer.onInsertChosen(entryInsertChosen)
     api.explorer.onBesideChosen(entryBesideChosen)
+    api.explorer.onNewSessionChosen(entryNewSessionChosen)
     api.sessions.onMenuChosen(choose)
     api.sessions.onProgress(showProgress)
     api.sessions.onStopQuestion((question) => {
@@ -1209,11 +1268,21 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (unten in `return`).
    */
   const leaveGuards = new Map<Half, () => Promise<boolean>>()
-  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
+  /** Ob die Ansicht mit Wächter gerade Ungespeichertes hat, ohne zu fragen; etwa für die Rückfrage beim Löschen. */
+  const unsavedChecks = new Map<Half, () => boolean>()
+  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>, unsaved?: () => boolean): void {
     leaveGuards.set(half, guard)
+    if (unsaved) unsavedChecks.set(half, unsaved)
+    else unsavedChecks.delete(half)
   }
   function unregisterLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
-    if (leaveGuards.get(half) === guard) leaveGuards.delete(half)
+    if (leaveGuards.get(half) !== guard) return
+    leaveGuards.delete(half)
+    unsavedChecks.delete(half)
+  }
+  /** Eine Ansicht mit Wächter, etwa eine Canvas, hat in dieser Hälfte Ungespeichertes. */
+  function hasGuardedUnsaved(half: Half): boolean {
+    return unsavedChecks.get(half)?.() ?? false
   }
   async function mayLeave(halves: Half[]): Promise<boolean> {
     for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
@@ -1267,7 +1336,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showFileBeside: guarded(showFileBeside, ['secondary']),
     registerLeaveGuard,
     unregisterLeaveGuard,
+    hasGuardedUnsaved,
     showEntryMenu,
+    fileSession,
+    entryNewSessionChosen,
+    closeFileSession,
+    entryMenuTargets,
+    closeDeletedFiles,
     splitView,
     layout,
     shares,

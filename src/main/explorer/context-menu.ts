@@ -6,13 +6,14 @@ import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
 import { messages } from '../../shared/i18n/current'
 import type { PlatformId } from '../ports/host-platform'
+import { entryMenuItems, type EntryMenuOffer } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
 
 export async function showEntryMenu(
   environmentPath: string,
   entry: string,
-  { canInsert, canOpenBeside }: { canInsert: boolean; canOpenBeside: boolean },
+  { canInsert, canOpenBeside, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
   contents: WebContents,
   host: PlatformId
 ): Promise<void> {
@@ -28,46 +29,32 @@ export async function showEntryMenu(
     if (!paths) return showError(text.gone)
     await action(paths)
   }
+  /** Gibt nur den Pfad an die Oberfläche zurück; was daraus wird, entscheidet sie. */
+  const answer = (channel: typeof explorer.insertChosen): void =>
+    void withEntry(() => {
+      if (!contents.isDestroyed()) publish(contents, channel, entry)
+    })
 
   const text = messages().dialogs.entryMenu
-  Menu.buildFromTemplate([
-    {
-      // Was sich einfügen lässt und wohin, weiß die Oberfläche: Sie kennt das
-      // Terminal und prüft beim Eintreffen der Wahl noch einmal.
-      label: text.insert,
-      enabled: canInsert,
-      click: () =>
-        void withEntry(() => {
-          if (!contents.isDestroyed()) publish(contents, explorer.insertChosen, entry)
-        })
-    },
-    {
-      // Der zweite Weg neben dem Ziehen an den Rand (U20).
-      label: text.openBeside,
-      enabled: canOpenBeside,
-      click: () =>
-        void withEntry(() => {
-          if (!contents.isDestroyed()) publish(contents, explorer.besideChosen, entry)
-        })
-    },
-    {
-      label: text.openDefault,
-      // Das Ziel eines Verweises nach außen öffnet die App nicht.
-      enabled: !!found.target,
-      click: () =>
-        void withEntry(async () => {
-          const failure = await openEntry(environmentPath, entry, host, contents)
-          if (failure) showError(text.openFailed(failure))
-        })
-    },
-    {
-      label: text.showInFolder[host],
-      click: () => void withEntry(({ path }) => shell.showItemInFolder(path))
-    },
-    {
-      label: text.copyPath,
-      // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-      click: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry)))
-    }
-  ]).popup({ window })
+  Menu.buildFromTemplate(entryMenuItems(text, host, {
+    canInsert,
+    canOpenBeside,
+    newSession,
+    newSessionFiles,
+    canOpenDefault: !!found.target
+  }, {
+    insert: () => answer(explorer.insertChosen),
+    newSession: () => answer(explorer.newSessionChosen),
+    openBeside: () => answer(explorer.besideChosen),
+    openDefault: () =>
+      void withEntry(async () => {
+        const failure = await openEntry(environmentPath, entry, host, contents)
+        if (failure) showError(text.openFailed(failure))
+      }),
+    showInFolder: () => void withEntry(({ path }) => shell.showItemInFolder(path)),
+    // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
+    copyPath: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
+    // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
+    delete: () => answer(explorer.deleteChosen)
+  })).popup({ window })
 }

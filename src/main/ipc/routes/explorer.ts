@@ -1,6 +1,8 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
+import { shell } from 'electron'
 import { showEntryMenu } from '../../explorer/context-menu'
+import { deleteEntries, removeEntry } from '../../explorer/delete'
 import { showExplorerFolders } from '../../explorer/watch'
 import { environmentOf } from '../../windows'
 import type { PlatformId } from '../../ports/host-platform'
@@ -15,8 +17,14 @@ export function routeExplorer(router: AppRouter, host: PlatformId): Disposable {
       const environment = environmentOf(sender)
       if (environment) showExplorerFolders(environment.path, folders, sender)
     }),
-    router.handle(explorer.showMenu, ({ path, canInsert, canOpenBeside }, sender) =>
-      showEntryMenu(environmentPathOf(sender), path, { canInsert, canOpenBeside }, sender, host)
+    router.handle(explorer.showMenu, ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
+      showEntryMenu(environmentPathOf(sender), path, { canInsert, canOpenBeside, newSession, newSessionFiles }, sender, host)
+    ),
+    router.handle(explorer.delete, ({ paths, permanent }, sender) =>
+      deleteEntries(environmentPathOf(sender), paths, permanent, {
+        trash: (path) => shell.trashItem(path),
+        remove: removeEntry
+      })
     )
   ])
 }

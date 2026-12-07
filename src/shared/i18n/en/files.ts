@@ -150,6 +150,30 @@ export const files: FilesMessages = {
       discard: 'The changes to the canvas could not be saved. Discard the changes?'
     }
   },
+  deleting: {
+    question: (name) => `Move “${name}” to the Trash?`,
+    questionMany: (count) => `Move ${count} items to the Trash?`,
+    more: (count) => `… and ${count} more`,
+    toTrash: 'You can restore everything from the Trash.',
+    open: (names) => `Open in Minimap, its view closes: ${names}`,
+    unsaved: (names) => `Unsaved changes will be lost: ${names}`,
+    warning: {
+      git: '“.git” holds the folder’s whole version history: commits, branches and everything not yet pushed. Without it the folder is no longer a Git repository.',
+      minimap: '“.minimap” holds what Minimap saved for this folder. It will be lost.'
+    },
+    delete: 'Delete',
+    deleteAnyway: 'Delete Anyway',
+    cancel: 'Cancel',
+    permanentQuestion: (count) =>
+      count === 1
+        ? 'No Trash available. Delete permanently?'
+        : `No Trash available for ${count} items. Delete permanently?`,
+    permanentDetail: 'Permanently deleted items cannot be restored.',
+    deletePermanently: 'Delete Permanently',
+    failed: (count) => (count === 1 ? 'An item could not be deleted.' : `${count} items could not be deleted.`),
+    failedEntry: (path, reason) => `${path}: ${reason}`,
+    refused: 'is outside the folder'
+  },
   editing: {
     textArea: 'Text of the file',
     unsavedMark: 'Unsaved changes',

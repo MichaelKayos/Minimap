@@ -1,6 +1,6 @@
 /**
  * Die Workflow-Konfiguration im Repository (workflow-board/41): Gibt es im Ordner
- * `.scratch/workflow.json`, gilt sie für alle im Team; sonst die lokale aus
+ * `.minimap/workflow.json`, gilt sie für alle im Team; sonst die lokale aus
  * den Einstellungen der App. Gelesen wird sie wie die lokale über
  * `normalizeConfig`, also mit denselben Prüfungen und der Umstellung alter
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
@@ -24,7 +24,7 @@ type RepoRead =
   | { kind: 'ok'; config: WorkflowConfig; hash: string }
   | { kind: 'problem'; problem: 'invalid' | 'version' }
 
-/** Liest `.scratch/workflow.json`. Ein Verweis nach draußen zählt als ungültig, nicht als fehlend. */
+/** Liest `.minimap/workflow.json`. Ein Verweis nach draußen zählt als ungültig, nicht als fehlend. */
 export async function readRepoConfig(environmentPath: string, language: Language): Promise<RepoRead> {
   const found = await resolveEntry(environmentPath, REPO_CONFIG_PATH)
   if (!found) return { kind: 'none' }
@@ -54,8 +54,10 @@ export async function workflowConfigState(localFile: string, environmentPath: st
 /**
  * Der Text der Datei: JSON mit zwei Leerzeichen, Schlüssel immer in derselben
  * Folge, damit Änderungen im Diff klein bleiben, und mit Zeilenende am Schluss.
+ * `withPrompts: false` lässt `prompt`, `featurePrompt` und `boardPrompt` weg:
+ * Sobald es Datei-Vorlagen gibt, sind sie keine Quelle mehr (Ticket 04).
  */
-export function repoConfigText(config: WorkflowConfig): string {
+export function repoConfigText(config: WorkflowConfig, withPrompts = true): string {
   const ordered = {
     version: REPO_CONFIG_VERSION,
     root: config.root,
@@ -65,9 +67,7 @@ export function repoConfigText(config: WorkflowConfig): string {
     sessionTarget: config.sessionTarget,
     ticketSession: config.ticketSession,
     featureSession: config.featureSession,
-    prompt: config.prompt,
-    featurePrompt: config.featurePrompt,
-    boardPrompt: config.boardPrompt
+    ...(withPrompts ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt } : {})
   }
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
@@ -84,15 +84,20 @@ export type RepoWriteResult =
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /**
- * Schreibt die Konfiguration nach `.scratch/workflow.json`. `expected`: das
+ * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das
  * Kennzeichen des gelesenen Stands; `null` legt die Datei an und überschreibt
- * nie eine vorhandene („Im Repository speichern“).
+ * nie eine vorhandene („Im Repository speichern“). `withPrompts`: siehe `repoConfigText`.
  */
-export async function writeRepoConfig(environmentPath: string, config: WorkflowConfig, expected: string | null): Promise<RepoWriteResult> {
-  // Auch `.scratch` darf nicht über einen Verweis nach draußen führen.
+export async function writeRepoConfig(
+  environmentPath: string,
+  config: WorkflowConfig,
+  expected: string | null,
+  withPrompts = true
+): Promise<RepoWriteResult> {
+  // Auch `.minimap` darf nicht über einen Verweis nach draußen führen.
   if ((await checkReference(environmentPath, REPO_CONFIG_PATH)) === undefined) return { kind: 'refused' }
   const target = join(environmentPath, ...REPO_CONFIG_PATH.split('/'))
-  const text = repoConfigText(config)
+  const text = repoConfigText(config, withPrompts)
   return serially(target, async (): Promise<RepoWriteResult> => {
     const found = await resolveEntry(environmentPath, REPO_CONFIG_PATH)
     if (found && !found.target) return { kind: 'refused' }
