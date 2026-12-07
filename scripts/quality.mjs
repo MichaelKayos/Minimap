@@ -33,7 +33,8 @@ if (run(['--version'], ['ignore', 'ignore', 'inherit']) !== 0) {
 const status = run(process.argv.slice(2), 'inherit')
 if (status === 1) {
   // fallow schreibt am Ende „Failed: …“; der Schritt gilt trotzdem als bestanden.
-  console.log('\nfallow läuft nur berichtend (codebase-quality/03): Befunde lassen den Lauf nicht scheitern.')
+  // Auf stderr, damit umgeleitete Ausgabe (etwa --format markdown > datei) sauber bleibt.
+  console.error('\nfallow läuft nur berichtend (codebase-quality/03): Befunde lassen den Lauf nicht scheitern.')
   process.exit(0)
 }
 process.exit(status)

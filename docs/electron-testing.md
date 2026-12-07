@@ -18,7 +18,7 @@ Spectron wurde 2022 offiziell eingestellt. [Spectron-Repository](https://github.
 
 | Befehl | Was er tut |
 | --- | --- |
-| `npm run check` | `npm ls --depth=0`, Typprüfung, oxlint und ESLint, Unit-Tests (Vitest), dann fallow (toter Code, Duplikate, Komplexität; nur berichtend). Am Ende nennt er die übersprungenen Tests mit Grund, etwa die andere Plattform oder fehlende Rechte für Verknüpfungen. Ersatz für CI, siehe unten |
+| `npm run check` | `npm ls --depth=0`, Typprüfung, oxlint und ESLint, Unit-Tests (Vitest), dann fallow (toter Code, Duplikate, Komplexität; nur berichtend). Nach den Unit-Tests nennt er die übersprungenen Tests mit Grund, etwa die andere Plattform oder fehlende Rechte für Verknüpfungen. Ersatz für CI, siehe unten |
 | `npm run check:full` | `check`, dann `test:e2e`, dann `build:win` mit Paketprüfung (`scripts/check-win-package.mjs`), dann `scripts/smoke-win-package.mjs`: startet die paketierte App mit frischem Profil und nachgebautem `claude`, hängt ein Terminal an und prüft, dass danach kein Prozess bleibt. Nur unter Windows |
 | `npm run test:e2e` | baut die beiden Testbuilds und führt die vier Stufen der E2E aus |
 | `npm run screenshots` | nur die erste Stufe, danach die vier Bilder für das README |

@@ -1,14 +1,10 @@
----
-stage: verify
----
-
 # 03: fallow berichtend einführen
 
 **What to build:** fallow prüft toten Code, Duplikate und Komplexität über `npm run quality`, lokal und in CI, zunächst nur berichtend; der erste Bericht liegt unter `research/fallow/`.
 
 **Type:** task
 
-**Status:** claimed
+**Status:** resolved
 
 ## Abnahmekriterien
 
@@ -37,3 +33,13 @@ Gebaut von einem Subagenten (Sonnet), unabhängig geprüft von einem zweiten (Op
 - Schönheitsfehler: fallow schreibt am Ende „Failed: dead-code …“; das Skript hängt darum einen Hinweis an, dass der Lauf nur berichtet.
 - CI („Prüfungen“, Push-Lauf für `bb722eb`) unter macOS und Windows grün; `npm run quality` lief unter macOS mit denselben Zahlen wie lokal (227 über Schwelle, Wartbarkeit 89,6). macOS nur in CI geprüft, nicht lokal.
 - Nicht geprüft: ob das Rust-Binary selbst Netzwerkaufrufe macht.
+
+### Review (2026-12-07)
+
+Unabhängig geprüft (Subagent, Opus), jedes Kriterium nachgestellt: Pin und Plattformpakete, 181 Einstiege und alle 69 `.vue`-Dateien erkannt, kein versionierter Code außerhalb der Analyse, jeder eigene Einstieg wird wirklich ausgeführt, Exit 0 bei Befunden und 2 bei kaputter JSONC, unbekanntem Schlüssel, fehlender Konfiguration und unbekannter Option, `npm run check` grün, Zahlen des Berichts stimmen mit einem frischen Lauf überein.
+
+- Nachgebessert: Der Hinweis „nur berichtend“ geht jetzt auf stderr, damit `npm run --silent quality -- --format markdown > datei` sauber bleibt. In README und `docs/electron-testing.md` stehen die übersprungenen Tests nicht mehr „am Ende“ (danach kommt fallow).
+- Kleine Abweichung im Bericht: 7 891 statt 7 892 Funktionen, 54 626 statt 54 643 Zeilen; der Bericht entstand vor der letzten Fassung von `scripts/quality.mjs`. Die Befundzahlen sind gleich.
+- CI: macOS grün für `bb722eb`. Spätere Läufe brachen unter macOS ab, weil kein Runner den Job annahm („not acquired by Runner“); Windows war grün. Kein Fehler im Code.
+- Nicht Teil des Tickets: README und `docs/electron-testing.md` sagen weiter „CI läuft nicht“, obwohl die Läufe auf diesem Branch laufen. Das gehört zu `technik/06`.
+

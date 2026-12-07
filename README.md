@@ -143,7 +143,7 @@ npm run test:e2e
 npm run screenshots
 ```
 
-`npm run check` verifies dependencies, types, oxlint and ESLint and the unit tests, reports fallow's findings (dead code, duplication, complexity; without failing), and lists the skipped tests with reasons at the end. Since CI is not confirmed to run, this is the substitute. `npm run check:full` adds E2E, `build:win` with package check, and a start of the packaged app (Windows only). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the four README images after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
+`npm run check` verifies dependencies, types, oxlint and ESLint and the unit tests, reports fallow's findings (dead code, duplication, complexity; without failing), and lists the skipped tests with reasons after the unit tests. Since CI is not confirmed to run, this is the substitute. `npm run check:full` adds E2E, `build:win` with package check, and a start of the packaged app (Windows only). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the four README images after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
 
 ## License and notes
 

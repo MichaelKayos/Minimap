@@ -229,6 +229,7 @@ export default tseslint.config(
       ]
     }
   },
-  // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft.
-  ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'))
+  // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
+  // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.
+  ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'), { withNursery: true })
 )
