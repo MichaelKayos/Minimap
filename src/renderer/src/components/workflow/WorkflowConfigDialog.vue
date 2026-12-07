@@ -1,15 +1,22 @@
 <script setup lang="ts">
 /**
  * „Workflow konfigurieren“: Basisordner, Spalten, Status-Zuordnung und
- * Session-Vorlage (.scratch/workflow-board/issues/04-workflow-je-umgebung-konfigurieren.md).
+ * Session-Start (.scratch/workflow-board/issues/04-workflow-je-umgebung-konfigurieren.md).
  * Geändert wird ein Entwurf; erst „Speichern“ schreibt. Wer schließt, obwohl
  * der Entwurf geändert ist, wird erst gefragt.
+ *
+ * Zwei Reiter (session-templates/06): „Workflow“ mit diesem Entwurf und
+ * „Vorlagen“ (ConfigTemplatesTab.vue), der jede Vorlage für sich in ihre Datei
+ * schreibt. Beide bleiben geladen, damit ein Wechsel nichts verwirft. Der Fuß
+ * und Strg/Cmd+Enter gehören dem offenen Reiter. Die alten Felder für die
+ * erste Nachricht (`prompt`, `featurePrompt`, `boardPrompt`) zeigt der Dialog
+ * nicht mehr: Die Vorlagen ersetzen sie.
  *
  * Oben steht, wo die Konfiguration liegt (workflow-board/41). Ändert sie sich,
  * während der Dialog offen ist (von außen oder beim Speichern bemerkt), lädt
  * ein unveränderter Entwurf still neu; ein geänderter bleibt, bis du wählst.
  */
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { changeResolvedColumn, moveColumn, newColumnId, removeColumn } from '../../../../shared/workflow/config'
 import { columnColors, triageStatuses, type ColumnColor, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
 import { relativePath } from '../../../../shared/workflow/paths'
@@ -22,7 +29,7 @@ import AppIcon from '../AppIcon.vue'
 import ConfigColorPicker from './ConfigColorPicker.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
 import ConfigSourceLine from './ConfigSourceLine.vue'
-import ConfigTemplate from './ConfigTemplate.vue'
+import ConfigTemplatesTab from './ConfigTemplatesTab.vue'
 import { codeParts, isDirty, keepReason } from './config-form'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -83,8 +90,25 @@ function keepEditing(): void {
   conflict.value = undefined
 }
 
+/* Die Reiter: ein umschaltbarer Schalter wie „Board | Liste“, mit Pfeiltasten. */
+type Tab = 'workflow' | 'templates'
+const tabs: Tab[] = ['workflow', 'templates']
+const tab = ref<Tab>('workflow')
+const templatesPanel = useTemplateRef<InstanceType<typeof ConfigTemplatesTab>>('templatesPanel')
+const templatesDirty = computed<boolean>(() => !!templatesPanel.value?.dirty)
+const working = computed<boolean>(() => busy.value || !!templatesPanel.value?.busy)
+
+function tabKey(event: KeyboardEvent): void {
+  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+  const at = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (tabs.indexOf(tab.value) + step + tabs.length) % tabs.length
+  if (!step && event.key !== 'Home' && event.key !== 'End') return
+  event.preventDefault()
+  tab.value = tabs[at] ?? 'workflow'
+  document.getElementById(`workflow-tab-${tab.value}`)?.focus()
+}
+
 function requestClose(): void {
-  if (!dirty.value) return emit('close')
+  if (!dirty.value && !templatesDirty.value) return emit('close')
   confirming.value = !confirming.value
 }
 
@@ -157,7 +181,7 @@ function setMapping(status: TriageStatus, column: string): void {
 /** Einen fehlenden Ordner legt „Neues Feature“ an; er hält das Speichern nicht auf. */
 const rootError = computed(() => !!rootProblem.value && rootProblem.value !== 'missing')
 const valid = computed(() =>
-  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()) && !!draft.value.prompt.trim() && (!draft.value.featureSession || !!draft.value.featurePrompt.trim()) && !!draft.value.boardPrompt.trim())
+  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()))
 
 /**
  * Warum „Übernehmen“ nicht geht, neben dem Knopf. Nur Anzeige: Die Regeln stehen in `valid`.
@@ -169,10 +193,14 @@ const blocker = computed(() => {
   if (!config || !rootChecked.value) return undefined
   if (rootError.value) return texts.blockedRoot
   if (config.columns.some(({ title }) => !title.trim())) return texts.blockedTitle
-  if (!config.prompt.trim() || (config.featureSession && !config.featurePrompt.trim()) || !config.boardPrompt.trim()) return texts.blockedPrompt
   return undefined
 })
 
+/** Absenden (Knopf oder Strg/Cmd+Enter): je nach Reiter die Konfiguration oder die offene Vorlage. */
+function submit(): void {
+  if (tab.value === 'templates') void templatesPanel.value?.save()
+  else void save()
+}
 
 async function save(): Promise<void> {
   if (!draft.value || !valid.value || busy.value) return
@@ -206,8 +234,25 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog v-if="draft" class="workflow-config" :title="t.workflow.config.title" wide :busy="busy" @close="requestClose" @submit="save">
+  <WorkflowDialog v-if="draft" class="workflow-config" :title="t.workflow.config.title" wide :busy="working" @close="requestClose" @submit="submit">
     <p class="intro">{{ t.workflow.config.intro(environmentName) }}</p>
+    <div class="config-tabs" role="tablist" :aria-label="t.workflow.config.tabs" @keydown="tabKey">
+      <button
+        v-for="one in tabs"
+        :id="`workflow-tab-${one}`"
+        :key="one"
+        type="button"
+        role="tab"
+        :aria-selected="tab === one"
+        :aria-controls="`workflow-panel-${one}`"
+        :tabindex="tab === one ? 0 : -1"
+        @click="tab = one"
+      >
+        {{ one === 'workflow' ? t.workflow.config.tabWorkflow : t.workflow.config.tabTemplates }}
+      </button>
+    </div>
+
+    <div v-show="tab === 'workflow'" id="workflow-panel-workflow" class="tab-panel" role="tabpanel" aria-labelledby="workflow-tab-workflow">
     <ConfigSourceLine :dirty="dirty" :conflict="conflict" :busy="busy" @reload="reload" @keep="keepEditing" />
 
     <!-- Basisordner: das erste Feld des Dialogs (Fokus beim Öffnen). -->
@@ -335,81 +380,54 @@ async function save(): Promise<void> {
 
     <section class="group" aria-labelledby="workflow-config-session">
       <h2 id="workflow-config-session">{{ t.workflow.config.session }}</h2>
-
-      <div class="subgroup">
-        <h3>{{ t.workflow.config.sessionTicket }}</h3>
-        <label class="field">
-          <span class="caption">{{ t.workflow.config.target }}</span>
-          <select :value="draft.sessionTarget" @change="change({ ...draft, sessionTarget: ($event.target as HTMLSelectElement).value })">
-            <option value="">{{ t.workflow.config.keepColumn }}</option>
-            <option v-for="column in openColumns" :key="column.id" :value="column.id">{{ column.title || column.id }}</option>
-          </select>
+      <div class="field">
+        <label class="caption" for="workflow-session-target">{{ t.workflow.config.target }}</label>
+        <select id="workflow-session-target" :value="draft.sessionTarget" aria-describedby="workflow-session-target-hint" @change="change({ ...draft, sessionTarget: ($event.target as HTMLSelectElement).value })">
+          <option value="">{{ t.workflow.config.keepColumn }}</option>
+          <option v-for="column in openColumns" :key="column.id" :value="column.id">{{ column.title || column.id }}</option>
+        </select>
+        <small id="workflow-session-target-hint">{{ t.workflow.config.targetHint }}</small>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle">
+          <input
+            type="checkbox"
+            :checked="draft.ticketSession"
+            aria-describedby="workflow-ticket-session-hint"
+            @change="change({ ...draft, ticketSession: ($event.target as HTMLInputElement).checked })"
+          />
+          {{ t.workflow.config.ticketSession }}
         </label>
-        <ConfigTemplate
-          id="workflow-prompt"
-          template-key="prompt"
-          :label="t.workflow.config.prompt"
-          :placeholders="t.workflow.config.placeholders"
-          :value="draft.prompt"
-          :rows="7"
-          @change="change({ ...draft, prompt: $event })"
-        />
-        <div class="toggle-row">
-          <label class="toggle">
-            <input
-              type="checkbox"
-              :checked="draft.ticketSession"
-              aria-describedby="workflow-ticket-session-hint"
-              @change="change({ ...draft, ticketSession: ($event.target as HTMLInputElement).checked })"
-            />
-            {{ t.workflow.config.ticketSession }}
-          </label>
-          <small id="workflow-ticket-session-hint" class="toggle-hint">{{ t.workflow.config.ticketSessionHint }}</small>
-        </div>
+        <small id="workflow-ticket-session-hint" class="toggle-hint">{{ t.workflow.config.ticketSessionHint }}</small>
       </div>
-
-      <div class="subgroup">
-        <h3>{{ t.workflow.config.sessionFeature }}</h3>
-        <div class="toggle-row">
-          <label class="toggle">
-            <input
-              type="checkbox"
-              :checked="draft.featureSession"
-              aria-describedby="workflow-feature-session-hint"
-              @change="change({ ...draft, featureSession: ($event.target as HTMLInputElement).checked })"
-            />
-            {{ t.workflow.config.featureSession }}
-          </label>
-          <small id="workflow-feature-session-hint" class="toggle-hint">{{ t.workflow.config.featureSessionHint }}</small>
-        </div>
-        <ConfigTemplate
-          v-if="draft.featureSession"
-          id="workflow-feature-prompt"
-          template-key="featurePrompt"
-          :label="t.workflow.config.featurePrompt"
-          :placeholders="t.workflow.config.featurePlaceholders"
-          :value="draft.featurePrompt"
-          :rows="7"
-          @change="change({ ...draft, featurePrompt: $event })"
-        />
-      </div>
-
-      <div class="subgroup">
-        <h3>{{ t.workflow.config.sessionBoard }}</h3>
-        <ConfigTemplate
-          id="workflow-board-prompt"
-          template-key="boardPrompt"
-          :label="t.workflow.config.boardPrompt"
-          :placeholders="t.workflow.config.boardPlaceholders"
-          :value="draft.boardPrompt"
-          :rows="6"
-          @change="change({ ...draft, boardPrompt: $event })"
-        />
+      <div class="toggle-row">
+        <label class="toggle">
+          <input
+            type="checkbox"
+            :checked="draft.featureSession"
+            aria-describedby="workflow-feature-session-hint"
+            @change="change({ ...draft, featureSession: ($event.target as HTMLInputElement).checked })"
+          />
+          {{ t.workflow.config.featureSession }}
+        </label>
+        <small id="workflow-feature-session-hint" class="toggle-hint">{{ t.workflow.config.featureSessionHint }}</small>
       </div>
     </section>
+    </div>
+
+    <!-- Nach dem Reiter „Workflow“: Dessen erstes Feld bekommt beim Öffnen den Fokus. -->
+    <ConfigTemplatesTab v-show="tab === 'templates'" id="workflow-panel-templates" ref="templatesPanel" role="tabpanel" aria-labelledby="workflow-tab-templates" />
 
     <template #actions="{ keys }">
       <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
+      <!-- Reiter „Vorlagen“: Speichern schreibt die offene Vorlage in ihre Datei. -->
+      <template v-else-if="tab === 'templates'">
+        <p v-if="templatesPanel?.blocker" class="footer-note">{{ templatesPanel.blocker }}</p>
+        <button type="button" class="button quiet" :disabled="working" @click="requestClose">{{ t.workflow.templates.manage.close }} <kbd>{{ keys.cancel }}</kbd></button>
+        <button type="submit" class="button primary" :disabled="!templatesPanel?.canSave || working">
+          {{ templatesPanel?.builtin ? t.workflow.templates.manage.saveAsFile : t.workflow.templates.manage.save }} <kbd v-if="!working">{{ keys.submit }}</kbd>
+        </button>
+      </template>
       <template v-else>
         <!-- Was das Speichern aufhält, steht neben dem Knopf: Der Fuß bleibt beim Scrollen sichtbar. -->
         <p v-if="failure" class="footer-note error" role="alert">{{ failure }}</p>
@@ -426,9 +444,58 @@ async function save(): Promise<void> {
  * Nur diese Instanz des gemeinsamen Rahmens: Kopf und Fuß bleiben stehen,
  * nur die Felder scrollen. So verdeckt nichts ein Feld, und „Übernehmen“
  * ist auch bei langen Vorlagen erreichbar. WorkflowDialog.vue bleibt unverändert.
+ * Breiter als andere Dialoge: Der Reiter „Vorlagen“ stellt Liste und Editor nebeneinander.
  */
 .workflow-config {
   overflow: hidden;
+}
+
+.workflow-dialog.workflow-config {
+  width: min(800px, calc(100vw - 24px));
+}
+
+/* Reiter: wie der Schalter „Board | Liste“, unter der Einleitung. */
+/* Nicht schrumpfen: In der scrollenden Spalte würde `overflow: hidden` die Knöpfe sonst abschneiden. */
+.workflow-config .config-tabs {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin: 12px 16px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.workflow-config .config-tabs button {
+  min-height: 28px;
+  padding: 4px 14px;
+  font: inherit;
+  font-size: var(--text-m);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.workflow-config .config-tabs button + button {
+  border-left: 1px solid var(--line);
+}
+
+.workflow-config .config-tabs button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.workflow-config .config-tabs button[aria-selected='true'] {
+  color: var(--text);
+  background: var(--selected);
+}
+
+.workflow-config .tab-panel {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
 }
 
 .workflow-config :deep(form) {
@@ -504,24 +571,6 @@ async function save(): Promise<void> {
 
 .workflow-config .group-heading .hint {
   line-height: 1.5;
-}
-
-.workflow-config .subgroup {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Mit dem Abstand der Gruppe ergibt das 24px zwischen den Teilen. */
-.workflow-config .subgroup + .subgroup {
-  margin-top: 12px;
-}
-
-.workflow-config .subgroup h3 {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
 }
 
 /* Basisordner: Pfad in Mono. Der Zustand als Wort, gefunden mit Haken; nur ein Fehler ist rot. */

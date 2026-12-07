@@ -282,7 +282,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 ### Navigation
 
 - **Back link:** a quiet button with a left arrow above the page heading.
-- **Segmented switch:** for views such as Board | Liste: joined buttons in a 1px `line` frame, the pressed one on `selected` with `text`, the rest `muted`.
+- **Segmented switch:** for views such as Board | Liste: joined buttons in a 1px `line` frame, the pressed one on `selected` with `text`, the rest `muted`. The tabs "Workflow | Vorlagen" of "Workflow konfigurieren" use the same look as a `tablist` (arrow keys switch).
 - **Session switcher and shortcuts:** status-coloured chips; *needs you* uses the amber ground and line.
 
 ## Do's and Don'ts
