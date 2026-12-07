@@ -783,6 +783,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
   describe('Workflow-Board (workflow-board/09)', () => {
     const scratch = join(project, '.scratch')
+    // Die geteilte Workflow-Konfiguration liegt in `.minimap/`, unabhängig vom Basisordner.
+    const minimapDir = join(project, '.minimap')
     const ticket = (name) => join(scratch, 'alpha', 'issues', name)
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const card = (number) => $(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
@@ -825,6 +827,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     beforeEach(async () => {
       await rm(scratch, { recursive: true, force: true })
+      await rm(minimapDir, { recursive: true, force: true })
       await mkdir(join(scratch, 'alpha', 'issues'), { recursive: true })
       // Alte Tracker-Dateien ohne Frontmatter, wie im Repo.
       // Die Beschreibung eines Features steht nur im Frontmatter.
@@ -843,6 +846,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     after(async () => {
       await rm(scratch, { recursive: true, force: true })
+      await rm(minimapDir, { recursive: true, force: true })
       await rm(join(project, 'docs', 'features'), { recursive: true, force: true })
     })
 
@@ -1517,7 +1521,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     it('merkt sich „Danach gleich eine Session starten“ je Dialog und lässt das Board beim Start stehen (workflow-board/39)', async () => {
       // Mit diesem Auftrag gelingt `claude --bg` in der nachgebauten Plattform ohne Rückfrage (tests/fakes/platform.ts).
-      await writeFile(join(scratch, 'workflow.json'), JSON.stringify({ version: 1, prompt: 'langsamer Start' }))
+      await mkdir(minimapDir, { recursive: true })
+      await writeFile(join(minimapDir, 'workflow.json'), JSON.stringify({ version: 1, prompt: 'langsamer Start' }))
       await openProject()
       const settingsFile = join(await browser.electron.execute((electron) => electron.app.getPath('userData')), 'settings.json')
       await $('button*=Features').click()
@@ -1604,16 +1609,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect([settings.workflowTicketSession, settings.workflowBugSession]).toEqual([false, false])
     })
 
-    it('nimmt die Konfiguration aus .scratch/workflow.json und legt sie dort an (workflow-board/41)', async () => {
-      const repoFile = join(scratch, 'workflow.json')
+    it('nimmt die Konfiguration aus .minimap/workflow.json und legt sie dort an (workflow-board/41)', async () => {
+      const repoFile = join(minimapDir, 'workflow.json')
       await openProject()
       await $('button*=Features').click()
       await $('button*=Workflow konfigurieren').click()
       const source = () => $('dialog[open] .config-source')
       await expect(source().$('.where')).toHaveText('Nur auf diesem Rechner')
       await source().$('button=Im Repository speichern').click()
-      await expect(source().$('.source-result')).toHaveText('Die Konfiguration liegt jetzt in .scratch/workflow.json.')
-      await expect(source().$('.where')).toHaveText('Liegt im Repository: .scratch/workflow.json')
+      await expect(source().$('.source-result')).toHaveText('Die Konfiguration liegt jetzt in .minimap/workflow.json.')
+      await expect(source().$('.where')).toHaveText('Liegt im Repository: .minimap/workflow.json')
       const stored = JSON.parse(await readFile(repoFile, 'utf8'))
       expect(stored.version).toBe(1)
       expect(stored.columns.map(({ id }) => id)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'])
@@ -1642,7 +1647,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await backToFeatures()
       await $('button*=Workflow konfigurieren').click()
       await expect(source().$('.config-notice.error')).toHaveText(
-        '.scratch/workflow.json lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.')
+        '.minimap/workflow.json lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.')
       await expect(source().$('.where')).toHaveText('Nur auf diesem Rechner')
       await expect(source().$('button=Im Repository speichern')).not.toBeExisting()
       await browser.keys(Key.Escape)

@@ -84,9 +84,9 @@ Because of that precedence, the board does not move a ticket that is `needs-tria
 
 Screenshots and other images of a ticket live in the feature's `issues/assets/` folder, named `<NN>-<slug>-<i>.<ext>` after the ticket (`03-button-missing-1.png`), and are linked with a path relative to the ticket: `![Screenshot 1](assets/03-button-missing-1.png)`. The board writes them this way when a bug is created with pasted or dropped images (PNG, JPEG, WebP or GIF, at most 10 MB each, at most 5), under `## Was passiert` after the text, and shows them in the ticket details. Never reuse a number that already has images in `assets/`.
 
-### Workflow configuration: `.scratch/workflow.json`
+### Workflow configuration: `.minimap/workflow.json`
 
-The board's columns, status mapping, base folder and session templates are stored per computer by default. A repository can share them with the team in `.scratch/workflow.json` (always this path, relative to the folder opened in Minimap, even when `root` names another base folder). When the file exists, the board reads its configuration from it, follows changes made outside the app, and "Workflow konfigurieren" saves into it, but only onto the state it read; "Im Repository speichern" creates it from the local configuration and never overwrites an existing file. Without the file, the local configuration applies. A file that cannot be read, or that has a newer `version`, is ignored and the local configuration applies.
+The board's columns, status mapping, base folder and session templates are stored per computer by default. A repository can share them with the team in `.minimap/workflow.json` (always this path, relative to the folder opened in Minimap, even when `root` names another base folder). When the file exists, the board reads its configuration from it, follows changes made outside the app, and "Workflow konfigurieren" saves into it, but only onto the state it read; "Im Repository speichern" creates it from the local configuration and never overwrites an existing file. Without the file, the local configuration applies. A file that cannot be read, or that has a newer `version`, is ignored and the local configuration applies.
 
 ```json
 {
@@ -126,6 +126,36 @@ The board's columns, status mapping, base folder and session templates are store
 - `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the session templates (placeholders as in the dialog).
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the keys in this order, indented by two spaces, with a newline at the end.
 
+### Session templates: `.minimap/templates/`
+
+A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md`: the id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`, not `-a`, `a--b` or `a-`), at most 60 characters. Shared templates live in `.minimap/templates/` (relative to the folder opened in Minimap, like `workflow.json`); personal ones in `templates/` in Minimap's user data folder, next to the local workflow configuration, in the same format. A local template with the same id as one in the repository replaces it for that user. Minimap follows changes made outside the app; a file that does not fit (no frontmatter, invalid name, not UTF-8, larger than 1 MB, prompt longer than 10,000 characters) is skipped and the other templates stay.
+
+```markdown
+---
+name: "Bug-Diagnose"
+description: "Bug nachstellen und mit /diagnosing-bugs eingrenzen."
+entries:
+  - bug-ticket
+  - new-bug
+default:
+  - bug-ticket
+  - new-bug
+target: "build"
+---
+
+/diagnosing-bugs {{file}}
+
+…
+```
+
+- `name`, `description`: shown in the picker; without `name` the id is used.
+- `entries`: where the template is offered: `ticket` (a ticket card of any type except `bug`), `bug-ticket` (a card of type `bug`), `new-ticket`, `new-bug`, `new-feature` and `feature-session` ("Neue Session" on a feature's board). Unknown values are ignored.
+- `default`: the entries for which it is the default; only entries listed in `entries` count. If several templates are the default for an entry, the local one wins, then the first by id; if none is, the first offered by id.
+- `target`: the column a ticket moves to when the session starts. Without it, `sessionTarget` of the workflow configuration applies; `target: ""` keeps the ticket where it is; an unknown column counts as missing.
+- Below the frontmatter: the prompt, with the same placeholders as the prompts in the workflow configuration (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills are written into the text (`/grilling …`).
+- Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with `
+` line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
+
 ## Closing implementation tickets
 
 Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session or the user closes it after checking. Update the ticket file in the same commit as the work, or in a follow-up commit.
@@ -133,7 +163,7 @@ Implementing a ticket, including via `/implement`, ends in review, not in closin
 When implementing:
 
 - Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
-- All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.scratch/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
+- All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.minimap/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
 - Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.
 - Record deviations, known limits and anything not verified (for example only tested against a fake `claude`) under `## Comments`. Ticking a criterion does not hide them.
 

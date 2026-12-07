@@ -594,18 +594,18 @@ export const workflow = {
   },
   // Woher die Workflow-Konfiguration kommt (workflow-board/41).
   configSource: {
-    repo: 'Liegt im Repository: `.scratch/workflow.json`',
+    repo: 'Liegt im Repository: `.minimap/workflow.json`',
     repoHint: 'Gilt für alle im Team. Speichern schreibt diese Datei.',
     local: 'Nur auf diesem Rechner',
     localHint: 'Im Repository gespeichert gilt sie für alle, die den Ordner mit Minimap öffnen.',
     storeInRepo: 'Im Repository speichern',
     storing: 'Wird gespeichert …',
-    stored: 'Die Konfiguration liegt jetzt in `.scratch/workflow.json`.',
-    exists: '`.scratch/workflow.json` gibt es schon. Sie gilt jetzt und bleibt unverändert.',
+    stored: 'Die Konfiguration liegt jetzt in `.minimap/workflow.json`.',
+    exists: '`.minimap/workflow.json` gibt es schon. Sie gilt jetzt und bleibt unverändert.',
     /** Neben „Im Repository speichern“, solange der Entwurf geändert ist. */
     storeDirty: 'Legt den gespeicherten Stand an; deine Änderungen hier schreibt danach „Speichern“ in die Datei.',
     refused: 'Der Ordner `.scratch` führt aus diesem Ordner hinaus; Minimap speichert dort nichts.',
-    changed: '`.scratch/workflow.json` wurde inzwischen geändert. Minimap hat nichts geschrieben.',
+    changed: '`.minimap/workflow.json` wurde inzwischen geändert. Minimap hat nichts geschrieben.',
     /** Die Konfiguration änderte sich, während der Dialog offen war und der Entwurf geändert ist. */
     changedWhileEditing: 'Die Konfiguration wurde geändert, während dieser Dialog offen war.',
     changedChoice: '„Neu laden“ zeigt den neuen Stand und verwirft deine Änderungen. Bearbeitest du weiter, ersetzt „Speichern“ den neuen Stand.',
@@ -614,8 +614,8 @@ export const workflow = {
     /** Ein Wort für Screenreader vor der Zeile. */
     label: 'Ort der Konfiguration',
     problem: {
-      invalid: '`.scratch/workflow.json` lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.',
-      version: '`.scratch/workflow.json` stammt aus einer neueren Minimap. Es gilt die Konfiguration auf diesem Rechner.'
+      invalid: '`.minimap/workflow.json` lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.',
+      version: '`.minimap/workflow.json` stammt aus einer neueren Minimap. Es gilt die Konfiguration auf diesem Rechner.'
     }
   },
   // Bilder an Bug-Tickets: Einfügen im Dialog „Neuer Bug“ und Anzeige in den Details (workflow-board/42).
