@@ -13,22 +13,20 @@
     // Bibliothek der Migration und steht darum nicht hier.
     "scripts/*.mjs",
     "scripts/scratch-migration/{mapping,move,rewrite}.mjs",
-    // E2E: Läufer, wdio-Spezifikationen, Einstiege der E2E-Builds und die Programme, die die Tests als Kindprozess starten.
+    // E2E: Läufer, Playwright-Spezifikationen (testMatch steht in einer Variablen, die das
+    // Playwright-Plugin nicht liest), Einstiege der E2E-Builds und die Programme, die die Tests
+    // als Kindprozess starten. playwright.config.mjs liegt nicht im Wurzelordner, darum findet
+    // das Playwright-Plugin sie nicht selbst; run.mjs übergibt sie mit --config.
     "tests/e2e/run.mjs",
-    "tests/e2e/wdio.conf.mjs",
+    "tests/e2e/playwright.config.mjs",
     "tests/e2e/**/*.e2e.mjs",
     "tests/e2e/main*.ts",
     "tests/e2e/*.cjs",
     "tests/fake-claude/claude.cjs"
   ],
   // Pakete, die nur über einen Namen in einer Konfiguration geladen werden, nie per import:
-  // wdio löst 'local', 'mocha', 'spec' und 'electron' in tests/e2e/wdio.conf.mjs selbst auf,
-  // eslint-plugin-import den Resolver 'typescript' in eslint.config.js.
+  // eslint-plugin-import löst den Resolver 'typescript' in eslint.config.js selbst auf.
   "ignoreDependencies": [
-    "@wdio/electron-service",
-    "@wdio/local-runner",
-    "@wdio/mocha-framework",
-    "@wdio/spec-reporter",
     "eslint-import-resolver-typescript"
   ],
   // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür

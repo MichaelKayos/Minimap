@@ -1,6 +1,6 @@
-# 08: Lizenzen von @vue-flow fehlen in der Lizenzliste
+# 08: Lizenz von @xyflow/vue fehlt in der Lizenzliste
 
-**What to build:** `@vue-flow/background`, `@vue-flow/core` und `@vue-flow/node-resizer` werden in die Oberfläche gebündelt, stehen aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); ihre Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
+**What to build:** `@xyflow/vue` (mit seiner Abhängigkeit `@xyflow/system`) wird in die Oberfläche gebündelt, steht aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); die Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
 
 **Type:** bug
 
@@ -8,7 +8,7 @@
 
 ## Was passiert
 
-`@vue-flow/background`, `@vue-flow/core` und `@vue-flow/node-resizer` werden in die Oberfläche gebündelt, stehen aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); ihre Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
+`@xyflow/vue` (mit seiner Abhängigkeit `@xyflow/system`) wird in die Oberfläche gebündelt, steht aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); die Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
 
 ## Was passieren sollte
 
@@ -17,15 +17,17 @@ Jedes Paket, das Vite in die Oberfläche bündelt und das nicht in `dependencies
 ## Schritte zum Nachstellen
 
 1. `node scripts/licenses.mjs` ausführen (wie in `build:win` / `build:linux`).
-2. In der erzeugten Lizenzdatei nach `@vue-flow` suchen: kein Eintrag, obwohl `src/renderer/` `@vue-flow/core`, `@vue-flow/background` und `@vue-flow/node-resizer` importiert.
+2. In der erzeugten Lizenzdatei nach `@xyflow` suchen: kein Eintrag, obwohl `src/renderer/` `@xyflow/vue` importiert.
 
 ## Abnahmekriterien
 
 - [ ] Ein Unit-Test vergleicht `BUNDLED_IN_RENDERER` mit den Paketen, die Code unter `src/renderer/` und `src/shared/` zur Laufzeit importiert und die nicht in `dependencies` stehen (Typ-Importe zählen nicht). Fehlt ein Paket oder steht eins zu viel in der Liste, schlägt er mit dem Paketnamen fehl.
-- [ ] Der Test schlägt vor der Korrektur wegen der drei `@vue-flow/*`-Pakete fehl und ist danach grün.
-- [ ] `@vue-flow/background`, `@vue-flow/core` und `@vue-flow/node-resizer` stehen in `BUNDLED_IN_RENDERER`; die Schritte zum Nachstellen zeigen danach ihre Lizenztexte in der erzeugten Lizenzdatei.
+- [ ] Der Test schlägt vor der Korrektur wegen `@xyflow/vue` fehl und ist danach grün.
+- [ ] `@xyflow/vue` steht in `BUNDLED_IN_RENDERER`; die Schritte zum Nachstellen zeigen danach die Lizenztexte von `@xyflow/vue` und `@xyflow/system` in der erzeugten Lizenzdatei.
 - [ ] `npm run check` grün.
 
 ## Comments
 
 Gefunden in Ticket 05 (Entscheidung 1): fallow meldete die drei Pakete als „devDependency in Produktion“, und sie fehlten in der Liste. Ob die Lizenz in einer ausgelieferten App tatsächlich fehlte, ist nicht nachgeprüft.
+
+Nach dem Merge von PR20 (2026-12-07): PR20 hat `@vue-flow/*` durch `@xyflow/vue` ersetzt; der Fehler besteht mit dem neuen Paket weiter (fallow meldet es als „devDependency in Produktion“, `BUNDLED_IN_RENDERER` kennt es nicht). Ticket darauf umgeschrieben.

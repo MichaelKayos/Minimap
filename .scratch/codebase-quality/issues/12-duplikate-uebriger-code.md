@@ -18,4 +18,4 @@
 
 ## Comments
 
-Zeilen nach dem Bericht vom 2026-12-07; sie können sich durch andere Tickets verschieben. Entscheidung 5 in Ticket 05.
+Zeilen nach dem Bericht vom 2026-12-07, nach dem Merge von PR20 unverändert (`../research/fallow/bericht-2026-12-07-nach-pr20.md`); sie können sich durch andere Tickets verschieben. Entscheidung 5 in Ticket 05.

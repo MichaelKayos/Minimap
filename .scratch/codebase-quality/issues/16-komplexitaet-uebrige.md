@@ -1,6 +1,6 @@
 # 16: Komplexität im übrigen Code senken
 
-**What to build:** Die 20 übrigen Funktionen und Templates über den Komplexitätsschwellen (Sessions, Suche, Adapter, Terminal) sind zerlegt.
+**What to build:** Die 24 übrigen Funktionen und Templates über den Komplexitätsschwellen (Sessions, Suche, Adapter, Terminal, Projekt-Einrichtung, E2E-Gerüst) sind zerlegt.
 
 **Type:** task
 
@@ -15,10 +15,12 @@
   - [ ] `src/main/stop-from-window.ts` `stopFromWindow`, `src/main/sessions/activity.ts` `pollOnce`, `src/renderer/src/preview/frontmatter.ts` `parseProperties`
   - [ ] Terminal: `src/renderer/src/terminal-keys.ts` `keyActionOf`, `src/main/windows-pty.ts` `handleMessage`
   - [ ] `scripts/scratch-migration/rewrite.mjs` (Pfeilfunktion)
+  - [ ] Projekt-Einrichtung: `SetupDialog.vue` (`<template>`), `src/main/setup/setup.ts` `runSetup`, `src/main/setup/plan.ts` `planContent`
+  - [ ] E2E-Gerüst: `tests/e2e/support/harness.mjs` `keys`
 - [ ] Verhalten unverändert: vorhandene Tests grün; wo ein Template oder eine Funktion ohne Test zerlegt wird, kommt ein Test dazu, der das Verhalten vorher festhält.
 - [ ] Keine Ausnahmen in `.fallowrc.jsonc` und keine `fallow-ignore`-Kommentare.
 - [ ] `npm run check` und `npm run test:e2e` grün.
 
 ## Comments
 
-Liste nach dem Bericht vom 2026-12-07 (`../research/fallow/bericht-2026-12-07.md`, nur Befunde über zyklomatisch/kognitiv, ohne reine CRAP-Befunde). Entscheidung 6 in Ticket 05.
+Liste nach dem Bericht nach PR20 (`../research/fallow/bericht-2026-12-07-nach-pr20.md`, nur Befunde über zyklomatisch/kognitiv, ohne reine CRAP-Befunde). Entscheidung 6 in Ticket 05.
