@@ -534,6 +534,18 @@ export const workflow: Messages['workflow'] = {
     openTicket: 'Open ticket'
   },
   templates: {
+    // Namen und Beschreibungen des eingebauten Satzes (Vorgabe); die Texte dazu stehen in workflow/builtin-templates.ts.
+    builtin: {
+      'neue-session': { name: 'New session', description: 'A plain session in the context of the feature; waits for my instructions.' },
+      grilling: { name: 'Grilling', description: 'Challenge a plan or idea hard with /grilling.' },
+      umsetzen: { name: 'Implement', description: 'Implement a ticket test-first with /tdd, then move it to review.' },
+      review: { name: 'Review', description: 'Check an implemented ticket with /code-review.' },
+      'bug-diagnose': { name: 'Bug diagnosis', description: 'Reproduce a bug and narrow it down with /diagnosing-bugs.' },
+      recherche: { name: 'Research', description: 'Answer a question from primary sources with /research.' },
+      'ticket-bearbeiten': { name: 'Work on ticket', description: 'Read the ticket and work on it by phase and type.' },
+      'feature-klaeren': { name: 'Clarify feature', description: 'Clarify a new feature with me, write the spec and the first tickets.' },
+      'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' }
+    },
     restoreDefault: 'Restore default',
     missing: (placeholders) =>
       `${placeholders.join(' and ')} ${placeholders.length === 1 ? 'is' : 'are'} missing. Without ${placeholders.length === 1 ? 'it' : 'them'}, the session does not get the right task.`

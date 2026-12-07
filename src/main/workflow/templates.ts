@@ -19,6 +19,7 @@ import {
   templateFileName,
   templateIdOf,
   type InvalidTemplateFile,
+  type SeedEntry,
   type SessionTemplate,
   type TemplateContent,
   type TemplateDeleteResult,
@@ -197,6 +198,42 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
       writes.end()
     }
   })
+}
+
+/**
+ * Plant das Anlegen von Vorlagen als Dateien („Projekt einrichten“, Reiter
+ * „Vorlagen“): je Vorlage `create`, wenn es `<id>.md` noch nicht gibt und der
+ * Ort im Ordner liegt, sonst `skip`. Schreibt nichts und legt keinen Ordner an;
+ * gleiche Prüfungen wie `seedBuiltinTemplates`. Der Aufrufer nennt die
+ * Vorlagen, meist `builtinTemplates(language, config)`.
+ */
+export async function planBuiltinTemplates(store: TemplateStore, templates: readonly Pick<SessionTemplate, 'id'>[]): Promise<SeedEntry[]> {
+  const plan: SeedEntry[] = []
+  for (const { id } of templates) {
+    if (!(await allowed(store, id))) plan.push({ id, action: 'skip', reason: 'refused' })
+    else plan.push((await existing(locate(store, id).full)) === 'none' ? { id, action: 'create' } : { id, action: 'skip', reason: 'exists' })
+  }
+  return plan
+}
+
+/**
+ * Legt die Vorlagen als Dateien an: nach `.minimap/templates/` (`repo`) oder in
+ * den lokalen Ordner. Überschreibt nie (`writeTemplate` mit `expected: null`):
+ * Was es schon gibt, bleibt, wie es ist. Schreibt nicht durch einen Verweis aus
+ * dem Ordner hinaus; solche Ziele meldet es als `skip` mit `refused`. Ein
+ * Fehler bei einer Vorlage hält die übrigen nicht auf. Liefert, was geschah;
+ * die Form entspricht `planBuiltinTemplates`.
+ */
+export async function seedBuiltinTemplates(store: TemplateStore, templates: readonly SessionTemplate[]): Promise<SeedEntry[]> {
+  const done: SeedEntry[] = []
+  for (const { id, name, description, entries, defaults, target, prompt } of templates) {
+    const result = await writeTemplate(store, id, { name, description, entries, defaults, target, prompt }, null)
+    if (result.kind === 'saved') done.push({ id, action: 'create' })
+    else if (result.kind === 'refused') done.push({ id, action: 'skip', reason: 'refused' })
+    else if (result.kind === 'failed') done.push({ id, action: 'skip', reason: 'failed', message: result.message })
+    else done.push({ id, action: 'skip', reason: 'exists' })
+  }
+  return done
 }
 
 /** Ein beobachteter Vorlagen-Ordner. */

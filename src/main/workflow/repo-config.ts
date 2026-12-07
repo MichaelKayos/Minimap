@@ -54,8 +54,10 @@ export async function workflowConfigState(localFile: string, environmentPath: st
 /**
  * Der Text der Datei: JSON mit zwei Leerzeichen, Schlüssel immer in derselben
  * Folge, damit Änderungen im Diff klein bleiben, und mit Zeilenende am Schluss.
+ * `withPrompts: false` lässt `prompt`, `featurePrompt` und `boardPrompt` weg:
+ * Sobald es Datei-Vorlagen gibt, sind sie keine Quelle mehr (Ticket 04).
  */
-export function repoConfigText(config: WorkflowConfig): string {
+export function repoConfigText(config: WorkflowConfig, withPrompts = true): string {
   const ordered = {
     version: REPO_CONFIG_VERSION,
     root: config.root,
@@ -65,9 +67,7 @@ export function repoConfigText(config: WorkflowConfig): string {
     sessionTarget: config.sessionTarget,
     ticketSession: config.ticketSession,
     featureSession: config.featureSession,
-    prompt: config.prompt,
-    featurePrompt: config.featurePrompt,
-    boardPrompt: config.boardPrompt
+    ...(withPrompts ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt } : {})
   }
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
@@ -86,13 +86,18 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 /**
  * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das
  * Kennzeichen des gelesenen Stands; `null` legt die Datei an und überschreibt
- * nie eine vorhandene („Im Repository speichern“).
+ * nie eine vorhandene („Im Repository speichern“). `withPrompts`: siehe `repoConfigText`.
  */
-export async function writeRepoConfig(environmentPath: string, config: WorkflowConfig, expected: string | null): Promise<RepoWriteResult> {
+export async function writeRepoConfig(
+  environmentPath: string,
+  config: WorkflowConfig,
+  expected: string | null,
+  withPrompts = true
+): Promise<RepoWriteResult> {
   // Auch `.minimap` darf nicht über einen Verweis nach draußen führen.
   if ((await checkReference(environmentPath, REPO_CONFIG_PATH)) === undefined) return { kind: 'refused' }
   const target = join(environmentPath, ...REPO_CONFIG_PATH.split('/'))
-  const text = repoConfigText(config)
+  const text = repoConfigText(config, withPrompts)
   return serially(target, async (): Promise<RepoWriteResult> => {
     const found = await resolveEntry(environmentPath, REPO_CONFIG_PATH)
     if (found && !found.target) return { kind: 'refused' }
