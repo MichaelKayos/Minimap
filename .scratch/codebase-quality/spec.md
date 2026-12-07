@@ -17,7 +17,7 @@ oxlint läuft **neben** ESLint als schneller erster Durchlauf. ESLint bleibt fü
 ## Einführung
 
 - **oxlint** bricht wie ESLint den Lauf ab, sobald es etwas findet.
-- **fallow** startet nur berichtend: Es läuft und zeigt Befunde, bricht aber nichts ab. Erst werden die vorhandenen Befunde in eigenen Tickets aufgeräumt, dann wird fallow in einem Schritt blockierend (keine Baseline).
+- **fallow** startet nur berichtend: Es läuft und zeigt Befunde, bricht aber nichts ab. Erst werden die vorhandenen Befunde in eigenen Tickets aufgeräumt, dann wird fallow in einem Schritt blockierend (keine Baseline), in `npm run check` und in CI, für alle Kategorien einschließlich CRAP (Ticket 06).
 
 ## Umfang
 
@@ -34,12 +34,12 @@ oxlint läuft **neben** ESLint als schneller erster Durchlauf. ESLint bleibt fü
 
 - **Duplikate:** fallow-Standard, mindestens 5 Zeilen / 50 Tokens. Tests (`**/*.test.ts`, `tests/**`) sind von der Duplikat-Prüfung ausgenommen.
 - **Komplexität:** fallow-Standard, zyklomatisch 20, kognitiv 15.
-- **CRAP:** beruht auf echter Coverage aus Vitest (Ticket 13); die Schwelle (Standard 30) wird in Ticket 17 bestätigt.
+- **CRAP:** beruht auf echter Coverage aus Vitest (Ticket 13), Schwelle 30 (fallow-Standard, bestätigt 2026-12-08). Code, den nur E2E prüft, bekommt Unit-Tests oder wird vereinfacht; E2E-Coverage wird nicht gemessen.
 - **Ausnahmen:** die von Vite gebündelten UI-Pakete gelten nicht als „devDependency in Produktion“; die gleichnamigen Exporte der i18n-Kataloge (`src/shared/i18n/de|en`) nicht als doppelte Exporte. Sonst keine Ausnahmen und keine `fallow-ignore`-Kommentare.
 
 ## Offene Fragen
 
-- CRAP-Schwelle und Umgang mit den CRAP-Befunden: Ticket 17, sobald echte Coverage da ist (Ticket 13).
+- Keine. Die CRAP-Befunde ordnet Ticket 17 nach fester Regel ein, sobald echte Coverage da ist (Ticket 13).
 
 ## Tickets
 

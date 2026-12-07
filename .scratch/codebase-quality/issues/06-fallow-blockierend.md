@@ -6,14 +6,18 @@
 
 **Blocked by:** 05, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Abnahmekriterien
 
 - [ ] `npm run quality` läuft auf dem aktuellen Stand ohne Befunde.
-- [ ] `npm run check` und `checks.yml` brechen bei einem fallow-Befund ab (geprüft mit einem absichtlich ungenutzten Export, der danach wieder entfernt ist).
+- [ ] `npm run check` und `checks.yml` brechen bei einem fallow-Befund jeder Art ab: toter Code, Duplikate, Komplexität und CRAP (geprüft mit einem absichtlich ungenutzten Export, der danach wieder entfernt ist).
+- [ ] `scripts/quality.mjs` ist entfernt; `npm run quality` ruft fallow direkt auf und endet bei Befunden mit 1. In CI bekommt fallow weiter die Coverage aus dem Testschritt (Ticket 13).
+- [ ] `docs/agents/issue-tracker.md` und `CLAUDE.md` erwähnen fallow nirgends mehr als „nur berichtend“.
 - [ ] `../spec.md` („Einführung“) vermerkt, dass fallow blockierend ist.
 
 ## Comments
 
 Die Aufräum-Tickets aus 05 stehen unter `**Blocked by:**`; die Tickets, die 17 anlegt, kommen dazu (Entscheidung „erst aufräumen, keine Baseline“ in `../spec.md`).
+
+Triage am 2026-12-08 mit dem Nutzer: blockiert lokal in `npm run check` und in CI, in allen Kategorien einschließlich CRAP. Die Tickets ab 18 aus 17 kommen beim Abschluss von 17 unter `**Blocked by:**` dazu.
