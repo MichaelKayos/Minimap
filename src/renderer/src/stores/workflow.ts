@@ -38,6 +38,19 @@ import type {
   WorkflowSnapshot
 } from '../../../shared/workflow/model'
 import { boardSessionPrompt, featureSessionPrompt, sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
+import {
+  defaultFor,
+  mergeTemplates,
+  templatesFor,
+  templateTarget,
+  type SessionTemplate,
+  type TemplateContent,
+  type TemplateDeleteResult,
+  type TemplateEntry,
+  type TemplateFileOrigin,
+  type TemplateLists,
+  type TemplateWriteResult
+} from '../../../shared/workflow/templates'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
@@ -196,6 +209,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * hält sie je Umgebung, damit sie ein Neuladen des Fensters überstehen.
    */
   const failedLinks = shallowRef<PendingLink[]>([])
+  /**
+   * Die Session-Vorlagen aus `.minimap/templates/` und den lokalen, getrennt
+   * nach Herkunft, wie der Hauptprozess sie liest (session-templates/03).
+   */
+  const templateLists = shallowRef<TemplateLists>({ repo: [], local: [], invalid: [] })
+  /** Bei gleicher ID gilt die lokale. Nur Dateien; die eingebauten stehen in `builtinTemplates`. */
+  const templates = computed(() => mergeTemplates(templateLists.value.repo, templateLists.value.local))
+  /**
+   * Der eingebaute Satz (Herkunft `builtin`): gilt für Einstiege, die keine
+   * Datei-Vorlage anbietet. Noch leer; den Satz liefert Ticket 04.
+   */
+  const builtinTemplates = computed<SessionTemplate[]>(() => [])
+  /** Die Vorlagen, die ein Einstieg anbietet, nach ID. */
+  const templatesOf = (entry: TemplateEntry): SessionTemplate[] => templatesFor(templates.value, entry, builtinTemplates.value)
+  /** Die Standard-Vorlage eines Einstiegs, `undefined`, wenn er nichts anbietet. */
+  const defaultTemplate = (entry: TemplateEntry): SessionTemplate | undefined => defaultFor(templates.value, entry, builtinTemplates.value)
+  /** Wohin ein Ticket beim Start mit der Vorlage wandert; `''`: Es bleibt stehen. Ohne Konfiguration nirgends hin. */
+  const templateTargetOf = (template: Pick<SessionTemplate, 'target'>): string => (config.value ? templateTarget(template, config.value) : '')
   /** Das letzte Verschieben, für „Rückgängig“. */
   const lastMove = shallowRef<{ path: string; from: string; to: string }>()
   const configOpen = ref(false)
@@ -369,6 +400,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     api.workflow.preferences().then(usePreferences).catch((error: unknown) => reportError('Workflow-Ansicht lesen', error))
     api.workflow.config().then(useConfigState).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
     api.workflow.onPendingLinksChanged((next) => (failedLinks.value = next))
+    api.workflow.onTemplatesChanged((next) => (templateLists.value = next))
+    api.workflow.templates().then((next) => (templateLists.value = next)).catch((error: unknown) => reportError('Vorlagen lesen', error))
     api.workflow.pendingLinks().then((next) => (failedLinks.value = next)).catch((error: unknown) => reportError('Verknüpfungen lesen', error))
     api.workflow.show()
     // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
@@ -415,6 +448,28 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return result.kind === 'saved' ? { ok: true, message: text.stored } : { ok: false, message: text.exists }
     } catch (error) {
       return { ok: false, message: m().workflow.ticket.writeFailed(errorText(error)) }
+    }
+  }
+
+  /**
+   * Schreibt eine Vorlage ins Repository oder lokal. `hash`: `null` legt nur
+   * an, ein Kennzeichen schreibt nur über diesen Stand, ohne wird ersetzt. Den
+   * neuen Stand bringt `templatesChanged`.
+   */
+  async function saveTemplate(origin: TemplateFileOrigin, id: string, template: TemplateContent, hash?: string | null): Promise<TemplateWriteResult> {
+    try {
+      return await api.workflow.saveTemplate({ origin, id, template, ...(hash === undefined ? {} : { hash }) })
+    } catch (error) {
+      return { kind: 'failed', message: errorText(error) }
+    }
+  }
+
+  /** Löscht eine Vorlage; mit `hash` nur, wenn die Datei noch diesen Stand hat. */
+  async function deleteTemplate(origin: TemplateFileOrigin, id: string, hash?: string): Promise<TemplateDeleteResult> {
+    try {
+      return await api.workflow.deleteTemplate({ origin, id, ...(hash === undefined ? {} : { hash }) })
+    } catch (error) {
+      return { kind: 'failed', message: errorText(error) }
     }
   }
 
@@ -957,6 +1012,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     configProblem,
     saveConfig,
     storeConfigInRepo,
+    templateLists,
+    templates,
+    builtinTemplates,
+    templatesOf,
+    defaultTemplate,
+    templateTargetOf,
+    saveTemplate,
+    deleteTemplate,
     sessionChoice,
     sessionDefault,
     rememberSessionChoice,

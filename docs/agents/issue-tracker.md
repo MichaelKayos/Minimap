@@ -126,6 +126,36 @@ The board's columns, status mapping, base folder and session templates are store
 - `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the session templates (placeholders as in the dialog).
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the keys in this order, indented by two spaces, with a newline at the end.
 
+### Session templates: `.minimap/templates/`
+
+A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md`: the id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`, not `-a`, `a--b` or `a-`), at most 60 characters. Shared templates live in `.minimap/templates/` (relative to the folder opened in Minimap, like `workflow.json`); personal ones in `templates/` in Minimap's user data folder, next to the local workflow configuration, in the same format. A local template with the same id as one in the repository replaces it for that user. Minimap follows changes made outside the app; a file that does not fit (no frontmatter, invalid name, not UTF-8, larger than 1 MB, prompt longer than 10,000 characters) is skipped and the other templates stay.
+
+```markdown
+---
+name: "Bug-Diagnose"
+description: "Bug nachstellen und mit /diagnosing-bugs eingrenzen."
+entries:
+  - bug-ticket
+  - new-bug
+default:
+  - bug-ticket
+  - new-bug
+target: "build"
+---
+
+/diagnosing-bugs {{file}}
+
+…
+```
+
+- `name`, `description`: shown in the picker; without `name` the id is used.
+- `entries`: where the template is offered: `ticket` (a ticket card of any type except `bug`), `bug-ticket` (a card of type `bug`), `new-ticket`, `new-bug`, `new-feature` and `feature-session` ("Neue Session" on a feature's board). Unknown values are ignored.
+- `default`: the entries for which it is the default; only entries listed in `entries` count. If several templates are the default for an entry, the local one wins, then the first by id; if none is, the first offered by id.
+- `target`: the column a ticket moves to when the session starts. Without it, `sessionTarget` of the workflow configuration applies; `target: ""` keeps the ticket where it is; an unknown column counts as missing.
+- Below the frontmatter: the prompt, with the same placeholders as the prompts in the workflow configuration (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills are written into the text (`/grilling …`).
+- Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with `
+` line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
+
 ## Closing implementation tickets
 
 Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session or the user closes it after checking. Update the ticket file in the same commit as the work, or in a follow-up commit.

@@ -1,6 +1,7 @@
 /**
  * Beobachtet je Fenster den Basisordner seiner Umgebung und meldet bei jeder
- * Änderung den neuen Stand aller Features und Tickets.
+ * Änderung den neuen Stand aller Features und Tickets. Dazu die
+ * Workflow-Konfiguration im Repository und die Ordner der Session-Vorlagen.
  */
 import { join } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
@@ -11,6 +12,7 @@ import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import { logError } from '../logger'
 import { readWorkflow, resolveRoot } from './read'
+import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
 
 /** So lange sammelt die App Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 120
@@ -26,12 +28,26 @@ export function onRepoConfigChange(listener: (environmentPath: string, contents:
   repoConfigListener = listener
 }
 
+/**
+ * Wer erfährt, dass sich die Vorlagen einer Umgebung geändert haben
+ * (session-templates/03), und wo die lokalen liegen. Ohne Anmeldung beobachtet
+ * die App keine Vorlagen.
+ */
+let templateWatch: { localFolder: string; listener: (environmentPath: string, contents: WebContents) => void } | undefined
+
+export function onTemplatesChange(localFolder: string, listener: (environmentPath: string, contents: WebContents) => void): void {
+  templateWatch = { localFolder, listener }
+}
+
 class WorkflowOfWindow implements Disposable {
   private watcher?: FSWatcher | undefined
   /** Beobachtet `.minimap/workflow.json` der Umgebung, auch bevor es sie gibt. */
   private configWatcher?: FSWatcher | undefined
   private configEnvironment?: string | undefined
   private configTimer?: NodeJS.Timeout | undefined
+  /** Beobachten `.minimap/templates/` der Umgebung und die lokalen Vorlagen. */
+  private templateWatchers: TemplateFolderWatch[] = []
+  private templatesEnvironment?: string | undefined
   private timer?: NodeJS.Timeout | undefined
   private retry?: NodeJS.Timeout | undefined
   private reading = false
@@ -49,6 +65,7 @@ class WorkflowOfWindow implements Disposable {
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
   show(environmentPath: string, root: string): void {
     this.watchConfig(environmentPath)
+    this.watchTemplates(environmentPath)
     const key = `${environmentPath}\0${root}`
     if (key === this.key) {
       this.schedule()
@@ -73,6 +90,18 @@ class WorkflowOfWindow implements Disposable {
         }, COLLECT_MS)
       })
       .on('error', (error) => logError(`Beobachten von ${REPO_CONFIG_PATH} in ${environmentPath}`, error))
+  }
+
+  /** Die Vorlagen bleiben beobachtet, solange das Fenster dieselbe Umgebung zeigt. */
+  private watchTemplates(environmentPath: string): void {
+    if (!templateWatch || this.templatesEnvironment === environmentPath || this.closed) return
+    for (const watcher of this.templateWatchers) watcher.close()
+    this.templatesEnvironment = environmentPath
+    const { localFolder, listener } = templateWatch
+    const changed = (): void => {
+      if (!this.closed && !this.contents.isDestroyed()) listener(environmentPath, this.contents)
+    }
+    this.templateWatchers = [repoTemplatesFolder(environmentPath), localFolder].map((folder) => watchTemplateFolder(folder, changed))
   }
 
   /** Neuer Wächter für denselben Ordner. Ein unveränderter Stand geht nicht noch einmal ans Fenster. */
@@ -157,6 +186,7 @@ class WorkflowOfWindow implements Disposable {
     clearTimeout(this.configTimer)
     void this.watcher?.close()
     void this.configWatcher?.close()
+    for (const watcher of this.templateWatchers) watcher.close()
   }
 }
 

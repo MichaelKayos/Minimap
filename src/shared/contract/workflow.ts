@@ -20,6 +20,18 @@ import {
   type WorkflowConfig,
   type WorkflowSnapshot
 } from '../workflow/model'
+import {
+  isTemplateId,
+  MAX_TEMPLATE_DESCRIPTION,
+  MAX_TEMPLATE_ID,
+  MAX_TEMPLATE_NAME,
+  MAX_TEMPLATE_PROMPT,
+  templateEntries,
+  type TemplateContent,
+  type TemplateDeleteResult,
+  type TemplateLists,
+  type TemplateWriteResult
+} from '../workflow/templates'
 import { event, message, none, request, type } from './define'
 import { filledPath, MAX_NAME, path, sessionId } from './values'
 
@@ -75,6 +87,20 @@ const image = v.object({
 
 /** Das Kennzeichen eines gelesenen Stands von `.minimap/workflow.json`. */
 const configHash = text(128)
+
+/** Eine Session-Vorlage: ID (Dateiname), Ort und Inhalt (session-templates/03). */
+const templateId = v.pipe(v.string(), v.maxLength(MAX_TEMPLATE_ID), v.check(isTemplateId))
+const templateOrigin = v.picklist(['repo', 'local'])
+const templateEntryList = v.pipe(v.array(v.picklist(templateEntries)), v.maxLength(templateEntries.length))
+const templateContent: v.GenericSchema<TemplateContent> = v.object({
+  name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_TEMPLATE_NAME)),
+  description: text(MAX_TEMPLATE_DESCRIPTION),
+  entries: templateEntryList,
+  defaults: templateEntryList,
+  /** Fehlt: `sessionTarget` der Konfiguration; `''`: Das Ticket bleibt stehen. */
+  target: v.optional(columnId),
+  prompt: text(MAX_TEMPLATE_PROMPT)
+})
 
 /** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
 export interface PendingLink {
@@ -220,6 +246,29 @@ export const workflow = {
   forgetLink: message('workflow.forget-link', { in: v.object({ sessionId }) }),
   /** Die gescheiterten Verknüpfungen haben sich geändert, auch aus einem anderen Fenster. */
   pendingLinksChanged: event('workflow.pending-links-changed', type<PendingLink[]>()),
+  /**
+   * Die Session-Vorlagen der Umgebung dieses Fensters: aus `.minimap/templates/`
+   * und aus `templates/` im Benutzerdatenordner, noch nicht zusammengeführt
+   * (`mergeTemplates`). Danach kommen Änderungen über `templatesChanged`;
+   * beobachtet wird ab `show`.
+   */
+  templates: request('workflow.templates', { in: none, out: type<TemplateLists>() }),
+  /** Die Vorlagen haben sich geändert: von außen, aus einem anderen Fenster oder durch eigenes Schreiben. */
+  templatesChanged: event('workflow.templates-changed', type<TemplateLists>()),
+  /**
+   * Schreibt eine Vorlage nach `<id>.md` im Repository (`repo`) oder lokal.
+   * `hash`: `null` legt nur an und überschreibt nie; ein Kennzeichen schreibt nur
+   * über diesen gelesenen Stand; ohne wird ersetzt.
+   */
+  saveTemplate: request('workflow.save-template', {
+    in: v.object({ origin: templateOrigin, id: templateId, template: templateContent, hash: v.optional(v.nullable(text(128))) }),
+    out: type<TemplateWriteResult>()
+  }),
+  /** Löscht eine Vorlage; mit `hash` nur, wenn die Datei noch diesen Stand hat. */
+  deleteTemplate: request('workflow.delete-template', {
+    in: v.object({ origin: templateOrigin, id: templateId, hash: v.optional(text(128)) }),
+    out: type<TemplateDeleteResult>()
+  }),
   /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
   existing: request('workflow.existing', {
     in: v.pipe(v.array(path), v.maxLength(MAX_REFERENCE_PATHS)),
