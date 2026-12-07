@@ -18,6 +18,8 @@ export interface EntryMenuOffer {
    * Eintrag ganz.
    */
   newSession: boolean
+  /** So viele markierte Dateien nimmt „Neue Session mit Datei…“ mit; ab zwei nennt der Eintrag ihre Zahl (session-templates/10). */
+  newSessionFiles: number
   /** „Im Standardprogramm öffnen“ ist wählbar: Es gibt ein Ziel in der Umgebung. */
   canOpenDefault: boolean
 }
@@ -43,7 +45,9 @@ export function entryMenuItems(
     // Terminal und prüft beim Eintreffen der Wahl noch einmal.
     { label: text.insert, enabled: offer.canInsert, click: actions.insert },
     // Öffnet erst die Auswahl der Vorlagen, dann „Neue Session“: darum „…“.
-    ...(offer.newSession ? [{ label: text.newSession, click: actions.newSession }] : []),
+    ...(offer.newSession
+      ? [{ label: offer.newSessionFiles > 1 ? text.newSessionFiles(offer.newSessionFiles) : text.newSession, click: actions.newSession }]
+      : []),
     // Der zweite Weg neben dem Ziehen an den Rand (U20).
     { label: text.openBeside, enabled: offer.canOpenBeside, click: actions.openBeside },
     // Das Ziel eines Verweises nach außen öffnet die App nicht.

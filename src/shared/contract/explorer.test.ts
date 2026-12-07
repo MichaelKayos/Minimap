@@ -19,4 +19,12 @@ describe('Vertrag Explorer', () => {
     expect(accepts(explorer.showMenu.input, { path: 'a.txt', canInsert: false })).toBe(false)
     expect(accepts(explorer.showMenu.input, { path: 'a.txt' })).toBe(false)
   })
+
+  it('nimmt für „Neue Session mit Datei…“ wahlweise die Zahl der Dateien, eine ganze Zahl ab 1 (session-templates/10)', () => {
+    const menu = (newSessionFiles: unknown): unknown =>
+      ({ path: 'a.txt', canInsert: false, canOpenBeside: true, newSession: true, newSessionFiles })
+    expect(accepts(explorer.showMenu.input, menu(3))).toBe(true)
+    expect(accepts(explorer.showMenu.input, menu(1))).toBe(true)
+    for (const wrong of [0, -1, 1.5, '3', Number.NaN, 1e9]) expect(accepts(explorer.showMenu.input, menu(wrong))).toBe(false)
+  })
 })

@@ -45,6 +45,7 @@ export const dialogs: DialogsMessages = {
   entryMenu: {
     insert: 'Insert into Session',
     newSession: 'New Session with File…',
+    newSessionFiles: (count) => `New Session with ${count} Files…`,
     openBeside: 'Open Beside',
     openDefault: 'Open in Default App',
     copyPath: 'Copy Path',

@@ -579,9 +579,12 @@ export const workflow: Messages['workflow'] = {
       continue: 'Continue',
       forSession: 'Without a feature. Folder, worktree and model come in the next step.',
       forFile: (path) => `With the file ${path}. Folder, worktree and model come in the next step.`,
+      forFiles: (count) => `With ${count} files. Folder, worktree and model come in the next step.`,
       none: 'No template',
       noneDescription: 'Just the file in the prompt.',
-      noneHint: 'Without a template: the prompt names only the file.'
+      noneHint: 'Without a template: the prompt names only the file.',
+      noneDescriptionFiles: 'Just the files in the prompt.',
+      noneHintFiles: 'Without a template: the prompt names only the files.'
     },
     manage: {
       intro: 'Each template is a file: in the repository under .minimap/templates/ for everyone, or local just for you. A local one replaces a repository template with the same ID for you.',

@@ -415,8 +415,15 @@ function continueWithTemplate(choice: TemplateChoice): void {
 
 /**
  * „Neue Session mit Datei…“ im Explorer (session-templates/08): Die Datei steht
- * als Erwähnung im Prompt, an der Stelle von `{{datei}}` oder am Anfang.
+ * als Erwähnung im Prompt, an der Stelle von `{{datei}}` oder am Anfang. Bei
+ * mehreren markierten Dateien stehen alle dort, durch Leerzeichen getrennt (10).
  */
+/** Der Satz unter dem Titel der Auswahl: die Datei, oder wie viele es sind. */
+function fileSessionContext(paths: string[]): string {
+  const words = t.value.workflow.templates.picker
+  return paths.length === 1 ? words.forFile(paths[0]!) : words.forFiles(paths.length)
+}
+
 function continueWithFile(choice: TemplateChoice): void {
   const file = terminals.fileSession?.mention
   terminals.closeFileSession()
@@ -809,8 +816,9 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
         entry="session"
         none
         :subject="{ kind: 'session', file: terminals.fileSession.mention }"
+        :files="terminals.fileSession.paths.length"
         :title="t.workflow.templates.picker.sessionTitle"
-        :context="t.workflow.templates.picker.forFile(terminals.fileSession.path)"
+        :context="fileSessionContext(terminals.fileSession.paths)"
         :start-label="t.workflow.templates.picker.continue"
         @close="terminals.closeFileSession"
         @start="continueWithFile"

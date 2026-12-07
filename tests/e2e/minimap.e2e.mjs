@@ -5089,6 +5089,77 @@ ${before}`)
       }
     })
 
+    it('nimmt bei „Neue Session mit Datei…“ alle markierten Dateien in Baumreihenfolge mit (session-templates/10)', async () => {
+      const picker = $('dialog.template-picker')
+      const form = $('dialog.new-session-dialog')
+      const extra = 'zz-mehrfach-extra.md'
+      await writeFile(join(project, extra), '# extra\n')
+      const toggleKey = isMac ? Key.Command : Key.Ctrl
+      /** Klick mit gedrückter Taste, wie ihn das System schickt. */
+      const clickWith = async (key, element) => {
+        const target = await element
+        await browser.actions([
+          browser.action('key').down(key).pause(10).pause(10).pause(10).up(key),
+          browser.action('pointer').pause(10).move({ origin: target }).down().up().pause(10)
+        ])
+      }
+      const selectedRows = () => browser.execute(() =>
+        [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map((item) => item.title.split('\n')[0]))
+      const labels = async (row) => (await menuOf(row)).map(([label]) => label)
+      // Im Baum steht die Notiz vor README.md, gewählt wird andersherum; dazu ein Ordner.
+      const mentions = `@"${spaced}" @README.md`
+      await openProject()
+      try {
+        await expect(fileRow(extra)).toBeDisplayed()
+        await fileRow('README.md').click()
+        await clickWith(toggleKey, fileRow(spaced))
+        await clickWith(toggleKey, fileRow('docs'))
+        await browser.waitUntil(async () => (await selectedRows()).length === 3, { timeoutMsg: 'Die Mehrfachauswahl entstand nicht.' })
+
+        // Der markierte Ordner zählt nicht mit; „Löschen …“ bleibt für die ganze Auswahl.
+        const items = await labels(fileRow('README.md'))
+        expect(items).toContain('Neue Session mit 2 Dateien…')
+        expect(items).not.toContain('Neue Session mit Datei…')
+        expect(items).toContain('Löschen …')
+        // Auf dem Ordner selbst gibt es den Eintrag nicht.
+        expect((await labels(fileRow('docs'))).join()).not.toContain('Neue Session')
+        // Eine Datei außerhalb der Auswahl: nur sie.
+        expect(await labels(fileRow(extra))).toContain('Neue Session mit Datei…')
+
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu('Neue Session mit 2 Dateien…')
+        await expect(picker).toHaveText(expect.stringContaining('Mit 2 Dateien.'))
+        await expect(picker).toHaveText(expect.stringContaining('Nur die Dateien im Prompt.'))
+        // Ohne Vorlage: alle Erwähnungen in Baumreihenfolge, mit Leerzeichen zum Weiterschreiben.
+        await expect(picker.$('textarea')).toHaveValue(mentions)
+        expect(await picker.$('textarea').getValue()).toBe(`${mentions} `)
+        // Ohne Platzhalter am Anfang, mit {{datei}} an dessen Stelle.
+        await picker.$('label*=Idee zu Feature').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('Ich habe eine Idee'))
+        expect((await picker.$('textarea').getValue()).startsWith(`${mentions}\n\nIch habe eine Idee`)).toBe(true)
+        await picker.$('label*=Grilling ohne Ticket').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringContaining(`/grilling ${mentions}\n\n`))
+        await picker.$('button*=Weiter').click()
+        await expect(form).toBeDisplayed()
+        expect((await form.$('textarea').getValue()).startsWith(`/grilling ${mentions}\n\n`)).toBe(true)
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+
+        // Eine Datei außerhalb der Auswahl gewählt: nur sie im Prompt.
+        await menuOf(fileRow(extra))
+        await chooseInEntryMenu('Neue Session mit Datei…')
+        await expect(picker).toHaveText(expect.stringContaining(`Mit der Datei ${extra}.`))
+        expect(await picker.$('textarea').getValue()).toBe(`@${extra} `)
+        await browser.keys(Key.Escape)
+        await expect(picker).not.toBeExisting()
+      } finally {
+        await restoreMenus()
+        // Ein Klick ohne Taste hebt die Auswahl auf.
+        await fileRow('README.md').click()
+        await rm(join(project, extra), { force: true })
+      }
+    })
+
     // Unter macOS fügt Cmd+V über das Menü ein, dort bleibt alles wie es war.
     ;(isWindows ? it : it.skip)('fügt mit Strg+V Text ein und macht mit Umschalt+Enter eine neue Zeile', async () => {
       await runInBackground('tasten03')

@@ -44,6 +44,8 @@ const props = defineProps<{
   title?: string | undefined
   /** „Keine Vorlage“ an erster Stelle anbieten und vorwählen. */
   none?: boolean | undefined
+  /** So viele Dateien nennt der Prompt; ab zwei spricht „Keine Vorlage“ von Dateien (session-templates/10). */
+  files?: number | undefined
   /** Beschriftung des zweiten Knopfs „Mit Optionen…“; ohne sie gibt es ihn nicht. */
   optionsLabel?: string | undefined
 }>()
@@ -60,7 +62,7 @@ const noTemplate = computed<SessionTemplate>(() => ({
   id: NO_TEMPLATE_ID,
   origin: 'builtin',
   name: words.value.none,
-  description: words.value.noneDescription,
+  description: (props.files ?? 1) > 1 ? words.value.noneDescriptionFiles : words.value.noneDescription,
   entries: [props.entry],
   defaults: [],
   prompt: ''
@@ -144,7 +146,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
       <div v-if="selected" class="preview">
         <p class="preview-info">
           <span v-if="file" class="path">{{ file }}</span>
-          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ words.noneHint }}</span>
+          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ (files ?? 1) > 1 ? words.noneHintFiles : words.noneHint }}</span>
           <span v-else>{{ words.originHint.builtin }}</span>
           <span v-if="move"> · {{ move }}</span>
         </p>

@@ -392,28 +392,42 @@ describe('Fenster schließen oder App beenden mit einer Canvas', () => {
   })
 })
 
-describe('Neue Session mit Datei (session-templates/08)', () => {
-  it('bietet den Eintrag nur für eine Datei im Explorer an, die sich erwähnen lässt', () => {
-    store.showEntryMenu('README.md', '@README.md', true, { isFile: true })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true }))
-    store.showEntryMenu('src', '@src', false)
+describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
+  const one = (path: string, mention: string): { path: string; mention: string }[] => [{ path, mention }]
+
+  it('bietet den Eintrag nur an, wenn es Dateien zu erwähnen gibt', () => {
+    store.showEntryMenu('README.md', '@README.md', true, { sessionFiles: one('README.md', '@README.md') })
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 }))
+    store.showEntryMenu('src', '@src', false, { sessionFiles: [] })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', newSession: false }))
-    store.showEntryMenu('a"b.md', undefined, true, { isFile: true })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.not.objectContaining({ newSessionFiles: expect.anything() }))
     // Die Kopfzeile der Vorschau sagt nichts dazu: dort kein Eintrag.
     store.showEntryMenu('README.md', '@README.md', false)
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
   })
 
   it('öffnet mit der Wahl die Auswahl für die Datei des gezeigten Menüs, mit ihrer Erwähnung', () => {
-    store.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, { isFile: true })
+    store.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, { sessionFiles: one('docs/a b.md', '@"docs/a b.md"') })
     store.entryNewSessionChosen('anderes.md')
     expect(store.fileSession).toBeUndefined()
     store.entryNewSessionChosen('docs/a b.md')
-    expect(store.fileSession).toEqual({ path: 'docs/a b.md', mention: '@"docs/a b.md"' })
+    expect(store.fileSession).toEqual({ paths: ['docs/a b.md'], mention: '@"docs/a b.md"' })
     // Einmal gewählt, ist das Menü verbraucht.
     store.closeFileSession()
     store.entryNewSessionChosen('docs/a b.md')
     expect(store.fileSession).toBeUndefined()
+  })
+
+  it('nennt bei mehreren markierten Dateien deren Zahl und erwähnt alle, ohne die Ziele von „Löschen …“', () => {
+    const files = [{ path: 'a.md', mention: '@a.md' }, { path: 'docs/b c.md', mention: '@"docs/b c.md"' }]
+    const targets = ['a.md', 'docs', 'docs/b c.md']
+    store.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: true, newSessionFiles: 2 }))
+    store.entryNewSessionChosen('a.md')
+    expect(store.fileSession).toEqual({ paths: ['a.md', 'docs/b c.md'], mention: '@a.md @"docs/b c.md"' })
+
+    // „Löschen …“ bekommt weiter die ganze Auswahl, Ordner eingeschlossen.
+    store.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })
+    expect(store.entryMenuTargets('a.md')).toEqual(targets)
   })
 })

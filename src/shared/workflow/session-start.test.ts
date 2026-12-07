@@ -106,6 +106,14 @@ describe('Prompt einer Session ohne Feature (session-templates/07 und 08)', () =
     expect(fillPrompt('', session(), config, 'de')).toBe('')
   })
 
+  it('mehrere markierte Dateien (session-templates/10): alle Erwähnungen an der Stelle des Platzhalters oder am Anfang', () => {
+    const files = '@a.md @"docs/b c.md" @src/main.ts'
+    expect(fillPrompt('/grilling {{datei}}\n\nFrag mich.', session(files), config, 'de'))
+      .toBe('/grilling @a.md @"docs/b c.md" @src/main.ts\n\nFrag mich.')
+    expect(fillPrompt('Ich habe eine Idee.', session(files), config, 'de')).toBe(`${files}\n\nIch habe eine Idee.`)
+    expect(fillPrompt('', session(files), config, 'de')).toBe(`${files} `)
+  })
+
   it('lässt Platzhalter anderer Einstiege stehen und braucht keine Konfiguration', () => {
     expect(freeSessionPrompt('{{ticket}} {{spec}}', '@a.md')).toBe('@a.md\n\n{{ticket}} {{spec}}')
   })

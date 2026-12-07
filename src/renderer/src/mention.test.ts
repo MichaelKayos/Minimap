@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryMention, fileMention } from './mention'
+import { entryMention, fileMention, sessionFiles, type MentionedEntry } from './mention'
 
 describe('fileMention', () => {
   it.each([
@@ -105,5 +105,38 @@ describe('entryMention', () => {
   it('verweigert einen Namen, den claude nicht richtig läse', () => {
     expect(entryMention(undefined, 'a\nb')).toBeUndefined()
     expect(entryMention(undefined, 'C# Notizen')).toBeUndefined()
+  })
+})
+
+describe('sessionFiles (Neue Session mit Datei…, session-templates/10)', () => {
+  const file = (path: string, link?: MentionedEntry['link']): MentionedEntry => ({ path, kind: 'file', ...(link ? { link } : {}) })
+  const folder = (path: string): MentionedEntry => ({ path, kind: 'folder' })
+  const mentions = (clicked: MentionedEntry, selection: MentionedEntry[]): string[] =>
+    sessionFiles(clicked, selection).map(({ mention }) => mention)
+
+  it('nimmt ohne Auswahl nur die angeklickte Datei', () => {
+    expect(sessionFiles(file('a b.md'), [])).toEqual([{ path: 'a b.md', mention: '@"a b.md"' }])
+  })
+
+  it('nimmt alle markierten Dateien in der Reihenfolge der Auswahl, wenn die angeklickte dazugehört', () => {
+    const selection = [file('a.md'), folder('docs'), file('docs/b.md'), file('c.md')]
+    expect(mentions(file('docs/b.md'), selection)).toEqual(['@a.md', '@docs/b.md', '@c.md'])
+  })
+
+  it('nimmt nur die angeklickte, wenn sie nicht zur Auswahl gehört', () => {
+    expect(mentions(file('x.md'), [file('a.md'), file('b.md')])).toEqual(['@x.md'])
+  })
+
+  it('lässt Ordner und Einträge weg, die sich nicht erwähnen lassen', () => {
+    const selection = [file('a.md'), file('C# Notizen.md'), file('weg', 'outside'), file('kaputt', 'broken'), folder('src'), file('b.md')]
+    expect(mentions(file('a.md'), selection)).toEqual(['@a.md', '@b.md'])
+    // Auch die angeklickte selbst, solange andere bleiben.
+    expect(mentions(file('C# Notizen.md'), selection)).toEqual(['@a.md', '@b.md'])
+  })
+
+  it('hat nichts auf einem Ordner oder wenn nichts bleibt', () => {
+    expect(sessionFiles(folder('src'), [folder('src'), file('a.md')])).toEqual([])
+    expect(sessionFiles(file('C# Notizen.md'), [])).toEqual([])
+    expect(sessionFiles(file('weg', 'outside'), [file('weg', 'outside'), folder('src')])).toEqual([])
   })
 })

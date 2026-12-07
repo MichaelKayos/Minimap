@@ -6,7 +6,7 @@ import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
-import { entryMention, fileMention, visibleName } from '../mention'
+import { entryMention, fileMention, sessionFiles, visibleName } from '../mention'
 import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
@@ -383,9 +383,14 @@ function dragHintSeen(): void {
  * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
  */
 function showMenu(row: EntryRow): void {
-  // Gehört der Eintrag zur Auswahl, gilt „Löschen …“ für die ganze Auswahl.
+  // Gehört der Eintrag zur Auswahl, gilt „Löschen …“ für die ganze Auswahl,
+  // „Neue Session mit Datei…“ für ihre Dateien (session-templates/10).
   const targets = selected.value.has(row.path) ? orderedSelection() : [row.path]
-  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', { isFile: row.kind === 'file', targets })
+  const selectedRows = store.rows.filter((entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path))
+  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
+    targets,
+    sessionFiles: sessionFiles(row, selectedRows)
+  })
 }
 </script>
 

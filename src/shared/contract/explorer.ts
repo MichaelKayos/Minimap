@@ -23,10 +23,18 @@ export const explorer = {
    * Eintrag noch gibt. `canOpenBeside`: ebenso „Daneben öffnen“ über
    * `besideChosen`. `newSession`: „Neue Session mit Datei…“ steht im Menü
    * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
-   * über `newSessionChosen`.
+   * über `newSessionChosen`. `newSessionFiles`: so viele markierte Dateien
+   * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
+   * Eintrag ihre Zahl.
    */
   showMenu: request('explorer.show-menu', {
-    in: v.object({ path, canInsert: v.boolean(), canOpenBeside: v.boolean(), newSession: v.boolean() }),
+    in: v.object({
+      path,
+      canInsert: v.boolean(),
+      canOpenBeside: v.boolean(),
+      newSession: v.boolean(),
+      newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
+    }),
     out: type<void>()
   }),
   insertChosen: event('explorer.insert-chosen', type<string>()),

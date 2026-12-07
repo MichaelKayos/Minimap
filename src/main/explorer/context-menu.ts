@@ -6,14 +6,14 @@ import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
 import { messages } from '../../shared/i18n/current'
 import type { PlatformId } from '../ports/host-platform'
-import { entryMenuItems } from './entry-menu'
+import { entryMenuItems, type EntryMenuOffer } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
 
 export async function showEntryMenu(
   environmentPath: string,
   entry: string,
-  { canInsert, canOpenBeside, newSession }: { canInsert: boolean; canOpenBeside: boolean; newSession: boolean },
+  { canInsert, canOpenBeside, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
   contents: WebContents,
   host: PlatformId
 ): Promise<void> {
@@ -40,6 +40,7 @@ export async function showEntryMenu(
     canInsert,
     canOpenBeside,
     newSession,
+    newSessionFiles,
     canOpenDefault: !!found.target
   }, {
     insert: () => answer(explorer.insertChosen),

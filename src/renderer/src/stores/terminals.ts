@@ -604,27 +604,31 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
-  let entryMenu: { path: string; mention: string | undefined; targets: string[] } | undefined
+  let entryMenu:
+    | { path: string; mention: string | undefined; targets: string[]; sessionFiles: { path: string; mention: string }[] }
+    | undefined
 
   /**
    * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
    * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
-   * der Eintrag aus. `isFile`: eine Datei im Explorer; dann gibt es auch
-   * „Neue Session mit Datei…“, sofern sie sich erwähnen lässt (session-templates/08).
-   * `targets`: was „Löschen …“ löscht, ohne Angabe nur der Eintrag (dateien/24).
+   * der Eintrag aus. `targets`: was „Löschen …“ löscht, ohne Angabe nur der
+   * Eintrag (dateien/24). `sessionFiles`: was „Neue Session mit Datei…“
+   * erwähnt (`sessionFiles` in `mention.ts`); ohne Angabe oder leer fehlt
+   * der Eintrag (session-templates/08 und 10).
    */
   function showEntryMenu(
     path: string,
     mention: string | undefined,
     canOpenBeside: boolean,
-    { isFile = false, targets = [path] }: { isFile?: boolean; targets?: string[] } = {}
+    { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
   ): void {
-    entryMenu = { path, mention, targets }
+    entryMenu = { path, mention, targets, sessionFiles }
     void api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
       canOpenBeside,
-      newSession: isFile && mention !== undefined
+      newSession: sessionFiles.length > 0,
+      ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
   }
 
@@ -633,13 +637,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * für eine Session ohne Feature ist offen, mit dieser Datei. Danach öffnet
    * sich „Neue Session“ mit dem Prompt.
    */
-  const fileSession = shallowRef<{ path: string; mention: string }>()
+  const fileSession = shallowRef<{ paths: string[]; mention: string }>()
 
+  /**
+   * Liest die Dateien selbst aus dem Menü, nicht über `entryMenuTargets`: Die
+   * Ziele von „Löschen …“ enthalten auch Ordner (session-templates/10).
+   */
   function entryNewSessionChosen(path: string): void {
-    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
-    const { mention } = entryMenu
+    if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
+    const files = entryMenu.sessionFiles
     entryMenu = undefined
-    fileSession.value = { path, mention }
+    fileSession.value = { paths: files.map((file) => file.path), mention: files.map((file) => file.mention).join(' ') }
   }
 
   function closeFileSession(): void {

@@ -17,8 +17,8 @@ export function routeExplorer(router: AppRouter, host: PlatformId): Disposable {
       const environment = environmentOf(sender)
       if (environment) showExplorerFolders(environment.path, folders, sender)
     }),
-    router.handle(explorer.showMenu, ({ path, canInsert, canOpenBeside, newSession }, sender) =>
-      showEntryMenu(environmentPathOf(sender), path, { canInsert, canOpenBeside, newSession }, sender, host)
+    router.handle(explorer.showMenu, ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
+      showEntryMenu(environmentPathOf(sender), path, { canInsert, canOpenBeside, newSession, newSessionFiles }, sender, host)
     ),
     router.handle(explorer.delete, ({ paths, permanent }, sender) =>
       deleteEntries(environmentPathOf(sender), paths, permanent, {

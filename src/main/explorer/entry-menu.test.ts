@@ -12,7 +12,7 @@ const actions = {
   delete: vi.fn()
 }
 const offer = (fields: Partial<EntryMenuOffer> = {}): EntryMenuOffer =>
-  ({ canInsert: true, canOpenBeside: true, newSession: false, canOpenDefault: true, ...fields })
+  ({ canInsert: true, canOpenBeside: true, newSession: false, newSessionFiles: 1, canOpenDefault: true, ...fields })
 const labels = (fields: Partial<EntryMenuOffer>, language: 'de' | 'en' = 'de'): (string | undefined)[] =>
   entryMenuItems(messagesFor(language).dialogs.entryMenu, 'win32', offer(fields), actions)
     .map(({ label, type }) => type === 'separator' ? '' : label)
@@ -25,6 +25,14 @@ describe('Rechtsklick-Menü eines Eintrags', () => {
     // Ein Ordner (oder die Kopfzeile der Vorschau): ohne den Eintrag.
     expect(labels({ newSession: false, canOpenBeside: false })).toEqual(['In Session einfügen', 'Daneben öffnen',
       'Im Standardprogramm öffnen', 'Im Datei-Explorer zeigen', 'Pfad kopieren', '', 'Löschen …'])
+  })
+
+  it('nennt bei mehreren markierten Dateien deren Zahl (session-templates/10)', () => {
+    expect(labels({ newSession: true, newSessionFiles: 3 })[1]).toBe('Neue Session mit 3 Dateien…')
+    expect(labels({ newSession: true, newSessionFiles: 3 }, 'en')[1]).toBe('New Session with 3 Files…')
+    expect(labels({ newSession: true, newSessionFiles: 1 })[1]).toBe('Neue Session mit Datei…')
+    // Ohne den Eintrag hilft auch eine Zahl nichts.
+    expect(labels({ newSession: false, newSessionFiles: 3 }).join()).not.toContain('Neue Session')
   })
 
   it('ruft beim Wählen die Aktion des Eintrags auf', () => {

@@ -48,6 +48,8 @@ export const dialogs = {
   entryMenu: {
     insert: 'In Session einfügen',
     newSession: 'Neue Session mit Datei…',
+    /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
+    newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,
     openBeside: 'Daneben öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',

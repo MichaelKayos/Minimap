@@ -610,10 +610,14 @@ export const workflow = {
       continue: 'Weiter',
       forSession: 'Ohne Feature. Ordner, Worktree und Modell kommen im nächsten Schritt.',
       forFile: (path: string) => `Mit der Datei ${path}. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
+      /** Mehrere markierte Dateien (session-templates/10). */
+      forFiles: (count: number) => `Mit ${count} Dateien. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
       /** Erster Eintrag bei „Neue Session mit Datei…“. */
       none: 'Keine Vorlage',
       noneDescription: 'Nur die Datei im Prompt.',
-      noneHint: 'Ohne Vorlage: Der Prompt nennt nur die Datei.'
+      noneHint: 'Ohne Vorlage: Der Prompt nennt nur die Datei.',
+      noneDescriptionFiles: 'Nur die Dateien im Prompt.',
+      noneHintFiles: 'Ohne Vorlage: Der Prompt nennt nur die Dateien.'
     },
     // Reiter „Vorlagen“ in „Workflow konfigurieren“ (session-templates/06).
     manage: {
