@@ -4,7 +4,7 @@
  * `sessions/<PID>.json`, `jobs/<ID>/state.json`, Einstellungen). Geschrieben
  * wird nur der Titel, über das SDK.
  */
-import { listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
+import { archiveSession, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
 import { timeOperation } from '../../../shared/timing'
 import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
@@ -32,20 +32,22 @@ export interface ClaudeDataPlaces extends SettingsSources {
 }
 
 /** Was der Adapter vom Agent SDK braucht. Tests geben ein eigenes, ohne das SDK. */
-export type SessionStore = Pick<ClaudeData, 'listSessions' | 'renameSession'>
+export type SessionStore = Pick<ClaudeData, 'listSessions' | 'renameSession' | 'archiveSession'>
 
 const agentSdk: SessionStore = {
   async listSessions() {
     const all = await timeOperation('sdk.listSessions', () => listSessions())
     return all.filter((info): info is typeof info & LocatedSession => !!info.cwd)
   },
-  renameSession: (sessionId, title, dir) => renameSession(sessionId, title, { dir })
+  renameSession: (sessionId, title, dir) => renameSession(sessionId, title, { dir }),
+  archiveSession: (sessionId, dir) => archiveSession(sessionId, { dir })
 }
 
 export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: SessionStore = agentSdk): ClaudeData {
   return {
     listSessions: () => store.listSessions(),
     renameSession: (sessionId, title, dir) => store.renameSession(sessionId, title, dir),
+    archiveSession: (sessionId, dir) => store.archiveSession(sessionId, dir),
     watchTranscripts: (changed) => watchTranscripts(places.claudeDir(), changed, logger),
     watchDesktopArchive: (changed) => watchDesktopArchive(places.desktopSessionsDirs(), changed, logger),
     readHostApp: (pid, sessionId) => readHostApp(places.claudeDir(), pid, sessionId),

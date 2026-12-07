@@ -23,6 +23,8 @@ import type {
 import type { ActivityWatch } from './activity'
 import { continuationsAmong } from './continuations'
 import { subagentStatus } from './subagent-status'
+import type { StartCandidate, StartedFromPairs } from './started-from'
+import { withStartedFrom } from './started-from'
 
 export type { LocatedSession } from '../ports/claude-data'
 
@@ -193,13 +195,22 @@ function subagentsWithStatus(
   )
 }
 
+/** Wie `sessionsOf` Starts mit `claude --bg` erfährt. */
+export interface StartedFromSource {
+  /** Die bisher gefundenen Paare, sofort. */
+  pairs(): StartedFromPairs
+  /** Stößt im Hintergrund die Suche in den Transkripten an. */
+  scan(candidates: StartCandidate[], transcripts: TranscriptIndex): void
+}
+
 /** Nach Startzeit, älteste zuerst. Das Raster sortiert danach noch nach Status. */
 export async function sessionsOf(
   environmentPath: string,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,
-  activity: ActivityWatch
+  activity: ActivityWatch,
+  startedFrom?: StartedFromSource
 ): Promise<Session[]> {
   const current = await currentSessions(environmentPath, all, transcripts, activity)
   const idsOf = (sessionId: string): string[] => [
@@ -218,26 +229,37 @@ export async function sessionsOf(
     const known = Math.min(info.createdAt ?? Infinity, ...starts)
     return Number.isFinite(known) ? known : info.lastModified
   }
-  return Promise.all(
-    current.sessions
-      .sort((a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId))
-      .map(async (info) => {
-        const ids = idsOf(info.sessionId)
-        const summary = await summaryAcrossIds(ids, transcripts)
-        const found = await transcripts.subagentsOf(ids)
-        // Erst nach dem Warten: So ist es der neueste Stand.
-        const live = activity.activityOf(info.sessionId)
-        return {
-          id: info.sessionId,
-          cwd: info.cwd,
-          lastActivity: Math.max(info.lastModified, transcripts.modifiedAt(info.sessionId) ?? 0),
-          title: info.summary || undefined,
-          archived: isArchived(info, desktop),
-          replaces: current.predecessors.get(info.sessionId),
-          ...summary,
-          subagents: found && subagentsWithStatus(found, live.location),
-          ...live
-        }
-      })
+  const sorted = current.sessions.sort(
+    (a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId)
   )
+  const sessions = await Promise.all(
+    sorted.map(async (info) => {
+      const ids = idsOf(info.sessionId)
+      const summary = await summaryAcrossIds(ids, transcripts)
+      const found = await transcripts.subagentsOf(ids)
+      // Erst nach dem Warten: So ist es der neueste Stand.
+      const live = activity.activityOf(info.sessionId)
+      return {
+        id: info.sessionId,
+        cwd: info.cwd,
+        lastActivity: Math.max(info.lastModified, transcripts.modifiedAt(info.sessionId) ?? 0),
+        title: info.summary || undefined,
+        archived: isArchived(info, desktop),
+        replaces: current.predecessors.get(info.sessionId),
+        ...summary,
+        subagents: found && subagentsWithStatus(found, live.location),
+        ...live
+      }
+    })
+  )
+  if (!startedFrom) return sessions
+  // Die Suche läuft im Hintergrund: Die erste Liste wartet nicht auf große Transkripte.
+  startedFrom.scan(
+    sorted.map((info) => ({
+      id: info.sessionId,
+      ids: idsOf(info.sessionId).map((id) => ({ id, createdAt: byId.get(id)?.createdAt }))
+    })),
+    transcripts
+  )
+  return withStartedFrom(sessions, startedFrom.pairs())
 }

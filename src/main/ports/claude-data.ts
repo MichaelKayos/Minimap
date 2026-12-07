@@ -53,6 +53,16 @@ export interface FoundSubagent {
   ending?: Ending | undefined
 }
 
+/** Ein Start mit `claude --bg`, wie ihn das Transkript der startenden Session zeigt. */
+export interface StartedSession {
+  /** Die ersten acht Hex-Ziffern der ID der gestarteten Session. */
+  attachId: string
+  /** Zeitpunkt des Aufrufs, in Millisekunden seit 1970. */
+  commandAt?: number | undefined
+  /** Zeitpunkt der Antwort. */
+  resultAt?: number | undefined
+}
+
 export type TranscriptChange = 'append' | 'metadata' | 'subagents'
 
 export interface TranscriptIndex {
@@ -66,6 +76,11 @@ export interface TranscriptIndex {
    * `undefined`, wenn es zu keiner ein Transkript gibt.
    */
   subagentsOf(ids: string[]): Promise<FoundSubagent[] | undefined>
+  /**
+   * Die Sessions, die diese Session mit `claude --bg` gestartet hat. `ids` wie bei
+   * `subagentsOf`. Liest ein Transkript nur von der Stelle an, die neu ist.
+   */
+  startedSessionsOf(ids: string[]): Promise<StartedSession[]>
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: string[]): string[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
@@ -81,6 +96,8 @@ export interface ClaudeData {
   listSessions(): Promise<LocatedSession[]>
   /** Schreibt den Titel einer Session (Agent SDK). `dir` ist ihr Arbeitsordner. */
   renameSession(sessionId: string, title: string, dir: string): Promise<void>
+  /** Archiviert eine Session wie die Desktop-App (Agent SDK). `dir` ist ihr Arbeitsordner. */
+  archiveSession(sessionId: string, dir: string): Promise<void>
   /**
    * Beobachtet die Transkripte. Das Promise ist erfüllt, sobald die vorhandenen
    * Dateien erfasst sind. Danach meldet `changed` jede Änderung.

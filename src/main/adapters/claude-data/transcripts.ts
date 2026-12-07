@@ -21,6 +21,8 @@ import {
   type Endings,
   type SubagentMeta
 } from './subagents'
+import { followStarts } from './started-sessions'
+import type { StartedSession } from '../../ports/claude-data'
 import { RecentCache } from '../../../shared/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
 
@@ -92,6 +94,8 @@ export async function watchTranscripts(
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
   const endingReaders = new Map<string, () => Promise<Endings>>()
+  /** Liest die Starts mit `claude --bg` aus einem Transkript, nach dessen Pfad. */
+  const startReaders = new Map<string, () => Promise<StartedSession[]>>()
 
   function update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): TranscriptChange | false {
     const found = sessionFileOf(parts)
@@ -103,7 +107,10 @@ export async function watchTranscripts(
         previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
       summaries.delete(file)
       histories.delete(file)
-      if (removed) endingReaders.delete(file)
+      if (removed) {
+        endingReaders.delete(file)
+        startReaders.delete(file)
+      }
       if (!removed) files.set(sessionId, file)
       else if (files.get(sessionId) === file) files.delete(sessionId)
       if (!removed && stats) fileStats.set(file, stats)
@@ -199,6 +206,14 @@ export async function watchTranscripts(
         summaries.set(file, summary)
       }
       return summary
+    },
+    async startedSessionsOf(ids) {
+      const read = ids.flatMap((id) => files.get(id) ?? []).map((file) => {
+        const readStarts = startReaders.get(file) ?? followStarts(file)
+        startReaders.set(file, readStarts)
+        return readStarts()
+      })
+      return (await Promise.all(read)).flat()
     },
     async subagentsOf(ids) {
       const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])
