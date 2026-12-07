@@ -203,6 +203,11 @@ describe('Pfade und erste Nachricht', () => {
     ['C:/x', undefined], ['a//b', undefined], ['con', undefined], ['a/b.', undefined], ['', undefined]
   ])('%s', (input, expected) => expect(relativePath(input)).toBe(expected))
 
+  it('kennt {{ticket}} als Pfad des Tickets, wie {{datei}}', () => {
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe('.scratch/f/issues/02-t.md|.scratch/f/issues/02-t.md')
+  })
+
   it('füllt die Vorlage mit Ticket, Spezifikation, Referenzen und Auftrag', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
     const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }

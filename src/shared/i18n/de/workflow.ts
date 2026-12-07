@@ -554,6 +554,18 @@ export const workflow = {
   },
   // Vorlagen in „Workflow konfigurieren“.
   templates: {
+    // Namen und Beschreibungen des eingebauten Satzes (Vorgabe); die Texte dazu stehen in workflow/builtin-templates.ts.
+    builtin: {
+      'neue-session': { name: 'Neue Session', description: 'Schlichte Session im Kontext des Features; wartet auf meinen Auftrag.' },
+      grilling: { name: 'Grilling', description: 'Plan oder Idee mit /grilling hart hinterfragen.' },
+      umsetzen: { name: 'Umsetzen', description: 'Ticket test-first mit /tdd umsetzen, danach in Nachprüfen.' },
+      review: { name: 'Review', description: 'Umgesetztes Ticket mit /code-review prüfen.' },
+      'bug-diagnose': { name: 'Bug-Diagnose', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.' },
+      recherche: { name: 'Recherche', description: 'Frage mit /research an Primärquellen klären.' },
+      'ticket-bearbeiten': { name: 'Work on ticket', description: 'Read the ticket and work on it by phase and type.' },
+      'feature-klaeren': { name: 'Clarify feature', description: 'Clarify a new feature with me, write the spec and the first tickets.' },
+      'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' }
+    },
     restoreDefault: 'Vorgabe wiederherstellen',
     missing: (placeholders: readonly string[]) =>
       `Es fehlt ${placeholders.join(' und ')}. Ohne ${placeholders.length === 1 ? 'diesen Platzhalter' : 'diese Platzhalter'} bekommt die Session nicht den passenden Auftrag.`

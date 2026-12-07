@@ -27,6 +27,7 @@ import {
   MAX_TEMPLATE_NAME,
   MAX_TEMPLATE_PROMPT,
   templateEntries,
+  type SeedEntry,
   type TemplateContent,
   type TemplateDeleteResult,
   type TemplateLists,
@@ -269,6 +270,15 @@ export const workflow = {
     in: v.object({ origin: templateOrigin, id: templateId, hash: v.optional(text(128)) }),
     out: type<TemplateDeleteResult>()
   }),
+  /**
+   * Der eingebaute Satz (`builtinTemplates`, mit den alten Prompts der
+   * Konfiguration) als Dateien: `plan` sagt nur, was `seed` täte, und schreibt
+   * nichts; `seed` legt an, was es noch nicht gibt, überschreibt nie und
+   * schreibt nicht durch Verweise aus dem Ordner hinaus. Je Vorlage `create`
+   * oder `skip` mit Grund (`SeedEntry`). Danach kommt `templatesChanged`.
+   */
+  planTemplates: request('workflow.plan-templates', { in: v.object({ origin: templateOrigin }), out: type<SeedEntry[]>() }),
+  seedTemplates: request('workflow.seed-templates', { in: v.object({ origin: templateOrigin }), out: type<SeedEntry[]>() }),
   /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
   existing: request('workflow.existing', {
     in: v.pipe(v.array(path), v.maxLength(MAX_REFERENCE_PATHS)),

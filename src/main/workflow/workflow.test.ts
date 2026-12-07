@@ -573,6 +573,17 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')).root).toBe('docs')
   })
 
+  it('lässt prompt, featurePrompt und boardPrompt weg, wenn es Datei-Vorlagen gibt', async () => {
+    expect(Object.keys(JSON.parse(repoConfigText(config, false)))).toEqual(['version', 'root', 'columns', 'mapping', 'fallback', 'sessionTarget', 'ticketSession', 'featureSession'])
+    expect(await writeRepoConfig(environment, config, null, false)).toMatchObject({ kind: 'saved' })
+    const written = JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8'))
+    expect(written).not.toHaveProperty('prompt')
+    expect(written).not.toHaveProperty('featurePrompt')
+    expect(written).not.toHaveProperty('boardPrompt')
+    // Die Datei bleibt lesbar; die Texte fallen auf die Vorgabe zurück.
+    expect(await readRepoConfig(environment, 'de')).toMatchObject({ kind: 'ok' })
+  })
+
   it('schreibt nicht durch einen Verweis nach draußen', async () => {
     await mkdir(join(temp, `aussen-${counter}`), { recursive: true })
     await rm(join(environment, '.minimap'), { recursive: true, force: true })

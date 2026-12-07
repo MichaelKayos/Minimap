@@ -105,6 +105,21 @@ export type TemplateDeleteResult =
   | { kind: 'refused' }
   | { kind: 'failed'; message: string }
 
+/** Was beim Anlegen des eingebauten Satzes mit einer Vorlage geschieht oder geschehen würde. */
+export interface SeedEntry {
+  id: string
+  /** `create`: Die Datei wird angelegt (wurde angelegt); `skip`: Sie bleibt aus, siehe `reason`. */
+  action: 'create' | 'skip'
+  /**
+   * Warum `skip`: `exists` (es gibt dort schon etwas, es bleibt unangetastet),
+   * `refused` (der Ort führt über einen Verweis aus dem Ordner hinaus, oder die
+   * ID taugt nicht) oder `failed` (Schreiben scheiterte, nur bei `seed…`).
+   */
+  reason?: 'exists' | 'refused' | 'failed'
+  /** Bei `failed`: die Fehlermeldung. */
+  message?: string
+}
+
 /** Taugt der Text als ID (und damit als Dateiname)? */
 export function isTemplateId(id: string): boolean {
   return id.length <= MAX_TEMPLATE_ID && TEMPLATE_ID.test(id) && !isReservedName(id)

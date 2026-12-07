@@ -43,6 +43,7 @@ import {
   mergeTemplates,
   templatesFor,
   templateTarget,
+  type SeedEntry,
   type SessionTemplate,
   type TemplateContent,
   type TemplateDeleteResult,
@@ -51,6 +52,7 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../../shared/workflow/templates'
+import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
@@ -218,9 +220,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const templates = computed(() => mergeTemplates(templateLists.value.repo, templateLists.value.local))
   /**
    * Der eingebaute Satz (Herkunft `builtin`): gilt für Einstiege, die keine
-   * Datei-Vorlage anbietet. Noch leer; den Satz liefert Ticket 04.
+   * Datei-Vorlage anbietet (`builtinTemplates`, in der Sprache der App).
    */
-  const builtinTemplates = computed<SessionTemplate[]>(() => [])
+  const builtinTemplates = computed<SessionTemplate[]>(() =>
+    config.value
+      // Sobald es Datei-Vorlagen gibt, sind die alten Prompts der Konfiguration keine Quelle mehr.
+      ? builtinSet(currentLanguage(), config.value, templates.value.length === 0)
+      : []
+  )
   /** Die Vorlagen, die ein Einstieg anbietet, nach ID. */
   const templatesOf = (entry: TemplateEntry): SessionTemplate[] => templatesFor(templates.value, entry, builtinTemplates.value)
   /** Die Standard-Vorlage eines Einstiegs, `undefined`, wenn er nichts anbietet. */
@@ -461,6 +468,29 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return await api.workflow.saveTemplate({ origin, id, template, ...(hash === undefined ? {} : { hash }) })
     } catch (error) {
       return { kind: 'failed', message: errorText(error) }
+    }
+  }
+
+  /**
+   * Legt den eingebauten Satz als Dateien an (Reiter „Vorlagen“): `repo` nach
+   * `.minimap/templates/`, `local` in den lokalen Ordner. Vorhandene Dateien
+   * bleiben unangetastet. Liefert je Vorlage, was geschah (`create`/`skip`
+   * mit Grund); den neuen Stand bringt `templatesChanged`.
+   */
+  async function seedTemplates(origin: TemplateFileOrigin): Promise<{ ok: true; entries: SeedEntry[] } | { ok: false; message: string }> {
+    try {
+      return { ok: true, entries: await api.workflow.seedTemplates({ origin }) }
+    } catch (error) {
+      return { ok: false, message: errorText(error) }
+    }
+  }
+
+  /** Was `seedTemplates` täte, ohne zu schreiben (Vorschau vor dem Anlegen). */
+  async function planTemplates(origin: TemplateFileOrigin): Promise<{ ok: true; entries: SeedEntry[] } | { ok: false; message: string }> {
+    try {
+      return { ok: true, entries: await api.workflow.planTemplates({ origin }) }
+    } catch (error) {
+      return { ok: false, message: errorText(error) }
     }
   }
 
@@ -1020,6 +1050,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     templateTargetOf,
     saveTemplate,
     deleteTemplate,
+    seedTemplates,
+    planTemplates,
     sessionChoice,
     sessionDefault,
     rememberSessionChoice,

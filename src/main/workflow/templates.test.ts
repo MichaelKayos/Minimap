@@ -2,13 +2,17 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { builtinTemplates } from '../../shared/workflow/builtin-templates'
+import { defaultConfig } from '../../shared/workflow/config'
 import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../shared/workflow/templates'
 import { hashOf } from '../explorer/canvas-file'
 import {
   deleteTemplate,
+  planBuiltinTemplates,
   readTemplateLists,
   readTemplates,
   repoTemplatesFolder,
+  seedBuiltinTemplates,
   watchTemplateFolder,
   writeTemplate,
   type TemplateFolderWatch
@@ -249,5 +253,75 @@ describe('Vorlagen-Ordner beobachten', () => {
     await writeFile(join(localFolder, 'a.md'), 'x')
     await new Promise((done) => setTimeout(done, 300))
     expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('eingebauten Satz anlegen', () => {
+  const builtin = builtinTemplates('de', defaultConfig({ inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }, 'P', 'F', 'B'))
+  const repo = (): { origin: 'repo'; environmentPath: string } => ({ origin: 'repo', environmentPath: environment })
+
+  it('plant ohne zu schreiben: nichts entsteht, auch kein Ordner', async () => {
+    const plan = await planBuiltinTemplates(repo(), builtin)
+    expect(plan).toEqual(builtin.map(({ id }) => ({ id, action: 'create' })))
+    expect(await readdir(environment)).toEqual([])
+    expect(await planBuiltinTemplates({ origin: 'local', folder: localFolder }, builtin)).toEqual(plan)
+    expect(await readdir(join(localFolder, '..')).catch(() => [])).toEqual([])
+  })
+
+  it('legt alle Vorlagen an, die sich lesen lassen, und der Plan sagte es voraus', async () => {
+    const plan = await planBuiltinTemplates(repo(), builtin)
+    const done = await seedBuiltinTemplates(repo(), builtin)
+    expect(done).toEqual(plan)
+    const read = (await readTemplates(repo())).templates
+    expect(read.map(({ id }) => id).sort()).toEqual(builtin.map(({ id }) => id).sort())
+    expect(read.find(({ id }) => id === 'umsetzen')).toMatchObject({ target: 'verify', entries: ['ticket', 'new-ticket'] })
+    expect(read.find(({ id }) => id === 'umsetzen')?.prompt).toBe(builtin.find(({ id }) => id === 'umsetzen')?.prompt)
+  })
+
+  it('überschreibt nichts, auch bei Wiederholung, und meldet es', async () => {
+    await putRepo('review.md', 'von Hand')
+    const plan = await planBuiltinTemplates(repo(), builtin)
+    expect(plan.find(({ id }) => id === 'review')).toEqual({ id: 'review', action: 'skip', reason: 'exists' })
+    const done = await seedBuiltinTemplates(repo(), builtin)
+    expect(done).toEqual(plan)
+    expect(await readFile(join(repoTemplatesFolder(environment), 'review.md'), 'utf8')).toBe('von Hand')
+    const second = await seedBuiltinTemplates(repo(), builtin)
+    expect(second.every(({ action, reason }) => action === 'skip' && reason === 'exists')).toBe(true)
+  })
+
+  it('legt lokal an, ohne das Repository zu berühren', async () => {
+    const done = await seedBuiltinTemplates({ origin: 'local', folder: localFolder }, builtin)
+    expect(done.every(({ action }) => action === 'create')).toBe(true)
+    expect((await readdir(localFolder)).length).toBe(builtin.length)
+    expect(await readdir(environment)).toEqual([])
+  })
+
+  it('schreibt nicht durch einen Verweis aus dem Ordner hinaus', async () => {
+    const outside = join(temp, `outside-${counter}`)
+    await mkdir(outside, { recursive: true })
+    await mkdir(join(environment, '.minimap'), { recursive: true })
+    try {
+      await symlink(outside, repoTemplatesFolder(environment), 'junction')
+    } catch {
+      return // Ohne Recht für Verweise nicht prüfbar.
+    }
+    const expected = builtin.map(({ id }) => ({ id, action: 'skip', reason: 'refused' }))
+    expect(await planBuiltinTemplates(repo(), builtin)).toEqual(expected)
+    expect(await seedBuiltinTemplates(repo(), builtin)).toEqual(expected)
+    expect(await readdir(outside)).toEqual([])
+  })
+
+  it('lässt eine Datei, die selbst ein Verweis nach draußen ist, in Ruhe', async () => {
+    const outside = join(temp, `target-${counter}.md`)
+    await writeFile(outside, 'fremd')
+    await mkdir(repoTemplatesFolder(environment), { recursive: true })
+    try {
+      await symlink(outside, join(repoTemplatesFolder(environment), 'grilling.md'), 'file')
+    } catch {
+      return
+    }
+    const done = await seedBuiltinTemplates(repo(), builtin)
+    expect(done.find(({ id }) => id === 'grilling')?.action).toBe('skip')
+    expect(await readFile(outside, 'utf8')).toBe('fremd')
   })
 })

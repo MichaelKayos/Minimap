@@ -189,7 +189,8 @@ export const bugCriteria: Record<Language, string[]> = {
  * Füllt die Vorlage. `{{auftrag}}` folgt erst der Phase aus Status und
  * Spalte, dann dem Typ (`sessionPhase`). Platzhalter gibt es deutsch und englisch:
  * `{{datei}}`/`{{file}}`, `{{spezifikation}}`/`{{spec}}`,
- * `{{referenzen}}`/`{{references}}`, `{{auftrag}}`/`{{task}}`.
+ * `{{referenzen}}`/`{{references}}`, `{{auftrag}}`/`{{task}}`, `{{ticket}}` (der Pfad,
+ * wie `{{datei}}`; so gilt dasselbe Wort auch in Vorlagen für Features).
  */
 export function sessionPrompt(
   ticket: Ticket,
@@ -204,7 +205,7 @@ export function sessionPrompt(
     : ''
   const task = taskFor(ticket, sessionPhase(ticket, config), config, language)
   const values: Record<string, string> = {
-    datei: ticket.path, file: ticket.path,
+    datei: ticket.path, file: ticket.path, ticket: ticket.path,
     spezifikation: spec, spec,
     referenzen: references, references,
     auftrag: task, task
