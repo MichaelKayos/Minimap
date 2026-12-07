@@ -624,6 +624,13 @@ export const workflow = {
       seedDone: (created: number, skipped: number) =>
         `${created === 1 ? '1 Vorlage angelegt' : `${created} Vorlagen angelegt`}${skipped ? `, ${skipped} ausgelassen` : ''}.`,
       seedFailed: (message: string) => `Anlegen gescheitert: ${message}`,
+      seedAsk: (entries: string, where: string) =>
+        `Das ist die erste Vorlage als Datei. Ohne die Vorgaben als Dateien gelten sie bei ${entries} nicht mehr. Die Vorgaben ${where} mit anlegen?`,
+      seedAskRepo: 'im Repository',
+      seedAskLocal: 'lokal',
+      seedAskYes: 'Ja, mit anlegen',
+      seedAskNo: 'Nein, nur diese Vorlage',
+      seedAskCancel: 'Abbrechen',
       invalid: 'Dateien, die nicht taugen',
       invalidHint: 'Sie fehlen in der Auswahl: ohne Frontmatter, mit ungültigem Namen, nicht UTF-8, größer als 1 MB oder mit einem Prompt über 10.000 Zeichen.',
       name: 'Name',

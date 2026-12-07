@@ -8,8 +8,10 @@ import {
   entryState,
   makeDefault,
   rebase,
+  runSave,
   runSteps,
   savePlan,
+  seedQuestionEntries,
   slugOf,
   takenIds,
   templateList,
@@ -269,5 +271,74 @@ describe('rebase', () => {
   it('überschreibt einen geänderten Entwurf nicht, sondern meldet den Konflikt', () => {
     expect(rebase(read, { ...read, hash: 'neu' }, true)).toBe('conflict')
     expect(rebase(read, undefined, true)).toBe('conflict')
+  })
+})
+
+describe('seedQuestionEntries (session-templates/09)', () => {
+  const builtin = [
+    template('b-ticket', 'builtin', { entries: ['ticket', 'new-bug'] }),
+    template('b-session', 'builtin', { entries: ['session'] })
+  ]
+  const draft = (entries: SessionTemplate['entries']) => ({ ...draftOf(template('neu', 'local', { entries }), 'local') })
+
+  it('nennt die angebotenen Einstiege, die sonst ihre Vorgaben verlören', () => {
+    expect(seedQuestionEntries(draft(['ticket', 'session']), lists([]), builtin)).toEqual(['ticket', 'session'])
+    // Ein Einstieg ohne Vorgaben verliert nichts.
+    expect(seedQuestionEntries(draft(['ticket', 'new-feature']), lists([]), builtin)).toEqual(['ticket'])
+  })
+
+  it('fragt nicht, wenn es schon Datei-Vorlagen gibt, an welchem Ort auch immer', () => {
+    expect(seedQuestionEntries(draft(['ticket']), lists([template('x', 'repo')]), builtin)).toEqual([])
+    expect(seedQuestionEntries(draft(['ticket']), lists([], [template('x', 'local')]), builtin)).toEqual([])
+  })
+
+  it('fragt nicht, wenn die Vorlage nirgends angeboten wird oder nur dort, wo es keine Vorgaben gibt', () => {
+    expect(seedQuestionEntries(draft([]), lists([]), builtin)).toEqual([])
+    expect(seedQuestionEntries(draft(['new-feature']), lists([]), builtin)).toEqual([])
+  })
+
+  it('gilt auch für eine bearbeitete Vorgabe, die dadurch zur Datei wird', () => {
+    const edited = { ...draftOf(builtin[0]!, 'repo'), prompt: 'anders' }
+    expect(seedQuestionEntries(edited, lists([]), builtin)).toEqual(['ticket', 'new-bug'])
+  })
+})
+
+describe('runSave (session-templates/09)', () => {
+  const content = contentOf(template('a', 'local'))
+  const steps: TemplateStep[] = [{ kind: 'write', origin: 'local', id: 'a', content, hash: null }]
+
+  function setup(write: Awaited<ReturnType<TemplateIo['write']>> = { kind: 'saved', template: template('a', 'local', { hash: 'neu' }) }) {
+    const calls: string[] = []
+    const fake: TemplateIo = {
+      write: async (_origin, id) => (calls.push(`write ${id}`), write),
+      remove: async () => ({ kind: 'deleted' })
+    }
+    const seed = async () => (calls.push('seed'), 'angelegt')
+    return { fake, calls, seed }
+  }
+
+  it('„Ja“: erst die Vorlage, dann die Vorgaben', async () => {
+    const { fake, calls, seed } = setup()
+    const result = await runSave(steps, fake, 'yes', seed)
+    expect(calls).toEqual(['write a', 'seed'])
+    expect(result).toMatchObject({ outcome: { kind: 'saved' }, seeded: { ran: true, result: 'angelegt' } })
+  })
+
+  it('„Nein“ und ohne Frage: nur die Vorlage', async () => {
+    for (const choice of ['no', undefined] as const) {
+      const { fake, calls, seed } = setup()
+      const result = await runSave(steps, fake, choice, seed)
+      expect(calls).toEqual(['write a'])
+      expect(result.seeded).toEqual({ ran: false })
+    }
+  })
+
+  it('legt bei „Ja“ nichts an, wenn die Vorlage nicht geschrieben ist', async () => {
+    for (const write of [{ kind: 'changed' }, { kind: 'exists' }] as const) {
+      const { fake, calls, seed } = setup(write)
+      const result = await runSave(steps, fake, 'yes', seed)
+      expect(calls).toEqual(['write a'])
+      expect(result.seeded).toEqual({ ran: false })
+    }
   })
 })

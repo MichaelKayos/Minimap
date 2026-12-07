@@ -1747,6 +1747,54 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('dialog[open]')).not.toBeExisting()
     })
 
+    it('fragt beim ersten eigenen Speichern, ob die Vorgaben mit angelegt werden, und legt sie bei „Ja“ am selben Ort an (session-templates/09)', async () => {
+      const templatesDir = join(minimapDir, 'templates')
+      const file = join(templatesDir, 'mein-check.md')
+      const dialog = () => $('dialog[open]')
+      const editor = () => dialog().$('.config-templates .editor')
+      await openProject()
+      await $('button*=Features').click()
+      await $('button*=Workflow konfigurieren').click()
+      await dialog().$('button[role="tab"]=Vorlagen').click()
+      await dialog().$('button*=Neue Vorlage').click()
+      await editor().$('label*=Name').$('input').setValue('Mein Check')
+      await editor().$('label*=Gespeichert').$('select').selectByAttribute('value', 'repo')
+      await editor().$('#template-prompt').setValue('Prüfe {{ticket}}.')
+      // Die Frage kommt vor dem Schreiben und nennt den Einstieg, der seine Vorgaben verlöre.
+      await dialog().$('button*=Vorlage speichern').click()
+      const question = editor().$('.note*=erste Vorlage als Datei')
+      await expect(question).toBeDisplayed()
+      await expect(question).toHaveText(expect.stringContaining('bei Ticket nicht mehr'))
+      await expect(question).toHaveText(expect.stringContaining('im Repository'))
+      expect(await readdir(templatesDir).catch(() => [])).toEqual([])
+      // „Abbrechen“ schreibt nichts.
+      await question.$('button=Abbrechen').click()
+      await expect(question).not.toBeExisting()
+      expect(await readdir(templatesDir).catch(() => [])).toEqual([])
+      // „Ja“: erst die Vorlage, dann die Vorgaben daneben; die Vorlage bleibt, wie sie ist.
+      await dialog().$('button*=Vorlage speichern').click()
+      await question.$('button=Ja, mit anlegen').click()
+      // Erst wenn die Meldung da ist, sind alle Dateien geschrieben.
+      await expect(editor().$('.saved-note')).toHaveText(expect.stringContaining('13 Vorlagen angelegt'))
+      const names = (await readdir(templatesDir)).sort()
+      expect(names).toContain('mein-check.md')
+      expect(names).toContain('grilling.md')
+      expect(names).toContain('worktree-vorbereiten.md')
+      expect(names).toHaveLength(14)
+      const text = await readFile(file, 'utf8')
+      expect(text).toContain('name: "Mein Check"')
+      expect(text).toContain('Prüfe {{ticket}}.')
+      await expect(editor().$('.saved-note')).toHaveText(expect.stringContaining('Vorlage „Mein Check“ gespeichert.'))
+      await expect(dialog().$('.template-list')).toHaveText(expect.stringContaining('Grilling'))
+      // Es gibt jetzt Dateien: Die Frage kommt nicht wieder.
+      await editor().$('#template-prompt').setValue('Prüfe {{ticket}} genau.')
+      await dialog().$('button*=Vorlage speichern').click()
+      await waitForFile(file, (content) => content.includes('genau'), 'Die Änderung wurde nicht gespeichert')
+      await expect(editor().$('.note*=erste Vorlage als Datei')).not.toBeExisting()
+      await browser.keys(Key.Escape)
+      await expect($('dialog[open]')).not.toBeExisting()
+    })
+
     it('füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor (session-templates/07)', async () => {
       await openProject()
       // Esc in der Auswahl ist verbraucht: Wer im Fenster danach auf Esc hört (etwa der Filter des Rasters), lässt es.

@@ -595,6 +595,13 @@ export const workflow: Messages['workflow'] = {
       seedDone: (created, skipped) =>
         `${created === 1 ? '1 template created' : `${created} templates created`}${skipped ? `, ${skipped} skipped` : ''}.`,
       seedFailed: (message) => `Creating failed: ${message}`,
+      seedAsk: (entries, where) =>
+        `This is the first template stored as a file. Without the built-in templates as files, they no longer apply to ${entries}. Create the built-in templates ${where} as well?`,
+      seedAskRepo: 'in the repository',
+      seedAskLocal: 'locally',
+      seedAskYes: 'Yes, create them too',
+      seedAskNo: 'No, only this template',
+      seedAskCancel: 'Cancel',
       invalid: 'Files that cannot be used',
       invalidHint: 'They are missing from the picker: no frontmatter, an invalid name, not UTF-8, larger than 1 MB or a prompt over 10,000 characters.',
       name: 'Name',
