@@ -187,11 +187,7 @@ function moveFocus(event: KeyboardEvent): void {
   <main class="start">
     <header>
       <BrandLogo class="logo" />
-      <div class="intro">
-        <h1>{{ t.start.title }}</h1>
-        <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
-        <p>{{ t.start.intro }}</p>
-      </div>
+      <h1>{{ t.start.title }}</h1>
       <button
         type="button"
         class="button primary open"
@@ -202,6 +198,8 @@ function moveFocus(event: KeyboardEvent): void {
         <AppIcon name="plus" />
         {{ t.start.openFolder }}
       </button>
+      <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
+      <p class="intro">{{ t.start.intro }}</p>
     </header>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
@@ -296,6 +294,8 @@ function moveFocus(event: KeyboardEvent): void {
                 </time>
               </span>
             </span>
+            <!-- Platz für ✕, das über der Karte liegt: Name und Pfad laufen nicht darunter. -->
+            <span class="forget-slot" aria-hidden="true"></span>
             <span v-if="opening === environment.path" class="spinner" aria-hidden="true"></span>
             <AppIcon v-else name="right" class="arrow" />
           </button>
@@ -321,35 +321,58 @@ function moveFocus(event: KeyboardEvent): void {
   margin: clamp(24px, 8vh, 85px) auto;
 }
 
+/* Kopf: Zeichen, Titel und der eine Knopf in einer Zeile, auf die Mitte des
+   Titels ausgerichtet. Satz, Überschrift und Karten darunter teilen die linke
+   Kante mit dem Zeichen. */
 header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "logo title action"
+    "intro intro intro";
   align-items: center;
-  gap: 16px;
+  column-gap: 14px;
+  row-gap: 12px;
 }
 
 .logo {
-  flex: none;
-  width: 52px;
-  height: 52px;
-}
-
-.intro {
-  flex: 1 1 280px;
-  min-width: 0;
-}
-
-.intro p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  line-height: 1.5;
+  grid-area: logo;
+  width: 40px;
+  height: 40px;
 }
 
 h1 {
+  grid-area: title;
   margin: 0;
   font-size: var(--text-display);
   line-height: 1.2;
   letter-spacing: -0.035em;
+}
+
+.open {
+  grid-area: action;
+}
+
+.intro {
+  grid-area: intro;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* Schmal: der Knopf unter den Satz. */
+@media (max-width: 520px) {
+  header {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "logo title"
+      "intro intro"
+      "action action";
+  }
+
+  .open {
+    justify-self: start;
+  }
 }
 
 /* Hinweise: über der Liste, eng zum Kopf, mit Luft zur Überschrift darunter. */
@@ -465,12 +488,12 @@ h2 {
   list-style: none;
 }
 
-/* Karte und ✕ getrennt: Öffnen und Entfernen liegen nicht im selben Rahmen. */
+/* Die Karte nimmt die ganze Breite, bündig mit Kopf und Überschrift. ✕ liegt
+   als eigener Knopf über ihrem rechten Rand, links vom Pfeil: Öffnen und
+   Entfernen bleiben zwei Knöpfe. */
 .cards li {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 34px;
-  align-items: center;
-  gap: 6px;
 }
 
 .card {
@@ -521,9 +544,33 @@ h2 {
   font-weight: 600;
 }
 
+.forget-slot {
+  flex: none;
+  width: 28px;
+}
+
+/* Ruhig, bis die Zeile gemeint ist: beim Zeigen auf die Karte oder mit der Tastatur. */
 .forget {
-  width: 34px;
+  position: absolute;
+  top: 50%;
+  right: 41px;
+  width: 30px;
+  min-height: 30px;
+  height: 30px;
   padding: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.cards li:hover .forget,
+.forget:focus-visible {
+  opacity: 1;
+}
+
+.forget .ui-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .card-label {
@@ -608,6 +655,7 @@ h2 {
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
-  .card { transition: none; }
+  .card,
+  .forget { transition: none; }
 }
 </style>

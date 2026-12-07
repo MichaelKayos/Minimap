@@ -19,7 +19,7 @@ Danach bricht der Gesamtlauf ab. Linux nutzt außerdem dieselbe Tastenbehandlung
 ## Abnahmekriterien
 
 - [x] Der Farbfall erwartet unter Linux Cascadia Mono und ist grün
-- [ ] Die beiden anderen Fälle sind unter Linux grün; war ein Fehler in der App, steht er unter „Comments“ und hat einen Test
+- [x] Die beiden anderen Fälle sind unter Linux grün; war ein Fehler in der App, steht er unter „Comments“ und hat einen Test
 - [ ] Fälle für Tasten und Zwischenablage, die heute an `isWindows` hängen, laufen unter Linux mit, wo die App dort denselben Weg nimmt; Ausnahmen mit Grund unter „Comments“
 - [ ] `npm run test:e2e` unter Linux: alle Stufen dreimal hintereinander grün, ohne bestehende Fälle für macOS und Windows zu ändern
 
@@ -28,6 +28,6 @@ Danach bricht der Gesamtlauf ab. Linux nutzt außerdem dieselbe Tastenbehandlung
 - 7. Dezember 2026, Stufe `fake` unter Linux (X11, GNOME): Ursache von fünf der sieben roten Fälle war `tests/fakes/platform.ts`, das außerhalb von Windows `darwin` meldete. Der Hauptprozess baute darum das Menü für macOS, die Oberfläche lief mit den Regeln für Linux. Jetzt meldet der Ersatz `linux`; Menü, Sprache, Kürzel in den Tooltips, Datei suchen (`Ctrl+P`) und „Im Dateimanager zeigen“ prüfen je System. Mit `linux` endet die App mit dem letzten Fenster wie unter Windows; der Fall „fragt beim Schließen des Fensters …“ nimmt dort den Weg von Windows.
 - „zeigt das Terminal erst, wenn sein Bild steht …“ ist unter Linux grün. Kein Fehler der App: Der ChromeDriver schickt „ü“ je nach Tastaturbelegung als „[“, der Fall tippt dort ohne Umlaut. Ob das die Ursache von `terminal/22` unter Windows ist, ist nicht geprüft.
 - „merkt sich Größe und Lage des Fensters …“ (nicht in der Liste oben, aber unter Linux rot): GNOME schiebt das Fenster unter seine Leiste (y 30 → 64); die App merkt und setzt genau diese Lage. Der Fall vergleicht jetzt mit der Lage, die das Fenster wirklich hatte.
-- Offen: „protokolliert Fehler der Oberfläche … (Feinschliff 19)“. Allein gestartet hängt er nicht mehr, scheitert aber: `forcefullyCrashRenderer()` und auch `SIGSEGV` an die Renderer-PID bringen die Seite unter Linux nicht zum Absturz (`isCrashed()` bleibt false, kein `render-process-gone`). Ursache nicht gefunden.
+- „protokolliert Fehler der Oberfläche … (Feinschliff 19)“ ist unter Linux grün. Ursache: `core_pattern` gibt jeden Absturz an `systemd-coredump` weiter; der Renderer schreibt erst seinen Speicher in diese Pipe (Sekunden bis über eine Minute), erst danach meldet Electron `render-process-gone`. Auch ein kleines Electron-Programm ohne Minimap und ohne ChromeDriver zeigt das. Unter Linux beendet der Fall den Renderer darum mit `SIGKILL` (Grund `killed`, sofort); die App behandelt jedes Ende außer `clean-exit` gleich. Ein echter Absturz unter Linux zeigt „Neu laden“ also erst nach dem Core-Dump. Der Gesamtlauf `fake` braucht keinen Ausschluss mehr: 128 bestanden.
 - Offen: Kriterium 3 (Fälle an `isWindows` für Tasten und Zwischenablage) und Kriterium 4 (alle Stufen dreimal, Stufe `real` nicht gelaufen).
 

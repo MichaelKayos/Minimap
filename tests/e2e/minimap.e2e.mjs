@@ -407,7 +407,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(projectCard()).toHaveText(expect.stringContaining('3 Sessions'))
     // Erster Start: Logo und zwei Sätze, was Minimap tut und was als Nächstes (L8, U4).
     await expect($('.start .logo')).toBeDisplayed()
-    await expect($('.start .intro p')).toHaveText(
+    await expect($('.start .intro')).toHaveText(
       'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.')
     await assetShot('startseite')
     if (process.env.MINIMAP_E2E_SCREENSHOTS) {
@@ -3241,12 +3241,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         // Absturz: Das Fenster fragt, „Neu laden“ holt die Oberfläche samt Terminals zurück.
         // Der Treiber steht dabei auf der Startseite: Am abgestürzten Tab bliebe er hängen („tab crashed“).
         await showStartPage()
-        await browser.electron.execute((electron, name) => {
+        // Unter Linux schreibt ein Absturz erst einen Core-Dump (etwa an systemd-coredump),
+        // das dauert Sekunden bis Minuten. Ein beendeter Renderer meldet sich sofort
+        // („killed“), und die App behandelt jedes Ende außer „clean-exit“ gleich.
+        await browser.electron.execute((electron, name, kill) => {
           const page = electron.BrowserWindow.getAllWindows()
             .find((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name).webContents
           globalThis.minimapCrashed = page
-          setTimeout(() => page.forcefullyCrashRenderer(), 100)
-        }, projectName)
+          setTimeout(() => kill ? process.kill(page.getOSProcessId(), 'SIGKILL') : page.forcefullyCrashRenderer(), 100)
+        }, projectName, process.platform === 'linux')
         await waitForCalls(message, 1)
         const [, options] = message.mock.calls[0]
         expect(options.message).toBe('Die Ansicht ist abgestürzt')
