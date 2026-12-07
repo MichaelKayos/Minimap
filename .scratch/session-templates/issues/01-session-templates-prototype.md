@@ -1,14 +1,10 @@
----
-stage: verify
----
-
 # 01: Session Templates Prototype
 
 **What to build:** I need a clickdummy to work out the workflow for the feature. The idea is that when in a feature and I start a new session, I want to be able to choose from a given set of predefined prompts to kickoff a new session with skills to stay within the boundaries of our workflow and easily get repeatable results.
 
 **Type:** prototype
 
-**Status:** claimed
+**Status:** resolved
 
 ## Abnahmekriterien
 
@@ -38,3 +34,8 @@ stage: verify
 - Rückmeldung: Der graue Vorlagenname machte die Start-Knöpfe zu breit. Entfernt; der Name steht jetzt im Tooltip. Spec und Ticket 05 angepasst.
 - Rückmeldung: Die Knöpfe sollen statt des allgemeinen Texts den Namen der Vorlage zeigen. Umgesetzt („▶ Ticket bearbeiten“, „▶ Anlegen + Bug-Diagnose“). Spec und Ticket 05 angepasst.
 - Rückmeldung: Texte, die auf frühere Prompts verweisen („Aus dem früheren „prompt““), sind aus dem Dummy entfernt; Vorlagen beschreiben nur, was sie tun.
+- 2026-12-07: Klick-Dummy vom Nutzer abgenommen. Ticket geschlossen; die Umsetzung folgt in 02–06.
+
+## Answer
+
+Der Ablauf ist geklärt und in `spec.md` festgehalten: Vorlagen als Markdown-Dateien unter `.minimap/templates/` (plus lokale), sechs Einstiege (Ticket, Bug-Ticket, Neues Ticket, Neuer Bug, Neues Feature, Session im Feature), Split-Button mit dem Namen der Standard-Vorlage, Auswahldialog mit bearbeitbarer Vorschau, Pflege im Reiter „Vorlagen“. Umsetzung: Tickets 02–06.
