@@ -22,6 +22,11 @@ import { isReservedName } from './paths'
 export const templateEntries = ['ticket', 'bug-ticket', 'new-ticket', 'new-bug', 'new-feature', 'feature-session'] as const
 export type TemplateEntry = (typeof templateEntries)[number]
 
+/** Der Einstieg einer Ticket-Karte: `bug-ticket` für den Typ `bug`, sonst `ticket`. */
+export function ticketEntry(ticket: { type: string }): 'ticket' | 'bug-ticket' {
+  return ticket.type === 'bug' ? 'bug-ticket' : 'ticket'
+}
+
 /** Woher eine Vorlage kommt: aus dem Repository, aus dem Benutzerdatenordner oder eingebaut. */
 export const templateOrigins = ['repo', 'local', 'builtin'] as const
 export type TemplateOrigin = (typeof templateOrigins)[number]

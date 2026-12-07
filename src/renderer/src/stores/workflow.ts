@@ -37,11 +37,12 @@ import type {
   WorkflowConfigState,
   WorkflowSnapshot
 } from '../../../shared/workflow/model'
-import { boardSessionPrompt, featureSessionPrompt, sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
+import { fillPrompt, sessionName, type PromptFeature, type PromptSubject } from '../../../shared/workflow/prompt'
 import {
   defaultFor,
   mergeTemplates,
   templatesFor,
+  ticketEntry,
   templateTarget,
   type SeedEntry,
   type SessionTemplate,
@@ -62,6 +63,23 @@ import { useSessionsStore } from './sessions'
 import { useTerminalsStore, type TicketLink } from './terminals'
 
 export type WorkflowView = 'features' | 'board'
+
+/**
+ * Mit welcher Vorlage eine Session startet (session-templates/05): ohne Wahl
+ * die Standard-Vorlage des Einstiegs. `text` ist der im Auswahldialog
+ * geänderte Prompt; er gilt wörtlich für genau diese Session, die Vorlage
+ * bleibt, wie sie ist.
+ */
+export interface TemplateChoice {
+  template: SessionTemplate
+  text?: string | undefined
+}
+
+/** Der Start an einem Ticket: Einstieg (sonst der der Karte) und die Wahl im Auswahldialog. */
+export interface TicketStart {
+  entry?: TemplateEntry | undefined
+  choice?: TemplateChoice | undefined
+}
 
 /**
  * Eine Änderung, die nicht geschrieben wurde: weil sich die Datei inzwischen
@@ -234,6 +252,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const defaultTemplate = (entry: TemplateEntry): SessionTemplate | undefined => defaultFor(templates.value, entry, builtinTemplates.value)
   /** Wohin ein Ticket beim Start mit der Vorlage wandert; `''`: Es bleibt stehen. Ohne Konfiguration nirgends hin. */
   const templateTargetOf = (template: Pick<SessionTemplate, 'target'>): string => (config.value ? templateTarget(template, config.value) : '')
+  /** Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start. */
+  const fillTemplate = (text: string, subject: PromptSubject): string => (config.value ? fillPrompt(text, subject, config.value, currentLanguage()) : text)
+  /** Der Prompt zum Start: der geänderte Text wörtlich, sonst die Vorlage gefüllt. */
+  const promptOf = (choice: TemplateChoice, subject: PromptSubject): string => choice.text ?? fillTemplate(choice.template.prompt, subject)
+  /** Wohin ein Ticket beim Start mit dieser Vorlage wandert, mit den Regeln von `sessionMove`; `undefined`: Es bleibt. */
+  const moveOf = (ticket: Pick<Ticket, 'status' | 'stage'>, template: Pick<SessionTemplate, 'target'>): string | undefined =>
+    (config.value ? sessionMove(ticket, config.value, templateTargetOf(template)) : undefined)
+  /** Das Ticket als Gegenstand des Prompts, mit seinem Feature. */
+  const ticketSubject = (ticket: Ticket): PromptSubject =>
+    ({ kind: 'ticket', ticket, feature: features.value.find(({ id }) => id === ticket.feature) })
   /** Das letzte Verschieben, für „Rückgängig“. */
   const lastMove = shallowRef<{ path: string; from: string; to: string }>()
   const configOpen = ref(false)
@@ -256,7 +284,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Eben Angelegtes, das sich öffnet, sobald der Wächter es gelesen hat. Wer
    * vorher woanders hingeht, will es nicht mehr sehen.
    */
-  let openWhenRead: { ticket: string; notice: string; start: boolean } | { feature: string } | undefined
+  let openWhenRead: { ticket: string; notice: string; start: TicketStart | undefined } | { feature: string } | undefined
 
   /** Die gescheiterten Verknüpfungen eines Tickets. */
   const failedLinksOf = (path: string): PendingLink[] => failedLinks.value.filter((link) => link.path === path)
@@ -391,7 +419,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         openWhenRead = undefined
         openTicket(wanted.ticket)
         notify(wanted.notice)
-        if (wanted.start) void startTicketSession(wanted.ticket, { stay: true })
+        if (wanted.start) void startTicketSession(wanted.ticket, { ...wanted.start, stay: true })
       } else if (wanted && 'feature' in wanted && next.features.some(({ id }) => id === wanted.feature)) {
         openWhenRead = undefined
         showBoard(wanted.feature)
@@ -585,11 +613,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /**
    * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit
    * `start` startet dann gleich eine Session daran (Haken im Dialog, letzte
-   * Wahl oder Vorgabe `ticketSession`). Das Board bleibt dabei sichtbar
+   * Wahl oder Vorgabe `ticketSession`), mit der Vorlage des Einstiegs („Neues
+   * Ticket“, „Neuer Bug“) oder der im Auswahldialog gewählten. Das Board bleibt dabei sichtbar
    * (workflow-board/39); die Karte zeigt, dass die Session startet. Die Wahl
    * des Häkchens merkt sich der Dialog selbst (`rememberSessionChoice`).
    */
-  function openCreated(path: string, notice: string, start = false): void {
+  function openCreated(path: string, notice: string, start?: TicketStart): void {
     if (!tickets.value.some((one) => one.path === path)) {
       openWhenRead = { ticket: path, notice, start }
       if (start) setStarting(path, true)
@@ -597,7 +626,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
     openTicket(path)
     notify(notice)
-    if (start) void startTicketSession(path, { stay: true })
+    if (start) void startTicketSession(path, { ...start, stay: true })
   }
 
   /** Ein eben angelegtes Feature: sein Board, sobald der Wächter es gelesen hat. */
@@ -772,54 +801,43 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return done
   }
 
-  /** Öffnet den Dialog „Neue Session“ mit Name und Auftrag aus dem Ticket. */
-  function startSession(path: string): void {
-    const found = tickets.value.find((one) => one.path === path)
-    const settings = config.value
-    if (!found || !settings || isSunset(found.feature)) return
-    const owner = features.value.find(({ id }) => id === found.feature)
-    // Ein Ticket in der Triage bleibt in seiner Spalte, und aus „Nachprüfen“ geht es nie zurück.
-    const target = sessionMove(found, settings)
-    const moveTo = target ? { id: target, title: columnTitle(target) } : undefined
-    const phase = sessionPhase(found, settings)
-    terminals.openDialog({
-      name: sessionName(found),
-      prompt: sessionPrompt(found, owner, settings, currentLanguage()),
-      ticket: {
-        path,
-        label: `#${found.number}`,
-        moveTo,
-        defaultMove: !!moveTo,
-        alreadyLinked: found.sessions.length > 0,
-        phase: { action: phaseAction(phase), explain: phaseExplain(phase) }
-      }
-    })
+  /**
+   * Der Start an einer Ticket-Karte (session-templates/05): gleich eine
+   * Session mit der Standard-Vorlage des Einstiegs (`bug-ticket` für Bugs,
+   * sonst `ticket`) oder der im Auswahldialog gewählten, mit den gemerkten
+   * Optionen, ohne den Dialog „Neue Session“. Das Ticket wandert in die
+   * Zielspalte der Vorlage (`moveOf`).
+   */
+  function startSession(path: string, choice?: TemplateChoice): void {
+    void startTicketSession(path, { choice })
   }
 
   /**
-   * Nach „Neues Ticket“ gleich eine Session am Ticket, ohne Dialog: mit der
-   * Vorlage für Tickets und den gemerkten Optionen, im Ordner der Umgebung.
-   * Nach dem Start hängt sie am Ticket. Ein neues Ticket steht in der Triage:
-   * Die Session triagiert es und es bleibt in seiner Spalte (`sessionPhase`).
+   * Eine Session am Ticket, ohne Dialog: mit der Vorlage aus `start` (sonst
+   * der Standard-Vorlage des Einstiegs) und den gemerkten Optionen, im Ordner
+   * der Umgebung. Nach dem Start hängt sie am Ticket und es wandert in die
+   * Zielspalte der Vorlage, nach den Regeln von `sessionMove`: Ein neues
+   * Ticket steht in der Triage und bleibt in seiner Spalte.
    *
    * Mit `stay` bleibt das Board sichtbar (workflow-board/39): Die Karte zeigt
    * „Session startet …“ (`isStarting`), danach ihre Session. Scheitert der
    * Start, steht der Grund am Ticket mit „Erneut starten“. Will Claude Code
    * vorher eine Bestätigung, kommt der Start doch ins Vollbild: Dort fragt es.
    */
-  async function startTicketSession(path: string, options: { stay?: boolean } = {}): Promise<void> {
+  async function startTicketSession(path: string, options: TicketStart & { stay?: boolean } = {}): Promise<void> {
     const found = tickets.value.find((one) => one.path === path)
     const settings = config.value
-    if (!found || !settings || isSunset(found.feature)) {
+    const template = found && (options.choice?.template ?? defaultTemplate(options.entry ?? ticketEntry(found)))
+    if (!found || !settings || !template || isSunset(found.feature)) {
       setStarting(path, false)
       return
     }
-    const owner = features.value.find(({ id }) => id === found.feature)
-    const stage = sessionMove(found, settings)
+    const stage = moveOf(found, template)
+    const prompt = promptOf(options.choice ?? { template }, ticketSubject(found))
     if (options.stay) setStarting(path, true)
     try {
       const { choices } = await api.newSession.form()
-      const request = { ...choices, folder: '', name: sessionName(found), prompt: sessionPrompt(found, owner, settings, currentLanguage()) }
+      const request = { ...choices, folder: '', name: sessionName(found), prompt }
       if (!options.stay) {
         await terminals.startNewSession(request, { path, stage })
         return
@@ -828,18 +846,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
       // Gestartet: Die Verknüpfung beendet „Session startet …“ (`follow`).
       if (started.kind === 'started') return
       setStarting(path, false)
-      if (started.kind === 'failed') reportStartFailure(path, started.message)
-      else if (started.kind === 'busy') reportStartFailure(path, m().workflow.startingSession.busy)
+      if (started.kind === 'failed') reportStartFailure(path, started.message, options)
+      else if (started.kind === 'busy') reportStartFailure(path, m().workflow.startingSession.busy, options)
     } catch (error) {
       setStarting(path, false)
       reportError('Session zum Ticket starten', error)
-      if (options.stay) reportStartFailure(path, errorText(error))
+      if (options.stay) reportStartFailure(path, errorText(error), options)
       else terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
     }
   }
 
-  /** Der Grund am Ticket, mit „Erneut starten“: in den Details, wenn es offen ist, sonst unter dem Kopf des Boards. */
-  function reportStartFailure(path: string, message: string): void {
+  /**
+   * Der Grund am Ticket, mit „Erneut starten“: in den Details, wenn es offen ist, sonst unter dem Kopf des Boards.
+   * Erneut startet mit derselben Vorlage und demselben Text.
+   */
+  function reportStartFailure(path: string, message: string, start: TicketStart = {}): void {
     const found = tickets.value.find((one) => one.path === path)
     const words = m().workflow.startingSession
     const where = path === ticketPath.value ? 'ticket' : view.value === 'board' ? 'board' : undefined
@@ -848,37 +869,39 @@ export const useWorkflowStore = defineStore('workflow', () => {
       terminals.showNotice(text)
       return
     }
-    showNotice(where, { text, error: true, action: action(where, 'restart', words.restart, () => void startTicketSession(path, { stay: true })) })
+    const again = { entry: start.entry, choice: start.choice, stay: true }
+    showNotice(where, { text, error: true, action: action(where, 'restart', words.restart, () => void startTicketSession(path, again)) })
   }
 
   /**
-   * Nach dem Anlegen eines Features gleich eine Session mit der Vorlage für
-   * Features, wenn die Einstellung es will: Sie fragt den Nutzer nach dem
+   * Nach dem Anlegen eines Features gleich eine Session, wenn der Haken (oder
+   * die Einstellung) es will: mit der Standard-Vorlage für „Neues Feature“
+   * oder der im Auswahldialog gewählten. Die Vorgabe fragt den Nutzer nach dem
    * Feature und schreibt daraus Spezifikation und Tickets. Model, Effort und
    * Berechtigungen sind die gemerkten; gestartet wird im Ordner der Umgebung, weil die Pfade der
    * Vorlage relativ zu ihm sind.
    */
-  async function startFeatureSession(feature: {
-    title: string
-    path: string
-    description: string
-    ticket?: string | undefined
+  async function startFeatureSession(feature: PromptFeature & {
     /** Ersetzt die Einstellung `featureSession`, wie der Haken im Dialog „Neues Feature“. */
     startSession?: boolean | undefined
+    choice?: TemplateChoice | undefined
   }): Promise<void> {
     const settings = config.value
     if (!settings || !(feature.startSession ?? settings.featureSession)) return
+    const template = feature.choice?.template ?? defaultTemplate('new-feature')
+    if (!template) return
     try {
       const { choices } = await api.newSession.form()
       // Wie beim Start aus einem Ticket: Nach dem Start hängt die Session am Ticket „Erstes Konzept“. Es ist
       // needs-triage und bleibt darum in seiner Spalte; ist es schon gelesen, gilt dieselbe Regel wie dort.
       const read = feature.ticket ? tickets.value.find((one) => one.path === feature.ticket) : undefined
-      const ticket = feature.ticket ? { path: feature.ticket, stage: read ? sessionMove(read, settings) : undefined } : undefined
+      const ticket = feature.ticket ? { path: feature.ticket, stage: read ? moveOf(read, template) : undefined } : undefined
+      const { title, path, description } = feature
       await terminals.startNewSession({
         ...choices,
         folder: '',
         name: feature.title,
-        prompt: featureSessionPrompt(feature, settings, currentLanguage())
+        prompt: promptOf(feature.choice ?? { template }, { kind: 'feature', feature: { title, path, description, ticket: feature.ticket } })
       }, ticket)
     } catch (error) {
       reportError('Session zum Feature starten', error)
@@ -888,16 +911,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   /**
    * „Neue Session“ im Board: gleich eine Session im Rahmen des Features, ohne
-   * Ticket und ohne Dialog, mit den gemerkten Optionen. Für Befunde beim
-   * Testen, die erst in der Session zum Ticket werden.
+   * Ticket und ohne Dialog, mit den gemerkten Optionen und der Standard-Vorlage
+   * für „Session im Feature“ oder der im Auswahldialog gewählten.
    */
-  async function startBoardSession(id: string): Promise<void> {
+  async function startBoardSession(id: string, choice?: TemplateChoice): Promise<void> {
     const owner = features.value.find((one) => one.id === id)
     const settings = config.value
-    if (!owner || owner.sunset || !settings) return
+    const template = choice?.template ?? defaultTemplate('feature-session')
+    if (!owner || owner.sunset || !settings || !template) return
     try {
       const { choices } = await api.newSession.form()
-      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt: boardSessionPrompt(owner, settings, currentLanguage()) })
+      const prompt = promptOf(choice ?? { template }, { kind: 'board', feature: owner })
+      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
     } catch (error) {
       reportError('Session im Feature starten', error)
       terminals.showNotice(m().workflow.board.sessionFailed(errorText(error)))
@@ -1048,6 +1073,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     templatesOf,
     defaultTemplate,
     templateTargetOf,
+    fillTemplate,
+    moveOf,
+    ticketSubject,
     saveTemplate,
     deleteTemplate,
     seedTemplates,

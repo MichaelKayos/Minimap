@@ -1,4 +1,5 @@
 /** Texte: siehe ../index.ts. Abschnitt `workflow`: Features, Board und Ticket-Details. */
+import type { TemplateOrigin } from '../../workflow/templates'
 import type { SessionPhase } from '../../workflow/board'
 import type { RootProblem } from '../../workflow/model'
 
@@ -120,8 +121,6 @@ export const workflow = {
     sunsetNotice: (reason: string) => (reason ? `Dieses Feature ist eingestellt: ${reason}` : 'Dieses Feature ist eingestellt.'),
     sunsetHint: 'Neue Tickets, Verschieben und Sessions gehen hier nicht.',
     editFeature: 'Bearbeiten',
-    newSession: 'Neue Session',
-    newSessionHint: 'Startet gleich eine Session im Rahmen des Features, ohne Ticket. Sie wartet auf deine nächste Nachricht, etwa einen Screenshot.',
     sessionName: (feature: string, time: string) => `${feature} · Test ${time}`,
     sessionFailed: (message: string) => `Die Session ließ sich nicht starten: ${message}`,
     revive: 'Wiederbeleben',
@@ -281,7 +280,6 @@ export const workflow = {
     } as Record<string, string>,
     hint: (column: string) => `Bekommt die nächste Nummer, Status needs-triage, Spalte „${column}“.`,
     create: 'Ticket anlegen',
-    createAndStart: 'Anlegen und Session starten',
     busy: 'Wird angelegt …',
     missing: (fields: readonly string[]) => `Noch leer: ${fields.join(', ')}`,
     invalidTitle: 'Aus diesem Titel entsteht kein gültiger Dateiname. Lass Sonderzeichen weg.',
@@ -309,7 +307,6 @@ export const workflow = {
     hint: 'Legt den Ordner mit spec.md (Name und Beschreibung) und issues/ an. Vorhandene Ordner bleiben unverändert.',
     startSession: 'Gleich eine Session starten',
     startSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt.',
-    createAndStart: 'Anlegen und Session starten',
     hintWithSession: 'Legt den Ordner mit spec.md (Name und Beschreibung), issues/ und dem Ticket „Erstes Konzept“ an und startet dazu eine Session, die dich nach dem Feature fragt. Vorhandene Ordner bleiben unverändert.',
     create: 'Feature anlegen',
     exists: 'Ein Eintrag mit diesem Ordnernamen existiert bereits. Er bleibt unverändert.',
@@ -453,10 +450,6 @@ export const workflow = {
       build: 'Diese Session setzt das Ticket um und prüft die Abnahmekriterien.',
       review: 'Diese Session prüft nach, was umgesetzt wurde, und schließt das Ticket oder gibt es zurück.'
     } satisfies Record<SessionPhase, string>,
-    /** Zugänglicher Name des Start-Knopfs auf Karte und Zeile. */
-    start: (action: string, id: string) => `${action}: Session für ${id} starten`,
-    /** Knopf in den Details und Untertitel im Dialog „Neue Session“. */
-    startButton: (action: string) => `${action} …`
   },
   // Status als Wörter; der Tracker-Wert steht im Tooltip und in den Details.
   statusWords: {
@@ -562,11 +555,45 @@ export const workflow = {
       review: { name: 'Review', description: 'Umgesetztes Ticket mit /code-review prüfen.' },
       'bug-diagnose': { name: 'Bug-Diagnose', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.' },
       recherche: { name: 'Recherche', description: 'Frage mit /research an Primärquellen klären.' },
-      'ticket-bearbeiten': { name: 'Work on ticket', description: 'Read the ticket and work on it by phase and type.' },
-      'feature-klaeren': { name: 'Clarify feature', description: 'Clarify a new feature with me, write the spec and the first tickets.' },
-      'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' }
+      'ticket-bearbeiten': { name: 'Ticket bearbeiten', description: 'Ticket lesen und nach Phase und Typ bearbeiten.' },
+      'feature-klaeren': { name: 'Feature klären', description: 'Neues Feature mit mir klären, Spezifikation und erste Tickets schreiben.' },
+      'feature-testen': { name: 'Feature testen', description: 'Ich teste das Feature und schicke, was mir auffällt.' }
     },
     restoreDefault: 'Vorgabe wiederherstellen',
+    // Split-Button und Auswahl der Vorlage an jedem Einstieg (session-templates/05).
+    picker: {
+      title: 'Session mit Vorlage starten',
+      /** Der Knopf in den Dialogen „Neues Ticket“, „Neuer Bug“ und „Neues Feature“. */
+      createWith: (name: string) => `Anlegen + ${name}`,
+      /** Tooltip des Knopfs: was ein Klick startet. */
+      startWith: (name: string) => `Session mit der Vorlage „${name}“ starten`,
+      /** Zugänglicher Name des Knopfs an Karte und Zeile. */
+      startTicket: (name: string, id: string) => `${name}: Session für ${id} starten`,
+      choose: 'Vorlage wählen …',
+      /** Worum es geht, unter dem Titel. */
+      forTicket: (id: string, title: string) => `Für ${id} ${title}`,
+      forFeature: (name: string) => `Im Feature „${name}“`,
+      forNewTicket: 'Für das neue Ticket',
+      forNewBug: 'Für den neuen Bug',
+      forNewFeature: (name: string) => `Für das neue Feature „${name}“`,
+      list: 'Vorlagen',
+      origin: { repo: 'Repo', local: 'Lokal', builtin: 'Vorgabe' } satisfies Record<TemplateOrigin, string>,
+      originHint: {
+        repo: 'Liegt im Repository unter .minimap/templates/ und gilt für alle im Team.',
+        local: 'Liegt nur auf diesem Rechner, im Benutzerdatenordner von Minimap.',
+        builtin: 'Eingebaut; liegt noch nicht als Datei vor.'
+      } satisfies Record<TemplateOrigin, string>,
+      localPath: (file: string) => `(Benutzerdaten)/templates/${file}`,
+      standard: 'Standard',
+      prompt: 'Prompt',
+      editHint: 'Änderungen gelten nur für diese Session; die Vorlage bleibt, wie sie ist.',
+      edited: 'Für diese Session geändert.',
+      reset: 'Text zurücksetzen',
+      moveTo: (column: string) => `Das Ticket wandert nach „${column}“.`,
+      stays: 'Das Ticket bleibt in seiner Spalte.',
+      start: 'Session starten',
+      createAndStart: 'Anlegen und Session starten'
+    },
     missing: (placeholders: readonly string[]) =>
       `Es fehlt ${placeholders.join(' und ')}. Ohne ${placeholders.length === 1 ? 'diesen Platzhalter' : 'diese Platzhalter'} bekommt die Session nicht den passenden Auftrag.`
   },

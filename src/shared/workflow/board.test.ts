@@ -36,9 +36,27 @@ import {
   normalizeConfig,
   removeColumn
 } from './config'
-import { columnColors, type Ticket } from './model'
+import type { Language } from '../i18n'
+import { columnColors, type Feature, type Ticket, type WorkflowConfig } from './model'
 import { relativePath } from './paths'
-import { boardSessionPrompt, defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
+import {
+  boardSessionPrompt as fillBoard,
+  defaultBoardPrompts,
+  defaultFeaturePrompts,
+  defaultPrompts,
+  featureSessionPrompt as fillFeature,
+  sessionPhase,
+  sessionPrompt as fillTicket,
+  type PromptFeature
+} from './prompt'
+
+// Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
+const sessionPrompt = (ticket: Ticket, feature: Feature | undefined, config: WorkflowConfig, language: Language): string =>
+  fillTicket(config.prompt, ticket, feature, config, language)
+const featureSessionPrompt = (feature: PromptFeature, config: WorkflowConfig, language: Language): string =>
+  fillFeature(config.featurePrompt, feature, language)
+const boardSessionPrompt = (feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, config: WorkflowConfig, language: Language): string =>
+  fillBoard(config.boardPrompt, feature, language)
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}', 'B {{name}} {{folder}} {{spezifikation}} {{y}}')

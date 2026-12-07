@@ -3,18 +3,21 @@
  * „Neues Feature“: Name, Ordnername und Beschreibung; legt spec.md und issues/
  * an. Mit dem Haken „Gleich eine Session starten“ (Vorgabe aus der
  * Konfiguration) kommt das Ticket „Erstes Konzept“ dazu, und gleich startet
- * eine Session daran, die nach dem Feature fragt.
+ * eine Session daran, mit der Standard-Vorlage für „Neues Feature“; der
+ * Pfeil am Knopf „Anlegen + <Vorlage>“ wählt eine andere (session-templates/05).
  */
 import { computed, ref } from 'vue'
 import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../../shared/workflow/model'
+import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
 import { FEATURE_SLUG, isReservedName } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
-import { useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -52,6 +55,17 @@ const slugProblem = computed(() => {
   return undefined
 })
 
+const template = computed(() => workflow.defaultTemplate('new-feature'))
+const canCreate = computed(() => !busy.value && !!title.value.trim() && !!shownSlug.value && !slugProblem.value)
+/** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
+const subject = (): PromptSubject => {
+  const path = `${root.value}/${shownSlug.value}`
+  return {
+    kind: 'feature',
+    feature: { title: title.value.trim(), path, description: description.value.trim(), ticket: `${path}/issues/01-${folderSlug(firstTickets[currentLanguage()].title)}.md` }
+  }
+}
+
 function editSlug(event: Event): void {
   slug.value = (event.target as HTMLInputElement).value
   slugEdited.value = !!slug.value
@@ -65,7 +79,12 @@ function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
   return `${t.value.workflow.ticket.writeFailed(result.message)} ${text.partial(result.created)}`
 }
 
-async function create(complete = false): Promise<void> {
+/**
+ * `choice` kommt aus der Auswahl der Vorlage; ohne sie startet (mit Haken)
+ * die Standard-Vorlage. Ein unveränderter Text wird erst mit den wirklichen
+ * Pfaden gefüllt, ein geänderter gilt wörtlich.
+ */
+async function create(complete = false, choice?: TemplateChoice): Promise<void> {
   if (busy.value || !title.value.trim() || !shownSlug.value || slugProblem.value) return
   busy.value = true
   problem.value = undefined
@@ -77,7 +96,7 @@ async function create(complete = false): Promise<void> {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({
-        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startSession.value
+        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startSession.value, choice
       })
       return
     }
@@ -135,8 +154,22 @@ async function create(complete = false): Promise<void> {
           {{ t.workflow.newFeature.complete }}
         </button>
         <button type="button" class="button quiet" :disabled="busy" @click="requestClose">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-        <button type="submit" class="button primary" :disabled="busy || !title.trim() || !shownSlug || !!slugProblem">
-          <AppIcon :name="startSession ? 'play' : 'folder'" /> {{ startSession ? t.workflow.newFeature.createAndStart : t.workflow.newFeature.create }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        <TemplateSplitButton
+          v-if="startSession && template"
+          entry="new-feature"
+          :subject="subject"
+          arrow-class="button primary"
+          :disabled="!canCreate"
+          :context="t.workflow.templates.picker.forNewFeature(title.trim())"
+          :start-label="t.workflow.templates.picker.createAndStart"
+          @start="(choice) => create(false, choice)"
+        >
+          <button type="submit" class="button primary main" :disabled="!canCreate" :title="t.workflow.templates.picker.startWith(template.name)">
+            <AppIcon name="play" /> {{ t.workflow.templates.picker.createWith(template.name) }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+          </button>
+        </TemplateSplitButton>
+        <button v-else type="submit" class="button primary" :disabled="!canCreate">
+          <AppIcon name="folder" /> {{ t.workflow.newFeature.create }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
         </button>
       </template>
     </template>

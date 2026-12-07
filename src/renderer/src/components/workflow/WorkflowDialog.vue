@@ -5,7 +5,7 @@
  * jedem Feld, Enter allein bestätigt nie. Kopf und Fuß bleiben stehen, nur
  * die Felder scrollen.
  */
-import { onMounted, useTemplateRef } from 'vue'
+import { onMounted, useId, useTemplateRef } from 'vue'
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
 import AppIcon from '../AppIcon.vue'
@@ -28,6 +28,8 @@ const dialog = useTemplateRef('dialog')
 const form = useTemplateRef('form')
 const t = useMessages()
 const keys = { cancel: 'Esc', submit: appShortcut.label('Enter') }
+// Eigene ID je Dialog: Die Auswahl der Vorlagen liegt über einem anderen (session-templates/05).
+const titleId = useId()
 
 onMounted(() => {
   dialog.value?.showModal()
@@ -58,14 +60,14 @@ function keydown(event: KeyboardEvent): void {
     ref="dialog"
     class="workflow-dialog"
     :class="{ wide }"
-    aria-labelledby="workflow-dialog-title"
+    :aria-labelledby="titleId"
     @cancel.prevent="cancel"
     @close="emit('close')"
     @keydown="keydown"
   >
     <form ref="form" :aria-busy="busy || undefined" @submit.prevent="emit('submit')">
       <header class="dialog-heading">
-        <h1 id="workflow-dialog-title">{{ title }}</h1>
+        <h1 :id="titleId">{{ title }}</h1>
         <button type="button" class="button quiet close" :disabled="busy" :aria-label="t.sessionDialogs.closeDialog" @click="cancel">
           <AppIcon name="close" />
         </button>

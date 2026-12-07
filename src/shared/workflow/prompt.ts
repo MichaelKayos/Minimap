@@ -131,17 +131,17 @@ export const defaultBoardPrompts: Record<Language, string> = {
 }
 
 /**
- * Füllt die Vorlage für „Neue Session“ im Board. Platzhalter: `{{name}}`,
+ * Füllt den Text einer Vorlage für „Neue Session“ im Board. Platzhalter: `{{name}}`,
  * `{{ordner}}`/`{{folder}}`, `{{spezifikation}}`/`{{spec}}`.
  */
-export function boardSessionPrompt(feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, config: WorkflowConfig, language: Language): string {
+export function boardSessionPrompt(text: string, feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, language: Language): string {
   const spec = feature.hasSpec ? `${feature.path}/spec.md` : labels[language].featureDocs
   const values: Record<string, string> = {
     name: feature.title,
     ordner: feature.path, folder: feature.path,
     spezifikation: spec, spec
   }
-  return config.boardPrompt.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+  return fill(text, values)
 }
 
 /** Der Vermerk unter „Comments“, wenn „Feature einstellen“ ein offenes Ticket auf `wontfix` setzt. Text der Datei. */
@@ -185,23 +185,31 @@ export const bugCriteria: Record<Language, string[]> = {
   en: ['A test reproduces the bug and passes after the fix.', 'Following the steps to reproduce no longer shows the bug.']
 }
 
+/** Setzt die Werte für `{{name}}`-Platzhalter ein; unbekannte bleiben stehen. */
+const fill = (text: string, values: Record<string, string>): string =>
+  text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+
+/** Was ein Ticket zum Füllen beiträgt; ein eben angelegtes gibt es so schon vor seiner Datei (Vorschau). */
+export type PromptTicket = Pick<Ticket, 'path' | 'type' | 'status' | 'stage' | 'references'>
+
 /**
- * Füllt die Vorlage. `{{auftrag}}` folgt erst der Phase aus Status und
+ * Füllt den Text einer Vorlage für ein Ticket. `{{auftrag}}` folgt erst der Phase aus Status und
  * Spalte, dann dem Typ (`sessionPhase`). Platzhalter gibt es deutsch und englisch:
  * `{{datei}}`/`{{file}}`, `{{spezifikation}}`/`{{spec}}`,
  * `{{referenzen}}`/`{{references}}`, `{{auftrag}}`/`{{task}}`, `{{ticket}}` (der Pfad,
  * wie `{{datei}}`; so gilt dasselbe Wort auch in Vorlagen für Features).
  */
 export function sessionPrompt(
-  ticket: Ticket,
-  feature: Feature | undefined,
+  text: string,
+  ticket: PromptTicket,
+  feature: Pick<Feature, 'path' | 'hasSpec'> | undefined,
   config: WorkflowConfig,
   language: Language
 ): string {
-  const text = labels[language]
-  const spec = feature?.hasSpec ? `${feature.path}/spec.md` : text.featureDocs
+  const words = labels[language]
+  const spec = feature?.hasSpec ? `${feature.path}/spec.md` : words.featureDocs
   const references = ticket.references.length
-    ? `${text.references}\n${ticket.references.map((path) => `- ${path}`).join('\n')}\n\n`
+    ? `${words.references}\n${ticket.references.map((path) => `- ${path}`).join('\n')}\n\n`
     : ''
   const task = taskFor(ticket, sessionPhase(ticket, config), config, language)
   const values: Record<string, string> = {
@@ -210,18 +218,18 @@ export function sessionPrompt(
     referenzen: references, references,
     auftrag: task, task
   }
-  return config.prompt.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+  return fill(text, values)
 }
 
 /**
- * Füllt die Vorlage für ein neues Feature. Platzhalter: `{{name}}`,
+ * Füllt den Text einer Vorlage für ein neues Feature. Platzhalter: `{{name}}`,
  * `{{ordner}}`/`{{folder}}`, `{{spezifikation}}`/`{{spec}}`,
  * `{{beschreibung}}`/`{{description}}` (leer ohne Beschreibung), `{{ticket}}`
  * (das Ticket „Erstes Konzept“, sonst die Spezifikation).
  */
 export function featureSessionPrompt(
-  feature: { title: string; path: string; description: string; ticket?: string | undefined },
-  config: WorkflowConfig,
+  text: string,
+  feature: PromptFeature,
   language: Language
 ): string {
   const spec = `${feature.path}/spec.md`
@@ -233,7 +241,33 @@ export function featureSessionPrompt(
     beschreibung: description, description,
     ticket: feature.ticket ?? spec
   }
-  return config.featurePrompt.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+  return fill(text, values)
+}
+
+/** Ein neues Feature, wie es „Neues Feature“ anlegt; `ticket` ist der Pfad von „Erstes Konzept“. */
+export interface PromptFeature {
+  title: string
+  path: string
+  description: string
+  ticket?: string | undefined
+}
+
+/**
+ * Wofür eine Vorlage gefüllt wird: ein Ticket (Karte, „Neues Ticket“, „Neuer
+ * Bug“), ein neues Feature („Neues Feature“) oder das Board eines Features
+ * („Neue Session“). Je nach Art gelten die Platzhalter von `sessionPrompt`,
+ * `featureSessionPrompt` oder `boardSessionPrompt`.
+ */
+export type PromptSubject =
+  | { kind: 'ticket'; ticket: PromptTicket; feature: Pick<Feature, 'path' | 'hasSpec'> | undefined }
+  | { kind: 'feature'; feature: PromptFeature }
+  | { kind: 'board'; feature: Pick<Feature, 'title' | 'path' | 'hasSpec'> }
+
+/** Füllt den Text einer Vorlage für ihren Einstieg (session-templates/05). */
+export function fillPrompt(text: string, subject: PromptSubject, config: WorkflowConfig, language: Language): string {
+  if (subject.kind === 'ticket') return sessionPrompt(text, subject.ticket, subject.feature, config, language)
+  if (subject.kind === 'feature') return featureSessionPrompt(text, subject.feature, language)
+  return boardSessionPrompt(text, subject.feature, language)
 }
 
 /** Der vorgeschlagene Name einer Session. */

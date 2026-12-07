@@ -14,6 +14,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'
 import { columnInfo, keyboardMove } from './BoardRules'
+import TemplateSplitButton from './TemplateSplitButton.vue'
 import TicketState from './TicketState.vue'
 
 const workflow = useWorkflowStore()
@@ -29,6 +30,8 @@ const all = computed(() => workflow.featureTickets)
 const issuesFolder = computed(() => (workflow.feature ? `${workflow.feature.path}/issues` : ''))
 /** Eingestellt: keine neue Arbeit, nur Lesen, Archivieren und Wiederbeleben. */
 const sunset = computed(() => !!workflow.feature?.sunset)
+/** „Neue Session“ startet die Standard-Vorlage des Einstiegs `feature-session` (session-templates/05). */
+const boardTemplate = computed(() => workflow.defaultTemplate('feature-session'))
 const canWork = (ticket: Ticket): boolean => !sunset.value && !isClosed(ticket) && !isArchived(ticket)
 
 /** Die Zähler „braucht dich“ und „läuft“ filtern die Karten, wie im Raster. */
@@ -349,15 +352,23 @@ onBeforeUnmount(() => {
           <button v-if="workflow.feature" type="button" class="path" :title="t.workflow.board.showInExplorer" @click="showIssues">{{ issuesFolder }}/</button>
         </div>
         <div v-if="workflow.feature && !sunset" class="actions">
-          <button
-            type="button"
-            class="button new-session"
-            :title="t.workflow.board.newSessionHint"
-            :aria-label="t.workflow.board.newSession"
-            @click="workflow.featureId && workflow.startBoardSession(workflow.featureId)"
+          <TemplateSplitButton
+            v-if="boardTemplate"
+            entry="feature-session"
+            :subject="() => workflow.feature && { kind: 'board', feature: workflow.feature }"
+            :context="t.workflow.templates.picker.forFeature(workflow.feature.title)"
+            @start="(choice) => workflow.featureId && workflow.startBoardSession(workflow.featureId, choice)"
           >
-            <AppIcon name="terminal" /><span class="label">{{ t.workflow.board.newSession }}</span>
-          </button>
+            <button
+              type="button"
+              class="button new-session main"
+              :title="[t.workflow.templates.picker.startWith(boardTemplate.name), boardTemplate.description].filter(Boolean).join('. ')"
+              :aria-label="boardTemplate.name"
+              @click="workflow.featureId && workflow.startBoardSession(workflow.featureId)"
+            >
+              <AppIcon name="terminal" /><span class="label">{{ boardTemplate.name }}</span>
+            </button>
+          </TemplateSplitButton>
           <BoardNewMenu
             :light="!workflow.ticketPath"
             :disabled="false"
