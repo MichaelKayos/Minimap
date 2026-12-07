@@ -36,4 +36,5 @@ stage: verify
 - Öffnen von selbst: gemerkt als `setupOffered` in `settings.json`. Neu: `"setupAutoOffer": false` dort schaltet es ab; die E2E-Profile (Fixtures und Stufe „real“) setzen das, die Fälle der Einrichtung schalten es ein. Dass ein ausgeblendeter Hinweis das Öffnen verhindert, folgt aus `offerOnce` und ist nicht eigens per E2E geprüft.
 - Die Einrichtungs-Session hängt nicht am Ticket „Einrichtung prüfen“ (keine `sessions:`-Verknüpfung); der Auftrag nennt das Ticket aber und hakt dessen Kriterien ab.
 - Nebenbei behoben (aus 22): Das BOM wurde als Text `FEFF` statt `﻿` gesucht; die Tests prüften dasselbe falsche Zeichen und bestanden darum.
-- Geprüft: `npm run check` (1566 bestanden; `branch-watch.test.ts` scheiterte einmal unter Last der parallelen E2E und besteht allein), E2E „Projekt einrichten“ 4/4.
+- Durchsicht mit impeccable (Dialog und Vorlagen) und Feinschliff danach: Haken vor der Liste, Knopf „Einrichten und Session starten“, Meldung nach dem Start, entprellte Prüfung; Einrichtungs-Session schlägt Antworten vor und schreibt nur nach Zustimmung; das Ticket „Einrichtung prüfen“ ist `ready-for-human` vom Typ `task`. Offen gelassen: die Liste im Dialog gruppiert unveränderte Einträge nicht.
+- Geprüft nach dem Merge von session-templates (89618d6): `npm run check` (1591 bestanden), E2E alle Stufen (141 fake, 3 real, 1 sprache, 1 englisch).
