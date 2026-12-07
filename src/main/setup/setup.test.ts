@@ -37,16 +37,30 @@ describe('Einrichtung ausführen', () => {
     expect(await readdir(environment)).toEqual([])
 
     const result = await runSetup(environment, 'tickets', context)
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       kind: 'done',
       created: ['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md', 'docs/agents/triage-labels.md',
-        'docs/agents/domain.md', 'tickets', REPO_CONFIG_PATH, SETUP_PATH]
+        'docs/agents/domain.md', 'docs/adr/README.md', 'tickets/erste-schritte/spec.md', 'tickets/erste-schritte/issues/01-einrichtung-pruefen.md',
+        'tickets', REPO_CONFIG_PATH, SETUP_PATH]
     })
+    // Die erste Nachricht der Einrichtungs-Session, mit eingesetzten Platzhaltern.
+    const prompt = result.kind === 'done' ? result.initPrompt : ''
+    expect(prompt).toContain(`Projekt${counter}`)
+    expect(prompt).toContain('`tickets/`')
+    expect(prompt).not.toContain('{{')
     expect(await read('CLAUDE.md')).toBe('@AGENTS.md\n')
     expect(await read('AGENTS.md')).toContain(`# Projekt${counter}`)
     expect(await read('docs/agents/issue-tracker.md')).toContain('`tickets/`')
     expect(JSON.parse(await read(REPO_CONFIG_PATH))).toMatchObject({ version: 1, root: 'tickets' })
-    expect(await readdir(join(environment, 'tickets'))).toEqual([])
+    expect(await readdir(join(environment, 'tickets'))).toEqual(['erste-schritte'])
+    expect(await read('tickets/erste-schritte/spec.md')).toMatch(new RegExp(`^---\ntitle: "Erste Schritte"\ndescription: "Projekt${counter} `))
+    const ticket = await read('tickets/erste-schritte/issues/01-einrichtung-pruefen.md')
+    expect(ticket.startsWith('# 01: Einrichtung prüfen\n')).toBe(true)
+    expect(ticket).toContain('**Status:** needs-triage\n')
+    expect(ticket).toContain('## Abnahmekriterien\n')
+    // Die neue Agenten-Datei enthält den Abschnitt, damit eine spätere Einrichtung ihn findet.
+    expect(await read('AGENTS.md')).toContain(SECTION_START)
+    expect((await read('docs/adr/README.md')).startsWith('# Architekturentscheidungen\n')).toBe(true)
     const setup = await record()
     expect(setup).toMatchObject({ version: 1, minimap: '1.4.0', language: 'de', agentFile: 'AGENTS.md' })
     expect(setup.files['CLAUDE.md']).toEqual({ template: 'claude-import', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText('@AGENTS.md\n') })
@@ -57,12 +71,13 @@ describe('Einrichtung ausführen', () => {
   it('schreibt Englisch in der Sprache der App', async () => {
     await runSetup(environment, undefined, { ...context, language: 'en' })
     expect(await read('docs/agents/issue-tracker.md')).toMatch(/^# Issue tracker/)
+    expect(await read('.scratch/getting-started/issues/01-check-the-setup.md')).toMatch(/^# 01: Check the setup\n/)
     expect((await record()).language).toBe('en')
     expect(JSON.parse(await read(REPO_CONFIG_PATH)).root).toBe('.scratch')
   })
 
   it('ergänzt eine vorhandene CLAUDE.md und lässt vorhandene Dateien byte-gleich', async () => {
-    const glossary = 'FEFF# Mein Glossar\r\n'
+    const glossary = '\uFEFF# Mein Glossar\r\n'
     await writeFile(join(environment, 'CLAUDE.md'), '# Regeln\r\n')
     await writeFile(join(environment, 'GLOSSARY.md'), glossary)
     const result = await runSetup(environment, undefined, context)
@@ -107,6 +122,24 @@ describe('Einrichtung ausführen', () => {
   })
 })
 
+describe('Erstes Feature', () => {
+  it('legt kein erstes Feature an, wenn der Ticket-Ordner schon eines hat', async () => {
+    await mkdir(join(environment, '.scratch', 'board'), { recursive: true })
+    const plan = await planSetup(environment, undefined, context)
+    expect(plan.kind === 'ready' && plan.items.some(({ path }) => path.includes('erste-schritte'))).toBe(false)
+    await runSetup(environment, undefined, context)
+    expect(await readdir(join(environment, '.scratch'))).toEqual(['board'])
+    expect(Object.keys((await record()).files).some((path) => path.startsWith('.scratch/'))).toBe(false)
+  })
+
+  it('nimmt eine Benutzervorlage für die Einrichtungs-Session', async () => {
+    await mkdir(context.userTemplatesFolder, { recursive: true })
+    await writeFile(join(context.userTemplatesFolder, 'init-session.md'), 'Prüfe {{project}} mit {{tickets}}.')
+    const result = await runSetup(environment, undefined, context)
+    expect(result).toMatchObject({ kind: 'done', initPrompt: `Prüfe Projekt${counter} mit .scratch.\n` })
+  })
+})
+
 describe('Benutzervorlagen', () => {
   it('nimmt eine gleichnamige Vorlage aus dem Benutzerdatenordner, die sprachgebundene zuerst', async () => {
     await mkdir(context.userTemplatesFolder, { recursive: true })
@@ -145,12 +178,13 @@ describe('Abbruch und Fortsetzen', () => {
     const plan = await planSetup(environment, undefined, { ...context, sessionTemplates: seeder })
     expect(plan.kind === 'ready' && plan.items.map(({ path, action }) => [path, action])).toEqual([
       ['AGENTS.md', 'done'], ['CLAUDE.md', 'done'], ['GLOSSARY.md', 'done'], ['docs/agents/issue-tracker.md', 'done'],
-      ['docs/agents/triage-labels.md', 'done'], ['docs/agents/domain.md', 'done'], ['.scratch', 'skip'],
+      ['docs/agents/triage-labels.md', 'done'], ['docs/agents/domain.md', 'done'], ['docs/adr/README.md', 'done'],
+      ['.scratch/erste-schritte/spec.md', 'done'], ['.scratch/erste-schritte/issues/01-einrichtung-pruefen.md', 'done'], ['.scratch', 'skip'],
       ['.minimap/templates/a.md', 'create'], [REPO_CONFIG_PATH, 'create'], [SETUP_PATH, 'create']
     ])
     fail = false
     const second = await runSetup(environment, undefined, { ...context, sessionTemplates: seeder })
-    expect(second).toEqual({ kind: 'done', created: ['.minimap/templates/a.md', REPO_CONFIG_PATH, SETUP_PATH] })
+    expect(second).toMatchObject({ kind: 'done', created: ['.minimap/templates/a.md', REPO_CONFIG_PATH, SETUP_PATH] })
     // Mit Vorlagen-Dateien stehen die Prompts nicht in workflow.json (session-templates/04).
     expect(JSON.parse(await read(REPO_CONFIG_PATH)).prompt).toBeUndefined()
     expect(await read('AGENTS.md')).toBe(agents)
@@ -165,11 +199,12 @@ describe('Abbruch und Fortsetzen', () => {
     expect(result).toMatchObject({ kind: 'failed', path: 'docs/agents/issue-tracker.md', reason: 'error', created: ['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md'] })
     expect(await setupState(environment)).toEqual({ configured: false })
     await rm(join(environment, 'docs'))
-    expect(await runSetup(environment, undefined, context)).toEqual({
+    expect(await runSetup(environment, undefined, context)).toMatchObject({
       kind: 'done',
-      created: ['docs/agents/issue-tracker.md', 'docs/agents/triage-labels.md', 'docs/agents/domain.md', '.scratch', REPO_CONFIG_PATH, SETUP_PATH]
+      created: ['docs/agents/issue-tracker.md', 'docs/agents/triage-labels.md', 'docs/agents/domain.md', 'docs/adr/README.md',
+        '.scratch/erste-schritte/spec.md', '.scratch/erste-schritte/issues/01-einrichtung-pruefen.md', '.scratch', REPO_CONFIG_PATH, SETUP_PATH]
     })
-    expect(Object.values((await record()).files).map(({ mode }) => mode)).toEqual(['file', 'file', 'file', 'file', 'file', 'file'])
+    expect(new Set(Object.values((await record()).files).map(({ mode }) => mode))).toEqual(new Set(['file']))
   })
 })
 
@@ -181,7 +216,7 @@ describe('Verweise', () => {
     await symlink(outside, join(environment, '.minimap'), 'junction')
     const plan = await planSetup(environment, undefined, context)
     expect(plan.kind === 'ready' && plan.items.filter(({ path }) => path.startsWith('docs/')).map(({ action }) => action))
-      .toEqual(['skip', 'skip', 'skip'])
+      .toEqual(['skip', 'skip', 'skip', 'skip'])
     const result = await runSetup(environment, undefined, context)
     expect(result).toMatchObject({ kind: 'failed', path: REPO_CONFIG_PATH, reason: 'outside' })
     expect(await readdir(outside)).toEqual([])

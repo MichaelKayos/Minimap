@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '../../shared/setup/model'
-import { builtinTemplates, fillPlaceholders } from '../../shared/setup/templates'
+import { builtinTemplates, fillPlaceholders, fillSection } from '../../shared/setup/templates'
 import { appendSection, hashText, planContent, sectionOf, setupRecord, setupRecordText, type Probe, type ResolvedTemplate } from './plan'
 
 const templates = Object.fromEntries(setupTemplateIds.map((id) => [id, {
@@ -8,6 +8,7 @@ const templates = Object.fromEntries(setupTemplateIds.map((id) => [id, {
   source: 'builtin',
   version: builtinTemplates[id].version
 }])) as Record<SetupTemplateId, ResolvedTemplate>
+templates.agents = { ...templates.agents, text: fillSection(templates.agents.text, templates['agents-section'].text) }
 
 const file = (text: string): Probe => ({ kind: 'file', text })
 const plan = (files: Record<string, Probe>) => planContent({ templates, files })
@@ -29,6 +30,8 @@ describe('Platzhalter', () => {
     }
     expect(templates['issue-tracker'].text).toContain('`tickets/<feature>/issues/<NN>-<slug>.md`')
     expect(templates.agents.text).toMatch(/^# Demo\n/)
+    expect(templates.agents.text).toContain(templates['agents-section'].text)
+    expect(templates.agents.text).not.toContain('{{section}}')
   })
 
   it('bringt keine Minimap-eigenen Bereiche oder Sprachregeln mit', () => {
@@ -50,7 +53,8 @@ describe('Planen', () => {
       ['GLOSSARY.md', 'create'],
       ['docs/agents/issue-tracker.md', 'create'],
       ['docs/agents/triage-labels.md', 'create'],
-      ['docs/agents/domain.md', 'create']
+      ['docs/agents/domain.md', 'create'],
+      ['docs/adr/README.md', 'create']
     ])
     expect(steps[1]!.write).toBe('@AGENTS.md\n')
     expect(steps[0]!.write).toContain(SECTION_START)
@@ -104,8 +108,8 @@ describe('Planen', () => {
 
 describe('Abschnitt', () => {
   it('behält CRLF und BOM einer vorhandenen Datei', () => {
-    const { text, section } = appendSection('FEFF# A\r\nText\r\n', `${SECTION_START}\nx\n${SECTION_END}\n`)
-    expect(text).toBe(`FEFF# A\r\nText\r\n\r\n${SECTION_START}\r\nx\r\n${SECTION_END}\r\n`)
+    const { text, section } = appendSection('\uFEFF# A\r\nText\r\n', `${SECTION_START}\nx\n${SECTION_END}\n`)
+    expect(text).toBe(`\uFEFF# A\r\nText\r\n\r\n${SECTION_START}\r\nx\r\n${SECTION_END}\r\n`)
     expect(sectionOf(text)).toBe(section)
   })
 
@@ -131,7 +135,8 @@ describe('setup.json', () => {
         'GLOSSARY.md': { template: 'glossary', templateVersion: 1, source: 'builtin', mode: 'skipped' },
         'docs/agents/issue-tracker.md': { template: 'issue-tracker', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates['issue-tracker'].text) },
         'docs/agents/triage-labels.md': { template: 'triage-labels', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates['triage-labels'].text) },
-        'docs/agents/domain.md': { template: 'domain', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates.domain.text) }
+        'docs/agents/domain.md': { template: 'domain', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates.domain.text) },
+        'docs/adr/README.md': { template: 'adr-readme', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates['adr-readme'].text) }
       }
     })
     const text = setupRecordText(record)

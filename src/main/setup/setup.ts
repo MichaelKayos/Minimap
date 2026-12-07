@@ -9,7 +9,7 @@
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
 import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
@@ -26,7 +26,7 @@ import {
   type SetupRootProblem,
   type SetupTemplateId
 } from '../../shared/setup/model'
-import { builtinTemplates, fillPlaceholders, userTemplateFile } from '../../shared/setup/templates'
+import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemplateFile } from '../../shared/setup/templates'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
@@ -89,7 +89,7 @@ export async function setupState(environmentPath: string): Promise<{ configured:
 async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     const text = await readFile(join(folder, name), 'utf8').catch(() => undefined)
-    if (text !== undefined) return text.replace(/^FEFF/, '')
+    if (text !== undefined) return text.replace(/^\uFEFF/, '')
   }
   return undefined
 }
@@ -105,7 +105,29 @@ export async function resolveTemplates(context: SetupContext, project: string, t
     if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`
     return [id, { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate] as const
   }))
-  return Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
+  const resolved = Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
+  // Die neue Agenten-Datei enthält den Abschnitt, wie ihn `agents-section` ergibt.
+  resolved.agents = { ...resolved.agents, text: fillSection(resolved.agents.text, resolved['agents-section'].text) }
+  return resolved
+}
+
+/**
+ * Das erste Feature: nur, wenn der Ticket-Ordner noch keines hat (keinen
+ * sichtbaren Unterordner außer dem eigenen eines früheren Laufs).
+ */
+async function featureFiles(environmentPath: string, root: string, folder: boolean, language: Language):
+  Promise<Array<readonly [string, SetupTemplateId]>> {
+  const names = firstFeature[language]
+  if (folder) {
+    const resolved = await resolveRoot(environmentPath, root)
+    if (!('path' in resolved)) return []
+    const entries = await readdir(resolved.path, { withFileTypes: true }).catch(() => undefined)
+    if (!entries) return []
+    const others = entries.filter((entry) => !entry.name.startsWith('.') && entry.name !== names.folder && (entry.isDirectory() || entry.isSymbolicLink()))
+    if (others.length) return []
+  }
+  const feature = `${root}/${names.folder}`
+  return [[`${feature}/spec.md`, 'feature-spec'], [`${feature}/issues/${names.ticket}`, 'feature-ticket']]
 }
 
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
@@ -152,6 +174,8 @@ interface FullPlan {
   folder: boolean
   workflow: boolean
   templates: Array<{ path: string; action: 'create' | 'skip' }>
+  /** Die erste Nachricht der Einrichtungs-Session. */
+  initPrompt: string
 }
 
 async function fullPlan(environmentPath: string, wantedRoot: string | undefined, context: SetupContext):
@@ -159,8 +183,10 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
   const root = await ticketRoot(environmentPath, wantedRoot, context.language)
   if ('problem' in root) return root
   const templates = await resolveTemplates(context, basename(environmentPath), root.root)
-  const files = Object.fromEntries(await Promise.all(CONTENT_PATHS.map(async (path) => [path, await probe(environmentPath, path)] as const)))
-  const { agentFile, steps } = planContent({ templates, files })
+  const extra = await featureFiles(environmentPath, root.root, root.folder, context.language)
+  const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
+  const files = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(environmentPath, path)] as const)))
+  const { agentFile, steps } = planContent({ templates, files, extra })
   return {
     root: root.root,
     locked: root.locked,
@@ -169,7 +195,8 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
     steps,
     folder: root.folder,
     workflow: await exists(environmentPath, REPO_CONFIG_PATH),
-    templates: (await context.sessionTemplates?.plan(environmentPath, root.config)) ?? []
+    templates: (await context.sessionTemplates?.plan(environmentPath, root.config)) ?? [],
+    initPrompt: templates['init-session'].text
   }
 }
 
@@ -277,7 +304,7 @@ export async function runSetup(environmentPath: string, root: string | undefined
     const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
     // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.
     if (await createFile(environmentPath, SETUP_PATH, setupRecordText(record))) created.push(SETUP_PATH)
-    return { kind: 'done', created }
+    return { kind: 'done', created, initPrompt: plan.initPrompt }
   } catch (error) {
     return error instanceof StepFailure
       ? { kind: 'failed', path: current, reason: error.reason, created }

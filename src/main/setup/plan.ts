@@ -51,7 +51,8 @@ export const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
   ['GLOSSARY.md', 'glossary'],
   ['docs/agents/issue-tracker.md', 'issue-tracker'],
   ['docs/agents/triage-labels.md', 'triage-labels'],
-  ['docs/agents/domain.md', 'domain']
+  ['docs/agents/domain.md', 'domain'],
+  ['docs/adr/README.md', 'adr-readme']
 ]
 /** Alle Inhaltsdateien, die die Einrichtung betrachtet. */
 export const CONTENT_PATHS = [...AGENT_FILES, ...PLAIN_FILES.map(([path]) => path)]
@@ -83,7 +84,7 @@ export function sectionOf(text: string): string | undefined {
 export function appendSection(existing: string, section: string): { text: string; section: string } {
   const eol = lineEnding(existing)
   const written = withEnding(section, eol)
-  const body = existing.replace(/^FEFF/, '')
+  const body = existing.replace(/^\uFEFF/, '')
   const gap = !body.trim() ? '' : existing.endsWith(eol + eol) ? '' : existing.endsWith(eol) ? eol : eol + eol
   return { text: existing + gap + written, section: written }
 }
@@ -97,6 +98,8 @@ function ownSection(text: string, section: string): string | undefined {
 export interface ContentInput {
   templates: Record<SetupTemplateId, ResolvedTemplate>
   files: Record<string, Probe>
+  /** Weitere Dateien, die nur angelegt werden, wenn sie fehlen: das erste Feature. */
+  extra?: ReadonlyArray<readonly [string, SetupTemplateId]> | undefined
 }
 
 function step(path: string, template: SetupTemplateId, resolved: ResolvedTemplate, action: SetupAction, mode: SetupMode,
@@ -127,7 +130,7 @@ function sectionStep(path: string, resolved: ResolvedTemplate, probe: Probe): Co
  * geschrieben werden. Fehlen `AGENTS.md` und `CLAUDE.md`, entstehen beide;
  * sonst bekommt die vorhandene (bei beiden `AGENTS.md`) den Abschnitt.
  */
-export function planContent({ templates, files }: ContentInput): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
+export function planContent({ templates, files, extra = [] }: ContentInput): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
   const probe = (path: string): Probe => files[path] ?? { kind: 'missing' }
   const agents = probe('AGENTS.md')
   const claude = probe('CLAUDE.md')
@@ -153,7 +156,7 @@ export function planContent({ templates, files }: ContentInput): { agentFile: Se
     }
     steps.sort((a, b) => AGENT_FILES.indexOf(a.path as 'AGENTS.md') - AGENT_FILES.indexOf(b.path as 'AGENTS.md'))
   }
-  for (const [path, template] of PLAIN_FILES) steps.push(plainStep(path, template, templates[template], probe(path)))
+  for (const [path, template] of [...PLAIN_FILES, ...extra]) steps.push(plainStep(path, template, templates[template], probe(path)))
   return { agentFile, steps }
 }
 

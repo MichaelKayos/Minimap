@@ -45,9 +45,6 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' },
-  // Die Einrichtung schreibt Anleitungen in den Ordner, deutsch oder englisch (app-rahmen/22).
-  ...['Name des Features', 'Ein Satz: was das Feature tut.']
-    .map((text) => ({ file: 'src/shared/setup/templates.ts', text, why: 'Inhalt der eingerichteten Datei docs/agents/issue-tracker.md, nicht der Oberfläche' }))
 ]
 
 function files(directory: string): string[] {
