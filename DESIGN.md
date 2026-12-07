@@ -145,7 +145,7 @@ components:
 
 Minimap is a quiet dark room with many screens. Everything that happens in the project is on view at once: the files, the backlog and every agent session. The room is dim and even, so that the one thing that needs you is the only thing that lights up. Colour is not decoration here. It carries state: amber means a session needs you, blue means it is running, green means it is ready, gray means it has ended. Everything else stays in cool blue-grays.
 
-The interface is restrained and precise. Surfaces are flat and separated by thin 1px lines and small steps in tone, never by shadows. Corners are soft but small. The single light-blue primary button in a view is the loudest element on screen, and it is loud only because nothing else competes. Type is the system font of the OS at modest sizes; hierarchy comes from weight and tone, not from size jumps. Motion is minimal and purposeful: a status frame breathes slowly on a tile that is running or needs you, and stops when the user asks for reduced motion.
+The interface is restrained and precise. Surfaces are flat and separated by thin 1px lines and small steps in tone, never by shadows. Corners are soft but small. The single light-blue primary button in a view is the loudest element on screen, and it is loud only because nothing else competes. Type is the system font of the OS at modest sizes; hierarchy comes from weight and tone, not from size jumps. Motion is minimal and purposeful: a status frame breathes slowly on a tile that needs you, every such tile in the same beat, and stops when the user asks for reduced motion.
 
 The room is built for long working days with many parallel sessions. It rejects neon "gamer" dark modes with glows and gradients, the bubbles and avatars of chat apps, and the toolbar-and-panel clutter of a full IDE.
 
@@ -251,6 +251,7 @@ Restrained and precise; the primary is the only bright object in a view.
 - **Quiet:** transparent with `muted` text, for secondary actions in headers and dialogs ("Bearbeiten", "Abbrechen"); hover gives it the `hover` fill and full `text` colour.
 - **Danger:** `red` fill with `red-ink` text, only for actions that cannot be undone.
 - **Disabled:** `muted` text at 48% opacity, no hover.
+- **Compact:** icon buttons and small actions in a session header or tile are 29-30px high (24px in the narrowest header), because the header height is part of the terminal size.
 - **Keyboard hint:** a `kbd` inside the button ("Abbrechen Esc") with a 1px currentColor outline and 4px corners.
 
 ### Inputs / Fields
@@ -264,8 +265,9 @@ Restrained and precise; the primary is the only bright object in a view.
 The heart of the control room: one tile per Claude Code session in a folder.
 
 - **Shape:** 12px corners, 14px padding, `surface` ground with a 1px frame.
-- **State:** the frame takes the status hue (`status-blue-frame` running, `status-green-frame` ready); *needs you* also warms the ground to `status-amber-bg`. Running and needs-you tiles have a second frame that breathes from 0 to full opacity over 2.8s; it stops under reduced motion.
-- **Content:** title, status word with dot, location and origin, subagents, and the live terminal for background sessions. Hover strengthens the frame in the status colour.
+- **State:** the frame takes the status hue (`status-blue-frame` running, `status-green-frame` ready); *needs you* also warms the ground to `status-amber-bg`. Only needs-you tiles have a second frame that breathes from 0 to full opacity over 2.8s, all of them in the same phase (set from the wall clock, not from when the tile appeared); running tiles keep a still frame. It stops under reduced motion.
+- **Content:** in this order, the same on every tile so a grid row lines up: a one-line title (full title in the tooltip), the status word with a 7px dot, then model and time separated by "·"; the last message above the dark well (one line over a live terminal, two when the session needs you); the well with the live terminal, or a short note on where the session runs; a footer with origin, ticket and subagents (each with a small dot before its state; finished ones `muted`). Hover strengthens the frame in the status colour.
+- **Offers:** rename and stop that cannot be used yet, and "Verknüpfen", appear only on hover or focus. How a terminal session appears live (`/bg`) is said once above the grid, not on each tile.
 
 ### Cards / Containers (ticket cards)
 
@@ -283,7 +285,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 
 - **Back link:** a quiet button with a left arrow above the page heading.
 - **Segmented switch:** for views such as Board | Liste: joined buttons in a 1px `line` frame, the pressed one on `selected` with `text`, the rest `muted`. The tabs "Workflow | Vorlagen" of "Workflow konfigurieren" use the same look as a `tablist` (arrow keys switch).
-- **Session switcher and shortcuts:** status-coloured chips; *needs you* uses the amber ground and line.
+- **Session switcher and shortcuts:** status-coloured chips with the 7px dot and word; *needs you* uses the amber ground and line. The count on the switcher is amber only for waiting sessions that no chip beside it shows. Groups follow the grid order: needs you, ready, running.
 
 ## Do's and Don'ts
 

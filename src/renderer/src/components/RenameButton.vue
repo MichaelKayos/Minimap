@@ -43,7 +43,7 @@ const blocked = computed(() => renameBlock(props.session, t.value))
 .button.rename[aria-disabled='true'] {
   border-color: transparent;
   background: transparent;
-  opacity: 0.4;
+  opacity: 0.48;
   cursor: default;
 }
 </style>

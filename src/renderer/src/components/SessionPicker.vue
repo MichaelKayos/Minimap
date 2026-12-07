@@ -106,18 +106,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <h3 class="title">{{ titleOf(session) }}</h3>
           <p class="facts">
             <span class="status-word">{{ statusWord(session.status) }}</span>
-            <span>{{ originWord(session) }}</span>
+            <!-- Schon hier offen: sichtbar statt nur im Tooltip (F22). -->
+            <span v-if="openHere.has(session.id)" class="open-label">{{ t.environment.picker.alreadyOpen }}</span>
+            <span v-else>{{ originWord(session) }}</span>
           </p>
         </article>
         <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>
       </div>
-      <div v-if="selected" class="placement">
-        <span>{{ titleOf(selected) }}</span>
-        <button ref="openLeft" type="button" class="button" :disabled="unavailable(selected)" @click="choose('left')">
+      <!-- Von Anfang an da, damit der Hinweis stimmt und das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
+      <div class="placement">
+        <button type="button" class="button quiet cancel" :title="`${t.environment.picker.cancel} (Esc)`" @click="dismiss">
+          {{ t.environment.picker.cancel }}
+        </button>
+        <span>{{ selected ? titleOf(selected) : t.environment.picker.chooseFirst }}</span>
+        <button ref="openLeft" type="button" class="button" :disabled="!selected || unavailable(selected)" @click="choose('left')">
           <span class="side-desktop">{{ t.environment.picker.openLeft }}</span>
           <span class="side-mobile">{{ t.environment.picker.openTop }}</span>
         </button>
-        <button type="button" class="button" :disabled="unavailable(selected)" @click="choose('right')">
+        <button type="button" class="button" :disabled="!selected || unavailable(selected)" @click="choose('right')">
           <span class="side-desktop">{{ t.environment.picker.openRight }}</span>
           <span class="side-mobile">{{ t.environment.picker.openBottom }}</span>
         </button>
@@ -167,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
   gap: 10px;
   overflow: auto;
 }
@@ -196,22 +202,52 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .card.disabled {
   cursor: not-allowed;
-  opacity: 0.4;
+  opacity: 0.48;
 }
 
+/* Bis zu zwei Zeilen: Lange, ähnliche Titel bleiben unterscheidbar (F21). */
 .title {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
   font-size: var(--text-m);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Derselbe Punkt mit Wort wie auf der Kachel (F4). */
+.facts .status-word {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.facts .status-word::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+.facts .status-word:empty::before {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .facts .status-word::before {
+    border: 1px solid CanvasText;
+  }
 }
 
 .facts {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin: 0;
+  /* Unten in der Karte: In einer Zeile stehen die Angaben gleich hoch, auch neben zweizeiligen Titeln. */
+  margin: auto 0 0;
   color: var(--muted);
   font-size: var(--text-s);
 }

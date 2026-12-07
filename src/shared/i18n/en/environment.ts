@@ -26,8 +26,8 @@ export const environment: EnvironmentMessages = {
     noneNeedsYou: 'No session needs you right now.',
     besideNeedsContent: 'Open a session or file first, then you can open another one beside it.',
     workspace: 'Workspace',
-    backToGrid: 'Back to the grid',
-    grid: 'Grid',
+    backToGrid: 'Back to sessions',
+    grid: 'Sessions',
     backToBoard: (feature) => `Back to the ${feature} board`,
     board: (feature) => `${feature} board`,
     backToFeatures: 'Back to features',
@@ -36,6 +36,10 @@ export const environment: EnvironmentMessages = {
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
     countsLabel: 'Sessions by status',
+    /** Once above the grid while a session runs in a terminal (app-rahmen/21). Around `<code>/bg</code>`. */
+    bgHintBefore: 'Sessions in a terminal appear here live when you type',
+    bgHintAfter: 'there.',
+    showAll: 'Show all',
     filterHint: 'Show only these. Click again to show all.',
     filterHintNext: (shortcut) => `Show only these. Click again to show all. Next one that needs you: ${shortcut}`,
     newSessionHint: (now, options) => `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
@@ -67,8 +71,8 @@ export const environment: EnvironmentMessages = {
     otherWindow: 'Open in another Minimap window.',
     connectFailed: 'Could not connect',
     runsInHostApp: (hostApp) => `Running ${hostApps[hostApp]}. You can only read along here.`,
-    typeBgBefore: 'Type',
-    typeBgAfter: 'in the terminal to see it here live.',
+    /** On the tile of a session in a terminal. The hint above the grid says once how it appears live. */
+    inTerminal: 'Runs in a terminal.',
     noHistory: 'No history.'
   },
   switcher: {
@@ -88,7 +92,9 @@ export const environment: EnvironmentMessages = {
   },
   picker: {
     title: 'Open a session beside',
-    hint: 'Drag a session to an edge or choose a side.',
+    hint: 'Choose a session and then a side, or drag it to an edge.',
+    chooseFirst: 'Choose a session first.',
+    cancel: 'Cancel',
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,

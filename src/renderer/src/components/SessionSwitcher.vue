@@ -22,7 +22,8 @@ const panel = useTemplateRef('panel')
 const panelId = useId()
 const expanded = ref(false)
 
-const statuses = ['needs-you', 'running', 'free', 'ended', undefined] as const
+/** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
+const statuses = ['needs-you', 'free', 'running', 'ended', undefined] as const
 const available = computed(() => props.sessions.filter((session) =>
   !session.archived && session.location !== 'nowhere' && canOpen(session)
 ))
@@ -42,7 +43,23 @@ function startsFresh(session: Session): boolean {
 }
 const shortcuts = computed(() => otherSessions.value.filter((session) => !startsFresh(session)).slice(0, 2))
 const waiting = computed(() => otherSessions.value.filter(({ status }) => status === 'needs-you').length)
-const attention = computed(() => t.value.environment.switcher.needsYou(waiting.value))
+/**
+ * Was die Zahl am Knopf sagt (F24): die wartenden Sessions, die kein Chip daneben
+ * zeigt, amber; sonst wie viele es gibt. Ab 800 px zeigt die Leiste nur den
+ * ersten Chip, unter 545 px keinen (siehe @container): darum drei Fassungen.
+ */
+function badge(chips: number): { attention: boolean; text: string } {
+  const shown = shortcuts.value.slice(0, chips).filter(({ status }) => status === 'needs-you').length
+  const rest = waiting.value - shown
+  if (!rest) return { attention: false, text: String(available.value.length) }
+  const words = t.value.environment.switcher.needsYou(rest)
+  return { attention: true, text: shown ? `+${words}` : words }
+}
+const badges = computed(() => [
+  { width: 'wide', ...badge(2) },
+  { width: 'mid', ...badge(1) },
+  { width: 'narrow', ...badge(0) }
+])
 const summary = computed(() => t.value.environment.switcher.summary(available.value.length, waiting.value))
 
 function rowDetails(session: Session): string {
@@ -175,11 +192,8 @@ onUnmounted(() => {
       :title="shortcutLabel(session)"
       @click="openSession(session.id)"
     >
-      <svg v-if="session.status === 'needs-you'" class="marker" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" />
-        <path d="M8 5v3.5m0 2.2h.01" />
-      </svg>
-      <span v-else class="dot marker" aria-hidden="true"></span>
+      <!-- Derselbe Punkt mit Wort wie überall, auch für „braucht dich“ (F4, Q7). -->
+      <span class="dot marker" aria-hidden="true"></span>
       <bdi class="truncate">{{ nameOf(session) }}</bdi>
       <span class="shortcut-status">{{ session.status ? statusWord(session.status) : t.environment.switcher.unknown }}</span>
     </button>
@@ -199,14 +213,15 @@ onUnmounted(() => {
         <path d="m8 2 6 3.5L8 9 2 5.5 8 2Zm6 6L8 11.5 2 8m12 2.5L8 14l-6-3.5" />
       </svg>
       <span>{{ t.environment.switcher.sessions }}</span>
-      <span v-if="waiting" class="attention" aria-hidden="true">
-        <svg class="icon" viewBox="0 0 16 16">
-          <circle cx="8" cy="8" r="6" />
-          <path d="M8 5v3.5m0 2.2h.01" />
-        </svg>
-        {{ attention }}
+      <span
+        v-for="shown in badges"
+        :key="shown.width"
+        :class="[shown.width, shown.attention ? 'attention status-needs-you' : 'count']"
+        aria-hidden="true"
+      >
+        <span v-if="shown.attention" class="dot marker"></span>
+        {{ shown.text }}
       </span>
-      <span v-else class="count" aria-hidden="true">{{ available.length }}</span>
       <svg class="icon chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
     </button>
     <div
@@ -230,11 +245,7 @@ onUnmounted(() => {
         :class="statusClass(group.status)"
       >
         <h3>
-          <svg v-if="group.status === 'needs-you'" class="marker" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" />
-            <path d="M8 5v3.5m0 2.2h.01" />
-          </svg>
-          <span v-else class="dot marker" aria-hidden="true"></span>
+          <span class="dot marker" aria-hidden="true"></span>
           {{ group.label[0]!.toUpperCase() + group.label.slice(1) }}
         </h3>
         <button
@@ -363,7 +374,7 @@ onUnmounted(() => {
 .attention {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 1px 5px;
   border-radius: var(--radius-s);
   background: var(--amber-bg-strong);
@@ -493,13 +504,21 @@ onUnmounted(() => {
   font-size: var(--text-s);
 }
 
+/* Je Breite die Fassung der Zahl, die zu den sichtbaren Chips passt (F24). */
+.switch-trigger :is(.mid, .narrow) { display: none; }
+.attention .dot.marker { margin-inline: 0; }
+
 @container (max-width: 800px) {
   .switch-shortcut:nth-of-type(2) { display: none; }
+  .switch-trigger .wide { display: none; }
+  .switch-trigger .mid { display: inline-flex; }
 }
 
 @container (max-width: 545px) {
   .switches .switch-shortcut { display: none; }
   .switch-trigger .stacks { display: none; }
+  .switch-trigger .mid { display: none; }
+  .switch-trigger .narrow { display: inline-flex; }
 }
 
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */

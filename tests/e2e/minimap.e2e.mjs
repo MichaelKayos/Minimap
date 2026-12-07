@@ -637,7 +637,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const switches = $$('nav.switches .switch-shortcut')
       await expect(switches).toBeElementsArrayOfSize(1)
       await expect(switches[0]).toHaveAttribute('title', expect.stringContaining(sessionTitles.review))
-      await expect(switchTrigger()).toHaveText(expect.stringContaining('1 braucht dich'))
+      // Die wartende Session steht schon als Chip daneben: Die Zahl am Knopf wiederholt sie nicht (app-rahmen/21, F24).
+      await expect(switchTrigger()).not.toHaveText(expect.stringContaining('braucht dich'))
+      await expect(switchTrigger()).toHaveAttribute('aria-label', expect.stringContaining('1 braucht dich'))
       await switchTrigger().click()
       const waiting = switchPanel().$('.switch-group.status-needs-you .switch-row')
       await expect(waiting).toHaveText(expect.stringContaining('Sollen angeheftete Projekte zuerst erscheinen?'))
@@ -2944,6 +2946,18 @@ ${before}`)
       expect(await shown()).toEqual([sessionTitles.review])
       await expect($('.new-session')).toBeDisplayed()
       await browser.keys(Key.Space)
+      await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'false')
+      expect(await shown()).toEqual(all)
+      // „Alle zeigen“ erscheint nur mit Filter; Esc im Raster hebt ihn auf (app-rahmen/21, F14).
+      await expect($('.counts .show-all')).not.toExist()
+      await browser.keys(Key.Enter)
+      await expect($('.counts .show-all')).toBeDisplayed()
+      await browser.keys(Key.Escape)
+      await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'false')
+      await expect(filter('braucht dich')).toBeFocused()
+      expect(await shown()).toEqual(all)
+      await browser.keys(Key.Enter)
+      await $('.counts .show-all button').click()
       await expect(filter('braucht dich')).toHaveAttribute('aria-pressed', 'false')
       expect(await shown()).toEqual(all)
       // Das Terminal der ausgeblendeten Kachel blieb dasselbe.
@@ -5931,7 +5945,7 @@ ${before}`)
         expect(header).toContainEqual(['Daneben öffnen', false])
       } finally {
         await restoreMenus()
-        await $('button*=Raster').click()
+        await $('.context-top button.back').click()
       }
     })
 
@@ -5944,7 +5958,7 @@ ${before}`)
       await expect($('button.switch-folder')).toHaveAttribute('title',
         `Ordner wechseln (${isMac ? 'Cmd+O' : 'Ctrl+Shift+O'})`)
       await tile().click()
-      await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zum Raster (${mod}+Shift+G)`)
+      await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       await expect($('.switch-trigger')).toHaveAttribute('title', `Session wechseln (${mod}+Shift+S)`)
       await expect($('button[aria-label="Daneben"]')).toHaveAttribute('title', expect.stringContaining(`(${mod}+Shift+D)`))
       await $('.context-top button.back').click()
@@ -5961,7 +5975,7 @@ ${before}`)
         await expect($('.new-session')).toHaveAttribute('title',
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
         await tile().click()
-        await expect($('.context-top button.back')).toHaveAttribute('title', `Back to the grid (${mod}+Shift+G)`)
+        await expect($('.context-top button.back')).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
         await $('.context-top button.back').click()
       } finally {
         await chooseLanguage('Deutsch')
@@ -6328,7 +6342,8 @@ ${before}`)
       await waitForText(tileList, 'läuft')
       expect(await lines('article .subagents')).toEqual([
         'Explore · Dateien suchen | läuft | rgb(162, 191, 255) | normal',
-        `${hostile} | fertig | rgb(131, 214, 175) | normal`
+        // Fertig ist gedämpft, nicht grün: Grün heißt „frei“ (app-rahmen/21, F6).
+        `${hostile} | fertig | rgb(164, 175, 191) | normal`
       ])
       await expect(tile().$('img')).not.toBeExisting()
 

@@ -66,7 +66,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Projekt einrichten …', undefined],
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
-      ['Zurück zum Raster', `${mod}+Shift+G`],
+      ['Zurück zu den Sessions', `${mod}+Shift+G`],
       ['Features', `${mod}+Shift+F`],
       ['Session wechseln …', `${mod}+Shift+S`],
       ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
@@ -82,7 +82,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('schaltet im Fenster der Startseite ab, was nur in einer Umgebung geht (U14)', () => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
-    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Zurück zum Raster',
+    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Zurück zu den Sessions',
       'Features', 'Session wechseln …', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })

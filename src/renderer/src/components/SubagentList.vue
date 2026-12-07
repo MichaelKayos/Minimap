@@ -83,7 +83,8 @@ li {
   flex-shrink: 0;
 }
 
-.row .state::before {
+/* Ein Punkt vor dem Zustand trennt die Einträge, in der Kachel wie in der Zeile (app-rahmen/21, F7). */
+.state::before {
   display: inline-block;
   width: 5px;
   height: 5px;
@@ -100,7 +101,7 @@ li {
 
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
 @media (forced-colors: active) {
-  .row .state::before {
+  .state::before {
     border: 1px solid CanvasText;
   }
 }

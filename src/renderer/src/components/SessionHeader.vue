@@ -237,10 +237,11 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
   content: none;
 }
 
+/* Derselbe Punkt wie auf der Kachel (app-rahmen/21, F4). */
 .status-word::before {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   margin-inline-end: 5px;
   border-radius: 50%;
   background: currentColor;
@@ -270,8 +271,13 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
 }
 
 .actions .button:disabled {
-  opacity: 0.4;
+  opacity: 0.48;
   cursor: default;
+}
+
+/* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */
+.actions .stop:hover:not(:disabled) {
+  color: var(--red);
 }
 
 .actions :deep(.button) {
