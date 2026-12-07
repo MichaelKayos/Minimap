@@ -39,3 +39,4 @@ Bekannte Grenze: Der Pfad ist relativ zum geöffneten Ordner, wie beim Ziehen. W
 Nicht geprüft:
 - Die laufende App außerhalb des e2e; mit einem echten `claude`.
 - Unter macOS und Linux (nur Windows im e2e).
+- Offen (2026-12-07, Hinweis aus dateien/24, PR #26): Der Explorer bekommt dort Mehrfachauswahl; das Kontextmenü kennt dann `targets`. „Neue Session mit Datei…“ nimmt bisher nur die angeklickte Datei. Vorschlag: alle markierten Dateien als Erwähnungen (`@a @b …`) einsetzen. Wer als Zweites merged, verdrahtet `targets`; die Menüeinträge stehen seit diesem Ticket in `src/main/explorer/entry-menu.ts`.
