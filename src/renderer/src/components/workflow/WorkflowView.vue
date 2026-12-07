@@ -109,6 +109,8 @@ watch(() => [workflow.view, workflow.featureId], async () => {
 }
 
 .workflow-page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
   flex: 1;
   min-height: 0;
   padding: 4px clamp(14px, 3.2vw, 48px) 18px;

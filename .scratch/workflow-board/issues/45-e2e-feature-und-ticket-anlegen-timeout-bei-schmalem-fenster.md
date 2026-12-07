@@ -24,9 +24,10 @@ Der Fall läuft auch bei schmalem Fenster durch, in dem die offenen Ticket-Detai
 ## Abnahmekriterien
 
 - [ ] Die Ursache ist bekannt: ein abgefangener Klick wegen der Details über dem Board, eine Folge des `beforeEach` (Größenänderung während des Falls) oder etwas anderes.
-- [ ] Mit den Schritten zum Nachstellen läuft der Fall durch.
-- [ ] Bei normaler Fenstergröße läuft der Fall weiterhin durch.
+- [x] Mit den Schritten zum Nachstellen läuft der Fall durch.
+- [x] Bei normaler Fenstergröße läuft der Fall weiterhin durch.
 
 ## Comments
 
 - Gefunden am 7. Dezember 2026 unter Windows bei der Prüfung des Fixes `5899467` (1200 × 800 emulieren, Tickets per Tastatur wechseln). Nicht weiter untersucht; die genaue Stelle im Fall ist noch unbekannt.
+- Nach `7f83554` (7. Dezember 2026) läuft der Fall mit den Schritten zum Nachstellen unter Windows durch, ebenso die übrigen acht des Blocks. Die Ursache des Timeouts ist weiter offen: Er trat vor `76f7326` auf, liegt also nicht an der ausgeblendeten Spalte Typ. Möglich ist ein einmaliger Ausreißer unter Last. Ein weiterer Lauf mit kleinem Fenster soll zeigen, ob er wiederkommt.
