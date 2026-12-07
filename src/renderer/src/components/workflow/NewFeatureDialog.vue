@@ -162,6 +162,7 @@ async function create(complete = false, choice?: TemplateChoice): Promise<void> 
           :disabled="!canCreate"
           :context="t.workflow.templates.picker.forNewFeature(title.trim())"
           :start-label="t.workflow.templates.picker.createAndStart"
+          :options-label="t.workflow.templates.picker.createWithOptions"
           @start="(choice) => create(false, choice)"
         >
           <button type="submit" class="button primary main" :disabled="!canCreate" :title="t.workflow.templates.picker.startWith(template.name)">

@@ -111,7 +111,8 @@ function primary(): void {
   const current = ticket.value
   if (!current || busy.value) return
   if (openFirst.value) void terminals.openSession(openFirst.value)
-  else if (next.value?.canStart) workflow.startSession(current.path)
+  // Läuft schon eine Session, fragt der Start erst nach (session-templates/11).
+  else if (next.value?.canStart) workflow.requestStart(current.path)
 }
 
 /* „Speichert …“ erst, wenn das Schreiben länger dauert: Kurze Schreibvorgänge flackern sonst. */

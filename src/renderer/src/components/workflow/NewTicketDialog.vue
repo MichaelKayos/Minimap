@@ -167,6 +167,7 @@ async function create(choice?: TemplateChoice): Promise<void> {
         :disabled="busy || !ready"
         :context="bug ? t.workflow.templates.picker.forNewBug : t.workflow.templates.picker.forNewTicket"
         :start-label="t.workflow.templates.picker.createAndStart"
+        :options-label="t.workflow.templates.picker.createWithOptions"
         @start="create"
       >
         <button

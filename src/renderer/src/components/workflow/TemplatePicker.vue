@@ -18,6 +18,11 @@
  * der Wahl den Dialog „Neue Session“. Mit `none` steht dort „Keine Vorlage“
  * an erster Stelle und ist vorgewählt; gewählt kommt sie als Vorlage mit
  * leerem Prompt (`NO_TEMPLATE_ID`), die beim Füllen nur die Datei ergibt.
+ *
+ * Mit `optionsLabel` steht neben dem Start ein zweiter Knopf, „Mit Optionen…“
+ * (session-templates/11): Er gibt dieselbe Wahl mit `withOptions` weiter, und
+ * der Aufrufer öffnet damit den Dialog „Neue Session“ statt gleich zu starten.
+ * Strg+Enter bleibt beim Start: Der Rahmen schickt den Knopf mit `type="submit"` ab.
  */
 import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
@@ -39,6 +44,8 @@ const props = defineProps<{
   title?: string | undefined
   /** „Keine Vorlage“ an erster Stelle anbieten und vorwählen. */
   none?: boolean | undefined
+  /** Beschriftung des zweiten Knopfs „Mit Optionen…“; ohne sie gibt es ihn nicht. */
+  optionsLabel?: string | undefined
 }>()
 const emit = defineEmits<{ close: []; start: [choice: TemplateChoice] }>()
 
@@ -104,10 +111,10 @@ function escape(event: KeyboardEvent): void {
   emit('close')
 }
 
-function start(): void {
+function start(withOptions = false): void {
   const template = selected.value
   if (!template) return
-  emit('start', { template, ...(edited.value ? { text: text.value } : {}) })
+  emit('start', { template, ...(edited.value ? { text: text.value } : {}), ...(withOptions ? { withOptions } : {}) })
 }
 
 // Nach dem Rahmen (der das erste Feld fokussiert): Der Fokus steht auf der gewählten Vorlage.
@@ -115,7 +122,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 </script>
 
 <template>
-  <WorkflowDialog class="template-picker" :title="title ?? words.title" @close="emit('close')" @submit="start" @keydown="escape">
+  <WorkflowDialog class="template-picker" :title="title ?? words.title" @close="emit('close')" @submit="start()" @keydown="escape">
     <p v-if="context" class="hint">{{ context }}</p>
     <div class="picker-body">
       <fieldset ref="list" class="template-list">
@@ -151,6 +158,9 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
     <template #actions="{ keys }">
       <button type="button" class="button quiet side-action" :disabled="!edited" @click="reset">{{ words.reset }}</button>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button v-if="optionsLabel" type="button" class="button with-options" :disabled="!selected" :title="words.optionsHint" @click="start(true)">
+        {{ optionsLabel }}
+      </button>
       <button type="submit" class="button primary" :disabled="!selected">
         <AppIcon name="play" /> {{ startLabel ?? words.start }} <kbd>{{ keys.submit }}</kbd>
       </button>

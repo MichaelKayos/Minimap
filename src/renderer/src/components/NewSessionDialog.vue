@@ -140,10 +140,10 @@ function submit(): void {
     permissionMode: input.permissionMode || undefined,
     name: input.name,
     prompt: input.prompt
-  }, props.preset?.ticket && {
+  }, props.preset?.ticket ? {
     path: props.preset.ticket.path,
     stage: moveTicket.value ? props.preset.ticket.moveTo?.id : undefined
-  })
+  } : props.preset?.link)
 }
 
 function keydown(event: KeyboardEvent): void {

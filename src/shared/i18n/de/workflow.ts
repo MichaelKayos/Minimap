@@ -414,6 +414,13 @@ export const workflow = {
     outside: 'Der Feature-Ordner liegt nicht im Ticket-Ordner.',
     newTicket: 'Das Feature ist eingestellt: Neue Tickets gehen hier nicht.'
   },
+  /** Rückfrage am Start-Knopf, wenn am Ticket schon eine Session läuft (session-templates/11). */
+  startQuestion: {
+    title: (id: string) => `${id} hat schon eine laufende Session`,
+    text: (session: string, status: string) => `Die Session „${session}“${status ? ` (${status})` : ''} hängt an diesem Ticket und läuft noch. Zu ihr wechseln oder trotzdem eine neue starten?`,
+    open: 'Zur Session wechseln',
+    startNew: 'Trotzdem neue starten'
+  },
   start: {
     preset: (id: string) => `Aus Ticket ${id}`,
     move: (column: string) => `Ticket nach „${column}“ verschieben`,
@@ -590,6 +597,11 @@ export const workflow = {
       stays: 'Das Ticket bleibt in seiner Spalte.',
       start: 'Session starten',
       createAndStart: 'Anlegen und Session starten',
+      /** Zweiter Knopf im Auswahldialog (session-templates/11): in den Dialog „Neue Session“ statt gleich starten. */
+      withOptions: 'Mit Optionen…',
+      /** Derselbe Knopf in „Neues Ticket“, „Neuer Bug“ und „Neues Feature“: Angelegt wird zuerst. */
+      createWithOptions: 'Anlegen, mit Optionen…',
+      optionsHint: 'Öffnet den Dialog „Neue Session“ mit diesem Prompt: Ordner, Worktree und Modell wählen, dann starten.',
       /** Titel der Auswahl für eine Session ohne Feature (Raster, Explorer). */
       sessionTitle: 'Neue Session mit Vorlage',
       /** Dort startet die Auswahl nicht, sondern öffnet „Neue Session“. */

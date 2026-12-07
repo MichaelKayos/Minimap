@@ -6,6 +6,8 @@
  * Tracker-Wert im Tooltip). Rechts die Knöpfe: die Session öffnen und der
  * nächste Start als Split-Button, benannt nach der Standard-Vorlage der Karte
  * (session-templates/05); die Phase („Triagieren“ …) steht im Tooltip.
+ * Läuft am Ticket schon eine Session, fragt der Start erst nach
+ * (`workflow.requestStart`, session-templates/11).
  * Startet eine Session im Hintergrund (workflow-board/39), steht statt des
  * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
@@ -118,7 +120,7 @@ function openSession(): void {
         :class="{ accent }"
         :aria-label="t.workflow.templates.picker.startTicket(template.name, id)"
         :title="next ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)}` : undefined"
-        @click="workflow.startSession(ticket.path)"
+        @click="workflow.requestStart(ticket.path)"
       >
         <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>
       </button>

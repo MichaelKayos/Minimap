@@ -10,6 +10,7 @@ import {
   isOpenWork,
   isReviewColumn,
   linkedSessions,
+  liveSession,
   matchesFeature,
   moveRefusal,
   needsYouFirst,
@@ -404,6 +405,32 @@ describe('Was dich braucht', () => {
   it('findet die Tickets, die Wiederbeleben zurücksetzen kann', () => {
     const list = [ticket('01', { status: 'wontfix', sunsetFrom: 'claimed' }), ticket('02', { status: 'wontfix' }), ticket('03', { sunsetFrom: 'x' })]
     expect(restorableTickets(list, 'f').map(({ number }) => number)).toEqual(['01'])
+  })
+})
+
+describe('Laufende Session vor einem neuen Start (session-templates/11)', () => {
+  const sessions = [
+    { id: 'frei', status: 'free' as const, location: 'app' as const },
+    { id: 'wartet', status: 'needs-you' as const, location: 'terminal' as const },
+    { id: 'neu', status: undefined, location: 'background' as const },
+    { id: 'vorbei', status: 'ended' as const, location: 'nowhere' as const },
+    { id: 'ohne-ort', status: 'free' as const, location: undefined },
+    { id: 'archiviert', status: 'free' as const, location: 'app' as const, archived: true }
+  ]
+  const find = sessionLookup(sessions)
+  const live = (...ids: string[]): string | undefined => liveSession(ticket('01', { sessions: ids }), find)?.id
+
+  it('zählt jede verknüpfte Session mit lebendem Prozess, auch frei oder ohne Status, die dringendste zuerst', () => {
+    expect(live('frei')).toBe('frei')
+    expect(live('neu')).toBe('neu')
+    expect(live('frei', 'wartet')).toBe('wartet')
+    // Die oberste beendete verdeckt keine laufende dahinter.
+    expect(live('vorbei', 'neu')).toBe('neu')
+  })
+
+  it('fragt nicht bei beendeten, archivierten, unbekannten oder ortlosen Sessions', () => {
+    expect(live()).toBeUndefined()
+    expect(live('vorbei', 'archiviert', 'ohne-ort', 'fehlt')).toBeUndefined()
   })
 })
 

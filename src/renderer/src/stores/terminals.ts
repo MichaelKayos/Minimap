@@ -92,6 +92,8 @@ export interface DialogPreset {
     /** Was die Session tut (`sessionPhase`): Name des Starts („Triagieren“) und ein Satz dazu. */
     phase?: { action: string; explain: string } | undefined
   }
+  /** Ohne Ticket-Block mit einem Ticket verknüpfen, wie der Start aus „Neues Feature“ (session-templates/11). */
+  link?: TicketLink | undefined
 }
 
 interface PendingStop {
