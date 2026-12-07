@@ -296,17 +296,18 @@ function retry(): void {
  * der Maus oder mit dem Fokus, damit Kacheln ohne Terminal ruhig bleiben (F11).
  * Der Grund steht im Tooltip.
  */
-.heading-actions :deep([aria-disabled='true']) {
+/* `.session` und `.button` davor: stärker als die Regel in RenameButton und StopButton. */
+.session .heading-actions :deep(.button[aria-disabled='true']) {
   opacity: 0;
 }
 
-.session:hover .heading-actions :deep([aria-disabled='true']),
-.session:focus-within .heading-actions :deep([aria-disabled='true']) {
+.session:hover .heading-actions :deep(.button[aria-disabled='true']),
+.session:focus-within .heading-actions :deep(.button[aria-disabled='true']) {
   opacity: 0.48;
 }
 
 @media (hover: none) {
-  .heading-actions :deep([aria-disabled='true']) {
+  .session .heading-actions :deep(.button[aria-disabled='true']) {
     opacity: 0.48;
   }
 }

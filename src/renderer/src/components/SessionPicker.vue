@@ -246,7 +246,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin: 0;
+  /* Unten in der Karte: In einer Zeile stehen die Angaben gleich hoch, auch neben zweizeiligen Titeln. */
+  margin: auto 0 0;
   color: var(--muted);
   font-size: var(--text-s);
 }
