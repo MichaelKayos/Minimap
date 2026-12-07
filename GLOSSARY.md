@@ -100,6 +100,15 @@ Die erste Nachricht für eine Session, die vom Workflow-Board aus startet, mit N
 _Avoid_: Prompt (das ist nur ihr Text), Preset, Muster
 _English_: Template (in der Oberfläche), Session template
 
+**Einrichtung**:
+Was „Projekt einrichten …“ in einer Umgebung anlegt, damit Agenten darin arbeiten können: die Agenten-Datei (`AGENTS.md` mit Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`, oder ein gekennzeichneter Minimap-Abschnitt in einer vorhandenen), `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, den Ticket-Ordner, `.minimap/workflow.json` und die Startvorlagen. Nur nach Bestätigung im Dialog, und nur was fehlt: Vorhandenes bleibt unverändert. Die Inhalte kommen aus eingebauten Vorlagen in der Sprache der App; eine gleichnamige Datei in `setup-templates/` im Benutzerdatenordner ersetzt eine eingebaute. Im Code `src/main/setup/`.
+_Avoid_: Initialisierung, Onboarding, Scaffolding
+_English_: Setup (in der Oberfläche „Set Up Project …“)
+
+**setup.json**:
+Die Datei `.minimap/setup.json`, die die Einrichtung zuletzt schreibt. Gibt es sie, gilt die Umgebung als eingerichtet, und der Hinweis „Projekt einrichten …“ erscheint nicht. Sie hält je betrachteter Datei Vorlage, Vorlagen-Fassung, Herkunft, Modus (`file`, `section`, `skipped`) und das Kennzeichen des Geschriebenen, für eine spätere Aktualisierung. Format in `docs/agents/issue-tracker.md`.
+_Avoid_: Setup-Datei, Marker
+
 ## Für Entwickler
 
 **Das Bild steht**:
