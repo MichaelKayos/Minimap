@@ -5241,7 +5241,7 @@ ${before}`)
         await find('.pane:not(.preview) .host').click({ button: 'right' })
         // Bewegungen ohne Taste (SGR: Bit 32 und Taste 3, mit Umschalt usw.) darf claude sehen, Tasten nicht.
         const withoutMoves = async () => (await received('maus09'))
-          // eslint-disable-next-line no-control-regex -- Mausmeldungen sind Steuerfolgen.
+          // oxlint-disable-next-line no-control-regex -- Mausmeldungen sind Steuerfolgen.
           .replace(/\x1b\[<(\d+);\d+;\d+M/g, (report, code) => ((code & 35) === 35 ? '' : report))
         await waitUntil(async () => (await withoutMoves()).includes('rechts'))
         // Etwas Zeit für eine verspätete Meldung der Maus.

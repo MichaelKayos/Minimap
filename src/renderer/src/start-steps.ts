@@ -254,7 +254,7 @@ export function isPasteKey(key: KeyPress, keys: TypeAheadKeys): boolean {
   return key[keys.pasteWith] && !other && !key.altKey && key.key.toLowerCase() === 'v'
 }
 
-/* eslint-disable no-control-regex -- Steuerzeichen und Antworten des Terminals */
+/* oxlint-disable no-control-regex -- Steuerzeichen und Antworten des Terminals */
 /** Zeilenenden werden `\n`, andere Steuerzeichen fallen weg, Tab bleibt. */
 export function addTyped(typed: string, text: string): string {
   return typed + text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
@@ -269,7 +269,7 @@ const TERMINAL_ANSWER = /^(?:\u001b\[[?>]?[\d;]*c|\u001b\[\d+(?:;\d+)?R|\u001b\[
 /** Tasten als Folgen: CSI und SS3, etwa Pfeile und Funktionstasten. Sie fallen weg. */
 const KEY_SEQUENCE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|O.|.)?/g
 const PASTE_MARK = /\u001b\[20[01]~/g
-/* eslint-enable no-control-regex */
+/* oxlint-enable no-control-regex */
 
 /**
  * Was das Terminal vor dem ersten Bild schickt. Antworten des Terminals gehen

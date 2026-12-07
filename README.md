@@ -63,7 +63,7 @@ As of 7 December 2026. Version 1 is built. The backlog lives under `.scratch/`, 
 
 Each ticket names its earlier number (`**Früher:**`, e.g. `feinschliff/24`), from before the backlog was grouped into areas. What is open in a ticket and why is written in its comments. `ready-for-human` means: only what a human, a Mac or the owner of the repository must do is missing; the status line says who does what.
 
-**Verification:** Minimap is built and tested on macOS and Windows; the current focus is on macOS. Some checks (E2E, package smoke test, measurements) have so far mostly been run on Windows, and the remaining macOS points are the `ready-for-human` tickets. **CI is not confirmed to run:** the repository has workflows ([`checks.yml`](.github/workflows/checks.yml) for type check and unit tests on macOS and Windows, [`electron-e2e.yml`](.github/workflows/electron-e2e.yml) for E2E), but GitHub had created no jobs for them and nobody has checked that since. Until then, verification is local with `npm run check` (see below).
+**Verification:** Minimap is built and tested on macOS and Windows; the current focus is on macOS. Some checks (E2E, package smoke test, measurements) have so far mostly been run on Windows, and the remaining macOS points are the `ready-for-human` tickets. **CI is not confirmed to run:** the repository has workflows ([`checks.yml`](.github/workflows/checks.yml) for type check, lint, unit tests and fallow on macOS and Windows, [`electron-e2e.yml`](.github/workflows/electron-e2e.yml) for E2E), but GitHub had created no jobs for them and nobody has checked that since. Until then, verification is local with `npm run check` (see below).
 
 The [glossary](GLOSSARY.md) explains the terms. The [user flows](docs/user-flows.md) describe what the app can do today, with a sitemap and a table of shortcuts. Decisions are in [docs/adr/](docs/adr/). How the project itself is developed with agents is described in [My AI workflow](docs/ai-workflow.md).
 
@@ -143,7 +143,7 @@ npm run test:e2e
 npm run screenshots
 ```
 
-`npm run check` verifies dependencies, types, ESLint and the unit tests, and lists the skipped tests with reasons at the end. Since CI is not confirmed to run, this is the substitute. `npm run check:full` adds E2E, `build:win` with package check, and a start of the packaged app (Windows only). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the four README images after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
+`npm run check` verifies dependencies, types, oxlint and ESLint and the unit tests, reports fallow's findings (dead code, duplication, complexity; without failing), and lists the skipped tests with reasons after the unit tests. Since CI is not confirmed to run, this is the substitute. `npm run check:full` adds E2E, `build:win` with package check, and a start of the packaged app (Windows only). `npm run test:e2e` verifies the flows in Electron in four stages: with a simulated platform, with the real platform and a simulated `claude`, and twice for the language. `npm run screenshots` updates the four README images after a successful run of the first stage. Stages, tools and CI are described in the [Electron testing documentation](docs/electron-testing.md).
 
 ## License and notes
 

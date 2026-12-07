@@ -1,9 +1,9 @@
 /** Was xterm.js auf DA1 antwortet: VT100 mit erweiterten Optionen. */
 export const DA1_ANSWER = '\u001b[?1;2c'
 
-// eslint-disable-next-line no-control-regex -- Der Vorspann besteht aus Steuerfolgen.
+// oxlint-disable-next-line no-control-regex -- Der Vorspann besteht aus Steuerfolgen.
 const PROLOGUE = /^(?:\u001b\[1t|\u001b\[0?c|\u001b\[\?1004h|\u001b\[\?9001h)+$/
-// eslint-disable-next-line no-control-regex -- wie oben
+// oxlint-disable-next-line no-control-regex -- wie oben
 const DA1_QUERY = /\u001b\[0?c/g
 
 /**

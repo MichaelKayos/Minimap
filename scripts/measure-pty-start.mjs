@@ -1,4 +1,4 @@
-/* eslint-disable no-control-regex -- Das Skript sucht Steuerfolgen. */
+/* oxlint-disable no-control-regex -- Das Skript sucht Steuerfolgen. */
 // Messung für .scratch/feinschliff (Ticket 02): Wie lange dauert es vom Start
 // der PTY bis zur ersten Ausgabe von `claude attach`, wenn DA1 wie im Helfer
 // sofort beantwortet wird? Mit dem ConPTY, das node-pty mitbringt.

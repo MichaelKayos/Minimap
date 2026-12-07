@@ -1,5 +1,10 @@
 // ESLint mit den Grenzen aus docs/review/spec.md, Abschnitt 2.1.
 //
+// oxlint läuft vorher (`npm run lint`) und prüft die Regeln aus .oxlintrc.json;
+// eslint-plugin-oxlint schaltet genau diese Regeln hier ab (letzter Block).
+// ESLint behält die Grenzen, die Regeln mit Ausnahmen je Ordner, Vue-Templates
+// und die Regeln, die oxlint nicht kennt.
+//
 // Heutige Verstöße stehen in eslint-suppressions.json. Die Liste darf nur
 // kürzer werden: ESLint bricht ab, wenn ein Eintrag nicht mehr gebraucht wird.
 // Danach `npm run lint -- --prune-suppressions` ausführen. Neue Einträge nur
@@ -13,6 +18,7 @@ import js from '@eslint/js'
 import boundaries from 'eslint-plugin-boundaries'
 import vue from 'eslint-plugin-vue'
 import globals from 'globals'
+import oxlint from 'eslint-plugin-oxlint'
 import tseslint from 'typescript-eslint'
 
 const tests = ['**/*.test.ts', 'tests/**']
@@ -222,5 +228,8 @@ export default tseslint.config(
         { object: 'window', property: 'minimap', message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.' }
       ]
     }
-  }
+  },
+  // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
+  // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.
+  ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'), { withNursery: true })
 )

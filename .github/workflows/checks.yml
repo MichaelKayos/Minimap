@@ -1,6 +1,6 @@
 name: Prüfungen
 
-# Typprüfung, ESLint und Unit-Tests auf beiden Systemen, für jeden Push und jeden Pull
+# Typprüfung, ESLint, Unit-Tests und fallow (nur berichtend) auf beiden Systemen, für jeden Push und jeden Pull
 # Request. E2E läuft getrennt in electron-e2e.yml.
 on:
   push:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typprüfung, ESLint und Unit-Tests (${{ matrix.platform }})
+    name: Typprüfung, ESLint, Unit-Tests und fallow (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
@@ -42,3 +42,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Berichtend: Befunde lassen den Schritt nicht fehlschlagen, ein Fehler im Werkzeug schon.
+      - run: npm run quality

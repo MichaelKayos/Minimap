@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Ab 3.34 trifft ein einzelnes * nur eine Ordnerebene; ohne diese Angabe warnt fallow bei "scripts/*.mjs".
+  "minimumVersion": "3.54.0",
+  // Einstiegspunkte, die kein Plugin und kein package.json-Feld verrät.
+  // Main (src/main/index.ts), Vitest-Tests und die E2E-Build-Konfigurationen erkennt fallow selbst.
+  "entry": [
+    // Preload-Skript: electron-vite baut es als eigenen Einstieg.
+    "src/preload/index.ts",
+    // Renderer: index.html lädt main.ts per <script>, das fallow in der HTML-Datei nicht verfolgt.
+    "src/renderer/src/main.ts",
+    // Skripte laufen direkt mit node, von Hand oder aus package.json. areas.mjs ist eine
+    // Bibliothek der Migration und steht darum nicht hier.
+    "scripts/*.mjs",
+    "scripts/scratch-migration/{mapping,move,rewrite}.mjs",
+    // E2E: Läufer, Playwright-Spezifikationen (testMatch steht in einer Variablen, die das
+    // Playwright-Plugin nicht liest), Einstiege der E2E-Builds und die Programme, die die Tests
+    // als Kindprozess starten. playwright.config.mjs liegt nicht im Wurzelordner, darum findet
+    // das Playwright-Plugin sie nicht selbst; run.mjs übergibt sie mit --config.
+    "tests/e2e/run.mjs",
+    "tests/e2e/playwright.config.mjs",
+    "tests/e2e/**/*.e2e.mjs",
+    "tests/e2e/main*.ts",
+    "tests/e2e/*.cjs",
+    "tests/fake-claude/claude.cjs"
+  ],
+  // Pakete, die nur über einen Namen in einer Konfiguration geladen werden, nie per import:
+  // eslint-plugin-import löst den Resolver 'typescript' in eslint.config.js selbst auf.
+  "ignoreDependencies": [
+    "eslint-import-resolver-typescript"
+  ],
+  // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür
+  // meldet es als überflüssig. Ergänzt wird nur, was Git nicht ausschließt.
+  "ignorePatterns": [
+    // Notizen, Tickets und fremde Worktrees anderer Sessions (wie in eslint.config.js).
+    ".scratch/**",
+    ".claude/worktrees/**",
+    // Doku und GitHub-Pages-Seite sind kein App-Code.
+    "docs/**"
+  ]
+}

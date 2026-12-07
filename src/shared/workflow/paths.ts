@@ -1,7 +1,7 @@
 /** Pfade im Workflow: relativ zur Umgebung, mit `/`, ohne Ausweg nach oben. */
 
 /** Zeichen, die Windows in Namen verbietet, und ein Leerzeichen oder Punkt am Ende. */
-// eslint-disable-next-line no-control-regex -- Steuerzeichen sind in Windows-Namen verboten.
+// oxlint-disable-next-line no-control-regex -- Steuerzeichen sind in Windows-Namen verboten.
 const FORBIDDEN = /[:<>|"*?\u0000-\u001f]|[ .]$/
 
 /** Namen, die Windows für Dateien reserviert. */
