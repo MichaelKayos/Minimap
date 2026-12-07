@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SECTION_START, SETUP_PATH } from '../../shared/setup/model'
 import { REPO_CONFIG_PATH } from '../../shared/workflow/model'
 import { hashText } from './plan'
+import { sessionTemplateSeeder } from './session-templates'
 import { planSetup, runSetup, setupState, type SessionTemplateSeeder, type SetupContext } from './setup'
 
 let temp: string
@@ -132,8 +133,8 @@ describe('Abbruch und Fortsetzen', () => {
     const seeder: SessionTemplateSeeder = {
       plan: () => Promise.resolve([{ path: '.minimap/templates/a.md', action: 'create' }]),
       seed: () => Promise.resolve(fail
-        ? { kind: 'failed', path: '.minimap/templates/a.md', message: 'kaputt', created: [] }
-        : { kind: 'done', created: ['.minimap/templates/a.md'] })
+        ? { kind: 'failed', path: '.minimap/templates/a.md', message: 'kaputt', created: [], filesExist: false }
+        : { kind: 'done', created: ['.minimap/templates/a.md'], filesExist: true })
     }
     const first = await runSetup(environment, undefined, { ...context, sessionTemplates: seeder })
     expect(first).toMatchObject({ kind: 'failed', path: '.minimap/templates/a.md', reason: 'error', message: 'kaputt' })
@@ -145,11 +146,13 @@ describe('Abbruch und Fortsetzen', () => {
     expect(plan.kind === 'ready' && plan.items.map(({ path, action }) => [path, action])).toEqual([
       ['AGENTS.md', 'done'], ['CLAUDE.md', 'done'], ['GLOSSARY.md', 'done'], ['docs/agents/issue-tracker.md', 'done'],
       ['docs/agents/triage-labels.md', 'done'], ['docs/agents/domain.md', 'done'], ['.scratch', 'skip'],
-      [REPO_CONFIG_PATH, 'skip'], ['.minimap/templates/a.md', 'create'], [SETUP_PATH, 'create']
+      ['.minimap/templates/a.md', 'create'], [REPO_CONFIG_PATH, 'create'], [SETUP_PATH, 'create']
     ])
     fail = false
     const second = await runSetup(environment, undefined, { ...context, sessionTemplates: seeder })
-    expect(second).toEqual({ kind: 'done', created: ['.minimap/templates/a.md', SETUP_PATH] })
+    expect(second).toEqual({ kind: 'done', created: ['.minimap/templates/a.md', REPO_CONFIG_PATH, SETUP_PATH] })
+    // Mit Vorlagen-Dateien stehen die Prompts nicht in workflow.json (session-templates/04).
+    expect(JSON.parse(await read(REPO_CONFIG_PATH)).prompt).toBeUndefined()
     expect(await read('AGENTS.md')).toBe(agents)
     // Die Dateien des ersten Laufs bleiben „angelegt“, mit Kennzeichen.
     expect((await record()).files['AGENTS.md']).toMatchObject({ mode: 'file', hash: hashText(agents) })
@@ -196,4 +199,25 @@ describe('Verweise', () => {
 
 it('kennt den Abschnitt am Kennzeichen', () => {
   expect(SECTION_START).toBe('<!-- minimap:start -->')
+})
+
+describe('Startvorlagen (session-templates/04)', () => {
+  it('legt die Startvorlagen an und lässt eine vorhandene unverändert', async () => {
+    const seeder = sessionTemplateSeeder('de')
+    const plan = await planSetup(environment, undefined, { ...context, sessionTemplates: seeder })
+    const templates = plan.kind === 'ready' ? plan.items.filter(({ kind }) => kind === 'template') : []
+    expect(templates.length).toBeGreaterThan(0)
+    const [first, ...rest] = templates
+    const own = '---\nname: Eigene\n---\nmein Prompt\n'
+    await mkdir(join(environment, '.minimap', 'templates'), { recursive: true })
+    await writeFile(join(environment, ...first!.path.split('/')), own)
+
+    const result = await runSetup(environment, undefined, { ...context, sessionTemplates: seeder })
+    expect(result.kind).toBe('done')
+    expect(await read(first!.path)).toBe(own)
+    for (const { path } of rest) expect(result.kind === 'done' && result.created).toContain(path)
+    expect(JSON.parse(await read(REPO_CONFIG_PATH)).prompt).toBeUndefined()
+    // `setup.json` führt die Startvorlagen nicht auf: Ihre Fassung regelt session-templates/04.
+    expect(Object.keys((await record()).files).some((path) => path.startsWith('.minimap/'))).toBe(false)
+  })
 })

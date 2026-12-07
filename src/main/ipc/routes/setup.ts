@@ -7,6 +7,7 @@ import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import { asObject, readJsonFile, writeJsonFile } from '../../json-file'
 import { logError } from '../../logger'
+import { sessionTemplateSeeder } from '../../setup/session-templates'
 import { planSetup, runSetup, setupState, type SetupContext } from '../../setup/setup'
 import { environmentWindowContents } from '../../windows'
 import { publish } from '../publish'
@@ -42,7 +43,8 @@ function dismissHint(environmentPath: string): void {
 const context = (): SetupContext => ({
   userTemplatesFolder: join(app.getPath('userData'), USER_SETUP_TEMPLATES_FOLDER),
   appVersion: app.getVersion(),
-  language: currentLanguage()
+  language: currentLanguage(),
+  sessionTemplates: sessionTemplateSeeder(currentLanguage())
 })
 
 async function statusOf(environmentPath: string): Promise<SetupStatus> {

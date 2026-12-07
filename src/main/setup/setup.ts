@@ -28,7 +28,7 @@ import {
 } from '../../shared/setup/model'
 import { builtinTemplates, fillPlaceholders, userTemplateFile } from '../../shared/setup/templates'
 import { normalizeConfig } from '../../shared/workflow/config'
-import { REPO_CONFIG_PATH } from '../../shared/workflow/model'
+import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
 import { replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
@@ -45,8 +45,12 @@ import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText,
  * `seed` legt die fehlenden an und überschreibt nie.
  */
 export interface SessionTemplateSeeder {
-  plan(environmentPath: string): Promise<Array<{ path: string; action: 'create' | 'skip' }>>
-  seed(environmentPath: string): Promise<{ kind: 'done'; created: string[] } | { kind: 'failed'; path: string; message: string; created: string[] }>
+  plan(environmentPath: string, config: WorkflowConfig): Promise<Array<{ path: string; action: 'create' | 'skip' }>>
+  /** `filesExist`: Danach gibt es Vorlagen-Dateien; dann gehören die Prompts nicht in `workflow.json`. */
+  seed(environmentPath: string, config: WorkflowConfig): Promise<
+    | { kind: 'done'; created: string[]; filesExist: boolean }
+    | { kind: 'failed'; path: string; message: string; created: string[]; filesExist: boolean }
+  >
 }
 
 export interface SetupContext {
@@ -123,22 +127,26 @@ async function exists(environmentPath: string, path: string): Promise<boolean> {
  * sonst die Wahl im Dialog. Geprüft wie der Basisordner des Boards; fehlen darf er.
  */
 async function ticketRoot(environmentPath: string, wanted: string | undefined, language: Language):
-  Promise<{ root: string; locked: boolean; folder: boolean } | { problem: SetupRootProblem }> {
+  Promise<{ root: string; locked: boolean; folder: boolean; config: WorkflowConfig } | { problem: SetupRootProblem }> {
   const repo = await readRepoConfig(environmentPath, language)
   const locked = repo.kind === 'ok'
+  const defaults = workflowDefaults(language)
+  const configOf = (root: string): WorkflowConfig => (repo.kind === 'ok' ? repo.config : normalizeConfig({ ...defaults, root }, defaults))
   const value = locked ? repo.config.root : wanted ?? DEFAULT_TICKET_ROOT
   const root = relativePath(value)
   if (root === undefined) return { problem: value.trim() ? pathProblem(value) ?? 'invalid' : 'invalid' }
   const resolved = await resolveRoot(environmentPath, root)
-  if ('path' in resolved) return { root, locked, folder: true }
+  if ('path' in resolved) return { root, locked, folder: true, config: configOf(root) }
   if (resolved.problem !== 'missing') return { problem: resolved.problem }
   if ((await checkReference(environmentPath, root)) === undefined) return { problem: 'outside' }
-  return { root, locked, folder: false }
+  return { root, locked, folder: false, config: configOf(root) }
 }
 
 interface FullPlan {
   root: string
   locked: boolean
+  /** Die Workflow-Konfiguration: die vorhandene oder die Vorgabe mit dem gewählten Ticket-Ordner. */
+  config: WorkflowConfig
   agentFile: 'AGENTS.md' | 'CLAUDE.md'
   steps: ContentStep[]
   folder: boolean
@@ -156,11 +164,12 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
   return {
     root: root.root,
     locked: root.locked,
+    config: root.config,
     agentFile,
     steps,
     folder: root.folder,
     workflow: await exists(environmentPath, REPO_CONFIG_PATH),
-    templates: (await context.sessionTemplates?.plan(environmentPath)) ?? []
+    templates: (await context.sessionTemplates?.plan(environmentPath, root.config)) ?? []
   }
 }
 
@@ -168,8 +177,8 @@ function itemsOf(plan: FullPlan): SetupPlanItem[] {
   return [
     ...contentItems(plan.steps),
     { path: plan.root, kind: 'folder', action: plan.folder ? 'skip' : 'create' },
-    { path: REPO_CONFIG_PATH, kind: 'workflow', action: plan.workflow ? 'skip' : 'create' },
     ...plan.templates.map(({ path, action }): SetupPlanItem => ({ path, kind: 'template', action })),
+    { path: REPO_CONFIG_PATH, kind: 'workflow', action: plan.workflow ? 'skip' : 'create' },
     { path: SETUP_PATH, kind: 'record', action: 'create' }
   ]
 }
@@ -251,17 +260,19 @@ export async function runSetup(environmentPath: string, root: string | undefined
       await mkdir(join(environmentPath, ...plan.root.split('/')), { recursive: true })
       created.push(plan.root)
     }
+    // Erst die Startvorlagen: Gibt es Vorlagen-Dateien, gehören die Prompts nicht mehr in `workflow.json`.
+    let templateFiles = false
+    if (context.sessionTemplates) {
+      const seeded = await context.sessionTemplates.seed(environmentPath, plan.config)
+      created.push(...seeded.created)
+      if (seeded.kind === 'failed') return { kind: 'failed', path: seeded.path, reason: 'error', message: seeded.message, created }
+      templateFiles = seeded.filesExist
+    }
     current = REPO_CONFIG_PATH
-    const config = normalizeConfig({ ...workflowDefaults(context.language), root: plan.root }, workflowDefaults(context.language))
-    const written = await writeRepoConfig(environmentPath, config, null)
+    const written = await writeRepoConfig(environmentPath, plan.config, null, !templateFiles)
     if (written.kind === 'saved') created.push(REPO_CONFIG_PATH)
     else if (written.kind === 'refused') throw new StepFailure('outside')
     else if (written.kind === 'failed') return { kind: 'failed', path: current, reason: 'error', message: written.message, created }
-    if (context.sessionTemplates) {
-      const seeded = await context.sessionTemplates.seed(environmentPath)
-      created.push(...seeded.created)
-      if (seeded.kind === 'failed') return { kind: 'failed', path: seeded.path, reason: 'error', message: seeded.message, created }
-    }
     current = SETUP_PATH
     const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
     // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.

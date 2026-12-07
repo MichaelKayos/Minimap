@@ -6176,6 +6176,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(Object.keys(setup.files)).toEqual(['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md',
         'docs/agents/triage-labels.md', 'docs/agents/domain.md'])
       await access(join(empty, 'tickets'))
+      // Die Startvorlagen aus session-templates/04.
+      expect((await readdir(join(empty, '.minimap', 'templates'))).length).toBeGreaterThan(0)
+      expect(JSON.parse(await readFile(join(empty, '.minimap', 'workflow.json'), 'utf8')).prompt).toBeUndefined()
       await expect($('.setup-hint')).not.toBeExisting()
 
       await setupDialog().$('button=Schließen').click()
