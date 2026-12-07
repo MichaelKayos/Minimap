@@ -835,7 +835,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         '**Status:** ready-for-agent — mit Kommentar\n\n## Abnahmekriterien\n\n- [ ] a\n- [ ] b\n\n## Comments\n')
       // Ein langer Titel mit einem langen Wort für die Prüfung im schmalen Fenster.
       await writeFile(ticket('03-drei.md'), '# 03: Drei mit einem langen Titel und der ' +
-        'Donaudampfschifffahrtsgesellschaftskapitänsmützenhalterungsvorschrift\n\n**Blocked by:** 09\n\n**Status:** needs-info\n')
+        'Donaudampfschifffahrtsgesellschaftskapitänsmützenhalterungsvorschrift\n\n' +
+        // Eine lange Beschreibung: In der Liste darf sie die Tabelle nicht verbreitern (workflow-board/46).
+        `**What to build:** ${'Eine Beschreibung, die über viele Zeilen ginge, wenn sie nicht umbräche. '.repeat(6)}\n\n` +
+        '**Blocked by:** 09\n\n**Status:** needs-info\n')
     })
 
     after(async () => {
@@ -930,6 +933,17 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         })
         expect(listWidth.scroll).toBeLessThanOrEqual(listWidth.client)
         expect(listWidth.head).toBe('absolute')
+        // Ohne Details die Tabelle: auch sie bleibt in ihrem Platz.
+        await closeDetails()
+        await browser.pause(300)
+        const tableWidth = await browser.execute(() => {
+          const wrap = document.querySelector('.list-wrap')
+          return { scroll: wrap.scrollWidth, client: wrap.clientWidth, head: getComputedStyle(document.querySelector('.ticket-list thead')).position }
+        })
+        expect(tableWidth.scroll).toBeLessThanOrEqual(tableWidth.client)
+        expect(tableWidth.head).not.toBe('absolute')
+        await $('.ticket-list').$('button*=Zwei').click()
+        await expect(details().$('h2')).toHaveText('#02 Zwei')
       } finally {
         await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
       }

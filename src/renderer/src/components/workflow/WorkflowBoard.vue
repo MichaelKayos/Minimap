@@ -1488,6 +1488,14 @@ onBeforeUnmount(() => {
 
 .ticket-list .title .card-description {
   margin: 0;
+  /* Anders als auf der Karte bricht die Beschreibung um, höchstens zwei Zeilen:
+     Eine Zeile ohne Umbruch machte die Tabelle so breit wie der ganze Text. */
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .row-hints {
