@@ -228,9 +228,7 @@ let templates = [
     prompt: 'We are starting the feature "{{name}}" in {{folder}}/. Your ticket is {{ticket}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in {{spec}}.\n\n{{description}}Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under {{folder}}/issues/.' },
   { id: 'neue-session', name: 'Neue Session', origin: 'repo', description: 'Schlichte Session im Kontext des Features; wartet auf meinen Auftrag.',
     entries: ['board'], defaults: ['board'], target: KEEP,
-    prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.
-
-Wait for my next message.' },
+    prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\nWait for my next message.' },
   { id: 'feature-testen', name: 'Feature testen', origin: 'repo', description: 'Aus dem früheren „boardPrompt“: ich teste und schicke Screenshots.',
     entries: ['board'], defaults: [], target: KEEP,
     prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\nI am testing the feature and will send you what I notice next, often as a screenshot. Wait for my next message. Make small fixes directly; if it turns into more, first propose a ticket under {{folder}}/issues/.' },
