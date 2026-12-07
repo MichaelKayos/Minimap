@@ -748,6 +748,106 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(footer().$('button.switch-folder')).toBeDisplayed()
   })
 
+  it('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {
+    const names = ['loeschen-1.md', 'loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md', 'loeschen-5.md']
+    for (const name of names) await writeFile(join(project, name), `# ${name}\n`)
+    const row = (name) => $(`#environment-explorer [role="treeitem"][title="${name}"]`)
+    const dialog = () => $('dialog.ask-dialog')
+    const exists = (name) => access(join(project, name)).then(() => true, () => false)
+    const cursor = () => browser.execute(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const selectedRows = () => browser.execute(() =>
+      [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map((item) => item.title.split('\n')[0]))
+    /** Klick mit gedrückter Taste, wie ihn das System schickt. */
+    const clickWith = async (key, element) => {
+      const target = await element
+      await browser.actions([
+        browser.action('key').down(key).pause(10).pause(10).pause(10).up(key),
+        browser.action('pointer').pause(10).move({ origin: target }).down().up().pause(10)
+      ])
+    }
+    const deleteKeys = isMac ? [Key.Command, Key.Backspace] : [Key.Delete]
+    try {
+      await openProject()
+      await expect(row('loeschen-4.md')).toBeDisplayed()
+
+      // Ein Eintrag über das Menü: Rückfrage nennt ihn und den Papierkorb.
+      const items = await menuOf(row('loeschen-1.md'))
+      expect(items).toContainEqual(['Löschen …', true])
+      await chooseInEntryMenu('Löschen …')
+      await expect(dialog()).toBeDisplayed()
+      await expect(dialog().$('h1')).toHaveText('„loeschen-1.md“ in den Papierkorb verschieben?')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Papierkorb'))
+      // Esc löscht nichts.
+      await browser.keys(Key.Escape)
+      await expect(dialog()).not.toExist()
+      expect(await exists('loeschen-1.md')).toBe(true)
+
+      await menuOf(row('loeschen-1.md'))
+      await chooseInEntryMenu('Löschen …')
+      await dialog().$('button=Löschen').click()
+      await expect(row('loeschen-1.md')).not.toExist()
+      expect(await exists('loeschen-1.md')).toBe(false)
+      await browser.waitUntil(async () => (await cursor()) === 'loeschen-2.md',
+        { timeoutMsg: 'Der Fokus ging nicht auf den nächsten Eintrag.' })
+
+      // Zwei per Mehrfachauswahl: Die erste ist offen, die Rückfrage nennt sie, ihre Vorschau schließt.
+      await row('loeschen-2.md').click()
+      await expect($('.file-preview')).toBeDisplayed()
+      // Umschalt-Klick wählt einen Bereich, Esc hebt die Auswahl auf.
+      await clickWith(Key.Shift, row('loeschen-4.md'))
+      expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
+      await browser.keys(Key.Escape)
+      await browser.waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md')
+      await row('loeschen-2.md').click()
+      // Umschalt+Pfeil erweitert per Tastatur, Strg/Cmd-Klick schaltet einzelne um.
+      await browser.keys([Key.Shift, Key.ArrowDown])
+      await browser.waitUntil(async () =>
+        (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', { timeoutMsg: 'Umschalt+Pfeil wählte nicht.' })
+      const toggleKey = isMac ? Key.Command : Key.Ctrl
+      await clickWith(toggleKey, row('loeschen-4.md'))
+      expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
+      await clickWith(toggleKey, row('loeschen-4.md'))
+      expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md'])
+      await browser.keys(deleteKeys)
+      await expect(dialog()).toBeDisplayed()
+      await expect(dialog().$('h1')).toHaveText('2 Einträge in den Papierkorb verschieben?')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Offen in Minimap'))
+      await dialog().$('button=Löschen').click()
+      await expect(row('loeschen-2.md')).not.toExist()
+      await expect(row('loeschen-3.md')).not.toExist()
+      expect(await exists('loeschen-2.md')).toBe(false)
+      expect(await exists('loeschen-3.md')).toBe(false)
+      await expect($('.file-preview')).not.toExist()
+      expect(await exists('loeschen-4.md')).toBe(true)
+      expect(await selectedRows()).not.toContain('loeschen-4.md')
+      await browser.waitUntil(async () => (await cursor()) === 'loeschen-4.md')
+
+      // Ungespeicherte Änderungen: eigener Knopf, und die Rückfrage sagt, dass sie verloren gehen.
+      await row('loeschen-5.md').click()
+      await browser.execute(() => {
+        const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
+        field.focus()
+        field.setSelectionRange(field.value.length, field.value.length)
+      })
+      await browser.keys('ungespeichert')
+      await expect($('.file-preview .dirty')).toBeDisplayed()
+      await menuOf(row('loeschen-5.md'))
+      await chooseInEntryMenu('Löschen …')
+      await expect(dialog()).toBeDisplayed()
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Ungespeicherte Änderungen gehen verloren: loeschen-5.md'))
+      // Vorgewählt ist hier „Abbrechen“: Enter löscht nicht gleich.
+      await expect(dialog().$('button=Abbrechen')).toBeFocused()
+      await dialog().$('button=Trotzdem löschen').click()
+      await expect(dialog()).not.toExist()
+      await expect(row('loeschen-5.md')).not.toExist()
+      await expect($('.file-preview')).not.toExist()
+      expect(await exists('loeschen-5.md')).toBe(false)
+    } finally {
+      for (const name of names) await rm(join(project, name), { force: true })
+      await restoreMenus()
+    }
+  })
+
   it('führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)', async () => {
     await openProject()
     const targets = () => browser.execute(() =>

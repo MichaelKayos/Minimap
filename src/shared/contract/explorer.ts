@@ -1,8 +1,12 @@
 /** Vertrag für den Bereich Explorer. */
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
+import type { DeleteOutcome } from '../explorer-delete'
 import { event, message, request, type } from './define'
-import { MAX_SHOWN_FOLDERS, path } from './values'
+import { MAX_SHOWN_FOLDERS, filledPath, path } from './values'
+
+/** So viele Einträge löscht ein Aufruf höchstens. */
+export const MAX_DELETED = 10_000
 
 export const explorer = {
   /**
@@ -24,5 +28,15 @@ export const explorer = {
     out: type<void>()
   }),
   insertChosen: event('explorer.insert-chosen', type<string>()),
-  besideChosen: event('explorer.beside-chosen', type<string>())
+  besideChosen: event('explorer.beside-chosen', type<string>()),
+  /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
+  deleteChosen: event('explorer.delete-chosen', type<string>()),
+  /**
+   * Löscht die Einträge, ohne zu fragen: Gefragt hat die Oberfläche. Ohne
+   * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.
+   */
+  delete: request('explorer.delete', {
+    in: v.object({ paths: v.pipe(v.array(filledPath), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
+    out: type<DeleteOutcome[]>()
+  })
 }

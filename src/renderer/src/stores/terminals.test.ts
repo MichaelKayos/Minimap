@@ -22,7 +22,7 @@ const api = vi.hoisted(() => {
     },
     newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
     search: { onRequested: listen() },
-    explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen() },
+    explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen(), onDeleteChosen: listen(), delete: vi.fn() },
     clipboard: { readText: vi.fn() },
     app: {
       onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),

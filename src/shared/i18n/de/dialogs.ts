@@ -52,7 +52,8 @@ export const dialogs = {
     copyPath: 'Pfad kopieren',
     showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     gone: 'Diesen Eintrag gibt es nicht mehr.',
-    openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`
+    openFailed: (reason: string) => `Ließ sich nicht öffnen: ${reason}`,
+    delete: 'Löschen …'
   },
   // Vor „Im Standardprogramm öffnen“ bei einer Datei, die ein Programm startet (A11).
   runProgram: {

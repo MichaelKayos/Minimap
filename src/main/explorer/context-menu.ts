@@ -68,6 +68,15 @@ export async function showEntryMenu(
       label: text.copyPath,
       // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
       click: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry)))
+    },
+    { type: 'separator' },
+    {
+      // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
+      label: text.delete,
+      click: () =>
+        void withEntry(() => {
+          if (!contents.isDestroyed()) publish(contents, explorer.deleteChosen, entry)
+        })
     }
   ]).popup({ window })
 }

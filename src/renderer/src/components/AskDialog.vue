@@ -2,7 +2,10 @@
 import { onMounted, useTemplateRef } from 'vue'
 import type { Ask } from '../stores/editing'
 
-/** Eine Rückfrage mit ein paar Knöpfen, etwa „Speichern, Verwerfen, Abbrechen“. Der erste Knopf ist der vorgewählte. */
+/**
+ * Eine Rückfrage mit ein paar Knöpfen, etwa „Speichern, Verwerfen, Abbrechen“. Der
+ * erste Knopf ist hervorgehoben; vorgewählt ist `defaultId`, sonst er.
+ */
 const props = defineProps<{ ask: Ask }>()
 
 const dialog = useTemplateRef('dialog')
@@ -17,12 +20,13 @@ const choose = (id: string): void => props.ask.resolve(id)
     ref="dialog"
     class="ask-dialog"
     aria-labelledby="ask-title"
-    aria-describedby="ask-detail"
+    :aria-describedby="ask.warning ? 'ask-detail ask-warning' : 'ask-detail'"
     @cancel.prevent="choose(ask.cancelId)"
   >
     <div class="text">
       <h1 id="ask-title">{{ ask.message }}</h1>
       <p v-if="ask.detail" id="ask-detail">{{ ask.detail }}</p>
+      <p v-if="ask.warning" id="ask-warning" class="warning">{{ ask.warning }}</p>
     </div>
     <div class="actions">
       <button
@@ -31,7 +35,7 @@ const choose = (id: string): void => props.ask.resolve(id)
         type="button"
         class="button"
         :class="{ primary: index === 0 }"
-        :autofocus="index === 0"
+        :autofocus="ask.defaultId === undefined ? index === 0 : choice.id === ask.defaultId"
         @click="choose(choice.id)"
       >
         {{ choice.label }}
@@ -68,6 +72,16 @@ h1 {
 p {
   margin: 8px 0 0;
   color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--red-bg);
+  border: 1px solid var(--red-line);
+  border-radius: var(--radius-m);
 }
 
 .actions {

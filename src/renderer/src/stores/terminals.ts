@@ -599,15 +599,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
-  let entryMenu: { path: string; mention: string | undefined } | undefined
+  let entryMenu: { path: string; mention: string | undefined; targets: string[] } | undefined
 
   /**
    * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
    * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
-   * der Eintrag aus.
+   * der Eintrag aus. `targets`: was „Löschen …“ löscht, ohne Angabe nur der Eintrag.
    */
-  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean): void {
-    entryMenu = { path, mention }
+  function showEntryMenu(
+    path: string,
+    mention: string | undefined,
+    canOpenBeside: boolean,
+    targets: string[] = [path]
+  ): void {
+    entryMenu = { path, mention, targets }
     void api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
@@ -621,6 +626,25 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const { mention } = entryMenu
     entryMenu = undefined
     insertText(`${mention} `)
+  }
+
+  /** Was „Löschen …“ im zuletzt gezeigten Menü löscht, falls es das Menü zu `path` war. */
+  function entryMenuTargets(path: string): string[] | undefined {
+    if (entryMenu?.path !== path) return undefined
+    const { targets } = entryMenu
+    entryMenu = undefined
+    return targets
+  }
+
+  /**
+   * Schließt die Hälften mit gelöschten Dateien, ohne zu fragen: Die Rückfrage
+   * zum Löschen hat Ungespeichertes schon genannt (dateien/24).
+   */
+  function closeDeletedFiles(gone: (path: string) => boolean): void {
+    if (secondPath.value !== undefined && gone(secondPath.value)) closeHalfNow('secondary')
+    if (previewPath.value === undefined || !gone(previewPath.value)) return
+    if (splitView.value.second) closeHalfNow('primary')
+    else activate(undefined)
   }
 
   function entryBesideChosen(path: string): void {
@@ -1268,6 +1292,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     registerLeaveGuard,
     unregisterLeaveGuard,
     showEntryMenu,
+    entryMenuTargets,
+    closeDeletedFiles,
     splitView,
     layout,
     shares,

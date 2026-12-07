@@ -1,0 +1,140 @@
+/** Löschen aus dem Explorer (dateien/24): Rückfrage, Papierkorb, offene Dateien schließen. */
+import { defineStore } from 'pinia'
+import { shallowRef } from 'vue'
+import {
+  affectedBy,
+  collapseSelection,
+  isWithin,
+  listed,
+  sensitiveIn,
+  type DeleteOutcome
+} from '../../../shared/explorer-delete'
+import { api } from '../app/api'
+import { m } from '../i18n'
+import type { Half } from '../split-view'
+import { useEditingStore } from './editing'
+import { useTerminalsStore } from './terminals'
+
+/** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
+export interface DeleteRun {
+  targets: string[]
+  /** Fehlt, solange es läuft. Leer, wenn abgebrochen. */
+  deleted?: string[]
+}
+
+const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+export const useDeletingStore = defineStore('deleting', () => {
+  const editing = useEditingStore()
+  const terminals = useTerminalsStore()
+  const current = shallowRef<DeleteRun>()
+  let following = false
+
+  /** Die Dateien der Hälften, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
+  function openFiles(targets: string[]): { path: string; half: Half; unsaved: boolean }[] {
+    const halves: [Half, string | undefined][] = [
+      ['primary', terminals.previewPath],
+      ['secondary', terminals.secondPath]
+    ]
+    return halves.flatMap(([half, path]) =>
+      path !== undefined && affectedBy([path], targets).length
+        ? [{ path, half, unsaved: editing.hasUnsaved([half]) }]
+        : []
+    )
+  }
+
+  async function confirm(targets: string[]): Promise<boolean> {
+    const text = m().files.deleting
+    const { shown, more } = listed(targets)
+    const open = openFiles(targets)
+    const unsaved = open.filter((file) => file.unsaved)
+    const lines = [...shown, ...(more ? [text.more(more)] : []), '', text.toTrash]
+    if (open.length) lines.push(text.open([...new Set(open.map((file) => file.path))].join(', ')))
+    if (unsaved.length) lines.push(text.unsaved([...new Set(unsaved.map((file) => file.path))].join(', ')))
+    const warnings = sensitiveIn(targets).map((folder) => text.warning[folder === '.git' ? 'git' : 'minimap'])
+    const answer = await editing.ask({
+      message: targets.length === 1 ? text.question(nameOf(targets[0]!)) : text.questionMany(targets.length),
+      detail: lines.join('\n'),
+      ...(warnings.length ? { warning: warnings.join('\n') } : {}),
+      choices: [
+        { id: 'delete', label: unsaved.length ? text.deleteAnyway : text.delete },
+        { id: 'cancel', label: text.cancel }
+      ],
+      cancelId: 'cancel',
+      // Bei heiklen Ordnern und Ungespeichertem soll Enter nicht gleich löschen.
+      ...(warnings.length || unsaved.length ? { defaultId: 'cancel' } : {})
+    })
+    return answer === 'delete'
+  }
+
+  async function confirmPermanent(paths: string[]): Promise<boolean> {
+    const text = m().files.deleting
+    const { shown, more } = listed(paths)
+    const answer = await editing.ask({
+      message: text.permanentQuestion(paths.length),
+      detail: [...shown, ...(more ? [text.more(more)] : []), '', text.permanentDetail].join('\n'),
+      choices: [
+        { id: 'delete', label: text.deletePermanently },
+        { id: 'cancel', label: text.cancel }
+      ],
+      cancelId: 'cancel',
+      defaultId: 'cancel'
+    })
+    return answer === 'delete'
+  }
+
+  function reportFailures(outcomes: DeleteOutcome[]): void {
+    const text = m().files.deleting
+    const lines = outcomes.flatMap((outcome) => {
+      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, outcome.reason)]
+      if (outcome.result === 'refused') return [text.failedEntry(outcome.path, text.refused)]
+      return []
+    })
+    if (lines.length) terminals.showNotice(text.failed(lines.length), lines.join('\n'))
+  }
+
+  /**
+   * Löscht die Einträge nach einer Rückfrage in den Papierkorb. Gibt zurück, was
+   * gelöscht ist; ihre Ansichten sind dann zu.
+   */
+  async function remove(paths: readonly string[]): Promise<string[]> {
+    const targets = collapseSelection(paths)
+    // Eine Rückfrage zur Zeit: Ein zweites Entf während der ersten zählt nicht.
+    if (!targets.length || (current.value && current.value.deleted === undefined)) return []
+    current.value = { targets }
+    const deleted: string[] = []
+    try {
+      if (!(await confirm(targets))) return deleted
+      const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
+      const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
+      const failures: DeleteOutcome[] = outcomes.filter((outcome) => outcome.result === 'failed' || outcome.result === 'refused')
+      for (const outcome of outcomes) if (outcome.result === 'deleted' || outcome.result === 'gone') deleted.push(outcome.path)
+      if (noTrash.length && (await confirmPermanent(noTrash))) {
+        const permanent = await api.explorer.delete({ paths: noTrash, permanent: true })
+        for (const outcome of permanent) {
+          if (outcome.result === 'deleted' || outcome.result === 'gone') deleted.push(outcome.path)
+          else failures.push(outcome)
+        }
+      }
+      reportFailures(failures)
+      if (deleted.length) {
+        terminals.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
+      }
+      return deleted
+    } finally {
+      current.value = { targets, deleted }
+    }
+  }
+
+  /** Hört auf „Löschen …“ im Menü eines Eintrags. */
+  function follow(): void {
+    if (following) return
+    following = true
+    api.explorer.onDeleteChosen((path) => {
+      const targets = terminals.entryMenuTargets(path)
+      if (targets) void remove(targets)
+    })
+  }
+
+  return { current, remove, follow }
+})

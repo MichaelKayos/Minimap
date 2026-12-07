@@ -49,7 +49,8 @@ export const dialogs: DialogsMessages = {
     copyPath: 'Copy Path',
     showInFolder: { darwin: 'Show in Finder', win32: 'Show in File Explorer', linux: 'Show in File Manager' },
     gone: 'This entry no longer exists.',
-    openFailed: (reason) => `Could not open: ${reason}`
+    openFailed: (reason) => `Could not open: ${reason}`,
+    delete: 'Delete …'
   },
   runProgram: {
     question: (name) => `"${name}" can run a program. Open it anyway?`,

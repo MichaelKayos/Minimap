@@ -14,6 +14,7 @@ import { isGridKey, nextTile } from '../grid-navigation'
 import { isComplete, type Build } from '../start-steps'
 import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useEditingStore } from '../stores/editing'
+import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
@@ -57,6 +58,7 @@ const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 const edits = useEditingStore()
+const deleting = useDeletingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
 const narrow = ref(drawerLayout.matches)
 const sidebarOpen = ref(false)
@@ -443,6 +445,7 @@ let stopChoices: (() => void) | undefined
 const quickChoices = ref('')
 onMounted(() => {
   edits.follow()
+  deleting.follow()
   terminals.follow()
   workflow.follow()
   void store.follow()
