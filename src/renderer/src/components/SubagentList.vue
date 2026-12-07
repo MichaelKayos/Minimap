@@ -26,8 +26,7 @@ const t = useMessages()
       </span>
     </li>
   </ul>
-  <!-- Ohne Wissen über Subagents nichts, kein „–“ (L3). In der Zeile auch ohne Subagents nichts (L4). -->
-  <p v-else-if="subagents && !row" class="subagents">{{ t.environment.subagents.none }}</p>
+  <!-- Ohne Subagents nichts, weder „–“ noch „keine Subagents“: Auf vielen Kacheln wäre das nur Rauschen (L3, L4, session-app/61). -->
 </template>
 
 <style scoped>
@@ -45,11 +44,6 @@ ul.subagents:not(.row) {
   max-height: 56px;
   padding: 0 0 0 10px;
   overflow: hidden auto;
-}
-
-p.subagents:not(.row) {
-  flex-shrink: 0;
-  padding-left: 10px;
 }
 
 li {

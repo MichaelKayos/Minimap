@@ -2,7 +2,7 @@
 import type { MenuCommand } from '../menu-keys'
 import { event, type } from './define'
 
-export type GoCommand = Extract<MenuCommand, 'backToGrid' | 'switchSession' | 'nextNeedsYou' | 'openBeside'>
+export type GoCommand = Extract<MenuCommand, 'backToGrid' | 'features' | 'switchSession' | 'nextNeedsYou' | 'openBeside'>
 
 export const go = {
   /** Ein Eintrag unter „Gehe zu“ wurde gewählt, auch mit dem Kürzel. */

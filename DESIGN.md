@@ -31,8 +31,12 @@ colors:
   red: "#ffa9ac"
   red-ink: "#3a1214"
   red-bg: "#2b2023"
+  stage-slate: "#a4afbf"
   stage-violet: "#c6b0ec"
   stage-teal: "#76cdc6"
+  stage-orchid: "#e3a8d5"
+  stage-moss: "#b4cb8e"
+  stage-stone: "#c0b5aa"
   backdrop: "#0a0d13b8"
 typography:
   display:
@@ -126,7 +130,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.l}"
-    width: "480px"
+    width: "528px"
   ticket-card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -156,7 +160,7 @@ The room is built for long working days with many parallel sessions. It rejects 
 
 ## Colors
 
-A low-contrast blue-gray night palette, with four status hues and one cool accent as the only colour.
+A low-contrast blue-gray night palette, with four status hues and one cool accent as the only colour. The workflow board adds six quiet stage tints that only ever mark a column.
 
 ### Primary
 
@@ -167,12 +171,12 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 
 - **Status Amber** (`status-amber`, ground `status-amber-bg`, frame `status-amber-line`): *needs you*. The tile turns a warm dark amber with an amber frame; counters and shortcuts use the same family.
 - **Status Blue** (`status-blue`, frame `status-blue-frame`): *running*.
-- **Status Green** (`status-green`, frame `status-green-frame`): *ready* (free), and resolved tickets.
+- **Status Green** (`status-green`, frame `status-green-frame`): *ready* (free). Nothing else: not resolved tickets, not a column.
 - **Alarm Red** (`red`, ink `red-ink`, ground `red-bg`): errors and the danger button for actions that cannot be taken back, such as stopping a session.
 
 ### Tertiary
 
-- **Stage Violet** (`stage-violet`) and **Stage Teal** (`stage-teal`): extra column colours of the workflow board, next to the status hues. They mark board columns only, never state.
+- **Stage Tints** (`stage-slate`, `stage-violet`, `stage-teal`, `stage-orchid`, `stage-moss`, `stage-stone`): the only colours a workflow-board column can take. They sit at about the same lightness (OKLCH L 0.75-0.81). The four chromatic ones keep low chroma (C 0.08-0.09) and at least 25° of hue away from amber, blue, green and red; slate and stone are near-neutral (C below 0.03), one cool, one warm. No column therefore reads as a session status or an error, and a column dot never stands next to a status word. A column shows its tint only as a 7px dot beside its name; cards and rows carry no column colour. The default columns are Eingang slate, Klären violet, Bereit teal, Bauen orchid, Nachprüfen moss, Geschlossen stone. Stored configurations whose columns used blue, amber or green are moved to a free stage tint when the configuration is read.
 
 ### Neutral
 
@@ -187,7 +191,7 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 
 ### Named Rules
 
-**The Colour Is State Rule.** Amber, blue, green and gray mean the four session statuses everywhere and nothing else. Never use a status hue for decoration or branding.
+**The Colour Is State Rule.** Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word ("erledigt"), and errors and failed writes are `red`.
 
 **The Word Beside the Colour Rule.** A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first.
 
@@ -225,7 +229,7 @@ Spacing is steady and moderately dense: 4 and 8px inside controls, 12-14px insid
 
 ## Elevation & Depth
 
-The system is flat. Depth comes from tone, not shadow: `base` → `sidebar` → `surface` steps up, `inset` steps down, and 1px borders separate neighbours. Modal dialogs sit on the translucent `backdrop` with a `line-strong` frame. The few `box-shadow` uses in the code are inset edges and rings (a 3px coloured edge on a ticket card for its column, a 2px accent edge for the active item, 1-2px rings for focus and hover), not elevation.
+The system is flat. Depth comes from tone, not shadow: `base` → `sidebar` → `surface` steps up, `inset` steps down, and 1px borders separate neighbours. Modal dialogs sit on the translucent `backdrop` with a `line-strong` frame. The few `box-shadow` uses in the code are rings (1-2px rings for focus and hover, and the status frame of a tile or a card whose session needs you), not elevation. Nothing gets a coloured bar down one side.
 
 ### Named Rules
 
@@ -267,12 +271,12 @@ The heart of the control room: one tile per Claude Code session in a folder.
 
 - **Corner Style:** 7px.
 - **Background:** `surface`, `selected` for the open ticket.
-- **Border:** 1px `line`, plus a 3px inset left edge in the column colour.
-- **Content:** mono ticket number, type (Bug in `red` with an icon), title, up to three lines of description, and a footer with the state and a session button.
+- **Border:** 1px `line` all round. No column colour on the card: the dot in the column header is the only column marker. A card whose linked session needs you takes the tile's *needs you* treatment (`status-amber-line` frame, `status-amber-bg` ground) with the word "braucht dich"; a running one shows the word and a blue dot, no frame.
+- **Content:** mono ticket number, type only when it is not the default task (Bug in `red` with an icon), title, one line of description (full text in the tooltip), and a footer with the ticket state as a word (the tracker value in the tooltip), the session state and a start button named for the phase ("Triagieren", "Klären", "Begleiten", "Umsetzen", "Nachprüfen").
 
 ### Dialogs
 
-- **Style:** `surface` panel, 1px `line-strong` frame, 12px corners, 480px wide (wider for complex forms), header and action bar separated by `line` rules, on the `backdrop` veil.
+- **Style:** `surface` panel, 1px `line-strong` frame, 12px corners, 528px wide, so the action bar with its key hints fits on one line (wider for complex forms), header and action bar separated by `line` rules, on the `backdrop` veil.
 - **Actions:** right-aligned; quiet "Abbrechen" left of the primary action; a side action (like "Feature einstellen") sits apart on the left.
 
 ### Navigation
@@ -285,7 +289,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 
 ### Do:
 
-- **Do** keep colour for state: amber needs you, blue running, green ready, gray ended, red error or danger.
+- **Do** keep colour for state: amber needs you, blue running, green ready, gray ended, red error or danger. Board columns take stage tints only.
 - **Do** show the status word next to every status colour, frame or dot.
 - **Do** separate surfaces with tone steps and 1px lines (`line`, `line-strong`), never with shadows.
 - **Do** give each view at most one primary button (`primary-fill`).
@@ -299,6 +303,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 - **Don't** use neon or "gamer" dark-mode styling: no glows, gradients or saturated colour on dark.
 - **Don't** make it look like a chat app: no message bubbles or avatars for sessions.
 - **Don't** add IDE clutter: no toolbars, tab strips or extra panels for their own sake.
-- **Don't** use a status hue as decoration or brand colour.
+- **Don't** use a status hue as decoration, brand colour, column colour or ticket-state colour.
+- **Don't** mark a card or row with a coloured bar down one side; use the full frame, a tint of the ground, or a dot with a word.
 - **Don't** add drop shadows to lift cards, tiles or dialogs.
 - **Don't** add notifications, sounds or attention-grabbing motion; a gently breathing frame is the loudest the room gets.

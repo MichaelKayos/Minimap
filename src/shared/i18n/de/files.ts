@@ -11,7 +11,11 @@ export const files = {
     link: 'Verweis',
     linkOutside: 'Verweis auf ein Ziel außerhalb des Ordners',
     linkBroken: 'Verweis ohne Ziel',
-    noMention: 'Der Name lässt sich nicht ans Terminal übergeben.'
+    noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
+    /** Im Hinweis einer zurückgenommenen Zeile. */
+    hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.',
+    /** Unten im Explorer, bis zum ersten Ziehen. */
+    dragHint: 'Dateien in eine offene Session oder ein Ticket ziehen.'
   },
   fileSearch: {
     label: 'Datei suchen',
@@ -33,7 +37,8 @@ export const files = {
     firstHits: (count: number) => (count === 1 ? 'Erster Treffer' : `Erste ${count} Treffer`),
     fileCount: (count: number) => (count === 1 ? '1 Datei' : `${count} Dateien`),
     choose: 'wählen',
-    open: 'öffnen'
+    open: 'öffnen',
+    dismiss: 'schließen'
   },
   folderSearch: {
     field: 'Startordner',

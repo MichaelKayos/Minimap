@@ -3,20 +3,27 @@ import {
   addCriterion,
   appendComment,
   archiveTicket,
+  changeStatus,
   editFeatureSpec,
   featureInfo,
   featureMarkdown,
   folderSlug,
   legacyBlockers,
+  markdownImages,
   readTicket,
   removeCriterion,
   removeField,
+  reopenTicket,
+  resolveTicket,
   restoreTicket,
+  reviveTicket,
   setCriterion,
   setField,
   setStatus,
   setSunset,
   splitMarkdown,
+  sunsetTicket,
+  ticketAssetPath,
   ticketMarkdown
 } from './markdown'
 
@@ -294,5 +301,91 @@ describe('Feature bearbeiten', () => {
   it('entfernt eine geleerte Beschreibung aus dem Frontmatter', () => {
     const before = featureMarkdown('Alpha', 'Weg damit.', 'Tickets')
     expect(editFeatureSpec(before, { title: 'Alpha' }, { title: 'Alpha', description: '' })).toBe(featureMarkdown('Alpha', '', 'Tickets'))
+  })
+})
+
+describe('Abschnitte und Kommentare', () => {
+  it('liest die Abschnitte eines Bugs vor den Kriterien und den Text unter „Comments“', () => {
+    const text = ticketMarkdown({
+      number: '04', title: 'Absturz', type: 'bug', description: 'Stürzt ab.', status: 'needs-triage', criteriaHeading: 'Abnahmekriterien',
+      criteria: ['Ein Test'],
+      sections: [
+        { heading: 'Was passiert', body: 'Stürzt ab.' },
+        { heading: 'Was passieren sollte', body: 'Läuft weiter.' },
+        { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n2. Klicken' }
+      ]
+    }) + '- 2026-12-01: Vermerk.\n\n```\n## Kein Abschnitt\n```\n'
+    const ticket = readTicket('.scratch/f/issues/04-absturz.md', text, 'h')!
+    expect(ticket.sections).toEqual([
+      { heading: 'Was passiert', body: 'Stürzt ab.' },
+      { heading: 'Was passieren sollte', body: 'Läuft weiter.' },
+      { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n2. Klicken' }
+    ])
+    expect(ticket.comments).toBe('- 2026-12-01: Vermerk.\n\n```\n## Kein Abschnitt\n```')
+  })
+
+  it('nimmt ohne Kriterien alle Abschnitte vor „Comments“ und ohne Abschnitte nichts', () => {
+    const ticket = readTicket('.scratch/f/issues/01-a.md', '# 01: A\n\n**Status:** needs-info\n\n## Frage\n\nWarum?\n\n### Unterpunkt\n\nDazu.\n\n## Comments\n', 'h')!
+    expect(ticket.sections).toEqual([{ heading: 'Frage', body: 'Warum?\n\n### Unterpunkt\n\nDazu.' }])
+    expect(ticket.comments).toBe('')
+    expect(readTicket('.scratch/f/issues/02-b.md', '# 02: B\n\n**Status:** needs-info\n', 'h')).toMatchObject({ sections: [], comments: '' })
+  })
+})
+
+describe('Wieder öffnen und Wiederbeleben', () => {
+  it('merkt den Status beim Schließen und holt ihn zurück', () => {
+    const text = '# 01: A\n\n**Status:** ready-for-agent — Kommentar\n\n- [x] a\n'
+    const closed = resolveTicket(text, 'ready-for-agent — Kommentar')
+    expect(closed).toBe('---\nresolved_from: "ready-for-agent — Kommentar"\n---\n\n# 01: A\n\n**Status:** resolved\n\n- [x] a\n')
+    expect(reopenTicket(closed, 'ready-for-agent — Kommentar')).toBe(text)
+    // Ohne Erinnerung: needs-triage.
+    expect(reopenTicket('# 01: A\n\n**Status:** resolved\n', '')).toBe('# 01: A\n\n**Status:** needs-triage\n')
+  })
+
+  it('merkt den Status beim Einstellen und setzt ihn beim Wiederbeleben mit Vermerk zurück', () => {
+    const text = '# 01: A\n\n**Status:** claimed\n\n## Comments\n'
+    const sunset = sunsetTicket(text, 'claimed', 'Eingestellt.')
+    expect(readTicket('.scratch/f/issues/01-a.md', sunset, 'h')).toMatchObject({ status: 'wontfix', sunsetFrom: 'claimed' })
+    const revived = reviveTicket(sunset, 'claimed', 'Zurück.')
+    expect(revived).toBe('# 01: A\n\n**Status:** claimed\n\n## Comments\n\n- Eingestellt.\n- Zurück.\n')
+  })
+})
+
+describe('Status von Hand (ai-workflow/43)', () => {
+  it('ändert nur das Statuswort, behält den Kommentar und nimmt stage weg', () => {
+    const text = '---\nstage: build\nsessions: ["a"]\n---\n# 01: Eins\n\n**Status:** ready-for-human — wartet auf einen Mac\n\n## Comments\n'
+    const next = changeStatus(text, 'ready-for-human — wartet auf einen Mac', 'needs-info')
+    expect(next).toContain('**Status:** needs-info — wartet auf einen Mac')
+    expect(next).not.toContain('stage:')
+    expect(next).toContain('sessions: ["a"]')
+    const ticket = readTicket('.scratch/f/issues/01-eins.md', next, 'h')!
+    expect(ticket).toMatchObject({ status: 'needs-info', stage: '', statusText: 'needs-info — wartet auf einen Mac' })
+  })
+
+  it('schreibt den Status im Frontmatter, wenn er dort steht, und erhält Zeilenenden', () => {
+    const text = '---\r\nstatus: needs-triage\r\n---\r\n# 01: Eins\r\n'
+    const next = changeStatus(text, 'needs-triage', 'ready-for-agent')
+    expect(next).toBe('---\r\nstatus: ready-for-agent\r\n---\r\n# 01: Eins\r\n')
+    expect(changeStatus('# 01: Eins\n', '', 'wontfix')).toContain('**Status:** wontfix')
+  })
+})
+
+describe('Bilder in Tickets (ai-workflow/42)', () => {
+  it('findet Markdown-Bilder, nicht in Code-Blöcken', () => {
+    expect(markdownImages('Text\n\n![Screenshot 1](assets/03-x-1.png)\n![](<assets/mit leer.png> "t")\n```\n![nein](n.png)\n```\n'))
+      .toEqual([{ alt: 'Screenshot 1', src: 'assets/03-x-1.png' }, { alt: '', src: 'assets/mit leer.png' }])
+  })
+
+  it.each([
+    ['assets/03-x-1.png', '.scratch/f/issues/assets/03-x-1.png'],
+    ['./assets/a%20b.png', '.scratch/f/issues/assets/a b.png'],
+    ['../../../docs/bild.png', 'docs/bild.png'],
+    ['../../../../draussen.png', undefined],
+    ['/etc/bild.png', undefined],
+    ['https://example.com/a.png', undefined],
+    ['data:image/png;base64,AAAA', undefined],
+    ['C:/bild.png', undefined]
+  ])('löst %s relativ zum Ticket auf', (src, expected) => {
+    expect(ticketAssetPath('.scratch/f/issues/03-x.md', src)).toBe(expected)
   })
 })

@@ -37,7 +37,7 @@ export interface MenuActions {
  * der Startseite sind sie aus (U14).
  */
 export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'save', 'go-backToGrid',
-  'go-switchSession', 'go-nextNeedsYou', 'go-openBeside'] as const
+  'go-features', 'go-switchSession', 'go-nextNeedsYou', 'go-openBeside'] as const
 
 /** Was das Menü außer den Befehlen braucht. */
 export interface MenuState {
@@ -140,6 +140,7 @@ export function menuTemplate(
     label: m.go.label,
     submenu: [
       goItem('backToGrid'),
+      goItem('features'),
       goItem('switchSession'),
       goItem('nextNeedsYou'),
       separator,

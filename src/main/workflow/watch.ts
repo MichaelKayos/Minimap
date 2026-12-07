@@ -2,10 +2,11 @@
  * Beobachtet je Fenster den Basisordner seiner Umgebung und meldet bei jeder
  * Änderung den neuen Stand aller Features und Tickets.
  */
+import { join } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import type { WebContents } from 'electron'
 import { workflow } from '../../shared/contract/workflow'
-import type { WorkflowSnapshot } from '../../shared/workflow/model'
+import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
 import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import { logError } from '../logger'
@@ -18,8 +19,19 @@ const RETRY_MS = 2_000
 /** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
 const HOLD_MS = 1_000
 
+/** Wer erfährt, dass sich `.scratch/workflow.json` einer Umgebung geändert hat (ai-workflow/41). */
+let repoConfigListener: ((environmentPath: string, contents: WebContents) => void) | undefined
+
+export function onRepoConfigChange(listener: (environmentPath: string, contents: WebContents) => void): void {
+  repoConfigListener = listener
+}
+
 class WorkflowOfWindow implements Disposable {
   private watcher?: FSWatcher | undefined
+  /** Beobachtet `.scratch/workflow.json` der Umgebung, auch bevor es sie gibt. */
+  private configWatcher?: FSWatcher | undefined
+  private configEnvironment?: string | undefined
+  private configTimer?: NodeJS.Timeout | undefined
   private timer?: NodeJS.Timeout | undefined
   private retry?: NodeJS.Timeout | undefined
   private reading = false
@@ -36,6 +48,7 @@ class WorkflowOfWindow implements Disposable {
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
   show(environmentPath: string, root: string): void {
+    this.watchConfig(environmentPath)
     const key = `${environmentPath}\0${root}`
     if (key === this.key) {
       this.schedule()
@@ -44,6 +57,22 @@ class WorkflowOfWindow implements Disposable {
     this.key = key
     this.sent = undefined
     this.restart(environmentPath, root)
+  }
+
+  /** Die Datei bleibt beobachtet, solange das Fenster dieselbe Umgebung zeigt, auch wenn der Basisordner wechselt. */
+  private watchConfig(environmentPath: string): void {
+    if (this.configEnvironment === environmentPath || this.closed) return
+    void this.configWatcher?.close()
+    this.configEnvironment = environmentPath
+    this.configWatcher = watch(join(environmentPath, ...REPO_CONFIG_PATH.split('/')), { ignoreInitial: true, followSymlinks: false, atomic: false })
+    this.configWatcher
+      .on('all', () => {
+        clearTimeout(this.configTimer)
+        this.configTimer = setTimeout(() => {
+          if (!this.closed && !this.contents.isDestroyed()) repoConfigListener?.(environmentPath, this.contents)
+        }, COLLECT_MS)
+      })
+      .on('error', (error) => logError(`Beobachten von ${REPO_CONFIG_PATH} in ${environmentPath}`, error))
   }
 
   /** Neuer Wächter für denselben Ordner. Ein unveränderter Stand geht nicht noch einmal ans Fenster. */
@@ -125,7 +154,9 @@ class WorkflowOfWindow implements Disposable {
     this.closed = true
     clearTimeout(this.timer)
     clearTimeout(this.retry)
+    clearTimeout(this.configTimer)
     void this.watcher?.close()
+    void this.configWatcher?.close()
   }
 }
 

@@ -64,9 +64,20 @@ onMounted(async () => {
   --green: #83d6af;
   --blue: #a2bfff;
   --red: #ffa9ac;
-  /* Weitere Farben der Spalten im Workflow-Board. */
-  --violet: #c6b0ec;
-  --teal: #76cdc6;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
   /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
   --line-strong: #45536b;
   --field-line: #414c5f;

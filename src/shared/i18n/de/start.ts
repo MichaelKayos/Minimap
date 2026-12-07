@@ -7,6 +7,15 @@ export const start = {
   recent: 'Zuletzt geöffnet',
   listFailed: (error: string) => `Die Liste ließ sich nicht laden: ${error}`,
   noEnvironments: 'Noch kein Ordner geöffnet.',
+  /** Unter „Noch kein Ordner geöffnet.“: was hier erscheint und wie man dahin kommt. */
+  emptyHint: (shortcut: string) =>
+    `Öffne einen Projektordner mit „Ordner öffnen“ oder ${shortcut}. Er steht dann hier, mit der Zahl seiner Sessions und ihrem Status.`,
+  retry: 'Erneut versuchen',
+  /** Neben „Zuletzt geöffnet“, nur wenn eine Session in einem der Ordner dich braucht. */
+  needYou: (count: number) => (count === 1 ? '1 Ordner braucht dich' : `${count} Ordner brauchen dich`),
+  openFailed: (error: string) => `Der Ordner ließ sich nicht öffnen: ${error}`,
+  forgetFailed: (error: string) => `Der Ordner ließ sich nicht aus der Liste entfernen: ${error}`,
+  restoreFailed: (error: string) => `Der Ordner ließ sich nicht zurückholen: ${error}`,
   loadingEnvironments: 'Ordner werden geladen …',
   sessionCount: (count: number) => (count === 1 ? '1 Session' : `${count} Sessions`),
   forget: 'Aus der Liste entfernen',

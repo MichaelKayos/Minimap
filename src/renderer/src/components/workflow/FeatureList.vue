@@ -1,21 +1,31 @@
 <script setup lang="ts">
-/** Die Feature-Übersicht: Aktionen und die Liste der Features mit ihren Zählern. */
-import { computed } from 'vue'
+/**
+ * Die Feature-Übersicht: Kopf mit Basisordner und Zählung, Aktionen und die
+ * Liste der Features. Features, bei denen eine Session dich braucht, stehen
+ * oben und sagen es („1 braucht dich“), danach die mit laufender Session.
+ */
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { countTickets, matchesFeature } from '../../../../shared/workflow/board'
+import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import LoadingNotice from '../LoadingNotice.vue'
+import { byAttention } from './config-form'
 
 defineEmits<{ back: [] }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
+const search = useTemplateRef('search')
 
 /** Eingestellte nur mit „Eingestellte zeigen“. */
 const visible = computed(() => workflow.features.filter((feature) => workflow.showSunset || !feature.sunset))
 const sunsetCount = computed(() => workflow.features.filter(({ sunset }) => sunset).length)
-const shown = computed(() => visible.value.filter((feature) => matchesFeature(feature, workflow.featureQuery)))
+const shown = computed(() => byAttention(
+  visible.value.filter((feature) => matchesFeature(feature, workflow.featureQuery)),
+  workflow.attentionOf
+))
 const searching = computed(() => workflow.featureQuery.trim() !== '')
 
 /** Enter in der Suche öffnet den ersten Treffer. */
@@ -27,12 +37,12 @@ function openFirst(): void {
 type Stats = ReturnType<typeof countTickets> & { total: number; done: number; stuck: number }
 
 /**
- * Zähler je gezeigtem Feature, einmal gerechnet. `done` und `stuck` sind die Anteile
+ * Zähler je sichtbarem Feature, einmal gerechnet. `done` und `stuck` sind die Anteile
  * geschlossener und blockierter Tickets an den nicht archivierten, für den Fortschrittsbalken.
  */
 const stats = computed(() => {
   const all = new Map<string, Stats>()
-  for (const feature of shown.value) {
+  for (const feature of visible.value) {
     const own = workflow.ticketsOf(feature.id)
     const counts = countTickets(own, workflow.tickets)
     const active = counts.open + counts.closed
@@ -49,6 +59,33 @@ const stats = computed(() => {
 function statsOf(id: string): Stats {
   return stats.value.get(id) ?? { open: 0, blocked: 0, closed: 0, archived: 0, total: 0, done: 0, stuck: 0 }
 }
+
+/** Offene Tickets der sichtbaren Features, für die Kopfzeile. */
+const openTotal = computed(() => [...stats.value.values()].reduce((sum, one) => sum + one.open, 0))
+
+/* Hinweise zum Basisordner: Fehler gerahmt in Rot; ein fehlender Ordner ruhig, ohne Features im leeren Zustand. */
+const problem = computed(() => workflow.snapshot?.problem)
+const missingInEmpty = computed(() => problem.value === 'missing' && !workflow.features.length)
+const unreadableShown = computed(() => workflow.snapshot?.unreadable.slice(0, 3) ?? [])
+const unreadableMore = computed(() => Math.max(0, (workflow.snapshot?.unreadable.length ?? 0) - 3))
+
+function configure(): void {
+  if (workflow.config) workflow.configOpen = true
+}
+
+/* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Dialog. */
+const searchKey = computed(() => shortcut.label('F'))
+
+function onKey(event: KeyboardEvent): void {
+  if (!event[shortcut.modifier] || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
+  if (document.querySelector('dialog[open]') || !search.value) return
+  event.preventDefault()
+  search.value.focus()
+  search.value.select()
+}
+
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
@@ -58,13 +95,31 @@ function statsOf(id: string): Stats {
         <AppIcon name="back" /> {{ t.workflow.features.back }}
       </button>
       <div class="title-row">
-        <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>
+        <div class="heading">
+          <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>
+          <p v-if="workflow.snapshot" class="meta">
+            <span class="visually-hidden">{{ t.workflow.features.rootLabel }}</span>
+            <code class="root" :title="t.workflow.features.rootLabel">{{ workflow.snapshot.root }}/</code>
+            <span aria-hidden="true">·</span>
+            <span>{{ t.workflow.features.count(visible.length) }}</span>
+            <template v-if="visible.length">
+              <span aria-hidden="true">·</span>
+              <span>{{ t.workflow.features.openTickets(openTotal) }}</span>
+            </template>
+          </p>
+        </div>
         <div class="actions">
-          <button type="button" class="button" @click="workflow.newFeatureOpen = true">
-            <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
-          </button>
-          <button type="button" class="button" :disabled="!workflow.config" @click="workflow.configOpen = true">
+          <button
+            type="button"
+            class="button quiet"
+            :aria-disabled="!workflow.config"
+            :title="workflow.config ? undefined : t.workflow.features.configureLoading"
+            @click="configure"
+          >
             <AppIcon name="settings" /> {{ t.workflow.features.configure }}
+          </button>
+          <button v-if="workflow.features.length" type="button" class="button" @click="workflow.newFeatureOpen = true">
+            <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
           </button>
         </div>
       </div>
@@ -72,26 +127,36 @@ function statsOf(id: string): Stats {
     <div class="body">
       <LoadingNotice v-if="!workflow.snapshot" :label="t.workflow.features.loading" />
       <template v-else>
-        <p v-if="workflow.snapshot.problem" class="notice" role="status">
-          {{ t.workflow.features.rootProblem(workflow.snapshot.root, workflow.snapshot.problem) }}
-          <template v-if="workflow.snapshot.problem === 'missing'"> {{ t.workflow.features.missingRootHint }}</template>
+        <p v-if="problem && !missingInEmpty" class="problem" :class="{ error: problem !== 'missing' }" :role="problem === 'missing' ? 'status' : 'alert'">
+          {{ t.workflow.features.rootProblem(workflow.snapshot.root, problem) }}
+          <template v-if="problem === 'missing'"> {{ t.workflow.features.missingRootHint }}</template>
         </p>
-        <p v-if="workflow.snapshot.unreadable.length" class="notice" role="status">
-          {{ t.workflow.features.unreadable(workflow.snapshot.unreadable) }}
-        </p>
+        <div v-if="workflow.snapshot.unreadable.length" class="problem error" role="alert">
+          <p>{{ t.workflow.features.unreadableHead(workflow.snapshot.unreadable.length) }}</p>
+          <ul class="paths">
+            <li v-for="path in unreadableShown" :key="path"><code>{{ path }}</code></li>
+            <li v-if="unreadableMore">{{ t.workflow.features.unreadableMore(unreadableMore) }}</li>
+          </ul>
+        </div>
         <div v-if="workflow.features.length" class="filters">
-          <input
-            v-model="workflow.featureQuery"
-            type="search"
-            class="search"
-            :placeholder="t.workflow.features.search"
-            :aria-label="t.workflow.features.search"
-            aria-controls="feature-list"
-            @keydown.enter.prevent="openFirst"
-          />
+          <span class="search-field">
+            <input
+              ref="search"
+              v-model="workflow.featureQuery"
+              type="search"
+              class="search"
+              :placeholder="t.workflow.features.search"
+              :aria-label="t.workflow.features.search"
+              :aria-keyshortcuts="shortcut.modifier === 'metaKey' ? 'Meta+F' : 'Control+F'"
+              aria-controls="feature-list"
+              @keydown.enter.prevent="openFirst"
+            />
+            <kbd v-if="!workflow.featureQuery" aria-hidden="true" :title="t.workflow.features.searchShortcut(searchKey)">{{ searchKey }}</kbd>
+          </span>
           <label v-if="sunsetCount" class="toggle"><input v-model="workflow.showSunset" type="checkbox" /> {{ t.workflow.features.showSunset(sunsetCount) }}</label>
         </div>
-        <p id="feature-list-heading" class="list-heading" role="status">
+        <!-- Die Zahl steht im Kopf; hier nur beim Suchen sichtbar, sonst nur für Screenreader. -->
+        <p id="feature-list-heading" class="list-heading" :class="{ 'visually-hidden': !searching }" role="status">
           {{ searching ? t.workflow.features.shown(shown.length, visible.length) : t.workflow.features.count(visible.length) }}
         </p>
         <ul v-if="shown.length" id="feature-list" class="feature-list" aria-labelledby="feature-list-heading">
@@ -99,11 +164,9 @@ function statsOf(id: string): Stats {
             <button
               type="button"
               class="feature-row"
-              :class="{ sunset: feature.sunset }"
-              :aria-label="t.workflow.features.openFeature(feature.title)"
+              :class="{ sunset: feature.sunset, 'needs-you': workflow.attentionOf(feature.id).needsYou }"
               @click="workflow.showBoard(feature.id)"
             >
-              <AppIcon name="folder" class="glyph" />
               <span class="label">
                 <span class="name">
                   <strong>{{ feature.title }}</strong>
@@ -113,19 +176,33 @@ function statsOf(id: string): Stats {
                 <span class="path">{{ feature.path }}/</span>
               </span>
               <span class="progress">
+                <span v-if="workflow.attentionOf(feature.id).needsYou || workflow.attentionOf(feature.id).running" class="attention">
+                  <span v-if="workflow.attentionOf(feature.id).needsYou" class="chip status-needs-you">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span class="status-word">{{ t.workflow.needsYou.count(workflow.attentionOf(feature.id).needsYou) }}</span>
+                  </span>
+                  <span v-if="workflow.attentionOf(feature.id).running" class="chip status-running">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span class="status-word">{{ t.workflow.needsYou.running(workflow.attentionOf(feature.id).running) }}</span>
+                  </span>
+                </span>
                 <template v-if="statsOf(feature.id).total">
                   <span class="bar" aria-hidden="true">
                     <span class="done" :style="{ width: `${statsOf(feature.id).done}%` }" />
                     <span class="stuck" :style="{ width: `${statsOf(feature.id).stuck}%` }" />
                   </span>
                   <span class="counts">
-                    <span :class="{ zero: !statsOf(feature.id).open }"><strong>{{ statsOf(feature.id).open }}</strong> {{ t.workflow.counts.open }}</span>
-                    <span :class="{ blocked: statsOf(feature.id).blocked, zero: !statsOf(feature.id).blocked }"><strong>{{ statsOf(feature.id).blocked }}</strong> {{ t.workflow.counts.blocked }}</span>
+                    <span class="count-group">
+                      <span :class="{ zero: !statsOf(feature.id).open }"><strong>{{ statsOf(feature.id).open }}</strong> {{ t.workflow.counts.open }}</span>
+                      <span v-if="statsOf(feature.id).blocked" class="blocked">{{ t.workflow.counts.blockedOf('lead') }} <AppIcon name="lock" /><strong>{{ statsOf(feature.id).blocked }}</strong> {{ t.workflow.counts.blocked }}{{ t.workflow.counts.blockedOf('trail') }}</span>
+                    </span>
+                    <span class="separator" aria-hidden="true">·</span>
                     <span :class="{ zero: !statsOf(feature.id).closed }"><strong>{{ statsOf(feature.id).closed }}</strong> {{ t.workflow.counts.closed }}</span>
                   </span>
                 </template>
                 <span v-else class="none">{{ t.workflow.features.noTickets }}</span>
               </span>
+              <span class="visually-hidden">{{ t.workflow.features.openSuffix }}</span>
               <AppIcon name="arrow" class="go" />
             </button>
           </li>
@@ -135,7 +212,16 @@ function statsOf(id: string): Stats {
         <div v-else class="empty">
           <AppIcon name="folder" class="empty-glyph" />
           <p>{{ t.workflow.features.empty }}</p>
-          <p class="hint">{{ t.workflow.features.emptyHint(workflow.snapshot.root) }}</p>
+          <p class="hint">
+            <template v-if="missingInEmpty">
+              {{ t.workflow.features.rootProblem(workflow.snapshot.root, 'missing') }} {{ t.workflow.features.missingRootHint }}
+            </template>
+            <template v-else>{{ t.workflow.features.emptyHint(workflow.snapshot.root) }}</template>
+          </p>
+          <!-- Der eine helle Knopf der Ansicht: Ohne Features ist das der Weg hinein. -->
+          <button type="button" class="button primary empty-action" @click="workflow.newFeatureOpen = true">
+            <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
+          </button>
         </div>
       </template>
     </div>
@@ -143,6 +229,73 @@ function statsOf(id: string): Stats {
 </template>
 
 <style scoped>
+/* Kopf: Überschrift mit Basisordner und Zählung darunter. */
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.meta .root {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.actions .button[aria-disabled='true'] {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.actions .button.quiet[aria-disabled='true']:hover {
+  color: var(--muted);
+  background: transparent;
+}
+
+/* Hinweise zum Basisordner: gerahmt, Fehler in Rot. */
+.problem {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.problem.error {
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--red-line);
+}
+
+.problem p {
+  margin: 0;
+}
+
+.paths {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paths code {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
 /* Suche und Filter: eine ruhige Zeile über der Liste. */
 .filters {
   display: flex;
@@ -152,10 +305,17 @@ function statsOf(id: string): Stats {
   margin-bottom: 12px;
 }
 
-.search {
+.search-field {
+  position: relative;
+  display: flex;
   flex: 0 1 360px;
   min-width: 0;
+}
+
+.search {
+  min-width: 0;
   width: 100%;
+  padding-inline-end: 64px;
 }
 
 .search:hover:not(:focus) {
@@ -164,7 +324,24 @@ function statsOf(id: string): Stats {
 
 .search:focus-visible {
   border-color: var(--line-accent);
-  outline-offset: 0;
+}
+
+.search-field kbd {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  padding: 0 4px;
+  color: var(--hidden);
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search:focus + kbd {
+  display: none;
 }
 
 .toggle {
@@ -185,10 +362,14 @@ function statsOf(id: string): Stats {
   background: var(--hover);
 }
 
+.list-heading:not(.visually-hidden) {
+  margin: 0 0 8px;
+}
+
 /* Die Liste: Zeilen als leise Karten, Abstand statt Trennlinien. */
 .feature-list {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -197,7 +378,7 @@ function statsOf(id: string): Stats {
 .feature-row {
   --meta: clamp(240px, 30%, 300px);
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) var(--meta) 16px;
+  grid-template-columns: minmax(0, 1fr) var(--meta) 16px;
   align-items: center;
   gap: 12px 16px;
   box-sizing: border-box;
@@ -218,14 +399,14 @@ function statsOf(id: string): Stats {
   border-color: var(--line-hover);
 }
 
-.feature-row:focus-visible {
-  outline-offset: 2px;
+/* Eine Session in diesem Feature braucht dich: der Rahmen der Kachel, das Wort steht im Chip. */
+.feature-row.needs-you {
+  background: var(--amber-bg);
+  border-color: var(--amber-line-strong);
 }
 
-.glyph {
-  align-self: start;
-  margin-top: 2px;
-  color: var(--muted);
+.feature-row.needs-you:hover {
+  background: var(--amber-bg-strong);
 }
 
 .label {
@@ -251,7 +432,7 @@ function statsOf(id: string): Stats {
 }
 
 .badge {
-  padding: 1px 8px;
+  padding: 0 8px;
   color: var(--muted);
   font-size: var(--text-s);
   line-height: 1.5;
@@ -281,7 +462,13 @@ function statsOf(id: string): Stats {
   text-overflow: ellipsis;
 }
 
-/* Fortschritt: Balken (geschlossen grün, blockiert bernstein) über den Zählern. */
+/* Auf Hover reicht `hidden` nicht für 4.5:1. */
+.feature-row:hover .path,
+.feature-row.needs-you .path {
+  color: var(--muted);
+}
+
+/* Rechts: wer dich braucht, dann der Fortschritt und die Zähler. */
 .progress {
   display: flex;
   flex-direction: column;
@@ -290,6 +477,29 @@ function statsOf(id: string): Stats {
   min-width: 0;
 }
 
+.attention {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.chip .dot {
+  width: 7px;
+  height: 7px;
+  background: var(--status-color);
+  border-radius: var(--radius-round);
+}
+
+/* Geschlossen in Nebelgrau, blockiert schraffiert: keine Statusfarbe für Tickets. */
 .bar {
   display: flex;
   height: 4px;
@@ -303,20 +513,24 @@ function statsOf(id: string): Stats {
 }
 
 .bar .done {
-  background: var(--green);
+  background: var(--muted);
 }
 
 .bar .stuck {
-  background: var(--amber);
+  background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 4px);
 }
 
 .counts {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px 12px;
+  gap: 4px 8px;
   color: var(--muted);
   font-size: var(--text-s);
+}
+
+.count-group,
+.counts .blocked {
   white-space: nowrap;
 }
 
@@ -331,9 +545,15 @@ function statsOf(id: string): Stats {
   color: var(--hidden);
 }
 
-.counts .blocked,
-.counts .blocked strong {
-  color: var(--amber);
+.counts .blocked .ui-icon {
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 2px;
+  vertical-align: -1px;
+}
+
+.separator {
+  color: var(--hidden);
 }
 
 .none {
@@ -358,18 +578,9 @@ function statsOf(id: string): Stats {
   color: var(--muted);
 }
 
-.feature-row.sunset .glyph {
-  color: var(--hidden);
-}
-
 .feature-row.sunset .bar .done,
 .feature-row.sunset .bar .stuck {
   background: var(--hidden);
-}
-
-.feature-row.sunset .counts .blocked,
-.feature-row.sunset .counts .blocked strong {
-  color: var(--muted);
 }
 
 /* Leere Zustände: eine gestrichelte Fläche anstelle der Liste. */
@@ -387,7 +598,7 @@ div.empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 div.empty p {
@@ -404,30 +615,38 @@ div.empty .hint {
 .empty-glyph {
   width: 24px;
   height: 24px;
-  margin-bottom: 6px;
   color: var(--hidden);
+}
+
+.empty-action {
+  margin-top: 8px;
 }
 
 /* Schmal bis mittel: Zähler und Balken wandern unter den Namen. */
 @container workflow (max-width: 720px) {
   .feature-row {
-    grid-template-columns: 16px minmax(0, 1fr) 16px;
+    grid-template-columns: minmax(0, 1fr) 16px;
     padding: 12px;
   }
 
   .go {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 2;
     align-self: start;
     margin-top: 2px;
   }
 
   .progress {
     grid-row: 2;
-    grid-column: 2 / 4;
+    grid-column: 1 / 3;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
+  }
+
+  .attention {
+    justify-content: flex-start;
   }
 
   .bar {
@@ -453,6 +672,12 @@ div.empty .hint {
   .feature-row:hover .go,
   .feature-row:focus-visible .go {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .chip .dot {
+    border: 1px solid CanvasText;
   }
 }
 </style>

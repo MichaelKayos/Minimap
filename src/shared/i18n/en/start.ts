@@ -7,6 +7,13 @@ export const start: StartMessages = {
   recent: 'Recently opened',
   listFailed: (error) => `Could not load the list: ${error}`,
   noEnvironments: 'No folder opened yet.',
+  emptyHint: (shortcut) =>
+    `Open a project folder with “Open folder” or ${shortcut}. It then appears here, with its number of sessions and their status.`,
+  retry: 'Try again',
+  needYou: (count) => (count === 1 ? '1 folder needs you' : `${count} folders need you`),
+  openFailed: (error) => `Could not open the folder: ${error}`,
+  forgetFailed: (error) => `Could not remove the folder from the list: ${error}`,
+  restoreFailed: (error) => `Could not bring the folder back: ${error}`,
   loadingEnvironments: 'Loading folders …',
   sessionCount: (count) => (count === 1 ? '1 session' : `${count} sessions`),
   forget: 'Remove from list',

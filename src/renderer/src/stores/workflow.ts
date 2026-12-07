@@ -5,28 +5,159 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { canMove, columnOf, ticketOfSession } from '../../../shared/workflow/board'
-import type { BoardPreferences, Ticket, TicketChange, WorkflowConfig, WorkflowSnapshot } from '../../../shared/workflow/model'
-import { boardSessionPrompt, featureSessionPrompt, sessionName, sessionPhase, sessionPrompt } from '../../../shared/workflow/prompt'
+import type { PendingLink, SaveConfigResult } from '../../../shared/contract/workflow'
+import {
+  attentionCounts,
+  columnOf,
+  linkedSessions,
+  moveRefusal,
+  needsYouFirst,
+  nextStart as nextStartOf,
+  restorableTickets,
+  sessionLookup,
+  sessionMove,
+  sessionPhase,
+  statusColumn,
+  ticketOfSession,
+  ticketSessionState,
+  type AttentionCounts,
+  type LinkedSession,
+  type MoveRefusal,
+  type NextStart,
+  type SessionPhase,
+  type TicketSessionState
+} from '../../../shared/workflow/board'
+import type {
+  BoardPreferences,
+  ConfigSource,
+  ManualStatus,
+  Ticket,
+  TicketChange,
+  WorkflowConfig,
+  WorkflowConfigState,
+  WorkflowSnapshot
+} from '../../../shared/workflow/model'
+import { boardSessionPrompt, featureSessionPrompt, sessionName, sessionPrompt } from '../../../shared/workflow/prompt'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
 import { reportError } from '../report-error'
+import { noticeTone } from '../workflow-notices'
+import { useSessionsStore } from './sessions'
 import { useTerminalsStore, type TicketLink } from './terminals'
 
 export type WorkflowView = 'features' | 'board'
 
-/** Eine Änderung, die nicht geschrieben wurde, weil sich die Datei inzwischen geändert hat. */
-export interface Conflict {
+/**
+ * Eine Änderung, die nicht geschrieben wurde: weil sich die Datei inzwischen
+ * geändert hat (`changed`) oder das Schreiben scheiterte (`failed`). Sie
+ * bleibt je Ticket stehen, bis sie erneut angewandt oder verworfen wird,
+ * auch wenn dazwischen ein anderes Ticket offen ist.
+ */
+export interface PendingChange {
   path: string
   change: TicketChange
+  reason: 'changed' | 'failed'
+  /** Was die Änderung war, in Worten: „Kriterium „b“ abhaken“. */
+  description: string
+  /** Bei `failed`: was das System sagte. */
+  message?: string | undefined
+}
+
+/** Früherer Name; die Details zeigen damit die Änderung des offenen Tickets. */
+export type Conflict = PendingChange
+
+/**
+ * Was ein Hinweis anbieten kann. `kind` sagt der Oberfläche, worum es geht
+ * (etwa für ein Symbol oder einen Test), `run` tut es. Der Hinweis
+ * verschwindet nach `run`.
+ */
+export type NoticeActionKind = 'undoMove' | 'reopen' | 'reapply' | 'retry' | 'openTicket' | 'retryLink' | 'undoRemove' | 'restart'
+
+/** Welcher Dialog eine Session startet: „Neues Ticket“ oder „Neuer Bug“ (ai-workflow/39). */
+export type SessionChoiceKind = 'ticket' | 'bug'
+
+/** Was „Speichern“ in „Workflow konfigurieren“ ergab; `message` ist der Text für den Dialog. */
+export type SaveConfigOutcome =
+  | { kind: 'saved' }
+  | Extract<SaveConfigResult, { kind: 'invalid' }>
+  | { kind: 'changed' | 'failed'; message: string }
+
+export interface NoticeAction {
+  kind: NoticeActionKind
+  label: string
+  run: () => void
+}
+
+/** Ein Hinweis in den Ticket-Details oder unter dem Kopf des Boards. */
+export interface WorkflowNotice {
+  text: string
+  error: boolean
+  /**
+   * Ein Hinweis zur Eingabe oder eine Ablehnung („nicht in diesem Ordner“,
+   * „Erst triagieren“), kein Fehler: Er bleibt stehen wie ein Fehler, bis die
+   * nächste Handlung ihn ablöst, sieht aber neutral aus (ai-workflow/26).
+   */
+  hint?: boolean | undefined
+  action?: NoticeAction | undefined
+}
+
+/** So lange bleibt ein Erfolg stehen; mit einer Aktion (etwa „Rückgängig“) etwas länger. Fehler bleiben. */
+export const NOTICE_MS = 6_000
+export const NOTICE_ACTION_MS = 10_000
+
+/** Die Änderung in Worten, für Hinweise zu nicht Gespeichertem. */
+export function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
+  const text = m().workflow.change
+  switch (change.kind) {
+    case 'stage': return text.stage(columnTitle(change.stage))
+    case 'criterion': return text.criterion(change.label, change.checked)
+    case 'addCriterion': return text.addCriterion(change.label)
+    case 'removeCriterion': return text.removeCriterion(change.label)
+    case 'resolve': return text.resolve
+    case 'reopen': return text.reopen
+    case 'archive': return text.archive
+    case 'restore': return text.restore
+    case 'addReference': return text.addReference(change.path)
+    case 'removeReference': return text.removeReference(change.path)
+    case 'linkSession': return text.linkSession
+    case 'status': return text.status(statusLabel(change.status))
+  }
+}
+
+/** Das Statuswort eines Tickets („ungeklärt“), sonst der Tracker-Wert selbst. */
+export function statusLabel(status: string): string {
+  const text = m().workflow
+  return text.statusWords[status] ?? text.unknownStatus(status)
+}
+
+/** Tooltip zum Statuswort: Bedeutung aus triage-labels.md und der Tracker-Wert. */
+export function statusTitle(status: string): string {
+  const text = m().workflow
+  return text.statusTitle(text.statusMeanings[status] ?? '', status)
+}
+
+/** Name des Starts je Phase („Triagieren“) und der Satz, was die Session tut. */
+export function phaseAction(phase: SessionPhase): string {
+  return m().workflow.phase.action[phase]
+}
+
+export function phaseExplain(phase: SessionPhase): string {
+  return m().workflow.phase.explain[phase]
 }
 
 export const useWorkflowStore = defineStore('workflow', () => {
   const terminals = useTerminalsStore()
+  const sessionsStore = useSessionsStore()
 
   const snapshot = shallowRef<WorkflowSnapshot>()
   const config = shallowRef<WorkflowConfig>()
+  /** Woher `config` kommt: `.scratch/workflow.json` im Ordner (`repo`) oder diesem Rechner (`local`), ai-workflow/41. */
+  const configSource = ref<ConfigSource>('local')
+  /** Bei `repo`: der gelesene Stand der Datei, für Speichern ohne Überschreiben. */
+  const configHash = ref<string>()
+  /** Es gibt `.scratch/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
+  const configProblem = ref<WorkflowConfigState['problem']>()
   const view = ref<WorkflowView>()
   const featureId = ref<string>()
   const ticketPath = ref<string>()
@@ -38,15 +169,35 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const openOnly = ref(false)
   /** Board oder Liste: ebenso für alle Boards gleich. */
   const layout = ref<BoardPreferences['layout']>('board')
+  /**
+   * Die letzte Wahl „Danach gleich eine Session starten“ je Dialog, für alle
+   * Fenster gemerkt (ai-workflow/39). `undefined`: noch keine Wahl.
+   */
+  const sessionChoice = ref<Record<SessionChoiceKind, boolean | undefined>>({ ticket: undefined, bug: undefined })
+  /**
+   * Tickets, an denen gerade eine Session startet, ohne dass das Board dem
+   * Start weicht (ai-workflow/39): Die Karte zeigt „Session startet …“, bis
+   * die Session verknüpft ist oder der Start scheitert.
+   */
+  const startingSessions = ref(new Set<string>())
+  const isStarting = (path: string): boolean => startingSessions.value.has(path)
   /** Archivierte Tickets in einer eigenen Spalte zeigen. */
   const showArchived = ref(false)
   /** Eingestellte Features in der Übersicht zeigen. */
   const showSunset = ref(false)
   /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
-  const ticketNotice = ref<{ text: string; error: boolean }>()
-  const conflict = shallowRef<Conflict>()
-  /** Sessions, deren Verknüpfung nach dem Start scheiterte, je Session. */
-  const failedLinks = ref(new Map<string, TicketLink & { sessionId: string }>())
+  const ticketNotice = shallowRef<WorkflowNotice>()
+  /** Nicht gespeicherte Änderungen, je Ticket. */
+  const pending = shallowRef(new Map<string, PendingChange>())
+  /** Die nicht gespeicherte Änderung des offenen Tickets. */
+  const conflict = computed(() => (ticketPath.value ? pending.value.get(ticketPath.value) : undefined))
+  /**
+   * Sessions, deren Verknüpfung nach dem Start scheiterte. Der Hauptprozess
+   * hält sie je Umgebung, damit sie ein Neuladen des Fensters überstehen.
+   */
+  const failedLinks = shallowRef<PendingLink[]>([])
+  /** Das letzte Verschieben, für „Rückgängig“. */
+  const lastMove = shallowRef<{ path: string; from: string; to: string }>()
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
   const newTicketOpen = ref(false)
@@ -54,8 +205,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const newBugOpen = ref(false)
   const sunsetOpen = ref(false)
   const editFeatureOpen = ref(false)
-  /** Ergebnis von Einstellen und Wiederbeleben, unter dem Kopf des Boards: Eine Ecke läge über den Ticket-Details. */
-  const boardNotice = ref<{ text: string; error: boolean }>()
+  /**
+   * Ergebnis von Einstellen und Wiederbeleben, Verschieben und Hinweise zu
+   * anderen Tickets, unter dem Kopf des Boards: Eine Ecke läge über den
+   * Ticket-Details.
+   */
+  const boardNotice = shallowRef<WorkflowNotice>()
   /** Tickets, an denen gerade geschrieben wird: keine zweite Änderung am selben Ticket. */
   const saving = ref(new Set<string>())
   const isBusy = (path: string): boolean => saving.value.has(path)
@@ -66,8 +221,50 @@ export const useWorkflowStore = defineStore('workflow', () => {
   let openWhenRead: { ticket: string; notice: string; start: boolean } | { feature: string } | undefined
 
   /** Die gescheiterten Verknüpfungen eines Tickets. */
-  const failedLinksOf = (path: string): (TicketLink & { sessionId: string })[] =>
-    [...failedLinks.value.values()].filter((link) => link.path === path)
+  const failedLinksOf = (path: string): PendingLink[] => failedLinks.value.filter((link) => link.path === path)
+
+  let ticketTimer: ReturnType<typeof setTimeout> | undefined
+  let boardTimer: ReturnType<typeof setTimeout> | undefined
+  /** Setzt einen Hinweis. Ein Erfolg verschwindet nach einer Weile von selbst, ein Fehler bleibt. */
+  function showNotice(where: 'ticket' | 'board', notice: WorkflowNotice | undefined): void {
+    const target = where === 'ticket' ? ticketNotice : boardNotice
+    clearTimeout(where === 'ticket' ? ticketTimer : boardTimer)
+    target.value = notice
+    if (!notice || notice.error) return
+    const timer = setTimeout(() => {
+      if (target.value === notice) target.value = undefined
+    }, notice.action ? NOTICE_ACTION_MS : NOTICE_MS)
+    if (where === 'ticket') ticketTimer = timer
+    else boardTimer = timer
+  }
+
+  /** Eine Aktion, nach der der Hinweis verschwindet. */
+  function action(where: 'ticket' | 'board', kind: NoticeActionKind, label: string, run: () => void): NoticeAction {
+    return {
+      kind,
+      label,
+      run: () => {
+        showNotice(where, undefined)
+        run()
+      }
+    }
+  }
+
+  /** Die nächste Handlung macht einen Erfolg oder Eingabehinweis von vorher hinfällig. */
+  function clearSuccess(): void {
+    if (ticketNotice.value && noticeTone(ticketNotice.value) !== 'error') showNotice('ticket', undefined)
+    if (boardNotice.value && noticeTone(boardNotice.value) !== 'error') showNotice('board', undefined)
+  }
+
+  function setPending(path: string, next: PendingChange | undefined): void {
+    const map = new Map(pending.value)
+    if (next) map.set(path, next)
+    else map.delete(path)
+    pending.value = map
+  }
+
+  /** Sessions nach ID, auch nach früheren IDs. */
+  const findSession = computed(() => sessionLookup(sessionsStore.sessions ?? []))
 
   const tickets = computed(() => snapshot.value?.tickets ?? [])
   const features = computed(() => snapshot.value?.features ?? [])
@@ -79,12 +276,48 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Ein eingestelltes Feature bekommt keine neue Arbeit: keine Session, kein neues Ticket. */
   const isSunset = (id: string | undefined): boolean => !!features.value.find((one) => one.id === id)?.sunset
 
+  /** Der dringendste Status der verknüpften Sessions eines Tickets, `none` ohne bekannte. */
+  const sessionState = (ticket: Ticket): TicketSessionState => ticketSessionState(ticket, findSession.value)
+  /** Die verknüpften Sessions, die es noch gibt, die dringendste zuerst. */
+  const sessionsOf = (ticket: Ticket): LinkedSession[] => linkedSessions(ticket, findSession.value)
+  /** Offene Tickets zählen; geschlossene, archivierte und verworfene brauchen niemanden mehr. */
+  const counts = (list: readonly Ticket[]): AttentionCounts => attentionCounts(list, sessionState)
+  /** Je Feature: Tickets, deren Session dich braucht, und solche, deren Session läuft. */
+  const featureAttention = computed(() => {
+    const byFeature = new Map<string, Ticket[]>()
+    for (const one of tickets.value) byFeature.set(one.feature, [...(byFeature.get(one.feature) ?? []), one])
+    return new Map([...byFeature].map(([id, list]) => [id, counts(list)]))
+  })
+  const attentionOf = (id: string): AttentionCounts => featureAttention.value.get(id) ?? { needsYou: 0, running: 0 }
+  /** Das Board des offenen Features: „braucht dich“ und „läuft“ getrennt. */
+  const boardAttention = computed(() => counts(featureTickets.value))
+  /** Für den Knopf „Features“ im Raster: Tickets aller Features, deren Session dich braucht. */
+  const needsYouTotal = computed(() => [...featureAttention.value.values()].reduce((sum, one) => sum + one.needsYou, 0))
+  /** In einer Spalte: Karten, die dich brauchen, zuerst; sonst bleibt die Folge. */
+  const sortForColumn = <T extends Ticket>(list: readonly T[]): T[] => needsYouFirst(list, sessionState)
+
+  /** Was die Karte als Nächstes anbietet: Phase des nächsten Starts, ob er geht, und die Session zum Öffnen. */
+  function nextStart(ticket: Ticket): NextStart | undefined {
+    const settings = config.value
+    if (!settings) return undefined
+    return nextStartOf(ticket, tickets.value, settings, findSession.value, isSunset(ticket.feature))
+  }
+  /** Was eine Session mit dem Ticket täte. */
+  const phaseOf = (ticket: Ticket): SessionPhase => sessionPhase(ticket, config.value)
+  /** Warum ein Ticket nicht in diese Spalte darf, sonst `undefined`; der Text dazu steht in `workflow.moveRefusal`. */
+  const moveRefusalOf = (ticket: Ticket, column: string): MoveRefusal | undefined =>
+    config.value ? moveRefusal(ticket, column, config.value) : 'column'
+  /** Tickets, die „Wiederbeleben“ zurücksetzen kann. */
+  const restorableOf = (id: string): Ticket[] => restorableTickets(tickets.value, id)
+
   function ticketsOf(id: string): Ticket[] {
     return tickets.value.filter(({ feature: owner }) => owner === id)
   }
 
   const typeName = (type: string): string => m().workflow.types[type] ?? type
   const columnTitle = (id: string): string => config.value?.columns.find((column) => column.id === id)?.title ?? id
+  /** Die Spalte neuer Tickets: Sie sind `needs-triage` und stehen in der Spalte dieses Status (ai-workflow/44). */
+  const inboxColumn = computed(() => (config.value ? statusColumn('needs-triage', config.value) : undefined))
 
   let following = false
   /** Nur im E2E-Build: angehaltene Stände, siehe `follow`. */
@@ -120,27 +353,98 @@ export const useWorkflowStore = defineStore('workflow', () => {
         openWhenRead = undefined
         openTicket(wanted.ticket)
         notify(wanted.notice)
-        if (wanted.start) void startTicketSession(wanted.ticket)
+        if (wanted.start) void startTicketSession(wanted.ticket, { stay: true })
       } else if (wanted && 'feature' in wanted && next.features.some(({ id }) => id === wanted.feature)) {
         openWhenRead = undefined
         showBoard(wanted.feature)
       }
     }
-    api.workflow.onConfigChanged((next) => (config.value = next))
+    api.workflow.onConfigChanged(useConfigState)
     const usePreferences = (next: BoardPreferences): void => {
       openOnly.value = next.openOnly
       layout.value = next.layout
+      sessionChoice.value = { ticket: next.ticketSession, bug: next.bugSession }
     }
     api.workflow.onPreferencesChanged(usePreferences)
     api.workflow.preferences().then(usePreferences).catch((error: unknown) => reportError('Workflow-Ansicht lesen', error))
-    api.workflow.config().then((next) => (config.value = next)).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
+    api.workflow.config().then(useConfigState).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
+    api.workflow.onPendingLinksChanged((next) => (failedLinks.value = next))
+    api.workflow.pendingLinks().then((next) => (failedLinks.value = next)).catch((error: unknown) => reportError('Verknüpfungen lesen', error))
     api.workflow.show()
-    terminals.onTicketSessionStarted((link, sessionId) => void linkSession({ ...link, sessionId }))
+    // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
+    terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
+  }
+
+  function useConfigState(next: WorkflowConfigState): void {
+    config.value = next.config
+    configSource.value = next.source
+    configHash.value = next.hash
+    configProblem.value = next.problem
+  }
+
+  /**
+   * Speichert die Konfiguration: in `.scratch/workflow.json`, wenn sie von
+   * dort kommt, sonst lokal. Hat sich die Datei inzwischen geändert, schreibt
+   * die App nichts; der Dialog zeigt den Grund, der Stand ist dann der neue.
+   */
+  async function saveConfig(next: WorkflowConfig): Promise<SaveConfigOutcome> {
+    const text = m().workflow
+    try {
+      const result = await api.workflow.saveConfig({ config: next, ...(configHash.value ? { hash: configHash.value } : {}) })
+      if (result.kind === 'invalid') return result
+      if (result.kind === 'failed') return { kind: 'failed', message: text.ticket.writeFailed(result.message) }
+      useConfigState(result.state)
+      return result.kind === 'saved' ? { kind: 'saved' } : { kind: 'changed', message: text.configSource.changed }
+    } catch (error) {
+      return { kind: 'failed', message: text.ticket.writeFailed(errorText(error)) }
+    }
+  }
+
+  /**
+   * „Im Repository speichern“: legt `.scratch/workflow.json` aus der lokalen
+   * Konfiguration an. Ab dann gilt sie für alle im Team. `message`: was der
+   * Dialog zeigt; `ok`, wenn die Datei jetzt gilt.
+   */
+  async function storeConfigInRepo(): Promise<{ ok: boolean; message: string }> {
+    const text = m().workflow.configSource
+    try {
+      const result = await api.workflow.storeConfigInRepo()
+      if (result.kind === 'refused') return { ok: false, message: text.refused }
+      if (result.kind === 'failed') return { ok: false, message: m().workflow.ticket.writeFailed(result.message) }
+      useConfigState(result.state)
+      return result.kind === 'saved' ? { ok: true, message: text.stored } : { ok: false, message: text.exists }
+    } catch (error) {
+      return { ok: false, message: m().workflow.ticket.writeFailed(errorText(error)) }
+    }
+  }
+
+  /** Ob der Dialog das Häkchen „Danach gleich eine Session starten“ gesetzt anbietet: letzte Wahl, sonst die Konfiguration. */
+  function sessionDefault(kind: SessionChoiceKind): boolean {
+    return sessionChoice.value[kind] ?? !!config.value?.ticketSession
+  }
+
+  /** Merkt sich die Wahl des Dialogs, für alle Fenster. */
+  function rememberSessionChoice(kind: SessionChoiceKind, value: boolean): void {
+    if (sessionChoice.value[kind] === value) return
+    sessionChoice.value = { ...sessionChoice.value, [kind]: value }
+    api.workflow.setPreferences(kind === 'ticket' ? { ticketSession: value } : { bugSession: value })
+  }
+
+  function setStarting(path: string, on: boolean): void {
+    if (on) startingSessions.value.add(path)
+    else startingSessions.value.delete(path)
+  }
+
+  /** Wer woanders hingeht, will das eben Angelegte nicht mehr sehen; ein dafür gemerkter Start entfällt mit. */
+  function forgetWaiting(): void {
+    const waiting = openWhenRead
+    if (waiting && 'ticket' in waiting && waiting.start) setStarting(waiting.ticket, false)
+    openWhenRead = undefined
   }
 
   function showFeatures(): void {
-    openWhenRead = undefined
-    boardNotice.value = undefined
+    forgetWaiting()
+    showNotice('board', undefined)
     view.value = 'features'
     ticketPath.value = undefined
   }
@@ -157,7 +461,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function showBoard(id: string): void {
     if (id !== featureId.value) {
-      boardNotice.value = undefined
+      showNotice('board', undefined)
       query.value = ''
       showArchived.value = false
       ticketPath.value = undefined
@@ -167,7 +471,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   function close(): void {
-    openWhenRead = undefined
+    forgetWaiting()
     view.value = undefined
     ticketPath.value = undefined
   }
@@ -178,8 +482,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     showBoard(found.feature)
     if (ticketPath.value !== path) {
       tab.value = 'overview'
-      ticketNotice.value = undefined
-      conflict.value = undefined
+      // Eine nicht gespeicherte Änderung bleibt beim Ticket stehen und zeigt sich wieder.
+      const waiting = pending.value.get(path)
+      showNotice('ticket', waiting ? pendingNotice(waiting) : undefined)
     }
     ticketPath.value = path
   }
@@ -194,16 +499,20 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   /**
    * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit
-   * `start` startet dann gleich eine Session daran (Haken im Dialog, Vorgabe `ticketSession`).
+   * `start` startet dann gleich eine Session daran (Haken im Dialog, letzte
+   * Wahl oder Vorgabe `ticketSession`). Das Board bleibt dabei sichtbar
+   * (ai-workflow/39); die Karte zeigt, dass die Session startet. Die Wahl
+   * des Häkchens merkt sich der Dialog selbst (`rememberSessionChoice`).
    */
   function openCreated(path: string, notice: string, start = false): void {
     if (!tickets.value.some((one) => one.path === path)) {
       openWhenRead = { ticket: path, notice, start }
+      if (start) setStarting(path, true)
       return
     }
     openTicket(path)
     notify(notice)
-    if (start) void startTicketSession(path)
+    if (start) void startTicketSession(path, { stay: true })
   }
 
   /** Ein eben angelegtes Feature: sein Board, sobald der Wächter es gelesen hat. */
@@ -214,8 +523,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function closeTicket(): void {
     ticketPath.value = undefined
-    ticketNotice.value = undefined
-    conflict.value = undefined
+    showNotice('ticket', undefined)
   }
 
   /** Setzt den Stand eines Tickets sofort, bis der Wächter den Ordner neu gelesen hat. */
@@ -225,72 +533,158 @@ export const useWorkflowStore = defineStore('workflow', () => {
     snapshot.value = { ...current, tickets: current.tickets.map((one) => (one.path === next.path ? next : one)) }
   }
 
-  function notify(text: string, error = false): void {
-    ticketNotice.value = { text, error }
+  function notify(text: string, error = false, noticeAction?: NoticeAction): void {
+    showNotice('ticket', { text, error, action: noticeAction })
+  }
+
+  /** Ein Hinweis zur Eingabe im offenen Ticket: bleibt bis zur nächsten Handlung, ist aber kein Fehler. */
+  function notifyHint(text: string): void {
+    showNotice('ticket', { text, error: true, hint: true })
+  }
+
+  /** Blendet den Hinweis der Ticket-Details aus. */
+  function dismissNotice(): void {
+    showNotice('ticket', undefined)
+  }
+
+  /** Ein Hinweis unter dem Kopf des Boards. */
+  function notifyBoard(text: string, error = false, noticeAction?: NoticeAction): void {
+    showNotice('board', { text, error, action: noticeAction })
+  }
+
+  /** Der Hinweis zu einer nicht gespeicherten Änderung des offenen Tickets. */
+  function pendingNotice(waiting: PendingChange): WorkflowNotice {
+    const text = m().workflow.pending
+    return waiting.reason === 'changed'
+      ? { text: text.conflict(waiting.description), error: true }
+      : { text: text.failed(waiting.description, m().workflow.ticket.writeFailed(waiting.message ?? '')), error: true }
+  }
+
+  /** Meldet eine nicht gespeicherte Änderung: in den Details, wenn das Ticket offen ist, sonst unter dem Kopf des Boards. */
+  function reportPending(waiting: PendingChange): void {
+    if (waiting.path === ticketPath.value) {
+      showNotice('ticket', pendingNotice(waiting))
+      return
+    }
+    const found = tickets.value.find((one) => one.path === waiting.path)
+    const id = found ? `#${found.number}` : waiting.path
+    const text = m().workflow.pending
+    if (view.value === 'board') {
+      notifyBoard(text.elsewhere(id, waiting.description), true,
+        action('board', 'openTicket', text.openTicket, () => openTicket(waiting.path)))
+    } else {
+      terminals.showNotice(text.elsewhere(id, waiting.description))
+    }
+  }
+
+  /** Eine Ablehnung oder ein Hinweis zu einem Ticket: in den Details, wenn es offen ist, sonst im Fenster. */
+  function reportFor(path: string, text: string, error: boolean, hint = false): void {
+    const notice: WorkflowNotice = { text, error, ...(hint ? { hint } : {}) }
+    if (path === ticketPath.value) showNotice('ticket', notice)
+    else if (view.value === 'board') showNotice('board', notice)
+    else terminals.showNotice(text)
   }
 
   /**
    * Schreibt eine Änderung. Hat sich die Datei geändert, bleibt sie, wie sie
    * ist: Die Ansicht zeigt den neuen Stand, die Änderung bleibt zum erneuten
-   * Anwenden stehen. `true`, wenn sie geschrieben ist.
+   * Anwenden stehen; ebenso nach einem Fehler beim Schreiben. `true`, wenn sie
+   * geschrieben ist. `success`: der Hinweis danach, auf Wunsch mit Aktion.
    */
-  async function update(path: string, change: TicketChange, success?: string): Promise<boolean> {
+  async function update(path: string, change: TicketChange, success?: string | WorkflowNotice): Promise<boolean> {
     const current = tickets.value.find((one) => one.path === path)
     if (!current) return false
     if (saving.value.has(path)) {
-      if (path === ticketPath.value) notify(m().workflow.ticket.saving)
-      else terminals.showNotice(m().workflow.ticket.saving)
+      reportFor(path, m().workflow.ticket.saving, false)
       return false
     }
+    clearSuccess()
     saving.value.add(path)
+    const description = (): string => describeChange(change, columnTitle)
     try {
       const result = await api.workflow.update({ path, hash: current.hash, change })
       const text = m().workflow.ticket
       if (result.kind === 'saved') {
         replaceTicket(result.ticket)
-        if (conflict.value?.path === path) conflict.value = undefined
-        if (path === ticketPath.value) ticketNotice.value = success ? { text: success, error: false } : undefined
+        setPending(path, undefined)
+        const notice = typeof success === 'string' ? { text: success, error: false } : success
+        if (path === ticketPath.value) showNotice('ticket', notice)
         return true
       }
       if (result.kind === 'changed') {
         if (result.ticket) replaceTicket(result.ticket)
-        conflict.value = { path, change }
-        if (path === ticketPath.value) notify(text.conflict, true)
-        else terminals.showNotice(text.conflict)
+        const waiting: PendingChange = { path, change, reason: 'changed', description: description() }
+        setPending(path, waiting)
+        reportPending(waiting)
         return false
       }
-      const message = result.kind === 'refused' ? text.refused[result.reason] : text.writeFailed(result.message)
-      if (path === ticketPath.value) notify(message, true)
-      else terminals.showNotice(message)
+      if (result.kind === 'refused') {
+        // Eine Ablehnung ist kein Fehler: Nichts ist kaputt, die Änderung geht nur nicht.
+        reportFor(path, text.refused[result.reason], true, true)
+        return false
+      }
+      const waiting: PendingChange = { path, change, reason: 'failed', description: description(), message: result.message }
+      setPending(path, waiting)
+      reportPending(waiting)
       return false
     } catch (error) {
-      const message = m().workflow.ticket.writeFailed(errorText(error))
-      if (path === ticketPath.value) notify(message, true)
-      else terminals.showNotice(message)
+      const waiting: PendingChange = { path, change, reason: 'failed', description: description(), message: errorText(error) }
+      setPending(path, waiting)
+      reportPending(waiting)
       return false
     } finally {
       saving.value.delete(path)
     }
   }
 
-  /** Die zurückgestellte Änderung auf den aktuellen Stand anwenden. */
-  function reapply(): void {
-    const pending = conflict.value
-    if (!pending) return
-    conflict.value = undefined
-    void update(pending.path, pending.change)
+  /** Die zurückgestellte Änderung auf den aktuellen Stand anwenden; ohne `path` die des offenen Tickets. */
+  function reapply(path = ticketPath.value): void {
+    const waiting = path ? pending.value.get(path) : undefined
+    if (!waiting) return
+    setPending(waiting.path, undefined)
+    if (waiting.path === ticketPath.value) showNotice('ticket', undefined)
+    void update(waiting.path, waiting.change)
   }
 
-  function discardConflict(): void {
-    conflict.value = undefined
-    ticketNotice.value = undefined
+  /** Die zurückgestellte Änderung verwerfen; ohne `path` die des offenen Tickets. */
+  function discardConflict(path = ticketPath.value): void {
+    if (!path) return
+    setPending(path, undefined)
+    if (path === ticketPath.value) showNotice('ticket', undefined)
   }
 
-  async function moveTicket(path: string, stage: string): Promise<void> {
+  /**
+   * Verschiebt ein Ticket. Danach bietet der Hinweis „Rückgängig“ an: in den
+   * Details, wenn das Ticket offen ist, sonst unter dem Kopf des Boards.
+   */
+  async function moveTicket(path: string, stage: string): Promise<boolean> {
     const found = tickets.value.find((one) => one.path === path)
-    if (!found || !config.value || columnOf(found, config.value) === stage) return
-    const done = await update(path, { kind: 'stage', stage }, m().workflow.board.moved(`#${found.number}`, columnTitle(stage)))
-    if (done && path !== ticketPath.value) terminals.showNotice(m().workflow.board.moved(`#${found.number}`, columnTitle(stage)))
+    if (!found || !config.value) return false
+    const from = columnOf(found, config.value)
+    if (from === stage) return false
+    const where = path === ticketPath.value ? 'ticket' : 'board'
+    const notice: WorkflowNotice = {
+      text: m().workflow.board.moved(`#${found.number}`, columnTitle(stage)),
+      error: false,
+      action: action(where, 'undoMove', m().workflow.undo.action, () => void undoMove())
+    }
+    const done = await update(path, { kind: 'stage', stage }, notice)
+    if (!done) return false
+    lastMove.value = { path, from, to: stage }
+    if (where === 'board') showNotice('board', notice)
+    return true
+  }
+
+  /** Setzt das letzte Verschieben zurück, wenn das Ticket noch in der Zielspalte steht. */
+  async function undoMove(): Promise<boolean> {
+    const move = lastMove.value
+    const found = move && tickets.value.find((one) => one.path === move.path)
+    if (!move || !found || !config.value) return false
+    lastMove.value = undefined
+    if (columnOf(found, config.value) !== move.to) return false
+    const done = await update(move.path, { kind: 'stage', stage: move.from }, m().workflow.undo.undone(`#${found.number}`, columnTitle(move.from)))
+    if (done && move.path !== ticketPath.value) notifyBoard(m().workflow.undo.undone(`#${found.number}`, columnTitle(move.from)))
+    return done
   }
 
   /** Öffnet den Dialog „Neue Session“ mit Name und Auftrag aus dem Ticket. */
@@ -299,11 +693,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const settings = config.value
     if (!found || !settings || isSunset(found.feature)) return
     const owner = features.value.find(({ id }) => id === found.feature)
-    const target = settings.sessionTarget
-    // Ein Ticket in der Triage bleibt in seiner Spalte: Die Session klärt es erst.
-    const moveTo = target && sessionPhase(found) === 'work' && target !== columnOf(found, settings) && canMove(found, target, settings)
-      ? { id: target, title: columnTitle(target) }
-      : undefined
+    // Ein Ticket in der Triage bleibt in seiner Spalte, und aus „Nachprüfen“ geht es nie zurück.
+    const target = sessionMove(found, settings)
+    const moveTo = target ? { id: target, title: columnTitle(target) } : undefined
+    const phase = sessionPhase(found, settings)
     terminals.openDialog({
       name: sessionName(found),
       prompt: sessionPrompt(found, owner, settings, currentLanguage()),
@@ -312,7 +705,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
         label: `#${found.number}`,
         moveTo,
         defaultMove: !!moveTo,
-        alreadyLinked: found.sessions.length > 0
+        alreadyLinked: found.sessions.length > 0,
+        phase: { action: phaseAction(phase), explain: phaseExplain(phase) }
       }
     })
   }
@@ -322,26 +716,54 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Vorlage für Tickets und den gemerkten Optionen, im Ordner der Umgebung.
    * Nach dem Start hängt sie am Ticket. Ein neues Ticket steht in der Triage:
    * Die Session triagiert es und es bleibt in seiner Spalte (`sessionPhase`).
+   *
+   * Mit `stay` bleibt das Board sichtbar (ai-workflow/39): Die Karte zeigt
+   * „Session startet …“ (`isStarting`), danach ihre Session. Scheitert der
+   * Start, steht der Grund am Ticket mit „Erneut starten“. Will Claude Code
+   * vorher eine Bestätigung, kommt der Start doch ins Vollbild: Dort fragt es.
    */
-  async function startTicketSession(path: string): Promise<void> {
+  async function startTicketSession(path: string, options: { stay?: boolean } = {}): Promise<void> {
     const found = tickets.value.find((one) => one.path === path)
     const settings = config.value
-    if (!found || !settings || isSunset(found.feature)) return
+    if (!found || !settings || isSunset(found.feature)) {
+      setStarting(path, false)
+      return
+    }
     const owner = features.value.find(({ id }) => id === found.feature)
-    const target = settings.sessionTarget
-    const stage = target && sessionPhase(found) === 'work' && target !== columnOf(found, settings) && canMove(found, target, settings) ? target : undefined
+    const stage = sessionMove(found, settings)
+    if (options.stay) setStarting(path, true)
     try {
       const { choices } = await api.newSession.form()
-      await terminals.startNewSession({
-        ...choices,
-        folder: '',
-        name: sessionName(found),
-        prompt: sessionPrompt(found, owner, settings, currentLanguage())
-      }, { path, stage })
+      const request = { ...choices, folder: '', name: sessionName(found), prompt: sessionPrompt(found, owner, settings, currentLanguage()) }
+      if (!options.stay) {
+        await terminals.startNewSession(request, { path, stage })
+        return
+      }
+      const started = await terminals.startInBackground(request, { path, stage })
+      // Gestartet: Die Verknüpfung beendet „Session startet …“ (`follow`).
+      if (started.kind === 'started') return
+      setStarting(path, false)
+      if (started.kind === 'failed') reportStartFailure(path, started.message)
+      else if (started.kind === 'busy') reportStartFailure(path, m().workflow.startingSession.busy)
     } catch (error) {
+      setStarting(path, false)
       reportError('Session zum Ticket starten', error)
-      terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
+      if (options.stay) reportStartFailure(path, errorText(error))
+      else terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
     }
+  }
+
+  /** Der Grund am Ticket, mit „Erneut starten“: in den Details, wenn es offen ist, sonst unter dem Kopf des Boards. */
+  function reportStartFailure(path: string, message: string): void {
+    const found = tickets.value.find((one) => one.path === path)
+    const words = m().workflow.startingSession
+    const where = path === ticketPath.value ? 'ticket' : view.value === 'board' ? 'board' : undefined
+    const text = words.failed(found ? `#${found.number}` : path, message)
+    if (!where) {
+      terminals.showNotice(text)
+      return
+    }
+    showNotice(where, { text, error: true, action: action(where, 'restart', words.restart, () => void startTicketSession(path, { stay: true })) })
   }
 
   /**
@@ -351,13 +773,22 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Berechtigungen sind die gemerkten; gestartet wird im Ordner der Umgebung, weil die Pfade der
    * Vorlage relativ zu ihm sind.
    */
-  async function startFeatureSession(feature: { title: string; path: string; description: string; ticket?: string | undefined }): Promise<void> {
+  async function startFeatureSession(feature: {
+    title: string
+    path: string
+    description: string
+    ticket?: string | undefined
+    /** Ersetzt die Einstellung `featureSession`, wie der Haken im Dialog „Neues Feature“. */
+    startSession?: boolean | undefined
+  }): Promise<void> {
     const settings = config.value
-    if (!settings?.featureSession) return
+    if (!settings || !(feature.startSession ?? settings.featureSession)) return
     try {
       const { choices } = await api.newSession.form()
-      // Wie beim Start aus einem Ticket: Nach dem Start hängt die Session am Ticket „Erstes Konzept“, das in die Zielspalte wechselt.
-      const ticket = feature.ticket ? { path: feature.ticket, stage: settings.sessionTarget || undefined } : undefined
+      // Wie beim Start aus einem Ticket: Nach dem Start hängt die Session am Ticket „Erstes Konzept“. Es ist
+      // needs-triage und bleibt darum in seiner Spalte; ist es schon gelesen, gilt dieselbe Regel wie dort.
+      const read = feature.ticket ? tickets.value.find((one) => one.path === feature.ticket) : undefined
+      const ticket = feature.ticket ? { path: feature.ticket, stage: read ? sessionMove(read, settings) : undefined } : undefined
       await terminals.startNewSession({
         ...choices,
         folder: '',
@@ -391,9 +822,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /**
    * Nach dem Start: Session-ID ans Ticket, auf Wunsch neue Spalte. Ändert sich
    * die Datei gleichzeitig, versucht die App es einmal mit dem neuen Stand:
-   * Die Verknüpfung ergänzt nur. Scheitert es, bleibt sie zum Wiederholen.
+   * Die Verknüpfung ergänzt nur. Scheitert es, merkt sich der Hauptprozess sie
+   * zum Wiederholen. `true`, wenn sie geschrieben ist.
    */
-  async function linkSession(link: TicketLink & { sessionId: string }): Promise<void> {
+  async function writeLink(link: TicketLink & { sessionId: string }): Promise<boolean> {
     const change: TicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
     for (let attempt = 0; attempt < 2; attempt++) {
       const current = tickets.value.find((one) => one.path === link.path)
@@ -401,16 +833,37 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const result = await api.workflow.update({ path: link.path, hash: current.hash, change }).catch(() => undefined)
       if (result?.kind === 'saved') {
         replaceTicket(result.ticket)
-        failedLinks.value.delete(link.sessionId)
+        if (failedLinks.value.some(({ sessionId }) => sessionId === link.sessionId)) {
+          failedLinks.value = failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId)
+          api.workflow.forgetLink({ sessionId: link.sessionId })
+        }
         // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
         if (terminals.notice?.text === m().workflow.ticket.linkFailed) terminals.closeNotice()
-        return
+        return true
       }
       if (result?.kind !== 'changed' || !result.ticket) break
       replaceTicket(result.ticket)
     }
-    failedLinks.value.set(link.sessionId, link)
+    const remembered: PendingLink = { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
+    failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
+    api.workflow.rememberLink(remembered)
     terminals.showNotice(m().workflow.ticket.linkFailed)
+    return false
+  }
+
+  /** Verknüpft eine Session von Hand mit einem Ticket, ohne die Spalte zu ändern („Mit Ticket verknüpfen …“). */
+  async function linkSession(path: string, sessionId: string): Promise<boolean> {
+    const found = tickets.value.find((one) => one.path === path)
+    if (!found) return false
+    const done = await writeLink({ path, sessionId })
+    if (done) reportFor(path, m().workflow.links.linked(`#${found.number}`), false)
+    return done
+  }
+
+  /** Eine gescheiterte Verknüpfung nicht mehr versuchen. */
+  function discardLink(sessionId: string): void {
+    failedLinks.value = failedLinks.value.filter((link) => link.sessionId !== sessionId)
+    api.workflow.forgetLink({ sessionId })
   }
 
   function archiveTicket(path: string): Promise<boolean> {
@@ -423,37 +876,94 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return found ? update(path, { kind: 'restore' }, m().workflow.ticket.restored(`#${found.number}`)) : Promise.resolve(false)
   }
 
+  /** Schließt ein Ticket. Der Hinweis danach bietet „Wieder öffnen“ an. */
+  function resolveTicket(path: string): Promise<boolean> {
+    const found = tickets.value.find((one) => one.path === path)
+    if (!found) return Promise.resolve(false)
+    const where = path === ticketPath.value ? 'ticket' : 'board'
+    const notice: WorkflowNotice = {
+      text: m().workflow.ticket.resolved(`#${found.number}`),
+      error: false,
+      action: action(where, 'reopen', m().workflow.reopen.action, () => void reopenTicket(path))
+    }
+    return update(path, { kind: 'resolve' }, notice).then((done) => {
+      if (done && where === 'board') showNotice('board', notice)
+      return done
+    })
+  }
+
+  /** Öffnet ein geschlossenes Ticket wieder: mit dem Status vor dem Schließen (`resolved_from`), sonst `needs-triage`. */
+  function reopenTicket(path: string): Promise<boolean> {
+    const found = tickets.value.find((one) => one.path === path)
+    return found ? update(path, { kind: 'reopen' }, m().workflow.reopen.done(`#${found.number}`)) : Promise.resolve(false)
+  }
+
+  /**
+   * Setzt den Status von Hand (ai-workflow/43): ein Kommentar hinter dem
+   * Statuswort bleibt, `stage` entfällt, die Karte folgt dem Status in seine
+   * Spalte. Geschlossene und archivierte Tickets und eingestellte Features
+   * lehnt der Hauptprozess ab.
+   */
+  function setStatus(path: string, status: ManualStatus): Promise<boolean> {
+    const found = tickets.value.find((one) => one.path === path)
+    if (!found) return Promise.resolve(false)
+    return update(path, { kind: 'status', status }, m().workflow.statusMenu.done(`#${found.number}`, statusLabel(status))).then((done) => {
+      if (done && path !== ticketPath.value) notifyBoard(m().workflow.statusMenu.done(`#${found.number}`, statusLabel(status)))
+      return done
+    })
+  }
+
   /**
    * Stellt das Feature ein (`reason`, auch leer) oder belebt es wieder
-   * (`undefined`). `true`, wenn `spec.md` geschrieben ist.
+   * (`undefined`; mit `restoreTickets` bekommen die Tickets ihren Status aus
+   * `sunset_from` zurück). `ok`, wenn `spec.md` geschrieben ist; sonst steht in
+   * `message`, was der Dialog selbst zeigt. Ein Erfolg erscheint unter dem
+   * Kopf des Boards.
    */
-  async function setSunset(id: string, reason: string | undefined): Promise<boolean> {
+  async function setSunset(id: string, reason: string | undefined, options: { restoreTickets?: boolean } = {}): Promise<{ ok: boolean; message?: string }> {
     const text = m().workflow
+    const reviving = reason === undefined
     try {
-      const result = await api.workflow.sunsetFeature({ feature: id, reason })
+      const result = await api.workflow.sunsetFeature({ feature: id, reason, ...(reviving && options.restoreTickets ? { restoreTickets: true } : {}) })
       if (result.kind === 'saved') {
         // Was das offene Ticket zuletzt meldete, stimmt danach nicht mehr.
-        ticketNotice.value = undefined
-        boardNotice.value = { text: reason === undefined ? text.board.revived : text.sunset.done(result.tickets), error: false }
-        return true
+        showNotice('ticket', undefined)
+        notifyBoard(!reviving ? text.sunset.done(result.tickets) : options.restoreTickets ? text.board.revivedRestored(result.tickets) : text.board.revived)
+        return { ok: true }
       }
-      const failure = result.kind === 'failed' ? text.sunset.failed(result.message, result.tickets) : text.sunset[result.reason]
-      boardNotice.value = { text: failure, error: true }
+      if (result.kind === 'refused') return { ok: false, message: text.sunset[result.reason] }
+      return { ok: false, message: reviving ? text.restore.failed(result.message, result.tickets) : text.sunset.failed(result.message, result.tickets) }
     } catch (error) {
-      reportError('Feature einstellen', error)
-      boardNotice.value = { text: text.sunset.failed(errorText(error), 0), error: true }
+      reportError(reviving ? 'Feature wiederbeleben' : 'Feature einstellen', error)
+      return { ok: false, message: reviving ? text.restore.failed(errorText(error), 0) : text.sunset.failed(errorText(error), 0) }
     }
-    return false
+  }
+
+  /** Belebt ein Feature wieder; `restoreTickets` setzt die beim Einstellen verworfenen Tickets zurück. */
+  function revive(id: string, options: { restoreTickets: boolean }): Promise<{ ok: boolean; message?: string }> {
+    return setSunset(id, undefined, options)
   }
 
   function retryLink(sessionId: string): void {
-    const pending = failedLinks.value.get(sessionId)
-    if (pending) void linkSession(pending)
+    const waiting = failedLinks.value.find((link) => link.sessionId === sessionId)
+    if (waiting) void writeLink(waiting)
   }
 
   return {
     snapshot,
     config,
+    configSource,
+    configHash,
+    configProblem,
+    saveConfig,
+    storeConfigInRepo,
+    sessionChoice,
+    sessionDefault,
+    rememberSessionChoice,
+    startingSessions,
+    isStarting,
+    startTicketSession,
+    setStatus,
     view,
     featureId,
     feature,
@@ -475,6 +985,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     boardNotice,
     ticketNotice,
     conflict,
+    pending,
+    lastMove,
     failedLinks,
     failedLinksOf,
     configOpen,
@@ -487,6 +999,22 @@ export const useWorkflowStore = defineStore('workflow', () => {
     isSunset,
     typeName,
     columnTitle,
+    inboxColumn,
+    sessionState,
+    sessionsOf,
+    attentionOf,
+    featureAttention,
+    boardAttention,
+    needsYouTotal,
+    sortForColumn,
+    nextStart,
+    phaseOf,
+    moveRefusalOf,
+    restorableOf,
+    statusLabel,
+    statusTitle,
+    phaseAction,
+    phaseExplain,
     follow,
     showFeatures,
     showBoard,
@@ -497,16 +1025,25 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openCreatedFeature,
     closeTicket,
     notify,
+    notifyHint,
+    dismissNotice,
+    notifyBoard,
     update,
     reapply,
     discardConflict,
     moveTicket,
+    undoMove,
     startSession,
     startFeatureSession,
     startBoardSession,
     archiveTicket,
     restoreTicket,
+    resolveTicket,
+    reopenTicket,
     setSunset,
+    revive,
+    linkSession,
+    discardLink,
     retryLink
   }
 })

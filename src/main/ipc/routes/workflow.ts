@@ -7,10 +7,15 @@ import { normalizeConfig } from '../../../shared/workflow/config'
 import { publish } from '../publish'
 import { environmentOf, environmentWindowContents } from '../../windows'
 import { resolveEntry } from '../../explorer/entries'
-import { saveWorkflowConfig, workflowConfig, workflowDefaults } from '../../workflow/config-store'
+import type { WebContents } from 'electron'
+import type { WorkflowConfigState } from '../../../shared/workflow/model'
+import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-store'
+import { readTicketImage } from '../../workflow/images'
 import { resolveRoot } from '../../workflow/read'
+import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
+import { forgetLink, pendingLinks, rememberLink } from '../../workflow/pending-links'
 import { boardPreferences, setBoardPreferences } from '../../workflow/preferences'
-import { refreshWorkflow, showWorkflow } from '../../workflow/watch'
+import { onRepoConfigChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
 import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -19,23 +24,51 @@ import { environmentPathOf } from './window'
 
 const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
 
-const configOf = (environmentPath: string): ReturnType<typeof workflowConfig> =>
-  workflowConfig(configFilePath(), environmentPath, currentLanguage())
+/** Die Konfiguration der Umgebung und woher sie kommt: `.scratch/workflow.json` oder die lokale (ai-workflow/41). */
+const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
+  workflowConfigState(configFilePath(), environmentPath, currentLanguage())
+
+const configOf = async (environmentPath: string): Promise<WorkflowConfigState['config']> => (await stateOf(environmentPath)).config
+
+/** Alle Fenster der Umgebung bekommen den neuen Stand und lesen vom Basisordner darin. */
+function publishConfig(environmentPath: string, state: WorkflowConfigState): void {
+  for (const { environment, contents } of environmentWindowContents()) {
+    if (environment.path !== environmentPath) continue
+    publishConfigTo(contents, environmentPath, state)
+  }
+}
+
+function publishConfigTo(contents: WebContents, environmentPath: string, state: WorkflowConfigState): void {
+  if (contents.isDestroyed()) return
+  publish(contents, workflow.configChanged, state)
+  showWorkflow(environmentPath, state.config.root, contents)
+}
+
+/** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
+function publishLinks(environmentPath: string, links: ReturnType<typeof pendingLinks>): void {
+  for (const { environment, contents } of environmentWindowContents()) {
+    if (environment.path === environmentPath) publish(contents, workflow.pendingLinksChanged, links)
+  }
+}
 
 export function routeWorkflow(router: AppRouter): Disposable {
+  // `.scratch/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
+  onRepoConfigChange((environmentPath, contents) => {
+    void stateOf(environmentPath).then((state) => publishConfigTo(contents, environmentPath, state))
+  })
   return disposeAll([
-    router.on(workflow.show, (_input, sender) => {
+    router.on(workflow.show, async (_input, sender) => {
       const environment = environmentOf(sender)
-      if (environment) showWorkflow(environment.path, configOf(environment.path).root, sender)
+      if (environment) showWorkflow(environment.path, (await configOf(environment.path)).root, sender)
     }),
-    router.handle(workflow.config, (_input, sender) => configOf(environmentPathOf(sender))),
+    router.handle(workflow.config, (_input, sender) => stateOf(environmentPathOf(sender))),
     router.handle(workflow.preferences, () => boardPreferences()),
     router.on(workflow.setPreferences, (change) => setBoardPreferences(change)),
     router.handle(workflow.checkRoot, async (root, sender) => {
       const resolved = await resolveRoot(environmentPathOf(sender), root)
       return 'problem' in resolved ? resolved.problem : undefined
     }),
-    router.handle(workflow.saveConfig, async (input, sender) => {
+    router.handle(workflow.saveConfig, async ({ config: input, hash }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const language = currentLanguage()
       const wanted = normalizeConfig(input, workflowDefaults(language))
@@ -46,30 +79,56 @@ export function routeWorkflow(router: AppRouter): Disposable {
         ? 'outside' as const
         : 'problem' in resolved && resolved.problem !== 'missing' ? resolved.problem : undefined
       if (problem) return { kind: 'invalid' as const, problem }
-      const config = saveWorkflowConfig(configFilePath(), environmentPath, wanted, language)
-      // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
-      for (const { environment, contents } of environmentWindowContents()) {
-        if (environment.path !== environmentPath) continue
-        publish(contents, workflow.configChanged, config)
-        showWorkflow(environmentPath, config.root, contents)
+      const before = await stateOf(environmentPath)
+      // Der Dialog hat einen anderen Stand bearbeitet: Die Datei im Repository ist entstanden, verschwunden oder geändert.
+      if (before.hash !== hash) {
+        publishConfig(environmentPath, before)
+        return { kind: 'changed' as const, state: before }
       }
-      return { kind: 'saved' as const, config }
+      if (before.source === 'repo') {
+        const written = await writeRepoConfig(environmentPath, wanted, before.hash ?? '')
+        const after = await stateOf(environmentPath)
+        if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
+        if (written.kind !== 'saved') {
+          publishConfig(environmentPath, after)
+          return { kind: 'changed' as const, state: after }
+        }
+        publishConfig(environmentPath, after)
+        return { kind: 'saved' as const, state: after }
+      }
+      saveWorkflowConfig(configFilePath(), environmentPath, wanted, language)
+      const after = await stateOf(environmentPath)
+      // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
+      publishConfig(environmentPath, after)
+      return { kind: 'saved' as const, state: after }
     }),
+    router.handle(workflow.storeConfigInRepo, async (_input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const before = await stateOf(environmentPath)
+      if (before.source === 'repo') return { kind: 'exists' as const, state: before }
+      const written = await writeRepoConfig(environmentPath, before.config, null)
+      const after = await stateOf(environmentPath)
+      if (written.kind === 'refused') return { kind: 'refused' as const }
+      if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
+      publishConfig(environmentPath, after)
+      return written.kind === 'saved' ? { kind: 'saved' as const, state: after } : { kind: 'exists' as const, state: after }
+    }),
+    router.handle(workflow.ticketImage, ({ ticket, src }, sender) => readTicketImage(environmentPathOf(sender), ticket, src)),
     router.handle(workflow.update, async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await updateTicket(environmentPath, configOf(environmentPath), path, hash, change, currentLanguage())
+      const result = await updateTicket(environmentPath, await configOf(environmentPath), path, hash, change, currentLanguage())
       refreshWorkflow(sender)
       return result
     }),
     router.handle(workflow.createTicket, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await createTicket(environmentPath, configOf(environmentPath), input, currentLanguage())
+      const result = await createTicket(environmentPath, await configOf(environmentPath), input, currentLanguage())
       refreshWorkflow(sender)
       return result
     }),
     router.handle(workflow.createFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const config = configOf(environmentPath)
+      const config = await configOf(environmentPath)
       const result = await createFeature(environmentPath, config, input, currentLanguage())
       // Ein eben angelegter Basisordner braucht einen Wächter.
       showWorkflow(environmentPath, config.root, sender)
@@ -78,16 +137,19 @@ export function routeWorkflow(router: AppRouter): Disposable {
     }),
     router.handle(workflow.editFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await editFeature(environmentPath, configOf(environmentPath), input, currentLanguage())
+      const result = await editFeature(environmentPath, await configOf(environmentPath), input, currentLanguage())
       refreshWorkflow(sender)
       return result
     }),
     router.handle(workflow.sunsetFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await setFeatureSunset(environmentPath, configOf(environmentPath), input, currentLanguage())
+      const result = await setFeatureSunset(environmentPath, await configOf(environmentPath), input, currentLanguage())
       refreshWorkflow(sender)
       return result
     }),
+    router.handle(workflow.pendingLinks, (_input, sender) => pendingLinks(environmentPathOf(sender))),
+    router.on(workflow.rememberLink, (link, sender) => publishLinks(environmentPathOf(sender), rememberLink(environmentPathOf(sender), link))),
+    router.on(workflow.forgetLink, ({ sessionId }, sender) => publishLinks(environmentPathOf(sender), forgetLink(environmentPathOf(sender), sessionId))),
     router.handle(workflow.existing, async (paths, sender) => {
       const environmentPath = environmentPathOf(sender)
       const entries = await Promise.all(paths.map(async (path) => {

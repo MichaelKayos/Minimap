@@ -59,7 +59,7 @@ Alles liegt als Markdown im Repo. Es gibt kein externes Ticketsystem.
 
 | Datei | Inhalt |
 |---|---|
-| `CLAUDE.md` | Einstieg für jeden Agenten: wo Tickets, Labels und Domain-Doku liegen, und die Pflicht, Tickets nach dem Bauen zu schließen. |
+| `CLAUDE.md` | Einstieg für jeden Agenten: wo Tickets, Labels und Domain-Doku liegen, und die Pflicht, Tickets nach dem Bauen abzuhaken und nach „Nachprüfen“ zu stellen. |
 | `docs/agents/` | Spielregeln: [Issue-Tracker](agents/issue-tracker.md) (inklusive [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)), [Triage-Labels](agents/triage-labels.md), [Domain-Doku](agents/domain.md). |
 | `GLOSSARY.md` | Die Fachbegriffe. Agenten verwenden genau diese Wörter. |
 | `docs/adr/` | Architekturentscheidungen, z. B. [Electron statt Tauri](adr/0001-electron-statt-tauri.md). |
@@ -185,7 +185,8 @@ Mein Teil: Was nur ein Mensch prüfen kann (echte Tastendrücke, native Dialoge,
 Das Schließen gehört zur Umsetzung (siehe [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)):
 
 - Nur Kriterien abhaken, die umgesetzt **und** geprüft sind.
-- Sind alle abgehakt: `Status: resolved`. Sonst bleibt der Status, und ein Kommentar sagt, was fehlt.
+- Seit dem 7. Dezember 2026 schließt die Bau-Session nicht mehr selbst: Sie stellt das Ticket nach „Nachprüfen“ (`stage`). Erst die Nachprüfung (eine Nachprüf-Session oder ich) setzt `Status: resolved`, wenn Commit und Kriterien stimmen; sonst geht das Ticket mit Vermerk zurück nach „Bauen“ (ai-workflow/40).
+- Fehlt ein Kriterium, bleibt der Status, und ein Kommentar sagt, was fehlt.
 - Abweichungen, bekannte Grenzen und Ungeprüftes kommen in `## Comments`.
 - Wird ein Kriterium später durch ein anderes Ticket überholt, bleibt es abgehakt und bekommt einen Hinweis mit Link.
 

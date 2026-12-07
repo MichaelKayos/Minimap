@@ -24,6 +24,10 @@ export const sessionDialogs: SessionDialogsMessages = {
     name: 'Name',
     prompt: 'First message',
     optional: '(optional)',
+    options: 'Model · effort · permissions',
+    standardShort: 'Default',
+    change: 'change',
+    collapse: 'collapse',
     start: 'Start'
   },
   rename: {

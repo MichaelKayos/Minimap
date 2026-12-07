@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Was passiert
 
@@ -22,9 +22,11 @@ Die Aktionen bleiben bei offenem Ticket in einer ruhigen Anordnung: in einer Zei
 
 ## Abnahmekriterien
 
-- [ ] Ein Test stellt den Fehler nach und läuft nach der Behebung durch.
-- [ ] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf.
+- [x] Ein Test stellt den Fehler nach und läuft nach der Behebung durch.
+- [x] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf.
 
 ## Comments
 
 - Zu sehen in `docs/screenshots/workflow-ticket.png` vor und nach dem Redesign (`6e170d2`). Die Kopfzeile kommt aus `.workflow-page .actions` in `WorkflowView.vue`.
+- Behoben (7. Dezember 2026, Board-Runde): Die Aktionen sind nur noch zwei („Neue Session“ und der geteilte Knopf „Neues Ticket ▾“), stehen mit `flex-wrap: nowrap` zusammen und brechen nur als Gruppe unter den Titel; unter 520 px Board-Breite zeigt „Neue Session“ nur das Symbol. Der Zähler steht in einer eigenen Zeile über den Filtern. Kein Komponententest möglich (kein Vue-Test-Setup); vorgeschlagener E2E-Schritt: Fenster 1200 × 800, Alpha öffnen, #02 öffnen, dann prüfen, dass `.board-page .actions` genau eine Zeile hoch ist (Höhe ≤ 36 px) und `top` von „Neue Session“ und „Neues Ticket“ gleich ist. Nicht im Fenster geprüft.
+- Behoben in der UI/UX-Runde vom 7. Dezember 2026; der E2E-Fall `Workflow-Board (ai-workflow/09)` stellt die Schritte nach und läuft durch. Geprüft unter Linux (7. Dezember 2026): Typecheck, Lint, Unit-Tests, E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` und Screenshots aller Zustände vor und nach der Überarbeitung. Nicht unter macOS und Windows geprüft.

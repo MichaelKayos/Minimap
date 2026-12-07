@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * „Neues Feature“: Name, Ordnername und Beschreibung; legt spec.md und issues/
- * an. Ist es eingestellt, kommt das Ticket „Erstes Konzept“ dazu, und gleich
- * startet eine Session daran, die nach dem Feature fragt.
+ * an. Mit dem Haken „Gleich eine Session starten“ (Vorgabe aus der
+ * Konfiguration) kommt das Ticket „Erstes Konzept“ dazu, und gleich startet
+ * eine Session daran, die nach dem Feature fragt.
  */
 import { computed, ref } from 'vue'
 import { folderSlug } from '../../../../shared/workflow/markdown'
@@ -13,6 +14,7 @@ import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -28,6 +30,17 @@ const busy = ref(false)
 const problem = ref<string>()
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
+/** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
+const startSession = ref(!!workflow.config?.featureSession)
+
+/* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
+const confirming = ref(false)
+const typed = computed(() => !!title.value.trim() || !!description.value.trim() || slugEdited.value)
+
+function requestClose(): void {
+  if (!typed.value || busy.value) return emit('close')
+  confirming.value = !confirming.value
+}
 
 const root = computed(() => workflow.config?.root ?? workflow.snapshot?.root ?? '')
 const shownSlug = computed(() => (slugEdited.value ? slug.value : folderSlug(title.value)))
@@ -58,12 +71,14 @@ async function create(complete = false): Promise<void> {
   problem.value = undefined
   try {
     const result = await api.workflow.createFeature({
-      slug: shownSlug.value, title: title.value.trim(), description: description.value.trim(), complete
+      slug: shownSlug.value, title: title.value.trim(), description: description.value.trim(), complete, startSession: startSession.value
     })
     if (result.kind === 'created') {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
-      void workflow.startFeatureSession({ title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket })
+      void workflow.startFeatureSession({
+        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startSession.value
+      })
       return
     }
     problem.value = describe(result)
@@ -77,10 +92,10 @@ async function create(complete = false): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog :title="t.workflow.newFeature.title" @close="emit('close')" @submit="create()">
+  <WorkflowDialog :title="t.workflow.newFeature.title" :busy="busy" @close="requestClose" @submit="create()">
     <label class="field">
       <span class="caption">{{ t.workflow.newFeature.name }}</span>
-      <input v-model="title" type="text" maxlength="80" required autofocus @input="offerComplete = false" />
+      <input v-model="title" type="text" maxlength="80" required autofocus @input="offerComplete = false; confirming = false" />
     </label>
     <label class="field">
       <span class="caption">{{ t.workflow.newFeature.slug }}</span>
@@ -101,19 +116,60 @@ async function create(complete = false): Promise<void> {
       <p id="feature-result" class="path">{{ resultPath }}</p>
     </div>
     <label class="field">
-      <span class="caption">{{ t.workflow.newFeature.description }}</span>
-      <textarea v-model="description" rows="3" maxlength="2000"></textarea>
+      <span class="caption">{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+      <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
-    <p class="hint">{{ workflow.config?.featureSession ? t.workflow.newFeature.hintWithSession : t.workflow.newFeature.hint }}</p>
+    <div class="session-choice">
+      <label class="toggle">
+        <input v-model="startSession" type="checkbox" aria-describedby="feature-session-hint" />
+        {{ t.workflow.newFeature.startSession }}
+      </label>
+      <small id="feature-session-hint" class="toggle-hint">{{ startSession ? t.workflow.newFeature.startSessionHint : t.workflow.newFeature.hint }}</small>
+    </div>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
-    <template #actions>
-      <button v-if="offerComplete" type="button" class="button" :disabled="busy" @click="create(true)">
-        {{ t.workflow.newFeature.complete }}
-      </button>
-      <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }}</button>
-      <button type="submit" class="button primary" :disabled="busy || !title.trim() || !shownSlug || !!slugProblem">
-        <AppIcon name="folder" /> {{ t.workflow.newFeature.create }}
-      </button>
+    <template #actions="{ keys }">
+      <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
+      <template v-else>
+        <!-- Eine Nebenaktion steht links abseits (DESIGN.md, Dialoge). -->
+        <button v-if="offerComplete" type="button" class="button side-action" :disabled="busy" @click="create(true)">
+          {{ t.workflow.newFeature.complete }}
+        </button>
+        <button type="button" class="button quiet" :disabled="busy" @click="requestClose">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+        <button type="submit" class="button primary" :disabled="busy || !title.trim() || !shownSlug || !!slugProblem">
+          <AppIcon :name="startSession ? 'play' : 'folder'" /> {{ startSession ? t.workflow.newFeature.createAndStart : t.workflow.newFeature.create }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        </button>
+      </template>
     </template>
   </WorkflowDialog>
 </template>
+
+<style scoped>
+.session-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.toggle-hint {
+  padding-inline-start: 24px;
+  line-height: 1.5;
+}
+
+.side-action {
+  margin-inline-end: auto;
+}
+</style>

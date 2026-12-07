@@ -28,11 +28,16 @@ export const environment: EnvironmentMessages = {
     workspace: 'Workspace',
     backToGrid: 'Back to the grid',
     grid: 'Grid',
+    backToBoard: (feature) => `Back to the ${feature} board`,
+    board: (feature) => `${feature} board`,
+    backToFeatures: 'Back to features',
+    features: 'Features',
     sessions: 'Sessions',
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
     countsLabel: 'Sessions by status',
     filterHint: 'Show only these. Click again to show all.',
+    filterHintNext: (shortcut) => `Show only these. Click again to show all. Next one that needs you: ${shortcut}`,
     newSessionHint: (now, options) => `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
@@ -102,8 +107,7 @@ export const environment: EnvironmentMessages = {
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent status',
-    none: 'no subagents'
+    status: 'Subagent status'
   },
   terminal: {
     attachEnded: (code) => `"claude attach" ended (code ${code}).`,

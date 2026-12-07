@@ -8,6 +8,8 @@ import type { Ticket } from '../../shared/workflow/model'
 import { bugCriteria } from '../../shared/workflow/prompt'
 import { hashOf } from '../explorer/canvas-file'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
+import { readTicketImage } from './images'
+import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } from './repo-config'
 import { readWorkflow, resolveRoot } from './read'
 import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from './write'
 
@@ -333,6 +335,71 @@ describe('Archiv und eingestellte Features', () => {
   })
 })
 
+describe('Rückgängig: Schließen, Einstellen, Triage', () => {
+  it('merkt beim Schließen den Status und holt ihn mit „Wieder öffnen“ zurück', async () => {
+    const path = '.scratch/a/issues/01-eins.md'
+    const original = ticketText('ready-for-agent — mit Kommentar').replace(/- \[ \]/g, '- [x]')
+    await put(path, original)
+    let ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'resolve' }, 'de'))
+      .toMatchObject({ kind: 'saved', ticket: { status: 'resolved', resolvedFrom: 'ready-for-agent — mit Kommentar' } })
+    ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'reopen' }, 'de'))
+      .toMatchObject({ kind: 'saved', ticket: { status: 'ready-for-agent', resolvedFrom: '' } })
+    expect(await readFile(join(environment, path), 'utf8')).toBe(original)
+    // Ohne gemerkten Status: needs-triage. Ein offenes Ticket bleibt, wie es ist.
+    await put(path, ticketText('resolved'))
+    ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')).toMatchObject({ kind: 'saved', ticket: { status: 'needs-triage' } })
+    ticket = await ticketAt(path)
+    const before = await readFile(join(environment, path), 'utf8')
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')).toMatchObject({ kind: 'saved' })
+    expect(await readFile(join(environment, path), 'utf8')).toBe(before)
+  })
+
+  it('lässt ein Ticket in der Triage in der Spalte seines Status (ai-workflow/44)', async () => {
+    const path = '.scratch/a/issues/01-eins.md'
+    await put(path, ticketText('needs-triage'))
+    let ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')).toEqual({ kind: 'refused', reason: 'triage' })
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'clarify' }, 'de')).toEqual({ kind: 'refused', reason: 'triage' })
+    // Auch die Spalte beim Verknüpfen einer Session bleibt.
+    ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'linkSession', sessionId: 's1', stage: 'build' }, 'de'))
+      .toMatchObject({ kind: 'saved', ticket: { stage: '', sessions: ['s1'] } })
+  })
+
+  it('merkt beim Einstellen den Status je Ticket und setzt ihn beim Wiederbeleben auf Wunsch zurück', async () => {
+    await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
+    const one = ticketText('needs-info — fragt')
+    await put('.scratch/a/issues/01-eins.md', one)
+    await put('.scratch/a/issues/02-zwei.md', ticketText('ready-for-agent').replace('01: Eins', '02: Zwei'))
+    await put('.scratch/a/issues/03-drei.md', ticketText('wontfix').replace('01: Eins', '03: Drei'))
+    expect(await setFeatureSunset(environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({ kind: 'saved', tickets: 2 })
+    expect(await ticketAt('.scratch/a/issues/01-eins.md')).toMatchObject({ status: 'wontfix', sunsetFrom: 'needs-info — fragt' })
+    expect((await ticketAt('.scratch/a/issues/03-drei.md')).sunsetFrom).toBe('')
+    // Ohne Zurücksetzen bleiben die Tickets wontfix und behalten sunset_from.
+    expect(await setFeatureSunset(environment, config, { feature: 'a' }, 'de')).toEqual({ kind: 'saved', tickets: 0 })
+    expect((await ticketAt('.scratch/a/issues/02-zwei.md')).sunsetFrom).toBe('ready-for-agent')
+    await setFeatureSunset(environment, config, { feature: 'a', reason: '' }, 'de')
+    expect(await setFeatureSunset(environment, config, { feature: 'a', restoreTickets: true }, 'de')).toEqual({ kind: 'saved', tickets: 2 })
+    const restored = await ticketAt('.scratch/a/issues/01-eins.md')
+    expect(restored).toMatchObject({ status: 'needs-info', sunsetFrom: '' })
+    expect(restored.markdown).toMatch(/Status needs-info — fragt wiederhergestellt, weil das Feature wiederbelebt wurde\.\n$/)
+    expect((await ticketAt('.scratch/a/issues/02-zwei.md')).status).toBe('ready-for-agent')
+    // Was schon vorher wontfix war, bleibt es.
+    expect((await ticketAt('.scratch/a/issues/03-drei.md')).status).toBe('wontfix')
+    expect((await readWorkflow(environment, '.scratch')).features[0]).toMatchObject({ sunset: false })
+  })
+
+  it('legt „Erstes Konzept“ nach dem Haken im Dialog an, nicht nach der Einstellung', async () => {
+    expect(await createFeature(environment, { ...config, featureSession: false }, { slug: 'mit', title: 'Mit', description: '', startSession: true }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/mit', ticket: '.scratch/mit/issues/01-erstes-konzept.md' })
+    expect(await createFeature(environment, config, { slug: 'ohne', title: 'Ohne', description: '', startSession: false }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/ohne' })
+  })
+})
+
 describe('Feature bearbeiten', () => {
   it('schreibt Name und Beschreibung nur auf den gelesenen Stand und legt eine fehlende spec.md an', async () => {
     await put('.scratch/a/spec.md', '# Alpha\n\nErstes Feature.\n')
@@ -361,5 +428,144 @@ describe('Einstellungen je Umgebung', () => {
     saveWorkflowConfig(file, '/a', { ...config, root: 'docs/features' }, 'de')
     expect(workflowConfig(file, '/a', 'de').root).toBe('docs/features')
     expect(workflowConfig(file, '/b', 'de').root).toBe('.scratch')
+  })
+})
+
+describe('Status von Hand (ai-workflow/43)', () => {
+  const path = '.scratch/a/issues/01-eins.md'
+
+  it('setzt das Statuswort, behält den Kommentar und lässt die Karte dem Status folgen', async () => {
+    await put(path, '---\nstage: build\n---\n' + ticketText('ready-for-human — wartet auf einen Mac'))
+    const ticket = await ticketAt(path)
+    expect(columnOf(ticket, config)).toBe('build')
+    const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'status', status: 'needs-info' }, 'de')
+    expect(result).toMatchObject({ kind: 'saved', ticket: { status: 'needs-info', statusText: 'needs-info — wartet auf einen Mac', stage: '' } })
+    expect(columnOf(await ticketAt(path), config)).toBe('clarify')
+    // Derselbe Status ändert nichts.
+    const again = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, again.hash, { kind: 'status', status: 'needs-info' }, 'de')).toMatchObject({ kind: 'saved', ticket: { hash: again.hash } })
+  })
+
+  it('schreibt nicht über eine parallele Änderung', async () => {
+    await put(path, ticketText('needs-triage'))
+    const ticket = await ticketAt(path)
+    await put(path, ticketText('needs-triage', '\nvon außen\n'))
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'status', status: 'wontfix' }, 'de')).toMatchObject({ kind: 'changed' })
+    expect(await readFile(join(environment, path), 'utf8')).toContain('von außen')
+  })
+
+  it('lehnt geschlossene, archivierte und Tickets eingestellter Features ab', async () => {
+    for (const status of ['resolved', 'archived']) {
+      await put(path, ticketText(status))
+      const ticket = await ticketAt(path)
+      expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'status', status: 'needs-triage' }, 'de')).toEqual({ kind: 'refused', reason: 'closed' })
+    }
+    await put('.scratch/a/spec.md', '# Alpha\n\nStatus: sunset\n')
+    await put(path, ticketText('wontfix'))
+    const ticket = await ticketAt(path)
+    expect(await updateTicket(environment, config, path, ticket.hash, { kind: 'status', status: 'ready-for-agent' }, 'de')).toEqual({ kind: 'refused', reason: 'sunset' })
+  })
+})
+
+describe('Screenshot am Bug (ai-workflow/42)', () => {
+  const png = (fill: number): Uint8Array => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, fill])
+  const bug = { actual: 'Der Knopf fehlt.', expected: '', steps: '' }
+
+  it('speichert Bilder unter issues/assets/ und verlinkt sie in „Was passiert“', async () => {
+    await mkdir(join(environment, '.scratch/a/issues'), { recursive: true })
+    const images = [{ type: 'image/png' as const, data: png(1) }, { type: 'image/png' as const, data: png(2) }]
+    expect(await createTicket(environment, config, { feature: 'a', title: 'Knopf fehlt', type: 'bug', description: bug.actual, bug, images }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/a/issues/01-knopf-fehlt.md' })
+    const text = await readFile(join(environment, '.scratch/a/issues/01-knopf-fehlt.md'), 'utf8')
+    expect(text).toContain('## Was passiert\n\nDer Knopf fehlt.\n\n![Screenshot 1](assets/01-knopf-fehlt-1.png)\n![Screenshot 2](assets/01-knopf-fehlt-2.png)\n\n## Abnahmekriterien')
+    expect([...await readFile(join(environment, '.scratch/a/issues/assets/01-knopf-fehlt-2.png'))]).toEqual([...png(2)])
+    const ticket = await ticketAt('.scratch/a/issues/01-knopf-fehlt.md')
+    expect(ticket.description).toBe('Der Knopf fehlt.')
+    // Die Details lesen das Bild relativ zum Ticket.
+    expect(await readTicketImage(environment, ticket.path, 'assets/01-knopf-fehlt-1.png')).toMatchObject({ kind: 'image', mimeType: 'image/png' })
+    expect(await readTicketImage(environment, ticket.path, 'assets/fehlt.png')).toEqual({ kind: 'missing' })
+    expect(await readTicketImage(environment, ticket.path, '../../../../draussen.png')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environment, ticket.path, 'https://example.com/a.png')).toEqual({ kind: 'refused' })
+  })
+
+  it('nimmt keine Nummer, zu der es schon Bilder gibt, und überschreibt nichts', async () => {
+    await put('.scratch/a/issues/assets/01-alt-1.png', 'alt')
+    const result = await createTicket(environment, config, { feature: 'a', title: 'Neu', type: 'bug', description: 'x', bug: { ...bug, actual: 'x' }, images: [{ type: 'image/png', data: png(3) }] }, 'de')
+    expect(result).toEqual({ kind: 'created', path: '.scratch/a/issues/02-neu.md' })
+    expect(await readFile(join(environment, '.scratch/a/issues/assets/01-alt-1.png'), 'utf8')).toBe('alt')
+  })
+
+  it('weist Bilder ohne Bug und mit falschem Inhalt ab und legt nichts an', async () => {
+    await mkdir(join(environment, '.scratch/a/issues'), { recursive: true })
+    const fake = { type: 'image/png' as const, data: new TextEncoder().encode('<svg/>') }
+    expect(await createTicket(environment, config, { feature: 'a', title: 'X', type: 'bug', description: 'x', bug, images: [fake] }, 'de'))
+      .toEqual({ kind: 'invalid', reason: 'image' })
+    expect(await createTicket(environment, config, { feature: 'a', title: 'X', type: 'task', description: 'x', images: [{ type: 'image/png', data: png(1) }] }, 'de'))
+      .toEqual({ kind: 'invalid', reason: 'image' })
+    expect(await readdir(join(environment, '.scratch/a/issues'))).toEqual([])
+  })
+})
+
+describe('Neues Ticket in der Spalte seines Status (ai-workflow/44)', () => {
+  it('schreibt kein stage, auch wenn die Auffangspalte eine andere ist', async () => {
+    await mkdir(join(environment, '.scratch/a/issues'), { recursive: true })
+    await createTicket(environment, { ...config, fallback: 'clarify' }, { feature: 'a', title: 'Neu', type: 'task', description: '' }, 'de')
+    const ticket = await ticketAt('.scratch/a/issues/01-neu.md')
+    expect(ticket).toMatchObject({ status: 'needs-triage', stage: '' })
+    expect(columnOf(ticket, { ...config, fallback: 'clarify' })).toBe('inbox')
+  })
+})
+
+describe('Konfiguration im Repository (ai-workflow/41)', () => {
+  const local = (): string => join(temp, `local-${counter}.json`)
+
+  it('gilt ohne Datei unverändert lokal', async () => {
+    saveWorkflowConfig(local(), environment, { ...config, root: 'docs' }, 'de')
+    expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', config: { root: 'docs' } })
+    expect((await workflowConfigState(local(), environment, 'de')).hash).toBeUndefined()
+  })
+
+  it('liest .scratch/workflow.json mit denselben Prüfungen wie die lokale, auch alte Farben', async () => {
+    const columns = config.columns.map((column) => (column.id === 'build' ? { ...column, color: 'amber' } : column))
+    await put('.scratch/workflow.json', JSON.stringify({ version: 1, root: 'docs/features', columns, mapping: config.mapping, fallback: 'inbox' }))
+    const state = await workflowConfigState(local(), environment, 'de')
+    expect(state.source).toBe('repo')
+    expect(state.hash).toMatch(/./)
+    expect(state.config.root).toBe('docs/features')
+    expect(state.config.columns.find(({ id }) => id === 'build')!.color).not.toBe('amber')
+    // Was fehlt, kommt aus der Vorgabe.
+    expect(state.config.prompt).toContain('{{datei}}')
+  })
+
+  it('fällt bei einer kaputten Datei oder neueren Fassung auf die lokale zurück und sagt es', async () => {
+    await put('.scratch/workflow.json', '{ kaputt')
+    expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', problem: 'invalid' })
+    await put('.scratch/workflow.json', JSON.stringify({ version: 2 }))
+    expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', problem: 'version' })
+  })
+
+  it('schreibt stabiles JSON und nie über eine fremde Änderung', async () => {
+    const created = await writeRepoConfig(environment, config, null)
+    expect(created.kind).toBe('saved')
+    const text = await readFile(join(environment, '.scratch/workflow.json'), 'utf8')
+    expect(text).toBe(repoConfigText(config))
+    expect(text.endsWith('}\n')).toBe(true)
+    expect(Object.keys(JSON.parse(text))).toEqual(['version', 'root', 'columns', 'mapping', 'fallback', 'sessionTarget', 'ticketSession', 'featureSession', 'prompt', 'featurePrompt', 'boardPrompt'])
+    // Anlegen überschreibt nie.
+    expect(await writeRepoConfig(environment, config, null)).toEqual({ kind: 'exists' })
+    const read = await readRepoConfig(environment, 'de')
+    if (read.kind !== 'ok') throw new Error(read.kind)
+    expect(await writeRepoConfig(environment, { ...config, root: 'docs' }, read.hash)).toMatchObject({ kind: 'saved' })
+    // Der alte Stand gilt nicht mehr.
+    expect(await writeRepoConfig(environment, { ...config, root: 'anders' }, read.hash)).toEqual({ kind: 'changed' })
+    expect(JSON.parse(await readFile(join(environment, '.scratch/workflow.json'), 'utf8')).root).toBe('docs')
+  })
+
+  it('schreibt nicht durch einen Verweis nach draußen', async () => {
+    await mkdir(join(temp, `aussen-${counter}`), { recursive: true })
+    await rm(join(environment, '.scratch'), { recursive: true, force: true })
+    await symlink(join(temp, `aussen-${counter}`), join(environment, '.scratch'), process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await writeRepoConfig(environment, config, null)).toEqual({ kind: 'refused' })
+    expect(await readdir(join(temp, `aussen-${counter}`))).toEqual([])
   })
 })

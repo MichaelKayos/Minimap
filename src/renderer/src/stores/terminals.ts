@@ -59,6 +59,15 @@ interface NewSessionState {
   ticket?: TicketLink | undefined
 }
 
+/** Ergebnis von `startInBackground`. */
+export type BackgroundStart =
+  | { kind: 'started'; sessionId: string }
+  | { kind: 'failed'; message: string }
+  /** Claude Code will eine Bestätigung: Der Start ist im Vollbild, dort fragt es. */
+  | { kind: 'confirm' }
+  /** Ein Dialog ist offen oder ein anderer Start läuft im Vollbild: Nichts gestartet. */
+  | { kind: 'busy' }
+
 /** Welches Ticket eine neue Session bekommt und in welche Spalte es dabei wechselt. */
 export interface TicketLink {
   path: string
@@ -77,6 +86,8 @@ export interface DialogPreset {
     moveTo?: { id: string; title: string } | undefined
     defaultMove: boolean
     alreadyLinked: boolean
+    /** Was die Session tut (`sessionPhase`): Name des Starts („Triagieren“) und ein Satz dazu. */
+    phase?: { action: string; explain: string } | undefined
   }
 }
 
@@ -939,6 +950,34 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /**
+   * Startet eine Session, ohne die Ansicht zu wechseln (ai-workflow/39): Das
+   * Board bleibt, die Session kommt ins Raster und nach dem Start ans Ticket.
+   * Verlangt Claude Code eine Bestätigung, kommt der Start doch ins Vollbild,
+   * weil es dort selbst fragt (`confirm`). Läuft gerade ein Start im Vollbild
+   * oder ist ein Dialog offen, bleibt es bei dem: `busy`.
+   */
+  async function startInBackground(request: NewSessionRequest, ticket?: TicketLink): Promise<BackgroundStart> {
+    const state: NewSessionState = {
+      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
+    }
+    const result = await api.newSession
+      .start({ request, requestId: state.requestId })
+      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+    if (!result.ok) {
+      if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
+      if (dialogOpen.value || renameId.value || isStarting()) return { kind: 'busy' }
+      const now = performance.now()
+      const build = steps.reach(steps.startBuild(now, request), 'started', now)
+      showNewSession({ requestId: ++requestId, request, ticket, inTerminal: true, build })
+      return { kind: 'confirm' }
+    }
+    builds.set(result.sessionId, steps.continueWith(state.build, builds.get(result.sessionId), performance.now()))
+    add(result.sessionId)
+    if (ticket) linkTicket?.(ticket, result.sessionId)
+    return { kind: 'started', sessionId: result.sessionId }
+  }
+
+  /**
    * „In Minimap bestätigen“: derselbe Start noch einmal, diesmal in einem
    * Terminal im Vollbild. Claude Code fragt dort selbst, der Nutzer antwortet.
    * Los geht es, sobald das Terminal seine Größe kennt (`startInTerminal`).
@@ -1259,6 +1298,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     newSession,
     newSessionShown,
     startNewSession,
+    startInBackground,
     retryNewSession,
     confirmNewSession,
     startInTerminal,

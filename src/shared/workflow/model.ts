@@ -16,6 +16,14 @@ export const triageStatuses = [
 
 export type TriageStatus = (typeof triageStatuses)[number]
 
+/**
+ * Die Status, die man in den Ticket-Details von Hand setzen kann
+ * (ai-workflow/43). `claimed` setzt eine Session, `resolved` und `archived`
+ * haben eigene Aktionen.
+ */
+export const manualStatuses = ['needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix'] as const
+export type ManualStatus = (typeof manualStatuses)[number]
+
 /** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
 /** Wie der Nutzer Boards sieht. Gilt für alle Boards und Fenster. */
 export interface BoardPreferences {
@@ -23,12 +31,29 @@ export interface BoardPreferences {
   openOnly: boolean
   /** Spalten oder eine Liste. */
   layout: 'board' | 'list'
+  /**
+   * Die letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“
+   * und „Neuer Bug“ (ai-workflow/39). `undefined`: noch keine Wahl, es gilt
+   * `WorkflowConfig.ticketSession`.
+   */
+  ticketSession?: boolean | undefined
+  bugSession?: boolean | undefined
 }
 
 export const ticketTypes = ['task', 'bug', 'research', 'prototype', 'grilling', 'review'] as const
 
-export const columnColors = ['slate', 'violet', 'blue', 'amber', 'teal', 'green'] as const
+/**
+ * Die Töne der Spalten: nur Stufen-Töne. Gelb, Blau, Grün und Grau bedeuten
+ * im ganzen Workflow den Status einer Session (DESIGN.md, „The Colour Is State
+ * Rule“). Die Reihenfolge ist auch die, in der neue Spalten und umgestellte
+ * alte Farben einen Ton bekommen.
+ */
+export const columnColors = ['slate', 'violet', 'teal', 'orchid', 'moss', 'stone'] as const
 export type ColumnColor = (typeof columnColors)[number]
+
+/** Frühere Spaltenfarben in Status-Tönen. `normalizeConfig` stellt sie auf Stufen-Töne um. */
+export const legacyColumnColors = ['blue', 'amber', 'green'] as const
+export type LegacyColumnColor = (typeof legacyColumnColors)[number]
 
 export interface WorkflowColumn {
   /** Bleibt bei Umbenennen und Umordnen gleich; steht als `stage` in Tickets. */
@@ -63,6 +88,39 @@ export interface WorkflowConfig {
   boardPrompt: string
 }
 
+/**
+ * Woher die Workflow-Konfiguration kommt (ai-workflow/41): `repo` aus
+ * `.scratch/workflow.json` im Ordner, für alle im Team; `local` aus den
+ * Einstellungen der App auf diesem Rechner.
+ */
+export type ConfigSource = 'repo' | 'local'
+
+/** Der Ort der Konfiguration im Ordner, fest, auch wenn sie einen anderen Basisordner nennt. */
+export const REPO_CONFIG_PATH = '.scratch/workflow.json'
+
+/** Die Fassung des Formats von `.scratch/workflow.json`. */
+export const REPO_CONFIG_VERSION = 1
+
+/** Die Konfiguration einer Umgebung und woher sie kommt. */
+export interface WorkflowConfigState {
+  config: WorkflowConfig
+  source: ConfigSource
+  /** Bei `repo`: Kennzeichen des gelesenen Stands der Datei, für Speichern ohne Überschreiben. */
+  hash?: string | undefined
+  /**
+   * Es gibt `.scratch/workflow.json`, aber sie taugt nicht: kein gültiges JSON
+   * (`invalid`) oder eine unbekannte Fassung (`version`). Dann gilt die lokale.
+   */
+  problem?: 'invalid' | 'version' | undefined
+}
+
+/** Ein `##`-Abschnitt eines Tickets vor den Kriterien, etwa „Was passiert“ eines Bugs. */
+export interface TicketSection {
+  heading: string
+  /** Der Text darunter, ohne Leerzeilen am Rand. */
+  body: string
+}
+
 export interface Criterion {
   checked: boolean
   label: string
@@ -91,6 +149,14 @@ export interface Ticket {
   sessions: string[]
   /** Die Statuszeile vor dem Archivieren (Frontmatter `archived_from`), sonst leer. */
   archivedFrom: string
+  /** Die Statuszeile vor dem Schließen (Frontmatter `resolved_from`), für „Wieder öffnen“, sonst leer. */
+  resolvedFrom: string
+  /** Die Statuszeile vor dem Einstellen des Features (Frontmatter `sunset_from`), für „Wiederbeleben“, sonst leer. */
+  sunsetFrom: string
+  /** Die `##`-Abschnitte vor den Kriterien, ohne „Comments“; bei einem Bug „Was passiert“ und folgende. */
+  sections: TicketSection[]
+  /** Der Text unter `## Comments`, ohne Überschrift, leer ohne den Abschnitt. */
+  comments: string
   markdown: string
   /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
   hash: string
@@ -133,7 +199,10 @@ export type TicketChange =
   | { kind: 'criterion'; index: number; label: string; checked: boolean }
   | { kind: 'addCriterion'; label: string }
   | { kind: 'removeCriterion'; index: number; label: string }
+  /** Status `resolved`; der bisherige bleibt in `resolved_from` für `reopen`. */
   | { kind: 'resolve' }
+  /** Holt ein geschlossenes Ticket zurück: Status aus `resolved_from`, sonst `needs-triage`. */
+  | { kind: 'reopen' }
   /** Status `archived`; der bisherige bleibt in `archived_from` für `restore`. */
   | { kind: 'archive' }
   | { kind: 'restore' }
@@ -141,19 +210,34 @@ export type TicketChange =
   | { kind: 'addReference'; path: string }
   | { kind: 'removeReference'; path: string }
   | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
+  /**
+   * Setzt den Status von Hand (ai-workflow/43). Ein Kommentar hinter dem
+   * Statuswort bleibt; `stage` entfällt, damit die Karte dem Status folgt.
+   */
+  | { kind: 'status'; status: ManualStatus }
 
 export type TicketWriteResult =
   | { kind: 'saved'; ticket: Ticket }
   /** Die Datei hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
   | { kind: 'changed'; ticket?: Ticket | undefined }
-  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'outside' | 'unsupported' | 'gone' | 'limit' }
+  /** `triage`: Ein Ticket in der Triage darf nicht über die Klärungs-Spalten hinaus (`moveRefusal`). */
+  /** `sunset`: Das Feature ist eingestellt; der Status bleibt (ai-workflow/43). */
+  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'triage' | 'outside' | 'unsupported' | 'gone' | 'limit' | 'sunset' }
   | { kind: 'failed'; message: string }
 
-/** Ergebnis von Einstellen und Wiederbeleben eines Features. `tickets`: so viele wurden `wontfix`. */
+/**
+ * Ergebnis von Einstellen und Wiederbeleben eines Features. `tickets`: beim
+ * Einstellen so viele wurden `wontfix`, beim Wiederbeleben so viele bekamen
+ * ihren Status aus `sunset_from` zurück.
+ */
 export type SunsetResult =
   | { kind: 'saved'; tickets: number }
   | { kind: 'refused'; reason: 'outside' | 'gone' }
-  /** Teilzustand: `tickets` sind schon `wontfix`, `spec.md` ist unverändert. */
+  /**
+   * Teilzustand. Einstellen: `tickets` sind schon `wontfix`, `spec.md` ist
+   * unverändert. Wiederbeleben: `spec.md` ist wieder aktiv, `tickets` sind
+   * schon zurückgesetzt.
+   */
   | { kind: 'failed'; message: string; tickets: number }
 
 /** Ergebnis von „Feature bearbeiten“. */
@@ -168,6 +252,35 @@ export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */
   | { kind: 'created'; path: string; ticket?: string | undefined }
   | { kind: 'exists'; path: string }
-  | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' }
+  /** `image`: Ein Bild hat einen Typ, den der Inhalt nicht trägt, oder hängt an keinem Bug (ai-workflow/42). */
+  | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' | 'image' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */
   | { kind: 'failed'; message: string; created: string[] }
+
+/**
+ * Ein Bild für ein neues Bug-Ticket, etwa ein Screenshot aus der
+ * Zwischenablage (ai-workflow/42). Die Bytes gehen als `Uint8Array` über IPC.
+ */
+export interface TicketImage {
+  type: TicketImageType
+  data: Uint8Array
+}
+
+/** Was ein Bild am Ticket sein darf. */
+export const ticketImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
+export type TicketImageType = (typeof ticketImageTypes)[number]
+
+/** Die Endung der Datei je Typ. */
+export const ticketImageExtensions: Record<TicketImageType, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'
+}
+
+/** Höchstens so groß ist ein Bild, und so viele hat ein neues Ticket höchstens. */
+export const MAX_TICKET_IMAGE_BYTES = 10 * 1024 * 1024
+export const MAX_TICKET_IMAGES = 5
+
+/** Ein Bild aus einem Ticket für die Details: Bytes, oder warum es fehlt. */
+export type TicketImageFile =
+  | { kind: 'image'; mimeType: TicketImageType; data: Uint8Array }
+  /** `missing`: Die Datei gibt es nicht. `refused`: Pfad außerhalb des Ordners oder kein erlaubter Typ. `tooLarge`: über `MAX_TICKET_IMAGE_BYTES`. */
+  | { kind: 'missing' | 'refused' | 'tooLarge' }

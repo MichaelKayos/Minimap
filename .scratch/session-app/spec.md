@@ -147,8 +147,8 @@ Von oben nach unten:
 2. Status als Wort, Model, letzte Aktivität
 3. letzte Nachricht
 4. Live-Terminal oder Ersatz (siehe unten)
-5. Subagents als eingerückte Liste, mit Subagent-Status; sonst „keine Subagents“
-6. Ort als kleines Wort unten
+5. Subagents als eingerückte Liste, mit Subagent-Status; ohne Subagents nichts
+6. Ort als kleines Wort unten; ohne bekannte Herkunft nichts, kein „–“ ([Session-Raster überarbeitet](issues/61-session-raster-ueberarbeitet.md))
 
 - **Rahmenfarbe** zeigt den Status (Abschnitt 6).
 - **Kein Kennzeichen „extern“ oder „fremd“.** Die Ort-Angabe ersetzt es.

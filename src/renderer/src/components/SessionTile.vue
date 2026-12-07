@@ -84,8 +84,20 @@ const statusText = computed(() => {
   if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
   return statusWord(props.session.status)
 })
-/** Die Herkunft, „–“, wenn sich nichts sagen lässt. Fehlt nur bei einer startenden Session. */
-const origin = computed(() => props.provisional ? '' : originWord(props.session))
+/**
+ * Das Model kurz, damit es neben Status und Zeit nicht vorlaut wird:
+ * „claude-sonnet-5-5“ heißt „sonnet-5-5“, ein Datum dahinter fällt weg. Der Tooltip nennt es ganz.
+ */
+const modelText = computed(() => props.session.model?.replace(/^claude-/, '').replace(/-\d{8}$/, ''))
+/**
+ * Die Herkunft. Fehlt, wenn sich nichts sagen lässt, statt „–“: Auf vielen
+ * Kacheln wäre der Strich nur Rauschen (session-app/61). Fehlt auch bei einer startenden Session.
+ */
+const origin = computed(() => {
+  const { origin: from, location } = props.session
+  // Dieselbe Bedingung wie in `originWord`: Ohne sie sagte es nur „unbekannt“.
+  return props.provisional || (!from && location !== 'background') ? '' : originWord(props.session)
+})
 
 function open(): void {
   if (openable.value) emit('open')
@@ -130,7 +142,7 @@ function retry(): void {
         :class="{ empty: !statusText }"
         :title="statusHint(session.status) ?? t.environment.tile.status"
       >{{ statusText }}</span>
-      <span class="model" :title="session.model">{{ session.model }}</span>
+      <span class="model" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
         :datetime="new Date(session.lastActivity).toISOString()"
@@ -429,6 +441,25 @@ function retry(): void {
   justify-content: space-between;
   align-items: flex-start;
   gap: 6px 12px;
+}
+
+/*
+ * „Verknüpfen …“ ist ein Angebot, kein Zustand: Auf der Kachel erscheint es
+ * erst unter der Maus oder mit dem Fokus, damit zwanzig Kacheln ruhig bleiben.
+ */
+.tile-meta :deep(.link-offer) {
+  opacity: 0;
+}
+
+.session:hover .tile-meta :deep(.link-offer),
+.session:focus-within .tile-meta :deep(.link-offer) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tile-meta :deep(.link-offer) {
+    opacity: 1;
+  }
 }
 
 .tile-meta :deep(.subagents:not(.row)) {

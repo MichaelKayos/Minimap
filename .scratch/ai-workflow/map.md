@@ -39,3 +39,23 @@
 | [22](issues/22-parallele-aenderung-im-test-ohne-rennen.md) | Parallele Änderung im Test ohne Rennen | 09 |
 | [23](issues/23-bug-tickets.md) | Bug-Tickets | 13, 14 |
 | [24](issues/24-listenansicht.md) | Listenansicht im Feature | 21 |
+| [25](issues/25-fokus-beim-ticketwechsel.md) | Bug: Fokus beim Ticketwechsel |  |
+| [26](issues/26-fehler-und-hinweise-gleich-gefaerbt.md) | Bug: Fehler und Hinweise gleich gefärbt |  |
+| [27](issues/27-leerer-hinweiskasten-bei-fremdem-konflikt.md) | Bug: leerer Hinweiskasten bei fremdem Konflikt |  |
+| [28](issues/28-kopfzeile-bricht-bei-offenem-ticket-um.md) | Bug: Kopfzeile bricht bei offenem Ticket um |  |
+| [29](issues/29-grund-fuer-gesperrtes-entfernen-per-tastatur.md) | Bug: Grund für gesperrtes Entfernen per Tastatur |  |
+| [30](issues/30-farben-nur-fuer-status.md) | Farben nur für den Status |  |
+| [31](issues/31-rueckgaengig-schliessen-einstellen-verschieben.md) | Schließen, Einstellen und Verschieben rückgängig |  |
+| [32](issues/32-triage-regel-sichtbar-und-geschuetzt.md) | Triage-Regel sichtbar und geschützt |  |
+| [33](issues/33-was-dich-braucht-im-workflow.md) | Was dich braucht, im ganzen Workflow |  |
+| [34](issues/34-feature-uebersicht-und-konfiguration-ueberarbeitet.md) | Feature-Übersicht und Konfiguration überarbeitet | 33 |
+| [35](issues/35-board-und-liste-ueberarbeitet.md) | Board und Liste überarbeitet | 30, 31, 32, 33 |
+| [36](issues/36-ticket-details-als-entscheidung.md) | Ticket-Details als Entscheidungsfläche | 30, 31, 32 |
+| [37](issues/37-dialoge-tastatur-und-klarheit.md) | Dialoge: Tastatur, Klarheit, sichtbare Fehler | 31 |
+| [38](issues/38-sessions-und-board-verbunden.md) | Sessions und Board verbunden | 32 |
+| [39](issues/39-bug-startet-session-vorgabe.md) | Neuer Bug: Session nach letzter Wahl |  |
+| [40](issues/40-wer-schliesst-ein-ticket.md) | Nachprüfen schließt |  |
+| [41](issues/41-workflow-konfiguration-im-repository.md) | Workflow-Konfiguration im Repository |  |
+| [42](issues/42-screenshot-am-bug.md) | Screenshot am Bug |  |
+| [43](issues/43-status-von-hand-setzen.md) | Status in den Details setzen |  |
+| [44](issues/44-needs-info-trotz-stage.md) | needs-info und needs-triage vor der Spalte |  |

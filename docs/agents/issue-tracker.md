@@ -69,21 +69,81 @@ Tickets use tracker lines in the body, not frontmatter, for their own data. This
 
 The board adds these to a ticket's frontmatter. Leave them as they are, and keep them when you edit the file:
 
-- `stage`: the board column, when it differs from the column of the status
+- `stage`: the board column, when it differs from the column of the status. The status `needs-triage` or `needs-info` takes precedence: such a ticket stands in the column its status is mapped to, whatever `stage` says, and the board neither moves it by `stage` nor writes one for it. Every other status follows `stage` when the column exists. Setting the status by hand in the board's ticket details (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) changes only the status word, keeps a comment after it and removes `stage`, so the card follows the new status.
 - `references`: linked files, as paths relative to the repo root
 - `sessions`: IDs of Claude Code sessions started from the ticket
 - `archived_from`: the status line before archiving; restoring brings it back
+- `resolved_from`: the status line before the board closed the ticket; "Wieder öffnen" (Reopen) brings it back and removes the field. A ticket reopened without it becomes `needs-triage`. Closing a ticket by hand (editing `Status:`) does not write it.
+- `sunset_from`: the status line before the feature was sunset and the ticket became `wontfix`; reviving the feature with "restore tickets" brings it back for every ticket that is still `wontfix` and removes the field. Reviving without that option leaves the tickets and the field as they are.
+
+Because of that precedence, the board does not move a ticket that is `needs-triage` or `needs-info` to another column: a triage (or setting the status by hand) moves it by changing the status. New tickets start as `needs-triage` without `stage`.
+
+### Images: `issues/assets/`
+
+Screenshots and other images of a ticket live in the feature's `issues/assets/` folder, named `<NN>-<slug>-<i>.<ext>` after the ticket (`03-button-missing-1.png`), and are linked with a path relative to the ticket: `![Screenshot 1](assets/03-button-missing-1.png)`. The board writes them this way when a bug is created with pasted or dropped images (PNG, JPEG, WebP or GIF, at most 10 MB each, at most 5), under `## Was passiert` after the text, and shows them in the ticket details. Never reuse a number that already has images in `assets/`.
+
+### Workflow configuration: `.scratch/workflow.json`
+
+The board's columns, status mapping, base folder and session templates are stored per computer by default. A repository can share them with the team in `.scratch/workflow.json` (always this path, relative to the folder opened in Minimap, even when `root` names another base folder). When the file exists, the board reads its configuration from it, follows changes made outside the app, and "Workflow konfigurieren" saves into it, but only onto the state it read; "Im Repository speichern" creates it from the local configuration and never overwrites an existing file. Without the file, the local configuration applies. A file that cannot be read, or that has a newer `version`, is ignored and the local configuration applies.
+
+```json
+{
+  "version": 1,
+  "root": ".scratch",
+  "columns": [
+    { "id": "inbox", "title": "Eingang", "color": "slate" },
+    { "id": "clarify", "title": "Klären", "color": "violet" },
+    { "id": "ready", "title": "Bereit", "color": "teal" },
+    { "id": "build", "title": "Bauen", "color": "orchid" },
+    { "id": "verify", "title": "Nachprüfen", "color": "moss" },
+    { "id": "closed", "title": "Geschlossen", "color": "stone" }
+  ],
+  "mapping": {
+    "needs-triage": "inbox",
+    "needs-info": "clarify",
+    "ready-for-agent": "ready",
+    "ready-for-human": "verify",
+    "wontfix": "inbox",
+    "claimed": "build",
+    "resolved": "closed"
+  },
+  "fallback": "inbox",
+  "sessionTarget": "build",
+  "ticketSession": true,
+  "featureSession": true,
+  "prompt": "…",
+  "featurePrompt": "…",
+  "boardPrompt": "…"
+}
+```
+
+- `version`: the format, currently `1`. Without it the file counts as version 1.
+- `root`: the base folder of the features, relative to the folder, without `/` at the end.
+- `columns`: 2 to 12 columns in board order. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `stage` holds; `title` is at most 40 characters; `color` is one of `slate`, `violet`, `teal`, `orchid`, `moss`, `stone` (the former `blue`, `amber`, `green` are converted).
+- `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen").
+- `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the session templates (placeholders as in the dialog).
+- Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the keys in this order, indented by two spaces, with a newline at the end.
 
 ## Closing implementation tickets
 
-Closing is part of implementing a ticket, including via `/implement`. Update the ticket file in the same commit as the work, or in a follow-up commit.
+Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session or the user closes it after checking. Update the ticket file in the same commit as the work, or in a follow-up commit.
+
+When implementing:
 
 - Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
-- All criteria ticked: set `**Status:** resolved`.
-- Otherwise keep the current status and add a note under `## Comments` saying what is missing and why.
+- All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.scratch/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
+- Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.
 - Record deviations, known limits and anything not verified (for example only tested against a fake `claude`) under `## Comments`. Ticking a criterion does not hide them.
 
-`resolved` is the only "finished" status; do not use `done`.
+When reviewing (a ticket in the review column):
+
+- Check the commit for the ticket and verify every ticked criterion yourself instead of trusting the tick.
+- Everything holds: set `**Status:** resolved`.
+- Otherwise untick the criteria that do not hold, note under `## Comments` what is missing, and send the ticket back to build by setting `stage` to the build column's ID (`build`, "Bauen", by default).
+
+Without a review column in the board's configuration, the implementing session closes the ticket itself: all criteria ticked, set `**Status:** resolved`.
+
+`resolved` is the only "finished" status; do not use `done`. Wayfinding tickets (`research`, `prototype`, `grilling`) still resolve themselves, see "Wayfinding operations".
 
 ## When a skill says "publish to the issue tracker"
 

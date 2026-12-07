@@ -5,7 +5,10 @@
  * Nur die Vorgabe richtet sich nach der Sprache beim ersten Öffnen.
  */
 import type { Language } from '../i18n'
+import { reviewColumn, sessionPhase, type SessionPhase } from './board'
 import type { Feature, Ticket, WorkflowConfig } from './model'
+
+export { sessionPhase, type SessionPhase } from './board'
 
 export const defaultPrompts: Record<Language, string> = {
   de: 'Bearbeite {{datei}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nBerichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.',
@@ -42,30 +45,58 @@ const tasks: Record<Language, Record<string, string>> = {
 }
 
 /**
- * Was der Status vor dem Typ verlangt (docs/agents/triage-labels.md): Ein Ticket
- * in der Triage wird geklärt, nicht umgesetzt. Erst `ready-for-agent`,
- * `claimed` oder ein Ticket ohne Status bekommt den Auftrag seines Typs.
+ * Was die Phase vor dem Typ verlangt (`sessionPhase`, docs/agents/triage-labels.md):
+ * Ein Ticket in der Triage wird geklärt, nicht umgesetzt; eines in
+ * „Nachprüfen“ wird geprüft. Erst beim Bauen zählt der Auftrag des Typs.
  */
-export type SessionPhase = 'triage' | 'info' | 'human' | 'work'
-
-export function sessionPhase(ticket: Pick<Ticket, 'status'>): SessionPhase {
-  if (ticket.status === 'needs-triage') return 'triage'
-  if (ticket.status === 'needs-info') return 'info'
-  if (ticket.status === 'ready-for-human') return 'human'
-  return 'work'
-}
-
-const phaseTasks: Record<Language, Record<Exclude<SessionPhase, 'work'>, string>> = {
+const phaseTasks: Record<Language, Record<Exclude<SessionPhase, 'build'>, string>> = {
   de: {
+    review: 'Prüfe nach, was umgesetzt wurde, setze nichts Neues um. Prüfe den Commit zum Ticket und jedes Abnahmekriterium selbst, statt den Haken zu glauben. Stimmt alles, schließ das Ticket mit Status resolved; sonst halte unter „Comments“ fest, was fehlt, nimm die Haken der offenen Kriterien zurück und gib es zurück zum Bauen.',
     triage: 'Triagiere das Ticket nach docs/agents/triage-labels.md, setze es noch nicht um. Prüfe es gegen Spezifikation und Karte und kläre offene Punkte mit mir, immer nur eine Frage auf einmal. Schärfe Beschreibung und Abnahmekriterien und setze danach den Status: ready-for-agent, ready-for-human, needs-info oder wontfix.',
-    info: 'Dem Ticket fehlen Angaben, setze es noch nicht um. Frag mich danach, immer nur eine Frage auf einmal, halte die Antworten im Ticket fest und triagiere es danach neu nach docs/agents/triage-labels.md.',
+    clarify: 'Dem Ticket fehlen Angaben, setze es noch nicht um. Frag mich danach, immer nur eine Frage auf einmal, halte die Antworten im Ticket fest und triagiere es danach neu nach docs/agents/triage-labels.md.',
     human: 'Das Ticket ist für die Umsetzung durch einen Menschen vorgesehen (ready-for-human). Setze es nicht selbstständig um: Unterstütze mich mit Erklärungen, Hinweisen und Prüfungen, wenn ich darum bitte.'
   },
   en: {
+    review: 'Review what was implemented; do not implement anything new. Check the commit for the ticket and verify every acceptance criterion yourself instead of trusting the tick. If everything holds, close the ticket with the status resolved; otherwise record under "Comments" what is missing, untick the open criteria and send it back to build.',
     triage: 'Triage the ticket following docs/agents/triage-labels.md; do not implement it yet. Check it against the spec and the map and resolve open points with me, one question at a time. Sharpen the description and acceptance criteria, then set the status: ready-for-agent, ready-for-human, needs-info or wontfix.',
-    info: 'The ticket is missing information; do not implement it yet. Ask me for it, one question at a time, record the answers in the ticket and then triage it again following docs/agents/triage-labels.md.',
+    clarify: 'The ticket is missing information; do not implement it yet. Ask me for it, one question at a time, record the answers in the ticket and then triage it again following docs/agents/triage-labels.md.',
     human: 'The ticket is meant to be implemented by a human (ready-for-human). Do not implement it on your own: support me with explanations, pointers and checks when I ask.'
   }
+}
+
+/**
+ * Wie eine Bau-Session endet (ai-workflow/40): Sie hakt ab, was erfüllt ist,
+ * und stellt das Ticket in die Spalte „Nachprüfen“, statt es zu schließen.
+ * Geschlossen wird nach der Nachprüfung. Gilt für Tickets, die etwas
+ * umsetzen (`task`, `bug`), und nur, wenn die Konfiguration eine solche
+ * Spalte hat; sonst bleibt der Auftrag des Typs, wie er ist.
+ */
+const buildEnds: Record<Language, (title: string, id: string) => string> = {
+  de: (title, id) => `Hake danach jedes erfüllte und geprüfte Kriterium ab und stelle das Ticket in die Spalte „${title}“: Setze im Frontmatter stage: ${id}. Setze den Status nicht auf resolved; geschlossen wird erst nach der Nachprüfung.`,
+  en: (title, id) => `Then tick every criterion that is met and checked, and move the ticket to the column "${title}": set stage: ${id} in the frontmatter. Do not set the status to resolved; the ticket is closed only after the review.`
+}
+
+/** Wohin die Nachprüfung ein Ticket zurückgibt, das nicht stimmt: die Spalte zum Bauen, sonst nur in Worten. */
+const reviewReturns: Record<Language, (title: string, id: string) => string> = {
+  de: (title, id) => ` Zurück heißt: Setze im Frontmatter stage: ${id} („${title}“).`,
+  en: (title, id) => ` Back means: set stage: ${id} ("${title}") in the frontmatter.`
+}
+
+/** Die Typen, deren Bau-Session in „Nachprüfen“ endet. */
+const implementing = new Set(['task', 'bug'])
+
+/** Der Auftrag nach Phase und Typ, mit dem Weg nach „Nachprüfen“ und zurück, wenn es die Spalten gibt. */
+function taskFor(ticket: Pick<Ticket, 'type'>, phase: SessionPhase, config: WorkflowConfig, language: Language): string {
+  if (phase === 'build') {
+    // Ein unbekannter Typ bekommt den Auftrag eines Bau-Tickets.
+    const type = tasks[language][ticket.type] ? ticket.type : 'task'
+    const task = tasks[language][type]!
+    const review = reviewColumn(config)
+    return implementing.has(type) && review ? `${task} ${buildEnds[language](review.title, review.id)}` : task
+  }
+  const task = phaseTasks[language][phase]
+  const build = phase === 'review' ? config.columns.find(({ id }) => id === config.sessionTarget) : undefined
+  return build ? task + reviewReturns[language](build.title, build.id) : task
 }
 
 const labels: Record<Language, { references: string; featureDocs: string; description: string }> = {
@@ -119,10 +150,33 @@ export const sunsetNotes: Record<Language, (date: string, previous: string, reas
   en: (date, previous, reason) => `${date}: Set to wontfix because the feature was sunset${reason ? ` (${reason})` : ''}. Previous status: ${previous || 'none'}.`
 }
 
+/** Der Vermerk unter „Comments“, wenn „Wiederbeleben“ ein Ticket aus `sunset_from` zurücksetzt. Text der Datei. */
+export const reviveNotes: Record<Language, (date: string, status: string) => string> = {
+  de: (date, status) => `${date}: Status ${status} wiederhergestellt, weil das Feature wiederbelebt wurde.`,
+  en: (date, status) => `${date}: Status ${status} restored because the feature was revived.`
+}
+
 /** Überschrift der Kriterien in neuen Tickets und Abschnitt „Tickets“ in neuen `spec.md`. */
 export const fileHeadings: Record<Language, { criteria: string; tickets: string; actual: string; expected: string; steps: string }> = {
   de: { criteria: 'Abnahmekriterien', tickets: 'Tickets', actual: 'Was passiert', expected: 'Was passieren sollte', steps: 'Schritte zum Nachstellen' },
   en: { criteria: 'Acceptance criteria', tickets: 'Tickets', actual: 'What happens', expected: 'What should happen', steps: 'Steps to reproduce' }
+}
+
+/** Der Alternativtext eines Bildes in „Was passiert“ (ai-workflow/42), `index` ab 1. Text der Datei. */
+export const screenshotAlts: Record<Language, (index: number) => string> = {
+  de: (index) => `Screenshot ${index}`,
+  en: (index) => `Screenshot ${index}`
+}
+
+/** Welcher Abschnitt eines Bugs das ist, nach seiner Überschrift in einer der Sprachen; sonst `undefined`. */
+export function bugSectionKey(heading: string): 'actual' | 'expected' | 'steps' | undefined {
+  const wanted = heading.trim().toLowerCase()
+  for (const headings of Object.values(fileHeadings)) {
+    for (const key of ['actual', 'expected', 'steps'] as const) {
+      if (headings[key].toLowerCase() === wanted) return key
+    }
+  }
+  return undefined
 }
 
 /** Die Kriterien eines neuen Bug-Tickets. Text der Datei, nicht der Oberfläche. */
@@ -132,8 +186,8 @@ export const bugCriteria: Record<Language, string[]> = {
 }
 
 /**
- * Füllt die Vorlage. `{{auftrag}}` folgt erst dem Status, dann dem Typ
- * (`sessionPhase`). Platzhalter gibt es deutsch und englisch:
+ * Füllt die Vorlage. `{{auftrag}}` folgt erst der Phase aus Status und
+ * Spalte, dann dem Typ (`sessionPhase`). Platzhalter gibt es deutsch und englisch:
  * `{{datei}}`/`{{file}}`, `{{spezifikation}}`/`{{spec}}`,
  * `{{referenzen}}`/`{{references}}`, `{{auftrag}}`/`{{task}}`.
  */
@@ -148,8 +202,7 @@ export function sessionPrompt(
   const references = ticket.references.length
     ? `${text.references}\n${ticket.references.map((path) => `- ${path}`).join('\n')}\n\n`
     : ''
-  const phase = sessionPhase(ticket)
-  const task = phase === 'work' ? tasks[language][ticket.type] ?? tasks[language].task! : phaseTasks[language][phase]
+  const task = taskFor(ticket, sessionPhase(ticket, config), config, language)
   const values: Record<string, string> = {
     datei: ticket.path, file: ticket.path,
     spezifikation: spec, spec,

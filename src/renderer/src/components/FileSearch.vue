@@ -270,7 +270,7 @@ onBeforeUnmount(() => {
       </p>
       <footer class="search-footer">
         <span v-if="current">{{ current.more ? t.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.files.fileSearch.fileCount(hits.length) }}</span>
-        <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }}</span>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} · <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span>
       </footer>
     </div>
   </dialog>

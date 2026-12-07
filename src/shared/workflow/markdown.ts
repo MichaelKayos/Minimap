@@ -5,7 +5,7 @@
  * „Markdown als Arbeitsstand“). Beim Schreiben bleiben Zeilenenden, unbekannte
  * Felder und der übrige Text erhalten.
  */
-import type { Criterion, Ticket } from './model'
+import type { Criterion, Ticket, TicketSection } from './model'
 
 /** `NN-slug.md` im Ordner `issues/`. */
 export const ISSUE_FILE = /^(\d+)-[^/\\]+\.md$/i
@@ -200,6 +200,60 @@ export function ticketLocation(path: string): { feature: string; file: string; n
   return { feature, file, number: pad(number) }
 }
 
+/** Eine Überschrift `## …` außerhalb von Code-Blöcken, mit ihrer Zeile. */
+interface Heading {
+  level: number
+  text: string
+  /** Stelle des Zeilenanfangs und des Endes der Zeile im Text. */
+  start: number
+  end: number
+}
+
+function headingsOf(body: string): Heading[] {
+  const found: Heading[] = []
+  let fence = false
+  let offset = 0
+  for (const line of body.split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence
+    else if (!fence) {
+      const match = /^(#{1,6})[ \t]+(.+?)[ \t#]*$/.exec(line)
+      if (match) found.push({ level: match[1]!.length, text: match[2]!.trim(), start: offset, end: offset + line.length })
+    }
+    offset += line.length + 1
+  }
+  return found
+}
+
+/**
+ * Die `##`-Abschnitte vor den Kriterien und der Text unter „Comments“. Ein
+ * Abschnitt endet an der nächsten Überschrift der Ebene 1 oder 2. Die Kriterien
+ * beginnen mit dem ersten Abschnitt, der eine Checkliste enthält; ohne ihn
+ * zählen alle Abschnitte vor „Comments“.
+ */
+export function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
+  const headings = headingsOf(body).filter(({ level }) => level <= 2)
+  const criteriaAt = criterionMatches(body)[0]?.index ?? Infinity
+  const sections: TicketSection[] = []
+  let comments = ''
+  let criteriaReached = false
+  headings.forEach((heading, index) => {
+    const next = headings[index + 1]?.start ?? body.length
+    const text = body.slice(heading.end, next).replace(/^\n+|\s+$/g, '')
+    if (COMMENTS_HEADING.test(body.slice(heading.start, heading.end))) {
+      if (!comments) comments = text
+      criteriaReached = true
+      return
+    }
+    if (heading.level !== 2 || criteriaReached) return
+    if (criteriaAt >= heading.start && criteriaAt < next) {
+      criteriaReached = true
+      return
+    }
+    sections.push({ heading: heading.text, body: text })
+  })
+  return { sections, comments }
+}
+
 /** Liest ein Ticket. `path` relativ zur Umgebung, `hash` vom Leser. */
 export function readTicket(path: string, text: string, hash: string): Ticket | undefined {
   const location = ticketLocation(path)
@@ -226,6 +280,9 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
     references: [...new Set(readList(frontmatterField(frontmatter, 'references')))],
     sessions: [...new Set(readList(frontmatterField(frontmatter, 'sessions')))],
     archivedFrom: field('archived_from'),
+    resolvedFrom: field('resolved_from'),
+    sunsetFrom: field('sunset_from'),
+    ...sectionsOf(body),
     markdown,
     hash
   }
@@ -349,6 +406,18 @@ export function setStatus(markdown: string, status: string): string {
   })
 }
 
+/**
+ * Setzt den Status von Hand (ai-workflow/43): Nur das Statuswort wechselt, ein
+ * Kommentar dahinter bleibt („ready-for-human — wartet auf einen Mac“).
+ * `current`: die bisherige Statuszeile. `stage` entfällt, damit die Karte
+ * dem neuen Status in seine Spalte folgt.
+ */
+export function changeStatus(markdown: string, current: string, status: string): string {
+  const rest = /^[`*_]*[\w-]+[`*_]*(.*)$/s.exec(current.trim())?.[1] ?? ''
+  const line = `${status}${rest.trimEnd()}`
+  return removeField(setStatus(markdown, line), 'stage')
+}
+
 /** Archiviert ein Ticket. `previous`: die bisherige Statuszeile, für `restoreTicket`. */
 export function archiveTicket(markdown: string, previous: string): string {
   const next = setStatus(markdown, 'archived')
@@ -358,6 +427,32 @@ export function archiveTicket(markdown: string, previous: string): string {
 /** Holt ein Ticket aus dem Archiv: mit dem gemerkten Status, sonst `needs-triage`. */
 export function restoreTicket(markdown: string, previous: string): string {
   return removeField(setStatus(markdown, previous || 'needs-triage'), 'archived_from')
+}
+
+/** Schließt ein Ticket. `previous`: die bisherige Statuszeile, für `reopenTicket`. */
+export function resolveTicket(markdown: string, previous: string): string {
+  const next = setStatus(markdown, 'resolved')
+  return previous && statusWord(previous) !== 'resolved' ? setField(next, 'resolved_from', previous) : next
+}
+
+/**
+ * Öffnet ein geschlossenes Ticket wieder: mit dem gemerkten Status, sonst
+ * `needs-triage`. Ohne Erinnerung entscheidet so wieder ein Mensch, was mit
+ * dem Ticket geschieht, statt dass ein Agent es ungeprüft umsetzt.
+ */
+export function reopenTicket(markdown: string, previous: string): string {
+  return removeField(setStatus(markdown, previous || 'needs-triage'), 'resolved_from')
+}
+
+/** Setzt ein Ticket beim Einstellen des Features auf `wontfix`, mit Vermerk und dem bisherigen Status in `sunset_from`. */
+export function sunsetTicket(markdown: string, previous: string, note: string): string {
+  const next = appendComment(setStatus(markdown, 'wontfix'), note)
+  return previous ? setField(next, 'sunset_from', previous) : next
+}
+
+/** Holt ein Ticket beim Wiederbeleben zurück: Status aus `sunset_from`, mit Vermerk. */
+export function reviveTicket(markdown: string, previous: string, note: string): string {
+  return appendComment(removeField(setStatus(markdown, previous), 'sunset_from'), note)
 }
 
 const LEGACY_SUNSET_REASON = /^(?:\*\*)?Sunset reason:(?:\*\*)?[^\n]*\n?/im
@@ -506,4 +601,55 @@ export function folderSlug(title: string, length = 40): string {
     .replace(/[^a-z0-9]+/g, '-')
     .slice(0, length)
     .replace(/^-+|-+$/g, '')
+}
+
+/** Ein Bild im Markdown: `![alt](src)`. */
+export interface MarkdownImage {
+  alt: string
+  src: string
+}
+
+/**
+ * Die Bilder in einem Stück Markdown, etwa im Abschnitt „Was passiert“
+ * (ai-workflow/42), in ihrer Folge. Ohne Bilder in Code-Blöcken.
+ */
+export function markdownImages(text: string): MarkdownImage[] {
+  const found: MarkdownImage[] = []
+  let fence = false
+  for (const line of normalize(text).split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) {
+      fence = !fence
+      continue
+    }
+    if (fence) continue
+    for (const match of line.matchAll(/!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\s*\)/g)) {
+      found.push({ alt: match[1]!.trim(), src: (match[2] ?? match[3])!.trim() })
+    }
+  }
+  return found
+}
+
+/**
+ * Der Pfad eines Bildes aus einem Ticket, relativ zur Umgebung: `src` gilt
+ * relativ zum Ordner des Tickets (`assets/03-x-1.png` → `<root>/<feature>/issues/assets/03-x-1.png`).
+ * `undefined` für Adressen (`https:`, `data:`), absolute Pfade und Wege aus
+ * der Umgebung hinaus.
+ */
+export function ticketAssetPath(ticketPath: string, src: string): string | undefined {
+  let value = src.trim().replace(/[?#].*$/, '')
+  try {
+    value = decodeURI(value)
+  } catch {
+    return undefined
+  }
+  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') || value.startsWith('\\')) return undefined
+  const parts = ticketPath.split('/').slice(0, -1)
+  for (const part of value.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (!parts.length) return undefined
+      parts.pop()
+    } else parts.push(part)
+  }
+  return parts.length ? parts.join('/') : undefined
 }

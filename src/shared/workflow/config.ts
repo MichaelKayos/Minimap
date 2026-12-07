@@ -1,6 +1,8 @@
 /** Die Workflow-Einstellungen je Umgebung: Standard, Prüfen und Ändern der Spalten. */
-import { columnColors, triageStatuses, type ColumnColor, type TriageStatus, type WorkflowColumn, type WorkflowConfig } from './model'
+import type { Language } from '../i18n'
+import { columnColors, legacyColumnColors, triageStatuses, type ColumnColor, type LegacyColumnColor, type TriageStatus, type WorkflowColumn, type WorkflowConfig } from './model'
 import { relativePath } from './paths'
+import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
 
 export const DEFAULT_ROOT = '.scratch'
 export const MAX_COLUMNS = 12
@@ -12,7 +14,33 @@ export const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify',
 export type DefaultColumnId = (typeof defaultColumnIds)[number]
 
 const defaultColors: Record<DefaultColumnId, ColumnColor> = {
-  inbox: 'slate', clarify: 'violet', ready: 'blue', build: 'amber', verify: 'teal', closed: 'green'
+  inbox: 'slate', clarify: 'violet', ready: 'teal', build: 'orchid', verify: 'moss', closed: 'stone'
+}
+
+/** Welcher Stufen-Ton eine frühere Status-Farbe ersetzt, solange keine andere Spalte ihn trägt. */
+const legacyReplacement: Record<LegacyColumnColor, ColumnColor> = { blue: 'teal', amber: 'orchid', green: 'moss' }
+
+/**
+ * Stellt Spalten mit einer Status-Farbe (Blau, Gelb, Grün) auf Stufen-Töne um:
+ * auf den passenden Ton, wenn ihn noch keine Spalte trägt, sonst auf den
+ * ersten freien in der Folge von `columnColors`. Sind alle vergeben, auf den
+ * Ton nach dem zuletzt vergebenen. Unbekannte Farben werden `slate`.
+ * Mehrmals angewandt ändert sich nichts mehr.
+ */
+export function migrateColumnColors(colors: readonly unknown[]): ColumnColor[] {
+  const isStage = (color: unknown): color is ColumnColor => columnColors.some((one) => one === color)
+  const isLegacy = (color: unknown): color is LegacyColumnColor => legacyColumnColors.some((one) => one === color)
+  const used = new Set<ColumnColor>(colors.filter(isStage))
+  let last = -1
+  return colors.map((color) => {
+    if (isStage(color)) return color
+    if (!isLegacy(color)) return 'slate'
+    const wanted = legacyReplacement[color]
+    const next = !used.has(wanted) ? wanted : columnColors.find((one) => !used.has(one)) ?? columnColors[(last + 1) % columnColors.length]!
+    used.add(next)
+    last = columnColors.indexOf(next)
+    return next
+  })
 }
 
 const defaultMapping: Record<TriageStatus, DefaultColumnId> = {
@@ -57,9 +85,10 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
       if (typeof column.id !== 'string' || !COLUMN_ID.test(column.id) || seen.has(column.id)) continue
       seen.add(column.id)
       const title = typeof column.title === 'string' && column.title.trim() ? column.title.trim().slice(0, MAX_COLUMN_TITLE) : column.id
-      const color = columnColors.find((one) => one === column.color) ?? 'slate'
-      columns.push({ id: column.id, title, color })
+      columns.push({ id: column.id, title, color: column.color as ColumnColor })
     }
+    const colors = migrateColumnColors(columns.map(({ color }) => color))
+    columns.forEach((column, index) => (column.color = colors[index]!))
   }
   const usable = columns.length >= 2 ? columns : fallback.columns.map((column) => ({ ...column }))
   const has = (id: unknown): id is string => typeof id === 'string' && usable.some((column) => column.id === id)
@@ -142,4 +171,32 @@ export function changeResolvedColumn(config: WorkflowConfig, id: string): Workfl
     fallback: config.fallback === id ? previous : config.fallback,
     sessionTarget: config.sessionTarget === id ? '' : config.sessionTarget
   }
+}
+
+/** Die Vorgaben der drei Vorlagen, für „Vorgabe wiederherstellen“. */
+export type TemplateKey = 'prompt' | 'featurePrompt' | 'boardPrompt'
+
+export function defaultTemplates(language: Language): Record<TemplateKey, string> {
+  return { prompt: defaultPrompts[language], featurePrompt: defaultFeaturePrompts[language], boardPrompt: defaultBoardPrompts[language] }
+}
+
+/**
+ * Platzhalter, ohne die eine Vorlage ihren Zweck verliert, je in beiden
+ * Sprachen. Fehlt `{{auftrag}}`, bekommt eine Session keinen Auftrag nach
+ * Phase und Typ, also auch nicht „Triagiere, setze nicht um“.
+ */
+const requiredPlaceholders: Record<TemplateKey, readonly { de: string; en: string }[]> = {
+  prompt: [{ de: 'datei', en: 'file' }, { de: 'auftrag', en: 'task' }],
+  featurePrompt: [{ de: 'ordner', en: 'folder' }],
+  boardPrompt: [{ de: 'ordner', en: 'folder' }]
+}
+
+/**
+ * Die Platzhalter, die in der Vorlage fehlen, als `{{name}}` in der Sprache
+ * `language`. Einer gilt als vorhanden, wenn er in einer der Sprachen steht.
+ */
+export function missingPlaceholders(key: TemplateKey, template: string, language: Language): string[] {
+  return requiredPlaceholders[key]
+    .filter((names) => !template.includes(`{{${names.de}}}`) && !template.includes(`{{${names.en}}}`))
+    .map((names) => `{{${names[language]}}}`)
 }

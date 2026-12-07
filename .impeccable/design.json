@@ -439,9 +439,24 @@
           "#efecec"
         ]
       },
+      "stage-slate": {
+        "role": "tertiary",
+        "displayName": "Stage Slate (column only)",
+        "canonical": "#a4afbf",
+        "tonalRamp": [
+          "#12161d",
+          "#262e3b",
+          "#3f4856",
+          "#5a6472",
+          "#778190",
+          "#959faf",
+          "#bac5d5",
+          "#e9eff8"
+        ]
+      },
       "stage-violet": {
         "role": "tertiary",
-        "displayName": "Stage Violet",
+        "displayName": "Stage Violet (column only)",
         "canonical": "#c6b0ec",
         "tonalRamp": [
           "#1b122b",
@@ -456,7 +471,7 @@
       },
       "stage-teal": {
         "role": "tertiary",
-        "displayName": "Stage Teal",
+        "displayName": "Stage Teal (column only)",
         "canonical": "#76cdc6",
         "tonalRamp": [
           "#152826",
@@ -467,6 +482,51 @@
           "#91ceca",
           "#bedfdc",
           "#e8f2f1"
+        ]
+      },
+      "stage-orchid": {
+        "role": "tertiary",
+        "displayName": "Stage Orchid (column only)",
+        "canonical": "#e3a8d5",
+        "tonalRamp": [
+          "#230c1f",
+          "#48183f",
+          "#65335b",
+          "#834f78",
+          "#a26b96",
+          "#c289b5",
+          "#e9aedb",
+          "#ffe3fc"
+        ]
+      },
+      "stage-moss": {
+        "role": "tertiary",
+        "displayName": "Stage Moss (column only)",
+        "canonical": "#b4cb8e",
+        "tonalRamp": [
+          "#111901",
+          "#243400",
+          "#3d4f15",
+          "#586c33",
+          "#75894f",
+          "#92a86d",
+          "#b7ce92",
+          "#e7f5d3"
+        ]
+      },
+      "stage-stone": {
+        "role": "tertiary",
+        "displayName": "Stage Stone (column only)",
+        "canonical": "#c0b5aa",
+        "tonalRamp": [
+          "#191511",
+          "#342c23",
+          "#4f463c",
+          "#6b6157",
+          "#887e74",
+          "#a79d91",
+          "#cdc2b7",
+          "#f3ede7"
         ]
       },
       "backdrop": {
@@ -502,16 +562,6 @@
       }
     },
     "shadows": [
-      {
-        "name": "column-edge",
-        "value": "inset 3px 0 0 var(--stage-color)",
-        "purpose": "Left edge of a ticket card in its column colour; not elevation."
-      },
-      {
-        "name": "active-edge",
-        "value": "inset 2px 0 0 #b7ceff",
-        "purpose": "Edge of the active item in a list."
-      },
       {
         "name": "ring",
         "value": "0 0 0 1px #53647d",
@@ -602,9 +652,9 @@
       "name": "Ticket Card",
       "kind": "card",
       "refersTo": "ticket-card",
-      "description": "Board card with mono number and a column-coloured edge.",
+      "description": "Board card with mono number and a 1px hairline; no column colour on the card, the column shows only as a dot in its header.",
       "html": "<article class=\"ds-card\"><div class=\"ds-card-top\"><span class=\"ds-id\">#06</span><span class=\"ds-bug\">Bug</span></div><strong class=\"ds-card-title\">Absturz</strong><p class=\"ds-card-desc\">Die App stürzt ab.</p></article>",
-      "css": ".ds-card { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; width:220px; padding:10px 12px; color:#ebeff5; background:#1a1f27; border:1px solid #2b333e; border-radius:7px; box-shadow:inset 3px 0 0 #a2bfff; } .ds-card:hover { border-color:#53647d; } .ds-card-top { display:flex; justify-content:space-between; color:#a4afbf; font-size:12px; } .ds-id { font-family:'Cascadia Mono', Consolas, Menlo, monospace; } .ds-bug { color:#ffa9ac; font-weight:600; } .ds-card-title { display:block; margin:4px 0; font-size:13px; font-weight:620; } .ds-card-desc { margin:0; color:#a4afbf; font-size:12px; }"
+      "css": ".ds-card { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; width:220px; padding:10px 12px; color:#ebeff5; background:#1a1f27; border:1px solid #2b333e; border-radius:7px; } .ds-card:hover { border-color:#53647d; } .ds-card-top { display:flex; justify-content:space-between; color:#a4afbf; font-size:12px; } .ds-id { font-family:'Cascadia Mono', Consolas, Menlo, monospace; } .ds-bug { color:#ffa9ac; font-weight:600; } .ds-card-title { display:block; margin:4px 0; font-size:13px; font-weight:620; } .ds-card-desc { margin:0; color:#a4afbf; font-size:12px; }"
     },
     {
       "name": "Segmented Switch",
@@ -629,7 +679,7 @@
     "rules": [
       {
         "name": "The Colour Is State Rule",
-        "body": "Amber, blue, green and gray mean the four session statuses everywhere and nothing else. Never use a status hue for decoration or branding.",
+        "body": "Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word (\"erledigt\"), and errors and failed writes are `red`.",
         "section": "colors"
       },
       {
@@ -659,7 +709,7 @@
       }
     ],
     "dos": [
-      "**Do** keep colour for state: amber needs you, blue running, green ready, gray ended, red error or danger.",
+      "**Do** keep colour for state: amber needs you, blue running, green ready, gray ended, red error or danger. Board columns take stage tints only.",
       "**Do** show the status word next to every status colour, frame or dot.",
       "**Do** separate surfaces with tone steps and 1px lines (`line`, `line-strong`), never with shadows.",
       "**Do** give each view at most one primary button (`primary-fill`).",
@@ -672,7 +722,8 @@
       "**Don't** use neon or \"gamer\" dark-mode styling: no glows, gradients or saturated colour on dark.",
       "**Don't** make it look like a chat app: no message bubbles or avatars for sessions.",
       "**Don't** add IDE clutter: no toolbars, tab strips or extra panels for their own sake.",
-      "**Don't** use a status hue as decoration or brand colour.",
+      "**Don't** use a status hue as decoration, brand colour, column colour or ticket-state colour.",
+      "**Don't** mark a card or row with a coloured bar down one side; use the full frame, a tint of the ground, or a dot with a word.",
       "**Don't** add drop shadows to lift cards, tiles or dialogs.",
       "**Don't** add notifications, sounds or attention-grabbing motion; a gently breathing frame is the loudest the room gets."
     ]

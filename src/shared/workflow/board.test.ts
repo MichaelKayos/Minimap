@@ -1,7 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { canMove, canStartSession, closeRefusal, columnOf, countTickets, isOpenWork, matchesFeature, nextNumber, openBlockers } from './board'
-import { changeResolvedColumn, defaultConfig, moveColumn, newColumnId, normalizeConfig, removeColumn } from './config'
-import type { Ticket } from './model'
+import {
+  attentionCounts,
+  canMove,
+  columnFromStage,
+  canStartSession,
+  closeRefusal,
+  columnOf,
+  countTickets,
+  isOpenWork,
+  isReviewColumn,
+  linkedSessions,
+  matchesFeature,
+  moveRefusal,
+  needsYouFirst,
+  nextNumber,
+  nextStart,
+  openBlockers,
+  restorableTickets,
+  reviewColumn,
+  sessionLookup,
+  sessionMove,
+  statusColumn,
+  ticketSessionState,
+  triageLimit
+} from './board'
+import {
+  changeResolvedColumn,
+  defaultConfig,
+  defaultTemplates,
+  migrateColumnColors,
+  missingPlaceholders,
+  moveColumn,
+  newColumnId,
+  normalizeConfig,
+  removeColumn
+} from './config'
+import { columnColors, type Ticket } from './model'
 import { relativePath } from './paths'
 import { boardSessionPrompt, defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
 
@@ -12,7 +46,7 @@ function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
   return {
     path: `.scratch/f/issues/${number}-t.md`, feature: 'f', number, title: `T${number}`, description: '', type: 'task',
     status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    markdown: '', hash: '', ...fields
+    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
   }
 }
 
@@ -89,7 +123,8 @@ describe('Einstellungen', () => {
       prompt: ''
     }, config)
     expect(changed.root).toBe('docs/features')
-    expect(changed.columns).toEqual([{ id: 'a', title: 'A', color: 'slate' }, { id: 'done', title: 'done', color: 'green' }])
+    // Grün gehört dem Status einer Session: Die Spalte bekommt einen Stufen-Ton.
+    expect(changed.columns).toEqual([{ id: 'a', title: 'A', color: 'slate' }, { id: 'done', title: 'done', color: 'moss' }])
     expect(changed.fallback).toBe('a')
     expect(changed.mapping['needs-info']).toBe('a')
     expect(changed.mapping.resolved).toBe('done')
@@ -174,7 +209,7 @@ describe('Pfade und erste Nachricht', () => {
       .toContain('First reproduce it with the steps and write a test that fails because of it.')
     expect(sessionPrompt(ticket('01', { status: 'needs-triage', type: 'bug' }), feature, real, 'en')).not.toContain('Fix the bug')
     expect(['needs-triage', 'needs-info', 'ready-for-human', 'ready-for-agent', 'claimed', ''].map((status) => sessionPhase({ status })))
-      .toEqual(['triage', 'info', 'human', 'work', 'work', 'work'])
+      .toEqual(['triage', 'clarify', 'human', 'build', 'build', 'build'])
   })
 
   it('gibt „Neue Session“ im Board den Rahmen des Features, ohne Ticket und ohne Auftrag', () => {
@@ -200,5 +235,200 @@ describe('Pfade und erste Nachricht', () => {
     expect(german).toContain('„Beta“ in .scratch/beta/')
     expect(featureSessionPrompt({ ...feature, ticket: '.scratch/beta/issues/01-erstes-konzept.md' }, { ...config, featurePrompt: defaultFeaturePrompts.de }, 'de'))
       .toContain('Dein Ticket ist .scratch/beta/issues/01-erstes-konzept.md.')
+  })
+})
+
+describe('Farben nur für den Status', () => {
+  it('gibt der Vorgabe nur Stufen-Töne', () => {
+    expect(config.columns.map(({ color }) => color)).toEqual(['slate', 'violet', 'teal', 'orchid', 'moss', 'stone'])
+    expect(columnColors).not.toContain('amber')
+  })
+
+  it('stellt Status-Farben gespeicherter Spalten auf freie Stufen-Töne um, einmal und dauerhaft', () => {
+    // Die frühere Vorgabe: Grau, Violett, Blau, Gelb, Petrol, Grün.
+    expect(migrateColumnColors(['slate', 'violet', 'blue', 'amber', 'teal', 'green'])).toEqual(['slate', 'violet', 'orchid', 'moss', 'teal', 'stone'])
+    expect(migrateColumnColors(['blue', 'amber', 'green'])).toEqual(['teal', 'orchid', 'moss'])
+    expect(migrateColumnColors(['rot', undefined])).toEqual(['slate', 'slate'])
+    const stored = { columns: ['slate', 'violet', 'blue', 'amber', 'teal', 'green', 'blue', 'amber'].map((color, index) => ({ id: `c${index}`, title: `C${index}`, color })) }
+    const once = normalizeConfig(stored, config)
+    expect(once.columns.map(({ color }) => color).every((color) => (columnColors as readonly string[]).includes(color))).toBe(true)
+    expect(normalizeConfig(once, config)).toEqual(once)
+  })
+})
+
+describe('Vorlagen', () => {
+  it('nennt fehlende Platzhalter in der Sprache der App, egal in welcher Sprache sie stehen', () => {
+    expect(missingPlaceholders('prompt', defaultPrompts.de, 'de')).toEqual([])
+    expect(missingPlaceholders('prompt', defaultPrompts.en, 'de')).toEqual([])
+    expect(missingPlaceholders('prompt', 'Bearbeite {{file}}.', 'de')).toEqual(['{{auftrag}}'])
+    expect(missingPlaceholders('prompt', 'Nichts', 'en')).toEqual(['{{file}}', '{{task}}'])
+    expect(missingPlaceholders('featurePrompt', defaultFeaturePrompts.en, 'en')).toEqual([])
+    expect(missingPlaceholders('boardPrompt', 'ohne', 'de')).toEqual(['{{ordner}}'])
+  })
+
+  it('bietet die Vorgaben zum Wiederherstellen an', () => {
+    expect(defaultTemplates('en')).toEqual({ prompt: defaultPrompts.en, featurePrompt: defaultFeaturePrompts.en, boardPrompt: defaultBoardPrompts.en })
+    for (const [key, template] of Object.entries(defaultTemplates('de'))) {
+      expect(missingPlaceholders(key as keyof ReturnType<typeof defaultTemplates>, template, 'de')).toEqual([])
+    }
+  })
+})
+
+describe('Triage-Regel', () => {
+  it('lässt ungeklärte Tickets nur in der Spalte ihres Status und nennt den Grund (ai-workflow/44)', () => {
+    const fresh = ticket('05', { status: 'needs-triage' })
+    // Die Spalte folgt dem Status, nicht `stage`: Verschieben ginge ins Leere.
+    expect(moveRefusal(fresh, 'clarify', config)).toBe('triage')
+    expect(moveRefusal(fresh, 'inbox', config)).toBeUndefined()
+    expect(moveRefusal(ticket('05', { status: 'needs-info' }), 'clarify', config)).toBeUndefined()
+    expect(moveRefusal(fresh, 'ready', config)).toBe('triage')
+    expect(moveRefusal(ticket('05', { status: 'needs-info' }), 'build', config)).toBe('triage')
+    expect(canMove(fresh, 'build', config)).toBe(false)
+    expect(moveRefusal(ticket('05'), 'build', config)).toBeUndefined()
+    expect(moveRefusal(ticket('05'), 'closed', config)).toBe('column')
+    expect(moveRefusal(ticket('05', { status: 'resolved' }), 'build', config)).toBe('closed')
+    expect(moveRefusal(ticket('05', { status: 'archived' }), 'inbox', config)).toBe('closed')
+    // Die Grenze der Klärungs-Spalten bleibt bekannt, auch wenn die Klärung weiter rechts steht.
+    const moved = moveColumn(config, 'clarify', 1)
+    expect(triageLimit(moved)).toBe(2)
+    expect(moveRefusal(fresh, 'ready', moved)).toBe('triage')
+  })
+
+  it('leitet die Phase aus Status und Spalte ab', () => {
+    expect(isReviewColumn('verify', config)).toBe(true)
+    expect(['inbox', 'clarify', 'ready', 'build', 'closed'].filter((id) => isReviewColumn(id, config))).toEqual([])
+    expect(isReviewColumn('ready', { ...config, sessionTarget: '' })).toBe(false)
+    expect(isReviewColumn('verify', { ...config, sessionTarget: '' })).toBe(true)
+    expect(sessionPhase(ticket('05', { stage: 'verify' }), config)).toBe('review')
+    expect(sessionPhase(ticket('05', { stage: 'build', status: 'claimed' }), config)).toBe('build')
+    expect(sessionPhase(ticket('05', { stage: 'verify' }))).toBe('build')
+    // Der Status geht vor: ein ungeklärtes Ticket in „Nachprüfen“ wird triagiert.
+    expect(sessionPhase(ticket('05', { stage: 'verify', status: 'needs-triage' }), config)).toBe('triage')
+    expect(sessionPhase(ticket('05', { status: 'ready-for-human' }), config)).toBe('human')
+  })
+
+  it('verschiebt beim Start nur beim Bauen und nur nach rechts', () => {
+    expect(sessionMove(ticket('05'), config)).toBe('build')
+    expect(sessionMove(ticket('05', { stage: 'build' }), config)).toBeUndefined()
+    expect(sessionMove(ticket('05', { stage: 'verify' }), config)).toBeUndefined()
+    expect(sessionMove(ticket('05', { status: 'needs-triage' }), config)).toBeUndefined()
+    // Steht das Ticket rechts der Zielspalte, aber nicht in „Nachprüfen“, geht es auch nicht zurück.
+    const wide = { ...config, sessionTarget: 'ready' }
+    expect(sessionMove(ticket('05', { stage: 'build' }), wide)).toBeUndefined()
+  })
+
+  it('gibt „Nachprüfen“ den Prüf-Auftrag', () => {
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    const real = { ...config, prompt: defaultPrompts.de }
+    const review = sessionPrompt(ticket('05', { stage: 'verify' }), feature, real, 'de')
+    expect(review).toContain('Prüfe nach, was umgesetzt wurde, setze nichts Neues um.')
+    expect(review).not.toContain('Setze das Ticket um.')
+    expect(sessionPrompt(ticket('05', { stage: 'verify' }), feature, { ...config, prompt: defaultPrompts.en }, 'en')).toContain('Review what was implemented')
+  })
+})
+
+describe('Was dich braucht', () => {
+  const sessions = [
+    { id: 'a', status: 'needs-you' as const },
+    { id: 'b', status: 'running' as const, replaces: ['b-alt'] },
+    { id: 'c', status: 'free' as const },
+    { id: 'd', status: 'ended' as const }
+  ]
+  const find = sessionLookup(sessions)
+
+  it('nimmt den dringendsten Status der verknüpften Sessions, auch über frühere IDs', () => {
+    expect(ticketSessionState(ticket('01', { sessions: ['d', 'c'] }), find)).toBe('free')
+    expect(ticketSessionState(ticket('01', { sessions: ['b-alt', 'a'] }), find)).toBe('needs-you')
+    expect(ticketSessionState(ticket('01', { sessions: ['b-alt'] }), find)).toBe('running')
+    expect(ticketSessionState(ticket('01', { sessions: ['fehlt'] }), find)).toBe('none')
+    expect(linkedSessions(ticket('01', { sessions: ['b', 'b-alt'] }), find).map(({ id }) => id)).toEqual(['b'])
+  })
+
+  it('zählt „braucht dich“ und „läuft“ getrennt und stellt wartende Karten nach vorn', () => {
+    const list = [ticket('01', { sessions: ['b'] }), ticket('02', { sessions: ['a'] }), ticket('03'), ticket('04', { sessions: ['a'] })]
+    const state = (one: Ticket): ReturnType<typeof ticketSessionState> => ticketSessionState(one, find)
+    expect(attentionCounts(list, state)).toEqual({ needsYou: 2, running: 1 })
+    expect(needsYouFirst(list, state).map(({ number }) => number)).toEqual(['02', '04', '01', '03'])
+  })
+
+  it('bietet nach einer beendeten oder freien Session wieder den nächsten Start an', () => {
+    const triaged = ticket('05', { sessions: ['c'] })
+    expect(nextStart(triaged, [triaged], config, find)).toMatchObject({ phase: 'build', canStart: true, preferOpen: false, session: { id: 'c' } })
+    const waiting = ticket('06', { sessions: ['a'], status: 'needs-triage' })
+    expect(nextStart(waiting, [waiting], config, find)).toMatchObject({ phase: 'triage', canStart: true, preferOpen: true })
+    expect(nextStart(ticket('07', { status: 'resolved' }), [], config, find)).toMatchObject({ canStart: false, reason: 'closed' })
+    expect(nextStart(ticket('08'), [], config, find, true)).toMatchObject({ canStart: false, reason: 'sunset' })
+  })
+
+  it('findet die Tickets, die Wiederbeleben zurücksetzen kann', () => {
+    const list = [ticket('01', { status: 'wontfix', sunsetFrom: 'claimed' }), ticket('02', { status: 'wontfix' }), ticket('03', { sunsetFrom: 'x' })]
+    expect(restorableTickets(list, 'f').map(({ number }) => number)).toEqual(['01'])
+  })
+})
+
+describe('Status vor stage (ai-workflow/44)', () => {
+  it('stellt needs-triage und needs-info in die Spalte ihres Status, auch wenn stage eine andere nennt', () => {
+    expect(columnOf(ticket('01', { status: 'needs-info', stage: 'build' }), config)).toBe('clarify')
+    expect(columnOf(ticket('01', { status: 'needs-triage', stage: 'verify' }), config)).toBe('inbox')
+    expect(columnFromStage(ticket('01', { status: 'needs-info', stage: 'build' }), config)).toBe(false)
+    // Fehlt die Spalte der Zuordnung, gilt die Auffangspalte.
+    expect(statusColumn('needs-info', { ...config, mapping: { ...config.mapping, 'needs-info': 'weg' } })).toBe('inbox')
+  })
+
+  it('lässt andere Status weiter stage folgen', () => {
+    for (const status of ['ready-for-agent', 'ready-for-human', 'claimed', 'wontfix', '']) {
+      expect(columnOf(ticket('01', { status, stage: 'build' }), config)).toBe('build')
+      expect(columnFromStage(ticket('01', { status, stage: 'build' }), config)).toBe(true)
+    }
+    expect(columnOf(ticket('01', { status: 'resolved', stage: 'build' }), config)).toBe('closed')
+  })
+
+  it('startet triagieren oder klären, auch aus einer Spalte weiter rechts', () => {
+    const real = { ...config, prompt: defaultPrompts.de }
+    expect(sessionPhase(ticket('01', { status: 'needs-triage', stage: 'build' }), real)).toBe('triage')
+    expect(sessionPhase(ticket('01', { status: 'needs-info', stage: 'verify' }), real)).toBe('clarify')
+    expect(nextStart(ticket('01', { status: 'needs-info', stage: 'verify' }), [], real, () => undefined).phase).toBe('clarify')
+  })
+})
+
+describe('Nachprüfen schließt (ai-workflow/40)', () => {
+  const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+  const real = { ...config, prompt: defaultPrompts.de }
+
+  it('findet die Spalte „Nachprüfen“, ohne sie keine', () => {
+    expect(reviewColumn(config)?.id).toBe('verify')
+    const without = { ...config, columns: config.columns.filter(({ id }) => id !== 'verify'), sessionTarget: 'build' }
+    // Rechts von „Bauen“ liegt dann nur noch die geschlossene Spalte.
+    expect(reviewColumn(without)).toBeUndefined()
+  })
+
+  it('lässt die Bau-Session in „Nachprüfen“ enden, nicht schließen', () => {
+    const de = sessionPrompt(ticket('01', { status: 'ready-for-agent' }), feature, real, 'de')
+    expect(de).toContain('Setze das Ticket um.')
+    expect(de).toContain('stelle das Ticket in die Spalte „Nachprüfen“: Setze im Frontmatter stage: verify.')
+    expect(de).toContain('Setze den Status nicht auf resolved')
+    const en = sessionPrompt(ticket('01', { status: 'claimed', type: 'bug' }), feature, { ...real, prompt: defaultPrompts.en }, 'en')
+    expect(en).toContain('First reproduce it')
+    expect(en).toContain('move the ticket to the column "Nachprüfen": set stage: verify in the frontmatter. Do not set the status to resolved')
+    // Wayfinding-Tickets schließen sich weiter selbst.
+    expect(sessionPrompt(ticket('01', { type: 'research' }), feature, real, 'de')).not.toContain('stage:')
+  })
+
+  it('bleibt beim bisherigen Auftrag, wenn es keine Spalte „Nachprüfen“ gibt', () => {
+    const without = { ...real, columns: real.columns.filter(({ id }) => id !== 'verify') }
+    const text = sessionPrompt(ticket('01'), feature, without, 'de')
+    expect(text).toContain('Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest.')
+    expect(text).not.toContain('stage:')
+  })
+
+  it('schließt in der Nachprüfung nur, wenn alles stimmt, sonst zurück nach „Bauen“', () => {
+    const de = sessionPrompt(ticket('01', { stage: 'verify' }), feature, real, 'de')
+    expect(de).toContain('Prüfe den Commit zum Ticket und jedes Abnahmekriterium selbst')
+    expect(de).toContain('Stimmt alles, schließ das Ticket mit Status resolved')
+    expect(de).toContain('Zurück heißt: Setze im Frontmatter stage: build („Bauen“).')
+    expect(sessionPrompt(ticket('01', { stage: 'verify' }), feature, { ...real, prompt: defaultPrompts.en }, 'en'))
+      .toContain('Back means: set stage: build ("Bauen") in the frontmatter.')
+    // Die Karte bietet in „Nachprüfen“ „Nachprüfen“ als Start an.
+    expect(nextStart(ticket('01', { stage: 'verify' }), [], real, () => undefined).phase).toBe('review')
   })
 })

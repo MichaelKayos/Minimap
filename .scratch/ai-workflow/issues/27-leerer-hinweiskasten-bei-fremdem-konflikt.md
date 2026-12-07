@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** resolved
 
 ## Was passiert
 
@@ -22,9 +22,11 @@ Der Hinweiskasten erscheint nur, wenn er für das offene Ticket etwas zeigt: ein
 
 ## Abnahmekriterien
 
-- [ ] Ein Test stellt den Fehler nach und läuft nach der Behebung durch.
-- [ ] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf.
+- [x] Ein Test stellt den Fehler nach und läuft nach der Behebung durch.
+- [x] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf.
 
 ## Comments
 
 - Bedingung in `TicketDetails.vue`: `v-if="workflow.ticketNotice || workflow.conflict"` prüft nicht, ob `workflow.conflict.path` das offene Ticket ist. Gefunden beim Redesign (Commit `6e170d2`), nicht im Fenster nachgestellt.
+- Behoben: `TicketNotices.vue` zeigt den Kasten nur nach `showsNotices` (`src/renderer/src/workflow-notices.ts`, Test in `workflow-notices.test.ts`): Meldung, Konflikt dieses Tickets (`pending` je Pfad) oder gescheiterte Verknüpfung. Schritte im Fenster noch nicht nachgestellt.
+- Behoben in der UI/UX-Runde vom 7. Dezember 2026; der E2E-Fall `Workflow-Board (ai-workflow/09)` stellt die Schritte nach und läuft durch. Geprüft unter Linux (7. Dezember 2026): Typecheck, Lint, Unit-Tests, E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` und Screenshots aller Zustände vor und nach der Überarbeitung. Nicht unter macOS und Windows geprüft.

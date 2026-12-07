@@ -30,12 +30,20 @@ export const environment = {
     workspace: 'Arbeitsbereich',
     backToGrid: 'Zurück zum Raster',
     grid: 'Raster',
+    /** Der Zurück-Knopf im Vollbild nennt sein Ziel, wenn es nicht das Raster ist. */
+    backToBoard: (feature: string) => `Zurück zum Board ${feature}`,
+    board: (feature: string) => `Board ${feature}`,
+    backToFeatures: 'Zurück zu den Features',
+    features: 'Features',
     sessions: 'Sessions',
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
     countsLabel: 'Sessions je Status',
     /** Die Zähler sind Filter (U6). */
     filterHint: 'Nur diese zeigen, noch einmal klicken für alle',
+    /** Am Zähler „braucht dich“: dazu das Kürzel, das reihum zur nächsten führt. */
+    filterHintNext: (shortcut: string) =>
+      `Nur diese zeigen, noch einmal klicken für alle. Nächste, die dich braucht: ${shortcut}`,
     newSessionHint: (now: string, options: string) =>
       `Klick oder ${now} startet sofort, Alt+Klick oder ${options} öffnet die Optionen`,
     withOptions: 'Mit Optionen',
@@ -110,8 +118,7 @@ export const environment = {
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent-Status',
-    none: 'keine Subagents'
+    status: 'Subagent-Status'
   },
   terminal: {
     attachEnded: (code: number) => `„claude attach“ wurde beendet (Code ${code}).`,

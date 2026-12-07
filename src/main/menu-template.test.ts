@@ -65,6 +65,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
       ['Zurück zum Raster', `${mod}+Shift+G`],
+      ['Features', `${mod}+Shift+F`],
       ['Session wechseln …', `${mod}+Shift+S`],
       ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
       ['Daneben öffnen …', `${mod}+Shift+D`],
@@ -80,13 +81,15 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
     expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Speichern', 'Zurück zum Raster',
-      'Session wechseln …', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
+      'Features', 'Session wechseln …', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })
 
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
     all.find((item) => item.label === 'Daneben öffnen …')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(undefined, 'openBeside')
+    all.find((item) => item.label === 'Features')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(undefined, 'features')
   })
 
   it('schaltet „Automatisch speichern“ und zeigt den Stand', () => {

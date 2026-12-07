@@ -45,6 +45,11 @@ const defaults = ref<ClaudeDefaults>({})
 const ready = ref(false)
 const failure = ref<ReadableError>()
 const shortcut = shortcutsFor(api.host)
+/**
+ * Mit Ticket-Vorgabe zählen Ticket und Auftrag: Modell, Aufwand und Rechte
+ * stehen eingeklappt in einer Zeile, die sich aufklappen lässt (ai-workflow/38).
+ */
+const optionsOpen = ref(!props.preset)
 
 const t = useMessages()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
@@ -90,6 +95,20 @@ onMounted(() => {
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
 })
+
+/** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
+const optionSummary = computed(() => {
+  const text = t.value.sessionDialogs.newSession
+  const name = <Value extends string>(list: { value: Value | ''; label: string }[], value: Value | ''): string =>
+    value ? list.find((option) => option.value === value)?.label ?? value : text.standardShort
+  return [
+    name(options.value.models, input.model),
+    name(options.value.efforts, input.effort),
+    name(options.value.permissionModes, input.permissionMode)
+  ].join(' · ')
+})
+/** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
+const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
 /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
 const changed = computed(() => differsFromStandard({
@@ -145,20 +164,46 @@ function keydown(event: KeyboardEvent): void {
     @keydown="keydown"
   >
     <header class="dialog-heading">
-      <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
+      <div class="heading-text">
+        <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
+        <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (ai-workflow/32). -->
+        <p v-if="preset?.ticket.phase" class="subtitle">
+          {{ t.workflow.start.subtitle(preset.ticket.phase.action, preset.ticket.label) }}
+        </p>
+      </div>
       <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="$emit('cancel')">
         <AppIcon name="close" />
       </button>
     </header>
     <div class="fields">
       <div v-if="preset" class="ticket-preset">
-        <p class="ticket-path"><AppIcon name="file" /> {{ t.workflow.start.preset(preset.ticket.label) }} · <code>{{ preset.ticket.path }}</code></p>
+        <p v-if="preset.ticket.phase" class="phase-explain">{{ preset.ticket.phase.explain }}</p>
+        <p class="ticket-path"><AppIcon name="file" /> <span>{{ t.workflow.start.preset(preset.ticket.label) }} · <code>{{ preset.ticket.path }}</code></span></p>
         <p v-if="preset.ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
       </div>
       <div v-if="failure" class="failure" role="alert">
         {{ failure.text }}
         <ErrorDetails :error="failure" />
       </div>
+
+      <!-- Aus einem Ticket: erst Name und Auftrag, das Übrige darunter. -->
+      <template v-if="preset">
+        <label class="field">
+          <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+          <input v-model="input.name" type="text" autocomplete="off" />
+        </label>
+
+        <label class="field">
+          <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+          <textarea v-model="input.prompt" rows="9" autofocus></textarea>
+        </label>
+
+        <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
+        <label v-if="preset.ticket.moveTo" class="move-ticket">
+          <input v-model="moveTicket" type="checkbox" />
+          {{ t.workflow.start.move(preset.ticket.moveTo.title) }}
+        </label>
+      </template>
 
       <div class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
@@ -170,61 +215,73 @@ function keydown(event: KeyboardEvent): void {
         />
       </div>
 
-      <div class="pair">
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
-          <select v-model="input.model">
-            <option v-for="option in options.models" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
-          <select v-model="input.effort">
-            <option v-for="option in options.efforts" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
-      </div>
+      <button
+        v-if="preset"
+        type="button"
+        class="options-summary"
+        aria-controls="new-session-options"
+        :aria-expanded="optionsOpen"
+        @click="optionsOpen = !optionsOpen"
+      >
+        <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
+        <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
+        <span class="summary-toggle">– {{ optionsOpen ? t.sessionDialogs.newSession.collapse : t.sessionDialogs.newSession.change }}</span>
+      </button>
 
-      <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
-      <fieldset class="field">
-        <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
-        <div class="modes">
-          <label
-            v-for="option in options.permissionModes"
-            :key="option.value"
-            :class="{ danger: option.value === 'bypassPermissions' }"
-          >
-            <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
-            <span class="mode">
-              <span class="mode-name">
+      <div v-show="optionsOpen" id="new-session-options" class="options">
+        <div class="pair">
+          <label class="field">
+            <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
+            <select v-model="input.model">
+              <option v-for="option in options.models" :key="option.value" :value="option.value">
                 {{ option.label }}
-                <code v-if="option.value">{{ option.value }}</code>
-                <span v-if="option.warning">{{ option.warning }}</span>
-              </span>
-              <small v-if="option.explanation" class="mode-explanation">{{ option.explanation }}</small>
-            </span>
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
+            <select v-model="input.effort">
+              <option v-for="option in options.efforts" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
+            </select>
           </label>
         </div>
-      </fieldset>
 
-      <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-        <input v-model="input.name" type="text" autocomplete="off" />
-      </label>
+        <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
+        <fieldset class="field">
+          <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
+          <div class="modes">
+            <label
+              v-for="option in options.permissionModes"
+              :key="option.value"
+              :class="{ danger: option.value === 'bypassPermissions' }"
+            >
+              <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
+              <span class="mode">
+                <span class="mode-name">
+                  {{ option.label }}
+                  <code v-if="option.value">{{ option.value }}</code>
+                  <span v-if="option.warning">{{ option.warning }}</span>
+                </span>
+                <small v-if="option.explanation" class="mode-explanation">{{ option.explanation }}</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
 
-      <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-        <textarea v-model="input.prompt" :rows="preset ? 9 : 3" autofocus></textarea>
-      </label>
+      <template v-if="!preset">
+        <label class="field">
+          <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+          <input v-model="input.name" type="text" autocomplete="off" />
+        </label>
 
-      <label v-if="preset?.ticket.moveTo" class="move-ticket">
-        <input v-model="moveTicket" type="checkbox" />
-        {{ t.workflow.start.move(preset.ticket.moveTo.title) }}
-      </label>
+        <label class="field">
+          <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+          <textarea v-model="input.prompt" rows="3" autofocus></textarea>
+        </label>
+      </template>
     </div>
 
     <div class="actions">
@@ -301,16 +358,96 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.ticket-path {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
+.heading-text {
+  min-width: 0;
 }
 
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.ticket-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phase-explain {
+  color: var(--text);
+}
+
+.ticket-path {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.ticket-path :deep(svg) {
+  flex: none;
+  align-self: center;
+}
+
+.ticket-path code {
+  font-family: var(--mono);
+}
+
+/* Ein Hinweis, kein Status: Amber gehört „braucht dich“. */
 .linked-notice {
-  margin-top: 6px !important;
-  color: var(--amber, var(--text));
+  color: var(--text);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+/* Die eingeklappte Wahl: eine Zeile, die sich wie ein Feld liest und aufklappt. */
+.options-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.options-summary:hover {
+  border-color: var(--line-hover);
+}
+
+.options-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.summary-values {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-values.danger {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.summary-toggle {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: var(--text-s);
 }
 
 .move-ticket {

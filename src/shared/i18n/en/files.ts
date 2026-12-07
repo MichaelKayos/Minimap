@@ -11,7 +11,9 @@ export const files: FilesMessages = {
     link: 'Link',
     linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
-    noMention: 'This name cannot be passed to the terminal.'
+    noMention: 'This name cannot be passed to the terminal.',
+    hidden: 'Hidden: the name or a folder above it starts with a dot.',
+    dragHint: 'Drag files into an open session or a ticket.'
   },
   fileSearch: {
     label: 'Find file',
@@ -32,7 +34,8 @@ export const files: FilesMessages = {
     firstHits: (count) => (count === 1 ? 'First result' : `First ${count} results`),
     fileCount: (count) => (count === 1 ? '1 file' : `${count} files`),
     choose: 'select',
-    open: 'open'
+    open: 'open',
+    dismiss: 'close'
   },
   folderSearch: {
     field: 'Start folder',
