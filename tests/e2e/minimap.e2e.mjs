@@ -853,6 +853,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const folder = join(project, 'loesch-ordner')
     const single = join(project, 'ohne-papierkorb.txt')
     const settings = join(project, '.minimap')
+    const board = join(project, 'loesch.canvas')
+    await writeFile(board, canvasPlan)
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'datei.txt'), 'offen\n')
     await writeFile(single, 'bleibt?\n')
@@ -881,6 +883,30 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(dialog()).not.toExist()
       await expect($('.file-preview')).not.toExist()
       expect(await exists(folder)).toBe(false)
+
+      // Eine Canvas mit offenem Textfeld hat Ungeschriebenes: „Trotzdem löschen“, und sie schreibt sich nicht neu.
+      await row('loesch.canvas').click()
+      await expect($('.canvas-view .vue-flow__pane')).toBeDisplayed()
+      const free = await browser.execute(() => {
+        const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
+        const cx = pane.x + pane.width / 2
+        const cy = pane.y + pane.height / 2
+        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
+          if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
+        }
+        return null
+      })
+      expect(free).not.toBeNull()
+      await $('.vue-flow__pane').doubleClick(free)
+      await expect($('.canvas-view textarea')).toBeFocused()
+      await browser.keys('Noch nicht geschrieben')
+      await deleteVia('loesch.canvas')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Ungespeicherte Änderungen gehen verloren: loesch.canvas'))
+      await dialog().$('button=Trotzdem löschen').click()
+      await expect(row('loesch.canvas')).not.toExist()
+      await expect($('.canvas-view')).not.toExist()
+      await browser.pause(1000)
+      expect(await exists(board)).toBe(false)
 
       // Ohne Papierkorb: zweite Rückfrage, „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei.
       trash = await browser.electron.mock('shell', 'trashItem')
@@ -915,6 +941,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await restoreMenus()
       await rm(folder, { recursive: true, force: true })
       await rm(single, { force: true })
+      await rm(board, { force: true })
       await rm(settings, { recursive: true, force: true })
     }
   })

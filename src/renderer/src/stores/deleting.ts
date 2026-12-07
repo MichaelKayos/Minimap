@@ -38,7 +38,7 @@ export const useDeletingStore = defineStore('deleting', () => {
     ]
     return halves.flatMap(([half, path]) =>
       path !== undefined && affectedBy([path], targets).length
-        ? [{ path, half, unsaved: editing.hasUnsaved([half]) }]
+        ? [{ path, half, unsaved: editing.hasUnsaved([half]) || terminals.hasGuardedUnsaved(half) }]
         : []
     )
   }

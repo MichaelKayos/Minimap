@@ -1233,11 +1233,21 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (unten in `return`).
    */
   const leaveGuards = new Map<Half, () => Promise<boolean>>()
-  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
+  /** Ob die Ansicht mit Wächter gerade Ungespeichertes hat, ohne zu fragen; etwa für die Rückfrage beim Löschen. */
+  const unsavedChecks = new Map<Half, () => boolean>()
+  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>, unsaved?: () => boolean): void {
     leaveGuards.set(half, guard)
+    if (unsaved) unsavedChecks.set(half, unsaved)
+    else unsavedChecks.delete(half)
   }
   function unregisterLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
-    if (leaveGuards.get(half) === guard) leaveGuards.delete(half)
+    if (leaveGuards.get(half) !== guard) return
+    leaveGuards.delete(half)
+    unsavedChecks.delete(half)
+  }
+  /** Eine Ansicht mit Wächter, etwa eine Canvas, hat in dieser Hälfte Ungespeichertes. */
+  function hasGuardedUnsaved(half: Half): boolean {
+    return unsavedChecks.get(half)?.() ?? false
   }
   async function mayLeave(halves: Half[]): Promise<boolean> {
     for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
@@ -1291,6 +1301,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showFileBeside: guarded(showFileBeside, ['secondary']),
     registerLeaveGuard,
     unregisterLeaveGuard,
+    hasGuardedUnsaved,
     showEntryMenu,
     entryMenuTargets,
     closeDeletedFiles,
