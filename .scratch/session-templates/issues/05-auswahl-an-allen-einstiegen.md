@@ -10,7 +10,7 @@
 
 ## Abnahmekriterien
 
-- [ ] An allen sechs Einstiegen startet ein einfacher Klick die Standard-Vorlage des Einstiegs.
+- [ ] An allen sechs Einstiegen startet ein einfacher Klick die Standard-Vorlage des Einstiegs. Der Knopf behält seine Beschriftung; die Standard-Vorlage steht nur im Tooltip.
 - [ ] Der Pfeil öffnet einen Dialog mit den Vorlagen dieses Einstiegs (mit Kennzeichnung „Repo“/„Lokal“) und einer Vorschau des fertigen Prompts mit eingesetzten Platzhaltern.
 - [ ] Eine Karte vom Typ `bug` bietet nur Vorlagen des Einstiegs „Bug-Ticket“ an, andere Karten nie eine reine Bug-Vorlage.
 - [ ] Aus einem Dialog („Neues Ticket“, „Neuer Bug“, „Neues Feature“) geöffnet, liegt die Auswahl über diesem Dialog und ist bedienbar; Abbrechen und Escape führen zurück in den Dialog.

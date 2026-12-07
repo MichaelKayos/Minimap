@@ -35,3 +35,4 @@ stage: verify
 - Rückmeldung: Bug-Karten sollen nur Bug-Vorlagen anbieten. Gelöst als eigener Einstieg „Bug-Ticket“ statt eines allgemeinen Typ-Filters (Beispiel: Bug #07). Spec und Tickets 03–05 angepasst.
 - Rückmeldung: Der Pfeil in „Neues Ticket“ öffnete die Auswahl hinter dem Dialog. Behoben: Dialoge stapeln sich, Abbrechen/Escape schließen nur den obersten. Als Kriterium in Ticket 05 aufgenommen.
 - Rückmeldung: „Board testen“ heißt jetzt „Feature testen“. Der Einstieg vom Board heißt „Session im Feature“ (Knopf „Neue Session“); Standard ist die neue schlichte Vorlage „Neue Session“, die nur den Kontext des Features lädt und auf den Auftrag wartet. Spec und Tickets 03–05 angepasst; Startvorlagen jetzt sechs.
+- Rückmeldung: Der graue Vorlagenname machte die Start-Knöpfe zu breit. Entfernt; der Name steht jetzt im Tooltip. Spec und Ticket 05 angepasst.

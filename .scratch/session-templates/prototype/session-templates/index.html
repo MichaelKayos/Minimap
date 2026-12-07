@@ -311,7 +311,7 @@ function renderDetails() {
 }
 function splitButton(host, entry, label, extra) {
   const def = defaultFor(entry);
-  host.innerHTML = `<button class="button primary">▶ ${label} <span class="tpl">· ${def ? esc(def.name) : 'keine Vorlage'}</span></button><button class="button primary arrow" title="Vorlage wählen">▾</button>`;
+  host.innerHTML = `<button class="button primary" title="${def ? 'Startet mit der Vorlage „' + esc(def.name) + '“' : 'Keine Vorlage für diesen Einstieg'}">▶ ${label}</button><button class="button primary arrow" title="Vorlage wählen">▾</button>`;
   const [main, arrow] = host.querySelectorAll('button');
   main.onclick = () => def && start(entry, def, fill(def.prompt, context(entry, extra())), extra());
   arrow.onclick = () => openPicker(entry, extra);
