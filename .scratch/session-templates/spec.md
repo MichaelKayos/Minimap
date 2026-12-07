@@ -70,7 +70,11 @@ Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheit
 - **Vorgaben statt stiller Migration:** Gibt es weder Repo- noch lokale Vorlagen, nutzt Minimap einen eingebauten Satz (Herkunft „Vorgabe“), in der Sprache der App: die sechs Startvorlagen und „Ticket bearbeiten“, „Feature klären“, „Feature testen“. Die drei letzten übernehmen den Text aus `prompt`, `featurePrompt` und `boardPrompt` der Workflow-Konfiguration, falls dort einer steht. Der Reiter „Vorlagen“ bietet an, diesen Satz als Dateien anzulegen (ins Repo oder lokal). Ab dann liest Minimap die alten Schlüssel nicht mehr und schreibt sie nicht mehr in `workflow.json`.
 - **Vorgaben für `session`:** Idee zu Feature (Idee mit mir ausarbeiten, dann Bereich/Feature mit `spec.md` und Tickets unter `.scratch/` nach `docs/agents/issue-tracker.md` anlegen), Worktree vorbereiten (Abhängigkeiten installieren, Build prüfen, dann auf den Auftrag warten), dazu Recherche und Grilling ohne Ticket. Keine davon ist Standard: Der Hauptknopf startet ohne Vorlage.
 - **Erste eigene Vorlage** (ergänzt 2026-12-07): Gibt es noch keine Datei-Vorlagen und wird die erste gespeichert, fragt Minimap, ob die eingebauten Vorgaben gleich mit als Dateien angelegt werden sollen (am selben Ort, Repo oder Lokal), damit an keinem Einstieg Vorlagen verschwinden. Ohne Zustimmung bleibt es bei der Regel oben: Vorgaben gelten nur an Einstiegen ohne Datei-Vorlage.
-- **Skills im Prompt:** Der Prompt geht wie heute als erste Nachricht an `claude`. Ob ein Prompt, der mit `/skill` beginnt, dort als Befehl ausgeführt wird, ist nicht geprüft; Ticket 05 prüft es mit einem echten `claude` oder hält es als offen fest.
+- **Skills im Prompt:** Der Prompt geht wie heute als erste Nachricht an `claude`. Geprüft am 2026-12-07 mit Claude Code 2.1.337 unter Windows, gestartet wie von Minimap (`claude --bg … -- "<Prompt>"`):
+  - Beginnt der Prompt mit `/skill`, lädt `claude` den Skill. Der ganze Rest des Prompts, auch die Zeilen danach, wird zu seinen Argumenten (`$ARGUMENTS`).
+  - Ein Kurzname findet auch einen Skill aus einem Plugin: `/grilling` lud `mattpocock-skills:grilling`.
+  - Ist der Skill nicht installiert, meldet `claude` „Unknown command“ und schickt nichts an das Modell. Die Session wartet dann leer, und der Text der Vorlage ist verloren.
+  - Nicht geprüft: macOS und Linux; ein Skill mitten im Text statt am Anfang.
 
 ## Prototyp
 
