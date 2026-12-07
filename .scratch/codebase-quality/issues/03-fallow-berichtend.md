@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 03: fallow berichtend einführen
 
 **What to build:** fallow prüft toten Code, Duplikate und Komplexität über `npm run quality`, lokal und in CI, zunächst nur berichtend; der erste Bericht liegt unter `research/fallow/`.
@@ -12,7 +16,7 @@
 - [x] Eine fallow-Konfiguration im Repo kennt die Einstiegspunkte von Main, Preload und Renderer, die Vue-Dateien, Tests, Skripte und die E2E-Konfigurationen.
 - [x] `npm run quality` führt alle Analysen aus: ungenutzte Dateien, Exporte, Typen und Abhängigkeiten, Duplikate, Komplexität/Health.
 - [x] `npm run check` und `checks.yml` (eigener Schritt) führen `quality` aus, ohne bei Befunden abzubrechen.
-- [ ] Läuft unter Windows und macOS (lokal oder in CI geprüft).
+- [x] Läuft unter Windows und macOS (lokal oder in CI geprüft).
 - [x] Der erste vollständige Bericht liegt unter `.scratch/codebase-quality/research/fallow/` als Grundlage für Ticket 05.
 
 ## Comments
@@ -31,4 +35,5 @@ Gebaut von einem Subagenten (Sonnet), unabhängig geprüft von einem zweiten (Op
 - Bericht: `../research/fallow/bericht-2026-12-07.md` (+ `.json`): 188 Befunde zu totem Code (49 Exporte, 108 Typ-Exporte, 4 Store-Mitglieder, 15 doppelte Exporte, 12 gebündelte devDependencies), 53 Klon-Gruppen (1,9 % der Zeilen), 227 Funktionen über den Komplexitätsschwellen, Wartbarkeit 89,6. Der Review hat 18 Befunde zu totem Code stichprobenartig nachgeprüft: alle echt. Die 12 „devDependencies in Produktion“ sind Absicht (Vite bündelt die Oberfläche) und gehören in Ticket 05.
 - `npm run quality` braucht lokal etwa 3 s.
 - Schönheitsfehler: fallow schreibt am Ende „Failed: dead-code …“; das Skript hängt darum einen Hinweis an, dass der Lauf nur berichtet.
-- Offen: macOS nur über CI prüfbar; das Kriterium „Windows und macOS“ wird nach dem CI-Lauf abgehakt. Ob das Rust-Binary selbst Netzwerkaufrufe macht, ist nicht geprüft.
+- CI („Prüfungen“, Push-Lauf für `bb722eb`) unter macOS und Windows grün; `npm run quality` lief unter macOS mit denselben Zahlen wie lokal (227 über Schwelle, Wartbarkeit 89,6). macOS nur in CI geprüft, nicht lokal.
+- Nicht geprüft: ob das Rust-Binary selbst Netzwerkaufrufe macht.
