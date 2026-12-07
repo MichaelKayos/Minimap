@@ -6380,7 +6380,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   describe('Projekt einrichten (app-rahmen/22)', () => {
     const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
     const setupDialog = () => $('dialog[open].setup-dialog')
-    const planRow = (path) => setupDialog().$('ul.plan').$(`./li[code[normalize-space(.)="${path}"]]`)
+    const planRow = (path) => setupDialog().$(`.//ul[contains(@class, "plan")]/li[code[normalize-space(.)="${path}"]]`)
+    /** Klappt „… schon da, ohne Änderung“ auf (app-rahmen/23). */
+    const showUnchanged = async () => {
+      const summary = setupDialog().$('details.unchanged summary')
+      await summary.waitForDisplayed({ timeoutMsg: 'Die unveränderten Einträge fehlen' })
+      if ((await setupDialog().$('details.unchanged').getAttribute('open')) === null) await summary.click()
+    }
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
     const openOther = async (path) => {
       await withDialogs(async ({ choose }) => {
@@ -6484,6 +6490,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Ohne Hinweis über das Menü.
       await setupFromMenu('Westwind')
       await expect(planRow('CLAUDE.md')).toHaveText(expect.stringContaining('bekommt den Minimap-Abschnitt'))
+      // Was bleibt, liegt eingeklappt unter der Liste.
+      await expect(planRow('GLOSSARY.md')).not.toBeDisplayed()
+      await showUnchanged()
       await expect(planRow('GLOSSARY.md')).toHaveText(expect.stringContaining('ist da, bleibt unverändert'))
       await expect(planRow('AGENTS.md')).not.toBeExisting()
       await withoutSession()
@@ -6516,6 +6525,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(access(join(broken, '.minimap', 'setup.json'))).rejects.toThrow()
       await expect($('.setup-hint')).toBeDisplayed()
       // Was schon da ist, steht jetzt als angelegt in der Liste.
+      await showUnchanged()
       await expect(planRow('AGENTS.md')).toHaveText(expect.stringContaining('schon angelegt'))
       const agents = await readFile(join(broken, 'AGENTS.md'), 'utf8')
 
@@ -6544,6 +6554,13 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
       await browser.keys('j')
       await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+      // Die Session hängt am Ticket „Einrichtung prüfen“; die Spalte bleibt.
+      const ticket = join(fresh, '.scratch', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md')
+      await browser.waitUntil(async () => {
+        const text = await readFile(ticket, 'utf8')
+        return /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:')
+      }, { timeoutMsg: 'Session fehlt am Ticket „Einrichtung prüfen“' })
+      await expect($('.bar .ticket-link')).toHaveText(expect.stringContaining('#01'))
     })
   })
 

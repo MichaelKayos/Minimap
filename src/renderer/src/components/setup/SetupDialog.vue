@@ -13,6 +13,7 @@ import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
 import { useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
+import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 
@@ -20,6 +21,7 @@ const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 const terminals = useTerminalsStore()
+const workflow = useWorkflowStore()
 /** Nach dem Einrichten eine Einrichtungs-Session starten; vorbelegt. */
 const startSession = ref(true)
 
@@ -73,6 +75,10 @@ const finished = computed(() => result.value?.kind === 'done' || result.value?.k
 const failure = computed(() => (result.value?.kind === 'failed' ? result.value : undefined))
 const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value && !finished.value)
 
+/** Was geschieht, steht oben; was schon da ist und bleibt, liegt eingeklappt darunter. */
+const changing = computed(() => items.value.filter(({ action }) => action === 'create' || action === 'section'))
+const unchanged = computed(() => items.value.filter(({ action }) => action === 'skip' || action === 'done'))
+
 const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
 
 async function submit(): Promise<void> {
@@ -87,20 +93,20 @@ async function submit(): Promise<void> {
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value.initPrompt, result.value.created.length)
+  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value)
 }
 
 /**
  * Startet die Einrichtungs-Session mit den gemerkten Optionen, wie eine
- * Session aus dem Board. Der Dialog schließt sich; was angelegt wurde, sagt
+ * Session aus dem Board, am Ticket „Einrichtung prüfen“. Der Dialog schließt sich; was angelegt wurde, sagt
  * eine Meldung im Fenster.
  */
-async function startSetupSession(prompt: string, created: number): Promise<void> {
+async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): Promise<void> {
   emit('close')
-  terminals.showNotice(t.value.setup.dialog.done(created))
+  terminals.showNotice(t.value.setup.dialog.done(done.created.length))
   try {
-    const { choices } = await api.newSession.form()
-    await terminals.startNewSession({ ...choices, folder: '', name: t.value.setup.dialog.sessionName, prompt })
+    // Am Ticket „Einrichtung prüfen“, wenn es dazugehört.
+    await workflow.startSetupSession({ prompt: done.initPrompt, name: t.value.setup.dialog.sessionName, ticket: done.ticket })
   } catch (error) {
     terminals.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
   }
@@ -170,12 +176,23 @@ async function startSetupSession(prompt: string, created: number): Promise<void>
         <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
         <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
         <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
-        <ul v-else class="plan" :class="{ stale: checking || !!problem }">
-          <li v-for="item in items" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-            <code>{{ shownPath(item) }}</code>
-            <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-          </li>
-        </ul>
+        <div v-else class="plan-groups" :class="{ stale: checking || !!problem }">
+          <ul v-if="changing.length" class="plan">
+            <li v-for="item in changing" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
+              <code>{{ shownPath(item) }}</code>
+              <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
+            </li>
+          </ul>
+          <details v-if="unchanged.length" class="unchanged">
+            <summary>{{ t.setup.dialog.unchanged(unchanged.length) }}</summary>
+            <ul class="plan">
+              <li v-for="item in unchanged" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
+                <code>{{ shownPath(item) }}</code>
+                <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
+              </li>
+            </ul>
+          </details>
+        </div>
       </section>
     </template>
 
@@ -238,7 +255,22 @@ async function startSetupSession(prompt: string, created: number): Promise<void>
   color: var(--muted);
 }
 
-.plan.stale {
+.plan-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unchanged summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.unchanged .plan {
+  margin-top: 4px;
+}
+
+.plan-groups.stale {
   opacity: 0.5;
 }
 

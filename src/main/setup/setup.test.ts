@@ -48,6 +48,8 @@ describe('Einrichtung ausführen', () => {
     expect(prompt).toContain(`Projekt${counter}`)
     expect(prompt).toContain('`tickets/`')
     expect(prompt).not.toContain('{{')
+    // Die Einrichtungs-Session hängt an diesem Ticket.
+    expect(result).toMatchObject({ ticket: 'tickets/erste-schritte/issues/01-einrichtung-pruefen.md' })
     expect(await read('CLAUDE.md')).toBe('@AGENTS.md\n')
     expect(await read('AGENTS.md')).toContain(`# Projekt${counter}`)
     expect(await read('docs/agents/issue-tracker.md')).toContain('`tickets/`')
@@ -127,7 +129,8 @@ describe('Erstes Feature', () => {
     await mkdir(join(environment, '.scratch', 'board'), { recursive: true })
     const plan = await planSetup(environment, undefined, context)
     expect(plan.kind === 'ready' && plan.items.some(({ path }) => path.includes('erste-schritte'))).toBe(false)
-    await runSetup(environment, undefined, context)
+    // Ohne eigenes Ticket hängt die Einrichtungs-Session an keinem.
+    expect(await runSetup(environment, undefined, context)).not.toHaveProperty('ticket')
     expect(await readdir(join(environment, '.scratch'))).toEqual(['board'])
     expect(Object.keys((await record()).files).some((path) => path.startsWith('.scratch/'))).toBe(false)
   })

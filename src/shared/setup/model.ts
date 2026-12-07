@@ -81,7 +81,7 @@ export type SetupPlan =
 export type SetupFailure = 'outside' | 'changed' | 'exists' | 'error'
 
 export type SetupResult =
-  | { kind: 'done'; created: string[]; /** Die erste Nachricht der Einrichtungs-Session (Vorlage `init-session`, Platzhalter eingesetzt). */ initPrompt: string }
+  | { kind: 'done'; created: string[]; /** Die erste Nachricht der Einrichtungs-Session (Vorlage `init-session`, Platzhalter eingesetzt). */ initPrompt: string; /** Das Ticket „Einrichtung prüfen“, wenn es zu dieser Einrichtung gehört; die Einrichtungs-Session hängt daran. */ ticket?: string | undefined }
   | { kind: 'configured'; newer: boolean }
   | { kind: 'invalid'; problem: SetupRootProblem }
   /**

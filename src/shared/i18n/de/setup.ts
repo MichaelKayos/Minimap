@@ -38,6 +38,7 @@ export const setup = {
     rootLocked: 'Festgelegt in .minimap/workflow.json.',
     rootProblem: (problem: SetupRootProblem) => rootProblems[problem],
     files: 'Was geschieht',
+    unchanged: (count: number) => `${entries(count)} schon da, ohne Änderung`,
     action: (action: SetupAction) => actions[action],
     checking: 'Wird geprüft …',
     configured: 'Dieser Ordner ist schon eingerichtet: Es gibt .minimap/setup.json.',

@@ -304,7 +304,9 @@ export async function runSetup(environmentPath: string, root: string | undefined
     const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
     // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.
     if (await createFile(environmentPath, SETUP_PATH, setupRecordText(record))) created.push(SETUP_PATH)
-    return { kind: 'done', created, initPrompt: plan.initPrompt }
+    // Das Ticket „Einrichtung prüfen“ gehört dazu, wenn diese oder eine frühere, abgebrochene Einrichtung es angelegt hat.
+    const ticket = plan.steps.find(({ template, action }) => template === 'feature-ticket' && (action === 'create' || action === 'done'))?.path
+    return { kind: 'done', created, initPrompt: plan.initPrompt, ...(ticket ? { ticket } : {}) }
   } catch (error) {
     return error instanceof StepFailure
       ? { kind: 'failed', path: current, reason: error.reason, created }
