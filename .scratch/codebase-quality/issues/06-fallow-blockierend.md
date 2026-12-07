@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 05
+**Blocked by:** 05, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17
 
 **Status:** needs-triage
 
@@ -16,4 +16,4 @@
 
 ## Comments
 
-Die Aufräum-Tickets aus 05 kommen unter `**Blocked by:**` dazu (Entscheidung „erst aufräumen, keine Baseline“ in `../spec.md`).
+Die Aufräum-Tickets aus 05 stehen unter `**Blocked by:**`; die Tickets, die 17 anlegt, kommen dazu (Entscheidung „erst aufräumen, keine Baseline“ in `../spec.md`).
