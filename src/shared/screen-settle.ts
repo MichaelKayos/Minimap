@@ -14,10 +14,10 @@ export const SETTLE_GIVE_UP_MS = 20_000
 /** Ende einer synchronisierten Ausgabe (DEC-Modus 2026). */
 const SYNC_END = '\u001b[?2026l'
 
-/* eslint-disable no-control-regex -- Steuerfolgen des Terminals */
+/* oxlint-disable no-control-regex -- Steuerfolgen des Terminals */
 /** CSI-, OSC- und kurze Folgen, dazu eine am Ende abgeschnittene. */
 const SEQUENCES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[^[\]]|\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/g
-/* eslint-enable no-control-regex */
+/* oxlint-enable no-control-regex */
 /**
  * Was `claude` zeigt, bevor die Session ihr Bild schickt: `attach` und, beim
  * Kaltstart, der Hintergrund-Dienst (aufgezeichnet in

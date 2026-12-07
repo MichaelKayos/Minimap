@@ -13,6 +13,7 @@ const BOTTOM_LINE = /^─{10,}$/
 const TOP_LINE = /^(?:─*)(?: (.+) ─+)?$/
 
 /** Zeichen, deren Breite xterm und claude verschieden messen können. */
+// oxlint-disable-next-line no-misleading-character-class -- Die Klasse trifft ZWJ und Variantenwähler einzeln.
 const EMOJI = /[\p{Emoji_Presentation}\p{Regional_Indicator}\p{Emoji_Modifier}\u200d\ufe0f]/gu
 
 /** Ohne Leerraum: claude bricht Zeilen um und füllt sie auf. */

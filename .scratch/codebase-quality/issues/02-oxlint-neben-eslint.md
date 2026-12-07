@@ -4,17 +4,27 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 ## Abnahmekriterien
 
-- [ ] `oxlint` und `eslint-plugin-oxlint` sind als `devDependencies` exakt gepinnt (ohne `^`) installiert; kein neuer Eintrag in `allowScripts` ohne Begründung.
-- [ ] `.oxlintrc.json` liegt im Repo-Root und deckt `src/`, `tests/` und `scripts/` ab.
-- [ ] `npm run lint` führt erst oxlint, dann ESLint aus; ein Befund von oxlint bricht den Lauf ab.
-- [ ] `eslint.config.js` nutzt `eslint-plugin-oxlint`, sodass jede Regel nur in einem der beiden Werkzeuge läuft; Vue-Templates, `boundaries` und typbasierte Regeln bleiben in ESLint.
-- [ ] Die Unterdrückung von `no-misleading-character-class` in `src/main/rename/prompt-screen.ts` ist zu oxlint mitgezogen (oder bleibt in `eslint-suppressions.json`, falls ESLint die Regel behält).
+- [x] `oxlint` und `eslint-plugin-oxlint` sind als `devDependencies` exakt gepinnt (ohne `^`) installiert; kein neuer Eintrag in `allowScripts` ohne Begründung.
+- [x] `.oxlintrc.json` liegt im Repo-Root und deckt `src/`, `tests/` und `scripts/` ab.
+- [x] `npm run lint` führt erst oxlint, dann ESLint aus; ein Befund von oxlint bricht den Lauf ab.
+- [x] `eslint.config.js` nutzt `eslint-plugin-oxlint`, sodass jede Regel nur in einem der beiden Werkzeuge läuft; Vue-Templates, `boundaries` und typbasierte Regeln bleiben in ESLint.
+- [x] Die Unterdrückung von `no-misleading-character-class` in `src/main/rename/prompt-screen.ts` ist zu oxlint mitgezogen (oder bleibt in `eslint-suppressions.json`, falls ESLint die Regel behält).
 - [ ] `npm run check` läuft lokal grün; CI (`checks.yml`) läuft über den bestehenden Schritt `npm run lint` unter Windows und macOS grün.
 
 ## Comments
 
 Entscheidungen dazu stehen in `../spec.md` („Ziel“, „Umfang“, „Grenzen“).
+
+### Umsetzung
+
+- `.oxlintrc.json` enthält genau die Regeln, die ESLint vorher aktiv hatte und die oxlint ohne Typinformation kennt (95 Regeln, gleiche Optionen), alle Kategorien sonst aus; so prüft oxlint nichts Neues. Abgeglichen über `eslint --print-config` für eine `.ts`-, eine `.vue`- und eine Testdatei vorher und nachher: Jede vorher aktive Regel ist entweder in ESLint unverändert aktiv oder in oxlint aktiv.
+- In ESLint bleiben: `boundaries/dependencies`, `no-restricted-imports`/`-properties`/`-syntax` (Ausnahmen je Ordner), `no-unused-vars` mit den `^_`-Mustern, `no-unused-expressions`, `no-array-constructor`, die Vue-Template-Regeln und die Regeln, die typescript-eslint für TS-Dateien abschaltet (`no-undef` & Co., gelten nur für `.vue`/`.js`). Typbasierte Regeln gibt es in der Konfiguration nicht.
+- Kleine Ausweitung: `no-var`, `prefer-const`, `prefer-rest-params`, `prefer-spread` galten in ESLint nur für TS-Dateien; oxlint prüft sie auch in `.vue`/`.js`. Ohne Befunde.
+- `eslint-suppressions.json` ist leer (`{}`); die Unterdrückung steht jetzt als `oxlint-disable-next-line` mit Begründung in `prompt-screen.ts`. Die vorhandenen `eslint-disable`/`eslint-enable` für `no-control-regex` (6 Dateien) heißen jetzt `oxlint-…`, weil ESLint sie sonst als unbenutzt meldet.
+- Negativ geprüft: `debugger` in `.ts` und `var`/`debugger` in `.vue` meldet oxlint, `process.platform` in `src/shared` meldet weiter ESLint.
+- `npm run lint`: oxlint < 1 s, ESLint wie bisher.
+- Offen: `npm run check` läuft lokal unter Windows grün (145 Testdateien, 1434 Tests). CI unter Windows und macOS ist noch nicht gelaufen, darum ist das letzte Kriterium nicht abgehakt und das Ticket bleibt in „Bauen“.
