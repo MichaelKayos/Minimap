@@ -1695,6 +1695,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await editor().$('#template-prompt').setValue('/diagnosing-bugs {{datei}}')
       // Der Fuß gehört dem Reiter: „Vorlage speichern“ schreibt nur die Vorlage.
       await dialog().$('button*=Vorlage speichern').click()
+      // Erste eigene Vorlage: die Frage nach den Vorgaben (session-templates/09), hier nur diese Vorlage.
+      await dialog().$('button=Nein, nur diese Vorlage').click()
       await waitForFile(file, (text) => text.includes('name: "Mein Bug-Check"'), 'Die Vorlage wurde nicht geschrieben')
       expect(await readFile(file, 'utf8')).toBe(
         '---\nname: "Mein Bug-Check"\ndescription: ""\nentries:\n  - ticket\n  - new-bug\ndefault:\n  - new-bug\n---\n\n/diagnosing-bugs {{datei}}\n')
