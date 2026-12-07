@@ -74,11 +74,14 @@ export interface TicketLink {
   stage?: string | undefined
 }
 
-/** Womit der Dialog „Neue Session“ für ein Ticket beginnt. */
+/**
+ * Womit der Dialog „Neue Session“ beginnt: für ein Ticket, oder nur mit einem
+ * Prompt aus einer Vorlage ohne Feature (session-templates/07 und 08).
+ */
 export interface DialogPreset {
   name: string
   prompt: string
-  ticket: {
+  ticket?: {
     path: string
     /** „#03“ */
     label: string

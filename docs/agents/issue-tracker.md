@@ -149,10 +149,12 @@ target: "build"
 ```
 
 - `name`, `description`: shown in the picker; without `name` the id is used.
-- `entries`: where the template is offered: `ticket` (a ticket card of any type except `bug`), `bug-ticket` (a card of type `bug`), `new-ticket`, `new-bug`, `new-feature` and `feature-session` ("Neue Session" on a feature's board). Unknown values are ignored.
-- `default`: the entries for which it is the default; only entries listed in `entries` count. If several templates are the default for an entry, the local one wins, then the first by id; if none is, the first offered by id.
+- `entries`: where the template is offered: `ticket` (a ticket card of any type except `bug`), `bug-ticket` (a card of type `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` ("Neue Session" on a feature's board) and `session` ("Session ohne Feature": the arrow next to "Mit Optionen" in the sessions grid, and "Neue Session mit Datei…" in the explorer). Unknown values are ignored.
+- `default`: the entries for which it is the default; only entries listed in `entries` count. If several templates are the default for an entry, the local one wins, then the first by id; if none is, the first offered by id. Exception: `session` has no implicit default. Its main button starts without a template; a template marked as default for `session` is only preselected in the picker.
 - `target`: the column a ticket moves to when the session starts. Without it, `sessionTarget` of the workflow configuration applies; `target: ""` keeps the ticket where it is; an unknown column counts as missing.
 - Below the frontmatter: the prompt, with the same placeholders as the prompts in the workflow configuration (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills are written into the text (`/grilling …`).
+- For `session` there is no ticket and no feature, so the only placeholder is `{{datei}}`/`{{file}}`: the mention of the file (`@path`, as when dragging it onto a terminal) when the session starts from "Neue Session mit Datei…", otherwise empty. A template that does not use it gets the mention at the start of the prompt, so put `{{file}}` after a skill (`/grilling {{file}}`) to keep the skill first. Since one template has one text for all its entries, a template offered at `session` should not also be offered at entries whose placeholders it would need.
+- The picker for `session` does not start a session: its button is "Weiter" ("Continue") and opens the "Neue Session" dialog with the prompt filled in, where folder, worktree and model are chosen.
 - Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with LF (`
 `) line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
 

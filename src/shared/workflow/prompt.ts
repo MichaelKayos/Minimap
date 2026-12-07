@@ -253,20 +253,41 @@ export interface PromptFeature {
 }
 
 /**
+ * Füllt den Text einer Vorlage für eine Session ohne Feature (Einstieg
+ * `session`, session-templates/07 und 08). Einziger Platzhalter:
+ * `{{datei}}`/`{{file}}`, die Erwähnung der Datei (`@pfad`, wie beim Ziehen
+ * aufs Terminal) bei „Neue Session mit Datei…“, sonst leer. Nutzt die Vorlage
+ * ihn nicht, steht die Erwähnung am Anfang; ohne Vorlage (leerer Text) steht
+ * nur sie da, mit Leerzeichen zum Weiterschreiben. Andere Platzhalter bleiben
+ * stehen. Leerraum am Zeilenende, den ein leerer Platzhalter hinterlässt,
+ * fällt weg, ebenso Leerzeilen am Anfang.
+ */
+export function freeSessionPrompt(text: string, file?: string): string {
+  const mention = file ?? ''
+  if (mention && !text.trim()) return `${mention} `
+  const placed = /\{\{(datei|file)\}\}/.test(text)
+  const filled = fill(text, { datei: mention, file: mention }).replace(/[ \t]+$/gm, '').replace(/^\n+/, '')
+  return mention && !placed ? `${mention}\n\n${filled}` : filled
+}
+
+/**
  * Wofür eine Vorlage gefüllt wird: ein Ticket (Karte, „Neues Ticket“, „Neuer
- * Bug“), ein neues Feature („Neues Feature“) oder das Board eines Features
- * („Neue Session“). Je nach Art gelten die Platzhalter von `sessionPrompt`,
- * `featureSessionPrompt` oder `boardSessionPrompt`.
+ * Bug“), ein neues Feature („Neues Feature“), das Board eines Features
+ * („Neue Session“) oder eine Session ohne Feature, mit oder ohne Datei. Je
+ * nach Art gelten die Platzhalter von `sessionPrompt`, `featureSessionPrompt`,
+ * `boardSessionPrompt` oder `freeSessionPrompt`.
  */
 export type PromptSubject =
   | { kind: 'ticket'; ticket: PromptTicket; feature: Pick<Feature, 'path' | 'hasSpec'> | undefined }
   | { kind: 'feature'; feature: PromptFeature }
   | { kind: 'board'; feature: Pick<Feature, 'title' | 'path' | 'hasSpec'> }
+  | { kind: 'session'; file?: string | undefined }
 
 /** Füllt den Text einer Vorlage für ihren Einstieg (session-templates/05). */
 export function fillPrompt(text: string, subject: PromptSubject, config: WorkflowConfig, language: Language): string {
   if (subject.kind === 'ticket') return sessionPrompt(text, subject.ticket, subject.feature, config, language)
   if (subject.kind === 'feature') return featureSessionPrompt(text, subject.feature, language)
+  if (subject.kind === 'session') return freeSessionPrompt(text, subject.file)
   return boardSessionPrompt(text, subject.feature, language)
 }
 

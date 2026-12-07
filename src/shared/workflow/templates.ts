@@ -16,11 +16,21 @@ import { isReservedName } from './paths'
 /**
  * Die Einstiege, an denen eine Session mit einer Vorlage startet:
  * `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom
- * Typ `bug`), `new-ticket`, `new-bug`, `new-feature` und `feature-session`
- * (Knopf „Neue Session“ im Board eines Features).
+ * Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session`
+ * (Knopf „Neue Session“ im Board eines Features) und `session` (Session ohne
+ * Feature: „Neue Session“ im Session-Raster und „Neue Session mit Datei…“ im
+ * Explorer, session-templates/07 und 08).
  */
-export const templateEntries = ['ticket', 'bug-ticket', 'new-ticket', 'new-bug', 'new-feature', 'feature-session'] as const
+export const templateEntries = ['ticket', 'bug-ticket', 'new-ticket', 'new-bug', 'new-feature', 'feature-session', 'session'] as const
 export type TemplateEntry = (typeof templateEntries)[number]
+
+/**
+ * Einstiege, deren Hauptknopf ohne Vorlage startet (spec.md, „Vorgaben für
+ * `session`“): Standard ist dort nur eine Vorlage, die ihn ausdrücklich trägt,
+ * nie einfach die erste nach ID. Eine markierte ist in der Auswahl
+ * vorgewählt; der Hauptknopf bleibt ohne Vorlage.
+ */
+const explicitDefaultEntries: readonly TemplateEntry[] = ['session']
 
 /** Der Einstieg einer Ticket-Karte: `bug-ticket` für den Typ `bug`, sonst `ticket`. */
 export function ticketEntry(ticket: { type: string }): 'ticket' | 'bug-ticket' {
@@ -245,7 +255,8 @@ export function templatesFor(
 /**
  * Die Standard-Vorlage eines Einstiegs: die angebotene mit `default` für ihn;
  * tragen ihn mehrere, die lokale, dann die erste nach ID. Trägt ihn keine, die
- * erste angebotene nach ID. `undefined`, wenn der Einstieg nichts anbietet.
+ * erste angebotene nach ID, außer bei `session` (`explicitDefaultEntries`):
+ * dort keine. `undefined`, wenn der Einstieg nichts anbietet.
  */
 export function defaultFor(
   templates: readonly SessionTemplate[],
@@ -254,7 +265,7 @@ export function defaultFor(
 ): SessionTemplate | undefined {
   const offered = templatesFor(templates, entry, builtin)
   const marked = offered.filter(({ defaults }) => defaults.includes(entry))
-  return marked.find(({ origin }) => origin === 'local') ?? marked[0] ?? offered[0]
+  return marked.find(({ origin }) => origin === 'local') ?? marked[0] ?? (explicitDefaultEntries.includes(entry) ? undefined : offered[0])
 }
 
 /**

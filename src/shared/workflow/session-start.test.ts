@@ -6,7 +6,7 @@ import { sessionMove } from './board'
 import { builtinTemplates } from './builtin-templates'
 import { defaultConfig } from './config'
 import type { Ticket } from './model'
-import { fillPrompt, type PromptSubject } from './prompt'
+import { fillPrompt, freeSessionPrompt, type PromptSubject } from './prompt'
 import { defaultFor, templatesFor, templateTarget, ticketEntry, type SessionTemplate } from './templates'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
@@ -80,6 +80,34 @@ describe('Prompt aus dem Text der Vorlage', () => {
     expect(fillPrompt('{{name}}|{{folder}}|{{ticket}}|{{description}}', created, config, 'de'))
       .toBe('Beta|.scratch/beta|.scratch/beta/issues/01-erstes-konzept.md|Bisherige Beschreibung: Kurz.\n\n')
     expect(fillPrompt('{{name}} {{ordner}} {{spec}}', { kind: 'board', feature }, config, 'de')).toBe('Alpha .scratch/alpha .scratch/alpha/spec.md')
+  })
+})
+
+describe('Prompt einer Session ohne Feature (session-templates/07 und 08)', () => {
+  const session = (file?: string): PromptSubject => ({ kind: 'session', ...(file === undefined ? {} : { file }) })
+
+  it('ohne Datei: {{datei}}/{{file}} werden leer, ohne Leerraum am Zeilenende', () => {
+    expect(fillPrompt('/grilling {{datei}}\n\nFrag mich.', session(), config, 'de')).toBe('/grilling\n\nFrag mich.')
+    expect(fillPrompt('{{file}}\n\nWait.', session(), config, 'en')).toBe('Wait.')
+    expect(fillPrompt('Bereite den Ordner vor.', session(), config, 'de')).toBe('Bereite den Ordner vor.')
+  })
+
+  it('mit Platzhalter: die Erwähnung steht an seiner Stelle, nicht zusätzlich am Anfang', () => {
+    expect(fillPrompt('/research {{file}}\n\nUse sources.', session('@docs/a.md'), config, 'en')).toBe('/research @docs/a.md\n\nUse sources.')
+    expect(fillPrompt('Lies {{datei}} und {{file}}.', session('@"a b.md"'), config, 'de')).toBe('Lies @"a b.md" und @"a b.md".')
+  })
+
+  it('ohne Platzhalter: die Erwähnung steht am Anfang, durch eine Leerzeile getrennt', () => {
+    expect(fillPrompt('Ich habe eine Idee.', session('@notes/idee.md'), config, 'de')).toBe('@notes/idee.md\n\nIch habe eine Idee.')
+  })
+
+  it('„Keine Vorlage“ (leerer Text): nur die Erwähnung, mit Leerzeichen zum Weiterschreiben', () => {
+    expect(fillPrompt('', session('@src/main.ts'), config, 'de')).toBe('@src/main.ts ')
+    expect(fillPrompt('', session(), config, 'de')).toBe('')
+  })
+
+  it('lässt Platzhalter anderer Einstiege stehen und braucht keine Konfiguration', () => {
+    expect(freeSessionPrompt('{{ticket}} {{spec}}', '@a.md')).toBe('@a.md\n\n{{ticket}} {{spec}}')
   })
 })
 

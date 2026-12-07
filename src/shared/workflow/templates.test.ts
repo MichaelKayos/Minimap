@@ -178,6 +178,21 @@ describe('Standard je Einstieg', () => {
     expect(defaultFor(list, 'new-bug')).toBeUndefined()
   })
 
+  it('bei „Session ohne Feature“ gilt nur eine markierte als Standard, nie die erste nach ID', () => {
+    const list = mergeTemplates([template('a', 'repo', ['session']), template('b', 'repo', ['session', 'ticket'])], [])
+    expect(defaultFor(list, 'session')).toBeUndefined()
+    expect(templatesFor(list, 'session').map(({ id }) => id)).toEqual(['a', 'b'])
+    expect(defaultFor(list, 'ticket')?.id).toBe('b')
+    const marked = mergeTemplates([template('a', 'repo', ['session']), template('b', 'repo', ['session'], ['session'])], [])
+    expect(defaultFor(marked, 'session')?.id).toBe('b')
+  })
+
+  it('liest und schreibt den Einstieg session', () => {
+    const read = parseTemplate('frei', 'repo', '---\nentries:\n  - session\n  - ticket\ndefault: [session]\n---\n\n/grilling {{file}}\n')
+    expect(read).toMatchObject({ entries: ['ticket', 'session'], defaults: ['session'], prompt: '/grilling {{file}}' })
+    expect(serializeTemplate(read!)).toContain('entries:\n  - ticket\n  - session\ndefault:\n  - session\n')
+  })
+
   it('zählt den Standard einer verdeckten Repo-Vorlage nicht', () => {
     const repo = [template('a', 'repo', ['ticket'], ['ticket']), template('b', 'repo', ['ticket'])]
     const local = [template('a', 'local', ['ticket'])]

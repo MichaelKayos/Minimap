@@ -17,7 +17,8 @@ import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
-import { useWorkflowStore } from '../stores/workflow'
+import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
+import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
@@ -400,6 +401,15 @@ function newSessionClicked(event: MouseEvent): void {
   measureAfterPaint('minimap.sessions.new-frame', clickedAt)
 }
 
+/**
+ * Der Pfeil neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
+ * für eine Session ohne Feature füllt den Prompt im Dialog „Neue Session“;
+ * Ordner, Worktree und Modell wählt man dort.
+ */
+function continueWithTemplate(choice: TemplateChoice): void {
+  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+}
+
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
 watch(
@@ -620,9 +630,21 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
               <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
               <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
             </button>
-            <button type="button" class="button quiet new-options" @click="terminals.openDialog()">
-              {{ t.environment.view.withOptions }}
-            </button>
+            <!-- Der Pfeil öffnet die Vorlagen für eine Session ohne Feature; „Weiter“ führt in den Dialog. -->
+            <TemplateSplitButton
+              class="new-options-split"
+              entry="session"
+              :subject="() => ({ kind: 'session' })"
+              arrow-class="button quiet"
+              :context="t.workflow.templates.picker.forSession"
+              :start-label="t.workflow.templates.picker.continue"
+              :picker-title="t.workflow.templates.picker.sessionTitle"
+              @start="continueWithTemplate"
+            >
+              <button type="button" class="button quiet new-options main" @click="terminals.openDialog()">
+                {{ t.environment.view.withOptions }}
+              </button>
+            </TemplateSplitButton>
             <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
             <span id="new-session-hint" class="visually-hidden">
               {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
@@ -1341,12 +1363,20 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   white-space: nowrap;
 }
 
-.new-options {
+.new-options-split {
+  /* Über der Fläche von „Neue Session“ (::after): Ein Klick hier startet keine Session. */
   position: relative;
-  min-height: 26px;
-  padding: 3px 8px;
   margin-top: -12px;
+}
+
+.new-options,
+.new-options-split :deep(.arrow) {
+  min-height: 26px;
   font-size: var(--text-s);
+}
+
+.new-options {
+  padding: 3px 8px;
 }
 
 @media (max-width: 1000px) {

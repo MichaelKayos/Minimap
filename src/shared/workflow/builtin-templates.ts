@@ -1,7 +1,7 @@
 /**
  * Der eingebaute Satz Session-Vorlagen (Herkunft `builtin`, „Vorgabe“;
  * .scratch/session-templates/spec.md, „Vorgaben statt stiller Migration“):
- * sechs Startvorlagen und drei Vorlagen, die den Text aus `prompt`,
+ * sechs Startvorlagen, drei Vorlagen, die den Text aus `prompt`,
  * `featurePrompt` und `boardPrompt` der Workflow-Konfiguration übernehmen.
  * Er gilt für Einstiege, die keine Datei-Vorlage anbietet (`templatesFor`), und
  * ist die Quelle, die der Reiter „Vorlagen“ als Dateien anlegt
@@ -13,8 +13,17 @@
  * - Features (`new-feature`): `{{name}}`, `{{ordner}}`, `{{spezifikation}}`,
  *   `{{beschreibung}}`, `{{ticket}}`.
  * - Session im Feature (`feature-session`): `{{name}}`, `{{ordner}}`, `{{spezifikation}}`.
+ * - Session ohne Feature (`session`): nur `{{datei}}`, die Datei aus dem
+ *   Explorer, sonst leer; ohne den Platzhalter steht sie am Anfang.
  * Vorlagen für mehrere Arten von Einstiegen (Grilling, Recherche) nutzen nur
  * `{{ticket}}` und `{{spezifikation}}`, die in beiden gelten.
+ *
+ * Für `session` gibt es eigene Vorlagen (session-templates/07), auch für
+ * Grilling und Recherche: Eine Vorlage hat einen Text für alle ihre
+ * Einstiege, und ohne Ticket und Spezifikation lässt sich „Halte es im
+ * Ticket fest“ nicht sinnvoll füllen. Zudem setzte die Datei aus dem Explorer
+ * ihre Erwähnung sonst vor den Skill (`@pfad /grilling`); diese Vorlagen
+ * nennen sie darum mit `{{datei}}` hinter dem Skill.
  */
 import { messagesFor, type Language } from '../i18n'
 import { reviewColumn } from './board'
@@ -35,8 +44,15 @@ export const builtinTemplateIds = [
   'recherche',
   'ticket-bearbeiten',
   'feature-klaeren',
-  'feature-testen'
+  'feature-testen',
+  'idee-zu-feature',
+  'worktree-vorbereiten',
+  'grilling-ohne-ticket',
+  'recherche-ohne-ticket'
 ] as const
+
+/** Die Vorlagen nur für `session` (Session ohne Feature), mit eigenem Text je Sprache. */
+type FreeId = 'idee-zu-feature' | 'worktree-vorbereiten' | 'grilling-ohne-ticket' | 'recherche-ohne-ticket'
 
 interface Words {
   prompt: string
@@ -98,11 +114,55 @@ const starters: Record<Language, Record<'neue-session' | 'grilling' | 'umsetzen'
   }
 }
 
+/**
+ * Die Texte der Vorlagen für Sessions ohne Feature (spec.md, „Vorgaben für
+ * `session`“). Ohne Ticket- und Feature-Platzhalter; `{{datei}}` steht nur
+ * hinter einem Skill, sonst kommt die Datei von selbst an den Anfang.
+ */
+const free: Record<Language, Record<FreeId, Words>> = {
+  de: {
+    'idee-zu-feature': {
+      prompt:
+        'Ich habe eine Idee, die wir zuerst gemeinsam ausarbeiten. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md.\n\nFrag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, immer nur eine Frage auf einmal. Wenn das Bild klar ist, schlag mir vor, zu welchem Bereich unter .scratch/ die Idee gehört oder ob sie einen neuen braucht, und welche Tickets daraus werden. Lege nach meiner Zustimmung Feature, spec.md und Tickets nach docs/agents/issue-tracker.md an.\n\nWarte auf meine nächste Nachricht mit der Idee.'
+    },
+    'worktree-vorbereiten': {
+      prompt:
+        'Bereite diesen Ordner für die Arbeit vor. Lies zuerst CLAUDE.md und, falls es sie gibt, docs/agents/.\n\nInstalliere die Abhängigkeiten und prüfe, ob Build und Tests laufen, mit den Befehlen, die das Projekt dafür vorsieht. Berichte kurz, was du getan hast und was nicht klappte.\n\nSetze danach nichts um, sondern warte auf meinen Auftrag.'
+    },
+    'grilling-ohne-ticket': {
+      prompt:
+        '/grilling {{datei}}\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Es gibt noch kein Ticket: Frag mich zuerst, worum es geht.\n\nFrag mich, immer nur eine Frage auf einmal. Fasse am Ende Entscheidungen und offene Fragen zusammen und schlag vor, wo wir sie festhalten.'
+    },
+    'recherche-ohne-ticket': {
+      prompt:
+        '/research {{datei}}\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Es gibt noch kein Ticket: Frag mich zuerst nach der Frage, wenn sie nicht schon feststeht.\n\nKläre sie anhand von Primärquellen. Halte Befunde und offene Punkte fest und schlag vor, wo sie hingehören.'
+    }
+  },
+  en: {
+    'idee-zu-feature': {
+      prompt:
+        'I have an idea that we will work out together first. Read CLAUDE.md and docs/agents/issue-tracker.md first.\n\nAsk me about the goal, users, scope, limits and open questions, one question at a time. Once the picture is clear, propose which area under .scratch/ the idea belongs to or whether it needs a new one, and which tickets come out of it. After I agree, create the feature, spec.md and tickets following docs/agents/issue-tracker.md.\n\nWait for my next message with the idea.'
+    },
+    'worktree-vorbereiten': {
+      prompt:
+        'Prepare this folder for work. Read CLAUDE.md first and, if it exists, docs/agents/.\n\nInstall the dependencies and check that the build and the tests run, with the commands the project provides for it. Report briefly what you did and what did not work.\n\nDo not implement anything after that; wait for my instructions.'
+    },
+    'grilling-ohne-ticket': {
+      prompt:
+        '/grilling {{file}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. There is no ticket yet: first ask me what it is about.\n\nAsk me one question at a time. At the end, sum up the decisions and open questions and propose where to record them.'
+    },
+    'recherche-ohne-ticket': {
+      prompt:
+        '/research {{file}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. There is no ticket yet: first ask me for the question unless it is already clear.\n\nAnswer it using primary sources. Record findings and open points and propose where they belong.'
+    }
+  }
+}
+
 /** Ein Text der Konfiguration, wenn dort einer steht, sonst die Vorgabe der Sprache. */
 const configured = (value: string | undefined, fallback: string): string => (value && value.trim() ? value : fallback)
 
 /**
- * Der eingebaute Satz in der Sprache der App (neun Vorlagen, Herkunft
+ * Der eingebaute Satz in der Sprache der App (dreizehn Vorlagen, Herkunft
  * `builtin`, feste IDs, in der Folge von `builtinTemplateIds`).
  *
  * `source` ist die Workflow-Konfiguration: Aus ihr kommen die Spalte
@@ -147,6 +207,11 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
       'feature-testen',
       { prompt: adoptPrompts ? configured(source.boardPrompt, defaultBoardPrompts[language]) : defaultBoardPrompts[language] },
       ['feature-session']
-    )
+    ),
+    // Session ohne Feature: keine ist Standard, der Hauptknopf startet ohne Vorlage.
+    make('idee-zu-feature', free[language]['idee-zu-feature'], ['session']),
+    make('worktree-vorbereiten', free[language]['worktree-vorbereiten'], ['session']),
+    make('grilling-ohne-ticket', free[language]['grilling-ohne-ticket'], ['session']),
+    make('recherche-ohne-ticket', free[language]['recherche-ohne-ticket'], ['session'])
   ]
 }

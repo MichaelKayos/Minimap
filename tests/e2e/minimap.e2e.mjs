@@ -1741,6 +1741,60 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('dialog[open]')).not.toBeExisting()
     })
 
+    it('füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor (session-templates/07)', async () => {
+      await openProject()
+      // Esc in der Auswahl ist verbraucht: Wer im Fenster danach auf Esc hört (etwa der Filter des Rasters), lässt es.
+      await browser.execute(() => {
+        window.minimapEscapes = []
+        window.minimapEscapeSpy = (event) => { if (event.key === 'Escape') window.minimapEscapes.push(event.defaultPrevented) }
+        window.addEventListener('keydown', window.minimapEscapeSpy)
+      })
+      try {
+        const arrow = $('.new-card button[aria-label="Vorlage wählen …"]')
+        const picker = $('dialog.template-picker')
+        const form = $('dialog.new-session-dialog')
+        await arrow.click()
+        await expect(picker.$('h1')).toHaveText('Neue Session mit Vorlage')
+        await expect(picker).toHaveText(expect.stringContaining('Ohne Feature.'))
+        // Der Pfeil liegt über der Fläche von „Neue Session“: Er startet keine Session.
+        await expect($('.start-steps')).not.toExist()
+        // Die Vorgaben für „Session ohne Feature“, keine davon ist Standard.
+        expect(await picker.$$('.option-name').map((name) => name.getText()))
+          .toEqual(['Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+        await expect(picker.$('.chip.standard')).not.toExist()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringMatching(/^\/grilling\n\n/))
+        await browser.keys(Key.Escape)
+        await expect(picker).not.toBeExisting()
+        expect(await browser.execute(() => window.minimapEscapes)).toEqual([true])
+        await expect(arrow).toBeFocused()
+        await expect(form).not.toExist()
+
+        // „Weiter“ öffnet „Neue Session“ mit dem (geänderten) Prompt; Ordner und Modell bleiben wählbar.
+        await arrow.click()
+        await picker.$('label*=Worktree vorbereiten').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('Bereite diesen Ordner für die Arbeit vor.'))
+        await picker.$('textarea').setValue('Bereite den Worktree vor, dann warte.')
+        await picker.$('button*=Weiter').click()
+        await expect(picker).not.toBeExisting()
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue('Bereite den Worktree vor, dann warte.')
+        await expect(form.$('.ticket-preset')).not.toExist()
+        await expect(form.$('.caption=Startordner')).toBeDisplayed()
+        await expect(form.$$('select')[0]).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+
+        // Der Knopf daneben öffnet den Dialog wie bisher mit leerem Prompt.
+        await $('button.new-options').click()
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue('')
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+      } finally {
+        await browser.execute(() => window.removeEventListener('keydown', window.minimapEscapeSpy))
+      }
+    })
+
     it('hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)', async () => {
       const images = [join(process.env.MINIMAP_E2E_ROOT, 'bild-rot.png'), join(process.env.MINIMAP_E2E_ROOT, 'bild-blau.png')]
       await writeFile(images[0], solidPng(160, 100, [214, 88, 64]))
