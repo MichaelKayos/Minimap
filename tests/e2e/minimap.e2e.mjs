@@ -66,6 +66,9 @@ const switchFolder = () => $('button=Ordner wechseln')
 const openFolder = () => $('button*=Ordner öffnen')
 const startTitle = 'Minimap'
 const isWindows = process.platform === 'win32'
+const isMac = process.platform === 'darwin'
+/** „Im Finder zeigen“ heißt je System anders. */
+const showInFolder = isWindows ? 'Im Datei-Explorer zeigen' : isMac ? 'Im Finder zeigen' : 'Im Dateimanager zeigen'
 
 /**
  * Sperrt das Schreiben eines Tickets und gibt das Entsperren zurück. Minimap ersetzt
@@ -2626,8 +2629,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         .map((label) => { const { top, left } = label.getBoundingClientRect(); return [top, left] }))
       const rowsBefore = await stepRows()
       expect(rowsBefore).toHaveLength(5)
-      // Vor dem ersten Bild getippt: Es geht nicht verloren.
-      await browser.keys('früh')
+      // Vor dem ersten Bild getippt: Es geht nicht verloren. Unter Linux schickt
+      // der ChromeDriver „ü“ je nach Tastaturbelegung als „[“, darum dort ohne Umlaut.
+      const early = process.platform === 'linux' ? 'frueh' : 'früh'
+      await browser.keys(early)
       // „Attaching…“ ist schon da, aber noch kein Bild.
       await expectLive('Claude Code wird geladen …')
       expect(await stepRows()).toEqual(rowsBefore)
@@ -2635,7 +2640,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3).
       await $('.start-steps .steps').click()
       await browser.keys(' klick')
-      await expect($('.start-steps .typed')).toHaveText('früh klick')
+      await expect($('.start-steps .typed')).toHaveText(`${early} klick`)
       await capture('start-erstes-bild')
       await expect($('.start-steps')).not.toExist()
       // Der Abschluss steht im Live-Bereich, auch wenn die Schritte schon weg sind (T17).
@@ -2645,7 +2650,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await rectsOfSession()).toEqual(before)
       const fixture = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-langsam')
       await browser.waitUntil(async () => (await readFile(fixture, 'utf8').catch(() => '')).includes('klick'))
-      expect(await readFile(fixture, 'utf8')).toContain('\x1b[200~früh klick\x1b[201~')
+      expect(await readFile(fixture, 'utf8')).toContain(`\x1b[200~${early} klick\x1b[201~`)
       // Steht das Bild, liegt der Fokus im Terminal.
       expect(await browser.execute(() => !!document.activeElement?.closest('.terminal-frame .xterm'))).toBe(true)
     } finally {
@@ -2937,7 +2942,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       } else {
         // Nicht gesetzt: Es bleibt die Vorgabe von xterm.js, ein leeres Objekt.
         expect(seen.windowsPty).toEqual({})
-        expect(seen.font).toMatch(/^Menlo/)
+        // Unter Linux gibt es Menlo nicht, die App bringt Cascadia Mono mit.
+        expect(seen.font).toMatch(isMac ? /^Menlo/ : /^"Cascadia Mono"/)
       }
     } finally {
       await writeFile(agentsFile, agents)
@@ -3309,6 +3315,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).setBounds(bounds)
       }, projectName, wanted)
       await browser.waitUntil(async () => (await boundsOf()).bounds.width === wanted.width)
+      // Die Fensterverwaltung darf die Lage noch rücken (GNOME unter X11 schiebt
+      // das Fenster unter seine Leiste): Gemerkt wird, wo das Fenster wirklich stand.
+      let placed = (await boundsOf()).bounds
+      await browser.waitUntil(async () => {
+        await new Promise((done) => setTimeout(done, 200))
+        const now = (await boundsOf()).bounds
+        const still = JSON.stringify(now) === JSON.stringify(placed)
+        placed = now
+        return still
+      }, { timeoutMsg: 'Das Fenster kam nicht zur Ruhe.' })
       // Die Startseite hält die App offen, während das Fenster zu ist.
       startWindow = await showStartPage()
       await browser.electron.execute((electron, name) => {
@@ -3317,7 +3333,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expectWindows(startTitle)
       await browser.switchToWindow(startWindow)
       await openProject()
-      expect((await boundsOf()).bounds).toEqual(wanted)
+      expect((await boundsOf()).bounds).toEqual(placed)
+      expect({ width: placed.width, height: placed.height }).toEqual({ width: wanted.width, height: wanted.height })
     } finally {
       await rm(stateFile, { force: true })
     }
@@ -4010,8 +4027,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expectWindows(projectName)
         await expect(mark()).toBeDisplayed()
 
-        // Unter Windows endet die App mit dem letzten Fenster.
-        if (isWindows) return leaveDiscarding()
+        // Unter Windows und Linux endet die App mit dem letzten Fenster.
+        if (!isMac) return leaveDiscarding()
         await closeWindow()
         await expect(dialog()).toBeDisplayed()
         // Das Fenster schließt sich mit der Antwort.
@@ -4733,7 +4750,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           await waitForCalls(message, 1)
           const [, options] = message.mock.calls[0]
           expect(options.message).toBe('„start18.bat“ kann ein Programm starten. Trotzdem öffnen?')
-          expect(options.buttons).toEqual([isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen', 'Öffnen', 'Abbrechen'])
+          expect(options.buttons).toEqual([showInFolder, 'Öffnen', 'Abbrechen'])
           expect(options.defaultId).toBe(0)
           expect(options.cancelId).toBe(2)
           await browser.pause(300)
@@ -5242,7 +5259,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         const header = await browser.electron.execute(() =>
           globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
         expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
-          isWindows ? 'Im Datei-Explorer zeigen' : 'Im Finder zeigen', 'Pfad kopieren'])
+          showInFolder, 'Pfad kopieren'])
         expect(header).toContainEqual(['Daneben öffnen', false])
       } finally {
         await restoreMenus()
@@ -5253,11 +5270,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     it('zeigt die Kürzel in den Tooltips', async () => {
       await runInBackground('tooltip13')
       await openProject()
-      const mod = isWindows ? 'Ctrl' : 'Cmd'
+      const mod = isMac ? 'Cmd' : 'Ctrl'
       await expect($('.new-session')).toHaveAttribute('title',
         `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`)
       await expect($('button.switch-folder')).toHaveAttribute('title',
-        `Ordner wechseln (${isWindows ? 'Ctrl+Shift+O' : 'Cmd+O'})`)
+        `Ordner wechseln (${isMac ? 'Cmd+O' : 'Ctrl+Shift+O'})`)
       await tile().click()
       await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zum Raster (${mod}+Shift+G)`)
       await expect($('.switch-trigger')).toHaveAttribute('title', `Session wechseln (${mod}+Shift+S)`)
@@ -5839,10 +5856,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     it('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
       await openProject()
       // Electron zeigt es je System als Strg+P bzw. ⌘P.
-      expect(await chooseInMenu()).toBe(isWindows ? 'Control+P' : 'Command+P')
+      expect(await chooseInMenu()).toBe(isMac ? 'Command+P' : 'Control+P')
       // Die Oberfläche schreibt es selbst so wie das Menü.
       expect(await browser.execute(() => document.querySelector('.search-trigger kbd')?.textContent))
-        .toBe(isWindows ? 'Ctrl+P' : 'Cmd+P')
+        .toBe(isMac ? 'Cmd+P' : 'Ctrl+P')
       await field().setValue('tiefimpaket')
       await expect(firstHit()).toHaveText('tief-im-paket.js')
       await field().setValue('HEAD')

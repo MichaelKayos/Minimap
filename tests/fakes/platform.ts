@@ -16,7 +16,8 @@ const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
 
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
-  id: isWindows ? 'win32' : 'darwin',
+  // Das echte System: Menü, Kürzel und Schrift richten sich danach.
+  id: isWindows ? 'win32' : process.platform === 'linux' ? 'linux' : 'darwin',
   async findClaude() {
     // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
     const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)
