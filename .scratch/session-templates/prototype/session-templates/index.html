@@ -29,7 +29,7 @@ header { display: flex; align-items: center; gap: 10px; padding: 14px 20px; bord
 header h1 { font-size: 16px; margin: 0; font-weight: 600; }
 header .feature { color: var(--muted); font-size: 13px; }
 header .sp { flex: 1; }
-.button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-m); background: var(--surface); cursor: pointer; font-size: 13px; }
+.button { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--radius-m); background: var(--surface); cursor: pointer; font-size: 13px; }
 .button:hover { border-color: var(--line-hover); background: var(--hover); }
 .button.primary { background: var(--accent-bg); border-color: var(--line-accent); color: var(--accent); }
 .button.primary:hover { background: var(--selected); }
@@ -69,7 +69,7 @@ aside .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
 .backdrop { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: center; justify-content: center; z-index: 10; }
 .backdrop.open { display: flex; }
 .dialog { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(920px, 94vw); max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px #0008; }
-.dialog.narrow { width: min(520px, 94vw); }
+.dialog.narrow { width: min(640px, 94vw); }
 .dialog > h2 { margin: 0; padding: 16px 20px 4px; font-size: 16px; }
 .dialog > .sub { padding: 0 20px 12px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
 .dialog .body { padding: 16px 20px; overflow: auto; flex: 1; }
@@ -118,7 +118,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
 <div class="proto-bar">
   <span>Klick-Dummy <b>session-templates/01</b> · Beispieldaten, nichts wird gespeichert.</span>
   <span class="sp"></span>
-  <span>Einstiege: Ticket wählen → „Session starten“ · „Neues Ticket“ · „Neues Feature“ · „Board testen“ · Vorlagen unter „Workflow konfigurieren“</span>
+  <span>Einstiege: Ticket wählen → „Session starten“ · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Board testen“ · Vorlagen unter „Workflow konfigurieren“</span>
 </div>
 <header>
   <h1>Workflow-Board</h1>
@@ -126,6 +126,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
   <span class="sp"></span>
   <span class="split" id="split-board"></span>
   <button class="button" data-open="newTicket">Neues Ticket</button>
+  <button class="button" data-open="newBug">Neuer Bug</button>
   <button class="button" data-open="newFeature">Neues Feature</button>
   <button class="button ghost" data-open="config">⚙ Workflow konfigurieren</button>
 </header>
@@ -165,7 +166,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
     <div class="sub" id="create-sub"></div>
     <div class="body">
       <label class="field">Titel<input id="create-name"></label>
-      <label class="field">Beschreibung<input id="create-desc"></label>
+      <label class="field" for-desc>Beschreibung<input id="create-desc"></label>
       <div class="checks"><label><input type="checkbox" id="create-session" checked> Gleich eine Session starten</label></div>
     </div>
     <footer>
@@ -204,6 +205,7 @@ const ENTRIES = {
   feature: 'Neues Feature',
   board: 'Board testen',
   newTicket: 'Neues Ticket',
+  newBug: 'Neuer Bug',
 };
 const COLUMNS = [
   { id: 'inbox', title: 'Inbox', color: 'slate' },
@@ -235,7 +237,7 @@ let templates = [
     entries: ['ticket'], defaults: [], target: 'verify',
     prompt: '/code-review Review the work for {{file}} against {{spec}}.\n\nRead docs/agents/issue-tracker.md, "When reviewing". Verify every ticked criterion yourself; resolve the ticket or send it back to build.' },
   { id: 'bug-diagnose', name: 'Bug-Diagnose', origin: 'repo', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.',
-    entries: ['ticket', 'newTicket'], defaults: [], target: 'build',
+    entries: ['ticket', 'newBug'], defaults: ['newBug'], target: 'build',
     prompt: '/diagnosing-bugs {{file}}\n\nRead CLAUDE.md first. Reproduce the bug with a failing test before fixing it.\n\n{{task}}' },
   { id: 'recherche', name: 'Recherche', origin: 'repo', description: 'Frage mit /research an Primärquellen klären.',
     entries: ['ticket', 'feature'], defaults: [], target: 'clarify',
@@ -314,7 +316,7 @@ function render() {
 /* Start */
 function start(entry, tpl, text, extra = {}) {
   close();
-  if (entry === 'newTicket' && extra.ticket && !tickets.includes(extra.ticket)) { tickets.push(extra.ticket); selected = extra.ticket; }
+  if ((entry === 'newTicket' || entry === 'newBug') && extra.ticket && !tickets.includes(extra.ticket)) { tickets.push(extra.ticket); selected = extra.ticket; }
   const t = entry === 'feature' ? null : extra.ticket || (entry === 'ticket' ? selected : null);
   let moved = entry === 'feature' ? ' · neues Feature angelegt, Ticket „Erstes Konzept“' : '';
   if (t && tpl.target && t.col !== tpl.target) { t.col = tpl.target; t.flash = true; moved = ` · #${t.id} → <b>${colTitle(tpl.target)}</b>`; }
@@ -361,20 +363,21 @@ document.getElementById('picker-start').onclick = () => start(pick.entry, pick.t
 let createEntry = null;
 function openCreate(entry) {
   createEntry = entry;
-  const isTicket = entry === 'newTicket';
-  document.getElementById('create-title').textContent = isTicket ? 'Neues Ticket' : 'Neues Feature';
-  document.getElementById('create-sub').textContent = isTicket ? `In ${FOLDER}/issues/` : 'Legt einen Bereich unter .scratch/ mit einem ersten Ticket an.';
-  document.getElementById('create-name').value = isTicket ? 'Vorlagen exportieren' : 'Vorlagen-Galerie';
-  document.getElementById('create-desc').value = isTicket ? 'Eine Vorlage als Datei weitergeben.' : 'Vorlagen aus anderen Repos übernehmen.';
+  const isTicket = entry === 'newTicket', isBug = entry === 'newBug';
+  document.getElementById('create-title').textContent = isBug ? 'Neuer Bug' : isTicket ? 'Neues Ticket' : 'Neues Feature';
+  document.getElementById('create-sub').textContent = isTicket || isBug ? `In ${FOLDER}/issues/` : 'Legt einen Bereich unter .scratch/ mit einem ersten Ticket an.';
+  document.querySelector('label[for-desc]').firstChild.textContent = isBug ? 'Was passiert' : 'Beschreibung';
+  document.getElementById('create-name').value = isBug ? 'Standard-Vorlage startet nicht' : isTicket ? 'Vorlagen exportieren' : 'Vorlagen-Galerie';
+  document.getElementById('create-desc').value = isBug ? 'Klick auf „Session starten“ tut nichts, wenn keine Vorlage Standard ist.' : isTicket ? 'Eine Vorlage als Datei weitergeben.' : 'Vorlagen aus anderen Repos übernehmen.';
   document.getElementById('create-session').checked = true;
   renderCreateSplit();
   open('create');
 }
 function createExtra() {
   const name = document.getElementById('create-name').value, desc = document.getElementById('create-desc').value;
-  if (createEntry === 'newTicket') {
+  if (createEntry === 'newTicket' || createEntry === 'newBug') {
     const id = String(tickets.length + 1).padStart(2, '0');
-    return { ticket: { id, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: name, type: 'task', col: 'inbox', desc }, task: `${name}. ${desc}` };
+    return { ticket: { id, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: name, type: createEntry === 'newBug' ? 'bug' : 'task', col: 'inbox', desc }, task: `${name}. ${desc}` };
   }
   return { name, description: desc, ticket: { id: '01', slug: 'erstes-konzept', title: 'Erstes Konzept', type: 'grilling', col: 'inbox', desc } };
 }
@@ -384,7 +387,7 @@ function renderCreateSplit() {
   splitButton(host, createEntry, 'Anlegen und Session starten', createExtra);
 }
 document.getElementById('create-session').onchange = renderCreateSplit;
-document.getElementById('create-only').onclick = () => { if (createEntry === 'newTicket') tickets.push(createExtra().ticket); close(); render(); toast('Angelegt, ohne Session.'); };
+document.getElementById('create-only').onclick = () => { if (createEntry !== 'feature') tickets.push(createExtra().ticket); close(); render(); toast('Angelegt, ohne Session.'); };
 
 /* Workflow konfigurieren: Reiter Vorlagen */
 let cfg = { tab: 'templates', index: 0 };

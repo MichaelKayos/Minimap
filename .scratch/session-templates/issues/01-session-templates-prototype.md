@@ -14,7 +14,7 @@ stage: verify
 
 - [x] Ziel, Nutzer, Umfang, Aufbau, Ablage, Migration und offene Fragen sind in `spec.md` festgehalten.
 - [x] Folgetickets 02–06 sind unter `issues/` angelegt.
-- [x] Der Klick-Dummy `prototype/session-templates/index.html` zeigt Split-Button und Auswahldialog mit bearbeitbarer Vorschau an allen vier Einstiegen (Ticket, Neues Ticket, Neues Feature, Board testen) und den Reiter „Vorlagen“ im Workflow-Dialog.
+- [x] Der Klick-Dummy `prototype/session-templates/index.html` zeigt Split-Button und Auswahldialog mit bearbeitbarer Vorschau an allen fünf Einstiegen (Ticket, Neues Ticket, Neuer Bug, Neues Feature, Board testen) und den Reiter „Vorlagen“ im Workflow-Dialog.
 
 ## Comments
 
@@ -31,3 +31,4 @@ stage: verify
 - Klick-Dummy gebaut: `prototype/session-templates/index.html` (im Browser öffnen, keine Abhängigkeiten). Geprüft im Browser: Vorlage wählen und starten (Ticket wandert in die Zielspalte), Neues Ticket mit Session, Reiter „Vorlagen“; keine Konsolenfehler. „Neues Feature“ und die Pflege im Reiter (Standard ändern, anlegen, löschen) nur kurz angeklickt.
 - Wartet auf deinen Durchgang durch den Dummy: Erkenntnisse daraus gehen in `spec.md` und die Tickets 03–06.
 - Rückmeldung aus dem Durchgang: Der Block „Standard je Einstieg“ unter der Liste wirkte verloren. Jetzt in der Vorlage unter „Einstiege“: je Zeile angeboten ja/nein, „Standard“ oder „Zum Standard machen“; die Liste zeigt „Standard“ als Kennzeichen. Ticket 06 angepasst.
+- Rückmeldung: Bug-Tickets fehlten. „Neuer Bug“ ist jetzt ein eigener Einstieg (Dialog mit „Was passiert“, legt ein `bug`-Ticket an); Bug-Diagnose ist dort Standard. Spec und Tickets 03–05 angepasst.
