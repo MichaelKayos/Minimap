@@ -1,6 +1,6 @@
 # 05: Vorlagen-Auswahl an allen Einstiegen
 
-**What to build:** Ticket-Karte, Bug-Karte, „Neues Feature“, Board-Test, „Neues Ticket“ und „Neuer Bug“ bekommen einen Split-Button: Klick startet die Standard-Vorlage, der Pfeil öffnet einen Dialog mit Vorlagenliste und bearbeitbarer Vorschau.
+**What to build:** Ticket-Karte, Bug-Karte, „Neues Feature“, „Neue Session“ im Feature, „Neues Ticket“ und „Neuer Bug“ bekommen einen Split-Button: Klick startet die Standard-Vorlage, der Pfeil öffnet einen Dialog mit Vorlagenliste und bearbeitbarer Vorschau.
 
 **Type:** task
 

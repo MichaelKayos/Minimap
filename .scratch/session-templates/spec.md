@@ -7,7 +7,7 @@ description: "As a user, I want to manage and maintain session templates. The id
 
 ## Ziel
 
-Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `featurePrompt` für ein neues Feature, `boardPrompt` zum Testen auf dem Board in `.scratch/workflow.json`). Session Templates sollen drei Probleme lösen:
+Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `featurePrompt` für ein neues Feature, `boardPrompt` für eine Session im Feature vom Board aus, in `.scratch/workflow.json`). Session Templates sollen drei Probleme lösen:
 
 - Für ein Feature braucht es verschiedene Arten von Sessions (z. B. Grilling, Recherche, Umsetzung, Review, Bug-Triage); eine einzige Vorlage passt nicht auf alle.
 - Die passenden Skills (`/grilling`, `/tdd`, `/code-review` …) sollen nicht jedes Mal von Hand dazugeschrieben werden, sondern in der Vorlage stecken.
@@ -20,7 +20,7 @@ Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `
 
 ## Umfang
 
-- Vorlagen ersetzen die festen Einstiege: Session aus einer Ticket-Karte (`prompt`), „Neues Feature“ (`featurePrompt`), Testen auf dem Board (`boardPrompt`), „Neues Ticket“ und „Neuer Bug“. „Neuer Bug“ ist ein eigener Einstieg, damit ein neuer Bug gleich mit einer Bug-Vorlage (z. B. Bug-Diagnose) startet.
+- Vorlagen ersetzen die festen Einstiege: Session aus einer Ticket-Karte (`prompt`), „Neues Feature“ (`featurePrompt`), „Neue Session“ im Feature vom Board aus (`boardPrompt`), „Neues Ticket“ und „Neuer Bug“. „Neuer Bug“ ist ein eigener Einstieg, damit ein neuer Bug gleich mit einer Bug-Vorlage (z. B. Bug-Diagnose) startet.
 - Eine Karte vom Typ `bug` ist ebenfalls ein eigener Einstieg („Bug-Ticket“): Sie bietet nur Vorlagen an, die für Bug-Tickets freigegeben sind. Alle anderen Ticket-Typen nutzen den Einstieg „Ticket“.
 - An jedem dieser Einstiege gibt es eine Auswahl der Vorlagen.
 
@@ -28,7 +28,7 @@ Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `
 
 - **Name und kurze Beschreibung**, die in der Auswahl stehen.
 - **Prompt-Text** mit den bekannten Platzhaltern (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills stehen direkt im Text (z. B. `/grilling …`); es gibt keine eigene Skill-Liste.
-- **Einstiege**, an denen die Vorlage angeboten wird: Ticket, Bug-Ticket, Feature, Board, Neues Ticket, Neuer Bug.
+- **Einstiege**, an denen die Vorlage angeboten wird: Ticket, Bug-Ticket, Feature, Session im Feature, Neues Ticket, Neuer Bug.
 - **Zielspalte**: in welche Spalte ein Ticket beim Start wandert (ersetzt pro Vorlage das globale `sessionTarget`).
 
 Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Worktree) und ein allgemeiner Filter nach Ticket-Typ; nur Bugs sind über den Einstieg „Bug-Ticket“ getrennt.
@@ -48,8 +48,8 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 
 ## Migration und Startvorlagen
 
-- Beim ersten Start werden `prompt`, `featurePrompt` und `boardPrompt` aus der Workflow-Konfiguration zu drei Vorlagen („Ticket bearbeiten“, „Feature klären“, „Board testen“), jeweils Standard für ihren Einstieg. Danach liest Minimap die alten Schlüssel nicht mehr.
-- Ist `.minimap/templates/` leer, bietet Minimap fünf Startvorlagen an: Grilling (`/grilling`), Umsetzen (`/tdd`, Zielspalte Nachprüfen), Review (`/code-review`), Bug-Diagnose (`/diagnosing-bugs`, Standard für „Bug-Ticket“ und „Neuer Bug“), Recherche (`/research`).
+- Beim ersten Start werden `prompt`, `featurePrompt` und `boardPrompt` aus der Workflow-Konfiguration zu drei Vorlagen: „Ticket bearbeiten“ und „Feature klären“ (jeweils Standard für ihren Einstieg) und „Feature testen“ (aus `boardPrompt`, kein Standard). Danach liest Minimap die alten Schlüssel nicht mehr.
+- Ist `.minimap/templates/` leer, bietet Minimap sechs Startvorlagen an: Neue Session (schlichte Session im Kontext des Features, wartet auf den Auftrag; Standard für „Session im Feature“), Grilling (`/grilling`), Umsetzen (`/tdd`, Zielspalte Nachprüfen), Review (`/code-review`), Bug-Diagnose (`/diagnosing-bugs`, Standard für „Bug-Ticket“ und „Neuer Bug“), Recherche (`/research`).
 - Die geteilte Workflow-Konfiguration zieht ebenfalls um: von `.scratch/workflow.json` nach `.minimap/workflow.json`. Der Ordner `.minimap/` sammelt damit alles, was Minimap im Repo konfiguriert. Minimap liest danach nur noch `.minimap/workflow.json`; in diesem Repo wird die Datei einmal von Hand verschoben, eine automatische Übernahme gibt es nicht.
 
 ## Prototyp

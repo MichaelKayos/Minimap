@@ -119,7 +119,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
 <div class="proto-bar">
   <span>Klick-Dummy <b>session-templates/01</b> · Beispieldaten, nichts wird gespeichert.</span>
   <span class="sp"></span>
-  <span>Einstiege: Ticket wählen → „Session starten“ (Bug #07: nur Bug-Vorlagen) · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Board testen“ · Vorlagen unter „Workflow konfigurieren“</span>
+  <span>Einstiege: Ticket wählen → „Session starten“ (Bug #07: nur Bug-Vorlagen) · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Neue Session“ · Vorlagen unter „Workflow konfigurieren“</span>
 </div>
 <header>
   <h1>Workflow-Board</h1>
@@ -205,7 +205,7 @@ const ENTRIES = {
   ticket: 'Ticket',
   bugCard: 'Bug-Ticket',
   feature: 'Neues Feature',
-  board: 'Board testen',
+  board: 'Session im Feature',
   newTicket: 'Neues Ticket',
   newBug: 'Neuer Bug',
 };
@@ -226,8 +226,13 @@ let templates = [
   { id: 'feature-klaeren', name: 'Feature klären', origin: 'repo', description: 'Aus dem früheren „featurePrompt“: Ziel, Nutzer und Umfang erfragen.',
     entries: ['feature'], defaults: ['feature'], target: 'clarify',
     prompt: 'We are starting the feature "{{name}}" in {{folder}}/. Your ticket is {{ticket}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in {{spec}}.\n\n{{description}}Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under {{folder}}/issues/.' },
-  { id: 'board-testen', name: 'Board testen', origin: 'repo', description: 'Aus dem früheren „boardPrompt“: ich teste und schicke Screenshots.',
+  { id: 'neue-session', name: 'Neue Session', origin: 'repo', description: 'Schlichte Session im Kontext des Features; wartet auf meinen Auftrag.',
     entries: ['board'], defaults: ['board'], target: KEEP,
+    prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.
+
+Wait for my next message.' },
+  { id: 'feature-testen', name: 'Feature testen', origin: 'repo', description: 'Aus dem früheren „boardPrompt“: ich teste und schicke Screenshots.',
+    entries: ['board'], defaults: [], target: KEEP,
     prompt: 'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\nI am testing the feature and will send you what I notice next, often as a screenshot. Wait for my next message. Make small fixes directly; if it turns into more, first propose a ticket under {{folder}}/issues/.' },
   { id: 'grilling', name: 'Grilling', origin: 'repo', description: 'Plan oder Idee mit /grilling hart hinterfragen.',
     entries: ['ticket', 'feature'], defaults: [], target: 'clarify',
@@ -315,7 +320,7 @@ function splitButton(host, entry, label, extra) {
 }
 function render() {
   renderBoard(); renderDetails();
-  splitButton(document.getElementById('split-board'), 'board', 'Board testen', () => ({}));
+  splitButton(document.getElementById('split-board'), 'board', 'Neue Session', () => ({}));
 }
 
 /* Start */

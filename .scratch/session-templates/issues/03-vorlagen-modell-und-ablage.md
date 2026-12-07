@@ -10,7 +10,7 @@
 
 ## Abnahmekriterien
 
-- [ ] Eine Vorlage hat Name, Beschreibung, Einstiege (Ticket, Bug-Ticket, Feature, Board, Neues Ticket, Neuer Bug), Zielspalte und eine Standard-Markierung je Einstieg in der Frontmatter; der Prompt steht als Text darunter.
+- [ ] Eine Vorlage hat Name, Beschreibung, Einstiege (Ticket, Bug-Ticket, Feature, Session im Feature, Neues Ticket, Neuer Bug), Zielspalte und eine Standard-Markierung je Einstieg in der Frontmatter; der Prompt steht als Text darunter.
 - [ ] Vorlagen aus `.minimap/templates/` und aus dem lokalen Ordner werden gelesen; jede trägt ihre Herkunft.
 - [ ] Hat eine lokale Vorlage denselben Namen wie eine aus dem Repo, gilt die lokale.
 - [ ] Änderungen an den Dateien von außen werden übernommen.
