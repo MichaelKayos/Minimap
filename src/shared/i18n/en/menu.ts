@@ -14,6 +14,7 @@ export const menu: MenuMessages = {
     newSession: 'New Session',
     newSessionDialog: 'New Session with Options …',
     fileSearch: 'Find File …',
+    setup: 'Set Up Project …',
     openFolder: 'Open Folder …',
     save: 'Save',
     autoSave: 'Auto Save',

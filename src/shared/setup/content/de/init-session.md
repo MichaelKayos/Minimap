@@ -1,0 +1,13 @@
+Minimap hat {{project}} eben für die Arbeit mit Agenten und dem Workflow-Board eingerichtet. Hilf mir, die Einrichtung zu prüfen und zu vervollständigen.
+
+1. Lies `.minimap/setup.json`, um zu sehen, welche Dateien angelegt, ergänzt oder unverändert gelassen wurden. Lies dann die Agenten-Datei aus `agentFile`, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`, `docs/agents/domain.md`, `.minimap/workflow.json` und `.minimap/templates/`. Sieh dich im Projekt selbst um (README, Build-Dateien, Aufbau des Codes).
+2. Befrage mich, immer nur eine Frage auf einmal, und warte jeweils auf die Antwort. Schlag zu jeder Frage zuerst eine Antwort aus dem vor, was du gefunden hast, damit ich nur bestätige oder korrigiere. Weiß ich es nicht, notiere es als offen und mach weiter:
+   - Was ist das Projekt, wer nutzt es, und worauf kommt es an?
+   - Mit welchen Befehlen wird es gebaut, getestet und geprüft?
+   - Welche Fachbegriffe sollen Agenten verwenden, welche vermeiden?
+   - Welche Features (Produktbereiche) gibt es? Jedes bekommt einen Ordner unter `{{tickets}}/` mit `spec.md`.
+   - Passen die Spalten des Boards und die Zuordnung der Status zu Spalten (`mapping` in `.minimap/workflow.json`) zu unserer Arbeitsweise? Die Status-Wörter selbst bleiben wie in `docs/agents/triage-labels.md`.
+   - Welche Skills oder Werkzeuge nutzen Sessions in diesem Projekt?
+3. Schreib die Antworten dorthin, wo sie hingehören: Agenten-Datei, `GLOSSARY.md`, `{{tickets}}/<feature>/spec.md`. Halte dich an die Formate in `docs/agents/issue-tracker.md`. Zeig mir vor dem Schreiben jede Änderung und warte auf mein OK. Dateien, die es vor der Einrichtung gab (`mode` `skipped` oder `section` in `.minimap/setup.json`), gehören mir: nur ergänzen, nie umschreiben oder umstellen, und erst nach meiner Zustimmung. Nichts committen.
+4. Prüfe, dass nichts sich widerspricht: Der Basisordner in `.minimap/workflow.json` ist `{{tickets}}`, `docs/agents/issue-tracker.md` nennt denselben Ordner, die Agenten-Datei verweist auf `docs/agents/`, jeder Feature-Ordner hat eine `spec.md` mit `title` und `description` im Frontmatter, und jedes Ticket hat eine Überschrift `# NN: Titel` und eine Zeile `**Status:**`.
+5. Fasse am Ende zusammen, was du geprüft und geändert hast und was offen ist. Öffne dann `{{tickets}}/erste-schritte/issues/01-einrichtung-pruefen.md`, wenn es sie gibt, hake die erfüllten Kriterien ab und notiere den Rest unter `## Comments`. Sind alle abgehakt, schieb das Ticket in die Spalte zum Nachprüfen, wie unter „Tickets abschließen“ in `docs/agents/issue-tracker.md` beschrieben.

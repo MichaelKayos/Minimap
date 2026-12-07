@@ -158,6 +158,32 @@ target: "build"
 - Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with LF (`
 `) line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
 
+### Setup record: `.minimap/setup.json`
+
+"Projekt einrichten …" (File menu, or the hint in the header of a folder that is not set up) creates what agents need in a folder: the agent file, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`, `docs/adr/README.md`, the ticket folder (with a first feature "Erste Schritte" / "Getting started" and its ticket `01` "check the setup", only if the folder has no feature yet), `.minimap/workflow.json` and the starting session templates. It writes only after confirmation in its dialog and only what is missing; an existing `AGENTS.md` (or, without it, `CLAUDE.md`) gets a section between `<!-- minimap:start -->` and `<!-- minimap:end -->` that points to `docs/agents/`, if it has none. Its last step writes `.minimap/setup.json`; while the file exists, the folder counts as set up. A run that fails writes no `setup.json`, and the next run continues without overwriting anything.
+
+The built-in contents are a generic copy of this repository's own `docs/agents/` and of the "Agent skills" section of `CLAUDE.md`, without Minimap's own areas and rules, in `src/shared/setup/content/<language>/<template>.md`. The first time a folder that is not set up is opened, the dialog opens by itself once (remembered in `setupOffered` in `settings.json` in the user data folder; `"setupAutoOffer": false` there turns this off). With "Danach eine Einrichtungs-Session starten" (checked by default), a Claude session starts after the setup with the prompt from the template `init-session`: it interviews the user and checks that everything fits the app and its workflow. Like every template, `setup-templates/init-session.md` in the user data folder replaces it.
+
+```json
+{
+  "version": 1,
+  "minimap": "0.1.0",
+  "language": "de",
+  "agentFile": "AGENTS.md",
+  "files": {
+    "AGENTS.md": { "template": "agents", "templateVersion": 1, "source": "builtin", "mode": "file", "hash": "sha256:…" },
+    "CLAUDE.md": { "template": "claude-import", "templateVersion": 1, "source": "builtin", "mode": "file", "hash": "sha256:…" },
+    "GLOSSARY.md": { "template": "glossary", "templateVersion": 1, "source": "user", "mode": "file", "hash": "sha256:…" },
+    "docs/agents/issue-tracker.md": { "template": "issue-tracker", "templateVersion": 1, "source": "builtin", "mode": "skipped" }
+  }
+}
+```
+
+- `version`: the format, currently `1`. A file with a newer `version` is left unchanged; the folder still counts as set up.
+- `minimap`: the app version of the last setup. `language`: the language of the written files (`de`, `en`). `agentFile`: the file with the Minimap section.
+- `files`: one entry per file the setup looked at. `template` and `templateVersion`: the built-in template and its number, which grows when its content changes. A `section` entry names `agents-section`, the template of the section alone; a created `AGENTS.md` names `agents`, which contains the same section. `source`: `builtin`, or `user` for a template from `setup-templates/<template>.md` (or `<template>.<language>.md`) in Minimap's user data folder. `mode`: `file` (created), `section` (section added) or `skipped` (existed, left untouched). `hash`: SHA-256 of what was written; for `section` only of the section.
+- The ticket folder is only in `workflow.json`; session templates and `workflow.json` are not listed. No dates: they would only be noise in git.
+
 ## Closing implementation tickets
 
 Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session or the user closes it after checking. Update the ticket file in the same commit as the work, or in a follow-up commit.

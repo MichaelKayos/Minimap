@@ -44,7 +44,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/shared/workflow/prompt.ts', text: 'Ein Test stellt den Fehler nach', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' }
+  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' },
 ]
 
 function files(directory: string): string[] {

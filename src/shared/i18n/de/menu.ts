@@ -24,6 +24,8 @@ export const menu = {
     newSessionDialog: 'Neue Session mit Optionen …',
     fileSearch: 'Datei suchen …',
     openFolder: 'Ordner öffnen …',
+    // Wortlaut aus app-rahmen/22; sonst heißt die Umgebung in der Oberfläche „Ordner“.
+    setup: 'Projekt einrichten …',
     save: 'Speichern',
     autoSave: 'Automatisch speichern',
     startPage: 'Startseite',

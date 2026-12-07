@@ -22,6 +22,7 @@ import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import TemplatePicker from './workflow/TemplatePicker.vue'
 import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 import WorkflowView from './workflow/WorkflowView.vue'
+import ProjectSetup from './setup/ProjectSetup.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
@@ -539,6 +540,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
       </span>
+      <!-- Hinweis und Dialog „Projekt einrichten …“ (app-rahmen/22). -->
+      <ProjectSetup :environment-name="environment.name" />
       <button
         ref="sidebarToggle"
         type="button"

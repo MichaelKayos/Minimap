@@ -8,6 +8,7 @@ const actions: MenuActions = {
   newSessionDialog: vi.fn(),
   fileSearch: vi.fn(),
   openFolder: vi.fn(),
+  setup: vi.fn(),
   save: vi.fn(),
   setAutoSave: vi.fn(),
   go: vi.fn(),
@@ -62,6 +63,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Neue Session mit Optionen …', `${mod}+Shift+N`],
       ['Datei suchen …', `${mod}+P`],
       ['Ordner öffnen …', host === 'darwin' ? 'Command+O' : 'Control+Shift+O'],
+      ['Projekt einrichten …', undefined],
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
       ['Zurück zum Raster', `${mod}+Shift+G`],
@@ -80,7 +82,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('schaltet im Fenster der Startseite ab, was nur in einer Umgebung geht (U14)', () => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
-    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Speichern', 'Zurück zum Raster',
+    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Zurück zum Raster',
       'Features', 'Session wechseln …', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })

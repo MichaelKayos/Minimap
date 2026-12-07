@@ -40,6 +40,7 @@ const api: MinimapApi = {
   go: apiOf(contract.go),
   git: apiOf(contract.git),
   workflow: apiOf(contract.workflow),
+  setup: apiOf(contract.setup),
   pathOfFile: (file) => webUtils.getPathForFile(file)
 }
 

@@ -4,7 +4,7 @@
  * (.scratch/workflow-board/specs/ai-workflow.md).
  */
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type { PendingLink, SaveConfigResult } from '../../../shared/contract/workflow'
 import type { Session } from '../../../shared/session'
 import {
@@ -968,6 +968,36 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
+   * Die Einrichtungs-Session (app-rahmen/23), mit den gemerkten Optionen. Sie
+   * hängt am Ticket „Einrichtung prüfen“, sobald das Board es gelesen hat; die
+   * Spalte bleibt. Liest das Board es nicht binnen `wait` ms, startet sie ohne
+   * Verknüpfung: Der Auftrag nennt das Ticket ohnehin.
+   */
+  async function startSetupSession(start: { prompt: string; name: string; ticket?: string | undefined }, wait = 5000): Promise<void> {
+    const linked = start.ticket !== undefined && (await ticketRead(start.ticket, wait))
+    const { choices } = await api.newSession.form()
+    await terminals.startNewSession({ ...choices, folder: '', name: start.name, prompt: start.prompt }, linked ? { path: start.ticket! } : undefined)
+  }
+
+  /** Wartet, bis das Board das Ticket kennt. `false` nach `wait` ms. */
+  function ticketRead(path: string, wait: number): Promise<boolean> {
+    const known = (): boolean => tickets.value.some((one) => one.path === path)
+    if (known()) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        stop()
+        resolve(false)
+      }, wait)
+      const stop = watch(tickets, () => {
+        if (!known()) return
+        clearTimeout(timer)
+        stop()
+        resolve(true)
+      })
+    })
+  }
+
+  /**
    * Nach dem Anlegen eines Features gleich eine Session, wenn der Haken (oder
    * die Einstellung) es will: mit der Standard-Vorlage für „Neues Feature“
    * oder der im Auswahldialog gewählten. Die Vorgabe fragt den Nutzer nach dem
@@ -1265,6 +1295,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setSunset,
     revive,
     linkSession,
+    startSetupSession,
     discardLink,
     retryLink
   }
