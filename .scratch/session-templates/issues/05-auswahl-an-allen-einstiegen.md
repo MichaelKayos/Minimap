@@ -23,7 +23,7 @@ stage: verify
 
 ## Comments
 
-Umgesetzt und geprüft: `npm run typecheck`, `npm run lint`, `npm test` laufen durch (150 Dateien, 1513 bestanden, 14 übersprungen). `npm run test:e2e`, Stufe „fake“: 132 bestanden, 1 gescheitert, nämlich „zeigt den Befehl zum Kopieren, nennt PowerShell unter Windows und prüft erneut“ („Der Befehl kam nicht in die Zwischenablage.“). Der Fall hat mit diesem Ticket nichts zu tun; auf diesem Rechner ist die Zwischenablage mit dem Desktop geteilt. Die Stufen danach (real, sprache, englisch) liefen darum nicht.
+Umgesetzt und geprüft: `npm run typecheck`, `npm run lint`, `npm test` laufen durch (150 Dateien, 1513 bestanden, 14 übersprungen). `npm run test:e2e`, Stufe „fake“: 132 bestanden, 1 gescheitert, nämlich „zeigt den Befehl zum Kopieren, nennt PowerShell unter Windows und prüft erneut“ („Der Befehl kam nicht in die Zwischenablage.“). Der Fall prüft die Zwischenablage auf der Startseite und berührt keinen geänderten Code. Gegen den Stand vor diesem Ticket ist er nicht gegengeprüft. Die Stufen „real“ (3), „sprache“ (1) und „englisch“ (1), einzeln mit `--stage=` gestartet, liefen durch.
 
 Neue Tests: `src/shared/workflow/session-start.test.ts` (Einstieg der Karte, nur Bug-Vorlagen für Bugs, Standard je Einstieg, Füllen aus dem Text der Vorlage auch für ein noch nicht angelegtes Ticket, Zielspalte mit `''`, unbekannter Spalte, Triage und ohne Rückweg) und `src/renderer/src/stores/workflow.test.ts` (Klick startet die Standard-Vorlage mit Zielspalte; Bug-Vorlage; gewählte Vorlage; geänderter Text wörtlich; „Neues Ticket“ nimmt `new-ticket` auch beim verzögerten Start; Board und „Neues Feature“). Im e2e öffnet der Pfeil in den Details die Auswahl mit Vorschau, Esc gibt den Fokus an den Pfeil zurück; in „Neues Ticket“ liegt die Auswahl über dem Dialog, Esc führt mit erhaltener Eingabe zurück.
 
@@ -40,4 +40,5 @@ Entscheidungen:
 
 Nicht geprüft:
 - Slash-Befehle: Ob `claude` einen Prompt, der als erstes Argument mit `/grilling …` beginnt, als Skill ausführt, ist nicht mit einer echten Session geprüft. `claude --help` (2.1.337) nennt `--disable-slash-commands` („Disable all skills and commands“) und sagt, Skills würden „via /skill-name“ aufgelöst. Das spricht dafür, belegt es für das erste Argument aber nicht.
-- Die App lief nur im e2e, ein Blick in die laufende App fehlt (Breite langer Vorlagennamen auf Karten, gekürzt ab 14em). Die e2e-Stufen „real“, „sprache“ und „englisch“ liefen nicht.
+- Die App lief nur im e2e, ein Blick in die laufende App fehlt (Breite langer Vorlagennamen auf Karten, gekürzt ab 14em).
+- Das Stapeln der Auswahl über dem Dialog prüft das e2e nur aus „Neues Ticket“. „Neuer Bug“ und „Neues Feature“ nutzen dieselbe Komponente und wurden dafür nicht eigens geprüft; bei „Neues Feature“ gilt das auch für die Rückfrage „Änderungen verwerfen?“ nach Esc.
