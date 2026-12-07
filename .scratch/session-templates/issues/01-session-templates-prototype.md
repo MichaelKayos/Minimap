@@ -36,3 +36,4 @@ stage: verify
 - Rückmeldung: Der Pfeil in „Neues Ticket“ öffnete die Auswahl hinter dem Dialog. Behoben: Dialoge stapeln sich, Abbrechen/Escape schließen nur den obersten. Als Kriterium in Ticket 05 aufgenommen.
 - Rückmeldung: „Board testen“ heißt jetzt „Feature testen“. Der Einstieg vom Board heißt „Session im Feature“ (Knopf „Neue Session“); Standard ist die neue schlichte Vorlage „Neue Session“, die nur den Kontext des Features lädt und auf den Auftrag wartet. Spec und Tickets 03–05 angepasst; Startvorlagen jetzt sechs.
 - Rückmeldung: Der graue Vorlagenname machte die Start-Knöpfe zu breit. Entfernt; der Name steht jetzt im Tooltip. Spec und Ticket 05 angepasst.
+- Rückmeldung: Die Knöpfe sollen statt des allgemeinen Texts den Namen der Vorlage zeigen. Umgesetzt („▶ Ticket bearbeiten“, „▶ Anlegen + Bug-Diagnose“). Spec und Ticket 05 angepasst.

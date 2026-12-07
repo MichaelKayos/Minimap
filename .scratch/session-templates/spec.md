@@ -35,7 +35,7 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 
 ## Auswahl beim Start
 
-- Split-Button: Ein einfacher Klick startet die Standard-Vorlage des Einstiegs sofort. Der Knopf behält seine heutige Beschriftung; den Namen der Standard-Vorlage nennt nur der Tooltip, damit der Knopf nicht breiter wird.
+- Split-Button: Ein einfacher Klick startet die Standard-Vorlage des Einstiegs sofort. Der Knopf ist mit dem Namen der Standard-Vorlage beschriftet (z. B. „▶ Ticket bearbeiten“, „▶ Neue Session“, in Dialogen „▶ Anlegen + Bug-Diagnose“), ohne zusätzlichen Text, damit er nicht breiter wird.
 - Der Pfeil daneben öffnet einen Dialog mit der Liste der Vorlagen für diesen Einstieg und einer Vorschau des fertigen Prompts (Platzhalter bereits eingesetzt). Der Text lässt sich für diese eine Session anpassen, dann wird gestartet.
 - Je Einstieg ist eine Vorlage als Standard markiert.
 - Öffnet sich die Auswahl aus einem anderen Dialog (z. B. „Neues Ticket“), liegt sie darüber; Abbrechen oder Escape führt zurück in diesen Dialog.

@@ -119,7 +119,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
 <div class="proto-bar">
   <span>Klick-Dummy <b>session-templates/01</b> · Beispieldaten, nichts wird gespeichert.</span>
   <span class="sp"></span>
-  <span>Einstiege: Ticket wählen → „Session starten“ (Bug #07: nur Bug-Vorlagen) · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Neue Session“ · Vorlagen unter „Workflow konfigurieren“</span>
+  <span>Einstiege: Ticket wählen → Start-Knopf (Bug #07: nur Bug-Vorlagen) · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Neue Session“ · Vorlagen unter „Workflow konfigurieren“</span>
 </div>
 <header>
   <h1>Workflow-Board</h1>
@@ -305,20 +305,20 @@ function renderDetails() {
     <h3>#${t.id} ${esc(t.title)}</h3>
     <div class="meta">${t.type} · Spalte ${colTitle(t.col)}</div>
     <div class="actions"><span class="split" id="split-ticket"></span></div>
-    <p class="small muted">Klick auf „Session starten“ nimmt die Standard-Vorlage für ${selected.type === 'bug' ? 'Bug-Tickets (nur Bug-Vorlagen)' : 'Tickets'}. Der Pfeil öffnet die Auswahl mit Vorschau.</p>
+    <p class="small muted">Der Knopf zeigt die Standard-Vorlage für ${selected.type === 'bug' ? 'Bug-Tickets (nur Bug-Vorlagen)' : 'Tickets'}. Der Pfeil öffnet die Auswahl mit Vorschau.</p>
     <p>${esc(t.desc)}</p>`;
-  splitButton(document.getElementById('split-ticket'), cardEntry(), 'Session starten', () => ({}));
+  splitButton(document.getElementById('split-ticket'), cardEntry(), '', () => ({}));
 }
 function splitButton(host, entry, label, extra) {
   const def = defaultFor(entry);
-  host.innerHTML = `<button class="button primary" title="${def ? 'Startet mit der Vorlage „' + esc(def.name) + '“' : 'Keine Vorlage für diesen Einstieg'}">▶ ${label}</button><button class="button primary arrow" title="Vorlage wählen">▾</button>`;
+  host.innerHTML = `<button class="button primary" title="${def ? 'Session mit der Vorlage „' + esc(def.name) + '“ starten' : 'Keine Vorlage für diesen Einstieg'}">▶ ${label}${def ? esc(def.name) : 'Keine Vorlage'}</button><button class="button primary arrow" title="Vorlage wählen">▾</button>`;
   const [main, arrow] = host.querySelectorAll('button');
   main.onclick = () => def && start(entry, def, fill(def.prompt, context(entry, extra())), extra());
   arrow.onclick = () => openPicker(entry, extra);
 }
 function render() {
   renderBoard(); renderDetails();
-  splitButton(document.getElementById('split-board'), 'board', 'Neue Session', () => ({}));
+  splitButton(document.getElementById('split-board'), 'board', '', () => ({}));
 }
 
 /* Start */
@@ -392,7 +392,7 @@ function createExtra() {
 function renderCreateSplit() {
   const host = document.getElementById('split-create');
   if (!document.getElementById('create-session').checked) { host.innerHTML = ''; return; }
-  splitButton(host, createEntry, 'Anlegen und Session starten', createExtra);
+  splitButton(host, createEntry, 'Anlegen + ', createExtra);
 }
 document.getElementById('create-session').onchange = renderCreateSplit;
 document.getElementById('create-only').onclick = () => { if (createEntry !== 'feature') tickets.push(createExtra().ticket); close(); render(); toast('Angelegt, ohne Session.'); };
