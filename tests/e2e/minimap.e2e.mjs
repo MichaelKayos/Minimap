@@ -1683,6 +1683,12 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Die ID folgt dem Namen; ins Repository statt lokal.
       await editor().$('label*=Gespeichert').$('select').selectByAttribute('value', 'repo')
       await expect(editor().$('code.path')).toHaveText('.minimap/templates/mein-bug-check.md')
+      // Auch der Einstieg „Session ohne Feature“ (session-templates/07) hat eine Zeile, ohne stillen Standard.
+      const sessionOffer = editor().$('input[aria-label="An „Session ohne Feature“ anbieten"]')
+      await sessionOffer.click()
+      await expect(editor().$('//div[contains(@class, "entry-row")][.//label[contains(., "Session ohne Feature")]]'))
+        .toHaveText(expect.stringContaining('Standard: keine'))
+      await sessionOffer.click()
       await editor().$('input[aria-label="An „Neuer Bug“ anbieten"]').click()
       await editor().$('button[aria-label="Für „Neuer Bug“ zum Standard machen"]').click()
       await expect(editor().$('//div[contains(@class, "entry-row")][.//label[contains(., "Neuer Bug")]]').$('.chip.standard')).toHaveText('Standard')

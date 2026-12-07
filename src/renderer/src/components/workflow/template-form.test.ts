@@ -112,6 +112,12 @@ describe('entryState', () => {
     expect(entryState(draftOf(b, 'repo'), 'ticket', lists([b]), b, [])).toEqual({ kind: 'implicit' })
   })
 
+  it('bei „Session ohne Feature“ gibt es keinen Standard ohne Markierung (session-templates/07)', () => {
+    const offered = toggleEntry(draftOf(b, 'repo'), 'session', true)
+    expect(entryState(offered, 'session', lists([b]), b, [])).toEqual({ kind: 'other', by: undefined })
+    expect(entryState(makeDefault(offered, 'session'), 'session', lists([b]), b, [])).toEqual({ kind: 'default' })
+  })
+
   it('sagt, wenn eine lokale Vorlage den Standard hält', () => {
     const local = template('z', 'local', { defaults: ['ticket'] })
     const draft = makeDefault(draftOf(b, 'repo'), 'ticket')
