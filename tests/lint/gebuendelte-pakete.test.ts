@@ -32,15 +32,15 @@ function runtimeImports(text: string): string[] {
   const found: string[] = []
   // import … from 'x' / export … from 'x' (über mehrere Zeilen)
   for (const match of text.matchAll(/\b(import|export)\s+([^'";]*?)\s+from\s+['"]([^'"]+)['"]/g)) {
-    const clause = match[2].trim()
+    const clause = (match[2] ?? '').trim()
     if (/^type\b/.test(clause)) continue
-    const named = /^\{([^}]*)\}$/.exec(clause)
-    if (named && named[1].split(',').map((part) => part.trim()).filter(Boolean).every((part) => /^type\s/.test(part))) continue
-    found.push(match[3])
+    const named = /^\{([^}]*)\}$/.exec(clause)?.[1]
+    if (named !== undefined && named.split(',').map((part) => part.trim()).filter(Boolean).every((part) => /^type\s/.test(part))) continue
+    if (match[3]) found.push(match[3])
   }
   // import 'x' (Nebenwirkung, etwa CSS) und import('x')
-  for (const match of text.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) found.push(match[1])
-  for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) found.push(match[1])
+  for (const match of text.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) if (match[1]) found.push(match[1])
+  for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) if (match[1]) found.push(match[1])
   return found
 }
 
