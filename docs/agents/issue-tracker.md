@@ -153,8 +153,8 @@ target: "build"
 - `default`: the entries for which it is the default; only entries listed in `entries` count. If several templates are the default for an entry, the local one wins, then the first by id; if none is, the first offered by id.
 - `target`: the column a ticket moves to when the session starts. Without it, `sessionTarget` of the workflow configuration applies; `target: ""` keeps the ticket where it is; an unknown column counts as missing.
 - Below the frontmatter: the prompt, with the same placeholders as the prompts in the workflow configuration (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills are written into the text (`/grilling …`).
-- Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with `
-` line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
+- Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with LF (`
+`) line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
 
 ## Closing implementation tickets
 
