@@ -3,6 +3,7 @@ import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
+import { useNow } from '../now'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
 import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
@@ -21,6 +22,17 @@ const emit = defineEmits<{ open: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
+const now = useNow()
+
+/**
+ * Atmen nur bei „braucht dich“ (app-rahmen/21, Q1), und alle Kacheln im selben
+ * Takt: Die Verzögerung setzt jede Kachel auf die Wanduhr, statt beim Einhängen
+ * neu zu beginnen (F9). Neu gesetzt, sobald der Status wechselt.
+ */
+const PULSE_MS = 2800
+const pulseDelay = computed(() => props.session.status === 'needs-you'
+  ? `${-(Date.now() % PULSE_MS)}ms`
+  : undefined)
 const hasTerminal = computed(() => !!props.session.id && terminals.openIds.includes(props.session.id))
 // Auch die Meldung eines gescheiterten Terminals soll man öffnen können.
 const openable = computed(() => props.provisional || hasTerminal.value || canOpen(props.session))
@@ -115,6 +127,7 @@ function retry(): void {
     ref="tile"
     class="tile session"
     :class="[statusClass(session.status), { openable, 'has-live': hasTerminal, 'starting-tile': provisional, failed }]"
+    :style="pulseDelay ? { '--pulse-delay': pulseDelay } : undefined"
     @click="open"
     @contextmenu.prevent="!provisional && terminals.showMenu(session)"
   >
@@ -147,9 +160,10 @@ function retry(): void {
         v-if="!provisional"
         :datetime="new Date(session.lastActivity).toISOString()"
         :title="`${t.environment.tile.lastActivity}: ${formatTime(session.lastActivity)}`"
-      >{{ formatWhen(session.lastActivity) }}</time>
+      >{{ formatWhen(session.lastActivity, now) }}</time>
     </p>
-    <p v-if="hasSurface" class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
+    <!-- Die letzte Nachricht steht immer hier, über der Fläche, mit und ohne Terminal (app-rahmen/21, F1). -->
+    <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
     <div v-if="hasSurface" ref="slot" class="live">
       <div v-if="surface" class="surface" :class="{ failed: surface.retry }" :role="surface.retry ? 'alert' : 'status'">
@@ -160,14 +174,12 @@ function retry(): void {
       </div>
     </div>
     <div v-else class="summary">
-      <p v-if="session.lastMessage" class="message">{{ session.lastMessage }}</p>
       <p v-if="session.location === 'app'" class="elsewhere">{{ t.environment.tile.otherWindow }}</p>
       <p v-else-if="session.hostApp" class="elsewhere">
         {{ t.environment.tile.runsInHostApp(session.hostApp) }}
       </p>
-      <p v-else-if="session.location === 'terminal'" class="elsewhere">
-        {{ t.environment.tile.typeBgBefore }} <code>/bg</code> {{ t.environment.tile.typeBgAfter }}
-      </p>
+      <!-- Wie sie live erscheint, sagt der Hinweis über dem Raster einmal für alle (Q4). -->
+      <p v-else-if="session.location === 'terminal'" class="elsewhere">{{ t.environment.tile.inTerminal }}</p>
       <p v-else-if="session.location === 'nowhere'" class="transcript">
         {{ session.recentMessages?.join('\n') ?? t.environment.tile.noHistory }}
       </p>
@@ -223,8 +235,7 @@ function retry(): void {
   --frame: var(--frame-green);
 }
 
-.session.status-needs-you::after,
-.session.status-running::after {
+.session.status-needs-you::after {
   position: absolute;
   inset: 0;
   border: 1px solid var(--status-color);
@@ -233,11 +244,9 @@ function retry(): void {
   pointer-events: none;
   content: '';
   animation: status-frame-pulse 2.8s ease-in-out infinite;
+  /* Alle Kacheln im selben Takt (PULSE_MS im Skript). */
+  animation-delay: var(--pulse-delay, 0ms);
   animation-play-state: var(--status-motion, running);
-}
-
-.session.status-needs-you::after {
-  animation-duration: 2s;
 }
 
 /* Nur Deckkraft ändern, damit Chromium nicht das Terminal in der Kachel neu zeichnet. */
@@ -248,8 +257,7 @@ function retry(): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .session.status-needs-you::after,
-  .session.status-running::after {
+  .session.status-needs-you::after {
     animation: none;
   }
 }
@@ -283,6 +291,26 @@ function retry(): void {
   gap: 2px;
 }
 
+/*
+ * Gesperrte ✎ und ■ sind ein Angebot, kein Zustand: wie „Verknüpfen“ erst unter
+ * der Maus oder mit dem Fokus, damit Kacheln ohne Terminal ruhig bleiben (F11).
+ * Der Grund steht im Tooltip.
+ */
+.heading-actions :deep([aria-disabled='true']) {
+  opacity: 0;
+}
+
+.session:hover .heading-actions :deep([aria-disabled='true']),
+.session:focus-within .heading-actions :deep([aria-disabled='true']) {
+  opacity: 0.48;
+}
+
+@media (hover: none) {
+  .heading-actions :deep([aria-disabled='true']) {
+    opacity: 0.48;
+  }
+}
+
 .open-session {
   display: block;
   width: 100%;
@@ -301,8 +329,9 @@ function retry(): void {
   font-weight: 670;
 }
 
+/* Eine Zeile: So stehen Statuszeile und Fläche aller Kacheln einer Rasterzeile gleich hoch (F2). */
 .title span {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .facts {
@@ -338,6 +367,12 @@ function retry(): void {
   white-space: nowrap;
 }
 
+/* Model und Zeit sind zwei Angaben, nicht eine (F13). */
+.facts .model:not(:empty) + time::before {
+  margin-inline-end: 8px;
+  content: '·';
+}
+
 .facts .model {
   max-width: 100%;
   overflow: hidden;
@@ -358,16 +393,21 @@ function retry(): void {
 }
 
 .message {
-  min-height: 0;
+  flex-shrink: 0;
+  /* Auch ohne Nachricht eine Zeile: Die Fläche darunter beginnt auf jeder Kachel gleich hoch (L3). */
+  min-height: 1lh;
   font-size: var(--text-s);
   -webkit-line-clamp: 2;
 }
 
+/* Mit Terminal eine Zeile, damit die Terminal-Fläche gleich groß bleibt (L3). */
 .has-live .message {
-  flex-shrink: 0;
-  /* Auch ohne Nachricht eine Zeile: Die Terminal-Fläche bleibt gleich groß (L3). */
-  min-height: 1lh;
   -webkit-line-clamp: 1;
+}
+
+/* Wartet die Session auf dich, ist die Frage eine Terminalzeile wert (Q2). */
+.has-live.status-needs-you .message {
+  -webkit-line-clamp: 2;
 }
 
 /* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel. */
@@ -473,7 +513,8 @@ function retry(): void {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 2px 8px;
+  /* Jeder Subagent ein eigener Eintrag, nicht eine durchlaufende Zeile (F7). */
+  gap: 2px 16px;
   max-height: 46px;
 }
 

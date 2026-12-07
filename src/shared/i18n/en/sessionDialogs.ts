@@ -69,6 +69,7 @@ export const sessionDialogs: SessionDialogsMessages = {
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
     noArchived: 'No archived sessions.',
+    openReading: 'Open in the reading view',
     noEnded: 'No ended sessions.'
   }
 }

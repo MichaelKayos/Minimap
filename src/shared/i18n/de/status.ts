@@ -6,6 +6,13 @@ export const status = {
     running: 'läuft',
     ended: 'beendet'
   },
+  /** Hinter einer Zahl in den Zählern über dem Raster: „1 braucht dich“, „2 brauchen dich“ (app-rahmen/21, F15). */
+  sessionCount: {
+    'needs-you': (count: number): string => (count === 1 ? 'braucht dich' : 'brauchen dich'),
+    free: (_count: number): string => 'frei',
+    running: (count: number): string => (count === 1 ? 'läuft' : 'laufen'),
+    ended: (_count: number): string => 'beendet'
+  },
   subagent: {
     running: 'läuft',
     finished: 'fertig',

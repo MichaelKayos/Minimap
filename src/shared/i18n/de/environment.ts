@@ -39,6 +39,10 @@ export const environment = {
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
     countsLabel: 'Sessions je Status',
+    /** Einmal über dem Raster, sobald eine Session im Terminal läuft (app-rahmen/21). Um `<code>/bg</code>` herum. */
+    bgHintBefore: 'Sessions in einem Terminal erscheinen hier live, wenn du dort',
+    bgHintAfter: 'tippst.',
+    showAll: 'Alle zeigen',
     /** Die Zähler sind Filter (U6). */
     filterHint: 'Nur diese zeigen, noch einmal klicken für alle',
     /** Am Zähler „braucht dich“: dazu das Kürzel, das reihum zur nächsten führt. */
@@ -77,9 +81,8 @@ export const environment = {
     /** Auf der Terminal-Fläche, wenn das Anhängen vor dem ersten Bild scheitert. */
     connectFailed: 'Verbinden gescheitert',
     runsInHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}. Hier nur zum Lesen.`,
-    /** Um `<code>/bg</code>` herum. */
-    typeBgBefore: 'Im Terminal',
-    typeBgAfter: 'tippen, dann erscheint sie hier live.',
+    /** Auf der Kachel einer Session im Terminal. Wie sie live erscheint, sagt der Hinweis über dem Raster einmal. */
+    inTerminal: 'Läuft in einem Terminal.',
     noHistory: 'Kein Verlauf vorhanden.'
   },
   switcher: {
@@ -99,7 +102,10 @@ export const environment = {
   },
   picker: {
     title: 'Session daneben öffnen',
-    hint: 'Ziehe eine Session an den Rand oder wähle eine Seite.',
+    /** Erst die Session, dann die Seite (app-rahmen/21, F20). */
+    hint: 'Wähle eine Session und dann eine Seite, oder ziehe sie an den Rand.',
+    chooseFirst: 'Erst eine Session wählen.',
+    cancel: 'Abbrechen',
     alreadyOpen: 'schon offen',
     locationUnknown: 'Ort noch unbekannt',
     withReason: (title: string, reason: string) => `${title} (${reason})`,

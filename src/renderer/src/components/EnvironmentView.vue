@@ -12,7 +12,7 @@ import { measureAfterPaint } from '../performance'
 import { rasterTiles, type RasterTile } from '../raster-tiles'
 import { isGridKey, nextTile } from '../grid-navigation'
 import { isComplete, type Build } from '../start-steps'
-import { statusClass, statusWord, stopPhaseLabel } from '../status'
+import { statusClass, statusCountWord, stopPhaseLabel } from '../status'
 import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
@@ -492,6 +492,25 @@ watch(counts, (latest) => {
   const active = latest.find(({ status }) => status === statusFilter.value)
   if (statusFilter.value && !active?.count) statusFilter.value = undefined
 })
+/** „Alle zeigen“ hebt den Filter auf; der Fokus geht an den Zähler, der ihn gesetzt hatte (F14). */
+async function showAll(): Promise<void> {
+  const status = statusFilter.value
+  statusFilter.value = undefined
+  await nextTick()
+  overview.value?.querySelector<HTMLElement>(`.counts .status-${status} .count-filter`)?.focus()
+}
+/** Esc im Raster hebt einen Filter auf (F14). Ohne Filter geht Esc weiter. */
+function clearFilterOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || !statusFilter.value) return
+  event.preventDefault()
+  void showAll()
+}
+/**
+ * Läuft eine Session in einem Terminal, sagt der Hinweis über dem Raster einmal,
+ * wie sie live erscheint, statt auf jeder Kachel (app-rahmen/21, Q4).
+ */
+const runsInTerminal = computed(() =>
+  !!store.inRaster?.some((session) => session.location === 'terminal' && !session.hostApp))
 /** Eine neue Session, deren Status noch fehlt, bleibt immer sichtbar. */
 function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   return !!statusFilter.value && !!session.status && session.status !== statusFilter.value
@@ -550,7 +569,13 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list || !!workflow.view }" @focusin="rememberOverviewFocus">
+      <div
+        ref="overview"
+        class="overview"
+        :class="{ hidden: fullscreen || !!list || !!workflow.view }"
+        @focusin="rememberOverviewFocus"
+        @keydown="clearFilterOnEscape"
+      >
         <div class="top">
           <div class="overview-title">
             <h1 ref="overviewHeading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
@@ -601,10 +626,19 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
                 @click="toggleFilter(status)"
               >
                 <span class="status-dot" aria-hidden="true"></span>
-                <span><strong class="status-word">{{ count }}</strong> {{ statusWord(status) }}</span>
+                <span><strong class="status-word">{{ count }}</strong> {{ statusCountWord(status, count ?? 0) }}</span>
+              </button>
+            </li>
+            <!-- Mit Filter: der Weg zurück zu allen, sichtbar statt nur im Tooltip (F14). -->
+            <li v-if="statusFilter" class="show-all">
+              <button type="button" class="count-filter" :title="`${t.environment.view.showAll} (Esc)`" @click="showAll">
+                {{ t.environment.view.showAll }}
               </button>
             </li>
           </ul>
+          <p v-if="runsInTerminal" class="bg-hint">
+            {{ t.environment.view.bgHintBefore }} <code>/bg</code> {{ t.environment.view.bgHintAfter }}
+          </p>
         </div>
         <div class="raster" @keydown="moveInRaster">
           <div class="new-card">
@@ -1069,6 +1103,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .overview {
   --overview-padding: clamp(22px, 3.2cqw, 48px);
   overflow: auto;
+  /* Kommt oder geht die Scrollleiste, etwa mit einem Filter, bleibt das Raster stehen (F27). */
+  scrollbar-gutter: stable;
 }
 
 .overview.hidden {
@@ -1219,6 +1255,18 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 
 .count-filter:disabled {
   cursor: default;
+}
+
+/* „Alle zeigen“: hinter den Zählern, ohne Punkt, im Ton des Texts. */
+.show-all .count-filter {
+  color: var(--text);
+}
+
+/* Einmal für alle Kacheln im Terminal (Q4): ruhig, unter den Zählern. */
+.bg-hint {
+  margin: -8px 0 20px;
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 
 /* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
