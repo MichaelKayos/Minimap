@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Eine Kante: Pfad nach `pathfindingMethod`, Strichart, Spitzen an den Enden, Beschriftung in der Mitte. */
-import { EdgeLabelRenderer } from '@vue-flow/core'
+import { EdgeLabelRenderer } from '@xyflow/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { edgePath } from '../../../../shared/canvas/geometry'
 import type { Side } from '../../../../shared/canvas/model'
