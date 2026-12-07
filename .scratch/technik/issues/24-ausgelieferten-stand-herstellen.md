@@ -1,6 +1,8 @@
-# 01: Ausgelieferten Stand herstellen und prüfbar machen
+# 24: Ausgelieferten Stand herstellen und prüfbar machen
 
-**What to build:** Was im Arbeitsordner läuft, ist das, was `package.json` festlegt, und ein Befehl prüft alles, was CI prüfen würde. Befunde Q1, Q3, Q9, Q15, Q16 in der [Review](../review.md).
+**Früher:** `feinschliff/01`
+
+**What to build:** Was im Arbeitsordner läuft, ist das, was `package.json` festlegt, und ein Befehl prüft alles, was CI prüfen würde. Befunde Q1, Q3, Q9, Q15, Q16 in der [Review](../specs/feinschliff-review.md).
 
 1. `npm ci`. Danach zeigt `npm ls node-pty` die festgelegte Beta ohne „invalid“.
 2. Skripte in `package.json`:
@@ -10,7 +12,7 @@
 4. Der PTY-Helfer schreibt beim Start eine Zeile ins Protokoll: Version von `node-pty`, ob das mitgelieferte ConPTY benutzt wird.
 5. `.gitattributes`: Text mit LF, `src/main/adapters/claude-cli/samples/**` mit `-text`. Dateien mit gemischten Zeilenenden einmal bereinigen.
 6. `electron`, `@xterm/*` und `@anthropic-ai/claude-agent-sdk` genau festlegen, ohne Zirkumflex.
-7. Mit der Beta neu laufen lassen: `check:full`, dazu E2E dreimal hintereinander. Die Notiz „E2E nach node-pty 1.2.0-beta.19“ in `architektur/10` berichtigen.
+7. Mit der Beta neu laufen lassen: `check:full`, dazu E2E dreimal hintereinander. Die Notiz „E2E nach node-pty 1.2.0-beta.19“ in `technik/14` berichtigen.
 
 **Blocked by:** None (can start immediately)
 
@@ -22,7 +24,7 @@
 - [x] `check-win-package.mjs` scheitert, wenn das Paket eine andere `node-pty`-Version enthält (einmal mit Absicht ausgelöst)
 - [x] `main.log` enthält die Zeile mit Version und ConPTY
 - [x] `git ls-files --eol` zeigt keine Datei mit gemischten Zeilenenden außer den Aufzeichnungen
-- [x] Notiz in `architektur/10` beschreibt, auf welcher Version welche Läufe waren
+- [x] Notiz in `technik/14` beschreibt, auf welcher Version welche Läufe waren
 
 ## Comments
 

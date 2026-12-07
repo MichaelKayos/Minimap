@@ -1,4 +1,6 @@
-# 01: Herkunft im Raster anzeigen
+# 36: Herkunft im Raster anzeigen
+
+**Früher:** `herkunft/01`
 
 **What to build:** Im Raster zeigt jede Kachel, woher die Session kommt: **App** (Claude Desktop), **VS Code** oder **CLI**. Die Angabe steht mit passendem Symbol dort, wo heute der Ort steht („App“/„Terminal“/„Hintergrund“). Heute ist sie irreführend: Eine Session aus Claude Desktop zeigt „Terminal“, eine CLI-Session, die in Minimap offen ist, zeigt „App“.
 

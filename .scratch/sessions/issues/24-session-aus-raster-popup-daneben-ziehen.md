@@ -1,8 +1,10 @@
-# 41: Session aus dem Raster-Popup daneben ziehen
+# 24: Session aus dem Raster-Popup daneben ziehen
+
+**Früher:** `session-app/41`
 
 **What to build:** Im Vollbild öffnet ein neuer Button in der Kopfzeile ein Popup mit dem Raster der Sessions. Sobald man eine Kachel zieht, schließt sich das Popup, und die Session bleibt am Mauszeiger. Danach geht es weiter wie bei der Datei in Ticket 40: an den Rand ziehen, die offene Ansicht rückt zur Seite, und beim Loslassen erscheint die Session in der freien Hälfte.
 
-**Blocked by:** 40 (Datei neben das Vollbild ziehen)
+**Blocked by:** dateien/06 (Datei neben das Vollbild ziehen)
 
 **Status:** resolved
 

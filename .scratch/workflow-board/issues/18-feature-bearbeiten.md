@@ -1,6 +1,8 @@
 # 18: Feature bearbeiten
 
-**What to build:** Im Board eines Features öffnet **Bearbeiten** einen Dialog mit Name und Beschreibung. Gespeichert wird in `spec.md`; der Ordner bleibt, wie er ist. Im selben Dialog liegen **Feature einstellen** und **Wiederbeleben** (Ticket 16). Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/18`
+
+**What to build:** Im Board eines Features öffnet **Bearbeiten** einen Dialog mit Name und Beschreibung. Gespeichert wird in `spec.md`; der Ordner bleibt, wie er ist. Im selben Dialog liegen **Feature einstellen** und **Wiederbeleben** (Ticket 16). Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 03, 06
 
@@ -21,4 +23,4 @@
 - Unveränderte Felder im Frontmatter bleiben, wie sie geschrieben stehen.
 - Bewusst ohne Rückwärtskompatibilität (Wunsch des Nutzers): Eine `spec.md` ohne `description` im Frontmatter zeigt keine Beschreibung mehr, auch wenn ihr erster Absatz eine war. Das betrifft die Specs dieses Repos unter `.scratch/`, die kein Frontmatter haben.
 - Auch ein eingestelltes Feature lässt sich bearbeiten: Name und Beschreibung sind keine neue Arbeit.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (spec.md aus „Neues Feature“, alte spec.md mit eigenem Text, geleerte Beschreibung, parallele Änderung, fehlende spec.md) und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (spec.md aus „Neues Feature“, alte spec.md mit eigenem Text, geleerte Beschreibung, parallele Änderung, fehlende spec.md) und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake`. Nicht unter Windows und macOS geprüft (siehe 09).

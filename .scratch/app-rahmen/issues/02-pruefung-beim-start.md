@@ -1,8 +1,10 @@
-# 19: Prüfung beim Start
+# 02: Prüfung beim Start
 
-**What to build:** Beim Start prüft Minimap, ob `claude` passt. Fehlt etwas, sieht der Nutzer eine Hinweisseite statt der App. [Spezifikation](../spec.md) Abschnitt 4.
+**Früher:** `session-app/19`
 
-**Blocked by:** 18 (Gerüst und Installation)
+**What to build:** Beim Start prüft Minimap, ob `claude` passt. Fehlt etwas, sieht der Nutzer eine Hinweisseite statt der App. [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 4.
+
+**Blocked by:** technik/05 (Gerüst und Installation)
 
 **Status:** resolved
 

@@ -26,7 +26,7 @@ const t = useMessages()
       </span>
     </li>
   </ul>
-  <!-- Ohne Subagents nichts, weder „–“ noch „keine Subagents“: Auf vielen Kacheln wäre das nur Rauschen (L3, L4, session-app/61). -->
+  <!-- Ohne Subagents nichts, weder „–“ noch „keine Subagents“: Auf vielen Kacheln wäre das nur Rauschen (L3, L4, sessions/40). -->
 </template>
 
 <style scoped>

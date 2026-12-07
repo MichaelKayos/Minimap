@@ -1,7 +1,7 @@
 /**
  * Das Workflow-Board eines Fensters: der gelesene Stand der Features und
  * Tickets, was gerade zu sehen ist, und die Änderungen an Tickets
- * (.scratch/ai-workflow/spec.md).
+ * (.scratch/workflow-board/specs/ai-workflow.md).
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
@@ -74,7 +74,7 @@ export type Conflict = PendingChange
  */
 export type NoticeActionKind = 'undoMove' | 'reopen' | 'reapply' | 'retry' | 'openTicket' | 'retryLink' | 'undoRemove' | 'restart'
 
-/** Welcher Dialog eine Session startet: „Neues Ticket“ oder „Neuer Bug“ (ai-workflow/39). */
+/** Welcher Dialog eine Session startet: „Neues Ticket“ oder „Neuer Bug“ (workflow-board/39). */
 export type SessionChoiceKind = 'ticket' | 'bug'
 
 /** Was „Speichern“ in „Workflow konfigurieren“ ergab; `message` ist der Text für den Dialog. */
@@ -96,7 +96,7 @@ export interface WorkflowNotice {
   /**
    * Ein Hinweis zur Eingabe oder eine Ablehnung („nicht in diesem Ordner“,
    * „Erst triagieren“), kein Fehler: Er bleibt stehen wie ein Fehler, bis die
-   * nächste Handlung ihn ablöst, sieht aber neutral aus (ai-workflow/26).
+   * nächste Handlung ihn ablöst, sieht aber neutral aus (workflow-board/26).
    */
   hint?: boolean | undefined
   action?: NoticeAction | undefined
@@ -152,7 +152,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const snapshot = shallowRef<WorkflowSnapshot>()
   const config = shallowRef<WorkflowConfig>()
-  /** Woher `config` kommt: `.scratch/workflow.json` im Ordner (`repo`) oder diesem Rechner (`local`), ai-workflow/41. */
+  /** Woher `config` kommt: `.scratch/workflow.json` im Ordner (`repo`) oder diesem Rechner (`local`), workflow-board/41. */
   const configSource = ref<ConfigSource>('local')
   /** Bei `repo`: der gelesene Stand der Datei, für Speichern ohne Überschreiben. */
   const configHash = ref<string>()
@@ -171,12 +171,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const layout = ref<BoardPreferences['layout']>('board')
   /**
    * Die letzte Wahl „Danach gleich eine Session starten“ je Dialog, für alle
-   * Fenster gemerkt (ai-workflow/39). `undefined`: noch keine Wahl.
+   * Fenster gemerkt (workflow-board/39). `undefined`: noch keine Wahl.
    */
   const sessionChoice = ref<Record<SessionChoiceKind, boolean | undefined>>({ ticket: undefined, bug: undefined })
   /**
    * Tickets, an denen gerade eine Session startet, ohne dass das Board dem
-   * Start weicht (ai-workflow/39): Die Karte zeigt „Session startet …“, bis
+   * Start weicht (workflow-board/39): Die Karte zeigt „Session startet …“, bis
    * die Session verknüpft ist oder der Start scheitert.
    */
   const startingSessions = ref(new Set<string>())
@@ -316,7 +316,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const typeName = (type: string): string => m().workflow.types[type] ?? type
   const columnTitle = (id: string): string => config.value?.columns.find((column) => column.id === id)?.title ?? id
-  /** Die Spalte neuer Tickets: Sie sind `needs-triage` und stehen in der Spalte dieses Status (ai-workflow/44). */
+  /** Die Spalte neuer Tickets: Sie sind `needs-triage` und stehen in der Spalte dieses Status (workflow-board/44). */
   const inboxColumn = computed(() => (config.value ? statusColumn('needs-triage', config.value) : undefined))
 
   let following = false
@@ -334,7 +334,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       useSnapshot(next)
     })
     // Nur im E2E-Build: Der Test hält neue Stände an, damit das Board beim
-    // Schreiben sicher den alten Hash kennt (ai-workflow/22). Loslassen liefert
+    // Schreiben sicher den alten Hash kennt (workflow-board/22). Loslassen liefert
     // den letzten angehaltenen Stand nach.
     if (__MINIMAP_E2E__) {
       Object.assign(window, {
@@ -501,7 +501,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit
    * `start` startet dann gleich eine Session daran (Haken im Dialog, letzte
    * Wahl oder Vorgabe `ticketSession`). Das Board bleibt dabei sichtbar
-   * (ai-workflow/39); die Karte zeigt, dass die Session startet. Die Wahl
+   * (workflow-board/39); die Karte zeigt, dass die Session startet. Die Wahl
    * des Häkchens merkt sich der Dialog selbst (`rememberSessionChoice`).
    */
   function openCreated(path: string, notice: string, start = false): void {
@@ -717,7 +717,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Nach dem Start hängt sie am Ticket. Ein neues Ticket steht in der Triage:
    * Die Session triagiert es und es bleibt in seiner Spalte (`sessionPhase`).
    *
-   * Mit `stay` bleibt das Board sichtbar (ai-workflow/39): Die Karte zeigt
+   * Mit `stay` bleibt das Board sichtbar (workflow-board/39): Die Karte zeigt
    * „Session startet …“ (`isStarting`), danach ihre Session. Scheitert der
    * Start, steht der Grund am Ticket mit „Erneut starten“. Will Claude Code
    * vorher eine Bestätigung, kommt der Start doch ins Vollbild: Dort fragt es.
@@ -899,7 +899,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
-   * Setzt den Status von Hand (ai-workflow/43): ein Kommentar hinter dem
+   * Setzt den Status von Hand (workflow-board/43): ein Kommentar hinter dem
    * Statuswort bleibt, `stage` entfällt, die Karte folgt dem Status in seine
    * Spalte. Geschlossene und archivierte Tickets und eingestellte Features
    * lehnt der Hauptprozess ab.

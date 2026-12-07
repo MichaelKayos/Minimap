@@ -1,7 +1,7 @@
 /**
  * Wie der Nutzer Boards sieht: „Nur offene“ und Board oder Liste, dazu die
  * letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“ und
- * „Neuer Bug“ (ai-workflow/39). Gilt für alle Boards und Fenster und bleibt
+ * „Neuer Bug“ (workflow-board/39). Gilt für alle Boards und Fenster und bleibt
  * über einen Neustart, in `settings.json`.
  */
 import { join } from 'node:path'

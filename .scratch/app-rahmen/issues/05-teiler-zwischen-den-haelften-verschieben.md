@@ -1,4 +1,6 @@
-# 47: Teiler zwischen den Hälften verschieben
+# 05: Teiler zwischen den Hälften verschieben
+
+**Früher:** `session-app/47`
 
 **What to build:** Ist der Hauptbereich geteilt (Ticket 40/41), sitzt zwischen den beiden Hälften ein Teiler. Zieht man ihn nach links oder rechts, ändert sich das Verhältnis der Hälften stufenlos statt fest 50/50. Keine Hälfte wird schmaler als 15 % der Breite des Hauptbereichs (ohne Explorer). Terminals in den Hälften passen ihre Größe an. Jede neue Teilung beginnt wieder bei 50/50.
 

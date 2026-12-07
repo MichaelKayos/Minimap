@@ -1,6 +1,6 @@
 # Umstellung von `.scratch` auf Bereiche: Zuordnung (Schritt 0)
 
-Erzeugt von `scripts/scratch-migration/mapping.mjs`. Noch ist nichts verschoben. Zum Ändern einer Zuordnung `OVERRIDES` im Skript anpassen und neu erzeugen.
+Erzeugt von `scripts/scratch-migration/mapping.mjs` vor dem Verschieben (`move.mjs`) und Umschreiben (`rewrite.mjs`); die Skripte lassen sich danach nicht erneut ausführen. Zwei Zeilen „Blocked by“ sind danach von Hand berichtigt (`technik/13`, `technik/19`).
 
 | Bereich | Tickets | offen | davon Blocker in anderem Bereich |
 |---|---|---|---|
@@ -223,13 +223,13 @@ Architektur, Tests, CI, Paket und Robustheit des Hauptprozesses: was den Rest tr
 | 10 | `architektur/06` | Protokoll in eine Datei (Arbeitspaket 0.5) | resolved | 4/4 |  |  |
 | 11 | `architektur/07` | Kleine Korrekturen, unabhängig vom Rest (Arbeitspaket 0.6) | resolved | 4/4 |  |  |
 | 12 | `architektur/08` | Strengere Compiler-Schalter (Arbeitspaket 0.7) | resolved | 2/2 |  |  |
-| 13 | `architektur/09` | Vertrag und Router (Arbeitspaket 1.1) | resolved | 3/3 | terminal/03 | terminal/03 |
+| 13 | `architektur/09` | Vertrag und Router (Arbeitspaket 1.1) | resolved | 3/3 | terminal/03, 06, 07, 08, 09, 10, 11, 12 | terminal/03 |
 | 14 | `architektur/10` | Fenster-Bereich und `Disposable` (Arbeitspaket 1.2) | resolved | 3/3 | 13 |  |
 | 15 | `architektur/11` | Bereiche auf den Vertrag umziehen (Arbeitspaket 1.3) | resolved | 8/8 | 13, 14 |  |
 | 16 | `architektur/12` | Ereignisse je Terminal im Preload-Skript zuordnen (Arbeitspaket 1.4) | resolved | 2/2 | 13 |  |
 | 17 | `architektur/13` | Fehler mit Art (Arbeitspaket 1.5) | resolved | 2/2 | 15 |  |
 | 18 | `architektur/14` | `ClaudeCli` als Interface mit Adapter (Arbeitspaket 2.1) | resolved | 3/3 |  |  |
-| 19 | `architektur/15` | Umgebung einmal auflösen, dann direkt starten (Arbeitspaket 2.2) | ready-for-human | 4/5 | 18, 06 |  |
+| 19 | `architektur/15` | Umgebung einmal auflösen, dann direkt starten (Arbeitspaket 2.2) | ready-for-human | 4/5 | 18 |  |
 | 20 | `architektur/16` | `Platform` aufteilen (Arbeitspaket 2.3) | resolved | 3/3 |  |  |
 | 21 | `architektur/17` | Zusammenbau an einer Stelle (Arbeitspaket 2.4) | resolved | 3/3 | 18, 20 |  |
 | 22 | `architektur/18` | Zweite E2E-Stufe: echte Plattform, nachgebautes `claude` (Arbeitspaket 2.5) | ready-for-human | 1/2 | 19, 21 |  |

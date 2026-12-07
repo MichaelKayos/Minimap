@@ -9,4 +9,4 @@
 
 Kartenbewegungen, Abnahmen und Session-Starts laufen im Clickdummy mit temporärem Zustand. Der Schreibzugriff wird beim Anlegen eines echten Features separat angefragt. Für das automatische Einlesen ist eine speicherbare Ordnerfreigabe nötig. Eine reine Dateiauswahl liest die gewählten Dateien einmal ein.
 
-Die [Spezifikation](../spec.md) beschreibt die App-Integration. Die [Karte](../map.md) verweist auf die Umsetzungstickets.
+Die [Spezifikation](../../specs/ai-workflow.md) beschreibt die App-Integration. Die [Karte](../../specs/ai-workflow-map.md) verweist auf die Umsetzungstickets.

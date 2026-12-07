@@ -1,10 +1,12 @@
-# 04: Links mit `target="_blank"`
+# 18: Links mit `target="_blank"`
 
-**What to build:** Ein Link, der ein neues Fenster öffnen würde (so baut sie `docs/clickdummy.html`), zeigt dieselbe Leiste wie ein gewöhnlicher Link nach außen. Ohne `allow-popups` verwirft Chromium ihn sonst, bevor der Hauptprozess etwas erfährt. [spec.md](../spec.md) 4.3 und 5, Plan: [plan.md](../plan.md).
+**Früher:** `html-vorschau/04`
+
+**What to build:** Ein Link, der ein neues Fenster öffnen würde (so baut sie `docs/clickdummy.html`), zeigt dieselbe Leiste wie ein gewöhnlicher Link nach außen. Ohne `allow-popups` verwirft Chromium ihn sonst, bevor der Hauptprozess etwas erfährt. [spec.md](../specs/html-vorschau.md) 4.3 und 5, Plan: [plan.md](../specs/html-vorschau-plan.md).
 
 **Status:** ready-for-agent
 
-**Blocked by:** 03
+**Blocked by:** 17
 
 **Files:**
 - Create: `src/main/explorer/preview-frame-links.ts`, `src/main/explorer/preview-frame-links.test.ts`

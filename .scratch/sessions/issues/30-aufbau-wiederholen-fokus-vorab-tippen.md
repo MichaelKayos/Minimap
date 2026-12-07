@@ -1,4 +1,6 @@
-# 05: Aufbau: Wiederholen, Fokus, Vorab-Tippen, Grund zeigen
+# 30: Aufbau: Wiederholen, Fokus, Vorab-Tippen, Grund zeigen
+
+**Früher:** `feinschliff/05`
 
 **What to build:** Im Aufbau geht nichts verloren: kein Tastendruck, kein Fokus, kein Fehlergrund, und „Erneut versuchen“ zeigt wieder Schritte. Befunde T2, T3, T4, T8.
 
@@ -12,7 +14,7 @@
    - Eine blasse Zeile unter den Schritten zeigt, was schon getippt ist.
 4. **Grund zeigen** (T8): Endet `claude attach` vor dem ersten Bild, stehen die nicht leeren Zeilen des Terminals als Text am gescheiterten Schritt, darunter „Erneut versuchen“.
 
-**Blocked by:** 04
+**Blocked by:** 29
 
 **Status:** resolved
 
@@ -28,7 +30,7 @@
 - T2: `buildEnded(sessionId, attempt)` löscht nur den Aufbau des aktuellen Versuchs; das alte Terminal räumt beim Neuversuch nicht mehr den neuen Aufbau weg. E2E mit nachgebautem `attach`, das nach 800 ms mit Grund aufgibt (`scheitert…` in `terminal-fixture.cjs`): Meldung, „Erneut versuchen“, wieder Schritte, wieder Meldung und Knopf.
 - T3: Ein Klick auf die Schritte nimmt dem Terminal nicht den Fokus (nur Meldung und Knöpfe eines gescheiterten Schritts nehmen ihn); vor der ID behält die Schrittliste die Tastatur. Steht das Bild, läuft `activate()`. Tasten auf der Schrittliste nach der ID gehen in den Puffer dieser Session.
 - T4: Puffer in `start-steps.ts` (`earlyInput`, `addTyped`, `isPasteKey`, `typeAheadKeysFor`). Nur Antworten des Terminals (DA1/DA2, DSR/CPR, Fokus, DECRQM, OSC, DCS) gehen sofort durch; Pfeile, Esc und andere Steuerzeichen fallen weg, Rücktaste löscht, Eingefügtes behält seine Zeilen. Strg+V (macOS: Cmd+V) vor der ID liest die Zwischenablage in den Puffer. Unter macOS zählen Zeichen mit Wahltaste. Eine blasse Zeile unter den Schritten zeigt den Puffer.
-- Mit echtem `claude`: Klick auf „Neue Session“, nach 150 ms Strg+V mit drei Zeilen, dann „ und weiter“ getippt. In der Eingabe von Claude Code stand danach „Erste Zeile / Zweite Zeile / Dritte Zeile und weiter“, Fokus im Terminal. Bild: `assets/05-einfuegen-vorab.jpg`. Getippt wurde über das DevTools-Protokoll (echte Tastenereignisse im Fenster), nicht per Hand.
+- Mit echtem `claude`: Klick auf „Neue Session“, nach 150 ms Strg+V mit drei Zeilen, dann „ und weiter“ getippt. In der Eingabe von Claude Code stand danach „Erste Zeile / Zweite Zeile / Dritte Zeile und weiter“, Fokus im Terminal. Bild: `../technik/assets/feinschliff/05-einfuegen-vorab.jpg`. Getippt wurde über das DevTools-Protokoll (echte Tastenereignisse im Fenster), nicht per Hand.
 - T8: Endet `attach` vor dem ersten Bild, stehen die nicht leeren Zeilen des Terminals ohne Platzhalter („Attaching…“) am Schritt, darunter die bisherige Meldung mit Code.
 - E2E-Fall „Fortschritt beim Beenden“ wartet jetzt erst aufs Anhängen, dann klickt er die Kachel: Nach dem neuen Fall mit derselben Session kam der Klick sonst, bevor die App sie wieder im Hintergrund sah.
 - macOS: Die Änderung beim Vorab-Tippen (Wahltaste, Cmd+V) ist nicht auf macOS geprüft. Nach dem ersten Bild geht jede Eingabe unverändert durch; der Test `routeInput` hält das fest, dazu der bestehende Test, dass macOS keine eigenen Tasten abfängt.

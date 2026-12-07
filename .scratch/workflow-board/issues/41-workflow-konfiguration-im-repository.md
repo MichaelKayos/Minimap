@@ -1,5 +1,7 @@
 # 41: Workflow-Konfiguration im Repository
 
+**Früher:** `ai-workflow/41`
+
 **What to build:** Liegt `.scratch/workflow.json` im Repository, gilt sie für alle im Team; sonst gilt die lokale Konfiguration wie bisher.
 
 **Type:** task

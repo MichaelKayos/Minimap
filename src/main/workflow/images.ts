@@ -1,6 +1,6 @@
 /**
  * Liest Bilder, die ein Ticket verlinkt, für die Ticket-Details
- * (ai-workflow/42). Gelesen wird nur eine Datei, deren aufgelöstes Ziel in der
+ * (workflow-board/42). Gelesen wird nur eine Datei, deren aufgelöstes Ziel in der
  * Umgebung liegt, die eine erlaubte Endung hat und deren Inhalt dazu passt.
  */
 import { constants } from 'node:fs'

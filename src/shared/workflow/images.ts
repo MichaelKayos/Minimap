@@ -1,5 +1,5 @@
 /**
- * Bilder an Bug-Tickets (ai-workflow/42): was erlaubt ist, wo sie liegen und
+ * Bilder an Bug-Tickets (workflow-board/42): was erlaubt ist, wo sie liegen und
  * woran man ihren Typ erkennt. Die Oberfläche prüft damit vor dem Anlegen,
  * der Hauptprozess noch einmal an den Bytes.
  */

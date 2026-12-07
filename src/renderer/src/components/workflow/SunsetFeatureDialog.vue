@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * „Feature einstellen“: zuerst, was mit den offenen Tickets geschieht, dann
- * der optionale Grund (.scratch/ai-workflow/issues/16-features-einstellen.md).
+ * der optionale Grund (.scratch/workflow-board/issues/16-features-einstellen.md).
  * Geöffnet wird er aus „Feature bearbeiten“; Abbrechen führt dorthin zurück.
  */
 import { computed, ref } from 'vue'

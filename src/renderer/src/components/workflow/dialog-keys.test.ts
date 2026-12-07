@@ -7,7 +7,7 @@ const press = (patch: Partial<DialogKeyEvent> = {}): DialogKeyEvent => ({
 })
 
 describe('Tastatur der Workflow-Dialoge', () => {
-  it('schickt mit Enter allein in einem Textfeld nichts ab (ai-workflow/37)', () => {
+  it('schickt mit Enter allein in einem Textfeld nichts ab (workflow-board/37)', () => {
     expect(dialogKey(press(), 'ctrlKey')).toBe('block')
     expect(dialogKey(press({ target: { tagName: 'INPUT', type: 'checkbox' } }), 'ctrlKey')).toBe('block')
     expect(dialogKey(press({ target: { tagName: 'SELECT' } }), 'ctrlKey')).toBe('block')

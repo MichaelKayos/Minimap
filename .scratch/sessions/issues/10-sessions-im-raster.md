@@ -1,8 +1,10 @@
-# 21: Sessions im Raster
+# 10: Sessions im Raster
 
-**What to build:** Das Raster zeigt alle Sessions der Umgebung als Kacheln, mit Titel, Model, letzter Aktivität und letzter Nachricht. Hier entsteht der **JSONL-Leser**, der einzige Baustein mit automatischen Tests. [Spezifikation](../spec.md) Abschnitt 2, 3.1, 3.2, 5.2 und 5.3.
+**Früher:** `session-app/21`
 
-**Blocked by:** 20 (Startseite und Umgebung öffnen)
+**What to build:** Das Raster zeigt alle Sessions der Umgebung als Kacheln, mit Titel, Model, letzter Aktivität und letzter Nachricht. Hier entsteht der **JSONL-Leser**, der einzige Baustein mit automatischen Tests. [Spezifikation](../specs/session-app.md) Abschnitt 2, 3.1, 3.2, 5.2 und 5.3.
+
+**Blocked by:** app-rahmen/03 (Startseite und Umgebung öffnen)
 
 **Status:** resolved
 
@@ -12,7 +14,7 @@
 - [x] Der JSONL-Leser ist fehlertolerant: kaputte oder unbekannte Zeilen brechen nichts ab, fehlende Felder zeigt die Oberfläche als „–“
 - [x] Vitest-Tests für den JSONL-Leser mit echten Beispielzeilen
 - [x] Reihenfolge nach Startzeit, älteste zuerst; „＋ Neue Session“ bleibt hinten
-  > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Die Reihenfolge richtet sich jetzt nach dem Status, die Startzeit entscheidet nur innerhalb eines Status.
+  > **Überholt durch [Raster nach Status sortieren](23-raster-nach-status-sortieren.md):** Die Reihenfolge richtet sich jetzt nach dem Status, die Startzeit entscheidet nur innerhalb eines Status.
 - [x] Mehrere Spalten, Zahl passt sich der Fensterbreite an (Mindestbreite etwa 240 px)
 
 ## Comments

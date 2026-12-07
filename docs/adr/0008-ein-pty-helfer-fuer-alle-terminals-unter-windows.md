@@ -15,4 +15,4 @@ Verworfen: ein Helfer je Terminal (Speicher, Startzeit) und node-pty im Hauptpro
 
 Was es kostet: Ein Absturz trifft alle Terminals zugleich, nicht nur eines. node-pty 1.1.0 war dafür nicht gebaut und stürzte ab, wenn mehrere Terminals im selben Prozess zugleich endeten; darum die Beta ([ADR 0006](0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)). Starten zwei Terminals zugleich, wartet das zweite auf das erste, weil ein Helfer nacheinander startet; die Staffel beim Anhängen (höchstens zwei zugleich) hält das klein.
 
-Grundlage: Ticket `windows-terminal/08` (`.scratch/windows-terminal/issues/08-ein-pty-prozess-mit-buendeln-und-bremse.md`), gehärtet in `feinschliff/02`, Bündeln in `feinschliff/08`, Neu verbinden in `feinschliff/06`. Umgesetzt am 4. Dezember 2026, als ADR nachgetragen in Feinschliff 23.
+Grundlage: Ticket `terminal/10` (`.scratch/terminal/issues/10-ein-pty-prozess-mit-buendeln-und-bremse.md`), gehärtet in `terminal/13`, Bündeln in `terminal/15`, Neu verbinden in `sessions/31`. Umgesetzt am 4. Dezember 2026, als ADR nachgetragen in Feinschliff 23.

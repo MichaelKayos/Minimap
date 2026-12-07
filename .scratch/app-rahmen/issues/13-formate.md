@@ -1,12 +1,14 @@
-# 08: Formate: Zeit und Zahlen
+# 13: Formate: Zeit und Zahlen
 
-**What to build:** Zeit und Zahlen folgen der Sprache der App. Bezug: [Plan](../spec.md), Abschnitt 4.5.
+**Früher:** `i18n/08`
+
+**What to build:** Zeit und Zahlen folgen der Sprache der App. Bezug: [Plan](../specs/i18n.md), Abschnitt 4.5.
 
 - `format.ts`: `timeFormat` wird `timeFormat(language)`, zwischengespeichert je Sprache. Aufrufer lesen die Sprache reaktiv.
 - `start-steps.ts`: `seconds` ebenso.
 - `explorer/entries.ts`: `byName` bleibt beim Collator `de` (Begründung im Plan), mit Kommentar.
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 

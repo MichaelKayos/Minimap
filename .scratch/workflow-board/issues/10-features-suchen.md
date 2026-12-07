@@ -1,6 +1,8 @@
 # 10: Features in der Übersicht suchen
 
-**What to build:** Die Feature-Übersicht bekommt ein Suchfeld wie das Board. Es findet Features nach Name, Ordner, Pfad und Beschreibung. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/10`
+
+**What to build:** Die Feature-Übersicht bekommt ein Suchfeld wie das Board. Es findet Features nach Name, Ordner, Pfad und Beschreibung. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 03
 
@@ -16,4 +18,4 @@
 ## Comments
 
 - Logik in `matchesFeature` (`src/shared/workflow/board.ts`), Zustand `featureQuery` im Workflow-Store.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

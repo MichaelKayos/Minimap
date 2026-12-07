@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readPaste, type PasteBoard } from './clipboard-paste'
 
-/** Eine Zwischenablage wie unter Windows gemessen (Ticket feinschliff/09). */
+/** Eine Zwischenablage wie unter Windows gemessen (Ticket terminal/16). */
 function board(text: string, items: Record<string, string>): PasteBoard {
   return {
     readText: async () => text,

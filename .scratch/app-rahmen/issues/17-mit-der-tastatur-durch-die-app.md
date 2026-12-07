@@ -1,4 +1,6 @@
-# 13: Mit der Tastatur durch die App
+# 17: Mit der Tastatur durch die App
+
+**Früher:** `feinschliff/13`
 
 **What to build:** Jede Hauptaktion geht ohne Maus, auch aus einem Terminal heraus, und was nur per Ziehen oder Rechtsklick ging, hat einen zweiten Weg. Befunde U1, U20, U21.
 

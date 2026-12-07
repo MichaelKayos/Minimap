@@ -1,4 +1,6 @@
-# 48: Zeilennummern in der Datei-Vorschau
+# 10: Zeilennummern in der Datei-Vorschau
+
+**Früher:** `session-app/48`
 
 **What to build:** Jede Text-Vorschau einer Datei zeigt links eine Spalte mit Zeilennummern: Code mit Syntaxfarben, reiner Text ohne erkannte Sprache und Markdown in der Ansicht „Quelltext“. Die Spalte gibt es auch, solange die Farben noch ausstehen, damit die Ansicht beim Fertigwerden nicht springt. Markdown in der Ansicht „Gerendert“ und Bilder bekommen keine Zeilennummern, auch nicht in Code-Blöcken.
 

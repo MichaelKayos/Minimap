@@ -1,8 +1,10 @@
-# 13: Fehler mit Art (Arbeitspaket 1.5)
+# 17: Fehler mit Art (Arbeitspaket 1.5)
+
+**Früher:** `architektur/13`
 
 **What to build:** Ergebnisse tragen neben der Meldung ein `kind` (`workspace-trust`, `elsewhere`, `not-running`, `cli-failed`, `invalid-input` …). Die Texte bleiben vorerst, wo sie sind. Das Sonderfeld `workspaceTrustCommand` wird ein Fall davon. Befund B2 im [Review](../../../docs/review/review.md). Bezug: [Plan](../../../docs/review/spec.md), Phase 1, Arbeitspaket 1.5.
 
-**Blocked by:** [11](11-bereiche-umziehen.md)
+**Blocked by:** [15](15-bereiche-umziehen.md)
 
 **Status:** resolved
 

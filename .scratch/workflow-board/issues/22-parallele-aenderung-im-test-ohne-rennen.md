@@ -1,6 +1,8 @@
 # 22: Parallele Änderung im Test ohne Rennen
 
-**What to build:** Der E2E-Fall „liest alte Tickets, schreibt Spalte, Referenz und Kriterien und erkennt parallele Änderungen“ prüft den Hinweis „inzwischen geändert“ auf jeder Plattform zuverlässig. Heute hängt er davon ab, dass der Dateiwächter die Änderung von außen noch nicht gemeldet hat. Siehe [Spezifikation](../spec.md) und [Abnahmeticket](09-integrierte-abloeufe-pruefen.md).
+**Früher:** `ai-workflow/22`
+
+**What to build:** Der E2E-Fall „liest alte Tickets, schreibt Spalte, Referenz und Kriterien und erkennt parallele Änderungen“ prüft den Hinweis „inzwischen geändert“ auf jeder Plattform zuverlässig. Heute hängt er davon ab, dass der Dateiwächter die Änderung von außen noch nicht gemeldet hat. Siehe [Spezifikation](../specs/ai-workflow.md) und [Abnahmeticket](09-integrierte-abloeufe-pruefen.md).
 
 **Type:** task
 
@@ -12,7 +14,7 @@
 
 - [x] Der Fall erzeugt den Konflikt so, dass das Board beim Schreiben sicher noch den alten Hash kennt. Der Dateiwächter darf nicht schneller sein können als der Klick.
 - [x] Der Fall prüft weiterhin, dass Minimap bei einem Konflikt nichts schreibt, den Hinweis zeigt und die Änderung mit **Änderung erneut anwenden** schreibt, ohne die Änderung von außen zu verlieren.
-- [ ] Der Block `Workflow-Board (ai-workflow/09)` läuft unter Windows mindestens fünfmal hintereinander grün, einzeln und im Gesamtlauf der Stufe `fake`.
+- [ ] Der Block `Workflow-Board (workflow-board/09)` läuft unter Windows mindestens fünfmal hintereinander grün, einzeln und im Gesamtlauf der Stufe `fake`.
 
 ## Comments
 

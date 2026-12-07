@@ -1,6 +1,8 @@
 # 20: Tracker-Dateien im Format des Boards
 
-**What to build:** Alle Features und Tickets unter `.scratch/` haben das Format, das das Board liest, und `docs/agents/issue-tracker.md` beschreibt es, damit neue Dateien gleich richtig entstehen. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/20`
+
+**What to build:** Alle Features und Tickets unter `.scratch/` haben das Format, das das Board liest, und `docs/agents/issue-tracker.md` beschreibt es, damit neue Dateien gleich richtig entstehen. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Type:** task
 

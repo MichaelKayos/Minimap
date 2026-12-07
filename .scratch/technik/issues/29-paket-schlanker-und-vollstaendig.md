@@ -1,4 +1,6 @@
-# 22: Paket schlanker und vollständig
+# 29: Paket schlanker und vollständig
+
+**Früher:** `feinschliff/22`
 
 **What to build:** Das Windows-Paket enthält nichts doppelt, trägt die richtigen Angaben, liefert die Lizenz der Schrift mit, und ein Skript startet es einmal wirklich. Befunde Q9, Q13, Q14.
 
@@ -8,7 +10,7 @@
 4. **Lizenzen** (Q14): `CascadiaMono-OFL.txt` liegt im Paket (`extraResources`). Eine Datei mit den Lizenzen der gebündelten Pakete wird beim Bauen erzeugt.
 5. **Paket einmal starten** (Q9, Architektur-Plan 6.5): `scripts/smoke-win-package.mjs` startet `dist/win-unpacked/Minimap.exe` mit frischem Profil und dem Fake-`claude` im Pfad, wartet auf das Fenster, öffnet eine Umgebung, hängt ein Terminal an, liest eine Zeile Ausgabe, beendet die App und prüft, dass kein Prozess bleibt. Teil von `check:full`.
 
-**Blocked by:** 01
+**Blocked by:** 24
 
 **Status:** ready-for-human — Luis startet `dist\win-unpacked\Minimap.exe` per Doppelklick im Explorer und öffnet eine Session
 

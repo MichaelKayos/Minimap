@@ -4,14 +4,16 @@ description: "Wie benennt die App eine Session um, und geht das in jedem Ort (Ap
 
 # Wie benennt die App eine Session um?
 
-Map: [Session-App (Minimap)](../map.md)
+**Früher:** `session-app/14`
+
+Map: [Session-App (Minimap)](../specs/session-app-map.md)
 Type: research
 Status: resolved
 Blocked by:
 
 ## Question
 
-Das [Fenster-Layout](04-fenster-layout.md) sieht ✎ Umbenennen auf jeder Kachel und im Vollbild vor, aber kein Ticket legt fest, wie das technisch geht. Gefunden beim [Spezifikation zusammensetzen](13-spezifikation-zusammensetzen.md).
+Das [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md) sieht ✎ Umbenennen auf jeder Kachel und im Vollbild vor, aber kein Ticket legt fest, wie das technisch geht. Gefunden beim [Spezifikation zusammensetzen](06-spezifikation-zusammensetzen.md).
 
 Zu prüfen (Claude Code 2.1.x, offizielle Doku zuerst):
 - Gibt es im Agent SDK eine Funktion zum Umbenennen (neben `listSessions` / `getSessionInfo`)?
@@ -19,7 +21,7 @@ Zu prüfen (Claude Code 2.1.x, offizielle Doku zuerst):
 - Wo wird der Titel gespeichert, den `listSessions` liefert (JSONL, eigene Datei)?
 - Geht Umbenennen je Ort: *App* (über `claude attach`), *Hintergrund*, *Terminal* (fremd, laufend), *nirgends* (beendet)? Ohne dass zwei Prozesse in dasselbe Transkript schreiben?
 
-Ergebnis: in [spec.md](../spec.md) Abschnitt 9.5 eintragen und die ⚠️-Markierung entfernen.
+Ergebnis: in [spec.md](../specs/session-app.md) Abschnitt 9.5 eintragen und die ⚠️-Markierung entfernen.
 
 ## Answer
 
@@ -30,4 +32,4 @@ Ergebnis: in [spec.md](../spec.md) Abschnitt 9.5 eintragen und die ⚠️-Markie
 - *nirgends* (beendet): `renameSession()`. Kein zweiter Prozess, dokumentiert.
 - `renameSession()` nicht auf laufende Sessions anwenden: Der Prozess schreibt seinen alten Titel lokal beobachtet immer wieder neu und würde den neuen wohl überschreiben.
 
-[Rechercheergebnis](../research/14-umbenennen.md)
+[Rechercheergebnis](../research/session-app/14-umbenennen.md)

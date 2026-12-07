@@ -1,4 +1,6 @@
-# 21: Tests für die Lücken
+# 28: Tests für die Lücken
+
+**Früher:** `feinschliff/21`
 
 **What to build:** Die Stellen mit der meisten Logik und den wenigsten Tests sind abgedeckt, und E2E prüft die Zustände, die in dieser Review von Hand gefunden wurden. Befunde Q8, Q10. Tests, die zu einem anderen Ticket gehören, entstehen dort. Hier kommt, was übrig bleibt.
 
@@ -7,7 +9,7 @@
    - `src/main/terminals.ts`: Besitz, Schreiben und Größe von einem fremden Fenster, Ende.
    - `src/main/ipc/routes/terminal.ts`: die Kette der Entscheidungen beim Anhängen.
    - `src/main/resume.ts`.
-   - `src/main/language.ts` und `json-file.ts`: Sprache merken und wieder lesen (offenes Kriterium in `i18n/01`).
+   - `src/main/language.ts` und `json-file.ts`: Sprache merken und wieder lesen (offenes Kriterium in `app-rahmen/06`).
    - `src/main/explorer/entries.ts` und `src/main/folders.ts`: Pfade außerhalb, `..`, Laufwerk wechseln, UNC, Verknüpfung nach außen. Direkt, nicht über die Vorschau.
    - `src/main/windows.ts`: Navigation und neue Fenster abgelehnt.
    - `src/renderer/src/fuzzy.ts`.
@@ -16,7 +18,7 @@
 4. **Übersprungene Tests sichtbar:** `npm run check` nennt am Ende die Zahl der übersprungenen Tests und warum (Plattform, Rechte für Verknüpfungen).
 5. **Fake näher am Echten:** Der nachgebaute `attach` im E2E kann synchronisierte Ausgabe (`ESC[?2026h/l`), neu zeichnen nach Größenänderung und die Platzhalter-Zeilen aus Ticket 04. Als Schalter, damit bestehende Fälle bleiben.
 
-**Blocked by:** 05, 06
+**Blocked by:** sessions/30, sessions/31
 
 **Status:** resolved
 
@@ -25,7 +27,7 @@
 - [x] Der zeitweise rote Fall: Ursache unter „Comments“, zwanzig Läufe hintereinander grün
 - [x] `npm run check` nennt die übersprungenen Tests
 - [x] E2E dreimal hintereinander grün
-- [x] Offene Kriterien in `i18n/01` und `windows-terminal/06` (weniger Bewegung, vorhandene Session öffnen), die damit belegt sind, sind dort abgehakt
+- [x] Offene Kriterien in `app-rahmen/06` und `sessions/28` (weniger Bewegung, vorhandene Session öffnen), die damit belegt sind, sind dort abgehakt
 
 ## Comments
 
@@ -40,7 +42,7 @@
   - Fehlendes mitgeliefertes ConPTY (echte Stufe): `OpenConsole.exe` wird umbenannt, die App neu gestartet; `main.log` hat „Mitgeliefertes ConPTY fehlt …“, das Terminal zeigt die Ausgabe mit dem ConPTY von Windows. Die Datei kommt im `finally` zurück.
 - **Befund dabei:** Fehlt die Datei erst, *nachdem* der Helfer sein erstes Terminal gestartet hat, scheitert jedes weitere mit „Cannot launch conpty“: Der Helfer prüft nur einmal (`windows-pty-host.ts`, `if (!conpty)`). Im Betrieb verschwindet die Datei nicht; nicht behoben, hier notiert.
 - **Nachgebautes `attach` näher am echten:** Schalter `echt` (Kennung `echt…`): Platzhalter „Starting background service…“ und „Attaching…“ im zweiten Bildschirm, dann jedes Bild in `ESC[?2026h` … `ESC[?2026l`, nach jeder Größenänderung neu. Neuer Fall: Bild steht ohne Platzhalter, nach `setSize` des Fensters zeichnet `attach` in der neuen Größe. Bestehende Fälle nutzen andere Kennungen und bleiben unverändert.
-- **Der zeitweise rote Fall „beendet eine Session über das Quadrat auf der Kachel“:** Zwei belegte Ursachen aus der Geschichte, beide behoben: (1) Stand 7ad425a (architektur/10): „Die Kachel zeigt ihr Terminal nicht“ nach 30 s; installiert war damals node-pty 1.1.0, dessen Helfer abstürzte (behoben mit der Beta, Feinschliff 01). (2) Stand aa36932 (windows-terminal/06): Der Klick kam, bevor der Hauptprozess das Terminal der Kachel kannte (`hasTerminalWork` in `stop-from-window.ts` falsch), darum keine Rückfrage und der Test wartete vergeblich auf den Dialog; seit Feinschliff 16 wartet der Fall auf das Bild der Kachel. Nachgestellt habe ich keine der beiden: 8 Läufe einzeln, 20 Läufe zusammen mit dem Fall davor („filtert das Raster“, dieselbe Session …0003), und 8 Läufe ohne das Warten (Gegenprobe) waren grün. Die Gegenprobe zeigt, dass das Fenster für (2) heute klein ist; erzwungen habe ich es nicht.
+- **Der zeitweise rote Fall „beendet eine Session über das Quadrat auf der Kachel“:** Zwei belegte Ursachen aus der Geschichte, beide behoben: (1) Stand 7ad425a (technik/14): „Die Kachel zeigt ihr Terminal nicht“ nach 30 s; installiert war damals node-pty 1.1.0, dessen Helfer abstürzte (behoben mit der Beta, Feinschliff 01). (2) Stand aa36932 (sessions/28): Der Klick kam, bevor der Hauptprozess das Terminal der Kachel kannte (`hasTerminalWork` in `stop-from-window.ts` falsch), darum keine Rückfrage und der Test wartete vergeblich auf den Dialog; seit Feinschliff 16 wartet der Fall auf das Bild der Kachel. Nachgestellt habe ich keine der beiden: 8 Läufe einzeln, 20 Läufe zusammen mit dem Fall davor („filtert das Raster“, dieselbe Session …0003), und 8 Läufe ohne das Warten (Gegenprobe) waren grün. Die Gegenprobe zeigt, dass das Fenster für (2) heute klein ist; erzwungen habe ich es nicht.
 - `MINIMAP_E2E_GREP` (Titel als Muster) und `--stage=<fake|real|sprache|englisch>` in `tests/e2e/run.mjs` erlauben einzelne Fälle und Stufen.
-- Offen: E2E dreimal hintereinander (Schlussrunde). In `i18n/01` ist „Wahl bleibt nach Neustart“ abgehakt (Ticket damit `resolved`), in `windows-terminal/06` „vorhandene Session öffnen“ und „weniger Bewegung“.
+- Offen: E2E dreimal hintereinander (Schlussrunde). In `app-rahmen/06` ist „Wahl bleibt nach Neustart“ abgehakt (Ticket damit `resolved`), in `sessions/28` „vorhandene Session öffnen“ und „weniger Bewegung“.
 - Abschluss 4. Dezember 2026 (Feinschliff 25): `npm run check:full` grün (919 Unit-Tests, E2E aller vier Stufen, `build:win`, Rauchtest des Pakets), danach `npm run test:e2e` zweimal; alle drei E2E-Läufe grün mit je 96 Fällen (91 + 3 + 1 + 1), auf `706cac6`. Der zeitweise rote Fall „beendet eine Session über das Quadrat auf der Kachel“: Ursachen oben (Helfer von node-pty 1.1.0; Klick vor `hasTerminalWork`), 20 Läufe hintereinander zusammen mit dem Nachbarfall grün (siehe oben); in den drei vollen Läufen grün. Vorher waren in der vollen Suite zwei andere Fälle rot, beide abhängig vom Fall davor (eine Kachel der vorigen Session stand noch, eine Liste schloss sich durch späten Fokus); behoben in `706cac6`, danach die drei grünen Läufe.

@@ -5,7 +5,7 @@ import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES } from './model'
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])
 const webp = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50])
 
-describe('Bilder am Bug (ai-workflow/42)', () => {
+describe('Bilder am Bug (workflow-board/42)', () => {
   it('erlaubt PNG, JPEG, WebP und GIF bis zur Grenze', () => {
     expect(ticketImageProblem({ type: 'image/png', size: 10 })).toBeUndefined()
     expect(ticketImageProblem({ type: 'image/svg+xml', size: 10 })).toBe('type')

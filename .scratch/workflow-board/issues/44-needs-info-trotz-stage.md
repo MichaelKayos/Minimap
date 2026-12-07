@@ -1,5 +1,7 @@
 # 44: needs-info und needs-triage vor der Spalte
 
+**Früher:** `ai-workflow/44`
+
 **What to build:** Setzt eine Session `needs-info` oder `needs-triage`, steht die Karte wieder in der Spalte dieses Status, auch wenn `stage` eine andere nennt.
 
 **Type:** task

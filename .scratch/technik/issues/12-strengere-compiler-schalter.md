@@ -1,4 +1,6 @@
-# 08: Strengere Compiler-Schalter (Arbeitspaket 0.7)
+# 12: Strengere Compiler-Schalter (Arbeitspaket 0.7)
+
+**Früher:** `architektur/08`
 
 **What to build:** Erst `noUncheckedIndexedAccess` einschalten und die Meldungen beheben, danach `exactOptionalPropertyTypes`. Der Code ist an vielen Stellen schon so geschrieben, als wären beide an (Befund E6 im [Review](../../../docs/review/review.md)). Bezug: [Plan](../../../docs/review/spec.md), Phase 0, Arbeitspaket 0.7.
 

@@ -1,6 +1,6 @@
 # Recherche: Woran die App den Status eines Subagents erkennt
 
-Ticket: [15-subagent-status](../issues/15-subagent-status.md)
+Ticket: [15-subagent-status](../../issues/08-subagent-status.md)
 Stand: 2026-11-28. Quellen: offizielle Doku unter code.claude.com (Agent View, Subagents, Agent SDK TypeScript). Dazu ein **nur lesender** Blick in `~/.claude` auf diesem Mac (Claude Code CLI 2.1.326) und ein Aufruf von `claude agents --json --all` und `claude agents --help`. Aus den lokalen Dateien stehen hier nur Struktur und Feldnamen. Alle Beispielwerte sind erfunden.
 
 Legende: **[DOK]** = offiziell dokumentiert. **[LOKAL]** = nur lokal beobachtet, undokumentiert, kann sich mit jedem Release ändern.

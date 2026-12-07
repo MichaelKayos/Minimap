@@ -1,5 +1,7 @@
 # 04: Git-Stand im Dateibaum
 
+**Früher:** `git-branch/04`
+
 **What to build:** Der Dateibaum im Explorer zeigt, welche Dateien geändert, neu oder von Git ignoriert sind, mit einem Buchstaben oder Wort neben der gedämpften Farbe.
 
 **Type:** grilling

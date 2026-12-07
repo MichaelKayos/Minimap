@@ -1,6 +1,8 @@
-# 52: Textdatei direkt in der Vorschau bearbeiten und speichern
+# 11: Textdatei direkt in der Vorschau bearbeiten und speichern
 
-**What to build:** Die Text-Vorschau einer Datei ist selbst der Editor, ohne Knopf und ohne Wechsel des Modus. Code und reiner Text lassen sich sofort bearbeiten: Ein Klick setzt die Schreibmarke, Tippen ändert den Text, Syntaxfarben und Zeilennummern bleiben wie in [Ticket 48](48-zeilennummern-in-der-datei-vorschau.md). Bei Markdown bleibt „Gerendert“ die Standardansicht und ist nur zum Lesen; in „Quelltext“ ist die Datei bearbeitbar. Gespeichert wird von Hand mit Cmd+S (auf Windows später Strg+S, gekapselt im Baustein „Plattform“). Solange es ungespeicherte Änderungen gibt, steht in der Kopfzeile ein `*` hinter dem Dateinamen. Nach dem Speichern verschwindet er. Bezug: [Spezifikation](../spec.md) Abschnitte 8.1, 8.2, 10 und 12.
+**Früher:** `session-app/52`
+
+**What to build:** Die Text-Vorschau einer Datei ist selbst der Editor, ohne Knopf und ohne Wechsel des Modus. Code und reiner Text lassen sich sofort bearbeiten: Ein Klick setzt die Schreibmarke, Tippen ändert den Text, Syntaxfarben und Zeilennummern bleiben wie in [Ticket 48](10-zeilennummern-in-der-datei-vorschau.md). Bei Markdown bleibt „Gerendert“ die Standardansicht und ist nur zum Lesen; in „Quelltext“ ist die Datei bearbeitbar. Gespeichert wird von Hand mit Cmd+S (auf Windows später Strg+S, gekapselt im Baustein „Plattform“). Solange es ungespeicherte Änderungen gibt, steht in der Kopfzeile ein `*` hinter dem Dateinamen. Nach dem Speichern verschwindet er. Bezug: [Spezifikation](../../sessions/specs/session-app.md) Abschnitte 8.1, 8.2, 10 und 12.
 
 **Blocked by:** None (can start immediately)
 
@@ -15,7 +17,7 @@
 - [x] Zeilenenden (LF oder CRLF), ein vorhandener oder fehlender abschließender Zeilenumbruch und eine BOM bleiben beim Speichern erhalten
 - [x] Schlägt das Speichern fehl, etwa wegen fehlender Rechte, erscheint eine Meldung, der `*` bleibt und der Text im Editor bleibt erhalten
 - [x] Undo und Redo (Cmd+Z / Cmd+Shift+Z), Markieren, Kopieren und Einfügen funktionieren wie gewohnt; die Zeilennummern kommen nicht in die Zwischenablage
-- [x] Esc verlässt die Vorschau weiter wie bisher (Rückfrage bei ungespeicherten Änderungen kommt in [Ticket 53](53-ungespeicherte-aenderungen-nicht-verlieren.md))
+- [x] Esc verlässt die Vorschau weiter wie bisher (Rückfrage bei ungespeicherten Änderungen kommt in [Ticket 53](12-ungespeicherte-aenderungen-nicht-verlieren.md))
 - [x] Spezifikation (8.1 „Nur zum Lesen“, 8.2, 10 Tastenkürzel, 12 „Nicht in v1“), `GLOSSARY.md` falls nötig und `docs/user-flows.md` sind angepasst
 - [x] Unit-Tests fürs Schreiben (Pfad-Prüfung, Zeilenenden, BOM, abschließender Zeilenumbruch); E2E-Test: Datei öffnen, tippen, `*` sichtbar, Cmd+S, `*` weg, Inhalt auf der Platte stimmt
 

@@ -1,6 +1,6 @@
 # Recherche: Oberfläche als Terminal-App (TUI)
 
-Ticket: [11-oberflaeche-als-terminal-app](../issues/11-oberflaeche-als-terminal-app.md)
+Ticket: [11-oberflaeche-als-terminal-app](../../../technik/issues/03-oberflaeche-als-terminal-app.md)
 Stand: 2026-11-28. Repo-Daten (Stars, Releases, letzte Pushes, Issues) wurden über die GitHub-API, npm, crates.io und PyPI abgefragt.
 
 **Lokal beobachtet vs. dokumentiert:** Auf diesem Mac sind weder `tmux`, `zellij`, Go, Rust/Cargo noch Node installiert (lokal geprüft mit `which`). Es wurde deshalb **nichts lokal ausprobiert**. Alle Aussagen unten sind **dokumentiert** (Doku, Quellcode, Issues), außer wo „Einschätzung“ steht.
@@ -12,13 +12,13 @@ Stand: 2026-11-28. Repo-Daten (Stars, Releases, letzte Pushes, Issues) wurden ü
 - **Explorer:** Baum, Live-Aktualisierung, Code-Vorschau und Suche gehen gut. **Bilder** gehen nur in Kitty, Ghostty, iTerm2 und Windows Terminal (Sixel), **nicht in Terminal.app** (dort nur Ersatz aus Blockzeichen). **Cmd+P** kommt nicht zuverlässig an, Ersatz Strg+P. **Rechtsklick-Menü** und **Ziehen aufs Terminal** sind nur als selbst gezeichnete Nachbildung mit Maus-Ereignissen möglich.
 - **Windows:** Ink + node-pty und Bubble Tea + `x/xpty` können ConPTY. zellij hat eigene Windows-Builds. **tmux gibt es nicht nativ für Windows.** Textual + pyte hat keinen fertigen Windows-Weg.
 - **Bester TUI-Kandidat (Empfehlung):** **Ink (TypeScript) + node-pty + @xterm/headless.** Gleiche Sprache, gleiche PTY- und Datenschicht wie im Electron-Plan, und xterm.js ist der vollständigste Emulator. Die Darstellung des Terminal-Puffers in Ink und das Kachel-Raster müssen aber selbst gebaut werden.
-- **Gegen Electron:** Electron schafft alle Punkte aus Layout und Explorer **gleichwertig**. Eine TUI verliert bei Bildern (Terminal.app), Cmd+P, Ziehen, Rechtsklick, Markdown-Darstellung und Live-Kacheln. Die Entscheidung fällt in [Ticket 12](../issues/12-electron-oder-terminal-app.md).
+- **Gegen Electron:** Electron schafft alle Punkte aus Layout und Explorer **gleichwertig**. Eine TUI verliert bei Bildern (Terminal.app), Cmd+P, Ziehen, Rechtsklick, Markdown-Darstellung und Live-Kacheln. Die Entscheidung fällt in [Ticket 12](../../../technik/issues/04-electron-oder-terminal-app.md).
 
 ## Ergebnistabelle: Layout- und Explorer-Punkte
 
 Spalten: **Ink** = Ink + node-pty + @xterm/headless (bester Kandidat), **tmux/zellij** = Multiplexer als Grundlage mit eigener Steuer-Oberfläche, **Electron** = bisheriger Plan zum Vergleich.
 
-| Punkt (aus [04](../issues/04-fenster-layout.md) / [05](../issues/05-datei-explorer.md)) | Ink (TUI) | tmux/zellij als Basis | Electron |
+| Punkt (aus [app-rahmen/01](../../../app-rahmen/issues/01-fenster-layout.md) / [dateien/01](../../../dateien/issues/01-datei-explorer.md)) | Ink (TUI) | tmux/zellij als Basis | Electron |
 |---|---|---|---|
 | Darkmode | gleichwertig (Farben hängen aber vom Terminal-Thema ab) | gleichwertig (wie Ink) | gleichwertig |
 | Startseite mit Umgebungs-Karten, oranger Rahmen | gleichwertig (Karten aus Rahmenzeichen) | gleichwertig | gleichwertig |

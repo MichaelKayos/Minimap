@@ -1,8 +1,10 @@
-# 46: Leseansicht rendert Nachrichten als Markdown
+# 26: Leseansicht rendert Nachrichten als Markdown
 
-**What to build:** In der Leseansicht, also bei Sessions aus der Claude-Desktop-App, aus einem fremden Terminal oder mit Ort *nirgends*, erscheinen alle Nachrichten vollständig als Markdown, die von Claude und deine eigenen. Dazu gehören Überschriften, Listen, Tabellen, Links, Inline-Code und Code-Blöcke mit Einfärbung, wie in der Dateivorschau. Bisher steht dort nur Klartext. Werkzeug-Aufrufe und Subagents bleiben eingeklappte Zeilen. [Spezifikation](../spec.md) Abschnitt 5.6.
+**Früher:** `session-app/46`
 
-**Blocked by:** 45 (Markdown-Darstellung aus der Dateivorschau herauslösen)
+**What to build:** In der Leseansicht, also bei Sessions aus der Claude-Desktop-App, aus einem fremden Terminal oder mit Ort *nirgends*, erscheinen alle Nachrichten vollständig als Markdown, die von Claude und deine eigenen. Dazu gehören Überschriften, Listen, Tabellen, Links, Inline-Code und Code-Blöcke mit Einfärbung, wie in der Dateivorschau. Bisher steht dort nur Klartext. Werkzeug-Aufrufe und Subagents bleiben eingeklappte Zeilen. [Spezifikation](../specs/session-app.md) Abschnitt 5.6.
+
+**Blocked by:** dateien/09 (Markdown-Darstellung aus der Dateivorschau herauslösen)
 
 **Status:** resolved
 

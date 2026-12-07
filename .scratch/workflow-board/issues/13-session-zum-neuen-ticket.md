@@ -1,6 +1,8 @@
 # 13: Neues Ticket mit Session starten
 
-**What to build:** Nach **Ticket anlegen** startet ohne weiteren Dialog eine Session am neuen Ticket, wie bei einem neuen Feature (Ticket 11). Unter **Workflow konfigurieren** lässt sich das je Umgebung abschalten. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/13`
+
+**What to build:** Nach **Ticket anlegen** startet ohne weiteren Dialog eine Session am neuen Ticket, wie bei einem neuen Feature (Ticket 11). Unter **Workflow konfigurieren** lässt sich das je Umgebung abschalten. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 06, 08, 11
 
@@ -19,4 +21,4 @@
 - Wie bei Ticket 11: Gestartet wird im Ordner der Umgebung mit Model, Effort und Berechtigungen aus „Neue Session“. Danach gilt der Ordner der Umgebung als gemerkter Startordner.
 - Später geändert (Ticket 14): Ob die Session startet, entscheidet ein Haken im Dialog mit der Einstellung als Vorgabe. Ein neues Ticket steht in der Triage und wechselt darum nicht mehr in die Zielspalte.
 - „Session starten“ im Ticket öffnet weiter den Dialog mit allen Optionen.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

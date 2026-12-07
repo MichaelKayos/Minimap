@@ -4,7 +4,7 @@
  * der Beschreibung, bei einem Bug „Was passiert“, „Was passieren sollte“ und
  * die Schritte zum Nachstellen; dazu weitere `##`-Abschnitte vor den Kriterien.
  * Verlinkte Bilder (`![Screenshot 1](assets/…)`) stehen unter dem Text ihres
- * Abschnitts, nicht als Markdown im Text (ai-workflow/42).
+ * Abschnitts, nicht als Markdown im Text (workflow-board/42).
  */
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'

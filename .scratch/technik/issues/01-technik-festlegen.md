@@ -4,14 +4,16 @@ description: "Mit welchem Framework, welcher Sprache und welcher Terminal-Biblio
 
 # Technik festlegen
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/06`
+
+Map: [Session-App](../../sessions/specs/session-app-map.md)
 Type: grilling
 Status: resolved
-Blocked by: 01, 02, 03
+Blocked by: sessions/01, sessions/02, terminal/01
 
 ## Question
 
-Mit welcher Technik wird die App gebaut: Framework, Sprache, Terminal-Bibliothek? Und wie liest sie die Session-Daten? Grundlage sind die Ergebnisse von [Wie speichert Claude Code Sessions und Subagents lokal?](01-lokale-session-daten.md), [Kann eine fremde, laufende Session übernommen oder mitgeschrieben werden?](02-laufende-session-uebernehmen.md) und [Plattformübergreifende Terminal-Einbettung](03-terminal-einbettung.md). Bedingungen: macOS in v1, später Windows ohne Neuschreiben.
+Mit welcher Technik wird die App gebaut: Framework, Sprache, Terminal-Bibliothek? Und wie liest sie die Session-Daten? Grundlage sind die Ergebnisse von [Wie speichert Claude Code Sessions und Subagents lokal?](../../sessions/issues/01-lokale-session-daten.md), [Kann eine fremde, laufende Session übernommen oder mitgeschrieben werden?](../../sessions/issues/02-laufende-session-uebernehmen.md) und [Plattformübergreifende Terminal-Einbettung](../../terminal/issues/01-terminal-einbettung.md). Bedingungen: macOS in v1, später Windows ohne Neuschreiben.
 
 ## Answer
 

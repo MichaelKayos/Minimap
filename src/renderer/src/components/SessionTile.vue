@@ -91,7 +91,7 @@ const statusText = computed(() => {
 const modelText = computed(() => props.session.model?.replace(/^claude-/, '').replace(/-\d{8}$/, ''))
 /**
  * Die Herkunft. Fehlt, wenn sich nichts sagen lässt, statt „–“: Auf vielen
- * Kacheln wäre der Strich nur Rauschen (session-app/61). Fehlt auch bei einer startenden Session.
+ * Kacheln wäre der Strich nur Rauschen (sessions/40). Fehlt auch bei einer startenden Session.
  */
 const origin = computed(() => {
   const { origin: from, location } = props.session

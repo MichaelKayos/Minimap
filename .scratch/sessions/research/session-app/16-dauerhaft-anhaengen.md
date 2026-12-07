@@ -1,6 +1,6 @@
 # Recherche: Dauerhaft an Hintergrund-Sessions anhängen (`claude attach`)
 
-Ticket: [Was zeigt eine Kachel?](../issues/16-kachel-inhalt.md)
+Ticket: [Was zeigt eine Kachel?](../../issues/09-kachel-inhalt.md)
 Stand: 2026-11-28
 Version geprüft: Claude Code CLI 2.1.326 (lokal), Doku code.claude.com, GitHub-Issues anthropics/claude-code
 

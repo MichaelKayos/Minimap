@@ -1,4 +1,6 @@
-# 04: ESLint und geprüfte Grenzen (Arbeitspaket 0.3)
+# 08: ESLint und geprüfte Grenzen (Arbeitspaket 0.3)
+
+**Früher:** `architektur/04`
 
 **What to build:** typescript-eslint, eslint-plugin-vue und ein Werkzeug für Importregeln (dependency-cruiser oder eslint-plugin-boundaries). Die Regeln aus Abschnitt 2.1 des [Plans](../../../docs/review/spec.md) gelten sofort. Heutige Verstöße stehen in einer Ausnahmeliste, die nur kürzer werden darf. Befunde E2 und A4 im [Review](../../../docs/review/review.md). Bezug: Plan, Phase 0, Arbeitspaket 0.3.
 
@@ -11,9 +13,9 @@ Die Regeln:
 - In der Oberfläche greift nur der API-Zugang auf `window.minimap` zu.
 - Eine Funktion importiert von einer anderen nur deren `index.ts`.
 
-**Blocked by:** [02](02-ci-bei-push-und-pull-request.md) (für den Lauf in CI)
+**Blocked by:** [06](06-ci-bei-push-und-pull-request.md) (für den Lauf in CI)
 
-**Status:** ready-for-human — Luis: wie in [02](02-ci-bei-push-und-pull-request.md) den Besitzer des Repositorys bitten, Actions freizuschalten; dann läuft `npm run lint` auch in CI.
+**Status:** ready-for-human — Luis: wie in [06](06-ci-bei-push-und-pull-request.md) den Besitzer des Repositorys bitten, Actions freizuschalten; dann läuft `npm run lint` auch in CI.
 
 - [ ] `npm run lint` läuft lokal ohne Fehler und in CI
 - [x] Die Regeln aus 2.1 sind eingerichtet; heutige Verstöße stehen in einer Ausnahmeliste
@@ -28,5 +30,5 @@ Die Regeln:
 - **Geprüft:** `tests/lint/grenzen.test.ts` prüft mit der ESLint-API an ausgedachten Pfaden: `electron` und `node-pty` in einer Funktion schlagen fehl, `electron` in einem Adapter nicht; `shared` darf nicht aus `main` importieren; `process.platform` nur in `src/main/app`; `window.minimap` nur in `src/renderer/src/app`. Jeder Fall wurde rot, als die jeweilige Regel abgeschaltet war. Von Hand mit vorübergehend angelegten Dateien geprüft: Import aus dem Inneren einer anderen Funktion schlägt fehl, über `index.ts` nicht; Adapter → Funktion schlägt fehl.
 - **Abweichungen:** Zusätzlich dürfen `ports` nur `shared` importieren (folgt aus „nur `app/` kennt alles“). Namen mit führendem Unterstrich gelten als absichtlich ungenutzt. Der API-Zugang ist als Ordner `src/renderer/src/app` angenommen (Plan 2.2); heute greift jede Komponente direkt zu.
 - **Offen im Plan:** 2.2 nennt `adapters/platform/index.ts` als „Auswahl“ der Plattform, 2.1 erlaubt `process.platform` nur in `app/`. Die Regel folgt 2.1; die Auswahl bekommt den Wert dann aus `app/`.
-- **Fehlt:** Lauf in CI. GitHub Actions startet für dieses Repository keine Läufe (siehe [02](02-ci-bei-push-und-pull-request.md)). Lokal: `npm run typecheck` und `npm run lint` grün; `npm test` 338 bestanden, 11 übersprungen, `file-list.test.ts` scheitert wie zuvor an `EPERM: symlink`.
-- Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Lokal läuft `npm run lint` als Teil von `npm run check` ohne Fehler (`feinschliff/01`). Offen ist nur der Lauf in CI, und der hängt an [02](02-ci-bei-push-und-pull-request.md). Das erste Kriterium bleibt darum offen.
+- **Fehlt:** Lauf in CI. GitHub Actions startet für dieses Repository keine Läufe (siehe [06](06-ci-bei-push-und-pull-request.md)). Lokal: `npm run typecheck` und `npm run lint` grün; `npm test` 338 bestanden, 11 übersprungen, `file-list.test.ts` scheitert wie zuvor an `EPERM: symlink`.
+- Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Lokal läuft `npm run lint` als Teil von `npm run check` ohne Fehler (`technik/24`). Offen ist nur der Lauf in CI, und der hängt an [06](06-ci-bei-push-und-pull-request.md). Das erste Kriterium bleibt darum offen.

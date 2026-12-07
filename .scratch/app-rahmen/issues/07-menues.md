@@ -1,12 +1,14 @@
-# 02: Menüs: App-Menü und Kontextmenüs
+# 07: Menüs: App-Menü und Kontextmenüs
 
-**What to build:** Alle Menüs über den Katalog. Bezug: [Plan](../spec.md), Abschnitt 4.3.
+**Früher:** `i18n/02`
+
+**What to build:** Alle Menüs über den Katalog. Bezug: [Plan](../specs/i18n.md), Abschnitt 4.3.
 
 - `menu-template.ts` bekommt die Nachrichten als Parameter (`menuTemplate(host, shortcut, actions, messages)`), keine Sprache aus der Umgebung. Rollen (`role`) bleiben, nur `label` kommt aus dem Katalog.
 - `session-menu.ts` und `explorer/context-menu.ts` lesen die aktuelle Sprache beim Öffnen.
 - Englische Bezeichnungen folgen den üblichen Namen unter macOS und Windows (Edit, Undo, Redo, Cut, Copy, Paste, Select All, View, Window, …).
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 

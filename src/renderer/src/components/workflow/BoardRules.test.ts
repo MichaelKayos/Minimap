@@ -16,7 +16,7 @@ describe('keyboardMove', () => {
     expect(keyboardMove(ids, 'inbox', -1, refusal)).toEqual({ refusal: 'edge' })
   })
 
-  it('nennt „Erst triagieren“ für ein ungeklärtes Ticket: Es steht in der Spalte seines Status (ai-workflow/44)', () => {
+  it('nennt „Erst triagieren“ für ein ungeklärtes Ticket: Es steht in der Spalte seines Status (workflow-board/44)', () => {
     const refusal = (column: string) => moveRefusal({ status: 'needs-triage' }, column, config)
     expect(keyboardMove(ids, 'inbox', 1, refusal)).toEqual({ refusal: 'triage' })
     const unclear = (column: string) => moveRefusal({ status: 'needs-info' }, column, config)

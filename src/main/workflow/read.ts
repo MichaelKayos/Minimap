@@ -1,6 +1,6 @@
 /**
  * Liest Features und Tickets aus dem Basisordner der Umgebung
- * (.scratch/ai-workflow/issues/02-markdown-tracker-einlesen.md). Gelesen wird
+ * (.scratch/workflow-board/issues/02-markdown-tracker-einlesen.md). Gelesen wird
  * nur, was nach dem Auflösen von Verweisen in der Umgebung liegt.
  */
 import { constants } from 'node:fs'

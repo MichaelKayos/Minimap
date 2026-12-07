@@ -1,15 +1,17 @@
-# 05: Nachweis, Doku, Abschluss
+# 19: Nachweis, Doku, Abschluss
 
-**What to build:** Ein E2E-Fall, der die Abschottung in der laufenden App nachweist, die offenen Fragen aus [spec.md](../spec.md) Abschnitt 5 beantwortet, und die Doku dazu. Plan: [plan.md](../plan.md).
+**Früher:** `html-vorschau/05`
+
+**What to build:** Ein E2E-Fall, der die Abschottung in der laufenden App nachweist, die offenen Fragen aus [spec.md](../specs/html-vorschau.md) Abschnitt 5 beantwortet, und die Doku dazu. Plan: [plan.md](../specs/html-vorschau-plan.md).
 
 **Status:** ready-for-agent
 
-**Blocked by:** 01, 02, 03, 04
+**Blocked by:** 15, 16, 17, 18
 
 **Files:**
 - Modify: `tests/e2e/fixtures.mjs`, `tests/e2e/minimap.e2e.mjs`
 - Create: `docs/adr/0009-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md`
-- Modify: `GLOSSARY.md`, `README.md`, `docs/user-flows.md`, `.scratch/html-vorschau/spec.md` (nur Abschnitt 4.4/4.5, falls ein Befund eine Grenze ändert)
+- Modify: `GLOSSARY.md`, `README.md`, `docs/user-flows.md`, `.scratch/dateien/specs/html-vorschau.md` (nur Abschnitt 4.4/4.5, falls ein Befund eine Grenze ändert)
 
 ## Die Prüfseite
 

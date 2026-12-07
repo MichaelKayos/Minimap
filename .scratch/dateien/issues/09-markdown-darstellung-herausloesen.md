@@ -1,6 +1,8 @@
-# 45: Markdown-Darstellung aus der Dateivorschau herauslösen
+# 09: Markdown-Darstellung aus der Dateivorschau herauslösen
 
-**What to build:** Vorbereitender Umbau für [Leseansicht rendert Nachrichten als Markdown](46-leseansicht-rendert-markdown.md). Die Markdown-Darstellung der Dateivorschau wird ein wiederverwendbarer Baustein: Aussehen (Überschriften, Listen, Tabellen, Code, Links), sichere Link-Behandlung (ein Link führt das Fenster nie weg, nur Adressen aus dem Netz öffnen sich im Browser) und Rendern im eigenen Arbeits-Thread. Der Arbeits-Thread kann bisher nur den letzten wartenden Auftrag erledigen. Künftig soll er auch viele Texte auf einmal rendern können, etwa alle Nachrichten einer Session. Für den Nutzer ändert sich nichts.
+**Früher:** `session-app/45`
+
+**What to build:** Vorbereitender Umbau für [Leseansicht rendert Nachrichten als Markdown](../../sessions/issues/26-leseansicht-rendert-markdown.md). Die Markdown-Darstellung der Dateivorschau wird ein wiederverwendbarer Baustein: Aussehen (Überschriften, Listen, Tabellen, Code, Links), sichere Link-Behandlung (ein Link führt das Fenster nie weg, nur Adressen aus dem Netz öffnen sich im Browser) und Rendern im eigenen Arbeits-Thread. Der Arbeits-Thread kann bisher nur den letzten wartenden Auftrag erledigen. Künftig soll er auch viele Texte auf einmal rendern können, etwa alle Nachrichten einer Session. Für den Nutzer ändert sich nichts.
 
 **Blocked by:** None (can start immediately)
 

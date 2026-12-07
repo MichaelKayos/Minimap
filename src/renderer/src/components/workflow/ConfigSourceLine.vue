@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Oben in „Workflow konfigurieren“ (ai-workflow/41): wo die Konfiguration
+ * Oben in „Workflow konfigurieren“ (workflow-board/41): wo die Konfiguration
  * liegt, im Repository (`.scratch/workflow.json`) oder nur auf diesem Rechner.
  * Lokal bietet ein Knopf „Im Repository speichern“ an, mit dem Ergebnis in der
  * Zeile darunter. Taugt die Datei im Repository nicht, sagt ein roter Hinweis,

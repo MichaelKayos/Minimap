@@ -1,5 +1,7 @@
 # 37: Dialoge: Tastatur, Klarheit, sichtbare Fehler
 
+**Früher:** `ai-workflow/37`
+
 **What to build:** Die Workflow-Dialoge folgen dem Dialog „Neue Session“ und sagen, was sie bewirken (Bericht 4).
 
 **Type:** task
@@ -21,4 +23,4 @@
 - Umgesetzt (7. Dezember 2026, Dialog-Rahmen `WorkflowDialog.vue`, „Neues Ticket“/„Neuer Bug“, „Feature bearbeiten“, „Feature einstellen“): Die Tastatur-Regel steht im Rahmen (`dialog-keys.ts`, Unit-Test) und gilt damit auch für „Neues Feature“ und „Workflow konfigurieren“; Kopf und Fuß bleiben stehen, nur die Felder rollen; Beschriftungen 600, „optional“ als leises `<small>`; Schließen-Knopf wie in „Neue Session“. Die Tastenhinweise reicht der Rahmen als Slot-Wert `keys` an den Fuß; „Neues Feature“ und „Workflow konfigurieren“ zeigen sie erst, wenn sie ihn übernehmen. Fehlende Pflichtfelder stehen im Fuß („Noch leer: Was passiert“) und am gesperrten Knopf. „Neues Ticket“ zeigt die künftige Datei unter „Ergebnis“ und erklärt den gewählten Typ. Während des Schreibens sind Esc, Schließen und Abbrechen gesperrt (`busy` am Rahmen).
 - Nicht im Fenster geprüft; nur Typecheck, Lint und Unit-Tests. Der E2E-Schritt mit „Ticket anlegen“ bei vorausgewähltem Haken braucht den neuen Knopftext „Anlegen und Session starten“. Status bleibt, bis E2E und ein Blick im Fenster bestätigen.
 - Bewusst nicht: Screenshot am Bug (geparkt, 42); nur der Hinweis „Screenshot? Nach dem Anlegen in die Session einfügen.“ bei angehaktem Session-Start.
-- Geprüft unter Linux (7. Dezember 2026): Typecheck, Lint, Unit-Tests, E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` und Screenshots aller Zustände vor und nach der Überarbeitung. Nicht unter macOS und Windows geprüft.
+- Geprüft unter Linux (7. Dezember 2026): Typecheck, Lint, Unit-Tests, E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` und Screenshots aller Zustände vor und nach der Überarbeitung. Nicht unter macOS und Windows geprüft.

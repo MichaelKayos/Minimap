@@ -1,4 +1,6 @@
-# 03: Node-Version festlegen (Arbeitspaket 0.2)
+# 07: Node-Version festlegen (Arbeitspaket 0.2)
+
+**Früher:** `architektur/03`
 
 **What to build:** Die Node-Version steht in `engines` in `package.json` und in `.nvmrc`. Heute ist sie nirgends festgelegt, `npm ci` scheitert mit Node 22 an der Lock-Datei ohne klaren Hinweis (siehe „Geprüfter Ist-Zustand“ im [Review](../../../docs/review/review.md)). Bezug: [Plan](../../../docs/review/spec.md), Phase 0, Arbeitspaket 0.2.
 

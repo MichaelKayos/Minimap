@@ -1,8 +1,10 @@
-# 53: Ungespeicherte Änderungen nicht verlieren
+# 12: Ungespeicherte Änderungen nicht verlieren
 
-**What to build:** Hat eine Datei ungespeicherte Änderungen (`*` in der Kopfzeile), fragt die App bei jedem Weg, der sie verlässt, mit „Speichern“, „Verwerfen“ und „Abbrechen“. „Abbrechen“ lässt alles, wie es war. Ohne ungespeicherte Änderungen fragt die App nie. Bezug: [Spezifikation](../spec.md) Abschnitte 8.2 und 9.7.
+**Früher:** `session-app/53`
 
-**Blocked by:** 52 (Textdatei direkt in der Vorschau bearbeiten und speichern)
+**What to build:** Hat eine Datei ungespeicherte Änderungen (`*` in der Kopfzeile), fragt die App bei jedem Weg, der sie verlässt, mit „Speichern“, „Verwerfen“ und „Abbrechen“. „Abbrechen“ lässt alles, wie es war. Ohne ungespeicherte Änderungen fragt die App nie. Bezug: [Spezifikation](../../sessions/specs/session-app.md) Abschnitte 8.2 und 9.7.
+
+**Blocked by:** 11 (Textdatei direkt in der Vorschau bearbeiten und speichern)
 
 **Status:** resolved
 

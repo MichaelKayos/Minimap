@@ -1,4 +1,6 @@
-# 09: Schrift und Kacheln bei 125 % und 150 %
+# 11: Schrift und Kacheln bei 125 % und 150 %
+
+**Früher:** `windows-terminal/09`
 
 **What to build:** Erst messen, dann nur beheben, was sich zeigt. Unter Windows sind gebrochene Skalierungen (125 %, 150 %) üblich, die Schrift des Terminals hängt davon ab, was installiert ist, und die Kacheln zeigen ein per `transform: scale(0.7)` verkleinertes WebGL-Bild. Alle drei können unscharf oder versetzt aussehen. Geprüft hat das noch niemand.
 
@@ -18,7 +20,7 @@
 | Aussehen hängt von installierter Schrift ab | Schrift mitliefern, nur unter Windows (Entscheidung E-3): Cascadia Mono (OFL) per `@font-face`, vor `terminal.open` auf `document.fonts.load` warten |
 | Kontext geht verloren | nach `onContextLoss` einmal `fit()`. `WebglAddon.dispose()` gibt den Kontext in 0.19 nicht frei (xterm.js #6068): nach `dispose` `WEBGL_lose_context.loseContext()` rufen. WebGL nur für Terminals im Vollbild |
 
-**Blocked by:** 01
+**Blocked by:** 04
 
 **Status:** ready-for-human — Luis: in den Anzeigeeinstellungen von Windows 125 % und 150 % einstellen, Kacheln und Vollbild ansehen und das Fenster zwischen zwei Bildschirmen mit verschiedener Skalierung verschieben.
 
@@ -37,7 +39,7 @@
 
 ### Prüfungen (2026-12-04, Claude Code 2.1.336, Stand 6830116)
 
-Dieser Rechner hat einen Bildschirm mit 200 %. 100, 125 und 150 % sind mit `--force-device-scale-factor` nachgestellt, nicht über die Anzeigeeinstellungen von Windows. Ohne WebGL mit `--disable-webgl`. Bilder in `../assets/09-*.jpg` (Ausschnitte aus Bildschirmfotos).
+Dieser Rechner hat einen Bildschirm mit 200 %. 100, 125 und 150 % sind mit `--force-device-scale-factor` nachgestellt, nicht über die Anzeigeeinstellungen von Windows. Ohne WebGL mit `--disable-webgl`. Bilder in `../assets/windows-terminal/09-*.jpg` (Ausschnitte aus Bildschirmfotos).
 
 1. **Schärfe.** Vollbild bei 100, 125, 150 und 200 % mit WebGL scharf (`09-100-webgl-vollbild`, `09-125-webgl-vollbild`, `09-150-webgl-vollbild`, `09-200-webgl-vollbild-zeichen`), ohne WebGL bei 200 % ebenso (`09-200-dom-vollbild`). Die Kachel ist so scharf, wie ihre Bildpunkte es erlauben: bei 150 % gut lesbar (`09-150-webgl-kachel`), bei 125 % und 100 % klein, aber lesbar (`09-125-webgl-kachel`, `09-100-webgl-kachel`). Mit und ohne WebGL gleich weich (`09-125-dom-kachel`); die Unschärfe kommt vom Verkleinern, nicht vom Zeichner. Verschieben zwischen zwei Bildschirmen nicht geprüft: Es gibt hier nur einen.
 2. **Zeichen von Claude Code.** Antwort (`●`), Werkzeugaufruf mit `⎿`, Aufgabenliste mit `◻`, laufende Anzeige (`✻`, `·`), Rahmenlinien und das Logo aus Blockzeichen: Alle sitzen in ihrer Zelle, mit WebGL und ohne (`09-200-webgl-aufgaben-werkzeug`). Gemessen mit Canvas bei 13 px: `⏺` 11,2 px, `✻ ✢` 11,55 px, `⎿` 11 px; diese Zeichen hat Cascadia Mono nicht, Chromium nimmt sie aus einer Ersatzschrift (welcher, lässt sich im Canvas nicht sagen; vorhanden sind Segoe UI Symbol und Segoe UI Emoji). xterm.js zwängt sie trotzdem in die Zelle; ein Überlappen war auf keinem Bild zu sehen. Ohne WebGL zeigt das Logo feine Fugen zwischen den Blöcken, weil sie dann aus der Schrift kommen.
@@ -61,4 +63,4 @@ Nachher: E2E „behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzah
 - Dass die mitgelieferte Schrift auf einem Windows ohne Cascadia Mono wirklich greift, ist nicht gesehen: Hier ist sie installiert, und eine installierte und die mitgelieferte sehen gleich aus.
 - Wie sich der DOM-Zeichner bei viel schneller Ausgabe aus mehreren Sessions verhält, ist nicht gemessen (gehört zu den Schritten 2 und 3 aus Ticket 08).
 - E2E: 57 bestanden, 1 gescheitert (die bekannte „speichert eine Diagnoseaufzeichnung …“). Ein Lauf davor scheiterte zehnfach, als auf C: nur noch 178 MB frei waren; derselbe Lauf mit freiem Platz ging durch.
-- Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Offen sind nur noch das erste und dritte Kriterium, und beide brauchen echte Skalierung über Windows und einen zweiten Bildschirm. `feinschliff/07` hat die Linien bei 125 % und 150 % wieder nur mit `--force-device-scale-factor` gemessen (ADR 0003). Die Werte kommen heute aus `terminalLookFor` und `terminalDrawingFor` (`terminal-look.ts`).
+- Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Offen sind nur noch das erste und dritte Kriterium, und beide brauchen echte Skalierung über Windows und einen zweiten Bildschirm. `terminal/14` hat die Linien bei 125 % und 150 % wieder nur mit `--force-device-scale-factor` gemessen (ADR 0003). Die Werte kommen heute aus `terminalLookFor` und `terminalDrawingFor` (`terminal-look.ts`).

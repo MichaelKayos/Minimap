@@ -42,7 +42,7 @@ watch(() => props.ticket.references.join('\n'), async () => {
 
 function addReference(path: string): void {
   const relative = relativePath(path)
-  // Ein Hinweis zur Eingabe, kein Fehler (ai-workflow/26).
+  // Ein Hinweis zur Eingabe, kein Fehler (workflow-board/26).
   if (!relative) return workflow.notifyHint(pathProblem(path) === 'unsupported' ? t.value.workflow.ticket.unsupported : t.value.workflow.ticket.outside)
   if (props.ticket.references.includes(relative)) return workflow.notify(t.value.workflow.ticket.alreadyLinked)
   void workflow.update(props.ticket.path, { kind: 'addReference', path: relative }, t.value.workflow.ticket.linked)

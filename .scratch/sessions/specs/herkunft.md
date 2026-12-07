@@ -9,4 +9,4 @@ Die Herkunft ersetzt die irreführende Ortsangabe und kommt aus dem Transkript d
 
 ## Tickets
 
-[issues/](issues/)
+[issues/](../issues/)

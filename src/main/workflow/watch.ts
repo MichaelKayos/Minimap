@@ -19,7 +19,7 @@ const RETRY_MS = 2_000
 /** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
 const HOLD_MS = 1_000
 
-/** Wer erfährt, dass sich `.scratch/workflow.json` einer Umgebung geändert hat (ai-workflow/41). */
+/** Wer erfährt, dass sich `.scratch/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
 let repoConfigListener: ((environmentPath: string, contents: WebContents) => void) | undefined
 
 export function onRepoConfigChange(listener: (environmentPath: string, contents: WebContents) => void): void {

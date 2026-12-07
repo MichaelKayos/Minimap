@@ -1,13 +1,15 @@
-# 08: Bündeln und Bremse: messen, dann bauen
+# 15: Bündeln und Bremse: messen, dann bauen
 
-**What to build:** Viele Sessions, die zugleich viel ausgeben, halten weder Hauptprozess noch Oberfläche auf. Die Schritte 2 und 3 aus `windows-terminal/08` sind offen, der Plan dort verspricht sie noch. Befund B5, Entscheidung F-4.
+**Früher:** `feinschliff/08`
+
+**What to build:** Viele Sessions, die zugleich viel ausgeben, halten weder Hauptprozess noch Oberfläche auf. Die Schritte 2 und 3 aus `terminal/10` sind offen, der Plan dort verspricht sie noch. Befund B5, Entscheidung F-4.
 
 1. **Messen:** Drei Sessions geben zugleich viel aus (in jeder `claude` einen langen Text oder eine lange Liste schreiben lassen, dazu ein Fall mit `terminal-fixture.cjs`, der 5 MB schreibt). Aufzeichnen: längste Aufgabe in Oberfläche und Hauptprozess, Zahl der IPC-Nachrichten je Sekunde, Zeit vom Tastendruck bis zum Echo in einer vierten Session.
 2. **Bündeln** (bauen): Der Helfer sammelt die Ausgabe je Terminal 5 ms und schickt sie als ein Stück. Das letzte Stück vor `exit` geht sofort. Unter macOS nichts ändern.
 3. **Bremse** (nur bei Bedarf): Zeigt die Messung nach dem Bündeln noch Aufgaben über 50 ms oder eine wachsende Schlange, kommt die Bremse wie in VS Code: Die Oberfläche bestätigt verarbeitete Zeichen, der Helfer hält über 100 000 unbestätigten an (`pause()`), unter 5 000 läuft er weiter. Prüfen, dass `pause()` unter Windows mit dem mitgelieferten ConPTY wirkt und nichts verloren geht.
-4. Die Entscheidung zu Schritt 3 steht in `windows-terminal/08` und in dessen Plan.
+4. Die Entscheidung zu Schritt 3 steht in `terminal/10` und in dessen Plan.
 
-**Blocked by:** 02
+**Blocked by:** 13
 
 **Status:** resolved
 
@@ -15,7 +17,7 @@
 - [x] Unit-Tests für das Bündeln: 5 ms, Reihenfolge, letztes Stück sofort, UTF-8-Zeichen über zwei Stücke bleibt ganz
 - [x] Messung nach dem Bündeln, selbe Größen
 - [x] Entscheidung zur Bremse mit Zahlen begründet. Wenn gebaut: Unit-Tests für Anhalten und Weiterlaufen, mit echtem `claude` geprüft, dass keine Ausgabe fehlt
-- [x] `windows-terminal/08` und `windows-terminal/spec.md` sagen, was gebaut ist
+- [x] `terminal/10` und `terminal/specs/windows-terminal.md` sagen, was gebaut ist
 - [x] Unter macOS ändert sich nichts, Test hält es fest
 
 ## Comments
@@ -29,6 +31,6 @@
 - Nachher:
   - E2E (zwei Läufe): Oberfläche keine Aufgabe über 50 ms; Hauptprozess höchstens 25–29 ms; 162–170 Datennachrichten (vorher rund 2 850); Echo Median 2 ms, höchstens 68–73 ms.
   - Echt (62 s): keine Aufgabe über 50 ms; Hauptprozess höchstens 35 ms (p99 23); 21 Datennachrichten je Sekunde; Echo Median 12 ms, höchstens 49 ms. `claude` schreibt langsam genug, dass sich dort wenig bündeln lässt.
-- Bremse: nicht gebaut. Weder vorher noch nachher eine Aufgabe über 50 ms, und das Echo blieb während der Ausgabe gleich schnell (keine wachsende Schlange). Ob `pause()` mit dem mitgelieferten ConPTY wirkt, ist darum nicht geprüft. Steht so in `windows-terminal/08` und in `windows-terminal/spec.md`.
+- Bremse: nicht gebaut. Weder vorher noch nachher eine Aufgabe über 50 ms, und das Echo blieb während der Ausgabe gleich schnell (keine wachsende Schlange). Ob `pause()` mit dem mitgelieferten ConPTY wirkt, ist darum nicht geprüft. Steht so in `terminal/10` und in `terminal/specs/windows-terminal.md`.
 - macOS: Dort gibt es keinen Helfer (`pty-spawner.test.ts`: „unter macOS weiter im Hauptprozess“), und ohne `batchMs` geht jede Ausgabe sofort (Unit-Test). Nicht auf macOS geprüft; keine Datei unter `adapters/platform/darwin*` geändert.
 - Beim Bauen ist mir ein Schreibfehler eines Hilfsskripts passiert, der `windows-pty-host.ts` leerte; aus Git wiederhergestellt, bevor etwas committet war.

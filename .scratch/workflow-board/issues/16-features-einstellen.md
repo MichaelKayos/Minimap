@@ -1,6 +1,8 @@
 # 16: Features einstellen
 
-**What to build:** Ein Feature lässt sich im Dialog **Bearbeiten** des Boards einstellen (sunset) und wiederbeleben (Ticket 18). `spec.md` bekommt `**Status:** sunset` und optional `**Sunset reason:**`; der Ordner bleibt, wo er ist. Offene Tickets werden nach Rückfrage auf `wontfix` gesetzt, mit einem Vermerk unter „Comments“. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/16`
+
+**What to build:** Ein Feature lässt sich im Dialog **Bearbeiten** des Boards einstellen (sunset) und wiederbeleben (Ticket 18). `spec.md` bekommt `**Status:** sunset` und optional `**Sunset reason:**`; der Ordner bleibt, wo er ist. Offene Tickets werden nach Rückfrage auf `wontfix` gesetzt, mit einem Vermerk unter „Comments“. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 03, 06, 15
 
@@ -23,4 +25,4 @@
 - Wiederbeleben setzt `Status: active` und nicht den Zustand vor dem Einstellen zurück; `wontfix`-Tickets bleiben, wie sie sind.
 - Nur lesen gilt in der Oberfläche (Board, Details, Dialog-Start) und beim Anlegen im Hauptprozess. Änderungen an Tickets über `workflow.update` prüft der Hauptprozess nicht gegen das eingestellte Feature.
 - Offen: `wontfix` zählt wie bisher zu „offen“, auch im eingestellten Feature (siehe Board-Zähler).
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake`. Nicht unter Windows und macOS geprüft (siehe 09).

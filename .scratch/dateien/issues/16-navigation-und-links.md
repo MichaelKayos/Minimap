@@ -1,10 +1,12 @@
-# 02: Navigation und Links
+# 16: Navigation und Links
 
-**What to build:** Ein Unterrahmen eines Fensters darf nur zu einer Adresse mit gültigem Ticket. Will er zu einer `http`/`https`-Adresse, erfährt es die Oberfläche als Anfrage; geöffnet wird nichts. [spec.md](../spec.md) 4.3, Plan: [plan.md](../plan.md).
+**Früher:** `html-vorschau/02`
+
+**What to build:** Ein Unterrahmen eines Fensters darf nur zu einer Adresse mit gültigem Ticket. Will er zu einer `http`/`https`-Adresse, erfährt es die Oberfläche als Anfrage; geöffnet wird nichts. [spec.md](../specs/html-vorschau.md) 4.3, Plan: [plan.md](../specs/html-vorschau-plan.md).
 
 **Status:** ready-for-agent
 
-**Blocked by:** 01
+**Blocked by:** 15
 
 **Files:**
 - Modify: `src/main/window-guards.ts`, `src/main/window-guards.test.ts`

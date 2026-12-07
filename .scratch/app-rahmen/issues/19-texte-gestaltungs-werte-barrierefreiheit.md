@@ -1,4 +1,6 @@
-# 17: Texte, Gestaltungs-Werte, Barrierefreiheit
+# 19: Texte, Gestaltungs-Werte, Barrierefreiheit
+
+**Früher:** `feinschliff/17`
 
 **What to build:** Englisch liest sich wie von jemandem geschrieben, der Englisch spricht, jede Fläche nutzt dieselben Farben und Größen, und ein Bildschirmleser erfährt, was passiert. Befunde U22, U23, U25, T17, A8.
 
@@ -8,7 +10,7 @@
 4. **Lesbarkeit** (U25): keine Angabe unter 12 px. Block `@media (forced-colors: active)`: Statuspunkte bekommen einen Rand, damit sie im Kontrastmodus von Windows sichtbar bleiben. Was heute nur im `title` steht und zum Bedienen nötig ist, ist auch per Tastatur erreichbar (`aria-describedby`).
 5. **Vorlesen** (T17): Ein fester Live-Bereich je Fenster sagt Schritte, Abschluss („Session bereit“) und Fehler je einmal an. Der Zustand eines Schritts steht als versteckter Text da, nicht nur als Zeichen aus CSS.
 
-**Blocked by:** 04, 16
+**Blocked by:** sessions/29, sessions/35
 
 **Status:** ready-for-human — Luis schaltet den Kontrastmodus von Windows ein und macht das Bild (Systemeinstellung)
 
@@ -19,7 +21,7 @@ Luis: einmal den Kontrastmodus von Windows einschalten (Einstellungen → Barrie
 - [x] Unit-Tests: Die fünf Stellen werfen `Failed` mit Art, die Oberfläche zeigt den Text aus dem Katalog
 - [x] Suche im Quelltext der Oberfläche: keine feste Farbe und keine feste Schrift außerhalb von `App.vue` und `terminal-look.ts`
 - [x] Kleinste Schriftgröße der Oberfläche 12 px
-- [ ] Kontrastmodus von Windows eingeschaltet: Statuspunkte sichtbar, Screenshot unter `assets/`
+- [ ] Kontrastmodus von Windows eingeschaltet: Statuspunkte sichtbar, Screenshot unter `../technik/assets/feinschliff/`
 - [x] E2E: Der Live-Bereich enthält nach einem Start „bereit“, nach einem Fehler die Meldung genau einmal
 
 ## Comments
@@ -33,7 +35,7 @@ Luis: einmal den Kontrastmodus von Windows einschalten (Einstellungen → Barrie
 - **Wächter:** `tests/lint/feste-texte.test.ts` findet jetzt auch deutsche Sätze ohne Umlaut über eine Liste häufiger Wörter, die es im Englischen nicht gibt („der“, „ist“, „nicht“, „fehlt“ …), und im Hauptprozess `new Error(` mit einem Satz. Aufrufe von `logError`/`logInfo`/`console.*` bleiben außen vor; dadurch sind sechs Ausnahmen für Logs weggefallen. **Abweichung:** `sessions/index.ts` behält `new Error('initSessions fehlt.')` als Ausnahme: ein Fehler beim Verdrahten der App, den nur ein Test sehen kann. Weitere Ausnahmen mit Grund: Vergleichswerte in `explorer/preview-watch.ts`, die zweite Zeile eines Logs in `ipc/routes/terminal.ts`.
 - **Gestaltungs-Werte (U22):** `App.vue` führt jetzt alle Farben (Linien, Hinweis-Flächen, Rahmen, Logo, Dateisymbole), die Schriftgrößen `--text-s` 12 / `--text-m` 13 / `--text-base` 14 / `--text-l` 16 / `--text-display` 29 px und die Radien `--radius-s` 4 / `--radius-m` 7 / `--radius-l` 12 / `--radius-round`. `MarkdownView.vue` nutzt `--mono`, `--inset`, `--line`, `--accent` usw.; Mermaid-Farben folgen denselben Variablen. Ähnliche feste Farben sind zusammengelegt (mehrere Grautöne für Rahmen zu `--line-strong`/`--line-hover`); 15 und 18 px wurden 16 px. Neuer Wächter `tests/lint/gestaltung.test.ts`: keine feste Farbe und keine feste Schrift außerhalb von `App.vue`, `terminal-look.ts` und `preview/diagram.ts` (läuft im Arbeits-Thread ohne DOM und braucht die Schrift als Text), keine Schrift unter 12 px. Ladeanzeigen: „Beendet“, „Archiv“, Verlauf, Dateisuche und Ordnersuche nutzen jetzt `LoadingNotice`.
 - **Lesbarkeit (U25):** Kleinste Schrift 12 px (vorher 10,5–11,5 px an 31 Stellen). Statuspunkte in Zählern, Kachel, Kopfzeile, Session-Wechsel und Subagenten bekommen unter `@media (forced-colors: active)` einen Rand in `CanvasText`. Nur im Tooltip und zum Bedienen nötig: „Daneben öffnen“ ist bei zwei Hälften nicht mehr `disabled`, sondern `aria-disabled` und nennt den Grund über `aria-describedby`; die Zähler-Filter, „Neue Session“ (Alt+Klick) und „Zurücksetzen“ im Dialog haben ihren Hinweis ebenfalls über `aria-describedby`. „Umbenennen“ und „Beenden“ nannten den Grund schon im `aria-label`.
-- **Kontrastmodus:** Geprüft in der echten App mit nachgestelltem Kontrastmodus (Chromium, `forced-colors: active`): Punkte als Ringe sichtbar, Rand 1 px, `assets/17-kontrastmodus-nachgestellt.jpg`. Den echten Kontrastmodus von Windows habe ich nicht eingeschaltet (Systemeinstellung), deshalb ist das Kriterium offen.
+- **Kontrastmodus:** Geprüft in der echten App mit nachgestelltem Kontrastmodus (Chromium, `forced-colors: active`): Punkte als Ringe sichtbar, Rand 1 px, `../technik/assets/feinschliff/17-kontrastmodus-nachgestellt.jpg`. Den echten Kontrastmodus von Windows habe ich nicht eingeschaltet (Systemeinstellung), deshalb ist das Kriterium offen.
 - **Vorlesen (T17):** Ein Live-Bereich je Fenster (`#live-region` in `App.vue`, `announcer.ts`). Der sichtbare Aufbau sagt jeden Schritt einmal an, den Abschluss als „Session bereit“ und einen Fehler mit seinem Schritt („Session konnte nicht gestartet werden: …“). Die Schrittliste hat keinen eigenen `status`/`alert` mehr, damit nichts doppelt kommt; jeder Schritt trägt seinen Zustand als versteckten Text („erledigt:“, „läuft:“ …). E2E: nach dem Start „Session bereit“, nach dem Fehler steht die Meldung genau einmal in allen Live-Bereichen. Echte App mit echtem `claude` in `D:\Projects\test`: nach dem Start stand „Session bereit“ im Live-Bereich; die Session ist mit `claude stop` beendet.
 - Die Änderungen an Größen und Farben gelten auch unter macOS (Werte, keine Weiche); `darwin*.ts` ist nicht angefasst. Auf macOS nicht angesehen.
 - `npm run check` grün (797 Tests), E2E 85 + 2 grün.

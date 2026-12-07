@@ -1,6 +1,6 @@
 # Recherche: Wie Claude Code Sessions und Subagents lokal speichert
 
-Ticket: [01-lokale-session-daten](../issues/01-lokale-session-daten.md)
+Ticket: [01-lokale-session-daten](../../issues/01-lokale-session-daten.md)
 Stand: 2026-11-28. Quellen: offizielle Doku unter code.claude.com (CLI, Agent SDK, Hooks, Agent View, Desktop, VS Code). Dazu ein **nur lesender** Blick in `~/.claude` auf diesem Mac (Claude Code CLI 2.1.326, Desktop-Engine 2.1.331). Aus den lokalen Dateien stehen hier nur Struktur und Feldnamen. Alle Beispielwerte sind erfunden.
 
 Legende: **[DOK]** = offiziell dokumentiert. **[LOKAL]** = nur lokal beobachtet, undokumentiert, kann sich mit jedem Release ändern.

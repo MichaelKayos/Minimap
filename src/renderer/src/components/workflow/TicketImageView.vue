@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Ein Bild aus einem Ticket in den Details (ai-workflow/42): geladen über eine
+ * Ein Bild aus einem Ticket in den Details (workflow-board/42): geladen über eine
  * `blob:`-Adresse, die beim Wechsel und beim Ausblenden wieder frei wird. Ein
  * Klick öffnet es groß in der Vorschau. Fehlt es oder darf es nicht angezeigt
  * werden, steht an seiner Stelle der Grund.

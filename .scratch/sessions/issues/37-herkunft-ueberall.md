@@ -1,8 +1,10 @@
-# 02: Herkunft auch in Kopfzeile, Session-Auswahl und Umschalter
+# 37: Herkunft auch in Kopfzeile, Session-Auswahl und Umschalter
+
+**Früher:** `herkunft/02`
 
 **What to build:** Überall, wo die Oberfläche heute den Ort einer Session nennt, also in der Kopfzeile der Session, in der Session-Auswahl und im Session-Umschalter, steht dieselbe Herkunft wie in der Kachel im Raster: App, VS Code oder CLI, bei Hintergrund-Sessions mit dem Zusatz „Hintergrund“. Danach nennt die Oberfläche den Ort nur noch als diesen Zusatz. Intern bleibt der Ort, denn Anhängen, Umbenennen und Übernehmen hängen davon ab.
 
-**Blocked by:** 01 (Herkunft im Raster anzeigen)
+**Blocked by:** 36 (Herkunft im Raster anzeigen)
 
 **Status:** resolved
 

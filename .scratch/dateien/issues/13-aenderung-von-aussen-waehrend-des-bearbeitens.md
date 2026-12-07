@@ -1,8 +1,10 @@
-# 54: Datei ändert sich außerhalb, während sie offen ist
+# 13: Datei ändert sich außerhalb, während sie offen ist
 
-**What to build:** Sessions ändern Dateien, während sie in der App offen sind. Die Vorschau sieht schon zweimal je Sekunde nach der Datei. Ohne eigene ungespeicherte Änderungen lädt der Editor den neuen Stand still nach. Mit eigenen Änderungen überschreibt die App nichts still, weder den Editor noch die Datei: Ein Hinweis sagt, dass die Datei außerhalb geändert wurde, und lässt wählen. Bezug: [Spezifikation](../spec.md) Abschnitt 8.2.
+**Früher:** `session-app/54`
 
-**Blocked by:** 52 (Textdatei direkt in der Vorschau bearbeiten und speichern)
+**What to build:** Sessions ändern Dateien, während sie in der App offen sind. Die Vorschau sieht schon zweimal je Sekunde nach der Datei. Ohne eigene ungespeicherte Änderungen lädt der Editor den neuen Stand still nach. Mit eigenen Änderungen überschreibt die App nichts still, weder den Editor noch die Datei: Ein Hinweis sagt, dass die Datei außerhalb geändert wurde, und lässt wählen. Bezug: [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 8.2.
+
+**Blocked by:** 11 (Textdatei direkt in der Vorschau bearbeiten und speichern)
 
 **Status:** resolved
 

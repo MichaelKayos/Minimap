@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Issues live as local markdown files under `.scratch/<area>/`, grouped into seven product areas. See `docs/agents/issue-tracker.md`.
 
 After implementing a ticket (also via `/implement`), tick the met acceptance criteria and move it to the review column instead of closing it, as described under "Closing implementation tickets" in that file. A review session or the user closes it after checking.
 

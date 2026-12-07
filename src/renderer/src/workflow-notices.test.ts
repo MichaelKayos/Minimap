@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commentItems, noticeTone, numberedSteps, showsNotices } from './workflow-notices'
 
-describe('noticeTone (ai-workflow/26)', () => {
+describe('noticeTone (workflow-board/26)', () => {
   it('unterscheidet einen Eingabehinweis von einem Fehler beim Speichern', () => {
     // „nicht in diesem Ordner“ bleibt stehen wie ein Fehler, ist aber keiner.
     expect(noticeTone({ error: true, hint: true })).toBe('hint')
@@ -11,7 +11,7 @@ describe('noticeTone (ai-workflow/26)', () => {
   })
 })
 
-describe('showsNotices (ai-workflow/27)', () => {
+describe('showsNotices (workflow-board/27)', () => {
   it('zeigt keinen leeren Kasten für einen Konflikt an einem anderen Ticket', () => {
     expect(showsNotices({ ticketPath: 'a/03.md', conflictPath: 'a/02.md', failedLinks: 0 })).toBe(false)
   })

@@ -1,8 +1,10 @@
-# 55: Automatisch speichern
+# 14: Automatisch speichern
 
-**What to build:** Zusätzlich zum Speichern von Hand mit Cmd+S gibt es „Automatisch speichern“. Ist es an, speichert die App eine bearbeitete Datei von selbst, kurz nachdem man aufgehört hat zu tippen, und auch beim Verlassen der Datei. Man muss also nichts drücken. Der `*` in der Kopfzeile zeigt weiter an, dass ein Stand noch nicht gespeichert ist, und verschwindet nach dem automatischen Speichern. Bezug: [Spezifikation](../spec.md) Abschnitt 8.2, [Ticket 52](52-textdatei-direkt-bearbeiten.md).
+**Früher:** `session-app/55`
 
-**Blocked by:** 52 (Textdatei direkt in der Vorschau bearbeiten und speichern), 53 (Ungespeicherte Änderungen nicht verlieren), 54 (Datei ändert sich außerhalb, während sie offen ist)
+**What to build:** Zusätzlich zum Speichern von Hand mit Cmd+S gibt es „Automatisch speichern“. Ist es an, speichert die App eine bearbeitete Datei von selbst, kurz nachdem man aufgehört hat zu tippen, und auch beim Verlassen der Datei. Man muss also nichts drücken. Der `*` in der Kopfzeile zeigt weiter an, dass ein Stand noch nicht gespeichert ist, und verschwindet nach dem automatischen Speichern. Bezug: [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 8.2, [Ticket 52](11-textdatei-direkt-bearbeiten.md).
+
+**Blocked by:** 11 (Textdatei direkt in der Vorschau bearbeiten und speichern), 12 (Ungespeicherte Änderungen nicht verlieren), 13 (Datei ändert sich außerhalb, während sie offen ist)
 
 **Status:** resolved
 

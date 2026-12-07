@@ -1,4 +1,6 @@
-# 01: Ordner aus Git klonen
+# 05: Ordner aus Git klonen
+
+**Früher:** `git-clone/01`
 
 **What to build:** Auf der Startseite steht neben „Ordner öffnen“ ein zweiter Knopf „Aus Git klonen“ (_English_: „Clone from Git“). Der Nutzer gibt eine Git-URL ein und wählt einen übergeordneten Ordner. Minimap klont das Repository dorthin und öffnet den neuen Ordner danach wie über „Ordner öffnen“. Der Knopf erscheint nur, wenn Minimap ein installiertes Git findet.
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Bilder für „Neuer Bug“ (ai-workflow/42): Das Feld „Was passiert“ steht im
+ * Bilder für „Neuer Bug“ (workflow-board/42): Das Feld „Was passiert“ steht im
  * Slot; wer ein Bild darauf zieht, einfügt oder auswählt, hängt es an. Die
  * Vorschau zeigt jedes Bild mit ✕, Fehler stehen gleich darunter. Die
  * `blob:`-Adressen der Vorschau gibt die Komponente beim Entfernen und beim

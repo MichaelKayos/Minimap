@@ -24,7 +24,7 @@ import { environmentPathOf } from './window'
 
 const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
 
-/** Die Konfiguration der Umgebung und woher sie kommt: `.scratch/workflow.json` oder die lokale (ai-workflow/41). */
+/** Die Konfiguration der Umgebung und woher sie kommt: `.scratch/workflow.json` oder die lokale (workflow-board/41). */
 const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
   workflowConfigState(configFilePath(), environmentPath, currentLanguage())
 

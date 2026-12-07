@@ -1,13 +1,15 @@
-# 04: Fehlermeldungen (`Failure.message`)
+# 09: Fehlermeldungen (`Failure.message`)
 
-**What to build:** Jede `Failure`, die der Hauptprozess baut, trägt ihre Meldung in der aktuellen Sprache. Bezug: [Plan](../spec.md), Abschnitt 4.4.
+**Früher:** `i18n/04`
+
+**What to build:** Jede `Failure`, die der Hauptprozess baut, trägt ihre Meldung in der aktuellen Sprache. Bezug: [Plan](../specs/i18n.md), Abschnitt 4.4.
 
 - Dateien: `rename/rename.ts`, `new-session.ts`, `resume.ts`, `claude-check.ts`, `terminals.ts`, `platform/*`, `ipc/router.ts`, `failed.ts`.
 - Text der Art C bleibt unberührt: alles, was an `claude` geht oder auf dessen Bildschirm gesucht wird (`rename/prompt-screen.ts`, Argumente in `new-session.ts`).
 - Meldungen von `claude` selbst (stderr bei `cli-failed`) und `unexpected(error)` mit der Meldung eines `Error` bleiben, wie sie sind.
 - Meldungen, die nur ins Log gehen (Art B), bleiben deutsch.
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 

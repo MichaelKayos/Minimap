@@ -4,7 +4,7 @@ Diesen Text als Auftrag an Claude Code auf der Windows-Maschine geben, auf der M
 
 ---
 
-Du arbeitest in `Minimap` auf dem Branch `codex/windows-diagnostics` (vorher `git pull`). Lies `.scratch/architektur/issues/01-terminal-farben-unter-windows.md` ganz, dazu Abschnitt D0 in `docs/review/review.md` und Arbeitspaket 0.0 in `docs/review/spec.md`.
+Du arbeitest in `Minimap` auf dem Branch `codex/windows-diagnostics` (vorher `git pull`). Lies `.scratch/terminal/issues/03-terminal-farben-unter-windows.md` ganz, dazu Abschnitt D0 in `docs/review/review.md` und Arbeitspaket 0.0 in `docs/review/spec.md`.
 
 Ausgangslage: Auf einer anderen Windows-11-Maschine zeigt Minimap die Farben richtig, im Dev-Build wie in der gepackten App (`npm run build:win`), genau wie Windows Terminal. Dort kamen in der rohen PTY-Ausgabe von `claude attach` Truecolor-Folgen (`ESC[38;2;…m`) an, auch ohne `TERM`, auch bei kaltem Start der Session über Pipes, und auch mit `TERM=dumb`, `NO_COLOR=1` oder `FORCE_COLOR=0`. Auf **dieser** Maschine hat der Nutzer nur Schwarz-Weiß gesehen. Finde heraus, warum. Ändere keinen Produktcode, nur Diagnose.
 

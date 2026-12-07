@@ -3,7 +3,7 @@
  * „Neues Ticket“ im Board: Titel, Typ, Beschreibung. Nummer und Status vergibt
  * der Hauptprozess. Mit `bug` ist es „Neuer Bug“: Typ `bug`, dazu was
  * passiert, was passieren sollte und die Schritte zum Nachstellen, dazu
- * Bilder: eingefügt, auf „Was passiert“ gezogen oder ausgewählt (ai-workflow/42).
+ * Bilder: eingefügt, auf „Was passiert“ gezogen oder ausgewählt (workflow-board/42).
  */
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { nextNumber } from '../../../../shared/workflow/board'
@@ -44,7 +44,7 @@ const ready = computed(() => missing.value.length === 0)
 // Erst wenn schon etwas eingetragen ist, sagt der Fuß, was noch fehlt.
 const started = computed(() => [title, description, actual, expected, steps].some((field) => !!field.value.trim()))
 const busy = ref(false)
-// Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (ai-workflow/39).
+// Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
 const startSession = ref(workflow.sessionDefault(sessionKind))
 const problem = ref<string>()

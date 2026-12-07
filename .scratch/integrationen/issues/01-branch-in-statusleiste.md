@@ -1,5 +1,7 @@
 # 01: Branch in der Statusleiste anzeigen
 
+**Früher:** `git-branch/01`
+
 **What to build:** Gehört der geöffnete Ordner (im Code: die Umgebung) zu einem Git-Repository, zeigt die Statusleiste unten im Fenster neben dem Pfad den aktuellen Branch mit einem Branch-Symbol. Gelesen wird er beim Öffnen des Ordners.
 
 Entscheidungen des Nutzers:

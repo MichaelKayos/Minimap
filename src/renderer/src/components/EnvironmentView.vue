@@ -293,7 +293,7 @@ async function showFeaturesFromMenu(): Promise<void> {
 
 /**
  * Wohin „◀“ im Vollbild führt, sagt der Knopf: ins Board, aus dem die Session
- * kam, in die Features oder ins Raster (ai-workflow/38).
+ * kam, in die Features oder ins Raster (workflow-board/38).
  */
 const backTarget = computed(() => {
   const words = t.value.environment.view

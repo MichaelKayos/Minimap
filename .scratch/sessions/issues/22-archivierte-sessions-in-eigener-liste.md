@@ -1,8 +1,10 @@
-# 37: Archivierte Sessions in eigener Liste
+# 22: Archivierte Sessions in eigener Liste
 
-**What to build:** Archivierte Sessions stehen nicht im Raster. Ein Button „Archiv“ im Umgebungs-Fenster öffnet eine eigene, einfache Liste mit ihren Namen (kein Raster, keine Kacheln). [Spezifikation](../spec.md) Abschnitt 3.2 und 5.7. Wie sich der Archiv-Zustand erkennen lässt: [Recherche archivierte Sessions](../research/archivierte-sessions.md).
+**Früher:** `session-app/37`
 
-**Blocked by:** 22 (Status und Ort live)
+**What to build:** Archivierte Sessions stehen nicht im Raster. Ein Button „Archiv“ im Umgebungs-Fenster öffnet eine eigene, einfache Liste mit ihren Namen (kein Raster, keine Kacheln). [Spezifikation](../specs/session-app.md) Abschnitt 3.2 und 5.7. Wie sich der Archiv-Zustand erkennen lässt: [Recherche archivierte Sessions](../research/session-app/archivierte-sessions.md).
+
+**Blocked by:** 11 (Status und Ort live)
 
 **Status:** resolved
 

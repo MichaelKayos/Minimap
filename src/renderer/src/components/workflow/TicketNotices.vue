@@ -2,8 +2,8 @@
 /**
  * Hinweise zum offenen Ticket unter den Reitern: die letzte Meldung, eine nicht
  * gespeicherte Änderung und gescheiterte Verknüpfungen. Erfolge und Hinweise
- * zur Eingabe sind neutral, Fehler rot und werden angesagt (ai-workflow/26).
- * Ohne etwas zum offenen Ticket gibt es keinen Kasten (ai-workflow/27).
+ * zur Eingabe sind neutral, Fehler rot und werden angesagt (workflow-board/26).
+ * Ohne etwas zum offenen Ticket gibt es keinen Kasten (workflow-board/27).
  */
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'

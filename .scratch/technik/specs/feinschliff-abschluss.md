@@ -1,10 +1,10 @@
 # Abschluss: Feinschliff
 
-Stand: 4. Dezember 2026, Branch `codex/windows-diagnostics`, Commit `706cac6` plus dem Commit mit diesem Bericht (darin eine Änderung an der App, Abschnitt 1). Plan: [spec.md](spec.md). Review vom Anfang: [review.md](review.md).
+Stand: 4. Dezember 2026, Branch `codex/windows-diagnostics`, Commit `706cac6` plus dem Commit mit diesem Bericht (darin eine Änderung an der App, Abschnitt 1). Plan: [spec.md](feinschliff.md). Review vom Anfang: [review.md](feinschliff-review.md).
 
 ## Stand in drei Sätzen
 
-Alle 25 Tickets sind umgesetzt, offen sind darin zwei Prüfungen für einen Agenten (Liste „Beendet“ in Ticket 10, Doku gegen die laufende App in Ticket 23); was fertig ist, ist mit E2E (dreimal hintereinander grün), Unit-Tests, dem Rauchtest des Pakets und einem Lauf der paketierten App mit echtem `claude` belegt. Offen sind nur Dinge, die ein Mensch, ein Mac oder der Besitzer des Repos tun muss, und zwei Zielwerte, die auf diesem Rechner verfehlt sind. Die drei Code-Reviews am Ende fanden vier wichtige Fehler; sie sind behoben, der Rest steht als Tickets in [`../nachlauf/`](../nachlauf/).
+Alle 25 Tickets sind umgesetzt, offen sind darin zwei Prüfungen für einen Agenten (Liste „Beendet“ in Ticket 10, Doku gegen die laufende App in Ticket 23); was fertig ist, ist mit E2E (dreimal hintereinander grün), Unit-Tests, dem Rauchtest des Pakets und einem Lauf der paketierten App mit echtem `claude` belegt. Offen sind nur Dinge, die ein Mensch, ein Mac oder der Besitzer des Repos tun muss, und zwei Zielwerte, die auf diesem Rechner verfehlt sind. Die drei Code-Reviews am Ende fanden vier wichtige Fehler; sie sind behoben, der Rest steht als Tickets in [`../`](../).
 
 ## 1. Automatisch
 
@@ -23,7 +23,7 @@ Beim Lauf von `npm run screenshots` danach scheiterte ein Fall einmal: Die Liste
 
 ## 2. Live mit echtem `claude`
 
-Paket `dist/win-unpacked/Minimap.exe` aus `check:full`, frisches Profil, `D:\Projects\test`, gestartet mit `Start-Process` und bereinigter Umgebung (nicht aus dem Explorer: dafür fehlt mir der Zugriff). Bilder unter [`assets/abschluss/`](assets/abschluss/).
+Paket `dist/win-unpacked/Minimap.exe` aus `check:full`, frisches Profil, `D:\Projects\test`, gestartet mit `Start-Process` und bereinigter Umgebung (nicht aus dem Explorer: dafür fehlt mir der Zugriff). Bilder unter [`assets/feinschliff/abschluss/`](../assets/feinschliff/abschluss/).
 
 | Schritt | Ergebnis | Bild |
 |---|---|---|
@@ -55,7 +55,7 @@ Nicht live mit echtem `claude` geprüft, sondern nur durch E2E mit nachgebautem 
 
 ## 4. Messwerte vorher und nachher
 
-Volle Tabelle in [`windows-terminal/spec.md`](../windows-terminal/spec.md), Abschnitt 6; Messung in [Ticket 24](issues/24-den-ausgelieferten-stand-messen.md).
+Volle Tabelle in [`terminal/specs/windows-terminal.md`](../../terminal/specs/windows-terminal.md), Abschnitt 6; Messung in [Ticket 24](../../terminal/issues/17-den-ausgelieferten-stand-messen.md).
 
 | Messgröße | Vorher | Ziel | Nachher |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Drei Subagenten ohne Vorwissen aus der Umsetzung, je eine Sicht, über `git diff
 - *Fehler:* Ein Fehler an der Leitung einer PTY (etwa wenn `claude` abstürzt) beendete den ganzen Helfer und damit alle Terminals; node-pty wirft ihn, solange niemand zuhört. Jetzt endet nur das eine Terminal.
 - *Fehler:* Nach jedem fertigen Bild durfte ein Terminal wieder von selbst neu verbinden; ein Helfer, der immer wieder abstürzt, hätte einen Kreislauf ausgelöst. Jetzt höchstens einmal je Minute.
 
-**Nicht behoben, als Tickets:** [`nachlauf/01`](../nachlauf/issues/01-ipc-haerten.md) (fünf kleine IPC-Härtungen), [`nachlauf/02`](../nachlauf/issues/02-kleine-fehler-aus-der-review.md) (elf kleine Fehler), [`nachlauf/03`](../nachlauf/issues/03-macos-paket-und-dev-start.md) (macOS-Paket, `npm run dev` neben der App), [`nachlauf/04`](../nachlauf/issues/04-zehn-sessions-auf-8-gb.md) (Speicher mit zehn Sessions).
+**Nicht behoben, als Tickets:** [`technik/32`](../issues/32-ipc-haerten.md) (fünf kleine IPC-Härtungen), [`technik/33`](../issues/33-kleine-fehler-aus-der-review.md) (elf kleine Fehler), [`technik/34`](../issues/34-macos-paket-und-dev-start.md) (macOS-Paket, `npm run dev` neben der App), [`terminal/18`](../../terminal/issues/18-zehn-sessions-auf-8-gb.md) (Speicher mit zehn Sessions).
 
 **Grenze zu macOS:** Die Review nennt jede Änderung, die macOS trifft. Bewusst und dokumentiert: Start-Ansicht, Sprachen, Menüs („Gehe zu“, „Hilfe“), Fenster (Titel, Mindestgröße, Lage), Dock-Zeichen und Hüpfen, Rückfrage vor Programmen, Vorab-Tippen (Wahltaste, Pfeile), Sperre gegen eine zweite Instanz. Nicht ausdrücklich dokumentiert und darum hier: Ohne `fit()` nach verlorenem WebGL-Kontext rechnet ein Terminal unter macOS danach nicht neu (zurück zum Stand vor `0a404c9`, mit mehr Kacheln aber wahrscheinlicher); die Vorschau in der Kachel ist 0,64 statt 0,7 skaliert. Nichts davon lief auf einem Mac.
 
@@ -135,7 +135,7 @@ Zählung: 83 behoben, 12 teilweise, 3 bewusst gelassen, 1 offen (von 99). „Tei
 | A3 | Formate von Claude Code außerhalb `ClaudeData` | behoben | Ticket 20, 09d283b |
 | A4 | Port `ClaudeCli` ungenutzt, Alias `Platform` | behoben | Ticket 20, 09d283b |
 | A5 | ESLint-Grenzen für nicht vorhandene Ordner | behoben | Ticket 20, 09d283b |
-| A6 | macOS-Hälfte von ADR 0007 nie auf Mac gelaufen | offen | Ticket 23, 4c60fac: nur Mac-Abschnitt in `windows-terminal/10` neu geschrieben; Luis muss auf einem Mac prüfen. |
+| A6 | macOS-Hälfte von ADR 0007 nie auf Mac gelaufen | offen | Ticket 23, 4c60fac: nur Mac-Abschnitt in `terminal/12` neu geschrieben; Luis muss auf einem Mac prüfen. |
 | A7 | Windows löst `claude` alle 2 s neu auf | behoben | Ticket 19, 6cd8c12 (macOS-Test-Kriterium offen, Mac) |
 | A8 | Fehler umgangen: Textvergleich, feste Sätze, blankes `Error` | behoben | Tickets 11 und 17, 114bbfa, 136b4e5 |
 | A9 | Start ohne Fehlerweg | behoben | Ticket 03, 0c4d4e7 |
@@ -162,7 +162,7 @@ Zählung: 83 behoben, 12 teilweise, 3 bewusst gelassen, 1 offen (von 99). „Tei
 | U13 | Archiv Sackgasse, „Beendet“ nackte Liste | behoben | Ticket 16, 7242e37 |
 | U14 | Menü mit Mac-Wörtern, kein „Hilfe“ | behoben | Tickets 15 und 13, 4f4e749, fa0e468 |
 | U15 | Fenster: feste Größe, Titel nur Ordnername | behoben | Tickets 15 und 14, 4f4e749, 3607110 |
-| U16 | Sprache einzige Einstellung | bewusst gelassen | `feinschliff/spec.md`: kein Einstellungs-Dialog, kein helles Schema; eigener Plan, falls gewünscht. |
+| U16 | Sprache einzige Einstellung | bewusst gelassen | `technik/specs/feinschliff.md`: kein Einstellungs-Dialog, kein helles Schema; eigener Plan, falls gewünscht. |
 | U17 | Unbenannte Sessions haben zwei Namen | teilweise | Ticket 10, f085189: Kachel/Vollbild/Umschalter/Daneben gleich; Liste „Beendet“ im E2E ungeprüft. |
 | U18 | Seite „claude fehlt“ ohne Kopieren | behoben | Ticket 11, 114bbfa |
 | U19 | Fehlender Ordner: rohe Meldung | behoben | Ticket 11, 114bbfa |
@@ -174,15 +174,15 @@ Zählung: 83 behoben, 12 teilweise, 3 bewusst gelassen, 1 offen (von 99). „Tei
 | U25 | Barrierefreiheit: 11 px, `forced-colors` | teilweise | Ticket 17, 136b4e5: echter Windows-Kontrastmodus ungeprüft, nur nachgestellt; Luis soll prüfen. |
 | Q1 | `node-pty` installiert 1.1.0 statt Beta | behoben | Ticket 01, 408705c |
 | Q2 | Keine Messung des ausgelieferten Stands | teilweise | Ticket 24, 92b80f4: Spalte „Nachher“ da, fünf von sieben Zielen erreicht; erste Ausgabe und Hauptschleife verfehlt, zehn Sessions mit genug Speicher wartet auf Luis. |
-| Q3 | CI läuft nicht, kein `check`-Skript | teilweise | Ticket 01, 408705c: `check`/`check:full` da; GitHub Actions weiter blockiert, Besitzer muss prüfen (`architektur/02`). |
-| Q4 | macOS stark geändert, nie gelaufen | teilweise | Ticket 23, 4c60fac: Mac-Abschnitt in `windows-terminal/10` neu; Lauf auf Mac steht aus (Luis). |
-| Q5 | `windows-terminal/spec.md` widerspricht Stand | behoben | Ticket 23, 4c60fac |
+| Q3 | CI läuft nicht, kein `check`-Skript | teilweise | Ticket 01, 408705c: `check`/`check:full` da; GitHub Actions weiter blockiert, Besitzer muss prüfen (`technik/06`). |
+| Q4 | macOS stark geändert, nie gelaufen | teilweise | Ticket 23, 4c60fac: Mac-Abschnitt in `terminal/12` neu; Lauf auf Mac steht aus (Luis). |
+| Q5 | `terminal/specs/windows-terminal.md` widerspricht Stand | behoben | Ticket 23, 4c60fac |
 | Q6 | Umgesetzte Tickets auf `ready-for-agent` | behoben | Ticket 23, 4c60fac, und dieser Abschluss: jedes Ticket `resolved`, `ready-for-human` mit Zeile, wer was tut, oder `ready-for-agent` mit Grund (Abschnitt 8). |
 | Q7 | Kriterien ohne Beleg abgehakt | behoben | Ticket 23, 4c60fac: macOS-Zusätze gesetzt, drei i18n-Kriterien geöffnet; in 92b80f4 live geprüft und wieder abgehakt. |
 | Q8 | E2E-Lücken, zeitweise roter Fall | behoben | Ticket 21, b656028, 8af17fe, 706cac6: Fälle neu, E2E dreimal hintereinander grün; der alte rote Fall trat nicht wieder auf (nicht gezielt nachgestellt). |
 | Q9 | Kein Test startet die paketierte App | behoben | Ticket 22, 1f005cf (`smoke-win-package.mjs`, Teil von `check:full`) |
 | Q10 | Unit-Test-Lücken bei Kernstellen | behoben | Ticket 21, b656028, 8af17fe |
-| Q11 | PR 7 Entwurf mit veralteter Beschreibung | behoben | Titel und Beschreibung aus [`pr7-beschreibung.md`](pr7-beschreibung.md) nach Freigabe von Luis gesetzt (Feinschliff 25). |
+| Q11 | PR 7 Entwurf mit veralteter Beschreibung | behoben | Titel und Beschreibung aus [`pr7-beschreibung.md`](feinschliff-pr7-beschreibung.md) nach Freigabe von Luis gesetzt (Feinschliff 25). |
 | Q12 | README, Doku, Screenshots veraltet | teilweise | Ticket 23, 4c60fac: Texte erneuert; Screenshots neu (Feinschliff 25). Offen: Doku gegen die laufende App lesen (zitierte Texte nur per Suche im Katalog geprüft). |
 | Q13 | Paket 440 MB, doppelte Pakete, Firmenname | behoben | Ticket 22, 1f005cf (380,9 MB; Listen je Plattform ersetzen sich, macOS-Liste ungeprüft) |
 | Q14 | Schrift-Lizenz nicht im Paket | behoben | Ticket 22, 1f005cf |
@@ -200,14 +200,14 @@ Wertung unsicher:
 
 ## 7. Was ein Mensch prüfen muss
 
-- **macOS** (kein Mac hier): die Liste in [`windows-terminal/10`](../windows-terminal/issues/10-abnahme-auf-beiden-systemen.md) (`npm ci`, `check`, `test:e2e`, `install-app`, echte Session, Tastatur, Start aus Finder und aus einer Shell von Claude Code, Seite „claude fehlt“), dazu [`nachlauf/03`](../nachlauf/issues/03-macos-paket-und-dev-start.md) (was im Paket liegt).
-- **Windows, mit Explorer:** `Minimap.exe` per Doppelklick starten und eine Session öffnen (`feinschliff/22`); Dateien aus dem Explorer aufs Terminal ziehen (`feinschliff/13`).
+- **macOS** (kein Mac hier): die Liste in [`terminal/12`](../../terminal/issues/12-abnahme-auf-beiden-systemen.md) (`npm ci`, `check`, `test:e2e`, `install-app`, echte Session, Tastatur, Start aus Finder und aus einer Shell von Claude Code, Seite „claude fehlt“), dazu [`technik/34`](../issues/34-macos-paket-und-dev-start.md) (was im Paket liegt).
+- **Windows, mit Explorer:** `Minimap.exe` per Doppelklick starten und eine Session öffnen (`technik/29`); Dateien aus dem Explorer aufs Terminal ziehen (`app-rahmen/17`).
 - **Deutsche Tastatur, echte 125 % und 150 %, zwei Bildschirme, Rechner ohne Cascadia Mono:** nicht geprüft; hier liefen 100 % und die Tests mit emulierten Größen.
-- **Windows-Kontrastmodus:** nur nachgestellt (`feinschliff/17`); das Umstellen ist eine Systemeinstellung.
-- **Bild aus dem Snipping Tool einfügen:** `feinschliff/09`.
-- **Ende des Punkts „braucht dich“ beim Wechsel:** Entscheidung offen (`feinschliff/14`).
-- **Zehn Sessions mit genug Speicher:** Hauptschleife und Speicher nach zehn Minuten (`feinschliff/24`, `nachlauf/04`).
-- **PR 7:** Titel und Beschreibung nach Freigabe gesetzt ([Text](pr7-beschreibung.md)). GitHub Actions startet weiter keine Läufe (`architektur/02`); das prüft der Besitzer des Repos.
+- **Windows-Kontrastmodus:** nur nachgestellt (`app-rahmen/19`); das Umstellen ist eine Systemeinstellung.
+- **Bild aus dem Snipping Tool einfügen:** `terminal/16`.
+- **Ende des Punkts „braucht dich“ beim Wechsel:** Entscheidung offen (`sessions/34`).
+- **Zehn Sessions mit genug Speicher:** Hauptschleife und Speicher nach zehn Minuten (`terminal/17`, `terminal/18`).
+- **PR 7:** Titel und Beschreibung nach Freigabe gesetzt ([Text](feinschliff-pr7-beschreibung.md)). GitHub Actions startet weiter keine Läufe (`technik/06`); das prüft der Besitzer des Repos.
 
 ## 8. Tickets dieses Plans
 
@@ -219,14 +219,14 @@ Wertung unsicher:
 
 ## 9. Nachlauf (4. Dezember 2026)
 
-Auftrag von Luis, weitergegeben aus der Session „Windows Terminal Integration Research“: `nachlauf/01` und `/02`, die offenen Prüfungen in `feinschliff/10` und `/23`. Abschnitt 8 oben ist damit zum Teil überholt: 10, 23 und 25 sind jetzt `resolved`.
+Auftrag von Luis, weitergegeben aus der Session „Windows Terminal Integration Research“: `technik/32` und `technik/33`, die offenen Prüfungen in `sessions/32` und `technik/30`. Abschnitt 8 oben ist damit zum Teil überholt: 10, 23 und 25 sind jetzt `resolved`.
 
 **Erledigt:**
 
-- `nachlauf/01` (`e673938`): `terminal.attach` und `showElsewhere` nur für Sessions der eigenen Umgebung, `clipboard.writeText` nur mit Fokus, Fehler der Oberfläche höchstens 20 je Fenster und Minute, Links höchstens fünf je Fenster und zehn Sekunden. Je Punkt ein Unit-Test, der vorher scheiterte. `resolved`.
-- `nachlauf/02` (`bd5e00f`): alle elf Punkte, Punkt 6 zuerst (`runClaude` wiederholt nur, wenn `claude` gar nicht startete). Punkt 9: Der Helfer startet nach drei gescheiterten Starts von Terminals neu; der Text für eine Meldung bei node-pty steht im Ticket, gesendet ist nichts. Punkt 3 hat keinen Test, der vorher scheitert (keine Testumgebung für Komponenten, Grund im Ticket). Punkt 11 mit `npm run screenshots` geprüft: Im Fuß der Bilder steht `C:\Projekte\Nordlicht`. `resolved`.
-- `feinschliff/10` (`df98f5f`, `3d53f0c`): Die Liste „Beendet“ nennt unbenannte Sessions wie Kachel und Vollbild. Unit-Test und Prüfung des Quelltexts, live mit echtem `claude` geprüft, Bilder `assets/abschluss/nachlauf-10-*.png`. `resolved`.
-- `feinschliff/23` (`6a2a817`): Die E2E-Suite schreibt mit `MINIMAP_E2E_SEEN` jeden sichtbaren Text mit. 93 von 160 zitierten Stellen der Doku kamen im vollen Lauf vor; Kontextmenü, Startseite und Rückfrage beim Beenden live im Paket gelesen; der Rest ist kein Text der Oberfläche, ein Menüpfad, nur unter macOS da oder nur in Sonderzuständen sichtbar und dann nur per Katalog belegt (Liste im Ticket). Vier Knopfnamen in `user-flows.md` und `electron-testing.md` trugen Zeichen, die die App nicht zeigt; berichtigt. `resolved`.
+- `technik/32` (`e673938`): `terminal.attach` und `showElsewhere` nur für Sessions der eigenen Umgebung, `clipboard.writeText` nur mit Fokus, Fehler der Oberfläche höchstens 20 je Fenster und Minute, Links höchstens fünf je Fenster und zehn Sekunden. Je Punkt ein Unit-Test, der vorher scheiterte. `resolved`.
+- `technik/33` (`bd5e00f`): alle elf Punkte, Punkt 6 zuerst (`runClaude` wiederholt nur, wenn `claude` gar nicht startete). Punkt 9: Der Helfer startet nach drei gescheiterten Starts von Terminals neu; der Text für eine Meldung bei node-pty steht im Ticket, gesendet ist nichts. Punkt 3 hat keinen Test, der vorher scheitert (keine Testumgebung für Komponenten, Grund im Ticket). Punkt 11 mit `npm run screenshots` geprüft: Im Fuß der Bilder steht `C:\Projekte\Nordlicht`. `resolved`.
+- `sessions/32` (`df98f5f`, `3d53f0c`): Die Liste „Beendet“ nennt unbenannte Sessions wie Kachel und Vollbild. Unit-Test und Prüfung des Quelltexts, live mit echtem `claude` geprüft, Bilder `assets/feinschliff/abschluss/nachlauf-10-*.png`. `resolved`.
+- `technik/30` (`6a2a817`): Die E2E-Suite schreibt mit `MINIMAP_E2E_SEEN` jeden sichtbaren Text mit. 93 von 160 zitierten Stellen der Doku kamen im vollen Lauf vor; Kontextmenü, Startseite und Rückfrage beim Beenden live im Paket gelesen; der Rest ist kein Text der Oberfläche, ein Menüpfad, nur unter macOS da oder nur in Sonderzuständen sichtbar und dann nur per Katalog belegt (Liste im Ticket). Vier Knopfnamen in `user-flows.md` und `electron-testing.md` trugen Zeichen, die die App nicht zeigt; berichtigt. `resolved`.
 
 **Fehler unterwegs:** `df98f5f` ging gepusht hinaus, obwohl `npm run check` rot war (ein Renderer-Test las mit `node:fs`, was die Typprüfung des Renderers nicht kennt). Der Push hing nicht am Ergebnis der Prüfung. Behoben in `3d53f0c`, der Test liegt jetzt unter `tests/lint/`.
 
@@ -234,7 +234,7 @@ Auftrag von Luis, weitergegeben aus der Session „Windows Terminal Integration 
 
 **Offen bleibt:**
 
-- `nachlauf/03` (macOS-Paket, `npm run dev` neben der App) und `/04` (zehn Sessions auf 8 GB): nicht Teil dieses Auftrags.
-- Meldung bei node-pty: Text in `nachlauf/02`, Luis entscheidet, ob er sie sendet.
+- `technik/34` (macOS-Paket, `npm run dev` neben der App) und `/04` (zehn Sessions auf 8 GB): nicht Teil dieses Auftrags.
+- Meldung bei node-pty: Text in `technik/33`, Luis entscheidet, ob er sie sendet.
 - Alles aus Abschnitt 7 (Mac, Explorer, Kontrastmodus, Snipping Tool, Entscheidung „braucht dich“, zehn Sessions mit genug Speicher, GitHub Actions).
 - Die Änderungen dieses Nachlaufs, die macOS treffen (Titel beim Beenden, Hinweise an die Startseite, Grenzen für Links und Fehler), liefen nicht auf einem Mac.

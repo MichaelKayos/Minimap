@@ -4,7 +4,9 @@ description: "Wie ist das Umgebungs-Fenster mit Explorer, Kachel-Raster, Vollbil
 
 # Fenster-Layout
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/04`
+
+Map: [Session-App](../../sessions/specs/session-app-map.md)
 Type: prototype
 Status: resolved
 Blocked by:
@@ -22,15 +24,15 @@ Ergebnis ist eine grobe, klickbare Skizze, auf die der Nutzer reagieren kann.
 
 ## Assets
 
-- [Prototyp: drei Layout-Varianten](../prototype/PROTOTYPE-fenster-layout.html) – Wegwerf-Code, umschaltbar mit `?variant=A|B|C`.
+- [Prototyp: drei Layout-Varianten](../../sessions/prototype/session-app/PROTOTYPE-fenster-layout.html) – Wegwerf-Code, umschaltbar mit `?variant=A|B|C`.
 
 ## Answer
 
-> **Korrigiert durch [Benachrichtigungen, wenn eine Session wartet](09-benachrichtigungen.md):** Es gibt vier Status (*braucht dich* Orange, *frei* Grün, *läuft* Blau, *beendet* Grau). Die Reihenfolge im Raster richtet sich nach der Startzeit (älteste zuerst), nicht nach dem Status. Die Startseiten-Karte zeigt die dringendste Farbe.
+> **Korrigiert durch [Benachrichtigungen, wenn eine Session wartet](../../sessions/issues/05-benachrichtigungen.md):** Es gibt vier Status (*braucht dich* Orange, *frei* Grün, *läuft* Blau, *beendet* Grau). Die Reihenfolge im Raster richtet sich nach der Startzeit (älteste zuerst), nicht nach dem Status. Die Startseiten-Karte zeigt die dringendste Farbe.
 >
-> **Korrigiert durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Das Raster ist wieder nach Status sortiert: *braucht dich*, *frei*, *läuft*, *beendet*. Die Startzeit entscheidet nur innerhalb eines Status.
+> **Korrigiert durch [Raster nach Status sortieren](../../sessions/issues/23-raster-nach-status-sortieren.md):** Das Raster ist wieder nach Status sortiert: *braucht dich*, *frei*, *läuft*, *beendet*. Die Startzeit entscheidet nur innerhalb eines Status.
 
-Gewählt ist **Variante F** im [Prototyp](../prototype/PROTOTYPE-fenster-layout.html) (`?variant=F`). Die App ist durchgehend im **Darkmode**.
+Gewählt ist **Variante F** im [Prototyp](../../sessions/prototype/session-app/PROTOTYPE-fenster-layout.html) (`?variant=F`). Die App ist durchgehend im **Darkmode**.
 
 **Umgebungs-Fenster**
 
@@ -59,4 +61,4 @@ Gewählt ist **Variante F** im [Prototyp](../prototype/PROTOTYPE-fenster-layout.
 
 **Verworfen:** Variante A (drei Spalten mit Tabs), B (IDE-Stil mit wechselndem Seitenpanel) und C (Tabelle oben, Terminal unten), außerdem die reinen Raster D und E. Sie liegen noch im Prototyp, zum Vergleich.
 
-**Prototyp sichern:** Das Projekt ist kein Git-Repository. Deshalb bleibt der Prototyp als Wegwerf-Datei in `.scratch/session-app/prototype/` und gehört nicht in den späteren Code.
+**Prototyp sichern:** Das Projekt ist kein Git-Repository. Deshalb bleibt der Prototyp als Wegwerf-Datei in `.scratch/sessions/prototype/session-app/` und gehört nicht in den späteren Code.

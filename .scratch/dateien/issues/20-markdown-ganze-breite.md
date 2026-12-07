@@ -1,4 +1,6 @@
-# 01: Markdown-Vorschau nutzt die ganze Breite
+# 20: Markdown-Vorschau nutzt die ganze Breite
+
+**Früher:** `markdown-breite/01`
 
 **What to build:** Ist eine Markdown-Datei allein geöffnet, nutzt ihre Vorschau heute nur etwa die Hälfte der Breite. Der Fließtext ist auf eine feste Lesebreite (75 Zeichen) begrenzt und der ganze Block auf 116 Zeichen. Beide Grenzen stammen aus dem Clickdummy. Künftig füllen Text, Überschriften, Listen, Tabellen, Codeblöcke und Diagramme die ganze verfügbare Breite der Vorschau und behalten nur den üblichen Innenrand. Das gilt gleich, ob die Datei allein offen ist oder neben einer Session steht. In einem schmalen Bereich ändert sich dadurch nichts, denn dort war die Grenze ohnehin nicht erreicht.
 

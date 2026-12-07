@@ -1,4 +1,6 @@
-# 07: Kleine Korrekturen, unabhängig vom Rest (Arbeitspaket 0.6)
+# 11: Kleine Korrekturen, unabhängig vom Rest (Arbeitspaket 0.6)
+
+**Früher:** `architektur/07`
 
 **What to build:** Vier Korrekturen, die an keinem Umbau hängen. Bezug: [Plan](../../../docs/review/spec.md), Phase 0, Arbeitspaket 0.6, und die Befunde D3, D7, D8 und F im [Review](../../../docs/review/review.md).
 

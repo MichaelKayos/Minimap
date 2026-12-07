@@ -9,4 +9,4 @@ Gehört der Ordner zu einem Git-Repository, steht sein Branch (oder der kurze Co
 
 ## Tickets
 
-[issues/](issues/)
+[issues/](../issues/)

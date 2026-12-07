@@ -4,14 +4,16 @@ description: "Wie viel Speicher und CPU kostet es, an jede laufende Session per 
 
 # Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?
 
-Map: [Session-App (Minimap)](../map.md)
+**Früher:** `session-app/17`
+
+Map: [Session-App (Minimap)](../../sessions/specs/session-app-map.md)
 Type: task
 Status: resolved
 Blocked by:
 
 ## Question
 
-In [Was zeigt eine Kachel?](16-kachel-inhalt.md) ist entschieden: Die App bleibt an jede laufende Session angehängt (`claude attach`), damit jede Kachel ein echtes Live-Terminal zeigt. Laut [Recherche zum dauerhaften Anhängen](../research/16-dauerhaft-anhaengen.md) ist der Speicherbedarf eines `attach`-Prozesses unbekannt; vermutlich ist es dasselbe Programm wie `claude` (eine Session belegt hier etwa 420–530 MB).
+In [Was zeigt eine Kachel?](../../sessions/issues/09-kachel-inhalt.md) ist entschieden: Die App bleibt an jede laufende Session angehängt (`claude attach`), damit jede Kachel ein echtes Live-Terminal zeigt. Laut [Recherche zum dauerhaften Anhängen](../../sessions/research/session-app/16-dauerhaft-anhaengen.md) ist der Speicherbedarf eines `attach`-Prozesses unbekannt; vermutlich ist es dasselbe Programm wie `claude` (eine Session belegt hier etwa 420–530 MB).
 
 Zu tun:
 
@@ -21,7 +23,7 @@ Zu tun:
 4. Nebenbei prüfen: Zeichnet die TUI bei etwa 120 Spalten sauber, und kostet eine größere PTY spürbar mehr?
 5. Alle drei Sessions beenden und den Ordner löschen.
 
-Ergebnis: Messwerte pro Prozessart und eine Hochrechnung für 10 Sessions. Damit entscheidet [Was zeigt eine Kachel?](16-kachel-inhalt.md), ob es eine Obergrenze für angehängte Sessions braucht.
+Ergebnis: Messwerte pro Prozessart und eine Hochrechnung für 10 Sessions. Damit entscheidet [Was zeigt eine Kachel?](../../sessions/issues/09-kachel-inhalt.md), ob es eine Obergrenze für angehängte Sessions braucht.
 
 ## Answer
 
@@ -45,4 +47,4 @@ Weitere Befunde:
 
 Aufgeräumt: Sessions gestoppt und entfernt, Ordner und Transkripte gelöscht. Messskript und Rohausgabe waren nur im Scratchpad.
 
-**Folgerung für [Was zeigt eine Kachel?](16-kachel-inhalt.md):** Die Kosten des Anhängens sind klein gegen die Sessions selbst (etwa 40 % obendrauf, 135 MB statt 415 MB pro Session) und im Leerlauf ohne CPU-Last. Ob es trotzdem eine Obergrenze braucht, entscheidet dieses Ticket.
+**Folgerung für [Was zeigt eine Kachel?](../../sessions/issues/09-kachel-inhalt.md):** Die Kosten des Anhängens sind klein gegen die Sessions selbst (etwa 40 % obendrauf, 135 MB statt 415 MB pro Session) und im Leerlauf ohne CPU-Last. Ob es trotzdem eine Obergrenze braucht, entscheidet dieses Ticket.

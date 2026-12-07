@@ -47,7 +47,7 @@ const failure = ref<ReadableError>()
 const shortcut = shortcutsFor(api.host)
 /**
  * Mit Ticket-Vorgabe zählen Ticket und Auftrag: Modell, Aufwand und Rechte
- * stehen eingeklappt in einer Zeile, die sich aufklappen lässt (ai-workflow/38).
+ * stehen eingeklappt in einer Zeile, die sich aufklappen lässt (workflow-board/38).
  */
 const optionsOpen = ref(!props.preset)
 
@@ -166,7 +166,7 @@ function keydown(event: KeyboardEvent): void {
     <header class="dialog-heading">
       <div class="heading-text">
         <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
-        <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (ai-workflow/32). -->
+        <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (workflow-board/32). -->
         <p v-if="preset?.ticket.phase" class="subtitle">
           {{ t.workflow.start.subtitle(preset.ticket.phase.action, preset.ticket.label) }}
         </p>

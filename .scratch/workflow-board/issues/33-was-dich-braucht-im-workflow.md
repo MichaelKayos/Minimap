@@ -1,5 +1,7 @@
 # 33: Was dich braucht, im ganzen Workflow
 
+**Früher:** `ai-workflow/33`
+
 **What to build:** Von Raster über Features bis zur Karte ist zuerst zu sehen, wo eine Session dich braucht.
 
 **Type:** task

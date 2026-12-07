@@ -1,8 +1,10 @@
-# 30: Beenden, Rechtsklick-Menü und App beenden
+# 19: Beenden, Rechtsklick-Menü und App beenden
 
-**What to build:** Der Nutzer lässt eine laufende Session aufhören, über das Rechtsklick-Menü einer Kachel oder die Kopfzeile des Vollbilds. Cmd+Q fragt nach, wenn noch etwas läuft. [Spezifikation](../spec.md) Abschnitt 5.3, 5.4, 9.4 und 9.7.
+**Früher:** `session-app/30`
 
-**Blocked by:** 23 (Session im Vollbild bedienen)
+**What to build:** Der Nutzer lässt eine laufende Session aufhören, über das Rechtsklick-Menü einer Kachel oder die Kopfzeile des Vollbilds. Cmd+Q fragt nach, wenn noch etwas läuft. [Spezifikation](../specs/session-app.md) Abschnitt 5.3, 5.4, 9.4 und 9.7.
+
+**Blocked by:** 12 (Session im Vollbild bedienen)
 
 **Status:** resolved
 
@@ -10,8 +12,8 @@
 - [x] Bei Ort *Terminal* steht ausgegraut „Erst übernehmen, dann beenden“
 - [x] ■ Beenden in der Kopfzeile des Vollbilds; nicht direkt auf der Kachel
 - [x] Beenden per `claude stop <id>`, auch für Sessions im Hintergrund; Rückfrage nur bei Status *läuft*
-- [x] Danach bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt ([Spezifikation](../spec.md) Abschnitt 5.2), und öffnet die Leseansicht mit „Fortsetzen“
-  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](42-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
+- [x] Danach bleibt die Kachel mit Status *beendet* im Raster, an der Stelle, die dieser Status vorgibt ([Spezifikation](../specs/session-app.md) Abschnitt 5.2), und öffnet die Leseansicht mit „Fortsetzen“
+  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](25-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
 - [x] Cmd+Q bei mindestens einer Session mit *läuft*: „N Sessions laufen weiter im Hintergrund.“ mit [Weiterlaufen lassen] [Alle beenden] [Abbrechen]; sonst ohne Rückfrage
   > „Umbenennen“ fehlt im Menü noch: Es kommt mit Ticket 31. Bis dahin geht es nicht, und das Menü zeigt nur, was geht.
 
@@ -26,7 +28,7 @@
 
 ### Entschieden vom Nutzer
 
-Welche Sessions bei Cmd+Q zählen, was „Alle beenden“ stoppt und was bei einem Fehler passiert: [Spezifikation](../spec.md) Abschnitt 9.7.
+Welche Sessions bei Cmd+Q zählen, was „Alle beenden“ stoppt und was bei einem Fehler passiert: [Spezifikation](../specs/session-app.md) Abschnitt 9.7.
 
 ### Beim Bauen festgelegt
 

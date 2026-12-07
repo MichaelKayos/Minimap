@@ -1,4 +1,6 @@
-# 18: Links und Öffnen absichern
+# 25: Links und Öffnen absichern
+
+**Früher:** `feinschliff/18`
 
 **What to build:** Ein Klick im Terminal oder im Explorer führt nie an einen Ort oder startet nie ein Programm, das der Nutzer vorher nicht sehen konnte. Befunde A2, A11, A12, A13, A17.
 

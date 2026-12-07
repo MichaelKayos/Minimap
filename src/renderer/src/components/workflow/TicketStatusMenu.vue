@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Das Statuswort in den Ticket-Details als Menü (ai-workflow/43): Es bietet die
+ * Das Statuswort in den Ticket-Details als Menü (workflow-board/43): Es bietet die
  * Triage-Status als Wörter an, der Tracker-Wert steht im Tooltip. Die Wahl
  * schreibt nur das Statuswort; die Karte folgt dem Status in seine Spalte.
  * Geschlossene, archivierte und eingestellte Tickets zeigen kein Menü, das

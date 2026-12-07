@@ -1,7 +1,7 @@
 /**
  * Die Sprache der App im Hauptprozess: gewählt im Menü, gemerkt in
  * `userData/settings.json`, sonst wie das System. `MINIMAP_LANGUAGE` nagelt sie
- * für Tests und Screenshots fest (.scratch/i18n/spec.md, Abschnitt 4.2).
+ * für Tests und Screenshots fest (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.2).
  */
 import { join } from 'node:path'
 import { app } from 'electron'

@@ -4,7 +4,9 @@ description: "Welche Aktionen bietet die App für Sessions außerhalb der App je
 
 # Regeln für fremde, laufende Sessions
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/07`
+
+Map: [Session-App](../specs/session-app-map.md)
 Type: grilling
 Status: resolved
 Blocked by: 01

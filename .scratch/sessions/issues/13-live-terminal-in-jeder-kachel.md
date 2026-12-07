@@ -1,8 +1,10 @@
-# 24: Live-Terminal in jeder Kachel
+# 13: Live-Terminal in jeder Kachel
 
-**What to build:** Jede laufende Session im Hintergrund ist in ihrer Kachel live zu sehen, ohne dass der Nutzer klickt. [Spezifikation](../spec.md) Abschnitt 5.3 (Live-Terminal in jeder Kachel).
+**Früher:** `session-app/24`
 
-**Blocked by:** 23 (Session im Vollbild bedienen)
+**What to build:** Jede laufende Session im Hintergrund ist in ihrer Kachel live zu sehen, ohne dass der Nutzer klickt. [Spezifikation](../specs/session-app.md) Abschnitt 5.3 (Live-Terminal in jeder Kachel).
+
+**Blocked by:** 12 (Session im Vollbild bedienen)
 
 **Status:** resolved
 

@@ -1,10 +1,12 @@
-# 03: Anzeigen
+# 17: Anzeigen
 
-**What to build:** Die Vorschau zeigt eine HTML-Datei gerendert in einem abgeschotteten Rahmen, mit dem Umschalter „Gerendert / Quelltext“ und der Leiste für Links nach außen. Danach lässt sich `docs/clickdummy.html` in der App bedienen. [spec.md](../spec.md) 4.2 und 4.3, Plan: [plan.md](../plan.md).
+**Früher:** `html-vorschau/03`
+
+**What to build:** Die Vorschau zeigt eine HTML-Datei gerendert in einem abgeschotteten Rahmen, mit dem Umschalter „Gerendert / Quelltext“ und der Leiste für Links nach außen. Danach lässt sich `docs/clickdummy.html` in der App bedienen. [spec.md](../specs/html-vorschau.md) 4.2 und 4.3, Plan: [plan.md](../specs/html-vorschau-plan.md).
 
 **Status:** ready-for-agent
 
-**Blocked by:** 01, 02
+**Blocked by:** 15, 16
 
 **Files:**
 - Create: `src/renderer/src/preview/html-mode.ts`, `src/renderer/src/preview/html-mode.test.ts`

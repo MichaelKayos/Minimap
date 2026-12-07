@@ -1,6 +1,6 @@
 # Recherche: Plattformübergreifende Terminal-Einbettung
 
-Ticket: [03-terminal-einbettung](../issues/03-terminal-einbettung.md)
+Ticket: [03-terminal-einbettung](../../../terminal/issues/01-terminal-einbettung.md)
 Stand: 2026-11-28. Repo-Daten (Stars, Releases, Issues) wurden über die GitHub-API, npm, crates.io und pub.dev abgefragt.
 
 ## Kurzfassung

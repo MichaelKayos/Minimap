@@ -1,4 +1,6 @@
-# 06: Protokoll in eine Datei (Arbeitspaket 0.5)
+# 10: Protokoll in eine Datei (Arbeitspaket 0.5)
+
+**Früher:** `architektur/06`
 
 **What to build:** Ein Interface `Logger` mit Ausgabe nach `app.getPath('logs')`, dazu Handler für `unhandledRejection` und `uncaughtException`. Heute landen Fehler in `console.error`, und eine gepackte App unter Windows hat keine Konsole (Befund A10 im [Review](../../../docs/review/review.md)). Wie bisher kommen keine Inhalte aus Transkripten oder Prozess-Dateien ins Protokoll. Bezug: [Plan](../../../docs/review/spec.md), Phase 0, Arbeitspaket 0.5.
 

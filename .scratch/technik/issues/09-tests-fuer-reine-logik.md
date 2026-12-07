@@ -1,4 +1,6 @@
-# 05: Tests für reine Logik ohne Test (Arbeitspaket 0.4)
+# 09: Tests für reine Logik ohne Test (Arbeitspaket 0.4)
+
+**Früher:** `architektur/05`
 
 **What to build:** Unit-Tests für `continuations.ts`, `claude-settings.ts`, `recent-environments.ts`, `new-session-choices.ts` sowie `track` und die Fehlerzählung in `activity.ts`. Die Fälle kommen aus den Kommentaren im Code: Sie beschreiben, was schon einmal schiefging. Am Code selbst ändert sich nichts. Befund E3 im [Review](../../../docs/review/review.md). Bezug: [Plan](../../../docs/review/spec.md), Phase 0, Arbeitspaket 0.4.
 

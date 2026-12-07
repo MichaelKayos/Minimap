@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * „Workflow konfigurieren“: Basisordner, Spalten, Status-Zuordnung und
- * Session-Vorlage (.scratch/ai-workflow/issues/04-workflow-je-umgebung-konfigurieren.md).
+ * Session-Vorlage (.scratch/workflow-board/issues/04-workflow-je-umgebung-konfigurieren.md).
  * Geändert wird ein Entwurf; erst „Speichern“ schreibt. Wer schließt, obwohl
  * der Entwurf geändert ist, wird erst gefragt.
  *
- * Oben steht, wo die Konfiguration liegt (ai-workflow/41). Ändert sie sich,
+ * Oben steht, wo die Konfiguration liegt (workflow-board/41). Ändert sie sich,
  * während der Dialog offen ist (von außen oder beim Speichern bemerkt), lädt
  * ein unveränderter Entwurf still neu; ein geänderter bleibt, bis du wählst.
  */

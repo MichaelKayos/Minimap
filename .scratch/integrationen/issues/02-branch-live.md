@@ -1,5 +1,7 @@
 # 02: Branch-Anzeige folgt einem Wechsel live
 
+**Früher:** `git-branch/02`
+
 **What to build:** Wechselt der Branch, während der Ordner offen ist, zieht die Anzeige in der Statusleiste innerhalb von etwa einer Sekunde nach, ohne dass man den Ordner neu öffnen muss. Das gilt, wenn man den Branch im Terminal, über Claude oder über ein anderes Programm wechselt. Ebenso gilt es, wenn im offenen Ordner ein Repo entsteht (`git init`, `git clone`) oder verschwindet (Löschen von `.git`).
 
 Der Wächter gehört zum Bereich des Fensters wie die übrigen Datei-Wächter. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Wächter mit. Er beobachtet nur, was er für den Branch braucht, also nicht das ganze Repo.

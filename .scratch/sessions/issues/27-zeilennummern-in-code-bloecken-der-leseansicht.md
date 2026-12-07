@@ -1,8 +1,10 @@
-# 49: Zeilennummern in Code-Blöcken der Leseansicht
+# 27: Zeilennummern in Code-Blöcken der Leseansicht
+
+**Früher:** `session-app/49`
 
 **What to build:** Code-Blöcke im gerenderten Markdown der Leseansicht einer Session zeigen links Zeilennummern, gezählt je Block ab 1. Der Rest einer Nachricht bleibt ohne Nummern. Die Leseansicht nutzt dieselbe Markdown-Darstellung wie die Datei-Vorschau in der Ansicht „Gerendert“. Dort sollen laut Ticket 48 keine Zeilennummern erscheinen, auch nicht in Code-Blöcken. Die Nummern müssen also nur in der Leseansicht eingeschaltet werden. Die Spalte sieht aus und verhält sich wie in Ticket 48.
 
-**Blocked by:** 48 (Zeilennummern in der Datei-Vorschau): dieselbe Spalte, dasselbe Verhalten beim Kopieren und Scrollen
+**Blocked by:** dateien/10 (Zeilennummern in der Datei-Vorschau); dieselbe Spalte, dasselbe Verhalten beim Kopieren und Scrollen
 
 **Status:** resolved
 

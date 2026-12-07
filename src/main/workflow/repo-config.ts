@@ -1,5 +1,5 @@
 /**
- * Die Workflow-Konfiguration im Repository (ai-workflow/41): Gibt es im Ordner
+ * Die Workflow-Konfiguration im Repository (workflow-board/41): Gibt es im Ordner
  * `.scratch/workflow.json`, gilt sie für alle im Team; sonst die lokale aus
  * den Einstellungen der App. Gelesen wird sie wie die lokale über
  * `normalizeConfig`, also mit denselben Prüfungen und der Umstellung alter

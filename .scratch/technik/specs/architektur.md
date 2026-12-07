@@ -5,8 +5,8 @@ description: "Die Architektur ordnet den Code von Minimap in klare Grenzen, eine
 
 # Architektur
 
-Der Plan legt Zielbild und Umsetzungsschritte fest, damit Minimap auf macOS und Windows dieselbe, erweiterbare App bleibt. Details in der [Spezifikation](../../docs/review/spec.md).
+Der Plan legt Zielbild und Umsetzungsschritte fest, damit Minimap auf macOS und Windows dieselbe, erweiterbare App bleibt. Details in der [Spezifikation](../../../docs/review/spec.md).
 
 ## Tickets
 
-[issues/](issues/)
+[issues/](../issues/)

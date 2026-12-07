@@ -1,5 +1,5 @@
 /**
- * Bilder in Tickets (ai-workflow/42): Die Details zeigen sie über eine
+ * Bilder in Tickets (workflow-board/42): Die Details zeigen sie über eine
  * `blob:`-Adresse aus den Bytes, die der Hauptprozess liest, wie die Vorschau
  * Bilder zeigt (FilePreview.vue). So braucht es kein eigenes Protokoll und
  * keinen Zugriff auf `file:`. Wer eine Adresse bekommt, gibt sie mit

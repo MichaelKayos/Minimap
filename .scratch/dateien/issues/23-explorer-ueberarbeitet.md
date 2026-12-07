@@ -1,4 +1,6 @@
-# 60: Explorer überarbeitet: Tastatur im Baum, Ziehen auffindbar, Ordner wechseln unten
+# 23: Explorer überarbeitet: Tastatur im Baum, Ziehen auffindbar, Ordner wechseln unten
+
+**Früher:** `session-app/60`
 
 **What to build:** Der Explorer links führt von oben nach unten vom Häufigen zum Seltenen (Suche, Baum, dann Ordner wechseln), lässt sich im Baum vollständig mit der Tastatur bedienen und zeigt, dass Dateien sich in eine Session oder ein Ticket ziehen lassen.
 

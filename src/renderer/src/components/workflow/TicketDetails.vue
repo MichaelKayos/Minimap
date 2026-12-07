@@ -54,7 +54,7 @@ const columnChoices = computed(() => {
   if (!current || !settings) return []
   return settings.columns.filter(({ id }) => id === column.value || canMove(current, id, settings))
 })
-/** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status, verschoben wird über das Status-Menü (ai-workflow/44). */
+/** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status, verschoben wird über das Status-Menü (workflow-board/44). */
 const columnByStatus = computed(() => !!ticket.value && inTriage(ticket.value))
 const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
 const checkedCount = computed(() => ticket.value?.criteria.filter(({ checked }) => checked).length ?? 0)
@@ -200,7 +200,7 @@ function archive(): void {
   void workflow.archiveTicket(current.path)
 }
 
-// Ein anderes Ticket: oben anfangen, Fokus auf die Überschrift (ai-workflow/25: Sie steht im Kopf, nicht im Inhalt).
+// Ein anderes Ticket: oben anfangen, Fokus auf die Überschrift (workflow-board/25: Sie steht im Kopf, nicht im Inhalt).
 watch(() => workflow.ticketPath, async (path) => {
   if (!path) return
   confirming.value = undefined
@@ -294,7 +294,7 @@ function keydown(event: KeyboardEvent): void {
           <div>
             <dt>{{ t.workflow.ticket.status }}</dt>
             <dd>
-              <!-- Offen: das Wort ist ein Menü (ai-workflow/43). Geschlossen, archiviert, eingestellt: nur das Wort. -->
+              <!-- Offen: das Wort ist ein Menü (workflow-board/43). Geschlossen, archiviert, eingestellt: nur das Wort. -->
               <TicketStatusMenu v-if="!closed" :path="ticket.path" :status="ticket.status" :busy="busy" />
               <span
                 v-else-if="ticket.status"

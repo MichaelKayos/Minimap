@@ -1,6 +1,6 @@
 # Recherche: Fremde, laufende Claude-Code-Session übernehmen oder mitschreiben
 
-Ticket: [02 – Laufende Session übernehmen](../issues/02-laufende-session-uebernehmen.md)
+Ticket: [02 – Laufende Session übernehmen](../../issues/02-laufende-session-uebernehmen.md)
 Stand: 2026-11-28, lokal geprüft mit Claude Code `2.1.326` (`claude --help`, `claude attach --help`, `claude agents --help`). Es wurde keine Session gestartet, fortgesetzt oder verändert und kein Transcript gelesen.
 
 ## Kurzfazit

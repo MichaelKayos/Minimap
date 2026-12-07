@@ -1,8 +1,10 @@
-# 35: Suche nach Dateinamen
+# 04: Suche nach Dateinamen
 
-**What to build:** Mit Cmd+P oder der Lupe findet der Nutzer jede Datei der Umgebung über unscharfe Treffer. [Spezifikation](../spec.md) Abschnitt 8.5.
+**Früher:** `session-app/35`
 
-**Blocked by:** 34 (Datei-Vorschau)
+**What to build:** Mit Cmd+P oder der Lupe findet der Nutzer jede Datei der Umgebung über unscharfe Treffer. [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 8.5.
+
+**Blocked by:** 03 (Datei-Vorschau)
 
 **Status:** resolved
 

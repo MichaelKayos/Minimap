@@ -4,14 +4,16 @@ description: "Wie kommt die Electron-App auf den Mac (Paketierung, Signierung, U
 
 # Installation und Start auf dem eigenen Mac
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/10`
+
+Map: [Session-App](../../sessions/specs/session-app-map.md)
 Type: grilling
 Status: resolved
-Blocked by: 12
+Blocked by: 04
 
 ## Question
 
-Wie kommt die Electron-App (siehe [Technik festlegen](06-technik-festlegen.md)) auf den eigenen Mac, und was prüft sie beim Start?
+Wie kommt die Electron-App (siehe [Technik festlegen](01-technik-festlegen.md)) auf den eigenen Mac, und was prüft sie beim Start?
 
 Zu klären:
 - Paketierung (z. B. electron-builder) und Signierung: ohne Apple-Entwicklerkonto unsigniert und per Rechtsklick „Öffnen“, oder signiert?

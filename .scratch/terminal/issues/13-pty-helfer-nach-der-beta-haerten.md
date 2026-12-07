@@ -1,4 +1,6 @@
-# 02: PTY-Helfer nach der Beta härten
+# 13: PTY-Helfer nach der Beta härten
+
+**Früher:** `feinschliff/02`
 
 **What to build:** Ein einzelnes Terminal kann den gemeinsamen Helfer nicht mehr beenden, und wenn der Helfer doch endet, steht der Grund im Protokoll. Befunde B1, B3, B4, B6 bis B10.
 
@@ -10,7 +12,7 @@
 6. **Liste je Helfer** (B8): Die Zuordnung der Terminals gehört zur Instanz des Helfers.
 7. **Rückfall** (B10): Auch `OpenConsole.exe` prüfen. Den Rückfall einmal echt auslösen (DLL im Paket umbenennen).
 
-**Blocked by:** 01
+**Blocked by:** technik/24
 
 **Status:** resolved
 

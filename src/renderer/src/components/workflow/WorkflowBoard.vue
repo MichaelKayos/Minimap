@@ -241,7 +241,7 @@ function hintsOf(ticket: Ticket): Hint[] {
   return hints
 }
 
-/* Das geöffnete Ticket rollt ins Bild, etwa ein eben angelegtes unten in einer langen Spalte (ai-workflow/39). */
+/* Das geöffnete Ticket rollt ins Bild, etwa ein eben angelegtes unten in einer langen Spalte (workflow-board/39). */
 watch(() => workflow.ticketPath, async (path) => {
   if (!path) return
   await nextTick()

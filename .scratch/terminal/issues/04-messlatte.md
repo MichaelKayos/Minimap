@@ -1,6 +1,8 @@
-# 01: Messlatte: Zeiten und Rohdaten aufzeichnen
+# 04: Messlatte: Zeiten und Rohdaten aufzeichnen
 
-**What to build:** Bevor etwas geändert wird, steht fest, wie lange Start, Anhängen und Größenänderung heute dauern. Dieselbe Messung zeigt nach jedem Ticket, was es gebracht hat. Bezug: [Plan](../spec.md), Abschnitt 6, und [Recherche](../research.md), Abschnitt 1.
+**Früher:** `windows-terminal/01`
+
+**What to build:** Bevor etwas geändert wird, steht fest, wie lange Start, Anhängen und Größenänderung heute dauern. Dieselbe Messung zeigt nach jedem Ticket, was es gebracht hat. Bezug: [Plan](../specs/windows-terminal.md), Abschnitt 6, und [Recherche](../specs/windows-terminal-research.md), Abschnitt 1.
 
 1. **Zeiten in der App.** Die Aufzeichnung (`performance.ts`, Menü „Diagnose“) kennt schon `sessions:start.*` und `terminal:conpty-start`. Dazu kommen je Terminal:
    - `terminal:first-output`: Start der PTY bis zum ersten Stück Ausgabe.

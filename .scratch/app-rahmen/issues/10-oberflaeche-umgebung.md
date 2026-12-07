@@ -1,4 +1,6 @@
-# 05: Oberfläche I: Umgebung, Kopf, Kacheln, Umschalter, Status
+# 10: Oberfläche I: Umgebung, Kopf, Kacheln, Umschalter, Status
+
+**Früher:** `i18n/05`
 
 **What to build:** Die Hauptansicht über den Katalog: `EnvironmentView`, `SessionHeader`, `SessionTile`, `SessionSwitcher`, `SessionPicker`, `SplitSessionButton`, `SplitDivider`, `EdgeDropZones`, `SubagentList`, `TerminalPane`, `LoadingNotice`, `status.ts`, `stores/terminals.ts`, `shared/session.ts` (Bezeichnungen).
 
@@ -6,7 +8,7 @@
 - Tabellen auf Modulebene (etwa Status → Wort) werden zu Funktionen der Nachrichten oder `computed`, sonst schalten sie nicht um.
 - Wörter für den Status wie im Glossar (*needs you*, *ready*, *running*, *ended*).
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 
@@ -26,4 +28,4 @@
 - Tests: `npx vitest run src/renderer src/shared/i18n` grün (208). Keiner der Tests dieser Dateien prüft Text der Oberfläche, darum keine neuen Tests in zwei Sprachen. `vue-tsc -p tsconfig.web.json` ohne Fehler in diesen Dateien (übrige Fehler aus parallelen Tickets: `en/failures.ts`, Vorschau).
 - Nachtrag bei der Zusammenführung: `renameBlock` (`shared/session.ts`) bekommt den Katalog jetzt als Pflicht-Parameter (Ticket 04 hatte ihn optional mit Deutsch als Vorgabe); `RenameButton`, `RenameDialog` und `stores/terminals.ts` geben ihn mit. `hostAppPhrases` ist entfernt. Der Wächter aus 09 findet in diesen Dateien keinen festen Text mehr.
 - Feinschliff 23 (4. Dezember 2026): zweites Kriterium wieder geöffnet. Es galt nur nach Bauart. Die E2E prüft nach dem Umschalten nur `lang` und eine Beschriftung des Rasters, keine Kachel mit laufender Session. Offen: mit laufenden Sessions umschalten und Kacheln, Kopfzeile und Status ansehen (in der laufenden App zu prüfen, Agent mit Computer-Use oder Luis).
-- Geprüft 4. Dezember 2026 (Feinschliff 24): in der paketierten App mit fünf laufenden Sessions (echtes `claude`, `D:\\Projects\\test`) über das Menü Ansicht → Sprache umgeschaltet: Deutsch → English → Deutsch, ohne Neuladen (eine Marke im `window` blieb erhalten). Kopf (Zähler „braucht dich/frei/läuft“ → „needs you/ready/running“, „Beendet“ → „Ended“, „Datei suchen“ → „Find file“), Kacheln („frei“ → „ready“, „Neue Session“ → „New session“) und App-Menü wechselten sofort. Nur die unsichtbare Ansage für Bildschirmleser behielt „Session bereit“: Sie ist eine vergangene Ansage, kein gezeigter Status, und bleibt so. Bilder: `feinschliff/assets/24-messung/umgebung-deutsch.png`, `umgebung-englisch.png`.
+- Geprüft 4. Dezember 2026 (Feinschliff 24): in der paketierten App mit fünf laufenden Sessions (echtes `claude`, `D:\\Projects\\test`) über das Menü Ansicht → Sprache umgeschaltet: Deutsch → English → Deutsch, ohne Neuladen (eine Marke im `window` blieb erhalten). Kopf (Zähler „braucht dich/frei/läuft“ → „needs you/ready/running“, „Beendet“ → „Ended“, „Datei suchen“ → „Find file“), Kacheln („frei“ → „ready“, „Neue Session“ → „New session“) und App-Menü wechselten sofort. Nur die unsichtbare Ansage für Bildschirmleser behielt „Session bereit“: Sie ist eine vergangene Ansage, kein gezeigter Status, und bleibt so. Bilder: `technik/assets/feinschliff/24-messung/umgebung-deutsch.png`, `umgebung-englisch.png`.

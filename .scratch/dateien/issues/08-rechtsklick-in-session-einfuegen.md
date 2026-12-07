@@ -1,8 +1,10 @@
-# 44: Rechtsklick: In Session einfügen
+# 08: Rechtsklick: In Session einfügen
+
+**Früher:** `session-app/44`
 
 **What to build:** Im Rechtsklick-Menü einer Datei oder eines Ordners im Explorer steht zusätzlich „In Session einfügen“. Es fügt denselben Text ein wie das Ziehen aufs Terminal, ohne abzuschicken, und gibt dem Terminal die Tastatur. So geht das Einfügen auch ohne Ziehen. Drag & Drop bleibt unverändert erhalten, das Menü ist nur ein zusätzlicher Weg.
 
-**Blocked by:** 43 (Ordner aufs Terminal ziehen)
+**Blocked by:** 07 (Ordner aufs Terminal ziehen)
 
 **Status:** resolved
 

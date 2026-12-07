@@ -1,4 +1,6 @@
-# 43: Ordner aufs Terminal ziehen
+# 07: Ordner aufs Terminal ziehen
+
+**Früher:** `session-app/43`
 
 **What to build:** Der Nutzer zieht nicht nur Dateien, sondern auch einen Ordner aus dem Baum auf das Terminal im Vollbild. Die App fügt den Pfad des Ordners in die Eingabe der Session ein, ohne abzuschicken, damit `claude` den Ordner lesen kann. Dateien ziehen wie bisher. Zieht man einen Ordner an den Rand des Hauptbereichs, passiert nichts, denn die Vorschau zeigt keine Ordner.
 

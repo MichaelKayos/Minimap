@@ -4,7 +4,9 @@ description: "Kann eine laufende Claude-Code-Session aus einem anderen Terminal 
 
 # Kann eine fremde, laufende Session übernommen oder mitgeschrieben werden?
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/02`
+
+Map: [Session-App](../specs/session-app-map.md)
 Type: research
 Status: resolved
 Blocked by:
@@ -28,4 +30,4 @@ Ergebnis: Welche Stufe ist erreichbar (nur lesen, fortsetzen nach Ende, live mit
 - **Nur lesen** geht immer: `claude agents --json` (Live-Status), Hooks, SDK `getSessionMessages()`.
 - **Fortsetzen nach Ende** geht mit `--resume` / `--continue` (`--fork-session` für eine Kopie). Kein `--resume` auf eine noch laufende interaktive Session, sonst schreiben zwei Prozesse in ein Transcript.
 
-[Rechercheergebnis](../research/02-laufende-session-uebernehmen.md)
+[Rechercheergebnis](../research/session-app/02-laufende-session-uebernehmen.md)

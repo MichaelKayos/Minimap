@@ -1,8 +1,10 @@
-# 32: Subagents anzeigen
+# 21: Subagents anzeigen
 
-**What to build:** Kachel und Vollbild zeigen die **Subagents** einer Session mit Name und Subagent-Status *läuft*, *fertig* oder *unbekannt*. [Spezifikation](../spec.md) Abschnitt 3.2, 5.3 und 5.4.
+**Früher:** `session-app/32`
 
-**Blocked by:** 22 (Status und Ort live)
+**What to build:** Kachel und Vollbild zeigen die **Subagents** einer Session mit Name und Subagent-Status *läuft*, *fertig* oder *unbekannt*. [Spezifikation](../specs/session-app.md) Abschnitt 3.2, 5.3 und 5.4.
+
+**Blocked by:** 11 (Status und Ort live)
 
 **Status:** resolved
 

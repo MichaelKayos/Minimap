@@ -1,12 +1,14 @@
-# 09: Wächter gegen festen Text, e2e auf Englisch, Abnahme
+# 14: Wächter gegen festen Text, e2e auf Englisch, Abnahme
 
-**What to build:** Neuer fester Text fällt auf, und der Wechsel ist einmal ganz geprüft. Bezug: [Plan](../spec.md), Abschnitte 3 und 6.
+**Früher:** `i18n/09`
+
+**What to build:** Neuer fester Text fällt auf, und der Wechsel ist einmal ganz geprüft. Bezug: [Plan](../specs/i18n.md), Abschnitte 3 und 6.
 
 1. **Wächter** in `tests/lint/`: findet Text mit Buchstaben in Vorlagen von `.vue` und in `title=`, `aria-label=`, `placeholder=`, sowie deutsche Wörter (Umlaute, ß, häufige Wörter) an `label:`, `message:`, `detail:`, `buttons:` im Hauptprozess. Ausnahmen über eine kurze Liste mit Begründung (Art B und C).
 2. **e2e auf Englisch:** ein Test startet mit `MINIMAP_LANGUAGE=en`, prüft Menü und Startseite; ein zweiter schaltet im laufenden Fenster um.
 3. **Abnahme** unter Windows und macOS: Systemsprache Englisch ohne Wahl → Englisch; Wahl Deutsch → bleibt nach Neustart; Umschalten mit zwei offenen Fenstern.
 
-**Blocked by:** 02, 03, 04, 05, 06, 07, 08
+**Blocked by:** 07, 08, 09, 10, 11, 12, 13
 
 **Status:** ready-for-human
 

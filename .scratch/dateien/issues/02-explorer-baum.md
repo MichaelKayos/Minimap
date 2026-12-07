@@ -1,8 +1,10 @@
-# 33: Explorer-Baum
+# 02: Explorer-Baum
 
-**What to build:** Links im Umgebungs-Fenster steht immer ein Dateibaum wie in VS Code, nur zum Lesen, live aktualisiert. [Spezifikation](../spec.md) Abschnitt 8.1 und 8.3.
+**Früher:** `session-app/33`
 
-**Blocked by:** 20 (Startseite und Umgebung öffnen)
+**What to build:** Links im Umgebungs-Fenster steht immer ein Dateibaum wie in VS Code, nur zum Lesen, live aktualisiert. [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 8.1 und 8.3.
+
+**Blocked by:** app-rahmen/03 (Startseite und Umgebung öffnen)
 
 **Status:** resolved
 

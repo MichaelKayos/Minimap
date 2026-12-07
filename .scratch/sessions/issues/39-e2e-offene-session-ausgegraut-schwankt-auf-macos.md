@@ -1,4 +1,6 @@
-# 57: E2E „graut die offene Session aus und lässt sie nicht ziehen“ schwankt auf macOS
+# 39: E2E „graut die offene Session aus und lässt sie nicht ziehen“ schwankt auf macOS
+
+**Früher:** `session-app/57`
 
 **What to build:** Der E2E-Fall „graut die offene Session aus und lässt sie nicht ziehen“ scheiterte in CI unter macOS an `tests/e2e/minimap.e2e.mjs:4907`: Nach dem Ziehen der ausgegrauten Karte an den rechten Rand existiert die Ablagezone doch („Expected: not exist, Received: exist“).
 
@@ -26,4 +28,4 @@ Eine ausgegraute (`aria-disabled`, `draggable="false"`) Karte im Raster-Popup er
 
 ## Comments
 
-- Gesehen am 6. Dezember 2026. Beim erneuten Lauf desselben Jobs war dieser Fall grün, dafür scheiterte `session-app/58`. Unklar, ob die App die Zone wirklich zeigt oder der Test eine Zone vom vorigen Fall sieht. Der Fall kam mit `session-app/41` (`bf091c8`); der Code der geteilten Ansicht ist seit `deb4ee2` unverändert, dort war der Fall auf macOS grün.
+- Gesehen am 6. Dezember 2026. Beim erneuten Lauf desselben Jobs war dieser Fall grün, dafür scheiterte `dateien/22`. Unklar, ob die App die Zone wirklich zeigt oder der Test eine Zone vom vorigen Fall sieht. Der Fall kam mit `sessions/24` (`bf091c8`); der Code der geteilten Ansicht ist seit `deb4ee2` unverändert, dort war der Fall auf macOS grün.

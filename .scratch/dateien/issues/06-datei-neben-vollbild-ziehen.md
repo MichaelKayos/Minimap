@@ -1,4 +1,6 @@
-# 40: Datei neben das Vollbild ziehen
+# 06: Datei neben das Vollbild ziehen
+
+**Früher:** `session-app/40`
 
 **What to build:** Ist eine Session oder eine Datei im Vollbild offen, zieht man eine Datei aus dem Explorer an den linken oder rechten Rand des Hauptbereichs. Schon beim Ziehen halbiert sich die offene Ansicht und rückt an den gegenüberliegenden Rand; die freie Hälfte zeigt, wohin die Datei kommt. Beim Loslassen öffnet sich die Datei dort. Zieht man wieder vom Rand weg oder bricht ab, geht die Ansicht zurück ins Vollbild. Höchstens zwei Ansichten gleichzeitig.
 

@@ -1,8 +1,10 @@
-# 22: Status und Ort live
+# 11: Status und Ort live
 
-**What to build:** Jede Kachel zeigt live ihren **Status** (*braucht dich*, *frei*, *läuft*, *beendet*) und ihren **Ort** (*App*, *Terminal*, *Hintergrund*, *nirgends*). Die Statusfarben gelten überall, auch auf der Startseite. [Spezifikation](../spec.md) Abschnitt 3.2, 5.1, 5.2, 5.3 und 6.
+**Früher:** `session-app/22`
 
-**Blocked by:** 21 (Sessions im Raster)
+**What to build:** Jede Kachel zeigt live ihren **Status** (*braucht dich*, *frei*, *läuft*, *beendet*) und ihren **Ort** (*App*, *Terminal*, *Hintergrund*, *nirgends*). Die Statusfarben gelten überall, auch auf der Startseite. [Spezifikation](../specs/session-app.md) Abschnitt 3.2, 5.1, 5.2, 5.3 und 6.
+
+**Blocked by:** 10 (Sessions im Raster)
 
 **Status:** resolved
 
@@ -14,7 +16,7 @@
 - [x] Zählzeile über dem Raster mit vier Zahlen in den Statusfarben
 - [x] Startseiten-Karte zeigt die Zahl der Sessions und die dringendste Statusfarbe (Orange vor Grün vor Blau)
 - [x] Ein Statuswechsel ändert die Reihenfolge im Raster nicht
-  > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Ein Statuswechsel rückt die Kachel jetzt an ihre neue Stelle.
+  > **Überholt durch [Raster nach Status sortieren](23-raster-nach-status-sortieren.md):** Ein Statuswechsel rückt die Kachel jetzt an ihre neue Stelle.
 
 ## Comments
 

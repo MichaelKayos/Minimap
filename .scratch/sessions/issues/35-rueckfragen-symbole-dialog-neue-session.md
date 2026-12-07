@@ -1,4 +1,6 @@
-# 16: Rückfragen, Symbole und der Dialog „Neue Session“
+# 35: Rückfragen, Symbole und der Dialog „Neue Session“
+
+**Früher:** `feinschliff/16`
 
 **What to build:** Dieselbe Sache sieht überall gleich aus: ein Symbol für „Beenden“, ein Muster für Rückfragen und Fehler, und der Dialog erklärt seine Auswahl. Befunde U8 bis U13.
 
@@ -18,7 +20,7 @@
 - [x] E2E: Beenden einer Session scheitert. Die Meldung erscheint im Fenster, kein System-Dialog
 - [x] E2E: „Fortsetzen“ im Hinweis nach dem Beenden setzt die Session fort
 - [x] E2E: Dialog „Beenden“ öffnet mit Fokus auf „Abbrechen“, Enter beendet nicht
-- [x] Dialog „Neue Session“: jede Berechtigung mit Erklärung in beiden Sprachen, Screenshot unter `assets/`
+- [x] Dialog „Neue Session“: jede Berechtigung mit Erklärung in beiden Sprachen, Screenshot unter `../technik/assets/feinschliff/`
 - [x] E2E: nach einer Wahl im Dialog zeigt die Karte sie, „zurücksetzen“ entfernt sie
 - [x] E2E: Eintrag im Archiv öffnet die Leseansicht, „Beendet“ zeigt Datum und letzte Nachricht
 
@@ -28,11 +30,11 @@
 - **Ein Muster für Meldungen:** `main/window-notice.ts` schickt eine Meldung als Ereignis `app.notice` an das Fenster; nur ohne offenes Fenster kommt ein Dialog des Systems. Umgestellt: gescheitertes Beenden (`stop-from-window.ts`), Ordner nicht lesbar und „nicht gemerkt“ (`open-environment.ts`, Startseite wie Umgebung), Fehler im Explorer-Menü, Fehler bei Diagnose und Protokoll-Ordner im Menü. Es bleiben System-Dialoge: Rückfrage beim Beenden der App (`quit.ts`), „Über Minimap“ und der Fehler beim Start der App (dann gibt es kein Fenster).
 - **Rückgängig:** Der Hinweis „Session beendet“ hat „Fortsetzen“ (`terminals.undoStop` → `resume`). Hinweise bleiben stehen, solange die Maus darauf liegt; danach laufen ihre 5 s bzw. 10 s neu. Im E2E wartet der Fall 5,6 s mit der Maus darauf.
 - **Dialog „Beenden“:** Knopf `.button.danger` (rot), Fokus auf „Abbrechen“; Enter löst also „Abbrechen“ aus. „Abbrechen“ zeigt `Esc`, „Umbenennen“ zeigt `Esc`/`Enter` wie „Neue Session“. Die Tasten-Darstellung (`.button kbd`) steht jetzt einmal in `App.vue`.
-- **Dialog „Neue Session“:** Name und eine Zeile Erklärung je Modus im Katalog (`sessionDialogs.newSession.permissionModes`), der Wert für `claude` daneben in Schreibmaschinenschrift. „Standard – jetzt Automatisch“ statt „Standard (auto)“. Modelle mit Namen (Fable, Opus, Sonnet, Haiku), Effort-Werte bleiben die von `claude` (`low` … `max`), weil sie so in den Einstellungen stehen. Feld „Aufwand (Effort)“ (englisch „Effort“). Screenshots aus der echten App: `assets/16-neue-session-de.jpg`, `assets/16-neue-session-en.jpg`.
+- **Dialog „Neue Session“:** Name und eine Zeile Erklärung je Modus im Katalog (`sessionDialogs.newSession.permissionModes`), der Wert für `claude` daneben in Schreibmaschinenschrift. „Standard – jetzt Automatisch“ statt „Standard (auto)“. Modelle mit Namen (Fable, Opus, Sonnet, Haiku), Effort-Werte bleiben die von `claude` (`low` … `max`), weil sie so in den Einstellungen stehen. Feld „Aufwand (Effort)“ (englisch „Effort“). Screenshots aus der echten App: `../technik/assets/feinschliff/16-neue-session-de.jpg`, `../technik/assets/feinschliff/16-neue-session-en.jpg`.
 - **Schnellstart zeigt seine Wahl:** Die Karte zeigt blass `opus · plan · src/api` (Reihenfolge Modell · Effort · Modus · Ordner), sobald etwas vom Standard abweicht. Neu im Vertrag: `newSession.choices`, `resetChoices`, Ereignis `choicesChanged` (kommt nach einem Start aus dem Dialog und nach „Zurücksetzen“). „Zurücksetzen“ steht links im Dialog, nur wenn etwas abweicht, und vergisst die gemerkte Wahl (`forgetChoices`, getestet).
 - **Listen:** „Archiv (n)“, bei 0 aus. Beide Listen neueste zuerst. Ein Eintrag im Archiv öffnet die Leseansicht; „Beendet“ zeigt je Eintrag Datum/Uhrzeit und eine Zeile der letzten Nachricht.
 - **Der zeitweise rote Fall** „beendet eine Session über den Papierkorb auf der Kachel“ heißt jetzt „… über das Quadrat auf der Kachel“. Die Ursache ließ sich nicht nachstellen: In den beiden vollen Läufen dieses Tickets und denen von Ticket 14 und 15 war er grün. Er wartet unter Windows schon auf das angehängte Terminal der Kachel; das bleibt der wahrscheinlichste Punkt, falls er wieder rot wird.
 - E2E-Fake: `claude stop stopfehler…` scheitert, `claude --bg --resume …016` gelingt (`tests/fakes/platform.ts`).
 - E2E 85 + 2 grün; `npm run check` grün.
 
-- Der E2E-Fall „beendet eine Session über den Papierkorb auf der Kachel“ ist zeitweise rot (`architektur/10`). Beim Umbau des Symbols die Ursache suchen, nicht nur den Namen des Falls ändern.
+- Der E2E-Fall „beendet eine Session über den Papierkorb auf der Kachel“ ist zeitweise rot (`technik/14`). Beim Umbau des Symbols die Ursache suchen, nicht nur den Namen des Falls ändern.

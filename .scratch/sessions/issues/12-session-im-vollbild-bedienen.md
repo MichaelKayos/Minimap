@@ -1,8 +1,10 @@
-# 23: Session im Vollbild bedienen
+# 12: Session im Vollbild bedienen
 
-**What to build:** Klick auf eine Kachel mit Ort *Hintergrund* hängt die App an die Session an und zeigt sie im **Vollbild** als echtes Terminal, das man bedienen kann wie `claude` selbst. Der Ort wird dann *App*. [Spezifikation](../spec.md) Abschnitt 3.1, 5.4, 9.1, 9.4 und 9.6.
+**Früher:** `session-app/23`
 
-**Blocked by:** 22 (Status und Ort live)
+**What to build:** Klick auf eine Kachel mit Ort *Hintergrund* hängt die App an die Session an und zeigt sie im **Vollbild** als echtes Terminal, das man bedienen kann wie `claude` selbst. Der Ort wird dann *App*. [Spezifikation](../specs/session-app.md) Abschnitt 3.1, 5.4, 9.1, 9.4 und 9.6.
+
+**Blocked by:** 11 (Status und Ort live)
 
 **Status:** resolved
 

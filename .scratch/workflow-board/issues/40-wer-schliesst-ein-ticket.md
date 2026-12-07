@@ -1,5 +1,7 @@
 # 40: Nachprüfen schließt, nicht die Bau-Session
 
+**Früher:** `ai-workflow/40`
+
 **What to build:** Eine Bau-Session hakt die Kriterien ab und stellt das Ticket nach „Nachprüfen“, statt es selbst zu schließen; geschlossen wird von einer Nachprüf-Session oder von dir.
 
 **Type:** task

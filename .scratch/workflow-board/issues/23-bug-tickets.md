@@ -1,6 +1,8 @@
 # 23: Bug-Tickets
 
-**What to build:** **Neuer Bug** im Board legt ein Ticket vom Typ `bug` mit eigenen Feldern an, und eine Session dazu stellt den Fehler zuerst nach, bevor sie ihn behebt. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/23`
+
+**What to build:** **Neuer Bug** im Board legt ein Ticket vom Typ `bug` mit eigenen Feldern an, und eine Session dazu stellt den Fehler zuerst nach, bevor sie ihn behebt. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Type:** task
 
@@ -20,5 +22,5 @@
 
 ## Comments
 
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (Abschnitte, Entschärfen, Anlegen deutsch und englisch, Auftrag) und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` (Dialog, Datei, Karte, gesperrt im eingestellten Feature). Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (Abschnitte, Entschärfen, Anlegen deutsch und englisch, Auftrag) und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` (Dialog, Datei, Karte, gesperrt im eingestellten Feature). Nicht unter Windows und macOS geprüft (siehe 09).
 - Screenshots aus dem Dialog fehlen in `docs/screenshots`; README und Screenshots zeigen das Board ohne Bug.

@@ -1,6 +1,6 @@
 # Review: Stand nach Windows-Terminal-Plan, Architektur Phase 2 und Mehrsprachigkeit
 
-Stand: 4. Dezember 2026, HEAD `ce85854`, Branch `codex/windows-diagnostics`. Plan dazu: [spec.md](spec.md). Tickets: [issues/](issues/).
+Stand: 4. Dezember 2026, HEAD `ce85854`, Branch `codex/windows-diagnostics`. Plan dazu: [spec.md](feinschliff.md). Tickets: [issues/](../issues/).
 
 ## Wie geprüft wurde
 
@@ -25,12 +25,12 @@ Jeder Befund hat eine Nummer. Die Tickets verweisen darauf. „bestätigt“ hei
 
 | Nr. | Befund | Beleg |
 |---|---|---|
-| L1 | **Kaltstart zeigt Zwischentext als fertiges Terminal.** Läuft der Hintergrund-Dienst noch nicht, schreibt `claude` „Starting background service…“. Das gilt als erstes Bild, die Schritte verschwinden, rund 4 s steht nur diese Zeile da. `src/shared/screen-settle.ts:22` kennt nur „Attaching“ und „Session is starting“ | bestätigt, [Bild](assets/kaltstart-zwischentext.jpg) |
+| L1 | **Kaltstart zeigt Zwischentext als fertiges Terminal.** Läuft der Hintergrund-Dienst noch nicht, schreibt `claude` „Starting background service…“. Das gilt als erstes Bild, die Schritte verschwinden, rund 4 s steht nur diese Zeile da. `src/shared/screen-settle.ts:22` kennt nur „Attaching“ und „Session is starting“ | bestätigt, [Bild](../assets/feinschliff/kaltstart-zwischentext.jpg) |
 | L2 | Während dieser Zeit steht in der Kopfzeile „● – · App“: ein Strich als Status | bestätigt, selbes Bild |
-| L3 | Kachel heißt „–“, dieselbe Session im Vollbild „Unbenannte Session“. In der Kachel stehen vier Striche: Titel, Zeile unter dem Status, vor dem Datum, unten rechts | bestätigt, [Bild](assets/kachel-striche.jpg) |
+| L3 | Kachel heißt „–“, dieselbe Session im Vollbild „Unbenannte Session“. In der Kachel stehen vier Striche: Titel, Zeile unter dem Status, vor dem Datum, unten rechts | bestätigt, [Bild](../assets/feinschliff/kachel-striche.jpg) |
 | L4 | Zeile zwischen Kopfzeile und Terminal zeigt nur „–“, wenn es keine Subagents gibt | bestätigt |
 | L5 | Im Aufbau erscheint oben rechts kurz ein Chip „Unbenannte Session unbekannt“ und verschwindet wieder | bestätigt |
-| L6 | Dauer eines Schritts steht am rechten Rand der Fläche, weit weg vom Schritt | bestätigt, [Bild](assets/schritte-kaltstart.jpg) |
+| L6 | Dauer eines Schritts steht am rechten Rand der Fläche, weit weg vom Schritt | bestätigt, [Bild](../assets/feinschliff/schritte-kaltstart.jpg) |
 | L7 | Leere Umgebung zeigt „0 braucht dich · 0 frei · 0 läuft“ und sonst nichts | bestätigt |
 | L8 | Startseite beim ersten Start: Überschrift, ein Knopf, „Noch keine Umgebung geöffnet.“ | bestätigt |
 | L9 | Menü „Darstellung“ zeigt „Neu laden“, „Neu laden ohne Zwischenspeicher“, „Entwicklerwerkzeuge“ | bestätigt |
@@ -68,7 +68,7 @@ Jeder Befund hat eine Nummer. Die Tickets verweisen darauf. „bestätigt“ hei
 | B2 | mittel | Beenden kann einen Prozess ohne Fenster zurücklassen: Nach der 5-s-Grenze feuert `will-quit` erneut, `ending` ist noch gefüllt, niemand ruft `app.quit()` | `app/compose.ts:137-152`, `terminals.ts:222-256` |
 | B3 | mittel | Absturz des Helfers hinterlässt keinen Grund im Protokoll: kein `stdio`, kein `uncaughtException`, Fehler bei `write` und `resize` verschluckt | `windows-pty.ts:39, 52-54, 67`, `windows-pty-host.ts:97-99` |
 | B4 | mittel | Die Beta startet den Prozess asynchron. Ein gescheiterter Start kommt als bloßes `exit`, der Zweig `open-failed` greift nicht mehr. ADR 0006 sagt, die Schnittstelle sei gleich | `windows-pty-host.ts:56-81` |
-| B5 | mittel | Kein Bündeln, keine Bremse (Ticket `windows-terminal/08`, Schritte 2 und 3). Mit DOM-Zeichner und vielen Sessions offen, nicht gemessen | `windows-pty-host.ts:68-71`, `TerminalPane.vue:245` |
+| B5 | mittel | Kein Bündeln, keine Bremse (Ticket `terminal/10`, Schritte 2 und 3). Mit DOM-Zeichner und vielen Sessions offen, nicht gemessen | `windows-pty-host.ts:68-71`, `TerminalPane.vue:245` |
 | B6 | mittel | „Erste Ausgabe“ ist die DA1-Abfrage von ConPTY selbst. Sie gibt den Platz in der Schlange frei und erfüllt den Zielwert immer | `TerminalPane.vue:238-243`, `terminal-timings.ts:55-61` |
 | B7 | niedrig | Ein hängender Helfer wird nie erkannt, nach 30 s scheitert nur das eine neue Terminal | `windows-pty.ts:89-93` |
 | B8 | niedrig | Liste der Terminals gilt über Helfer-Generationen hinweg | `windows-pty.ts:27, 57-65` |
@@ -133,13 +133,13 @@ Jeder Befund hat eine Nummer. Die Tickets verweisen darauf. „bestätigt“ hei
 
 | Nr. | Befund | Wo |
 |---|---|---|
-| Q1 | **Installiert ist `node-pty` 1.1.0, festgelegt 1.2.0-beta.19.** Kein lokaler Lauf seit `f9077fe` hat den ausgelieferten Stand geprüft. Die Notiz „E2E nach Beta 59/59“ in `architektur/10` beschreibt sehr wahrscheinlich 1.1.0 | `npm ls node-pty`, `node_modules/node-pty/package.json` |
-| Q2 | Für den ausgelieferten Stand (Beta, DOM-Zeichner, ein Helfer, paketiert) gibt es keine Messung. `windows-terminal/spec.md` Abschnitt 6 hat keine Spalte „Nachher“ | `windows-terminal/spec.md` |
-| Q3 | GitHub Actions startet keine Läufe, PR 7 hat null Prüfungen. Kein Skript `check` als Ersatz | `architektur/02`, `package.json` |
-| Q4 | macOS: stark geändert (Beta, ADR 0007, Start-Ansicht, Sprachen), nie gelaufen. Ticket `windows-terminal/10` nennt Dateien, die es nicht mehr gibt | `windows-terminal/issues/10` |
-| Q5 | `windows-terminal/spec.md` widerspricht dem Stand: E-2 „1.1.0 behalten“, Abschnitt 9 „WebGL nicht abschalten“, Abschnitt 4 nennt `platform/windows.ts` | `windows-terminal/spec.md` |
+| Q1 | **Installiert ist `node-pty` 1.1.0, festgelegt 1.2.0-beta.19.** Kein lokaler Lauf seit `f9077fe` hat den ausgelieferten Stand geprüft. Die Notiz „E2E nach Beta 59/59“ in `technik/14` beschreibt sehr wahrscheinlich 1.1.0 | `npm ls node-pty`, `node_modules/node-pty/package.json` |
+| Q2 | Für den ausgelieferten Stand (Beta, DOM-Zeichner, ein Helfer, paketiert) gibt es keine Messung. `terminal/specs/windows-terminal.md` Abschnitt 6 hat keine Spalte „Nachher“ | `terminal/specs/windows-terminal.md` |
+| Q3 | GitHub Actions startet keine Läufe, PR 7 hat null Prüfungen. Kein Skript `check` als Ersatz | `technik/06`, `package.json` |
+| Q4 | macOS: stark geändert (Beta, ADR 0007, Start-Ansicht, Sprachen), nie gelaufen. Ticket `terminal/12` nennt Dateien, die es nicht mehr gibt | `terminal/issues/12` |
+| Q5 | `terminal/specs/windows-terminal.md` widerspricht dem Stand: E-2 „1.1.0 behalten“, Abschnitt 9 „WebGL nicht abschalten“, Abschnitt 4 nennt `platform/windows.ts` | `terminal/specs/windows-terminal.md` |
 | Q6 | Umgesetzte Tickets stehen auf `ready-for-agent`: `windows-terminal` 02 bis 09, `architektur` 01, 02, 04, 10 | `.scratch/*/issues` |
-| Q7 | Kriterien ohne Beleg abgehakt: „Unter macOS ändert sich nichts“ in sechs Tickets, „zeigt den Befehl wie heute“ in `windows-terminal/06`, drei in `i18n` „nach Bauart“ | Tickets |
+| Q7 | Kriterien ohne Beleg abgehakt: „Unter macOS ändert sich nichts“ in sechs Tickets, „zeigt den Befehl wie heute“ in `sessions/28`, drei in `i18n` „nach Bauart“ | Tickets |
 | Q8 | E2E: ein Fall zeitweise rot (Beenden über die Kachel). Nicht abgedeckt: Helfer-Absturz, Neu verbinden, wartende Kachel, Sprache merken, weniger Bewegung | `tests/e2e/minimap.e2e.mjs` |
 | Q9 | Kein Test startet die paketierte App. `check-win-package.mjs` prüft nur, dass zwei Dateien da sind | `scripts/check-win-package.mjs` |
 | Q10 | Lücken bei Unit-Tests: `stores/terminals.ts` (970 Zeilen), `terminals.ts`, Routen, `resume.ts`, `language.ts`, `explorer/entries.ts`, `fuzzy.ts` | – |

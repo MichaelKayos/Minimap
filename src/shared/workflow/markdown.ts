@@ -1,7 +1,7 @@
 /**
  * Liest und ändert Ticket- und Feature-Dateien. Bestehende Tickets ohne
  * Frontmatter (`**Status:** …`, `**Blocked by:** …`) bleiben lesbar;
- * optionales Frontmatter ergänzt sie (.scratch/ai-workflow/spec.md, Abschnitt
+ * optionales Frontmatter ergänzt sie (.scratch/workflow-board/specs/ai-workflow.md, Abschnitt
  * „Markdown als Arbeitsstand“). Beim Schreiben bleiben Zeilenenden, unbekannte
  * Felder und der übrige Text erhalten.
  */
@@ -428,7 +428,7 @@ export function setStatus(markdown: string, status: string): string {
 }
 
 /**
- * Setzt den Status von Hand (ai-workflow/43): Nur das Statuswort wechselt, ein
+ * Setzt den Status von Hand (workflow-board/43): Nur das Statuswort wechselt, ein
  * Kommentar dahinter bleibt („ready-for-human — wartet auf einen Mac“).
  * `current`: die bisherige Statuszeile. `stage` entfällt, damit die Karte
  * dem neuen Status in seine Spalte folgt.
@@ -632,7 +632,7 @@ export interface MarkdownImage {
 
 /**
  * Die Bilder in einem Stück Markdown, etwa im Abschnitt „Was passiert“
- * (ai-workflow/42), in ihrer Folge. Ohne Bilder in Code-Blöcken.
+ * (workflow-board/42), in ihrer Folge. Ohne Bilder in Code-Blöcken.
  */
 export function markdownImages(text: string): MarkdownImage[] {
   const found: MarkdownImage[] = []

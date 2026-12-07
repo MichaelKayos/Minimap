@@ -1,6 +1,8 @@
-# 01: Leuchtspur: Katalog, Sprache wählen, live umschalten
+# 06: Leuchtspur: Katalog, Sprache wählen, live umschalten
 
-**What to build:** Der ganze Weg einmal von vorn bis hinten, an einer Stelle sichtbar: Katalog, Sprache bestimmen und merken, Menü „Sprache“, Umschalten ohne Neustart, die Startseite in beiden Sprachen. Bezug: [Plan](../spec.md), Abschnitte 4.1 bis 4.3 und 5.
+**Früher:** `i18n/01`
+
+**What to build:** Der ganze Weg einmal von vorn bis hinten, an einer Stelle sichtbar: Katalog, Sprache bestimmen und merken, Menü „Sprache“, Umschalten ohne Neustart, die Startseite in beiden Sprachen. Bezug: [Plan](../specs/i18n.md), Abschnitte 4.1 bis 4.3 und 5.
 
 1. **Katalog** in `src/shared/i18n/`: `de.ts` (Quelle, exportiert den Typ `Messages`), `en.ts` (`satisfies Messages`), `index.ts` mit `Language`, `LanguageSetting`, `messagesFor(language)` und `resolveLanguage(setting, systemLanguages, override)`. Einträge sind Text oder Funktion mit Parametern.
 2. **Hauptprozess** `src/main/language.ts`: liest `userData/settings.json` über `json-file.ts`, beachtet `MINIMAP_LANGUAGE`, kennt die Systemsprache (`app.getPreferredSystemLanguages()`), meldet Änderungen an Zuhörer.

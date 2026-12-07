@@ -96,9 +96,11 @@ describe('Einlesen', () => {
     const snapshot = await readWorkflow(repo, '.scratch')
     expect(snapshot.problem).toBeUndefined()
     expect(snapshot.unreadable).toEqual([])
-    expect(snapshot.features.map(({ id }) => id)).toContain('ai-workflow')
-    const own = snapshot.tickets.filter(({ feature }) => feature === 'ai-workflow')
+    expect(snapshot.features.map(({ id }) => id)).toContain('workflow-board')
+    const own = snapshot.tickets.filter(({ feature }) => feature === 'workflow-board')
     expect(own.find(({ number }) => number === '03')).toMatchObject({ blockedBy: ['02'], title: 'Feature-Übersicht, Board und Ticket-Details anzeigen' })
+    // Abhängigkeit über Bereiche (früher windows-terminal/10 an windows-terminal/06).
+    expect(snapshot.tickets.find(({ path }) => path === '.scratch/terminal/issues/12-abnahme-auf-beiden-systemen.md')?.blockedBy).toContain('sessions/28')
     // Jede Datei mit Nummer ist eine Karte.
     let files = 0
     for (const feature of snapshot.features.filter(({ hasIssues }) => hasIssues)) {
@@ -357,7 +359,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     expect(await readFile(join(environment, path), 'utf8')).toBe(before)
   })
 
-  it('lässt ein Ticket in der Triage in der Spalte seines Status (ai-workflow/44)', async () => {
+  it('lässt ein Ticket in der Triage in der Spalte seines Status (workflow-board/44)', async () => {
     const path = '.scratch/a/issues/01-eins.md'
     await put(path, ticketText('needs-triage'))
     let ticket = await ticketAt(path)
@@ -431,7 +433,7 @@ describe('Einstellungen je Umgebung', () => {
   })
 })
 
-describe('Status von Hand (ai-workflow/43)', () => {
+describe('Status von Hand (workflow-board/43)', () => {
   const path = '.scratch/a/issues/01-eins.md'
 
   it('setzt das Statuswort, behält den Kommentar und lässt die Karte dem Status folgen', async () => {
@@ -467,7 +469,7 @@ describe('Status von Hand (ai-workflow/43)', () => {
   })
 })
 
-describe('Screenshot am Bug (ai-workflow/42)', () => {
+describe('Screenshot am Bug (workflow-board/42)', () => {
   const png = (fill: number): Uint8Array => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, fill])
   const bug = { actual: 'Der Knopf fehlt.', expected: '', steps: '' }
 
@@ -506,7 +508,7 @@ describe('Screenshot am Bug (ai-workflow/42)', () => {
   })
 })
 
-describe('Neues Ticket in der Spalte seines Status (ai-workflow/44)', () => {
+describe('Neues Ticket in der Spalte seines Status (workflow-board/44)', () => {
   it('schreibt kein stage, auch wenn die Auffangspalte eine andere ist', async () => {
     await mkdir(join(environment, '.scratch/a/issues'), { recursive: true })
     await createTicket(environment, { ...config, fallback: 'clarify' }, { feature: 'a', title: 'Neu', type: 'task', description: '' }, 'de')
@@ -516,7 +518,7 @@ describe('Neues Ticket in der Spalte seines Status (ai-workflow/44)', () => {
   })
 })
 
-describe('Konfiguration im Repository (ai-workflow/41)', () => {
+describe('Konfiguration im Repository (workflow-board/41)', () => {
   const local = (): string => join(temp, `local-${counter}.json`)
 
   it('gilt ohne Datei unverändert lokal', async () => {

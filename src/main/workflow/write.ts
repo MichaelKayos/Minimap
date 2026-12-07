@@ -1,6 +1,6 @@
 /**
  * Schreibt Änderungen des Boards in die Markdown-Dateien
- * (.scratch/ai-workflow/issues/05, 06, 07, 08). Eine Änderung gilt nur für den
+ * (.scratch/workflow-board/issues/05, 06, 07, 08). Eine Änderung gilt nur für den
  * Stand, den die Oberfläche gelesen hat: Hat sich die Datei inzwischen
  * geändert, bleibt sie, wie sie ist, und die Antwort bringt den neuen Stand.
  * Neue Dateien entstehen mit `wx`, überschreiben also nie etwas.
@@ -287,7 +287,7 @@ function imagesValid(input: NewTicket): boolean {
  * Legt ein Ticket mit der nächsten freien Nummer an. Legt jemand gleichzeitig
  * eine Datei mit demselben Namen an, nimmt die App die nächste Nummer. Ein
  * neues Ticket ist `needs-triage` und steht darum in der Spalte dieses Status
- * (`columnOf`, ai-workflow/44), ohne `stage`.
+ * (`columnOf`, workflow-board/44), ohne `stage`.
  *
  * Bilder eines Bugs kommen vor dem Ticket nach `issues/assets/NN-<slug>-<i>.<ext>`
  * und als Markdown-Bild unter „Was passiert“. Eine Nummer, zu der es dort

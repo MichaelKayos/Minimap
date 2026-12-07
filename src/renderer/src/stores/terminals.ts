@@ -950,7 +950,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /**
-   * Startet eine Session, ohne die Ansicht zu wechseln (ai-workflow/39): Das
+   * Startet eine Session, ohne die Ansicht zu wechseln (workflow-board/39): Das
    * Board bleibt, die Session kommt ins Raster und nach dem Start ans Ticket.
    * Verlangt Claude Code eine Bestätigung, kommt der Start doch ins Vollbild,
    * weil es dort selbst fragt (`confirm`). Läuft gerade ein Start im Vollbild

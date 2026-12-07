@@ -5,7 +5,7 @@ description: "Der Feinschliff räumt Minimap vom funktionierenden Stand zum fert
 
 # Feinschliff: vom funktionierenden Stand zum fertigen Produkt
 
-Stand: 4. Dezember 2026. Grundlage: [review.md](review.md) (Befunde mit Nummern). Tickets: [issues/](issues/).
+Stand: 4. Dezember 2026. Grundlage: [review.md](feinschliff-review.md) (Befunde mit Nummern). Tickets: [issues/](../issues/).
 
 ## 1. Ziel
 
@@ -13,7 +13,7 @@ Minimap fühlt sich in jedem Zustand fertig an: beim ersten Start, beim Start ei
 
 **Nicht-Ziele**
 
-- Kein neues Feature außerhalb der Befunde. Kein Editor (Tickets `session-app/52` bis `55` bleiben, wo sie sind).
+- Kein neues Feature außerhalb der Befunde. Kein Editor (Tickets `dateien/11` bis `55` bleiben, wo sie sind).
 - Kein Einstellungs-Dialog, kein helles Farbschema (U16). Eigener Plan, wenn gewünscht.
 - Kein Installationspaket, keine Signatur (Architektur-Plan Phase 6).
 - Kein Umbau der Ordner im Hauptprozess (Architektur-Plan Phase 3). Ticket 20 räumt nur Reste auf.
@@ -105,4 +105,4 @@ Vorschläge dieses Plans. Der Nutzer kann jede kippen.
 - Jede Hauptaktion geht mit der Tastatur.
 - App beenden hinterlässt keinen Prozess. Zweiter Start öffnet keine zweite Instanz.
 - Tickets, Plan und Doku beschreiben den Stand, der da ist.
-- [abschluss.md](abschluss.md) sagt, was fertig ist, was nicht und was ein Mensch noch prüfen muss.
+- [abschluss.md](feinschliff-abschluss.md) sagt, was fertig ist, was nicht und was ein Mensch noch prüfen muss.

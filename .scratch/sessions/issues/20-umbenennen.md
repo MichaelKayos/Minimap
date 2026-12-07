@@ -1,8 +1,10 @@
-# 31: Umbenennen
+# 20: Umbenennen
 
-**What to build:** Über ✎ auf der Kachel oder in der Kopfzeile gibt der Nutzer einer Session einen neuen Titel. Was ✎ tut, hängt vom Ort ab. [Spezifikation](../spec.md) Abschnitt 9.5.
+**Früher:** `session-app/31`
 
-**Blocked by:** 23 (Session im Vollbild bedienen)
+**What to build:** Über ✎ auf der Kachel oder in der Kopfzeile gibt der Nutzer einer Session einen neuen Titel. Was ✎ tut, hängt vom Ort ab. [Spezifikation](../specs/session-app.md) Abschnitt 9.5.
+
+**Blocked by:** 12 (Session im Vollbild bedienen)
 
 **Status:** resolved
 
@@ -12,7 +14,7 @@
 - [x] Ort *Terminal*: gesperrt mit „Im Terminal `/rename` tippen.“
 - [x] Ort *Hintergrund*: gesperrt bis zum Anhängen
 - [x] Der neue Titel erscheint in der Kachel (`customTitle` aus `listSessions`)
-- [x] Abschnitt 11 ausprobiert nach [research/14-umbenennen.md](../research/14-umbenennen.md) und im Ticket notiert
+- [x] Abschnitt 11 ausprobiert nach [research/14-umbenennen.md](../research/session-app/14-umbenennen.md) und im Ticket notiert
 
 ## Comments
 

@@ -26,7 +26,7 @@ export function statusColumn(status: string, config: WorkflowConfig): string {
 
 /**
  * Die Spalte eines Tickets. `resolved` hat Vorrang, dann `needs-triage` und
- * `needs-info` (ai-workflow/44): Setzt eine Session einen davon, steht die
+ * `needs-info` (workflow-board/44): Setzt eine Session einen davon, steht die
  * Karte in der Spalte dieses Status, auch wenn `stage` eine andere nennt.
  * Sonst `stage`, wenn es die Spalte gibt, dann die Zuordnung des
  * Tracker-Status, sonst die Auffangspalte.
@@ -114,7 +114,7 @@ export function triageLimit(config: WorkflowConfig): number {
  * - `closed`: Es ist geschlossen oder archiviert.
  * - `column`: Die Spalte gibt es nicht, oder es ist die geschlossene (dorthin nur über „Schließen“).
  * - `triage`: Es ist `needs-triage` oder `needs-info`. Dann steht es in der Spalte seines Status
- *   (`columnOf`, ai-workflow/44); `stage` zählt nicht, also verschiebt es nur ein neuer Status.
+ *   (`columnOf`, workflow-board/44); `stage` zählt nicht, also verschiebt es nur ein neuer Status.
  *   Erst triagieren, dann bauen (docs/agents/triage-labels.md).
  */
 export type MoveRefusal = 'closed' | 'column' | 'triage'
@@ -150,7 +150,7 @@ export function isReviewColumn(column: string, config: WorkflowConfig): boolean 
 
 /**
  * Die Spalte „Nachprüfen“, in die eine Bau-Session ein umgesetztes Ticket
- * stellt (ai-workflow/40): die erste Spalte, für die `isReviewColumn` gilt.
+ * stellt (workflow-board/40): die erste Spalte, für die `isReviewColumn` gilt.
  * `undefined`, wenn die Konfiguration keine hat.
  */
 export function reviewColumn(config: WorkflowConfig): WorkflowConfig['columns'][number] | undefined {

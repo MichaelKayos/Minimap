@@ -9,7 +9,7 @@
 //   `Failed` mit Art und Text aus dem Katalog (Feinschliff 17, A8).
 //
 // Ausnahmen stehen in `allowed` mit Begründung: Logs und Diagnose bleiben
-// deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/i18n/spec.md,
+// deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/app-rahmen/specs/i18n.md,
 // Abschnitt 3).
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -40,8 +40,8 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/shared/workflow/prompt.ts', text: 'Schritte zum Nachstellen', why: 'Überschrift in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Ein Test stellt den Fehler nach', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (ai-workflow/40)' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (ai-workflow/40)' }
+  { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' }
 ]
 
 function files(directory: string): string[] {
@@ -126,7 +126,7 @@ function templateFindings(file: string, text: string): string[] {
   return findings.sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]))
 }
 
-/** Protokoll und Konsole bleiben deutsch (.scratch/i18n/spec.md, Abschnitt 3). */
+/** Protokoll und Konsole bleiben deutsch (.scratch/app-rahmen/specs/i18n.md, Abschnitt 3). */
 const LOG_CALL = /\b(logError|logInfo|logWarn|reportError|log\.(error|info)|console\.(error|warn|info|log))\(/
 
 function scriptFindings(file: string, text: string): string[] {

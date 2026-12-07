@@ -118,7 +118,7 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = { id: 'ai-workflow', path: '.scratch/ai-workflow', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+  const feature = { id: 'ai-workflow', path: '.scratch/workflow-board', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -293,7 +293,7 @@ describe('Vorlagen', () => {
 })
 
 describe('Triage-Regel', () => {
-  it('lässt ungeklärte Tickets nur in der Spalte ihres Status und nennt den Grund (ai-workflow/44)', () => {
+  it('lässt ungeklärte Tickets nur in der Spalte ihres Status und nennt den Grund (workflow-board/44)', () => {
     const fresh = ticket('05', { status: 'needs-triage' })
     // Die Spalte folgt dem Status, nicht `stage`: Verschieben ginge ins Leere.
     expect(moveRefusal(fresh, 'clarify', config)).toBe('triage')
@@ -384,7 +384,7 @@ describe('Was dich braucht', () => {
   })
 })
 
-describe('Status vor stage (ai-workflow/44)', () => {
+describe('Status vor stage (workflow-board/44)', () => {
   it('stellt needs-triage und needs-info in die Spalte ihres Status, auch wenn stage eine andere nennt', () => {
     expect(columnOf(ticket('01', { status: 'needs-info', stage: 'build' }), config)).toBe('clarify')
     expect(columnOf(ticket('01', { status: 'needs-triage', stage: 'verify' }), config)).toBe('inbox')
@@ -409,7 +409,7 @@ describe('Status vor stage (ai-workflow/44)', () => {
   })
 })
 
-describe('Nachprüfen schließt (ai-workflow/40)', () => {
+describe('Nachprüfen schließt (workflow-board/40)', () => {
   const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
   const real = { ...config, prompt: defaultPrompts.de }
 

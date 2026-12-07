@@ -1,5 +1,7 @@
 # 42: Screenshot am Bug
 
+**Früher:** `ai-workflow/42`
+
 **What to build:** Ein Bild aus der Zwischenablage oder per Ziehen landet im Bug-Ticket.
 
 **Type:** task

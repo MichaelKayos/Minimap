@@ -4,7 +4,9 @@ description: "Wo und in welchem Format legt Claude Code Sessions und Subagents l
 
 # Wie speichert Claude Code Sessions und Subagents lokal?
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/01`
+
+Map: [Session-App](../specs/session-app-map.md)
 Type: research
 Status: resolved
 Blocked by:
@@ -26,4 +28,4 @@ Wo und in welchem Format legt Claude Code (CLI, VS Code und Claude Desktop) loka
 - Live-Status offiziell per `claude agents --json [--all] [--cwd]`: `status` busy/waiting/idle plus `waitingFor`. Nicht gelistet heißt beendet. Ergänzend ereignisgetrieben über Hooks (`Stop`, `Notification` idle_prompt/permission_prompt, `SessionEnd`, `SubagentStart/Stop`).
 - CLI, Desktop und VS Code nutzen dieselbe Engine und denselben `projects/`-Baum, führen aber eigene Session-Listen (`entrypoint`-Feld unterscheidet, lokal beobachtet). Eine Session nie in zwei Prozessen gleichzeitig fortsetzen.
 
-[Rechercheergebnis](../research/01-lokale-session-daten.md)
+[Rechercheergebnis](../research/session-app/01-lokale-session-daten.md)

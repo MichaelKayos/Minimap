@@ -2,7 +2,7 @@
 /**
  * „Feature bearbeiten“: Name und Beschreibung in spec.md. Der Ordner bleibt,
  * damit Tickets, Sessions und Verweise gültig bleiben
- * (.scratch/ai-workflow/issues/18-feature-bearbeiten.md). Hier wird ein
+ * (.scratch/workflow-board/issues/18-feature-bearbeiten.md). Hier wird ein
  * Feature auch eingestellt und wiederbelebt.
  */
 import { computed, ref } from 'vue'

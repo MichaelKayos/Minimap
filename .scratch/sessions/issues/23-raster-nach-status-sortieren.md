@@ -1,13 +1,15 @@
-# 38: Raster nach Status sortieren
+# 23: Raster nach Status sortieren
 
-**What to build:** Das Raster ordnet die Sessions nach ihrem **Status**, damit oben steht, was den Nutzer braucht: nach der Kachel „＋ Neue Session“ kommen *braucht dich*, *frei*, *läuft*, *beendet*. Das ersetzt die bisherige Reihenfolge nach Startzeit. [Spezifikation](../spec.md) Abschnitt 5.2.
+**Früher:** `session-app/38`
+
+**What to build:** Das Raster ordnet die Sessions nach ihrem **Status**, damit oben steht, was den Nutzer braucht: nach der Kachel „＋ Neue Session“ kommen *braucht dich*, *frei*, *läuft*, *beendet*. Das ersetzt die bisherige Reihenfolge nach Startzeit. [Spezifikation](../specs/session-app.md) Abschnitt 5.2.
 
 **Blocked by:** None (can start immediately)
 
 **Status:** resolved
 
 - [x] Reihenfolge im Raster: „＋ Neue Session“, dann *braucht dich*, *frei*, *läuft*, *beendet*
-  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](42-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
+  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](25-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
 - [x] Innerhalb eines Status steht die älteste Session vorn (nach Startzeit)
 - [x] Eine Session ohne bekannten Status („–“) steht nach denen, die *läuft* sind, und vor den *beendeten*
 - [x] Wechselt eine Session den Status, rückt ihre Kachel ohne Neustart an die neue Stelle

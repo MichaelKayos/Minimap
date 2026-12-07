@@ -1,6 +1,6 @@
 /**
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
- * (.scratch/ai-workflow/spec.md). Pfade sind relativ zur Umgebung, mit `/`.
+ * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
@@ -18,7 +18,7 @@ export type TriageStatus = (typeof triageStatuses)[number]
 
 /**
  * Die Status, die man in den Ticket-Details von Hand setzen kann
- * (ai-workflow/43). `claimed` setzt eine Session, `resolved` und `archived`
+ * (workflow-board/43). `claimed` setzt eine Session, `resolved` und `archived`
  * haben eigene Aktionen.
  */
 export const manualStatuses = ['needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix'] as const
@@ -33,7 +33,7 @@ export interface BoardPreferences {
   layout: 'board' | 'list'
   /**
    * Die letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“
-   * und „Neuer Bug“ (ai-workflow/39). `undefined`: noch keine Wahl, es gilt
+   * und „Neuer Bug“ (workflow-board/39). `undefined`: noch keine Wahl, es gilt
    * `WorkflowConfig.ticketSession`.
    */
   ticketSession?: boolean | undefined
@@ -89,7 +89,7 @@ export interface WorkflowConfig {
 }
 
 /**
- * Woher die Workflow-Konfiguration kommt (ai-workflow/41): `repo` aus
+ * Woher die Workflow-Konfiguration kommt (workflow-board/41): `repo` aus
  * `.scratch/workflow.json` im Ordner, für alle im Team; `local` aus den
  * Einstellungen der App auf diesem Rechner.
  */
@@ -211,7 +211,7 @@ export type TicketChange =
   | { kind: 'removeReference'; path: string }
   | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
   /**
-   * Setzt den Status von Hand (ai-workflow/43). Ein Kommentar hinter dem
+   * Setzt den Status von Hand (workflow-board/43). Ein Kommentar hinter dem
    * Statuswort bleibt; `stage` entfällt, damit die Karte dem Status folgt.
    */
   | { kind: 'status'; status: ManualStatus }
@@ -221,7 +221,7 @@ export type TicketWriteResult =
   /** Die Datei hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
   | { kind: 'changed'; ticket?: Ticket | undefined }
   /** `triage`: Ein Ticket in der Triage darf nicht über die Klärungs-Spalten hinaus (`moveRefusal`). */
-  /** `sunset`: Das Feature ist eingestellt; der Status bleibt (ai-workflow/43). */
+  /** `sunset`: Das Feature ist eingestellt; der Status bleibt (workflow-board/43). */
   | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'triage' | 'outside' | 'unsupported' | 'gone' | 'limit' | 'sunset' }
   | { kind: 'failed'; message: string }
 
@@ -252,14 +252,14 @@ export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */
   | { kind: 'created'; path: string; ticket?: string | undefined }
   | { kind: 'exists'; path: string }
-  /** `image`: Ein Bild hat einen Typ, den der Inhalt nicht trägt, oder hängt an keinem Bug (ai-workflow/42). */
+  /** `image`: Ein Bild hat einen Typ, den der Inhalt nicht trägt, oder hängt an keinem Bug (workflow-board/42). */
   | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' | 'image' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */
   | { kind: 'failed'; message: string; created: string[] }
 
 /**
  * Ein Bild für ein neues Bug-Ticket, etwa ein Screenshot aus der
- * Zwischenablage (ai-workflow/42). Die Bytes gehen als `Uint8Array` über IPC.
+ * Zwischenablage (workflow-board/42). Die Bytes gehen als `Uint8Array` über IPC.
  */
 export interface TicketImage {
   type: TicketImageType

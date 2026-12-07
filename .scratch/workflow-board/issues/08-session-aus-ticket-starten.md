@@ -1,6 +1,8 @@
 # 08: Session aus einem Ticket starten und verknüpfen
 
-**What to build:** **Session starten** verwendet die vorhandenen Startoptionen. Der Name und die erste Nachricht sind aus Ticket und Workflow-Vorlage vorbefüllt. Die [Spezifikation](../spec.md) beschreibt den Rücksprung zum Ticket.
+**Früher:** `ai-workflow/08`
+
+**What to build:** **Session starten** verwendet die vorhandenen Startoptionen. Der Name und die erste Nachricht sind aus Ticket und Workflow-Vorlage vorbefüllt. Die [Spezifikation](../specs/ai-workflow.md) beschreibt den Rücksprung zum Ticket.
 
 **Blocked by:** 03, 04, 06, 07
 
@@ -16,4 +18,4 @@
 
 - Die Vorlage der ersten Nachricht ist je Umgebung einstellbar und folgt der Sprache der Oberfläche. Ihr Text steht nicht im Sprachkatalog, weil er an `claude` geht.
 - Die E2E prüft einen Abbruch, den abgelehnten Ordner-Vertrauensdialog (keine ID, keine Spalte) und eine gescheiterte Verknüpfung bei schreibgeschütztem Ticket-Ordner. Die Session bleibt dabei sichtbar, und **Erneut verknüpfen** holt die Verknüpfung nach. Die gescheiterte Verknüpfung ist nicht unter Windows geprüft (`chmod`).
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (`src/shared/workflow/*.test.ts`, `src/main/workflow/workflow.test.ts`) und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (`src/shared/workflow/*.test.ts`, `src/main/workflow/workflow.test.ts`) und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

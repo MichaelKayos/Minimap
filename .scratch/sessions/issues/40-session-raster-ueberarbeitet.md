@@ -1,4 +1,6 @@
-# 61: Session-Raster überarbeitet: Tastatur über die Kacheln, ruhigeres Model, Archiv wie Beendet
+# 40: Session-Raster überarbeitet: Tastatur über die Kacheln, ruhigeres Model, Archiv wie Beendet
+
+**Früher:** `session-app/61`
 
 **What to build:** Das Raster lässt sich mit Pfeiltasten von Kachel zu Kachel bedienen, die Kachel nennt das Model kurz, der Zähler „braucht dich“ verrät das Kürzel zur nächsten wartenden Session, und das Archiv zeigt seine Einträge wie „Beendet“.
 

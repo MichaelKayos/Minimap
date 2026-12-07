@@ -4,14 +4,16 @@ description: "Lässt sich die Oberfläche statt mit Electron als Terminal-App (T
 
 # Lässt sich die Oberfläche als Terminal-App umsetzen?
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/11`
+
+Map: [Session-App](../../sessions/specs/session-app-map.md)
 Type: research
 Status: resolved
 Blocked by:
 
 ## Question
 
-Kann die gewünschte Oberfläche statt mit Electron als Terminal-App (TUI) gebaut werden, die in einem normalen Terminal läuft? Maßstab sind die Entscheidungen aus [Fenster-Layout](04-fenster-layout.md) und [Wie verhält sich der Datei-Explorer?](05-datei-explorer.md) sowie die Bedingungen: macOS in v1, später Windows ohne Neuschreiben.
+Kann die gewünschte Oberfläche statt mit Electron als Terminal-App (TUI) gebaut werden, die in einem normalen Terminal läuft? Maßstab sind die Entscheidungen aus [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md) und [Wie verhält sich der Datei-Explorer?](../../dateien/issues/01-datei-explorer.md) sowie die Bedingungen: macOS in v1, später Windows ohne Neuschreiben.
 
 Mögliche Kandidaten:
 - Ink (TypeScript/React, wie Claude Code selbst)
@@ -38,4 +40,4 @@ Ergebnis: Welche Punkte aus Layout und Explorer gehen gleichwertig, eingeschrän
 - Windows: node-pty, `x/xpty` und zellij können ConPTY; tmux nur über WSL.
 - Bester TUI-Kandidat: Ink + node-pty + @xterm/headless (TypeScript, gleiche Datenschicht); Electron schafft alle Punkte gleichwertig.
 
-[Rechercheergebnis](../research/11-oberflaeche-als-terminal-app.md)
+[Rechercheergebnis](../../sessions/research/session-app/11-oberflaeche-als-terminal-app.md)

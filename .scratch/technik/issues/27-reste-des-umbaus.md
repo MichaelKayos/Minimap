@@ -1,4 +1,6 @@
-# 20: Reste des Umbaus
+# 27: Reste des Umbaus
+
+**Früher:** `feinschliff/20`
 
 **What to build:** Was der Architektur-Plan für Phase 2 verspricht, gilt ohne Ausnahme: ein Weg zur CLI, ein Ort für die Formate von Claude Code, Grenzen, die echte Ordner prüfen. Befunde A3, A4, A5, A16, T19, B12. Kein Umzug von Ordnern, das ist Phase 3.
 
@@ -9,7 +11,7 @@
 5. **Oberfläche** (T19): `NewSessionState.phase` entfällt. Die Schritt-Zeile wird an einer Stelle formatiert. „Anhängen gescheitert“ hat eine Quelle statt drei. `TerminalPane.vue` nutzt durchgehend `api.host`.
 6. **Mess-Skripte** (B12): `scripts/measure-terminal.mjs` und `diagnose-terminal-colors.mjs` nutzen die Suche nach `claude` und die Umgebung aus der App, statt beides nachzubauen.
 
-**Blocked by:** 19
+**Blocked by:** 26
 
 **Status:** resolved
 

@@ -1,4 +1,6 @@
-# 20: Test „startet im Hintergrund, listet, stoppt und entfernt“ scheitert unter Windows
+# 42: Test „startet im Hintergrund, listet, stoppt und entfernt“ scheitert unter Windows
+
+**Früher:** `architektur/20`
 
 **What to build:** Der Test `Nachgebautes claude hinter dem echten Adapter > startet im Hintergrund, listet, stoppt und entfernt` in `tests/fake-claude/claude.test.ts` läuft unter Windows in die Zeitgrenze von 5 s und scheitert, auch einzeln.
 
@@ -26,4 +28,4 @@ Der Test ist unter Windows grün. Braucht der Ablauf dort länger, hat der Test 
 
 ## Comments
 
-- Gesehen am 7. Dezember 2026 unter Windows 11 auf `feature/ai-workflow-board` (Stand `c3a97b0`), im Gesamtlauf und zweimal einzeln, auch ohne die damals offenen Änderungen. Die Maschine war dabei stark ausgelastet; in der CI unter Windows war der Unit-Test-Job grün. Im selben Gesamtlauf liefen auch `win32.test.ts` „findet die EXE …“ und `workflow.test.ts` „Feature bearbeiten …“ in die Zeitgrenze, einzeln waren sie grün. Der Test kam mit `architektur/18` (`ce85854`).
+- Gesehen am 7. Dezember 2026 unter Windows 11 auf `feature/ai-workflow-board` (Stand `c3a97b0`), im Gesamtlauf und zweimal einzeln, auch ohne die damals offenen Änderungen. Die Maschine war dabei stark ausgelastet; in der CI unter Windows war der Unit-Test-Job grün. Im selben Gesamtlauf liefen auch `win32.test.ts` „findet die EXE …“ und `workflow.test.ts` „Feature bearbeiten …“ in die Zeitgrenze, einzeln waren sie grün. Der Test kam mit `technik/22` (`ce85854`).

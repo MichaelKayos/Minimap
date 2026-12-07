@@ -1,6 +1,8 @@
 # 15: Tickets archivieren
 
-**What to build:** Jedes Ticket lässt sich aus den Ticket-Details archivieren und wiederherstellen. Die Datei bleibt, wo sie ist, und bekommt den Status `archived`; der vorherige Status steht im Frontmatter (`archived_from`), damit Wiederherstellen ihn zurückbringt. Das Board blendet archivierte Tickets aus, ein Schalter zeigt sie. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/15`
+
+**What to build:** Jedes Ticket lässt sich aus den Ticket-Details archivieren und wiederherstellen. Die Datei bleibt, wo sie ist, und bekommt den Status `archived`; der vorherige Status steht im Frontmatter (`archived_from`), damit Wiederherstellen ihn zurückbringt. Das Board blendet archivierte Tickets aus, ein Schalter zeigt sie. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 06, 08
 
@@ -21,4 +23,4 @@
 - `archived_from` hält die ganze bisherige Statuszeile, auch einen Kommentar dahinter (`ready-for-agent — mit Kommentar`); Wiederherstellen schreibt sie unverändert zurück. Ein Ticket ohne Frontmatter bekommt dafür eines, das beim Wiederherstellen wieder entfällt.
 - Ist nichts mehr archiviert, verschwinden Schalter und Spalte zusammen; vorher blieb eine leere Spalte ohne Schalter stehen.
 - Archivierte Tickets sind in den Details nur lesbar, wie geschlossene. Die Spalte „Archiv“ ist keine Spalte der Einstellungen: Hineinziehen geht nicht.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake`. Nicht unter Windows und macOS geprüft (siehe 09).

@@ -1,8 +1,10 @@
-# 36: Datei aufs Terminal ziehen
+# 05: Datei aufs Terminal ziehen
 
-**What to build:** Der Nutzer zieht eine Datei aus dem Baum auf das Terminal im Vollbild. Die App fügt den Pfad in die Eingabe der Session ein. [Spezifikation](../spec.md) Abschnitt 8.4.
+**Früher:** `session-app/36`
 
-**Blocked by:** 23 (Session im Vollbild bedienen), 33 (Explorer-Baum)
+**What to build:** Der Nutzer zieht eine Datei aus dem Baum auf das Terminal im Vollbild. Die App fügt den Pfad in die Eingabe der Session ein. [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 8.4.
+
+**Blocked by:** sessions/12 (Session im Vollbild bedienen), 02 (Explorer-Baum)
 
 **Status:** resolved
 

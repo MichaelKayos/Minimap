@@ -1,4 +1,6 @@
-# 01: IPC weiter härten
+# 32: IPC weiter härten
+
+**Früher:** `nachlauf/01`
 
 **What to build:** Kleine Lücken aus der Sicherheits-Review des Feinschliffs (kein bekannter Angriff, nur mit einer kompromittierten Oberfläche nutzbar).
 

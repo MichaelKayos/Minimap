@@ -9,4 +9,4 @@ Text, Überschriften, Listen, Tabellen und Codeblöcke füllen die Vorschau bis 
 
 ## Tickets
 
-[issues/](issues/)
+[issues/](../issues/)

@@ -1,4 +1,6 @@
-# 05: `npm run screenshots` kopiert keine Bilder, wenn ein fremder Fall scheitert
+# 43: `npm run screenshots` kopiert keine Bilder, wenn ein fremder Fall scheitert
+
+**Früher:** `nachlauf/05`
 
 **What to build:** `npm run screenshots` läuft die ganze Stufe `fake` der E2E; scheitert dabei ein Fall, der mit den Bildern nichts zu tun hat, endet der Lauf mit Fehler und kopiert keines der Bilder nach `docs/screenshots`.
 
@@ -16,7 +18,7 @@ Die README-Bilder lassen sich erneuern, auch wenn ein anderer Fall gerade rot is
 
 ## Schritte zum Nachstellen
 
-1. Unter Windows 11 `npm run screenshots` (dort scheitert derzeit `windows-terminal/11`).
+1. Unter Windows 11 `npm run screenshots` (dort scheitert derzeit `terminal/22`).
 2. Nach rund 18 Minuten: 125 grüne Fälle, 1 roter, Exit-Code 1, `docs/screenshots` unverändert.
 
 ## Abnahmekriterien

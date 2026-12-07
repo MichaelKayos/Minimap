@@ -1,4 +1,6 @@
-# 59: Startseite überarbeitet: was dich braucht zuerst, Fehler ohne Sackgasse, Tastatur
+# 20: Startseite überarbeitet: was dich braucht zuerst, Fehler ohne Sackgasse, Tastatur
+
+**Früher:** `session-app/59`
 
 **What to build:** Die Startseite zeigt zuerst, in welchem Ordner eine Session dich braucht, hält Fehler und Hinweise über der Liste, ohne die Karten zu verlieren, und lässt sich mit Pfeiltasten und Entf bedienen.
 

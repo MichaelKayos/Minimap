@@ -4,13 +4,15 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## Conventions
 
-- One feature per directory: `.scratch/<feature-slug>/`
-- The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
+- `.scratch/` is grouped into seven product **areas**, one directory each: `sessions`, `terminal`, `dateien`, `workflow-board`, `app-rahmen`, `integrationen`, `technik`. To the board, each area is a feature. New tickets go into the area of the product they change, not into a folder per plan or phase. `integrationen` holds work with tools outside the app, so far Git.
+- The area's spec is `.scratch/<area>/spec.md`: title, description and a list of the plans in it.
+- A plan for a larger piece of work is a file under `.scratch/<area>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
+- Before the areas, each plan had its own feature folder. Every ticket from that time carries a ``**Früher:** `<old-feature>/<NN>` `` line with its old number; the full table is in `docs/agents/scratch-migration/`. Keep the line.
+- Implementation issues are one file per ticket at `.scratch/<area>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
-The workflow board in Minimap reads and writes these files (`.scratch/ai-workflow/spec.md`). Keep to the formats below so that the board shows every feature and ticket correctly.
+The workflow board in Minimap reads and writes these files (`.scratch/workflow-board/specs/ai-workflow.md`). Keep to the formats below so that the board shows every feature and ticket correctly.
 
 ## File formats
 
@@ -147,7 +149,7 @@ Without a review column in the board's configuration, the implementing session c
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed), in the format from "File formats". A new feature folder gets a `spec.md` with `title` and `description` in its frontmatter; a new ticket gets the next free number in its `issues/` folder.
+Create a new ticket in the `issues/` folder of the matching area, with the next free number, in the format from "File formats". A new plan goes to `.scratch/<area>/specs/<plan>.md` and gets a line in the area's `spec.md`. Create a new area folder (with a `spec.md` with `title` and `description` in its frontmatter) only when no area fits.
 
 ## When a skill says "fetch the relevant ticket"
 

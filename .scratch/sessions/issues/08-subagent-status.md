@@ -4,14 +4,16 @@ description: "Woran erkennt die App den Status eines Subagents (läuft, fertig, 
 
 # Woran erkennt die App den Status eines Subagents?
 
-Map: [Session-App (Minimap)](../map.md)
+**Früher:** `session-app/15`
+
+Map: [Session-App (Minimap)](../specs/session-app-map.md)
 Type: research
 Status: resolved
 Blocked by:
 
 ## Question
 
-Kachel, Vollbild und Leseansicht zeigen die Subagents mit ihrem Status als Wort ([Fenster-Layout](04-fenster-layout.md), [Benachrichtigungen](09-benachrichtigungen.md)). [Technik festlegen](06-technik-festlegen.md) legt aber nur fest, woher die **Anzahl** der Subagents kommt (JSONL), nicht ihr Status. Hooks sind ausgeschlossen. Gefunden beim [Spezifikation zusammensetzen](13-spezifikation-zusammensetzen.md).
+Kachel, Vollbild und Leseansicht zeigen die Subagents mit ihrem Status als Wort ([Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md), [Benachrichtigungen](05-benachrichtigungen.md)). [Technik festlegen](../../technik/issues/01-technik-festlegen.md) legt aber nur fest, woher die **Anzahl** der Subagents kommt (JSONL), nicht ihr Status. Hooks sind ausgeschlossen. Gefunden beim [Spezifikation zusammensetzen](06-spezifikation-zusammensetzen.md).
 
 Zu prüfen:
 - Liefert `claude agents --json` Subagents mit eigenem Status?
@@ -19,7 +21,7 @@ Zu prüfen:
 - Welche Status-Wörter sind damit überhaupt unterscheidbar (z. B. nur *läuft* / *fertig*)?
 - Woher kommt der angezeigte Name eines Subagents?
 
-Ergebnis: in [spec.md](../spec.md) Abschnitt 3.2 eintragen und die ⚠️-Markierung entfernen.
+Ergebnis: in [spec.md](../specs/session-app.md) Abschnitt 3.2 eintragen und die ⚠️-Markierung entfernen.
 
 ## Answer
 
@@ -28,4 +30,4 @@ Ergebnis: in [spec.md](../spec.md) Abschnitt 3.2 eintragen und die ⚠️-Markie
 - Gegenprobe im Eltern-Transkript: `toolUseResult.status` (`async_launched` / `completed`) und später eine `<task-notification>` mit `<status>` `completed` / `failed` / `stopped` (Werte dokumentiert, Stelle im JSONL nur lokal gesehen). Die letzte Zeile des Subagent-JSONL ist kein verlässliches Signal.
 - Sicher unterscheidbar sind nur **läuft** und **fertig**. Dazu **unbekannt**, wenn die Eltern-Session weg ist und `finished` fehlt. `fehlgeschlagen` / `gestoppt` sind dokumentiert, aber lokal nicht geprüft.
 - Anzeigename: `agentType` · `description` aus `meta.json`. Einen eigenen `name` gibt es nur, wenn Claude ihn beim Agent-Aufruf vergibt.
-- [Rechercheergebnis](../research/15-subagent-status.md)
+- [Rechercheergebnis](../research/session-app/15-subagent-status.md)

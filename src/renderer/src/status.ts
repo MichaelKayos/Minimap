@@ -55,7 +55,7 @@ export function originIcon({ origin, location }: SessionOrigin): OriginIcon | un
 /**
  * Woher die Session kommt, bei Hintergrund-Sessions mit dem Zusatz „Hintergrund“.
  * „–“, wenn sich nichts sagen lässt, wie zuvor beim Ort: So hat es der Nutzer
- * für die Herkunft entschieden (.scratch/herkunft/issues/01-herkunft-im-raster.md),
+ * für die Herkunft entschieden (.scratch/sessions/issues/36-herkunft-im-raster.md),
  * abweichend von L3. Alle Stellen der Oberfläche nehmen diesen Text.
  */
 export function originWord({ origin, location }: SessionOrigin): string {

@@ -1,4 +1,6 @@
-# 02: Kleine Fehler aus der Review
+# 33: Kleine Fehler aus der Review
+
+**Früher:** `nachlauf/02`
 
 **What to build:** Die kleinen Befunde der Review „Fehler und Wettläufe“ (Feinschliff 25). Jeder mit Auslöser aus dem Code belegt, keiner beobachtet.
 

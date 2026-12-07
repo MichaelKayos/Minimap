@@ -1,4 +1,6 @@
-# 08: Ein PTY-Prozess für alle, mit Bündeln und Bremse
+# 10: Ein PTY-Prozess für alle, mit Bündeln und Bremse
+
+**Früher:** `windows-terminal/08`
 
 **What to build:** Unter Windows laufen alle PTYs in **einem** Hilfsprozess, der beim Start der App schon bereitsteht. Er bündelt die Ausgabe je Terminal und hält eine PTY an, wenn die Oberfläche nicht nachkommt. Heute startet `windows-pty.ts` je Terminal einen eigenen `utilityProcess` und reicht jedes Stück Ausgabe einzeln durch. Das ist der Aufbau von VS Code (ein PTY-Prozess, `TerminalDataBufferer`, Bestätigungen). Zieht 7.1 und 7.3 aus dem [Architektur-Plan](../../../docs/review/spec.md) für Windows vor.
 
@@ -10,7 +12,7 @@
 
 **Reihenfolge im Ticket:** erst Schritt 1 allein ausliefern und messen. Schritt 2 und 3 nur, wenn die Aufzeichnung aus Ticket 01 zeigt, dass die Oberfläche bei viel Ausgabe aus mehreren Sessions hängt.
 
-**Blocked by:** 01, 02
+**Blocked by:** 04, 05
 
 **Status:** ready-for-agent
 
@@ -18,7 +20,7 @@
 - [ ] `terminal:conpty-start` ist beim ersten Terminal nicht langsamer als bei den folgenden: Der Helfer steht schon
 - [x] Die Unit-Tests zu `terminals.ts` laufen unverändert. Neue Tests: zwei Terminals im selben Helfer vertauschen keine Ausgabe, das Ende des einen lässt das andere laufen
 - [x] Test: Endet der Helfer, melden alle Terminals ihr Ende, und ein neues Anhängen geht danach
-- [x] Falls Schritt 2 und 3 gebaut werden: Unit-Tests für Bündeln (5 ms, letztes Stück sofort) und Bremse (Anhalten über 100 000, Weiterlaufen unter 5000). Mit echtem `claude` prüfen, dass `pause()` unter Windows wirkt und nichts verloren geht (gebaut ist nur Schritt 2, mit Unit-Tests in `feinschliff/08`; Schritt 3 nach Messung nicht gebaut, `pause()` darum nicht geprüft)
+- [x] Falls Schritt 2 und 3 gebaut werden: Unit-Tests für Bündeln (5 ms, letztes Stück sofort) und Bremse (Anhalten über 100 000, Weiterlaufen unter 5000). Mit echtem `claude` prüfen, dass `pause()` unter Windows wirkt und nichts verloren geht (gebaut ist nur Schritt 2, mit Unit-Tests in `terminal/15`; Schritt 3 nach Messung nicht gebaut, `pause()` darum nicht geprüft)
 - [x] Speicher und Startzeit vor und nach der Änderung stehen unter „Comments“
 - [x] App beenden mit fünf offenen Terminals: kein `OpenConsole.exe`, `conhost.exe` oder `claude.exe attach` bleibt zurück
 - [x] Unter macOS ändert sich nichts: Dort startet node-pty weiter im Hauptprozess (nur durch den Unit-Test `app/pty-spawner.test.ts` belegt, nach der Beta nicht neu geprüft)
@@ -27,7 +29,7 @@
 
 - node-pty ist nicht für mehrere Threads gebaut, ein eigener Prozess ist der erprobte Weg (VS Code: `ptyHostMain.ts`).
 - `pty.spawn` blockiert unter Windows rund 70 bis 130 ms je Aufruf. In einem gemeinsamen Helfer blockiert das die anderen Terminals für diese Zeit, nicht mehr die Oberfläche. Mit Ticket 07 starten höchstens zwei zugleich.
-- Ob `pause()` unter Windows den Prozess wirklich bremst, ist nicht geprüft (siehe [Recherche](../research.md), Abschnitt 4).
+- Ob `pause()` unter Windows den Prozess wirklich bremst, ist nicht geprüft (siehe [Recherche](../specs/windows-terminal-research.md), Abschnitt 4).
 - Umgesetzt (2026-12-04): Schritte 1, 4 und 5. Schritte 2 und 3 (Bündeln, Bremse) nicht gebaut: Wie im Ticket verlangt erst Schritt 1 messen. Eine Aufzeichnung mit viel Ausgabe aus mehreren Sessions zugleich gibt es noch nicht; die Aufzeichnungen unten zeigen nur das Anhängen.
   - `windows-pty-host.ts`: die Logik des Helfers, rein und getestet (`windows-pty-host.test.ts`). Viele PTYs nach Nummer, `force` als zweite Stufe beim Beenden (`process.kill(pid)` statt eines zweiten `pty.kill`, #983). `windows-pty-process.ts` ist nur noch der Einstieg im `utilityProcess`.
   - `windows-pty.ts`: ein gemeinsamer Helfer, `startPtyHelper()` beim Start der App (`index.ts`, nur `win32`), `stopPtyHelper()` beim Beenden. Endet er unerwartet, bekommt jedes Terminal „Die Terminalverbindung ist abgebrochen.“ als Ausgabe und den Exit-Code `CONNECTION_LOST_EXIT_CODE` (`shared/terminal.ts`). Er startet sofort neu, außer er stürzte schon in der ersten Sekunde ab; dann erst mit dem nächsten Terminal, damit kein Kreislauf entsteht.
@@ -48,5 +50,5 @@
   - Bündeln in `windows-pty-host.ts` (`batchMs: 5` aus `windows-pty-process.ts`): Das erste Stück nach einer Pause geht sofort, was danach kommt, sammelt der Helfer je Terminal 5 ms; das letzte Stück vor `exit` geht sofort, eine halbe UTF-16-Zeichenhälfte wartet aufs nächste Stück. Abweichung vom Plan: Mit reinen 5 ms stieg die Zeit vom Tastendruck bis zum Echo im Median von 2 auf 16 ms, weil ein Timer unter Windows frühestens nach rund 15 ms feuert.
   - Gemessen mit drei Sessions zu je 5 MB Ausgabe (`terminal-fixture.cjs`, E2E „bleibt bedienbar, wenn drei Sessions zugleich je 5 MB ausgeben“): Datennachrichten an die Oberfläche 2 823–2 870 → 162–170; längste Aufgabe der Oberfläche vorher und nachher unter 50 ms (keine `longtask`); Hauptprozess höchstens 26–33 ms; Echo im Median 2 ms, höchstens 68–84 ms. Mit echtem `claude` (drei Sessions schreiben je eine Liste mit 300 Zeilen, Echo in einer vierten): vorher 23, nachher 21 Datennachrichten je Sekunde, keine Aufgabe über 50 ms, Hauptprozess höchstens 34/35 ms, Echo im Median 13/12 ms, höchstens 41/49 ms.
   - Bremse nicht gebaut: keine Aufgabe über 50 ms, keine wachsende Schlange (das Echo bleibt während der Ausgabe gleich schnell). Das ConPTY fasst schnelle Ausgabe selbst zu Bildern zusammen; 5 MB sind in rund 0,6 s durch. Ob `pause()` mit dem mitgelieferten ConPTY wirkt, bleibt darum ungeprüft.
-- Feinschliff 23 (4. Dezember 2026): zwei Kriterien abgehakt. Bündeln und Bremse: Bedingung trifft nicht ganz zu, gebaut ist nur Schritt 2, mit Unit-Tests. macOS: `ptySpawnerFor('darwin', …)` gibt keinen Helfer zurück (`app/pty-spawner.test.ts`, `feinschliff/02`); auf einem Mac nicht gelaufen. Status bleibt `ready-for-agent`: „erstes `conpty-start` nicht langsamer“ misst `feinschliff/24` an der paketierten App.
+- Feinschliff 23 (4. Dezember 2026): zwei Kriterien abgehakt. Bündeln und Bremse: Bedingung trifft nicht ganz zu, gebaut ist nur Schritt 2, mit Unit-Tests. macOS: `ptySpawnerFor('darwin', …)` gibt keinen Helfer zurück (`app/pty-spawner.test.ts`, `terminal/13`); auf einem Mac nicht gelaufen. Status bleibt `ready-for-agent`: „erstes `conpty-start` nicht langsamer“ misst `terminal/17` an der paketierten App.
 - Nachtrag 4. Dezember 2026 (Feinschliff 24, Paket): `terminal:conpty-start` beim ersten Terminal 37 ms gegen Median 19 ms der folgenden (Aufzeichnung 1), 28 ms gegen Median 34 ms (Aufzeichnung 2). Einmal also langsamer, um 18 ms; der Helfer stand beide Male schon (gestartet 6 bis 7 s vorher). Kriterium nicht abgehakt. Größenänderungen beim Ziehen (10 s, 288 Schritte): je Terminal eine mitten im Ziehen und eine am Ende, Ziel erreicht.

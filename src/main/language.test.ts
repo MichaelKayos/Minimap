@@ -18,7 +18,7 @@ const fresh = async () => {
   return import('./language')
 }
 
-describe('Sprache merken und wieder lesen (i18n/01)', () => {
+describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
   beforeEach(() => {
     electron.userData = mkdtempSync(join(tmpdir(), 'minimap-sprache-'))
     electron.system = ['de-DE']

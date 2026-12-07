@@ -1,4 +1,6 @@
-# 06: Oberfläche II: Explorer, Suche, Vorschau, Lesen
+# 11: Oberfläche II: Explorer, Suche, Vorschau, Lesen
+
+**Früher:** `i18n/06`
 
 **What to build:** Alles rund um Dateien und Transkript über den Katalog: `FileExplorer`, `FileSearch`, `FolderSearch`, `FilePreview`, `ReadingView`, `MarkdownView`, `preview/frontmatter.ts`, `preview/markdown.ts`, `search/*`.
 
@@ -6,7 +8,7 @@
 - Die Eigenschaften der Frontmatter (Ticket „Frontmatter als Eigenschaften“) bekommen englische Namen.
 - Transkript-Inhalte bleiben unübersetzt.
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 

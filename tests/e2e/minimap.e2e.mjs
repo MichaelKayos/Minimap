@@ -7,7 +7,7 @@ import { deflateSync } from 'node:zlib'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 
-/** Ein einfarbiges PNG für Bilder an Bugs (ai-workflow/42). */
+/** Ein einfarbiges PNG für Bilder an Bugs (workflow-board/42). */
 function solidPng(width, height, [r, g, b]) {
   const crcTable = Array.from({ length: 256 }, (_, n) => {
     let c = n
@@ -457,7 +457,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const preview = () => $('.file-preview [aria-label="Inhalt der Datei"]')
     try {
       await toggle().click()
-      // Der Fokus steht gleich im Baum: Pfeiltasten und Tippen wirken sofort (session-app/60).
+      // Der Fokus steht gleich im Baum: Pfeiltasten und Tippen wirken sofort (dateien/23).
       await expect(tree()).toBeFocused()
       await browser.execute(() => document.querySelector('.new-session').focus())
       // Der Rest des Fensters ist `inert`: Der Fokus bleibt im Baum.
@@ -699,7 +699,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeDisplayed()
   })
 
-  it('springt im Baum per Tippen, hat „Ordner wechseln“ unten und den Hinweis aufs Ziehen bis zum ersten Ziehen (session-app/60)', async () => {
+  it('springt im Baum per Tippen, hat „Ordner wechseln“ unten und den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
     // Der Hinweis gilt, bis zum ersten Mal etwas aus dem Baum gezogen wurde: für den Fall frisch.
     await browser.execute(() => localStorage.removeItem('minimap.explorer.drag-hint-seen'))
     await openProject()
@@ -745,7 +745,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(footer().$('button.switch-folder')).toBeDisplayed()
   })
 
-  it('führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (session-app/61)', async () => {
+  it('führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)', async () => {
     await openProject()
     const targets = () => browser.execute(() =>
       [...document.querySelectorAll('.new-session, .raster > article:not(.filtered-out) .open-session')].length)
@@ -778,7 +778,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect($('button.count-filter*=braucht dich')).toHaveAttribute('title', expect.stringMatching(/(Cmd|Ctrl)\+Shift\+A/))
   })
 
-  describe('Workflow-Board (ai-workflow/09)', () => {
+  describe('Workflow-Board (workflow-board/09)', () => {
     const scratch = join(project, '.scratch')
     const ticket = (name) => join(scratch, 'alpha', 'issues', name)
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
@@ -913,7 +913,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       await card('02').$('.card-title').click()
       await expect(details().$('h2')).toHaveText('#02 Zwei')
-      // Ein anderes Ticket per Tastatur: Der Fokus steht danach auf dessen Überschrift (ai-workflow/25).
+      // Ein anderes Ticket per Tastatur: Der Fokus steht danach auf dessen Überschrift (workflow-board/25).
       await browser.execute(() => document.querySelector('.card-title[data-path$="03-drei.md"]').focus())
       await browser.keys(Key.Enter)
       await expect(details().$('h2')).toHaveText(expect.stringContaining('#03 Drei'))
@@ -927,7 +927,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const resize = (w, h) => browser.electron.execute((electron, w, h) => electron.BrowserWindow.getAllWindows()
         .find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), w, h)
       try {
-        // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (ai-workflow/28).
+        // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (workflow-board/28).
         await browser.electron.execute((electron) => electron.BrowserWindow.getAllWindows()
           .find((window) => window.getTitle().includes('Nordlicht')).setContentSize(1200, 800))
         await browser.waitUntil(() => browser.execute(() => window.innerWidth === 1200 && window.innerHeight === 800),
@@ -1007,7 +1007,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(details().$('li.missing')).toHaveText(expect.stringContaining('docs/fehlt.md'))
       await $('#ticket-reference-path').setValue('../draussen.md')
       await $('button*=Hinzufügen').click()
-      // Ein Hinweis zur Eingabe sieht anders aus als ein Fehler beim Speichern (ai-workflow/26).
+      // Ein Hinweis zur Eingabe sieht anders aus als ein Fehler beim Speichern (workflow-board/26).
       await expect(details().$('.ticket-notice.hint')).toHaveText(expect.stringContaining('nicht in diesem Ordner'))
       await expect(details().$('.ticket-notice.error')).not.toBeExisting()
       await details().$('button[aria-label="Dateireferenz docs/fehlt.md entfernen"]').click()
@@ -1016,7 +1016,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
       // Parallel geändert: Minimap schreibt nichts und bietet das erneute Anwenden an.
       // Das Board hält neue Stände an, sonst meldet der Wächter die Änderung von
-      // außen womöglich vor dem Klick, und es gäbe keinen Konflikt (ai-workflow/22).
+      // außen womöglich vor dem Klick, und es gäbe keinen Konflikt (workflow-board/22).
       const before = await readFile(ticket('02-zwei.md'), 'utf8')
       const outside = before.replace('## Comments\n', '## Comments\n\nVon außen.\n')
       await browser.execute(() => window.minimapHoldWorkflow(true))
@@ -1030,7 +1030,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       } finally {
         await browser.execute(() => window.minimapHoldWorkflow(false))
       }
-      // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen leeren Hinweiskasten (ai-workflow/27).
+      // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen leeren Hinweiskasten (workflow-board/27).
       await card('03').$('.card-title').click()
       await expect(details().$('h2')).toHaveText(expect.stringContaining('#03 Drei'))
       await expect(details().$('.notices')).not.toBeExisting()
@@ -1052,7 +1052,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('section.column*=Geschlossen').$('.ticket-id=#02')).toBeDisplayed()
       await expect(details().$('#ticket-column')).not.toBeExisting()
 
-      // „Wieder öffnen“ holt den Status vor dem Schließen zurück (ai-workflow/31).
+      // „Wieder öffnen“ holt den Status vor dem Schließen zurück (workflow-board/31).
       await details().$('footer').$('button*=Wieder öffnen').click()
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent') &&
         !text.includes('resolved_from'), 'Status nicht wiederhergestellt')
@@ -1083,7 +1083,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
           document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
         await browser.keys('j')
         await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
-        // Die Session hängt am Ticket. Es ist needs-triage und bleibt darum in seiner Spalte (ai-workflow/32).
+        // Die Session hängt am Ticket. Es ist needs-triage und bleibt darum in seiner Spalte (workflow-board/32).
         await waitForFile(concept, (text) => /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:'), 'Session fehlt am Ticket „Erstes Konzept“')
         await expect($('.bar .ticket-link')).toHaveText(expect.stringContaining('#01'))
         await backToGrid().click()
@@ -1178,7 +1178,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await details().$('.sessions button').click()
         await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
         await expect($('.bar .ticket-link')).toHaveText(expect.stringContaining('#04'))
-        // Der Knopf zurück nennt das Board, aus dem die Session kam (ai-workflow/38).
+        // Der Knopf zurück nennt das Board, aus dem die Session kam (workflow-board/38).
         await expect(backToGrid()).toHaveText('Board Alpha')
         await $('.bar .ticket-link').click()
         await expect(details().$('h2')).toHaveText('#04 Vier')
@@ -1203,7 +1203,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         const bugForm = $('dialog[open]')
         await expect(bugForm.$('h1')).toHaveText('Neuer Bug')
         await expect(bugForm.$('select')).not.toBeExisting()
-        // Ohne Session: Das Häkchen beginnt mit der letzten Wahl dieses Dialogs (ai-workflow/39), darum erst nachsehen.
+        // Ohne Session: Das Häkchen beginnt mit der letzten Wahl dieses Dialogs (workflow-board/39), darum erst nachsehen.
         const bugStart = bugForm.$('label*=Session am Ticket starten').$('input')
         if (await bugStart.isSelected()) await bugStart.click()
         await expect(bugStart).not.toBeChecked()
@@ -1237,7 +1237,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
-    it('archiviert Tickets, stellt das Feature ein und belebt es wieder (ai-workflow/15, 16)', async () => {
+    it('archiviert Tickets, stellt das Feature ein und belebt es wieder (workflow-board/15, 16)', async () => {
       const spec = join(scratch, 'alpha', 'spec.md')
       await openProject()
       await $('button*=Features').click()
@@ -1321,7 +1321,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('button.feature-row*=Alpha')).toHaveText(expect.stringContaining('Eingestellt'))
       await $('button.feature-row*=Alpha').click()
       await $('.board-page button[aria-label="Feature bearbeiten"]').click()
-      // Wiederbeleben öffnet die Tickets, die beim Einstellen wontfix wurden, wieder: vorgewählt (ai-workflow/31).
+      // Wiederbeleben öffnet die Tickets, die beim Einstellen wontfix wurden, wieder: vorgewählt (workflow-board/31).
       await expect($('dialog[open]').$('label*=wieder öffnen').$('input')).toBeChecked()
       await expect($('dialog[open]').$('label*=wieder öffnen')).toHaveText(expect.stringContaining('2 Tickets'))
       await $('dialog[open]').$('button*=Wiederbeleben').click()
@@ -1347,9 +1347,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await Promise.all(['01-eins.md', '02-zwei.md', '03-drei.md'].map((name) => readFile(ticket(name), 'utf8')))).toEqual(before)
     })
 
-    it('verschiebt mit „Rückgängig“ und hält ungeklärte Tickets in der Triage (ai-workflow/31, 32, 38)', async () => {
+    it('verschiebt mit „Rückgängig“ und hält ungeklärte Tickets in der Triage (workflow-board/31, 32, 38)', async () => {
       await openProject()
-      // Gehe zu → Features, auch ohne den Knopf im Raster (ai-workflow/38).
+      // Gehe zu → Features, auch ohne den Knopf im Raster (workflow-board/38).
       await browser.electron.execute((electron, name) => {
         const window = electron.BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(name))
         electron.Menu.getApplicationMenu().getMenuItemById('go-features').click(undefined, window)
@@ -1379,7 +1379,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.board-notice.result')).toHaveText(expect.stringContaining('#03: Erst triagieren'))
       await expect($('section.column*=Klären').$('.ticket-id=#03')).toBeDisplayed()
       expect(await readFile(ticket('03-drei.md'), 'utf8')).toBe(unclear)
-      // Die Details bieten keine Spalte zur Wahl: Sie folgt dem Status (ai-workflow/44).
+      // Die Details bieten keine Spalte zur Wahl: Sie folgt dem Status (workflow-board/44).
       await card('03').$('.card-title').click()
       await expect(details().$('h2')).toHaveText(expect.stringContaining('#03 Drei'))
       await expect(details().$('#ticket-column')).not.toBeExisting()
@@ -1401,7 +1401,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await openProject()
         await $('button*=Features').click()
         await $('button*=Workflow konfigurieren').click()
-        // Die Abschlussspalte bleibt: Ihr Knopf zum Entfernen ist per Tab erreichbar und nennt den Grund (ai-workflow/29).
+        // Die Abschlussspalte bleibt: Ihr Knopf zum Entfernen ist per Tab erreichbar und nennt den Grund (workflow-board/29).
         const closedRow = $('//dialog[@open]//li[contains(@class, "column-row")][.//input[@aria-label="Name der Spalte 6"]]')
         await expect(closedRow).toHaveText(expect.stringContaining('Abschlussspalte'))
         await closedRow.$('input[aria-label="Name der Spalte 6"]').click()
@@ -1466,7 +1466,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
-    it('merkt sich „Danach gleich eine Session starten“ je Dialog und lässt das Board beim Start stehen (ai-workflow/39)', async () => {
+    it('merkt sich „Danach gleich eine Session starten“ je Dialog und lässt das Board beim Start stehen (workflow-board/39)', async () => {
       // Mit diesem Auftrag gelingt `claude --bg` in der nachgebauten Plattform ohne Rückfrage (tests/fakes/platform.ts).
       await writeFile(join(scratch, 'workflow.json'), JSON.stringify({ version: 1, prompt: 'langsamer Start' }))
       await openProject()
@@ -1505,7 +1505,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(card('04').$('.state.starting')).not.toBeExisting()
       await expect(card('04').$('.state.session')).toBeDisplayed()
       await expect($('h1=Alpha')).toBeDisplayed()
-      // Neue Tickets stehen ohne `stage` in der Spalte von needs-triage (ai-workflow/44).
+      // Neue Tickets stehen ohne `stage` in der Spalte von needs-triage (workflow-board/44).
       expect(await readFile(ticket('04-hintergrund.md'), 'utf8')).not.toContain('stage:')
       await expect($('section.column*=Eingang').$('.ticket-id=#04')).toBeDisplayed()
       await waitForFile(settingsFile, (text) => JSON.parse(text).workflowTicketSession === true, 'Die Wahl fehlt in settings.json')
@@ -1555,7 +1555,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect([settings.workflowTicketSession, settings.workflowBugSession]).toEqual([false, false])
     })
 
-    it('nimmt die Konfiguration aus .scratch/workflow.json und legt sie dort an (ai-workflow/41)', async () => {
+    it('nimmt die Konfiguration aus .scratch/workflow.json und legt sie dort an (workflow-board/41)', async () => {
       const repoFile = join(scratch, 'workflow.json')
       await openProject()
       await $('button*=Features').click()
@@ -1600,7 +1600,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await readFile(repoFile, 'utf8')).toBe('{ kaputt')
     })
 
-    it('hängt Bilder an einen neuen Bug und zeigt sie in den Details (ai-workflow/42)', async () => {
+    it('hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)', async () => {
       const images = [join(process.env.MINIMAP_E2E_ROOT, 'bild-rot.png'), join(process.env.MINIMAP_E2E_ROOT, 'bild-blau.png')]
       await writeFile(images[0], solidPng(160, 100, [214, 88, 64]))
       await writeFile(images[1], solidPng(120, 90, [64, 120, 214]))
@@ -1645,7 +1645,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('.file-preview .path')).toHaveText(expect.stringContaining('04-bildfehler-1.png'))
     })
 
-    it('setzt den Status über das Menü und stellt ungeklärte Tickets vor ihre Spalte (ai-workflow/43, 44)', async () => {
+    it('setzt den Status über das Menü und stellt ungeklärte Tickets vor ihre Spalte (workflow-board/43, 44)', async () => {
       // #05: Eine Session setzte needs-info, `stage` nennt noch „Bauen“: Es steht trotzdem in „Klären“.
       await writeFile(ticket('05-fuenf.md'), '---\nstage: build\n---\n# 05: Fünf\n\n**Status:** needs-info — Rückfrage offen\n')
       await openProject()
@@ -5496,7 +5496,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(agentsFile, originals.get('agents'))
     })
 
-    it('zeigt ohne Herkunft im Transkript nichts auf der Kachel, in der Kopfzeile „–“ und „Herkunft unbekannt.“ (session-app/61)', async () => {
+    it('zeigt ohne Herkunft im Transkript nichts auf der Kachel, in der Kopfzeile „–“ und „Herkunft unbekannt.“ (sessions/40)', async () => {
       const background = { sessionId: idOf(3), id: 'origin03u', kind: 'background', status: 'busy',
         cwd: project, startedAt: Date.now() }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
@@ -5617,7 +5617,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         cwd: project, startedAt: Date.now() }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
-      // Ohne Subagents zeigt die Kachel keine Liste, auch kein „keine Subagents“ (session-app/61).
+      // Ohne Subagents zeigt die Kachel keine Liste, auch kein „keine Subagents“ (sessions/40).
       await expect(tile()).toBeDisplayed()
       await expect(tileList()).not.toExist()
 
@@ -5798,7 +5798,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(explorerRow('HEAD')).toBeDisplayed()
       const hiddenHint = 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'
       expect(await browser.execute(() => {
-        // Die erste Zeile des Tooltips ist der Pfad; versteckte nennen es darunter (session-app/60).
+        // Die erste Zeile des Tooltips ist der Pfad; versteckte nennen es darunter (dateien/23).
         const row = (path) => [...document.querySelectorAll('[role="treeitem"]')].find((item) => item.title.split('\n')[0] === path)
         const color = (element) => getComputedStyle(element).color
         const folder = row('.git')
@@ -5854,7 +5854,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('h1=README.md')).toBeDisplayed()
       await chooseInMenu()
       await expect(field()).toBeFocused()
-      // Der Hinweis nennt auch Esc (session-app/60).
+      // Der Hinweis nennt auch Esc (dateien/23).
       await expect(search().$('.search-footer')).toHaveText(expect.stringContaining('Esc schließen'))
       // Auch ein Klick auf den Hinweis nimmt dem Feld nicht den Fokus.
       await search().$('.search-footer').click()

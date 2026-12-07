@@ -1,6 +1,8 @@
 # 24: Listenansicht im Feature
 
-**What to build:** Im Board eines Features lassen sich die Tickets statt in Spalten als Liste zeigen. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/24`
+
+**What to build:** Im Board eines Features lassen sich die Tickets statt in Spalten als Liste zeigen. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Type:** task
 
@@ -20,4 +22,4 @@
 
 - Stand und Knopf der Karte stecken jetzt in `TicketState.vue`, das Board und Liste teilen. Die Einstellungen „Nur offene“ und Board oder Liste laufen gemeinsam über `workflow.preferences` (`src/main/workflow/preferences.ts`), das frühere `open-only.ts` ist darin aufgegangen.
 - Unter 720 px Breite fehlt die Spalte Typ.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake`: Reihenfolge, Suche und „Nur offene“, Öffnen und Hervorheben, `settings.json`, Archivierte zuletzt, Bug-Markierung und kein Überlauf bei 640 px. Nicht unter Windows und macOS geprüft.
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake`: Reihenfolge, Suche und „Nur offene“, Öffnen und Hervorheben, `settings.json`, Archivierte zuletzt, Bug-Markierung und kein Überlauf bei 640 px. Nicht unter Windows und macOS geprüft.

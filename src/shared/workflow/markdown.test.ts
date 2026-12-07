@@ -33,7 +33,7 @@ const legacy = `# 03: Feature-Übersicht anzeigen
 
 **Blocked by:** 02
 
-**Status:** ready-for-human — Luis prüft auf einem Mac (siehe \`feinschliff/24\`)
+**Status:** ready-for-human — Luis prüft auf einem Mac (siehe \`terminal/17\`)
 
 ## Abnahmekriterien
 
@@ -355,7 +355,7 @@ describe('Wieder öffnen und Wiederbeleben', () => {
   })
 })
 
-describe('Status von Hand (ai-workflow/43)', () => {
+describe('Status von Hand (workflow-board/43)', () => {
   it('ändert nur das Statuswort, behält den Kommentar und nimmt stage weg', () => {
     const text = '---\nstage: build\nsessions: ["a"]\n---\n# 01: Eins\n\n**Status:** ready-for-human — wartet auf einen Mac\n\n## Comments\n'
     const next = changeStatus(text, 'ready-for-human — wartet auf einen Mac', 'needs-info')
@@ -374,7 +374,7 @@ describe('Status von Hand (ai-workflow/43)', () => {
   })
 })
 
-describe('Bilder in Tickets (ai-workflow/42)', () => {
+describe('Bilder in Tickets (workflow-board/42)', () => {
   it('findet Markdown-Bilder, nicht in Code-Blöcken', () => {
     expect(markdownImages('Text\n\n![Screenshot 1](assets/03-x-1.png)\n![](<assets/mit leer.png> "t")\n```\n![nein](n.png)\n```\n'))
       .toEqual([{ alt: 'Screenshot 1', src: 'assets/03-x-1.png' }, { alt: '', src: 'assets/mit leer.png' }])

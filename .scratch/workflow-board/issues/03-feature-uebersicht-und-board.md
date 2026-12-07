@@ -1,6 +1,8 @@
 # 03: Feature-Übersicht, Board und Ticket-Details anzeigen
 
-**What to build:** Neben dem Session-Raster gibt es den Einstieg **Features**. Eine Zeile öffnet das zugehörige Board. Die Bedienung folgt dem [Clickdummy](../prototype/clickdummy.html) und der [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/03`
+
+**What to build:** Neben dem Session-Raster gibt es den Einstieg **Features**. Eine Zeile öffnet das zugehörige Board. Die Bedienung folgt dem [Clickdummy](../prototype/ai-workflow/clickdummy.html) und der [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 02
 
@@ -17,4 +19,4 @@
 
 - Schmales Fenster: Die E2E prüft bei 640 px Breite mit offenem Ticket und einem langen Titel samt langem Wort, dass weder Seite noch Board seitlich überlaufen. Unter 760 px Breite legt sich das Ticket über das Board, statt daneben zu stehen.
 - Tastatur: Die E2E prüft Suche und Filter („Tab“ von der Suche zum Filter, Leertaste schaltet). Für Mausbedienung gibt es eigene Schritte.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (`src/shared/workflow/*.test.ts`, `src/main/workflow/workflow.test.ts`) und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests (`src/shared/workflow/*.test.ts`, `src/main/workflow/workflow.test.ts`) und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

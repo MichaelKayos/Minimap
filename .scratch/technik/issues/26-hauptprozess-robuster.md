@@ -1,4 +1,6 @@
-# 19: Hauptprozess robuster
+# 26: Hauptprozess robuster
+
+**Früher:** `feinschliff/19`
 
 **What to build:** Der Hauptprozess tut nichts alle zwei Sekunden, was einmal reicht, wächst nicht mit der Zeit, und eine abgestürzte Oberfläche bleibt nicht als weißes Fenster stehen. Befunde A7, A10, A14, A15.
 

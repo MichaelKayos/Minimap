@@ -1,10 +1,12 @@
-# 07: Oberfläche III: Neue Session, Umbenennen, Beenden, Hinweise, Listen
+# 12: Oberfläche III: Neue Session, Umbenennen, Beenden, Hinweise, Listen
+
+**Früher:** `i18n/07`
 
 **What to build:** Die übrigen Komponenten über den Katalog: `NewSessionDialog`, `RenameDialog`, `RenameButton`, `StopButton`, `StopQuestionDialog`, `ResumeButton`, `StartTerminal`, `StartupHint`, `TakeOverHint`, `ArchiveList`, `EndedList`, `start-steps.ts`, `App.vue`.
 
 - Auswahlwerte in `NewSessionDialog` (Modelle, Rechte-Modi) behalten ihre Werte für `claude` (Art C); nur die Beschriftung wird übersetzt.
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 

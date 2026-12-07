@@ -1,6 +1,8 @@
 # 01: Workflow-Board als Clickdummy ablegen
 
-**What to build:** Den gemeinsam iterierten Clickdummy beim Vorhaben ablegen und aus der Workflow-Doku verlinken. [Spezifikation](../spec.md) und [Bedienhinweise](../prototype/README.md) halten fest, welche Abläufe sich darin prüfen lassen.
+**Früher:** `ai-workflow/01`
+
+**What to build:** Den gemeinsam iterierten Clickdummy beim Vorhaben ablegen und aus der Workflow-Doku verlinken. [Spezifikation](../specs/ai-workflow.md) und [Bedienhinweise](../prototype/ai-workflow/README.md) halten fest, welche Abläufe sich darin prüfen lassen.
 
 **Type:** prototype
 
@@ -8,7 +10,7 @@
 
 ## Abnahmekriterien
 
-- [x] Die eigenständige HTML-Datei liegt unter `prototype/`. Die Workflow-Doku verweist auf den neuen Ort.
+- [x] Die eigenständige HTML-Datei liegt unter `prototype/ai-workflow/`. Die Workflow-Doku verweist auf den neuen Ort.
 - [x] Die Ordnerauswahl liest die Tracker-Dateien ein, einschließlich Tickets ohne Frontmatter. Die Links aus dem Explorer und aus den Ticket-Details zeigen nach dem Umzug auf die richtigen Dateien.
 - [x] Der Clickdummy behält eine gespeicherte Ordnerauswahl, sofern der Browser sie am neuen Speicherort bereitstellt. Eine erneute Freigabe lässt sich aus der Konfiguration starten.
 - [x] Die Abläufe für neues Feature, Kartenbewegung, Dateireferenz und Session-Start sind beschrieben und geprüft.

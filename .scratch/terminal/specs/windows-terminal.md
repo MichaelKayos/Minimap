@@ -5,7 +5,7 @@ description: "Das Terminal unter Windows soll sich beim Start und im Wechsel meh
 
 # Terminal unter Windows: so glatt wie unter macOS
 
-Stand: 3. Dezember 2026. Grundlage: [research.md](research.md). Tickets: [issues/](issues/).
+Stand: 3. Dezember 2026. Grundlage: [research.md](windows-terminal-research.md). Tickets: [issues/](../issues/).
 
 ## 1. Ziel
 
@@ -15,7 +15,7 @@ Eine Session in Minimap zu starten und mit mehreren Sessions zu arbeiten, fühlt
 
 - Kein Wechsel von Electron, xterm.js oder node-pty (ADR 0001). Ausnahme seit 4. Dezember 2026: node-pty 1.2 Beta wegen des gemeinsamen PTY-Helfers (ADR 0006).
 - Keine Fehler in Claude Code selbst beheben (zu häufiges Neuzeichnen, zweites ConPTY im Hintergrund-Dienst).
-- Kein Installationspaket, keine Signatur. Das bleibt Phase 6 im [Architektur-Plan](../../docs/review/spec.md).
+- Kein Installationspaket, keine Signatur. Das bleibt Phase 6 im [Architektur-Plan](../../../docs/review/spec.md).
 
 **Darf nicht passieren**
 
@@ -94,14 +94,14 @@ flowchart LR
 
 Gemessen mit der Aufzeichnung aus Ticket 01 auf Maschine 1. „Heute“ füllt Ticket 01.
 
-| Messgröße | Heute | Ziel | Nachher (Paket, 4. Dezember 2026, `feinschliff/24`) |
+| Messgröße | Heute | Ziel | Nachher (Paket, 4. Dezember 2026, `terminal/17`) |
 |---|---|---|---|
 | Klick auf „Neue Session“ bis die Session-Ansicht steht | nicht gemessen (Oberfläche, Ticket 06) | unter 100 ms | erreicht: 19 Starts, Mittel 21 ms, schlechtester 43 ms |
 | Wechsel der Ansicht zwischen Klick und fertigem Terminal | drei (Start-Seite, „Terminal wird verbunden …“, „Attaching…“) | keiner: ein Rahmen, der sich füllt | erreicht: ein Rahmen (E2E und Messung); Bild nach 1,7 bis 2,4 s bei laufendem Dienst, 5,5 bis 7,3 s kalt |
 | Start der PTY bis zur ersten Ausgabe (späteres Anhängen) | 550 bis 670 ms in der App (davon Helfer und ConPTY 480 bis 600 ms), 80 ms im Skript | unter 300 ms, nie die 3 s Wartezeit auf DA1 | **verfehlt:** Median 348 bis 365 ms, Mittel 534 bis 622 ms, schlechtester 7,3 s. ConPTY selbst braucht nur noch 19 bis 34 ms (Median); den Rest braucht `claude attach` bis zur ersten Ausgabe (gleich lang wie `claude agents` bis zur ersten Zeile, Median 313 ms). Die Ausreißer fallen in die Zeit, in der der Rechner keinen Speicher mehr zusagen konnte (siehe unten). Keine 3 s Wartezeit auf DA1 mehr |
 | Größenänderungen an die PTY je Ziehen am Fensterrand | 5 bis 8 je Sekunde und Terminal | höchstens eine je 100 ms, eine am Ende | erreicht: 10 s ziehen (288 Schritte über `setBounds`), je Terminal eine Änderung mitten im Ziehen und eine am Ende |
 | Größenänderung direkt nach dem Anhängen | nicht gemessen | keine | erreicht: keine, bei sieben Mal Öffnen mit zehn Sessions |
-| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | fünf Sessions: p99 im Median 35 ms, schlimmste Sekunde 257 ms | 99 % der Schleifen unter 50 ms | **verfehlt:** 86 von 107 Sekunden mit p99 unter 50 ms (80 %), schlimmste Sekunde 1007 ms. Grund: Mit zehn Sessions und den übrigen Claude-Prozessen war der Zusagespeicher dieses Rechners (8 GB) erschöpft (919 MB frei von 22 GB); zur selben Zeit stürzten `claude`-Prozesse ab (0xC0000409) und einmal scheiterte das Anlegen eines Workers (`EINVAL`). Die Messung in `windows-terminal/07` ohne diesen Engpass ergab 100 % |
+| Hauptprozess beim Öffnen einer Umgebung mit zehn Sessions | fünf Sessions: p99 im Median 35 ms, schlimmste Sekunde 257 ms | 99 % der Schleifen unter 50 ms | **verfehlt:** 86 von 107 Sekunden mit p99 unter 50 ms (80 %), schlimmste Sekunde 1007 ms. Grund: Mit zehn Sessions und den übrigen Claude-Prozessen war der Zusagespeicher dieses Rechners (8 GB) erschöpft (919 MB frei von 22 GB); zur selben Zeit stürzten `claude`-Prozesse ab (0xC0000409) und einmal scheiterte das Anlegen eines Workers (`EINVAL`). Die Messung in `terminal/09` ohne diesen Engpass ergab 100 % |
 | Hilfsprozesse für Terminals | einer je Session, je rund 60 MB (36 MB privat) | einer, nicht einer je Session | erreicht: ein Hilfsprozess „Minimap ConPTY“ für alle, 75 bis 138 MB (165 bis 215 MB privat) bei sieben Terminals. Dazu je Terminal ein `OpenConsole.exe` (ConPTY selbst, rund 12 MB) und ein `claude attach` (rund 80 MB) |
 
 Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claude Code. Minimap macht sie nicht kürzer, nur erträglich.
@@ -110,7 +110,7 @@ Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claud
 
 | Dort | Hier |
 |---|---|
-| 0.0, Ticket `architektur/01` (Farben) | bleibt dort. Ursache belegt (`NO_COLOR` aus der startenden Shell, Maschine 2), Abhilfe in Ticket 03. Offen: der Farbfall der E2E unter macOS und der Vergleich mit Windows Terminal auf Maschine 2 |
+| 0.0, Ticket `terminal/03` (Farben) | bleibt dort. Ursache belegt (`NO_COLOR` aus der startenden Shell, Maschine 2), Abhilfe in Ticket 03. Offen: der Farbfall der E2E unter macOS und der Vergleich mit Windows Terminal auf Maschine 2 |
 | 6.1, D2 (Kopieren, Einfügen, Markieren) | Ticket 04 erledigt es, bis auf die deutsche Tastatur (braucht einen Menschen). In 6.1 abhaken |
 | 7.1 (Bündeln und bremsen), 7.3 (PTYs in eigenem Prozess) | Ticket 08 zieht für Windows den eigenen Prozess und das Bündeln vor (Feinschliff 08). Die Bremse ist nicht gebaut: Gemessen gab es keine Aufgabe über 50 ms und keine wachsende Schlange. macOS bleibt, bis 7.1 dort dran ist |
 | 2.2 (Umgebung an einer Stelle) | Ticket 03 ändert nur `claudeEnvironment` unter Windows (heute `adapters/platform/win32.ts`). Unter macOS gilt seit 2.2 ADR 0007: `claude` einmal über die Login-Shell auflösen |
@@ -120,11 +120,11 @@ Die 2,4 s von `claude --bg` und der Aufbau beim ersten Anhängen liegen in Claud
 | Nr. | Frage | Vorschlag |
 |---|---|---|
 | E-1 | Gilt die neue Start-Ansicht (Ticket 06) auch unter macOS? | **Entschieden (Nutzer, 3. Dezember 2026): Ja, beide Systeme.** Sie ist Oberfläche, nicht Terminal. Unter macOS sind die Schritte nur schneller durch |
-| E-2 | node-pty 1.1.0 behalten oder Beta 1.2 (ConPTY 1.25, mehrere Windows-Korrekturen)? | **Entschieden (4. Dezember 2026): Beta `1.2.0-beta.19`, genau festgelegt** ([ADR 0006](../../docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)). Der Vorschlag war, 1.1.0 zu behalten, bis Ticket 02 oder 08 an einem bekannten Fehler hängt. Das trat ein: 1.1.0 stürzte im gemeinsamen Helfer ab (Ticket 08). Die Beta gilt auch unter macOS, dort nicht geprüft |
-| E-3 | Eigene Schrift mitliefern? | **Entschieden (4. Dezember 2026): Cascadia Mono, nur unter Windows** ([ADR 0004](../../docs/adr/0004-cascadia-mono-unter-windows-mitliefern.md)), nach der Messung in Ticket 09 |
+| E-2 | node-pty 1.1.0 behalten oder Beta 1.2 (ConPTY 1.25, mehrere Windows-Korrekturen)? | **Entschieden (4. Dezember 2026): Beta `1.2.0-beta.19`, genau festgelegt** ([ADR 0006](../../../docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)). Der Vorschlag war, 1.1.0 zu behalten, bis Ticket 02 oder 08 an einem bekannten Fehler hängt. Das trat ein: 1.1.0 stürzte im gemeinsamen Helfer ab (Ticket 08). Die Beta gilt auch unter macOS, dort nicht geprüft |
+| E-3 | Eigene Schrift mitliefern? | **Entschieden (4. Dezember 2026): Cascadia Mono, nur unter Windows** ([ADR 0004](../../../docs/adr/0004-cascadia-mono-unter-windows-mitliefern.md)), nach der Messung in Ticket 09 |
 | E-4 | Umschalt+Enter: welche Folge? | **Entschieden (4. Dezember 2026): `\n`**, die erste der drei Folgen, die in `claude attach` eine neue Zeile ergab (Ticket 04, unter „Comments“) |
 
-E-1 hat der Nutzer entschieden. E-2 bis E-4 waren Vorschläge dieses Plans und sind beim Umsetzen entschieden worden. Zum Zeichner (Ticket 09) gibt es eine eigene Entscheidung: [ADR 0003](../../docs/adr/0003-terminals-unter-windows-ohne-webgl.md), Terminals unter Windows ohne WebGL.
+E-1 hat der Nutzer entschieden. E-2 bis E-4 waren Vorschläge dieses Plans und sind beim Umsetzen entschieden worden. Zum Zeichner (Ticket 09) gibt es eine eigene Entscheidung: [ADR 0003](../../../docs/adr/0003-terminals-unter-windows-ohne-webgl.md), Terminals unter Windows ohne WebGL.
 
 ## 9. Nicht Teil dieses Plans
 
@@ -132,4 +132,4 @@ E-1 hat der Nutzer entschieden. E-2 bis E-4 waren Vorschläge dieses Plans und s
 - Ein Wechsel auf die Betas von xterm.js (Kitty-Tastatur, win32-input-mode).
 - Kacheln als Standbild.
 
-WebGL stand hier zuerst als „nur wenn Ticket 09 es zeigt“. Ticket 09 hat es gezeigt: Unter Windows zeichnen alle Terminals ohne WebGL, im DOM ([ADR 0003](../../docs/adr/0003-terminals-unter-windows-ohne-webgl.md)). Unter macOS bleibt WebGL.
+WebGL stand hier zuerst als „nur wenn Ticket 09 es zeigt“. Ticket 09 hat es gezeigt: Unter Windows zeichnen alle Terminals ohne WebGL, im DOM ([ADR 0003](../../../docs/adr/0003-terminals-unter-windows-ohne-webgl.md)). Unter macOS bleibt WebGL.

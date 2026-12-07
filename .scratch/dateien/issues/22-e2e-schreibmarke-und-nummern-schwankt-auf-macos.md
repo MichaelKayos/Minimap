@@ -1,4 +1,6 @@
-# 58: E2E „hält die Schreibmarke … und die Nummern auf Höhe der Zeilen“ schwankt auf macOS
+# 22: E2E „hält die Schreibmarke … und die Nummern auf Höhe der Zeilen“ schwankt auf macOS
+
+**Früher:** `session-app/58`
 
 **What to build:** Der E2E-Fall „hält die Schreibmarke beim Tippen im sichtbaren Teil und die Nummern auf Höhe der Zeilen“ scheiterte in CI unter macOS an `tests/e2e/minimap.e2e.mjs:3206`: Textfeld und Darstellung des Editors sind 44 px verschieden hoch statt höchstens 2.
 

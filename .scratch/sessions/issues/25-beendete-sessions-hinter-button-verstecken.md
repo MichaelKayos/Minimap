@@ -1,4 +1,6 @@
-# 42: Beendete Sessions hinter einem Button verstecken
+# 25: Beendete Sessions hinter einem Button verstecken
+
+**Früher:** `session-app/42`
 
 **What to build:** Beendete Sessions (Status *beendet*, Ort *nirgends*) machen Raster und Kopfzeile unübersichtlich. Sie verschwinden aus dem Raster und aus der Übersicht oben im Vollbild (den Wechsel-Kästchen) und liegen stattdessen hinter einem Button „Beendet (N)“ im Raster, neben „Archiv“. Der Button öffnet eine eigene Ansicht wie das Archiv, mit „◀ Raster“. Dort steht jede beendete Session als Eintrag mit Fortsetzen-Knopf. Setzt man sie fort, läuft sie wieder und erscheint im Raster; ein Klick auf den Titel öffnet die Leseansicht.
 

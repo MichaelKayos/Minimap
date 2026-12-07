@@ -5,7 +5,7 @@ description: "HTML-Dateien erscheinen in der Vorschau gerendert wie im Browser, 
 
 # HTML-Vorschau: HTML-Dateien gerendert ansehen
 
-Stand: 4. Dezember 2026, freigegeben. Plan: [plan.md](plan.md). Tickets: [issues/](issues/).
+Stand: 4. Dezember 2026, freigegeben. Plan: [plan.md](html-vorschau-plan.md). Tickets: [issues/](../issues/).
 
 ## 1. Ziel
 

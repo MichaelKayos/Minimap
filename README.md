@@ -10,7 +10,7 @@ You open a project directory, in Minimap an **environment**. There you have thre
 
 - **Your project.** In the file explorer you move through the files and read them right in the app, for example the project documentation in Markdown. Text files can be edited in place.
 - **Your agents.** You see all Claude Code **sessions** in this directory, whether they were started in the app or outside it. You use them to keep developing the project.
-- **Your backlog (planned).** The issues of the project, kept as Markdown files, appear as features with a Kanban board. From a ticket you start a session with the right context. See the [workflow board plan](.scratch/ai-workflow/spec.md).
+- **Your backlog (planned).** The issues of the project, kept as Markdown files, appear as features with a Kanban board. From a ticket you start a session with the right context. See the [workflow board plan](.scratch/workflow-board/specs/ai-workflow.md).
 
 The two interlock: if an agent should work with a file, you simply drag it from the explorer into the chat. You don't need several tools open and switch between them.
 
@@ -48,22 +48,20 @@ The interface is available in German and English. Without a choice it follows th
 
 ## Status and details
 
-As of 6 December 2026. Version 1 is built. Since then, further plans followed, each with its own tickets under `.scratch/`. (The plans and tickets are written in German.)
+As of 7 December 2026. Version 1 is built. The backlog lives under `.scratch/` in seven areas, each with its own board; the plans written so far are kept as specs inside the area they belong to. (The plans and tickets are written in German.)
 
-| Plan | What it is about | Status |
-| --- | --- | --- |
-| [Session app](.scratch/session-app/spec.md) | Scope of version 1, including the list of ended sessions and editing text files | built |
-| [Architecture](docs/review/spec.md), [tickets](.scratch/architektur/issues/) | Boundaries in the code, IPC contract, ports and adapters, tests | implemented. Still open is what needs a human: CI (see below), a few checks on a Mac, a color comparison on a second Windows machine |
-| [Terminal on Windows](.scratch/windows-terminal/spec.md) | Startup, keyboard, size, one PTY helper, font | implemented. Open: measurements on the package, real 125 % and 150 % scaling, German keyboard, acceptance (ticket 10) |
-| [Internationalization](.scratch/i18n/spec.md) | German and English | implemented. Open: three criteria in the running app, human acceptance |
-| [Polish](.scratch/feinschliff/spec.md) | Findings from the [review](.scratch/feinschliff/review.md) of 4 December 2026 | implemented, see the [closing report](.scratch/feinschliff/abschluss.md). Open: seven checks only a human can do, plus two agent checks |
-| [Follow-up](.scratch/nachlauf/spec.md) | Smaller findings from the final review of the polish work | partly done, the rest waits on a human or a Mac |
-| [Canvas view](docs/superpowers/specs/2026-12-04-canvas-design.md) | Open, edit and save `.canvas` files ([ADR 0009](docs/adr/0009-vue-flow-fuer-canvas.md)) | built |
-| Smaller features | [Git branch in the status bar](.scratch/git-branch/issues/), [origin of a session](.scratch/herkunft/issues/), [full-width Markdown](.scratch/markdown-breite/issues/) | built. Open: live update of the branch (git-branch 02) |
-| [HTML preview](.scratch/html-vorschau/spec.md) | View `.html` files rendered, with scripts and without network | approved, **not built yet** (tickets `ready-for-agent`) |
-| [Workflow board](.scratch/ai-workflow/spec.md) | Features and a Kanban board for Markdown tickets, sessions started from a ticket, archiving tickets and sunsetting features; reference is the [click dummy](docs/clickdummy.html) | built. Open: checks on Windows and macOS ([ticket 09](.scratch/ai-workflow/issues/09-integrierte-abloeufe-pruefen.md)) |
+| Area | What it covers | Plans in it | Open |
+| --- | --- | --- | --- |
+| [Sessions](.scratch/sessions/spec.md) | Finding, starting, showing and operating sessions | [Session app (version 1)](.scratch/sessions/specs/session-app.md), [origin of a session](.scratch/sessions/specs/herkunft.md) | 4: start view on macOS and taskbar signal with real `claude` (both checks by a human), a flaky end-to-end case on macOS (needs triage), the reworked session grid (`ready-for-agent`) |
+| [Terminal](.scratch/terminal/spec.md) | The embedded terminal: PTY, keys, clipboard, font, size, speed | [Terminal on Windows](.scratch/terminal/specs/windows-terminal.md) | 10: measurements with ten sessions, real 125 % and 150 % scaling, German keyboard, acceptance on both systems, an end-to-end case that misses the start steps (needs triage) |
+| [Files and preview](.scratch/dateien/spec.md) | Explorer, search, preview, editing | [HTML preview](.scratch/dateien/specs/html-vorschau.md), [full-width Markdown](.scratch/dateien/specs/markdown-breite.md) | 8: the HTML preview, approved and **not built yet**, and the reworked explorer (`ready-for-agent`), two flaky tests (needs triage) |
+| [Workflow board](.scratch/workflow-board/spec.md) | Features and a Kanban board for Markdown tickets; reference is the [click dummy](docs/clickdummy.html) | [Workflow board](.scratch/workflow-board/specs/ai-workflow.md) | 3: checks on Windows and macOS by a human, a flaky end-to-end case (needs triage), what needs you across the whole workflow (`ready-for-agent`) |
+| [App frame](.scratch/app-rahmen/spec.md) | Start page, windows, menus, keyboard, language, accessibility, status bar | [Internationalization](.scratch/app-rahmen/specs/i18n.md) | 4: language acceptance, Explorer drag, contrast mode, the reworked start page (`ready-for-agent`) |
+| [Integrations](.scratch/integrationen/spec.md) | What Minimap reads from or hands to tools outside the app, so far Git | [Git branch in the status bar](.scratch/integrationen/specs/git-branch.md) | 4: live branch and cloning a folder from Git (`ready-for-agent`), a flaky unit test and Git status in the file tree (needs triage) |
+| [Engineering](.scratch/technik/spec.md) | Architecture, tests, CI, package, robustness | [Architecture](.scratch/technik/specs/architektur.md) ([review plan](docs/review/spec.md)), [Polish](.scratch/technik/specs/feinschliff.md) ([review](.scratch/technik/specs/feinschliff-review.md), [closing report](.scratch/technik/specs/feinschliff-abschluss.md)), [Follow-up](.scratch/technik/specs/nachlauf.md) | 9: CI (see below), checks on a Mac, the package from Explorer, two failing tests (needs triage) |
+| [Canvas view](docs/superpowers/specs/2026-12-04-canvas-design.md) | Open, edit and save `.canvas` files ([ADR 0009](docs/adr/0009-vue-flow-fuer-canvas.md)) | – | built |
 
-What is open in a ticket and why is written in its comments. `ready-for-human` means: only what a human, a Mac or the owner of the repository must do is missing; the status line says who does what.
+Each ticket names its earlier number (`**Früher:**`, e.g. `feinschliff/24`), from before the backlog was grouped into areas. What is open in a ticket and why is written in its comments. `ready-for-human` means: only what a human, a Mac or the owner of the repository must do is missing; the status line says who does what.
 
 **Verification:** Minimap is built and tested on macOS and Windows; the current focus is on macOS. Some checks (E2E, package smoke test, measurements) have so far mostly been run on Windows, and the remaining macOS points are the `ready-for-human` tickets. **CI is not confirmed to run:** the repository has workflows ([`checks.yml`](.github/workflows/checks.yml) for type check and unit tests on macOS and Windows, [`electron-e2e.yml`](.github/workflows/electron-e2e.yml) for E2E), but GitHub had created no jobs for them and nobody has checked that since. Until then, verification is local with `npm run check` (see below).
 

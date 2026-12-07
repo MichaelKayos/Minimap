@@ -1,6 +1,8 @@
 # 12: Feinschliff an Board und Dialog „Neue Session“
 
-**What to build:** Kleinere Korrekturen nach dem ersten Ausprobieren und einem Review. Siehe [Clickdummy](../prototype/clickdummy.html).
+**Früher:** `ai-workflow/12`
+
+**What to build:** Kleinere Korrekturen nach dem ersten Ausprobieren und einem Review. Siehe [Clickdummy](../prototype/ai-workflow/clickdummy.html).
 
 **Blocked by:** 03, 06, 08
 
@@ -17,4 +19,4 @@
 ## Comments
 
 - Die Ausrichtung ist per Bildschirmfoto aus der E2E geprüft, nicht per Test festgehalten.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

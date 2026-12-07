@@ -1,6 +1,6 @@
 // Stufe „sprache“ (Feinschliff 21): Die App läuft ohne MINIMAP_LANGUAGE. Die im
 // Menü gewählte Sprache steht in `userData/settings.json` und gilt nach einem
-// Neustart weiter (offenes Kriterium in .scratch/i18n/issues/01).
+// Neustart weiter (offenes Kriterium in .scratch/app-rahmen/issues/06).
 import { $, browser, expect } from '@wdio/globals'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'

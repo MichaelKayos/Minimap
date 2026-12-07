@@ -1,6 +1,6 @@
 # Recherche: Wie die App eine Session umbenennt
 
-Ticket: [14-umbenennen](../issues/14-umbenennen.md)
+Ticket: [14-umbenennen](../../issues/07-umbenennen.md)
 Stand: 2026-11-28. Quellen: offizielle Doku unter code.claude.com (Sessions, Commands, Agent View, Agent SDK TypeScript und Sessions) und die Typen des npm-Pakets `@anthropic-ai/claude-agent-sdk` 0.3.332 (`sdk.d.ts`). Dazu lokal `claude --help` (CLI 2.1.326) und ein **nur lesender** Blick in `~/.claude` (nur Struktur, Feldnamen und Zählungen). Es wurde keine Session gestartet, umbenannt, fortgesetzt oder gestoppt. Alle Beispielwerte sind erfunden.
 
 Legende: **[DOK]** = offiziell dokumentiert (Doku oder JSDoc im npm-Paket). **[LOKAL]** = nur lokal beobachtet, undokumentiert, kann sich mit jedem Release ändern. **Abgeleitet** = eigene Schlussfolgerung, nicht getestet.
@@ -110,7 +110,7 @@ Startet die App selbst eine Session (`claude --bg …` oder im eigenen Terminal)
 
 ## Offene Punkte / Risiken
 
-> Beim Bau teils geklärt: [Ticket 31](../issues/31-umbenennen.md), Kommentare. Dort steht auch, was oben nur vermutet war.
+> Beim Bau teils geklärt: [Ticket 31](../../issues/20-umbenennen.md), Kommentare. Dort steht auch, was oben nur vermutet war.
 
 - Nicht getestet: Ob ein von außen angehängter Titel bei einer laufenden Session wirklich überschrieben wird. Test in einem Wegwerf-Projekt: Session starten, `/rename A`, dann `renameSession(id, "B")`, ein paar Turns, dann `getSessionInfo` lesen.
 - Nicht getestet: der Weg „kurz anhängen, `/rename` tippen, lösen“ für Hintergrund-Sessions. Insbesondere, ob `/rename` sofort läuft, wenn die Session arbeitet (für das Peek-Panel dokumentiert, für die angehängte TUI nicht ausdrücklich).

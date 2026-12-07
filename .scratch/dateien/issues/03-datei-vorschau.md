@@ -1,8 +1,10 @@
-# 34: Datei-Vorschau
+# 03: Datei-Vorschau
 
-**What to build:** Klick auf eine Datei zeigt sie nur lesend im Hauptbereich. [Spezifikation](../spec.md) Abschnitt 5.5 und 8.2.
+**Früher:** `session-app/34`
 
-**Blocked by:** 33 (Explorer-Baum)
+**What to build:** Klick auf eine Datei zeigt sie nur lesend im Hauptbereich. [Spezifikation](../../sessions/specs/session-app.md) Abschnitt 5.5 und 8.2.
+
+**Blocked by:** 02 (Explorer-Baum)
 
 **Status:** resolved
 

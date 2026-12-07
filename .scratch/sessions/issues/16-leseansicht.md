@@ -1,8 +1,10 @@
-# 27: Leseansicht
+# 16: Leseansicht
 
-**What to build:** Sessions, die nicht in der App laufen (Ort *Terminal* oder *nirgends*), lassen sich als Chat lesen. Ihre Kacheln zeigen einen passenden Ersatz statt des Live-Terminals. [Spezifikation](../spec.md) Abschnitt 5.3 (Ersatz je Ort) und 5.6.
+**Früher:** `session-app/27`
 
-**Blocked by:** 22 (Status und Ort live)
+**What to build:** Sessions, die nicht in der App laufen (Ort *Terminal* oder *nirgends*), lassen sich als Chat lesen. Ihre Kacheln zeigen einen passenden Ersatz statt des Live-Terminals. [Spezifikation](../specs/session-app.md) Abschnitt 5.3 (Ersatz je Ort) und 5.6.
+
+**Blocked by:** 11 (Status und Ort live)
 
 **Status:** resolved
 
@@ -11,7 +13,7 @@
 - [x] Live aktualisiert; kein Eingabefeld
 - [x] Der JSONL-Leser liefert den Verlauf; neue Fälle bekommen Vitest-Tests mit echten Zeilen
 - [x] Kachel bei *nirgends*: letzte Zeilen aus dem Transkript als grauer Text
-  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](42-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
+  > **Überholt durch [Beendete Sessions hinter einem Button verstecken](25-beendete-sessions-hinter-button-verstecken.md):** Beendete Sessions stehen nicht mehr im Raster, sondern hinter dem Button „Beendet (N)“.
 - [x] Kachel bei *Terminal*: Hinweis „Im Terminal `/bg` tippen, dann erscheint sie hier live.“
 - [x] Platz für die Knöpfe „Übernehmen“ (Ticket 29) und „Fortsetzen“ (Ticket 28)
 
@@ -23,4 +25,4 @@
 
 ### Nachrichten als Markdown (2026-12-02)
 
-- „Nachrichten im Klartext“ ist überholt durch [Leseansicht rendert Nachrichten als Markdown](46-leseansicht-rendert-markdown.md): Nachrichten beider Seiten erscheinen jetzt als Markdown.
+- „Nachrichten im Klartext“ ist überholt durch [Leseansicht rendert Nachrichten als Markdown](26-leseansicht-rendert-markdown.md): Nachrichten beider Seiten erscheinen jetzt als Markdown.

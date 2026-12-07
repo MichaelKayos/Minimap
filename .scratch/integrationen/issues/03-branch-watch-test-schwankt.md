@@ -1,5 +1,7 @@
 # 03: Unit-Test „endet beim richtigen Stand …“ schwankt unter Last
 
+**Früher:** `git-branch/03`
+
 **What to build:** Der Unit-Test `watchGitBranch > endet beim richtigen Stand und meldet unterwegs nichts doppelt` in `src/main/git/branch-watch.test.ts` scheitert unter Last mit „expected 13 to be less than 10“: Der Wächter meldet beim schnellen Umschreiben von `HEAD` mehr Zwischenstände als der Test zulässt.
 
 **Type:** bug
@@ -26,4 +28,4 @@ Der Test ist unabhängig von der Last der Maschine grün. Entweder sammelt der W
 
 ## Comments
 
-- Gesehen am 6. und 7. Dezember 2026 unter Windows 11, auf `main` (1 von 4 Einzelläufen) und auf `feature/ai-workflow-board`, im Gesamtlauf von `npm run check` öfter. Einmal scheiterte im selben Lauf auch „liest nach dem Beenden nichts mehr“. Der Test kam mit `git-branch/02` (`6ce0c37`).
+- Gesehen am 6. und 7. Dezember 2026 unter Windows 11, auf `main` (1 von 4 Einzelläufen) und auf `feature/ai-workflow-board`, im Gesamtlauf von `npm run check` öfter. Einmal scheiterte im selben Lauf auch „liest nach dem Beenden nichts mehr“. Der Test kam mit `integrationen/02` (`6ce0c37`).

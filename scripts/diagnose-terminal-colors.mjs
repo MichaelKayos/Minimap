@@ -1,4 +1,4 @@
-// Diagnose für Ticket .scratch/architektur/issues/01 (Befund D0): Kommen die
+// Diagnose für Ticket .scratch/terminal/issues/03 (Befund D0): Kommen die
 // Farben von `claude attach` unter Windows in der PTY an?
 //
 // Startet je Fall eine Session mit `claude --bg` über Pipes (wie Minimap),

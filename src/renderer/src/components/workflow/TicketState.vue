@@ -5,7 +5,7 @@
  * blockiert, der Zustand der Session oder der Status als Wort (der
  * Tracker-Wert im Tooltip). Rechts die Knöpfe: die Session öffnen und der
  * nächste Start, benannt nach seiner Phase („Triagieren“, „Umsetzen“ …).
- * Startet eine Session im Hintergrund (ai-workflow/39), steht statt des
+ * Startet eine Session im Hintergrund (workflow-board/39), steht statt des
  * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
 import { computed } from 'vue'

@@ -1,10 +1,12 @@
-# 03: Dialoge im Hauptprozess
+# 08: Dialoge im Hauptprozess
 
-**What to build:** Alle `dialog.showMessageBox` und ihre Knöpfe über den Katalog. Bezug: [Plan](../spec.md), Abschnitt 3.
+**Früher:** `i18n/03`
+
+**What to build:** Alle `dialog.showMessageBox` und ihre Knöpfe über den Katalog. Bezug: [Plan](../specs/i18n.md), Abschnitt 3.
 
 Dateien: `menu.ts`, `quit.ts`, `stop-from-window.ts`, `stop-question.ts`, `open-environment.ts`, `message-box.ts`. Texte mit Namen (`„${title}“ beenden?`) werden Funktionen im Katalog; die Anführungszeichen stehen dort, nicht am Aufruf. Die Reihenfolge der Knöpfe und `cancelId`/`defaultId` ändern sich nicht.
 
-**Blocked by:** 01
+**Blocked by:** 06
 
 **Status:** resolved
 

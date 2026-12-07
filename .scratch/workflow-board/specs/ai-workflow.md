@@ -9,7 +9,7 @@ description: "Das Workflow-Board zeigt die Features und Tickets eines Ordners al
 
 Minimap zeigt die Features und offenen Tickets eines Ordners neben dem Session-Raster. Ein Feature öffnet sein eigenes Kanban-Board. Aus einer Karte lässt sich eine Session mit dem richtigen Ticket, seinen Unterlagen und einem überprüfbaren Auftrag starten. Das Board stützt sich auf die bestehenden Markdown-Dateien, die Nutzer und Agenten ohnehin pflegen.
 
-Der [Clickdummy](prototype/clickdummy.html) ist die Referenz für Bedienung und Oberfläche. Die [Hinweise zum Clickdummy](prototype/README.md) beschreiben die Prüfung und seine Grenzen. Der [AI-Workflow](../../docs/ai-workflow.md), die [Tracker-Regeln](../../docs/agents/issue-tracker.md) und die [Triage-Labels](../../docs/agents/triage-labels.md) bleiben Grundlage für die Ticketführung.
+Der [Clickdummy](../prototype/ai-workflow/clickdummy.html) ist die Referenz für Bedienung und Oberfläche. Die [Hinweise zum Clickdummy](../prototype/ai-workflow/README.md) beschreiben die Prüfung und seine Grenzen. Der [AI-Workflow](../../../docs/ai-workflow.md), die [Tracker-Regeln](../../../docs/agents/issue-tracker.md) und die [Triage-Labels](../../../docs/agents/triage-labels.md) bleiben Grundlage für die Ticketführung.
 
 ## Feature-Übersicht und Board
 
@@ -57,6 +57,6 @@ Bestehende Tickets bleiben ohne Migration sichtbar. Minimap liest Überschrift, 
 
 ## Umsetzung und Abnahme
 
-Dateizugriffe laufen über die geöffnete Umgebung und die vorhandenen Hauptprozess-Grenzen. Neue IPC-Eingaben folgen der [Valibot-Entscheidung](../../docs/adr/0002-valibot-fuer-den-ipc-vertrag.md). Dateipfade, Vorschau, Session-Start, Deutsch und Englisch und bestehende Tastaturwege knüpfen an die App an.
+Dateizugriffe laufen über die geöffnete Umgebung und die vorhandenen Hauptprozess-Grenzen. Neue IPC-Eingaben folgen der [Valibot-Entscheidung](../../../docs/adr/0002-valibot-fuer-den-ipc-vertrag.md). Dateipfade, Vorschau, Session-Start, Deutsch und Englisch und bestehende Tastaturwege knüpfen an die App an.
 
-Die [Karte](map.md) zeigt Reihenfolge und Abhängigkeiten der [Umsetzungstickets](issues/). Das [Abnahmeticket](issues/09-integrierte-abloeufe-pruefen.md) deckt alte Markdown-Dateien, Fehlerfälle, Wiederöffnen, Explorer und das bestehende Session-Raster ab. Für Tests werden Kopien von Tickets und eigene Wegwerf-Sessions oder ein nachgebautes `claude` verwendet.
+Die [Karte](ai-workflow-map.md) zeigt Reihenfolge und Abhängigkeiten der [Umsetzungstickets](../issues/). Das [Abnahmeticket](../issues/09-integrierte-abloeufe-pruefen.md) deckt alte Markdown-Dateien, Fehlerfälle, Wiederöffnen, Explorer und das bestehende Session-Raster ab. Für Tests werden Kopien von Tickets und eigene Wegwerf-Sessions oder ein nachgebautes `claude` verwendet.

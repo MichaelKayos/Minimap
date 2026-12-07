@@ -65,7 +65,7 @@ const phaseTasks: Record<Language, Record<Exclude<SessionPhase, 'build'>, string
 }
 
 /**
- * Wie eine Bau-Session endet (ai-workflow/40): Sie hakt ab, was erfüllt ist,
+ * Wie eine Bau-Session endet (workflow-board/40): Sie hakt ab, was erfüllt ist,
  * und stellt das Ticket in die Spalte „Nachprüfen“, statt es zu schließen.
  * Geschlossen wird nach der Nachprüfung. Gilt für Tickets, die etwas
  * umsetzen (`task`, `bug`), und nur, wenn die Konfiguration eine solche
@@ -162,7 +162,7 @@ export const fileHeadings: Record<Language, { criteria: string; tickets: string;
   en: { criteria: 'Acceptance criteria', tickets: 'Tickets', actual: 'What happens', expected: 'What should happen', steps: 'Steps to reproduce' }
 }
 
-/** Der Alternativtext eines Bildes in „Was passiert“ (ai-workflow/42), `index` ab 1. Text der Datei. */
+/** Der Alternativtext eines Bildes in „Was passiert“ (workflow-board/42), `index` ab 1. Text der Datei. */
 export const screenshotAlts: Record<Language, (index: number) => string> = {
   de: (index) => `Screenshot ${index}`,
   en: (index) => `Screenshot ${index}`

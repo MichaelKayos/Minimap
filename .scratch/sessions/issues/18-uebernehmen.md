@@ -1,8 +1,10 @@
-# 29: Übernehmen
+# 18: Übernehmen
 
-**What to build:** Eine Session, die in einem fremden Terminal läuft, holt der Nutzer in die App: Er tippt dort `/bg`, die App hängt sich danach selbst an. [Spezifikation](../spec.md) Abschnitt 9.2 und 9.6.
+**Früher:** `session-app/29`
 
-**Blocked by:** 23 (Session im Vollbild bedienen), 27 (Leseansicht)
+**What to build:** Eine Session, die in einem fremden Terminal läuft, holt der Nutzer in die App: Er tippt dort `/bg`, die App hängt sich danach selbst an. [Spezifikation](../specs/session-app.md) Abschnitt 9.2 und 9.6.
+
+**Blocked by:** 12 (Session im Vollbild bedienen), 16 (Leseansicht)
 
 **Status:** resolved
 

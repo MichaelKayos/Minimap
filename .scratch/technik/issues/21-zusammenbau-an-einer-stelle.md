@@ -1,8 +1,10 @@
-# 17: Zusammenbau an einer Stelle (Arbeitspaket 2.4)
+# 21: Zusammenbau an einer Stelle (Arbeitspaket 2.4)
+
+**Früher:** `architektur/17`
 
 **What to build:** `app/compose.ts` baut aus `HostPlatform`, `ClaudeCli`, `PtyFactory`, `Clock`, `Logger` und Pfaden die App. `main/index.ts` ruft nur noch das auf. Der E2E-Einstieg ruft dasselbe mit Ersatzteilen aus `tests/fakes/`. Heute ersetzen die E2E-Tests die Plattform über einen Vite-Alias mit regulärem Ausdruck (`tests/e2e/electron.vite.config.ts`); die echte Plattform-Schicht läuft in E2E darum nie, und ein Import mit anderem Pfad fällt still aus dem Ersatz heraus (Befunde A3 und A4 im [Review](../../../docs/review/review.md)). Das ist beim Umzug der Routen in Arbeitspaket 1.3 tatsächlich passiert: `ipc/routes/` importierte `../../platform` und bekam im E2E-Bau die echte Plattform. Bezug: [Plan](../../../docs/review/spec.md), Phase 2, Arbeitspaket 2.4.
 
-**Blocked by:** [14](14-claude-cli-als-adapter.md), [16](16-platform-aufteilen.md)
+**Blocked by:** [18](18-claude-cli-als-adapter.md), [20](20-platform-aufteilen.md)
 
 **Status:** resolved
 

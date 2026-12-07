@@ -1,4 +1,4 @@
-/** Vertrag für den Bereich Workflow-Board (.scratch/ai-workflow/spec.md). */
+/** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
 import { MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_PROMPT_TEMPLATE } from '../workflow/config'
 import {
@@ -111,7 +111,7 @@ export const workflow = {
   snapshot: event('workflow.snapshot', type<WorkflowSnapshot>()),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:
-   * `.scratch/workflow.json` im Ordner (`repo`) oder die lokale (ai-workflow/41).
+   * `.scratch/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
    */
   config: request('workflow.config', { in: none, out: type<WorkflowConfigState>() }),
   /**
@@ -158,7 +158,7 @@ export const workflow = {
       description: text(5_000),
       /** Die Angaben eines Bugs: je ein Abschnitt im Ticket, dazu Kriterien für die Behebung. */
       bug: v.optional(v.object({ actual: text(5_000), expected: text(5_000), steps: text(5_000) })),
-      /** Nur mit `bug`: Bilder für „Was passiert“, etwa Screenshots (ai-workflow/42). */
+      /** Nur mit `bug`: Bilder für „Was passiert“, etwa Screenshots (workflow-board/42). */
       images: v.optional(v.pipe(v.array(image), v.maxLength(MAX_TICKET_IMAGES)))
     }),
     out: type<CreateResult>()

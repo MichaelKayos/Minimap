@@ -8,7 +8,7 @@
 
 **Technik:** Electron 45.5 (`protocol.handle`, `will-frame-navigate`, `WebFrameMain.executeJavaScript`), Vue 3, TypeScript, valibot-Vertrag, vitest, wdio-E2E.
 
-**Spec:** [spec.md](spec.md). Wer ein Ticket umsetzt, liest beides.
+**Spec:** [spec.md](html-vorschau.md). Wer ein Ticket umsetzt, liest beides.
 
 ## Für alle Tickets
 
@@ -42,11 +42,11 @@
 
 ## Tickets, in dieser Reihenfolge
 
-1. [01 Ausliefern](issues/01-ausliefern.md)
-2. [02 Navigation und Links](issues/02-navigation-und-links.md), braucht 01
-3. [03 Anzeigen](issues/03-anzeigen.md), braucht 01 und 02
-4. [04 Links mit `target="_blank"`](issues/04-links-in-neuem-fenster.md), braucht 03
-5. [05 Nachweis, Doku, Abschluss](issues/05-nachweis-und-doku.md), braucht 01 bis 04
+1. [01 Ausliefern](../issues/15-ausliefern.md)
+2. [02 Navigation und Links](../issues/16-navigation-und-links.md), braucht 01
+3. [03 Anzeigen](../issues/17-anzeigen.md), braucht 01 und 02
+4. [04 Links mit `target="_blank"`](../issues/18-links-in-neuem-fenster.md), braucht 03
+5. [05 Nachweis, Doku, Abschluss](../issues/19-nachweis-und-doku.md), braucht 01 bis 04
 
 ## Worauf die Review achtet
 

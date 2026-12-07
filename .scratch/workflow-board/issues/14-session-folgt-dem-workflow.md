@@ -1,6 +1,8 @@
 # 14: Session zum Ticket folgt dem Workflow
 
-**What to build:** Ob nach **Ticket anlegen** eine Session startet, entscheidet ein Haken im Dialog; die Einstellung aus Ticket 13 ist nur seine Vorgabe. Die erste Nachricht einer Session aus einem Ticket richtet sich zuerst nach dem Status (docs/agents/triage-labels.md), dann nach dem Typ: Ein Ticket in der Triage wird geklärt, nicht umgesetzt. Siehe [Spezifikation](../spec.md).
+**Früher:** `ai-workflow/14`
+
+**What to build:** Ob nach **Ticket anlegen** eine Session startet, entscheidet ein Haken im Dialog; die Einstellung aus Ticket 13 ist nur seine Vorgabe. Die erste Nachricht einer Session aus einem Ticket richtet sich zuerst nach dem Status (docs/agents/triage-labels.md), dann nach dem Typ: Ein Ticket in der Triage wird geklärt, nicht umgesetzt. Siehe [Spezifikation](../specs/ai-workflow.md).
 
 **Blocked by:** 13
 
@@ -19,4 +21,4 @@
 - Anlass: Ein neues Ticket (`needs-triage`) bekam „Implement the ticket“ und landete in „Bauen“. Das übersprang die Triage.
 - Eigene Vorlagen behalten ihren Text; geändert hat sich nur, womit `{{auftrag}}`/`{{task}}` gefüllt wird.
 - Die Session zum neuen Feature (Ticket 11) ist unverändert: Sie arbeitet ausdrücklich am Ticket „Erstes Konzept“ und verschiebt es weiter in die Zielspalte.
-- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).
+- Geprüft unter Linux: Typecheck, Lint, Unit-Tests und E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` mit nachgebautem `claude`. Nicht unter Windows und macOS geprüft (siehe 09).

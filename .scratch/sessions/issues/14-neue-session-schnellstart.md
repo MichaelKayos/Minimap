@@ -1,14 +1,16 @@
-# 25: Neue Session per Schnellstart
+# 14: Neue Session per Schnellstart
 
-**What to build:** Ein Klick auf „＋ Neue Session“ oder Cmd+N startet sofort eine neue Session und zeigt sie im Vollbild. [Spezifikation](../spec.md) Abschnitt 7.1, 7.2 und 7.4.
+**Früher:** `session-app/25`
 
-**Blocked by:** 23 (Session im Vollbild bedienen)
+**What to build:** Ein Klick auf „＋ Neue Session“ oder Cmd+N startet sofort eine neue Session und zeigt sie im Vollbild. [Spezifikation](../specs/session-app.md) Abschnitt 7.1, 7.2 und 7.4.
+
+**Blocked by:** 12 (Session im Vollbild bedienen)
 
 **Status:** resolved
 
 - [x] Die App startet `claude --bg` in der Login-Shell im Ordner der Umgebung, liest die ausgegebene Session-ID und hängt sich mit `claude attach <id>` an
 - [x] Die neue Session öffnet sich sofort im Vollbild; ihre Kachel steht hinten im Raster („＋ Neue Session“ ist die erste Kachel)
-  > **Überholt durch [Raster nach Status sortieren](38-raster-nach-status-sortieren.md):** Die neue Kachel steht nicht mehr fest hinten, sondern dort, wo ihr Status sie einordnet.
+  > **Überholt durch [Raster nach Status sortieren](23-raster-nach-status-sortieren.md):** Die neue Kachel steht nicht mehr fest hinten, sondern dort, wo ihr Status sie einordnet.
 - [x] Gemerkte Werte werden genutzt, sobald es sie gibt (Ticket 26); bis dahin ohne Schalter
 - [x] Läuft der Hintergrund-Dienst nicht oder fehlt `claude`: Vollbild mit Fehlermeldung im Terminal und Knopf „Erneut versuchen“, keine Kachel
 

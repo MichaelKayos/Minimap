@@ -1,5 +1,7 @@
 # 31: Schließen, Einstellen und Verschieben rückgängig
 
+**Früher:** `ai-workflow/31`
+
 **What to build:** Ein geschlossenes Ticket lässt sich wieder öffnen, ein eingestelltes Feature samt Tickets wiederbeleben und ein Verschieben im Board rückgängig machen.
 
 **Type:** task
@@ -21,4 +23,4 @@
 - Dialoge (7. Dezember 2026): „Feature bearbeiten“ eines eingestellten Features zeigt Zustand und Grund, den Haken „N Tickets, die beim Einstellen wontfix wurden, wieder öffnen“ (vorausgewählt, Zahl aus `restorableOf`) und „Wiederbeleben“ (`workflow.revive`). „Feature einstellen“ nennt zuerst die betroffenen Tickets (`#NN` und Titel, höchstens fünf, dann „+N weitere“) und sagt, dass Wiederbeleben sie wieder öffnen kann, solange sie wontfix sind. Fehler beider Wege stehen im Dialog (`role="alert"`) mit „Erneut versuchen“; Abbrechen beim Einstellen führt zurück zu „Feature bearbeiten“. Nicht im Fenster geprüft. Der E2E-Schritt „Wiederbeleben“ erwartet noch, dass 02 wontfix bleibt; mit dem vorausgewählten Haken wird es wieder geöffnet.
 - Ticket-Details (UI/UX-Runde): Geschlossene Tickets zeigen „Wieder öffnen“ in der Fußzeile mit dem gemerkten Status als Hinweis (`reopenTicket`); „Ticket schließen …“ fragt im App-Dialog nach und schließt über `resolveTicket`, dessen Hinweis „Wieder öffnen“ anbietet. Nicht im Fenster geprüft.
 - Board (UI/UX-Runde): Der Board-Hinweis zeigt „Rückgängig“ nach Ziehen, Alt+←/→ und der Spaltenauswahl der Liste. Der eingestellte Board-Hinweis bietet „Wiederbeleben“ mit vorausgewähltem Zurücksetzen der Tickets und zeigt Fehler darin selbst.
-- Geprüft unter Linux (7. Dezember 2026): Typecheck, Lint, Unit-Tests, E2E `Workflow-Board (ai-workflow/09)` in der Stufe `fake` und Screenshots aller Zustände vor und nach der Überarbeitung. Nicht unter macOS und Windows geprüft.
+- Geprüft unter Linux (7. Dezember 2026): Typecheck, Lint, Unit-Tests, E2E `Workflow-Board (workflow-board/09)` in der Stufe `fake` und Screenshots aller Zustände vor und nach der Überarbeitung. Nicht unter macOS und Windows geprüft.

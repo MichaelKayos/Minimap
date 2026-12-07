@@ -4,7 +4,9 @@ description: "Welche Desktop-Technik bettet ein vollwertiges Terminal mit PTY f�
 
 # Plattformübergreifende Terminal-Einbettung
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/03`
+
+Map: [Session-App](../../sessions/specs/session-app-map.md)
 Type: research
 Status: resolved
 Blocked by:
@@ -32,4 +34,4 @@ Zu vergleichen sind:
 - **Flutter** (xterm.dart, flutter_pty) ist schwach gepflegt und experimentell. Wails bietet kein eigenes PTY.
 - **Empfehlung:** Electron + xterm.js + node-pty + chokidar. Die schlanke Alternative ist Tauri 2 + xterm.js + portable-pty, mit mehr Rust- und Windows-Aufwand. Die Entscheidung fällt in einem späteren Ticket.
 
-[Rechercheergebnis](../research/03-terminal-einbettung.md)
+[Rechercheergebnis](../../sessions/research/session-app/03-terminal-einbettung.md)

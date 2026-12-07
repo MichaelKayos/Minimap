@@ -1,6 +1,8 @@
-# 01: Ausliefern
+# 15: Ausliefern
 
-**What to build:** Der Hauptprozess liefert eine HTML-Datei der Umgebung unter `minimap-preview://<ticket>/?v=<n>` aus, mit den Kopfzeilen aus [spec.md](../spec.md) 4.1, und nennt der Oberfläche die Adresse im Stand der Vorschau. Noch zeigt nichts sie an. Plan: [plan.md](../plan.md).
+**Früher:** `html-vorschau/01`
+
+**What to build:** Der Hauptprozess liefert eine HTML-Datei der Umgebung unter `minimap-preview://<ticket>/?v=<n>` aus, mit den Kopfzeilen aus [spec.md](../specs/html-vorschau.md) 4.1, und nennt der Oberfläche die Adresse im Stand der Vorschau. Noch zeigt nichts sie an. Plan: [plan.md](../specs/html-vorschau-plan.md).
 
 **Status:** ready-for-agent
 

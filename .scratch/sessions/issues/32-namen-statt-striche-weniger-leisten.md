@@ -1,6 +1,8 @@
-# 10: Namen statt Striche, weniger Leisten
+# 32: Namen statt Striche, weniger Leisten
 
-**What to build:** Nirgends steht ein „–“, wo ein Name, ein Status oder nichts stehen sollte, und über dem Terminal liegen nur die Leisten, die etwas zeigen. Befunde L3, L4, U5, U12, U17, U24, [Bild](../assets/kachel-striche.jpg).
+**Früher:** `feinschliff/10`
+
+**What to build:** Nirgends steht ein „–“, wo ein Name, ein Status oder nichts stehen sollte, und über dem Terminal liegen nur die Leisten, die etwas zeigen. Befunde L3, L4, U5, U12, U17, U24, [Bild](../../technik/assets/feinschliff/kachel-striche.jpg).
 
 1. **Ein Name für Unbenanntes** (L3, U17): Überall `common.untitled` („Unbenannte Session“), gefolgt von den ersten Wörtern der ersten Nachricht, wenn es eine gibt. Betrifft `SessionTile.vue:81`, `EndedList.vue:41`, `ArchiveList.vue:28`, `SessionPicker.vue:109`, `quit.ts:57`.
 2. **Kachel ohne leere Angaben** (L3): Felder ohne Wert werden nicht gezeichnet, statt „–“ zu zeigen: Zeile unter dem Status, Wert vor dem Datum, Ecke unten rechts. Die Höhe der Kachel bleibt gleich.
@@ -19,7 +21,7 @@
 - [x] E2E: Session ohne Subagents hat keine leere Zeile. Kommt ein Subagent dazu, bleibt das Terminal dasselbe Element in gleicher Größe
 - [x] Höhe über dem Terminal im Vollbild vorher und nachher in Pixeln unter „Comments“
 - [x] Unit-Tests für die Zeitangabe: eben, Minuten, Stunden, gestern, älter, beide Sprachen
-- [x] Screenshots Raster und Vollbild vorher und nachher unter `assets/`
+- [x] Screenshots Raster und Vollbild vorher und nachher unter `../technik/assets/feinschliff/`
 - [x] E2E grün, die Screenshots in `docs/screenshots/` sind neu erzeugt
 
 ## Comments
@@ -38,6 +40,6 @@
 
 - **Nachlauf (4. Dezember 2026):** Liste „Beendet“ ohne E2E belegt, wie im Auftrag des Nachlaufs vorgesehen:
   - Tests `tests/lint/session-namen.test.ts` und `src/renderer/src/session-names.test.ts`: Kachel, Kopfzeile, Umschalter, „Daneben“-Auswahl, „Beendet“ und Archiv holen den Namen alle über `titleOf` aus `status.ts`, keine setzt einen eigenen Ersatz; `titleOf` nennt eine Session ohne Titel „Unbenannte Session: “ + die ersten Wörter.
-  - Live mit echtem `claude` im Paket, `D:\Projects\test`: neue Session über den Dialog mit erster Nachricht, ohne Namen; beendet mit `claude stop`. Die Kachel und die Liste „Beendet“ zeigen denselben Namen. Bild: [`assets/abschluss/nachlauf-10-beendet.png`](../assets/abschluss/nachlauf-10-beendet.png).
+  - Live mit echtem `claude` im Paket, `D:\Projects\test`: neue Session über den Dialog mit erster Nachricht, ohne Namen; beendet mit `claude stop`. Die Kachel und die Liste „Beendet“ zeigen denselben Namen. Bild: [`../technik/assets/feinschliff/abschluss/nachlauf-10-beendet.png`](../../technik/assets/feinschliff/abschluss/nachlauf-10-beendet.png).
   - Grenze: Claude Code gab der Session selbst einen Titel („farbnamen auflisten“). Den Ersatz „Unbenannte Session“ zeigt die Liste live darum nicht; eine Session mit Prompt und ohne jeden Titel ließ sich nicht herstellen. Dass die Liste denselben Ersatz nimmt, belegt nur der Unit-Test.
   - Die Test-Session ist beendet; kein Prozess der App läuft.

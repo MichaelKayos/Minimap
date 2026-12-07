@@ -4,14 +4,16 @@ description: "Wie verhält sich der Datei-Explorer beim Ansehen von Dateien in B
 
 # Wie verhält sich der Datei-Explorer?
 
-Map: [Session-App](../map.md)
+**Früher:** `session-app/05`
+
+Map: [Session-App](../../sessions/specs/session-app-map.md)
 Type: grilling
 Status: resolved
 Blocked by:
 
 ## Question
 
-Schon entschieden in [Fenster-Layout](04-fenster-layout.md): Der Explorer steht immer links als Baum wie in VS Code. Eine Datei öffnet sich nur lesend im Hauptbereich.
+Schon entschieden in [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md): Der Explorer steht immer links als Baum wie in VS Code. Eine Datei öffnet sich nur lesend im Hauptbereich.
 
 Wie verhält sich der Datei-Explorer zum Ansehen? Zu klären:
 

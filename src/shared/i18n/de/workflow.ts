@@ -162,7 +162,7 @@ export const workflow = {
     column: 'Workflow-Spalte',
     fromStage: 'Spalte im Ticket festgelegt (stage)',
     fromStatus: 'Spalte folgt dem Status des Tickets',
-    /** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status (ai-workflow/44). */
+    /** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status (workflow-board/44). */
     columnByStatus: 'Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.',
     status: 'Status',
     noStatus: 'keiner',
@@ -582,7 +582,7 @@ export const workflow = {
     comments: 'Kommentare',
     commentsCount: (count: number) => `Kommentare (${count})`
   },
-  // Status von Hand setzen, in der Status-Zeile der Details (ai-workflow/43).
+  // Status von Hand setzen, in der Status-Zeile der Details (workflow-board/43).
   statusMenu: {
     label: 'Status ändern',
     /** Name des Menüs für Screenreader, mit dem aktuellen Wort. */
@@ -592,7 +592,7 @@ export const workflow = {
     closedHint: 'Geschlossene und archivierte Tickets ändern ihren Status über „Wieder öffnen“ und „Wiederherstellen“.',
     done: (id: string, word: string) => `${id} ist jetzt „${word}“.`
   },
-  // Woher die Workflow-Konfiguration kommt (ai-workflow/41).
+  // Woher die Workflow-Konfiguration kommt (workflow-board/41).
   configSource: {
     repo: 'Liegt im Repository: `.scratch/workflow.json`',
     repoHint: 'Gilt für alle im Team. Speichern schreibt diese Datei.',
@@ -618,7 +618,7 @@ export const workflow = {
       version: '`.scratch/workflow.json` stammt aus einer neueren Minimap. Es gilt die Konfiguration auf diesem Rechner.'
     }
   },
-  // Bilder an Bug-Tickets: Einfügen im Dialog „Neuer Bug“ und Anzeige in den Details (ai-workflow/42).
+  // Bilder an Bug-Tickets: Einfügen im Dialog „Neuer Bug“ und Anzeige in den Details (workflow-board/42).
   images: {
     label: 'Bilder',
     pasteHint: (key: string) => `Bild einfügen (${key}) oder hierher ziehen: PNG, JPEG, WebP oder GIF.`,
@@ -638,7 +638,7 @@ export const workflow = {
     /** Klick aufs Bild in den Details: öffnet es in der Vorschau. */
     open: (label: string) => `${label} groß in der Vorschau öffnen`
   },
-  // Eine Session, die aus „Neues Ticket“ oder „Neuer Bug“ startet, während das Board bleibt (ai-workflow/39).
+  // Eine Session, die aus „Neues Ticket“ oder „Neuer Bug“ startet, während das Board bleibt (workflow-board/39).
   startingSession: {
     label: 'Session startet …',
     failed: (id: string, message: string) => `Die Session an ${id} ließ sich nicht starten: ${message}`,

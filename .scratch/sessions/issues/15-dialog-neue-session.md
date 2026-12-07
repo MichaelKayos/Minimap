@@ -1,8 +1,10 @@
-# 26: Dialog „Neue Session“
+# 15: Dialog „Neue Session“
 
-**What to build:** Mit Alt+Klick oder Cmd+Shift+N wählt der Nutzer vor dem Start Ordner, Model, Effort, Berechtigungsmodus, Name und erste Nachricht. Die Werte merkt sich die App pro Umgebung für den Schnellstart. [Spezifikation](../spec.md) Abschnitt 7.2 und 7.3.
+**Früher:** `session-app/26`
 
-**Blocked by:** 25 (Neue Session per Schnellstart)
+**What to build:** Mit Alt+Klick oder Cmd+Shift+N wählt der Nutzer vor dem Start Ordner, Model, Effort, Berechtigungsmodus, Name und erste Nachricht. Die Werte merkt sich die App pro Umgebung für den Schnellstart. [Spezifikation](../specs/session-app.md) Abschnitt 7.2 und 7.3.
+
+**Blocked by:** 14 (Neue Session per Schnellstart)
 
 **Status:** resolved
 

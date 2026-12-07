@@ -1,4 +1,6 @@
-# 14: Merken, wenn eine Session dich braucht
+# 34: Merken, wenn eine Session dich braucht
+
+**Früher:** `feinschliff/14`
 
 **What to build:** Wechselt eine Session auf *braucht dich*, während Minimap nicht vorn ist, sieht der Nutzer das in der Taskleiste. Befund U2, Entscheidung F-6.
 

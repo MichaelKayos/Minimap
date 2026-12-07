@@ -3,7 +3,7 @@
  * sie ohne Oberfläche prüfen können.
  */
 
-/** Wie ein Hinweis aussieht: Erfolg und Eingabehinweis neutral, Fehler rot und angesagt (ai-workflow/26). */
+/** Wie ein Hinweis aussieht: Erfolg und Eingabehinweis neutral, Fehler rot und angesagt (workflow-board/26). */
 export type NoticeTone = 'success' | 'hint' | 'error'
 
 export function noticeTone(notice: { error: boolean; hint?: boolean | undefined }): NoticeTone {
@@ -14,7 +14,7 @@ export function noticeTone(notice: { error: boolean; hint?: boolean | undefined 
 /**
  * Ob die Details überhaupt einen Hinweiskasten brauchen: nur für etwas, das
  * das offene Ticket betrifft. Ein Konflikt an einem anderen Ticket zählt
- * nicht (ai-workflow/27).
+ * nicht (workflow-board/27).
  */
 export function showsNotices(state: {
   ticketPath: string

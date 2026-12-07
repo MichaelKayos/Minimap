@@ -1,8 +1,10 @@
-# 15: Umgebung einmal auflösen, dann direkt starten (Arbeitspaket 2.2)
+# 19: Umgebung einmal auflösen, dann direkt starten (Arbeitspaket 2.2)
+
+**Früher:** `architektur/15`
 
 **What to build:** Zuerst messen: die Dauer von `zsh -l -i -c true` und die Last der Statusabfrage alle 2 Sekunden auf macOS. Dann liest macOS einmal über die Login-Shell, wo `claude` liegt und welche Variablen gelten. Windows sucht wie heute im `PATH`, zusätzlich nach `claude.cmd`, das eine Installation über npm anlegt (Befund D5). Danach starten beide Systeme das Programm direkt, auch in der PTY. Ist `claude` kein Programm, sondern ein Alias oder eine Funktion, bleibt der heutige Weg über die Shell als Rückfall hinter demselben Interface. „Erneut prüfen“ und jeder App-Start lesen neu. Heute startet jeder `claude`-Aufruf auf macOS eine Login-Shell, fest `zsh`, und die Ausgabe der Startdateien wird mit Marken weggeschnitten (Befund A7 im [Review](../../../docs/review/review.md)). Bezug: [Plan](../../../docs/review/spec.md), Phase 2, Arbeitspaket 2.2.
 
-**Blocked by:** [14](14-claude-cli-als-adapter.md); Entscheidung E-2 (`claude` einmal über die Login-Shell auflösen statt bei jedem Aufruf), festzuhalten als ADR unter `docs/adr/`
+**Blocked by:** [18](18-claude-cli-als-adapter.md); Entscheidung E-2 (`claude` einmal über die Login-Shell auflösen statt bei jedem Aufruf), festzuhalten als ADR unter `docs/adr/`
 
 **Status:** ready-for-human — Luis: auf einem Mac `time zsh -l -i -c true` mehrmals und die CPU-Last von Minimap mit offener Umgebung messen und in ADR 0007 nachtragen.
 
