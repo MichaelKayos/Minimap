@@ -1272,7 +1272,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect(card('06').$('.kind.bug')).toHaveText('Bug')
         await closeDetails()
         await $('.layout').$('button*=Liste').click()
-        await expect($('.ticket-list').$('.kind.bug')).toHaveText('Bug')
+        // Unter 800 px Breite blendet die Liste die Spalte Typ aus (CI-Bildschirme): den Inhalt prüfen, nicht die Sichtbarkeit.
+        await expect($('.ticket-list').$('.kind.bug')).toBeExisting()
+        expect(await $('.ticket-list').$('.kind.bug').getProperty('textContent')).toContain('Bug')
         await $('.layout').$('button*=Board').click()
         // Im Dialog „Neues Ticket“ gibt es den Typ Bug nicht: Dafür ist der eigene Knopf da.
         await closeDetails()
