@@ -44,7 +44,7 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 
 - Jede Vorlage ist eine eigene Markdown-Datei unter `.minimap/templates/<name>.md` im geöffneten Ordner: Felder (Name, Beschreibung, Einstiege, Zielspalte, Standard) in der Frontmatter, der Prompt als Text darunter. So lassen sich Vorlagen im PR prüfen.
 - Bearbeitet werden sie im Dialog „Workflow konfigurieren“ auf einem neuen Reiter „Vorlagen“, der die Dateien schreibt. Von Hand bearbeitete Dateien liest Minimap ebenso.
-- Eigene, lokale Vorlagen liegen nur auf dem eigenen Rechner. In der Auswahl tragen Vorlagen die Kennzeichnung „Repo“ oder „Lokal“; hat eine lokale Vorlage denselben Namen wie eine aus dem Repo, gilt für mich die lokale.
+- Eigene, lokale Vorlagen liegen nur auf dem eigenen Rechner: im Benutzerdatenordner von Minimap unter `templates/`, neben der lokalen Workflow-Konfiguration, im selben Dateiformat wie die Repo-Vorlagen. In der Auswahl tragen Vorlagen die Kennzeichnung „Repo“ oder „Lokal“; hat eine lokale Vorlage denselben Namen wie eine aus dem Repo, gilt für mich die lokale.
 
 ## Migration und Startvorlagen
 
@@ -55,10 +55,6 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 ## Prototyp
 
 Der Klick-Dummy (Ticket 01) ist eine eigenständige HTML-Seite unter `prototype/session-templates/`, im Stil des Boards und mit Beispieldaten: Ticket-Karte mit Split-Button, Auswahldialog mit Vorschau und Reiter „Vorlagen“. Er dient nur dazu, den Ablauf zu klären, und wird nicht weiterverwendet: [prototype/session-templates/index.html](prototype/session-templates/index.html).
-
-## Offene Fragen
-
-- Wo genau liegen lokale Vorlagen? Vorschlag: im Benutzerdatenordner von Minimap, neben der lokalen Workflow-Konfiguration, im selben Dateiformat.
 
 ## Tickets
 
