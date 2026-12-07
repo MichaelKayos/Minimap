@@ -12,13 +12,17 @@ import { measureAfterPaint } from '../performance'
 import { rasterTiles, type RasterTile } from '../raster-tiles'
 import { isGridKey, nextTile } from '../grid-navigation'
 import { isComplete, type Build } from '../start-steps'
-import { statusClass, statusWord, stopPhaseLabel } from '../status'
+import { statusClass, statusCountWord, stopPhaseLabel } from '../status'
 import { useEditingStore } from '../stores/editing'
+import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
-import { useWorkflowStore } from '../stores/workflow'
+import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
+import TemplatePicker from './workflow/TemplatePicker.vue'
+import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 import WorkflowView from './workflow/WorkflowView.vue'
+import ProjectSetup from './setup/ProjectSetup.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
@@ -57,6 +61,7 @@ const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 const edits = useEditingStore()
+const deleting = useDeletingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
 const narrow = ref(drawerLayout.matches)
 const sidebarOpen = ref(false)
@@ -400,6 +405,32 @@ function newSessionClicked(event: MouseEvent): void {
   measureAfterPaint('minimap.sessions.new-frame', clickedAt)
 }
 
+/**
+ * Der Pfeil neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
+ * für eine Session ohne Feature füllt den Prompt im Dialog „Neue Session“;
+ * Ordner, Worktree und Modell wählt man dort.
+ */
+function continueWithTemplate(choice: TemplateChoice): void {
+  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+}
+
+/**
+ * „Neue Session mit Datei…“ im Explorer (session-templates/08): Die Datei steht
+ * als Erwähnung im Prompt, an der Stelle von `{{datei}}` oder am Anfang. Bei
+ * mehreren markierten Dateien stehen alle dort, durch Leerzeichen getrennt (10).
+ */
+/** Der Satz unter dem Titel der Auswahl: die Datei, oder wie viele es sind. */
+function fileSessionContext(paths: string[]): string {
+  const words = t.value.workflow.templates.picker
+  return paths.length === 1 ? words.forFile(paths[0]!) : words.forFiles(paths.length)
+}
+
+function continueWithFile(choice: TemplateChoice): void {
+  const file = terminals.fileSession?.mention
+  terminals.closeFileSession()
+  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session', file }) })
+}
+
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
 watch(
@@ -443,6 +474,7 @@ let stopChoices: (() => void) | undefined
 const quickChoices = ref('')
 onMounted(() => {
   edits.follow()
+  deleting.follow()
   terminals.follow()
   workflow.follow()
   void store.follow()
@@ -492,6 +524,25 @@ watch(counts, (latest) => {
   const active = latest.find(({ status }) => status === statusFilter.value)
   if (statusFilter.value && !active?.count) statusFilter.value = undefined
 })
+/** „Alle zeigen“ hebt den Filter auf; der Fokus geht an den Zähler, der ihn gesetzt hatte (F14). */
+async function showAll(): Promise<void> {
+  const status = statusFilter.value
+  statusFilter.value = undefined
+  await nextTick()
+  overview.value?.querySelector<HTMLElement>(`.counts .status-${status} .count-filter`)?.focus()
+}
+/** Esc im Raster hebt einen Filter auf (F14). Ohne Filter geht Esc weiter. */
+function clearFilterOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || !statusFilter.value) return
+  event.preventDefault()
+  void showAll()
+}
+/**
+ * Läuft eine Session in einem Terminal, sagt der Hinweis über dem Raster einmal,
+ * wie sie live erscheint, statt auf jeder Kachel (app-rahmen/21, Q4).
+ */
+const runsInTerminal = computed(() =>
+  !!store.inRaster?.some((session) => session.location === 'terminal' && !session.hostApp))
 /** Eine neue Session, deren Status noch fehlt, bleibt immer sichtbar. */
 function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   return !!statusFilter.value && !!session.status && session.status !== statusFilter.value
@@ -508,6 +559,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
       </span>
+      <!-- Hinweis und Dialog „Projekt einrichten …“ (app-rahmen/22). -->
+      <ProjectSetup :environment-name="environment.name" />
       <button
         ref="sidebarToggle"
         type="button"
@@ -550,7 +603,13 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list || !!workflow.view }" @focusin="rememberOverviewFocus">
+      <div
+        ref="overview"
+        class="overview"
+        :class="{ hidden: fullscreen || !!list || !!workflow.view }"
+        @focusin="rememberOverviewFocus"
+        @keydown="clearFilterOnEscape"
+      >
         <div class="top">
           <div class="overview-title">
             <h1 ref="overviewHeading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
@@ -601,10 +660,19 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
                 @click="toggleFilter(status)"
               >
                 <span class="status-dot" aria-hidden="true"></span>
-                <span><strong class="status-word">{{ count }}</strong> {{ statusWord(status) }}</span>
+                <span><strong class="status-word">{{ count }}</strong> {{ statusCountWord(status, count ?? 0) }}</span>
+              </button>
+            </li>
+            <!-- Mit Filter: der Weg zurück zu allen, sichtbar statt nur im Tooltip (F14). -->
+            <li v-if="statusFilter" class="show-all">
+              <button type="button" class="count-filter" :title="`${t.environment.view.showAll} (Esc)`" @click="showAll">
+                {{ t.environment.view.showAll }}
               </button>
             </li>
           </ul>
+          <p v-if="runsInTerminal" class="bg-hint">
+            {{ t.environment.view.bgHintBefore }} <code>/bg</code> {{ t.environment.view.bgHintAfter }}
+          </p>
         </div>
         <div class="raster" @keydown="moveInRaster">
           <div class="new-card">
@@ -620,9 +688,21 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
               <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
               <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
             </button>
-            <button type="button" class="button quiet new-options" @click="terminals.openDialog()">
-              {{ t.environment.view.withOptions }}
-            </button>
+            <!-- Der Pfeil öffnet die Vorlagen für eine Session ohne Feature; „Weiter“ führt in den Dialog. -->
+            <TemplateSplitButton
+              class="new-options-split"
+              entry="session"
+              :subject="() => ({ kind: 'session' })"
+              arrow-class="button quiet"
+              :context="t.workflow.templates.picker.forSession"
+              :start-label="t.workflow.templates.picker.continue"
+              :picker-title="t.workflow.templates.picker.sessionTitle"
+              @start="continueWithTemplate"
+            >
+              <button type="button" class="button quiet new-options main" @click="terminals.openDialog()">
+                {{ t.environment.view.withOptions }}
+              </button>
+            </TemplateSplitButton>
             <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
             <span id="new-session-hint" class="visually-hidden">
               {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
@@ -768,6 +848,18 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <SplitDivider v-if="terminals.splitView.second" />
       <EdgeDropZones v-if="terminals.zonesShown" />
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
+      <TemplatePicker
+        v-if="terminals.fileSession"
+        entry="session"
+        none
+        :subject="{ kind: 'session', file: terminals.fileSession.mention }"
+        :files="terminals.fileSession.paths.length"
+        :title="t.workflow.templates.picker.sessionTitle"
+        :context="fileSessionContext(terminals.fileSession.paths)"
+        :start-label="t.workflow.templates.picker.continue"
+        @close="terminals.closeFileSession"
+        @start="continueWithFile"
+      />
       <NewSessionDialog
         v-if="terminals.dialogOpen"
         :preset="terminals.dialogPreset"
@@ -1014,6 +1106,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .operation .notice-detail {
   font-family: var(--mono);
   font-size: var(--text-s);
+  /* Etwa eine Zeile je Eintrag, der sich nicht löschen ließ. */
+  white-space: pre-line;
 }
 
 .statusbar .branch {
@@ -1069,6 +1163,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .overview {
   --overview-padding: clamp(22px, 3.2cqw, 48px);
   overflow: auto;
+  /* Kommt oder geht die Scrollleiste, etwa mit einem Filter, bleibt das Raster stehen (F27). */
+  scrollbar-gutter: stable;
 }
 
 .overview.hidden {
@@ -1221,6 +1317,18 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   cursor: default;
 }
 
+/* „Alle zeigen“: hinter den Zählern, ohne Punkt, im Ton des Texts. */
+.show-all .count-filter {
+  color: var(--text);
+}
+
+/* Einmal für alle Kacheln im Terminal (Q4): ruhig, unter den Zählern. */
+.bg-hint {
+  margin: -8px 0 20px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
 /* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
 .raster > .filtered-out {
   display: none;
@@ -1341,12 +1449,20 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   white-space: nowrap;
 }
 
-.new-options {
+.new-options-split {
+  /* Über der Fläche von „Neue Session“ (::after): Ein Klick hier startet keine Session. */
   position: relative;
-  min-height: 26px;
-  padding: 3px 8px;
   margin-top: -12px;
+}
+
+.new-options,
+.new-options-split :deep(.arrow) {
+  min-height: 26px;
   font-size: var(--text-s);
+}
+
+.new-options {
+  padding: 3px 8px;
 }
 
 @media (max-width: 1000px) {

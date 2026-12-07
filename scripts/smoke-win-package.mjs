@@ -29,6 +29,7 @@ const profile = join(work, 'Profil')
 const claudeHome = join(work, 'claude-home')
 for (const dir of [bin, project, profile, claudeHome]) mkdirSync(dir, { recursive: true })
 // Die Oberfläche öffnet nur Umgebungen aus der Liste; neue kommen sonst über den Dialog.
+// Der echte Pfad (nicht die 8.3-Kurzform von %TEMP%) gilt auch für das nachgebaute `claude`: Sonst passt die Session nicht zur Umgebung.
 const projectPath = realpathSync.native(project)
 writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: projectPath, openedAt: Date.now() }]))
 
@@ -37,7 +38,7 @@ writeFileSync(join(bin, 'claude.cmd'), '@ECHO off\r\nnode "%~dp0\\claude.js" %*\
 writeFileSync(join(bin, 'claude.js'), `
 const args = process.argv.slice(2)
 const session = { sessionId: '00000000-0000-4000-8000-00000000500e', id: 'smoke001', kind: 'background',
-  status: 'idle', cwd: ${JSON.stringify(project)}, startedAt: ${Date.now()} }
+  status: 'idle', cwd: ${JSON.stringify(projectPath)}, startedAt: ${Date.now()} }
 if (args[0] === 'agents') console.log(JSON.stringify([session]))
 else if (args[0] === 'attach' && args[1] === '--help') console.log('Usage: claude attach [options] <id>')
 else if (args[0] === 'attach') {

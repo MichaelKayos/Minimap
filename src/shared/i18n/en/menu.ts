@@ -14,6 +14,7 @@ export const menu: MenuMessages = {
     newSession: 'New Session',
     newSessionDialog: 'New Session with Options …',
     fileSearch: 'Find File …',
+    setup: 'Set Up Project …',
     openFolder: 'Open Folder …',
     save: 'Save',
     autoSave: 'Auto Save',
@@ -23,7 +24,7 @@ export const menu: MenuMessages = {
   },
   go: {
     label: 'Go',
-    backToGrid: 'Back to Grid',
+    backToGrid: 'Back to Sessions',
     features: 'Features',
     switchSession: 'Switch Session …',
     nextNeedsYou: 'Next Session That Needs You',

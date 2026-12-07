@@ -9,9 +9,10 @@
  * Kommentare. Unten eine Zeile Aktionen mit dem, was sie bewirken.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { blockerLabel, canMove, closeRefusal, columnFromStage, columnOf, inTriage, isArchived, isClosed, openBlockers, sessionMove } from '../../../../shared/workflow/board'
+import { blockerLabel, canMove, closeRefusal, columnFromStage, columnOf, inTriage, isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Criterion } from '../../../../shared/workflow/model'
 import { statusWord as trackerStatus } from '../../../../shared/workflow/markdown'
+import { ticketEntry } from '../../../../shared/workflow/templates'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { shortcutsFor } from '../../shortcuts'
@@ -26,6 +27,7 @@ import TicketConfirmDialog from './TicketConfirmDialog.vue'
 import TicketNotices from './TicketNotices.vue'
 import TicketReferences from './TicketReferences.vue'
 import TicketStatusMenu from './TicketStatusMenu.vue'
+import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const workflow = useWorkflowStore()
 const sessions = useSessionsStore()
@@ -88,7 +90,9 @@ const openFirst = computed(() => {
   const session = found && sessions.sessions?.find(({ id }) => id === found.id)
   return session && canOpen(session) ? session : undefined
 })
-const startLabel = computed(() => (next.value ? t.value.workflow.phase.startButton(workflow.phaseAction(next.value.phase)) : ''))
+/* Der Start mit der Standard-Vorlage der Karte (session-templates/05); der Pfeil daneben wählt eine andere. */
+const entry = computed(() => (ticket.value ? ticketEntry(ticket.value) : 'ticket'))
+const template = computed(() => workflow.defaultTemplate(entry.value))
 /** Eine Zeile über den Aktionen: was der Hauptknopf bewirkt oder warum er nicht geht. */
 const footerHint = computed(() => {
   const current = ticket.value
@@ -99,15 +103,17 @@ const footerHint = computed(() => {
   if (openFirst.value) return t.value.workflow.ticketDetails.openHint[openFirst.value.status ?? ''] ?? ''
   if (!step.canStart) return step.reason ? t.value.workflow.startRefusal[step.reason] : ''
   if (!refusal.value) return t.value.workflow.ticketDetails.closeHint
-  const target = config.value && sessionMove(current, config.value)
+  const target = template.value && workflow.moveOf(current, template.value)
   return t.value.workflow.ticketDetails.startHint(target ? workflow.columnTitle(target) : undefined)
 })
 
-function primary(): void {
+/** `withOptions`: Alt+Klick auf den Start, in den Dialog „Neue Session“ (session-templates/11). */
+function primary(withOptions = false): void {
   const current = ticket.value
   if (!current || busy.value) return
   if (openFirst.value) void terminals.openSession(openFirst.value)
-  else if (next.value?.canStart) workflow.startSession(current.path)
+  // Läuft schon eine Session, fragt der Start erst nach (session-templates/11).
+  else if (next.value?.canStart) workflow.requestStart(current.path, withOptions)
 }
 
 /* „Speichert …“ erst, wenn das Schreiben länger dauert: Kurze Schreibvorgänge flackern sonst. */
@@ -435,21 +441,30 @@ function keydown(event: KeyboardEvent): void {
           type="button"
           class="button primary"
           :title="`${t.workflow.ticketDetails.openSession} (${shortcut.label('Enter')})`"
-          @click="primary"
+          @click="primary()"
         >
           <AppIcon name="terminal" /> {{ t.workflow.ticketDetails.openSession }}
         </button>
-        <button
-          v-else-if="next"
-          type="button"
-          class="button primary"
+        <TemplateSplitButton
+          v-else-if="next && template"
+          :entry="entry"
+          :subject="() => workflow.ticketSubject(ticket!)"
+          arrow-class="button primary"
           :disabled="!next.canStart || busy"
-          :title="next.canStart ? `${workflow.phaseExplain(next.phase)} (${shortcut.label('Enter')})` : undefined"
-          :aria-describedby="footerHint ? 'ticket-footer-hint' : undefined"
-          @click="primary"
+          :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"
+          @start="(choice) => workflow.startSession(ticket!.path, choice)"
         >
-          <AppIcon name="play" /> {{ startLabel }}
-        </button>
+          <button
+            type="button"
+            class="button primary main"
+            :disabled="!next.canStart || busy"
+            :title="next.canStart ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)} (${shortcut.label('Enter')}). ${t.workflow.templates.picker.altHint}` : undefined"
+            :aria-describedby="footerHint ? 'ticket-footer-hint' : undefined"
+            @click="(event: MouseEvent) => primary(event.altKey)"
+          >
+            <AppIcon name="play" /> {{ template.name }}
+          </button>
+        </TemplateSplitButton>
       </div>
     </footer>
     <TicketConfirmDialog

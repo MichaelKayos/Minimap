@@ -175,12 +175,12 @@ export function sessionPhase(ticket: Pick<Ticket, 'status'> & { stage?: string |
 }
 
 /**
- * Wohin ein Ticket beim Session-Start wechseln darf: die Zielspalte der
- * Konfiguration, nur beim Bauen und nur nach rechts. So bleibt ein Ticket in
- * der Triage stehen, und ein Start aus „Nachprüfen“ schiebt nie zurück.
+ * Wohin ein Ticket beim Session-Start wechseln darf: die Zielspalte (die der
+ * Vorlage, `templateTarget`; ohne sie `sessionTarget` der Konfiguration), nur
+ * beim Bauen und nur nach rechts. So bleibt ein Ticket in der Triage stehen,
+ * und ein Start aus „Nachprüfen“ schiebt nie zurück. `''` heißt: Es bleibt.
  */
-export function sessionMove(ticket: Pick<Ticket, 'status' | 'stage'>, config: WorkflowConfig): string | undefined {
-  const target = config.sessionTarget
+export function sessionMove(ticket: Pick<Ticket, 'status' | 'stage'>, config: WorkflowConfig, target = config.sessionTarget): string | undefined {
   if (!target || sessionPhase(ticket, config) !== 'build' || !canMove(ticket, target, config)) return undefined
   return indexOf(config, target) > indexOf(config, columnOf(ticket, config)) ? target : undefined
 }
@@ -220,8 +220,8 @@ export type TicketSessionState = SessionStatus | 'none'
 export type LinkedSession = Pick<Session, 'id' | 'status'> & Partial<Pick<Session, 'replaces' | 'archived'>>
 
 /** Sucht Sessions nach ihrer ID, auch nach einer früheren. */
-export function sessionLookup(sessions: readonly LinkedSession[]): (id: string) => LinkedSession | undefined {
-  const byId = new Map<string, LinkedSession>()
+export function sessionLookup<T extends LinkedSession>(sessions: readonly T[]): (id: string) => T | undefined {
+  const byId = new Map<string, T>()
   for (const session of sessions) {
     for (const id of session.replaces ?? []) if (!byId.has(id)) byId.set(id, session)
   }
@@ -232,8 +232,8 @@ export function sessionLookup(sessions: readonly LinkedSession[]): (id: string) 
 const urgency = (state: TicketSessionState): number => (state === 'none' ? sessionStatuses.length : sessionStatuses.indexOf(state))
 
 /** Die verknüpften Sessions eines Tickets, die es noch gibt, die dringendste zuerst; jede nur einmal. */
-export function linkedSessions(ticket: Pick<Ticket, 'sessions'>, find: (id: string) => LinkedSession | undefined): LinkedSession[] {
-  const found = new Map<string, LinkedSession>()
+export function linkedSessions<T extends LinkedSession>(ticket: Pick<Ticket, 'sessions'>, find: (id: string) => T | undefined): T[] {
+  const found = new Map<string, T>()
   for (const id of ticket.sessions) {
     const session = find(id)
     if (session) found.set(session.id, session)
@@ -243,6 +243,21 @@ export function linkedSessions(ticket: Pick<Ticket, 'sessions'>, find: (id: stri
 
 export function ticketSessionState(ticket: Pick<Ticket, 'sessions'>, find: (id: string) => LinkedSession | undefined): TicketSessionState {
   return linkedSessions(ticket, find)[0]?.status ?? 'none'
+}
+
+/**
+ * Die laufende Session eines Tickets für die Rückfrage vor einem neuen Start
+ * (session-templates/11): eine verknüpfte, nicht archivierte Session, deren
+ * Prozess noch lebt, also mit einem Ort in der App, im fremden Terminal oder
+ * im Hintergrund und nicht *beendet*. Das umfasst *braucht dich*, *läuft*,
+ * *frei* und eine eben gefundene ohne Status. Die dringendste zuerst.
+ */
+export function liveSession<T extends LinkedSession & Partial<Pick<Session, 'location'>>>(
+  ticket: Pick<Ticket, 'sessions'>,
+  find: (id: string) => T | undefined
+): T | undefined {
+  return linkedSessions(ticket, find).find((session) =>
+    !session.archived && session.status !== 'ended' && session.location !== undefined && session.location !== 'nowhere')
 }
 
 /** Was braucht dich, was läuft: Tickets (nicht Sessions) je Zustand ihrer Sessions. */

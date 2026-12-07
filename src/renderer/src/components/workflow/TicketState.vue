@@ -4,7 +4,11 @@
  * Board wie in der Zeile der Liste. Links ein Wort: archiviert, erledigt,
  * blockiert, der Zustand der Session oder der Status als Wort (der
  * Tracker-Wert im Tooltip). Rechts die Knöpfe: die Session öffnen und der
- * nächste Start, benannt nach seiner Phase („Triagieren“, „Umsetzen“ …).
+ * nächste Start als Split-Button, benannt nach der Standard-Vorlage der Karte
+ * (session-templates/05); die Phase („Triagieren“ …) steht im Tooltip.
+ * Läuft am Ticket schon eine Session, fragt der Start erst nach
+ * (`workflow.requestStart`, session-templates/11). Alt+Klick öffnet statt
+ * des Starts den Dialog „Neue Session“ mit der Standard-Vorlage.
  * Startet eine Session im Hintergrund (workflow-board/39), steht statt des
  * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
@@ -13,11 +17,13 @@ import type { Session } from '../../../../shared/session'
 import { blockerLabel, isArchived, isClosed, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import { ticketEntry } from '../../../../shared/workflow/templates'
 import { statusClass, statusHint, statusWord } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{
   ticket: Ticket
@@ -44,7 +50,8 @@ const showSession = computed(() => !done.value && !!session.value)
 /** Gestartet, noch nicht verknüpft: kein zweiter Start, nur das Wort. */
 const starting = computed(() => !done.value && !session.value && workflow.isStarting(props.ticket.path))
 const canStart = computed(() => !!next.value?.canStart && !preferOpen.value && !starting.value)
-const action = computed(() => (next.value ? workflow.phaseAction(next.value.phase) : ''))
+const entry = computed(() => ticketEntry(props.ticket))
+const template = computed(() => workflow.defaultTemplate(entry.value))
 /** Nur der Bau eines fertig beschriebenen Tickets bekommt den Akzent. */
 const accent = computed(() => next.value?.phase === 'build' && props.ticket.status === 'ready-for-agent')
 
@@ -100,17 +107,25 @@ function openSession(): void {
     >
       <AppIcon name="terminal" /><span v-if="preferOpen">{{ t.workflow.board.openShort }}</span>
     </button>
-    <button
-      v-if="canStart"
-      type="button"
-      class="state-button start labelled"
-      :class="{ accent }"
-      :aria-label="t.workflow.phase.start(action, id)"
-      :title="next ? workflow.phaseExplain(next.phase) : undefined"
-      @click="workflow.startSession(ticket.path)"
+    <TemplateSplitButton
+      v-if="canStart && template"
+      :entry="entry"
+      :subject="() => workflow.ticketSubject(ticket)"
+      :arrow-class="accent ? 'state-button accent' : 'state-button'"
+      :context="t.workflow.templates.picker.forTicket(id, ticket.title)"
+      @start="(choice) => workflow.startSession(ticket.path, choice)"
     >
-      <AppIcon name="play" /><span>{{ action }}</span>
-    </button>
+      <button
+        type="button"
+        class="state-button start labelled main"
+        :class="{ accent }"
+        :aria-label="t.workflow.templates.picker.startTicket(template.name, id)"
+        :title="next ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)}. ${t.workflow.templates.picker.altHint}` : undefined"
+        @click="(event: MouseEvent) => workflow.requestStart(ticket.path, event.altKey)"
+      >
+        <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>
+      </button>
+    </TemplateSplitButton>
   </span>
 </template>
 
@@ -197,7 +212,7 @@ function openSession(): void {
 }
 
 /* Klein, aber mit 30 px gut zu treffen; das Wort sagt, was der Start tut. */
-.state-button {
+.state-actions :deep(.state-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -217,33 +232,40 @@ function openSession(): void {
   cursor: pointer;
 }
 
-.state-button.labelled {
+.state-actions :deep(.state-button.labelled) {
   padding: 0 10px 0 8px;
 }
 
-.state-button .ui-icon {
+.state-actions :deep(.state-button .ui-icon) {
   width: 14px;
   height: 14px;
 }
 
-.state-button:hover {
+.state-actions :deep(.state-button:hover) {
   color: var(--text);
   background: var(--hover);
   border-color: var(--line-hover);
 }
 
-.state-button.open.labelled {
+.state-actions :deep(.state-button.open.labelled) {
   color: var(--text);
 }
 
 /* Bereit für einen Agenten: der Start, um den es geht. */
-.state-button.start.accent {
+.state-actions :deep(.state-button.accent) {
   color: var(--accent);
   border-color: var(--line-accent);
 }
 
-.state-button.start.accent:hover {
+.state-actions :deep(.state-button.accent:hover) {
   background: var(--accent-bg);
+}
+
+/* Lange Namen von Vorlagen kürzen; der volle steht im zugänglichen Namen. */
+.start-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (forced-colors: active) {

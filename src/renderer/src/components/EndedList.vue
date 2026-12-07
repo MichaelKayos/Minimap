@@ -5,7 +5,8 @@ import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
-import { formatTime } from '../format'
+import { formatTime, formatWhen } from '../format'
+import { useNow } from '../now'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'
@@ -18,6 +19,7 @@ defineEmits<{ back: [] }>()
 const store = useSessionsStore()
 const t = useMessages()
 const terminals = useTerminalsStore()
+const now = useNow()
 
 // Wer die Liste verlässt, verwirft die Meldungen eines gescheiterten Fortsetzens.
 onUnmounted(() => {
@@ -47,7 +49,8 @@ onUnmounted(() => {
             <button type="button" class="title" @click="terminals.openSession(session)">
               <span class="name">{{ titleOf(session) }}</span>
               <span class="meta">
-                <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
+                <!-- Relativ wie auf der Kachel, genau im Tooltip (F16). -->
+                <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{ formatWhen(session.lastActivity, now) }}</time>
                 <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
               </span>
             </button>
@@ -68,8 +71,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  width: min(100%, 1480px);
-  margin-inline: auto;
+  /* Dieselbe Kante wie „Sessions“ im Raster (app-rahmen/21, F17). */
+  --list-padding: clamp(22px, 3.2cqw, 48px);
 }
 
 header {
@@ -77,7 +80,7 @@ header {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 24px clamp(14px, 3.2vw, 48px) 0;
+  padding: 24px var(--list-padding) 0;
 }
 
 h1 {
@@ -90,8 +93,9 @@ h1 {
 .body {
   flex: 1;
   min-height: 0;
-  padding: 17px clamp(14px, 3.2vw, 48px);
+  padding: 17px var(--list-padding);
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .notice {
@@ -124,7 +128,8 @@ li {
 .title {
   flex: 1;
   min-width: 0;
-  padding: 6px;
+  /* Ohne seitlichen Abstand: Der Text steht an der Kante der Überschrift (F18). */
+  padding: 6px 0;
   font: inherit;
   font-weight: 630;
   color: inherit;

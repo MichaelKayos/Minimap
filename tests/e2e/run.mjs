@@ -22,25 +22,26 @@ delete process.env.ELECTRON_RENDERER_URL
 // Die Tests prüfen deutsche Texte: Die Sprache des Rechners darf nicht mitspielen.
 process.env.MINIMAP_LANGUAGE = 'de'
 
-/** Startet WebdriverIO für eine Stufe in einem eigenen, temporären Testprofil. */
+/** Startet Playwright für eine Stufe in einem eigenen, temporären Testprofil. */
 async function runStage(stage, prepare) {
   if (only && only !== stage) return
   const root = await realpath(await mkdtemp(join(tmpdir(), `minimap-e2e-${stage}-`)))
   const env = { ...process.env, MINIMAP_E2E_ROOT: root, MINIMAP_E2E_STAGE: stage, CLAUDE_CONFIG_DIR: join(root, 'claude') }
   try {
     const after = await prepare(root, env)
-    const cli = fileURLToPath(new URL('../bin/wdio.js', import.meta.resolve('@wdio/cli')))
-    const config = join(import.meta.dirname, 'wdio.conf.mjs')
-    const worker = spawn(process.execPath, [cli, 'run', config], { stdio: 'inherit', env })
+    const cli = fileURLToPath(import.meta.resolve('@playwright/test/cli'))
+    const config = join(import.meta.dirname, 'playwright.config.mjs')
+    const worker = spawn(process.execPath, [cli, 'test', '--config', config], { stdio: 'inherit', env })
     const [exitCode, signal] = await once(worker, 'close')
-    if (exitCode !== 0) throw new Error(`WebdriverIO (${stage}) wurde mit ${signal ?? `Exit-Code ${exitCode}`} beendet.`)
 
-    // WDIO muss den Lauf einschließlich Session-Abbau abgeschlossen haben.
-    const { exitCode: runCode, passed, failed } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8'))
-    if (runCode !== 0 || passed < 1 || failed !== 0) {
-      throw new Error(`E2E (${stage}) fehlgeschlagen (${passed} Specs bestanden, ${failed} fehlgeschlagen, Exit-Code ${runCode}).`)
+    // Der JSON-Bericht entsteht erst, wenn Playwright samt Abbau der App fertig ist.
+    const { stats } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8').catch(() => '{}'))
+    const passed = stats?.expected ?? 0
+    const failed = (stats?.unexpected ?? 0) + (stats?.flaky ?? 0)
+    if (exitCode !== 0 || passed < 1 || failed !== 0) {
+      throw new Error(`E2E (${stage}) fehlgeschlagen (${passed} Fälle bestanden, ${failed} fehlgeschlagen, ${signal ?? `Exit-Code ${exitCode}`}).`)
     }
-    console.log(`E2E (${stage}) abgeschlossen: ${passed} Specs bestanden.`)
+    console.log(`E2E (${stage}) abgeschlossen: ${passed} Fälle bestanden, ${stats.skipped} übersprungen.`)
     await after?.()
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
@@ -70,6 +71,7 @@ if (!screenshots) await runStage('real', async (root, env) => {
   await mkdir(join(root, 'claude'), { recursive: true })
   await mkdir(join(root, 'profile'), { recursive: true })
   await writeFile(join(root, 'profile', 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
+  await writeFile(join(root, 'profile', 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
   const bin = await installFakeClaude(root)
   const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
   env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)

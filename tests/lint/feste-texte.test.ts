@@ -31,6 +31,9 @@ const allowed: { file: string; text: string; why: string }[] = [
   // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
   ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'Triagiere das Ticket', 'Wir arbeiten am Feature', 'Ich teste das Feature', 'Dem Ticket fehlen', 'Das Ticket ist für', 'die Dokumentation zum Feature', 'Wir beginnen das Feature', 'Prüfe nach, was umgesetzt wurde']
     .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text für claude: Vorgabe der ersten Nachricht' })),
+  // Die Texte der Startvorlagen gehen als erste Nachricht an `claude`; Namen und Beschreibungen stehen im Katalog.
+  ...['Wir arbeiten am Feature', 'Kläre die offene Frage', 'Lies zuerst CLAUDE.md', 'Prüfe die Arbeit zu', 'Setze {{datei}} um']
+    .map((text) => ({ file: 'src/shared/workflow/builtin-templates.ts', text, why: 'Text für claude: Startvorlage, deutsche Fassung' })),
   // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
   ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind']
     .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche' })),
@@ -41,7 +44,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/shared/workflow/prompt.ts', text: 'Ein Test stellt den Fehler nach', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
   { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' }
+  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' },
 ]
 
 function files(directory: string): string[] {

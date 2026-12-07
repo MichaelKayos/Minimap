@@ -89,7 +89,9 @@ export async function seedFixtures(root) {
     writeFile(join(cwd, 'docs', 'Konzept.md'), '# Konzept\n\nEntwurf für die Startseite.\n'),
     writeFile(join(cwd, 'src', 'navigation.ts'), 'export const views = ["Start", "Projekt"]\n'),
     writeFile(join(cwd, 'plan.canvas'), canvasPlan),
-    writeJson(join(profile, 'environments.json'), [{ path: cwd, openedAt: firstMessageAt }])
+    writeJson(join(profile, 'environments.json'), [{ path: cwd, openedAt: firstMessageAt }]),
+    // Der Dialog „Projekt einrichten“ geht hier nicht von selbst auf; die Fälle dazu schalten es ein.
+    writeJson(join(profile, 'settings.json'), { setupAutoOffer: false })
   ])
 
   const agents = []

@@ -7,6 +7,12 @@ export const status: StatusMessages = {
     running: 'running',
     ended: 'ended'
   },
+  sessionCount: {
+    'needs-you': (count) => (count === 1 ? 'needs you' : 'need you'),
+    free: () => 'ready',
+    running: () => 'running',
+    ended: () => 'ended'
+  },
   subagent: {
     running: 'running',
     finished: 'done',

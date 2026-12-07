@@ -31,6 +31,11 @@ export function statusWord(status: SessionStatus | undefined): string {
   return status ? m().status.session[status] : ''
 }
 
+/** Das Wort hinter einer Zahl, grammatisch passend: „2 brauchen dich“, „3 laufen“. */
+export function statusCountWord(status: SessionStatus, count: number): string {
+  return m().status.sessionCount[status](count)
+}
+
 /** Der Satz aus dem Glossar zum Status, für den Tooltip (U12). */
 export function statusHint(status: SessionStatus | undefined): string | undefined {
   return status && m().status.sessionHint[status]

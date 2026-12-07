@@ -10,6 +10,7 @@ import EditFeatureDialog from './EditFeatureDialog.vue'
 import FeatureList from './FeatureList.vue'
 import NewFeatureDialog from './NewFeatureDialog.vue'
 import NewTicketDialog from './NewTicketDialog.vue'
+import StartQuestionDialog from './StartQuestionDialog.vue'
 import SunsetFeatureDialog from './SunsetFeatureDialog.vue'
 import TicketDetails from './TicketDetails.vue'
 import WorkflowBoard from './WorkflowBoard.vue'
@@ -40,6 +41,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
     <NewTicketDialog v-if="workflow.newBugOpen" bug @close="workflow.newBugOpen = false" />
     <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
     <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
+    <StartQuestionDialog v-if="workflow.startQuestion" :key="workflow.startQuestion.path" :question="workflow.startQuestion" />
   </div>
 </template>
 

@@ -1,5 +1,5 @@
 /** Übersetzt das Dokument in Knoten und Kanten für Vue Flow; rein, ohne Oberfläche. */
-import type { Edge, Node } from '@vue-flow/core'
+import type { Edge, Node } from '@xyflow/vue'
 import type { CanvasDoc, CanvasEdge, CanvasNode, Side } from '../../../shared/canvas/model'
 import { groupContents, nearestSide } from '../../../shared/canvas/geometry'
 import { MAX_PATH } from '../../../shared/contract/values'
@@ -8,11 +8,11 @@ import { MAX_PATH } from '../../../shared/contract/values'
 export const COLLAPSED_HEIGHT = 40
 
 /** Was eine Kante zum Zeichnen braucht, außer den Anschlusspunkten. */
-export interface CanvasEdgeData {
+export type CanvasEdgeData = {
   edge: CanvasEdge
 }
 
-export interface CanvasNodeData {
+export type CanvasNodeData = {
   node: CanvasNode
 }
 

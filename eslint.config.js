@@ -142,9 +142,9 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   },
   {
-    // Mocha-Tests; die Rückrufe von browser.execute laufen in der Seite.
+    // Playwright-Tests; die Rückrufe von inPage laufen in der Seite.
     files: ['tests/e2e/**/*.mjs'],
-    languageOptions: { globals: { ...globals.mocha, ...globals.browser } }
+    languageOptions: { globals: globals.browser }
   },
   {
     files: ['src/renderer/**'],

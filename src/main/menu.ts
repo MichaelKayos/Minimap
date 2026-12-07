@@ -3,6 +3,7 @@ import { app, BrowserWindow, Menu, shell, type BaseWindow } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
+import { setup } from '../shared/contract/setup'
 import { go } from '../shared/contract/go'
 import { preview } from '../shared/contract/preview'
 import { autoSaveOn, setAutoSave } from './auto-save'
@@ -111,6 +112,7 @@ function buildMenu(platform: HostPlatform): void {
         newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => request(window, search.requested),
         save: (window) => request(window, preview.saveRequested),
+        setup: (window) => request(window, setup.requested),
         setAutoSave,
         openFolder: (window) => {
           const origin = window instanceof BrowserWindow ? window : null

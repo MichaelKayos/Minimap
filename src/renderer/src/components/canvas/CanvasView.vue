@@ -5,17 +5,19 @@
  * Textfeld, Leisten, Tasten) ruft nur die Schritte aus `shared/canvas/edit.ts` auf. Der Ausschnitt
  * passt sich nur beim ersten Stand an.
  */
-import { Background } from '@vue-flow/background'
 import {
+  Background,
   VueFlow,
-  useVueFlow,
+  setupVueFlow,
+  useVueFlowStore,
+  type ConnectEndEvent,
   type Connection,
-  type EdgeMouseEvent,
-  type EdgeUpdateEvent,
-  type GraphNode,
-  type NodeChange
-} from '@vue-flow/core'
-import '@vue-flow/core/dist/style.css'
+  type EdgeReconnectEvent,
+  type EdgeReconnectStartEvent,
+  type Node as FlowNode,
+  type Edge as FlowEdge
+} from '@xyflow/vue'
+import '@xyflow/vue/dist/base.css'
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import {
   addEdge,
@@ -36,7 +38,7 @@ import { api } from '../../app/api'
 import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
 import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
-import { createFirstFit, fitPadding, toFlow, visiblePaths } from '../../canvas/flow'
+import { createFirstFit, fitPadding, toFlow, visiblePaths, type CanvasEdgeData, type CanvasNodeData } from '../../canvas/flow'
 import {
   FILE_NODE_SIZE,
   GROUP_NODE_SIZE,
@@ -94,21 +96,28 @@ const canvas = createCanvasDocument({
 watch(canvas.mode, (mode) => emit('mode', mode), { immediate: true })
 
 const firstFit = createFirstFit()
+// Die Ansicht legt den Speicher selbst an (`setupVueFlow`), `<VueFlow>` darunter übernimmt ihn.
 const {
   fitView,
-  screenToFlowCoordinate,
-  applyNodeChanges,
+  screenToFlowPosition,
+  updateNode,
   getSelectedNodes,
   getSelectedEdges,
-  nodes: allNodes,
-  edges: allEdges,
   addSelectedNodes,
   addSelectedEdges,
-  removeSelectedElements,
-  findNode,
-  viewport,
-  dimensions
-} = useVueFlow(uid)
+  removeSelectedNodes,
+  removeSelectedEdges,
+  getNode,
+  getInternalNode,
+  viewport
+} = setupVueFlow({ id: uid })
+/** Der rohe Zustand: alle Knoten und Kanten (auch außerhalb des Ausschnitts) und die Größe der Fläche. */
+const store = useVueFlowStore()
+/** Hebt die Auswahl auf, Knoten wie Kanten. */
+function clearSelection(): void {
+  removeSelectedNodes()
+  removeSelectedEdges()
+}
 
 const usable = computed(() => canvas.mode.value === 'edit' || canvas.mode.value === 'readOnly')
 /** Nur im Stand `edit` und solange das Speichern nicht ruht ändert sich etwas; sonst heißt es nur ansehen. */
@@ -139,14 +148,24 @@ const flow = computed(() => toFlow(canvas.doc.value ?? { nodes: [], edges: [] },
  * Was Vue Flow bekommt. Während Ziehen und Größe ändern bleibt es stehen: Vue Flow setzte sonst bei einer
  * Änderung von außen den gezogenen Knoten an seine alte Stelle zurück. Danach gilt wieder `flow`.
  */
-const shown = shallowRef(flow.value)
+const nodes = shallowRef<FlowNode<CanvasNodeData>[]>(flow.value.nodes)
+const edges = shallowRef<FlowEdge<CanvasEdgeData>[]>(flow.value.edges)
 let interacting = false
-watch(flow, (next) => {
-  if (!interacting) shown.value = next
+/** Vue Flow hält die Auswahl in den Knoten und Kanten selbst; was neu aus dem Dokument kommt, übernimmt sie. */
+function keepSelected<T extends { id: string; selected?: boolean }>(next: T[], current: T[]): T[] {
+  const selected = new Set(current.filter((item) => item.selected).map((item) => item.id))
+  return selected.size === 0 ? next : next.map((item) => (selected.has(item.id) ? { ...item, selected: true } : item))
+}
+function show(): void {
+  nodes.value = keepSelected(flow.value.nodes, nodes.value)
+  edges.value = keepSelected(flow.value.edges, edges.value)
+}
+watch(flow, () => {
+  if (!interacting) show()
 })
 function endInteraction(): void {
   interacting = false
-  shown.value = flow.value
+  show()
 }
 const markerColors = computed(() => {
   const colors = new Set<string | undefined>()
@@ -184,7 +203,7 @@ const WATCH_THROTTLE_MS = 200
 /** Die Pfade der Dateiknoten und Gruppenhintergründe im Ausschnitt samt Rand, wie sie im Knoten stehen. */
 function watchedPaths(): string[] {
   const { x, y, zoom } = viewport.value
-  const { width, height } = dimensions.value
+  const { width, height } = store.dimensions
   const view = width > 0 && height > 0 && zoom > 0 ? { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom } : undefined
   return visiblePaths(flow.value.nodes, view, MAX_CANVAS_FILES)
 }
@@ -198,7 +217,7 @@ function sendWatched(force = false): void {
 }
 let watchTimer: ReturnType<typeof setTimeout> | undefined
 // Nach jedem `show` neu (der Hauptprozess beendet damit die alte Beobachtung), sonst nur bei anderer Menge, gedrosselt.
-watch([flow, viewport, dimensions], () => {
+watch([flow, viewport, () => store.dimensions.width, () => store.dimensions.height], () => {
   if (watchTimer !== undefined) return
   watchTimer = setTimeout(() => {
     watchTimer = undefined
@@ -315,9 +334,9 @@ async function insert(node: Omit<CanvasNodeRecord, 'id'>, opts?: { undoGroup?: s
   }, opts)
   if (created === undefined) return undefined
   await nextTick()
-  const added = findNode(created)
+  const added = getNode(created)
   if (added) {
-    removeSelectedElements()
+    clearSelection()
     addSelectedNodes([added])
   }
   return created
@@ -325,7 +344,7 @@ async function insert(node: Omit<CanvasNodeRecord, 'id'>, opts?: { undoGroup?: s
 
 function centerOfSurface(): { x: number; y: number } {
   const rect = surface.value?.getBoundingClientRect()
-  return screenToFlowCoordinate({ x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 })
+  return screenToFlowPosition({ x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 })
 }
 
 async function addText(at?: { x: number; y: number }): Promise<void> {
@@ -419,15 +438,11 @@ function reconnect(edge: string, end: EdgeEnd, node: string, side: Side): void {
 
 /** Die angefangene Kante, bis Vue Flow sie verbunden hat oder sie losgelassen ist. */
 let connecting: { node: string; side: Side } | undefined
-/** Die Kante, deren Ende gerade gezogen wird; `end` kommt mit dem Start der Verbindung. */
+/** Die Kante, deren Ende gerade gezogen wird; `end` ist das gezogene Ende. */
 let reconnecting: { edge: string; end?: EdgeEnd } | undefined
-function onConnectStart({ nodeId, handleId, handleType }: { nodeId?: string; handleId?: string | null; handleType?: string }): void {
+/** Vue Flow meldet beim Umhängen zuerst `connectStart` (vom festen Ende aus), danach `reconnectStart`, das `connecting` wieder verwirft. */
+function onConnectStart({ nodeId, handleId }: { nodeId?: string; handleId?: string | null }): void {
   connecting = undefined
-  if (reconnecting) {
-    // Vue Flow verbindet vom festen Ende aus: Ist das das Ziel, wird der Anfang gezogen.
-    reconnecting.end = handleType === 'target' ? 'from' : 'to'
-    return
-  }
   if (nodeId !== undefined && SIDES.includes(handleId ?? '')) connecting = { node: nodeId, side: handleId as Side }
 }
 function onConnect(connection: Connection): void {
@@ -436,11 +451,13 @@ function onConnect(connection: Connection): void {
   if (!SIDES.includes(sourceHandle ?? '') || !SIDES.includes(targetHandle ?? '')) return
   connect(source, sourceHandle as Side, target, targetHandle as Side)
 }
-function onEdgeUpdateStart({ edge }: EdgeMouseEvent): void {
-  reconnecting = editable.value ? { edge: edge.id } : undefined
+function onReconnectStart({ edge, handleType }: EdgeReconnectStartEvent): void {
+  connecting = undefined
+  // Vue Flow verbindet vom festen Ende aus: Ist das das Ziel, wird der Anfang gezogen.
+  reconnecting = editable.value ? { edge: edge.id, end: handleType === 'target' ? 'from' : 'to' } : undefined
 }
 /** Vue Flow hat das gezogene Ende an einem Anschluss losgelassen. */
-function onEdgeUpdate({ edge, connection }: EdgeUpdateEvent): void {
+function onReconnect({ edge, connection }: EdgeReconnectEvent): void {
   const end = reconnecting?.edge === edge.id ? reconnecting.end : undefined
   reconnecting = undefined
   if (end === undefined) return
@@ -448,24 +465,24 @@ function onEdgeUpdate({ edge, connection }: EdgeUpdateEvent): void {
   const side = end === 'from' ? connection.sourceHandle : connection.targetHandle
   if (SIDES.includes(side ?? '')) reconnect(edge.id, end, node, side as Side)
 }
-function onEdgeUpdateEnd(): void {
+function onReconnectEnd(): void {
   reconnecting = undefined
 }
 /** Der Knoten unter dem Zeiger und die Seite, deren Rand ihm am nächsten liegt. */
 function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined {
   const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
   const id = element && surface.value?.contains(element) ? element.dataset.id : undefined
-  const target = id === undefined ? undefined : findNode(id)
+  const target = id === undefined ? undefined : getInternalNode(id)
   if (!target || target.hidden) return undefined
-  const box = { ...target.computedPosition, ...target.dimensions }
-  return { node: target.id, side: sideAt(box, screenToFlowCoordinate({ x: event.clientX, y: event.clientY })) }
+  const box = { ...target.internals.positionAbsolute, width: target.measured.width ?? 0, height: target.measured.height ?? 0 }
+  return { node: target.id, side: sideAt(box, screenToFlowPosition({ x: event.clientX, y: event.clientY })) }
 }
 /**
  * Wie in Obsidian reicht es, die Kante irgendwo auf dem Zielknoten loszulassen; Vue Flow verbindet nur in der
  * Nähe eines Anschlusses. Die Seite ist die, deren Rand dem Zeiger am nächsten liegt. Das gilt beim Anlegen
  * wie beim Umhängen.
  */
-function onConnectEnd(event?: MouseEvent | TouchEvent): void {
+function onConnectEnd({ event }: ConnectEndEvent): void {
   const from = connecting
   const moved = reconnecting
   connecting = undefined
@@ -482,10 +499,10 @@ function onDoubleClick(event: MouseEvent): void {
   if (!editable.value || !(event.target instanceof Element)) return
   if (!event.target.closest('.vue-flow')) return
   if (event.target.closest('.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars')) return
-  void addText(screenToFlowCoordinate({ x: event.clientX, y: event.clientY }))
+  void addText(screenToFlowPosition({ x: event.clientX, y: event.clientY }))
 }
 
-function onNodeDoubleClick({ node }: { node: GraphNode }): void {
+function onNodeDoubleClick({ node }: { node: FlowNode }): void {
   if (editable.value && node.type === 'text') edit.begin(node.id)
 }
 
@@ -498,8 +515,8 @@ interface Drag {
 }
 let drag: Drag | undefined
 interface DragEvent {
-  nodes: GraphNode[]
-  node?: GraphNode
+  nodes: FlowNode[]
+  node?: FlowNode
 }
 function dragStart(event: DragEvent): void {
   const doc = canvas.doc.value
@@ -517,12 +534,10 @@ function dragMove(event: DragEvent): void {
   const start = drag?.origin.get(drag.primary)
   if (!drag || !current || !start) return
   const { dx, dy } = dragDelta(start, current.position)
-  const changes: NodeChange[] = []
   for (const id of drag.ids) {
     const origin = drag.origin.get(id)
-    if (!drag.dragged.has(id) && origin) changes.push({ id, type: 'position', from: origin, position: { x: origin.x + dx, y: origin.y + dy }, dragging: true })
+    if (!drag.dragged.has(id) && origin) updateNode(id, { position: { x: origin.x + dx, y: origin.y + dy } })
   }
-  if (changes.length > 0) applyNodeChanges(changes)
 }
 function dragStop(event: DragEvent): void {
   const current = event.node ?? event.nodes[0]
@@ -572,13 +587,13 @@ function onKeydown(event: KeyboardEvent): void {
       canvas.redo()
       break
     case 'selectAll':
-      removeSelectedElements()
+      clearSelection()
       // Alles, nicht nur das Gezeichnete: `getNodes` kennt mit `onlyRenderVisibleElements` nur den Ausschnitt.
-      addSelectedNodes(allNodes.value.filter((n) => !n.hidden))
-      addSelectedEdges(allEdges.value.filter((e) => !e.hidden))
+      addSelectedNodes(store.nodes.filter((n) => !n.hidden))
+      addSelectedEdges(store.edges.filter((e) => !e.hidden))
       break
     case 'clearSelection':
-      removeSelectedElements()
+      clearSelection()
       break
     case 'move':
       // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
@@ -622,6 +637,9 @@ async function confirmLeave(): Promise<boolean> {
 }
 defineExpose({ confirmLeave })
 
+/** Ungeschriebene Änderungen, ohne zu schreiben oder zu fragen; etwa für die Rückfrage beim Löschen. */
+const hasUnsaved = (): boolean => usable.value && (canvas.dirty.value || edit.hasUnsaved())
+
 /**
  * Das Fenster schließt oder lädt neu: so gut es geht noch schreiben. Es wird bewusst nichts verhindert
  * (ein Wert aus `beforeunload` ließe das Fenster in Electron ohne Frage ungeschlossen); der Schreibaufruf
@@ -638,7 +656,7 @@ onMounted(() => {
   // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
   window.addEventListener('keydown', onKeydown, true)
   window.addEventListener('beforeunload', onUnload)
-  terminals.registerLeaveGuard(props.half, confirmLeave)
+  terminals.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
       // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.
@@ -690,13 +708,13 @@ onBeforeUnmount(() => {
         <CanvasMarkers :uid="uid" :colors="markerColors" />
         <VueFlow
           :id="uid"
-          :nodes="shown.nodes"
-          :edges="shown.edges"
+          v-model:nodes="nodes"
+          v-model:edges="edges"
           :node-types="nodeTypes as never"
           :edge-types="edgeTypes as never"
           :nodes-draggable="editable"
           :nodes-connectable="editable"
-          :edges-updatable="editable"
+          :edges-reconnectable="editable"
           :elements-selectable="true"
           :delete-key-code="null"
           :disable-keyboard-a11y="true"
@@ -705,14 +723,14 @@ onBeforeUnmount(() => {
           :only-render-visible-elements="true"
           :min-zoom="0.05"
           :max-zoom="4"
-          @pane-ready="firstFit.paneReady(shown.nodes.length)"
+          @init="firstFit.paneReady(nodes.length)"
           @nodes-initialized="onNodesInitialized"
           @connect-start="onConnectStart"
           @connect="onConnect"
           @connect-end="onConnectEnd"
-          @edge-update-start="onEdgeUpdateStart"
-          @edge-update="onEdgeUpdate"
-          @edge-update-end="onEdgeUpdateEnd"
+          @reconnect-start="onReconnectStart"
+          @reconnect="onReconnect"
+          @reconnect-end="onReconnectEnd"
           @node-double-click="onNodeDoubleClick"
           @node-drag-start="dragStart"
           @node-drag="dragMove"
@@ -813,5 +831,13 @@ onBeforeUnmount(() => {
 .canvas-view :deep(.vue-flow) {
   width: 100%;
   height: 100%;
+  /* Die Fläche zeigt den Grund der Ansicht, nicht den von Vue Flow. */
+  --xy-background-color: transparent;
+}
+
+/* Rahmen und Farbe der Knoten zeichnet `CanvasNode`; die Vorgaben von Vue Flow für Knotenarten (auch `group`) entfallen. */
+.canvas-view :deep(.vue-flow__node) {
+  color: inherit;
+  border: 0;
 }
 </style>
