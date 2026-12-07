@@ -52,6 +52,20 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 - Ist `.minimap/templates/` leer, bietet Minimap sechs Startvorlagen an: Neue Session (schlichte Session im Kontext des Features, wartet auf den Auftrag; Standard für „Session im Feature“), Grilling (`/grilling`), Umsetzen (`/tdd`, Zielspalte Nachprüfen), Review (`/code-review`), Bug-Diagnose (`/diagnosing-bugs`, Standard für „Bug-Ticket“ und „Neuer Bug“), Recherche (`/research`).
 - Die geteilte Workflow-Konfiguration zieht ebenfalls um: von `.scratch/workflow.json` nach `.minimap/workflow.json`. Der Ordner `.minimap/` sammelt damit alles, was Minimap im Repo konfiguriert. Minimap liest danach nur noch `.minimap/workflow.json`; in diesem Repo wird die Datei einmal von Hand verschoben, eine automatische Übernahme gibt es nicht.
 
+## Festlegungen für die Umsetzung
+
+Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheitlich bauen:
+
+- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board).
+- **Dateiformat:** `<id>.md`, die ID ist der Dateiname (Kleinbuchstaben, Ziffern, `-`). Frontmatter mit `name`, `description`, `entries` (Liste der Einstiegs-IDs), `default` (Liste der Einstiege, für die sie Standard ist) und optional `target`; darunter der Prompt. `target` fehlt: die Spalte aus `sessionTarget` der Workflow-Konfiguration; `target: ""`: das Ticket bleibt stehen; sonst eine Spalten-ID. Unbekannte Spalten zählen wie ein fehlendes `target`.
+- **Platzhalter:** dieselben wie heute, je Einstieg wie in `prompt.ts` (`{{file}}`, `{{spec}}`, `{{references}}`, `{{task}}` für Tickets; `{{name}}`, `{{folder}}`, `{{spec}}`, `{{description}}`, `{{ticket}}` für Features), deutsch und englisch. `{{task}}` bleibt der Auftrag nach Phase und Typ.
+- **`sessionTarget` bleibt** in der Workflow-Konfiguration: Es legt weiter die Bau-Spalte und die Spalten zum Nachprüfen fest. Die Zielspalte einer Vorlage ersetzt nur, wohin das Ticket beim Start wandert.
+- **Gleicher Name:** Lokal und Repo gelten als gleich, wenn die ID (Dateiname) gleich ist; die lokale gilt.
+- **Standard:** Je Einstieg gilt die Vorlage mit `default` für diesen Einstieg; tragen ihn mehrere, gewinnt die lokale, dann die erste nach ID. Trägt ihn keine, gilt die erste angebotene nach ID. „Zum Standard machen“ nimmt die Markierung bei den anderen Vorlagen derselben Herkunft weg.
+- **Kein Einstieg bleibt leer:** Bietet keine Datei-Vorlage einen Einstieg an, gilt die eingebaute Vorgabe dafür (siehe unten).
+- **Vorgaben statt stiller Migration:** Gibt es weder Repo- noch lokale Vorlagen, nutzt Minimap einen eingebauten Satz (Herkunft „Vorgabe“), in der Sprache der App: die sechs Startvorlagen und „Ticket bearbeiten“, „Feature klären“, „Feature testen“. Die drei letzten übernehmen den Text aus `prompt`, `featurePrompt` und `boardPrompt` der Workflow-Konfiguration, falls dort einer steht. Der Reiter „Vorlagen“ bietet an, diesen Satz als Dateien anzulegen (ins Repo oder lokal). Ab dann liest Minimap die alten Schlüssel nicht mehr und schreibt sie nicht mehr in `workflow.json`.
+- **Skills im Prompt:** Der Prompt geht wie heute als erste Nachricht an `claude`. Ob ein Prompt, der mit `/skill` beginnt, dort als Befehl ausgeführt wird, ist nicht geprüft; Ticket 05 prüft es mit einem echten `claude` oder hält es als offen fest.
+
 ## Prototyp
 
 Der Klick-Dummy (Ticket 01) ist eine eigenständige HTML-Seite unter `prototype/session-templates/`, im Stil des Boards und mit Beispieldaten: Ticket-Karte mit Split-Button, Auswahldialog mit Vorschau und Reiter „Vorlagen“. Er dient nur dazu, den Ablauf zu klären, und wird nicht weiterverwendet: [prototype/session-templates/index.html](prototype/session-templates/index.html).
