@@ -51,8 +51,8 @@ export const files = {
     wholeEnvironment: (name: string) => `${name} (ganzer Ordner)`
   },
   preview: {
-    backTitle: 'Zurück zum Raster',
-    back: '◀ Raster',
+    backTitle: 'Zurück zu den Sessions',
+    back: '◀ Sessions',
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',

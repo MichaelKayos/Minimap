@@ -5311,7 +5311,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(header).toContainEqual(['Daneben öffnen', false])
       } finally {
         await restoreMenus()
-        await $('button*=Raster').click()
+        await $('.context-top button.back').click()
       }
     })
 
@@ -5324,7 +5324,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('button.switch-folder')).toHaveAttribute('title',
         `Ordner wechseln (${isMac ? 'Cmd+O' : 'Ctrl+Shift+O'})`)
       await tile().click()
-      await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zum Raster (${mod}+Shift+G)`)
+      await expect($('.context-top button.back')).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       await expect($('.switch-trigger')).toHaveAttribute('title', `Session wechseln (${mod}+Shift+S)`)
       await expect($('button[aria-label="Daneben"]')).toHaveAttribute('title', expect.stringContaining(`(${mod}+Shift+D)`))
       await $('.context-top button.back').click()
@@ -5341,7 +5341,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('.new-session')).toHaveAttribute('title',
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
         await tile().click()
-        await expect($('.context-top button.back')).toHaveAttribute('title', `Back to the grid (${mod}+Shift+G)`)
+        await expect($('.context-top button.back')).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
         await $('.context-top button.back').click()
       } finally {
         await chooseLanguage('Deutsch')

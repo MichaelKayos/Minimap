@@ -73,8 +73,8 @@ export const sessionDialogs = {
     retry: 'Erneut prüfen'
   },
   lists: {
-    backToGrid: 'Zurück zum Raster',
-    grid: 'Raster',
+    backToGrid: 'Zurück zu den Sessions',
+    grid: 'Sessions',
     archive: 'Archiv',
     ended: 'Beendet',
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,

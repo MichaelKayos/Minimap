@@ -23,7 +23,7 @@ export const menu: MenuMessages = {
   },
   go: {
     label: 'Go',
-    backToGrid: 'Back to Grid',
+    backToGrid: 'Back to Sessions',
     features: 'Features',
     switchSession: 'Switch Session …',
     nextNeedsYou: 'Next Session That Needs You',

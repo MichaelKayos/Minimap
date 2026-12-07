@@ -48,8 +48,8 @@ export const files: FilesMessages = {
     wholeEnvironment: (name) => `${name} (whole folder)`
   },
   preview: {
-    backTitle: 'Back to the grid',
-    back: '◀ Grid',
+    backTitle: 'Back to sessions',
+    back: '◀ Sessions',
     view: 'View',
     rendered: 'Rendered',
     source: 'Source',

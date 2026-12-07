@@ -33,7 +33,7 @@ export const menu = {
   },
   go: {
     label: 'Gehe zu',
-    backToGrid: 'Zurück zum Raster',
+    backToGrid: 'Zurück zu den Sessions',
     features: 'Features',
     switchSession: 'Session wechseln …',
     nextNeedsYou: 'Nächste Session, die dich braucht',

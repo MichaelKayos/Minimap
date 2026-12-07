@@ -28,8 +28,8 @@ export const environment = {
     noneNeedsYou: 'Keine Session braucht dich gerade.',
     besideNeedsContent: 'Daneben öffnen geht, sobald eine Session oder Datei offen ist.',
     workspace: 'Arbeitsbereich',
-    backToGrid: 'Zurück zum Raster',
-    grid: 'Raster',
+    backToGrid: 'Zurück zu den Sessions',
+    grid: 'Sessions',
     /** Der Zurück-Knopf im Vollbild nennt sein Ziel, wenn es nicht das Raster ist. */
     backToBoard: (feature: string) => `Zurück zum Board ${feature}`,
     board: (feature: string) => `Board ${feature}`,
