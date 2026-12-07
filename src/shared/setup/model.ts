@@ -1,0 +1,95 @@
+/**
+ * Die Einrichtung eines Ordners (app-rahmen/22): Minimap legt auf Wunsch die
+ * Agenten-Datei, `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, den
+ * Ticket-Ordner, `.minimap/workflow.json` und die Startvorlagen für Sessions
+ * an, nie über Vorhandenes. Zuletzt entsteht `.minimap/setup.json`; ist sie
+ * da, gilt der Ordner als eingerichtet. Pfade sind relativ zum Ordner, mit `/`.
+ */
+import type { Language } from '../i18n'
+
+/** Das Kennzeichen der Einrichtung im Ordner. */
+export const SETUP_PATH = '.minimap/setup.json'
+
+/** Die Fassung des Formats von `.minimap/setup.json`. */
+export const SETUP_VERSION = 1
+
+/** Der vorbelegte Ticket-Ordner. */
+export const DEFAULT_TICKET_ROOT = '.scratch'
+
+/** Die eingebauten Vorlagen für Inhalte. */
+export const setupTemplateIds = ['agents', 'agents-section', 'claude-import', 'glossary', 'issue-tracker', 'triage-labels', 'domain'] as const
+export type SetupTemplateId = (typeof setupTemplateIds)[number]
+
+/** Woher der Inhalt kam: eingebaut oder eine Benutzervorlage im Benutzerdatenordner. */
+export type SetupSource = 'builtin' | 'user'
+
+/** `file`: angelegt. `section`: Abschnitt eingefügt. `skipped`: war da, unberührt. */
+export type SetupMode = 'file' | 'section' | 'skipped'
+
+export interface SetupFileEntry {
+  template: SetupTemplateId
+  templateVersion: number
+  source: SetupSource
+  mode: SetupMode
+  /** SHA-256 des Geschriebenen (bei `section` nur des Abschnitts), als `sha256:<hex>`. Fehlt bei `skipped`. */
+  hash?: string
+}
+
+/** Der Inhalt von `.minimap/setup.json`. */
+export interface SetupRecord {
+  version: number
+  /** App-Version der letzten Einrichtung. */
+  minimap: string
+  /** Sprache der erzeugten Dateien. */
+  language: Language
+  /** Die Datei mit dem Minimap-Abschnitt. */
+  agentFile: 'AGENTS.md' | 'CLAUDE.md'
+  files: Record<string, SetupFileEntry>
+}
+
+/**
+ * Was die Einrichtung mit einem Eintrag tut:
+ * - `create`: legt die Datei oder den Ordner an.
+ * - `section`: ergänzt die vorhandene Datei um den Minimap-Abschnitt.
+ * - `skip`: lässt Vorhandenes unverändert.
+ * - `done`: schon von einem früheren, abgebrochenen Lauf angelegt (gleicher Inhalt).
+ */
+export type SetupAction = 'create' | 'section' | 'skip' | 'done'
+
+/** Welche Art Eintrag: eine Inhaltsdatei, der Ticket-Ordner, die Workflow-Konfiguration, eine Startvorlage, `setup.json`. */
+export type SetupItemKind = 'content' | 'folder' | 'workflow' | 'template' | 'record'
+
+export interface SetupPlanItem {
+  path: string
+  kind: SetupItemKind
+  action: SetupAction
+  /** Bei Inhaltsdateien: aus welcher Vorlage. */
+  template?: SetupTemplateId
+  source?: SetupSource
+}
+
+/** Warum der Ticket-Ordner nicht taugt; wie beim Basisordner des Boards. */
+export type SetupRootProblem = 'invalid' | 'outside' | 'unsupported' | 'not-folder' | 'unreadable'
+
+export type SetupPlan =
+  | { kind: 'ready'; root: string; rootLocked: boolean; agentFile: SetupRecord['agentFile']; items: SetupPlanItem[] }
+  /** Der Ordner ist schon eingerichtet (es gibt `.minimap/setup.json`). */
+  | { kind: 'configured'; newer: boolean }
+  | { kind: 'invalid'; problem: SetupRootProblem }
+
+export type SetupResult =
+  | { kind: 'done'; created: string[] }
+  | { kind: 'configured'; newer: boolean }
+  | { kind: 'invalid'; problem: SetupRootProblem }
+  /** Ein Schritt schlug fehl. `created`: was schon angelegt ist. Es gibt keine `setup.json`. */
+  | { kind: 'failed'; path: string; message: string; created: string[] }
+
+/** Für den Hinweis: Ist der Ordner eingerichtet, und hat der Nutzer den Hinweis für ihn ausgeblendet? */
+export interface SetupStatus {
+  configured: boolean
+  hintDismissed: boolean
+}
+
+/** Die Kennzeichen des Minimap-Abschnitts in einer vorhandenen Agenten-Datei. */
+export const SECTION_START = '<!-- minimap:start -->'
+export const SECTION_END = '<!-- minimap:end -->'
