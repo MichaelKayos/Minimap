@@ -1017,6 +1017,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .operation .notice-detail {
   font-family: var(--mono);
   font-size: var(--text-s);
+  /* Etwa eine Zeile je Eintrag, der sich nicht löschen ließ. */
+  white-space: pre-line;
 }
 
 .statusbar .branch {

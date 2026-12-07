@@ -1,8 +1,12 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteEntries, removeEntry, type DeleteOps } from './delete'
+import { deleteEntries, probeMove, removeEntry, type DeleteOps } from './delete'
+
+const windows = process.platform === 'win32'
 
 /** Eine Umgebung mit Dateien, einem Ordner und Verweisen nach außen. */
 let root: string
@@ -94,6 +98,29 @@ describe('deleteEntries', () => {
     expect(await readFile(join(env, 'a.md'), 'utf8')).toBe('a')
   })
 
+  it('meldet einen gesperrten Eintrag als Fehler, auch wenn die Meldung es nicht sagt', async () => {
+    // So meldet Windows eine gesperrte Datei aus `shell.trashItem`.
+    const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
+    const probe = vi.fn().mockResolvedValue("EBUSY: resource busy or locked, rename 'a.md'")
+    const used = ops({ trash, probe })
+    expect(await deleteEntries(env, ['a.md'], false, used)).toEqual([
+      { path: 'a.md', result: 'failed', reason: "EBUSY: resource busy or locked, rename 'a.md'" }
+    ])
+    expect(used.remove).not.toHaveBeenCalled()
+  })
+
+  it('verwechselt die Umgebung nicht mit anderer Schreibweise ihres Namens', async () => {
+    const outcomes = await deleteEntries(env, [`../${basename(env).toUpperCase()}`], false, ops())
+    expect(outcomes[0]!.result).toBe('refused')
+    expect(await readdir(env)).toContain('a.md')
+  })
+
+  it('entfernt einen Verweis auf die Umgebung selbst nur als Verweis', async () => {
+    await symlink(env, join(env, 'zurueck'), 'junction')
+    expect(await deleteEntries(env, ['zurueck'], false, ops())).toEqual([{ path: 'zurueck', result: 'deleted' }])
+    expect((await readdir(env)).sort()).toEqual(['a.md', 'b.md', 'nach-draussen', 'src'])
+  })
+
   it('löscht nach der Rückfrage endgültig und meldet Fehler dabei als gescheitert', async () => {
     expect(await deleteEntries(env, ['a.md'], true, ops())).toEqual([{ path: 'a.md', result: 'deleted' }])
     const remove = vi.fn().mockRejectedValue(new Error('irgendwas'))
@@ -123,4 +150,26 @@ describe('removeEntry', () => {
     expect(await readdir(env)).not.toContain('nach-draussen')
     await outsideIntact()
   })
+})
+
+describe('probeMove', () => {
+  it('lässt einen beweglichen Eintrag, wie er war', async () => {
+    expect(await probeMove(join(env, 'src'))).toBeUndefined()
+    expect((await readdir(env)).sort()).toEqual(['a.md', 'b.md', 'nach-draussen', 'src'])
+  })
+
+  it.skipIf(!windows)('erkennt eine gesperrte Datei und einen Ordner mit ihr', async () => {
+    const file = join(env, 'src', 'tief', 'c.ts')
+    const lock = spawn('powershell', ['-NoProfile', '-Command',
+      `$f=[IO.File]::Open('${file}','Open','Read','None'); Write-Output bereit; Start-Sleep 30`])
+    try {
+      await new Promise<void>((resolve) => lock.stdout.on('data', (data) => String(data).includes('bereit') && resolve()))
+      expect(await probeMove(file)).toMatch(/EBUSY|EPERM|EACCES/)
+      expect(await probeMove(join(env, 'src'))).toMatch(/EBUSY|EPERM|EACCES/)
+      expect((await readdir(join(env, 'src', 'tief')))).toEqual(['c.ts'])
+    } finally {
+      lock.kill()
+      await once(lock, 'exit')
+    }
+  }, 30_000)
 })

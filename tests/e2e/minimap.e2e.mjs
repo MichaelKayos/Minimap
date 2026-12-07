@@ -849,6 +849,76 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
+  it('löscht einen aufgeklappten Ordner mit offener Datei, fragt ohne Papierkorb eigens und warnt vor .minimap (dateien/24)', async () => {
+    const folder = join(project, 'loesch-ordner')
+    const single = join(project, 'ohne-papierkorb.txt')
+    const settings = join(project, '.minimap')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'datei.txt'), 'offen\n')
+    await writeFile(single, 'bleibt?\n')
+    await mkdir(settings, { recursive: true })
+    await writeFile(join(settings, 'test.json'), '{}\n')
+    const row = (path) => $(`#environment-explorer [role="treeitem"][title^="${path}"]`)
+    const dialog = () => $('dialog.ask-dialog')
+    const exists = (path) => access(path).then(() => true, () => false)
+    const deleteVia = async (path) => {
+      await menuOf(row(path))
+      await chooseInEntryMenu('Löschen …')
+      await expect(dialog()).toBeDisplayed()
+    }
+    let trash
+    try {
+      await openProject()
+      // Ein aufgeklappter Ordner, eine Datei darin offen: eine Rückfrage, die sie nennt, keine zweite.
+      await row('loesch-ordner').click()
+      await row('loesch-ordner/datei.txt').click()
+      await expect($('.file-preview')).toBeDisplayed()
+      await deleteVia('loesch-ordner')
+      await expect(dialog().$('h1')).toHaveText('„loesch-ordner“ in den Papierkorb verschieben?')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('loesch-ordner/datei.txt'))
+      await dialog().$('button=Löschen').click()
+      await expect(row('loesch-ordner')).not.toExist()
+      await expect(dialog()).not.toExist()
+      await expect($('.file-preview')).not.toExist()
+      expect(await exists(folder)).toBe(false)
+
+      // Ohne Papierkorb: zweite Rückfrage, „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei.
+      trash = await browser.electron.mock('shell', 'trashItem')
+      await trash.mockRejectedValue(new Error('Operation was aborted'))
+      await deleteVia('ohne-papierkorb.txt')
+      await dialog().$('button=Löschen').click()
+      await expect(dialog().$('h1')).toHaveText('Kein Papierkorb verfügbar. Endgültig löschen?')
+      await expect(dialog().$('button=Abbrechen')).toBeFocused()
+      await dialog().$('button=Abbrechen').click()
+      await expect(dialog()).not.toExist()
+      expect(await exists(single)).toBe(true)
+      await deleteVia('ohne-papierkorb.txt')
+      await dialog().$('button=Löschen').click()
+      await dialog().$('button=Endgültig löschen').click()
+      await expect(row('ohne-papierkorb.txt')).not.toExist()
+      expect(await exists(single)).toBe(false)
+
+      // Andere Fehler: ein Hinweis, der den Eintrag und den Grund nennt; nichts wird endgültig gelöscht.
+      await trash.mockRejectedValue(new Error('EACCES: permission denied'))
+      await deleteVia('.minimap')
+      // Heikle Ordner an der Wurzel: eigene Warnung, „Abbrechen“ vorgewählt.
+      await expect(dialog().$('#ask-warning')).toHaveText(expect.stringContaining('„.minimap“'))
+      await expect(dialog().$('button=Abbrechen')).toBeFocused()
+      await dialog().$('button=Löschen').click()
+      const notice = $('.window-notice')
+      await expect(notice).toHaveText(expect.stringContaining('Ein Eintrag ließ sich nicht löschen.'))
+      await expect(notice.$('.notice-detail')).toHaveText('.minimap: EACCES: permission denied')
+      await expect(dialog()).not.toExist()
+      expect(await exists(join(settings, 'test.json'))).toBe(true)
+    } finally {
+      await trash?.mockRestore()
+      await restoreMenus()
+      await rm(folder, { recursive: true, force: true })
+      await rm(single, { force: true })
+      await rm(settings, { recursive: true, force: true })
+    }
+  })
+
   it('führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)', async () => {
     await openProject()
     const targets = () => browser.execute(() =>
