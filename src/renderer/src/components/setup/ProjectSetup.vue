@@ -2,7 +2,9 @@
 /**
  * „Projekt einrichten …“ (app-rahmen/22): der unaufdringliche Hinweis in der
  * Kopfzeile, solange der Ordner nicht eingerichtet ist, und der Dialog, der
- * auch über das Menü aufgeht. Der Hinweis meldet sich nicht im Live-Bereich:
+ * auch über das Menü aufgeht. Beim ersten Öffnen eines nicht eingerichteten
+ * Ordners geht der Dialog einmal von selbst auf (app-rahmen/23), außer der
+ * Hinweis ist für ihn ausgeblendet. Der Hinweis meldet sich nicht im Live-Bereich:
  * Er ist ein Angebot, keine Nachricht.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -23,9 +25,19 @@ onMounted(() => {
   stops.push(api.setup.onRequested(() => (open.value = true)))
   stops.push(api.setup.onStatusChanged((latest) => (status.value = latest)))
   // Ohne Antwort kein Hinweis: Er ist nur ein Angebot.
-  api.setup.status().then((latest) => (status.value ??= latest), () => undefined)
+  api.setup.status().then((latest) => {
+    status.value ??= latest
+    offerOnce(latest)
+  }, () => undefined)
 })
 onBeforeUnmount(() => stops.forEach((stop) => stop()))
+
+/** Öffnet den Dialog für einen Ordner nur einmal von selbst; gemerkt wird es in den Einstellungen der App. */
+function offerOnce(latest: SetupStatus): void {
+  if (latest.configured || latest.hintDismissed || latest.offered) return
+  open.value = true
+  api.setup.markOffered()
+}
 
 function dismiss(): void {
   if (status.value) status.value = { ...status.value, hintDismissed: true }

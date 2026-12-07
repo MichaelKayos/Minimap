@@ -51,6 +51,10 @@ export const setup = {
     createdBefore: 'Bis dahin angelegt:',
     nothingCreated: 'Bis dahin wurde nichts angelegt.',
     retry: 'Ein neuer Versuch setzt fort, ohne etwas zu überschreiben.',
-    loadFailed: 'Der Ordner ließ sich nicht prüfen.'
+    loadFailed: 'Der Ordner ließ sich nicht prüfen.',
+    startSession: 'Danach eine Einrichtungs-Session starten',
+    startSessionHint: 'Claude befragt dich zum Projekt und prüft, ob alles zur App und ihrem Workflow passt.',
+    sessionName: 'Einrichtung',
+    sessionFailed: (message: string) => `Der Ordner ist eingerichtet, aber die Einrichtungs-Session ließ sich nicht starten: ${message}`
   }
 }

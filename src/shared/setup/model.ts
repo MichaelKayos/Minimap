@@ -94,6 +94,8 @@ export type SetupResult =
 export interface SetupStatus {
   configured: boolean
   hintDismissed: boolean
+  /** Wurde der Dialog für den Ordner schon einmal von selbst geöffnet (app-rahmen/23)? */
+  offered: boolean
 }
 
 /** Die Kennzeichen des Minimap-Abschnitts in einer vorhandenen Agenten-Datei. */

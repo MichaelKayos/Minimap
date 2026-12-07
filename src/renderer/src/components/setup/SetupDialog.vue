@@ -3,17 +3,24 @@
  * Der Dialog „Projekt einrichten“ (app-rahmen/22): fragt nach dem
  * Ticket-Ordner und zeigt je Datei, ob sie angelegt, um den Minimap-Abschnitt
  * ergänzt oder übersprungen wird. Geschrieben wird erst mit „Einrichten“; der
- * Hauptprozess plant dann selbst neu und überschreibt nichts.
+ * Hauptprozess plant dann selbst neu und überschreibt nichts. Danach startet
+ * auf Wunsch die Einrichtungs-Session (app-rahmen/23): eine Claude-Session, die
+ * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onMounted, ref } from 'vue'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
+import { errorText } from '../../readable-error'
 import { useMessages } from '../../i18n'
+import { useTerminalsStore } from '../../stores/terminals'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
+const terminals = useTerminalsStore()
+/** Nach dem Einrichten eine Einrichtungs-Session starten; vorbelegt. */
+const startSession = ref(true)
 
 const root = ref('')
 const plan = ref<SetupPlan>()
@@ -74,6 +81,18 @@ async function submit(): Promise<void> {
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
+  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value.initPrompt)
+}
+
+/** Startet die Einrichtungs-Session mit den gemerkten Optionen, wie eine Session aus dem Board. */
+async function startSetupSession(prompt: string): Promise<void> {
+  emit('close')
+  try {
+    const { choices } = await api.newSession.form()
+    await terminals.startNewSession({ ...choices, folder: '', name: t.value.setup.dialog.sessionName, prompt })
+  } catch (error) {
+    terminals.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
+  }
 }
 </script>
 
@@ -136,6 +155,14 @@ async function submit(): Promise<void> {
           </li>
         </ul>
       </section>
+
+      <div class="session-choice">
+        <label class="toggle">
+          <input v-model="startSession" type="checkbox" aria-describedby="setup-session-hint" />
+          {{ t.setup.dialog.startSession }}
+        </label>
+        <small id="setup-session-hint" class="toggle-hint">{{ t.setup.dialog.startSessionHint }}</small>
+      </div>
     </template>
 
     <template #actions="{ keys }">
@@ -221,5 +248,31 @@ async function submit(): Promise<void> {
 .muted {
   margin: 0;
   color: var(--muted);
+}
+
+.session-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.toggle-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
 }
 </style>

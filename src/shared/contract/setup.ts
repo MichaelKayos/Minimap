@@ -16,6 +16,8 @@ export const setup = {
   run: request('setup.run', { in: root, out: type<SetupResult>() }),
   /** Blendet den Hinweis für diesen Ordner aus, auf diesem Rechner. */
   dismissHint: message('setup.dismissHint', { in: none }),
+  /** Der Dialog wurde für diesen Ordner von selbst geöffnet; er öffnet sich dort nicht noch einmal (app-rahmen/23). */
+  markOffered: message('setup.markOffered', { in: none }),
   /** Im Menü wurde „Projekt einrichten …“ gewählt. */
   requested: event('setup.requested', type<void>()),
   /** Der Stand hat sich geändert, etwa nach dem Einrichten in einem anderen Fenster. */

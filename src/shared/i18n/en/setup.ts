@@ -52,6 +52,10 @@ export const setup: Messages['setup'] = {
     createdBefore: 'Created until then:',
     nothingCreated: 'Nothing was created until then.',
     retry: 'Trying again continues without overwriting anything.',
-    loadFailed: 'The folder could not be checked.'
+    loadFailed: 'The folder could not be checked.',
+    startSession: 'Then start a setup session',
+    startSessionHint: 'Claude interviews you about the project and checks that everything fits the app and its workflow.',
+    sessionName: 'Setup',
+    sessionFailed: (message: string) => `The folder is set up, but the setup session could not start: ${message}`
   }
 }

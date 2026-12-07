@@ -6232,15 +6232,33 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await setupDialog().$('button[type="submit"]').click()
       await expect(setupDialog().$('.outcome')).toHaveText(expect.stringContaining('Eingerichtet.'))
     }
+    /** Der Haken „Danach eine Einrichtungs-Session starten“ (app-rahmen/23). */
+    const sessionToggle = () => setupDialog().$('.session-choice input[type="checkbox"]')
+    const withoutSession = async () => {
+      await expect(sessionToggle()).toBeSelected()
+      await sessionToggle().click()
+      await expect(sessionToggle()).not.toBeSelected()
+    }
+    const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
+    /** Schaltet in `settings.json` das Öffnen von selbst ein oder aus; die übrigen Einstellungen bleiben. */
+    const autoOffer = async (on) => {
+      const settings = JSON.parse(await readFile(settingsFile, 'utf8').catch(() => '{}'))
+      await writeFile(settingsFile, JSON.stringify({ ...settings, setupAutoOffer: on }))
+    }
+    before(() => autoOffer(true))
+    after(() => autoOffer(false))
 
     it('richtet einen leeren Ordner erst nach der Bestätigung ein und blendet danach den Hinweis aus', async () => {
       const empty = folder('Ostlicht')
       await rm(empty, { recursive: true, force: true })
       await mkdir(empty, { recursive: true })
       await openOther(empty)
-      await expect($('.setup-hint')).toBeDisplayed()
-      await $('.setup-hint').$('button=Projekt einrichten …').click()
+      // Beim ersten Öffnen geht der Dialog von selbst auf, einmal je Ordner (app-rahmen/23).
       await expect(setupDialog()).toBeDisplayed()
+      await expect($('.setup-hint')).toBeDisplayed()
+      await browser.waitUntil(async () => (JSON.parse(await readFile(settingsFile, 'utf8').catch(() => '{}')).setupOffered ?? [])
+        .some((path) => path.endsWith('Ostlicht')), { timeoutMsg: 'Das Angebot steht nicht in settings.json' })
+      await withoutSession()
       await expect($('#setup-root')).toHaveValue('.scratch')
       await expect(planRow('AGENTS.md')).toHaveText(expect.stringContaining('wird angelegt'))
       await expect(planRow('CLAUDE.md')).toHaveText(expect.stringContaining('wird angelegt'))
@@ -6261,8 +6279,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const setup = JSON.parse(await readFile(join(empty, '.minimap', 'setup.json'), 'utf8'))
       expect(setup).toMatchObject({ version: 1, language: 'de', agentFile: 'AGENTS.md' })
       expect(Object.keys(setup.files)).toEqual(['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md',
-        'docs/agents/triage-labels.md', 'docs/agents/domain.md'])
-      await access(join(empty, 'tickets'))
+        'docs/agents/triage-labels.md', 'docs/agents/domain.md', 'docs/adr/README.md', 'tickets/erste-schritte/spec.md',
+        'tickets/erste-schritte/issues/01-einrichtung-pruefen.md'])
+      expect(await readFile(join(empty, 'tickets', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md'), 'utf8')).toContain('# 01: Einrichtung prüfen')
+      // Ohne Haken startet keine Session; der Dialog zeigt das Ergebnis.
+      await expect($('.start-terminal')).not.toBeExisting()
       // Die Startvorlagen aus session-templates/04.
       expect((await readdir(join(empty, '.minimap', 'templates'))).length).toBeGreaterThan(0)
       expect(JSON.parse(await readFile(join(empty, '.minimap', 'workflow.json'), 'utf8')).prompt).toBeUndefined()
@@ -6282,6 +6303,10 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(join(withClaude, 'CLAUDE.md'), '# Regeln\n')
       await writeFile(join(withClaude, 'GLOSSARY.md'), '# Eigenes Glossar\n')
       await openOther(withClaude)
+      // Von selbst aufgegangen; „Abbrechen“ schreibt nichts.
+      await setupDialog().$('button*=Abbrechen').click()
+      await expect(setupDialog()).not.toBeExisting()
+      expect((await readdir(withClaude)).sort()).toEqual(['CLAUDE.md', 'GLOSSARY.md'])
       await $('.setup-hint').$('button[aria-label="Hinweis für diesen Ordner ausblenden"]').click()
       await expect($('.setup-hint')).not.toBeExisting()
       // Gemerkt im Benutzerdatenordner, nicht im Ordner.
@@ -6294,6 +6319,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(planRow('CLAUDE.md')).toHaveText(expect.stringContaining('bekommt den Minimap-Abschnitt'))
       await expect(planRow('GLOSSARY.md')).toHaveText(expect.stringContaining('ist da, bleibt unverändert'))
       await expect(planRow('AGENTS.md')).not.toBeExisting()
+      await withoutSession()
       await confirm()
       expect(await readFile(join(withClaude, 'CLAUDE.md'), 'utf8')).toMatch(/^# Regeln\n\n<!-- minimap:start -->\n[\s\S]*docs\/agents\/[\s\S]*<!-- minimap:end -->\n$/)
       expect(await readFile(join(withClaude, 'GLOSSARY.md'), 'utf8')).toBe('# Eigenes Glossar\n')
@@ -6312,7 +6338,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Eine Datei `docs` lässt `docs/agents/` nicht entstehen.
       await writeFile(join(broken, 'docs'), 'kein Ordner')
       await openOther(broken)
-      await $('.setup-hint').$('button=Projekt einrichten …').click()
+      await expect(setupDialog()).toBeDisplayed()
+      await withoutSession()
       await browser.waitUntil(() => setupDialog().$('button[type="submit"]').isEnabled(), { timeoutMsg: '„Einrichten“ bleibt gesperrt' })
       await setupDialog().$('button[type="submit"]').click()
       const failure = setupDialog().$('.outcome.error')
@@ -6331,6 +6358,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await readFile(join(broken, 'AGENTS.md'), 'utf8')).toBe(agents)
       expect(JSON.parse(await readFile(join(broken, '.minimap', 'setup.json'), 'utf8')).files['AGENTS.md'].mode).toBe('file')
       await setupDialog().$('button=Schließen').click()
+    })
+
+    it('startet nach dem Einrichten die Einrichtungs-Session (app-rahmen/23)', async () => {
+      const fresh = folder('Nordwind')
+      await rm(fresh, { recursive: true, force: true })
+      await mkdir(fresh, { recursive: true })
+      await openOther(fresh)
+      await expect(setupDialog()).toBeDisplayed()
+      await expect(sessionToggle()).toBeSelected()
+      await browser.waitUntil(() => setupDialog().$('button[type="submit"]').isEnabled(), { timeoutMsg: '„Einrichten“ bleibt gesperrt' })
+      await setupDialog().$('button[type="submit"]').click()
+      // Der Dialog schließt sich, und die Session startet mit der Vorlage „init-session“.
+      await expect(setupDialog()).not.toBeExisting()
+      await expect($('.start-terminal')).toBeDisplayed()
+      await access(join(fresh, '.minimap', 'setup.json'))
+      await browser.waitUntil(async () => (await browser.execute(() =>
+        document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+      await browser.keys('j')
+      await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
     })
   })
 
