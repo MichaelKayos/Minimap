@@ -35,3 +35,32 @@
 .subagent-unknown {
   font-style: italic;
 }
+
+/*
+ * Die Stufen-Töne der Spalten im Workflow-Board. Ein Element mit der Klasse
+ * `stage-<ton>` bekommt seinen Ton in `--stage-color`. Kein Status: dafür gibt
+ * es die Klassen oben.
+ */
+.stage-slate {
+  --stage-color: var(--stage-slate);
+}
+
+.stage-violet {
+  --stage-color: var(--stage-violet);
+}
+
+.stage-teal {
+  --stage-color: var(--stage-teal);
+}
+
+.stage-orchid {
+  --stage-color: var(--stage-orchid);
+}
+
+.stage-moss {
+  --stage-color: var(--stage-moss);
+}
+
+.stage-stone {
+  --stage-color: var(--stage-stone);
+}

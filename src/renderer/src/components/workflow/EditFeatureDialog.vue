@@ -1,0 +1,168 @@
+<script setup lang="ts">
+/**
+ * „Feature bearbeiten“: Name und Beschreibung in spec.md. Der Ordner bleibt,
+ * damit Tickets, Sessions und Verweise gültig bleiben
+ * (.scratch/workflow-board/issues/18-feature-bearbeiten.md). Hier wird ein
+ * Feature auch eingestellt und wiederbelebt.
+ */
+import { computed, ref } from 'vue'
+import { api } from '../../app/api'
+import { useMessages } from '../../i18n'
+import { errorText } from '../../readable-error'
+import { useWorkflowStore } from '../../stores/workflow'
+import AppIcon from '../AppIcon.vue'
+import WorkflowDialog from './WorkflowDialog.vue'
+
+const emit = defineEmits<{ close: [] }>()
+
+const workflow = useWorkflowStore()
+const t = useMessages()
+
+const title = ref(workflow.feature?.title ?? '')
+const description = ref(workflow.feature?.description ?? '')
+/** Was gerade geschrieben wird; der Knopf sagt es, Esc wartet. */
+const working = ref<'save' | 'revive'>()
+const busy = computed(() => working.value !== undefined)
+const problem = ref<string>()
+const reviveProblem = ref<string>()
+/** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
+const dirty = computed(() => {
+  const feature = workflow.feature
+  return !!feature && (title.value.trim() !== feature.title || description.value !== feature.description)
+})
+/** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
+const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
+const restoreTickets = ref(true)
+
+/* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
+function sunset(): void {
+  if (dirty.value) return
+  emit('close')
+  workflow.sunsetOpen = true
+}
+
+async function revive(): Promise<void> {
+  const id = workflow.featureId
+  if (busy.value || !id) return
+  working.value = 'revive'
+  reviveProblem.value = undefined
+  try {
+    const result = await workflow.revive(id, { restoreTickets: restorable.value > 0 && restoreTickets.value })
+    if (result.ok) emit('close')
+    else reviveProblem.value = result.message
+  } finally {
+    working.value = undefined
+  }
+}
+
+async function save(): Promise<void> {
+  const feature = workflow.feature
+  if (busy.value || !feature || !title.value.trim() || !dirty.value) return
+  working.value = 'save'
+  problem.value = undefined
+  const text = t.value.workflow.editFeature
+  try {
+    // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
+    const result = await api.workflow.editFeature({ feature: feature.id, hash: feature.specHash, title: title.value.trim(), description: description.value })
+    if (result.kind === 'saved') {
+      workflow.notifyBoard(text.saved)
+      emit('close')
+      return
+    }
+    problem.value = result.kind === 'failed' ? t.value.workflow.ticket.writeFailed(result.message) : result.kind === 'changed' ? text.changed : text[result.reason]
+  } catch (error) {
+    problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
+  } finally {
+    working.value = undefined
+  }
+}
+</script>
+
+<template>
+  <WorkflowDialog :title="t.workflow.editFeature.title" :busy="busy" @close="emit('close')" @submit="save">
+    <label class="field">
+      <span class="caption">{{ t.workflow.editFeature.name }}</span>
+      <input v-model="title" type="text" maxlength="80" required autofocus />
+    </label>
+    <label class="field">
+      <span class="caption">{{ t.workflow.editFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+      <textarea v-model="description" rows="4" maxlength="2000"></textarea>
+    </label>
+    <div class="field">
+      <span class="caption">{{ t.workflow.editFeature.folder }}</span>
+      <p class="path">{{ workflow.feature?.path }}/</p>
+      <small>{{ t.workflow.editFeature.hint }}</small>
+    </div>
+    <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+
+    <!-- Ein eingestelltes Feature: Zustand, Grund und der Weg zurück, mit den Tickets. -->
+    <section v-if="workflow.feature?.sunset" class="revive" aria-labelledby="edit-feature-sunset">
+      <p id="edit-feature-sunset" class="state">{{ t.workflow.editFeature.sunsetState(workflow.feature.sunsetReason) }}</p>
+      <label v-if="restorable > 0" class="toggle">
+        <input v-model="restoreTickets" type="checkbox" aria-describedby="edit-feature-restore-hint" />
+        {{ t.workflow.restore.option(restorable) }}
+      </label>
+      <small v-if="restorable > 0" id="edit-feature-restore-hint">{{ t.workflow.restore.hint }}</small>
+      <small v-else>{{ t.workflow.restore.none }}</small>
+      <div class="revive-action">
+        <button type="button" class="button" :disabled="busy" @click="revive">
+          <AppIcon name="history" /> {{ working === 'revive' ? t.workflow.restore.busy : t.workflow.restore.confirm }}
+        </button>
+      </div>
+      <div v-if="reviveProblem" class="error-row">
+        <p class="error" role="alert">{{ reviveProblem }}</p>
+        <button type="button" class="button quiet" :disabled="busy" @click="revive">{{ t.workflow.sunset.retry }}</button>
+      </div>
+    </section>
+
+    <template #actions="{ keys }">
+      <button
+        v-if="workflow.feature && !workflow.feature.sunset"
+        type="button"
+        class="button side-action"
+        :disabled="busy || dirty"
+        :title="dirty ? t.workflow.editFeature.saveFirst : undefined"
+        @click="sunset"
+      >
+        <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
+      </button>
+      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button
+        type="submit"
+        class="button primary"
+        :disabled="busy || !title.trim() || !dirty"
+        :title="dirty ? undefined : t.workflow.editFeature.unchanged"
+      >
+        <AppIcon name="check" /> {{ working === 'save' ? t.workflow.editFeature.busy : t.workflow.editFeature.save }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
+      </button>
+    </template>
+  </WorkflowDialog>
+</template>
+
+<style scoped>
+/* Abgesetzt links: betrifft das ganze Feature, nicht nur Name und Beschreibung. */
+.side-action {
+  margin-inline-end: auto;
+}
+
+/* Abgesetzt durch eine Linie, wie ein eigener Abschnitt im Dialog. */
+.revive {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.state {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.revive-action {
+  display: flex;
+}
+</style>

@@ -96,7 +96,7 @@ if (!screenshots && !realOnly) {
 
 /** Für `npm run screenshots`: aus dem Profil der ersten Stufe, bevor es gelöscht wird. */
 async function copyScreenshots(staging) {
-  const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png']
+  const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png', 'workflow-features.png', 'workflow-ticket.png']
   await Promise.all(files.map((file) => access(join(staging, file))))
   const destination = process.env.MINIMAP_SCREENSHOT_OUTPUT_DIR
     ?? resolve(import.meta.dirname, '../../docs/screenshots')

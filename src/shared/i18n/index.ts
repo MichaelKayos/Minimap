@@ -8,7 +8,7 @@
  *   und Einzahl/Mehrzahl stehen im Katalog, nicht am Aufruf.
  * - Nur Text der Oberfläche. Logs bleiben deutsch, und was an `claude` geht
  *   oder auf dessen Bildschirm gesucht wird, kommt nie von hier
- *   (.scratch/i18n/spec.md, Abschnitt 3).
+ *   (.scratch/app-rahmen/specs/i18n.md, Abschnitt 3).
  */
 import { de, type Messages } from './de'
 import { en } from './en'

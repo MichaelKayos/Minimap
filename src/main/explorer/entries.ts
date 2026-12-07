@@ -9,7 +9,7 @@ import { isInside } from '../folders'
 const PARALLEL_LINKS = 32
 
 // Bewusst `de` in beiden Sprachen: Für Dateinamen sortiert es gleich gut, und der
-// Baum springt beim Wechsel der Sprache nicht (.scratch/i18n/spec.md, Abschnitt 4.5).
+// Baum springt beim Wechsel der Sprache nicht (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.5).
 const byName = new Intl.Collator('de', { numeric: true }).compare
 
 async function linkEntry(

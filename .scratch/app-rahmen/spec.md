@@ -1,0 +1,17 @@
+---
+title: "App-Rahmen"
+description: "Startseite, Fenster, Menüs, Tastaturbedienung, Sprache, Barrierefreiheit und Statusleiste."
+---
+
+# App-Rahmen
+
+Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt unter **Früher:** seine alte Nummer.
+
+## Spezifikationen
+
+- [Mehrsprachigkeit: Deutsch und Englisch](specs/i18n.md) (früher `i18n`): Minimap spricht Deutsch und Englisch, folgt beim ersten Start der Systemsprache und lässt sich im Menü sofort umstellen.
+
+Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
+
+- `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02, 03, 04, 05, 20
+- `feinschliff` ([Spezifikation](../technik/specs/feinschliff.md)): 15, 16, 17, 18, 19

@@ -116,7 +116,46 @@ describe('watchGitBranch', () => {
     await pause()
     expect(seen.at(-1)).toBe('fertig')
     expect(new Set(seen).size).toBe(seen.length)
-    expect(seen.length).toBeLessThan(10)
+  })
+
+  /*
+   * Wie viele Zwischenstände der Test oben sieht, hängt davon ab, wie schnell
+   * das Dateisystem schreibt. Hier ist die Zeit fest: Was zwischen zwei Mal
+   * Nachsehen passiert, ergibt genau eine Meldung.
+   */
+  it('fasst die Änderungen zwischen zwei Mal Nachsehen zu einer Meldung zusammen', async () => {
+    vi.useFakeTimers()
+    try {
+      const gitDir = join(environment, '.git')
+      let text = 'ref: refs/heads/main\n'
+      const files: GitFiles = {
+        kind: (path) => Promise.resolve(path === gitDir ? 'directory' : undefined),
+        readText: (path) => Promise.resolve(path === join(gitDir, 'HEAD') ? text : undefined)
+      }
+      watch(files)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(seen).toEqual(['main'])
+
+      for (let step = 0; step < 30; step++) text = `ref: refs/heads/s${step}\n`
+      text = 'ref: refs/heads/fertig\n'
+      await vi.advanceTimersByTimeAsync(20)
+      expect(seen).toEqual(['main', 'fertig'])
+
+      // Ändert sich nichts mehr, meldet der Wächter auch nichts mehr.
+      await vi.advanceTimersByTimeAsync(200)
+      expect(seen).toEqual(['main', 'fertig'])
+
+      // Eine Änderung je Mal Nachsehen kommt einzeln an.
+      text = 'ref: refs/heads/eins\n'
+      await vi.advanceTimersByTimeAsync(20)
+      text = 'ref: refs/heads/zwei\n'
+      await vi.advanceTimersByTimeAsync(20)
+      expect(seen).toEqual(['main', 'fertig', 'eins', 'zwei'])
+    } finally {
+      close?.()
+      close = undefined
+      vi.useRealTimers()
+    }
   })
 
   it('liest nach dem Beenden nichts mehr', async () => {

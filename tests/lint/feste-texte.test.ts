@@ -9,7 +9,7 @@
 //   `Failed` mit Art und Text aus dem Katalog (Feinschliff 17, A8).
 //
 // Ausnahmen stehen in `allowed` mit Begründung: Logs und Diagnose bleiben
-// deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/i18n/spec.md,
+// deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/app-rahmen/specs/i18n.md,
 // Abschnitt 3).
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -27,7 +27,21 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/explorer/preview-watch.ts', text: 'fehlt', why: 'Wert zum Vergleichen, wird nicht gezeigt' },
   { file: 'src/main/ipc/routes/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
   { file: 'src/renderer/src/components/EnvironmentView.vue', text: ': Minimap', why: 'Name der App' },
-  { file: 'src/main/sessions/index.ts', text: 'initSessions fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' }
+  { file: 'src/main/sessions/index.ts', text: 'initSessions fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
+  // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
+  ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'Triagiere das Ticket', 'Wir arbeiten am Feature', 'Ich teste das Feature', 'Dem Ticket fehlen', 'Das Ticket ist für', 'die Dokumentation zum Feature', 'Wir beginnen das Feature', 'Prüfe nach, was umgesetzt wurde']
+    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text für claude: Vorgabe der ersten Nachricht' })),
+  // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
+  ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind']
+    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche' })),
+  { file: 'src/shared/workflow/prompt.ts', text: 'Auf wontfix gesetzt', why: 'Vermerk in der Ticket-Datei beim Einstellen eines Features, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'wiederhergestellt, weil das Feature wiederbelebt wurde', why: 'Vermerk in der Ticket-Datei beim Wiederbeleben eines Features, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Behebe den Fehler im Ticket', why: 'Auftrag eines Bug-Tickets an claude, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Schritte zum Nachstellen', why: 'Überschrift in der Datei eines Bug-Tickets, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Ein Test stellt den Fehler nach', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)' },
+  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' }
 ]
 
 function files(directory: string): string[] {
@@ -112,7 +126,7 @@ function templateFindings(file: string, text: string): string[] {
   return findings.sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]))
 }
 
-/** Protokoll und Konsole bleiben deutsch (.scratch/i18n/spec.md, Abschnitt 3). */
+/** Protokoll und Konsole bleiben deutsch (.scratch/app-rahmen/specs/i18n.md, Abschnitt 3). */
 const LOG_CALL = /\b(logError|logInfo|logWarn|reportError|log\.(error|info)|console\.(error|warn|info|log))\(/
 
 function scriptFindings(file: string, text: string): string[] {

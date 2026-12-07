@@ -1,6 +1,8 @@
+import { execFile } from 'node:child_process'
 import { copyFile, link, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { promisify } from 'node:util'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../../../shared/timing'
@@ -141,7 +143,11 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     // Der Testprozess steht an der Stelle der nativen CLI und gibt die Argumente aus.
     executable = join(bin, 'claude.exe')
     await link(process.execPath, executable).catch(() => copyFile(process.execPath, executable))
-  })
+    // Den ersten Start einer neuen EXE prüft Windows erst; allein dauert er rund
+    // 2 Sekunden, jeder weitere 0,1. Das gehört zum Aufbau, nicht zu einem Test.
+    // Direkt gestartet: `PATH` zeigt erst ab `beforeEach` auf die Test-EXE.
+    await promisify(execFile)(executable, ['-e', '0'])
+  }, 30_000)
 
   beforeEach(() => {
     vi.stubEnv('PATH', [

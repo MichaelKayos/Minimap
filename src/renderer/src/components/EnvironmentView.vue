@@ -10,12 +10,15 @@ import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
 import { rasterTiles, type RasterTile } from '../raster-tiles'
+import { isGridKey, nextTile } from '../grid-navigation'
 import { isComplete, type Build } from '../start-steps'
 import { statusClass, statusWord, stopPhaseLabel } from '../status'
 import { useEditingStore } from '../stores/editing'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { useWorkflowStore } from '../stores/workflow'
+import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
@@ -51,6 +54,7 @@ let stopGitBranch: (() => void) | undefined
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
+const workflow = useWorkflowStore()
 const t = useMessages()
 const edits = useEditingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
@@ -173,6 +177,22 @@ const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
   builds: terminals.builds
 }))
 
+/** Was im Raster den Fokus trägt: „Neue Session“ und je sichtbare Kachel ihr Titel. */
+const tileTargets = '.new-session, .raster > article:not(.filtered-out) .open-session'
+
+/** Pfeiltasten, Pos1 und Ende führen von Kachel zu Kachel, in der Lage des Rasters. */
+function moveInRaster(event: KeyboardEvent): void {
+  if (!isGridKey(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const targets = [...(overview.value?.querySelectorAll<HTMLElement>(tileTargets) ?? [])]
+  const from = targets.findIndex((target) => target === event.target)
+  if (from < 0) return
+  // Die Lage der Karte, nicht die des Knopfs darin: So liegen Kacheln einer Zeile gleich hoch.
+  const boxes = targets.map((target) => (target.closest('article, .new-card') ?? target).getBoundingClientRect())
+  const to = nextTile(boxes, from, event.key)
+  event.preventDefault()
+  if (to !== undefined) targets[to]?.focus()
+}
+
 function openTile({ session, provisional }: RasterTile): void {
   if (!session.id) terminals.showStarting()
   else if (provisional) terminals.show(session.id)
@@ -221,7 +241,7 @@ const switcher = ref<InstanceType<typeof SessionSwitcher>>()
 /** „Session wechseln …“: die Liste oben, im Raster die erste Kachel. */
 async function focusSwitcher(): Promise<void> {
   if (contextToolbar.value) return switcher.value?.open()
-  if (list.value) await backToGrid()
+  if (list.value || workflow.view) await backToGrid()
   overview.value?.querySelector<HTMLElement>('.raster > article:not(.filtered-out) .open-session')?.focus()
 }
 
@@ -256,17 +276,43 @@ function goTo(command: GoCommand): void {
   if (command === 'backToGrid') {
     terminals.closePicker()
     void backToGrid()
-  } else if (command === 'switchSession') void focusSwitcher()
+  } else if (command === 'features') void showFeaturesFromMenu()
+  else if (command === 'switchSession') void focusSwitcher()
   else if (command === 'nextNeedsYou') openNextNeedingYou()
   else openBeside()
 }
+
+/** „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst. */
+async function showFeaturesFromMenu(): Promise<void> {
+  terminals.closePicker()
+  await terminals.back()
+  if (fullscreen.value) return
+  list.value = undefined
+  workflow.showFeatures()
+}
+
+/**
+ * Wohin „◀“ im Vollbild führt, sagt der Knopf: ins Board, aus dem die Session
+ * kam, in die Features oder ins Raster (workflow-board/38).
+ */
+const backTarget = computed(() => {
+  const words = t.value.environment.view
+  if (workflow.view === 'board' && workflow.feature) {
+    return { label: words.board(workflow.feature.title), title: words.backToBoard(workflow.feature.title) }
+  }
+  if (workflow.view === 'features') return { label: words.features, title: words.backToFeatures }
+  return { label: words.grid, title: words.backToGrid }
+})
 
 async function toggleSidebar(): Promise<void> {
   if (!narrow.value) return
   if (drawerVisible.value) return closeSidebar(true)
   sidebarOpen.value = true
   await nextTick()
-  if (drawerVisible.value) sidebar.value?.focus()
+  if (!drawerVisible.value) return
+  // Gleich in den Baum: Pfeiltasten und Tippen wirken sofort.
+  const tree = sidebar.value?.querySelector<HTMLElement>('[role="tree"]')
+  ;(tree ?? sidebar.value)?.focus()
 }
 
 function closeSidebar(restoreFocus = false): void {
@@ -305,6 +351,7 @@ function rememberOverviewFocus(event: FocusEvent): void {
 }
 
 async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
+  workflow.close()
   list.value = kind
   await nextTick()
   if (list.value !== kind || fullscreen.value) return
@@ -316,11 +363,14 @@ async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
 }
 
 async function backToGrid(): Promise<void> {
+  // Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board.
+  // Vom Board selbst zurück ins Raster.
+  if (!fullscreen.value) workflow.close()
   list.value = undefined
   // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
   await terminals.back()
   await nextTick()
-  if (fullscreen.value || list.value || terminals.dialogOpen || drawerVisible.value) return
+  if (fullscreen.value || list.value || workflow.view || terminals.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
   } else overviewHeading.value?.focus({ preventScroll: true })
@@ -394,6 +444,7 @@ const quickChoices = ref('')
 onMounted(() => {
   edits.follow()
   terminals.follow()
+  workflow.follow()
   void store.follow()
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
@@ -483,8 +534,8 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" :title="shortcut.titled(t.environment.view.backToGrid, 'backToGrid')" @click="backToGrid">
-          <AppIcon name="back" /> {{ t.environment.view.grid }}
+        <button type="button" class="button quiet back" :title="shortcut.titled(backTarget.title, 'backToGrid')" @click="backToGrid">
+          <AppIcon name="back" /> <span class="back-label">{{ backTarget.label }}</span>
         </button>
         <SessionSwitcher
           ref="switcher"
@@ -499,11 +550,22 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list }" @focusin="rememberOverviewFocus">
+      <div ref="overview" class="overview" :class="{ hidden: fullscreen || !!list || !!workflow.view }" @focusin="rememberOverviewFocus">
         <div class="top">
           <div class="overview-title">
             <h1 ref="overviewHeading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
             <div class="list-buttons">
+              <!-- Ein anderer Ort als die Session-Listen daneben: zuerst und mit Abstand; mit der Zahl, die dich braucht. -->
+              <button
+                type="button"
+                class="button features-button"
+                :title="t.workflow.features.openHint"
+                :aria-label="workflow.needsYouTotal ? t.workflow.needsYou.featuresButton(workflow.needsYouTotal) : undefined"
+                @click="list = undefined; workflow.showFeatures()"
+              >
+                <AppIcon name="board" /> {{ t.workflow.features.open }}
+                <span v-if="workflow.needsYouTotal" class="status-needs-you status-word">{{ t.workflow.needsYou.count(workflow.needsYouTotal) }}</span>
+              </button>
               <button
                 type="button"
                 class="button"
@@ -532,7 +594,9 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
                 class="count-filter"
                 :aria-pressed="statusFilter === status"
                 :disabled="!count && statusFilter !== status"
-                :title="t.environment.view.filterHint"
+                :title="status === 'needs-you'
+                  ? t.environment.view.filterHintNext(shortcut.command('nextNeedsYou'))
+                  : t.environment.view.filterHint"
                 aria-describedby="count-filter-hint"
                 @click="toggleFilter(status)"
               >
@@ -542,7 +606,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
             </li>
           </ul>
         </div>
-        <div class="raster">
+        <div class="raster" @keydown="moveInRaster">
           <div class="new-card">
             <button
               type="button"
@@ -556,7 +620,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
               <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
               <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
             </button>
-            <button type="button" class="button quiet new-options" @click="terminals.openDialog">
+            <button type="button" class="button quiet new-options" @click="terminals.openDialog()">
               {{ t.environment.view.withOptions }}
             </button>
             <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
@@ -584,6 +648,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       </div>
       <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
+      <WorkflowView v-if="workflow.view" v-show="!fullscreen" @back="backToGrid" />
       <div
         class="fullscreen"
         :class="[{ hidden: !primaryTerminal }, primaryTerminal && primaryClass]"
@@ -705,6 +770,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
       <NewSessionDialog
         v-if="terminals.dialogOpen"
+        :preset="terminals.dialogPreset"
         @cancel="terminals.closeDialog"
         @start="terminals.submitDialog"
       />
@@ -887,6 +953,14 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 
 .context-top .back {
   padding-inline: 8px;
+}
+
+/* Ein langer Feature-Name kürzt sich; der Tooltip nennt ihn ganz. */
+.context-top .back-label {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .statusbar {
@@ -1167,6 +1241,11 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Ein anderer Ort als die beiden Session-Listen: mit Abstand davor. */
+.features-button {
+  margin-inline-end: 16px;
 }
 
 /*

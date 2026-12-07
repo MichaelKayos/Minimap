@@ -8,7 +8,8 @@ import { menu } from './menu'
 import { sessionDialogs } from './sessionDialogs'
 import { start } from './start'
 import { status } from './status'
+import { workflow } from './workflow'
 
-export const de = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs }
+export const de = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs, workflow }
 
 export type Messages = typeof de

@@ -4,26 +4,152 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## Conventions
 
-- One feature per directory: `.scratch/<feature-slug>/`
-- The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
+- `.scratch/` is grouped into seven product **areas**, one directory each: `sessions`, `terminal`, `dateien`, `workflow-board`, `app-rahmen`, `integrationen`, `technik`. To the board, each area is a feature. New tickets go into the area of the product they change, not into a folder per plan or phase. `integrationen` holds work with tools outside the app, so far Git.
+- The area's spec is `.scratch/<area>/spec.md`: title, description and a list of the plans in it.
+- A plan for a larger piece of work is a file under `.scratch/<area>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
+- Before the areas, each plan had its own feature folder. Every ticket from that time carries a ``**Früher:** `<old-feature>/<NN>` `` line with its old number; the full table is in `docs/agents/scratch-migration/`. Keep the line.
+- Implementation issues are one file per ticket at `.scratch/<area>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
+The workflow board in Minimap reads and writes these files (`.scratch/workflow-board/specs/ai-workflow.md`). Keep to the formats below so that the board shows every feature and ticket correctly.
+
+## File formats
+
+### Feature: `spec.md`
+
+Every feature folder has a `spec.md` that starts with frontmatter:
+
+```markdown
+---
+title: "Workflow-Board für Markdown-Tickets"
+description: "One sentence: what the feature is or does for the user."
+---
+
+# Workflow-Board für Markdown-Tickets
+
+…the spec…
+```
+
+- `title` is the feature's name. Keep it equal to the first `# ` heading: the board changes the heading together with the name only while the two match.
+- `description` is one sentence, without Markdown, at most about 160 characters. It is read **only** from the frontmatter; the board does not fall back to the first paragraph, so a spec without it shows no description. Do not repeat it as a paragraph in the body.
+- Write both as double-quoted strings.
+- A feature that is no longer pursued gets `Status: sunset` and an optional `Sunset reason:` line (see `triage-labels.md`). Do not add any other status line to a spec.
+
+### Ticket: `issues/<NN>-<slug>.md`
+
+Tickets use tracker lines in the body, not frontmatter, for their own data. This is also the format the board writes for new tickets:
+
+```markdown
+# 07: Short title
+
+**What to build:** One or two sentences: what the ticket delivers.
+
+**Type:** task
+
+**Blocked by:** 03, 05
+
+**Status:** needs-triage
+
+## Abnahmekriterien
+
+- [ ] A checkable criterion.
+
+## Comments
+```
+
+- `# NN: Title`: the number matches the file name.
+- `**What to build:**` is the description on the board's card. A ticket that asks a question instead (wayfinding: research, grilling, prototype) may put its one-sentence description in frontmatter as `description: "…"` instead.
+- `**Type:**` is one of `task`, `bug`, `research`, `prototype`, `grilling`, `review`. Without it a ticket counts as `task`.
+- A `bug` ticket has up to three sections between the tracker lines and the criteria: `## Was passiert` (required; the same text, on one line, is the `**What to build:**` line), then the optional `## Was passieren sollte` and `## Schritte zum Nachstellen` (English: `What happens`, `What should happen`, `Steps to reproduce`). Its criteria say that a test reproduces the bug and passes after the fix and, when there are steps, that the steps no longer show it. Fixing it starts with reproducing it and a failing test.
+- `**Blocked by:**` lists ticket numbers of the same feature (`03, 05`), or is left out. A ticket in another feature is named with its folder: `sessions/28`. The board shows it on the card as `sessions #28`, counts it as a blocker and opens it from the ticket details.
+- `**Status:**` is one of the strings in `triage-labels.md`, plus `claimed`, `resolved` and `archived`. Only the first word counts; a comment after it (`ready-for-human — waits for a Mac`) is allowed.
+- Criteria are `- [ ]` / `- [x]` items before `## Comments`, under `## Abnahmekriterien` (the tickets in this repo are German; the board writes the heading in the app's language). Checklists under `## Comments` or inside code blocks are not criteria, and a `Status:` there is not the ticket's status.
+- Do not write the same field twice: never add `status`, `type`, `title` or `blocked_by` to the frontmatter of a ticket that has the line, because the frontmatter wins and the line goes stale.
+
+### Fields the board manages
+
+The board adds these to a ticket's frontmatter. Leave them as they are, and keep them when you edit the file:
+
+- `stage`: the board column, when it differs from the column of the status. The status `needs-triage` or `needs-info` takes precedence: such a ticket stands in the column its status is mapped to, whatever `stage` says, and the board neither moves it by `stage` nor writes one for it. Every other status follows `stage` when the column exists. Setting the status by hand in the board's ticket details (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) changes only the status word, keeps a comment after it and removes `stage`, so the card follows the new status.
+- `references`: linked files, as paths relative to the repo root
+- `sessions`: IDs of Claude Code sessions started from the ticket
+- `archived_from`: the status line before archiving; restoring brings it back
+- `resolved_from`: the status line before the board closed the ticket; "Wieder öffnen" (Reopen) brings it back and removes the field. A ticket reopened without it becomes `needs-triage`. Closing a ticket by hand (editing `Status:`) does not write it.
+- `sunset_from`: the status line before the feature was sunset and the ticket became `wontfix`; reviving the feature with "restore tickets" brings it back for every ticket that is still `wontfix` and removes the field. Reviving without that option leaves the tickets and the field as they are.
+
+Because of that precedence, the board does not move a ticket that is `needs-triage` or `needs-info` to another column: a triage (or setting the status by hand) moves it by changing the status. New tickets start as `needs-triage` without `stage`.
+
+### Images: `issues/assets/`
+
+Screenshots and other images of a ticket live in the feature's `issues/assets/` folder, named `<NN>-<slug>-<i>.<ext>` after the ticket (`03-button-missing-1.png`), and are linked with a path relative to the ticket: `![Screenshot 1](assets/03-button-missing-1.png)`. The board writes them this way when a bug is created with pasted or dropped images (PNG, JPEG, WebP or GIF, at most 10 MB each, at most 5), under `## Was passiert` after the text, and shows them in the ticket details. Never reuse a number that already has images in `assets/`.
+
+### Workflow configuration: `.scratch/workflow.json`
+
+The board's columns, status mapping, base folder and session templates are stored per computer by default. A repository can share them with the team in `.scratch/workflow.json` (always this path, relative to the folder opened in Minimap, even when `root` names another base folder). When the file exists, the board reads its configuration from it, follows changes made outside the app, and "Workflow konfigurieren" saves into it, but only onto the state it read; "Im Repository speichern" creates it from the local configuration and never overwrites an existing file. Without the file, the local configuration applies. A file that cannot be read, or that has a newer `version`, is ignored and the local configuration applies.
+
+```json
+{
+  "version": 1,
+  "root": ".scratch",
+  "columns": [
+    { "id": "inbox", "title": "Eingang", "color": "slate" },
+    { "id": "clarify", "title": "Klären", "color": "violet" },
+    { "id": "ready", "title": "Bereit", "color": "teal" },
+    { "id": "build", "title": "Bauen", "color": "orchid" },
+    { "id": "verify", "title": "Nachprüfen", "color": "moss" },
+    { "id": "closed", "title": "Geschlossen", "color": "stone" }
+  ],
+  "mapping": {
+    "needs-triage": "inbox",
+    "needs-info": "clarify",
+    "ready-for-agent": "ready",
+    "ready-for-human": "verify",
+    "wontfix": "inbox",
+    "claimed": "build",
+    "resolved": "closed"
+  },
+  "fallback": "inbox",
+  "sessionTarget": "build",
+  "ticketSession": true,
+  "featureSession": true,
+  "prompt": "…",
+  "featurePrompt": "…",
+  "boardPrompt": "…"
+}
+```
+
+- `version`: the format, currently `1`. Without it the file counts as version 1.
+- `root`: the base folder of the features, relative to the folder, without `/` at the end.
+- `columns`: 2 to 12 columns in board order. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `stage` holds; `title` is at most 40 characters; `color` is one of `slate`, `violet`, `teal`, `orchid`, `moss`, `stone` (the former `blue`, `amber`, `green` are converted).
+- `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen").
+- `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the session templates (placeholders as in the dialog).
+- Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the keys in this order, indented by two spaces, with a newline at the end.
+
 ## Closing implementation tickets
 
-Closing is part of implementing a ticket, including via `/implement`. Update the ticket file in the same commit as the work, or in a follow-up commit.
+Implementing a ticket, including via `/implement`, ends in review, not in closing it. A review session or the user closes it after checking. Update the ticket file in the same commit as the work, or in a follow-up commit.
+
+When implementing:
 
 - Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
-- All criteria ticked: set `**Status:** resolved`.
-- Otherwise keep the current status and add a note under `## Comments` saying what is missing and why.
+- All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.scratch/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
+- Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.
 - Record deviations, known limits and anything not verified (for example only tested against a fake `claude`) under `## Comments`. Ticking a criterion does not hide them.
 
-`resolved` is the only "finished" status; do not use `done`.
+When reviewing (a ticket in the review column):
+
+- Check the commit for the ticket and verify every ticked criterion yourself instead of trusting the tick.
+- Everything holds: set `**Status:** resolved`.
+- Otherwise untick the criteria that do not hold, note under `## Comments` what is missing, and send the ticket back to build by setting `stage` to the build column's ID (`build`, "Bauen", by default).
+
+Without a review column in the board's configuration, the implementing session closes the ticket itself: all criteria ticked, set `**Status:** resolved`.
+
+`resolved` is the only "finished" status; do not use `done`. Wayfinding tickets (`research`, `prototype`, `grilling`) still resolve themselves, see "Wayfinding operations".
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).
+Create a new ticket in the `issues/` folder of the matching area, with the next free number, in the format from "File formats". A new plan goes to `.scratch/<area>/specs/<plan>.md` and gets a line in the area's `spec.md`. Create a new area folder (with a `spec.md` with `title` and `description` in its frontmatter) only when no area fits.
 
 ## When a skill says "fetch the relevant ticket"
 
@@ -34,8 +160,8 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body and a one-sentence `description` in frontmatter (see "File formats"). A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
+- **Blocking**: a `Blocked by: NN, NN` line near the top (`<feature>/NN` for a ticket in another feature). A ticket is unblocked when every file it lists is `resolved`.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.

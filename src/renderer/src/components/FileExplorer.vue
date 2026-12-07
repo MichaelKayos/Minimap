@@ -109,9 +109,14 @@ function mentionOf(row: EntryRow): string | undefined {
   return entryMention(row.link, row.path)
 }
 
+/** Ein Eintrag mit Punkt am Anfang oder darin. Die Zeile ist zurückgenommen. */
+const HIDDEN_PATH = /(^|\/)\./
+
 function titleOf(row: EntryRow): string {
   const lines = [row.path]
   const texts = t.value.files.explorer
+  // Nicht nur die Farbe sagt es: Der Hinweis nennt es auch.
+  if (HIDDEN_PATH.test(row.path)) lines.push(texts.hidden)
   if (row.link) {
     lines.push({ inside: texts.link, outside: texts.linkOutside, broken: texts.linkBroken }[row.link])
   }
@@ -123,6 +128,7 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
   if (mention === undefined || !event.dataTransfer) return
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
+  dragHintSeen()
   // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
   if (row.kind === 'file') terminals.fileDragStarted()
 }
@@ -155,13 +161,49 @@ function moveCursor(index: number, step: number): void {
   }
 }
 
+/** So lange nach dem letzten Buchstaben gehört der nächste noch zum selben Wort. */
+const TYPE_AHEAD_MS = 700
+let typed = ''
+let typedAt = -Infinity
+
+/** Wie in jedem Datei-Baum: Wer tippt, springt zum ersten Eintrag mit diesem Anfang. */
+function typeAhead(key: string, index: number): void {
+  const now = performance.now()
+  typed = (now - typedAt > TYPE_AHEAD_MS ? '' : typed) + key.toLocaleLowerCase()
+  typedAt = now
+  // Derselbe Buchstabe mehrmals springt weiter zum nächsten Eintrag mit ihm.
+  const repeated = [...typed].every((character) => character === typed[0])
+  const prefix = repeated ? typed[0]! : typed
+  const rows = store.rows
+  const start = repeated ? index + 1 : index
+  for (let step = 0; step < rows.length; step++) {
+    const next = (start + step) % rows.length
+    const row = rows[next]!
+    if (row.kind !== 'note' && visibleName(row.name).toLocaleLowerCase().startsWith(prefix)) {
+      moveCursor(next, 1)
+      return
+    }
+  }
+}
+
+function typing(): boolean {
+  return typed !== '' && performance.now() - typedAt <= TYPE_AHEAD_MS
+}
+
 function navigate(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
   if (index === undefined || !row || row.kind === 'note') return
+  const page = Math.max(1, Math.floor(height.value / ROW_HEIGHT) - 1)
 
   switch (event.key) {
+    case 'PageDown':
+      moveCursor(Math.min(index + page, store.rows.length - 1), -1)
+      break
+    case 'PageUp':
+      moveCursor(Math.max(index - page, 0), 1)
+      break
     case 'ArrowDown':
       moveCursor(index + 1, 1)
       break
@@ -186,8 +228,12 @@ function navigate(event: KeyboardEvent): void {
         moveCursor(store.rows.findIndex((entry) => entry.path === parent), -1)
       }
       break
-    case 'Enter':
     case ' ':
+      // Mitten im Tippen gehört das Leerzeichen zum Namen.
+      if (typing()) typeAhead(event.key, index)
+      else if (!event.repeat) clicked(row)
+      break
+    case 'Enter':
       if (!event.repeat) clicked(row)
       break
     case 'ContextMenu':
@@ -196,10 +242,36 @@ function navigate(event: KeyboardEvent): void {
       showMenu(row)
       break
     default:
-      return
+      if ([...event.key].length !== 1) return
+      typeAhead(event.key, index)
   }
   event.preventDefault()
   store.endReveal()
+}
+
+/**
+ * Der Hinweis aufs Ziehen steht, bis jemand zum ersten Mal etwas aus dem Baum
+ * zieht. Danach weiß er es.
+ */
+const DRAG_HINT_KEY = 'minimap.explorer.drag-hint-seen'
+const showDragHint = ref(readDragHint())
+
+function readDragHint(): boolean {
+  try {
+    return localStorage.getItem(DRAG_HINT_KEY) === null
+  } catch {
+    return true
+  }
+}
+
+function dragHintSeen(): void {
+  if (!showDragHint.value) return
+  showDragHint.value = false
+  try {
+    localStorage.setItem(DRAG_HINT_KEY, '1')
+  } catch {
+    // Dann kommt der Hinweis im nächsten Fenster wieder.
+  }
 }
 
 /**
@@ -229,9 +301,6 @@ function showMenu(row: EntryRow): void {
       <span>{{ t.files.explorer.searchFile }}</span>
       <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
     </button>
-    <div v-if="$slots['folder-action']" class="folder-action">
-      <slot name="folder-action" />
-    </div>
     <p class="environment-name" :title="environmentName">
       <FileGlyph :name="environmentName" folder expanded />
       <bdi class="name">{{ environmentName }}</bdi>
@@ -271,7 +340,7 @@ function showMenu(row: EntryRow): void {
             :id="`explorer-row-${first + offset}`"
             class="row"
             :class="{
-              dotfile: /(^|\/)\./.test(row.path),
+              dotfile: HIDDEN_PATH.test(row.path),
               cursor: cursorIndex === first + offset,
               selected: row.path === activeFile
             }"
@@ -302,6 +371,17 @@ function showMenu(row: EntryRow): void {
       </ul>
     </div>
   </div>
+  <footer v-if="showDragHint || $slots['folder-action']" class="explorer-footer">
+    <p v-if="showDragHint" class="drag-hint">
+      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M4 4h7M4 7.5h5M4 11h3M11 10l5 2.2-2.2.8-.8 2.2L11 10Z" />
+      </svg>
+      <span>{{ t.files.explorer.dragHint }}</span>
+    </p>
+    <div v-if="$slots['folder-action']" class="folder-action">
+      <slot name="folder-action" />
+    </div>
+  </footer>
 </template>
 
 <style scoped>
@@ -392,8 +472,33 @@ h2 {
   font: var(--text-s)/1.5 var(--sans);
 }
 
+/* Seltene Handgriffe für das ganze Feld unten; oben bleiben Suche und Baum. */
+.explorer-footer {
+  flex-shrink: 0;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.drag-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  /* Bündig mit dem Symbol im Knopf darunter. */
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.4;
+}
+
+.drag-hint .icon {
+  margin-top: 1px;
+}
+
 .folder-action {
-  padding: 0 12px 7px;
+  display: flex;
 }
 
 .environment-name {

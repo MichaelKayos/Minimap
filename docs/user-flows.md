@@ -93,7 +93,8 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 
 ## 2. Startseite und Umgebung öffnen
 
-1. Die Startseite zeigt einen Satz zur App, **Ordner öffnen** und darunter **Zuletzt geöffnet**, die neueste Umgebung zuerst. Ohne Einträge steht dort „Noch kein Ordner geöffnet.“
+1. Die Startseite zeigt einen Satz zur App, **Ordner öffnen** und darunter **Zuletzt geöffnet**, die neueste Umgebung zuerst. Braucht dich in einem Ordner eine Session, ist seine Karte gelb hervorgehoben und neben der Überschrift steht „1 Ordner braucht dich“ bzw. „N Ordner brauchen dich“. Ohne Einträge sagt ein leerer Kasten, was hier erscheinen wird und wie (Knopf oder Kürzel). Hinweise, Fehler und „Rückgängig“ stehen über der Liste.
+   Mit Pfeil hoch/runter, Pos1 und Ende gehst du durch die Karten; Entf (unter macOS auch ⌫) entfernt die fokussierte Karte aus der Liste, mit „Rückgängig“.
 2. Jede Karte zeigt Name, Pfad, Zahl der Sessions, einen zusammengefassten Status und wann du die Umgebung zuletzt geöffnet hast. Zahl und Status aktualisieren sich live.
 3. Ein Klick auf eine Karte oder die Wahl eines Ordners über **Ordner öffnen** öffnet die Umgebung in einem eigenen Fenster. Die Startseite schließt sich danach.
 4. Ist die Umgebung schon in einem Fenster offen, kommt dieses Fenster nach vorn. Ein zweites gibt es nicht.
@@ -103,7 +104,7 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 
 ## 3. Ordner wechseln
 
-1. **Ordner wechseln** steht oben im Explorer.
+1. **Ordner wechseln** steht unten im Explorer.
 2. Nach der Wahl eines Ordners öffnet sich dessen Fenster, und das bisherige schließt sich. Ist der Zielordner schon offen, kommt sein Fenster nach vorn.
 3. Bei Abbruch oder Fehler bleibt das Fenster, wie es ist. Derselbe Ordner noch einmal ändert nichts.
 4. Sessions des geschlossenen Fensters laufen im Hintergrund weiter.
@@ -123,7 +124,7 @@ Ohne Session mit Status *läuft* endet die App ohne Rückfrage. Sessions mit and
 1. Oben steht je Status eine Zahl: *braucht dich*, *frei*, *läuft*. Ein Klick auf eine Zahl zeigt nur diese Sessions, ein zweiter wieder alle. Rechts davon **Beendet (n)** und **Archiv (n)**.
 2. Die erste Kachel ist **Neue Session** mit **Mit Optionen** darunter. Danach folgen die Sessions, sortiert nach Status: *braucht dich*, *frei*, *läuft*, dann Sessions mit unbekanntem Status. Innerhalb eines Status bleibt die Startreihenfolge.
 3. Archivierte Sessions und beendete Sessions ohne Ort stehen nicht im Raster, sondern in **Archiv** und **Beendet**.
-4. Jede Kachel zeigt Titel mit ✎, Status als Wort und Farbe, Modell, letzte Aktivität, die letzte Nachricht, ihre Subagents und unten den Ort (*App*, *Terminal*, *Hintergrund*, *nirgends*). Bei *braucht dich* pulsiert der Rahmen in Amber, bei *läuft* in Blau. *Frei* hat einen ruhigen grünen Rahmen. Bittet das System um weniger Bewegung, bleiben die Rahmen statisch.
+4. Jede Kachel zeigt Titel mit ✎, Status als Wort und Farbe, Modell (kurz, ohne „claude-“; ganz im Tooltip), letzte Aktivität, die letzte Nachricht, ihre Subagents und unten die Herkunft. Ohne Subagents und ohne bekannte Herkunft fehlt die Angabe, statt „keine Subagents“ oder „–“ zu zeigen. Bei *braucht dich* pulsiert der Rahmen in Amber, bei *läuft* in Blau. *Frei* hat einen ruhigen grünen Rahmen. Bittet das System um weniger Bewegung, bleiben die Rahmen statisch.
 5. In der Mitte der Kachel steht je nach Ort:
    - ein kleines Live-Terminal, nur zum Zusehen, bei Sessions, die in diesem Fenster angehängt sind. Sessions im *Hintergrund* hängt die App dafür von selbst an. Unter Windows höchstens zwei zugleich, die sichtbaren Kacheln zuerst; bis eine Kachel dran ist, zeigt sie „Wartet auf Verbindung …“. Solange sie sich aufbaut, steht dort der laufende Schritt (siehe 8),
    - „In einem anderen Fenster offen.“,
@@ -229,15 +230,16 @@ Eine Session im fremden Terminal beendest du erst nach dem Übernehmen.
 
 ## 15. Subagents
 
-Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läuft*, *fertig*, *unbekannt*), live; ohne Subagents steht dort „keine Subagents“. Im Vollbild nennt die Kopfzeile ihre Zahl („2 Subagents“), Namen und Status stehen im Tooltip. Ohne Subagents fehlt die Angabe dort ganz.
+Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läuft*, *fertig*, *unbekannt*), live; ohne Subagents fehlt die Liste. Im Vollbild nennt die Kopfzeile ihre Zahl („2 Subagents“), Namen und Status stehen im Tooltip. Ohne Subagents fehlt die Angabe dort ganz.
 
 ## 16. Explorer
 
-1. Der Explorer steht links neben dem Hauptbereich: Ordner zuerst, dann Dateien, nach Namen sortiert. Symbole zeigen den Dateityp. Versteckte Dateien und Ordner bleiben sichtbar und sind ausgegraut. In einem schmalen Fenster öffnet der Explorer über die Kopfzeile.
-2. Klick, Enter oder Leertaste auf einen Ordner klappt ihn auf oder zu. Mit den Pfeiltasten, Pos1 und Ende bewegst du dich im Baum. **Alle zuklappen** schließt alle Ordner.
+1. Der Explorer steht links neben dem Hauptbereich: Ordner zuerst, dann Dateien, nach Namen sortiert. Symbole zeigen den Dateityp. Versteckte Dateien und Ordner bleiben sichtbar und sind ausgegraut; ihr Tooltip nennt sie „Versteckt“. In einem schmalen Fenster öffnet der Explorer über die Kopfzeile als Schublade, der Fokus steht gleich im Baum.
+2. Klick, Enter oder Leertaste auf einen Ordner klappt ihn auf oder zu. Mit den Pfeiltasten, Bild auf/ab, Pos1 und Ende bewegst du dich im Baum; wer Buchstaben tippt, springt zum ersten Eintrag mit diesem Anfang (derselbe Buchstabe mehrmals: zum nächsten). **Alle zuklappen** schließt alle Ordner.
 3. Klick auf eine Datei öffnet die Datei-Vorschau, in einer geteilten Ansicht in der aktiven Hälfte.
 4. Verweise tragen ein eigenes Symbol (vorgelesen als „Verweis“). Ein Verweis auf ein Ziel außerhalb der Umgebung lässt sich weder öffnen noch ziehen.
 5. Neue, geänderte und gelöschte Einträge erscheinen von selbst.
+6. Unten im Explorer steht, bis du zum ersten Mal etwas aus dem Baum ziehst, der Hinweis „Dateien in eine offene Session oder ein Ticket ziehen.“, darunter **Ordner wechseln**.
 
 **Rechtsklick auf einen Eintrag** (auch Umschalt+F10 oder die Kontextmenü-Taste)
 - **In Session einfügen**: setzt `@pfad` in das Terminal der aktiven Hälfte, ohne abzuschicken. Nur aktiv, wenn dort ein bedienbares Terminal offen ist.
@@ -351,6 +353,7 @@ Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen au
 | Cmd+Q | – | Minimap | App | App beenden, bei laufenden Sessions mit Rückfrage |
 | Alt-Klick auf **Neue Session** | Alt-Klick | – | Raster | Dialog „Neue Session“ |
 | Enter, Leertaste | Enter, Leertaste | – | Kachel, Explorer | Öffnen, Ordner auf- oder zuklappen |
+| Pfeiltasten, Pos1, Ende | dieselben | – | Raster, Fokus auf einer Kachel | Zur Kachel daneben, darüber oder darunter, zur ersten oder letzten |
 | Umschalt+F10, Kontextmenü-Taste | dieselben | – | Explorer | Menü des Eintrags |
 | Pfeiltasten, Enter | dieselben | – | Dateisuche, Startordner im Dialog | Treffer wählen und öffnen |
 | Esc | Esc | – | Dateisuche, Dialoge, Popup | Schließen |

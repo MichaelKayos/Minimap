@@ -8,4 +8,4 @@ Was das kostet: keine Werkzeuge für Übersetzer, keine ICU-Syntax. Für zwei Sp
 
 Fehlermeldungen (`Failure.message`) übersetzt der Hauptprozess beim Entstehen. Eine schon gezeigte Meldung bleibt nach einem Wechsel der Sprache in der alten stehen; Schlüssel und Parameter über den IPC-Vertrag zu schicken, wäre mehr Umbau, als das wert ist.
 
-Grundlage: [Plan](../../.scratch/i18n/spec.md), Abschnitt 4; entschieden am 4. Dezember 2026.
+Grundlage: [Plan](../../.scratch/app-rahmen/specs/i18n.md), Abschnitt 4; entschieden am 4. Dezember 2026.

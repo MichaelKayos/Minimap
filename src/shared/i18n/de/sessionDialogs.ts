@@ -32,6 +32,11 @@ export const sessionDialogs = {
     name: 'Name',
     prompt: 'Erste Nachricht',
     optional: '(optional)',
+    /** Mit Ticket-Vorgabe eingeklappt: eine Zeile mit der Wahl, die sich aufklappen lässt. */
+    options: 'Modell · Aufwand · Rechte',
+    standardShort: 'Standard',
+    change: 'ändern',
+    collapse: 'einklappen',
     start: 'Starten'
   },
   rename: {

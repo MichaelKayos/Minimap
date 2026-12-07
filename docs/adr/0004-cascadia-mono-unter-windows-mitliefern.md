@@ -6,4 +6,4 @@ Cascadia Mono kommt mit Windows Terminal, nicht mit jedem Windows. Fehlt sie, gi
 
 Die Schrift wird unverändert weitergegeben; der Name in CSS ist der Name der Schrift. Die vorbehaltene Bezeichnung „Cascadia Code“ betrifft nur veränderte Fassungen.
 
-Grundlage: Entscheidung E-3 im [Plan](../../.scratch/windows-terminal/spec.md), Messung in Ticket 09; entschieden am 4. Dezember 2026.
+Grundlage: Entscheidung E-3 im [Plan](../../.scratch/terminal/specs/windows-terminal.md), Messung in Ticket 09; entschieden am 4. Dezember 2026.

@@ -1,6 +1,6 @@
 /**
  * Die Auswahl im Dialog „Neue Session“: Werte und Beschriftungen. Die Werte
- * gehen so an `claude` (Art C, .scratch/i18n/spec.md) und hängen nie an der
+ * gehen so an `claude` (Art C, .scratch/app-rahmen/specs/i18n.md) und hängen nie an der
  * Sprache. Modelle tragen ihren Namen, Berechtigungen einen Namen und eine
  * Zeile Erklärung aus dem Katalog (U11).
  */

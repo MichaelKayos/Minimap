@@ -452,4 +452,4 @@ Jede sollte als ADR unter `docs/adr/` festgehalten werden, sobald sie fällt.
 
 ## 8. Nächster Schritt
 
-Die Arbeitspakete sind so geschnitten, dass aus jedem ein Ticket unter `.scratch/architektur/issues/` werden kann, mit der Spalte „Abnahme“ als Kriterien. Sinnvoll ist, zuerst die Entscheidungen E-1, E-2 und E-4 zu treffen und dann Phase 0 und 1 als Tickets anzulegen.
+Die Arbeitspakete sind so geschnitten, dass aus jedem ein Ticket unter `.scratch/technik/issues/` werden kann, mit der Spalte „Abnahme“ als Kriterien. Sinnvoll ist, zuerst die Entscheidungen E-1, E-2 und E-4 zu treffen und dann Phase 0 und 1 als Tickets anzulegen.

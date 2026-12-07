@@ -2,7 +2,7 @@
  * Welche Sessions die Claude-Desktop-App als archiviert führt. Ihre Datensätze
  * sind undokumentiert und enthalten Privates: Die App liest daraus nur drei
  * Felder, gibt nichts davon aus und ändert nichts.
- * Siehe `.scratch/session-app/research/archivierte-sessions.md`.
+ * Siehe `.scratch/sessions/research/session-app/archivierte-sessions.md`.
  */
 import { readFileSync } from 'node:fs'
 import type { DesktopArchive } from '../../ports/claude-data'

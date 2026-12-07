@@ -58,6 +58,7 @@ import { routeSearch } from '../ipc/routes/search'
 import { routeNewSession } from '../ipc/routes/new-session'
 import { routeSessions } from '../ipc/routes/sessions'
 import { routeTerminal } from '../ipc/routes/terminal'
+import { routeWorkflow } from '../ipc/routes/workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -130,6 +131,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     routePreview(router, platform.id)
     routeCanvas(router)
     routeSearch(router)
+    routeWorkflow(router)
     routeTerminal(router, { platform, data: claudeData, spawnPty })
     routeSessions(router, {
       resume: resumeDependencies,

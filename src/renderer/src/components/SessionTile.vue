@@ -7,6 +7,7 @@ import { connectingLine, failureLine, isComplete, stepLine } from '../start-step
 import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
+import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
@@ -83,8 +84,20 @@ const statusText = computed(() => {
   if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
   return statusWord(props.session.status)
 })
-/** Die Herkunft, „–“, wenn sich nichts sagen lässt. Fehlt nur bei einer startenden Session. */
-const origin = computed(() => props.provisional ? '' : originWord(props.session))
+/**
+ * Das Model kurz, damit es neben Status und Zeit nicht vorlaut wird:
+ * „claude-sonnet-5-5“ heißt „sonnet-5-5“, ein Datum dahinter fällt weg. Der Tooltip nennt es ganz.
+ */
+const modelText = computed(() => props.session.model?.replace(/^claude-/, '').replace(/-\d{8}$/, ''))
+/**
+ * Die Herkunft. Fehlt, wenn sich nichts sagen lässt, statt „–“: Auf vielen
+ * Kacheln wäre der Strich nur Rauschen (sessions/40). Fehlt auch bei einer startenden Session.
+ */
+const origin = computed(() => {
+  const { origin: from, location } = props.session
+  // Dieselbe Bedingung wie in `originWord`: Ohne sie sagte es nur „unbekannt“.
+  return props.provisional || (!from && location !== 'background') ? '' : originWord(props.session)
+})
 
 function open(): void {
   if (openable.value) emit('open')
@@ -129,7 +142,7 @@ function retry(): void {
         :class="{ empty: !statusText }"
         :title="statusHint(session.status) ?? t.environment.tile.status"
       >{{ statusText }}</span>
-      <span class="model" :title="session.model">{{ session.model }}</span>
+      <span class="model" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
         :datetime="new Date(session.lastActivity).toISOString()"
@@ -164,6 +177,7 @@ function retry(): void {
         <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
         {{ origin }}
       </p>
+      <TicketLink v-if="!provisional" :session-id="session.id" />
       <SubagentList :subagents="session.subagents" />
     </footer>
   </article>
@@ -427,6 +441,25 @@ function retry(): void {
   justify-content: space-between;
   align-items: flex-start;
   gap: 6px 12px;
+}
+
+/*
+ * „Verknüpfen …“ ist ein Angebot, kein Zustand: Auf der Kachel erscheint es
+ * erst unter der Maus oder mit dem Fokus, damit zwanzig Kacheln ruhig bleiben.
+ */
+.tile-meta :deep(.link-offer) {
+  opacity: 0;
+}
+
+.session:hover .tile-meta :deep(.link-offer),
+.session:focus-within .tile-meta :deep(.link-offer) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tile-meta :deep(.link-offer) {
+    opacity: 1;
+  }
 }
 
 .tile-meta :deep(.subagents:not(.row)) {

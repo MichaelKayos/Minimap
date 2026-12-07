@@ -1,0 +1,142 @@
+<script setup lang="ts">
+/**
+ * Hinweise zum offenen Ticket unter den Reitern: die letzte Meldung, eine nicht
+ * gespeicherte Änderung und gescheiterte Verknüpfungen. Erfolge und Hinweise
+ * zur Eingabe sind neutral, Fehler rot und werden angesagt (workflow-board/26).
+ * Ohne etwas zum offenen Ticket gibt es keinen Kasten (workflow-board/27).
+ */
+import { computed } from 'vue'
+import type { Ticket } from '../../../../shared/workflow/model'
+import { useMessages } from '../../i18n'
+import { useWorkflowStore } from '../../stores/workflow'
+import { noticeTone, showsNotices } from '../../workflow-notices'
+import AppIcon from '../AppIcon.vue'
+
+const props = defineProps<{ ticket: Ticket; busy: boolean }>()
+
+const workflow = useWorkflowStore()
+const t = useMessages()
+
+/** Die nicht gespeicherte Änderung dieses Tickets, auch wenn sie entstand, während ein anderes offen war. */
+const pending = computed(() => workflow.pending.get(props.ticket.path))
+const pendingText = computed(() => {
+  const waiting = pending.value
+  if (!waiting) return ''
+  const text = t.value.workflow.pending
+  return waiting.reason === 'changed'
+    ? text.conflict(waiting.description)
+    : text.failed(waiting.description, t.value.workflow.ticket.writeFailed(waiting.message ?? ''))
+})
+/** Die Meldung, außer sie sagt nur, was der Kasten zur Änderung ohnehin sagt. */
+const notice = computed(() => {
+  const current = workflow.ticketNotice
+  return current && current.text !== pendingText.value ? current : undefined
+})
+const tone = computed(() => (notice.value ? noticeTone(notice.value) : 'success'))
+const failedLinks = computed(() => workflow.failedLinksOf(props.ticket.path))
+const visible = computed(() => showsNotices({
+  ticketPath: props.ticket.path,
+  notice: notice.value,
+  conflictPath: pending.value?.path,
+  failedLinks: failedLinks.value.length
+}))
+</script>
+
+<template>
+  <div v-if="visible" class="notices">
+    <div v-if="pending" class="ticket-notice error" role="alert">
+      <p>{{ pendingText }}</p>
+      <div class="notice-actions">
+        <button type="button" class="button" :disabled="busy" @click="workflow.reapply(ticket.path)">
+          {{ pending.reason === 'changed' ? t.workflow.pending.reapply : t.workflow.pending.retry }}
+        </button>
+        <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">{{ t.workflow.pending.discard }}</button>
+        <button v-if="pending.reason === 'changed' && workflow.tab !== 'markdown'" type="button" class="text-button" @click="workflow.tab = 'markdown'">
+          {{ t.workflow.ticketDetails.viewFile }}
+        </button>
+      </div>
+    </div>
+    <div v-for="link in failedLinks" :key="link.sessionId" class="ticket-notice error" role="alert">
+      <p>{{ t.workflow.ticket.linkFailed }}</p>
+      <div class="notice-actions">
+        <button type="button" class="button" @click="workflow.retryLink(link.sessionId)">{{ t.workflow.ticket.retryLink }}</button>
+        <button type="button" class="button quiet" @click="workflow.discardLink(link.sessionId)">{{ t.workflow.ticketDetails.discardLink }}</button>
+      </div>
+    </div>
+    <!-- Eigener Bereich je Art: Ein Fehler wird sofort angesagt, ein Erfolg höflich. -->
+    <div v-if="notice" class="ticket-notice" :class="tone" :role="tone === 'error' ? 'alert' : 'status'">
+      <p>{{ notice.text }}</p>
+      <button v-if="notice.action" type="button" class="text-button notice-action" @click="notice.action.run()">{{ notice.action.label }}</button>
+      <button type="button" class="icon-button dismiss" :aria-label="t.workflow.ticketDetails.dismiss" :title="t.workflow.ticketDetails.dismiss" @click="workflow.dismissNotice()">
+        <AppIcon name="close" />
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+/* Neutral für Erfolg und Hinweise, rot nur für echte Fehler. Nie bernstein: das heißt „braucht dich“. */
+.ticket-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 8px 8px 12px;
+  font-size: var(--text-m);
+  line-height: 1.5;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.ticket-notice.hint {
+  border-color: var(--line-strong);
+}
+
+.ticket-notice.error {
+  padding-right: 12px;
+  color: var(--text);
+  background: var(--red-bg);
+  border-color: var(--red-line);
+}
+
+.ticket-notice.error p {
+  color: var(--red);
+}
+
+.ticket-notice p {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.ticket-notice .button {
+  min-height: 28px;
+  padding: 4px 12px;
+}
+
+.notice-action {
+  font-weight: 600;
+}
+
+.dismiss {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+</style>

@@ -1,0 +1,731 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T22:49:08+00:00",
+  "title": "Design System: Minimap",
+  "extensions": {
+    "colorMeta": {
+      "base": {
+        "role": "neutral",
+        "displayName": "Night Base",
+        "canonical": "#111419",
+        "tonalRamp": [
+          "#1b1e22",
+          "#303640",
+          "#475162",
+          "#5e6e88",
+          "#7e8ca5",
+          "#a3adbc",
+          "#c8cdd5",
+          "#ebedef"
+        ]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Sidebar Night",
+        "canonical": "#15191f",
+        "tonalRamp": [
+          "#1b1e22",
+          "#303640",
+          "#465162",
+          "#5e6f88",
+          "#7e8da5",
+          "#a3adbd",
+          "#c8cdd5",
+          "#ebedef"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Raised Slate",
+        "canonical": "#1a1f27",
+        "tonalRamp": [
+          "#1b1e23",
+          "#303640",
+          "#465162",
+          "#5d6e89",
+          "#7d8da6",
+          "#a3adbd",
+          "#c8cdd6",
+          "#ebedef"
+        ]
+      },
+      "inset": {
+        "role": "neutral",
+        "displayName": "Sunken Slate",
+        "canonical": "#13171d",
+        "tonalRamp": [
+          "#1a1e23",
+          "#2f3641",
+          "#455163",
+          "#5c6e8a",
+          "#7c8da7",
+          "#a2adbe",
+          "#c7cdd6",
+          "#ebedef"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover Slate",
+        "canonical": "#242c36",
+        "tonalRamp": [
+          "#1b1e23",
+          "#303740",
+          "#465362",
+          "#5d7089",
+          "#7d8fa6",
+          "#a3aebd",
+          "#c8ced6",
+          "#ebedef"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected Navy",
+        "canonical": "#23344e",
+        "tonalRamp": [
+          "#171d26",
+          "#283548",
+          "#394e6f",
+          "#496a9c",
+          "#6a89b8",
+          "#97abc9",
+          "#c1ccdc",
+          "#e9ecf1"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#2b333e",
+        "tonalRamp": [
+          "#1b1e22",
+          "#313740",
+          "#475261",
+          "#5f7087",
+          "#7f8ea4",
+          "#a4aebc",
+          "#c8ced5",
+          "#ebedef"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#45536b",
+        "tonalRamp": [
+          "#1a1d23",
+          "#2f3641",
+          "#455064",
+          "#5b6d8a",
+          "#7b8ca8",
+          "#a2acbe",
+          "#c7cdd6",
+          "#ebedf0"
+        ]
+      },
+      "field-line": {
+        "role": "neutral",
+        "displayName": "Field Line",
+        "canonical": "#414c5f",
+        "tonalRamp": [
+          "#1b1e22",
+          "#303640",
+          "#475162",
+          "#5e6d87",
+          "#7e8ca5",
+          "#a4adbc",
+          "#c8cdd5",
+          "#ebedef"
+        ]
+      },
+      "line-hover": {
+        "role": "neutral",
+        "displayName": "Hover Line",
+        "canonical": "#53647d",
+        "tonalRamp": [
+          "#1b1e23",
+          "#303641",
+          "#465163",
+          "#5d6f89",
+          "#7d8da6",
+          "#a3adbd",
+          "#c7cdd6",
+          "#ebedef"
+        ]
+      },
+      "line-accent": {
+        "role": "neutral",
+        "displayName": "Accent Line",
+        "canonical": "#7896ca",
+        "tonalRamp": [
+          "#161c27",
+          "#26334a",
+          "#354c73",
+          "#4366a3",
+          "#6585be",
+          "#93a8cd",
+          "#bfcade",
+          "#e8ecf2"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Moonlight Text",
+        "canonical": "#ebeff5",
+        "tonalRamp": [
+          "#181d25",
+          "#2a3546",
+          "#3c4f6c",
+          "#4e6b97",
+          "#6f8bb4",
+          "#9aacc6",
+          "#c3ccda",
+          "#eaecf1"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Fog Text",
+        "canonical": "#a4afbf",
+        "tonalRamp": [
+          "#1b1e22",
+          "#31373f",
+          "#485261",
+          "#606f86",
+          "#7f8ea3",
+          "#a5aebb",
+          "#c8cdd5",
+          "#ebedef"
+        ]
+      },
+      "hidden": {
+        "role": "neutral",
+        "displayName": "Dim Text",
+        "canonical": "#7e899a",
+        "tonalRamp": [
+          "#1c1e21",
+          "#33373d",
+          "#4b525d",
+          "#657080",
+          "#858f9e",
+          "#a8aeb8",
+          "#caced3",
+          "#ecedee"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#b7ceff",
+        "tonalRamp": [
+          "#0a1733",
+          "#0e2962",
+          "#0d3a9b",
+          "#054be0",
+          "#2b6cf8",
+          "#6e98f1",
+          "#acc2f1",
+          "#e2e9f8"
+        ]
+      },
+      "accent-bg": {
+        "role": "primary",
+        "displayName": "Signal Ground",
+        "canonical": "#1a2331",
+        "tonalRamp": [
+          "#181d25",
+          "#2b3545",
+          "#3e4f6a",
+          "#516b94",
+          "#728bb1",
+          "#9cacc4",
+          "#c4ccd9",
+          "#eaecf1"
+        ]
+      },
+      "primary-fill": {
+        "role": "primary",
+        "displayName": "Pale Signal Fill",
+        "canonical": "#c3d6ff",
+        "tonalRamp": [
+          "#0a1733",
+          "#0e2962",
+          "#0d3a9b",
+          "#054be0",
+          "#2b6cf8",
+          "#6e98f1",
+          "#acc2f1",
+          "#e2e9f8"
+        ]
+      },
+      "primary-fill-hover": {
+        "role": "primary",
+        "displayName": "Pale Signal Fill, hover",
+        "canonical": "#d7e4ff",
+        "tonalRamp": [
+          "#0a1833",
+          "#0e2962",
+          "#0d3b9b",
+          "#054ce0",
+          "#2b6df8",
+          "#6e99f1",
+          "#acc2f1",
+          "#e2e9f8"
+        ]
+      },
+      "primary-ink": {
+        "role": "primary",
+        "displayName": "Signal Ink",
+        "canonical": "#17233a",
+        "tonalRamp": [
+          "#161c27",
+          "#26324a",
+          "#354a73",
+          "#4364a2",
+          "#6583be",
+          "#94a7cc",
+          "#bfcade",
+          "#e8ecf2"
+        ]
+      },
+      "status-amber": {
+        "role": "secondary",
+        "displayName": "Status Amber (needs you)",
+        "canonical": "#f0bf78",
+        "tonalRamp": [
+          "#2f220e",
+          "#5a3e17",
+          "#8d5f1b",
+          "#ca831b",
+          "#e4a03f",
+          "#e4ba7c",
+          "#ead4b3",
+          "#f6efe4"
+        ]
+      },
+      "status-amber-bg": {
+        "role": "secondary",
+        "displayName": "Amber Ground",
+        "canonical": "#251f18",
+        "tonalRamp": [
+          "#231f1a",
+          "#41392f",
+          "#635545",
+          "#8a755b",
+          "#a7937b",
+          "#beb1a2",
+          "#d6cfc7",
+          "#efedeb"
+        ]
+      },
+      "status-amber-line": {
+        "role": "secondary",
+        "displayName": "Amber Frame",
+        "canonical": "#9c764c",
+        "tonalRamp": [
+          "#261f18",
+          "#47392a",
+          "#6d553c",
+          "#99754d",
+          "#b5936e",
+          "#c7b199",
+          "#dbcfc3",
+          "#f1ede9"
+        ]
+      },
+      "status-green": {
+        "role": "secondary",
+        "displayName": "Status Green (ready)",
+        "canonical": "#83d6af",
+        "tonalRamp": [
+          "#14291f",
+          "#234d39",
+          "#307856",
+          "#3caa76",
+          "#5ec594",
+          "#8fd1b2",
+          "#bde0d0",
+          "#e8f3ed"
+        ]
+      },
+      "status-green-frame": {
+        "role": "secondary",
+        "displayName": "Green Frame",
+        "canonical": "#5a8872",
+        "tonalRamp": [
+          "#1b231f",
+          "#304138",
+          "#466355",
+          "#5c8974",
+          "#7ca692",
+          "#a3bdb1",
+          "#c7d6cf",
+          "#ebefed"
+        ]
+      },
+      "status-blue": {
+        "role": "secondary",
+        "displayName": "Status Blue (running)",
+        "canonical": "#a2bfff",
+        "tonalRamp": [
+          "#0a1733",
+          "#0e2862",
+          "#0d399b",
+          "#054ae0",
+          "#2b6bf8",
+          "#6e97f1",
+          "#acc1f1",
+          "#e2e9f8"
+        ]
+      },
+      "status-blue-frame": {
+        "role": "secondary",
+        "displayName": "Blue Frame",
+        "canonical": "#5876ad",
+        "tonalRamp": [
+          "#181d25",
+          "#2a3446",
+          "#3c4d6c",
+          "#4d6898",
+          "#6e87b4",
+          "#9aa9c6",
+          "#c3cbda",
+          "#e9ecf1"
+        ]
+      },
+      "red": {
+        "role": "secondary",
+        "displayName": "Alarm Red",
+        "canonical": "#ffa9ac",
+        "tonalRamp": [
+          "#330a0c",
+          "#620e11",
+          "#9b0d12",
+          "#e0050d",
+          "#f82b32",
+          "#f16e73",
+          "#f1acae",
+          "#f8e2e3"
+        ]
+      },
+      "red-ink": {
+        "role": "secondary",
+        "displayName": "Alarm Ink",
+        "canonical": "#3a1214",
+        "tonalRamp": [
+          "#291415",
+          "#4e2224",
+          "#7a2f32",
+          "#ac393f",
+          "#c75b61",
+          "#d28d91",
+          "#e1bcbe",
+          "#f3e7e8"
+        ]
+      },
+      "red-bg": {
+        "role": "secondary",
+        "displayName": "Alarm Ground",
+        "canonical": "#2b2023",
+        "tonalRamp": [
+          "#221c1d",
+          "#3e3235",
+          "#5f4a4f",
+          "#83636b",
+          "#a0828b",
+          "#baa6ac",
+          "#d4c9cc",
+          "#efecec"
+        ]
+      },
+      "stage-slate": {
+        "role": "tertiary",
+        "displayName": "Stage Slate (column only)",
+        "canonical": "#a4afbf",
+        "tonalRamp": [
+          "#12161d",
+          "#262e3b",
+          "#3f4856",
+          "#5a6472",
+          "#778190",
+          "#959faf",
+          "#bac5d5",
+          "#e9eff8"
+        ]
+      },
+      "stage-violet": {
+        "role": "tertiary",
+        "displayName": "Stage Violet (column only)",
+        "canonical": "#c6b0ec",
+        "tonalRamp": [
+          "#1b122b",
+          "#311e52",
+          "#492980",
+          "#6130b6",
+          "#8152d0",
+          "#a588d8",
+          "#c9b9e4",
+          "#ebe6f4"
+        ]
+      },
+      "stage-teal": {
+        "role": "tertiary",
+        "displayName": "Stage Teal (column only)",
+        "canonical": "#76cdc6",
+        "tonalRamp": [
+          "#152826",
+          "#254c48",
+          "#337570",
+          "#40a69e",
+          "#62c1b9",
+          "#91ceca",
+          "#bedfdc",
+          "#e8f2f1"
+        ]
+      },
+      "stage-orchid": {
+        "role": "tertiary",
+        "displayName": "Stage Orchid (column only)",
+        "canonical": "#e3a8d5",
+        "tonalRamp": [
+          "#230c1f",
+          "#48183f",
+          "#65335b",
+          "#834f78",
+          "#a26b96",
+          "#c289b5",
+          "#e9aedb",
+          "#ffe3fc"
+        ]
+      },
+      "stage-moss": {
+        "role": "tertiary",
+        "displayName": "Stage Moss (column only)",
+        "canonical": "#b4cb8e",
+        "tonalRamp": [
+          "#111901",
+          "#243400",
+          "#3d4f15",
+          "#586c33",
+          "#75894f",
+          "#92a86d",
+          "#b7ce92",
+          "#e7f5d3"
+        ]
+      },
+      "stage-stone": {
+        "role": "tertiary",
+        "displayName": "Stage Stone (column only)",
+        "canonical": "#c0b5aa",
+        "tonalRamp": [
+          "#191511",
+          "#342c23",
+          "#4f463c",
+          "#6b6157",
+          "#887e74",
+          "#a79d91",
+          "#cdc2b7",
+          "#f3ede7"
+        ]
+      },
+      "backdrop": {
+        "role": "neutral",
+        "displayName": "Night Veil",
+        "canonical": "#0a0d13b8"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page headings: feature name on the board, start page, lists."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dialog titles and section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default UI text and Markdown."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Card titles, secondary lines, list rows."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Counters, status words, column headers, metadata."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Paths, ticket numbers, session IDs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ring",
+        "value": "0 0 0 1px #53647d",
+        "purpose": "Hover ring on small controls."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-change",
+        "value": "120ms ease",
+        "purpose": "Border, background and colour changes on hover and selection."
+      },
+      {
+        "name": "status-breathe",
+        "value": "2.8s ease-in-out infinite",
+        "purpose": "Status frame of running and needs-you tiles; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "560px"
+      },
+      {
+        "name": "list-compact",
+        "value": "720px"
+      },
+      {
+        "name": "medium",
+        "value": "760px"
+      },
+      {
+        "name": "wide",
+        "value": "1000px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default action: raised slate with a hairline.",
+      "html": "<button class=\"ds-btn\">Bearbeiten</button>",
+      "css": ".ds-btn { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:6px 11px; color:#ebeff5; background:#1a1f27; border:1px solid #2b333e; border-radius:7px; cursor:pointer; } .ds-btn:hover { background:#242c36; border-color:#46546a; } .ds-btn:focus-visible { outline:2px solid #b7ceff; outline-offset:3px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one bright action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Ticket anlegen</button>",
+      "css": ".ds-btn-primary { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; min-height:34px; padding:6px 11px; color:#17233a; background:#c3d6ff; border:1px solid #c3d6ff; border-radius:7px; font-weight:650; cursor:pointer; } .ds-btn-primary:hover { background:#d7e4ff; border-color:#d7e4ff; } .ds-btn-primary:focus-visible { outline:2px solid #b7ceff; outline-offset:3px; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary actions in headers and dialogs.",
+      "html": "<button class=\"ds-btn-quiet\">Abbrechen</button>",
+      "css": ".ds-btn-quiet { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; min-height:34px; padding:6px 11px; color:#a4afbf; background:transparent; border:1px solid transparent; border-radius:7px; cursor:pointer; } .ds-btn-quiet:hover { background:#242c36; color:#ebeff5; } .ds-btn-quiet:focus-visible { outline:2px solid #b7ceff; outline-offset:3px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Only for actions that cannot be undone.",
+      "html": "<button class=\"ds-btn-danger\">Beenden</button>",
+      "css": ".ds-btn-danger { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; min-height:34px; padding:6px 11px; color:#3a1214; background:#ffa9ac; border:1px solid #ffa9ac; border-radius:7px; font-weight:650; cursor:pointer; } .ds-btn-danger:hover { background:#ffc4c6; border-color:#ffc4c6; } .ds-btn-danger:focus-visible { outline:2px solid #b7ceff; outline-offset:3px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sunken field with the field line.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Tickets suchen\">",
+      "css": ".ds-input { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; width:280px; min-height:34px; padding:6px 8px; color:#ebeff5; background:#13171d; border:1px solid #414c5f; border-radius:7px; } .ds-input::placeholder { color:#7e899a; } .ds-input:focus-visible { outline:2px solid #b7ceff; outline-offset:3px; }"
+    },
+    {
+      "name": "Session Tile (needs you)",
+      "kind": "card",
+      "refersTo": "session-tile-needs-you",
+      "description": "Signature tile: status as word, dot and a breathing amber frame.",
+      "html": "<article class=\"ds-tile\"><strong class=\"ds-tile-title\">Workflow-Board bauen</strong><span class=\"ds-tile-status\"><span class=\"ds-dot\"></span>braucht dich</span></article>",
+      "css": ".ds-tile { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; position:relative; display:flex; flex-direction:column; gap:8px; width:260px; padding:14px; color:#ebeff5; background:#251f18; border:1px solid #9c764c; border-radius:12px; } .ds-tile::after { content:''; position:absolute; inset:0; border:1px solid #f0bf78; border-radius:12px; opacity:0; animation:ds-pulse 2.8s ease-in-out infinite; pointer-events:none; } @keyframes ds-pulse { 50% { opacity:1; } } @media (prefers-reduced-motion: reduce) { .ds-tile::after { animation:none; } } .ds-tile-title { font-weight:650; } .ds-tile-status { display:flex; align-items:center; gap:6px; color:#f0bf78; font-size:12px; font-weight:600; } .ds-dot { width:7px; height:7px; border-radius:50%; background:#f0bf78; }"
+    },
+    {
+      "name": "Ticket Card",
+      "kind": "card",
+      "refersTo": "ticket-card",
+      "description": "Board card with mono number and a 1px hairline; no column colour on the card, the column shows only as a dot in its header.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-top\"><span class=\"ds-id\">#06</span><span class=\"ds-bug\">Bug</span></div><strong class=\"ds-card-title\">Absturz</strong><p class=\"ds-card-desc\">Die App stürzt ab.</p></article>",
+      "css": ".ds-card { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; width:220px; padding:10px 12px; color:#ebeff5; background:#1a1f27; border:1px solid #2b333e; border-radius:7px; } .ds-card:hover { border-color:#53647d; } .ds-card-top { display:flex; justify-content:space-between; color:#a4afbf; font-size:12px; } .ds-id { font-family:'Cascadia Mono', Consolas, Menlo, monospace; } .ds-bug { color:#ffa9ac; font-weight:600; } .ds-card-title { display:block; margin:4px 0; font-size:13px; font-weight:620; } .ds-card-desc { margin:0; color:#a4afbf; font-size:12px; }"
+    },
+    {
+      "name": "Segmented Switch",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Joined view switch, e.g. Board | Liste.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Board</button><button aria-pressed=\"false\">Liste</button></div>",
+      "css": ".ds-seg { display:inline-flex; border:1px solid #2b333e; border-radius:7px; overflow:hidden; } .ds-seg button { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; font-size:12px; padding:4px 10px; color:#a4afbf; background:transparent; border:0; cursor:pointer; } .ds-seg button + button { border-left:1px solid #2b333e; } .ds-seg button[aria-pressed='true'] { background:#23344e; color:#ebeff5; } .ds-seg button:focus-visible { outline:2px solid #b7ceff; outline-offset:-2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Control Room",
+    "overview": "**Creative North Star: \"The Night Control Room\"**\n\nMinimap is a quiet dark room with many screens. Everything that happens in the project is on view at once: the files, the backlog and every agent session. The room is dim and even, so that the one thing that needs you is the only thing that lights up. Colour is not decoration here. It carries state: amber means a session needs you, blue means it is running, green means it is ready, gray means it has ended. Everything else stays in cool blue-grays.\n\nThe interface is restrained and precise. Surfaces are flat and separated by thin 1px lines and small steps in tone, never by shadows. Corners are soft but small. The single light-blue primary button in a view is the loudest element on screen, and it is loud only because nothing else competes. Type is the system font of the OS at modest sizes; hierarchy comes from weight and tone, not from size jumps. Motion is minimal and purposeful: a status frame breathes slowly on a tile that is running or needs you, and stops when the user asks for reduced motion.\n\nThe room is built for long working days with many parallel sessions. It rejects neon \"gamer\" dark modes with glows and gradients, the bubbles and avatars of chat apps, and the toolbar-and-panel clutter of a full IDE.",
+    "keyCharacteristics": [
+      "Dark, cool blue-gray ground with tonal steps instead of shadows.",
+      "Colour reserved for state; status is always a word as well as a colour.",
+      "One light-blue primary action per view; everything else is quiet.",
+      "Thin 1px borders, 4/7/12px corners, generous but not airy spacing.",
+      "System sans for UI, Cascadia Mono for paths, IDs and terminals.",
+      "Motion only where it carries state, always off under reduced motion."
+    ],
+    "rules": [
+      {
+        "name": "The Colour Is State Rule",
+        "body": "Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word (\"erledigt\"), and errors and failed writes are `red`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word Beside the Colour Rule",
+        "body": "A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Light Rule",
+        "body": "Each view has at most one primary (pale blue) button. If two actions seem primary, one of them is not.",
+        "section": "colors"
+      },
+      {
+        "name": "The Twelve Pixel Floor Rule",
+        "body": "No text is smaller than 12px (U25). When space runs out, wrap or truncate with a title, never shrink.",
+        "section": "typography"
+      },
+      {
+        "name": "The Weight, Not Size Rule",
+        "body": "Hierarchy steps between 400 for text, 600-670 for labels, buttons and card titles, and 700 for headings, and between `muted` and `text`. Big size jumps are only for the Display role.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Drop Shadow Rule",
+        "body": "Surfaces never cast shadows. To lift something, step its tone up and give it a stronger line.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep colour for state: amber needs you, blue running, green ready, gray ended, red error or danger. Board columns take stage tints only.",
+      "**Do** show the status word next to every status colour, frame or dot.",
+      "**Do** separate surfaces with tone steps and 1px lines (`line`, `line-strong`), never with shadows.",
+      "**Do** give each view at most one primary button (`primary-fill`).",
+      "**Do** use the global 2px `accent` focus outline and keep everything reachable by keyboard.",
+      "**Do** use Cascadia Mono for paths, ticket numbers and IDs, and nothing else.",
+      "**Do** stop every animation under `prefers-reduced-motion` and keep outlines visible under `forced-colors`.",
+      "**Do** keep text at 12px or larger."
+    ],
+    "donts": [
+      "**Don't** use neon or \"gamer\" dark-mode styling: no glows, gradients or saturated colour on dark.",
+      "**Don't** make it look like a chat app: no message bubbles or avatars for sessions.",
+      "**Don't** add IDE clutter: no toolbars, tab strips or extra panels for their own sake.",
+      "**Don't** use a status hue as decoration, brand colour, column colour or ticket-state colour.",
+      "**Don't** mark a card or row with a coloured bar down one side; use the full frame, a tint of the ground, or a dot with a word.",
+      "**Don't** add drop shadows to lift cards, tiles or dialogs.",
+      "**Don't** add notifications, sounds or attention-grabbing motion; a gently breathing frame is the loudest the room gets."
+    ]
+  }
+}

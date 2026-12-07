@@ -33,7 +33,10 @@ describe('Nachgebautes claude hinter dem echten Adapter', () => {
     expect(isAttachHelp((await cli.probeAttach()).stdout)).toBe(true)
   })
 
-  it('startet im Hintergrund, listet, stoppt und entfernt', async () => {
+  // Sieben Aufrufe, jeder ein eigener Node-Prozess: allein je rund 0,2 Sekunden,
+  // unter der Last der ganzen Suite bis 0,7. Zusammen reichen die üblichen
+  // 5 Sekunden dann nicht; je Aufruf gelten 2.
+  it('startet im Hintergrund, listet, stoppt und entfernt', { timeout: 7 * 2_000 }, async () => {
     const started = await cli.startInBackground({ folder: '', name: 'Probe', prompt: 'Hallo Welt' }, project)
     expect(started.attachId).toMatch(/^[0-9a-f]{8}$/)
     expect(started.output).toContain('Starting background service')

@@ -34,9 +34,13 @@ const t = useMessages()
       <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>
         <li v-for="session in store.archived" :key="session.id">
+          <!-- Wie in „Beendet“: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->
           <button type="button" class="title" @click="terminals.openSession(session)">
             <span class="name">{{ titleOf(session) }}</span>
-            <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
+            <span class="meta">
+              <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
+              <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
+            </span>
           </button>
         </li>
       </ul>
@@ -96,7 +100,7 @@ li {
 .title {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   justify-content: center;
   width: 100%;
   min-height: 54px;
@@ -114,9 +118,24 @@ li {
   color: var(--accent);
 }
 
-time {
+.meta {
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 400;
+}
+
+time {
+  flex: none;
+}
+
+.last-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

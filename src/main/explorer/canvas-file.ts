@@ -80,7 +80,7 @@ function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 /** Unter Windows scheitert das Ersetzen, solange ein anderes Programm die Datei hält. */
-async function replaceFile(temp: string, target: string): Promise<void> {
+export async function replaceFile(temp: string, target: string): Promise<void> {
   try {
     await rename(temp, target)
   } catch (error) {

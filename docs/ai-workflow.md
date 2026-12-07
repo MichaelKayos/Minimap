@@ -4,11 +4,11 @@ So ist Minimap entstanden: **Ich entscheide, die Agenten klären, bauen und prü
 
 Dieses Dokument beschreibt den Ablauf, wie er tatsächlich lief, einschließlich der Stellen, an denen er nachgebessert werden musste (Abschnitt „Was nicht rund lief“).
 
-Der [Workflow-Board-Clickdummy](../.scratch/ai-workflow/prototype/clickdummy.html) ergänzt das Session-Raster um **Features** mit eigenem Board. Unter **Workflow konfigurieren → Ticket-Ordner** öffnet **Feature-Ordner auswählen** die Ordnerauswahl. Voreingestellt ist `.scratch/`. Tickets mit einer vorhandenen `Status:`-Zeile lassen sich auch ohne Frontmatter anzeigen. Beim Anlegen eines Features im ausgewählten Ordner schreibt der Clickdummy nach Freigabe durch den Browser eine `spec.md` mit Name und Beschreibung. Ticket- und Session-Änderungen werden im Clickdummy simuliert. Dateireferenzen lassen sich aus dem Explorer ins Ticket ziehen.
+Der [Workflow-Board-Clickdummy](../.scratch/workflow-board/prototype/ai-workflow/clickdummy.html) ergänzt das Session-Raster um **Features** mit eigenem Board. Unter **Workflow konfigurieren → Ticket-Ordner** öffnet **Feature-Ordner auswählen** die Ordnerauswahl. Voreingestellt ist `.scratch/`. Tickets mit einer vorhandenen `Status:`-Zeile lassen sich auch ohne Frontmatter anzeigen. Beim Anlegen eines Features im ausgewählten Ordner schreibt der Clickdummy nach Freigabe durch den Browser eine `spec.md` mit Name und Beschreibung. Ticket- und Session-Änderungen werden im Clickdummy simuliert. Dateireferenzen lassen sich aus dem Explorer ins Ticket ziehen.
 
 Mit einer gespeicherten Ordnerfreigabe liest der Clickdummy beim nächsten Öffnen die aktuellen Tickets ein. Falls der Browser die Freigabe erneut verlangt, kannst du sie in der Workflow-Konfiguration über **Zugriff erlauben** bestätigen.
 
-Die [Spezifikation und Umsetzungstickets](../.scratch/ai-workflow/spec.md) beschreiben den Einbau in Minimap.
+Die [Spezifikation und Umsetzungstickets](../.scratch/workflow-board/specs/ai-workflow.md) beschreiben den Einbau in Minimap.
 
 ## Kurzfassung
 
@@ -59,12 +59,11 @@ Alles liegt als Markdown im Repo. Es gibt kein externes Ticketsystem.
 
 | Datei | Inhalt |
 |---|---|
-| `CLAUDE.md` | Einstieg für jeden Agenten: wo Tickets, Labels und Domain-Doku liegen, und die Pflicht, Tickets nach dem Bauen zu schließen. |
+| `CLAUDE.md` | Einstieg für jeden Agenten: wo Tickets, Labels und Domain-Doku liegen, und die Pflicht, Tickets nach dem Bauen abzuhaken und nach „Nachprüfen“ zu stellen. |
 | `docs/agents/` | Spielregeln: [Issue-Tracker](agents/issue-tracker.md) (inklusive [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)), [Triage-Labels](agents/triage-labels.md), [Domain-Doku](agents/domain.md). |
 | `GLOSSARY.md` | Die Fachbegriffe. Agenten verwenden genau diese Wörter. |
 | `docs/adr/` | Architekturentscheidungen, z. B. [Electron statt Tauri](adr/0001-electron-statt-tauri.md). |
-| `.scratch/session-app/` | Das Hauptvorhaben: `map.md`, `spec.md`, `issues/`, `research/`, `prototype/`. |
-| `.scratch/<vorhaben>/` | Kleinere Vorhaben bekommen keine Karte, nur Tickets (`herkunft`, `git-branch`, `markdown-breite`). |
+| `.scratch/<bereich>/` | Sieben Bereiche (`sessions`, `terminal`, `dateien`, `workflow-board`, `app-rahmen`, `integrationen`, `technik`), jeder mit `spec.md` und `issues/`. Die Pläne der Vorhaben liegen unter `specs/` (das Hauptvorhaben: [`sessions/specs/session-app.md`](../.scratch/sessions/specs/session-app.md) mit [Karte](../.scratch/sessions/specs/session-app-map.md)), Recherchen, Prototypen und Bilder unter `research/`, `prototype/` und `assets/` je Vorhaben. |
 | `docs/user-flows.md`, `docs/clickdummy.html` | Was die App kann und wie sie aussehen soll. |
 | `docs/review/` | Architektur-Review mit Umsetzungsplan. |
 | `docs/electron-testing.md` | Wie die Ende-zu-Ende-Tests laufen. |
@@ -185,7 +184,8 @@ Mein Teil: Was nur ein Mensch prüfen kann (echte Tastendrücke, native Dialoge,
 Das Schließen gehört zur Umsetzung (siehe [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)):
 
 - Nur Kriterien abhaken, die umgesetzt **und** geprüft sind.
-- Sind alle abgehakt: `Status: resolved`. Sonst bleibt der Status, und ein Kommentar sagt, was fehlt.
+- Seit dem 7. Dezember 2026 schließt die Bau-Session nicht mehr selbst: Sie stellt das Ticket nach „Nachprüfen“ (`stage`). Erst die Nachprüfung (eine Nachprüf-Session oder ich) setzt `Status: resolved`, wenn Commit und Kriterien stimmen; sonst geht das Ticket mit Vermerk zurück nach „Bauen“ (workflow-board/40).
+- Fehlt ein Kriterium, bleibt der Status, und ein Kommentar sagt, was fehlt.
 - Abweichungen, bekannte Grenzen und Ungeprüftes kommen in `## Comments`.
 - Wird ein Kriterium später durch ein anderes Ticket überholt, bleibt es abgehakt und bekommt einen Hinweis mit Link.
 

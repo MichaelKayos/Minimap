@@ -7,6 +7,7 @@ import { isComplete } from '../start-steps'
 import { originTitle, originWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
+import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
@@ -97,6 +98,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
             {{ originText }}
           </span>
           <span v-if="agentCount" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
+          <TicketLink :session-id="session?.id" />
         </p>
       </div>
       <div class="actions">

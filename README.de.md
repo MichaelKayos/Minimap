@@ -15,7 +15,7 @@ Beides greift ineinander: Soll ein Agent mit einer Datei arbeiten, ziehst du sie
 
 Der Mittelpunkt ist dabei nicht der Code-Editor, sondern die Zusammenarbeit mit den Agenten. Du siehst sofort, wer dich braucht, und machst genau dort weiter.
 
-Minimap ist eine private Desktop-App.
+Minimap ist eine Open-Source-Desktop-App (MIT-Lizenz). Version 1 entstand als private App für einen Nutzer; das Repository ist inzwischen öffentlich, und Minimap richtet sich an Entwicklerteams, die mit Claude-Code-Agenten arbeiten.
 
 ### Was Minimap leisten soll
 
@@ -37,7 +37,7 @@ Minimap ist eine private Desktop-App.
 - kein Datei-Editor, keine Volltextsuche und keine Git-Oberfläche
 - keine Ansicht für Cloud-Sessions
 - keine Anzeige von Kosten oder Token-Verbrauch
-- kein Werkzeug für mehrere Benutzer, kein Produkt zum Verkauf oder Verteilen
+- noch keine Team-Funktionen in der App: Jede Entwicklerin und jeder Entwickler nutzt Minimap auf dem eigenen Rechner; der Backlog ist über das Repository geteilt, Sessions im Team zu teilen ist aber noch nicht entworfen
 
 Minimap läuft auf macOS mit Apple Silicon und auf Windows x64. Unter Linux (x64) läuft Minimap versuchsweise: Wie unter macOS fragt Minimap einmal die Login-Shell (bash oder zsh), wo `claude` liegt, und wie unter Windows gelten Kürzel mit Strg. Gebaut und geprüft wird zurzeit nur unter Windows, siehe [Stand](#stand-und-details).
 
@@ -45,17 +45,19 @@ Die Oberfläche gibt es auf Deutsch und Englisch. Ohne Wahl folgt sie der Sprach
 
 ## Stand und Details
 
-Stand 4. Dezember 2026. Version 1 ist gebaut. Danach kamen vier Pläne, jeder mit eigenen Tickets unter `.scratch/`:
+Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scratch/` in sieben Bereichen, jeder mit eigenem Board; die bisherigen Pläne stehen als Spezifikationen in dem Bereich, zu dem sie gehören.
 
-| Plan | Worum es geht | Stand |
-| --- | --- | --- |
-| [Session-App](.scratch/session-app/spec.md) | Umfang von Version 1 | gebaut. Offen: beendete Sessions hinter einem Knopf (42) und Dateien bearbeiten (52 bis 55) |
-| [Architektur](docs/review/spec.md), [Tickets](.scratch/architektur/issues/) | Grenzen im Code, IPC-Vertrag, Ports und Adapter, Tests | umgesetzt. Offen bleibt, was einen Menschen braucht: CI (siehe unten), macOS, ein Vergleich der Farben auf einer zweiten Windows-Maschine |
-| [Terminal unter Windows](.scratch/windows-terminal/spec.md) | Start, Tastatur, Größe, ein PTY-Helfer, Schrift | umgesetzt. Offen: Messungen am Paket, echte Skalierung 125 % und 150 %, deutsche Tastatur, Abnahme (Ticket 10) |
-| [Mehrsprachigkeit](.scratch/i18n/spec.md) | Deutsch und Englisch | umgesetzt. Offen: drei Kriterien in der laufenden App, die Abnahme durch einen Menschen |
-| [Feinschliff](.scratch/feinschliff/spec.md) | Befunde aus der [Review](.scratch/feinschliff/review.md) vom 4. Dezember 2026 | in Arbeit |
+| Bereich | Worum es geht | Pläne darin | Offen |
+| --- | --- | --- | --- |
+| [Sessions](.scratch/sessions/spec.md) | Sessions finden, starten, zeigen und bedienen | [Session-App (Version 1)](.scratch/sessions/specs/session-app.md), [Herkunft einer Session](.scratch/sessions/specs/herkunft.md) | 5: Start-Ansicht unter macOS und Zeichen in der Taskleiste mit echtem `claude` (beide Prüfungen durch einen Menschen), Anhängen ab der kurzen ID (Recherche), ein wackliger E2E-Fall unter macOS (zu sichten), das überarbeitete Session-Raster (`ready-for-agent`) |
+| [Terminal](.scratch/terminal/spec.md) | Das eingebettete Terminal: PTY, Tasten, Zwischenablage, Schrift, Größe, Tempo | [Terminal unter Windows](.scratch/terminal/specs/windows-terminal.md) | 13: eine Messung mit zehn Sessions auf einem Rechner mit genug Speicher, zwei Entscheidungen danach, echte Skalierung 125 % und 150 %, deutsche Tastatur, Abnahme auf beiden Systemen, ein E2E-Fall, der die Start-Schritte nicht findet (zu sichten) |
+| [Dateien und Vorschau](.scratch/dateien/spec.md) | Explorer, Suche, Vorschau, Bearbeiten | [HTML-Vorschau](.scratch/dateien/specs/html-vorschau.md), [Markdown in ganzer Breite](.scratch/dateien/specs/markdown-breite.md) | 8: die HTML-Vorschau, abgenommen und **noch nicht gebaut**, und der überarbeitete Explorer (`ready-for-agent`), zwei wacklige Tests (zu sichten) |
+| [Workflow-Board](.scratch/workflow-board/spec.md) | Features und Kanban-Board für Markdown-Tickets; Vorlage ist der [Clickdummy](docs/clickdummy.html) | [Workflow-Board](.scratch/workflow-board/specs/ai-workflow.md) | 3: Prüfungen unter Windows und macOS durch einen Menschen, ein wackliger E2E-Fall (zu sichten), was dich braucht, im ganzen Workflow (`ready-for-agent`) |
+| [App-Rahmen](.scratch/app-rahmen/spec.md) | Startseite, Fenster, Menüs, Tastatur, Sprache, Barrierefreiheit, Statusleiste | [Mehrsprachigkeit](.scratch/app-rahmen/specs/i18n.md) | 4: Abnahme der Sprache, Ziehen aus dem Explorer, Kontrastmodus, die überarbeitete Startseite (`ready-for-agent`) |
+| [Integrationen](.scratch/integrationen/spec.md) | Was Minimap von Werkzeugen außerhalb liest oder an sie gibt, bisher Git | [Git-Branch in der Statusleiste](.scratch/integrationen/specs/git-branch.md) | 4: Branch live und Ordner aus Git klonen (`ready-for-agent`), ein wackliger Unit-Test und der Git-Stand im Dateibaum (zu sichten) |
+| [Technik](.scratch/technik/spec.md) | Architektur, Tests, CI, Paket, Robustheit | [Architektur](.scratch/technik/specs/architektur.md) ([Review-Plan](docs/review/spec.md)), [Feinschliff](.scratch/technik/specs/feinschliff.md) ([Review](.scratch/technik/specs/feinschliff-review.md), [Abschluss](.scratch/technik/specs/feinschliff-abschluss.md)), [Nachlauf](.scratch/technik/specs/nachlauf.md) | 16: CI (siehe unten), Prüfungen auf einem Mac, das Paket aus dem Explorer, zwei scheiternde Tests (zu sichten); die Windows- und die macOS-Abnahme bündeln jede Prüfung von Hand in je einer Sitzung (`technik/35`, `technik/36`); Linux: Stufe der Unterstützung, E2E und CI, Paket und Abnahme (`technik/37` bis `41`) |
 
-Was in einem Ticket offen ist und warum, steht in seinen Kommentaren. `ready-for-human` heißt: Es fehlt nur noch, was ein Mensch, ein Mac oder der Besitzer des Repositorys tun muss; die Zeile mit dem Status sagt, wer was.
+Jedes Ticket nennt unter `**Früher:**` seine Nummer von vor der Einteilung in Bereiche, etwa `feinschliff/24`. Was in einem Ticket offen ist und warum, steht in seinen Kommentaren. `ready-for-human` heißt: Es fehlt nur noch, was ein Mensch, ein Mac oder der Besitzer des Repositorys tun muss; die Zeile mit dem Status sagt, wer was.
 
 **Nicht geprüft:** macOS. Alles nach Version 1 wurde nur unter Windows gebaut und geprüft, darunter node-pty `1.2.0-beta.19` ([ADR 0006](docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md)) und das neue Auflösen von `claude` über die Login-Shell ([ADR 0007](docs/adr/0007-claude-einmal-ueber-die-login-shell-aufloesen.md)). Unter macOS belegen das nur Unit-Tests. **CI läuft nicht:** GitHub Actions legt für das Repository keine Jobs an; geprüft wird lokal mit `npm run check` (siehe unten).
 

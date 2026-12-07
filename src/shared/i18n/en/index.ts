@@ -9,5 +9,6 @@ import { menu } from './menu'
 import { sessionDialogs } from './sessionDialogs'
 import { start } from './start'
 import { status } from './status'
+import { workflow } from './workflow'
 
-export const en: Messages = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs }
+export const en: Messages = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs, workflow }
