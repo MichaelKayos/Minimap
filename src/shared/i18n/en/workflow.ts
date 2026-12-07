@@ -572,6 +572,7 @@ export const workflow: Messages['workflow'] = {
       start: 'Start session',
       createAndStart: 'Create and start session',
       withOptions: 'With options…',
+      altHint: 'Alt+click: with options',
       createWithOptions: 'Create, with options…',
       optionsHint: 'Opens the "New session" dialog with this prompt: choose folder, worktree and model, then start.',
       sessionTitle: 'New session with template',

@@ -245,3 +245,38 @@ describe('Rückfrage bei laufender Session (session-templates/11)', () => {
     expect(workflow.startQuestion).toBeUndefined()
   })
 })
+
+describe('Alt+Klick auf den Start (session-templates/11)', () => {
+  const path = '.scratch/alpha/issues/01-t.md'
+  let dialog: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    dialog = vi.spyOn(useTerminalsStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
+  })
+
+  it('öffnet an der Karte den Dialog mit der Standard-Vorlage und dem Ticket-Block, wie „Mit Optionen…“', async () => {
+    workflow.requestStart(path, true)
+    await flush()
+    expect(started).not.toHaveBeenCalled()
+    expect(dialog).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: `BAUEN ${path}`,
+      ticket: expect.objectContaining({ path, moveTo: { id: 'verify', title: 'Nachprüfen' }, defaultMove: true })
+    }))
+  })
+
+  it('fragt bei laufender Session trotzdem zuerst; „Trotzdem neue starten“ führt dann in den Dialog', async () => {
+    useSessionsStore().sessions = [{ id: 'frei', cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app' }]
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['frei'] })] }
+    workflow.requestStart(path, true)
+    expect(workflow.startQuestion).toEqual({ path, sessionId: 'frei', withOptions: true })
+    expect(dialog).not.toHaveBeenCalled()
+    workflow.answerStart('new')
+    await flush()
+    expect(started).not.toHaveBeenCalled()
+    expect(dialog).toHaveBeenCalledWith(expect.objectContaining({ prompt: `BAUEN ${path}`, ticket: expect.objectContaining({ alreadyLinked: true }) }))
+  })
+
+  it('liefert für Board und Anlegen-Dialoge die Standard-Vorlage mit Optionen', () => {
+    expect(workflow.optionsChoice('new-ticket')).toEqual({ template: workflow.defaultTemplate('new-ticket'), withOptions: true })
+    expect(workflow.optionsChoice('feature-session')).toEqual({ template: workflow.defaultTemplate('feature-session'), withOptions: true })
+  })
+})

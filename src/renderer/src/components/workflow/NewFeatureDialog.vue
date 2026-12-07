@@ -84,7 +84,11 @@ function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
  * die Standard-Vorlage. Ein unveränderter Text wird erst mit den wirklichen
  * Pfaden gefüllt, ein geänderter gilt wörtlich.
  */
-async function create(complete = false, choice?: TemplateChoice): Promise<void> {
+/** Alt+Klick auf „Anlegen + …“ (session-templates/11): wie in „Neues Ticket“, siehe dort. */
+let altSubmit = false
+async function create(complete = false, picked?: TemplateChoice): Promise<void> {
+  const choice = picked ?? (altSubmit ? workflow.optionsChoice('new-feature') : undefined)
+  altSubmit = false
   if (busy.value || !title.value.trim() || !shownSlug.value || slugProblem.value) return
   busy.value = true
   problem.value = undefined
@@ -165,7 +169,13 @@ async function create(complete = false, choice?: TemplateChoice): Promise<void> 
           :options-label="t.workflow.templates.picker.createWithOptions"
           @start="(choice) => create(false, choice)"
         >
-          <button type="submit" class="button primary main" :disabled="!canCreate" :title="t.workflow.templates.picker.startWith(template.name)">
+          <button
+            type="submit"
+            class="button primary main"
+            :disabled="!canCreate"
+            :title="`${t.workflow.templates.picker.startWith(template.name)}. ${t.workflow.templates.picker.altHint}`"
+            @click="(event: MouseEvent) => (altSubmit = event.altKey)"
+          >
             <AppIcon name="play" /> {{ t.workflow.templates.picker.createWith(template.name) }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
           </button>
         </TemplateSplitButton>

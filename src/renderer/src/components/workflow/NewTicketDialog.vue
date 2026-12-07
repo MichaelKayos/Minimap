@@ -74,7 +74,15 @@ const subject = (): PromptSubject => ({
  * startet (mit Haken) die Standard-Vorlage. Ein unveränderter Text wird erst
  * mit dem wirklichen Ticket gefüllt, ein geänderter gilt wörtlich.
  */
-async function create(choice?: TemplateChoice): Promise<void> {
+/**
+ * Alt+Klick auf „Anlegen + …“ (session-templates/11): Der Klick kommt vor dem
+ * Abschicken und merkt sich die Taste; `create` öffnet dann nach dem Anlegen den
+ * Dialog „Neue Session“ mit der Standard-Vorlage statt gleich zu starten.
+ */
+let altSubmit = false
+async function create(picked?: TemplateChoice): Promise<void> {
+  const choice = picked ?? (altSubmit ? workflow.optionsChoice(entry) : undefined)
+  altSubmit = false
   const feature = workflow.featureId
   if (busy.value || !feature || !ready.value) return
   busy.value = true
@@ -174,8 +182,9 @@ async function create(choice?: TemplateChoice): Promise<void> {
           type="submit"
           class="button primary main"
           :disabled="busy || !ready"
-          :title="ready ? t.workflow.templates.picker.startWith(template.name) : t.workflow.newTicket.missing(missing)"
+          :title="ready ? `${t.workflow.templates.picker.startWith(template.name)}. ${t.workflow.templates.picker.altHint}` : t.workflow.newTicket.missing(missing)"
           :aria-describedby="started && !ready ? 'new-ticket-missing' : undefined"
+          @click="(event: MouseEvent) => (altSubmit = event.altKey)"
         >
           <AppIcon name="play" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
         </button>

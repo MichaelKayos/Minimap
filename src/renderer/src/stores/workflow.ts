@@ -87,6 +87,8 @@ export interface TemplateChoice {
 export interface StartQuestion {
   path: string
   sessionId: string
+  /** Alt+Klick: „Trotzdem neue starten“ öffnet den Dialog „Neue Session“ statt gleich zu starten. */
+  withOptions?: boolean | undefined
 }
 
 /** Der Start an einem Ticket: Einstieg (sonst der der Karte) und die Wahl im Auswahldialog. */
@@ -845,12 +847,22 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * `startQuestion`; sonst startet gleich die Standard-Vorlage. Der Start
    * aus dem Auswahldialog fragt nicht: Wer dort wählt, hat die Karte vor sich.
    */
-  function requestStart(path: string): void {
+  function requestStart(path: string, withOptions = false): void {
     const found = tickets.value.find((one) => one.path === path)
     if (!found) return
     const running = runningSessionOf(found)
-    if (running) startQuestion.value = { path, sessionId: running.id }
-    else startSession(path)
+    if (running) startQuestion.value = { path, sessionId: running.id, ...(withOptions ? { withOptions } : {}) }
+    else startSession(path, withOptions ? optionsChoice(ticketEntry(found)) : undefined)
+  }
+
+  /**
+   * Alt+Klick auf einen Start-Knopf (session-templates/11): die Standard-Vorlage
+   * des Einstiegs mit `withOptions`, wie „Mit Optionen…“ im Auswahldialog.
+   * Zusätzlich zum sichtbaren Weg, nicht statt seiner.
+   */
+  function optionsChoice(entry: TemplateEntry): TemplateChoice | undefined {
+    const template = defaultTemplate(entry)
+    return template && { template, withOptions: true }
   }
 
   /** Die Antwort auf die Rückfrage: zur laufenden Session, trotzdem neu starten oder nichts. */
@@ -858,7 +870,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const question = startQuestion.value
     startQuestion.value = undefined
     if (!question || answer === 'cancel') return
-    if (answer === 'new') return startSession(question.path)
+    if (answer === 'new') {
+      const found = tickets.value.find((one) => one.path === question.path)
+      return startSession(question.path, question.withOptions && found ? optionsChoice(ticketEntry(found)) : undefined)
+    }
     const session = findSession.value(question.sessionId)
     if (session) void terminals.openSession(session)
   }
@@ -1207,6 +1222,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     runningSessionOf,
     startQuestion,
     requestStart,
+    optionsChoice,
     answerStart,
     attentionOf,
     featureAttention,

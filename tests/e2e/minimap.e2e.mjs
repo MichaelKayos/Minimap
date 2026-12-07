@@ -1884,6 +1884,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await expect($('dialog.new-session-dialog')).not.toBeExisting()
         expect(await readFile(zwei, 'utf8')).toBe(before)
 
+        // Alt+Klick auf den Start überspringt die Auswahl: derselbe Dialog mit der Standard-Vorlage; der Tooltip sagt es.
+        await expect(card('02').$('button.main')).toHaveAttribute('title', expect.stringContaining('Alt+Klick: mit Optionen'))
+        await browser.action('key').down(Key.Alt).perform(true)
+        try {
+          await card('02').$('button.main').click()
+        } finally {
+          await browser.action('key').up(Key.Alt).perform()
+        }
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/02-zwei.md'))
+        await expect(form.$('.move-ticket input')).toBeChecked()
+        await browser.keys(Key.Escape)
+        await expect($('dialog.new-session-dialog')).not.toBeExisting()
+        expect(await readFile(zwei, 'utf8')).toBe(before)
+
         // Eine laufende Session am Ticket: im Hintergrund, nach fünf Sekunden *frei*. Die Karte bietet Öffnen und Start.
         const live = { sessionId: '00000000-0000-4000-8000-000000000003', id: 'rueckfrage11', kind: 'background',
           status: 'idle', cwd: project, startedAt: Date.now() }

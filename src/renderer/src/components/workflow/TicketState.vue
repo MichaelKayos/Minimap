@@ -7,7 +7,8 @@
  * nächste Start als Split-Button, benannt nach der Standard-Vorlage der Karte
  * (session-templates/05); die Phase („Triagieren“ …) steht im Tooltip.
  * Läuft am Ticket schon eine Session, fragt der Start erst nach
- * (`workflow.requestStart`, session-templates/11).
+ * (`workflow.requestStart`, session-templates/11). Alt+Klick öffnet statt
+ * des Starts den Dialog „Neue Session“ mit der Standard-Vorlage.
  * Startet eine Session im Hintergrund (workflow-board/39), steht statt des
  * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
@@ -119,8 +120,8 @@ function openSession(): void {
         class="state-button start labelled main"
         :class="{ accent }"
         :aria-label="t.workflow.templates.picker.startTicket(template.name, id)"
-        :title="next ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)}` : undefined"
-        @click="workflow.requestStart(ticket.path)"
+        :title="next ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)}. ${t.workflow.templates.picker.altHint}` : undefined"
+        @click="(event: MouseEvent) => workflow.requestStart(ticket.path, event.altKey)"
       >
         <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>
       </button>

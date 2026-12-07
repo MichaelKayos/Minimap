@@ -599,6 +599,8 @@ export const workflow = {
       createAndStart: 'Anlegen und Session starten',
       /** Zweiter Knopf im Auswahldialog (session-templates/11): in den Dialog „Neue Session“ statt gleich starten. */
       withOptions: 'Mit Optionen…',
+      /** Im Tooltip der Start-Knöpfe: Alt+Klick überspringt die Auswahl und öffnet „Neue Session“ mit der Standard-Vorlage. */
+      altHint: 'Alt+Klick: mit Optionen',
       /** Derselbe Knopf in „Neues Ticket“, „Neuer Bug“ und „Neues Feature“: Angelegt wird zuerst. */
       createWithOptions: 'Anlegen, mit Optionen…',
       optionsHint: 'Öffnet den Dialog „Neue Session“ mit diesem Prompt: Ordner, Worktree und Modell wählen, dann starten.',
