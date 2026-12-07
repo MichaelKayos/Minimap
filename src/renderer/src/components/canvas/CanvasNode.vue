@@ -3,9 +3,7 @@
  * Ein Knoten der Canvas, je nach Art: Text, Datei, Link oder Gruppe. Text kommt
  * nur als HTML aus dem Arbeits-Thread (`MarkdownView`) oder als reiner Text.
  */
-import { Handle, Position } from '@vue-flow/core'
-import { NodeResizer } from '@vue-flow/node-resizer'
-import '@vue-flow/node-resizer/dist/style.css'
+import { Handle, NodeResizer, Position } from '@xyflow/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES } from '../../../../shared/explorer'
 import type { Side } from '../../../../shared/canvas/model'
@@ -19,7 +17,7 @@ import MarkdownView from '../MarkdownView.vue'
 import CanvasShape from './CanvasShape.vue'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ data: CanvasNodeData; selected?: boolean; dimensions?: { width: number; height: number } }>()
+const props = defineProps<{ data: CanvasNodeData; selected?: boolean; width?: number; height?: number }>()
 
 const context = useCanvasContext()
 const t = useMessages()
@@ -59,7 +57,7 @@ const editing = computed(() => context.edit.editing.value === node.value.id)
  * Vue Flow zeigt einen Knoten erst, wenn er vermessen ist (`visibility: hidden` bis dahin), und Verstecktes
  * nimmt keinen Fokus. Ein eben angelegter Knoten bekommt das Textfeld darum erst danach in die Hand.
  */
-const measured = computed(() => !!props.dimensions?.width && !!props.dimensions.height)
+const measured = computed(() => !!props.width && !!props.height)
 const field = ref<HTMLTextAreaElement>()
 watch(
   () => editing.value && measured.value,
@@ -211,18 +209,18 @@ const backgroundStyle = computed(() => {
         :id="side"
         type="source"
         :position="SIDES[side]"
-        :connectable="canEdit"
-        :connectable-start="canEdit"
-        :connectable-end="false"
+        :is-connectable="canEdit"
+        :is-connectable-start="canEdit"
+        :is-connectable-end="false"
         class="anchor source"
       />
       <Handle
         :id="side"
         type="target"
         :position="SIDES[side]"
-        :connectable="canEdit"
-        :connectable-start="false"
-        :connectable-end="canEdit"
+        :is-connectable="canEdit"
+        :is-connectable-start="false"
+        :is-connectable-end="canEdit"
         class="anchor target"
       />
     </template>
