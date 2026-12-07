@@ -30,9 +30,16 @@ oxlint läuft **neben** ESLint als schneller erster Durchlauf. ESLint bleibt fü
 - Läuft unter Windows und macOS (beide Werkzeuge bringen native Binaries pro Plattform mit; kein zusätzliches Install-Skript in `allowScripts` ohne Begründung).
 - Die einzige ESLint-Unterdrückung (`no-misleading-character-class` in `src/main/rename/prompt-screen.ts`) zieht mit um, wenn oxlint die Regel übernimmt.
 
+## Schwellen (Ticket 05)
+
+- **Duplikate:** fallow-Standard, mindestens 5 Zeilen / 50 Tokens. Tests (`**/*.test.ts`, `tests/**`) sind von der Duplikat-Prüfung ausgenommen.
+- **Komplexität:** fallow-Standard, zyklomatisch 20, kognitiv 15.
+- **CRAP:** beruht auf echter Coverage aus Vitest (Ticket 13); die Schwelle (Standard 30) wird in Ticket 17 bestätigt.
+- **Ausnahmen:** die von Vite gebündelten UI-Pakete gelten nicht als „devDependency in Produktion“; die gleichnamigen Exporte der i18n-Kataloge (`src/shared/i18n/de|en`) nicht als doppelte Exporte. Sonst keine Ausnahmen und keine `fallow-ignore`-Kommentare.
+
 ## Offene Fragen
 
-- Schwellen für Duplikate und Komplexität: werden in Ticket 05 anhand des ersten fallow-Berichts festgelegt.
+- CRAP-Schwelle und Umgang mit den CRAP-Befunden: Ticket 17, sobald echte Coverage da ist (Ticket 13).
 
 ## Tickets
 
