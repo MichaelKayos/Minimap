@@ -1,0 +1,42 @@
+import type { SidebarMessages } from '../de/sidebar'
+
+/** Texts: see ../index.ts. Section `sidebar`: side panel with explorer and session tree (sessions/42). */
+export const sidebar: SidebarMessages = {
+  label: 'Sidebar',
+  explorer: 'Explorer',
+  sessions: 'Sessions',
+  collapseAll: 'Collapse all',
+  search: 'Search sessions',
+  noMatch: (query) => `No session matches “${query}”.`,
+  clearSearch: 'Clear search',
+  empty: 'No sessions are running in this folder.',
+  newSession: 'New session',
+  loose: 'No ticket',
+  ended: (count) => `${count} ended`,
+  endedLabel: (count) => (count === 1 ? '1 ended session' : `${count} ended sessions`),
+  needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),
+  ticket: (number, title) => `Ticket ${number} ${title}`,
+  subagents: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
+  tipHint: 'Click opens full screen · right-click for more',
+  cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',
+  retry: 'Try again',
+  menuLabel: (title) => `Actions for “${title}”`,
+  menu: {
+    open: 'Open',
+    beside: 'Open beside',
+    rename: 'Rename …',
+    archive: 'Archive',
+    openTicket: 'Open ticket',
+    stop: 'Stop …',
+    resume: 'Resume',
+    newSession: 'New session for ticket …',
+    expand: 'Expand',
+    collapse: 'Collapse'
+  },
+  archiveFailed: (reason) => `Couldn’t archive: ${reason}`,
+  resizer: {
+    label: 'Sidebar width',
+    title: 'Drag to change the width, double-click to reset',
+    value: (pixels) => `${pixels} pixels`
+  }
+}

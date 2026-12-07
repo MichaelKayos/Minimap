@@ -8,8 +8,9 @@ import { language } from './language'
 import { menu } from './menu'
 import { sessionDialogs } from './sessionDialogs'
 import { setup } from './setup'
+import { sidebar } from './sidebar'
 import { start } from './start'
 import { status } from './status'
 import { workflow } from './workflow'
 
-export const en: Messages = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs, workflow, setup }
+export const en: Messages = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs, workflow, setup, sidebar }

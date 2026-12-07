@@ -1,0 +1,44 @@
+/** Texte: siehe ../index.ts. Abschnitt `sidebar`: Seitenleiste mit Explorer und Session-Baum (sessions/42). */
+export const sidebar = {
+  label: 'Seitenleiste',
+  explorer: 'Explorer',
+  sessions: 'Sessions',
+  /** Für Explorer und Session-Baum: dasselbe Wort wie bisher im Explorer. */
+  collapseAll: 'Alle zuklappen',
+  search: 'Session suchen',
+  noMatch: (query: string) => `Keine Session passt zu „${query}“.`,
+  clearSearch: 'Suche leeren',
+  empty: 'In diesem Ordner laufen keine Sessions.',
+  newSession: 'Neue Session',
+  loose: 'Ohne Ticket',
+  /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
+  ended: (count: number) => `${count} beendet`,
+  endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),
+  needsYou: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
+  ticket: (number: string, title: string) => `Ticket ${number} ${title}`,
+  subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
+  tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
+  cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
+  retry: 'Erneut versuchen',
+  menuLabel: (title: string) => `Aktionen für „${title}“`,
+  menu: {
+    open: 'Öffnen',
+    beside: 'Daneben öffnen',
+    rename: 'Umbenennen …',
+    archive: 'Archivieren',
+    openTicket: 'Ticket öffnen',
+    stop: 'Beenden …',
+    resume: 'Fortsetzen',
+    newSession: 'Neue Session zum Ticket …',
+    expand: 'Aufklappen',
+    collapse: 'Zuklappen'
+  },
+  archiveFailed: (reason: string) => `Archivieren ging nicht: ${reason}`,
+  resizer: {
+    label: 'Breite der Seitenleiste',
+    title: 'Ziehen ändert die Breite, Doppelklick setzt zurück',
+    value: (pixels: number) => `${pixels} Pixel`
+  }
+}
+
+export type SidebarMessages = typeof sidebar

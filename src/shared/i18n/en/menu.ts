@@ -26,7 +26,8 @@ export const menu: MenuMessages = {
     label: 'Go',
     backToGrid: 'Back to Sessions',
     features: 'Features',
-    switchSession: 'Switch Session …',
+    explorer: 'Explorer',
+    sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',
     openBeside: 'Open Beside …'
   },

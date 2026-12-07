@@ -1,0 +1,285 @@
+<script setup lang="ts">
+/**
+ * Die Seitenleiste (sessions/42): oben eine Zeile mit dem Umschalter
+ * „Explorer | Sessions“ und „Alle zuklappen“ für den offenen Reiter, darunter
+ * der Explorer oder der Session-Baum. Welcher Reiter offen ist, merkt sie sich
+ * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
+ * Fenster: Dort ist sie eine Schublade.
+ */
+import { nextTick, ref, useTemplateRef } from 'vue'
+import type { Session } from '../../../shared/session'
+import { appShortcut as shortcut } from '../app/shortcut'
+import { useMessages } from '../i18n'
+import { useExplorerStore } from '../stores/explorer'
+import FileExplorer from './FileExplorer.vue'
+import SessionTree from './SessionTree.vue'
+import SidebarResizer from './SidebarResizer.vue'
+
+export type SidebarTab = 'explorer' | 'sessions'
+
+const props = defineProps<{
+  environmentName: string
+  environmentPath: string
+  currentId?: string | undefined
+  narrow: boolean
+}>()
+const emit = defineEmits<{
+  'open-file': [path: string]
+  open: [session: Session]
+  'open-beside': [session: Session]
+  'open-ticket': [path: string]
+  'new-ticket-session': [path: string]
+  'new-session': []
+}>()
+
+const t = useMessages()
+const explorer = useExplorerStore()
+const sessionTree = useTemplateRef('sessionTree')
+const head = useTemplateRef('head')
+
+const TABS_KEY = 'minimap.sidebar.tab'
+
+function storedTabs(): Record<string, unknown> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(TABS_KEY) ?? '{}')
+    return stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Der zuletzt gewählte Reiter dieses Ordners, über einen Neustart hinweg. */
+const tab = ref<SidebarTab>(storedTabs()[props.environmentPath] === 'sessions' ? 'sessions' : 'explorer')
+
+function remember(next: SidebarTab): void {
+  try {
+    localStorage.setItem(TABS_KEY, JSON.stringify({ ...storedTabs(), [props.environmentPath]: next }))
+  } catch {
+    // Dann gilt der Reiter nur bis zum Schließen.
+  }
+}
+
+function focusTree(which: SidebarTab): void {
+  if (which === 'sessions') return sessionTree.value?.focusTree()
+  document.querySelector<HTMLElement>('#environment-explorer .scroller [role="tree"]')?.focus()
+}
+
+/** Zeigt einen Reiter; mit `focus` geht der Fokus in seinen Baum. */
+async function show(next: SidebarTab, focus = false): Promise<void> {
+  tab.value = next
+  remember(next)
+  if (!focus) return
+  await nextTick()
+  focusTree(next)
+}
+
+/** Pfeiltasten im Umschalter wechseln den Reiter, wie bei `tablist` üblich. */
+function onTabKey(event: KeyboardEvent): void {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const next: SidebarTab = event.key === 'Home' ? 'explorer' : event.key === 'End' ? 'sessions'
+    : tab.value === 'explorer' ? 'sessions' : 'explorer'
+  void show(next)
+  void nextTick(() => head.value?.querySelector<HTMLElement>(`#sidebar-tab-${next}`)?.focus())
+}
+
+function collapseAll(): void {
+  if (tab.value === 'explorer') explorer.collapseAll()
+  else sessionTree.value?.collapseAll()
+}
+
+/** Strg+F mit dem Fokus in der Seitenleiste: die Session-Suche, nicht die im Board. */
+function onKeydown(event: KeyboardEvent): void {
+  if (tab.value !== 'sessions' || !event[shortcut.modifier] || event.shiftKey || event.altKey) return
+  if (event.key.toLowerCase() !== 'f') return
+  event.preventDefault()
+  sessionTree.value?.focusSearch()
+}
+
+/** Strg+Umschalt+A: Ist der Reiter „Sessions“ offen, deckt er die Session auf. */
+function reveal(sessionId: string): void {
+  if (tab.value === 'sessions') void sessionTree.value?.reveal(sessionId)
+}
+
+/** Der Fokus in den Baum des offenen Reiters, etwa beim Öffnen der Schublade. */
+async function focusCurrent(): Promise<void> {
+  await nextTick()
+  focusTree(tab.value)
+}
+
+defineExpose({ show, reveal, focusCurrent })
+</script>
+
+<template>
+  <div class="side-panel" @keydown="onKeydown">
+    <div ref="head" class="panel-head">
+      <div class="switch" role="tablist" :aria-label="t.sidebar.label" @keydown="onTabKey">
+        <button
+          v-for="one in (['explorer', 'sessions'] as const)"
+          :id="`sidebar-tab-${one}`"
+          :key="one"
+          type="button"
+          role="tab"
+          :aria-selected="tab === one"
+          :aria-controls="`sidebar-panel-${one}`"
+          :tabindex="tab === one ? 0 : -1"
+          :title="shortcut.titled(t.sidebar[one], one)"
+          :aria-keyshortcuts="shortcut.command(one).replace('Ctrl', 'Control').replace('Cmd', 'Meta')"
+          @click="show(one)"
+        >
+          {{ t.sidebar[one] }}
+        </button>
+      </div>
+      <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
+        </svg>
+      </button>
+    </div>
+    <div
+      v-show="tab === 'explorer'"
+      id="sidebar-panel-explorer"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="sidebar-tab-explorer"
+    >
+      <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
+        <template #folder-action><slot name="folder-action" /></template>
+      </FileExplorer>
+    </div>
+    <div
+      v-show="tab === 'sessions'"
+      id="sidebar-panel-sessions"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="sidebar-tab-sessions"
+    >
+      <SessionTree
+        ref="sessionTree"
+        :current-id="currentId"
+        @open="emit('open', $event)"
+        @open-beside="emit('open-beside', $event)"
+        @open-ticket="emit('open-ticket', $event)"
+        @new-ticket-session="emit('new-ticket-session', $event)"
+        @new-session="emit('new-session')"
+      />
+      <footer class="sessions-footer">
+        <slot name="folder-action" />
+      </footer>
+    </div>
+    <SidebarResizer
+      v-if="!narrow"
+      :label="t.sidebar.resizer.label"
+      :title="t.sidebar.resizer.title"
+      :value-text="t.sidebar.resizer.value"
+    />
+  </div>
+</template>
+
+<style scoped>
+.side-panel {
+  display: contents;
+}
+
+.panel-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 8px 10px 12px;
+}
+
+.switch {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.switch [role='tab'] {
+  min-height: 26px;
+  padding: 3px 10px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch [role='tab'] + [role='tab'] {
+  border-left: 1px solid var(--line);
+}
+
+.switch [role='tab']:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.switch [role='tab'][aria-selected='true'] {
+  color: var(--text);
+  background: var(--selected);
+}
+
+.switch [role='tab']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.collapse {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.collapse:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sessions-footer {
+  display: flex;
+  flex-shrink: 0;
+  padding: 10px 12px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.sessions-footer:empty {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .switch [role='tab'][aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+</style>

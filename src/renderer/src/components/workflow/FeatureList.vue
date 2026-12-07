@@ -78,6 +78,8 @@ const searchKey = computed(() => shortcut.label('F'))
 
 function onKey(event: KeyboardEvent): void {
   if (!event[shortcut.modifier] || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
+  // Mit dem Fokus in der Seitenleiste gehört Strg+F der Session-Suche dort (sessions/42).
+  if (event.defaultPrevented) return
   if (document.querySelector('dialog[open]') || !search.value) return
   event.preventDefault()
   search.value.focus()
