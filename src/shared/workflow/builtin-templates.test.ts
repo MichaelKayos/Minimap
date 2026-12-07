@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Language } from '../i18n'
 import { builtinTemplateIds, builtinTemplates } from './builtin-templates'
 import { defaultConfig } from './config'
-import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
+import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, fillPrompt } from './prompt'
 import { defaultFor, parseTemplate, serializeTemplate, templateEntries, templatesFor, type SessionTemplate } from './templates'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
@@ -12,7 +12,7 @@ const languages: Language[] = ['de', 'en']
 const byId = (set: SessionTemplate[], id: string): SessionTemplate => set.find((template) => template.id === id)!
 
 describe('eingebauter Satz', () => {
-  it.each(languages)('hat in %s neun Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
+  it.each(languages)('hat in %s dreizehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
     const set = builtinTemplates(language, config)
     expect(set.map(({ id }) => id)).toEqual([...builtinTemplateIds])
     expect(set.every(({ origin, name, description, prompt }) => origin === 'builtin' && name && description && prompt)).toBe(true)
@@ -30,7 +30,10 @@ describe('eingebauter Satz', () => {
 
   it.each(languages)('nutzt die Skills im Text (%s)', (language) => {
     const set = builtinTemplates(language, config)
-    const skills = { grilling: '/grilling', umsetzen: '/tdd', review: '/code-review', 'bug-diagnose': '/diagnosing-bugs', recherche: '/research' }
+    const skills = {
+      grilling: '/grilling', umsetzen: '/tdd', review: '/code-review', 'bug-diagnose': '/diagnosing-bugs', recherche: '/research',
+      'grilling-ohne-ticket': '/grilling', 'recherche-ohne-ticket': '/research'
+    }
     for (const [id, skill] of Object.entries(skills)) expect(byId(set, id).prompt.startsWith(skill)).toBe(true)
   })
 
@@ -47,6 +50,29 @@ describe('eingebauter Satz', () => {
     expect(byId(set, 'grilling').entries).toEqual(['ticket', 'new-feature'])
     expect(byId(set, 'recherche').entries).toEqual(['ticket', 'new-feature'])
     expect(byId(set, 'review').entries).toEqual(['ticket'])
+  })
+
+  it.each(languages)('bietet für „Session ohne Feature“ vier eigene Vorlagen an, keine ist Standard (%s)', (language) => {
+    const set = builtinTemplates(language, config)
+    expect(templatesFor([], 'session', set).map(({ id }) => id)).toEqual(['grilling-ohne-ticket', 'idee-zu-feature', 'recherche-ohne-ticket', 'worktree-vorbereiten'])
+    expect(defaultFor([], 'session', set)).toBeUndefined()
+    for (const id of ['idee-zu-feature', 'worktree-vorbereiten', 'grilling-ohne-ticket', 'recherche-ohne-ticket']) {
+      expect(byId(set, id).entries).toEqual(['session'])
+      expect(byId(set, id).defaults).toEqual([])
+      expect('target' in byId(set, id)).toBe(false)
+    }
+  })
+
+  it.each(languages)('nutzt in Vorlagen für session nur den Platzhalter der Datei, hinter dem Skill (%s)', (language) => {
+    const set = templatesFor([], 'session', builtinTemplates(language, config))
+    for (const { prompt } of set) {
+      expect(prompt.replace(/\{\{(datei|file)\}\}/g, '')).not.toContain('{{')
+      // Ein Skill bleibt vorn, auch mit Datei: Sie steht dann hinter ihm.
+      const filled = fillPrompt(prompt, { kind: 'session', file: '@docs/notiz.md' }, config, language)
+      expect(filled).toContain('@docs/notiz.md')
+      if (prompt.startsWith('/')) expect(filled.split(' ')[0]).toBe(prompt.split(' ')[0])
+      expect(fillPrompt(prompt, { kind: 'session' }, config, language)).not.toContain('{{')
+    }
   })
 
   it('stellt „Umsetzen“ in die Spalte Nachprüfen, ohne solche Spalte bleibt target weg', () => {
@@ -105,7 +131,8 @@ describe('Vorgabe für leere Einstiege', () => {
   it('ohne Dateien bietet jeder Einstieg den eingebauten Satz an', () => {
     for (const entry of templateEntries) {
       expect(templatesFor([], entry, set).length).toBeGreaterThan(0)
-      expect(defaultFor([], entry, set)?.origin).toBe('builtin')
+      // „Session ohne Feature“ hat keinen Standard: Ihr Hauptknopf startet ohne Vorlage.
+      expect(defaultFor([], entry, set)?.origin).toBe(entry === 'session' ? undefined : 'builtin')
     }
   })
 

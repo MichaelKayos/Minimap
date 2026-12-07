@@ -9,7 +9,15 @@
  *
  * Der Aufrufer hängt den Dialog an `body` (Teleport): Aus „Neues Ticket“
  * geöffnet, liegt er dann über diesem Dialog, und weder Strg+Enter noch das
- * Abschicken erreichen dessen Formular. Esc schließt nur ihn.
+ * Abschicken erreichen dessen Formular. Esc schließt nur ihn und ist danach
+ * verbraucht (`preventDefault`): Wer darunter auf Esc hört, etwa das Raster,
+ * lässt es liegen.
+ *
+ * Für eine Session ohne Feature (session-templates/07 und 08) startet die
+ * Auswahl nicht selbst: Der Aufrufer nennt den Knopf „Weiter“ und öffnet mit
+ * der Wahl den Dialog „Neue Session“. Mit `none` steht dort „Keine Vorlage“
+ * an erster Stelle und ist vorgewählt; gewählt kommt sie als Vorlage mit
+ * leerem Prompt (`NO_TEMPLATE_ID`), die beim Füllen nur die Datei ergibt.
  */
 import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
@@ -17,6 +25,7 @@ import { REPO_TEMPLATES_PATH, templateFileName, type SessionTemplate, type Templ
 import { useMessages } from '../../i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { NO_TEMPLATE_ID } from './no-template'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -26,6 +35,10 @@ const props = defineProps<{
   context?: string | undefined
   /** Beschriftung des Starts; in den Anlegen-Dialogen „Anlegen und Session starten“. */
   startLabel?: string | undefined
+  /** Titel statt „Session mit Vorlage starten“. */
+  title?: string | undefined
+  /** „Keine Vorlage“ an erster Stelle anbieten und vorwählen. */
+  none?: boolean | undefined
 }>()
 const emit = defineEmits<{ close: []; start: [choice: TemplateChoice] }>()
 
@@ -35,9 +48,19 @@ const words = computed(() => t.value.workflow.templates.picker)
 const ids = { list: useId(), prompt: useId(), hint: useId() }
 const list = useTemplateRef('list')
 
-const templates = computed(() => workflow.templatesOf(props.entry))
+/** „Keine Vorlage“: leerer Prompt, gefüllt bleibt nur die Datei. */
+const noTemplate = computed<SessionTemplate>(() => ({
+  id: NO_TEMPLATE_ID,
+  origin: 'builtin',
+  name: words.value.none,
+  description: words.value.noneDescription,
+  entries: [props.entry],
+  defaults: [],
+  prompt: ''
+}))
+const templates = computed(() => [...(props.none ? [noTemplate.value] : []), ...workflow.templatesOf(props.entry)])
 const standard = computed(() => workflow.defaultTemplate(props.entry))
-const selectedId = ref(standard.value?.id ?? templates.value[0]?.id ?? '')
+const selectedId = ref((props.none ? NO_TEMPLATE_ID : undefined) ?? standard.value?.id ?? templates.value[0]?.id ?? '')
 const selected = computed<SessionTemplate | undefined>(() => templates.value.find(({ id }) => id === selectedId.value) ?? templates.value[0])
 
 /** Geänderte Texte je Vorlage: Wer zwischen Vorlagen wechselt, verliert nichts. */
@@ -74,6 +97,13 @@ function reset(): void {
   edits.value = rest
 }
 
+/** Esc schließt die Auswahl und gilt damit als erledigt (siehe oben). */
+function escape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.isComposing) return
+  event.preventDefault()
+  emit('close')
+}
+
 function start(): void {
   const template = selected.value
   if (!template) return
@@ -85,7 +115,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 </script>
 
 <template>
-  <WorkflowDialog class="template-picker" :title="words.title" @close="emit('close')" @submit="start">
+  <WorkflowDialog class="template-picker" :title="title ?? words.title" @close="emit('close')" @submit="start" @keydown="escape">
     <p v-if="context" class="hint">{{ context }}</p>
     <div class="picker-body">
       <fieldset ref="list" class="template-list">
@@ -95,8 +125,10 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
           <span class="option-text">
             <span class="option-head">
               <span class="option-name">{{ template.name }}</span>
-              <span v-if="template.id === standard?.id" class="chip standard">{{ words.standard }}</span>
-              <span class="chip" :title="words.originHint[template.origin]">{{ words.origin[template.origin] }}</span>
+              <template v-if="template.id !== NO_TEMPLATE_ID">
+                <span v-if="template.id === standard?.id" class="chip standard">{{ words.standard }}</span>
+                <span class="chip" :title="words.originHint[template.origin]">{{ words.origin[template.origin] }}</span>
+              </template>
             </span>
             <span v-if="template.description" class="option-description">{{ template.description }}</span>
           </span>
@@ -105,6 +137,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
       <div v-if="selected" class="preview">
         <p class="preview-info">
           <span v-if="file" class="path">{{ file }}</span>
+          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ words.noneHint }}</span>
           <span v-else>{{ words.originHint.builtin }}</span>
           <span v-if="move"> · {{ move }}</span>
         </p>

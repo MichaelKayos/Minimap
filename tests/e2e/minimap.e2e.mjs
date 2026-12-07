@@ -1683,12 +1683,20 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Die ID folgt dem Namen; ins Repository statt lokal.
       await editor().$('label*=Gespeichert').$('select').selectByAttribute('value', 'repo')
       await expect(editor().$('code.path')).toHaveText('.minimap/templates/mein-bug-check.md')
+      // Auch der Einstieg „Session ohne Feature“ (session-templates/07) hat eine Zeile, ohne stillen Standard.
+      const sessionOffer = editor().$('input[aria-label="An „Session ohne Feature“ anbieten"]')
+      await sessionOffer.click()
+      await expect(editor().$('//div[contains(@class, "entry-row")][.//label[contains(., "Session ohne Feature")]]'))
+        .toHaveText(expect.stringContaining('Standard: keine'))
+      await sessionOffer.click()
       await editor().$('input[aria-label="An „Neuer Bug“ anbieten"]').click()
       await editor().$('button[aria-label="Für „Neuer Bug“ zum Standard machen"]').click()
       await expect(editor().$('//div[contains(@class, "entry-row")][.//label[contains(., "Neuer Bug")]]').$('.chip.standard')).toHaveText('Standard')
       await editor().$('#template-prompt').setValue('/diagnosing-bugs {{datei}}')
       // Der Fuß gehört dem Reiter: „Vorlage speichern“ schreibt nur die Vorlage.
       await dialog().$('button*=Vorlage speichern').click()
+      // Erste eigene Vorlage: die Frage nach den Vorgaben (session-templates/09), hier nur diese Vorlage.
+      await dialog().$('button=Nein, nur diese Vorlage').click()
       await waitForFile(file, (text) => text.includes('name: "Mein Bug-Check"'), 'Die Vorlage wurde nicht geschrieben')
       expect(await readFile(file, 'utf8')).toBe(
         '---\nname: "Mein Bug-Check"\ndescription: ""\nentries:\n  - ticket\n  - new-bug\ndefault:\n  - new-bug\n---\n\n/diagnosing-bugs {{datei}}\n')
@@ -1739,6 +1747,108 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(dialog().$('.template-list')).not.toHaveText(expect.stringContaining('Mein Bug-Check'))
       await browser.keys(Key.Escape)
       await expect($('dialog[open]')).not.toBeExisting()
+    })
+
+    it('fragt beim ersten eigenen Speichern, ob die Vorgaben mit angelegt werden, und legt sie bei „Ja“ am selben Ort an (session-templates/09)', async () => {
+      const templatesDir = join(minimapDir, 'templates')
+      const file = join(templatesDir, 'mein-check.md')
+      const dialog = () => $('dialog[open]')
+      const editor = () => dialog().$('.config-templates .editor')
+      await openProject()
+      await $('button*=Features').click()
+      await $('button*=Workflow konfigurieren').click()
+      await dialog().$('button[role="tab"]=Vorlagen').click()
+      await dialog().$('button*=Neue Vorlage').click()
+      await editor().$('label*=Name').$('input').setValue('Mein Check')
+      await editor().$('label*=Gespeichert').$('select').selectByAttribute('value', 'repo')
+      await editor().$('#template-prompt').setValue('Prüfe {{ticket}}.')
+      // Die Frage kommt vor dem Schreiben und nennt den Einstieg, der seine Vorgaben verlöre.
+      await dialog().$('button*=Vorlage speichern').click()
+      const question = editor().$('.note*=erste Vorlage als Datei')
+      await expect(question).toBeDisplayed()
+      await expect(question).toHaveText(expect.stringContaining('bei Ticket nicht mehr'))
+      await expect(question).toHaveText(expect.stringContaining('im Repository'))
+      expect(await readdir(templatesDir).catch(() => [])).toEqual([])
+      // „Abbrechen“ schreibt nichts.
+      await question.$('button=Abbrechen').click()
+      await expect(question).not.toBeExisting()
+      expect(await readdir(templatesDir).catch(() => [])).toEqual([])
+      // „Ja“: erst die Vorlage, dann die Vorgaben daneben; die Vorlage bleibt, wie sie ist.
+      await dialog().$('button*=Vorlage speichern').click()
+      await question.$('button=Ja, mit anlegen').click()
+      // Erst wenn die Meldung da ist, sind alle Dateien geschrieben.
+      await expect(editor().$('.saved-note')).toHaveText(expect.stringContaining('13 Vorlagen angelegt'))
+      const names = (await readdir(templatesDir)).sort()
+      expect(names).toContain('mein-check.md')
+      expect(names).toContain('grilling.md')
+      expect(names).toContain('worktree-vorbereiten.md')
+      expect(names).toHaveLength(14)
+      const text = await readFile(file, 'utf8')
+      expect(text).toContain('name: "Mein Check"')
+      expect(text).toContain('Prüfe {{ticket}}.')
+      await expect(editor().$('.saved-note')).toHaveText(expect.stringContaining('Vorlage „Mein Check“ gespeichert.'))
+      await expect(dialog().$('.template-list')).toHaveText(expect.stringContaining('Grilling'))
+      // Es gibt jetzt Dateien: Die Frage kommt nicht wieder.
+      await editor().$('#template-prompt').setValue('Prüfe {{ticket}} genau.')
+      await dialog().$('button*=Vorlage speichern').click()
+      await waitForFile(file, (content) => content.includes('genau'), 'Die Änderung wurde nicht gespeichert')
+      await expect(editor().$('.note*=erste Vorlage als Datei')).not.toBeExisting()
+      await browser.keys(Key.Escape)
+      await expect($('dialog[open]')).not.toBeExisting()
+    })
+
+    it('füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor (session-templates/07)', async () => {
+      await openProject()
+      // Esc in der Auswahl ist verbraucht: Wer im Fenster danach auf Esc hört (etwa der Filter des Rasters), lässt es.
+      await browser.execute(() => {
+        window.minimapEscapes = []
+        window.minimapEscapeSpy = (event) => { if (event.key === 'Escape') window.minimapEscapes.push(event.defaultPrevented) }
+        window.addEventListener('keydown', window.minimapEscapeSpy)
+      })
+      try {
+        const arrow = $('.new-card button[aria-label="Vorlage wählen …"]')
+        const picker = $('dialog.template-picker')
+        const form = $('dialog.new-session-dialog')
+        await arrow.click()
+        await expect(picker.$('h1')).toHaveText('Neue Session mit Vorlage')
+        await expect(picker).toHaveText(expect.stringContaining('Ohne Feature.'))
+        // Der Pfeil liegt über der Fläche von „Neue Session“: Er startet keine Session.
+        await expect($('.start-steps')).not.toExist()
+        // Die Vorgaben für „Session ohne Feature“, keine davon ist Standard.
+        expect(await picker.$$('.option-name').map((name) => name.getText()))
+          .toEqual(['Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+        await expect(picker.$('.chip.standard')).not.toExist()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringMatching(/^\/grilling\n\n/))
+        await browser.keys(Key.Escape)
+        await expect(picker).not.toBeExisting()
+        expect(await browser.execute(() => window.minimapEscapes)).toEqual([true])
+        await expect(arrow).toBeFocused()
+        await expect(form).not.toExist()
+
+        // „Weiter“ öffnet „Neue Session“ mit dem (geänderten) Prompt; Ordner und Modell bleiben wählbar.
+        await arrow.click()
+        await picker.$('label*=Worktree vorbereiten').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('Bereite diesen Ordner für die Arbeit vor.'))
+        await picker.$('textarea').setValue('Bereite den Worktree vor, dann warte.')
+        await picker.$('button*=Weiter').click()
+        await expect(picker).not.toBeExisting()
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue('Bereite den Worktree vor, dann warte.')
+        await expect(form.$('.ticket-preset')).not.toExist()
+        await expect(form.$('.caption=Startordner')).toBeDisplayed()
+        await expect(form.$$('select')[0]).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+
+        // Der Knopf daneben öffnet den Dialog wie bisher mit leerem Prompt.
+        await $('button.new-options').click()
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue('')
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+      } finally {
+        await browser.execute(() => window.removeEventListener('keydown', window.minimapEscapeSpy))
+      }
     })
 
     it('hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)', async () => {
@@ -4616,6 +4726,63 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         let exists = true
         await received('kaputt05').catch(() => { exists = false })
         expect(exists).toBe(false)
+      } finally {
+        await restoreMenus()
+      }
+    })
+
+    it('öffnet über „Neue Session mit Datei…“ Vorlagen und den Dialog mit der Datei im Prompt (session-templates/08)', async () => {
+      const newSessionLabel = 'Neue Session mit Datei…'
+      const picker = $('dialog.template-picker')
+      const form = $('dialog.new-session-dialog')
+      await openProject()
+      try {
+        // Nur Dateien: Ordner haben den Eintrag nicht.
+        expect(await menuOf(fileRow('README.md'))).toContainEqual([newSessionLabel, true])
+        expect((await menuOf(fileRow('docs'))).map(([label]) => label)).not.toContain(newSessionLabel)
+
+        // „Keine Vorlage“ steht zuerst und ist gewählt: nur die Erwähnung, wie beim Ziehen.
+        await menuOf(fileRow(spaced))
+        await chooseInEntryMenu(newSessionLabel)
+        await expect(picker.$('h1')).toHaveText('Neue Session mit Vorlage')
+        await expect(picker).toHaveText(expect.stringContaining(`Mit der Datei ${spaced}.`))
+        const names = await picker.$$('.option-name').map((name) => name.getText())
+        expect(names).toEqual(['Keine Vorlage', 'Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+        await expect(picker.$('input[type="radio"]:checked')).toBeFocused()
+        const mention = `@"${spaced}"`
+        // Mit Leerzeichen zum Weiterschreiben; toHaveValue schnitte es ab.
+        await expect(picker.$('textarea')).toHaveValue(mention)
+        expect(await picker.$('textarea').getValue()).toBe(`${mention} `)
+        // Ohne Platzhalter am Anfang, mit {{datei}} an dessen Stelle (hinter dem Skill).
+        await picker.$('label*=Idee zu Feature').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('Ich habe eine Idee'))
+        expect((await picker.$('textarea').getValue()).startsWith(`${mention}\n\nIch habe eine Idee`)).toBe(true)
+        await picker.$('label*=Grilling ohne Ticket').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringMatching(/^\/grilling @"Meine Notiz \(alt\)\.md"\n\n/))
+        await browser.keys(Key.Escape)
+        await expect(picker).not.toBeExisting()
+        await expect(form).not.toExist()
+
+        // „Weiter“ öffnet „Neue Session“ mit dem Prompt; Ordner und Modell bleiben wählbar.
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu(newSessionLabel)
+        await picker.$('label*=Recherche ohne Ticket').click()
+        await picker.$('button*=Weiter').click()
+        await expect(picker).not.toBeExisting()
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue(expect.stringMatching(/^\/research @README\.md\n\n/))
+        await expect(form.$('.caption=Startordner')).toBeDisplayed()
+        await expect(form.$$('select')[0]).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu(newSessionLabel)
+        await picker.$('button*=Weiter').click()
+        await expect(form.$('textarea')).toHaveValue('@README.md')
+        expect(await form.$('textarea').getValue()).toBe('@README.md ')
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
       } finally {
         await restoreMenus()
       }

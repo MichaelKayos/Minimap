@@ -24,6 +24,8 @@ const props = defineProps<{
   disabled?: boolean | undefined
   context?: string | undefined
   startLabel?: string | undefined
+  /** Titel der Auswahl, wenn er vom üblichen abweicht. */
+  pickerTitle?: string | undefined
 }>()
 const emit = defineEmits<{ start: [choice: TemplateChoice] }>()
 defineSlots<{ default(): unknown }>()
@@ -68,7 +70,7 @@ function start(choice: TemplateChoice): void {
       <AppIcon name="right" class="chevron" />
     </button>
     <Teleport v-if="open" to="body">
-      <TemplatePicker :entry="entry" :subject="open" :context="context" :start-label="startLabel" @close="close" @start="start" />
+      <TemplatePicker :entry="entry" :subject="open" :context="context" :start-label="startLabel" :title="pickerTitle" @close="close" @start="start" />
     </Teleport>
   </span>
 </template>

@@ -37,7 +37,7 @@ import type {
   WorkflowConfigState,
   WorkflowSnapshot
 } from '../../../shared/workflow/model'
-import { fillPrompt, sessionName, type PromptFeature, type PromptSubject } from '../../../shared/workflow/prompt'
+import { fillPrompt, freeSessionPrompt, sessionName, type PromptFeature, type PromptSubject } from '../../../shared/workflow/prompt'
 import {
   defaultFor,
   mergeTemplates,
@@ -252,8 +252,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const defaultTemplate = (entry: TemplateEntry): SessionTemplate | undefined => defaultFor(templates.value, entry, builtinTemplates.value)
   /** Wohin ein Ticket beim Start mit der Vorlage wandert; `''`: Es bleibt stehen. Ohne Konfiguration nirgends hin. */
   const templateTargetOf = (template: Pick<SessionTemplate, 'target'>): string => (config.value ? templateTarget(template, config.value) : '')
-  /** Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start. */
-  const fillTemplate = (text: string, subject: PromptSubject): string => (config.value ? fillPrompt(text, subject, config.value, currentLanguage()) : text)
+  /**
+   * Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start.
+   * Eine Session ohne Feature braucht keine Konfiguration: Die Datei kommt auch ohne sie in den Prompt.
+   */
+  const fillTemplate = (text: string, subject: PromptSubject): string =>
+    subject.kind === 'session' ? freeSessionPrompt(text, subject.file)
+      : config.value ? fillPrompt(text, subject, config.value, currentLanguage()) : text
   /** Der Prompt zum Start: der geänderte Text wörtlich, sonst die Vorlage gefüllt. */
   const promptOf = (choice: TemplateChoice, subject: PromptSubject): string => choice.text ?? fillTemplate(choice.template.prompt, subject)
   /** Wohin ein Ticket beim Start mit dieser Vorlage wandert, mit den Regeln von `sessionMove`; `undefined`: Es bleibt. */
@@ -1074,6 +1079,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     defaultTemplate,
     templateTargetOf,
     fillTemplate,
+    promptOf,
     moveOf,
     ticketSubject,
     saveTemplate,

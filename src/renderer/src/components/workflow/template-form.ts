@@ -268,6 +268,43 @@ export async function runSteps(steps: readonly TemplateStep[], io: TemplateIo): 
 }
 
 /**
+ * Die Frage beim ersten eigenen Speichern (session-templates/09): Gibt es noch
+ * keine Datei-Vorlage, gelten die Vorgaben an jedem Einstieg. Sobald der
+ * Entwurf als Datei dort liegt und einen Einstieg anbietet, gelten die Vorgaben
+ * dort nicht mehr. Das sind die Einstiege, die dadurch ihre Vorgaben verlören;
+ * leer, wenn nichts zu fragen ist (es gibt schon Dateien, oder keiner der
+ * angebotenen Einstiege hat Vorgaben).
+ */
+export function seedQuestionEntries(draft: TemplateDraft, lists: TemplateLists, builtin: readonly SessionTemplate[]): TemplateEntry[] {
+  if (lists.repo.length + lists.local.length > 0) return []
+  const offered = contentOf(draft).entries
+  return offered.filter((entry) => builtin.some((template) => template.entries.includes(entry)))
+}
+
+/** Die Antwort auf die Frage; „Abbrechen“ speichert nichts und kommt hier nicht vor. */
+export type SeedChoice = 'yes' | 'no'
+
+/** Ob `runSave` die Vorgaben angelegt hat, und was `seed` meldete. */
+export type SeedOutcome<Result> = { ran: false } | { ran: true; result: Result }
+
+/**
+ * Speichern mit der Antwort auf die Frage. Zuerst die Vorlage (`runSteps`), erst
+ * danach, und nur bei „Ja“ und wenn sie geschrieben ist, die Vorgaben: Sie
+ * überschreiben nichts und lassen die ID der neuen Vorlage aus, weil es sie
+ * dann schon gibt. Eine Vorlage, die nicht geschrieben ist, legt nichts an.
+ */
+export async function runSave<Result>(
+  steps: readonly TemplateStep[],
+  io: TemplateIo,
+  choice: SeedChoice | undefined,
+  seed: () => Promise<Result>
+): Promise<{ outcome: StepsOutcome; seeded: SeedOutcome<Result> }> {
+  const outcome = await runSteps(steps, io)
+  if (outcome.kind !== 'saved' || choice !== 'yes') return { outcome, seeded: { ran: false } }
+  return { outcome, seeded: { ran: true, result: await seed() } }
+}
+
+/**
  * Was ein neuer Stand der Dateien mit einem offenen Entwurf macht, der aus
  * einer Datei kam (`current`: dieselbe Datei im neuen Stand):
  * - `keep`: gleiches Kennzeichen, nichts geändert (kommt auch nach eigenem Schreiben);

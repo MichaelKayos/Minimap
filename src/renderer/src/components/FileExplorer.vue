@@ -279,7 +279,7 @@ function dragHintSeen(): void {
  * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
  */
 function showMenu(row: EntryRow): void {
-  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file')
+  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', row.kind === 'file')
 }
 </script>
 

@@ -17,12 +17,15 @@ export const explorer = {
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
    * Wählt man es, kommt der Pfad über `insertChosen` zurück, sofern es den
    * Eintrag noch gibt. `canOpenBeside`: ebenso „Daneben öffnen“ über
-   * `besideChosen`.
+   * `besideChosen`. `newSession`: „Neue Session mit Datei…“ steht im Menü
+   * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
+   * über `newSessionChosen`.
    */
   showMenu: request('explorer.show-menu', {
-    in: v.object({ path, canInsert: v.boolean(), canOpenBeside: v.boolean() }),
+    in: v.object({ path, canInsert: v.boolean(), canOpenBeside: v.boolean(), newSession: v.boolean() }),
     out: type<void>()
   }),
   insertChosen: event('explorer.insert-chosen', type<string>()),
-  besideChosen: event('explorer.beside-chosen', type<string>())
+  besideChosen: event('explorer.beside-chosen', type<string>()),
+  newSessionChosen: event('explorer.new-session-chosen', type<string>())
 }

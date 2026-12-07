@@ -38,13 +38,15 @@ import {
   entryState,
   makeDefault,
   rebase,
-  runSteps,
+  runSave,
   savePlan,
+  seedQuestionEntries,
   takenIds,
   templateKey,
   templateList,
   toggleEntry,
   uniqueTemplateId,
+  type SeedChoice,
   type TemplateDraft
 } from './template-form'
 
@@ -73,6 +75,8 @@ const notice = ref<string>()
 /** `save`: Speichern traf einen anderen Stand; `outside`: Die Datei änderte sich, während der Entwurf geändert ist. */
 const conflict = ref<'save' | 'outside'>()
 const confirmingRemove = ref(false)
+/** Die Einstiege, die ohne die Vorgaben als Dateien ihre Vorgaben verlören: Die Frage vor dem ersten Speichern ist offen. */
+const seedAsk = ref<TemplateEntry[]>()
 /** Was nach „Verwerfen“ geschieht: eine andere Vorlage öffnen oder eine neue anlegen. */
 const pending = shallowRef<() => void>()
 
@@ -89,6 +93,7 @@ function clearMessages(): void {
   notice.value = undefined
   conflict.value = undefined
   confirmingRemove.value = false
+  seedAsk.value = undefined
   pending.value = undefined
 }
 
@@ -137,6 +142,7 @@ function discardAndGo(): void {
 function edit(next: TemplateDraft): void {
   draft.value = next
   notice.value = undefined
+  seedAsk.value = undefined
 }
 
 function setName(name: string): void {
@@ -211,17 +217,32 @@ function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): string {
   }
 }
 
-/** Speichern nach `savePlan` mit `runSteps`; sagt, was nicht gelang. */
-async function save(): Promise<void> {
-  if (!draft.value || !canSave.value) return
+/**
+ * Speichern nach `savePlan` mit `runSave`; sagt, was nicht gelang. Gibt es noch
+ * keine Datei-Vorlage, fragt es zuerst (`seedQuestionEntries`): „Ja“ legt nach
+ * der Vorlage die Vorgaben am selben Ort an, „Nein“ nur die Vorlage.
+ */
+async function save(choice?: SeedChoice): Promise<void> {
+  const current = draft.value
+  if (!current || !canSave.value) return
+  if (choice === undefined) {
+    const lost = seedQuestionEntries(current, lists.value, builtin.value)
+    if (lost.length) {
+      seedAsk.value = lost
+      failure.value = undefined
+      notice.value = undefined
+      return
+    }
+  }
+  seedAsk.value = undefined
   busy.value = true
   failure.value = undefined
   notice.value = undefined
   try {
-    const outcome = await runSteps(savePlan(draft.value, source.value, lists.value), {
+    const { outcome, seeded } = await runSave(savePlan(current, source.value, lists.value), {
       write: (origin, id, content, hash) => workflow.saveTemplate(origin, id, content, hash),
       remove: (origin, id, hash) => workflow.deleteTemplate(origin, id, hash)
-    })
+    }, choice, () => workflow.seedTemplates(current.origin))
     // Die Vorlage selbst ist nicht geschrieben; der Entwurf bleibt.
     if (outcome.kind === 'conflict') return void (conflict.value = 'save')
     if (outcome.kind === 'refused') return void (failure.value = reasonOf(outcome.failure.result))
@@ -236,8 +257,16 @@ async function save(): Promise<void> {
       failure.value = outcome.failures.map(({ step, result }) => words.value.partial(step.id, reasonOf(result))).join(' ')
       return
     }
-    notice.value = words.value.saved(saved.name)
-    terminals.showNotice(words.value.saved(saved.name))
+    let text = words.value.saved(saved.name)
+    if (seeded.ran && seeded.result.ok) {
+      const created = seeded.result.entries.filter(({ action }) => action === 'create').length
+      text = `${text} ${words.value.seedDone(created, seeded.result.entries.length - created)}`
+    } else if (seeded.ran && !seeded.result.ok) {
+      failure.value = `${text} ${words.value.seedFailed(seeded.result.message)}`
+      return
+    }
+    notice.value = text
+    terminals.showNotice(text)
   } finally {
     busy.value = false
   }
@@ -380,7 +409,7 @@ function seedLine(entry: SeedEntry): string {
 
 const itemEntries = (entries: readonly TemplateEntry[]): string => entries.map(entryName).join(', ')
 
-defineExpose({ save, dirty, canSave, blocker, busy, builtin: isBuiltin })
+defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBuiltin })
 </script>
 
 <template>
@@ -469,6 +498,14 @@ defineExpose({ save, dirty, canSave, blocker, busy, builtin: isBuiltin })
           <span class="note-actions">
             <button type="button" class="button quiet" :disabled="busy" @click="reload">{{ words.reload }}</button>
             <button type="button" class="button" :disabled="busy || !!problem" @click="overwrite">{{ words.overwrite }}</button>
+          </span>
+        </div>
+        <div v-if="seedAsk" class="note" role="alert" aria-labelledby="templates-seed-ask">
+          <span id="templates-seed-ask">{{ words.seedAsk(seedAsk.map(entryName).join(', '), draft?.origin === 'repo' ? words.seedAskRepo : words.seedAskLocal) }}</span>
+          <span class="note-actions">
+            <button type="button" class="button quiet" :disabled="busy" @click="seedAsk = undefined">{{ words.seedAskCancel }}</button>
+            <button type="button" class="button" :disabled="busy" @click="save('no')">{{ words.seedAskNo }}</button>
+            <button type="button" class="button primary" :disabled="busy" @click="save('yes')">{{ words.seedAskYes }}</button>
           </span>
         </div>
         <p v-if="failure" class="error" role="alert">{{ failure }}</p>

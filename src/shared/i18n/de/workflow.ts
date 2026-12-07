@@ -551,7 +551,11 @@ export const workflow = {
       recherche: { name: 'Recherche', description: 'Frage mit /research an Primärquellen klären.' },
       'ticket-bearbeiten': { name: 'Ticket bearbeiten', description: 'Ticket lesen und nach Phase und Typ bearbeiten.' },
       'feature-klaeren': { name: 'Feature klären', description: 'Neues Feature mit mir klären, Spezifikation und erste Tickets schreiben.' },
-      'feature-testen': { name: 'Feature testen', description: 'Ich teste das Feature und schicke, was mir auffällt.' }
+      'feature-testen': { name: 'Feature testen', description: 'Ich teste das Feature und schicke, was mir auffällt.' },
+      'idee-zu-feature': { name: 'Idee zu Feature', description: 'Idee mit mir ausarbeiten, dann Feature mit Spezifikation und Tickets anlegen.' },
+      'worktree-vorbereiten': { name: 'Worktree vorbereiten', description: 'Abhängigkeiten installieren, Build prüfen, dann auf den Auftrag warten.' },
+      'grilling-ohne-ticket': { name: 'Grilling ohne Ticket', description: 'Frage oder Idee mit /grilling klären, bevor es ein Ticket gibt.' },
+      'recherche-ohne-ticket': { name: 'Recherche ohne Ticket', description: 'Frage mit /research an Primärquellen klären, ohne Ticket.' }
     },
     // Split-Button und Auswahl der Vorlage an jedem Einstieg (session-templates/05).
     picker: {
@@ -585,7 +589,17 @@ export const workflow = {
       moveTo: (column: string) => `Das Ticket wandert nach „${column}“.`,
       stays: 'Das Ticket bleibt in seiner Spalte.',
       start: 'Session starten',
-      createAndStart: 'Anlegen und Session starten'
+      createAndStart: 'Anlegen und Session starten',
+      /** Titel der Auswahl für eine Session ohne Feature (Raster, Explorer). */
+      sessionTitle: 'Neue Session mit Vorlage',
+      /** Dort startet die Auswahl nicht, sondern öffnet „Neue Session“. */
+      continue: 'Weiter',
+      forSession: 'Ohne Feature. Ordner, Worktree und Modell kommen im nächsten Schritt.',
+      forFile: (path: string) => `Mit der Datei ${path}. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
+      /** Erster Eintrag bei „Neue Session mit Datei…“. */
+      none: 'Keine Vorlage',
+      noneDescription: 'Nur die Datei im Prompt.',
+      noneHint: 'Ohne Vorlage: Der Prompt nennt nur die Datei.'
     },
     // Reiter „Vorlagen“ in „Workflow konfigurieren“ (session-templates/06).
     manage: {
@@ -610,6 +624,13 @@ export const workflow = {
       seedDone: (created: number, skipped: number) =>
         `${created === 1 ? '1 Vorlage angelegt' : `${created} Vorlagen angelegt`}${skipped ? `, ${skipped} ausgelassen` : ''}.`,
       seedFailed: (message: string) => `Anlegen gescheitert: ${message}`,
+      seedAsk: (entries: string, where: string) =>
+        `Das ist die erste Vorlage als Datei. Ohne die Vorgaben als Dateien gelten sie bei ${entries} nicht mehr. Die Vorgaben ${where} mit anlegen?`,
+      seedAskRepo: 'im Repository',
+      seedAskLocal: 'lokal',
+      seedAskYes: 'Ja, mit anlegen',
+      seedAskNo: 'Nein, nur diese Vorlage',
+      seedAskCancel: 'Abbrechen',
       invalid: 'Dateien, die nicht taugen',
       invalidHint: 'Sie fehlen in der Auswahl: ohne Frontmatter, mit ungültigem Namen, nicht UTF-8, größer als 1 MB oder mit einem Prompt über 10.000 Zeichen.',
       name: 'Name',
@@ -622,7 +643,8 @@ export const workflow = {
         'new-ticket': 'Neues Ticket',
         'new-bug': 'Neuer Bug',
         'new-feature': 'Neues Feature',
-        'feature-session': 'Session im Feature'
+        'feature-session': 'Session im Feature',
+        session: 'Session ohne Feature'
       } satisfies Record<TemplateEntry, string>,
       offer: (entry: string) => `An „${entry}“ anbieten`,
       standard: 'Standard',
@@ -641,7 +663,7 @@ export const workflow = {
       storageRepo: 'Im Repo (für alle)',
       storageLocal: 'Lokal (nur für mich)',
       prompt: 'Prompt',
-      promptHint: 'Platzhalter für Tickets: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}, {{ticket}}; für Features: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}}, {{ticket}}. Skills direkt in den Text schreiben, etwa `/tdd`.',
+      promptHint: 'Platzhalter für Tickets: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}, {{ticket}}; für Features: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}}, {{ticket}}; für Sessions ohne Feature nur {{datei}} (die Datei aus dem Explorer, sonst leer). Skills direkt in den Text schreiben, etwa `/tdd`.',
       file: 'Datei',
       remove: 'Vorlage löschen',
       removeQuestion: (name: string) => `„${name}“ löschen? Die Datei wird entfernt.`,

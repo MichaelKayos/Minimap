@@ -74,11 +74,14 @@ export interface TicketLink {
   stage?: string | undefined
 }
 
-/** Womit der Dialog „Neue Session“ für ein Ticket beginnt. */
+/**
+ * Womit der Dialog „Neue Session“ beginnt: für ein Ticket, oder nur mit einem
+ * Prompt aus einer Vorlage ohne Feature (session-templates/07 und 08).
+ */
 export interface DialogPreset {
   name: string
   prompt: string
-  ticket: {
+  ticket?: {
     path: string
     /** „#03“ */
     label: string
@@ -604,15 +607,35 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /**
    * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
    * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
-   * der Eintrag aus.
+   * der Eintrag aus. `isFile`: eine Datei im Explorer; dann gibt es auch
+   * „Neue Session mit Datei…“, sofern sie sich erwähnen lässt (session-templates/08).
    */
-  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean): void {
+  function showEntryMenu(path: string, mention: string | undefined, canOpenBeside: boolean, isFile = false): void {
     entryMenu = { path, mention }
     void api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
-      canOpenBeside
+      canOpenBeside,
+      newSession: isFile && mention !== undefined
     })
+  }
+
+  /**
+   * „Neue Session mit Datei…“ (session-templates/08): Die Auswahl der Vorlagen
+   * für eine Session ohne Feature ist offen, mit dieser Datei. Danach öffnet
+   * sich „Neue Session“ mit dem Prompt.
+   */
+  const fileSession = shallowRef<{ path: string; mention: string }>()
+
+  function entryNewSessionChosen(path: string): void {
+    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
+    const { mention } = entryMenu
+    entryMenu = undefined
+    fileSession.value = { path, mention }
+  }
+
+  function closeFileSession(): void {
+    fileSession.value = undefined
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
@@ -1175,6 +1198,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     api.newSession.onDialogRequested(() => openDialog())
     api.explorer.onInsertChosen(entryInsertChosen)
     api.explorer.onBesideChosen(entryBesideChosen)
+    api.explorer.onNewSessionChosen(entryNewSessionChosen)
     api.sessions.onMenuChosen(choose)
     api.sessions.onProgress(showProgress)
     api.sessions.onStopQuestion((question) => {
@@ -1268,6 +1292,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     registerLeaveGuard,
     unregisterLeaveGuard,
     showEntryMenu,
+    fileSession,
+    entryNewSessionChosen,
+    closeFileSession,
     splitView,
     layout,
     shares,

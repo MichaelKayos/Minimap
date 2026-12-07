@@ -22,7 +22,7 @@ const api = vi.hoisted(() => {
     },
     newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
     search: { onRequested: listen() },
-    explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen() },
+    explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen(), onNewSessionChosen: listen() },
     clipboard: { readText: vi.fn() },
     app: {
       onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),
@@ -382,5 +382,31 @@ describe('Fenster schließen oder App beenden mit einer Canvas', () => {
   it('stimmt der Wächter zu, darf das Fenster gehen', async () => {
     store.registerLeaveGuard('primary', () => Promise.resolve(true))
     expect(await askToLeave()).toBe(true)
+  })
+})
+
+describe('Neue Session mit Datei (session-templates/08)', () => {
+  it('bietet den Eintrag nur für eine Datei im Explorer an, die sich erwähnen lässt', () => {
+    store.showEntryMenu('README.md', '@README.md', true, true)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true }))
+    store.showEntryMenu('src', '@src', false, false)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', newSession: false }))
+    store.showEntryMenu('a"b.md', undefined, true, true)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
+    // Die Kopfzeile der Vorschau sagt nichts dazu: dort kein Eintrag.
+    store.showEntryMenu('README.md', '@README.md', false)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
+  })
+
+  it('öffnet mit der Wahl die Auswahl für die Datei des gezeigten Menüs, mit ihrer Erwähnung', () => {
+    store.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, true)
+    store.entryNewSessionChosen('anderes.md')
+    expect(store.fileSession).toBeUndefined()
+    store.entryNewSessionChosen('docs/a b.md')
+    expect(store.fileSession).toEqual({ path: 'docs/a b.md', mention: '@"docs/a b.md"' })
+    // Einmal gewählt, ist das Menü verbraucht.
+    store.closeFileSession()
+    store.entryNewSessionChosen('docs/a b.md')
+    expect(store.fileSession).toBeUndefined()
   })
 })

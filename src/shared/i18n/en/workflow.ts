@@ -531,7 +531,11 @@ export const workflow: Messages['workflow'] = {
       recherche: { name: 'Research', description: 'Answer a question from primary sources with /research.' },
       'ticket-bearbeiten': { name: 'Work on ticket', description: 'Read the ticket and work on it by phase and type.' },
       'feature-klaeren': { name: 'Clarify feature', description: 'Clarify a new feature with me, write the spec and the first tickets.' },
-      'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' }
+      'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' },
+      'idee-zu-feature': { name: 'Idea to feature', description: 'Work out an idea with me, then create a feature with a spec and tickets.' },
+      'worktree-vorbereiten': { name: 'Prepare worktree', description: 'Install dependencies, check the build, then wait for instructions.' },
+      'grilling-ohne-ticket': { name: 'Grilling without a ticket', description: 'Clarify a question or idea with /grilling before there is a ticket.' },
+      'recherche-ohne-ticket': { name: 'Research without a ticket', description: 'Answer a question from primary sources with /research, without a ticket.' }
     },
     picker: {
       title: 'Start session with template',
@@ -560,7 +564,14 @@ export const workflow: Messages['workflow'] = {
       moveTo: (column) => `The ticket moves to "${column}".`,
       stays: 'The ticket stays in its column.',
       start: 'Start session',
-      createAndStart: 'Create and start session'
+      createAndStart: 'Create and start session',
+      sessionTitle: 'New session with template',
+      continue: 'Continue',
+      forSession: 'Without a feature. Folder, worktree and model come in the next step.',
+      forFile: (path) => `With the file ${path}. Folder, worktree and model come in the next step.`,
+      none: 'No template',
+      noneDescription: 'Just the file in the prompt.',
+      noneHint: 'Without a template: the prompt names only the file.'
     },
     manage: {
       intro: 'Each template is a file: in the repository under .minimap/templates/ for everyone, or local just for you. A local one replaces a repository template with the same ID for you.',
@@ -584,6 +595,13 @@ export const workflow: Messages['workflow'] = {
       seedDone: (created, skipped) =>
         `${created === 1 ? '1 template created' : `${created} templates created`}${skipped ? `, ${skipped} skipped` : ''}.`,
       seedFailed: (message) => `Creating failed: ${message}`,
+      seedAsk: (entries, where) =>
+        `This is the first template stored as a file. Without the built-in templates as files, they no longer apply to ${entries}. Create the built-in templates ${where} as well?`,
+      seedAskRepo: 'in the repository',
+      seedAskLocal: 'locally',
+      seedAskYes: 'Yes, create them too',
+      seedAskNo: 'No, only this template',
+      seedAskCancel: 'Cancel',
       invalid: 'Files that cannot be used',
       invalidHint: 'They are missing from the picker: no frontmatter, an invalid name, not UTF-8, larger than 1 MB or a prompt over 10,000 characters.',
       name: 'Name',
@@ -596,7 +614,8 @@ export const workflow: Messages['workflow'] = {
         'new-ticket': 'New ticket',
         'new-bug': 'New bug',
         'new-feature': 'New feature',
-        'feature-session': 'Session in feature'
+        'feature-session': 'Session in feature',
+        session: 'Session without a feature'
       },
       offer: (entry) => `Offer at "${entry}"`,
       standard: 'Default',
@@ -615,7 +634,7 @@ export const workflow: Messages['workflow'] = {
       storageRepo: 'In the repo (for everyone)',
       storageLocal: 'Local (just for me)',
       prompt: 'Prompt',
-      promptHint: 'Placeholders for tickets: {{file}}, {{spec}}, {{references}}, {{task}}, {{ticket}}; for features: {{name}}, {{folder}}, {{spec}}, {{description}}, {{ticket}}. Write skills straight into the text, such as `/tdd`.',
+      promptHint: 'Placeholders for tickets: {{file}}, {{spec}}, {{references}}, {{task}}, {{ticket}}; for features: {{name}}, {{folder}}, {{spec}}, {{description}}, {{ticket}}; for sessions without a feature only {{file}} (the file from the explorer, otherwise empty). Write skills straight into the text, such as `/tdd`.',
       file: 'File',
       remove: 'Delete template',
       removeQuestion: (name) => `Delete "${name}"? The file will be removed.`,
