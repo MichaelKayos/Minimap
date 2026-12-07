@@ -40,6 +40,8 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 - Split-Button: Ein einfacher Klick startet die Standard-Vorlage des Einstiegs sofort. Der Knopf ist mit dem Namen der Standard-Vorlage beschriftet (z. B. „▶ Ticket bearbeiten“, „▶ Neue Session“, in Dialogen „▶ Anlegen + Bug-Diagnose“), ohne zusätzlichen Text, damit er nicht breiter wird.
 - Der Pfeil daneben öffnet einen Dialog mit der Liste der Vorlagen für diesen Einstieg und einer Vorschau des fertigen Prompts (Platzhalter bereits eingesetzt). Der Text lässt sich für diese eine Session anpassen, dann wird gestartet.
 - Je Einstieg ist eine Vorlage als Standard markiert.
+- **Optionen sichtbar statt versteckt** (entschieden 2026-12-07): Im Auswahldialog ist der Start-Knopf geteilt in „Starten“ und „Mit Optionen…“. „Mit Optionen…“ öffnet den Dialog „Neue Session“ mit dem gewählten Prompt und, bei Tickets, dem Ticket-Block (Spalte beim Start, Hinweis auf verknüpfte Sessions); Ordner, Worktree und Modell sind dort wählbar. Keine Tastenkombinationen als einziger Weg zu einer Funktion.
+- **Läuft schon:** Hat das Ticket schon eine laufende Session, fragt ein Klick auf den Start-Knopf zuerst: „Zur Session wechseln“ oder „Trotzdem neue starten“.
 - Öffnet sich die Auswahl aus einem anderen Dialog (z. B. „Neues Ticket“), liegt sie darüber; Abbrechen oder Escape führt zurück in diesen Dialog.
 
 ## Ablage und Pflege
