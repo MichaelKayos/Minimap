@@ -6,7 +6,7 @@
  * neue starten“ und „Abbrechen“ (auch Esc). Abbrechen lässt alles, wie es
  * ist, und gibt den Fokus dem Knopf zurück, der fragte.
  */
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { useMessages } from '../../i18n'
 import { statusWord, titleOf } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
@@ -34,7 +34,8 @@ function answer(kind: 'open' | 'new' | 'cancel'): void {
   if (answered) return
   answered = true
   workflow.answerStart(kind)
-  if (kind === 'cancel' && opener?.isConnected) opener.focus()
+  // Erst wenn der modale Dialog weg ist: Solange er offen ist, nimmt nichts dahinter den Fokus.
+  if (kind === 'cancel') void nextTick(() => opener?.isConnected && opener.focus())
 }
 </script>
 

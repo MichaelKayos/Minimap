@@ -201,7 +201,7 @@ describe('Rückfrage bei laufender Session (session-templates/11)', () => {
   let opened: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    opened = vi.spyOn(useTerminalsStore(), 'openSession').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
+    opened = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
     useSessionsStore().sessions = [
       session('frei', { status: 'free', location: 'app' }),
       session('vorbei', { status: 'ended', location: 'nowhere' })
