@@ -4245,11 +4245,12 @@ ${before}`)
         }), { timeoutMsg: 'Die Schreibmarke ist nicht ins Bild gerückt.' })
         // Textfeld und Darstellung gleich groß: Die letzte Nummer steht neben der letzten Zeile.
         await expect(find('.gutter', preview())).toContainText('82', innerText)
-        const sizes = await inPage(() => ({
-          field: document.querySelector('.file-preview textarea').scrollHeight,
-          layer: document.querySelector('.file-preview .layer').getBoundingClientRect().height
-        }))
-        expect(Math.abs(sizes.field - sizes.layer)).toBeLessThanOrEqual(2)
+        // Die Darstellung zieht nach dem Tippen einen Frame später nach: warten statt einmal messen.
+        await waitUntil(() => inPage(() => {
+          const field = document.querySelector('.file-preview textarea').scrollHeight
+          const layer = document.querySelector('.file-preview .layer').getBoundingClientRect().height
+          return Math.abs(field - layer) <= 2
+        }), { timeoutMsg: 'Textfeld und Darstellung sind nicht gleich hoch.' })
         await leaveDiscarding()
         await expectGrid()
       })
