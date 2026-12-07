@@ -918,6 +918,21 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await $('.ticket-list').$('button*=Zwei').click()
       await expect(details().$('h2')).toHaveText('#02 Zwei')
       await expect($('.ticket-list tr.selected .ticket-id')).toHaveText('#02')
+      // Neben den Details ist die Liste schmal: Sie bricht in zwei Zeilen je Ticket um
+      // und rollt nicht seitlich (1200 × 800 emuliert wie unten).
+      await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      try {
+        await browser.waitUntil(() => browser.execute(() => window.innerWidth === 1200), { timeoutMsg: 'Das Fenster wird nicht 1200 breit.' })
+        await browser.pause(300)
+        const listWidth = await browser.execute(() => {
+          const wrap = document.querySelector('.list-wrap')
+          return { scroll: wrap.scrollWidth, client: wrap.clientWidth, head: getComputedStyle(document.querySelector('.ticket-list thead')).position }
+        })
+        expect(listWidth.scroll).toBeLessThanOrEqual(listWidth.client)
+        expect(listWidth.head).toBe('absolute')
+      } finally {
+        await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+      }
       await closeDetails()
       await $('.layout').$('button*=Board').click()
       await expect($('.columns')).toBeDisplayed()

@@ -1383,6 +1383,9 @@ onBeforeUnmount(() => {
   min-height: 0;
   padding: 4px var(--page-x) 16px;
   overflow: auto;
+  /* Die Liste richtet sich nach dem Platz, den sie hat, nicht nach dem Fenster:
+     Neben den Ticket-Details ist er viel schmaler. */
+  container: ticket-list / inline-size;
 }
 
 .ticket-list {
@@ -1474,7 +1477,7 @@ onBeforeUnmount(() => {
 }
 
 .ticket-list .title {
-  min-width: 200px;
+  min-width: 12em;
 }
 
 .ticket-list .title .card-title {
@@ -1529,6 +1532,7 @@ onBeforeUnmount(() => {
 .ticket-list .column-select {
   /* Alle Auswahlen gleich breit, damit die Spalte ruhig steht. */
   inline-size: 100%;
+  min-inline-size: 8em;
   max-inline-size: 10.5em;
   min-height: 30px;
   padding: 2px 6px;
@@ -1543,10 +1547,99 @@ onBeforeUnmount(() => {
   min-height: 30px;
 }
 
-/* Schmal: Typ steht dann nicht in eigener Spalte, der Bug bleibt vor dem Titel. */
-@media (width <= 720px) {
+/* Mittel: Typ steht nicht in eigener Spalte, der Bug bleibt vor dem Titel. */
+@container ticket-list (width < 800px) {
   .ticket-list .type { display: none; }
   .bug-mark { display: inline-flex; }
+}
+
+/*
+ * Schmal: jede Zeile in zwei Zeilen, nichts rollt seitlich. Oben Nummer und
+ * Titel, darunter Spalte und Stand, bündig mit dem Titel. Die Kopfzeile bleibt
+ * für Screenreader, die Zellen tragen ihre Bedeutung selbst (Auswahl, Wort).
+ */
+@container ticket-list (width < 600px) {
+  .ticket-list,
+  .ticket-list tbody {
+    display: block;
+  }
+
+  .ticket-list {
+    overflow: hidden;
+  }
+
+  .ticket-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ticket-list tbody tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ticket-list tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .ticket-list td,
+  .ticket-list td.number,
+  .ticket-list td.title,
+  .ticket-list td.type,
+  .ticket-list td.stage,
+  .ticket-list td.state-cell {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .ticket-list td.number {
+    grid-area: 1 / 1;
+    padding-top: 5px;
+  }
+
+  .ticket-list td.title {
+    grid-area: 1 / 2 / auto / -1;
+    min-width: 0;
+  }
+
+  .ticket-list td.stage {
+    grid-area: 2 / 2;
+  }
+
+  .ticket-list td.state-cell {
+    grid-area: 2 / 3;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .ticket-list td.type {
+    display: none;
+  }
+
+  .row-state {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .ticket-list .column-select {
+    inline-size: 10.5em;
+  }
+
+  /* Die Flächen liegen jetzt auf der Zeile; die Zellen ziehen mit. */
+  .ticket-list tbody tr:hover { background: var(--hover); }
+  .ticket-list tr:has(.card-title:focus-visible) { background: var(--hover); }
+  .ticket-list tr.needs-you:not(.selected) { background: var(--amber-bg); }
+  .ticket-list tr.selected,
+  .ticket-list tbody tr.selected:hover { background: var(--selected); }
 }
 
 @media (prefers-reduced-motion: reduce) {
