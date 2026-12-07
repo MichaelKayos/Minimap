@@ -68,7 +68,7 @@ async function submit(): Promise<void> {
   try {
     result.value = await api.setup.run(locked.value ? {} : { root: root.value })
   } catch (error) {
-    result.value = { kind: 'failed', path: '', message: error instanceof Error ? error.message : String(error), created: [] }
+    result.value = { kind: 'failed', path: '', reason: 'error', message: error instanceof Error ? error.message : String(error), created: [] }
   } finally {
     busy.value = false
   }
@@ -93,7 +93,7 @@ async function submit(): Promise<void> {
     <p v-else-if="loadFailed" class="outcome error" role="alert">{{ t.setup.dialog.loadFailed }}</p>
     <template v-else>
       <div v-if="failure" class="outcome error" role="alert">
-        <p>{{ t.setup.dialog.failed(failure.path, failure.message) }}</p>
+        <p>{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
         <p v-if="!failure.created.length">{{ t.setup.dialog.nothingCreated }}</p>
         <template v-else>
           <p>{{ t.setup.dialog.createdBefore }}</p>

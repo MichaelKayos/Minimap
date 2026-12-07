@@ -21,6 +21,7 @@ import {
   setupTemplateIds,
   type SetupPlan,
   type SetupPlanItem,
+  type SetupFailure,
   type SetupResult,
   type SetupRootProblem,
   type SetupTemplateId
@@ -58,6 +59,13 @@ export interface SetupContext {
 }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** Ein Schritt scheitert aus einem Grund, den die Oberfläche selbst in Worte fasst. */
+class StepFailure extends Error {
+  constructor(readonly reason: Exclude<SetupFailure, 'error'>) {
+    super(reason)
+  }
+}
 
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
 export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
@@ -177,14 +185,14 @@ export async function planSetup(environmentPath: string, root: string | undefine
 
 /** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */
 async function createFile(environmentPath: string, path: string, text: string): Promise<boolean> {
-  if ((await checkReference(environmentPath, path)) === undefined) throw new Error(`${path}: outside the folder`)
+  if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
   const target = join(environmentPath, ...path.split('/'))
   return serially(target, async () => {
     writes.begin()
     try {
       await mkdir(dirname(target), { recursive: true })
       // Zwischen Prüfen und Anlegen kann ein Verweis entstanden sein.
-      if ((await checkReference(environmentPath, path)) === undefined) throw new Error(`${path}: outside the folder`)
+      if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
       await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
       return true
     } catch (error) {
@@ -199,14 +207,14 @@ async function createFile(environmentPath: string, path: string, text: string): 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
 async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
   const found = await resolveEntry(environmentPath, path)
-  if (!found?.target) throw new Error(`${path}: outside the folder`)
+  if (!found?.target) throw new StepFailure('outside')
   const real = found.target
   await serially(real, async () => {
     writes.begin()
     const temp = join(dirname(real), `.${basename(real)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
     try {
       await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
-      if ((await readText(real)) !== before) throw new Error(`${path}: changed while setting up`)
+      if ((await readText(real)) !== before) throw new StepFailure('changed')
       await replaceFile(temp, real)
     } finally {
       await rm(temp, { force: true }).catch(() => undefined)
@@ -230,7 +238,7 @@ export async function runSetup(environmentPath: string, root: string | undefined
     for (const step of plan.steps) {
       current = step.path
       if (step.action === 'create' && step.write !== undefined) {
-        if (!(await createFile(environmentPath, step.path, step.write))) throw new Error(`${step.path}: already exists`)
+        if (!(await createFile(environmentPath, step.path, step.write))) throw new StepFailure('exists')
         created.push(step.path)
       } else if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
         await appendTo(environmentPath, step.path, step.before, step.write)
@@ -239,7 +247,7 @@ export async function runSetup(environmentPath: string, root: string | undefined
     }
     current = plan.root
     if (!plan.folder) {
-      if ((await checkReference(environmentPath, plan.root)) === undefined) throw new Error(`${plan.root}: outside the folder`)
+      if ((await checkReference(environmentPath, plan.root)) === undefined) throw new StepFailure('outside')
       await mkdir(join(environmentPath, ...plan.root.split('/')), { recursive: true })
       created.push(plan.root)
     }
@@ -247,15 +255,12 @@ export async function runSetup(environmentPath: string, root: string | undefined
     const config = normalizeConfig({ ...workflowDefaults(context.language), root: plan.root }, workflowDefaults(context.language))
     const written = await writeRepoConfig(environmentPath, config, null)
     if (written.kind === 'saved') created.push(REPO_CONFIG_PATH)
-    else if (written.kind === 'refused') throw new Error(`${REPO_CONFIG_PATH}: outside the folder`)
-    else if (written.kind === 'failed') throw new Error(written.message)
+    else if (written.kind === 'refused') throw new StepFailure('outside')
+    else if (written.kind === 'failed') return { kind: 'failed', path: current, reason: 'error', message: written.message, created }
     if (context.sessionTemplates) {
       const seeded = await context.sessionTemplates.seed(environmentPath)
       created.push(...seeded.created)
-      if (seeded.kind === 'failed') {
-        current = seeded.path
-        throw new Error(seeded.message)
-      }
+      if (seeded.kind === 'failed') return { kind: 'failed', path: seeded.path, reason: 'error', message: seeded.message, created }
     }
     current = SETUP_PATH
     const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
@@ -263,6 +268,8 @@ export async function runSetup(environmentPath: string, root: string | undefined
     if (await createFile(environmentPath, SETUP_PATH, setupRecordText(record))) created.push(SETUP_PATH)
     return { kind: 'done', created }
   } catch (error) {
-    return { kind: 'failed', path: current, message: message(error), created }
+    return error instanceof StepFailure
+      ? { kind: 'failed', path: current, reason: error.reason, created }
+      : { kind: 'failed', path: current, reason: 'error', message: message(error), created }
   }
 }

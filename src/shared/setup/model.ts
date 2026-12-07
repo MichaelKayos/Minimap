@@ -77,12 +77,18 @@ export type SetupPlan =
   | { kind: 'configured'; newer: boolean }
   | { kind: 'invalid'; problem: SetupRootProblem }
 
+/** Warum ein Schritt scheiterte: Verweis nach draußen, inzwischen geändert, inzwischen angelegt, sonst ein Fehler des Systems. */
+export type SetupFailure = 'outside' | 'changed' | 'exists' | 'error'
+
 export type SetupResult =
   | { kind: 'done'; created: string[] }
   | { kind: 'configured'; newer: boolean }
   | { kind: 'invalid'; problem: SetupRootProblem }
-  /** Ein Schritt schlug fehl. `created`: was schon angelegt ist. Es gibt keine `setup.json`. */
-  | { kind: 'failed'; path: string; message: string; created: string[] }
+  /**
+   * Ein Schritt schlug fehl. `created`: was schon angelegt ist. Es gibt keine
+   * `setup.json`. `message` nur bei `error`: der Text des Systems.
+   */
+  | { kind: 'failed'; path: string; reason: SetupFailure; message?: string | undefined; created: string[] }
 
 /** Für den Hinweis: Ist der Ordner eingerichtet, und hat der Nutzer den Hinweis für ihn ausgeblendet? */
 export interface SetupStatus {

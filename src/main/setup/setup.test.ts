@@ -136,7 +136,7 @@ describe('Abbruch und Fortsetzen', () => {
         : { kind: 'done', created: ['.minimap/templates/a.md'] })
     }
     const first = await runSetup(environment, undefined, { ...context, sessionTemplates: seeder })
-    expect(first).toMatchObject({ kind: 'failed', path: '.minimap/templates/a.md', message: 'kaputt' })
+    expect(first).toMatchObject({ kind: 'failed', path: '.minimap/templates/a.md', reason: 'error', message: 'kaputt' })
     expect(first.kind === 'failed' && first.created).toContain('AGENTS.md')
     expect(await setupState(environment)).toEqual({ configured: false })
 
@@ -180,7 +180,7 @@ describe('Verweise', () => {
     expect(plan.kind === 'ready' && plan.items.filter(({ path }) => path.startsWith('docs/')).map(({ action }) => action))
       .toEqual(['skip', 'skip', 'skip'])
     const result = await runSetup(environment, undefined, context)
-    expect(result).toMatchObject({ kind: 'failed', path: REPO_CONFIG_PATH })
+    expect(result).toMatchObject({ kind: 'failed', path: REPO_CONFIG_PATH, reason: 'outside' })
     expect(await readdir(outside)).toEqual([])
     expect(await setupState(environment)).toEqual({ configured: false })
   })

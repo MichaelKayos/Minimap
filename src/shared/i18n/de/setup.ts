@@ -1,5 +1,11 @@
 /** Texte: siehe ../index.ts. Abschnitt `setup`: „Projekt einrichten …“ (app-rahmen/22). */
-import type { SetupAction, SetupRootProblem } from '../../setup/model'
+import type { SetupAction, SetupFailure, SetupRootProblem } from '../../setup/model'
+
+const failures: Record<Exclude<SetupFailure, 'error'>, string> = {
+  outside: 'Der Pfad führt über einen Verweis aus dem Ordner hinaus.',
+  changed: 'Die Datei hat sich inzwischen geändert.',
+  exists: 'Die Datei ist inzwischen entstanden.'
+}
 
 const rootProblems: Record<SetupRootProblem, string> = {
   invalid: 'Der Pfad ist ungültig. Erlaubt ist ein relativer Pfad im Ordner, etwa .scratch oder docs/tickets.',
@@ -41,7 +47,7 @@ export const setup = {
     cancel: 'Abbrechen',
     close: 'Schließen',
     done: (count: number) => `Eingerichtet. Angelegt oder ergänzt: ${entries(count)}.`,
-    failed: (path: string, message: string) => `Die Einrichtung ist bei ${path} gescheitert: ${message}`,
+    failed: (path: string, reason: SetupFailure, message?: string) => `Die Einrichtung ist bei ${path} gescheitert: ${reason === 'error' ? message ?? 'unbekannter Fehler' : failures[reason]}`,
     createdBefore: 'Bis dahin angelegt:',
     nothingCreated: 'Bis dahin wurde nichts angelegt.',
     retry: 'Ein neuer Versuch setzt fort, ohne etwas zu überschreiben.',

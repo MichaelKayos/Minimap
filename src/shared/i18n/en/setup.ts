@@ -1,6 +1,12 @@
 /** Texts: see ../index.ts. Section `setup`: "Set Up Project …" (app-rahmen/22). */
 import type { Messages } from '../de'
-import type { SetupAction, SetupRootProblem } from '../../setup/model'
+import type { SetupAction, SetupFailure, SetupRootProblem } from '../../setup/model'
+
+const failures: Record<Exclude<SetupFailure, 'error'>, string> = {
+  outside: 'The path leads out of the folder through a link.',
+  changed: 'The file has changed in the meantime.',
+  exists: 'The file has been created in the meantime.'
+}
 
 const rootProblems: Record<SetupRootProblem, string> = {
   invalid: 'The path is not valid. Use a relative path in the folder, such as .scratch or docs/tickets.',
@@ -42,7 +48,7 @@ export const setup: Messages['setup'] = {
     cancel: 'Cancel',
     close: 'Close',
     done: (count: number) => `Set up. Created or extended: ${entries(count)}.`,
-    failed: (path: string, message: string) => `Setup failed at ${path}: ${message}`,
+    failed: (path: string, reason: SetupFailure, message?: string) => `Setup failed at ${path}: ${reason === 'error' ? message ?? 'unknown error' : failures[reason]}`,
     createdBefore: 'Created until then:',
     nothingCreated: 'Nothing was created until then.',
     retry: 'Trying again continues without overwriting anything.',

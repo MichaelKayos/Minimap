@@ -65,7 +65,7 @@ export function routeSetup(router: AppRouter): Disposable {
     router.handle(setup.run, async ({ root }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await runSetup(environmentPath, root, context())
-      if (result.kind === 'failed') logError('setup.run', new Error(`${result.path}: ${result.message}`))
+      if (result.kind === 'failed') logError('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
       await publishStatus(environmentPath)
       return result
     }),
