@@ -41,6 +41,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      # Schreibt auch coverage/coverage-final.json, die der nächste Schritt an fallow gibt (CRAP mit
+      # gemessener Abdeckung, codebase-quality/13). Kein zweiter Testlauf.
       - run: npm test
       # Berichtend: Befunde lassen den Schritt nicht fehlschlagen, ein Fehler im Werkzeug schon.
       - run: npm run quality

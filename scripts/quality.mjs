@@ -7,13 +7,30 @@
 // (Ticket 06), entfällt es: `fallow` ohne dieses Skript beendet sich bei Befunden mit 1.
 //
 // `npm run quality`; weitere Argumente gehen an fallow durch, etwa `npm run quality -- --format markdown`.
+//
+// Coverage (codebase-quality/13): `npm test` schreibt coverage/coverage-final.json (Istanbul). Liegt die
+// Datei da, bekommt fallow sie für gemessene statt geschätzte CRAP-Werte; sie stammt vom letzten
+// `npm test` und kann darum veraltet sein. Über FALLOW_COVERAGE statt --coverage: `fallow dead-code`
+// und `fallow dupes` lehnen --coverage ab („unexpected argument“, Exit 2), die Variable lesen nur
+// health, audit und der kombinierte Lauf. Eigene Angaben (--coverage oder FALLOW_COVERAGE) gehen vor.
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
+const coverage = fileURLToPath(new URL('../coverage/coverage-final.json', import.meta.url))
+const args = process.argv.slice(2)
+const env = { ...process.env }
 
-function run(args, stdio) {
-  const result = spawnSync(process.execPath, [bin, ...args], { stdio })
+if (!env.FALLOW_COVERAGE && !args.some((arg) => arg === '--coverage' || arg.startsWith('--coverage='))) {
+  // Ohne Datei läuft fallow wie bisher; eine fehlende Datei in FALLOW_COVERAGE wäre für fallow ein Fehler.
+  if (existsSync(coverage)) env.FALLOW_COVERAGE = coverage
+  else console.error('Keine Coverage (coverage/coverage-final.json): CRAP-Werte sind geschätzt. Erst `npm test` ausführen.')
+}
+
+function run(fallowArgs, stdio) {
+  const result = spawnSync(process.execPath, [bin, ...fallowArgs], { stdio, env })
   if (result.error) {
     console.error(`fallow konnte nicht gestartet werden: ${result.error.message}`)
     process.exit(2)
@@ -30,7 +47,7 @@ if (run(['--version'], ['ignore', 'ignore', 'inherit']) !== 0) {
   process.exit(2)
 }
 
-const status = run(process.argv.slice(2), 'inherit')
+const status = run(args, 'inherit')
 if (status === 1) {
   // fallow schreibt am Ende „Failed: …“; der Schritt gilt trotzdem als bestanden.
   // Auf stderr, damit umgeleitete Ausgabe (etwa --format markdown > datei) sauber bleibt.
