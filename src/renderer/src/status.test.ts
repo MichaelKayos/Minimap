@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { originOfEntrypoint, type Session } from '../../shared/session'
 import { setLanguage } from './i18n'
-import { originIcon, originTitle, originWord } from './status'
+import { originIcon, originTitle, originWord, statusCountWord } from './status'
 
 type Where = Pick<Session, 'origin' | 'location'>
 
@@ -64,5 +64,24 @@ describe('Herkunft auf Englisch', () => {
       'Origin: started in the Claude desktop app. Running in the background.'
     )
     expect(originTitle({})).toBe('Origin unknown.')
+  })
+})
+
+describe('Zähler über dem Raster (app-rahmen/21)', () => {
+  afterEach(() => setLanguage('de'))
+
+  it('passt das Wort an die Zahl an', () => {
+    expect(statusCountWord('needs-you', 1)).toBe('braucht dich')
+    expect(statusCountWord('needs-you', 2)).toBe('brauchen dich')
+    expect(statusCountWord('running', 1)).toBe('läuft')
+    expect(statusCountWord('running', 3)).toBe('laufen')
+    expect(statusCountWord('free', 4)).toBe('frei')
+  })
+
+  it('auch auf Englisch', () => {
+    setLanguage('en')
+    expect(statusCountWord('needs-you', 1)).toBe('needs you')
+    expect(statusCountWord('needs-you', 2)).toBe('need you')
+    expect(statusCountWord('running', 3)).toBe('running')
   })
 })

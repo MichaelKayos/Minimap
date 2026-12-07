@@ -63,3 +63,30 @@ export function entryMention(
   if (link === 'outside' || link === 'broken') return undefined
   return fileMention(path)
 }
+
+/** Ein Eintrag des Baums, soweit es für seine Erwähnung zählt. */
+export interface MentionedEntry {
+  path: string
+  kind: 'file' | 'folder'
+  link?: 'inside' | 'outside' | 'broken' | undefined
+}
+
+/**
+ * Die Dateien für „Neue Session mit Datei…“ (session-templates/08 und 10),
+ * mit ihrer Erwähnung. Gehört die angeklickte Datei zur Auswahl, alle
+ * markierten Dateien in der Reihenfolge von `selection` (der des Baums),
+ * sonst nur sie. Ordner und Einträge, die sich nicht erwähnen lassen, fallen
+ * weg. Auf einem Ordner, oder wenn nichts bleibt, gibt es den Eintrag nicht:
+ * dann leer.
+ */
+export function sessionFiles(
+  clicked: MentionedEntry,
+  selection: readonly MentionedEntry[]
+): { path: string; mention: string }[] {
+  if (clicked.kind !== 'file') return []
+  const entries = selection.some((entry) => entry.path === clicked.path) ? selection : [clicked]
+  return entries.flatMap((entry) => {
+    const mention = entry.kind === 'file' ? entryMention(entry.link, entry.path) : undefined
+    return mention === undefined ? [] : [{ path: entry.path, mention }]
+  })
+}

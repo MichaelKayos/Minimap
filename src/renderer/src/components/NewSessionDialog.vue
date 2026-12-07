@@ -19,7 +19,10 @@ import FolderSearch from './FolderSearch.vue'
 import { reportError } from '../report-error'
 import type { DialogPreset, TicketLink } from '../stores/terminals'
 
-/** Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein Ticket vorbefüllt. */
+/**
+ * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
+ * Ticket vorbefüllt, oder nur mit dem Prompt einer Vorlage (Session ohne Feature).
+ */
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: TicketLink] }>()
 
@@ -37,7 +40,7 @@ const input = reactive({
   prompt: props.preset?.prompt ?? ''
 })
 /** Das Ticket wechselt beim Start in die Zielspalte. */
-const moveTicket = ref(props.preset?.ticket.defaultMove ?? false)
+const moveTicket = ref(props.preset?.ticket?.defaultMove ?? false)
 const environmentName = ref('')
 const folders = ref<FolderList>()
 const defaults = ref<ClaudeDefaults>({})
@@ -48,8 +51,9 @@ const shortcut = shortcutsFor(api.host)
 /**
  * Mit Ticket-Vorgabe zählen Ticket und Auftrag: Modell, Aufwand und Rechte
  * stehen eingeklappt in einer Zeile, die sich aufklappen lässt (workflow-board/38).
+ * Mit einem Prompt aus einer Vorlage ohne Ticket bleiben sie offen.
  */
-const optionsOpen = ref(!props.preset)
+const optionsOpen = ref(!props.preset?.ticket)
 
 const t = useMessages()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
@@ -136,10 +140,10 @@ function submit(): void {
     permissionMode: input.permissionMode || undefined,
     name: input.name,
     prompt: input.prompt
-  }, props.preset && {
+  }, props.preset?.ticket ? {
     path: props.preset.ticket.path,
     stage: moveTicket.value ? props.preset.ticket.moveTo?.id : undefined
-  })
+  } : props.preset?.link)
 }
 
 function keydown(event: KeyboardEvent): void {
@@ -167,7 +171,7 @@ function keydown(event: KeyboardEvent): void {
       <div class="heading-text">
         <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
         <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (workflow-board/32). -->
-        <p v-if="preset?.ticket.phase" class="subtitle">
+        <p v-if="preset?.ticket?.phase" class="subtitle">
           {{ t.workflow.start.subtitle(preset.ticket.phase.action, preset.ticket.label) }}
         </p>
       </div>
@@ -176,7 +180,7 @@ function keydown(event: KeyboardEvent): void {
       </button>
     </header>
     <div class="fields">
-      <div v-if="preset" class="ticket-preset">
+      <div v-if="preset?.ticket" class="ticket-preset">
         <p v-if="preset.ticket.phase" class="phase-explain">{{ preset.ticket.phase.explain }}</p>
         <p class="ticket-path"><AppIcon name="file" /> <span>{{ t.workflow.start.preset(preset.ticket.label) }} · <code>{{ preset.ticket.path }}</code></span></p>
         <p v-if="preset.ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
@@ -199,7 +203,7 @@ function keydown(event: KeyboardEvent): void {
         </label>
 
         <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
-        <label v-if="preset.ticket.moveTo" class="move-ticket">
+        <label v-if="preset.ticket?.moveTo" class="move-ticket">
           <input v-model="moveTicket" type="checkbox" />
           {{ t.workflow.start.move(preset.ticket.moveTo.title) }}
         </label>
@@ -216,7 +220,7 @@ function keydown(event: KeyboardEvent): void {
       </div>
 
       <button
-        v-if="preset"
+        v-if="preset?.ticket"
         type="button"
         class="options-summary"
         aria-controls="new-session-options"

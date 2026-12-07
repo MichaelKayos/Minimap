@@ -90,15 +90,15 @@ export interface WorkflowConfig {
 
 /**
  * Woher die Workflow-Konfiguration kommt (workflow-board/41): `repo` aus
- * `.scratch/workflow.json` im Ordner, für alle im Team; `local` aus den
+ * `.minimap/workflow.json` im Ordner, für alle im Team; `local` aus den
  * Einstellungen der App auf diesem Rechner.
  */
 export type ConfigSource = 'repo' | 'local'
 
 /** Der Ort der Konfiguration im Ordner, fest, auch wenn sie einen anderen Basisordner nennt. */
-export const REPO_CONFIG_PATH = '.scratch/workflow.json'
+export const REPO_CONFIG_PATH = '.minimap/workflow.json'
 
-/** Die Fassung des Formats von `.scratch/workflow.json`. */
+/** Die Fassung des Formats von `.minimap/workflow.json`. */
 export const REPO_CONFIG_VERSION = 1
 
 /** Die Konfiguration einer Umgebung und woher sie kommt. */
@@ -108,7 +108,7 @@ export interface WorkflowConfigState {
   /** Bei `repo`: Kennzeichen des gelesenen Stands der Datei, für Speichern ohne Überschreiben. */
   hash?: string | undefined
   /**
-   * Es gibt `.scratch/workflow.json`, aber sie taugt nicht: kein gültiges JSON
+   * Es gibt `.minimap/workflow.json`, aber sie taugt nicht: kein gültiges JSON
    * (`invalid`) oder eine unbekannte Fassung (`version`). Dann gilt die lokale.
    */
   problem?: 'invalid' | 'version' | undefined

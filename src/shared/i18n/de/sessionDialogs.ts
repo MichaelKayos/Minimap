@@ -73,13 +73,15 @@ export const sessionDialogs = {
     retry: 'Erneut prüfen'
   },
   lists: {
-    backToGrid: 'Zurück zum Raster',
-    grid: 'Raster',
+    backToGrid: 'Zurück zu den Sessions',
+    grid: 'Sessions',
     archive: 'Archiv',
     ended: 'Beendet',
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
     noArchived: 'Keine archivierten Sessions.',
+    /** Tooltip eines Eintrags im Archiv (app-rahmen/21, F19). */
+    openReading: 'In der Leseansicht öffnen',
     noEnded: 'Keine beendeten Sessions.'
   }
 }

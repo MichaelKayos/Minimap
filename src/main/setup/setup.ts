@@ -1,0 +1,315 @@
+/**
+ * Die Einrichtung eines Ordners (app-rahmen/22): planen und ausführen. Ohne
+ * Electron: Benutzerdatenordner, App-Version, Sprache und das Anlegen der
+ * Startvorlagen (session-templates/04) gibt der Aufrufer mit.
+ *
+ * Geschrieben wird nur, was fehlt (`wx`), und nur, was nach dem Auflösen von
+ * Verweisen im Ordner liegt. Das Ausführen plant selbst neu, statt der Liste
+ * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
+ * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
+ */
+import { randomBytes } from 'node:crypto'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import type { Language } from '../../shared/i18n'
+import {
+  DEFAULT_TICKET_ROOT,
+  SECTION_END,
+  SECTION_START,
+  SETUP_PATH,
+  SETUP_VERSION,
+  setupTemplateIds,
+  type SetupPlan,
+  type SetupPlanItem,
+  type SetupFailure,
+  type SetupResult,
+  type SetupRootProblem,
+  type SetupTemplateId
+} from '../../shared/setup/model'
+import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemplateFile } from '../../shared/setup/templates'
+import { normalizeConfig } from '../../shared/workflow/config'
+import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
+import { pathProblem, relativePath } from '../../shared/workflow/paths'
+import { replaceFile } from '../explorer/canvas-file'
+import { resolveEntry } from '../explorer/entries'
+import { writes } from '../explorer/write-guard'
+import { workflowDefaults } from '../workflow/config-store'
+import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
+import { readText, resolveRoot } from '../workflow/read'
+import { checkReference, serially } from '../workflow/write'
+import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from './plan'
+
+/**
+ * Das Anlegen der Startvorlagen für Sessions (session-templates/04). `plan`
+ * sagt ohne zu schreiben, welche Vorlagen entstehen und welche schon da sind;
+ * `seed` legt die fehlenden an und überschreibt nie.
+ */
+export interface SessionTemplateSeeder {
+  plan(environmentPath: string, config: WorkflowConfig): Promise<Array<{ path: string; action: 'create' | 'skip' }>>
+  /** `filesExist`: Danach gibt es Vorlagen-Dateien; dann gehören die Prompts nicht in `workflow.json`. */
+  seed(environmentPath: string, config: WorkflowConfig): Promise<
+    | { kind: 'done'; created: string[]; filesExist: boolean }
+    | { kind: 'failed'; path: string; message: string; created: string[]; filesExist: boolean }
+  >
+}
+
+export interface SetupContext {
+  /** Der Ordner der Benutzervorlagen (`setup-templates/` im Benutzerdatenordner). */
+  userTemplatesFolder: string
+  appVersion: string
+  language: Language
+  /** Fehlt, solange es session-templates/04 nicht gibt: Dann entstehen keine Startvorlagen. */
+  sessionTemplates?: SessionTemplateSeeder | undefined
+}
+
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** Ein Schritt scheitert aus einem Grund, den die Oberfläche selbst in Worte fasst. */
+class StepFailure extends Error {
+  constructor(readonly reason: Exclude<SetupFailure, 'error'>) {
+    super(reason)
+  }
+}
+
+/** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
+export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
+  const found = await resolveEntry(environmentPath, SETUP_PATH)
+  if (!found) return { configured: false }
+  const text = found.target ? await readText(found.target) : undefined
+  let version: unknown
+  try {
+    version = text === undefined ? undefined : (JSON.parse(text) as { version?: unknown }).version
+  } catch {
+    version = undefined
+  }
+  return { configured: true, newer: typeof version === 'number' && version > SETUP_VERSION }
+}
+
+/** Eine Benutzervorlage: erst `<id>.<sprache>.md`, dann `<id>.md`. */
+async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
+  for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
+    const text = await readFile(join(folder, name), 'utf8').catch(() => undefined)
+    if (text !== undefined) return text.replace(/^\uFEFF/, '')
+  }
+  return undefined
+}
+
+/** Alle Vorlagen mit eingesetzten Platzhaltern; eine Benutzervorlage gilt statt der eingebauten. */
+export async function resolveTemplates(context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
+  const entries = await Promise.all(setupTemplateIds.map(async (id) => {
+    const builtin = builtinTemplates[id]
+    const user = await userTemplate(context.userTemplatesFolder, id, context.language)
+    let text = fillPlaceholders(user ?? builtin.text[context.language], { project, tickets })
+    if (!text.endsWith('\n')) text += '\n'
+    // Ohne Kennzeichen fände eine spätere Einrichtung den Abschnitt nicht wieder.
+    if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`
+    return [id, { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate] as const
+  }))
+  const resolved = Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
+  // Die neue Agenten-Datei enthält den Abschnitt, wie ihn `agents-section` ergibt.
+  resolved.agents = { ...resolved.agents, text: fillSection(resolved.agents.text, resolved['agents-section'].text) }
+  return resolved
+}
+
+/**
+ * Das erste Feature: nur, wenn der Ticket-Ordner noch keines hat (keinen
+ * sichtbaren Unterordner außer dem eigenen eines früheren Laufs).
+ */
+async function featureFiles(environmentPath: string, root: string, folder: boolean, language: Language):
+  Promise<Array<readonly [string, SetupTemplateId]>> {
+  const names = firstFeature[language]
+  if (folder) {
+    const resolved = await resolveRoot(environmentPath, root)
+    if (!('path' in resolved)) return []
+    const entries = await readdir(resolved.path, { withFileTypes: true }).catch(() => undefined)
+    if (!entries) return []
+    const others = entries.filter((entry) => !entry.name.startsWith('.') && entry.name !== names.folder && (entry.isDirectory() || entry.isSymbolicLink()))
+    if (others.length) return []
+  }
+  const feature = `${root}/${names.folder}`
+  return [[`${feature}/spec.md`, 'feature-spec'], [`${feature}/issues/${names.ticket}`, 'feature-ticket']]
+}
+
+/** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
+async function probe(environmentPath: string, path: string): Promise<Probe> {
+  if ((await checkReference(environmentPath, path)) === undefined) return { kind: 'other' }
+  const found = await resolveEntry(environmentPath, path)
+  if (!found) return { kind: 'missing' }
+  const text = found.target ? await readText(found.target) : undefined
+  return text === undefined ? { kind: 'other' } : { kind: 'file', text }
+}
+
+/** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? */
+async function exists(environmentPath: string, path: string): Promise<boolean> {
+  return !!(await resolveEntry(environmentPath, path))
+}
+
+/**
+ * Der Ticket-Ordner: aus einer vorhandenen `.minimap/workflow.json` (dann fest),
+ * sonst die Wahl im Dialog. Geprüft wie der Basisordner des Boards; fehlen darf er.
+ */
+async function ticketRoot(environmentPath: string, wanted: string | undefined, language: Language):
+  Promise<{ root: string; locked: boolean; folder: boolean; config: WorkflowConfig } | { problem: SetupRootProblem }> {
+  const repo = await readRepoConfig(environmentPath, language)
+  const locked = repo.kind === 'ok'
+  const defaults = workflowDefaults(language)
+  const configOf = (root: string): WorkflowConfig => (repo.kind === 'ok' ? repo.config : normalizeConfig({ ...defaults, root }, defaults))
+  const value = locked ? repo.config.root : wanted ?? DEFAULT_TICKET_ROOT
+  const root = relativePath(value)
+  if (root === undefined) return { problem: value.trim() ? pathProblem(value) ?? 'invalid' : 'invalid' }
+  const resolved = await resolveRoot(environmentPath, root)
+  if ('path' in resolved) return { root, locked, folder: true, config: configOf(root) }
+  if (resolved.problem !== 'missing') return { problem: resolved.problem }
+  if ((await checkReference(environmentPath, root)) === undefined) return { problem: 'outside' }
+  return { root, locked, folder: false, config: configOf(root) }
+}
+
+interface FullPlan {
+  root: string
+  locked: boolean
+  /** Die Workflow-Konfiguration: die vorhandene oder die Vorgabe mit dem gewählten Ticket-Ordner. */
+  config: WorkflowConfig
+  agentFile: 'AGENTS.md' | 'CLAUDE.md'
+  steps: ContentStep[]
+  folder: boolean
+  workflow: boolean
+  templates: Array<{ path: string; action: 'create' | 'skip' }>
+  /** Die erste Nachricht der Einrichtungs-Session. */
+  initPrompt: string
+}
+
+async function fullPlan(environmentPath: string, wantedRoot: string | undefined, context: SetupContext):
+  Promise<FullPlan | { problem: SetupRootProblem }> {
+  const root = await ticketRoot(environmentPath, wantedRoot, context.language)
+  if ('problem' in root) return root
+  const templates = await resolveTemplates(context, basename(environmentPath), root.root)
+  const extra = await featureFiles(environmentPath, root.root, root.folder, context.language)
+  const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
+  const files = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(environmentPath, path)] as const)))
+  const { agentFile, steps } = planContent({ templates, files, extra })
+  return {
+    root: root.root,
+    locked: root.locked,
+    config: root.config,
+    agentFile,
+    steps,
+    folder: root.folder,
+    workflow: await exists(environmentPath, REPO_CONFIG_PATH),
+    templates: (await context.sessionTemplates?.plan(environmentPath, root.config)) ?? [],
+    initPrompt: templates['init-session'].text
+  }
+}
+
+function itemsOf(plan: FullPlan): SetupPlanItem[] {
+  return [
+    ...contentItems(plan.steps),
+    { path: plan.root, kind: 'folder', action: plan.folder ? 'skip' : 'create' },
+    ...plan.templates.map(({ path, action }): SetupPlanItem => ({ path, kind: 'template', action })),
+    { path: REPO_CONFIG_PATH, kind: 'workflow', action: plan.workflow ? 'skip' : 'create' },
+    { path: SETUP_PATH, kind: 'record', action: 'create' }
+  ]
+}
+
+/** Was die Einrichtung täte, ohne zu schreiben. `root`: die Wahl im Dialog; ohne sie `.scratch`. */
+export async function planSetup(environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupPlan> {
+  const state = await setupState(environmentPath)
+  if (state.configured) return { kind: 'configured', newer: state.newer }
+  const plan = await fullPlan(environmentPath, root, context)
+  if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
+  return { kind: 'ready', root: plan.root, rootLocked: plan.locked, agentFile: plan.agentFile, items: itemsOf(plan) }
+}
+
+/** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */
+async function createFile(environmentPath: string, path: string, text: string): Promise<boolean> {
+  if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
+  const target = join(environmentPath, ...path.split('/'))
+  return serially(target, async () => {
+    writes.begin()
+    try {
+      await mkdir(dirname(target), { recursive: true })
+      // Zwischen Prüfen und Anlegen kann ein Verweis entstanden sein.
+      if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
+      await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
+      return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+      throw error
+    } finally {
+      writes.end()
+    }
+  })
+}
+
+/** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
+async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
+  const found = await resolveEntry(environmentPath, path)
+  if (!found?.target) throw new StepFailure('outside')
+  const real = found.target
+  await serially(real, async () => {
+    writes.begin()
+    const temp = join(dirname(real), `.${basename(real)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
+    try {
+      await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
+      if ((await readText(real)) !== before) throw new StepFailure('changed')
+      await replaceFile(temp, real)
+    } finally {
+      await rm(temp, { force: true }).catch(() => undefined)
+      writes.end()
+    }
+  })
+}
+
+/**
+ * Richtet den Ordner ein. `root`: die Wahl im Dialog (gilt nicht, wenn es schon
+ * `.minimap/workflow.json` gibt). Eine vorhandene `setup.json` bleibt, wie sie ist.
+ */
+export async function runSetup(environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupResult> {
+  const state = await setupState(environmentPath)
+  if (state.configured) return { kind: 'configured', newer: state.newer }
+  const plan = await fullPlan(environmentPath, root, context)
+  if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
+  const created: string[] = []
+  let current = ''
+  try {
+    for (const step of plan.steps) {
+      current = step.path
+      if (step.action === 'create' && step.write !== undefined) {
+        if (!(await createFile(environmentPath, step.path, step.write))) throw new StepFailure('exists')
+        created.push(step.path)
+      } else if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
+        await appendTo(environmentPath, step.path, step.before, step.write)
+        created.push(step.path)
+      }
+    }
+    current = plan.root
+    if (!plan.folder) {
+      if ((await checkReference(environmentPath, plan.root)) === undefined) throw new StepFailure('outside')
+      await mkdir(join(environmentPath, ...plan.root.split('/')), { recursive: true })
+      created.push(plan.root)
+    }
+    // Erst die Startvorlagen: Gibt es Vorlagen-Dateien, gehören die Prompts nicht mehr in `workflow.json`.
+    let templateFiles = false
+    if (context.sessionTemplates) {
+      const seeded = await context.sessionTemplates.seed(environmentPath, plan.config)
+      created.push(...seeded.created)
+      if (seeded.kind === 'failed') return { kind: 'failed', path: seeded.path, reason: 'error', message: seeded.message, created }
+      templateFiles = seeded.filesExist
+    }
+    current = REPO_CONFIG_PATH
+    const written = await writeRepoConfig(environmentPath, plan.config, null, !templateFiles)
+    if (written.kind === 'saved') created.push(REPO_CONFIG_PATH)
+    else if (written.kind === 'refused') throw new StepFailure('outside')
+    else if (written.kind === 'failed') return { kind: 'failed', path: current, reason: 'error', message: written.message, created }
+    current = SETUP_PATH
+    const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
+    // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.
+    if (await createFile(environmentPath, SETUP_PATH, setupRecordText(record))) created.push(SETUP_PATH)
+    // Das Ticket „Einrichtung prüfen“ gehört dazu, wenn diese oder eine frühere, abgebrochene Einrichtung es angelegt hat.
+    const ticket = plan.steps.find(({ template, action }) => template === 'feature-ticket' && (action === 'create' || action === 'done'))?.path
+    return { kind: 'done', created, initPrompt: plan.initPrompt, ...(ticket ? { ticket } : {}) }
+  } catch (error) {
+    return error instanceof StepFailure
+      ? { kind: 'failed', path: current, reason: error.reason, created }
+      : { kind: 'failed', path: current, reason: 'error', message: message(error), created }
+  }
+}

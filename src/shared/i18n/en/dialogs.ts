@@ -44,12 +44,15 @@ export const dialogs: DialogsMessages = {
   },
   entryMenu: {
     insert: 'Insert into Session',
+    newSession: 'New Session with File…',
+    newSessionFiles: (count) => `New Session with ${count} Files…`,
     openBeside: 'Open Beside',
     openDefault: 'Open in Default App',
     copyPath: 'Copy Path',
     showInFolder: { darwin: 'Show in Finder', win32: 'Show in File Explorer', linux: 'Show in File Manager' },
     gone: 'This entry no longer exists.',
-    openFailed: (reason) => `Could not open: ${reason}`
+    openFailed: (reason) => `Could not open: ${reason}`,
+    delete: 'Delete …'
   },
   runProgram: {
     question: (name) => `"${name}" can run a program. Open it anyway?`,

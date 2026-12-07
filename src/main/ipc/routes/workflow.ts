@@ -9,22 +9,68 @@ import { environmentOf, environmentWindowContents } from '../../windows'
 import { resolveEntry } from '../../explorer/entries'
 import type { WebContents } from 'electron'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
+import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
 import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-store'
 import { readTicketImage } from '../../workflow/images'
 import { resolveRoot } from '../../workflow/read'
 import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
 import { forgetLink, pendingLinks, rememberLink } from '../../workflow/pending-links'
 import { boardPreferences, setBoardPreferences } from '../../workflow/preferences'
-import { onRepoConfigChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
+import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
+import { deleteTemplate, planBuiltinTemplates, readTemplateLists, seedBuiltinTemplates, type TemplateStore, writeTemplate } from '../../workflow/templates'
+import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
 import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
+import { logError } from '../../logger'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf } from './window'
 
 const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
+/** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
+const localTemplatesFolder = (): string => join(app.getPath('userData'), LOCAL_TEMPLATES_FOLDER)
 
-/** Die Konfiguration der Umgebung und woher sie kommt: `.scratch/workflow.json` oder die lokale (workflow-board/41). */
+const templateStore = (origin: TemplateFileOrigin, environmentPath: string): TemplateStore =>
+  origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder() }
+
+/**
+ * Der Satz, der als Dateien angelegt wird: der eingebaute in der Sprache der
+ * App, mit den Texten aus `prompt`, `featurePrompt` und `boardPrompt`, auch
+ * wenn es schon andere Datei-Vorlagen gibt (sonst gingen eigene Prompts verloren).
+ */
+async function seedSet(environmentPath: string): Promise<ReturnType<typeof builtinTemplates>> {
+  return builtinTemplates(currentLanguage(), await configOf(environmentPath))
+}
+
+/** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
+async function publishTemplatesTo(contents: WebContents, environmentPath: string): Promise<void> {
+  const lists = await readTemplateLists(environmentPath, localTemplatesFolder())
+  if (!contents.isDestroyed()) publish(contents, workflow.templatesChanged, lists)
+}
+
+/**
+ * Nach einem eigenen Schreiben: Lokale Vorlagen gelten in allen Fenstern,
+ * die aus dem Repository nur in den Fenstern dieser Umgebung.
+ */
+function publishTemplates(origin: TemplateFileOrigin, environmentPath: string): void {
+  for (const { environment, contents } of environmentWindowContents()) {
+    if (origin === 'local' || environment.path === environmentPath) {
+      void publishTemplatesTo(contents, environment.path).catch((error: unknown) => logError('Vorlagen lesen', error))
+    }
+  }
+}
+
+/**
+ * Gibt es Datei-Vorlagen (Repo oder lokal)? Ab dann sind `prompt`,
+ * `featurePrompt` und `boardPrompt` keine Quelle mehr und kommen nicht mehr in
+ * `.minimap/workflow.json` (session-templates/04).
+ */
+async function hasFileTemplates(environmentPath: string): Promise<boolean> {
+  const lists = await readTemplateLists(environmentPath, localTemplatesFolder())
+  return lists.repo.length + lists.local.length > 0
+}
+
+/** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
 const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
   workflowConfigState(configFilePath(), environmentPath, currentLanguage())
 
@@ -52,9 +98,13 @@ function publishLinks(environmentPath: string, links: ReturnType<typeof pendingL
 }
 
 export function routeWorkflow(router: AppRouter): Disposable {
-  // `.scratch/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
+  // `.minimap/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
   onRepoConfigChange((environmentPath, contents) => {
     void stateOf(environmentPath).then((state) => publishConfigTo(contents, environmentPath, state))
+  })
+  // Vorlagen von außen geändert: Das Fenster, dessen Wächter es sah, liest neu.
+  onTemplatesChange(localTemplatesFolder(), (environmentPath, contents) => {
+    void publishTemplatesTo(contents, environmentPath).catch((error: unknown) => logError('Vorlagen lesen', error))
   })
   return disposeAll([
     router.on(workflow.show, async (_input, sender) => {
@@ -86,7 +136,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
         return { kind: 'changed' as const, state: before }
       }
       if (before.source === 'repo') {
-        const written = await writeRepoConfig(environmentPath, wanted, before.hash ?? '')
+        const written = await writeRepoConfig(environmentPath, wanted, before.hash ?? '', !(await hasFileTemplates(environmentPath)))
         const after = await stateOf(environmentPath)
         if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
         if (written.kind !== 'saved') {
@@ -106,7 +156,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
       const environmentPath = environmentPathOf(sender)
       const before = await stateOf(environmentPath)
       if (before.source === 'repo') return { kind: 'exists' as const, state: before }
-      const written = await writeRepoConfig(environmentPath, before.config, null)
+      const written = await writeRepoConfig(environmentPath, before.config, null, !(await hasFileTemplates(environmentPath)))
       const after = await stateOf(environmentPath)
       if (written.kind === 'refused') return { kind: 'refused' as const }
       if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
@@ -145,6 +195,29 @@ export function routeWorkflow(router: AppRouter): Disposable {
       const environmentPath = environmentPathOf(sender)
       const result = await setFeatureSunset(environmentPath, await configOf(environmentPath), input, currentLanguage())
       refreshWorkflow(sender)
+      return result
+    }),
+    router.handle(workflow.templates, (_input, sender) => readTemplateLists(environmentPathOf(sender), localTemplatesFolder())),
+    router.handle(workflow.saveTemplate, async ({ origin, id, template, hash }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await writeTemplate(templateStore(origin, environmentPath), id, template, hash)
+      if (result.kind === 'saved') publishTemplates(origin, environmentPath)
+      return result
+    }),
+    router.handle(workflow.planTemplates, async ({ origin }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      return planBuiltinTemplates(templateStore(origin, environmentPath), await seedSet(environmentPath))
+    }),
+    router.handle(workflow.seedTemplates, async ({ origin }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await seedBuiltinTemplates(templateStore(origin, environmentPath), await seedSet(environmentPath))
+      if (result.some(({ action }) => action === 'create')) publishTemplates(origin, environmentPath)
+      return result
+    }),
+    router.handle(workflow.deleteTemplate, async ({ origin, id, hash }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await deleteTemplate(templateStore(origin, environmentPath), id, hash)
+      if (result.kind === 'deleted') publishTemplates(origin, environmentPath)
       return result
     }),
     router.handle(workflow.pendingLinks, (_input, sender) => pendingLinks(environmentPathOf(sender))),

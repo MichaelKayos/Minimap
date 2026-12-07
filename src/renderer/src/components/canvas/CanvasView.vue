@@ -637,6 +637,9 @@ async function confirmLeave(): Promise<boolean> {
 }
 defineExpose({ confirmLeave })
 
+/** Ungeschriebene Änderungen, ohne zu schreiben oder zu fragen; etwa für die Rückfrage beim Löschen. */
+const hasUnsaved = (): boolean => usable.value && (canvas.dirty.value || edit.hasUnsaved())
+
 /**
  * Das Fenster schließt oder lädt neu: so gut es geht noch schreiben. Es wird bewusst nichts verhindert
  * (ein Wert aus `beforeunload` ließe das Fenster in Electron ohne Frage ungeschlossen); der Schreibaufruf
@@ -653,7 +656,7 @@ onMounted(() => {
   // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
   window.addEventListener('keydown', onKeydown, true)
   window.addEventListener('beforeunload', onUnload)
-  terminals.registerLeaveGuard(props.half, confirmLeave)
+  terminals.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
       // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.

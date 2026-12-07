@@ -71,6 +71,7 @@ if (!screenshots) await runStage('real', async (root, env) => {
   await mkdir(join(root, 'claude'), { recursive: true })
   await mkdir(join(root, 'profile'), { recursive: true })
   await writeFile(join(root, 'profile', 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
+  await writeFile(join(root, 'profile', 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
   const bin = await installFakeClaude(root)
   const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
   env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)

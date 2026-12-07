@@ -29,7 +29,8 @@
 }
 
 .subagent-finished {
-  color: var(--green);
+  /* Gedämpft: Grün heißt „frei“ und gehört der Session (app-rahmen/21, F6). */
+  color: var(--muted);
 }
 
 .subagent-unknown {

@@ -51,8 +51,8 @@ export const files = {
     wholeEnvironment: (name: string) => `${name} (ganzer Ordner)`
   },
   preview: {
-    backTitle: 'Zurück zum Raster',
-    back: '◀ Raster',
+    backTitle: 'Zurück zu den Sessions',
+    back: '◀ Sessions',
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',
@@ -155,6 +155,33 @@ export const files = {
     }
   },
   /** Bearbeiten in der Vorschau: Speichern, Änderungen von außen, Rückfragen. */
+  /** Löschen im Explorer (dateien/24). */
+  deleting: {
+    question: (name: string) => `„${name}“ in den Papierkorb verschieben?`,
+    questionMany: (count: number) => `${count} Einträge in den Papierkorb verschieben?`,
+    more: (count: number) => `… und ${count} weitere`,
+    toTrash: 'Aus dem Papierkorb lässt sich alles wiederherstellen.',
+    open: (names: string) => `Offen in Minimap, die Ansicht schließt sich: ${names}`,
+    unsaved: (names: string) => `Ungespeicherte Änderungen gehen verloren: ${names}`,
+    /** Eigene Warnung für heikle Ordner an der Wurzel, nach dem Namen ohne Punkt. */
+    warning: {
+      git: '„.git“ enthält die ganze Versionsgeschichte des Ordners: Commits, Branches und alles, was noch nicht gepusht ist. Ohne ihn ist der Ordner kein Git-Repository mehr.',
+      minimap: '„.minimap“ enthält, was Minimap für diesen Ordner gespeichert hat. Das geht verloren.'
+    },
+    delete: 'Löschen',
+    deleteAnyway: 'Trotzdem löschen',
+    cancel: 'Abbrechen',
+    permanentQuestion: (count: number) =>
+      count === 1
+        ? 'Kein Papierkorb verfügbar. Endgültig löschen?'
+        : `Kein Papierkorb verfügbar für ${count} Einträge. Endgültig löschen?`,
+    permanentDetail: 'Endgültig Gelöschtes lässt sich nicht wiederherstellen.',
+    deletePermanently: 'Endgültig löschen',
+    failed: (count: number) =>
+      count === 1 ? 'Ein Eintrag ließ sich nicht löschen.' : `${count} Einträge ließen sich nicht löschen.`,
+    failedEntry: (path: string, reason: string) => `${path}: ${reason}`,
+    refused: 'liegt außerhalb des Ordners'
+  },
   editing: {
     textArea: 'Text der Datei',
     unsavedMark: 'Ungespeicherte Änderungen',

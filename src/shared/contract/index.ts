@@ -14,10 +14,11 @@ import { newSession } from './new-session'
 import { preview } from './preview'
 import { search } from './search'
 import { sessions } from './sessions'
+import { setup } from './setup'
 import { terminal } from './terminal'
 import { workflow } from './workflow'
 
-export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, canvas, search, clipboard, go, git, workflow }
+export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, canvas, search, clipboard, go, git, workflow, setup }
 
 /** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
 export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {

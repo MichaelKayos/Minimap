@@ -10,6 +10,7 @@ import {
   isOpenWork,
   isReviewColumn,
   linkedSessions,
+  liveSession,
   matchesFeature,
   moveRefusal,
   needsYouFirst,
@@ -36,9 +37,27 @@ import {
   normalizeConfig,
   removeColumn
 } from './config'
-import { columnColors, type Ticket } from './model'
+import type { Language } from '../i18n'
+import { columnColors, type Feature, type Ticket, type WorkflowConfig } from './model'
 import { relativePath } from './paths'
-import { boardSessionPrompt, defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, featureSessionPrompt, sessionPhase, sessionPrompt } from './prompt'
+import {
+  boardSessionPrompt as fillBoard,
+  defaultBoardPrompts,
+  defaultFeaturePrompts,
+  defaultPrompts,
+  featureSessionPrompt as fillFeature,
+  sessionPhase,
+  sessionPrompt as fillTicket,
+  type PromptFeature
+} from './prompt'
+
+// Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
+const sessionPrompt = (ticket: Ticket, feature: Feature | undefined, config: WorkflowConfig, language: Language): string =>
+  fillTicket(config.prompt, ticket, feature, config, language)
+const featureSessionPrompt = (feature: PromptFeature, config: WorkflowConfig, language: Language): string =>
+  fillFeature(config.featurePrompt, feature, language)
+const boardSessionPrompt = (feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, config: WorkflowConfig, language: Language): string =>
+  fillBoard(config.boardPrompt, feature, language)
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}', 'B {{name}} {{folder}} {{spezifikation}} {{y}}')
@@ -202,6 +221,11 @@ describe('Pfade und erste Nachricht', () => {
     ['.scratch', '.scratch'], ['./docs\\features/', 'docs/features'], ['../x', undefined], ['/etc', undefined],
     ['C:/x', undefined], ['a//b', undefined], ['con', undefined], ['a/b.', undefined], ['', undefined]
   ])('%s', (input, expected) => expect(relativePath(input)).toBe(expected))
+
+  it('kennt {{ticket}} als Pfad des Tickets, wie {{datei}}', () => {
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe('.scratch/f/issues/02-t.md|.scratch/f/issues/02-t.md')
+  })
 
   it('füllt die Vorlage mit Ticket, Spezifikation, Referenzen und Auftrag', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
@@ -381,6 +405,32 @@ describe('Was dich braucht', () => {
   it('findet die Tickets, die Wiederbeleben zurücksetzen kann', () => {
     const list = [ticket('01', { status: 'wontfix', sunsetFrom: 'claimed' }), ticket('02', { status: 'wontfix' }), ticket('03', { sunsetFrom: 'x' })]
     expect(restorableTickets(list, 'f').map(({ number }) => number)).toEqual(['01'])
+  })
+})
+
+describe('Laufende Session vor einem neuen Start (session-templates/11)', () => {
+  const sessions = [
+    { id: 'frei', status: 'free' as const, location: 'app' as const },
+    { id: 'wartet', status: 'needs-you' as const, location: 'terminal' as const },
+    { id: 'neu', status: undefined, location: 'background' as const },
+    { id: 'vorbei', status: 'ended' as const, location: 'nowhere' as const },
+    { id: 'ohne-ort', status: 'free' as const, location: undefined },
+    { id: 'archiviert', status: 'free' as const, location: 'app' as const, archived: true }
+  ]
+  const find = sessionLookup(sessions)
+  const live = (...ids: string[]): string | undefined => liveSession(ticket('01', { sessions: ids }), find)?.id
+
+  it('zählt jede verknüpfte Session mit lebendem Prozess, auch frei oder ohne Status, die dringendste zuerst', () => {
+    expect(live('frei')).toBe('frei')
+    expect(live('neu')).toBe('neu')
+    expect(live('frei', 'wartet')).toBe('wartet')
+    // Die oberste beendete verdeckt keine laufende dahinter.
+    expect(live('vorbei', 'neu')).toBe('neu')
+  })
+
+  it('fragt nicht bei beendeten, archivierten, unbekannten oder ortlosen Sessions', () => {
+    expect(live()).toBeUndefined()
+    expect(live('vorbei', 'archiviert', 'ohne-ort', 'fehlt')).toBeUndefined()
   })
 })
 

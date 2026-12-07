@@ -187,6 +187,10 @@ export async function mockMain(api, method) {
     resolveWith: (value) => main((_electron, [key, value]) => {
       globalThis.__minimapMocks[key].implementation = () => Promise.resolve(value)
     }, [key, value]),
+    /** Jeder Aufruf scheitert mit einem Fehler mit `message` (wie `mockRejectedValue`). */
+    rejectWith: (message) => main((_electron, [key, message]) => {
+      globalThis.__minimapMocks[key].implementation = () => Promise.reject(new Error(message))
+    }, [key, message]),
     /**
      * Setzt die Umsetzung. `fn` läuft im Hauptprozess und wird als Quelltext
      * übertragen: Sie darf keine Variablen von außen verwenden.

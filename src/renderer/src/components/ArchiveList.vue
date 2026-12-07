@@ -2,7 +2,8 @@
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
-import { formatTime } from '../format'
+import { formatTime, formatWhen } from '../format'
+import { useNow } from '../now'
 import { useMessages } from '../i18n'
 import { titleOf } from '../status'
 import AppIcon from './AppIcon.vue'
@@ -15,6 +16,7 @@ defineEmits<{ back: [] }>()
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
+const now = useNow()
 </script>
 
 <template>
@@ -35,12 +37,17 @@ const t = useMessages()
       <ul v-else>
         <li v-for="session in store.archived" :key="session.id">
           <!-- Wie in „Beendet“: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->
-          <button type="button" class="title" @click="terminals.openSession(session)">
-            <span class="name">{{ titleOf(session) }}</span>
-            <span class="meta">
-              <time :datetime="new Date(session.lastActivity).toISOString()">{{ formatTime(session.lastActivity) }}</time>
-              <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
+          <button type="button" class="title" :title="t.sessionDialogs.lists.openReading" @click="terminals.openSession(session)">
+            <span class="text">
+              <span class="name">{{ titleOf(session) }}</span>
+              <span class="meta">
+                <!-- Relativ wie auf der Kachel, genau im Tooltip (F16). -->
+                <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{ formatWhen(session.lastActivity, now) }}</time>
+                <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
+              </span>
             </span>
+            <!-- Ein Klick öffnet die Leseansicht: der Pfeil sagt es (F19). -->
+            <svg class="row-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
           </button>
         </li>
       </ul>
@@ -53,8 +60,8 @@ const t = useMessages()
   display: flex;
   flex-direction: column;
   min-height: 0;
-  width: min(100%, 1480px);
-  margin-inline: auto;
+  /* Dieselbe Kante wie „Sessions“ im Raster (app-rahmen/21, F17). */
+  --list-padding: clamp(22px, 3.2cqw, 48px);
 }
 
 header {
@@ -62,7 +69,7 @@ header {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 24px clamp(14px, 3.2vw, 48px) 0;
+  padding: 24px var(--list-padding) 0;
 }
 
 h1 {
@@ -75,8 +82,9 @@ h1 {
 .body {
   flex: 1;
   min-height: 0;
-  padding: 17px clamp(14px, 3.2vw, 48px);
+  padding: 17px var(--list-padding);
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .notice {
@@ -98,13 +106,14 @@ li {
 }
 
 .title {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   min-height: 54px;
-  padding: 8px 6px;
+  /* Ohne seitlichen Abstand: Der Text steht an der Kante der Überschrift (F18). */
+  padding: 8px 0;
   font: inherit;
   font-weight: 630;
   color: inherit;
@@ -115,6 +124,27 @@ li {
 }
 
 .title:hover .name {
+  color: var(--accent);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-arrow {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.title:hover .row-arrow {
   color: var(--accent);
 }
 
