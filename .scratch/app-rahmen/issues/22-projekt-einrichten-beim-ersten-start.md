@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Blocked by:** session-templates/02, session-templates/04
 
