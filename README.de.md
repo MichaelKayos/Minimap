@@ -45,7 +45,7 @@ Die Oberfläche gibt es auf Deutsch und Englisch. Ohne Wahl folgt sie der Sprach
 
 ## Stand und Details
 
-Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scratch/` in sieben Bereichen, jeder mit eigenem Board; die bisherigen Pläne stehen als Spezifikationen in dem Bereich, zu dem sie gehören.
+Stand 7. Dezember 2026. Version 1 ist gebaut. Der Arbeitsstand liegt unter `.scratch/`, aufgeteilt in Bereiche, jeder mit eigenem Board; die bisherigen Pläne stehen als Spezifikationen in dem Bereich, zu dem sie gehören.
 
 | Bereich | Worum es geht | Pläne darin | Offen |
 | --- | --- | --- | --- |

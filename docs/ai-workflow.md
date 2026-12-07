@@ -63,7 +63,7 @@ Alles liegt als Markdown im Repo. Es gibt kein externes Ticketsystem.
 | `docs/agents/` | Spielregeln: [Issue-Tracker](agents/issue-tracker.md) (inklusive [Tickets schließen](agents/issue-tracker.md#closing-implementation-tickets)), [Triage-Labels](agents/triage-labels.md), [Domain-Doku](agents/domain.md). |
 | `GLOSSARY.md` | Die Fachbegriffe. Agenten verwenden genau diese Wörter. |
 | `docs/adr/` | Architekturentscheidungen, z. B. [Electron statt Tauri](adr/0001-electron-statt-tauri.md). |
-| `.scratch/<bereich>/` | Sieben Bereiche (`sessions`, `terminal`, `dateien`, `workflow-board`, `app-rahmen`, `integrationen`, `technik`), jeder mit `spec.md` und `issues/`. Die Pläne der Vorhaben liegen unter `specs/` (das Hauptvorhaben: [`sessions/specs/session-app.md`](../.scratch/sessions/specs/session-app.md) mit [Karte](../.scratch/sessions/specs/session-app-map.md)), Recherchen, Prototypen und Bilder unter `research/`, `prototype/` und `assets/` je Vorhaben. |
+| `.scratch/<bereich>/` | Ein Ordner je Bereich (die Ordner unter `.scratch/` sind die Liste), jeder mit `spec.md` und `issues/`. Die Pläne der Vorhaben liegen unter `specs/` (das Hauptvorhaben: [`sessions/specs/session-app.md`](../.scratch/sessions/specs/session-app.md) mit [Karte](../.scratch/sessions/specs/session-app-map.md)), Recherchen, Prototypen und Bilder unter `research/`, `prototype/` und `assets/` je Vorhaben. |
 | `docs/user-flows.md`, `docs/clickdummy.html` | Was die App kann und wie sie aussehen soll. |
 | `docs/review/` | Architektur-Review mit Umsetzungsplan. |
 | `docs/electron-testing.md` | Wie die Ende-zu-Ende-Tests laufen. |

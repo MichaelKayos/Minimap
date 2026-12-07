@@ -48,7 +48,7 @@ The interface is available in German and English. Without a choice it follows th
 
 ## Status and details
 
-As of 7 December 2026. Version 1 is built. The backlog lives under `.scratch/` in seven areas, each with its own board; the plans written so far are kept as specs inside the area they belong to. (The plans and tickets are written in German.)
+As of 7 December 2026. Version 1 is built. The backlog lives under `.scratch/`, split into areas, each with its own board; the plans written so far are kept as specs inside the area they belong to. (The plans and tickets are written in German.)
 
 | Area | What it covers | Plans in it | Open |
 | --- | --- | --- | --- |
