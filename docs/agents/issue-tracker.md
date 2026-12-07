@@ -4,7 +4,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## Conventions
 
-- `.scratch/` is grouped into seven product **areas**, one directory each: `sessions`, `terminal`, `dateien`, `workflow-board`, `app-rahmen`, `integrationen`, `technik`. To the board, each area is a feature. New tickets go into the area of the product they change, not into a folder per plan or phase. `integrationen` holds work with tools outside the app, so far Git.
+- `.scratch/` is grouped into product **areas**, one directory each. The folders under `.scratch/` are the list of areas, and each area's `spec.md` says what it covers; don't repeat the list or count elsewhere. To the board, each area is a feature. New tickets go into the area of the product they change, not into a folder per plan or phase.
 - The area's spec is `.scratch/<area>/spec.md`: title, description and a list of the plans in it.
 - A plan for a larger piece of work is a file under `.scratch/<area>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
 - Before the areas, each plan had its own feature folder. Every ticket from that time carries a ``**Früher:** `<old-feature>/<NN>` `` line with its old number; the full table is in `docs/agents/scratch-migration/`. Keep the line.
