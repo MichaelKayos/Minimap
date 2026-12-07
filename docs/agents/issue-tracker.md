@@ -84,9 +84,9 @@ Because of that precedence, the board does not move a ticket that is `needs-tria
 
 Screenshots and other images of a ticket live in the feature's `issues/assets/` folder, named `<NN>-<slug>-<i>.<ext>` after the ticket (`03-button-missing-1.png`), and are linked with a path relative to the ticket: `![Screenshot 1](assets/03-button-missing-1.png)`. The board writes them this way when a bug is created with pasted or dropped images (PNG, JPEG, WebP or GIF, at most 10 MB each, at most 5), under `## Was passiert` after the text, and shows them in the ticket details. Never reuse a number that already has images in `assets/`.
 
-### Workflow configuration: `.scratch/workflow.json`
+### Workflow configuration: `.minimap/workflow.json`
 
-The board's columns, status mapping, base folder and session templates are stored per computer by default. A repository can share them with the team in `.scratch/workflow.json` (always this path, relative to the folder opened in Minimap, even when `root` names another base folder). When the file exists, the board reads its configuration from it, follows changes made outside the app, and "Workflow konfigurieren" saves into it, but only onto the state it read; "Im Repository speichern" creates it from the local configuration and never overwrites an existing file. Without the file, the local configuration applies. A file that cannot be read, or that has a newer `version`, is ignored and the local configuration applies.
+The board's columns, status mapping, base folder and session templates are stored per computer by default. A repository can share them with the team in `.minimap/workflow.json` (always this path, relative to the folder opened in Minimap, even when `root` names another base folder). When the file exists, the board reads its configuration from it, follows changes made outside the app, and "Workflow konfigurieren" saves into it, but only onto the state it read; "Im Repository speichern" creates it from the local configuration and never overwrites an existing file. Without the file, the local configuration applies. A file that cannot be read, or that has a newer `version`, is ignored and the local configuration applies.
 
 ```json
 {
@@ -133,7 +133,7 @@ Implementing a ticket, including via `/implement`, ends in review, not in closin
 When implementing:
 
 - Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
-- All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.scratch/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
+- All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.minimap/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
 - Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.
 - Record deviations, known limits and anything not verified (for example only tested against a fake `claude`) under `## Comments`. Ticking a criterion does not hide them.
 

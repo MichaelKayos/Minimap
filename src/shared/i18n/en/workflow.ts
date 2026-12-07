@@ -566,25 +566,25 @@ export const workflow: Messages['workflow'] = {
     done: (id: string, word: string) => `${id} is now "${word}".`
   },
   configSource: {
-    repo: 'Stored in the repository: `.scratch/workflow.json`',
+    repo: 'Stored in the repository: `.minimap/workflow.json`',
     repoHint: 'Applies to everyone on the team. Saving writes this file.',
     local: 'Only on this computer',
     localHint: 'Stored in the repository, it applies to everyone who opens the folder in Minimap.',
     storeInRepo: 'Save to repository',
     storing: 'Saving …',
-    stored: 'The configuration is now in `.scratch/workflow.json`.',
-    exists: '`.scratch/workflow.json` already exists. It applies now and stays unchanged.',
+    stored: 'The configuration is now in `.minimap/workflow.json`.',
+    exists: '`.minimap/workflow.json` already exists. It applies now and stays unchanged.',
     storeDirty: 'Creates it from the saved state; "Save" then writes your changes here into the file.',
     refused: 'The `.scratch` folder leads outside this folder; Minimap does not save there.',
-    changed: '`.scratch/workflow.json` has changed in the meantime. Minimap wrote nothing.',
+    changed: '`.minimap/workflow.json` has changed in the meantime. Minimap wrote nothing.',
     changedWhileEditing: 'The configuration changed while this dialog was open.',
     changedChoice: '"Reload" shows the new state and discards your changes. If you keep editing, "Save" replaces the new state.',
     reload: 'Reload',
     keepEditing: 'Keep editing',
     label: 'Where the configuration lives',
     problem: {
-      invalid: '`.scratch/workflow.json` cannot be read. The configuration on this computer applies.',
-      version: '`.scratch/workflow.json` comes from a newer Minimap. The configuration on this computer applies.'
+      invalid: '`.minimap/workflow.json` cannot be read. The configuration on this computer applies.',
+      version: '`.minimap/workflow.json` comes from a newer Minimap. The configuration on this computer applies.'
     }
   },
   images: {

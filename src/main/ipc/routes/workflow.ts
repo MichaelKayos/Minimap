@@ -24,7 +24,7 @@ import { environmentPathOf } from './window'
 
 const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
 
-/** Die Konfiguration der Umgebung und woher sie kommt: `.scratch/workflow.json` oder die lokale (workflow-board/41). */
+/** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
 const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
   workflowConfigState(configFilePath(), environmentPath, currentLanguage())
 
@@ -52,7 +52,7 @@ function publishLinks(environmentPath: string, links: ReturnType<typeof pendingL
 }
 
 export function routeWorkflow(router: AppRouter): Disposable {
-  // `.scratch/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
+  // `.minimap/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
   onRepoConfigChange((environmentPath, contents) => {
     void stateOf(environmentPath).then((state) => publishConfigTo(contents, environmentPath, state))
   })

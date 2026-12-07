@@ -19,7 +19,7 @@ const RETRY_MS = 2_000
 /** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
 const HOLD_MS = 1_000
 
-/** Wer erfährt, dass sich `.scratch/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
+/** Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
 let repoConfigListener: ((environmentPath: string, contents: WebContents) => void) | undefined
 
 export function onRepoConfigChange(listener: (environmentPath: string, contents: WebContents) => void): void {
@@ -28,7 +28,7 @@ export function onRepoConfigChange(listener: (environmentPath: string, contents:
 
 class WorkflowOfWindow implements Disposable {
   private watcher?: FSWatcher | undefined
-  /** Beobachtet `.scratch/workflow.json` der Umgebung, auch bevor es sie gibt. */
+  /** Beobachtet `.minimap/workflow.json` der Umgebung, auch bevor es sie gibt. */
   private configWatcher?: FSWatcher | undefined
   private configEnvironment?: string | undefined
   private configTimer?: NodeJS.Timeout | undefined

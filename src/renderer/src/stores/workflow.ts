@@ -152,11 +152,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const snapshot = shallowRef<WorkflowSnapshot>()
   const config = shallowRef<WorkflowConfig>()
-  /** Woher `config` kommt: `.scratch/workflow.json` im Ordner (`repo`) oder diesem Rechner (`local`), workflow-board/41. */
+  /** Woher `config` kommt: `.minimap/workflow.json` im Ordner (`repo`) oder diesem Rechner (`local`), workflow-board/41. */
   const configSource = ref<ConfigSource>('local')
   /** Bei `repo`: der gelesene Stand der Datei, für Speichern ohne Überschreiben. */
   const configHash = ref<string>()
-  /** Es gibt `.scratch/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
+  /** Es gibt `.minimap/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
   const configProblem = ref<WorkflowConfigState['problem']>()
   const view = ref<WorkflowView>()
   const featureId = ref<string>()
@@ -383,7 +383,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
-   * Speichert die Konfiguration: in `.scratch/workflow.json`, wenn sie von
+   * Speichert die Konfiguration: in `.minimap/workflow.json`, wenn sie von
    * dort kommt, sonst lokal. Hat sich die Datei inzwischen geändert, schreibt
    * die App nichts; der Dialog zeigt den Grund, der Stand ist dann der neue.
    */
@@ -401,7 +401,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
-   * „Im Repository speichern“: legt `.scratch/workflow.json` aus der lokalen
+   * „Im Repository speichern“: legt `.minimap/workflow.json` aus der lokalen
    * Konfiguration an. Ab dann gilt sie für alle im Team. `message`: was der
    * Dialog zeigt; `ok`, wenn die Datei jetzt gilt.
    */

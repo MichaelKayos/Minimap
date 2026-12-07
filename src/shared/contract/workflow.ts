@@ -73,7 +73,7 @@ const image = v.object({
   )
 })
 
-/** Das Kennzeichen eines gelesenen Stands von `.scratch/workflow.json`. */
+/** Das Kennzeichen eines gelesenen Stands von `.minimap/workflow.json`. */
 const configHash = text(128)
 
 /** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
@@ -87,7 +87,7 @@ export type SaveConfigResult =
   | { kind: 'saved'; state: WorkflowConfigState }
   | { kind: 'invalid'; problem: RootProblem }
   /**
-   * `.scratch/workflow.json` hat sich seit dem gelesenen Stand geändert, ist
+   * `.minimap/workflow.json` hat sich seit dem gelesenen Stand geändert, ist
    * entstanden oder verschwunden. Nichts ist geschrieben; `state` ist der neue Stand.
    */
   | { kind: 'changed'; state: WorkflowConfigState }
@@ -96,7 +96,7 @@ export type SaveConfigResult =
 /** Ergebnis von „Im Repository speichern“. */
 export type StoreInRepoResult =
   | { kind: 'saved'; state: WorkflowConfigState }
-  /** Es gibt `.scratch/workflow.json` schon; sie bleibt, wie sie ist. */
+  /** Es gibt `.minimap/workflow.json` schon; sie bleibt, wie sie ist. */
   | { kind: 'exists'; state: WorkflowConfigState }
   /** `.scratch` führt über einen Verweis aus dem Ordner hinaus. */
   | { kind: 'refused' }
@@ -111,7 +111,7 @@ export const workflow = {
   snapshot: event('workflow.snapshot', type<WorkflowSnapshot>()),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:
-   * `.scratch/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
+   * `.minimap/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
    */
   config: request('workflow.config', { in: none, out: type<WorkflowConfigState>() }),
   /**
@@ -123,9 +123,9 @@ export const workflow = {
     in: v.object({ config, hash: v.optional(configHash) }),
     out: type<SaveConfigResult>()
   }),
-  /** Legt `.scratch/workflow.json` aus der lokalen Konfiguration an. Eine vorhandene bleibt. */
+  /** Legt `.minimap/workflow.json` aus der lokalen Konfiguration an. Eine vorhandene bleibt. */
   storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: type<StoreInRepoResult>() }),
-  /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.scratch/workflow.json`. */
+  /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.minimap/workflow.json`. */
   configChanged: event('workflow.config-changed', type<WorkflowConfigState>()),
   /**
    * „Nur offene“, Board oder Liste und die letzte Wahl „Danach gleich eine
