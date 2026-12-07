@@ -54,7 +54,7 @@ import { isInside } from '../folders'
 import { readText, readWorkflow, resolveRoot } from './read'
 
 /** So viele Dateireferenzen trägt ein Ticket höchstens. */
-export const MAX_REFERENCES = 200
+const MAX_REFERENCES = 200
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
 
@@ -265,7 +265,7 @@ async function writeTicket(
 }
 
 /** Was ein neues Ticket mitbringt. `bug`: die Angaben eines Bugs, je ein Abschnitt; `images` nur dazu. */
-export interface NewTicket {
+interface NewTicket {
   feature: string
   title: string
   type: string

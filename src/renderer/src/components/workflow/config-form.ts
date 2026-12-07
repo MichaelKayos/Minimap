@@ -7,7 +7,7 @@ import type { AttentionCounts } from '../../../../shared/workflow/board'
 import type { WorkflowConfig } from '../../../../shared/workflow/model'
 
 /** Warum eine Spalte nicht entfernt werden kann, oder `undefined`: Sie kann weg. */
-export type KeepReason = 'closed' | 'used' | 'minimum'
+type KeepReason = 'closed' | 'used' | 'minimum'
 
 export function keepReason(config: WorkflowConfig, id: string, usedStages: readonly string[]): KeepReason | undefined {
   if (id === config.mapping.resolved) return 'closed'

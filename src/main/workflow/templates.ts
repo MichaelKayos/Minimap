@@ -241,7 +241,7 @@ export interface TemplateFolderWatch {
   close(): void
 }
 
-export interface WatchTiming {
+interface WatchTiming {
   /** So lange sammelt die App Änderungen, bevor sie meldet. */
   collectMs: number
   /** Gibt es den Ordner nicht, sieht die App so oft nach, ob er entstanden ist. */

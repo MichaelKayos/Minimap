@@ -5,7 +5,7 @@
  */
 import type { SessionLocation } from '../../shared/session'
 
-export interface Continuations {
+interface Continuations {
   /** Abgelöste Sessions. Sie stehen nirgends mehr für sich. */
   replaced: Set<string>
   /** Nach der ID der Session, wie sie früher hieß, die jüngste ID zuerst. */

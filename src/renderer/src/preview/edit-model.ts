@@ -13,7 +13,7 @@ export const normalizeLineEndings = (text: string): string => text.replace(/\r\n
 type TextPreview = Extract<FilePreview, { kind: 'text' }>
 
 /** Bearbeitbar ist, was die Vorschau ganz als Text erkennt. */
-export const isEditable = (preview: FilePreview | undefined): preview is TextPreview =>
+const isEditable = (preview: FilePreview | undefined): preview is TextPreview =>
   preview?.kind === 'text' && !preview.truncated
 
 /**
@@ -33,7 +33,7 @@ interface Base {
   hash: string | null
 }
 
-export interface EditModelOptions {
+interface EditModelOptions {
   path: string
   save(
     path: string,
@@ -198,5 +198,3 @@ export function createEditModel(options: EditModelOptions) {
     restore
   }
 }
-
-export type EditModel = ReturnType<typeof createEditModel>

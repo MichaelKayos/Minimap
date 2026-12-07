@@ -2,7 +2,7 @@
  * Eine feste Grenze je Zeitfenster, etwa für Meldungen aus einem Fenster der
  * Oberfläche. Ohne Electron, damit es sich prüfen lässt.
  */
-export interface RateLimit {
+interface RateLimit {
   /**
    * `allowed`: ob dieses Ereignis zählt. `droppedBefore`: wie viele im
    * abgelaufenen Zeitfenster verworfen wurden, einmal beim ersten danach.

@@ -3,7 +3,7 @@ import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'elect
 import { isAppPage } from '../windows'
 import type { Router } from './router'
 
-export type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
+type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
 
 /** Der Router der App: Absender sind Seiten der App. */
 export type AppRouter = Router<AppIpcEvent>

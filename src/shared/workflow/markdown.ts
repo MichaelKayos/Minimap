@@ -95,7 +95,7 @@ export function readList(value: string | string[] | undefined): string[] {
 }
 
 /** `**Label:** Wert` oder `Label: Wert` im Text eines Tickets. */
-export function legacyField(body: string, label: string): string | undefined {
+function legacyField(body: string, label: string): string | undefined {
   return new RegExp(`^(?:\\*\\*)?${escapeRegExp(label)}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'mi').exec(ticketPart(body))?.[1]?.trim()
 }
 
@@ -108,7 +108,7 @@ const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
  * stehen Status, Abhängigkeiten und Kriterien; dieselben Zeilen in einem
  * Kommentar oder Beispiel sind Text.
  */
-export function ticketPart(body: string): string {
+function ticketPart(body: string): string {
   const skipped: [number, number][] = []
   let fence: number | undefined
   let comments: number | undefined
@@ -148,7 +148,7 @@ const BLOCKER = new RegExp(String.raw`^#?(?:(${FEATURE_PREFIX})\/#?)?(\d+)$`, 'i
  * Eine Abhängigkeit als ID: `04` im selben Feature, `sessions/28` in einem anderen.
  * `undefined`, wenn der Text keine ist.
  */
-export function blockerId(raw: string): string | undefined {
+function blockerId(raw: string): string | undefined {
   const match = BLOCKER.exec(raw.trim())
   if (!match?.[2]) return undefined
   return match[1] ? `${match[1]}/${pad(match[2])}` : pad(match[2])
@@ -194,7 +194,7 @@ function criterionMatches(body: string): RegExpMatchArray[] {
   return [...ticketPart(body).matchAll(CRITERION)]
 }
 
-export function criteriaOf(body: string): Criterion[] {
+function criteriaOf(body: string): Criterion[] {
   return criterionMatches(body).map((match) => ({ checked: match[2] !== ' ', label: (match[4] ?? '').trim() }))
 }
 
@@ -251,7 +251,7 @@ function headingsOf(body: string): Heading[] {
  * beginnen mit dem ersten Abschnitt, der eine Checkliste enthält; ohne ihn
  * zählen alle Abschnitte vor „Comments“.
  */
-export function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
+function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
   const headings = headingsOf(body).filter(({ level }) => level <= 2)
   const criteriaAt = criterionMatches(body)[0]?.index ?? Infinity
   const sections: TicketSection[] = []
@@ -625,7 +625,7 @@ export function folderSlug(title: string, length = 40): string {
 }
 
 /** Ein Bild im Markdown: `![alt](src)`. */
-export interface MarkdownImage {
+interface MarkdownImage {
   alt: string
   src: string
 }

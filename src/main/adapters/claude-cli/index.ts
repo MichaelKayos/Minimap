@@ -18,7 +18,7 @@ import type {
   TerminalCommand
 } from '../../ports/claude-cli'
 
-export type { AttachId, Backgrounded, ClaudeCli, ListedAgent, SessionId, StartInput } from '../../ports/claude-cli'
+export type { AttachId } from '../../ports/claude-cli'
 
 /**
  * Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen und

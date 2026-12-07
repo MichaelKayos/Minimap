@@ -4,14 +4,14 @@ import { columnColors, legacyColumnColors, triageStatuses, type ColumnColor, typ
 import { relativePath } from './paths'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
 
-export const DEFAULT_ROOT = '.scratch'
+const DEFAULT_ROOT = '.scratch'
 export const MAX_COLUMNS = 12
 export const MAX_COLUMN_TITLE = 40
 export const MAX_PROMPT_TEMPLATE = 10_000
 
 /** Die Spalten des Clickdummys. Die Namen kommen aus dem Katalog der Sprache. */
-export const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'] as const
-export type DefaultColumnId = (typeof defaultColumnIds)[number]
+const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'] as const
+type DefaultColumnId = (typeof defaultColumnIds)[number]
 
 const defaultColors: Record<DefaultColumnId, ColumnColor> = {
   inbox: 'slate', clarify: 'violet', ready: 'teal', build: 'orchid', verify: 'moss', closed: 'stone'
@@ -174,7 +174,7 @@ export function changeResolvedColumn(config: WorkflowConfig, id: string): Workfl
 }
 
 /** Die Vorgaben der drei Vorlagen, für „Vorgabe wiederherstellen“. */
-export type TemplateKey = 'prompt' | 'featurePrompt' | 'boardPrompt'
+type TemplateKey = 'prompt' | 'featurePrompt' | 'boardPrompt'
 
 export function defaultTemplates(language: Language): Record<TemplateKey, string> {
   return { prompt: defaultPrompts[language], featurePrompt: defaultFeaturePrompts[language], boardPrompt: defaultBoardPrompts[language] }

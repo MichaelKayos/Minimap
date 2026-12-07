@@ -12,7 +12,7 @@ import { highlighterFor } from './highlight'
 import { languageOfAlias } from './language'
 import { lineDigits } from './line-count'
 
-export const isWebAddress = (address: string): boolean => /^https?:\/\//i.test(address)
+const isWebAddress = (address: string): boolean => /^https?:\/\//i.test(address)
 
 const markdown = new MarkdownIt({ html: false })
 
@@ -57,7 +57,7 @@ markdown.renderer.rules['fence'] = (tokens, index, options, env, renderer) => {
 const fenceLanguage = (info: string): string | undefined =>
   languageOfAlias(info.trim().split(/\s+/)[0] ?? '')
 
-export interface MarkdownOptions {
+interface MarkdownOptions {
   /** Ein Kopf aus YAML am Anfang zeigt die Eigenschaften der Datei. */
   frontmatter?: boolean
   /** Für Text, den die Darstellung selbst einfügt. Ohne Angabe Deutsch. */

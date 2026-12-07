@@ -77,7 +77,7 @@ export function openBlockers(ticket: Ticket, tickets: readonly Ticket[]): Blocke
     .filter(({ ticket: blocker }) => !blocker || !isDone(blocker))
 }
 
-export interface TicketCounts {
+interface TicketCounts {
   /** Alle nicht geschlossenen und nicht archivierten, auch die blockierten. */
   open: number
   blocked: number
@@ -165,7 +165,6 @@ export function reviewColumn(config: WorkflowConfig): WorkflowConfig['columns'][
  * Ohne `config` zählt nur der Status.
  */
 export type SessionPhase = 'triage' | 'clarify' | 'human' | 'build' | 'review'
-export const sessionPhases: readonly SessionPhase[] = ['triage', 'clarify', 'human', 'build', 'review']
 
 export function sessionPhase(ticket: Pick<Ticket, 'status'> & { stage?: string | undefined }, config?: WorkflowConfig): SessionPhase {
   if (ticket.status === 'needs-triage') return 'triage'
@@ -194,9 +193,9 @@ export function closeRefusal(ticket: Ticket, tickets: readonly Ticket[]): 'close
 }
 
 /** Warum sich an einem Ticket keine Session starten lässt, sonst `undefined`. */
-export type StartRefusal = 'closed' | 'archived' | 'wontfix' | 'blocked'
+type StartRefusal = 'closed' | 'archived' | 'wontfix' | 'blocked'
 
-export function startRefusal(ticket: Ticket, tickets: readonly Ticket[]): StartRefusal | undefined {
+function startRefusal(ticket: Ticket, tickets: readonly Ticket[]): StartRefusal | undefined {
   if (isClosed(ticket)) return 'closed'
   if (isArchived(ticket)) return 'archived'
   if (ticket.status === 'wontfix') return 'wontfix'
@@ -217,7 +216,7 @@ export function canStartSession(ticket: Ticket, tickets: readonly Ticket[]): boo
 export type TicketSessionState = SessionStatus | 'none'
 
 /** Eine Session, wie das Board sie braucht. `replaces`: frühere IDs derselben Session. */
-export type LinkedSession = Pick<Session, 'id' | 'status'> & Partial<Pick<Session, 'replaces' | 'archived'>>
+type LinkedSession = Pick<Session, 'id' | 'status'> & Partial<Pick<Session, 'replaces' | 'archived'>>
 
 /** Sucht Sessions nach ihrer ID, auch nach einer früheren. */
 export function sessionLookup<T extends LinkedSession>(sessions: readonly T[]): (id: string) => T | undefined {

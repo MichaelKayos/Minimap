@@ -15,7 +15,7 @@ const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 const real = stage === 'real'
 
 /** Wie bisher `waitforTimeout`: so lange warten Selektoren und `waitUntil`. */
-export const defaultTimeout = 10_000
+const defaultTimeout = 10_000
 
 // ---------------------------------------------------------------------------
 // App und Fenster
@@ -66,7 +66,7 @@ function forwardLogs(app) {
 }
 
 /** Die laufende Electron-App (Playwright `ElectronApplication`). */
-export function electronApp() {
+function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')
   return session.app
 }
@@ -404,7 +404,7 @@ const quote = (text) => {
  * - `//…` und `(//…)`: XPath; innerhalb eines Elements relativ zu ihm;
  * - alles andere: CSS.
  */
-export function selector(text) {
+function selector(text) {
   if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./')) return `xpath=${text.startsWith('//') ? `.${text}` : text}`
   const match = /^([a-zA-Z0-9-]*)((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)(\*?)=([\s\S]+)$/.exec(text)
   if (!match || /[\s>~+]/.test(match[1] + match[2])) return text
@@ -453,7 +453,7 @@ export async function exists(locator) {
 }
 
 /** Mittelpunkt eines Elements im Fenster, etwa für `page().mouse.move`. */
-export async function centerOf(locator) {
+async function centerOf(locator) {
   const box = await locator.boundingBox()
   if (!box) throw new Error('Das Element hat keine Lage.')
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }

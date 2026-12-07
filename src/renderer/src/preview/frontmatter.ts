@@ -5,14 +5,14 @@
  * darüber hinausgeht, erscheint als YAML-Code, damit nichts verloren geht.
  */
 
-export type PropertyValue = string | number | boolean | null | string[]
+type PropertyValue = string | number | boolean | null | string[]
 
-export interface Property {
+interface Property {
   key: string
   value: PropertyValue
 }
 
-export interface Frontmatter {
+interface Frontmatter {
   /** Der YAML-Text zwischen den Linien. */
   yaml: string
   /** Undefiniert: Der Kopf geht über das einfache YAML hinaus. */
@@ -179,7 +179,7 @@ function kindOf({ key, value }: Property, isLink: (text: string) => boolean): Ki
   return 'text'
 }
 
-export interface PropertyHtml {
+interface PropertyHtml {
   escape: (text: string) => string
   isWebAddress: (address: string) => boolean
   /** Überschrift und „Leer“ in der Sprache der Oberfläche. Die Schlüssel bleiben, wie sie in der Datei stehen. */

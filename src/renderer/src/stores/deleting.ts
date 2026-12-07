@@ -16,7 +16,7 @@ import { useEditingStore } from './editing'
 import { useTerminalsStore } from './terminals'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
-export interface DeleteRun {
+interface DeleteRun {
   targets: string[]
   /** Fehlt, solange es läuft. Leer, wenn abgebrochen. */
   deleted?: string[]

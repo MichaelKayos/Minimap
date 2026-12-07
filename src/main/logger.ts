@@ -12,8 +12,6 @@ import { join } from 'node:path'
 import type { Logger } from './ports/logger'
 import { rateLimitPer } from './rate-limit'
 
-export type { Logger } from './ports/logger'
-
 const FILE_LIMIT = 1024 * 1024
 const MESSAGE_LIMIT = 1000
 const FRAME_LIMIT = 8
@@ -67,7 +65,7 @@ export function logError(operation: string, error: unknown): void {
 }
 
 /** Eine Zeile zum Stand, keine Fehler. Nur Werte der App, nie Inhalte von Nutzern. */
-export function infoLine(operation: string, details: Record<string, unknown>, at: Date): string {
+function infoLine(operation: string, details: Record<string, unknown>, at: Date): string {
   return JSON.stringify({ at: at.toISOString(), level: 'info', operation, ...details })
 }
 
@@ -85,7 +83,7 @@ export function logInfo(operation: string, details: Record<string, unknown>): vo
  * Ein Fehler der Oberfläche (A15). Sie schickt nur Art, Meldung und
  * Aufrufstellen, gekürzt wie hier; Meldungen von JSON-Fehlern lässt sie weg.
  */
-export function logUiError(report: {
+function logUiError(report: {
   operation: string
   type: string
   message?: string | undefined
@@ -108,7 +106,7 @@ export function logUiError(report: {
 }
 
 /** So viele Fehler der Oberfläche je Fenster und Minute; eine Schleife bremst sonst den Hauptprozess. */
-export const UI_ERRORS_PER_MINUTE = 20
+const UI_ERRORS_PER_MINUTE = 20
 const uiErrorLimit = rateLimitPer<object>(UI_ERRORS_PER_MINUTE, 60_000)
 
 /** Wie `logUiError`, aber je Fenster begrenzt (Nachlauf 01). `from`: das meldende Fenster. */

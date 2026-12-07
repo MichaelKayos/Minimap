@@ -6,7 +6,7 @@ import { event, message, request, type } from './define'
 import { MAX_SHOWN_FOLDERS, filledPath, path } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
-export const MAX_DELETED = 10_000
+const MAX_DELETED = 10_000
 
 export const explorer = {
   /**

@@ -44,7 +44,7 @@ export interface NewSessionDependencies {
 export type RunInTerminal = (args: readonly string[], cwd: string, stop?: AbortSignal) => Promise<ShellResult>
 
 /** So oft schaut die App nach, ob der Hinweis zu `bypassPermissions` bestätigt ist. */
-export const BYPASS_POLL_MS = 250
+const BYPASS_POLL_MS = 250
 
 /**
  * Vor einem Start mit `bypassPermissions` im Terminal: `claude --bg` verlangt

@@ -8,7 +8,7 @@ import type { Language } from '../i18n'
 import { reviewColumn, sessionPhase, type SessionPhase } from './board'
 import type { Feature, Ticket, WorkflowConfig } from './model'
 
-export { sessionPhase, type SessionPhase } from './board'
+export { sessionPhase } from './board'
 
 export const defaultPrompts: Record<Language, string> = {
   de: 'Bearbeite {{datei}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nBerichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.',
@@ -190,7 +190,7 @@ const fill = (text: string, values: Record<string, string>): string =>
   text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
 
 /** Was ein Ticket zum Füllen beiträgt; ein eben angelegtes gibt es so schon vor seiner Datei (Vorschau). */
-export type PromptTicket = Pick<Ticket, 'path' | 'type' | 'status' | 'stage' | 'references'>
+type PromptTicket = Pick<Ticket, 'path' | 'type' | 'status' | 'stage' | 'references'>
 
 /**
  * Füllt den Text einer Vorlage für ein Ticket. `{{auftrag}}` folgt erst der Phase aus Status und

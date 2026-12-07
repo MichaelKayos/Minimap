@@ -6,10 +6,10 @@ import type { CanvasDoc, Side } from '../../../shared/canvas/model'
 import type { MergeConflict } from '../../../shared/canvas/merge'
 
 /** So weit verschiebt eine Pfeiltaste, mit Umschalt feiner (Canvas-Einheiten). */
-export const ARROW_STEP = 10
-export const ARROW_STEP_FINE = 1
+const ARROW_STEP = 10
+const ARROW_STEP_FINE = 1
 
-export interface Selection {
+interface Selection {
   nodes: string[]
   edges: string[]
 }
@@ -32,7 +32,7 @@ export interface KeyContext {
   hasSelection: boolean
 }
 
-export type KeyAction =
+type KeyAction =
   | { kind: 'delete' }
   | { kind: 'undo' }
   | { kind: 'redo' }

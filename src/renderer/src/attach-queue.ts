@@ -25,7 +25,7 @@ function before(a: AttachRank, b: AttachRank): boolean {
   return false
 }
 
-export interface AttachQueue {
+interface AttachQueue {
   /** Die Session will anhängen. `start` läuft, sobald sie dran ist. */
   request(sessionId: string, start: () => void): void
   /** Angehängt (erstes Stück Ausgabe), gescheitert oder weg: Der Platz wird frei. */

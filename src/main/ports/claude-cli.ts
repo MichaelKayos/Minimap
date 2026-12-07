@@ -15,7 +15,7 @@ export interface ShellResult {
   exitCode: number
 }
 
-export interface ClaudeRunOptions {
+interface ClaudeRunOptions {
   cwd?: string
   /** Unter diesem Namen misst die Plattform, wo sie es kann, die Teile des Starts. */
   timing?: string

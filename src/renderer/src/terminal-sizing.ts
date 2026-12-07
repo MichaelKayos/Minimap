@@ -1,12 +1,12 @@
 import type { HostInfo } from '../../shared/host'
 
-export interface TerminalSize {
+interface TerminalSize {
   cols: number
   rows: number
 }
 
 /** Wie ein Terminal seine Größe an die PTY gibt. Leer: wie bisher. */
-export interface TerminalSizing {
+interface TerminalSizing {
   /** Höchstens eine neue Größe je so viele ms, die erste sofort, die letzte immer. */
   resizeIntervalMs?: number
   /** So lange höchstens vor dem Anhängen auf Schrift und ein ruhiges Layout warten. */
@@ -28,7 +28,7 @@ export function terminalSizingFor(host: Pick<HostInfo, 'id'>): TerminalSizing {
     : {}
 }
 
-export interface FitScheduler {
+interface FitScheduler {
   /** Die Größe des Platzes änderte sich; `fullscreen`: im Vollbild, sonst in der Kachel. */
   request(fullscreen: boolean): void
   dispose(): void

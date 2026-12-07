@@ -53,7 +53,7 @@ const NEW_LINE = '\n'
  * So liest Claude Code ein Bild aus der Zwischenablage selbst: unter Windows
  * mit Alt+V, unter Linux mit Strg+V (das Steuerzeichen 0x16).
  */
-export const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
+const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
 
 /**
  * Was eine Taste im Terminal unter Windows und Linux tut, wie in Windows
@@ -109,7 +109,7 @@ export function droppedPathsText(paths: readonly string[]): string {
   return quoted.length ? `${quoted.join(' ')} ` : ''
 }
 
-export interface TerminalKeys {
+interface TerminalKeys {
   /** Was Claude Code bekommt, wenn in der Zwischenablage nur ein Bild liegt. */
   pasteImage: string
   keyActionOf: typeof keyActionOf

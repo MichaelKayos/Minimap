@@ -20,7 +20,7 @@ import { disposeAll } from './dispose-all'
 import { showTerminalElsewhere } from './terminal'
 import { environmentPathOf, reportSessionProgress } from './window'
 
-export interface SessionsDependencies {
+interface SessionsDependencies {
   resume: ResumeDependencies
   stop: StopDependencies
   rename: RenameDependencies

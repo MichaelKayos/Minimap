@@ -14,7 +14,7 @@ import { resolveEntry } from '../explorer/entries'
 import { isInside } from '../folders'
 
 /** Größer ist kein Ticket, das ein Mensch pflegt. */
-export const MAX_TICKET_BYTES = 1_000_000
+const MAX_TICKET_BYTES = 1_000_000
 /** So viele Tickets liest die App je Feature höchstens. */
 const MAX_TICKETS = 2_000
 /** Und so viele Features. */
@@ -40,7 +40,7 @@ export async function readText(target: string): Promise<string | undefined> {
 }
 
 /** Ob es die Datei gibt (`missing` sonst), und ihr Text, wenn er lesbar ist. */
-export async function readEntryText(environmentPath: string, entry: string): Promise<{ text?: string | undefined; missing: boolean }> {
+async function readEntryText(environmentPath: string, entry: string): Promise<{ text?: string | undefined; missing: boolean }> {
   const found = await resolveEntry(environmentPath, entry)
   if (!found?.target) return { missing: !found }
   return { text: await readText(found.target), missing: false }

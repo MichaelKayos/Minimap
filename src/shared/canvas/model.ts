@@ -6,7 +6,7 @@
 import type { PreviewSlot } from '../explorer'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
-export type End = 'none' | 'arrow'
+type End = 'none' | 'arrow'
 
 export interface CanvasNode {
   id: string

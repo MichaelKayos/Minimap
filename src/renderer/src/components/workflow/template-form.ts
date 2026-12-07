@@ -129,7 +129,7 @@ export function makeDefault(draft: TemplateDraft, entry: TemplateEntry): Templat
 }
 
 /** Woher der Entwurf kam: eine Datei, eine eingebaute Vorlage oder nichts (neu). */
-export type DraftSource = Pick<SessionTemplate, 'origin' | 'id' | 'hash' | 'defaults'> | undefined
+type DraftSource = Pick<SessionTemplate, 'origin' | 'id' | 'hash' | 'defaults'> | undefined
 
 const isFile = (source: DraftSource): source is NonNullable<DraftSource> & { origin: TemplateFileOrigin } =>
   !!source && source.origin !== 'builtin'
@@ -149,7 +149,7 @@ function claimedOf(draft: TemplateDraft, source: DraftSource): TemplateEntry[] {
  * Quelle, und die anderen Vorlagen seines Orts tragen die neu markierten
  * Standards nicht mehr. Für die Vorschau unter „Einstiege“.
  */
-export function listsWith(lists: TemplateLists, draft: TemplateDraft, source: DraftSource): TemplateLists {
+function listsWith(lists: TemplateLists, draft: TemplateDraft, source: DraftSource): TemplateLists {
   const claimed = claimedOf(draft, source)
   const keep = (origin: TemplateFileOrigin) => (template: SessionTemplate): boolean =>
     !(isFile(source) && source.origin === origin && source.id === template.id) && !(draft.origin === origin && draft.id === template.id)
@@ -172,7 +172,7 @@ export function listsWith(lists: TemplateLists, draft: TemplateDraft, source: Dr
  *   lokale vor einer aus dem Repository);
  * - `other`: Standard ist `by` (oder keine).
  */
-export type EntryState =
+type EntryState =
   | { kind: 'off' }
   | { kind: 'default' }
   | { kind: 'implicit' }
@@ -231,7 +231,7 @@ export interface TemplateIo {
 }
 
 /** Ein Schritt nach dem ersten, der nicht gelang. */
-export interface StepFailure {
+interface StepFailure {
   step: TemplateStep
   result: Exclude<TemplateWriteResult | TemplateDeleteResult, { kind: 'saved' | 'deleted' | 'missing' }>
 }
@@ -242,7 +242,7 @@ export interface StepFailure {
  * - `refused`: Die Vorlage selbst ließ sich nicht schreiben (`exists`, `refused`, `failed`).
  * - `saved`: Sie ist geschrieben; `failures` nennt spätere Schritte, die nicht gelangen.
  */
-export type StepsOutcome =
+type StepsOutcome =
   | { kind: 'conflict' }
   | { kind: 'refused'; failure: StepFailure }
   | { kind: 'saved'; template: SessionTemplate; failures: StepFailure[] }
@@ -285,7 +285,7 @@ export function seedQuestionEntries(draft: TemplateDraft, lists: TemplateLists, 
 export type SeedChoice = 'yes' | 'no'
 
 /** Ob `runSave` die Vorgaben angelegt hat, und was `seed` meldete. */
-export type SeedOutcome<Result> = { ran: false } | { ran: true; result: Result }
+type SeedOutcome<Result> = { ran: false } | { ran: true; result: Result }
 
 /**
  * Speichern mit der Antwort auf die Frage. Zuerst die Vorlage (`runSteps`), erst
@@ -319,7 +319,7 @@ export function rebase(source: Pick<SessionTemplate, 'hash'>, current: SessionTe
 }
 
 /** Ein Eintrag der Liste links: die Vorlage, ob eine lokale sie verdeckt, und wo sie Standard ist. */
-export interface TemplateListItem {
+interface TemplateListItem {
   template: SessionTemplate
   /** Eine Repo-Vorlage, an deren Stelle für dich eine lokale gleicher ID gilt. */
   shadowed: boolean

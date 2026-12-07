@@ -7,7 +7,7 @@ import { event, message, none, request, type } from './define'
 import { requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
-export const uiErrorReport = v.strictObject({
+const uiErrorReport = v.strictObject({
   operation: v.pipe(v.string(), v.maxLength(200)),
   type: v.pipe(v.string(), v.maxLength(100)),
   message: v.optional(v.pipe(v.string(), v.maxLength(1000))),

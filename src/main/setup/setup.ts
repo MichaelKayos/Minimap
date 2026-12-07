@@ -95,7 +95,7 @@ async function userTemplate(folder: string, id: SetupTemplateId, language: Langu
 }
 
 /** Alle Vorlagen mit eingesetzten Platzhaltern; eine Benutzervorlage gilt statt der eingebauten. */
-export async function resolveTemplates(context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
+async function resolveTemplates(context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
   const entries = await Promise.all(setupTemplateIds.map(async (id) => {
     const builtin = builtinTemplates[id]
     const user = await userTemplate(context.userTemplatesFolder, id, context.language)

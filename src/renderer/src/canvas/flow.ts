@@ -5,7 +5,7 @@ import { groupContents, nearestSide } from '../../../shared/canvas/geometry'
 import { MAX_PATH } from '../../../shared/contract/values'
 
 /** So hoch ist eine eingeklappte Gruppe: nur die Kopfzeile. */
-export const COLLAPSED_HEIGHT = 40
+const COLLAPSED_HEIGHT = 40
 
 /** Was eine Kante zum Zeichnen braucht, außer den Anschlusspunkten. */
 export type CanvasEdgeData = {
@@ -97,7 +97,7 @@ export function fitPadding(barsBottom: number): Record<'top' | 'right' | 'bottom
 }
 
 /** Ein Rechteck in Canvas-Koordinaten. */
-export interface Rect {
+interface Rect {
   x: number
   y: number
   width: number

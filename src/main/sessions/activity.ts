@@ -15,7 +15,7 @@ const FREE_AFTER_MS = 5_000
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
 const MAX_FAILURES = 5
 
-export interface Activity {
+interface Activity {
   // Was sich nicht feststellen lässt, fehlt.
   status?: SessionStatus | undefined
   location?: SessionLocation | undefined
@@ -24,7 +24,7 @@ export interface Activity {
 
 
 /** Was die Liste außer Status und Ort über eine Session sagt. */
-export interface ListedDetails {
+interface ListedDetails {
   cwd?: string | undefined
   /** Seit wann sie läuft, in Millisekunden seit 1970. */
   runningSince?: number | undefined

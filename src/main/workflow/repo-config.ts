@@ -72,7 +72,7 @@ export function repoConfigText(config: WorkflowConfig, withPrompts = true): stri
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
 
-export type RepoWriteResult =
+type RepoWriteResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei hat sich seit `expected` geändert (oder entstand/verschwand). Sie bleibt, wie sie ist. */
   | { kind: 'changed' }

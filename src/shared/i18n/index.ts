@@ -32,7 +32,7 @@ export function messagesFor(language: Language): Messages {
   return catalogues[language]
 }
 
-export function isLanguage(value: unknown): value is Language {
+function isLanguage(value: unknown): value is Language {
   return value === 'de' || value === 'en'
 }
 

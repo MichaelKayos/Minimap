@@ -7,7 +7,7 @@ import { isReviewColumn, sessionPhase, type MoveRefusal, type SessionPhase } fro
 import { triageStatuses, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
 
 /** Ergebnis von Alt+←/→: die Zielspalte, oder warum es nicht weitergeht (`edge`: keine Spalte mehr). */
-export type KeyboardMove = { target: string } | { refusal: MoveRefusal | 'edge' }
+type KeyboardMove = { target: string } | { refusal: MoveRefusal | 'edge' }
 
 /**
  * Die nächste Spalte in Richtung `direction`, in die das Ticket darf. Spalten,
@@ -34,7 +34,7 @@ export function keyboardMove(
 }
 
 /** Was eine Spalte bedeutet, für die Erklärung im Spaltenkopf. */
-export interface ColumnInfo {
+interface ColumnInfo {
   /** Tracker-Status, die hierher führen (ohne `resolved`). */
   statuses: TriageStatus[]
   /** Auffangspalte für Tickets ohne bekannten Status. */

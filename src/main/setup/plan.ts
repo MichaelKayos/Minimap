@@ -45,9 +45,9 @@ export interface ContentStep {
   hash?: string
 }
 
-export const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
+const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 /** Die Dateien, die die Einrichtung nur anlegt, wenn sie fehlen, mit ihrer Vorlage. */
-export const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
+const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
   ['GLOSSARY.md', 'glossary'],
   ['docs/agents/issue-tracker.md', 'issue-tracker'],
   ['docs/agents/triage-labels.md', 'triage-labels'],
@@ -95,7 +95,7 @@ function ownSection(text: string, section: string): string | undefined {
   return found !== undefined && found === withEnding(section, lineEnding(text)) ? found : undefined
 }
 
-export interface ContentInput {
+interface ContentInput {
   templates: Record<SetupTemplateId, ResolvedTemplate>
   files: Record<string, Probe>
   /** Weitere Dateien, die nur angelegt werden, wenn sie fehlen: das erste Feature. */

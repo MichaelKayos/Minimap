@@ -17,7 +17,7 @@ import { parseCanvas } from '../../../shared/canvas/parse'
 import { serializeCanvas } from '../../../shared/canvas/serialize'
 
 /** So lange nach der letzten Änderung wird geschrieben. */
-export const SAVE_DELAY_MS = 500
+const SAVE_DELAY_MS = 500
 
 /** So oft je Speichern zusammenführen und neu versuchen, wenn die Datei sich wieder geändert hat. */
 const SAVE_ATTEMPTS = 3
@@ -25,12 +25,12 @@ const SAVE_ATTEMPTS = 3
 /** So viele eigene Prüfsummen merkt sich die App, um ihren späten Widerhall zu erkennen. */
 const OWN_HASHES = 8
 
-export interface CanvasDocumentDeps {
+interface CanvasDocumentDeps {
   save(text: string, baseHash: string, create: boolean): Promise<SaveResult>
   setTimer(fn: () => void, ms: number): () => void // für Tests ersetzbar
 }
 
-export type CanvasNotice =
+type CanvasNotice =
   /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
   | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
   | { kind: 'invalid' }
@@ -39,7 +39,7 @@ export type CanvasNotice =
 
 export type CanvasMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
 
-export interface CanvasDocument {
+interface CanvasDocument {
   readonly doc: ShallowRef<CanvasDoc | undefined>
   readonly mode: Ref<CanvasMode>
   readonly notice: Ref<CanvasNotice | undefined>

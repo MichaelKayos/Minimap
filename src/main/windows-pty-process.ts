@@ -4,8 +4,6 @@ import { spawn } from 'node-pty'
 import { bundledConpty } from './windows-pty-conpty'
 import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './windows-pty-host'
 
-export type { PtyMessage, PtyRequest } from './windows-pty-host'
-
 /**
  * Der Helfer für alle Terminals unter Windows (`windows-pty.ts`). Er läuft ab
  * dem Start der App. node-pty ist nicht für mehrere Threads gebaut; ein eigener

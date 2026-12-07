@@ -4,7 +4,7 @@
  * Kacheln, damit sie bei jeder Spaltenzahl gilt.
  */
 
-export type GridKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End'
+type GridKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End'
 
 export interface Box {
   left: number

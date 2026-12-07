@@ -1,7 +1,7 @@
 import { readonly, ref, type Ref } from 'vue'
 
 /** Wie oft die gemeinsame Uhr weitergeht. „vor 5 Min.“ hinkt höchstens so lange nach. */
-export const NOW_INTERVAL = 30_000
+const NOW_INTERVAL = 30_000
 
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
