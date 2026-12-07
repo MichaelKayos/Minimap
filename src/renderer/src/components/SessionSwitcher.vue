@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef,
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { isComplete } from '../start-steps'
-import { originWord, statusClass, statusWord, titleOf } from '../status'
+import { originWord, statusClass, sessionStatusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
@@ -29,7 +29,7 @@ const available = computed(() => props.sessions.filter((session) =>
 ))
 const groups = computed(() => statuses.flatMap((status) => {
   const sessions = available.value.filter((session) => session.status === status)
-  return sessions.length ? [{ status, sessions, label: status ? statusWord(status) : t.value.environment.switcher.unknown }] : []
+  return sessions.length ? [{ status, sessions, label: status ? sessionStatusWord(status) : t.value.environment.switcher.unknown }] : []
 }))
 const otherSessions = computed(() => groups.value.flatMap(({ sessions }) => sessions)
   .filter(({ id }) => id !== props.activeId))
@@ -73,7 +73,7 @@ function nameOf(session: Session): string {
 
 function shortcutLabel(session: Session): string {
   const words = t.value.environment.switcher
-  const status = session.status ? statusWord(session.status) : words.statusUnknown
+  const status = session.status ? sessionStatusWord(session.status) : words.statusUnknown
   return [nameOf(session), status, session.id === props.otherHalfId && words.otherHalf].filter(Boolean).join(' · ')
 }
 
@@ -195,7 +195,7 @@ onUnmounted(() => {
       <!-- Derselbe Punkt mit Wort wie überall, auch für „braucht dich“ (F4, Q7). -->
       <span class="dot marker" aria-hidden="true"></span>
       <bdi class="truncate">{{ nameOf(session) }}</bdi>
-      <span class="shortcut-status">{{ session.status ? statusWord(session.status) : t.environment.switcher.unknown }}</span>
+      <span class="shortcut-status">{{ session.status ? sessionStatusWord(session.status) : t.environment.switcher.unknown }}</span>
     </button>
     <button
       ref="trigger"

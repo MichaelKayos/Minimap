@@ -22,7 +22,7 @@ const missing: FilePreview = { kind: 'unavailable', reason: 'missing' }
 const noPreview: FilePreview = { kind: 'none' }
 
 /** Kennzeichnet Bytes. Zwei Stände mit gleichem Kennzeichen gelten als gleich. */
-export const hashOf = (bytes: Uint8Array): string => createHash('sha1').update(bytes).digest('hex')
+export const sha1OfBytes = (bytes: Uint8Array): string => createHash('sha1').update(bytes).digest('hex')
 
 /** Höchstens `length` Bytes vom Anfang. */
 export async function readStart(file: FileHandle, length: number): Promise<Uint8Array> {
@@ -64,7 +64,7 @@ async function previewOf(file: FileHandle, extension: string): Promise<FilePrevi
   const bytes = await readStart(file, PREVIEW_TEXT_BYTES + 1)
   const cut = truncated || bytes.length > PREVIEW_TEXT_BYTES
   const text = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
-  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: hashOf(bytes) }
+  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: sha1OfBytes(bytes) }
 }
 
 /**

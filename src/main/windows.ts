@@ -12,7 +12,7 @@ import { environments as contract } from '../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../shared/environment'
 import { LANGUAGE_ARGUMENT } from '../shared/i18n'
 import { publish } from './ipc/publish'
-import { currentLanguage } from './language'
+import { chosenLanguage } from './language'
 import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
@@ -72,7 +72,7 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
       contextIsolation: true,
       nodeIntegration: false,
       // So kennt die Seite ihre Sprache schon beim ersten Bild.
-      additionalArguments: [`${LANGUAGE_ARGUMENT}${currentLanguage()}`]
+      additionalArguments: [`${LANGUAGE_ARGUMENT}${chosenLanguage()}`]
     }
   })
   // Sonst ersetzt der <title> der Seite den Namen der Umgebung.

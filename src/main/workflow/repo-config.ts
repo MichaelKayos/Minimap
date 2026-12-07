@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { sha256OfText, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { workflowConfig, workflowDefaults } from './config-store'
@@ -40,7 +40,7 @@ export async function readRepoConfig(environmentPath: string, language: Language
   const version = (value as { version?: unknown }).version
   // Ohne `version` gilt die erste Fassung: So taugt auch eine von Hand geschriebene Datei.
   if (version !== undefined && version !== REPO_CONFIG_VERSION) return { kind: 'problem', problem: 'version' }
-  return { kind: 'ok', config: normalizeConfig(value, workflowDefaults(language)), hash: hashOf(text) }
+  return { kind: 'ok', config: normalizeConfig(value, workflowDefaults(language)), hash: sha256OfText(text) }
 }
 
 /** Die Konfiguration der Umgebung: aus dem Repository, wenn es die Datei gibt und sie taugt, sonst die lokale. */
@@ -108,9 +108,9 @@ export async function writeRepoConfig(
         if (found) return { kind: 'exists' }
         await mkdir(dirname(target), { recursive: true })
         await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
-        return { kind: 'saved', hash: hashOf(text) }
+        return { kind: 'saved', hash: sha256OfText(text) }
       }
-      if (current === undefined || hashOf(current) !== expected) return { kind: 'changed' }
+      if (current === undefined || sha256OfText(current) !== expected) return { kind: 'changed' }
       if (current === text) return { kind: 'saved', hash: expected }
       const real = found!.target!
       const temp = join(dirname(real), `.${basename(real)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
@@ -118,7 +118,7 @@ export async function writeRepoConfig(
         await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
         // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
         const again = await readText(real)
-        if (again === undefined || hashOf(again) !== expected) {
+        if (again === undefined || sha256OfText(again) !== expected) {
           await rm(temp, { force: true })
           return { kind: 'changed' }
         }
@@ -127,7 +127,7 @@ export async function writeRepoConfig(
         await rm(temp, { force: true }).catch(() => undefined)
         throw error
       }
-      return { kind: 'saved', hash: hashOf(text) }
+      return { kind: 'saved', hash: sha256OfText(text) }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
       return { kind: 'failed', message: message(error) }

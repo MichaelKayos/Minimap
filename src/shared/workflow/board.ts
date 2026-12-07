@@ -1,5 +1,5 @@
 /** Regeln des Boards: Spalte, Blockaden, Zähler und was mit einem Ticket geht. */
-import { splitBlockerId, statusWord } from './markdown'
+import { splitBlockerId, statusLineWord } from './markdown'
 import { sessionStatuses, type Session, type SessionStatus } from '../session'
 import type { Feature, Ticket, WorkflowConfig } from './model'
 
@@ -8,7 +8,7 @@ export const isArchived = (ticket: Pick<Ticket, 'status'>): boolean => ticket.st
 
 /** Erledigt für Abhängigkeiten: geschlossen, auch wenn es danach archiviert wurde. */
 const isDone = (ticket: Pick<Ticket, 'status' | 'archivedFrom'>): boolean =>
-  isClosed(ticket) || (isArchived(ticket) && statusWord(ticket.archivedFrom) === 'resolved')
+  isClosed(ticket) || (isArchived(ticket) && statusLineWord(ticket.archivedFrom) === 'resolved')
 
 /** Wird ein offenes Ticket bei „Feature einstellen“ zu `wontfix`? */
 export const isOpenWork = (ticket: Pick<Ticket, 'status'>): boolean =>

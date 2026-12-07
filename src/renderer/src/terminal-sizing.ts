@@ -1,9 +1,5 @@
 import type { HostInfo } from '../../shared/host'
-
-interface TerminalSize {
-  cols: number
-  rows: number
-}
+import type { TerminalSize } from '../../shared/terminal'
 
 /** Wie ein Terminal seine Größe an die PTY gibt. Leer: wie bisher. */
 interface TerminalSizing {

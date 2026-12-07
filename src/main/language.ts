@@ -30,13 +30,13 @@ export function languageSetting(): LanguageSetting {
   return setting
 }
 
-export function currentLanguage(): Language {
+export function chosenLanguage(): Language {
   return resolveLanguage(languageSetting(), app.getPreferredSystemLanguages(), process.env['MINIMAP_LANGUAGE'])
 }
 
 /** Einmal, sobald die App bereit ist: Ab dann liefert `messages()` die richtige Sprache. */
 export function initLanguage(): void {
-  useLanguage(currentLanguage())
+  useLanguage(chosenLanguage())
 }
 
 /** Merkt die Wahl und meldet eine geänderte Sprache. */
@@ -49,7 +49,7 @@ export function setLanguageSetting(next: LanguageSetting): void {
     logError('language.write', error)
   }
   // Auch ohne neue Sprache: Das Menü zeigt die neue Wahl.
-  const language = currentLanguage()
+  const language = chosenLanguage()
   useLanguage(language)
   listeners.forEach((listener) => listener(language))
 }

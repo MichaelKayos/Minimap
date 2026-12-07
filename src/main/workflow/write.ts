@@ -47,7 +47,7 @@ import {
 } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
 import { bugCriteria, fileHeadings, firstTickets, reviveNotes, screenshotAlts, sunsetNotes } from '../../shared/workflow/prompt'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { sha256OfText, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { isInside } from '../folders'
@@ -235,7 +235,7 @@ async function writeTicket(
 ): Promise<TicketWriteResult> {
   const text = await readText(target)
   if (text === undefined) return { kind: 'changed' }
-  const ticket = readTicket(path, text, hashOf(text))
+  const ticket = readTicket(path, text, sha256OfText(text))
   if (!ticket) return { kind: 'refused', reason: 'outside' }
   if (ticket.hash !== hash) return { kind: 'changed', ticket }
 
@@ -249,13 +249,13 @@ async function writeTicket(
     await writeFile(temp, applied.text, { encoding: 'utf8', flag: 'wx' })
     // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
     const current = await readText(target)
-    if (current === undefined || hashOf(current) !== hash) {
+    if (current === undefined || sha256OfText(current) !== hash) {
       await rm(temp, { force: true })
-      const changed = current === undefined ? undefined : readTicket(path, current, hashOf(current))
+      const changed = current === undefined ? undefined : readTicket(path, current, sha256OfText(current))
       return { kind: 'changed', ticket: changed }
     }
     await replaceFile(temp, target)
-    return { kind: 'saved', ticket: readTicket(path, applied.text, hashOf(applied.text))! }
+    return { kind: 'saved', ticket: readTicket(path, applied.text, sha256OfText(applied.text))! }
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined)
     return { kind: 'failed', message: message(error) }
@@ -586,7 +586,7 @@ async function rewrite(
     const text = await readText(target)
     if (text === undefined) return { kind: 'skipped' }
     const result = await serially(target, () =>
-      writeTicket(environmentPath, config, path, target, hashOf(text), change, language))
+      writeTicket(environmentPath, config, path, target, sha256OfText(text), change, language))
     if (result.kind === 'saved') return { kind: changed(result.ticket) ? 'saved' : 'skipped' }
     if (result.kind === 'failed') return result
     if (result.kind === 'refused') return { kind: 'skipped' }
@@ -615,7 +615,7 @@ export async function editFeature(
   const spec = join(folder, 'spec.md')
   return serially(spec, async () => {
     const current = await readText(spec)
-    if ((current === undefined ? '' : hashOf(current)) !== input.hash) return { kind: 'changed' }
+    if ((current === undefined ? '' : sha256OfText(current)) !== input.hash) return { kind: 'changed' }
     const before = { title: feature.title }
     const after = { title: input.title, description: input.description }
     const next = current === undefined
@@ -632,7 +632,7 @@ export async function editFeature(
       await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
       // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
       const again = await readText(spec)
-      if (again === undefined || hashOf(again) !== input.hash) {
+      if (again === undefined || sha256OfText(again) !== input.hash) {
         await rm(temp, { force: true })
         return { kind: 'changed' }
       }

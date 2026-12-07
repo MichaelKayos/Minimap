@@ -206,7 +206,7 @@ function replaceCriterion(body: string, index: number, line: (match: RegExpMatch
 }
 
 /** Das Statuswort vorn, ohne Formatierung: „resolved — siehe unten“ ergibt `resolved`. */
-export function statusWord(text: string): string {
+export function statusLineWord(text: string): string {
   return /^[`*_]*([\w-]+)/.exec(text)?.[1]?.toLowerCase() ?? ''
 }
 
@@ -291,7 +291,7 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
     title: field('title') || /^#[ \t]+(?:#?\d+:[ \t]*)?(.+)$/m.exec(body)?.[1]?.trim() || location.file.slice(0, -3),
     description: field('description') || legacyField(body, 'What to build') || '',
     type: (field('type') || legacyField(body, 'Type') || 'task').toLowerCase(),
-    status: statusWord(statusText),
+    status: statusLineWord(statusText),
     statusText,
     stage: field('stage'),
     blockedBy: blockedByField === undefined
@@ -315,7 +315,7 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
  */
 export function featureInfo(id: string, spec: string | undefined): { title: string; description: string; sunset: boolean; sunsetReason: string } {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
-  const sunset = statusWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
+  const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
   const title = fieldText(frontmatter, 'title') || /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim()
   const fallback = id.replace(/[-_]+/g, ' ').replace(/^./u, (letter) => letter.toLocaleUpperCase())
@@ -453,7 +453,7 @@ export function restoreTicket(markdown: string, previous: string): string {
 /** Schließt ein Ticket. `previous`: die bisherige Statuszeile, für `reopenTicket`. */
 export function resolveTicket(markdown: string, previous: string): string {
   const next = setStatus(markdown, 'resolved')
-  return previous && statusWord(previous) !== 'resolved' ? setField(next, 'resolved_from', previous) : next
+  return previous && statusLineWord(previous) !== 'resolved' ? setField(next, 'resolved_from', previous) : next
 }
 
 /**

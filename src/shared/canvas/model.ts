@@ -118,7 +118,7 @@ export interface CanvasUpdate {
   state: CanvasState
 }
 
-export type SaveResult =
+export type CanvasSaveResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei weicht von `baseHash` ab; nichts wurde geschrieben. */
   | { kind: 'changed'; state: CanvasState }

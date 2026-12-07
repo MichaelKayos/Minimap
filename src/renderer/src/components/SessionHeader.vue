@@ -4,7 +4,7 @@ import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import type { Half } from '../split-view'
 import { isComplete } from '../start-steps'
-import { originTitle, originWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
+import { originTitle, originWord, statusClass, statusHint, sessionStatusWord, subagentLabel, subagentName, titleOf } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -45,7 +45,7 @@ const failed = computed(() => starting.value &&
   (build.value?.failure !== undefined || (props.sessionId === undefined && !!terminals.newSession?.failure)))
 const statusText = computed(() => {
   if (failed.value) return t.value.environment.common.startFailed
-  return fresh.value ? t.value.environment.common.starting : statusWord(session.value?.status)
+  return fresh.value ? t.value.environment.common.starting : sessionStatusWord(session.value?.status)
 })
 /** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
 const titleText = computed(() =>

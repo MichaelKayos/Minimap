@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { app } from 'electron'
 import { setup } from '../../../shared/contract/setup'
-import { currentLanguage } from '../../../shared/i18n/current'
+import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import { asObject, readJsonFile, writeJsonFile } from '../../json-file'
@@ -60,8 +60,8 @@ function addFolder(key: string, environmentPath: string): void {
 const context = (): SetupContext => ({
   userTemplatesFolder: join(app.getPath('userData'), USER_SETUP_TEMPLATES_FOLDER),
   appVersion: app.getVersion(),
-  language: currentLanguage(),
-  sessionTemplates: sessionTemplateSeeder(currentLanguage())
+  language: processLanguage(),
+  sessionTemplates: sessionTemplateSeeder(processLanguage())
 })
 
 async function statusOf(environmentPath: string): Promise<SetupStatus> {

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { joinPath, relativePath } from '../../shared/workflow/paths'
-import { hashOf } from '../explorer/canvas-file'
+import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { isInside } from '../folders'
 
@@ -110,7 +110,7 @@ async function readFeature(
   }
   const feature: Feature = {
     id, path: folder, ...featureInfo(id, spec), hasSpec, hasMap, hasIssues: !!issueEntries,
-    specHash: spec === undefined ? '' : hashOf(spec)
+    specHash: spec === undefined ? '' : sha256OfText(spec)
   }
   snapshot.features.push(feature)
 
@@ -120,7 +120,7 @@ async function readFeature(
     tickets.push(...await Promise.all(files.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
       const path = joinPath(folder, 'issues', name)
       const { text } = await readEntryText(environmentPath, path)
-      return (text === undefined ? undefined : readTicket(path, text, hashOf(text))) ?? path
+      return (text === undefined ? undefined : readTicket(path, text, sha256OfText(text))) ?? path
     })))
   }
   for (const ticket of tickets) {

@@ -5,7 +5,7 @@
  * Reine Logik ohne Oberfläche.
  */
 import { computed, ref, shallowRef } from 'vue'
-import type { FilePreview, SaveResult } from '../../../shared/explorer'
+import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 
 /** Ein Textfeld kennt nur LF. Das Zeilenende der Datei stellt das Speichern wieder her. */
 export const normalizeLineEndings = (text: string): string => text.replace(/\r\n?/g, '\n')
@@ -40,7 +40,7 @@ interface EditModelOptions {
     text: string,
     expectedHash: string | null,
     overwrite: boolean
-  ): Promise<SaveResult>
+  ): Promise<FileSaveResult>
   /** Die Datei ist nicht mehr, wie sie geladen wurde. `true`: Trotzdem überschreiben. */
   confirmOverwrite(): Promise<boolean>
   /** Die Ansicht soll diesen Stand der Datei zeigen. */

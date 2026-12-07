@@ -26,7 +26,7 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { sha256OfText, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { logError } from '../logger'
@@ -90,7 +90,7 @@ export async function readTemplates(store: TemplateStore): Promise<{ templates: 
     const id = templateIdOf(file)
     const text = id === undefined ? undefined : await readFileOf(store, id)
     const template = id === undefined || text === undefined ? undefined : parseTemplate(id, store.origin, text)
-    if (template && text !== undefined) templates.push({ ...template, hash: hashOf(text) })
+    if (template && text !== undefined) templates.push({ ...template, hash: sha256OfText(text) })
     else invalid.push({ origin: store.origin, file })
   }
   return { templates, invalid }
@@ -137,7 +137,7 @@ export async function writeTemplate(
   if (!(await allowed(store, id))) return { kind: 'refused' }
   const { full } = locate(store, id)
   const text = serializeTemplate(content)
-  const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: hashOf(text) } })
+  const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: sha256OfText(text) } })
   return serially(full, async (): Promise<TemplateWriteResult> => {
     writes.begin()
     try {
@@ -150,7 +150,7 @@ export async function writeTemplate(
         return saved()
       }
       const current = found === 'file' ? await readFileOf(store, id) : undefined
-      const unchanged = (now: string | undefined): boolean => expected === undefined || (now !== undefined && hashOf(now) === expected)
+      const unchanged = (now: string | undefined): boolean => expected === undefined || (now !== undefined && sha256OfText(now) === expected)
       if (!unchanged(current)) return { kind: 'changed' }
       if (current === text) return saved()
       const temp = join(dirname(full), `.${basename(full)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
@@ -188,7 +188,7 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
       if (found === 'other') return { kind: 'refused' }
       if (expected !== undefined) {
         const current = await readFileOf(store, id)
-        if (current === undefined || hashOf(current) !== expected) return { kind: 'changed' }
+        if (current === undefined || sha256OfText(current) !== expected) return { kind: 'changed' }
       }
       await rm(full)
       return { kind: 'deleted' }

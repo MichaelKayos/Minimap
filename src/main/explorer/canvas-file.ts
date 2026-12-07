@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, realpath, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { CANVAS_EDIT_BYTES, type CanvasState, type SaveResult } from '../../shared/canvas/model'
+import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import { isInside } from '../folders'
 import { resolveEntry } from './entries'
 
@@ -11,7 +11,7 @@ const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
 const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
 
 /** Die Prüfsumme, mit der die Oberfläche merkt, ob die Datei sich geändert hat. */
-export function hashOf(text: string): string {
+export function sha256OfText(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
@@ -37,7 +37,7 @@ async function stateOf(file: FileHandle): Promise<CanvasState> {
   try {
     // Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert.
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-    return { kind: 'text', text, hash: hashOf(text) }
+    return { kind: 'text', text, hash: sha256OfText(text) }
   } catch {
     return unreadable
   }
@@ -73,7 +73,7 @@ export async function readCanvas(environmentPath: string, entry: unknown): Promi
   return readTarget(found.target)
 }
 
-function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message: string): SaveResult {
+function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message: string): CanvasSaveResult {
   return { kind: 'failed', reason, message }
 }
 
@@ -135,7 +135,7 @@ export async function saveCanvas(
   baseHash: string,
   text: string,
   create: boolean
-): Promise<SaveResult> {
+): Promise<CanvasSaveResult> {
   if (typeof entry !== 'string') return failed('missing', 'missing: no path')
   let found = await resolveEntry(environmentPath, entry)
   let folder: string
@@ -182,7 +182,7 @@ export async function saveCanvas(
       }
     }
     await replaceFile(temp, target)
-    return { kind: 'saved', hash: hashOf(text) }
+    return { kind: 'saved', hash: sha256OfText(text) }
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined)
     const message = error instanceof Error ? error.message : String(error)

@@ -9,7 +9,7 @@ import { formatTime, formatWhen } from '../format'
 import { readableError, type ReadableError } from '../readable-error'
 import { useMessages } from '../i18n'
 import { shortcutsFor } from '../shortcuts'
-import { statusClass, statusHint, statusWord } from '../status'
+import { statusClass, statusHint, sessionStatusWord } from '../status'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ErrorDetails from './ErrorDetails.vue'
@@ -285,7 +285,7 @@ function moveFocus(event: KeyboardEvent): void {
                   <span>{{ t.start.sessionCount(overview.count) }}</span>
                   <span v-if="overview.status" class="state-word" :title="statusHint(overview.status)">
                     <span class="status-dot" aria-hidden="true"></span>
-                    <span class="status-word">{{ statusWord(overview.status) }}</span>
+                    <span class="status-word">{{ sessionStatusWord(overview.status) }}</span>
                   </span>
                 </template>
                 <!-- Ohne Übersicht keine Zahl, kein „–“ (L3). -->

@@ -10,7 +10,7 @@ import {
   type CanvasDoc,
   type CanvasNode,
   type CanvasState,
-  type SaveResult,
+  type CanvasSaveResult,
   type TextLayout
 } from '../../../shared/canvas/model'
 import { parseCanvas } from '../../../shared/canvas/parse'
@@ -26,7 +26,7 @@ const SAVE_ATTEMPTS = 3
 const OWN_HASHES = 8
 
 interface CanvasDocumentDeps {
-  save(text: string, baseHash: string, create: boolean): Promise<SaveResult>
+  save(text: string, baseHash: string, create: boolean): Promise<CanvasSaveResult>
   setTimer(fn: () => void, ms: number): () => void // für Tests ersetzbar
 }
 
@@ -281,7 +281,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       const waiting = held?.waiting ?? false
       const replaced = base.hash
       busy = true
-      let result: SaveResult
+      let result: CanvasSaveResult
       try {
         result = await deps.save(text, create ? '' : base.hash, create)
       } catch (error) {

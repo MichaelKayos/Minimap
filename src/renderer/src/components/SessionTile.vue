@@ -5,7 +5,7 @@ import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { useNow } from '../now'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
-import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
+import { originIcon, originTitle, originWord, statusClass, statusHint, sessionStatusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -94,7 +94,7 @@ const titleText = computed(() => props.session.title || build.value?.name ||
 const statusText = computed(() => {
   if (failed.value && starting.value) return t.value.environment.common.startFailed
   if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
-  return statusWord(props.session.status)
+  return sessionStatusWord(props.session.status)
 })
 /**
  * Das Model kurz, damit es neben Status und Zeit nicht vorlaut wird:

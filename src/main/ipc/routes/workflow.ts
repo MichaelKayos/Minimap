@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { app } from 'electron'
 import { workflow } from '../../../shared/contract/workflow'
-import { currentLanguage } from '../../../shared/i18n/current'
+import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
 import { publish } from '../publish'
 import { environmentOf, environmentWindowContents } from '../../windows'
@@ -39,7 +39,7 @@ const templateStore = (origin: TemplateFileOrigin, environmentPath: string): Tem
  * wenn es schon andere Datei-Vorlagen gibt (sonst gingen eigene Prompts verloren).
  */
 async function seedSet(environmentPath: string): Promise<ReturnType<typeof builtinTemplates>> {
-  return builtinTemplates(currentLanguage(), await configOf(environmentPath))
+  return builtinTemplates(processLanguage(), await configOf(environmentPath))
 }
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
@@ -72,7 +72,7 @@ async function hasFileTemplates(environmentPath: string): Promise<boolean> {
 
 /** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
 const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
-  workflowConfigState(configFilePath(), environmentPath, currentLanguage())
+  workflowConfigState(configFilePath(), environmentPath, processLanguage())
 
 const configOf = async (environmentPath: string): Promise<WorkflowConfigState['config']> => (await stateOf(environmentPath)).config
 
@@ -120,7 +120,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
     }),
     router.handle(workflow.saveConfig, async ({ config: input, hash }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const language = currentLanguage()
+      const language = processLanguage()
       const wanted = normalizeConfig(input, workflowDefaults(language))
       // Ein unbrauchbarer Pfad fällt beim Prüfen auf die Vorgabe zurück; das hier meldet ihn.
       const resolved = await resolveRoot(environmentPath, input.root)
@@ -166,20 +166,20 @@ export function routeWorkflow(router: AppRouter): Disposable {
     router.handle(workflow.ticketImage, ({ ticket, src }, sender) => readTicketImage(environmentPathOf(sender), ticket, src)),
     router.handle(workflow.update, async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await updateTicket(environmentPath, await configOf(environmentPath), path, hash, change, currentLanguage())
+      const result = await updateTicket(environmentPath, await configOf(environmentPath), path, hash, change, processLanguage())
       refreshWorkflow(sender)
       return result
     }),
     router.handle(workflow.createTicket, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await createTicket(environmentPath, await configOf(environmentPath), input, currentLanguage())
+      const result = await createTicket(environmentPath, await configOf(environmentPath), input, processLanguage())
       refreshWorkflow(sender)
       return result
     }),
     router.handle(workflow.createFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const config = await configOf(environmentPath)
-      const result = await createFeature(environmentPath, config, input, currentLanguage())
+      const result = await createFeature(environmentPath, config, input, processLanguage())
       // Ein eben angelegter Basisordner braucht einen Wächter.
       showWorkflow(environmentPath, config.root, sender)
       refreshWorkflow(sender)
@@ -187,13 +187,13 @@ export function routeWorkflow(router: AppRouter): Disposable {
     }),
     router.handle(workflow.editFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await editFeature(environmentPath, await configOf(environmentPath), input, currentLanguage())
+      const result = await editFeature(environmentPath, await configOf(environmentPath), input, processLanguage())
       refreshWorkflow(sender)
       return result
     }),
     router.handle(workflow.sunsetFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await setFeatureSunset(environmentPath, await configOf(environmentPath), input, currentLanguage())
+      const result = await setFeatureSunset(environmentPath, await configOf(environmentPath), input, processLanguage())
       refreshWorkflow(sender)
       return result
     }),

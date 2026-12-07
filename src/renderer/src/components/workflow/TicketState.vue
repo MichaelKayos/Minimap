@@ -18,7 +18,7 @@ import { blockerLabel, isArchived, isClosed, type Blocker } from '../../../../sh
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { ticketEntry } from '../../../../shared/workflow/templates'
-import { statusClass, statusHint, statusWord } from '../../status'
+import { statusClass, statusHint, sessionStatusWord } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -72,7 +72,7 @@ function openSession(): void {
       <AppIcon name="terminal" /> {{ t.workflow.startingSession.label }}
     </span>
     <span v-else-if="preferOpen && session" class="state session" :class="statusClass(session.status)" :title="statusHint(session.status)">
-      <span class="status-dot" aria-hidden="true"></span> {{ statusWord(session.status) }}
+      <span class="status-dot" aria-hidden="true"></span> {{ sessionStatusWord(session.status) }}
     </span>
     <span v-else-if="blockers.length" class="state blocked">
       <AppIcon name="lock" /> {{ t.workflow.board.blockedWord }} ·
@@ -90,7 +90,7 @@ function openSession(): void {
       </template>
     </span>
     <span v-else-if="showSession && session" class="state session" :class="statusClass(session.status)" :title="statusHint(session.status)">
-      <span class="status-dot" aria-hidden="true"></span> {{ statusWord(session.status) }}
+      <span class="status-dot" aria-hidden="true"></span> {{ sessionStatusWord(session.status) }}
     </span>
     <span v-else-if="ticket.status" class="state status" :title="workflow.statusTitle(ticket.status)">{{ workflow.statusLabel(ticket.status) }}</span>
     <span v-else class="state none">{{ t.workflow.board.noStatus }}</span>

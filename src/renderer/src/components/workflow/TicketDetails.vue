@@ -11,12 +11,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { blockerLabel, canMove, closeRefusal, columnFromStage, columnOf, inTriage, isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Criterion } from '../../../../shared/workflow/model'
-import { statusWord as trackerStatus } from '../../../../shared/workflow/markdown'
+import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { ticketEntry } from '../../../../shared/workflow/templates'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { shortcutsFor } from '../../shortcuts'
-import { statusClass, statusHint, statusWord, titleOf } from '../../status'
+import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -340,7 +340,7 @@ function keydown(event: KeyboardEvent): void {
                   </span>
                   <span v-else class="muted">{{ t.workflow.ticket.unknownSession(id) }}</span>
                   <span v-if="session?.status" class="session-state" :class="statusClass(session.status)" :title="statusHint(session.status)">
-                    <span class="status-dot"></span> {{ statusWord(session.status) }}
+                    <span class="status-dot"></span> {{ sessionStatusWord(session.status) }}
                   </span>
                 </li>
               </ul>
