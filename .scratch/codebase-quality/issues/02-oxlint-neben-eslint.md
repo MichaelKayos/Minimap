@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 02: oxlint neben ESLint einführen
 
 **What to build:** oxlint läuft als schneller erster Durchlauf vor ESLint; `eslint-plugin-oxlint` schaltet in ESLint die Regeln ab, die oxlint schon prüft.
@@ -13,7 +17,7 @@
 - [x] `npm run lint` führt erst oxlint, dann ESLint aus; ein Befund von oxlint bricht den Lauf ab.
 - [x] `eslint.config.js` nutzt `eslint-plugin-oxlint`, sodass jede Regel nur in einem der beiden Werkzeuge läuft; Vue-Templates, `boundaries` und typbasierte Regeln bleiben in ESLint.
 - [x] Die Unterdrückung von `no-misleading-character-class` in `src/main/rename/prompt-screen.ts` ist zu oxlint mitgezogen (oder bleibt in `eslint-suppressions.json`, falls ESLint die Regel behält).
-- [ ] `npm run check` läuft lokal grün; CI (`checks.yml`) läuft über den bestehenden Schritt `npm run lint` unter Windows und macOS grün.
+- [x] `npm run check` läuft lokal grün; CI (`checks.yml`) läuft über den bestehenden Schritt `npm run lint` unter Windows und macOS grün.
 
 ## Comments
 
@@ -27,4 +31,4 @@ Entscheidungen dazu stehen in `../spec.md` („Ziel“, „Umfang“, „Grenzen
 - `eslint-suppressions.json` ist leer (`{}`); die Unterdrückung steht jetzt als `oxlint-disable-next-line` mit Begründung in `prompt-screen.ts`. Die vorhandenen `eslint-disable`/`eslint-enable` für `no-control-regex` (6 Dateien) heißen jetzt `oxlint-…`, weil ESLint sie sonst als unbenutzt meldet.
 - Negativ geprüft: `debugger` in `.ts` und `var`/`debugger` in `.vue` meldet oxlint, `process.platform` in `src/shared` meldet weiter ESLint.
 - oxlint selbst: 95 Regeln auf 511 Dateien (alle versionierten `.ts`/`.js`/`.mjs`/`.cjs`/`.vue` außerhalb von `.scratch/`) in rund 0,1 s, mit Start über `npx` rund 4,6 s. Gemessen lokal unter Windows; `typescript/*`- und `vue/*`-Regeln melden nachweislich (`no-explicit-any`, `no-async-in-computed-properties`). Den Regelvergleich gibt es auch für eine `.mjs`- und eine `.cjs`-Datei, ohne Abweichung.
-- Offen: `npm run check` läuft lokal unter Windows grün (145 Testdateien, 1434 Tests). CI unter Windows und macOS ist noch nicht gelaufen, darum ist das letzte Kriterium nicht abgehakt und das Ticket bleibt in „Bauen“.
+- `npm run check` lokal unter Windows grün (145 Testdateien, 1434 Tests); CI („Prüfungen“) für `3fdae93` unter Windows und macOS grün. macOS nur in CI geprüft, nicht lokal.
