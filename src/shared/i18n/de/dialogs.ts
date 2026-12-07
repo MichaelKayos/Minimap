@@ -47,6 +47,7 @@ export const dialogs = {
   },
   entryMenu: {
     insert: 'In Session einfügen',
+    newSession: 'Neue Session mit Datei…',
     openBeside: 'Daneben öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',

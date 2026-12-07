@@ -18,6 +18,7 @@ import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
+import TemplatePicker from './workflow/TemplatePicker.vue'
 import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
@@ -410,6 +411,16 @@ function continueWithTemplate(choice: TemplateChoice): void {
   terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
 }
 
+/**
+ * „Neue Session mit Datei…“ im Explorer (session-templates/08): Die Datei steht
+ * als Erwähnung im Prompt, an der Stelle von `{{datei}}` oder am Anfang.
+ */
+function continueWithFile(choice: TemplateChoice): void {
+  const file = terminals.fileSession?.mention
+  terminals.closeFileSession()
+  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session', file }) })
+}
+
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
 watch(
@@ -790,6 +801,17 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       <SplitDivider v-if="terminals.splitView.second" />
       <EdgeDropZones v-if="terminals.zonesShown" />
       <SessionPicker v-if="terminals.pickerOpen" :sessions="store.inRaster ?? []" />
+      <TemplatePicker
+        v-if="terminals.fileSession"
+        entry="session"
+        none
+        :subject="{ kind: 'session', file: terminals.fileSession.mention }"
+        :title="t.workflow.templates.picker.sessionTitle"
+        :context="t.workflow.templates.picker.forFile(terminals.fileSession.path)"
+        :start-label="t.workflow.templates.picker.continue"
+        @close="terminals.closeFileSession"
+        @start="continueWithFile"
+      />
       <NewSessionDialog
         v-if="terminals.dialogOpen"
         :preset="terminals.dialogPreset"

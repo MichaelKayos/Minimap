@@ -6,7 +6,7 @@
 
 **Blocked by:** 07
 
-**Status:** needs-triage
+**Status:** claimed
 
 ## Abnahmekriterien
 

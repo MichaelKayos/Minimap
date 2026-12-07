@@ -4675,6 +4675,60 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
+    it('öffnet über „Neue Session mit Datei…“ Vorlagen und den Dialog mit der Datei im Prompt (session-templates/08)', async () => {
+      const newSessionLabel = 'Neue Session mit Datei…'
+      const picker = $('dialog.template-picker')
+      const form = $('dialog.new-session-dialog')
+      await openProject()
+      try {
+        // Nur Dateien: Ordner haben den Eintrag nicht.
+        expect(await menuOf(fileRow('README.md'))).toContainEqual([newSessionLabel, true])
+        expect((await menuOf(fileRow('docs'))).map(([label]) => label)).not.toContain(newSessionLabel)
+
+        // „Keine Vorlage“ steht zuerst und ist gewählt: nur die Erwähnung, wie beim Ziehen.
+        await menuOf(fileRow(spaced))
+        await chooseInEntryMenu(newSessionLabel)
+        await expect(picker.$('h1')).toHaveText('Neue Session mit Vorlage')
+        await expect(picker).toHaveText(expect.stringContaining(`Mit der Datei ${spaced}.`))
+        const names = await picker.$$('.option-name').map((name) => name.getText())
+        expect(names).toEqual(['Keine Vorlage', 'Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+        await expect(picker.$('input[type="radio"]:checked')).toBeFocused()
+        const mention = `@"${spaced}"`
+        await expect(picker.$('textarea')).toHaveValue(`${mention} `)
+        // Ohne Platzhalter am Anfang, mit {{datei}} an dessen Stelle (hinter dem Skill).
+        await picker.$('label*=Idee zu Feature').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('Ich habe eine Idee'))
+        expect((await picker.$('textarea').getValue()).startsWith(`${mention}\n\nIch habe eine Idee`)).toBe(true)
+        await picker.$('label*=Grilling ohne Ticket').click()
+        await expect(picker.$('textarea')).toHaveValue(expect.stringMatching(/^\/grilling @"Meine Notiz \(alt\)\.md"\n\n/))
+        await browser.keys(Key.Escape)
+        await expect(picker).not.toBeExisting()
+        await expect(form).not.toExist()
+
+        // „Weiter“ öffnet „Neue Session“ mit dem Prompt; Ordner und Modell bleiben wählbar.
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu(newSessionLabel)
+        await picker.$('label*=Recherche ohne Ticket').click()
+        await picker.$('button*=Weiter').click()
+        await expect(picker).not.toBeExisting()
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue(expect.stringMatching(/^\/research @README\.md\n\n/))
+        await expect(form.$('.caption=Startordner')).toBeDisplayed()
+        await expect(form.$$('select')[0]).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu(newSessionLabel)
+        await picker.$('button*=Weiter').click()
+        await expect(form.$('textarea')).toHaveValue('@README.md ')
+        await browser.keys(Key.Escape)
+        await expect(form).not.toExist()
+      } finally {
+        await restoreMenus()
+      }
+    })
+
     // Unter macOS fügt Cmd+V über das Menü ein, dort bleibt alles wie es war.
     ;(isWindows ? it : it.skip)('fügt mit Strg+V Text ein und macht mit Umschalt+Enter eine neue Zeile', async () => {
       await runInBackground('tasten03')
