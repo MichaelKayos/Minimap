@@ -6123,6 +6123,95 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     })
   })
 
+  describe('Projekt einrichten (app-rahmen/22)', () => {
+    const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
+    const setupDialog = () => $('dialog[open].setup-dialog')
+    const planRow = (path) => setupDialog().$(`//li[code[normalize-space(.)="${path}"]]`)
+    /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
+    const openOther = async (path) => {
+      await withDialogs(async ({ choose }) => {
+        await pick(choose, path)
+        await openFolder().click()
+      })
+      return switchToNewWindow([startWindow], environmentReady)
+    }
+    /** Datei → Projekt einrichten …, an das Fenster dieses Ordners. */
+    const setupFromMenu = (name) => browser.electron.execute((electron, wanted) => {
+      const window = electron.BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(wanted))
+      electron.Menu.getApplicationMenu().getMenuItemById('project-setup').click(undefined, window)
+    }, name)
+    const confirm = async () => {
+      await browser.waitUntil(() => setupDialog().$('button[type="submit"]').isEnabled(), { timeoutMsg: '„Einrichten“ bleibt gesperrt' })
+      await setupDialog().$('button[type="submit"]').click()
+      await expect(setupDialog().$('.outcome')).toHaveText(expect.stringContaining('Eingerichtet.'))
+    }
+
+    it('richtet einen leeren Ordner erst nach der Bestätigung ein und blendet danach den Hinweis aus', async () => {
+      const empty = folder('Ostlicht')
+      await rm(empty, { recursive: true, force: true })
+      await mkdir(empty, { recursive: true })
+      await openOther(empty)
+      await expect($('.setup-hint')).toBeDisplayed()
+      await $('.setup-hint').$('button=Projekt einrichten …').click()
+      await expect(setupDialog()).toBeDisplayed()
+      await expect($('#setup-root')).toHaveValue('.scratch')
+      await expect(planRow('AGENTS.md')).toHaveText(expect.stringContaining('wird angelegt'))
+      await expect(planRow('CLAUDE.md')).toHaveText(expect.stringContaining('wird angelegt'))
+      // Der Ticket-Ordner wird wie der Basisordner des Boards geprüft.
+      await $('#setup-root').setValue('../draußen')
+      await expect($('#setup-root-state')).toHaveText('Der Pfad führt aus dem Ordner hinaus.')
+      await expect(setupDialog().$('button[type="submit"]')).toBeDisabled()
+      await $('#setup-root').setValue('tickets')
+      await expect(planRow('tickets/')).toHaveText(expect.stringContaining('wird angelegt'))
+      // Ohne Bestätigung ist nichts geschrieben.
+      expect(await readdir(empty)).toEqual([])
+
+      await confirm()
+      expect(await readFile(join(empty, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n')
+      expect(await readFile(join(empty, 'AGENTS.md'), 'utf8')).toContain('# Ostlicht')
+      expect(await readFile(join(empty, 'docs', 'agents', 'issue-tracker.md'), 'utf8')).toContain('`tickets/`')
+      expect(JSON.parse(await readFile(join(empty, '.minimap', 'workflow.json'), 'utf8')).root).toBe('tickets')
+      const setup = JSON.parse(await readFile(join(empty, '.minimap', 'setup.json'), 'utf8'))
+      expect(setup).toMatchObject({ version: 1, language: 'de', agentFile: 'AGENTS.md' })
+      expect(Object.keys(setup.files)).toEqual(['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md',
+        'docs/agents/triage-labels.md', 'docs/agents/domain.md'])
+      await access(join(empty, 'tickets'))
+      await expect($('.setup-hint')).not.toBeExisting()
+
+      await setupDialog().$('button=Schließen').click()
+      await expect(setupDialog()).not.toBeExisting()
+      // Eingerichtet: Der Dialog sagt es, statt etwas anzubieten.
+      await setupFromMenu('Ostlicht')
+      await expect(setupDialog().$('.outcome')).toHaveText(expect.stringContaining('schon eingerichtet'))
+    })
+
+    it('ergänzt eine vorhandene CLAUDE.md und lässt den Hinweis für den Ordner ausblenden', async () => {
+      const withClaude = folder('Westwind')
+      await rm(withClaude, { recursive: true, force: true })
+      await mkdir(withClaude, { recursive: true })
+      await writeFile(join(withClaude, 'CLAUDE.md'), '# Regeln\n')
+      await writeFile(join(withClaude, 'GLOSSARY.md'), '# Eigenes Glossar\n')
+      await openOther(withClaude)
+      await $('.setup-hint').$('button[aria-label="Hinweis für diesen Ordner ausblenden"]').click()
+      await expect($('.setup-hint')).not.toBeExisting()
+
+      // Ohne Hinweis über das Menü.
+      await setupFromMenu('Westwind')
+      await expect(planRow('CLAUDE.md')).toHaveText(expect.stringContaining('bekommt den Minimap-Abschnitt'))
+      await expect(planRow('GLOSSARY.md')).toHaveText(expect.stringContaining('ist da, bleibt unverändert'))
+      await expect(planRow('AGENTS.md')).not.toBeExisting()
+      await confirm()
+      expect(await readFile(join(withClaude, 'CLAUDE.md'), 'utf8')).toMatch(/^# Regeln\n\n<!-- minimap:start -->\n[\s\S]*docs\/agents\/[\s\S]*<!-- minimap:end -->\n$/)
+      expect(await readFile(join(withClaude, 'GLOSSARY.md'), 'utf8')).toBe('# Eigenes Glossar\n')
+      await expect(access(join(withClaude, 'AGENTS.md'))).rejects.toThrow()
+      const setup = JSON.parse(await readFile(join(withClaude, '.minimap', 'setup.json'), 'utf8'))
+      expect(setup.agentFile).toBe('CLAUDE.md')
+      expect(setup.files['CLAUDE.md'].mode).toBe('section')
+      expect(setup.files['GLOSSARY.md'].mode).toBe('skipped')
+      await setupDialog().$('button=Schließen').click()
+    })
+  })
+
   describe('Ordner öffnen und wechseln', () => {
     const otherName = 'Suedlicht'
     const other = join(process.env.MINIMAP_E2E_ROOT, otherName)
