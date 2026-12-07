@@ -107,11 +107,13 @@ const footerHint = computed(() => {
   return t.value.workflow.ticketDetails.startHint(target ? workflow.columnTitle(target) : undefined)
 })
 
-function primary(): void {
+/** `withOptions`: Alt+Klick auf den Start, in den Dialog „Neue Session“ (session-templates/11). */
+function primary(withOptions = false): void {
   const current = ticket.value
   if (!current || busy.value) return
   if (openFirst.value) void terminals.openSession(openFirst.value)
-  else if (next.value?.canStart) workflow.startSession(current.path)
+  // Läuft schon eine Session, fragt der Start erst nach (session-templates/11).
+  else if (next.value?.canStart) workflow.requestStart(current.path, withOptions)
 }
 
 /* „Speichert …“ erst, wenn das Schreiben länger dauert: Kurze Schreibvorgänge flackern sonst. */
@@ -439,7 +441,7 @@ function keydown(event: KeyboardEvent): void {
           type="button"
           class="button primary"
           :title="`${t.workflow.ticketDetails.openSession} (${shortcut.label('Enter')})`"
-          @click="primary"
+          @click="primary()"
         >
           <AppIcon name="terminal" /> {{ t.workflow.ticketDetails.openSession }}
         </button>
@@ -456,9 +458,9 @@ function keydown(event: KeyboardEvent): void {
             type="button"
             class="button primary main"
             :disabled="!next.canStart || busy"
-            :title="next.canStart ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)} (${shortcut.label('Enter')})` : undefined"
+            :title="next.canStart ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)} (${shortcut.label('Enter')}). ${t.workflow.templates.picker.altHint}` : undefined"
             :aria-describedby="footerHint ? 'ticket-footer-hint' : undefined"
-            @click="primary"
+            @click="(event: MouseEvent) => primary(event.altKey)"
           >
             <AppIcon name="play" /> {{ template.name }}
           </button>

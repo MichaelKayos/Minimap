@@ -362,9 +362,9 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="button new-session main"
-              :title="[t.workflow.templates.picker.startWith(boardTemplate.name), boardTemplate.description].filter(Boolean).join('. ')"
+              :title="[t.workflow.templates.picker.startWith(boardTemplate.name), boardTemplate.description, t.workflow.templates.picker.altHint].filter(Boolean).join('. ')"
               :aria-label="boardTemplate.name"
-              @click="workflow.featureId && workflow.startBoardSession(workflow.featureId)"
+              @click="(event: MouseEvent) => workflow.featureId && workflow.startBoardSession(workflow.featureId, event.altKey ? workflow.optionsChoice('feature-session') : undefined)"
             >
               <AppIcon name="terminal" /><span class="label">{{ boardTemplate.name }}</span>
             </button>

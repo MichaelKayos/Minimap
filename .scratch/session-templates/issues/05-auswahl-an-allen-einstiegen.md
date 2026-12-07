@@ -42,3 +42,5 @@ Nicht geprüft:
 - Slash-Befehle: Ob `claude` einen Prompt, der als erstes Argument mit `/grilling …` beginnt, als Skill ausführt, ist nicht mit einer echten Session geprüft. `claude --help` (2.1.337) nennt `--disable-slash-commands` („Disable all skills and commands“) und sagt, Skills würden „via /skill-name“ aufgelöst. Das spricht dafür, belegt es für das erste Argument aber nicht.
 - Die App lief nur im e2e, ein Blick in die laufende App fehlt (Breite langer Vorlagennamen auf Karten, gekürzt ab 14em).
 - Das Stapeln der Auswahl über dem Dialog prüft das e2e nur aus „Neues Ticket“. „Neuer Bug“ und „Neues Feature“ nutzen dieselbe Komponente und wurden dafür nicht eigens geprüft; bei „Neues Feature“ gilt das auch für die Rückfrage „Änderungen verwerfen?“ nach Esc.
+
+Nachtrag 2026-12-07, Slash-Befehle mit echtem `claude` 2.1.337 geprüft (Windows, Start wie aus Minimap): Ein Prompt mit `/skill` am Anfang lädt den Skill. Der Rest des Prompts wird zu den Argumenten, Kurznamen finden Plugin-Skills. Ein nicht installierter Skill ergibt „Unknown command“, und die Session bleibt leer. Einzelheiten unter „Skills im Prompt“ in `spec.md`.

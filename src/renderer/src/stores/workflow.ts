@@ -6,10 +6,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { PendingLink, SaveConfigResult } from '../../../shared/contract/workflow'
+import type { Session } from '../../../shared/session'
 import {
   attentionCounts,
   columnOf,
   linkedSessions,
+  liveSession,
   moveRefusal,
   needsYouFirst,
   nextStart as nextStartOf,
@@ -69,10 +71,24 @@ export type WorkflowView = 'features' | 'board'
  * die Standard-Vorlage des Einstiegs. `text` ist der im Auswahldialog
  * geänderte Prompt; er gilt wörtlich für genau diese Session, die Vorlage
  * bleibt, wie sie ist.
+ *
+ * `withOptions`: „Mit Optionen…“ im Auswahldialog (session-templates/11).
+ * Statt gleich zu starten, öffnet sich der Dialog „Neue Session“ mit diesem
+ * Prompt; bei einem Ticket mit dessen Block (Spalte beim Start, Hinweis auf
+ * verknüpfte Sessions), und die Session hängt danach am Ticket.
  */
 export interface TemplateChoice {
   template: SessionTemplate
   text?: string | undefined
+  withOptions?: boolean | undefined
+}
+
+/** Die Rückfrage vor einem neuen Start an einem Ticket, dessen Session noch läuft (session-templates/11). */
+export interface StartQuestion {
+  path: string
+  sessionId: string
+  /** Alt+Klick: „Trotzdem neue starten“ öffnet den Dialog „Neue Session“ statt gleich zu starten. */
+  withOptions?: boolean | undefined
 }
 
 /** Der Start an einem Ticket: Einstieg (sonst der der Karte) und die Wahl im Auswahldialog. */
@@ -351,6 +367,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const sessionState = (ticket: Ticket): TicketSessionState => ticketSessionState(ticket, findSession.value)
   /** Die verknüpften Sessions, die es noch gibt, die dringendste zuerst. */
   const sessionsOf = (ticket: Ticket): LinkedSession[] => linkedSessions(ticket, findSession.value)
+  /**
+   * Die laufende Session eines Tickets (`liveSession`): verknüpft, nicht
+   * archiviert, ihr Prozess lebt noch. Nur dann fragt der Start-Knopf nach.
+   */
+  const runningSessionOf = (ticket: Ticket): Session | undefined => liveSession(ticket, findSession.value)
+  /** Die offene Rückfrage „Zur Session wechseln“ oder „Trotzdem neue starten“. */
+  const startQuestion = shallowRef<StartQuestion>()
   /** Offene Tickets zählen; geschlossene, archivierte und verworfene brauchen niemanden mehr. */
   const counts = (list: readonly Ticket[]): AttentionCounts => attentionCounts(list, sessionState)
   /** Je Feature: Tickets, deren Session dich braucht, und solche, deren Session läuft. */
@@ -626,7 +649,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function openCreated(path: string, notice: string, start?: TicketStart): void {
     if (!tickets.value.some((one) => one.path === path)) {
       openWhenRead = { ticket: path, notice, start }
-      if (start) setStarting(path, true)
+      // Mit „Mit Optionen…“ startet noch nichts: Der Dialog kommt, sobald das Ticket gelesen ist.
+      if (start && !start.choice?.withOptions) setStarting(path, true)
       return
     }
     openTicket(path)
@@ -818,6 +842,66 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
+   * Der Start-Knopf an Karte und Details (session-templates/11): Läuft am
+   * Ticket schon eine Session (`runningSessionOf`), fragt erst
+   * `startQuestion`; sonst startet gleich die Standard-Vorlage. Der Start
+   * aus dem Auswahldialog fragt nicht: Wer dort wählt, hat die Karte vor sich.
+   */
+  function requestStart(path: string, withOptions = false): void {
+    const found = tickets.value.find((one) => one.path === path)
+    if (!found) return
+    const running = runningSessionOf(found)
+    if (running) startQuestion.value = { path, sessionId: running.id, ...(withOptions ? { withOptions } : {}) }
+    else startSession(path, withOptions ? optionsChoice(ticketEntry(found)) : undefined)
+  }
+
+  /**
+   * Alt+Klick auf einen Start-Knopf (session-templates/11): die Standard-Vorlage
+   * des Einstiegs mit `withOptions`, wie „Mit Optionen…“ im Auswahldialog.
+   * Zusätzlich zum sichtbaren Weg, nicht statt seiner.
+   */
+  function optionsChoice(entry: TemplateEntry): TemplateChoice | undefined {
+    const template = defaultTemplate(entry)
+    return template && { template, withOptions: true }
+  }
+
+  /** Die Antwort auf die Rückfrage: zur laufenden Session, trotzdem neu starten oder nichts. */
+  function answerStart(answer: 'open' | 'new' | 'cancel'): void {
+    const question = startQuestion.value
+    startQuestion.value = undefined
+    if (!question || answer === 'cancel') return
+    if (answer === 'new') {
+      const found = tickets.value.find((one) => one.path === question.path)
+      return startSession(question.path, question.withOptions && found ? optionsChoice(ticketEntry(found)) : undefined)
+    }
+    const session = findSession.value(question.sessionId)
+    if (session) void terminals.openSession(session)
+  }
+
+  /**
+   * „Mit Optionen…“ an einem Ticket: der Dialog „Neue Session“ mit Name und
+   * Prompt und dem Ticket-Block wie vor session-templates/05. Der Haken zum
+   * Verschieben steht, wenn die Vorlage das Ticket nach rechts brächte
+   * (`moveOf`), und ist dann gesetzt.
+   */
+  function ticketDialog(found: Ticket, template: SessionTemplate, prompt: string): void {
+    const target = moveOf(found, template)
+    const phase = phaseOf(found)
+    terminals.openDialog({
+      name: sessionName(found),
+      prompt,
+      ticket: {
+        path: found.path,
+        label: `#${found.number}`,
+        moveTo: target ? { id: target, title: columnTitle(target) } : undefined,
+        defaultMove: !!target,
+        alreadyLinked: found.sessions.length > 0,
+        phase: { action: phaseAction(phase), explain: phaseExplain(phase) }
+      }
+    })
+  }
+
+  /**
    * Eine Session am Ticket, ohne Dialog: mit der Vorlage aus `start` (sonst
    * der Standard-Vorlage des Einstiegs) und den gemerkten Optionen, im Ordner
    * der Umgebung. Nach dem Start hängt sie am Ticket und es wandert in die
@@ -839,6 +923,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
     const stage = moveOf(found, template)
     const prompt = promptOf(options.choice ?? { template }, ticketSubject(found))
+    if (options.choice?.withOptions) {
+      setStarting(path, false)
+      ticketDialog(found, template, prompt)
+      return
+    }
     if (options.stay) setStarting(path, true)
     try {
       const { choices } = await api.newSession.form()
@@ -932,12 +1021,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const read = feature.ticket ? tickets.value.find((one) => one.path === feature.ticket) : undefined
       const ticket = feature.ticket ? { path: feature.ticket, stage: read ? moveOf(read, template) : undefined } : undefined
       const { title, path, description } = feature
-      await terminals.startNewSession({
-        ...choices,
-        folder: '',
-        name: feature.title,
-        prompt: promptOf(feature.choice ?? { template }, { kind: 'feature', feature: { title, path, description, ticket: feature.ticket } })
-      }, ticket)
+      const prompt = promptOf(feature.choice ?? { template }, { kind: 'feature', feature: { title, path, description, ticket: feature.ticket } })
+      // „Mit Optionen…“: derselbe Prompt und dieselbe Verknüpfung, Ordner und Modell im Dialog.
+      if (feature.choice?.withOptions) return terminals.openDialog({ name: feature.title, prompt, link: ticket })
+      await terminals.startNewSession({ ...choices, folder: '', name: feature.title, prompt }, ticket)
     } catch (error) {
       reportError('Session zum Feature starten', error)
       terminals.showNotice(m().workflow.newFeature.sessionFailed(errorText(error)))
@@ -955,8 +1042,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const template = choice?.template ?? defaultTemplate('feature-session')
     if (!owner || owner.sunset || !settings || !template) return
     try {
-      const { choices } = await api.newSession.form()
       const prompt = promptOf(choice ?? { template }, { kind: 'board', feature: owner })
+      if (choice?.withOptions) return terminals.openDialog({ name: owner.title, prompt })
+      const { choices } = await api.newSession.form()
       await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
     } catch (error) {
       reportError('Session im Feature starten', error)
@@ -1161,6 +1249,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     inboxColumn,
     sessionState,
     sessionsOf,
+    runningSessionOf,
+    startQuestion,
+    requestStart,
+    optionsChoice,
+    answerStart,
     attentionOf,
     featureAttention,
     boardAttention,

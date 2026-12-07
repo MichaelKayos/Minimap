@@ -405,6 +405,12 @@ export const workflow: Messages['workflow'] = {
     outside: 'The feature folder is not inside the ticket folder.',
     newTicket: 'This feature has been sunset: no new tickets here.'
   },
+  startQuestion: {
+    title: (id) => `${id} already has a running session`,
+    text: (session, status) => `The session "${session}"${status ? ` (${status})` : ''} is linked to this ticket and still running. Switch to it or start a new one anyway?`,
+    open: 'Switch to session',
+    startNew: 'Start new anyway'
+  },
   start: {
     preset: (id) => `From ticket ${id}`,
     move: (column) => `Move ticket to "${column}"`,
@@ -565,6 +571,10 @@ export const workflow: Messages['workflow'] = {
       stays: 'The ticket stays in its column.',
       start: 'Start session',
       createAndStart: 'Create and start session',
+      withOptions: 'With options…',
+      altHint: 'Alt+click: with options',
+      createWithOptions: 'Create, with options…',
+      optionsHint: 'Opens the "New session" dialog with this prompt: choose folder, worktree and model, then start.',
       sessionTitle: 'New session with template',
       continue: 'Continue',
       forSession: 'Without a feature. Folder, worktree and model come in the next step.',

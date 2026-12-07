@@ -1851,6 +1851,109 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
+    it('öffnet über „Mit Optionen…“ den Dialog mit Ticket-Block und fragt vor einem Start bei laufender Session (session-templates/11)', async function () {
+      // *frei* gilt erst nach fünf Sekunden; dazu zwei Starts.
+      this.timeout(120_000)
+      const agents = await readFile(agentsFile, 'utf8')
+      const zwei = ticket('02-zwei.md')
+      try {
+        await openProject()
+        await $('button*=Features').click()
+        await $('button.feature-row*=Alpha').click()
+        await expect($('h1=Alpha')).toBeDisplayed()
+        const before = await readFile(zwei, 'utf8')
+
+        // Im Auswahldialog neben „Session starten“ ein sichtbarer zweiter Knopf; der geänderte Prompt geht mit.
+        await card('02').$('button[aria-label="Vorlage wählen …"]').click()
+        const picker = $('dialog.template-picker')
+        await expect(picker).toBeDisplayed()
+        await expect(picker.$('button[type="submit"]')).toHaveText(expect.stringContaining('Session starten'))
+        await picker.$('textarea').setValue('Eigener Auftrag für #02')
+        await picker.$('button=Mit Optionen…').click()
+        await expect($('dialog.template-picker')).not.toBeExisting()
+        const form = $('dialog.new-session-dialog')
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue('Eigener Auftrag für #02')
+        // Der Ticket-Block wie früher: Ticket, Wechsel in die Zielspalte der Vorlage, Ordner und Optionen wählbar.
+        await expect(form.$('.ticket-path')).toHaveText(expect.stringContaining('.scratch/alpha/issues/02-zwei.md'))
+        await expect(form.$('.move-ticket')).toHaveText(expect.stringContaining('Bauen'))
+        await expect(form.$('.move-ticket input')).toBeChecked()
+        await expect(form.$('.linked-notice')).not.toBeExisting()
+        await expect(form.$('button.options-summary')).toBeDisplayed()
+        await browser.keys(Key.Escape)
+        await expect($('dialog.new-session-dialog')).not.toBeExisting()
+        expect(await readFile(zwei, 'utf8')).toBe(before)
+
+        // Alt+Klick auf den Start überspringt die Auswahl: derselbe Dialog mit der Standard-Vorlage; der Tooltip sagt es.
+        await expect(card('02').$('button.main')).toHaveAttribute('title', expect.stringContaining('Alt+Klick: mit Optionen'))
+        await browser.action('key').down(Key.Alt).perform(true)
+        try {
+          await card('02').$('button.main').click()
+        } finally {
+          await browser.action('key').up(Key.Alt).perform()
+        }
+        await expect(form).toBeDisplayed()
+        await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/02-zwei.md'))
+        await expect(form.$('.move-ticket input')).toBeChecked()
+        await browser.keys(Key.Escape)
+        await expect($('dialog.new-session-dialog')).not.toBeExisting()
+        expect(await readFile(zwei, 'utf8')).toBe(before)
+
+        // Eine laufende Session am Ticket: im Hintergrund, nach fünf Sekunden *frei*. Die Karte bietet Öffnen und Start.
+        const live = { sessionId: '00000000-0000-4000-8000-000000000003', id: 'rueckfrage11', kind: 'background',
+          status: 'idle', cwd: project, startedAt: Date.now() }
+        await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), live]))
+        await writeFile(zwei, `---
+sessions: ["${live.sessionId}"]
+---
+${before}`)
+        await expect(card('02').$('.state.session')).toHaveText(expect.stringContaining('frei'), { wait: 20_000 })
+        const linked = await readFile(zwei, 'utf8')
+        const question = $('dialog[open]')
+
+        // Ein Klick auf den Start fragt erst; „Abbrechen“ tut nichts und gibt den Fokus zurück.
+        await card('02').$('button.main').click()
+        await expect(question.$('h1')).toHaveText('#02 hat schon eine laufende Session')
+        await expect(question.$('button*=Zur Session wechseln')).toBeFocused()
+        await expect(question.$('button*=Trotzdem neue starten')).toBeDisplayed()
+        await question.$('button*=Abbrechen').click()
+        await expect($('dialog[open]')).not.toBeExisting()
+        await expect(card('02').$('button.main')).toBeFocused()
+        expect(await readFile(zwei, 'utf8')).toBe(linked)
+
+        // Dasselbe in den Details; Esc bricht ab.
+        await openCard('02')
+        await expect(details().$('h2')).toHaveText('#02 Zwei')
+        await details().$('footer').$('button.main').click()
+        await expect(question.$('h1')).toHaveText('#02 hat schon eine laufende Session')
+        await browser.keys(Key.Escape)
+        await expect($('dialog[open]')).not.toBeExisting()
+        expect(await readFile(zwei, 'utf8')).toBe(linked)
+
+        // „Zur Session wechseln“ öffnet die laufende Session.
+        await details().$('footer').$('button.main').click()
+        await question.$('button*=Zur Session wechseln').click()
+        await expect($('.terminal-frame .xterm-screen')).toBeDisplayed()
+        await expect(backToGrid()).toHaveText('Board Alpha')
+        await backToGrid().click()
+        await expect($('h1=Alpha')).toBeDisplayed()
+
+        // „Trotzdem neue starten“ startet eine zweite Session am Ticket.
+        await closeDetails()
+        await card('02').$('button.main').click()
+        await question.$('button*=Trotzdem neue starten').click()
+        await expect($('.start-terminal')).toBeDisplayed()
+        // Die nachgebaute CLI fragt nach dem Vertrauen: Nein. So bleibt das Ticket, wie es ist.
+        await browser.waitUntil(async () => (await browser.execute(() =>
+          document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+        await browser.keys('n')
+        await expect($('.start-steps li.failed')).toBeDisplayed()
+        expect(await readFile(zwei, 'utf8')).toBe(linked)
+      } finally {
+        await writeFile(agentsFile, agents)
+      }
+    })
+
     it('hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)', async () => {
       const images = [join(process.env.MINIMAP_E2E_ROOT, 'bild-rot.png'), join(process.env.MINIMAP_E2E_ROOT, 'bild-blau.png')]
       await writeFile(images[0], solidPng(160, 100, [214, 88, 64]))

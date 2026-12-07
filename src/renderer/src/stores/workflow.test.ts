@@ -1,8 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '../../../shared/workflow/config'
+import type { Session } from '../../../shared/session'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
 import type { SessionTemplate } from '../../../shared/workflow/templates'
+import { useSessionsStore } from './sessions'
 import { useTerminalsStore } from './terminals'
 import { useWorkflowStore } from './workflow'
 
@@ -131,5 +133,150 @@ describe('Start an Features', () => {
       expect.objectContaining({ prompt: 'F Beta .scratch/beta/issues/01-erstes-konzept.md' }),
       { path: '.scratch/beta/issues/01-erstes-konzept.md', stage: undefined }
     )
+  })
+})
+
+describe('„Mit Optionen…“ (session-templates/11)', () => {
+  let dialog: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    dialog = vi.spyOn(useTerminalsStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
+  })
+
+  it('öffnet an einer Karte den Dialog mit Prompt und Ticket-Block, statt zu starten', async () => {
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['alt'] }), ticket('02', { type: 'bug' })] }
+    const chosen = workflow.defaultTemplate('ticket')!
+    workflow.startSession('.scratch/alpha/issues/01-t.md', { template: chosen, text: 'Mein Text', withOptions: true })
+    await flush()
+    expect(started).not.toHaveBeenCalled()
+    expect(dialog).toHaveBeenCalledWith({
+      name: '#01 T01',
+      prompt: 'Mein Text',
+      ticket: {
+        path: '.scratch/alpha/issues/01-t.md', label: '#01', moveTo: { id: 'verify', title: 'Nachprüfen' }, defaultMove: true, alreadyLinked: true,
+        phase: { action: expect.any(String), explain: expect.any(String) }
+      }
+    })
+  })
+
+  it('ohne Wechsel nach rechts kein Haken zum Verschieben; ein ungeänderter Prompt kommt gefüllt', async () => {
+    const chosen = workflow.templatesOf('ticket').find(({ id }) => id === 'bleiben')!
+    workflow.startSession('.scratch/alpha/issues/01-t.md', { template: chosen, withOptions: true })
+    await flush()
+    expect(dialog).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: 'BLEIBEN .scratch/alpha/issues/01-t.md',
+      ticket: expect.objectContaining({ moveTo: undefined, defaultMove: false, alreadyLinked: false })
+    }))
+  })
+
+  it('nach „Neues Ticket“: kein „Session startet …“, der Dialog kommt, sobald das Ticket gelesen ist', async () => {
+    const chosen = workflow.defaultTemplate('new-ticket')!
+    workflow.openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', { entry: 'new-ticket', choice: { template: chosen, withOptions: true } })
+    await flush()
+    expect(background).not.toHaveBeenCalled()
+    expect(workflow.isStarting('.scratch/alpha/issues/03-t.md')).toBe(false)
+    expect(dialog).toHaveBeenCalledWith(expect.objectContaining({ ticket: expect.objectContaining({ path: '.scratch/alpha/issues/03-t.md', label: '#03' }) }))
+
+    workflow.openCreated('.scratch/alpha/issues/09-t.md', 'angelegt', { entry: 'new-ticket', choice: { template: chosen, withOptions: true } })
+    expect(workflow.isStarting('.scratch/alpha/issues/09-t.md')).toBe(false)
+  })
+
+  it('„Neues Feature“ verknüpft ohne Ticket-Block, „Neue Session“ im Board ohne Verknüpfung', async () => {
+    const featureTemplate = workflow.templatesOf('new-feature')[0]!
+    await workflow.startFeatureSession({
+      title: 'Beta', path: '.scratch/beta', description: '', ticket: '.scratch/beta/issues/01-erstes-konzept.md', startSession: true,
+      choice: { template: featureTemplate, withOptions: true }
+    })
+    expect(dialog).toHaveBeenLastCalledWith({
+      name: 'Beta', prompt: 'F Beta .scratch/beta/issues/01-erstes-konzept.md', link: { path: '.scratch/beta/issues/01-erstes-konzept.md', stage: undefined }
+    })
+    await workflow.startBoardSession('alpha', { template: workflow.defaultTemplate('feature-session')!, withOptions: true })
+    expect(dialog).toHaveBeenLastCalledWith({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
+    expect(started).not.toHaveBeenCalled()
+  })
+})
+
+describe('Rückfrage bei laufender Session (session-templates/11)', () => {
+  const path = '.scratch/alpha/issues/01-t.md'
+  const session = (id: string, fields: Partial<Session>): Session => ({ id, cwd: '', lastActivity: 0, archived: false, ...fields })
+  let opened: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    opened = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
+    useSessionsStore().sessions = [
+      session('frei', { status: 'free', location: 'app' }),
+      session('vorbei', { status: 'ended', location: 'nowhere' })
+    ]
+  })
+
+  const link = (...sessions: string[]): void => {
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions })] }
+  }
+
+  it('startet ohne laufende Session gleich, auch wenn eine beendete verknüpft ist', async () => {
+    link('vorbei')
+    workflow.requestStart(path)
+    await flush()
+    expect(workflow.startQuestion).toBeUndefined()
+    expect(started).toHaveBeenCalledTimes(1)
+  })
+
+  it('fragt mit laufender Session erst; „Abbrechen“ tut nichts', async () => {
+    link('vorbei', 'frei')
+    workflow.requestStart(path)
+    expect(workflow.startQuestion).toEqual({ path, sessionId: 'frei' })
+    workflow.answerStart('cancel')
+    await flush()
+    expect(workflow.startQuestion).toBeUndefined()
+    expect(started).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('„Zur Session wechseln“ öffnet die laufende, „Trotzdem neue starten“ startet', async () => {
+    link('frei')
+    workflow.requestStart(path)
+    workflow.answerStart('open')
+    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ id: 'frei' }))
+    expect(started).not.toHaveBeenCalled()
+
+    workflow.requestStart(path)
+    workflow.answerStart('new')
+    await flush()
+    expect(started).toHaveBeenCalledWith(expect.objectContaining({ prompt: `BAUEN ${path}` }), { path, stage: 'verify' })
+    expect(workflow.startQuestion).toBeUndefined()
+  })
+})
+
+describe('Alt+Klick auf den Start (session-templates/11)', () => {
+  const path = '.scratch/alpha/issues/01-t.md'
+  let dialog: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    dialog = vi.spyOn(useTerminalsStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
+  })
+
+  it('öffnet an der Karte den Dialog mit der Standard-Vorlage und dem Ticket-Block, wie „Mit Optionen…“', async () => {
+    workflow.requestStart(path, true)
+    await flush()
+    expect(started).not.toHaveBeenCalled()
+    expect(dialog).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: `BAUEN ${path}`,
+      ticket: expect.objectContaining({ path, moveTo: { id: 'verify', title: 'Nachprüfen' }, defaultMove: true })
+    }))
+  })
+
+  it('fragt bei laufender Session trotzdem zuerst; „Trotzdem neue starten“ führt dann in den Dialog', async () => {
+    useSessionsStore().sessions = [{ id: 'frei', cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app' }]
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['frei'] })] }
+    workflow.requestStart(path, true)
+    expect(workflow.startQuestion).toEqual({ path, sessionId: 'frei', withOptions: true })
+    expect(dialog).not.toHaveBeenCalled()
+    workflow.answerStart('new')
+    await flush()
+    expect(started).not.toHaveBeenCalled()
+    expect(dialog).toHaveBeenCalledWith(expect.objectContaining({ prompt: `BAUEN ${path}`, ticket: expect.objectContaining({ alreadyLinked: true }) }))
+  })
+
+  it('liefert für Board und Anlegen-Dialoge die Standard-Vorlage mit Optionen', () => {
+    expect(workflow.optionsChoice('new-ticket')).toEqual({ template: workflow.defaultTemplate('new-ticket'), withOptions: true })
+    expect(workflow.optionsChoice('feature-session')).toEqual({ template: workflow.defaultTemplate('feature-session'), withOptions: true })
   })
 })

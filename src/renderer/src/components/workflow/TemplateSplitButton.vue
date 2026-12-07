@@ -6,6 +6,10 @@
  * Der Pfeil daneben öffnet die Auswahl (`TemplatePicker`) über allem, auch
  * über einem offenen Dialog; Abbrechen und Esc geben den Fokus an den Pfeil
  * zurück. Die Wahl kommt als `start`.
+ *
+ * Im Auswahldialog steht neben dem Start „Mit Optionen…“ (session-templates/11),
+ * außer am Einstieg `session`: Dort führt die Auswahl ohnehin in den Dialog
+ * „Neue Session“. Gewählt kommt die Wahl mit `withOptions`.
  */
 import { nextTick, ref, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
@@ -26,6 +30,8 @@ const props = defineProps<{
   startLabel?: string | undefined
   /** Titel der Auswahl, wenn er vom üblichen abweicht. */
   pickerTitle?: string | undefined
+  /** Beschriftung von „Mit Optionen…“, wenn sie abweicht (in den Anlegen-Dialogen). */
+  optionsLabel?: string | undefined
 }>()
 const emit = defineEmits<{ start: [choice: TemplateChoice] }>()
 defineSlots<{ default(): unknown }>()
@@ -70,7 +76,16 @@ function start(choice: TemplateChoice): void {
       <AppIcon name="right" class="chevron" />
     </button>
     <Teleport v-if="open" to="body">
-      <TemplatePicker :entry="entry" :subject="open" :context="context" :start-label="startLabel" :title="pickerTitle" @close="close" @start="start" />
+      <TemplatePicker
+        :entry="entry"
+        :subject="open"
+        :context="context"
+        :start-label="startLabel"
+        :title="pickerTitle"
+        :options-label="entry === 'session' ? undefined : optionsLabel ?? t.workflow.templates.picker.withOptions"
+        @close="close"
+        @start="start"
+      />
     </Teleport>
   </span>
 </template>
