@@ -37,6 +37,7 @@ import {
   MAX_TICKET_IMAGE_BYTES,
   MAX_TICKET_IMAGES,
   type CreateResult,
+  type Feature,
   type FeatureEditResult,
   type SunsetResult,
   type Ticket,
@@ -481,6 +482,58 @@ export async function createFeature(
   }
 }
 
+/** Das Feature samt Ordner und allen Tickets, oder warum es nicht geht. */
+async function findFeature(
+  environmentPath: string,
+  config: WorkflowConfig,
+  id: string
+): Promise<
+  | { feature: Feature; folder: string; tickets: Ticket[] }
+  | { kind: 'refused'; reason: 'gone' | 'outside' }
+> {
+  const { features, tickets } = await readWorkflow(environmentPath, config.root)
+  const feature = features.find((one) => one.id === id)
+  if (!feature) return { kind: 'refused', reason: 'gone' }
+  const folder = (await resolveEntry(environmentPath, feature.path))?.target
+  if (!folder) return { kind: 'refused', reason: 'outside' }
+  return { feature, folder, tickets }
+}
+
+/**
+ * Schreibt `spec.md` neu, oder legt sie an, wenn es sie nicht gab. Mit
+ * `stillCurrent` wird vor dem Ersetzen noch einmal geprüft, ob die Datei so
+ * ist, wie der Aufrufer sie kannte; sonst `'changed'`.
+ */
+async function writeSpec(
+  folder: string,
+  spec: string,
+  current: string | undefined,
+  next: string,
+  stillCurrent?: (again: string | undefined) => boolean
+): Promise<'saved' | 'changed'> {
+  const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
+  writes.begin()
+  try {
+    if (current === undefined) {
+      await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
+      return 'saved'
+    }
+    await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
+    // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
+    if (stillCurrent && !stillCurrent(await readText(spec))) {
+      await rm(temp, { force: true })
+      return 'changed'
+    }
+    await replaceFile(temp, spec)
+    return 'saved'
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => undefined)
+    throw error
+  } finally {
+    writes.end()
+  }
+}
+
 /** So oft versucht „Feature einstellen“ ein Ticket, das sich gerade ändert. */
 const SUNSET_TRIES = 3
 
@@ -503,11 +556,9 @@ export async function setFeatureSunset(
   language: Language
 ): Promise<SunsetResult> {
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/')) return { kind: 'refused', reason: 'outside' }
-  const { features, tickets } = await readWorkflow(environmentPath, config.root)
-  const feature = features.find(({ id }) => id === input.feature)
-  if (!feature) return { kind: 'refused', reason: 'gone' }
-  const folder = (await resolveEntry(environmentPath, feature.path))?.target
-  if (!folder) return { kind: 'refused', reason: 'outside' }
+  const found = await findFeature(environmentPath, config, input.feature)
+  if ('kind' in found) return found
+  const { feature, folder, tickets } = found
 
   let done = 0
   if (input.reason !== undefined) {
@@ -526,21 +577,11 @@ export async function setFeatureSunset(
     const text = current ?? featureMarkdown(feature.title, feature.description, fileHeadings[language].tickets)
     const next = setSunset(text, input.reason)
     if (next === current) return { kind: 'saved', tickets: done }
-    const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
-    writes.begin()
     try {
-      if (current === undefined) {
-        await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
-      } else {
-        await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
-        await replaceFile(temp, spec)
-      }
+      await writeSpec(folder, spec, current, next)
       return { kind: 'saved', tickets: done }
     } catch (error) {
-      await rm(temp, { force: true }).catch(() => undefined)
       return { kind: 'failed', message: message(error), tickets: done }
-    } finally {
-      writes.end()
     }
   })
   if (written.kind !== 'saved' || input.reason !== undefined || !input.restoreTickets) return written
@@ -607,11 +648,9 @@ export async function editFeature(
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
     return { kind: 'refused', reason: 'outside' }
   }
-  const { features } = await readWorkflow(environmentPath, config.root)
-  const feature = features.find(({ id }) => id === input.feature)
-  if (!feature) return { kind: 'refused', reason: 'gone' }
-  const folder = (await resolveEntry(environmentPath, feature.path))?.target
-  if (!folder) return { kind: 'refused', reason: 'outside' }
+  const found = await findFeature(environmentPath, config, input.feature)
+  if ('kind' in found) return found
+  const { feature, folder } = found
   const spec = join(folder, 'spec.md')
   return serially(spec, async () => {
     const current = await readText(spec)
@@ -622,28 +661,12 @@ export async function editFeature(
       ? featureMarkdown(after.title, after.description.trim(), fileHeadings[language].tickets)
       : editFeatureSpec(current, before, after)
     if (next === current) return { kind: 'saved' }
-    const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
-    writes.begin()
     try {
-      if (current === undefined) {
-        await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
-        return { kind: 'saved' }
-      }
-      await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
-      // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
-      const again = await readText(spec)
-      if (again === undefined || sha256OfText(again) !== input.hash) {
-        await rm(temp, { force: true })
-        return { kind: 'changed' }
-      }
-      await replaceFile(temp, spec)
-      return { kind: 'saved' }
+      const written = await writeSpec(folder, spec, current, next, (again) => again !== undefined && sha256OfText(again) === input.hash)
+      return { kind: written }
     } catch (error) {
-      await rm(temp, { force: true }).catch(() => undefined)
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'changed' }
       return { kind: 'failed', message: message(error) }
-    } finally {
-      writes.end()
     }
   })
 }

@@ -12,7 +12,7 @@
 // Aufruf: node scripts/measure-terminal.mjs <vertrauter Ordner>
 // Der Ordner muss in Claude Code schon vertraut sein („Workspace not trusted“ sonst).
 // Mit `--suchen` statt des Ordners nennt es nur, welches `claude` es starten würde.
-import { execFileSync, spawn as spawnChild } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, release } from 'node:os'
@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path'
 // Dieselbe Suche nach `claude` (auch `claude.cmd` von npm) und dieselbe Umgebung
 // wie die App. Node lädt die TypeScript-Datei direkt; sie hängt nur an `node:*`.
 import { claudeEnvironment, findClaudeLaunch } from '../src/main/adapters/platform/win32-launch.ts'
+import { runChild } from './lib/run-child.mjs'
 
 const [folder] = process.argv.slice(2)
 if (!folder || process.platform !== 'win32') {
@@ -54,14 +55,11 @@ const DA1_ANSWER = '\x1b[?1;2c'
 /** Wie Minimap: ohne die Kennung des Terminals, aus dem das Skript läuft. */
 const env = claudeEnvironment()
 
-const run = (args) => new Promise((done) => {
+const run = async (args) => {
   const started = performance.now()
-  const child = spawnChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-  let out = ''
-  child.stdout.on('data', (d) => (out += d))
-  child.stderr.on('data', (d) => (out += d))
-  child.on('close', (code) => done({ code, out, ms: Math.round(performance.now() - started) }))
-})
+  const result = await runChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true })
+  return { ...result, ms: Math.round(performance.now() - started) }
+}
 
 const count = (raw, pattern) => raw.split(pattern).length - 1
 

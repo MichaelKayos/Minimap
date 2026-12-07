@@ -382,22 +382,33 @@ export function removeCriterion(markdown: string, index: number): string {
   })
 }
 
+/** Wie `edit`, aber die Änderung bekommt den Text nach dem Frontmatter und davor `head` (Frontmatter samt Zeilenende). */
+function editBody(markdown: string, change: (body: string, head: string) => string): string {
+  return edit(markdown, (text) => {
+    const { body } = splitMarkdown(text)
+    return change(body, text.slice(0, text.length - body.length))
+  })
+}
+
+/** Die Überschrift „Comments“ im Text, wenn es sie gibt. */
+function commentsHeading(body: string): RegExpExecArray | null {
+  return new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+}
+
 /**
  * Hängt ein Kriterium an die letzte Checkliste an. Ohne Checkliste entsteht
  * der Abschnitt `heading` vor „## Comments“ oder am Ende.
  */
 export function addCriterion(markdown: string, label: string, heading: string): string {
   const line = `- [ ] ${label.replace(/\s+/g, ' ').trim()}`
-  return edit(markdown, (text) => {
-    const { body } = splitMarkdown(text)
-    const head = text.slice(0, text.length - body.length)
+  return editBody(markdown, (body, head) => {
     const last = criterionMatches(body).at(-1)
     if (last?.index !== undefined) {
       const end = last.index + last[0].length
       return head + body.slice(0, end) + `\n${line}` + body.slice(end)
     }
     const section = `## ${heading}\n\n${line}\n\n`
-    const comments = new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+    const comments = commentsHeading(body)
     if (comments) return head + body.slice(0, comments.index) + section + body.slice(comments.index)
     return head + body.replace(/\n*$/, '\n\n') + section.replace(/\n+$/, '\n')
   })
@@ -530,10 +541,8 @@ export function editFeatureSpec(markdown: string, before: { title: string }, aft
 /** Hängt eine Zeile an den Abschnitt „Comments“ an; ohne ihn entsteht er am Ende. */
 export function appendComment(markdown: string, note: string): string {
   const line = `- ${note.replace(/\s+/g, ' ').trim()}`
-  return edit(markdown, (text) => {
-    const { body } = splitMarkdown(text)
-    const head = text.slice(0, text.length - body.length)
-    const comments = new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+  return editBody(markdown, (body, head) => {
+    const comments = commentsHeading(body)
     if (!comments) return head + body.replace(/\n*$/, '\n\n') + `## Comments\n\n${line}\n`
     const start = comments.index + comments[0].length
     const following = /\n#{1,2}[ \t]/.exec(body.slice(start))
