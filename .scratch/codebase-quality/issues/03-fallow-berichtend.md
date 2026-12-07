@@ -4,17 +4,31 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 ## Abnahmekriterien
 
-- [ ] `fallow` ist als `devDependency` exakt gepinnt (ohne `^`) installiert; kein neuer Eintrag in `allowScripts` ohne Begründung.
-- [ ] Eine fallow-Konfiguration im Repo kennt die Einstiegspunkte von Main, Preload und Renderer, die Vue-Dateien, Tests, Skripte und die E2E-Konfigurationen.
-- [ ] `npm run quality` führt alle Analysen aus: ungenutzte Dateien, Exporte, Typen und Abhängigkeiten, Duplikate, Komplexität/Health.
-- [ ] `npm run check` und `checks.yml` (eigener Schritt) führen `quality` aus, ohne bei Befunden abzubrechen.
+- [x] `fallow` ist als `devDependency` exakt gepinnt (ohne `^`) installiert; kein neuer Eintrag in `allowScripts` ohne Begründung.
+- [x] Eine fallow-Konfiguration im Repo kennt die Einstiegspunkte von Main, Preload und Renderer, die Vue-Dateien, Tests, Skripte und die E2E-Konfigurationen.
+- [x] `npm run quality` führt alle Analysen aus: ungenutzte Dateien, Exporte, Typen und Abhängigkeiten, Duplikate, Komplexität/Health.
+- [x] `npm run check` und `checks.yml` (eigener Schritt) führen `quality` aus, ohne bei Befunden abzubrechen.
 - [ ] Läuft unter Windows und macOS (lokal oder in CI geprüft).
-- [ ] Der erste vollständige Bericht liegt unter `.scratch/codebase-quality/research/fallow/` als Grundlage für Ticket 05.
+- [x] Der erste vollständige Bericht liegt unter `.scratch/codebase-quality/research/fallow/` als Grundlage für Ticket 05.
 
 ## Comments
 
 Entscheidungen dazu stehen in `../spec.md` („Umfang“, „Einführung“, „Grenzen“). Blockierend wird fallow erst in Ticket 06.
+
+### Umsetzung
+
+Gebaut von einem Subagenten (Sonnet), unabhängig geprüft von einem zweiten (Opus), danach hier nachgebessert.
+
+- `fallow` 3.54.0 exakt gepinnt; die Plattformpakete (`@fallow-cli/*`, darunter darwin-arm64/x64 und win32-x64) stehen in der Lock-Datei, keine Install-Skripte. Telemetrie ist aus (Standard), nichts schaltet sie ein.
+- `.fallowrc.jsonc`: Einstiege, die fallow nicht selbst erkennt (Preload, Renderer-`main.ts` hinter `index.html`, Skripte, E2E-Läufer/-Specs/-Builds, die als Kindprozess gestarteten Fake-CLIs). Vor der Konfiguration meldete fallow 96 „ungenutzte“ Dateien, danach 0. Fünf Pakete stehen in `ignoreDependencies`, weil wdio und eslint-plugin-import sie nur über einen Namen laden. Ausgabeordner schließt fallow über `.gitignore` aus. `scripts/scratch-migration/areas.mjs` ist bewusst kein Einstieg (Bibliothek). Schwellen auf fallow-Standard, keine Baseline.
+- `scripts/quality.mjs` macht fallow berichtend: Exit 1 (Befunde) wird 0, Exit 2 (Konfigurations- oder CLI-Fehler) bleibt. Vorher prüft es mit `fallow --version`, ob das Binärpaket da ist und die Signatur stimmt; der npm-Starter von fallow endet in diesen Fällen sonst ebenfalls mit 1 und würde als Befund durchgehen (Befund aus dem Review). Geprüft: normaler Lauf 0, fehlendes Binärpaket 2, kaputte JSONC 2, unbekannter Schlüssel 2, unbekannte Option 2.
+- `npm run check` endet mit `npm run quality`; `checks.yml` hat einen eigenen Schritt nach `npm test`, Job-Name und Kopfkommentar nennen fallow.
+- README (de/en) und `docs/electron-testing.md` nennen oxlint und fallow bei `npm run check` und CI.
+- Bericht: `../research/fallow/bericht-2026-12-07.md` (+ `.json`): 188 Befunde zu totem Code (49 Exporte, 108 Typ-Exporte, 4 Store-Mitglieder, 15 doppelte Exporte, 12 gebündelte devDependencies), 53 Klon-Gruppen (1,9 % der Zeilen), 227 Funktionen über den Komplexitätsschwellen, Wartbarkeit 89,6. Der Review hat 18 Befunde zu totem Code stichprobenartig nachgeprüft: alle echt. Die 12 „devDependencies in Produktion“ sind Absicht (Vite bündelt die Oberfläche) und gehören in Ticket 05.
+- `npm run quality` braucht lokal etwa 3 s.
+- Schönheitsfehler: fallow schreibt am Ende „Failed: dead-code …“; das Skript hängt darum einen Hinweis an, dass der Lauf nur berichtet.
+- Offen: macOS nur über CI prüfbar; das Kriterium „Windows und macOS“ wird nach dem CI-Lauf abgehakt. Ob das Rust-Binary selbst Netzwerkaufrufe macht, ist nicht geprüft.
