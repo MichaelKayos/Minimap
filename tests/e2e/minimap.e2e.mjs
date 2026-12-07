@@ -748,6 +748,204 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(footer().$('button.switch-folder')).toBeDisplayed()
   })
 
+  it('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {
+    const names = ['loeschen-1.md', 'loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md', 'loeschen-5.txt']
+    for (const name of names) await writeFile(join(project, name), `# ${name}\n`)
+    const row = (name) => $(`#environment-explorer [role="treeitem"][title="${name}"]`)
+    const dialog = () => $('dialog.ask-dialog')
+    const exists = (name) => access(join(project, name)).then(() => true, () => false)
+    const cursor = () => browser.execute(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const selectedRows = () => browser.execute(() =>
+      [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map((item) => item.title.split('\n')[0]))
+    /** Klick mit gedrückter Taste, wie ihn das System schickt. */
+    const clickWith = async (key, element) => {
+      const target = await element
+      await browser.actions([
+        browser.action('key').down(key).pause(10).pause(10).pause(10).up(key),
+        browser.action('pointer').pause(10).move({ origin: target }).down().up().pause(10)
+      ])
+    }
+    const deleteKeys = isMac ? [Key.Command, Key.Backspace] : [Key.Delete]
+    try {
+      await openProject()
+      await expect(row('loeschen-4.md')).toBeDisplayed()
+
+      // Ein Eintrag über das Menü: Rückfrage nennt ihn und den Papierkorb.
+      const items = await menuOf(row('loeschen-1.md'))
+      expect(items).toContainEqual(['Löschen …', true])
+      await chooseInEntryMenu('Löschen …')
+      await expect(dialog()).toBeDisplayed()
+      await expect(dialog().$('h1')).toHaveText('„loeschen-1.md“ in den Papierkorb verschieben?')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Papierkorb'))
+      // Esc löscht nichts.
+      await browser.keys(Key.Escape)
+      await expect(dialog()).not.toExist()
+      expect(await exists('loeschen-1.md')).toBe(true)
+
+      await menuOf(row('loeschen-1.md'))
+      await chooseInEntryMenu('Löschen …')
+      await dialog().$('button=Löschen').click()
+      await expect(row('loeschen-1.md')).not.toExist()
+      expect(await exists('loeschen-1.md')).toBe(false)
+      await browser.waitUntil(async () => (await cursor()) === 'loeschen-2.md',
+        { timeoutMsg: 'Der Fokus ging nicht auf den nächsten Eintrag.' })
+
+      // Zwei per Mehrfachauswahl: Die erste ist offen, die Rückfrage nennt sie, ihre Vorschau schließt.
+      await row('loeschen-2.md').click()
+      await expect($('.file-preview')).toBeDisplayed()
+      // Umschalt-Klick wählt einen Bereich, Esc hebt die Auswahl auf.
+      await clickWith(Key.Shift, row('loeschen-4.md'))
+      expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
+      await browser.keys(Key.Escape)
+      await browser.waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md')
+      await row('loeschen-2.md').click()
+      // Umschalt+Pfeil erweitert per Tastatur, Strg/Cmd-Klick schaltet einzelne um.
+      await browser.keys([Key.Shift, Key.ArrowDown])
+      await browser.waitUntil(async () =>
+        (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', { timeoutMsg: 'Umschalt+Pfeil wählte nicht.' })
+      const toggleKey = isMac ? Key.Command : Key.Ctrl
+      await clickWith(toggleKey, row('loeschen-4.md'))
+      expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
+      await clickWith(toggleKey, row('loeschen-4.md'))
+      expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md'])
+      await browser.keys(deleteKeys)
+      await expect(dialog()).toBeDisplayed()
+      await expect(dialog().$('h1')).toHaveText('2 Einträge in den Papierkorb verschieben?')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Offen in Minimap'))
+      await dialog().$('button=Löschen').click()
+      await expect(row('loeschen-2.md')).not.toExist()
+      await expect(row('loeschen-3.md')).not.toExist()
+      expect(await exists('loeschen-2.md')).toBe(false)
+      expect(await exists('loeschen-3.md')).toBe(false)
+      await expect($('.file-preview')).not.toExist()
+      expect(await exists('loeschen-4.md')).toBe(true)
+      expect(await selectedRows()).not.toContain('loeschen-4.md')
+      await browser.waitUntil(async () => (await cursor()) === 'loeschen-4.md')
+
+      // Ungespeicherte Änderungen: eigener Knopf, und die Rückfrage sagt, dass sie verloren gehen.
+      await row('loeschen-5.txt').click()
+      await expect($('.file-preview [aria-label="Text der Datei"]')).toBeDisplayed()
+      await browser.execute(() => {
+        const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
+        field.focus()
+        field.setSelectionRange(field.value.length, field.value.length)
+      })
+      await browser.keys('ungespeichert')
+      await expect($('.file-preview .dirty')).toBeDisplayed()
+      await menuOf(row('loeschen-5.txt'))
+      await chooseInEntryMenu('Löschen …')
+      await expect(dialog()).toBeDisplayed()
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Ungespeicherte Änderungen gehen verloren: loeschen-5.txt'))
+      // Vorgewählt ist hier „Abbrechen“: Enter löscht nicht gleich.
+      await expect(dialog().$('button=Abbrechen')).toBeFocused()
+      await dialog().$('button=Trotzdem löschen').click()
+      await expect(dialog()).not.toExist()
+      await expect(row('loeschen-5.txt')).not.toExist()
+      await expect($('.file-preview')).not.toExist()
+      expect(await exists('loeschen-5.txt')).toBe(false)
+    } finally {
+      for (const name of names) await rm(join(project, name), { force: true })
+      await restoreMenus()
+    }
+  })
+
+  it('löscht einen aufgeklappten Ordner mit offener Datei, fragt ohne Papierkorb eigens und warnt vor .minimap (dateien/24)', async () => {
+    const folder = join(project, 'loesch-ordner')
+    const single = join(project, 'ohne-papierkorb.txt')
+    const settings = join(project, '.minimap')
+    const board = join(project, 'loesch.canvas')
+    await writeFile(board, canvasPlan)
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'datei.txt'), 'offen\n')
+    await writeFile(single, 'bleibt?\n')
+    await mkdir(settings, { recursive: true })
+    await writeFile(join(settings, 'test.json'), '{}\n')
+    const row = (path) => $(`#environment-explorer [role="treeitem"][title^="${path}"]`)
+    const dialog = () => $('dialog.ask-dialog')
+    const exists = (path) => access(path).then(() => true, () => false)
+    const deleteVia = async (path) => {
+      await menuOf(row(path))
+      await chooseInEntryMenu('Löschen …')
+      await expect(dialog()).toBeDisplayed()
+    }
+    let trash
+    try {
+      await openProject()
+      // Ein aufgeklappter Ordner, eine Datei darin offen: eine Rückfrage, die sie nennt, keine zweite.
+      await row('loesch-ordner').click()
+      await row('loesch-ordner/datei.txt').click()
+      await expect($('.file-preview')).toBeDisplayed()
+      await deleteVia('loesch-ordner')
+      await expect(dialog().$('h1')).toHaveText('„loesch-ordner“ in den Papierkorb verschieben?')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('loesch-ordner/datei.txt'))
+      await dialog().$('button=Löschen').click()
+      await expect(row('loesch-ordner')).not.toExist()
+      await expect(dialog()).not.toExist()
+      await expect($('.file-preview')).not.toExist()
+      expect(await exists(folder)).toBe(false)
+
+      // Eine Canvas mit offenem Textfeld hat Ungeschriebenes: „Trotzdem löschen“, und sie schreibt sich nicht neu.
+      await row('loesch.canvas').click()
+      await expect($('.canvas-view .vue-flow__pane')).toBeDisplayed()
+      const free = await browser.execute(() => {
+        const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
+        const cx = pane.x + pane.width / 2
+        const cy = pane.y + pane.height / 2
+        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
+          if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
+        }
+        return null
+      })
+      expect(free).not.toBeNull()
+      await $('.vue-flow__pane').doubleClick(free)
+      await expect($('.canvas-view textarea')).toBeFocused()
+      await browser.keys('Noch nicht geschrieben')
+      await deleteVia('loesch.canvas')
+      await expect(dialog().$('#ask-detail')).toHaveText(expect.stringContaining('Ungespeicherte Änderungen gehen verloren: loesch.canvas'))
+      await dialog().$('button=Trotzdem löschen').click()
+      await expect(row('loesch.canvas')).not.toExist()
+      await expect($('.canvas-view')).not.toExist()
+      await browser.pause(1000)
+      expect(await exists(board)).toBe(false)
+
+      // Ohne Papierkorb: zweite Rückfrage, „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei.
+      trash = await browser.electron.mock('shell', 'trashItem')
+      await trash.mockRejectedValue(new Error('Operation was aborted'))
+      await deleteVia('ohne-papierkorb.txt')
+      await dialog().$('button=Löschen').click()
+      await expect(dialog().$('h1')).toHaveText('Kein Papierkorb verfügbar. Endgültig löschen?')
+      await expect(dialog().$('button=Abbrechen')).toBeFocused()
+      await dialog().$('button=Abbrechen').click()
+      await expect(dialog()).not.toExist()
+      expect(await exists(single)).toBe(true)
+      await deleteVia('ohne-papierkorb.txt')
+      await dialog().$('button=Löschen').click()
+      await dialog().$('button=Endgültig löschen').click()
+      await expect(row('ohne-papierkorb.txt')).not.toExist()
+      expect(await exists(single)).toBe(false)
+
+      // Andere Fehler: ein Hinweis, der den Eintrag und den Grund nennt; nichts wird endgültig gelöscht.
+      await trash.mockRejectedValue(new Error('EACCES: permission denied'))
+      await deleteVia('.minimap')
+      // Heikle Ordner an der Wurzel: eigene Warnung, „Abbrechen“ vorgewählt.
+      await expect(dialog().$('#ask-warning')).toHaveText(expect.stringContaining('„.minimap“'))
+      await expect(dialog().$('button=Abbrechen')).toBeFocused()
+      await dialog().$('button=Löschen').click()
+      const notice = $('.window-notice')
+      await expect(notice).toHaveText(expect.stringContaining('Ein Eintrag ließ sich nicht löschen.'))
+      await expect(notice.$('.notice-detail')).toHaveText('.minimap: EACCES: permission denied')
+      await expect(dialog()).not.toExist()
+      expect(await exists(join(settings, 'test.json'))).toBe(true)
+    } finally {
+      await trash?.mockRestore()
+      await restoreMenus()
+      await rm(folder, { recursive: true, force: true })
+      await rm(single, { force: true })
+      await rm(board, { force: true })
+      await rm(settings, { recursive: true, force: true })
+    }
+  })
+
   it('führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)', async () => {
     await openProject()
     const targets = () => browser.execute(() =>
@@ -5632,6 +5830,9 @@ ${before}`)
       try {
         const items = await menuOf(fileRow('README.md'))
         expect(items).toContainEqual(['Daneben öffnen', true])
+        // Eine Datei im Explorer: mit „Neue Session mit Datei…“ (session-templates/08) und „Löschen …“ (dateien/24).
+        expect(items.map(([label]) => label)).toEqual(['In Session einfügen', 'Neue Session mit Datei…', 'Daneben öffnen',
+          'Im Standardprogramm öffnen', showInFolder, 'Pfad kopieren', '', 'Löschen …'])
         await chooseInEntryMenu('Daneben öffnen')
         await expect($$('.file-preview')).toBeElementsArrayOfSize(1)
         await expect($('.pane:not(.preview) .host')).toBeDisplayed()
@@ -5655,7 +5856,7 @@ ${before}`)
         const header = await browser.electron.execute(() =>
           globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
         expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
-          showInFolder, 'Pfad kopieren'])
+          showInFolder, 'Pfad kopieren', '', 'Löschen …'])
         expect(header).toContainEqual(['Daneben öffnen', false])
       } finally {
         await restoreMenus()

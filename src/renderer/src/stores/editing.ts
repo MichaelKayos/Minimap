@@ -37,8 +37,13 @@ export interface Ask {
   /** Jede Rückfrage hat eine neue Nummer, damit sich ihr Dialog neu aufbaut. */
   id: number
   message: string
+  /** Zeilen bleiben Zeilen. */
   detail?: string
+  /** Eine eigene, deutliche Warnung unter dem Text, etwa vor dem Löschen von `.git`. */
+  warning?: string
   choices: AskChoice[]
+  /** Der vorgewählte Knopf. Ohne Angabe der erste. */
+  defaultId?: string
   /** Esc und das Schließen des Dialogs wählen dies. */
   cancelId: string
   resolve(id: string): void
@@ -206,6 +211,7 @@ export const useEditingStore = defineStore('editing', () => {
     unregister,
     carry,
     take,
+    ask,
     askOverwrite,
     hasUnsaved,
     confirmLeave,

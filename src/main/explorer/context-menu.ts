@@ -52,6 +52,8 @@ export async function showEntryMenu(
       }),
     showInFolder: () => void withEntry(({ path }) => shell.showItemInFolder(path)),
     // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-    copyPath: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry)))
+    copyPath: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
+    // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
+    delete: () => answer(explorer.deleteChosen)
   })).popup({ window })
 }

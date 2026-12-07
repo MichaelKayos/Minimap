@@ -29,6 +29,7 @@ export interface EntryMenuActions {
   openDefault(): void
   showInFolder(): void
   copyPath(): void
+  delete(): void
 }
 
 export function entryMenuItems(
@@ -48,6 +49,9 @@ export function entryMenuItems(
     // Das Ziel eines Verweises nach außen öffnet die App nicht.
     { label: text.openDefault, enabled: offer.canOpenDefault, click: actions.openDefault },
     { label: text.showInFolder[host], click: actions.showInFolder },
-    { label: text.copyPath, click: actions.copyPath }
+    { label: text.copyPath, click: actions.copyPath },
+    { type: 'separator' },
+    // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
+    { label: text.delete, click: actions.delete }
   ]
 }

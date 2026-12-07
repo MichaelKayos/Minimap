@@ -7,6 +7,8 @@ import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
 import { entryMention, fileMention, visibleName } from '../mention'
+import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
+import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
 import FileGlyph from './FileGlyph.vue'
@@ -17,7 +19,10 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
+const deleting = useDeletingStore()
 const t = useMessages()
+/** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
+const isMac = api.host.id === 'darwin'
 const searchShortcut = shortcutsFor(api.host).command('fileSearch')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
@@ -31,6 +36,20 @@ const tree = useTemplateRef('tree')
 const scrollTop = ref(0)
 const height = ref(0)
 const cursorPath = ref<string>()
+/**
+ * Die Mehrfachauswahl (dateien/24), in der Reihenfolge, in der sie entstand.
+ * Leer heißt: wie bisher, nur die Datei in der Vorschau ist hervorgehoben.
+ */
+const selection = ref<string[]>([])
+/** Von hier aus wählen Umschalt-Klick und Umschalt+Pfeil einen Bereich. */
+const anchorPath = ref<string>()
+const selected = computed(() => new Set(selection.value))
+/** Die Pfade aller Einträge in der Reihenfolge des Baums. */
+const entryPaths = computed(() => store.rows.flatMap((row) => (row.kind === 'note' ? [] : [row.path])))
+/** Die Auswahl in der Reihenfolge des Baums. */
+const orderedSelection = (): string[] => entryPaths.value.filter((path) => selected.value.has(path))
+const isSelected = (row: EntryRow): boolean =>
+  selected.value.size ? selected.value.has(row.path) : row.path === activeFile.value
 
 // Nur die sichtbaren Zeilen entstehen im Dokument: Ein Ordner wie
 // `node_modules` hat leicht Tausende.
@@ -60,6 +79,34 @@ watch(
   () => store.rows.length,
   () => (scrollTop.value = scroller.value?.scrollTop ?? 0),
   { flush: 'post' }
+)
+
+// Was im Baum nicht mehr zu sehen ist, etwa unter einem zugeklappten Ordner, löscht Entf nicht.
+watch(entryPaths, (paths) => {
+  if (!selection.value.length) return
+  const shown = new Set(paths)
+  if (selection.value.every((path) => shown.has(path))) return
+  selection.value = selection.value.filter((path) => shown.has(path))
+})
+
+// Nach dem Löschen: Auswahl leeren, Fokus auf den nächsten Eintrag, der bleibt.
+let rowsBeforeDelete: string[] = []
+watch(
+  () => deleting.current,
+  (run) => {
+    if (!run) return
+    if (run.deleted === undefined) {
+      rowsBeforeDelete = entryPaths.value
+      return
+    }
+    if (!run.deleted.length) return
+    const next = nextFocus(rowsBeforeDelete, run.deleted)
+    selection.value = []
+    anchorPath.value = next
+    if (next !== undefined) cursorPath.value = next
+    const focused = document.activeElement
+    if (!focused || focused === document.body || focused === tree.value) tree.value?.focus({ preventScroll: true })
+  }
 )
 
 // Erst wenn alle Ordner gelesen sind: Später eintreffende Listen darüber
@@ -133,6 +180,35 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
   if (row.kind === 'file') terminals.fileDragStarted()
 }
 
+/** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */
+function pointed(event: MouseEvent, row: EntryRow): void {
+  const toggle = isMac ? event.metaKey : event.ctrlKey
+  if (!toggle && !event.shiftKey) {
+    selection.value = []
+    anchorPath.value = row.path
+    clicked(row)
+    return
+  }
+  tree.value?.focus({ preventScroll: true })
+  if (event.shiftKey) {
+    const anchor = anchorPath.value ?? cursorPath.value ?? activeFile.value ?? row.path
+    anchorPath.value = anchor
+    selection.value = rangeOf(entryPaths.value, anchor, row.path)
+  } else {
+    // Die erste Wahl nimmt den Eintrag mit, auf dem man gerade steht.
+    const start = selection.value.length || cursorPath.value === undefined ? selection.value : [cursorPath.value]
+    selection.value = start.includes(row.path) ? start.filter((path) => path !== row.path) : [...start, row.path]
+    anchorPath.value = row.path
+  }
+  cursorPath.value = row.path
+}
+
+/** Entf: die Auswahl löschen, ohne Auswahl den Eintrag unter dem Cursor. */
+function deleteSelection(row: EntryRow): void {
+  const targets = selection.value.length ? orderedSelection() : [row.path]
+  void deleting.remove(targets)
+}
+
 function clicked(row: EntryRow): void {
   cursorPath.value = row.path
   tree.value?.focus({ preventScroll: true })
@@ -190,12 +266,33 @@ function typing(): boolean {
   return typed !== '' && performance.now() - typedAt <= TYPE_AHEAD_MS
 }
 
+/** Löscht die Taste die Auswahl? Nur im Baum: Eingabefelder und Editor bekommen sie nie. */
+function isDeleteKey(event: KeyboardEvent): boolean {
+  if (event.altKey || event.shiftKey || event.isComposing) return false
+  if (isMac) return event.metaKey && !event.ctrlKey && event.key === 'Backspace'
+  return !event.metaKey && !event.ctrlKey && event.key === 'Delete'
+}
+
+/** Tasten, die den Cursor bewegen. Mit Umschalt erweitern sie die Auswahl. */
+const MOVES = new Set(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
+
 function navigate(event: KeyboardEvent): void {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
+  if (isDeleteKey(event)) {
+    event.preventDefault()
+    if (!event.repeat && row && row.kind !== 'note') deleteSelection(row)
+    return
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (index === undefined || !row || row.kind === 'note') return
   const page = Math.max(1, Math.floor(height.value / ROW_HEIGHT) - 1)
+  const extending = event.shiftKey && MOVES.has(event.key)
+  if (extending) anchorPath.value = selection.value.length ? (anchorPath.value ?? row.path) : row.path
+  else if (MOVES.has(event.key)) {
+    selection.value = []
+    anchorPath.value = undefined
+  }
 
   switch (event.key) {
     case 'PageDown':
@@ -241,9 +338,16 @@ function navigate(event: KeyboardEvent): void {
       if (event.key === 'F10' && !event.shiftKey) return
       showMenu(row)
       break
+    case 'Escape':
+      if (!selection.value.length) return
+      selection.value = []
+      break
     default:
       if ([...event.key].length !== 1) return
       typeAhead(event.key, index)
+  }
+  if (extending && anchorPath.value !== undefined && cursorPath.value !== undefined) {
+    selection.value = rangeOf(entryPaths.value, anchorPath.value, cursorPath.value)
   }
   event.preventDefault()
   store.endReveal()
@@ -279,7 +383,9 @@ function dragHintSeen(): void {
  * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
  */
 function showMenu(row: EntryRow): void {
-  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', row.kind === 'file')
+  // Gehört der Eintrag zur Auswahl, gilt „Löschen …“ für die ganze Auswahl.
+  const targets = selected.value.has(row.path) ? orderedSelection() : [row.path]
+  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', { isFile: row.kind === 'file', targets })
 }
 </script>
 
@@ -320,6 +426,7 @@ function showMenu(row: EntryRow): void {
         ref="tree"
         role="tree"
         tabindex="0"
+        aria-multiselectable="true"
         :aria-label="environmentName"
         :aria-busy="!store.complete"
         :aria-activedescendant="cursorIndex === undefined ? undefined : `explorer-row-${cursorIndex}`"
@@ -342,9 +449,9 @@ function showMenu(row: EntryRow): void {
             :class="{
               dotfile: HIDDEN_PATH.test(row.path),
               cursor: cursorIndex === first + offset,
-              selected: row.path === activeFile
+              selected: isSelected(row)
             }"
-            :aria-selected="row.path === activeFile"
+            :aria-selected="isSelected(row)"
             role="treeitem"
             :aria-level="row.depth + 1"
             :aria-expanded="row.expandable ? row.expanded : undefined"
@@ -353,7 +460,7 @@ function showMenu(row: EntryRow): void {
             :draggable="mentionOf(row) !== undefined"
             @dragstart="dragStarted($event, row)"
             @dragend="terminals.fileDragEnded"
-            @click="clicked(row)"
+            @click="pointed($event, row)"
             @contextmenu.prevent="showMenu(row)"
           >
             <span class="disclosure" aria-hidden="true">

@@ -22,7 +22,14 @@ const api = vi.hoisted(() => {
     },
     newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
     search: { onRequested: listen() },
-    explorer: { showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen(), onNewSessionChosen: listen() },
+    explorer: {
+      showMenu: vi.fn(),
+      onInsertChosen: listen(),
+      onBesideChosen: listen(),
+      onNewSessionChosen: listen(),
+      onDeleteChosen: listen(),
+      delete: vi.fn()
+    },
     clipboard: { readText: vi.fn() },
     app: {
       onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),
@@ -387,11 +394,11 @@ describe('Fenster schließen oder App beenden mit einer Canvas', () => {
 
 describe('Neue Session mit Datei (session-templates/08)', () => {
   it('bietet den Eintrag nur für eine Datei im Explorer an, die sich erwähnen lässt', () => {
-    store.showEntryMenu('README.md', '@README.md', true, true)
+    store.showEntryMenu('README.md', '@README.md', true, { isFile: true })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true }))
-    store.showEntryMenu('src', '@src', false, false)
+    store.showEntryMenu('src', '@src', false)
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', newSession: false }))
-    store.showEntryMenu('a"b.md', undefined, true, true)
+    store.showEntryMenu('a"b.md', undefined, true, { isFile: true })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
     // Die Kopfzeile der Vorschau sagt nichts dazu: dort kein Eintrag.
     store.showEntryMenu('README.md', '@README.md', false)
@@ -399,7 +406,7 @@ describe('Neue Session mit Datei (session-templates/08)', () => {
   })
 
   it('öffnet mit der Wahl die Auswahl für die Datei des gezeigten Menüs, mit ihrer Erwähnung', () => {
-    store.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, true)
+    store.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, { isFile: true })
     store.entryNewSessionChosen('anderes.md')
     expect(store.fileSession).toBeUndefined()
     store.entryNewSessionChosen('docs/a b.md')
