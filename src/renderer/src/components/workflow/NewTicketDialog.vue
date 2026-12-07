@@ -4,6 +4,8 @@
  * der Hauptprozess. Mit `bug` ist es „Neuer Bug“: Typ `bug`, dazu was
  * passiert, was passieren sollte und die Schritte zum Nachstellen, dazu
  * Bilder: eingefügt, auf „Was passiert“ gezogen oder ausgewählt (workflow-board/42).
+ * Mit dem Haken „Session starten“ ist der Knopf ein Split-Button: „Anlegen +
+ * <Standard-Vorlage>“, der Pfeil wählt eine andere Vorlage (session-templates/05).
  */
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { nextNumber } from '../../../../shared/workflow/board'
@@ -12,9 +14,11 @@ import { ticketTypes } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
-import { useWorkflowStore } from '../../stores/workflow'
+import type { PromptSubject } from '../../../../shared/workflow/prompt'
+import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
+import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ bug?: boolean }>()
@@ -53,11 +57,24 @@ const result = computed(() => {
   const number = nextNumber(workflow.featureTickets.map((ticket) => ticket.number))
   return `${workflow.feature?.path ?? ''}/issues/${number}-${folderSlug(title.value) || 'ticket'}.md`
 })
+const entry = props.bug ? 'new-bug' : 'new-ticket'
+const template = computed(() => workflow.defaultTemplate(entry))
 const submitLabel = computed(() => (busy.value
   ? t.value.workflow.newTicket.busy
-  : startSession.value ? t.value.workflow.newTicket.createAndStart : text.value.create))
+  : startSession.value && template.value ? t.value.workflow.templates.picker.createWith(template.value.name) : text.value.create))
+/** Für die Vorschau: das Ticket, wie es entstehen wird (Pfad, Typ, Triage). */
+const subject = (): PromptSubject => ({
+  kind: 'ticket',
+  ticket: { path: result.value, type: props.bug ? 'bug' : type.value, status: 'needs-triage', stage: '', references: [] },
+  feature: workflow.feature
+})
 
-async function create(): Promise<void> {
+/**
+ * Legt das Ticket an. `choice` kommt aus der Auswahl der Vorlage; ohne sie
+ * startet (mit Haken) die Standard-Vorlage. Ein unveränderter Text wird erst
+ * mit dem wirklichen Ticket gefüllt, ein geänderter gilt wörtlich.
+ */
+async function create(choice?: TemplateChoice): Promise<void> {
   const feature = workflow.featureId
   if (busy.value || !feature || !ready.value) return
   busy.value = true
@@ -77,7 +94,7 @@ async function create(): Promise<void> {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
       // Mit Haken startet gleich eine Session am neuen Ticket, im Hintergrund: Das Board bleibt.
-      workflow.openCreated(result.path, text.value.created(result.path), startSession.value)
+      workflow.openCreated(result.path, text.value.created(result.path), startSession.value ? { entry, choice } : undefined)
       return
     }
     problem.value = result.kind === 'failed'
@@ -95,7 +112,7 @@ async function create(): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog :title="text.title" :busy="busy" @close="emit('close')" @submit="create" @paste="bug && imageField?.paste($event)">
+  <WorkflowDialog :title="text.title" :busy="busy" @close="emit('close')" @submit="create()" @paste="bug && imageField?.paste($event)">
     <label class="field">
       <span class="caption">{{ t.workflow.newTicket.name }}</span>
       <input v-model="title" type="text" maxlength="200" required autofocus aria-describedby="new-ticket-result" />
@@ -142,7 +159,28 @@ async function create(): Promise<void> {
     <template #actions="{ keys }">
       <p v-if="started && !ready" id="new-ticket-missing" class="dialog-note">{{ t.workflow.newTicket.missing(missing) }}</p>
       <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <TemplateSplitButton
+        v-if="startSession && template"
+        :entry="entry"
+        :subject="subject"
+        arrow-class="button primary"
+        :disabled="busy || !ready"
+        :context="bug ? t.workflow.templates.picker.forNewBug : t.workflow.templates.picker.forNewTicket"
+        :start-label="t.workflow.templates.picker.createAndStart"
+        @start="create"
+      >
+        <button
+          type="submit"
+          class="button primary main"
+          :disabled="busy || !ready"
+          :title="ready ? t.workflow.templates.picker.startWith(template.name) : t.workflow.newTicket.missing(missing)"
+          :aria-describedby="started && !ready ? 'new-ticket-missing' : undefined"
+        >
+          <AppIcon name="play" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        </button>
+      </TemplateSplitButton>
       <button
+        v-else
         type="submit"
         class="button primary"
         :disabled="busy || !ready"

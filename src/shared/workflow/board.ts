@@ -175,12 +175,12 @@ export function sessionPhase(ticket: Pick<Ticket, 'status'> & { stage?: string |
 }
 
 /**
- * Wohin ein Ticket beim Session-Start wechseln darf: die Zielspalte der
- * Konfiguration, nur beim Bauen und nur nach rechts. So bleibt ein Ticket in
- * der Triage stehen, und ein Start aus „Nachprüfen“ schiebt nie zurück.
+ * Wohin ein Ticket beim Session-Start wechseln darf: die Zielspalte (die der
+ * Vorlage, `templateTarget`; ohne sie `sessionTarget` der Konfiguration), nur
+ * beim Bauen und nur nach rechts. So bleibt ein Ticket in der Triage stehen,
+ * und ein Start aus „Nachprüfen“ schiebt nie zurück. `''` heißt: Es bleibt.
  */
-export function sessionMove(ticket: Pick<Ticket, 'status' | 'stage'>, config: WorkflowConfig): string | undefined {
-  const target = config.sessionTarget
+export function sessionMove(ticket: Pick<Ticket, 'status' | 'stage'>, config: WorkflowConfig, target = config.sessionTarget): string | undefined {
   if (!target || sessionPhase(ticket, config) !== 'build' || !canMove(ticket, target, config)) return undefined
   return indexOf(config, target) > indexOf(config, columnOf(ticket, config)) ? target : undefined
 }

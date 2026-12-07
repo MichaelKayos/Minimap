@@ -119,8 +119,6 @@ export const workflow: Messages['workflow'] = {
     sunsetNotice: (reason) => (reason ? `This feature has been sunset: ${reason}` : 'This feature has been sunset.'),
     sunsetHint: 'No new tickets, moves or sessions here.',
     editFeature: 'Edit',
-    newSession: 'New session',
-    newSessionHint: 'Starts a session in the context of the feature right away, without a ticket. It waits for your next message, such as a screenshot.',
     sessionName: (feature, time) => `${feature} · test ${time}`,
     sessionFailed: (message) => `The session could not start: ${message}`,
     revive: 'Revive',
@@ -277,7 +275,6 @@ export const workflow: Messages['workflow'] = {
     },
     hint: (column) => `Gets the next number, status needs-triage, column "${column}".`,
     create: 'Create ticket',
-    createAndStart: 'Create and start session',
     busy: 'Creating …',
     missing: (fields) => `Still empty: ${fields.join(', ')}`,
     invalidTitle: 'This title does not make a valid file name. Leave out special characters.',
@@ -305,7 +302,6 @@ export const workflow: Messages['workflow'] = {
     hint: 'Creates the folder with spec.md (name and description) and issues/. Existing folders stay unchanged.',
     startSession: 'Start a session right away',
     startSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature.',
-    createAndStart: 'Create and start session',
     hintWithSession: 'Creates the folder with spec.md (name and description), issues/ and the ticket "Initial concept", then starts a session on it that asks you about the feature. Existing folders stay unchanged.',
     create: 'Create feature',
     exists: 'An entry with this folder name already exists. It stays unchanged.',
@@ -444,8 +440,6 @@ export const workflow: Messages['workflow'] = {
       build: 'This session implements the ticket and checks the acceptance criteria.',
       review: 'This session reviews what was implemented, then closes the ticket or sends it back.'
     },
-    start: (action, id) => `${action}: start a session for ${id}`,
-    startButton: (action) => `${action} …`
   },
   // Status as words; the tracker value is in the tooltip and the details.
   statusWords: {
@@ -547,6 +541,35 @@ export const workflow: Messages['workflow'] = {
       'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' }
     },
     restoreDefault: 'Restore default',
+    picker: {
+      title: 'Start session with template',
+      createWith: (name) => `Create + ${name}`,
+      startWith: (name) => `Start a session with the template "${name}"`,
+      startTicket: (name, id) => `${name}: start a session for ${id}`,
+      choose: 'Choose template …',
+      forTicket: (id, title) => `For ${id} ${title}`,
+      forFeature: (name) => `In the feature "${name}"`,
+      forNewTicket: 'For the new ticket',
+      forNewBug: 'For the new bug',
+      forNewFeature: (name) => `For the new feature "${name}"`,
+      list: 'Templates',
+      origin: { repo: 'Repo', local: 'Local', builtin: 'Built-in' },
+      originHint: {
+        repo: 'Stored in the repository under .minimap/templates/ and shared with the team.',
+        local: 'Stored only on this computer, in the user data folder of Minimap.',
+        builtin: 'Built in; not stored as a file yet.'
+      },
+      localPath: (file) => `(user data)/templates/${file}`,
+      standard: 'Default',
+      prompt: 'Prompt',
+      editHint: 'Changes apply to this session only; the template stays as it is.',
+      edited: 'Changed for this session.',
+      reset: 'Reset text',
+      moveTo: (column) => `The ticket moves to "${column}".`,
+      stays: 'The ticket stays in its column.',
+      start: 'Start session',
+      createAndStart: 'Create and start session'
+    },
     missing: (placeholders) =>
       `${placeholders.join(' and ')} ${placeholders.length === 1 ? 'is' : 'are'} missing. Without ${placeholders.length === 1 ? 'it' : 'them'}, the session does not get the right task.`
   },

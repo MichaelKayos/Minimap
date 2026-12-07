@@ -1,0 +1,114 @@
+<script setup lang="ts">
+/**
+ * Der Split-Button eines Einstiegs (session-templates/05): Den Hauptknopf
+ * gibt der Aufrufer in den Slot, mit Klasse `main` und dem Namen der
+ * Standard-Vorlage (`workflow.defaultTemplate`); ein Klick darauf startet sie.
+ * Der Pfeil daneben öffnet die Auswahl (`TemplatePicker`) über allem, auch
+ * über einem offenen Dialog; Abbrechen und Esc geben den Fokus an den Pfeil
+ * zurück. Die Wahl kommt als `start`.
+ */
+import { nextTick, ref, useTemplateRef } from 'vue'
+import type { PromptSubject } from '../../../../shared/workflow/prompt'
+import type { TemplateEntry } from '../../../../shared/workflow/templates'
+import { useMessages } from '../../i18n'
+import type { TemplateChoice } from '../../stores/workflow'
+import AppIcon from '../AppIcon.vue'
+import TemplatePicker from './TemplatePicker.vue'
+
+const props = defineProps<{
+  entry: TemplateEntry
+  /** Wofür der Prompt gefüllt wird; erst beim Öffnen gefragt, weil es sich in Dialogen mit der Eingabe ändert. */
+  subject: () => PromptSubject | undefined
+  /** Klassen des Pfeils, passend zum Hauptknopf („button primary“, „state-button“ …). */
+  arrowClass?: string | undefined
+  disabled?: boolean | undefined
+  context?: string | undefined
+  startLabel?: string | undefined
+}>()
+const emit = defineEmits<{ start: [choice: TemplateChoice] }>()
+defineSlots<{ default(): unknown }>()
+
+const t = useMessages()
+const arrow = useTemplateRef('arrow')
+/** Der Gegenstand beim Öffnen; solange er steht, ist die Auswahl offen. */
+const open = ref<PromptSubject>()
+
+function show(): void {
+  if (props.disabled) return
+  open.value = props.subject()
+}
+
+async function close(): Promise<void> {
+  open.value = undefined
+  await nextTick()
+  arrow.value?.focus()
+}
+
+function start(choice: TemplateChoice): void {
+  open.value = undefined
+  emit('start', choice)
+}
+</script>
+
+<template>
+  <span class="template-split">
+    <slot />
+    <button
+      ref="arrow"
+      type="button"
+      class="arrow"
+      :class="arrowClass ?? 'button'"
+      :disabled="disabled"
+      :aria-label="t.workflow.templates.picker.choose"
+      :title="t.workflow.templates.picker.choose"
+      aria-haspopup="dialog"
+      :aria-expanded="!!open"
+      @click.stop="show"
+    >
+      <AppIcon name="right" class="chevron" />
+    </button>
+    <Teleport v-if="open" to="body">
+      <TemplatePicker :entry="entry" :subject="open" :context="context" :start-label="startLabel" @close="close" @start="start" />
+    </Teleport>
+  </span>
+</template>
+
+<style scoped>
+/* Zwei Knöpfe als einer, wie „Neues Ticket ▾“: gemeinsame Kante in der Mitte, außen die runden Ecken. */
+.template-split {
+  display: inline-flex;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.template-split > :slotted(.main) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.template-split > .arrow {
+  width: 30px;
+  min-width: 0;
+  padding: 0;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Die Trennlinie im hellen Knopf: dunkle Tinte, schwach. */
+.template-split > .arrow.primary {
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.template-split > :slotted(.main:focus-visible),
+.template-split > .arrow:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+}
+</style>

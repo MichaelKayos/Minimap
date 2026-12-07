@@ -1123,8 +1123,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await $('button*=Neues Feature').click()
         await $('dialog[open] input').setValue('Beta Ändern')
         await expect($('#feature-result')).toHaveText('.scratch/beta-aendern/spec.md · issues/')
-        // Mit dem Haken „Gleich eine Session starten“ sagt der Knopf, was geschieht.
-        await $('dialog[open]').$('button*=Anlegen und Session starten').click()
+        // Mit dem Haken „Gleich eine Session starten“ nennt der Knopf die Standard-Vorlage (session-templates/05).
+        await $('dialog[open]').$('button*=Anlegen + Feature klären').click()
         // Erst entstehen die Dateien samt Ticket „Erstes Konzept“, dann startet gleich eine Session daran.
         await expect($('.start-terminal')).toBeDisplayed()
         expect(await readFile(join(scratch, 'beta-aendern', 'spec.md'), 'utf8')).toContain('title: "Beta Ändern"')
@@ -1177,7 +1177,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await $('button*=Neues Ticket').click()
         await $('dialog[open] input').setValue('Vier')
         await $('dialog[open] textarea').setValue('Neu aus dem Board.')
-        await $('dialog[open]').$('button*=Anlegen und Session starten').click()
+        await $('dialog[open]').$('button*=Anlegen + Ticket bearbeiten').click()
         // Erst entsteht die Datei, dann startet gleich eine Session am Ticket.
         await expect($('.start-terminal')).toBeDisplayed()
         expect(await readFile(ticket('04-vier.md'), 'utf8')).toContain('**Status:** needs-triage')
@@ -1210,19 +1210,25 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('stage:')
         await expect($('section.column*=Eingang').$('.ticket-id=#04')).toBeDisplayed()
 
-        // Der Start heißt nach seiner Phase, hier „Triagieren …“: Er füllt den Dialog aus dem Ticket; Abbrechen ändert nichts.
+        // Der Start heißt nach der Standard-Vorlage (session-templates/05). Der Pfeil zeigt die Vorlagen und den
+        // gefüllten Prompt nach der Phase, hier Triage; Abbrechen ändert nichts.
         const linkedText = await readFile(ticket('04-vier.md'), 'utf8')
-        await details().$('footer').$('button*=Triagieren').click()
-        const form = $('dialog[open]')
-        await expect(form.$('input[type="text"]:not([role="combobox"])')).toHaveValue('#04 Vier')
+        await expect(details().$('footer').$('button.main')).toHaveText(expect.stringContaining('Ticket bearbeiten'))
+        await details().$('footer').$('button[aria-label="Vorlage wählen …"]').click()
+        const form = $('dialog.template-picker')
+        await expect(form.$('h1')).toHaveText('Session mit Vorlage starten')
+        await expect(form).toHaveText(expect.stringContaining('Standard'))
+        await expect(form).toHaveText(expect.stringContaining('Vorgabe'))
+        await expect(form.$('input[type="radio"]:checked')).toBeFocused()
         await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/issues/04-vier.md'))
         await expect(form.$('textarea')).toHaveValue(expect.stringContaining('.scratch/alpha/spec.md'))
         // Triagieren statt umsetzen, und ohne Wechsel in „Bauen“.
         await expect(form.$('textarea')).toHaveValue(expect.stringContaining('Triagiere das Ticket'))
         await expect(form.$('textarea')).not.toHaveValue(expect.stringContaining('Setze das Ticket um'))
-        await expect(form).not.toHaveText(expect.stringContaining('Bauen'))
-        await expect(form).toHaveText(expect.stringContaining('bereits eine verknüpfte Session'))
+        await expect(form).toHaveText(expect.stringContaining('Das Ticket bleibt in seiner Spalte.'))
         await browser.keys(Key.Escape)
+        await expect($('dialog.template-picker')).not.toBeExisting()
+        await expect(details().$('footer').$('button[aria-label="Vorlage wählen …"]')).toBeFocused()
         expect(await readFile(ticket('04-vier.md'), 'utf8')).toBe(linkedText)
 
         // Vom Ticket zur Session und zurück.
@@ -1550,7 +1556,16 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openTicketDialog()
       await setBox(true)
       await $('dialog[open] input[type="text"]').setValue('Hintergrund')
-      await $('dialog[open]').$('button*=Anlegen und Session starten').click()
+      // Der Pfeil öffnet die Auswahl über dem Dialog; Esc führt zurück in „Neues Ticket“ (session-templates/05).
+      await $('dialog[open]').$('button[aria-label="Vorlage wählen …"]').click()
+      await expect($('dialog.template-picker')).toBeDisplayed()
+      await expect($('dialog.template-picker')).toHaveText(expect.stringContaining('Für das neue Ticket'))
+      await expect($('dialog.template-picker textarea')).toHaveValue(expect.stringContaining('langsamer Start'))
+      await browser.keys(Key.Escape)
+      await expect($('dialog.template-picker')).not.toBeExisting()
+      await expect($('dialog[open] h1')).toHaveText('Neues Ticket')
+      await expect($('dialog[open] input[type="text"]')).toHaveValue('Hintergrund')
+      await $('dialog[open]').$('button*=Anlegen + Ticket bearbeiten').click()
       await expect(card('04').$('.state.starting')).toHaveText('Session startet …')
       await expect($('h1=Alpha')).toBeDisplayed()
       await expect($('.start-terminal')).not.toBeExisting()
