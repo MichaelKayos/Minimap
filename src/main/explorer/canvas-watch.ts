@@ -6,7 +6,7 @@
 import type { WebContents } from 'electron'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
 import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
-import type { PreviewSlot } from '../../shared/explorer'
+import type { FilePreview, PreviewSlot } from '../../shared/explorer'
 import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import { logError } from '../logger'
@@ -61,6 +61,21 @@ export interface FilesWatcher {
   close(): void
 }
 
+/** Wie der Wächter der Dateiknoten an die Dateien kommt. Tests ersetzen das. */
+export interface CanvasFiles {
+  /** Die Vault-Wurzel der Canvas, leer ohne Vault. */
+  vaultRoot(environmentPath: string, canvasEntry: string): Promise<string>
+  /** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
+  state(environmentPath: string, entry: string): Promise<string>
+  preview(environmentPath: string, entry: string): Promise<FilePreview>
+}
+
+export const nodeCanvasFiles: CanvasFiles = {
+  vaultRoot: vaultRootOf,
+  state: stateOf,
+  preview: readPreview
+}
+
 /** Pfade im Knoten gelten ab dem Vault. */
 function inVault(vault: string, file: string): string {
   const clean = file.replace(/^[\\/]+/, '')
@@ -75,6 +90,7 @@ export function watchCanvasFiles(
   environmentPath: string,
   canvasEntry: string,
   show: (files: Record<string, CanvasFilePreview>) => void,
+  access: CanvasFiles = nodeCanvasFiles,
   checkMs = CHECK_MS
 ): FilesWatcher {
   let closed = false
@@ -87,16 +103,16 @@ export function watchCanvasFiles(
     running = true
     try {
       const wanted = files
-      const vault = await vaultRootOf(environmentPath, canvasEntry)
+      const vault = await access.vaultRoot(environmentPath, canvasEntry)
       const changed: [string, string, string][] = []
       for (const file of wanted) {
         const entry = inVault(vault, file)
-        const state = `${entry}|${await stateOf(environmentPath, entry)}`
+        const state = `${entry}|${await access.state(environmentPath, entry)}`
         if (known.get(file) !== state) changed.push([file, entry, state])
       }
       const previews: Record<string, CanvasFilePreview> = {}
       for (const [file, entry, state] of changed) {
-        const preview = await readPreview(environmentPath, entry)
+        const preview = await access.preview(environmentPath, entry)
         // Inzwischen ersetzt: Das nächste Mal.
         if (closed || !files.includes(file)) continue
         known.set(file, state)
