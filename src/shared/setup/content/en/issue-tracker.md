@@ -5,6 +5,7 @@ Issues and specs for this project live as markdown files in `{{tickets}}/`.
 ## Conventions
 
 - `{{tickets}}/` is grouped into **features** (product areas), one directory each. The folders under `{{tickets}}/` are the list of features, and each feature's `spec.md` says what it covers; don't repeat the list or count elsewhere. New tickets go into the feature of the product they change, not into a folder per plan or phase.
+- The feature's spec is `{{tickets}}/<feature>/spec.md`: title, description and a list of the plans in it.
 - A plan for a larger piece of work is a file under `{{tickets}}/<feature>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
 - Implementation issues are one file per ticket at `{{tickets}}/<feature>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file.
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings).
@@ -74,7 +75,7 @@ The board adds these to a ticket's frontmatter. Leave them as they are, and keep
 - `sessions`: IDs of Claude Code sessions started from the ticket.
 - `archived_from`: the status line before archiving; restoring brings it back.
 - `resolved_from`: the status line before the board closed the ticket; "Reopen" brings it back and removes the field. A ticket reopened without it becomes `needs-triage`. Closing a ticket by hand (editing `Status:`) does not write it.
-- `sunset_from`: the status line before the feature was sunset and the ticket became `wontfix`; reviving the feature with "restore tickets" brings it back for every ticket that is still `wontfix` and removes the field.
+- `sunset_from`: the status line before the feature was sunset and the ticket became `wontfix`; reviving the feature under "Edit" with the option to reopen its tickets brings it back for every ticket that is still `wontfix` and removes the field.
 
 Because of that precedence, the board does not move a ticket that is `needs-triage` or `needs-info` to another column: a triage (or setting the status by hand) moves it by changing the status. New tickets start as `needs-triage` without `stage`.
 
@@ -89,12 +90,12 @@ The board's columns, status mapping and base folder are shared with the team in 
 - `version`: the format, currently `1`.
 - `root`: the base folder of the features, relative to the folder, without `/` at the end. Here: `{{tickets}}`.
 - `columns`: 2 to 12 columns in board order, each with `id` (what `stage` holds), `title` and `color`.
-- `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts; the columns right of it, before the closed one, are the review columns.
+- `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts; the columns right of it, before the closed one, are the review columns (by default the build column is `build` and the review column `verify`).
 - `ticketSession`, `featureSession`: whether "New ticket" and "New feature" start a session by default.
 
 ### Session templates: `.minimap/templates/`
 
-A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user.
+A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`. Skills are written into the prompt text (`/grilling …`).
 
 ### Setup record: `.minimap/setup.json`
 

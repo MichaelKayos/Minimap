@@ -5,6 +5,7 @@ Tickets und Specs dieses Projekts liegen als Markdown-Dateien in `{{tickets}}/`.
 ## Konventionen
 
 - `{{tickets}}/` ist in **Features** (Produktbereiche) gegliedert, ein Ordner je Feature. Die Ordner unter `{{tickets}}/` sind die Liste der Features, und die `spec.md` jedes Features sagt, was es umfasst; Liste und Anzahl werden nirgends sonst wiederholt. Neue Tickets kommen in das Feature des Produkts, das sie ändern, nicht in einen Ordner je Plan oder Phase.
+- Die Spec des Features ist `{{tickets}}/<feature>/spec.md`: Titel, Beschreibung und eine Liste ihrer Pläne.
 - Ein Plan für eine größere Arbeit ist eine Datei unter `{{tickets}}/<feature>/specs/<plan>.md`; Karte, Umsetzungsplan oder Review liegen daneben als `specs/<plan>-map.md`, `specs/<plan>-plan.md` und so weiter. Recherchen, Prototypen und Bilder kommen unter `research/<plan>/`, `prototype/<plan>/` und `assets/<plan>/`.
 - Umsetzungs-Tickets sind eine Datei je Ticket unter `{{tickets}}/<feature>/issues/<NN>-<slug>.md`, nummeriert ab `01`, nie eine gemeinsame Ticket-Datei.
 - Der Triage-Stand steht als Zeile `Status:` oben in jeder Ticket-Datei (die Wörter stehen in `triage-labels.md`).
@@ -74,7 +75,7 @@ Das Board ergänzt diese Felder im Frontmatter eines Tickets. Lass sie, wie sie 
 - `sessions`: IDs der Claude-Code-Sessions, die aus dem Ticket gestartet wurden.
 - `archived_from`: die Status-Zeile vor dem Archivieren; Wiederherstellen holt sie zurück.
 - `resolved_from`: die Status-Zeile, bevor das Board das Ticket geschlossen hat; „Wieder öffnen“ holt sie zurück und entfernt das Feld. Ein ohne das Feld wieder geöffnetes Ticket wird `needs-triage`. Wer ein Ticket von Hand schließt (`Status:` bearbeiten), schreibt es nicht.
-- `sunset_from`: die Status-Zeile, bevor das Feature eingestellt und das Ticket `wontfix` wurde; das Feature mit „Tickets wiederherstellen“ wiederzubeleben holt sie für jedes Ticket zurück, das noch `wontfix` ist, und entfernt das Feld.
+- `sunset_from`: die Status-Zeile, bevor das Feature eingestellt und das Ticket `wontfix` wurde; das Feature unter „Bearbeiten“ wiederzubeleben und dabei die Tickets wieder zu öffnen holt sie für jedes Ticket zurück, das noch `wontfix` ist, und entfernt das Feld.
 
 Wegen dieses Vorrangs verschiebt das Board ein Ticket mit `needs-triage` oder `needs-info` nicht in eine andere Spalte: Eine Triage (oder der von Hand gesetzte Status) verschiebt es, indem sie den Status ändert. Neue Tickets beginnen als `needs-triage` ohne `stage`.
 
@@ -89,12 +90,12 @@ Spalten, Status-Zuordnung und Basisordner des Boards werden mit dem Team in `.mi
 - `version`: das Format, derzeit `1`.
 - `root`: der Basisordner der Features, relativ zum Ordner, ohne `/` am Ende. Hier: `{{tickets}}`.
 - `columns`: 2 bis 12 Spalten in der Reihenfolge des Boards, jede mit `id` (was in `stage` steht), `title` und `color`.
-- `mapping`: die Spalte jedes Status; `resolved` nennt die Spalte für geschlossene Tickets. `fallback`: die Spalte für fehlenden oder unbekannten Status. `sessionTarget`: die Spalte, in die ein Ticket wandert, wenn eine Bau-Session startet; die Spalten rechts davon, vor der geschlossenen, sind die Spalten zum Nachprüfen.
+- `mapping`: die Spalte jedes Status; `resolved` nennt die Spalte für geschlossene Tickets. `fallback`: die Spalte für fehlenden oder unbekannten Status. `sessionTarget`: die Spalte, in die ein Ticket wandert, wenn eine Bau-Session startet; die Spalten rechts davon, vor der geschlossenen, sind die Spalten zum Nachprüfen (standardmäßig ist die Bau-Spalte `build` und die zum Nachprüfen `verify`).
 - `ticketSession`, `featureSession`: ob „Neues Ticket“ und „Neues Feature“ standardmäßig eine Session starten.
 
 ### Session-Vorlagen: `.minimap/templates/`
 
-Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer.
+Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`. Skills stehen im Text des Prompts (`/grilling …`).
 
 ### Einrichtungsprotokoll: `.minimap/setup.json`
 
@@ -136,6 +137,6 @@ Wird von `/wayfinder` genutzt. Die **Karte** ist eine Datei mit einer **Kind**-D
 - **Karte**: `{{tickets}}/<vorhaben>/map.md` (Notes / Decisions-so-far / Fog).
 - **Kind-Ticket**: `{{tickets}}/<vorhaben>/issues/NN-<slug>.md`, nummeriert ab `01`, mit der Frage im Text und einer `description` in einem Satz im Frontmatter (siehe „Dateiformate“). Eine Zeile `Type:` hält den Ticket-Typ fest (`research`/`prototype`/`grilling`/`task`); eine Zeile `Status:` hält `claimed`/`resolved` fest.
 - **Blockieren**: eine Zeile `Blocked by: NN, NN` oben (`<feature>/NN` für ein Ticket in einem anderen Feature). Ein Ticket ist frei, wenn jede Datei, die es nennt, `resolved` ist.
-- **Front**: Durchsuche `{{tickets}}/<vorhaben>/issues/` nach Dateien, die offen, frei und nicht beansprucht sind; die kleinste Nummer gewinnt.
+- **Nächstes Ticket**: Durchsuche `{{tickets}}/<vorhaben>/issues/` nach Dateien, die offen, frei und nicht beansprucht sind; die kleinste Nummer gewinnt.
 - **Beanspruchen**: Setze `Status: claimed` und speichere, bevor die Arbeit beginnt.
 - **Abschließen**: Hänge die Antwort unter der Überschrift `## Answer` an, setze `Status: resolved` und ergänze dann einen Verweis (Kern + Link) unter Decisions-so-far in `map.md`.

@@ -56,7 +56,7 @@ describe('Einrichtung ausführen', () => {
     expect(await read('tickets/erste-schritte/spec.md')).toMatch(new RegExp(`^---\ntitle: "Erste Schritte"\ndescription: "Projekt${counter} `))
     const ticket = await read('tickets/erste-schritte/issues/01-einrichtung-pruefen.md')
     expect(ticket.startsWith('# 01: Einrichtung prüfen\n')).toBe(true)
-    expect(ticket).toContain('**Status:** needs-triage\n')
+    expect(ticket).toContain('**Status:** ready-for-human\n')
     expect(ticket).toContain('## Abnahmekriterien\n')
     // Die neue Agenten-Datei enthält den Abschnitt, damit eine spätere Einrichtung ihn findet.
     expect(await read('AGENTS.md')).toContain(SECTION_START)

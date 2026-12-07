@@ -20,7 +20,7 @@ const actions: Record<SetupAction, string> = {
   create: 'will be created',
   section: 'gets the Minimap section',
   skip: 'exists, stays unchanged',
-  done: 'already created'
+  done: 'already created (earlier attempt)'
 }
 
 const entries = (count: number): string => (count === 1 ? '1 entry' : `${count} entries`)
@@ -33,7 +33,7 @@ export const setup: Messages['setup'] = {
   },
   dialog: {
     title: 'Set Up Project',
-    intro: (name: string) => `Minimap creates in ${name} what agents need to work. Anything that already exists stays unchanged.`,
+    intro: (name: string) => `Minimap adds the files agents need to ${name}. Existing files stay unchanged.`,
     root: 'Ticket folder',
     rootHint: 'Relative path in the folder, such as .scratch. It is created if missing.',
     rootLocked: 'Set in .minimap/workflow.json.',
@@ -44,17 +44,19 @@ export const setup: Messages['setup'] = {
     configured: 'This folder is already set up: .minimap/setup.json exists.',
     newer: 'This folder was set up with a newer version of Minimap. Minimap leaves .minimap/setup.json unchanged.',
     submit: 'Set Up',
+    submitAndStart: 'Set Up and Start Session',
+    later: 'Later via "File" → "Set Up Project …" or the hint above.',
     running: 'Setting up …',
     cancel: 'Cancel',
     close: 'Close',
     done: (count: number) => `Set up. Created or extended: ${entries(count)}.`,
-    failed: (path: string, reason: SetupFailure, message?: string) => `Setup failed at ${path}: ${reason === 'error' ? message ?? 'unknown error' : failures[reason]}`,
-    createdBefore: 'Created until then:',
-    nothingCreated: 'Nothing was created until then.',
+    failed: (path: string, reason: SetupFailure, message?: string) => `Setup failed${path ? ` at ${path}` : ''}: ${reason === 'error' ? message ?? 'unknown error' : failures[reason]}`,
+    createdBefore: 'Created before it stopped:',
+    nothingCreated: 'Nothing was created.',
     retry: 'Trying again continues without overwriting anything.',
     loadFailed: 'The folder could not be checked.',
-    startSession: 'Then start a setup session',
-    startSessionHint: 'Claude interviews you about the project and checks that everything fits the app and its workflow.',
+    startSession: 'Start a setup session afterwards',
+    startSessionHint: "Claude asks about the project's goal, commands and terms, fills in the created files and checks that everything fits the board.",
     sessionName: 'Setup',
     sessionFailed: (message: string) => `The folder is set up, but the setup session could not start: ${message}`
   }

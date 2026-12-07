@@ -2,7 +2,7 @@
 
 Die Fachsprache dieses Projekts. Agenten verwenden diese Begriffe in Tickets, Code, Tests und Texten und vermeiden die Wörter unter _Avoid_.
 
-## Sprache
+## Language
 
 <!-- Ein Eintrag je Begriff:
 

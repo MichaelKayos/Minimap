@@ -7,12 +7,13 @@
  * auf Wunsch die Einrichtungs-Session (app-rahmen/23): eine Claude-Session, die
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
 import { useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
+import AppIcon from '../AppIcon.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 
 const props = defineProps<{ environmentName: string }>()
@@ -54,10 +55,15 @@ async function load(wanted: string | undefined): Promise<void> {
 
 onMounted(() => void load(undefined))
 
+/** Geprüft wird erst, wenn eine Weile nichts getippt wird; bis dahin gilt die Liste als veraltet. */
+let pending: ReturnType<typeof setTimeout> | undefined
 function input(value: string): void {
   root.value = value
-  void load(value)
+  checking.value = true
+  clearTimeout(pending)
+  pending = setTimeout(() => void load(value), 250)
 }
+onBeforeUnmount(() => clearTimeout(pending))
 
 const ready = computed(() => (plan.value?.kind === 'ready' ? plan.value : undefined))
 const locked = computed(() => !!ready.value?.rootLocked)
@@ -81,12 +87,17 @@ async function submit(): Promise<void> {
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value.initPrompt)
+  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value.initPrompt, result.value.created.length)
 }
 
-/** Startet die Einrichtungs-Session mit den gemerkten Optionen, wie eine Session aus dem Board. */
-async function startSetupSession(prompt: string): Promise<void> {
+/**
+ * Startet die Einrichtungs-Session mit den gemerkten Optionen, wie eine
+ * Session aus dem Board. Der Dialog schließt sich; was angelegt wurde, sagt
+ * eine Meldung im Fenster.
+ */
+async function startSetupSession(prompt: string, created: number): Promise<void> {
   emit('close')
+  terminals.showNotice(t.value.setup.dialog.done(created))
   try {
     const { choices } = await api.newSession.form()
     await terminals.startNewSession({ ...choices, folder: '', name: t.value.setup.dialog.sessionName, prompt })
@@ -98,8 +109,6 @@ async function startSetupSession(prompt: string): Promise<void> {
 
 <template>
   <WorkflowDialog class="setup-dialog" :title="t.setup.dialog.title" wide :busy="busy" @close="emit('close')" @submit="submit">
-    <p class="intro">{{ t.setup.dialog.intro(props.environmentName) }}</p>
-
     <div v-if="result?.kind === 'done'" class="outcome" role="status">
       <p>{{ t.setup.dialog.done(result.created.length) }}</p>
       <ul class="paths">
@@ -111,8 +120,11 @@ async function startSetupSession(prompt: string): Promise<void> {
     </p>
     <p v-else-if="loadFailed" class="outcome error" role="alert">{{ t.setup.dialog.loadFailed }}</p>
     <template v-else>
-      <div v-if="failure" class="outcome error" role="alert">
-        <p>{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
+      <p class="intro">{{ t.setup.dialog.intro(props.environmentName) }}</p>
+
+      <div v-if="failure" class="outcome failed">
+        <!-- Nur der Grund ist eine Meldung; die Liste danach liest man selbst. -->
+        <p class="error" role="alert">{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
         <p v-if="!failure.created.length">{{ t.setup.dialog.nothingCreated }}</p>
         <template v-else>
           <p>{{ t.setup.dialog.createdBefore }}</p>
@@ -132,7 +144,7 @@ async function startSetupSession(prompt: string): Promise<void> {
           spellcheck="false"
           maxlength="400"
           required
-          autofocus
+          :autofocus="!locked"
           :readonly="locked"
           :aria-invalid="!!problem"
           aria-describedby="setup-root-state"
@@ -145,17 +157,7 @@ async function startSetupSession(prompt: string): Promise<void> {
         </small>
       </div>
 
-      <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
-        <h2 id="setup-files">{{ t.setup.dialog.files }}</h2>
-        <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
-        <ul v-else class="plan">
-          <li v-for="item in items" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-            <code>{{ shownPath(item) }}</code>
-            <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-          </li>
-        </ul>
-      </section>
-
+      <!-- Die Entscheidungen stehen beisammen, vor der langen Liste. -->
       <div class="session-choice">
         <label class="toggle">
           <input v-model="startSession" type="checkbox" aria-describedby="setup-session-hint" />
@@ -163,6 +165,18 @@ async function startSetupSession(prompt: string): Promise<void> {
         </label>
         <small id="setup-session-hint" class="toggle-hint">{{ t.setup.dialog.startSessionHint }}</small>
       </div>
+
+      <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
+        <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
+        <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
+        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
+        <ul v-else class="plan" :class="{ stale: checking || !!problem }">
+          <li v-for="item in items" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
+            <code>{{ shownPath(item) }}</code>
+            <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
+          </li>
+        </ul>
+      </section>
     </template>
 
     <template #actions="{ keys }">
@@ -170,9 +184,13 @@ async function startSetupSession(prompt: string): Promise<void> {
         <button type="button" class="button primary" @click="emit('close')">{{ t.setup.dialog.close }}</button>
       </template>
       <template v-else>
+        <p class="dialog-note">{{ t.setup.dialog.later }}</p>
         <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+        <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
         <button type="submit" class="button primary" :disabled="!canSubmit">
-          {{ busy ? t.setup.dialog.running : t.setup.dialog.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+          <AppIcon v-if="startSession && !busy" name="play" />
+          {{ busy ? t.setup.dialog.running : startSession ? t.setup.dialog.submitAndStart : t.setup.dialog.submit }}
+          <kbd v-if="!busy">{{ keys.submit }}</kbd>
         </button>
       </template>
     </template>
@@ -195,7 +213,7 @@ async function startSetupSession(prompt: string): Promise<void> {
 }
 
 .outcome.error,
-.outcome.error p,
+.outcome p.error,
 .root-state.error {
   color: var(--red);
 }
@@ -211,10 +229,17 @@ async function startSetupSession(prompt: string): Promise<void> {
   line-height: 1.5;
 }
 
+/* Beschriftet wie ein Feld (`.caption`), nicht als Überschrift. */
 .files h2 {
   margin: 0 0 8px;
-  font-size: var(--text-base);
-  font-weight: 600;
+}
+
+#setup-root:read-only {
+  color: var(--muted);
+}
+
+.plan.stale {
+  opacity: 0.5;
 }
 
 .plan,

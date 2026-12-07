@@ -6342,7 +6342,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await withoutSession()
       await browser.waitUntil(() => setupDialog().$('button[type="submit"]').isEnabled(), { timeoutMsg: '„Einrichten“ bleibt gesperrt' })
       await setupDialog().$('button[type="submit"]').click()
-      const failure = setupDialog().$('.outcome.error')
+      const failure = setupDialog().$('.outcome.failed')
       await expect(failure).toHaveText(expect.stringContaining('Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert'))
       await expect(failure).toHaveText(expect.stringContaining('AGENTS.md'))
       await expect(failure).toHaveText(expect.stringContaining('Ein neuer Versuch setzt fort'))

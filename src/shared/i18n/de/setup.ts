@@ -19,7 +19,7 @@ const actions: Record<SetupAction, string> = {
   create: 'wird angelegt',
   section: 'bekommt den Minimap-Abschnitt',
   skip: 'ist da, bleibt unverändert',
-  done: 'schon angelegt'
+  done: 'schon angelegt (früherer Versuch)'
 }
 
 const entries = (count: number): string => (count === 1 ? '1 Eintrag' : `${count} Einträge`)
@@ -32,7 +32,7 @@ export const setup = {
   },
   dialog: {
     title: 'Projekt einrichten',
-    intro: (name: string) => `Minimap legt in ${name} an, was Agenten für die Arbeit brauchen. Was schon da ist, bleibt unverändert.`,
+    intro: (name: string) => `Minimap legt in ${name} die Dateien an, die Agenten für die Arbeit brauchen. Was schon da ist, bleibt unverändert.`,
     root: 'Ticket-Ordner',
     rootHint: 'Relativer Pfad im Ordner, etwa .scratch. Fehlt er, wird er angelegt.',
     rootLocked: 'Festgelegt in .minimap/workflow.json.',
@@ -43,17 +43,19 @@ export const setup = {
     configured: 'Dieser Ordner ist schon eingerichtet: Es gibt .minimap/setup.json.',
     newer: 'Dieser Ordner wurde mit einer neueren Version von Minimap eingerichtet. Minimap lässt .minimap/setup.json unverändert.',
     submit: 'Einrichten',
+    submitAndStart: 'Einrichten und Session starten',
+    later: 'Später über „Datei“ → „Projekt einrichten …“ oder den Hinweis oben.',
     running: 'Wird eingerichtet …',
     cancel: 'Abbrechen',
     close: 'Schließen',
     done: (count: number) => `Eingerichtet. Angelegt oder ergänzt: ${entries(count)}.`,
-    failed: (path: string, reason: SetupFailure, message?: string) => `Die Einrichtung ist bei ${path} gescheitert: ${reason === 'error' ? message ?? 'unbekannter Fehler' : failures[reason]}`,
+    failed: (path: string, reason: SetupFailure, message?: string) => `Die Einrichtung ist ${path ? `bei ${path} ` : ''}gescheitert: ${reason === 'error' ? message ?? 'unbekannter Fehler' : failures[reason]}`,
     createdBefore: 'Bis dahin angelegt:',
-    nothingCreated: 'Bis dahin wurde nichts angelegt.',
+    nothingCreated: 'Es wurde nichts angelegt.',
     retry: 'Ein neuer Versuch setzt fort, ohne etwas zu überschreiben.',
     loadFailed: 'Der Ordner ließ sich nicht prüfen.',
     startSession: 'Danach eine Einrichtungs-Session starten',
-    startSessionHint: 'Claude befragt dich zum Projekt und prüft, ob alles zur App und ihrem Workflow passt.',
+    startSessionHint: 'Claude fragt dich nach Ziel, Befehlen und Begriffen des Projekts, füllt die angelegten Dateien damit aus und prüft, ob alles zum Board passt.',
     sessionName: 'Einrichtung',
     sessionFailed: (message: string) => `Der Ordner ist eingerichtet, aber die Einrichtungs-Session ließ sich nicht starten: ${message}`
   }

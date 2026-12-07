@@ -14,7 +14,7 @@ Besides the five triage roles, a ticket being worked on gets `Status: claimed`, 
 
 An archived ticket gets `Status: archived`; its previous status line stays in the frontmatter field `archived_from`, so restoring brings it back. Do not work on archived tickets. An archived ticket that was `resolved` no longer blocks others; any other archived ticket still does.
 
-A feature that is no longer pursued is sunset: its `spec.md` gets `Status: sunset` and an optional `Sunset reason:` line. Its open tickets are set to `wontfix` with a note under `## Comments`, and each keeps its previous status line in the frontmatter field `sunset_from`. Do not start new work in a sunset feature. Reviving it sets `Status: active`; with the option to restore tickets, every ticket that is still `wontfix` and has `sunset_from` gets that status back, and the field is removed.
+A feature that is no longer pursued is sunset: its `spec.md` gets `Status: sunset` and an optional `Sunset reason:` line. Its open tickets are set to `wontfix` with a note under `## Comments`, and each keeps its previous status line in the frontmatter field `sunset_from`. Do not start new work in a sunset feature. Reviving it sets `Status: active`; with the option to reopen its tickets (under "Edit"), every ticket that is still `wontfix` and has `sunset_from` gets that status back, and the field is removed.
 
 `needs-triage` and `needs-info` tickets are triaged, not built: a session started from them triages or asks for the missing details, and the board keeps them in the column of their status, whatever `stage` says. A ticket in the review column gets a review session that checks the commit and the criteria and then closes the ticket or sends it back.
 
