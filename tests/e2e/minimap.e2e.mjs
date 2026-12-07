@@ -785,6 +785,15 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const card = (number) => $(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
     const details = () => $('aside.ticket-details')
     /**
+     * Wechselt per Tastatur zu einem Ticket. Ein Klick träfe bei schmalem Fenster
+     * (CI) die offenen Details, die über dem Board liegen.
+     */
+    const openCard = async (number) => {
+      const title = await card(number).$('.card-title')
+      await browser.execute((element) => element.focus(), title)
+      await browser.keys(Key.Enter)
+    }
+    /**
      * In einem schmalen Fenster (Windows in CI) liegen offene Ticket-Details
      * über dem Board: vor Klicks ins Board erst schließen.
      */
@@ -919,7 +928,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(details().$('h2')).toHaveText(expect.stringContaining('#03 Drei'))
       await browser.waitUntil(() => browser.execute(() => document.activeElement === document.querySelector('aside.ticket-details h2')),
         { timeoutMsg: 'Der Fokus steht nicht auf der Überschrift des neuen Tickets.' })
-      await card('02').$('.card-title').click()
+      await openCard('02')
       await expect(details()).toHaveText(expect.stringContaining('mit Kommentar'))
       await capture('workflow-ticket')
       const [width, height] = await browser.electron.execute((electron) => electron.BrowserWindow.getAllWindows()
@@ -928,18 +937,24 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         .find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), w, h)
       try {
         // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (workflow-board/28).
-        await browser.electron.execute((electron) => electron.BrowserWindow.getAllWindows()
-          .find((window) => window.getTitle().includes('Nordlicht')).setContentSize(1200, 800))
-        await browser.waitUntil(() => browser.execute(() => window.innerWidth === 1200 && window.innerHeight === 800),
-          { timeoutMsg: 'Das Fenster wird nicht 1200 × 800.' })
-        const actions = await browser.execute(() => {
-          const top = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().top)
-          return {
-            height: document.querySelector('.board-page .actions').getBoundingClientRect().height,
-            session: top('.board-page .actions .new-session'),
-            ticket: top('.board-page .actions .new-split .main')
-          }
-        })
+        // Die Bildschirme der CI-Runner sind kleiner als 1200 × 800: die Größe emulieren, nicht das Fenster ändern.
+        await browser.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+        let actions
+        try {
+          await browser.waitUntil(() => browser.execute(() => window.innerWidth === 1200 && window.innerHeight === 800),
+            { timeoutMsg: 'Das Fenster wird nicht 1200 × 800.' })
+          await browser.pause(300)
+          actions = await browser.execute(() => {
+            const top = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().top)
+            return {
+              height: document.querySelector('.board-page .actions').getBoundingClientRect().height,
+              session: top('.board-page .actions .new-session'),
+              ticket: top('.board-page .actions .new-split .main')
+            }
+          })
+        } finally {
+          await browser.sendCommand('Emulation.clearDeviceMetricsOverride', {})
+        }
         expect(actions.height).toBeLessThanOrEqual(36)
         expect(actions.ticket).toBe(actions.session)
 
@@ -1031,11 +1046,11 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await browser.execute(() => window.minimapHoldWorkflow(false))
       }
       // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen leeren Hinweiskasten (workflow-board/27).
-      await card('03').$('.card-title').click()
+      await openCard('03')
       await expect(details().$('h2')).toHaveText(expect.stringContaining('#03 Drei'))
       await expect(details().$('.notices')).not.toBeExisting()
       // Zurück bei #02 steht die Änderung noch zum Anwenden bereit.
-      await card('02').$('.card-title').click()
+      await openCard('02')
       await details().$('button=Auf neuem Stand anwenden').click()
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('- [x] a') && text.includes('Von außen.'), 'Kriterium fehlt')
 
@@ -1380,7 +1395,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect($('section.column*=Klären').$('.ticket-id=#03')).toBeDisplayed()
       expect(await readFile(ticket('03-drei.md'), 'utf8')).toBe(unclear)
       // Die Details bieten keine Spalte zur Wahl: Sie folgt dem Status (workflow-board/44).
-      await card('03').$('.card-title').click()
+      await openCard('03')
       await expect(details().$('h2')).toHaveText(expect.stringContaining('#03 Drei'))
       await expect(details().$('#ticket-column')).not.toBeExisting()
       await expect(details().$('.fields')).toHaveText(expect.stringContaining('Klären'))
@@ -1672,7 +1687,7 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(details().$('#ticket-column')).toHaveValue('ready')
 
       // #05: Die Wahl entfernt `stage`, der Kommentar hinter dem Status bleibt; die Karte folgt dem Status.
-      await card('05').$('.card-title').click()
+      await openCard('05')
       await expect(details().$('#ticket-column')).not.toBeExisting()
       await details().$('button.status-toggle').click()
       await details().$('[role="menu"]').$('[role="menuitemradio"]*=für Menschen').click()
