@@ -1,11 +1,32 @@
+---
+stage: verify
+---
+
 # 01: Session Templates Prototype
 
 **What to build:** I need a clickdummy to work out the workflow for the feature. The idea is that when in a feature and I start a new session, I want to be able to choose from a given set of predefined prompts to kickoff a new session with skills to stay within the boundaries of our workflow and easily get repeatable results.
 
 **Type:** prototype
 
-**Status:** needs-triage
+**Status:** claimed
 
 ## Abnahmekriterien
 
+- [x] Ziel, Nutzer, Umfang, Aufbau, Ablage, Migration und offene Fragen sind in `spec.md` festgehalten.
+- [x] Folgetickets 02–06 sind unter `issues/` angelegt.
+- [x] Der Klick-Dummy `prototype/session-templates/index.html` zeigt Split-Button und Auswahldialog mit bearbeitbarer Vorschau an allen vier Einstiegen (Ticket, Neues Ticket, Neues Feature, Board testen) und den Reiter „Vorlagen“ im Workflow-Dialog.
+
 ## Comments
+
+- 2026-12-07: Klärung begonnen. Ziel in `spec.md` festgehalten (verschiedene Session-Arten, Skills in der Vorlage, wiederholbarer Start).
+- Nutzer geklärt: gemeinsame Vorlagen im Repo plus eigene lokale.
+- Umfang geklärt: Vorlagen ersetzen alle vier festen Prompts, Auswahl an jedem Einstieg.
+- Aufbau einer Vorlage geklärt: Name/Beschreibung, Prompt mit Skills im Text, Einstiege, Zielspalte.
+- Auswahl geklärt: Split-Button (Klick = Standard), Pfeil öffnet Dialog mit Liste und editierbarer Vorschau.
+- Ablage geklärt: eine Markdown-Datei je Vorlage unter `.minimap/templates/`, Reiter „Vorlagen“ im Konfigurationsdialog; lokal gleichnamig überschreibt Repo.
+- Migration wie vorgeschlagen, alle fünf Startvorlagen; zusätzlich zieht `workflow.json` nach `.minimap/`.
+- `workflow.json`: nur noch `.minimap/` wird gelesen, Umzug einmal von Hand.
+- Prototyp-Form geklärt: eigenständige HTML-Seite mit Beispieldaten.
+- Folgetickets 02–06 angelegt.
+- Klick-Dummy gebaut: `prototype/session-templates/index.html` (im Browser öffnen, keine Abhängigkeiten). Geprüft im Browser: Vorlage wählen und starten (Ticket wandert in die Zielspalte), Neues Ticket mit Session, Reiter „Vorlagen“; keine Konsolenfehler. „Neues Feature“ und die Pflege im Reiter (Standard ändern, anlegen, löschen) nur kurz angeklickt.
+- Wartet auf deinen Durchgang durch den Dummy: Erkenntnisse daraus gehen in `spec.md` und die Tickets 03–06.

@@ -1,0 +1,19 @@
+# 05: Vorlagen-Auswahl an allen Einstiegen
+
+**What to build:** Ticket-Karte, „Neues Feature“, Board-Test und „Neues Ticket“ bekommen einen Split-Button: Klick startet die Standard-Vorlage, der Pfeil öffnet einen Dialog mit Vorlagenliste und bearbeitbarer Vorschau.
+
+**Type:** task
+
+**Blocked by:** 03
+
+**Status:** needs-triage
+
+## Abnahmekriterien
+
+- [ ] An allen vier Einstiegen startet ein einfacher Klick die Standard-Vorlage des Einstiegs.
+- [ ] Der Pfeil öffnet einen Dialog mit den Vorlagen dieses Einstiegs (mit Kennzeichnung „Repo“/„Lokal“) und einer Vorschau des fertigen Prompts mit eingesetzten Platzhaltern.
+- [ ] Der Prompt lässt sich im Dialog für diese eine Session ändern; die Vorlage bleibt unverändert.
+- [ ] Beim Start wandert das Ticket in die Zielspalte der Vorlage; diese ersetzt das globale `sessionTarget`.
+- [ ] Tests decken Auswahl der Standard-Vorlage, Vorschau und Zielspalte ab.
+
+## Comments
