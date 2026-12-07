@@ -65,6 +65,14 @@ describe('BUNDLED_IN_RENDERER', () => {
     expect(extra, `steht in scripts/bundled-in-renderer.mjs, wird aber nicht gebündelt: ${extra.join(', ')}`).toEqual([])
   })
 
+  it('steht in .fallowrc.jsonc unter toolingDependencies, damit fallow sie nicht als "devDependency in Produktion" meldet', () => {
+    // Nur ganze Kommentarzeilen entfernen; die Datei enthält sonst kein "//" außerhalb von Kommentaren.
+    const text = readFileSync(join(root, '.fallowrc.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
+    const config = JSON.parse(text) as { framework: { toolingDependencies?: string[] }[] }
+    const listed = config.framework.flatMap((plugin) => plugin.toolingDependencies ?? [])
+    expect([...listed].sort()).toEqual([...BUNDLED_IN_RENDERER].sort())
+  })
+
   it('liest Typ-Importe nicht als Laufzeit-Importe', () => {
     expect(runtimeImports("import type { A } from 'a'\nimport { type B, type C } from 'b'\nimport { type D, e } from 'c'\nimport 'd/x.css'\nconst f = import('@e/f/g')")).toEqual(['c', 'd/x.css', '@e/f/g'])
     expect(packageOf('@xyflow/vue/dist/base.css')).toBe('@xyflow/vue')
