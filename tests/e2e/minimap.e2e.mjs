@@ -1486,12 +1486,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         // Ohne Sessions: „Neues Feature“ und „Neues Ticket“ legen nur Dateien an.
         await $('dialog[open]').$('label*=„Neues Feature“ gleich').click()
         await $('dialog[open]').$('label*=„Neues Ticket“ gleich').click()
-        // Die Felder tragen ihren Text als `value`, nicht als Inhalt: darum über die Werte.
-        const templates = () => browser.execute(() => [...document.querySelectorAll('dialog[open] textarea')].map((area) => area.value))
-        await browser.waitUntil(async () => !(await templates()).some((value) => value.includes('Wir beginnen das Feature')),
-          { timeoutMsg: 'Vorlage für neue Features ist noch sichtbar' })
-        // Die Vorlage für „Neue Session“ im Board bleibt: Den Knopf gibt es auch ohne die beiden Haken.
-        expect((await templates()).some((value) => value.includes('Wir arbeiten am Feature „{{name}}“'))).toBe(true)
+        // Die erste Nachricht steht in den Vorlagen (session-templates/06): Der Reiter „Workflow“ hat kein Prompt-Feld mehr.
+        expect(await browser.execute(() => document.querySelectorAll('#workflow-panel-workflow textarea').length)).toBe(0)
         await $('dialog[open]').$('button*=Speichern').click()
         await expect($('button.feature-row*=Gamma')).toBeDisplayed()
         await $('button*=Neues Feature').click()
@@ -1667,6 +1663,82 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(source().$('button=Im Repository speichern')).not.toBeExisting()
       await browser.keys(Key.Escape)
       expect(await readFile(repoFile, 'utf8')).toBe('{ kaputt')
+    })
+
+    it('legt im Reiter „Vorlagen“ eine Vorlage an, die ihr Einstieg anbietet, und löscht sie wieder (session-templates/06)', async () => {
+      const file = join(minimapDir, 'templates', 'mein-bug-check.md')
+      const dialog = () => $('dialog[open]')
+      const editor = () => dialog().$('.config-templates .editor')
+      await openProject()
+      await $('button*=Features').click()
+      await $('button*=Workflow konfigurieren').click()
+      await dialog().$('button[role="tab"]=Vorlagen').click()
+      await expect(dialog().$('button[role="tab"]=Vorlagen')).toHaveAttribute('aria-selected', 'true')
+      // Noch keine Datei: Die Vorgaben stehen in der Liste, dazu „Vorlagen anlegen …“.
+      await expect(dialog().$('.template-list')).toHaveText(expect.stringContaining('Bug-Diagnose'))
+      await expect(dialog().$('button=Vorlagen anlegen …')).toBeDisplayed()
+
+      await dialog().$('button*=Neue Vorlage').click()
+      await editor().$('label*=Name').$('input').setValue('Mein Bug-Check')
+      // Die ID folgt dem Namen; ins Repository statt lokal.
+      await editor().$('label*=Gespeichert').$('select').selectByAttribute('value', 'repo')
+      await expect(editor().$('code.path')).toHaveText('.minimap/templates/mein-bug-check.md')
+      await editor().$('input[aria-label="An „Neuer Bug“ anbieten"]').click()
+      await editor().$('button[aria-label="Für „Neuer Bug“ zum Standard machen"]').click()
+      await expect(editor().$('//div[contains(@class, "entry-row")][.//label[contains(., "Neuer Bug")]]').$('.chip.standard')).toHaveText('Standard')
+      await editor().$('#template-prompt').setValue('/diagnosing-bugs {{datei}}')
+      // Der Fuß gehört dem Reiter: „Vorlage speichern“ schreibt nur die Vorlage.
+      await dialog().$('button*=Vorlage speichern').click()
+      await waitForFile(file, (text) => text.includes('name: "Mein Bug-Check"'), 'Die Vorlage wurde nicht geschrieben')
+      expect(await readFile(file, 'utf8')).toBe(
+        '---\nname: "Mein Bug-Check"\ndescription: ""\nentries:\n  - ticket\n  - new-bug\ndefault:\n  - new-bug\n---\n\n/diagnosing-bugs {{datei}}\n')
+      const item = dialog().$('.template-list').$('button*=Mein Bug-Check')
+      await expect(item).toHaveText(expect.stringContaining('Repo'))
+      await expect(item).toHaveText(expect.stringContaining('Standard'))
+      await expect(item).toHaveAttribute('aria-current', 'true')
+      await browser.keys(Key.Escape)
+      await expect($('dialog[open]')).not.toBeExisting()
+
+      // „Neuer Bug“ startet jetzt mit ihr; die Auswahl bietet sie an.
+      await $('button.feature-row*=Alpha').click()
+      await expect($('h1=Alpha')).toBeDisplayed()
+      await $('.board-page .new-split .more').click()
+      await $('.board-page').$('button[role="menuitem"]*=Neuer Bug').click()
+      await expect(dialog().$('h1')).toHaveText('Neuer Bug')
+      const startBox = dialog().$('label*=Session am Ticket starten').$('input')
+      if (!(await startBox.isSelected())) await startBox.click()
+      await dialog().$('input[type="text"]').setValue('Absturz')
+      await dialog().$('label*=Was passiert').$('textarea').setValue('Die App stürzt beim Start ab.')
+      await expect(dialog().$('button*=Anlegen + Mein Bug-Check')).toBeDisplayed()
+      await dialog().$('button[aria-label="Vorlage wählen …"]').click()
+      const picker = $('dialog.template-picker')
+      await expect(picker).toHaveText(expect.stringContaining('Mein Bug-Check'))
+      await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('/diagnosing-bugs'))
+      await browser.keys(Key.Escape)
+      await expect(picker).not.toBeExisting()
+      await dismiss()
+
+      // Löschen fragt erst und entfernt dann die Datei.
+      await backToFeatures()
+      await $('button*=Workflow konfigurieren').click()
+      await dialog().$('button[role="tab"]=Vorlagen').click()
+      await dialog().$('.template-list').$('button*=Mein Bug-Check').click()
+      // Von außen geändert, während der Entwurf geändert ist: Der Reiter sagt es und überschreibt nicht.
+      await editor().$('#template-prompt').setValue('Mein Entwurf')
+      const outside = (await readFile(file, 'utf8')).replace('/diagnosing-bugs {{datei}}', 'Von außen geändert')
+      await writeFile(file, outside)
+      await expect(editor().$('.note*=außerhalb geändert')).toBeDisplayed()
+      expect(await readFile(file, 'utf8')).toBe(outside)
+      await editor().$('button=Neu laden').click()
+      await expect(editor().$('#template-prompt')).toHaveValue('Von außen geändert')
+      expect(await readFile(file, 'utf8')).toBe(outside)
+      await editor().$('button=Vorlage löschen').click()
+      await expect(editor().$('.remove-confirm')).toHaveText(expect.stringContaining('„Mein Bug-Check“ löschen?'))
+      await editor().$('button=Löschen').click()
+      await browser.waitUntil(() => readFile(file).then(() => false, () => true), { timeoutMsg: 'Die Datei ist noch da' })
+      await expect(dialog().$('.template-list')).not.toHaveText(expect.stringContaining('Mein Bug-Check'))
+      await browser.keys(Key.Escape)
+      await expect($('dialog[open]')).not.toBeExisting()
     })
 
     it('hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)', async () => {

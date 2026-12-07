@@ -1,5 +1,5 @@
 /** Texte: siehe ../index.ts. Abschnitt `workflow`: Features, Board und Ticket-Details. */
-import type { TemplateOrigin } from '../../workflow/templates'
+import type { TemplateEntry, TemplateOrigin } from '../../workflow/templates'
 import type { SessionPhase } from '../../workflow/board'
 import type { RootProblem } from '../../workflow/model'
 
@@ -320,6 +320,10 @@ export const workflow = {
   },
   config: {
     title: 'Workflow konfigurieren',
+    // Reiter des Dialogs (session-templates/06).
+    tabs: 'Bereiche',
+    tabWorkflow: 'Workflow',
+    tabTemplates: 'Vorlagen',
     intro: (folder: string) => (folder ? `Gilt für den Ordner ${folder}.` : 'Gilt für diesen Ordner.'),
     folder: 'Basisordner',
     root: 'Pfad im Ordner',
@@ -351,16 +355,11 @@ export const workflow = {
     session: 'Session-Start',
     target: 'Vorgeschlagene Zielspalte',
     keepColumn: 'Spalte beibehalten',
-    prompt: 'Vorlage für die erste Nachricht',
-    placeholders: 'Platzhalter: {{datei}}, {{spezifikation}}, {{referenzen}} und {{auftrag}} (englisch: {{file}}, {{spec}}, {{references}}, {{task}}).',
+    targetHint: 'Gilt für Vorlagen ohne eigene Zielspalte. Die erste Nachricht einer Session steht in den Vorlagen (Reiter „Vorlagen“).',
     ticketSession: 'Bei „Neues Ticket“ gleich eine Session starten',
-    ticketSessionHint: 'Startet am neuen Ticket eine Session mit der Vorlage oben und verknüpft sie. Das ist die Vorgabe für den Haken im Dialog „Neues Ticket“; ohne entsteht nur die Datei.',
+    ticketSessionHint: 'Startet am neuen Ticket eine Session mit der Standard-Vorlage und verknüpft sie. Das ist die Vorgabe für den Haken im Dialog „Neues Ticket“; ohne entsteht nur die Datei.',
     featureSession: 'Bei „Neues Feature“ gleich eine Session starten',
     featureSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
-    featurePrompt: 'Vorlage für die erste Nachricht zu einem neuen Feature',
-    featurePlaceholders: 'Platzhalter: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}} und {{ticket}} (englisch: {{folder}}, {{spec}}, {{description}}).',
-    boardPrompt: 'Vorlage für die erste Nachricht von „Neue Session“ im Board eines Features',
-    boardPlaceholders: 'Platzhalter: {{name}}, {{ordner}} und {{spezifikation}} (englisch: {{folder}}, {{spec}}).',
     cancel: 'Abbrechen',
     save: 'Speichern',
     saved: 'Workflow-Einstellungen gespeichert.',
@@ -369,13 +368,8 @@ export const workflow = {
     columnCount: (count: number, max: number) => `${count} von ${max} Spalten`,
     closedColumn: 'Geschlossen',
     mappingHint: 'Ein Ticket steht in der Spalte, in die du es geschoben hast (`stage`), sonst in der Spalte seines Status. Geschlossene Tickets (`resolved`) stehen immer in der Abschlussspalte.',
-    sessionTicket: 'Sessions an Tickets',
-    sessionFeature: 'Neue Features',
-    sessionBoard: 'Board eines Features',
     blockedRoot: 'Prüf den Basisordner, um zu speichern.',
     blockedTitle: 'Jede Spalte braucht einen Namen.',
-    blockedPrompt: 'Keine Vorlage darf leer sein.',
-    templateEmpty: 'Leer',
     // Schließen mit ungespeicherten Änderungen: erst fragen.
     discardQuestion: 'Änderungen verwerfen?',
     keepEditing: 'Weiter bearbeiten',
@@ -559,7 +553,6 @@ export const workflow = {
       'feature-klaeren': { name: 'Feature klären', description: 'Neues Feature mit mir klären, Spezifikation und erste Tickets schreiben.' },
       'feature-testen': { name: 'Feature testen', description: 'Ich teste das Feature und schicke, was mir auffällt.' }
     },
-    restoreDefault: 'Vorgabe wiederherstellen',
     // Split-Button und Auswahl der Vorlage an jedem Einstieg (session-templates/05).
     picker: {
       title: 'Session mit Vorlage starten',
@@ -594,8 +587,87 @@ export const workflow = {
       start: 'Session starten',
       createAndStart: 'Anlegen und Session starten'
     },
-    missing: (placeholders: readonly string[]) =>
-      `Es fehlt ${placeholders.join(' und ')}. Ohne ${placeholders.length === 1 ? 'diesen Platzhalter' : 'diese Platzhalter'} bekommt die Session nicht den passenden Auftrag.`
+    // Reiter „Vorlagen“ in „Workflow konfigurieren“ (session-templates/06).
+    manage: {
+      intro: 'Jede Vorlage ist eine Datei: im Repository unter .minimap/templates/ für alle, oder lokal nur für dich. Eine lokale gilt für dich an Stelle einer Repo-Vorlage gleicher ID.',
+      list: 'Vorlagen',
+      add: 'Neue Vorlage',
+      newName: 'Neue Vorlage',
+      shadowed: 'von lokaler Vorlage überschrieben',
+      defaultFor: (entries: string) => `Standard für ${entries}`,
+      offeredNowhere: 'nirgends angeboten',
+      builtinOnly: 'Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.',
+      builtinRest: 'Vorgaben gelten nur noch für Einstiege, die keine Datei-Vorlage anbietet.',
+      seed: 'Vorlagen anlegen …',
+      seedQuestion: 'Wohin sollen die Vorgaben als Dateien?',
+      seedRepo: 'Im Repository',
+      seedLocal: 'Lokal',
+      seedPlan: (where: string) => `So wird angelegt, in ${where}:`,
+      seedCreate: 'wird angelegt',
+      seedSkip: { exists: 'gibt es schon, bleibt', refused: 'abgelehnt: Ort oder Name taugt nicht', failed: 'gescheitert' },
+      seedConfirm: 'Anlegen',
+      seedCancel: 'Abbrechen',
+      seedDone: (created: number, skipped: number) =>
+        `${created === 1 ? '1 Vorlage angelegt' : `${created} Vorlagen angelegt`}${skipped ? `, ${skipped} ausgelassen` : ''}.`,
+      seedFailed: (message: string) => `Anlegen gescheitert: ${message}`,
+      invalid: 'Dateien, die nicht taugen',
+      invalidHint: 'Sie fehlen in der Auswahl: ohne Frontmatter, mit ungültigem Namen, nicht UTF-8, größer als 1 MB oder mit einem Prompt über 10.000 Zeichen.',
+      name: 'Name',
+      description: 'Beschreibung',
+      descriptionHint: 'steht in der Auswahl',
+      entries: 'Einstiege',
+      entryNames: {
+        ticket: 'Ticket',
+        'bug-ticket': 'Bug-Ticket',
+        'new-ticket': 'Neues Ticket',
+        'new-bug': 'Neuer Bug',
+        'new-feature': 'Neues Feature',
+        'feature-session': 'Session im Feature'
+      } satisfies Record<TemplateEntry, string>,
+      offer: (entry: string) => `An „${entry}“ anbieten`,
+      standard: 'Standard',
+      implicit: 'Standard, weil keine andere markiert ist',
+      otherDefault: (name: string) => `Standard: ${name}`,
+      noDefault: 'Standard: keine',
+      overruled: (name: string) => `Für dich gilt die lokale „${name}“`,
+      notOffered: 'nicht angeboten',
+      makeDefault: 'Zum Standard machen',
+      makeDefaultLabel: (entry: string) => `Für „${entry}“ zum Standard machen`,
+      target: 'Zielspalte beim Start',
+      targetWorkflow: (column: string) => `wie Workflow (${column})`,
+      targetStays: 'Spalte bleibt',
+      targetUnknown: (id: string) => `${id} (gibt es nicht, wie Workflow)`,
+      storage: 'Gespeichert',
+      storageRepo: 'Im Repo (für alle)',
+      storageLocal: 'Lokal (nur für mich)',
+      prompt: 'Prompt',
+      promptHint: 'Platzhalter für Tickets: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}, {{ticket}}; für Features: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}}, {{ticket}}. Skills direkt in den Text schreiben, etwa `/tdd`.',
+      file: 'Datei',
+      remove: 'Vorlage löschen',
+      removeQuestion: (name: string) => `„${name}“ löschen? Die Datei wird entfernt.`,
+      removeConfirm: 'Löschen',
+      keep: 'Behalten',
+      save: 'Vorlage speichern',
+      saveAsFile: 'Als Datei speichern',
+      close: 'Schließen',
+      saved: (name: string) => `Vorlage „${name}“ gespeichert.`,
+      removed: (name: string) => `Vorlage „${name}“ gelöscht.`,
+      shadowedNote: 'Für dich gilt die lokale Vorlage gleicher ID. Andere im Team sehen diese hier.',
+      shadowingNote: 'Diese lokale Vorlage hat die ID einer Repo-Vorlage und gilt für dich an ihrer Stelle.',
+      builtinNote: 'Eingebaute Vorgabe. Speichern legt sie als Datei an.',
+      blockedName: 'Die Vorlage braucht einen Namen.',
+      blockedPrompt: 'Der Prompt darf nicht leer sein.',
+      changed: 'Die Datei hat sich außerhalb geändert oder ist verschwunden. Nichts überschrieben.',
+      outside: 'Die Datei hat sich außerhalb geändert, während du sie bearbeitest.',
+      reload: 'Neu laden',
+      overwrite: 'Überschreiben',
+      exists: 'Am Ziel gibt es schon eine Vorlage mit dieser ID. Nichts geschrieben.',
+      refused: 'Der Ort führt aus dem Ordner hinaus, oder die ID taugt nicht.',
+      failed: (message: string) => `Schreiben gescheitert: ${message}`,
+      partial: (id: string, reason: string) => `Die Vorlage ist gespeichert, aber ${id} blieb, wie es war: ${reason}`,
+      discardQuestion: (name: string) => `Änderungen an „${name}“ verwerfen?`,
+      none: 'Wähl links eine Vorlage oder leg eine neue an.'
+    },
   },
   // Verknüpfen von Sessions mit Tickets.
   links: {
