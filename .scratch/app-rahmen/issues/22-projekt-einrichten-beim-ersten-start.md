@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 22: Projekt einrichten beim ersten Start in einem Ordner
 
 **What to build:** Minimap richtet einen Ordner auf Wunsch für die Arbeit mit Agenten ein. Ist der geöffnete Ordner nicht eingerichtet (kein `.minimap/setup.json`), zeigt die App einen unaufdringlichen Hinweis; dazu gibt es jederzeit die Aktion „Projekt einrichten…“. Ein Dialog zeigt, welche Dateien angelegt und welche übersprungen werden, und fragt nach dem Ticket-Ordner. Nach der Bestätigung legt Minimap die Agenten-Datei, `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, den Ticket-Ordner, `.minimap/workflow.json`, die Startvorlagen für Sessions und `.minimap/setup.json` an, ohne Vorhandenes zu überschreiben.
@@ -10,19 +14,19 @@
 
 ## Abnahmekriterien
 
-- [ ] Ohne `.minimap/setup.json` im geöffneten Ordner zeigt Minimap einen unaufdringlichen Hinweis mit „Projekt einrichten…“, der sich für diesen Ordner ausblenden lässt; mit `setup.json` erscheint er nicht.
-- [ ] „Projekt einrichten…“ ist auch ohne Hinweis erreichbar und öffnet den Dialog; ist der Ordner schon eingerichtet, zeigt der Dialog das an.
-- [ ] Der Dialog fragt nach dem Ticket-Ordner (vorbelegt `.scratch`, relativer Pfad im Ordner, gleiche Prüfung wie `root` im Board) und listet je Datei, ob sie angelegt, um den Minimap-Abschnitt ergänzt oder übersprungen wird. Ohne Bestätigung wird nichts geschrieben.
-- [ ] Fehlen `AGENTS.md` und `CLAUDE.md`, entstehen `AGENTS.md` mit dem Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`. Gibt es eine oder beide, bekommt die vorhandene Datei (bei beiden: `AGENTS.md`) einen gekennzeichneten Minimap-Abschnitt mit Verweis auf `docs/agents/`, falls er fehlt; sonst bleibt sie unverändert.
-- [ ] `GLOSSARY.md` und `docs/agents/issue-tracker.md`, `triage-labels.md`, `domain.md` entstehen nur, wenn sie fehlen; der gewählte Ticket-Ordner und der Projektname sind eingesetzt. Vorhandene Dateien bleiben byte-gleich.
-- [ ] Der Ticket-Ordner wird angelegt, falls er fehlt. `.minimap/workflow.json` entsteht mit Standard-Spalten und dem gewählten `root` über `writeRepoConfig(…, null)`; eine vorhandene Datei bleibt unverändert.
-- [ ] Die Startvorlagen für Sessions werden über die Funktion aus session-templates/04 in `.minimap/templates/` angelegt; vorhandene Vorlagen bleiben unverändert.
-- [ ] Die Inhalte kommen aus eingebauten, allgemeinen Vorlagen in der Sprache der App (de/en), ohne Minimap-eigene Bereiche oder Regeln. Eine gleichnamige Vorlage im Benutzerdatenordner von Minimap ersetzt die eingebaute.
-- [ ] Zuletzt entsteht `.minimap/setup.json` im Format unten, mit einem Eintrag je betrachteter Datei. Schlägt ein Schritt fehl, entsteht keine `setup.json`; der Dialog nennt, was schon angelegt wurde, und ein erneuter Lauf setzt fort, ohne etwas zu überschreiben.
-- [ ] Eine `setup.json` mit neuerer `version` wird nicht verändert; der Ordner gilt als eingerichtet.
-- [ ] Nichts wird über einen Verweis (Symlink/Junction) aus dem Ordner hinaus geschrieben.
-- [ ] Unit-Tests für Planen (anlegen/ergänzen/überspringen), Platzhalter, Überschreiben durch Benutzervorlagen und `setup.json`; ein E2E-Fall richtet einen leeren Ordner ein und einen mit vorhandener `CLAUDE.md`.
-- [ ] `GLOSSARY.md` (Begriffe „Einrichtung“, „setup.json“) und `docs/agents/issue-tracker.md` beschreiben `.minimap/setup.json`.
+- [x] Ohne `.minimap/setup.json` im geöffneten Ordner zeigt Minimap einen unaufdringlichen Hinweis mit „Projekt einrichten…“, der sich für diesen Ordner ausblenden lässt; mit `setup.json` erscheint er nicht.
+- [x] „Projekt einrichten…“ ist auch ohne Hinweis erreichbar und öffnet den Dialog; ist der Ordner schon eingerichtet, zeigt der Dialog das an.
+- [x] Der Dialog fragt nach dem Ticket-Ordner (vorbelegt `.scratch`, relativer Pfad im Ordner, gleiche Prüfung wie `root` im Board) und listet je Datei, ob sie angelegt, um den Minimap-Abschnitt ergänzt oder übersprungen wird. Ohne Bestätigung wird nichts geschrieben.
+- [x] Fehlen `AGENTS.md` und `CLAUDE.md`, entstehen `AGENTS.md` mit dem Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`. Gibt es eine oder beide, bekommt die vorhandene Datei (bei beiden: `AGENTS.md`) einen gekennzeichneten Minimap-Abschnitt mit Verweis auf `docs/agents/`, falls er fehlt; sonst bleibt sie unverändert.
+- [x] `GLOSSARY.md` und `docs/agents/issue-tracker.md`, `triage-labels.md`, `domain.md` entstehen nur, wenn sie fehlen; der gewählte Ticket-Ordner und der Projektname sind eingesetzt. Vorhandene Dateien bleiben byte-gleich.
+- [x] Der Ticket-Ordner wird angelegt, falls er fehlt. `.minimap/workflow.json` entsteht mit Standard-Spalten und dem gewählten `root` über `writeRepoConfig(…, null)`; eine vorhandene Datei bleibt unverändert.
+- [x] Die Startvorlagen für Sessions werden über die Funktion aus session-templates/04 in `.minimap/templates/` angelegt; vorhandene Vorlagen bleiben unverändert.
+- [x] Die Inhalte kommen aus eingebauten, allgemeinen Vorlagen in der Sprache der App (de/en), ohne Minimap-eigene Bereiche oder Regeln. Eine gleichnamige Vorlage im Benutzerdatenordner von Minimap ersetzt die eingebaute.
+- [x] Zuletzt entsteht `.minimap/setup.json` im Format unten, mit einem Eintrag je betrachteter Datei. Schlägt ein Schritt fehl, entsteht keine `setup.json`; der Dialog nennt, was schon angelegt wurde, und ein erneuter Lauf setzt fort, ohne etwas zu überschreiben.
+- [x] Eine `setup.json` mit neuerer `version` wird nicht verändert; der Ordner gilt als eingerichtet.
+- [x] Nichts wird über einen Verweis (Symlink/Junction) aus dem Ordner hinaus geschrieben.
+- [x] Unit-Tests für Planen (anlegen/ergänzen/überspringen), Platzhalter, Überschreiben durch Benutzervorlagen und `setup.json`; ein E2E-Fall richtet einen leeren Ordner ein und einen mit vorhandener `CLAUDE.md`.
+- [x] `GLOSSARY.md` (Begriffe „Einrichtung“, „setup.json“) und `docs/agents/issue-tracker.md` beschreiben `.minimap/setup.json`.
 
 ## Entscheidungen
 
@@ -59,3 +63,14 @@
 ## Comments
 
 - Folge-Ticket später: „Einrichtung aktualisieren“ auf Basis von `templateVersion` und `hash` in `setup.json`.
+
+- Umsetzung (Session „Projekt einrichten“, Branch `claude/project-setup-db9216`, enthält den gemergten Branch `claude/session-templates-79dba4` bis 04/`34c4c5c`): `src/main/setup/` (Planen, Ausführen, Anbindung an session-templates/04), `src/shared/setup/` (Modell, eingebaute Vorlagen de/en), IPC `setup.*`, `ProjectSetup.vue`/`SetupDialog.vue`, Menü Datei → „Projekt einrichten …“.
+- Abweichungen und Festlegungen:
+  - Wortlaut „Projekt einrichten …“ mit Leerzeichen vor „…“ wie die übrigen Menüeinträge. `GLOSSARY.md` sagt sonst „Ordner“ statt „Projekt“; der Wortlaut des Tickets gilt.
+  - Benutzervorlagen liegen in `setup-templates/` im Benutzerdatenordner (nicht `templates/`, dort liegen die Session-Vorlagen), als `<vorlage>.md`; `<vorlage>.<sprache>.md` geht vor. Vorlagen: `agents`, `agents-section`, `claude-import`, `glossary`, `issue-tracker`, `triage-labels`, `domain`. Ein Benutzer-Abschnitt ohne Kennzeichen bekommt `<!-- minimap:start -->`/`<!-- minimap:end -->`.
+  - Reihenfolge: Inhaltsdateien, Ticket-Ordner, Startvorlagen, `workflow.json`, `setup.json`. Gibt es danach Vorlagen-Dateien, entsteht `workflow.json` ohne `prompt`/`featurePrompt`/`boardPrompt` (`writeRepoConfig(…, null, false)`, Absprache mit session-templates/04).
+  - Gibt es schon `.minimap/workflow.json`, nimmt die Einrichtung deren `root` (Feld schreibgeschützt), damit `issue-tracker.md` dem Board nicht widerspricht.
+  - `setup.json` führt nur die Inhaltsdateien; `workflow.json` und Startvorlagen nicht (eigene Datei bzw. Fassung über session-templates/04). Dateien, die ein abgebrochener Lauf schon genau so angelegt hat, behalten beim Fortsetzen `file`/`section` samt Kennzeichen statt `skipped`.
+  - Das Ausblenden des Hinweises steht je Ordner in `settings.json` im Benutzerdatenordner, nie im Ordner. Unter 1100 px Breite zeigt der Hinweis nur den Knopf.
+- Geprüft: `npm run check` grün; `npm run test:e2e` vollständig grün (fake 135, real 3, sprache 1, englisch 1), darunter die zwei neuen Fälle (leerer Ordner, vorhandene `CLAUDE.md`). Ein früherer Lauf vor dem Merge von 04 hatte 4 Fehler beim Lesen der Zwischenablage in anderen Fällen; im zweiten Lauf traten sie nicht auf.
+- Nicht geprüft: nur unter Windows ausgeführt. Der Unit-Test für einen Fehler mitten im Lauf (schreibgeschützter Ordner) läuft unter Windows nicht; dort deckt ein gescheiterter Startvorlagen-Schritt das Fortsetzen ab. Symlinks im Test sind Junctions.
