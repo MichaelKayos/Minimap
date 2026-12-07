@@ -30,3 +30,4 @@ stage: verify
 - Folgetickets 02–06 angelegt.
 - Klick-Dummy gebaut: `prototype/session-templates/index.html` (im Browser öffnen, keine Abhängigkeiten). Geprüft im Browser: Vorlage wählen und starten (Ticket wandert in die Zielspalte), Neues Ticket mit Session, Reiter „Vorlagen“; keine Konsolenfehler. „Neues Feature“ und die Pflege im Reiter (Standard ändern, anlegen, löschen) nur kurz angeklickt.
 - Wartet auf deinen Durchgang durch den Dummy: Erkenntnisse daraus gehen in `spec.md` und die Tickets 03–06.
+- Rückmeldung aus dem Durchgang: Der Block „Standard je Einstieg“ unter der Liste wirkte verloren. Jetzt in der Vorlage unter „Einstiege“: je Zeile angeboten ja/nein, „Standard“ oder „Zum Standard machen“; die Liste zeigt „Standard“ als Kennzeichen. Ticket 06 angepasst.

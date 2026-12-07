@@ -98,6 +98,14 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
 .config { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
 .path { font: 12px var(--mono); color: var(--hidden); }
 .note { font-size: 12px; padding: 8px 10px; border-radius: var(--radius-m); background: var(--accent-bg); border: 1px solid #33456a; color: var(--accent); margin-bottom: 12px; }
+.entries { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--inset); }
+.entry { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; min-height: 36px; color: var(--text); font-size: 13px; }
+.entry > .badge { justify-self: start; }
+.entry + .entry { border-top: 1px solid var(--line); }
+.entry label { display: inline-flex; gap: 6px; align-items: center; }
+.entry:not(.on) label { color: var(--muted); }
+.link { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px; padding: 0; }
+.link:hover { text-decoration: underline; }
 .defaults { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; font-size: 13px; }
 .defaults select { height: 30px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); padding: 0 6px; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid #3f6b58; color: var(--text); padding: 10px 16px; border-radius: var(--radius-m); font-size: 13px; display: none; z-index: 20; max-width: 640px; }
@@ -390,18 +398,25 @@ function renderConfig() {
   body.innerHTML = `<div class="config">
     <div>
       <div class="tpl-list">${templates.map((x, i) => `<button class="tpl-item ${i === cfg.index ? 'active' : ''}" data-i="${i}">
-        <div class="row"><span class="name">${esc(x.name)}</span><span class="badge ${x.origin}">${x.origin === 'repo' ? 'Repo' : 'Lokal'}</span></div>
+        <div class="row"><span class="name">${esc(x.name)}</span>${effective().includes(x) && Object.keys(ENTRIES).some(e => defaultFor(e) === x) ? '<span class="badge default">Standard</span>' : ''}<span class="badge ${x.origin}">${x.origin === 'repo' ? 'Repo' : 'Lokal'}</span></div>
         <div class="d">${x.entries.map(e => ENTRIES[e]).join(', ')}${x.origin === 'repo' && shadowed.has(x.name) ? ' · <span style="color:var(--amber)">von lokaler Vorlage überschrieben</span>' : ''}</div></button>`).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:10px"><button class="button" id="cfg-new">+ Neue Vorlage</button></div>
-      <h4 style="margin:18px 0 8px;font-size:13px">Standard je Einstieg</h4>
-      <div class="defaults">${Object.keys(ENTRIES).map(e => `<span>${ENTRIES[e]}</span><select data-default="${e}">${forEntry(e).map(x => `<option value="${templates.indexOf(x)}" ${x === defaultFor(e) ? 'selected' : ''}>${esc(x.name)} (${x.origin === 'repo' ? 'Repo' : 'Lokal'})</option>`).join('')}</select>`).join('')}</div>
     </div>
     <div>
       ${t.origin === 'local' && templates.some(x => x.origin === 'repo' && x.name === t.name) ? '<div class="note">Diese lokale Vorlage heißt wie eine Repo-Vorlage und gilt deshalb nur für dich an ihrer Stelle.</div>' : ''}
       ${t.origin === 'repo' && shadowed.has(t.name) ? '<div class="note">Für dich gilt die lokale Vorlage gleichen Namens. Andere im Team sehen diese hier.</div>' : ''}
       <label class="field">Name<input data-f="name" value="${esc(t.name)}"></label>
       <label class="field">Beschreibung (steht in der Auswahl)<input data-f="description" value="${esc(t.description)}"></label>
-      <label class="field">Angeboten bei<span class="checks">${Object.keys(ENTRIES).map(e => `<label><input type="checkbox" data-entry="${e}" ${t.entries.includes(e) ? 'checked' : ''}> ${ENTRIES[e]}</label>`).join('')}</span></label>
+      <div class="field">Einstiege
+        <div class="entries">${Object.keys(ENTRIES).map(e => {
+          const on = t.entries.includes(e), def = defaultFor(e), isDef = on && def === t;
+          return `<div class="entry ${on ? 'on' : ''}">
+            <label><input type="checkbox" data-entry="${e}" ${on ? 'checked' : ''}> ${ENTRIES[e]}</label>
+            ${!on ? '<span class="muted small">nicht angeboten</span>'
+              : isDef ? '<span class="badge default">Standard</span>'
+              : `<span class="small muted">Standard: ${def ? esc(def.name) : '–'}</span><button class="link" data-make-default="${e}">Zum Standard machen</button>`}
+          </div>`; }).join('')}</div>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <label class="field">Zielspalte beim Start<select data-f="target"><option value="">Spalte bleibt</option>${COLUMNS.map(c => `<option value="${c.id}" ${t.target === c.id ? 'selected' : ''}>${c.title}</option>`).join('')}</select></label>
         <label class="field">Gespeichert<select data-f="origin"><option value="repo" ${t.origin === 'repo' ? 'selected' : ''}>Im Repo (für alle)</option><option value="local" ${t.origin === 'local' ? 'selected' : ''}>Lokal (nur für mich)</option></select></label>
@@ -419,9 +434,9 @@ function renderConfig() {
     t.entries = el.checked ? [...t.entries, el.dataset.entry] : t.entries.filter(e => e !== el.dataset.entry);
     t.defaults = t.defaults.filter(e => t.entries.includes(e)); renderConfig(); render();
   });
-  body.querySelectorAll('[data-default]').forEach(el => el.onchange = () => {
-    const e = el.dataset.default; effective().forEach(x => (x.defaults = x.defaults.filter(d => d !== e)));
-    templates[+el.value].defaults.push(e); renderConfig(); render();
+  body.querySelectorAll('[data-make-default]').forEach(el => el.onclick = () => {
+    const e = el.dataset.makeDefault; effective().forEach(x => (x.defaults = x.defaults.filter(d => d !== e)));
+    t.defaults.push(e); renderConfig(); render();
   });
   body.querySelector('#cfg-new').onclick = () => {
     templates.push({ id: 'neue-vorlage', name: 'Neue Vorlage', origin: 'local', description: '', entries: ['ticket'], defaults: [], target: '', prompt: 'Work on {{file}}.\n\n' });

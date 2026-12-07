@@ -12,7 +12,7 @@
 
 - [ ] Der Reiter listet alle Vorlagen mit Herkunft „Repo“/„Lokal“.
 - [ ] Vorlagen lassen sich anlegen, bearbeiten und löschen: Name, Beschreibung, Einstiege, Zielspalte, Prompt.
-- [ ] Je Einstieg lässt sich eine Standard-Vorlage festlegen.
+- [ ] Die Standard-Vorlage je Einstieg wird in der Vorlage selbst festgelegt: Unter „Einstiege“ zeigt jede Zeile, ob die Vorlage dort angeboten wird und Standard ist, oder welche Vorlage sonst Standard ist („Zum Standard machen“). Keine eigene Liste „Standard je Einstieg“.
 - [ ] Beim Anlegen wird gewählt, ob die Vorlage ins Repo oder lokal gespeichert wird.
 - [ ] Gespeichert wird in die Dateien aus Ticket 03.
 
