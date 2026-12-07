@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, closeCurrentWindow, containing, exists, expect, expectOnlyWindows, find, findAll,
+  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, exists, expect, expectOnlyWindows, find, findAll,
   fromCenter, holdKey, inPage, innerText, keys, main, mockMain, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
@@ -4027,7 +4027,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
           await switchFolder().click()
           await expect(dialog()).toBeVisible()
-          await find('button=Verwerfen', dialog()).click()
+          // Das alte Fenster schließt sich mit der Antwort.
+          await clickClosingWindow(find('button=Verwerfen', dialog()))
           await expectWindows('andere-umgebung')
         })
         expect(await read(file)).toBe('wechsel')
@@ -4059,7 +4060,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await closeWindow()
         await expect(dialog()).toBeVisible()
         // Das Fenster schließt sich mit der Antwort.
-        await find('button=Verwerfen', dialog()).click()
+        await clickClosingWindow(find('button=Verwerfen', dialog()))
         await expectWindows()
         expect(await read(file)).toBe('fenster')
       })

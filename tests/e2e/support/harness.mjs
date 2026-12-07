@@ -111,6 +111,20 @@ export async function closeCurrentWindow() {
   session.current = windows()[0]
 }
 
+/**
+ * Klickt einen Knopf, der sein eigenes Fenster schließt. Playwright meldet sonst
+ * „Target page … has been closed“, wenn das Fenster noch während des Klicks zugeht
+ * (WebDriver kümmerte das nicht). Nur dieser Fall wird geschluckt.
+ */
+export async function clickClosingWindow(locator) {
+  const closing = page()
+  try {
+    await locator.click()
+  } catch (error) {
+    if (!closing.isClosed() || !/has been closed/.test(error.message)) throw error
+  }
+}
+
 /** Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`). */
 export async function restartApp() {
   await shutdown()
