@@ -4700,7 +4700,9 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         expect(names).toEqual(['Keine Vorlage', 'Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
         await expect(picker.$('input[type="radio"]:checked')).toBeFocused()
         const mention = `@"${spaced}"`
-        await expect(picker.$('textarea')).toHaveValue(`${mention} `)
+        // Mit Leerzeichen zum Weiterschreiben; toHaveValue schnitte es ab.
+        await expect(picker.$('textarea')).toHaveValue(mention)
+        expect(await picker.$('textarea').getValue()).toBe(`${mention} `)
         // Ohne Platzhalter am Anfang, mit {{datei}} an dessen Stelle (hinter dem Skill).
         await picker.$('label*=Idee zu Feature').click()
         await expect(picker.$('textarea')).toHaveValue(expect.stringContaining('Ich habe eine Idee'))
@@ -4727,7 +4729,8 @@ describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await menuOf(fileRow('README.md'))
         await chooseInEntryMenu(newSessionLabel)
         await picker.$('button*=Weiter').click()
-        await expect(form.$('textarea')).toHaveValue('@README.md ')
+        await expect(form.$('textarea')).toHaveValue('@README.md')
+        expect(await form.$('textarea').getValue()).toBe('@README.md ')
         await browser.keys(Key.Escape)
         await expect(form).not.toExist()
       } finally {
