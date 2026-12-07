@@ -26,5 +26,5 @@ Entscheidungen dazu stehen in `../spec.md` („Ziel“, „Umfang“, „Grenzen
 - Kleine Ausweitung: `no-var`, `prefer-const`, `prefer-rest-params`, `prefer-spread` galten in ESLint nur für TS-Dateien; oxlint prüft sie auch in `.vue`/`.js`. Ohne Befunde.
 - `eslint-suppressions.json` ist leer (`{}`); die Unterdrückung steht jetzt als `oxlint-disable-next-line` mit Begründung in `prompt-screen.ts`. Die vorhandenen `eslint-disable`/`eslint-enable` für `no-control-regex` (6 Dateien) heißen jetzt `oxlint-…`, weil ESLint sie sonst als unbenutzt meldet.
 - Negativ geprüft: `debugger` in `.ts` und `var`/`debugger` in `.vue` meldet oxlint, `process.platform` in `src/shared` meldet weiter ESLint.
-- `npm run lint`: oxlint < 1 s, ESLint wie bisher.
+- oxlint selbst: 95 Regeln auf 511 Dateien (alle versionierten `.ts`/`.js`/`.mjs`/`.cjs`/`.vue` außerhalb von `.scratch/`) in rund 0,1 s, mit Start über `npx` rund 4,6 s. Gemessen lokal unter Windows; `typescript/*`- und `vue/*`-Regeln melden nachweislich (`no-explicit-any`, `no-async-in-computed-properties`). Den Regelvergleich gibt es auch für eine `.mjs`- und eine `.cjs`-Datei, ohne Abweichung.
 - Offen: `npm run check` läuft lokal unter Windows grün (145 Testdateien, 1434 Tests). CI unter Windows und macOS ist noch nicht gelaufen, darum ist das letzte Kriterium nicht abgehakt und das Ticket bleibt in „Bauen“.
