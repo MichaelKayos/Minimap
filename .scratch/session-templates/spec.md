@@ -23,6 +23,7 @@ Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `
 - Vorlagen ersetzen die festen Einstiege: Session aus einer Ticket-Karte (`prompt`), „Neues Feature“ (`featurePrompt`), „Neue Session“ im Feature vom Board aus (`boardPrompt`), „Neues Ticket“ und „Neuer Bug“. „Neuer Bug“ ist ein eigener Einstieg, damit ein neuer Bug gleich mit einer Bug-Vorlage (z. B. Bug-Diagnose) startet.
 - Eine Karte vom Typ `bug` ist ebenfalls ein eigener Einstieg („Bug-Ticket“): Sie bietet nur Vorlagen an, die für Bug-Tickets freigegeben sind. Alle anderen Ticket-Typen nutzen den Einstieg „Ticket“.
 - An jedem dieser Einstiege gibt es eine Auswahl der Vorlagen.
+- **Session ohne Feature** (Einstieg `session`, ergänzt 2026-12-07): Auch „Neue Session“ im Session-Raster bekommt Vorlagen, für Arbeit ohne Feature, etwa einen Worktree vorbereiten oder eine Idee ausarbeiten und daraus erst Feature und Tickets anlegen. Der Knopf wird ein Split-Button wie im Board: Der Hauptknopf öffnet wie heute den Dialog „Neue Session“ (leerer Prompt), der Pfeil öffnet die Vorlagenauswahl; die gewählte Vorlage füllt den Prompt im Dialog „Neue Session“ vor, wo Ordner, Worktree und Modell wie gewohnt wählbar bleiben. Ohne Feature gibt es keine Feature-Platzhalter; Vorlagen für diesen Einstieg nutzen keine.
 
 ## Aufbau einer Vorlage
 
@@ -56,7 +57,7 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 
 Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheitlich bauen:
 
-- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board).
+- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board), `session` (Knopf „Neue Session“ im Session-Raster, ohne Feature).
 - **Dateiformat:** `<id>.md`, die ID ist der Dateiname (Kleinbuchstaben, Ziffern, `-`). Frontmatter mit `name`, `description`, `entries` (Liste der Einstiegs-IDs), `default` (Liste der Einstiege, für die sie Standard ist) und optional `target`; darunter der Prompt. `target` fehlt: die Spalte aus `sessionTarget` der Workflow-Konfiguration; `target: ""`: das Ticket bleibt stehen; sonst eine Spalten-ID. Unbekannte Spalten zählen wie ein fehlendes `target`.
 - **Platzhalter:** dieselben wie heute, je Einstieg wie in `prompt.ts` (`{{file}}`, `{{spec}}`, `{{references}}`, `{{task}}` für Tickets; `{{name}}`, `{{folder}}`, `{{spec}}`, `{{description}}`, `{{ticket}}` für Features), deutsch und englisch. `{{task}}` bleibt der Auftrag nach Phase und Typ.
 - **`sessionTarget` bleibt** in der Workflow-Konfiguration: Es legt weiter die Bau-Spalte und die Spalten zum Nachprüfen fest. Die Zielspalte einer Vorlage ersetzt nur, wohin das Ticket beim Start wandert.
@@ -64,6 +65,7 @@ Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheit
 - **Standard:** Je Einstieg gilt die Vorlage mit `default` für diesen Einstieg; tragen ihn mehrere, gewinnt die lokale, dann die erste nach ID. Trägt ihn keine, gilt die erste angebotene nach ID. „Zum Standard machen“ nimmt die Markierung bei den anderen Vorlagen derselben Herkunft weg.
 - **Kein Einstieg bleibt leer:** Bietet keine Datei-Vorlage einen Einstieg an, gilt die eingebaute Vorgabe dafür (siehe unten).
 - **Vorgaben statt stiller Migration:** Gibt es weder Repo- noch lokale Vorlagen, nutzt Minimap einen eingebauten Satz (Herkunft „Vorgabe“), in der Sprache der App: die sechs Startvorlagen und „Ticket bearbeiten“, „Feature klären“, „Feature testen“. Die drei letzten übernehmen den Text aus `prompt`, `featurePrompt` und `boardPrompt` der Workflow-Konfiguration, falls dort einer steht. Der Reiter „Vorlagen“ bietet an, diesen Satz als Dateien anzulegen (ins Repo oder lokal). Ab dann liest Minimap die alten Schlüssel nicht mehr und schreibt sie nicht mehr in `workflow.json`.
+- **Vorgaben für `session`:** Idee zu Feature (Idee mit mir ausarbeiten, dann Bereich/Feature mit `spec.md` und Tickets unter `.scratch/` nach `docs/agents/issue-tracker.md` anlegen), Worktree vorbereiten (Abhängigkeiten installieren, Build prüfen, dann auf den Auftrag warten), dazu Recherche und Grilling ohne Ticket. Keine davon ist Standard: Der Hauptknopf startet ohne Vorlage.
 - **Skills im Prompt:** Der Prompt geht wie heute als erste Nachricht an `claude`. Ob ein Prompt, der mit `/skill` beginnt, dort als Befehl ausgeführt wird, ist nicht geprüft; Ticket 05 prüft es mit einem echten `claude` oder hält es als offen fest.
 
 ## Prototyp
