@@ -14,7 +14,7 @@ stage: verify
 
 - [x] Ziel, Nutzer, Umfang, Aufbau, Ablage, Migration und offene Fragen sind in `spec.md` festgehalten.
 - [x] Folgetickets 02–06 sind unter `issues/` angelegt.
-- [x] Der Klick-Dummy `prototype/session-templates/index.html` zeigt Split-Button und Auswahldialog mit bearbeitbarer Vorschau an allen fünf Einstiegen (Ticket, Neues Ticket, Neuer Bug, Neues Feature, Board testen) und den Reiter „Vorlagen“ im Workflow-Dialog.
+- [x] Der Klick-Dummy `prototype/session-templates/index.html` zeigt Split-Button und Auswahldialog mit bearbeitbarer Vorschau an allen sechs Einstiegen (Ticket, Bug-Ticket, Neues Ticket, Neuer Bug, Neues Feature, Board testen) und den Reiter „Vorlagen“ im Workflow-Dialog.
 
 ## Comments
 
@@ -32,3 +32,5 @@ stage: verify
 - Wartet auf deinen Durchgang durch den Dummy: Erkenntnisse daraus gehen in `spec.md` und die Tickets 03–06.
 - Rückmeldung aus dem Durchgang: Der Block „Standard je Einstieg“ unter der Liste wirkte verloren. Jetzt in der Vorlage unter „Einstiege“: je Zeile angeboten ja/nein, „Standard“ oder „Zum Standard machen“; die Liste zeigt „Standard“ als Kennzeichen. Ticket 06 angepasst.
 - Rückmeldung: Bug-Tickets fehlten. „Neuer Bug“ ist jetzt ein eigener Einstieg (Dialog mit „Was passiert“, legt ein `bug`-Ticket an); Bug-Diagnose ist dort Standard. Spec und Tickets 03–05 angepasst.
+- Rückmeldung: Bug-Karten sollen nur Bug-Vorlagen anbieten. Gelöst als eigener Einstieg „Bug-Ticket“ statt eines allgemeinen Typ-Filters (Beispiel: Bug #07). Spec und Tickets 03–05 angepasst.
+- Rückmeldung: Der Pfeil in „Neues Ticket“ öffnete die Auswahl hinter dem Dialog. Behoben: Dialoge stapeln sich, Abbrechen/Escape schließen nur den obersten. Als Kriterium in Ticket 05 aufgenommen.

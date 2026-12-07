@@ -21,22 +21,24 @@ Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `
 ## Umfang
 
 - Vorlagen ersetzen die festen Einstiege: Session aus einer Ticket-Karte (`prompt`), „Neues Feature“ (`featurePrompt`), Testen auf dem Board (`boardPrompt`), „Neues Ticket“ und „Neuer Bug“. „Neuer Bug“ ist ein eigener Einstieg, damit ein neuer Bug gleich mit einer Bug-Vorlage (z. B. Bug-Diagnose) startet.
+- Eine Karte vom Typ `bug` ist ebenfalls ein eigener Einstieg („Bug-Ticket“): Sie bietet nur Vorlagen an, die für Bug-Tickets freigegeben sind. Alle anderen Ticket-Typen nutzen den Einstieg „Ticket“.
 - An jedem dieser Einstiege gibt es eine Auswahl der Vorlagen.
 
 ## Aufbau einer Vorlage
 
 - **Name und kurze Beschreibung**, die in der Auswahl stehen.
 - **Prompt-Text** mit den bekannten Platzhaltern (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills stehen direkt im Text (z. B. `/grilling …`); es gibt keine eigene Skill-Liste.
-- **Einstiege**, an denen die Vorlage angeboten wird: Ticket, Feature, Board, Neues Ticket, Neuer Bug.
+- **Einstiege**, an denen die Vorlage angeboten wird: Ticket, Bug-Ticket, Feature, Board, Neues Ticket, Neuer Bug.
 - **Zielspalte**: in welche Spalte ein Ticket beim Start wandert (ersetzt pro Vorlage das globale `sessionTarget`).
 
-Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Worktree) und ein Filter nach Ticket-Typ.
+Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Worktree) und ein allgemeiner Filter nach Ticket-Typ; nur Bugs sind über den Einstieg „Bug-Ticket“ getrennt.
 
 ## Auswahl beim Start
 
 - Split-Button: Ein einfacher Klick startet die Standard-Vorlage des Einstiegs sofort.
 - Der Pfeil daneben öffnet einen Dialog mit der Liste der Vorlagen für diesen Einstieg und einer Vorschau des fertigen Prompts (Platzhalter bereits eingesetzt). Der Text lässt sich für diese eine Session anpassen, dann wird gestartet.
 - Je Einstieg ist eine Vorlage als Standard markiert.
+- Öffnet sich die Auswahl aus einem anderen Dialog (z. B. „Neues Ticket“), liegt sie darüber; Abbrechen oder Escape führt zurück in diesen Dialog.
 
 ## Ablage und Pflege
 
@@ -47,7 +49,7 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 ## Migration und Startvorlagen
 
 - Beim ersten Start werden `prompt`, `featurePrompt` und `boardPrompt` aus der Workflow-Konfiguration zu drei Vorlagen („Ticket bearbeiten“, „Feature klären“, „Board testen“), jeweils Standard für ihren Einstieg. Danach liest Minimap die alten Schlüssel nicht mehr.
-- Ist `.minimap/templates/` leer, bietet Minimap fünf Startvorlagen an: Grilling (`/grilling`), Umsetzen (`/tdd`, Zielspalte Nachprüfen), Review (`/code-review`), Bug-Diagnose (`/diagnosing-bugs`, Standard für „Neuer Bug“), Recherche (`/research`).
+- Ist `.minimap/templates/` leer, bietet Minimap fünf Startvorlagen an: Grilling (`/grilling`), Umsetzen (`/tdd`, Zielspalte Nachprüfen), Review (`/code-review`), Bug-Diagnose (`/diagnosing-bugs`, Standard für „Bug-Ticket“ und „Neuer Bug“), Recherche (`/research`).
 - Die geteilte Workflow-Konfiguration zieht ebenfalls um: von `.scratch/workflow.json` nach `.minimap/workflow.json`. Der Ordner `.minimap/` sammelt damit alles, was Minimap im Repo konfiguriert. Minimap liest danach nur noch `.minimap/workflow.json`; in diesem Repo wird die Datei einmal von Hand verschoben, eine automatische Übernahme gibt es nicht.
 
 ## Prototyp

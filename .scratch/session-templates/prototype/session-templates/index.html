@@ -67,6 +67,7 @@ aside .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
 .badge.default { color: var(--green); border-color: #3f6b58; }
 /* Dialoge */
 .backdrop { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: center; justify-content: center; z-index: 10; }
+#picker { z-index: 11; }
 .backdrop.open { display: flex; }
 .dialog { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(920px, 94vw); max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px #0008; }
 .dialog.narrow { width: min(640px, 94vw); }
@@ -118,7 +119,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
 <div class="proto-bar">
   <span>Klick-Dummy <b>session-templates/01</b> · Beispieldaten, nichts wird gespeichert.</span>
   <span class="sp"></span>
-  <span>Einstiege: Ticket wählen → „Session starten“ · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Board testen“ · Vorlagen unter „Workflow konfigurieren“</span>
+  <span>Einstiege: Ticket wählen → „Session starten“ (Bug #07: nur Bug-Vorlagen) · „Neues Ticket“ · „Neuer Bug“ · „Neues Feature“ · „Board testen“ · Vorlagen unter „Workflow konfigurieren“</span>
 </div>
 <header>
   <h1>Workflow-Board</h1>
@@ -202,6 +203,7 @@ label.field input, label.field select { height: 32px; padding: 0 8px; background
 <script>
 const ENTRIES = {
   ticket: 'Ticket',
+  bugCard: 'Bug-Ticket',
   feature: 'Neues Feature',
   board: 'Board testen',
   newTicket: 'Neues Ticket',
@@ -237,7 +239,7 @@ let templates = [
     entries: ['ticket'], defaults: [], target: 'verify',
     prompt: '/code-review Review the work for {{file}} against {{spec}}.\n\nRead docs/agents/issue-tracker.md, "When reviewing". Verify every ticked criterion yourself; resolve the ticket or send it back to build.' },
   { id: 'bug-diagnose', name: 'Bug-Diagnose', origin: 'repo', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.',
-    entries: ['ticket', 'newBug'], defaults: ['newBug'], target: 'build',
+    entries: ['bugCard', 'newBug'], defaults: ['bugCard', 'newBug'], target: 'build',
     prompt: '/diagnosing-bugs {{file}}\n\nRead CLAUDE.md first. Reproduce the bug with a failing test before fixing it.\n\n{{task}}' },
   { id: 'recherche', name: 'Recherche', origin: 'repo', description: 'Frage mit /research an Primärquellen klären.',
     entries: ['ticket', 'feature'], defaults: [], target: 'clarify',
@@ -254,6 +256,7 @@ const tickets = [
   { id: '04', slug: 'migration-und-startvorlagen', title: 'Migration und Startvorlagen', type: 'task', col: 'ready', desc: 'Alte Prompts werden Vorlagen.' },
   { id: '05', slug: 'auswahl-an-allen-einstiegen', title: 'Vorlagen-Auswahl an allen Einstiegen', type: 'task', col: 'ready', desc: 'Split-Button und Dialog.' },
   { id: '06', slug: 'reiter-vorlagen', title: 'Reiter „Vorlagen“', type: 'task', col: 'verify', desc: 'Vorlagen im Dialog pflegen.' },
+  { id: '07', slug: 'auswahl-hinter-dialog', title: 'Auswahl öffnet hinter dem Dialog', type: 'bug', col: 'inbox', desc: 'Pfeil in „Neues Ticket“ öffnet die Vorlagen verdeckt.' },
 ];
 let selected = tickets[0];
 const FOLDER = '.scratch/session-templates';
@@ -263,6 +266,8 @@ function effective() {
   const local = new Set(templates.filter(t => t.origin === 'local').map(t => t.name));
   return templates.filter(t => t.origin === 'local' || !local.has(t.name));
 }
+function count(n) { return `${n} ${n === 1 ? 'Vorlage' : 'Vorlagen'}`; }
+function cardEntry() { return selected.type === 'bug' ? 'bugCard' : 'ticket'; }
 function forEntry(entry) { return effective().filter(t => t.entries.includes(entry)); }
 function defaultFor(entry) { const list = forEntry(entry); return list.find(t => t.defaults.includes(entry)) || list[0]; }
 function colTitle(id) { return id ? COLUMNS.find(c => c.id === id).title : 'bleibt'; }
@@ -297,9 +302,9 @@ function renderDetails() {
     <h3>#${t.id} ${esc(t.title)}</h3>
     <div class="meta">${t.type} · Spalte ${colTitle(t.col)}</div>
     <div class="actions"><span class="split" id="split-ticket"></span></div>
-    <p class="small muted">Klick auf „Session starten“ nimmt die Standard-Vorlage für Tickets. Der Pfeil öffnet die Auswahl mit Vorschau.</p>
+    <p class="small muted">Klick auf „Session starten“ nimmt die Standard-Vorlage für ${selected.type === 'bug' ? 'Bug-Tickets (nur Bug-Vorlagen)' : 'Tickets'}. Der Pfeil öffnet die Auswahl mit Vorschau.</p>
     <p>${esc(t.desc)}</p>`;
-  splitButton(document.getElementById('split-ticket'), 'ticket', 'Session starten', () => ({}));
+  splitButton(document.getElementById('split-ticket'), cardEntry(), 'Session starten', () => ({}));
 }
 function splitButton(host, entry, label, extra) {
   const def = defaultFor(entry);
@@ -317,7 +322,7 @@ function render() {
 function start(entry, tpl, text, extra = {}) {
   close();
   if ((entry === 'newTicket' || entry === 'newBug') && extra.ticket && !tickets.includes(extra.ticket)) { tickets.push(extra.ticket); selected = extra.ticket; }
-  const t = entry === 'feature' ? null : extra.ticket || (entry === 'ticket' ? selected : null);
+  const t = entry === 'feature' ? null : extra.ticket || (entry === 'ticket' || entry === 'bugCard' ? selected : null);
   let moved = entry === 'feature' ? ' · neues Feature angelegt, Ticket „Erstes Konzept“' : '';
   if (t && tpl.target && t.col !== tpl.target) { t.col = tpl.target; t.flash = true; moved = ` · #${t.id} → <b>${colTitle(tpl.target)}</b>`; }
   else if (t) moved = ` · #${t.id} bleibt in ${colTitle(t.col)}`;
@@ -332,9 +337,9 @@ function openPicker(entry, extra) {
   const ex = typeof extra === 'function' ? extra() : extra;
   pick = { entry, extra: ex, tpl: defaultFor(entry) };
   document.getElementById('picker-title').textContent = `Session starten: ${ENTRIES[entry]}`;
-  document.getElementById('picker-sub').innerHTML = ex.ticket || entry === 'ticket'
-    ? `Für Ticket #${(ex.ticket || selected).id} ${esc((ex.ticket || selected).title)} · ${forEntry(entry).length} Vorlagen für diesen Einstieg`
-    : `Feature „${esc(ex.name || 'Session Templates')}“ · ${forEntry(entry).length} Vorlagen für diesen Einstieg`;
+  document.getElementById('picker-sub').innerHTML = ex.ticket || entry === 'ticket' || entry === 'bugCard'
+    ? `Für Ticket #${(ex.ticket || selected).id} ${esc((ex.ticket || selected).title)} · ${count(forEntry(entry).length)} für diesen Einstieg`
+    : `Feature „${esc(ex.name || 'Session Templates')}“ · ${count(forEntry(entry).length)} für diesen Einstieg`;
   renderPicker(true);
   open('picker');
 }
@@ -453,11 +458,14 @@ function renderConfig() {
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { cfg.tab = b.dataset.tab; renderConfig(); });
 
 /* Dialoge öffnen und schließen */
-function open(id) { document.getElementById(id).classList.add('open'); }
-function close() { document.querySelectorAll('.backdrop').forEach(b => b.classList.remove('open')); }
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
-document.querySelectorAll('.backdrop').forEach(b => b.onclick = e => { if (e.target === b) close(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+/* Dialoge stapeln: der zuletzt geöffnete liegt oben, Abbrechen und Escape schließen nur ihn. */
+const stack = [];
+function open(id) { const el = document.getElementById(id); if (stack.includes(id)) stack.splice(stack.indexOf(id), 1); stack.push(id); el.style.zIndex = 10 + stack.length; el.classList.add('open'); }
+function closeTop(id = stack[stack.length - 1]) { if (!id) return; document.getElementById(id).classList.remove('open'); stack.splice(stack.indexOf(id), 1); }
+function close() { stack.length = 0; document.querySelectorAll('.backdrop').forEach(b => b.classList.remove('open')); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeTop(b.closest('.backdrop').id));
+document.querySelectorAll('.backdrop').forEach(b => b.onclick = e => { if (e.target === b) closeTop(b.id); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTop(); });
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
   const what = b.dataset.open;
   if (what === 'config') { renderConfig(); open('config'); } else openCreate(what);
