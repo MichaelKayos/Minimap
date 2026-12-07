@@ -1,6 +1,6 @@
 # 08: Lizenz von @xyflow/vue fehlt in der Lizenzliste
 
-**What to build:** `@xyflow/vue` (mit seiner Abhängigkeit `@xyflow/system`) wird in die Oberfläche gebündelt, steht aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); die Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
+**What to build:** `@xyflow/vue` (mit seinen Abhängigkeiten `@xyflow/system` und `@vueuse/core`) wird in die Oberfläche gebündelt, steht aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); die Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
 
 **Type:** bug
 
@@ -8,7 +8,7 @@
 
 ## Was passiert
 
-`@xyflow/vue` (mit seiner Abhängigkeit `@xyflow/system`) wird in die Oberfläche gebündelt, steht aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); die Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
+`@xyflow/vue` (mit seinen Abhängigkeiten `@xyflow/system` und `@vueuse/core`) wird in die Oberfläche gebündelt, steht aber nicht in `BUNDLED_IN_RENDERER` (`scripts/licenses.mjs`); die Lizenztexte fehlen darum vermutlich in der ausgelieferten Lizenzdatei.
 
 ## Was passieren sollte
 
@@ -17,13 +17,13 @@ Jedes Paket, das Vite in die Oberfläche bündelt und das nicht in `dependencies
 ## Schritte zum Nachstellen
 
 1. `node scripts/licenses.mjs` ausführen (wie in `build:win` / `build:linux`).
-2. In der erzeugten Lizenzdatei nach `@xyflow` suchen: kein Eintrag, obwohl `src/renderer/` `@xyflow/vue` importiert.
+2. In der erzeugten Lizenzdatei nach `@xyflow` suchen: kein Eintrag für `@xyflow/vue`, `@xyflow/system` oder `@vueuse/core`, obwohl `src/renderer/` `@xyflow/vue` importiert (am 2026-12-07 nach dem Merge von PR20 so nachgestellt).
 
 ## Abnahmekriterien
 
 - [ ] Ein Unit-Test vergleicht `BUNDLED_IN_RENDERER` mit den Paketen, die Code unter `src/renderer/` und `src/shared/` zur Laufzeit importiert und die nicht in `dependencies` stehen (Typ-Importe zählen nicht). Fehlt ein Paket oder steht eins zu viel in der Liste, schlägt er mit dem Paketnamen fehl.
 - [ ] Der Test schlägt vor der Korrektur wegen `@xyflow/vue` fehl und ist danach grün.
-- [ ] `@xyflow/vue` steht in `BUNDLED_IN_RENDERER`; die Schritte zum Nachstellen zeigen danach die Lizenztexte von `@xyflow/vue` und `@xyflow/system` in der erzeugten Lizenzdatei.
+- [ ] `@xyflow/vue` steht in `BUNDLED_IN_RENDERER`; die Schritte zum Nachstellen zeigen danach die Lizenztexte von `@xyflow/vue`, `@xyflow/system` und `@vueuse/core` in der erzeugten Lizenzdatei.
 - [ ] `npm run check` grün.
 
 ## Comments

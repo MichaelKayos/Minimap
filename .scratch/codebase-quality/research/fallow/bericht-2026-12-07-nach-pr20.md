@@ -15,14 +15,15 @@
 | Doppelte Exporte | 15 | 15 |
 | devDependencies, die zur Laufzeit gebündelt werden | 12 | 10 |
 | Duplikate (Klon-Gruppen) | 53 (21 Vue, 25 Tests, 7 übrige) | 57 (21 Vue, 29 Tests, 7 übrige) |
-| Komplexität über Schwelle | 227 (52 über zyklomatisch/kognitiv) | 227 (65 über zyklomatisch/kognitiv) |
+| Komplexität über Schwelle | 227 (56 über zyklomatisch/kognitiv) | 227 (69 über zyklomatisch/kognitiv) |
 | Wartbarkeit (Durchschnitt) | 89,6 | 89,4 |
 
 ## Was sich für die Tickets ändert
 
-- devDependencies: `@vue-flow/background`, `@vue-flow/core`, `@vue-flow/node-resizer` sind weg, `@xyflow/vue` ist neu und fehlt ebenso in `BUNDLED_IN_RENDERER` (Tickets 07, 08).
+- devDependencies: `@vue-flow/background`, `@vue-flow/core`, `@vue-flow/node-resizer` sind weg, `@xyflow/vue` ist neu und fehlt ebenso in `BUNDLED_IN_RENDERER` (Tickets 07, 08). Nachgeprüft: `node scripts/licenses.mjs` schreibt keinen Eintrag für `@xyflow/*` oder `@vueuse/core`.
 - Ungenutzte Exporte neu: `src/main/setup/plan.ts` (`AGENT_FILES`, `PLAIN_FILES`), `src/main/setup/setup.ts` `resolveTemplates`, `components/workflow/template-form.ts` `listsWith`, `src/renderer/src/now.ts` `NOW_INTERVAL`, `src/shared/contract/explorer.ts` `MAX_DELETED`, `src/shared/explorer-delete.ts` (`SENSITIVE_FOLDERS`, `NAMED_IN_QUESTION`), `src/shared/workflow/templates.ts` (`templateOrigins`, `TEMPLATE_ID`), `tests/e2e/support/harness.mjs` (`defaultTimeout`, `electronApp`, `selector`, `centerOf`). Weggefallen: vier Helfer in `src/shared/workflow/markdown.ts`, `tests/fakes/platform.ts` `fixtureRoot`; Store-Mitglied `useWorkflowStore.phaseOf` (Ticket 09).
 - Komplexität neu über zyklomatisch/kognitiv: Vorlagen im Workflow-Board (`ConfigTemplatesTab.vue` Template und zwei Pfeilfunktionen, `TemplatePicker.vue`, `NewFeatureDialog.vue`, `NewTicketDialog.vue` Template, `src/main/workflow/templates.ts` Pfeilfunktion; Ticket 14), Löschen im Explorer (`src/main/explorer/delete.ts` `deleteEntries`, `stores/deleting.ts` `remove`; Ticket 15), Projekt-Einrichtung (`SetupDialog.vue` Template, `src/main/setup/setup.ts` `runSetup`, `src/main/setup/plan.ts` `planContent`) und das Playwright-Gerüst (`tests/e2e/support/harness.mjs` `keys`; Ticket 16).
+- Doppelte Exporte: unverändert 15, davon 9 i18n-Paare (Ticket 07 nannte 10; korrigiert) und 6 weitere (Ticket 10).
 - Duplikate in Vue: `EditFeatureDialog`/`NewTicketDialog` aufgelöst, neu zwei Gruppen in `SetupDialog.vue` (eine davon mit `NewFeatureDialog.vue`; Ticket 11). Die übrigen 7 Gruppen sind unverändert (Ticket 12); vier Test-Gruppen mehr betreffen nur `tests/e2e/` (fallen mit Ticket 07 aus der Prüfung).
 - Reine CRAP-Befunde haben sich stark verschoben; sie beruhen auf geschätzter Abdeckung und werden erst mit Ticket 13 belastbar.
 
