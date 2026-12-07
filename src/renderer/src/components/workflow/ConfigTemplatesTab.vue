@@ -37,6 +37,8 @@ import {
   draftProblem,
   entryState,
   makeDefault,
+  rebase,
+  runSteps,
   savePlan,
   takenIds,
   templateKey,
@@ -209,41 +211,33 @@ function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): string {
   }
 }
 
-/** Speichern nach `savePlan`; hält beim ersten Schritt an, der nicht gelingt, und sagt es. */
+/** Speichern nach `savePlan` mit `runSteps`; sagt, was nicht gelang. */
 async function save(): Promise<void> {
   if (!draft.value || !canSave.value) return
   busy.value = true
   failure.value = undefined
   notice.value = undefined
-  const steps = savePlan(draft.value, source.value, lists.value)
-  let saved: SessionTemplate | undefined
   try {
-    for (const [index, step] of steps.entries()) {
-      const result = step.kind === 'write'
-        ? await workflow.saveTemplate(step.origin, step.id, step.content, step.hash)
-        : await workflow.deleteTemplate(step.origin, step.id, step.hash)
-      if (result.kind === 'saved' && index === 0) saved = result.template
-      if (result.kind === 'saved' || result.kind === 'deleted' || result.kind === 'missing') continue
-      if (index === 0) {
-        // Die Vorlage selbst ist nicht geschrieben; der Entwurf bleibt.
-        if (result.kind === 'changed') conflict.value = 'save'
-        else failure.value = reasonOf(result)
-        return
-      }
-      failure.value = words.value.partial(step.id, reasonOf(result))
-      break
-    }
-    if (!saved) return
+    const outcome = await runSteps(savePlan(draft.value, source.value, lists.value), {
+      write: (origin, id, content, hash) => workflow.saveTemplate(origin, id, content, hash),
+      remove: (origin, id, hash) => workflow.deleteTemplate(origin, id, hash)
+    })
+    // Die Vorlage selbst ist nicht geschrieben; der Entwurf bleibt.
+    if (outcome.kind === 'conflict') return void (conflict.value = 'save')
+    if (outcome.kind === 'refused') return void (failure.value = reasonOf(outcome.failure.result))
+    const saved = outcome.template
     const next = draftOf(saved, NEW_ORIGIN)
     source.value = saved
     base.value = next
     draft.value = next
     selected.value = templateKey(saved)
     conflict.value = undefined
-    if (!failure.value) {
-      notice.value = words.value.saved(saved.name)
-      terminals.showNotice(words.value.saved(saved.name))
+    if (outcome.failures.length) {
+      failure.value = outcome.failures.map(({ step, result }) => words.value.partial(step.id, reasonOf(result))).join(' ')
+      return
     }
+    notice.value = words.value.saved(saved.name)
+    terminals.showNotice(words.value.saved(saved.name))
   } finally {
     busy.value = false
   }
@@ -337,16 +331,11 @@ watch(lists, () => {
     return
   }
   const current = currentFile()
-  if (current?.hash === from.hash) {
-    source.value = current
-    return
-  }
-  if (!dirty.value) {
-    if (current) open(current)
-    else openFirst()
-    return
-  }
-  conflict.value ??= 'outside'
+  const next = rebase(from, current, dirty.value)
+  if (next === 'keep' && current) source.value = current
+  else if (next === 'reload' && current) open(current)
+  else if (next === 'gone') openFirst()
+  else if (next === 'conflict') conflict.value ??= 'outside'
 }, { immediate: true })
 
 /* Ohne Datei-Vorlagen: die Vorgaben als Dateien anlegen, erst mit Vorschau. */

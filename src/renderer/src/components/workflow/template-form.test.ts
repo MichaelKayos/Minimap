@@ -7,12 +7,16 @@ import {
   draftProblem,
   entryState,
   makeDefault,
+  rebase,
+  runSteps,
   savePlan,
   slugOf,
   takenIds,
   templateList,
   toggleEntry,
-  uniqueTemplateId
+  uniqueTemplateId,
+  type TemplateIo,
+  type TemplateStep
 } from './template-form'
 
 const template = (id: string, origin: SessionTemplate['origin'], extra: Partial<SessionTemplate> = {}): SessionTemplate => ({
@@ -165,7 +169,8 @@ describe('savePlan', () => {
     const a = template('a', 'repo', { defaults: ['ticket'] })
     const other = template('o', 'local', { defaults: ['ticket'] })
     const steps = savePlan({ ...draftOf(a, 'repo'), origin: 'local' }, a, lists([a], [other]))
-    expect(steps.map(({ kind, origin, id }) => `${kind} ${origin} ${id}`)).toEqual(['write local a', 'write local o', 'delete repo a'])
+    // Die alte Datei geht gleich nach dem Schreiben, vor den anderen Vorlagen.
+    expect(steps.map(({ kind, origin, id }) => `${kind} ${origin} ${id}`)).toEqual(['write local a', 'delete repo a', 'write local o'])
   })
 })
 
@@ -185,5 +190,78 @@ describe('templateList', () => {
   it('zeigt ohne Dateien den ganzen eingebauten Satz', () => {
     const builtin = [template('x', 'builtin', { name: 'X' }), template('y', 'builtin', { name: 'Y', entries: ['new-bug'] })]
     expect(templateList(lists([]), builtin)).toHaveLength(2)
+  })
+})
+
+describe('runSteps', () => {
+  const content = contentOf(template('a', 'repo'))
+  const main: TemplateStep = { kind: 'write', origin: 'local', id: 'a', content, hash: null }
+  const remove: TemplateStep = { kind: 'delete', origin: 'repo', id: 'a', hash: 'h' }
+  const other: TemplateStep = { kind: 'write', origin: 'local', id: 'o', content, hash: 'ho' }
+
+  /** Nachgebaut: Ergebnisse je `<Art> <ID>`, alles andere gelingt; merkt sich die Folge. */
+  function io(results: Record<string, Awaited<ReturnType<TemplateIo['write']>> | Awaited<ReturnType<TemplateIo['remove']>>> = {}) {
+    const calls: string[] = []
+    const fake: TemplateIo = {
+      write: async (origin, id) => {
+        calls.push(`write ${id}`)
+        const result = results[`write ${id}`]
+        return (result as Awaited<ReturnType<TemplateIo['write']>> | undefined) ?? { kind: 'saved', template: template(id, origin, { hash: 'neu' }) }
+      },
+      remove: async (_origin, id) => {
+        calls.push(`delete ${id}`)
+        return (results[`delete ${id}`] as Awaited<ReturnType<TemplateIo['remove']>> | undefined) ?? { kind: 'deleted' }
+      }
+    }
+    return { fake, calls }
+  }
+
+  it('hält an, wenn die Vorlage selbst einen anderen Stand trifft: Konflikt, nichts weiter geschieht', async () => {
+    const { fake, calls } = io({ 'write a': { kind: 'changed' } })
+    expect(await runSteps([main, remove, other], fake)).toEqual({ kind: 'conflict' })
+    expect(calls).toEqual(['write a'])
+  })
+
+  it('hält an, wenn es die Vorlage am Ziel schon gibt', async () => {
+    const { fake, calls } = io({ 'write a': { kind: 'exists' } })
+    expect(await runSteps([main, remove], fake)).toMatchObject({ kind: 'refused', failure: { result: { kind: 'exists' } } })
+    expect(calls).toEqual(['write a'])
+  })
+
+  it('zählt die Vorlage als gespeichert, auch wenn ein späterer Schritt scheitert, und macht weiter', async () => {
+    const { fake, calls } = io({ 'write o': { kind: 'changed' } })
+    const outcome = await runSteps([main, remove, other], fake)
+    expect(outcome).toMatchObject({ kind: 'saved', template: { id: 'a', hash: 'neu' }, failures: [{ step: other, result: { kind: 'changed' } }] })
+    // Das Verschieben ist vollständig: Die alte Datei ist gelöscht, keine Kopie bleibt.
+    expect(calls).toEqual(['write a', 'delete a', 'write o'])
+  })
+
+  it('meldet eine alte Datei, die sich geändert hat, und lässt sie stehen', async () => {
+    const { fake } = io({ 'delete a': { kind: 'changed' } })
+    expect(await runSteps([main, remove, other], fake)).toMatchObject({ kind: 'saved', failures: [{ step: remove }] })
+  })
+
+  it('nimmt eine schon verschwundene alte Datei hin', async () => {
+    const { fake } = io({ 'delete a': { kind: 'missing' } })
+    expect(await runSteps([main, remove], fake)).toMatchObject({ kind: 'saved', failures: [] })
+  })
+})
+
+describe('rebase', () => {
+  const read = template('a', 'repo', { hash: 'alt' })
+
+  it('lässt den Entwurf bei gleichem Kennzeichen, auch wenn das Ereignis mehrfach kommt', () => {
+    expect(rebase(read, { ...read }, true)).toBe('keep')
+    expect(rebase(read, { ...read }, false)).toBe('keep')
+  })
+
+  it('lädt einen unveränderten Entwurf still neu oder öffnet eine andere, wenn die Datei weg ist', () => {
+    expect(rebase(read, { ...read, hash: 'neu' }, false)).toBe('reload')
+    expect(rebase(read, undefined, false)).toBe('gone')
+  })
+
+  it('überschreibt einen geänderten Entwurf nicht, sondern meldet den Konflikt', () => {
+    expect(rebase(read, { ...read, hash: 'neu' }, true)).toBe('conflict')
+    expect(rebase(read, undefined, true)).toBe('conflict')
   })
 })

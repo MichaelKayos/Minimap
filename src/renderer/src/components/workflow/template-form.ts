@@ -16,9 +16,11 @@ import {
   templatesFor,
   type SessionTemplate,
   type TemplateContent,
+  type TemplateDeleteResult,
   type TemplateEntry,
   type TemplateFileOrigin,
-  type TemplateLists
+  type TemplateLists,
+  type TemplateWriteResult
 } from '../../../../shared/workflow/templates'
 
 /** Was der Reiter bearbeitet: Inhalt, dazu Ort und ID der Datei, in die gespeichert wird. */
@@ -198,11 +200,12 @@ export function entryState(
  * Was „Speichern“ tut, in dieser Folge:
  * 1. den Entwurf schreiben: über den gelesenen Stand, wenn er in seiner Datei
  *    bleibt, sonst nur anlegen (neu, aus einer eingebauten, verschoben);
- * 2. für jeden Einstieg, den der Entwurf neu als Standard markiert, die
+ * 2. beim Verschieben zwischen Repo und Lokal die alte Datei löschen, nur in
+ *    dem Stand, den der Reiter gelesen hat (gleich danach, damit aus einem
+ *    Verschieben keine Kopie wird, wenn ein späterer Schritt scheitert);
+ * 3. für jeden Einstieg, den der Entwurf neu als Standard markiert, die
  *    Markierung bei den anderen Vorlagen desselben Orts wegnehmen, jeweils
- *    über ihren gelesenen Stand;
- * 3. beim Verschieben zwischen Repo und Lokal die alte Datei löschen, nur in
- *    dem Stand, den der Reiter gelesen hat.
+ *    über ihren gelesenen Stand.
  * Was der Entwurf schon vorher als Standard trug, bleibt bei den anderen, wie es ist.
  */
 export function savePlan(draft: TemplateDraft, source: DraftSource, lists: TemplateLists): TemplateStep[] {
@@ -211,14 +214,71 @@ export function savePlan(draft: TemplateDraft, source: DraftSource, lists: Templ
   const steps: TemplateStep[] = [
     { kind: 'write', origin: draft.origin, id: draft.id, content, hash: inPlace ? (source?.hash ?? null) : null }
   ]
+  if (isFile(source) && !inPlace) steps.push({ kind: 'delete', origin: source.origin, id: source.id, hash: source.hash })
   const claimed = claimedOf(draft, source)
   for (const other of lists[draft.origin]) {
     if (other.id === draft.id || !other.defaults.some((entry) => claimed.includes(entry))) continue
     const defaults = other.defaults.filter((entry) => !claimed.includes(entry))
     steps.push({ kind: 'write', origin: draft.origin, id: other.id, content: contentOf({ ...other, defaults }), hash: other.hash ?? null })
   }
-  if (isFile(source) && !inPlace) steps.push({ kind: 'delete', origin: source.origin, id: source.id, hash: source.hash })
   return steps
+}
+
+/** Schreiben und Löschen, wie der Store sie anbietet; in Tests nachgebaut. */
+export interface TemplateIo {
+  write(origin: TemplateFileOrigin, id: string, content: TemplateContent, hash: string | null): Promise<TemplateWriteResult>
+  remove(origin: TemplateFileOrigin, id: string, hash?: string): Promise<TemplateDeleteResult>
+}
+
+/** Ein Schritt nach dem ersten, der nicht gelang. */
+export interface StepFailure {
+  step: TemplateStep
+  result: Exclude<TemplateWriteResult | TemplateDeleteResult, { kind: 'saved' | 'deleted' | 'missing' }>
+}
+
+/**
+ * Ergebnis von `runSteps`:
+ * - `conflict`: Die Vorlage selbst traf einen anderen Stand; nichts weiter geschah.
+ * - `refused`: Die Vorlage selbst ließ sich nicht schreiben (`exists`, `refused`, `failed`).
+ * - `saved`: Sie ist geschrieben; `failures` nennt spätere Schritte, die nicht gelangen.
+ */
+export type StepsOutcome =
+  | { kind: 'conflict' }
+  | { kind: 'refused'; failure: StepFailure }
+  | { kind: 'saved'; template: SessionTemplate; failures: StepFailure[] }
+
+/**
+ * Führt den Plan aus. Scheitert der erste Schritt (die Vorlage selbst), hält
+ * es an, und der Entwurf bleibt. Danach läuft es weiter, auch wenn ein Schritt
+ * scheitert, und sammelt, was nicht gelang: Jeder spätere Schritt betrifft
+ * eine andere Datei.
+ */
+export async function runSteps(steps: readonly TemplateStep[], io: TemplateIo): Promise<StepsOutcome> {
+  const [first, ...rest] = steps
+  if (!first || first.kind !== 'write') throw new TypeError('savePlan')
+  const written = await io.write(first.origin, first.id, first.content, first.hash)
+  if (written.kind === 'changed') return { kind: 'conflict' }
+  if (written.kind !== 'saved') return { kind: 'refused', failure: { step: first, result: written } }
+  const failures: StepFailure[] = []
+  for (const step of rest) {
+    const result = step.kind === 'write' ? await io.write(step.origin, step.id, step.content, step.hash) : await io.remove(step.origin, step.id, step.hash)
+    if (result.kind !== 'saved' && result.kind !== 'deleted' && result.kind !== 'missing') failures.push({ step, result })
+  }
+  return { kind: 'saved', template: written.template, failures }
+}
+
+/**
+ * Was ein neuer Stand der Dateien mit einem offenen Entwurf macht, der aus
+ * einer Datei kam (`current`: dieselbe Datei im neuen Stand):
+ * - `keep`: gleiches Kennzeichen, nichts geändert (kommt auch nach eigenem Schreiben);
+ * - `reload`: geändert, der Entwurf ist unverändert: still neu laden;
+ * - `gone`: verschwunden, der Entwurf ist unverändert: eine andere öffnen;
+ * - `conflict`: geändert oder verschwunden, aber der Entwurf ist geändert: sagen, nicht überschreiben.
+ */
+export function rebase(source: Pick<SessionTemplate, 'hash'>, current: SessionTemplate | undefined, dirty: boolean): 'keep' | 'reload' | 'gone' | 'conflict' {
+  if (current && current.hash === source.hash) return 'keep'
+  if (dirty) return 'conflict'
+  return current ? 'reload' : 'gone'
 }
 
 /** Ein Eintrag der Liste links: die Vorlage, ob eine lokale sie verdeckt, und wo sie Standard ist. */
