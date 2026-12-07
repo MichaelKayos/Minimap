@@ -1,0 +1,75 @@
+<script setup lang="ts">
+/**
+ * „Projekt einrichten …“ (app-rahmen/22): der unaufdringliche Hinweis in der
+ * Kopfzeile, solange der Ordner nicht eingerichtet ist, und der Dialog, der
+ * auch über das Menü aufgeht. Der Hinweis meldet sich nicht im Live-Bereich:
+ * Er ist ein Angebot, keine Nachricht.
+ */
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { SetupStatus } from '../../../../shared/setup/model'
+import { api } from '../../app/api'
+import { useMessages } from '../../i18n'
+import AppIcon from '../AppIcon.vue'
+import SetupDialog from './SetupDialog.vue'
+
+defineProps<{ environmentName: string }>()
+const t = useMessages()
+const status = ref<SetupStatus>()
+const open = ref(false)
+const showHint = computed(() => !!status.value && !status.value.configured && !status.value.hintDismissed)
+
+const stops: Array<() => void> = []
+onMounted(() => {
+  stops.push(api.setup.onRequested(() => (open.value = true)))
+  stops.push(api.setup.onStatusChanged((latest) => (status.value = latest)))
+  // Ohne Antwort kein Hinweis: Er ist nur ein Angebot.
+  api.setup.status().then((latest) => (status.value ??= latest), () => undefined)
+})
+onBeforeUnmount(() => stops.forEach((stop) => stop()))
+
+function dismiss(): void {
+  if (status.value) status.value = { ...status.value, hintDismissed: true }
+  api.setup.dismissHint()
+}
+</script>
+
+<template>
+  <div v-if="showHint" class="setup-hint">
+    <span class="setup-hint-text">{{ t.setup.hint.text }}</span>
+    <button type="button" class="button quiet setup-hint-action" @click="open = true">{{ t.setup.hint.action }}</button>
+    <button type="button" class="button quiet setup-hint-dismiss" :aria-label="t.setup.hint.dismiss" :title="t.setup.hint.dismiss" @click="dismiss">
+      <AppIcon name="close" />
+    </button>
+  </div>
+  <SetupDialog v-if="open" :environment-name="environmentName" @close="open = false" />
+</template>
+
+<style scoped>
+.setup-hint {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.setup-hint-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setup-hint-action,
+.setup-hint-dismiss {
+  flex: none;
+  padding-inline: 8px;
+}
+
+/* Schmal bleibt nur der Knopf. */
+@media (max-width: 1100px) {
+  .setup-hint-text { display: none; }
+}
+</style>

@@ -83,7 +83,7 @@ export function sectionOf(text: string): string | undefined {
 export function appendSection(existing: string, section: string): { text: string; section: string } {
   const eol = lineEnding(existing)
   const written = withEnding(section, eol)
-  const body = existing.replace(/^﻿/, '')
+  const body = existing.replace(/^FEFF/, '')
   const gap = !body.trim() ? '' : existing.endsWith(eol + eol) ? '' : existing.endsWith(eol) ? eol : eol + eol
   return { text: existing + gap + written, section: written }
 }

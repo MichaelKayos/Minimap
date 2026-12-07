@@ -16,6 +16,8 @@ export interface MenuActions {
   newSessionDialog(window: BaseWindow | undefined): void
   fileSearch(window: BaseWindow | undefined): void
   openFolder(window: BaseWindow | undefined): void
+  /** „Projekt einrichten …“ geht an das Fenster der Umgebung (app-rahmen/22). */
+  setup(window: BaseWindow | undefined): void
   /** „Speichern“ geht an die Vorschau des Fensters. */
   save(window: BaseWindow | undefined): void
   /** Der Schalter „Automatisch speichern“ gilt für die ganze App. */
@@ -36,7 +38,7 @@ export interface MenuActions {
  * Die Einträge, die nur im Fenster einer Umgebung etwas tun können. Im Fenster
  * der Startseite sind sie aus (U14).
  */
-export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'save', 'go-backToGrid',
+export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'project-setup', 'save', 'go-backToGrid',
   'go-features', 'go-switchSession', 'go-nextNeedsYou', 'go-openBeside'] as const
 
 /** Was das Menü außer den Befehlen braucht. */
@@ -108,6 +110,12 @@ export function menuTemplate(
         label: m.file.openFolder,
         accelerator: key('openFolder'),
         click: (_item, window) => actions.openFolder(window)
+      },
+      {
+        id: 'project-setup',
+        label: m.file.setup,
+        enabled: inEnvironment,
+        click: (_item, window) => actions.setup(window)
       },
       {
         id: 'save',

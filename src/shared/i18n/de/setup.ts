@@ -1,0 +1,50 @@
+/** Texte: siehe ../index.ts. Abschnitt `setup`: „Projekt einrichten …“ (app-rahmen/22). */
+import type { SetupAction, SetupRootProblem } from '../../setup/model'
+
+const rootProblems: Record<SetupRootProblem, string> = {
+  invalid: 'Der Pfad ist ungültig. Erlaubt ist ein relativer Pfad im Ordner, etwa .scratch oder docs/tickets.',
+  outside: 'Der Pfad führt aus dem Ordner hinaus.',
+  unsupported: 'Der Pfad enthält einen Namen, den Windows nicht erlaubt.',
+  'not-folder': 'Der Pfad ist eine Datei, kein Ordner.',
+  unreadable: 'Der Ordner lässt sich nicht lesen.'
+}
+
+const actions: Record<SetupAction, string> = {
+  create: 'wird angelegt',
+  section: 'bekommt den Minimap-Abschnitt',
+  skip: 'ist da, bleibt unverändert',
+  done: 'schon angelegt'
+}
+
+const entries = (count: number): string => (count === 1 ? '1 Eintrag' : `${count} Einträge`)
+
+export const setup = {
+  hint: {
+    text: 'Dieser Ordner ist nicht für Agenten eingerichtet.',
+    action: 'Projekt einrichten …',
+    dismiss: 'Hinweis für diesen Ordner ausblenden'
+  },
+  dialog: {
+    title: 'Projekt einrichten',
+    intro: (name: string) => `Minimap legt in ${name} an, was Agenten für die Arbeit brauchen. Was schon da ist, bleibt unverändert.`,
+    root: 'Ticket-Ordner',
+    rootHint: 'Relativer Pfad im Ordner, etwa .scratch. Fehlt er, wird er angelegt.',
+    rootLocked: 'Festgelegt in .minimap/workflow.json.',
+    rootProblem: (problem: SetupRootProblem) => rootProblems[problem],
+    files: 'Was geschieht',
+    action: (action: SetupAction) => actions[action],
+    checking: 'Wird geprüft …',
+    configured: 'Dieser Ordner ist schon eingerichtet: Es gibt .minimap/setup.json.',
+    newer: 'Dieser Ordner wurde mit einer neueren Version von Minimap eingerichtet. Minimap lässt .minimap/setup.json unverändert.',
+    submit: 'Einrichten',
+    running: 'Wird eingerichtet …',
+    cancel: 'Abbrechen',
+    close: 'Schließen',
+    done: (count: number) => `Eingerichtet. Angelegt oder ergänzt: ${entries(count)}.`,
+    failed: (path: string, message: string) => `Die Einrichtung ist bei ${path} gescheitert: ${message}`,
+    createdBefore: 'Bis dahin angelegt:',
+    nothingCreated: 'Bis dahin wurde nichts angelegt.',
+    retry: 'Ein neuer Versuch setzt fort, ohne etwas zu überschreiben.',
+    loadFailed: 'Der Ordner ließ sich nicht prüfen.'
+  }
+}

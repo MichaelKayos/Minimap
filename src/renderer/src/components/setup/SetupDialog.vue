@@ -1,0 +1,225 @@
+<script setup lang="ts">
+/**
+ * Der Dialog „Projekt einrichten“ (app-rahmen/22): fragt nach dem
+ * Ticket-Ordner und zeigt je Datei, ob sie angelegt, um den Minimap-Abschnitt
+ * ergänzt oder übersprungen wird. Geschrieben wird erst mit „Einrichten“; der
+ * Hauptprozess plant dann selbst neu und überschreibt nichts.
+ */
+import { computed, onMounted, ref } from 'vue'
+import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
+import { api } from '../../app/api'
+import { useMessages } from '../../i18n'
+import WorkflowDialog from '../workflow/WorkflowDialog.vue'
+
+const props = defineProps<{ environmentName: string }>()
+const emit = defineEmits<{ close: [] }>()
+const t = useMessages()
+
+const root = ref('')
+const plan = ref<SetupPlan>()
+/** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */
+const items = ref<SetupPlanItem[]>([])
+const checking = ref(true)
+const busy = ref(false)
+const result = ref<SetupResult>()
+const loadFailed = ref(false)
+
+let check = 0
+async function load(wanted: string | undefined): Promise<void> {
+  const mine = ++check
+  checking.value = true
+  try {
+    const latest = await api.setup.plan(wanted === undefined ? {} : { root: wanted })
+    if (mine !== check) return
+    plan.value = latest
+    loadFailed.value = false
+    if (latest.kind === 'ready') {
+      items.value = latest.items
+      // Die Vorbelegung (oder der Ordner aus `.minimap/workflow.json`) steht im Feld.
+      if (wanted === undefined || latest.rootLocked) root.value = latest.root
+    }
+  } catch {
+    if (mine === check) loadFailed.value = true
+  } finally {
+    if (mine === check) checking.value = false
+  }
+}
+
+onMounted(() => void load(undefined))
+
+function input(value: string): void {
+  root.value = value
+  void load(value)
+}
+
+const ready = computed(() => (plan.value?.kind === 'ready' ? plan.value : undefined))
+const locked = computed(() => !!ready.value?.rootLocked)
+const problem = computed(() => (plan.value?.kind === 'invalid' ? plan.value.problem : undefined))
+const configured = computed(() => (plan.value?.kind === 'configured' ? plan.value : undefined))
+const finished = computed(() => result.value?.kind === 'done' || result.value?.kind === 'configured')
+const failure = computed(() => (result.value?.kind === 'failed' ? result.value : undefined))
+const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value && !finished.value)
+
+const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
+
+async function submit(): Promise<void> {
+  if (!canSubmit.value) return
+  busy.value = true
+  try {
+    result.value = await api.setup.run(locked.value ? {} : { root: root.value })
+  } catch (error) {
+    result.value = { kind: 'failed', path: '', message: error instanceof Error ? error.message : String(error), created: [] }
+  } finally {
+    busy.value = false
+  }
+  // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
+  if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
+}
+</script>
+
+<template>
+  <WorkflowDialog class="setup-dialog" :title="t.setup.dialog.title" wide :busy="busy" @close="emit('close')" @submit="submit">
+    <p class="intro">{{ t.setup.dialog.intro(props.environmentName) }}</p>
+
+    <div v-if="result?.kind === 'done'" class="outcome" role="status">
+      <p>{{ t.setup.dialog.done(result.created.length) }}</p>
+      <ul class="paths">
+        <li v-for="path in result.created" :key="path"><code>{{ path }}</code></li>
+      </ul>
+    </div>
+    <p v-else-if="configured || result?.kind === 'configured'" class="outcome" role="status">
+      {{ (configured?.newer || (result?.kind === 'configured' && result.newer)) ? t.setup.dialog.newer : t.setup.dialog.configured }}
+    </p>
+    <p v-else-if="loadFailed" class="outcome error" role="alert">{{ t.setup.dialog.loadFailed }}</p>
+    <template v-else>
+      <div v-if="failure" class="outcome error" role="alert">
+        <p>{{ t.setup.dialog.failed(failure.path, failure.message) }}</p>
+        <p v-if="!failure.created.length">{{ t.setup.dialog.nothingCreated }}</p>
+        <template v-else>
+          <p>{{ t.setup.dialog.createdBefore }}</p>
+          <ul class="paths">
+            <li v-for="path in failure.created" :key="path"><code>{{ path }}</code></li>
+          </ul>
+        </template>
+        <p>{{ t.setup.dialog.retry }}</p>
+      </div>
+
+      <div class="field">
+        <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
+        <input
+          id="setup-root"
+          :value="root"
+          type="text"
+          spellcheck="false"
+          maxlength="400"
+          required
+          autofocus
+          :readonly="locked"
+          :aria-invalid="!!problem"
+          aria-describedby="setup-root-state"
+          @input="input(($event.target as HTMLInputElement).value)"
+        />
+        <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">
+          <template v-if="problem">{{ t.setup.dialog.rootProblem(problem) }}</template>
+          <template v-else-if="locked">{{ t.setup.dialog.rootLocked }}</template>
+          <template v-else>{{ t.setup.dialog.rootHint }}</template>
+        </small>
+      </div>
+
+      <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
+        <h2 id="setup-files">{{ t.setup.dialog.files }}</h2>
+        <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
+        <ul v-else class="plan">
+          <li v-for="item in items" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
+            <code>{{ shownPath(item) }}</code>
+            <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
+          </li>
+        </ul>
+      </section>
+    </template>
+
+    <template #actions="{ keys }">
+      <template v-if="finished || configured">
+        <button type="button" class="button primary" @click="emit('close')">{{ t.setup.dialog.close }}</button>
+      </template>
+      <template v-else>
+        <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+        <button type="submit" class="button primary" :disabled="!canSubmit">
+          {{ busy ? t.setup.dialog.running : t.setup.dialog.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        </button>
+      </template>
+    </template>
+  </WorkflowDialog>
+</template>
+
+<style scoped>
+.intro,
+.outcome p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.outcome.error,
+.outcome.error p,
+.root-state.error {
+  color: var(--red);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.root-state {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.files h2 {
+  margin: 0 0 8px;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.plan,
+.paths {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.plan .action {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.plan .action-create .action,
+.plan .action-section .action {
+  color: var(--text);
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+</style>

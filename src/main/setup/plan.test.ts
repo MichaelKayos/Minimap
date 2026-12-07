@@ -104,8 +104,8 @@ describe('Planen', () => {
 
 describe('Abschnitt', () => {
   it('behält CRLF und BOM einer vorhandenen Datei', () => {
-    const { text, section } = appendSection('﻿# A\r\nText\r\n', `${SECTION_START}\nx\n${SECTION_END}\n`)
-    expect(text).toBe(`﻿# A\r\nText\r\n\r\n${SECTION_START}\r\nx\r\n${SECTION_END}\r\n`)
+    const { text, section } = appendSection('FEFF# A\r\nText\r\n', `${SECTION_START}\nx\n${SECTION_END}\n`)
+    expect(text).toBe(`FEFF# A\r\nText\r\n\r\n${SECTION_START}\r\nx\r\n${SECTION_END}\r\n`)
     expect(sectionOf(text)).toBe(section)
   })
 

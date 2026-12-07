@@ -61,7 +61,7 @@ describe('Einrichtung ausführen', () => {
   })
 
   it('ergänzt eine vorhandene CLAUDE.md und lässt vorhandene Dateien byte-gleich', async () => {
-    const glossary = '﻿# Mein Glossar\r\n'
+    const glossary = 'FEFF# Mein Glossar\r\n'
     await writeFile(join(environment, 'CLAUDE.md'), '# Regeln\r\n')
     await writeFile(join(environment, 'GLOSSARY.md'), glossary)
     const result = await runSetup(environment, undefined, context)

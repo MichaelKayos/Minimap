@@ -77,7 +77,7 @@ export async function setupState(environmentPath: string): Promise<{ configured:
 async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     const text = await readFile(join(folder, name), 'utf8').catch(() => undefined)
-    if (text !== undefined) return text.replace(/^﻿/, '')
+    if (text !== undefined) return text.replace(/^FEFF/, '')
   }
   return undefined
 }
@@ -90,7 +90,7 @@ export async function resolveTemplates(context: SetupContext, project: string, t
     let text = fillPlaceholders(user ?? builtin.text[context.language], { project, tickets })
     if (!text.endsWith('\n')) text += '\n'
     // Ohne Kennzeichen fände eine spätere Einrichtung den Abschnitt nicht wieder.
-    if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${builtin.text.en.split('\n')[0]}\n${text}<!-- minimap:end -->\n`
+    if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`
     return [id, { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate] as const
   }))
   return Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
