@@ -24,6 +24,7 @@ Heute hat jeder Einstieg eine einzige feste Vorlage (`prompt` für ein Ticket, `
 - Eine Karte vom Typ `bug` ist ebenfalls ein eigener Einstieg („Bug-Ticket“): Sie bietet nur Vorlagen an, die für Bug-Tickets freigegeben sind. Alle anderen Ticket-Typen nutzen den Einstieg „Ticket“.
 - An jedem dieser Einstiege gibt es eine Auswahl der Vorlagen.
 - **Session ohne Feature** (Einstieg `session`, ergänzt 2026-12-07): Auch „Neue Session“ im Session-Raster bekommt Vorlagen, für Arbeit ohne Feature, etwa einen Worktree vorbereiten oder eine Idee ausarbeiten und daraus erst Feature und Tickets anlegen. Der Knopf wird ein Split-Button wie im Board: Der Hauptknopf öffnet wie heute den Dialog „Neue Session“ (leerer Prompt), der Pfeil öffnet die Vorlagenauswahl; die gewählte Vorlage füllt den Prompt im Dialog „Neue Session“ vor, wo Ordner, Worktree und Modell wie gewohnt wählbar bleiben. Ohne Feature gibt es keine Feature-Platzhalter; Vorlagen für diesen Einstieg nutzen keine.
+- **Session mit Datei aus dem Explorer** (ergänzt 2026-12-07): Das Kontextmenü einer Datei im Explorer bekommt den Eintrag „Neue Session mit Datei…“. Er öffnet immer die Vorlagenauswahl mit den Vorlagen des Einstiegs `session` und zusätzlich „Keine Vorlage“; danach öffnet sich der Dialog „Neue Session“ mit vorgefülltem Prompt. Die Datei hängt als `@pfad` am Anfang des Prompts, oder dort, wo die Vorlage `{{datei}}`/`{{file}}` verwendet.
 
 ## Aufbau einer Vorlage
 
