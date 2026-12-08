@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.5. Plan: [Fundament](../specs/fundament.md), Welle 0.
 
@@ -38,3 +38,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.5. Plan:
   - Tests: `router.test.ts`, `routes/clipboard.test.ts`, `ReadingView.test.ts`, `ClaudeTroubleshootDialog.test.ts`, `stores/workflow.test.ts`. Die Vertragstests (`coverage.test.ts`, `clipboard.test.ts` im Vertrag) liefen unverändert grün.
 - Abweichung vom Entwurf: Der letzte Punkt (eigener Handler für unbehandelte Ausnahmen mit `dialog.fatal`, abgelehnte Promises protokollieren) ist nicht umgesetzt; kein Abnahmekriterium verlangt ihn, `logUncaught` bleibt unverändert. Eigenes Ticket nötig.
 - Nicht geprüft: die gestartete App (Hinweis im Fenster, Fehlerstand im Board); Windows und macOS.
+- 2026-12-08, Review: Alle Abnahmekriterien selbst geprüft und erfüllt. `router.on` fängt synchrone und asynchrone Fehler (Protokoll `Nachricht <kanal>`, Hinweis über `onMessageFailed`); `clipboard.writeText` und `workflow.show` sind Anfragen, der Store setzt bei Ablehnung `problem: 'unreadable'`. Die genannten Tests und `coverage.test.ts`/`channels.test.ts` laufen grün (`npx vitest run …`, 100 Tests); `npm run check` grün (413 Dateien, 4364 Tests; fallow nur berichtend). Keine neuen eslint-disable, fallow-ignore oder Unterdrückungen, keine abgeschwächten Tests. Hinweise für Folgetickets: (1) `tests/web/sample-data.ts` antwortet nicht auf `clipboard.write-text`; in `dev:web` löst „Kopieren“ in `HandoverPanel`/`ClaudeTroubleshootDialog` daher `(await undefined).ok` aus, einen TypeError. (2) Der Entwurfspunkt zu unbehandelten Ausnahmen (`dialog.fatal`) bleibt offen, wie oben vermerkt.
