@@ -4,7 +4,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## Conventions
 
-- `.scratch/` is grouped into product **areas**, one directory each. The folders under `.scratch/` are the list of areas, and each area's `spec.md` says what it covers; don't repeat the list or count elsewhere. To the board, each area is a feature. New tickets go into the area of the product they change, not into a folder per plan or phase.
+- `.scratch/` is grouped into product **areas** (_Bereich_ in `GLOSSARY.md`), one directory each. The folders under `.scratch/` are the list of areas, and each area's `spec.md` says what it covers; don't repeat the list or count elsewhere. To the board, each area is a feature. New tickets go into the area of the product they change, not into a folder per plan or phase.
 - The area's spec is `.scratch/<area>/spec.md`: title, description and a list of the plans in it.
 - A plan for a larger piece of work is a file under `.scratch/<area>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
 - Before the areas, each plan had its own feature folder. Every ticket from that time carries a ``**Früher:** `<old-feature>/<NN>` `` line with its old number; the full table is in `docs/agents/scratch-migration/`. Keep the line.
@@ -123,7 +123,7 @@ The board's columns, status mapping, base folder and session templates are store
 - `version`: the format, currently `1`. Without it the file counts as version 1.
 - `root`: the base folder of the features, relative to the folder, without `/` at the end.
 - `columns`: 2 to 12 columns in board order. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `stage` holds; `title` is at most 40 characters; `color` is one of `slate`, `violet`, `teal`, `orchid`, `moss`, `stone` (the former `blue`, `amber`, `green` are converted).
-- `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen").
+- `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen"; _Prüfspalte_, see **Spalte** in `GLOSSARY.md`). A column's `id` stays when its title changes.
 - `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the former single session prompts. Without any template file they fill the built-in templates "Ticket bearbeiten", "Feature klären" and "Feature testen"; "Workflow konfigurieren" no longer edits them, its "Vorlagen" tab edits the template files instead. Once any session template file exists (in `.minimap/templates/` or locally), these three are no longer the source of the built-in set and the board no longer writes them to this file.
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the keys in this order, indented by two spaces, with a newline at the end.
 

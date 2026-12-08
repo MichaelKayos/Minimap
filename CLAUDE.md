@@ -2,9 +2,9 @@
 
 ### Issue tracker
 
-Issues live as local markdown files under `.scratch/<area>/`, grouped by product area, one folder each. See `docs/agents/issue-tracker.md`.
+Issues live as local markdown files under `.scratch/<area>/`, grouped by product area (_Bereich_), one folder each; to the board, each area is a feature. See `docs/agents/issue-tracker.md`, and `GLOSSARY.md` for the terms.
 
-After implementing a ticket (also via `/implement`), tick the met acceptance criteria and move it to the review column instead of closing it, as described under "Closing implementation tickets" in that file. A review session or the user closes it after checking.
+After implementing a ticket (also via `/implement`), tick the met acceptance criteria and move it to the review column (_Prüfspalte_, see **Spalte** in `GLOSSARY.md`) instead of closing it, as described under "Closing implementation tickets" in that file. A review session or the user closes it after checking.
 
 ### Triage labels
 
