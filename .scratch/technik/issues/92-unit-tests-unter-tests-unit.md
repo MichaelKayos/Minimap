@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 92: Unit-Tests unter `tests/unit/`
 
 **What to build:** Alle Unit-Tests, die heute neben ihrem Modul unter `src/` liegen (rund 360 `*.test.ts` und `*.ssr.test.ts`), ziehen nach `tests/unit/` um, mit derselben Ordnerstruktur wie `src/` (aus `src/main/folders.test.ts` wird `tests/unit/main/folders.test.ts`). Dazu die Tests unter `scripts/` (nach `tests/unit/scripts/`). Unter `src/` und `scripts/` bleibt danach kein Test.
@@ -41,7 +45,7 @@ Bezug: Wunsch des Nutzers vom 8. Dezember 2026. Plan: [Tauri-Bereitschaft](../sp
 - [x] Jeder `vi.mock`-Pfad zeigt auf ein existierendes Modul (geprüft, Weg unter Comments).
 - [x] Typprüfung und Lint decken die Tests weiter ab.
 - [x] `npm run check` grün.
-- [ ] `npm run test:e2e` grün (die zweite Stufe liest Aufnahmen über Pfade).
+- [x] `npm run test:e2e` grün (die zweite Stufe liest Aufnahmen über Pfade).
 
 ## Comments
 
@@ -66,3 +70,4 @@ Umgezogen mit `git mv`: 394 Dateien (391 `*.test.ts` einschließlich `*.ssr.test
 **Offen:** `npm run test:e2e` nicht ausgeführt (läuft nach dem Merge beim Koordinator); das letzte Kriterium bleibt darum offen, das Ticket bleibt in seiner Spalte.
 
 `npm run check` nach dem Umzug: grün (Exit 0).
+- E2E (Koordination, 2026-12-08): `npm run test:e2e` auf `f06c92f` grün, fake 98, real 3, sprache 1, englisch 1.
