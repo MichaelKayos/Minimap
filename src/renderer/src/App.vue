@@ -53,7 +53,7 @@ onMounted(async () => {
   <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
   <div class="app-frame">
     <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
-    <div class="app-view" :class="{ lined: view !== 'environment' }">
+    <div class="app-view" :class="view === 'environment' ? 'fixed' : 'lined'">
       <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app[loadingLabel(environment)]" />
       <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
       <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
@@ -168,6 +168,17 @@ textarea {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
 }
 
 /* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */

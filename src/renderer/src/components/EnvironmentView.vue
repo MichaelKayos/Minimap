@@ -716,6 +716,8 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 .environment {
   position: relative;
   display: grid;
+  /* Siehe `.app-view.fixed` in App.vue: Nichts in der Umgebung schiebt den Rahmen. */
+  overflow: clip;
   grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) 30px;
   grid-template-areas: 'explorer workspace' 'status status';
