@@ -38,6 +38,10 @@ Eine Spec-Datei teilt sich eine App, die Fälle laufen nacheinander in einem Wor
 
 Die zweite Stufe kam mit Ticket `technik/22` dazu. Nur sie nutzt node-pty wirklich; die erste läuft mit einem nachgebauten `attach` (`terminal-fixture.cjs`), das Ausgabe schreibt und Eingabe mitschreibt. `run.mjs` setzt sonst `MINIMAP_LANGUAGE=de`, damit die Sprache des Rechners nicht mitspielt.
 
+## Unit- und Komponententests
+
+`npm test` läuft in zwei Vitest-Projekten: `node` (Hauptprozess, Preload, `src/shared`, `tests/`) und `dom` (Oberfläche in happy-dom). Komponenten mountet `mountWithApp()` aus `tests/unit/mount.ts` mit Pinia, Sprache und einer Fake-API aus dem Vertrag (`tests/unit/fake-api.ts`; Ereignisse mit `api.emit('preview.update', …)`). Im Hauptprozess helfen `tests/unit/fake-window.ts` und für Daten `tests/unit/builders.ts`. Logik gehört in TypeScript neben der Komponente, nicht in die `.vue`-Datei; die Regel und die Grenzen von happy-dom stehen in [ADR 0010](adr/0010-komponententests-mit-happy-dom.md). Was eine Komponente oder ein Unit-Test abdeckt, gehört nicht zusätzlich in die E2E-Suite.
+
 ## Was die Suite prüft
 
 - Die Startseite zeigt das vorbereitete Beispielprojekt. Ein Klick öffnet sein Fenster. Die Sessions erscheinen in Statusreihenfolge. Dabei schließt sich die Startseite. Eine weitere Ordnerauswahl für denselben Pfad verwendet das bestehende Fenster.

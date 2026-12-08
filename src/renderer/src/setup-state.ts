@@ -9,7 +9,7 @@ type ReadyPlan = Extract<SetupPlan, { kind: 'ready' }>
 type FailedResult = Extract<SetupResult, { kind: 'failed' }>
 type DoneResult = Extract<SetupResult, { kind: 'done' }>
 
-export const readyPlan = (plan: SetupPlan | undefined): ReadyPlan | undefined => (plan?.kind === 'ready' ? plan : undefined)
+const readyPlan = (plan: SetupPlan | undefined): ReadyPlan | undefined => (plan?.kind === 'ready' ? plan : undefined)
 export const planProblem = (plan: SetupPlan | undefined): Extract<SetupPlan, { kind: 'invalid' }>['problem'] | undefined =>
   plan?.kind === 'invalid' ? plan.problem : undefined
 export const configuredPlan = (plan: SetupPlan | undefined): Extract<SetupPlan, { kind: 'configured' }> | undefined =>
@@ -21,7 +21,6 @@ export const isRootLocked = (plan: SetupPlan | undefined): boolean => !!readyPla
 /** Eingerichtet ist der Ordner nach „Einrichten“ und wenn er es schon war. */
 export const isFinished = (result: SetupResult | undefined): boolean => result?.kind === 'done' || result?.kind === 'configured'
 export const failureOf = (result: SetupResult | undefined): FailedResult | undefined => (result?.kind === 'failed' ? result : undefined)
-export const doneOf = (result: SetupResult | undefined): DoneResult | undefined => (result?.kind === 'done' ? result : undefined)
 
 /** „Einrichten“ geht nur mit tauglichem, frisch geprüftem Plan und nicht während eines Laufs. */
 export function canSubmit(state: { plan: SetupPlan | undefined; checking: boolean; busy: boolean; result: SetupResult | undefined }): boolean {

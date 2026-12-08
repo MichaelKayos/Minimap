@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { leaveRequested } from '../shared/contract/app'
+import { askToLeave, answerLeave } from './leave'
+import { asContents, createFakeWebContents } from '../../tests/unit/fake-window'
+
+/** Die Nummer der Anfrage, die das Fenster zuletzt bekommen hat. */
+function requestId(contents: ReturnType<typeof createFakeWebContents>): number {
+  const [channel, id] = contents.send.mock.lastCall!
+  expect(channel).toBe(leaveRequested.channel)
+  return id as number
+}
+
+describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
+  it('fragt die Oberfläche und gibt ihre Antwort weiter', async () => {
+    const contents = createFakeWebContents()
+    const answer = askToLeave(asContents(contents))
+    answerLeave(requestId(contents), false, asContents(contents))
+    await expect(answer).resolves.toBe(false)
+
+    const again = askToLeave(asContents(contents))
+    answerLeave(requestId(contents), true, asContents(contents))
+    await expect(again).resolves.toBe(true)
+  })
+
+  it.each([
+    ['zerstört', { destroyed: true }],
+    ['abgestürzt', { crashed: true }],
+    ['noch am Laden', { loading: true }]
+  ])('fragt nicht, wenn die Oberfläche %s ist, und erlaubt das Schließen', async (_name, state) => {
+    const contents = createFakeWebContents()
+    Object.assign(contents, state)
+    await expect(askToLeave(asContents(contents))).resolves.toBe(true)
+    expect(contents.send).not.toHaveBeenCalled()
+  })
+
+  it('erlaubt das Schließen, wenn der Inhalt untergeht, bevor er antwortet', async () => {
+    const contents = createFakeWebContents()
+    const answer = askToLeave(asContents(contents))
+    contents.destroy()
+    await expect(answer).resolves.toBe(true)
+    expect(contents.listenerCount('destroyed')).toBe(0)
+    expect(contents.listenerCount('render-process-gone')).toBe(0)
+  })
+
+  it('erlaubt das Schließen, wenn der Renderer-Prozess ausfällt', async () => {
+    const contents = createFakeWebContents()
+    const answer = askToLeave(asContents(contents))
+    contents.emit('render-process-gone')
+    await expect(answer).resolves.toBe(true)
+  })
+
+  it('hört nur auf das Fenster, das gefragt wurde', async () => {
+    const asked = createFakeWebContents()
+    const other = createFakeWebContents()
+    let settled: boolean | undefined
+    const answer = askToLeave(asContents(asked)).then((allowed) => (settled = allowed))
+
+    answerLeave(requestId(asked), true, asContents(other))
+    await Promise.resolve()
+    expect(settled).toBeUndefined()
+
+    answerLeave(requestId(asked), false, asContents(asked))
+    await answer
+    expect(settled).toBe(false)
+  })
+
+  it('ignoriert eine zweite Antwort auf dieselbe Anfrage', async () => {
+    const contents = createFakeWebContents()
+    const answer = askToLeave(asContents(contents))
+    const id = requestId(contents)
+    answerLeave(id, false, asContents(contents))
+    answerLeave(id, true, asContents(contents))
+    await expect(answer).resolves.toBe(false)
+  })
+})

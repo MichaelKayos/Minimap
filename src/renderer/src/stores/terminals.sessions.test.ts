@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResumeSessionResult, Session } from '../../../shared/session'
 import { useTerminalsStore } from './terminals'
+import { session as buildSession } from '../../../../tests/unit/builders'
 
 /** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
 const api = vi.hoisted(() => {
@@ -38,9 +39,8 @@ const api = vi.hoisted(() => {
 })
 vi.mock('../app/api', () => ({ api }))
 
-const session = (id: string, location: Session['location'] = 'background', more: Partial<Session> = {}): Session => ({
-  id, cwd: '/umgebung', lastActivity: 0, archived: false, location, title: `Titel ${id}`, ...more
-})
+const session = (id: string, location: Session['location'] = 'background', more: Partial<Session> = {}): Session =>
+  buildSession({ id, location, title: `Titel ${id}`, ...more })
 
 let store: ReturnType<typeof useTerminalsStore>
 beforeEach(() => {

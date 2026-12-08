@@ -1,17 +1,9 @@
 import { expect, it } from 'vitest'
-import { setBaseTitle, setTitleProgress, type TitledWindow } from './window-title'
-
-function fakeWindow(title: string): TitledWindow & { title: string } {
-  return {
-    title,
-    getTitle() { return this.title },
-    setTitle(next) { this.title = next },
-    isDestroyed: () => false
-  }
-}
+import { createFakeWindow } from '../../tests/unit/fake-window'
+import { setBaseTitle, setTitleProgress } from './window-title'
 
 it('stellt nach dem Fortschritt den neuesten Titel her, nicht den von vorher (Nachlauf 02)', () => {
-  const window = fakeWindow('Nordlicht')
+  const window = createFakeWindow({ title: 'Nordlicht' })
   setTitleProgress([window], 'Sessions werden beendet …')
   expect(window.title).toBe('Nordlicht – Sessions werden beendet …')
   // Währenddessen wechselt die Zahl „braucht dich“.

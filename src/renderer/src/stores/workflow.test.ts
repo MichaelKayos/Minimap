@@ -1,38 +1,17 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '../../../shared/workflow/config'
-import type { Session } from '../../../shared/session'
-import type { Feature, Ticket } from '../../../shared/workflow/model'
+import type { Ticket } from '../../../shared/workflow/model'
 import type { SessionTemplate } from '../../../shared/workflow/templates'
+import { feature, session, snapshot, ticket as buildTicket } from '../../../../tests/unit/builders'
+import { fakeApi } from '../../../../tests/unit/api-module'
 import { useSessionsStore } from './sessions'
 import { useTerminalsStore } from './terminals'
 import { useWorkflowStore } from './workflow'
 
-/** Die Brücke zum Hauptprozess: Jede Methode ist ein `vi.fn`; `newSession.form` liefert gemerkte Optionen. */
-const api = vi.hoisted(() => {
-  const form = vi.fn(() => Promise.resolve({ choices: { model: 'opus' } }))
-  const section = (): Record<string, unknown> => new Proxy({}, {
-    get: (target: Record<string, unknown>, key: string) => (target[key] ??= vi.fn())
-  })
-  return new Proxy({ host: { id: 'win32' }, newSession: Object.assign(section(), { form }) } as Record<string, unknown>, {
-    get: (target, key: string) => (target[key] ??= section())
-  })
-})
-vi.mock('../app/api', () => ({ api }))
-
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const feature: Feature = {
-  id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', specHash: ''
-}
-
-function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
-}
+const ticket = (number: string, fields: Partial<Ticket> = {}): Ticket =>
+  buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 
 function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
   return { id, origin: 'repo', name: id, description: '', entries: [], defaults: [], prompt: '', ...fields }
@@ -43,16 +22,17 @@ let started: ReturnType<typeof vi.fn>
 let background: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  fakeApi().newSession.form.mockResolvedValue({ choices: { model: 'opus' } } as never)
   setActivePinia(createPinia())
   const terminals = useTerminalsStore()
   started = vi.spyOn(terminals, 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
   background = vi.spyOn(terminals, 'startInBackground').mockResolvedValue({ kind: 'started' } as never) as unknown as ReturnType<typeof vi.fn>
   workflow = useWorkflowStore()
   workflow.config = defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}')
-  workflow.snapshot = {
-    root: '.scratch', features: [feature], unreadable: [],
+  workflow.snapshot = snapshot({
+    features: [feature()],
     tickets: [ticket('01'), ticket('02', { type: 'bug' }), ticket('03', { status: 'needs-triage' })]
-  }
+  })
   workflow.templateLists = {
     repo: [
       file('bauen', { name: 'Bauen', entries: ['ticket', 'new-ticket'], defaults: ['ticket'], prompt: 'BAUEN {{file}}', target: 'verify' }),
@@ -197,14 +177,13 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
 
 describe('Rückfrage bei laufender Session (session-templates/11)', () => {
   const path = '.scratch/alpha/issues/01-t.md'
-  const session = (id: string, fields: Partial<Session>): Session => ({ id, cwd: '', lastActivity: 0, archived: false, ...fields })
   let opened: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     opened = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
     useSessionsStore().sessions = [
-      session('frei', { status: 'free', location: 'app' }),
-      session('vorbei', { status: 'ended', location: 'nowhere' })
+      session({ id: 'frei', status: 'free', location: 'app' }),
+      session({ id: 'vorbei', status: 'ended', location: 'nowhere' })
     ]
   })
 
