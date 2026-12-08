@@ -5,7 +5,8 @@
 import { readdir, readFile, rename } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { expect, find, inPage, Key, keys, main, mockMain, restartApp, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, inPage, Key, keys, restartApp, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
 
 const claudeDir = join(process.env.MINIMAP_E2E_ROOT, 'claude')
 
@@ -75,7 +76,7 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
     const nodePty = dirname(createRequire(import.meta.url).resolve('node-pty/package.json'))
     const openConsole = join(nodePty, 'prebuilds', `win32-${process.arch}`, 'conpty', 'OpenConsole.exe')
     const hidden = `${openConsole}.feinschliff21`
-    const logs = await main((electron) => electron.app.getPath('logs'))
+    const logs = await host.paths.logs()
     const missingLogged = async () => (await readFile(join(logs, 'main.log'), 'utf8').catch(() => ''))
       .split('\n').filter(Boolean).map((line) => JSON.parse(line))
       .some((entry) => entry.operation?.startsWith('Mitgeliefertes ConPTY fehlt'))
@@ -108,11 +109,11 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
   test('fragt beim Beenden mit laufender Session im Fenster, nicht mit einer Meldung des Systems (app-rahmen/27)', async () => {
     await waitUntil(() => inPage(() => [...document.querySelectorAll('.status-word')].some((word) => word.textContent.includes('läuft'))),
       { timeout: 20_000, timeoutMsg: 'Keine Session hat den Status „läuft“.' })
-    const native = await mockMain('dialog', 'showMessageBox')
+    const native = await host.mockDialog('showMessageBox')
     const question = find('dialog.quit-question')
-    const appStillOpen = async () => expect(await main((electron) => electron.BrowserWindow.getAllWindows().length)).toBeGreaterThan(0)
+    const appStillOpen = async () => expect(await host.window.count()).toBeGreaterThan(0)
     try {
-      await main((electron) => electron.app.quit())
+      await host.quit()
       await expect(question).toBeVisible()
       await expect(find('h1', question)).toHaveText('Minimap beenden? 1 Session arbeitet noch.')
       await expect(question).toContainText('Sessions, die du nicht beendest, laufen im Hintergrund weiter.')
@@ -126,7 +127,7 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
       await expect(question).not.toBeAttached()
       await appStillOpen()
 
-      await main((electron) => electron.app.quit())
+      await host.quit()
       await find('button.cancel', question).click()
       await expect(question).not.toBeAttached()
       await appStillOpen()

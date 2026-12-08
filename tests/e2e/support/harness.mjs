@@ -1,6 +1,7 @@
 // Gerüst der E2E-Suite mit Playwright: startet Minimap über `_electron`, merkt
-// sich das aktuelle Fenster und bietet Hauptprozess, Ersatz von Electron-APIs,
-// CDP, Tastatur und Selektoren mit derselben Bedeutung wie bisher unter WebdriverIO.
+// sich das aktuelle Fenster und bietet CDP, Tastatur und Selektoren mit derselben
+// Bedeutung wie bisher unter WebdriverIO. Was im Hauptprozess geschieht (Menüs,
+// Zwischenablage, Fenster, Ersatz von Electron-APIs), kapselt `driver.mjs`.
 // Eine Spec-Datei teilt sich eine App; scheitert ein Fall, startet Playwright
 // einen neuen Worker und damit die App neu (siehe docs/electron-testing.md).
 import { _electron, expect, test as base } from '@playwright/test'
@@ -90,7 +91,10 @@ function forwardLogs(app) {
   app.on('window', follow)
 }
 
-/** Die laufende Electron-App (Playwright `ElectronApplication`). */
+/**
+ * Die laufende Electron-App (Playwright `ElectronApplication`). Nur für den
+ * Treiber (`driver.mjs`); Fälle rufen sie nicht (technik/83, `tests/lint/e2e-treiber.test.ts`).
+ */
 export function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')
   return session.app
@@ -157,10 +161,10 @@ export async function restartApp() {
 }
 
 /**
- * Führt `fn` im Hauptprozess aus. `fn` bekommt das Modul `electron` und genau ein
- * weiteres Argument; mehrere Werte als Array oder Objekt übergeben.
+ * Führt `fn` im Hauptprozess aus, nur für das Gerüst selbst. Fälle gehen über den
+ * Treiber (`driver.mjs`, technik/83).
  */
-export function main(fn, arg) {
+function main(fn, arg) {
   return electronApp().evaluate(fn, arg)
 }
 
@@ -177,62 +181,6 @@ export function inPage(fn, arg) {
  */
 export async function settleBlockedNavigation() {
   await page().evaluate(() => history.replaceState(history.state, '', location.href))
-}
-
-// ---------------------------------------------------------------------------
-// Ersatz von Electron-APIs im Hauptprozess (früher `browser.electron.mock`)
-
-/**
- * Ersetzt `electron[api][method]`. Der Ersatz liefert `undefined`, bis
- * `resolveWith` oder `implement` etwas anderes festlegt, und zeichnet jeden
- * Aufruf auf. Fenster und andere Objekte aus Electron erscheinen in den
- * Aufrufen als `{ type, id }`.
- */
-export async function mockMain(api, method) {
-  const key = `${api}.${method}`
-  await main((electron, [api, method, key]) => {
-    const mocks = (globalThis.__minimapMocks ??= {})
-    if (mocks[key]) electron[api][method] = mocks[key].original
-    const original = electron[api][method]
-    const mock = { original, calls: [], implementation: () => undefined }
-    const plain = (value) => JSON.parse(JSON.stringify(value, (_name, item) => {
-      if (item === null || typeof item !== 'object' || Array.isArray(item)) return item
-      const prototype = Object.getPrototypeOf(item)
-      if (prototype === Object.prototype || prototype === null) return item
-      return { type: item.constructor?.name ?? 'Object', id: item.id }
-    }) ?? 'null')
-    mocks[key] = mock
-    electron[api][method] = function (...args) {
-      mock.calls.push(args.map((arg) => (arg === undefined ? undefined : plain(arg))))
-      return mock.implementation.apply(this, args)
-    }
-  }, [api, method, key])
-  return {
-    /** Jeder Aufruf löst mit `value` auf (wie `mockResolvedValue`). */
-    resolveWith: (value) => main((_electron, [key, value]) => {
-      globalThis.__minimapMocks[key].implementation = () => Promise.resolve(value)
-    }, [key, value]),
-    /** Jeder Aufruf scheitert mit einem Fehler mit `message` (wie `mockRejectedValue`). */
-    rejectWith: (message) => main((_electron, [key, message]) => {
-      globalThis.__minimapMocks[key].implementation = () => Promise.reject(new Error(message))
-    }, [key, message]),
-    /**
-     * Setzt die Umsetzung. `fn` läuft im Hauptprozess und wird als Quelltext
-     * übertragen: Sie darf keine Variablen von außen verwenden.
-     */
-    implement: (fn) => main((_electron, [key, source]) => {
-      globalThis.__minimapMocks[key].implementation = new Function(`return (${source})`)()
-    }, [key, fn.toString()]),
-    /** Die bisherigen Aufrufe, je Aufruf die Argumente. */
-    calls: () => main((_electron, key) => globalThis.__minimapMocks[key]?.calls ?? [], key),
-    /** Stellt die echte Funktion wieder her. */
-    restore: () => main((electron, [api, method, key]) => {
-      const mock = globalThis.__minimapMocks?.[key]
-      if (!mock) return
-      electron[api][method] = mock.original
-      delete globalThis.__minimapMocks[key]
-    }, [api, method, key]).catch(() => {})
-  }
 }
 
 // ---------------------------------------------------------------------------

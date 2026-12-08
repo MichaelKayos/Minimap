@@ -4,10 +4,11 @@ import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, electronApp, exists, expect, expectOnlyWindows, find, findAll,
-  fromCenter, holdKey, inPage, innerText, keys, main, mockMain, page, pause, pointer, releaseInput, releaseKey,
+  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, exists, expect, expectOnlyWindows, find, findAll,
+  fromCenter, holdKey, inPage, innerText, keys, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
+import { host } from './support/driver.mjs'
 
 const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
 const projectCard = () => find(`button*=${projectName}`)
@@ -60,22 +61,14 @@ async function lockTicket(file) {
  */
 const insertLabel = 'In Session einfügen'
 async function menuOf(row) {
-  await main((electron) => {
-    globalThis.minimapPopup ??= electron.Menu.prototype.popup
-    electron.Menu.prototype.popup = function () { globalThis.minimapMenu = this }
-    globalThis.minimapMenu = undefined
-  })
+  await host.contextMenu.capture()
   await row.click({ button: 'right' })
-  await waitUntil(() => main(() => !!globalThis.minimapMenu))
-  return main(() =>
-    globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+  await waitUntil(() => host.contextMenu.captured())
+  return host.contextMenu.items()
 }
 /** Wählt im zuletzt abgefangenen Menü einen Eintrag. */
-const chooseInEntryMenu = (label) => main((_electron, wanted) =>
-  globalThis.minimapMenu.items.find((item) => item.label === wanted).click(), label)
-const restoreMenus = () => main((electron) => {
-  if (globalThis.minimapPopup) electron.Menu.prototype.popup = globalThis.minimapPopup
-})
+const chooseInEntryMenu = (label) => host.contextMenu.choose(label)
+const restoreMenus = () => host.contextMenu.restore()
 
 /**
  * Markiert den Inhalt des ersten Elements zu `selector`, kopiert ihn über die
@@ -83,7 +76,7 @@ const restoreMenus = () => main((electron) => {
  * wieder wie vorher.
  */
 async function copyContents(selector) {
-  const before = await main((electron) => electron.clipboard.readText())
+  const before = await host.clipboard.read()
   try {
     await inPage((wanted) => {
       const range = document.createRange()
@@ -94,10 +87,10 @@ async function copyContents(selector) {
       document.execCommand('copy')
       selection.removeAllRanges()
     }, selector)
-    const text = await main((electron) => electron.clipboard.readText())
+    const text = await host.clipboard.read()
     return isWindows ? text.replaceAll('\r\n', '\n') : text
   } finally {
-    await main((electron, text) => electron.clipboard.writeText(text), before)
+    await host.clipboard.write(before)
   }
 }
 
@@ -105,9 +98,7 @@ async function copyContents(selector) {
  * Die offenen Fenster, aus dem Hauptprozess: Startseite „Minimap“, sonst der
  * Name der Umgebung, ohne „(2) “ davor und „ – Minimap“ dahinter.
  */
-const windowTitles = () => main((electron) =>
-  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')).sort()
-)
+const windowTitles = () => host.window.titles()
 
 async function expectWindows(...titles) {
   const expected = JSON.stringify(titles.sort())
@@ -126,17 +117,9 @@ async function expectWindows(...titles) {
  * wartet auf den ersten Aufruf.
  */
 async function watchFocus(title) {
-  await main((electron, wanted) => {
-    const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === wanted)
-    const focus = window.focus.bind(window)
-    globalThis.minimapFocusCalls = 0
-    window.focus = () => {
-      globalThis.minimapFocusCalls += 1
-      focus()
-    }
-  }, title)
+  await host.window.countFocus(title)
   return () => waitUntil(
-    async () => (await main(() => globalThis.minimapFocusCalls)) > 0,
+    async () => (await host.window.focusCalls()) > 0,
     { timeoutMsg: `Das Fenster „${title}“ wurde nicht nach vorn geholt.` }
   )
 }
@@ -145,8 +128,8 @@ async function watchFocus(title) {
 async function switchToNewWindow(known, ready) {
   const isNew = (candidate) => !candidate.isClosed() && !known.includes(candidate)
   // Ohne `await` dazwischen: Ein Fenster, das zwischen beiden Zeilen entstünde, meldet Playwright erst danach.
-  const handle = windows().find(isNew) ?? await electronApp()
-    .waitForEvent('window', { predicate: isNew, timeout: defaultTimeout })
+  const handle = windows().find(isNew) ?? await host.window
+    .next({ predicate: isNew, timeout: defaultTimeout })
     .catch(() => { throw new Error('Es wurde kein neues Fenster geöffnet.') })
   await switchTo(handle)
   await expect(find(ready)).toBeVisible()
@@ -159,17 +142,14 @@ const environmentReady = 'button*=Beendet ('
 /** Datei → Startseite. Der Menüeintrag wirkt auch, wenn ein anderes Fenster vorn ist. */
 async function showStartPage() {
   const known = windows()
-  await main((electron) => {
-    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-    file.submenu.items.find((item) => item.label === 'Startseite').click()
-  })
+  await host.menu.click(['Datei', 'Startseite'])
   return switchToNewWindow(known, 'h1=Startseite')
 }
 
 /** Führt `run` mit ersetzter Ordnerauswahl und ersetzten Meldungen aus. */
 async function withDialogs(run) {
-  const choose = await mockMain('dialog', 'showOpenDialog')
-  const message = await mockMain('dialog', 'showMessageBox')
+  const choose = await host.mockDialog('showOpenDialog')
+  const message = await host.mockDialog('showMessageBox')
   try {
     await choose.resolveWith({ canceled: true, filePaths: [] })
     await message.resolveWith({ response: 0 })
@@ -187,20 +167,17 @@ async function waitForCalls(mock, count) {
     { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
 }
 
-const diagnosticsReady = (action) => main((electron, id) =>
-  electron.Menu.getApplicationMenu().getMenuItemById(id).enabled, action)
+const diagnosticsReady = (action) => host.menu.enabled(action)
 
 async function recordDiagnostics() {
-  const directory = await main((electron) => {
-    electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-start').click()
-    return electron.app.getPath('userData')
-  })
+  await host.menu.clickId('diagnostics-start')
+  const directory = await host.paths.userData()
   await waitUntil(() => diagnosticsReady('diagnostics-stop'))
   return directory
 }
 
 async function saveDiagnostics(directory) {
-  await main((electron) => electron.Menu.getApplicationMenu().getMenuItemById('diagnostics-stop').click())
+  await host.menu.clickId('diagnostics-stop')
   await waitUntil(() => diagnosticsReady('diagnostics-start'))
   const root = join(directory, 'diagnostics')
   const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
@@ -262,11 +239,11 @@ test.describe('Erster Start ohne claude', () => {
       await expect(find('.hint')).toContainText(`Installieren mit diesem Befehl ${shell}:`, innerText)
       await expect(find('.hint')).toContainText(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', innerText)
       await expect(find('a=Hilfe zur Installation', find('.hint'))).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
-      await main((electron) => electron.clipboard.writeText(''))
+      await host.clipboard.write('')
       await find('button=Kopieren', find('.hint')).click()
       await expect(find('button=Kopiert', find('.hint'))).toBeVisible()
       await waitUntil(async () =>
-        (await main((electron) => electron.clipboard.readText())) ===
+        (await host.clipboard.read()) ===
           (isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'),
       { timeoutMsg: 'Der Befehl kam nicht in die Zwischenablage.' })
       await assetShot('claude-fehlt')
@@ -316,14 +293,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   async function reusableProjectWindow() {
     const open = windows()
     if (open.length !== 1) return undefined
-    const reusable = await main((electron, name) => {
-      const all = electron.BrowserWindow.getAllWindows()
-      if (all.length !== 1) return false
-      const [window] = all
-      const title = window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')
-      return title === name && window.isVisible() && !window.isMinimized() && !window.isFullScreen() &&
-        !window.webContents.isCrashed()
-    }, projectName).catch(() => false)
+    const reusable = await host.window.isOnlyAndUsable(projectName).catch(() => false)
     return reusable ? open[0] : undefined
   }
 
@@ -396,8 +366,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     }
     if (stuck) {
-      await main((electron, start) => electron.BrowserWindow.getAllWindows()
-        .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)
+      await host.window.closeAllExcept(startTitle)
       await expectWindows(startTitle)
     }
     await switchTo(startWindow)
@@ -559,7 +528,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     )).toBe('none')
     const copied = await copyContents('[aria-label="Verlauf"] .message.assistant pre')
     expect(copied.trimEnd()).toBe('export const recent = []\nexport const pinned = []')
-    const external = await mockMain('shell', 'openExternal')
+    const external = await host.mockShell('openExternal')
     try {
       await external.resolveWith(undefined)
       const address = page().url()
@@ -939,7 +908,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await onDisk(board)).toBe(false)
 
       // Ohne Papierkorb: zweite Rückfrage, „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei.
-      trash = await mockMain('shell', 'trashItem')
+      trash = await host.mockShell('trashItem')
       await trash.rejectWith('Operation was aborted')
       await deleteVia('ohne-papierkorb.txt')
       await find('button=Löschen', dialog()).click()
@@ -1077,7 +1046,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Der Schalter bleibt, wo er war, auch wenn der Zähler länger wird.
       expect(await toggleTop()).toBe(top)
       // Gemerkt in den Einstellungen des Nutzers und in jedem Board gleich.
-      const settingsFile = join(await main((electron) => electron.app.getPath('userData')), 'settings.json')
+      const settingsFile = join(await host.paths.userData(), 'settings.json')
       await waitForFile(settingsFile, (text) => text.includes('"workflowOpenOnly"') && JSON.parse(text).workflowOpenOnly === true,
         '„Nur offene“ fehlt in settings.json')
       await mkdir(join(scratch, 'gamma', 'issues'), { recursive: true })
@@ -1162,10 +1131,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await openCard('02')
       await expect(details()).toContainText('mit Kommentar', innerText)
       await capture('workflow-ticket')
-      const [width, height] = await main((electron) => electron.BrowserWindow.getAllWindows()
-        .find((window) => window.getTitle().includes('Nordlicht')).getSize())
-      const resize = (w, h) => main((electron, [w, h]) => electron.BrowserWindow.getAllWindows()
-        .find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), [w, h])
+      const [width, height] = await host.window.size({ containing: 'Nordlicht' })
+      const resize = (w, h) => host.window.resize({ containing: 'Nordlicht' }, w, h)
       try {
         // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (workflow-board/28).
         // Die Bildschirme der CI-Runner sind kleiner als 1200 × 800: die Größe emulieren, nicht das Fenster ändern.
@@ -1546,8 +1513,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         // Erst auf die Startseite wechseln, dann das Projektfenster schließen: Der Treiber
         // braucht ein offenes Fenster, sonst fehlt ihm der Kontext (Windows in CI).
         startWindow = await showStartPage()
-        await main((electron, start) => electron.BrowserWindow.getAllWindows()
-          .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), startTitle)
+        await host.window.closeAllExcept(startTitle)
         await expectWindows(startTitle)
         await openProject()
         await find('button*=Features').click()
@@ -1564,7 +1530,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await mkdir(minimapDir, { recursive: true })
       await writeFile(join(minimapDir, 'workflow.json'), JSON.stringify({ version: 1, prompt: 'langsamer Start' }))
       await openProject()
-      const settingsFile = join(await main((electron) => electron.app.getPath('userData')), 'settings.json')
+      const settingsFile = join(await host.paths.userData(), 'settings.json')
       await find('button*=Features').click()
       await find('button.feature-row*=Alpha').click()
       await expect(find('h1=Alpha')).toBeVisible()
@@ -1940,7 +1906,7 @@ ${before}`)
       const shown = await screen()
       return !!shown && shown.text.includes(`Größe ${shown.size}`)
     }
-    const windowSize = () => main((electron) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht'))?.getSize())
+    const windowSize = () => host.window.size({ containing: 'Nordlicht' })
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
@@ -1965,12 +1931,12 @@ ${before}`)
       await expect(find('.terminal-frame .surface')).not.toBeAttached()
 
       const [width, height] = await windowSize()
-      await main((electron, [w, h]) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht')).setSize(w, h), [width - 240, height - 120])
+      await host.window.resize({ containing: 'Nordlicht' }, width - 240, height - 120)
       try {
         await waitUntil(async () => (await screen()).size !== first.size, { timeoutMsg: 'Das Terminal ändert seine Größe nicht.' })
         await waitUntil(drawnAtSize, { timeoutMsg: 'Nach der Größenänderung zeichnet attach nicht neu.' })
       } finally {
-        await main((electron, [w, h]) => electron.BrowserWindow.getAllWindows().find((window) => window.getTitle().includes('Nordlicht'))?.setSize(w, h), [width, height])
+        await host.window.resize({ containing: 'Nordlicht' }, width, height)
       }
     } finally {
       await writeFile(agentsFile, agents)
@@ -2226,14 +2192,7 @@ ${before}`)
       await pause(500)
       const before = await fits()
       // Wie Ziehen am Fensterrand: 30 Schritte zu je 16 ms, 8 px schmaler.
-      await main(async (electron, title) => {
-        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-        const bounds = window.getBounds()
-        for (let step = 1; step <= 30; step++) {
-          window.setBounds({ ...bounds, width: bounds.width - step * 8 })
-          await new Promise((done) => setTimeout(done, 16))
-        }
-      }, projectName)
+      await host.window.narrowStepwise(projectName, { steps: 30, by: 8, every: 16 })
       await pause(1_000)
       const after = await fits()
       const perTile = after.map((count, index) => count - before[index])
@@ -2287,18 +2246,7 @@ ${before}`)
           }
         }
       }, echoSession)
-      await main((electron, title) => {
-        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
-        const delay = monitorEventLoopDelay({ resolution: 10 })
-        delay.enable()
-        const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-        const send = window.webContents.send.bind(window.webContents)
-        globalThis.m08 = { delay, data: 0, startedAt: Date.now(), restore: () => { window.webContents.send = send } }
-        window.webContents.send = (channel, ...args) => {
-          if (channel === 'terminal.data') globalThis.m08.data += 1
-          send(channel, ...args)
-        }
-      }, projectName)
+      await host.measure.terminalTraffic.start(projectName)
       const started = Date.now()
       await Promise.all(ids.slice(0, 3).map((id) => writeFile(`${fixture(id)}-los`, '')))
       await inPage(() => { window.m08.echoRun = window.m08.echo() })
@@ -2323,13 +2271,8 @@ ${before}`)
         echoMs: window.m08.echoes.map(Math.round),
         longtask: PerformanceObserver.supportedEntryTypes.includes('longtask')
       }))
-      // `main` heißt hier im Original eine Messung; umbenannt, weil `main` jetzt der Hauptprozess-Helfer ist.
-      const mainStats = await main(() => {
-        const { delay, data, startedAt, restore } = globalThis.m08
-        restore()
-        delay.disable()
-        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6), dataMessages: data, seconds: (Date.now() - startedAt) / 1000 }
-      })
+      // `main` heißt hier im Original eine Messung; umbenannt, weil `main` früher der Hauptprozess-Helfer war.
+      const mainStats = await host.measure.terminalTraffic.stop()
       const echo = [...ui.echoMs].sort((a, b) => a - b)
       console.log('MESSUNG08', JSON.stringify({
         floodSeconds: seconds,
@@ -2450,22 +2393,13 @@ ${before}`)
       await waitUntil(async () => (await findAll('article.has-live .host:not(.waiting)').count()) === 3,
         { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
       await shoot('raster-fuenf')
-      await main(() => {
-        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
-        const delay = monitorEventLoopDelay({ resolution: 10 })
-        delay.enable()
-        globalThis.m12 = delay
-      })
+      await host.measure.eventLoopDelay.start()
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...many(20)]))
       await waitUntil(async () => (await findAll('article.has-live').count()) === 20, { timeout: 30_000 })
       await waitUntil(async () => (await findAll('article.has-live .host:not(.waiting)').count()) === 20,
         { timeout: 90_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
-      // `main` heißt hier im Original eine Messung; umbenannt, weil `main` jetzt der Hauptprozess-Helfer ist.
-      const mainDelay = await main(() => {
-        const delay = globalThis.m12
-        delay.disable()
-        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6) }
-      })
+      // `main` heißt hier im Original eine Messung; umbenannt, weil `main` früher der Hauptprozess-Helfer war.
+      const mainDelay = await host.measure.eventLoopDelay.stop()
       const large = await measure(1920, 1080)
       const small = await measure(1200, 800)
       console.log('MESSUNG12', JSON.stringify({ large, small, main: mainDelay }))
@@ -2572,8 +2506,7 @@ ${before}`)
   })
   test.describe('Rückfragen und Hinweise (Feinschliff 16)', () => {
     test('erklärt jede Berechtigung im Dialog und zeigt die gemerkte Wahl auf der Karte', async () => {
-      const choicesFile = await main((electron) =>
-        electron.app.getPath('userData') + '/new-session.json')
+      const choicesFile = await host.paths.userData() + '/new-session.json'
       const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       try {
@@ -2858,11 +2791,7 @@ ${before}`)
           shown = now
         }, 50)
       })
-      const killed = await main((electron) => {
-        const helper = electron.app.getAppMetrics().find((metric) => metric.name === 'Minimap ConPTY')
-        if (helper) process.kill(helper.pid)
-        return !!helper
-      })
+      const killed = await host.process.kill('Minimap ConPTY')
       expect(killed).toBe(true)
       await expect(find('.operation-stack .window-notice')).toContainText('Verbindung zu den Terminals war kurz weg', innerText)
       // Ohne Klick hängen alle drei neu an.
@@ -3047,11 +2976,7 @@ ${before}`)
   async function openCanvas() {
     await openProject()
     // Fenster so klein wie im CI-Runner: Dort bricht die Stilleiste um, und Ziehen nahe am Rand schiebt den Ausschnitt.
-    await main((electron, name) => {
-      const window = electron.BrowserWindow.getAllWindows()
-        .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name)
-      window?.setContentSize(1008, 655)
-    }, projectName)
+    await host.window.resizeContent(projectName, 1008, 655)
     await explorerRow('plan.canvas').click()
     await expect(find('.canvas-view')).toBeVisible()
     await expect(find('.vue-flow__node[data-id="n3"]')).toBeVisible()
@@ -3266,7 +3191,7 @@ ${before}`)
   })
 
   test('protokolliert Fehler der Oberfläche und bietet nach einem Absturz „Neu laden“ (Feinschliff 19)', async () => {
-    const logs = await main((electron) => electron.app.getPath('logs'))
+    const logs = await host.paths.logs()
     const entries = async () => {
       const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
       return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -3307,12 +3232,7 @@ ${before}`)
         // Unter Linux schreibt ein Absturz erst einen Core-Dump (etwa an systemd-coredump),
         // das dauert Sekunden bis Minuten. Ein beendeter Renderer meldet sich sofort
         // („killed“), und die App behandelt jedes Ende außer „clean-exit“ gleich.
-        await main((electron, [name, kill]) => {
-          const page = electron.BrowserWindow.getAllWindows()
-            .find((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === name).webContents
-          globalThis.minimapCrashed = page
-          setTimeout(() => kill ? process.kill(page.getOSProcessId(), 'SIGKILL') : page.forcefullyCrashRenderer(), 100)
-        }, [projectName, process.platform === 'linux'])
+        await host.window.crash(projectName, { kill: process.platform === 'linux' })
         await waitForCalls(message, 1)
         const [, options] = (await message.calls())[0]
         expect(options.message).toBe('Die Ansicht ist abgestürzt')
@@ -3323,11 +3243,8 @@ ${before}`)
         })
 
         // Die neu geladene Seite liest der Fall über den Hauptprozess, der Treiber bleibt auf der Startseite.
-        const terminalText = () => main(() => {
-          const page = globalThis.minimapCrashed
-          if (page.isDestroyed() || page.isCrashed() || page.isLoading()) return ''
-          return page.executeJavaScript("(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()")
-        }).catch(() => '')
+        const terminalText = () => host.window.evaluateCrashed("(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()")
+          .catch(() => '')
         await waitUntil(async () => (await terminalText()).includes('Echo bereit.'), {
           timeout: 20_000,
           timeoutMsg: 'Nach dem Neuladen zeigt das Terminal nichts.'
@@ -3339,23 +3256,18 @@ ${before}`)
   })
 
   test('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
-    const menu = await main((electron) =>
-      electron.Menu.getApplicationMenu().items.map((item) => item.label))
+    const menu = await host.menu.labels()
     // Feinschliff 15: Wörter je System, die Diagnose steht unter „Hilfe“.
     expect(menu).toEqual(process.platform === 'darwin'
       ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe']
       : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
 
-    const preferences = await main((electron) => {
-      const { sandbox, contextIsolation, nodeIntegration } =
-        electron.BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences()
-      return { sandbox, contextIsolation, nodeIntegration }
-    })
+    const preferences = await host.window.webPreferences()
     expect(preferences).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false })
 
     expect(await inPage(() => Notification.requestPermission())).toBe('denied')
 
-    const before = await main((electron) => electron.clipboard.readText())
+    const before = await host.clipboard.read()
     try {
       // Die Seite hat kein Recht auf die Zwischenablage (Kopieren geht über den Vertrag).
       await inPage(() => {
@@ -3371,25 +3283,21 @@ ${before}`)
       await find('#probe-kopieren').click()
       await waitUntil(async () => (await find('#probe-kopieren').getAttribute('data-result')) !== null)
       expect(await find('#probe-kopieren').getAttribute('data-result')).not.toBe('ok')
-      expect(await main((electron) => electron.clipboard.readText())).toBe(before)
+      expect(await host.clipboard.read()).toBe(before)
     } finally {
       await inPage(() => document.getElementById('probe-kopieren')?.remove())
-      await main((electron, text) => electron.clipboard.writeText(text), before)
+      await host.clipboard.write(before)
     }
   })
 
   test('schaltet ohne Neustart auf Englisch und zurück', async () => {
     /** Wählt im Menü „Ansicht → Sprache“ den Eintrag mit diesem Namen. */
-    const chooseLanguage = (label) => main((electron, wanted) => {
-      const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
-      all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
-    }, label)
-    const menuLabels = () => main((electron) =>
-      electron.Menu.getApplicationMenu().items.map((item) => item.label))
+    const chooseLanguage = (label) => host.menu.chooseRadio(label)
+    const menuLabels = () => host.menu.labels()
 
     const projectWindow = await openProject()
     // run.mjs nagelt Deutsch fest; das Umschalten im Menü soll hier wirken.
-    await main(() => { delete process.env.MINIMAP_LANGUAGE })
+    await host.language.unset()
     try {
       await chooseLanguage('English')
       const own = ['File', 'Edit', 'View', 'Go', 'Window', 'Help']
@@ -3400,10 +3308,7 @@ ${before}`)
       await expect(find('[aria-label="Sessions by status"]')).toBeVisible()
       // Ein neues Fenster öffnet gleich auf Englisch.
       const known = windows()
-      await main((electron) => {
-        const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'File')
-        file.submenu.items.find((item) => item.label === 'Home').click()
-      })
+      await host.menu.click(['File', 'Home'])
       await switchToNewWindow(known, 'h1=Home')
       // Schon beim Laden, nicht erst über die Nachfrage danach: kein Aufblitzen.
       expect(await inPage(() => window.minimap.language)).toBe('en')
@@ -3413,7 +3318,7 @@ ${before}`)
       expect((await menuLabels()).at(-1)).toBe('Hilfe')
     } finally {
       await chooseLanguage('Deutsch').catch(() => undefined)
-      await main(() => { process.env.MINIMAP_LANGUAGE = 'de' })
+      await host.language.set('de')
     }
   })
 
@@ -3498,7 +3403,7 @@ ${before}`)
       '[Dateilink](README.md)'
     ].join('\n\n'))
     await writeFile(svg, `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" onload="${script}"><script>${script}</script><image href="https://example.invalid/pixel.png"/><rect width="40" height="30" fill="red"/></svg>`)
-    const external = await mockMain('shell', 'openExternal')
+    const external = await host.mockShell('openExternal')
     try {
       await external.resolveWith(undefined)
       const windowHandle = await openProject()
@@ -3553,13 +3458,8 @@ ${before}`)
     const colored = () => find('.code span[style*="color"]', preview())
 
     /** Ein Eintrag im File-Menü, so wie das Kürzel ihn auslöst. Echte Tasten erreichen das Menü von macOS nicht. */
-    const chooseInFileMenu = (label) => main((electron, [wanted, title]) => {
-      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-      const item = file.submenu.items.find((entry) => entry.label === wanted)
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-      item.click(undefined, window)
-      return [item.accelerator, item.checked]
-    }, [label, projectName])
+    const chooseInFileMenu = (label) => host.menu.click(['Datei', label], { window: projectName })
+      .then(({ accelerator, checked }) => [accelerator, checked])
     const save = () => chooseInFileMenu('Speichern')
 
     /** Stellt die Schreibmarke ans Ende des Textfelds, das dabei den Fokus bekommt, und tippt. */
@@ -3706,7 +3606,7 @@ ${before}`)
         await expect(editor()).toHaveValue('eins\nzwei drei')
         await expect(mark()).toBeVisible()
 
-        const before = await main((electron) => electron.clipboard.readText())
+        const before = await host.clipboard.read()
         try {
           await inPage(() => {
             const field = document.querySelector('.file-preview textarea')
@@ -3714,10 +3614,10 @@ ${before}`)
             field.select()
             document.execCommand('copy')
           })
-          const copied = await main((electron) => electron.clipboard.readText())
+          const copied = await host.clipboard.read()
           expect(copied.replaceAll('\r\n', '\n')).toBe('eins\nzwei drei')
         } finally {
-          await main((electron, text) => electron.clipboard.writeText(text), before)
+          await host.clipboard.write(before)
         }
         await leaveDiscarding()
         await expectGrid()
@@ -3794,9 +3694,7 @@ ${before}`)
         await openProject()
         await explorerRow('fenster.txt').click()
         await typeAtEnd('!')
-        const closeWindow = () => main((electron, title) => {
-          electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title).close()
-        }, projectName)
+        const closeWindow = () => host.window.close(projectName)
 
         await closeWindow()
         await choose('Abbrechen')
@@ -3804,7 +3702,7 @@ ${before}`)
         await expect(editor()).toHaveValue('fenster!')
 
         // Cmd+Q: Die App bleibt offen.
-        await main((electron) => electron.app.quit())
+        await host.quit()
         await choose('Abbrechen')
         await expectWindows(projectName)
         await expect(mark()).toBeVisible()
@@ -4191,9 +4089,9 @@ ${before}`)
       await tile().click()
       await expect(terminal()).toBeVisible()
       await attachStarted('tasten03')
-      const before = await main((electron) => electron.clipboard.readText())
+      const before = await host.clipboard.read()
       try {
-        await main((electron) => electron.clipboard.writeText('aus der Ablage'))
+        await host.clipboard.write('aus der Ablage')
         await waitUntil(() => inPage(() => document.activeElement.className === 'xterm-helper-textarea'))
         await keys(Key.Ctrl, 'v')
         const pasted = '\x1b[200~aus der Ablage\x1b[201~'
@@ -4205,7 +4103,7 @@ ${before}`)
           timeoutMsg: 'Umschalt+Enter hat keine neue Zeile geschickt.'
         })
       } finally {
-        await main((electron, text) => electron.clipboard.writeText(text), before)
+        await host.clipboard.write(before)
       }
     })
 
@@ -4220,7 +4118,7 @@ ${before}`)
       await tile().click()
       await expect(terminal()).toBeVisible()
       await attachStarted('tasten09')
-      const before = await main((electron) => electron.clipboard.readText())
+      const before = await host.clipboard.read()
       const notice = () => find('.pane:not(.preview) .paste-notice')
       try {
         await waitUntil(() => inPage(() => document.activeElement.className === 'xterm-helper-textarea'))
@@ -4239,14 +4137,14 @@ ${before}`)
         await waitUntil(async () => (await received('tasten09')) === `\x1bv${paths}`, {
           timeoutMsg: 'Strg+V hat kopierte Dateien nicht als Pfade eingefügt.'
         })
-        await main((electron) => electron.clipboard.clear())
+        await host.clipboard.clear()
         await keys(Key.Ctrl, 'v')
         await expect(notice()).toBeVisible()
         await expect(notice()).toContainText('Nichts zum Einfügen', innerText)
         expect(await received('tasten09')).toBe(`\x1bv${paths}`)
         await notice().waitFor({ state: 'hidden', timeout: 5_000 })
       } finally {
-        await main((electron, text) => electron.clipboard.writeText(text), before)
+        await host.clipboard.write(before)
       }
     })
 
@@ -4259,9 +4157,9 @@ ${before}`)
       await attachStarted('maus09')
       await waitUntil(() => inPage(() =>
         !!document.querySelector('.fullscreen:not(.hidden) .xterm.enable-mouse-events')))
-      const before = await main((electron) => electron.clipboard.readText())
+      const before = await host.clipboard.read()
       try {
-        await main((electron) => electron.clipboard.writeText('rechts'))
+        await host.clipboard.write('rechts')
         await waitUntil(() => inPage(() => !document.querySelector('.start-steps')))
         await find('.pane:not(.preview) .host').click({ button: 'right' })
         // Bewegungen ohne Taste (SGR: Bit 32 und Taste 3, mit Umschalt usw.) darf claude sehen, Tasten nicht.
@@ -4292,13 +4190,13 @@ ${before}`)
         await pointer.down({ button: 2 })
         await pointer.up({ button: 2 })
         await waitUntil(async () =>
-          (await main((electron) => electron.clipboard.readText())) === 'Farbe', {
+          (await host.clipboard.read()) === 'Farbe', {
           timeoutMsg: 'Nach dem Bewegen der Maus kopierte der Rechtsklick die Markierung nicht.'
         })
         await pause(300)
         expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
       } finally {
-        await main((electron, text) => electron.clipboard.writeText(text), before)
+        await host.clipboard.write(before)
       }
     })
   })
@@ -4365,7 +4263,7 @@ ${before}`)
         sessionId: '00000000-0000-4000-8000-000000000003', id: 'link18', kind: 'background',
         status: 'idle', cwd: project, startedAt: Date.now()
       }]))
-      const external = await mockMain('shell', 'openExternal')
+      const external = await host.mockShell('openExternal')
       try {
         await external.resolveWith(undefined)
         await openProject()
@@ -4413,8 +4311,8 @@ ${before}`)
     test('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
       const script = join(project, 'start18.bat')
       await writeFile(script, '@echo off\r\necho Hallo\r\n')
-      const openPath = await mockMain('shell', 'openPath')
-      const showItem = await mockMain('shell', 'showItemInFolder')
+      const openPath = await host.mockShell('openPath')
+      const showItem = await host.mockShell('showItemInFolder')
       try {
         await openPath.resolveWith('')
         await withDialogs(async ({ message }) => {
@@ -4790,12 +4688,7 @@ ${before}`)
      * Ein echter Tastendruck im Fenster der Umgebung, wie von der Tastatur: Er
      * geht erst an die Seite und nur, wenn sie ihn nicht abfängt, ans Menü.
      */
-    const press = (keyCode, modifiers) => main((electron, [title, keyCode, modifiers]) => {
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-      window.focus()
-      window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
-      window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
-    }, [projectName, keyCode, modifiers])
+    const press = (keyCode, modifiers) => host.window.pressKey(projectName, keyCode, modifiers)
     const ctrlShift = ['control', 'shift']
 
     async function backToTerminal() {
@@ -4887,12 +4780,9 @@ ${before}`)
       await find('.context-top button.back').click()
 
       // Auf Englisch dieselben Kürzel.
-      const chooseLanguage = (label) => main((electron, wanted) => {
-        const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
-        all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
-      }, label)
-      const fixed = await main(() => process.env.MINIMAP_LANGUAGE)
-      await main(() => { delete process.env.MINIMAP_LANGUAGE })
+      const chooseLanguage = (label) => host.menu.chooseRadio(label)
+      const fixed = await host.language.get()
+      await host.language.unset()
       try {
         await chooseLanguage('English')
         await expect(find('.new-session')).toHaveAttribute('title',
@@ -4902,7 +4792,7 @@ ${before}`)
         await find('.context-top button.back').click()
       } finally {
         await chooseLanguage('Deutsch')
-        await main((_electron, value) => { process.env.MINIMAP_LANGUAGE = value }, fixed)
+        await host.language.set(fixed)
       }
     })
   })
@@ -5241,13 +5131,8 @@ ${before}`)
     const firstHit = () => find('[role="option"][aria-selected="true"]', search())
 
     /** „Datei suchen“ im Menü. Echte Tasten erreichen das Menü von macOS nicht. */
-    const chooseInMenu = () => main((electron, title) => {
-      const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-      const item = file.submenu.items.find(({ label }) => label === 'Datei suchen …')
-      const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-      item.click(undefined, window)
-      return item.accelerator
-    }, projectName)
+    const chooseInMenu = () => host.menu.click(['Datei', 'Datei suchen …'], { window: projectName })
+      .then(({ accelerator }) => accelerator)
 
     /** Die markierte Zeile des Baums, wenn sie ganz im sichtbaren Teil liegt. */
     const markedRowInView = () => inPage(() => {
@@ -5374,24 +5259,18 @@ ${before}`)
     test('zeigt „Umbenennen“ im Rechtsklick-Menü wie ✎', async () => {
       await openProject()
       // Das native Menü lässt sich nicht bedienen: Der Hauptprozess merkt es sich.
-      await main((electron) => {
-        globalThis.minimapPopup ??= electron.Menu.prototype.popup
-        electron.Menu.prototype.popup = function () { globalThis.minimapMenu = this }
-      })
+      await host.contextMenu.capture()
       const menuOf = async (title) => {
-        await main(() => { globalThis.minimapMenu = undefined })
+        await host.contextMenu.forget()
         await tileOf(title).click({ button: 'right' })
-        await waitUntil(() => main(() => !!globalThis.minimapMenu))
-        return main(() =>
-          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+        await waitUntil(() => host.contextMenu.captured())
+        return host.contextMenu.items()
       }
       try {
         expect(await menuOf(sessionTitles.review))
           .toContainEqual(['Umbenennen: Im Terminal /rename tippen.', false])
       } finally {
-        await main((electron) => {
-          electron.Menu.prototype.popup = globalThis.minimapPopup
-        })
+        await host.contextMenu.restore()
       }
     })
 

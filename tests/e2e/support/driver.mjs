@@ -1,0 +1,370 @@
+// Treiber der E2E-Suite (technik/83): alles, was ein Fall im Hauptprozess braucht,
+// hinter benannten Aufrufen. Die Fälle rufen `host.*` und nie den Hauptprozess
+// selbst; bei einem anderen Backend wird nur diese Datei neu geschrieben.
+// `tests/lint/e2e-treiber.test.ts` hält die Fälle davon frei.
+import { electronApp } from './harness.mjs'
+
+/**
+ * Führt `fn` im Hauptprozess aus. `fn` bekommt das Modul `electron` und genau ein
+ * weiteres Argument; mehrere Werte als Array oder Objekt übergeben.
+ */
+function main(fn, arg) {
+  return electronApp().evaluate(fn, arg)
+}
+
+/**
+ * Ersetzt `electron[api][method]`. Der Ersatz liefert `undefined`, bis
+ * `resolveWith` oder `implement` etwas anderes festlegt, und zeichnet jeden
+ * Aufruf auf. Fenster und andere Objekte aus Electron erscheinen in den
+ * Aufrufen als `{ type, id }`.
+ */
+async function mockMain(api, method) {
+  const key = `${api}.${method}`
+  await main((electron, [api, method, key]) => {
+    const mocks = (globalThis.__minimapMocks ??= {})
+    if (mocks[key]) electron[api][method] = mocks[key].original
+    const original = electron[api][method]
+    const mock = { original, calls: [], implementation: () => undefined }
+    const plain = (value) => JSON.parse(JSON.stringify(value, (_name, item) => {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) return item
+      const prototype = Object.getPrototypeOf(item)
+      if (prototype === Object.prototype || prototype === null) return item
+      return { type: item.constructor?.name ?? 'Object', id: item.id }
+    }) ?? 'null')
+    mocks[key] = mock
+    electron[api][method] = function (...args) {
+      mock.calls.push(args.map((arg) => (arg === undefined ? undefined : plain(arg))))
+      return mock.implementation.apply(this, args)
+    }
+  }, [api, method, key])
+  return {
+    /** Jeder Aufruf löst mit `value` auf (wie `mockResolvedValue`). */
+    resolveWith: (value) => main((_electron, [key, value]) => {
+      globalThis.__minimapMocks[key].implementation = () => Promise.resolve(value)
+    }, [key, value]),
+    /** Jeder Aufruf scheitert mit einem Fehler mit `message` (wie `mockRejectedValue`). */
+    rejectWith: (message) => main((_electron, [key, message]) => {
+      globalThis.__minimapMocks[key].implementation = () => Promise.reject(new Error(message))
+    }, [key, message]),
+    /**
+     * Setzt die Umsetzung. `fn` läuft im Hauptprozess und wird als Quelltext
+     * übertragen: Sie darf keine Variablen von außen verwenden.
+     */
+    implement: (fn) => main((_electron, [key, source]) => {
+      globalThis.__minimapMocks[key].implementation = new Function(`return (${source})`)()
+    }, [key, fn.toString()]),
+    /** Die bisherigen Aufrufe, je Aufruf die Argumente. */
+    calls: () => main((_electron, key) => globalThis.__minimapMocks[key]?.calls ?? [], key),
+    /** Stellt die echte Funktion wieder her. */
+    restore: () => main((electron, [api, method, key]) => {
+      const mock = globalThis.__minimapMocks?.[key]
+      if (!mock) return
+      electron[api][method] = mock.original
+      delete globalThis.__minimapMocks[key]
+    }, [api, method, key]).catch(() => {})
+  }
+}
+
+/**
+ * Wie ein Fall ein Fenster nennt: ein Text ist der Titel ohne „(2) “ davor und
+ * „ – Minimap“ dahinter; `{ containing }` ein Teil des rohen Titels; `{ except }`
+ * jedes Fenster, dessen roher Titel anders lautet. Läuft im Hauptprozess, darum
+ * als Daten und nicht als Funktion.
+ */
+const which = (window) => (typeof window === 'string' ? { title: window } : window)
+
+/** Prüft im Hauptprozess, ob ein Fenster zu `which(...)` passt. Als Quelltext für `new Function`. */
+const matcherSource = `(window, wanted) => {
+  const title = window.getTitle()
+  if (wanted.title !== undefined) return title.replace(/^\\(\\d+\\) /, '').replace(/ – Minimap$/, '') === wanted.title
+  if (wanted.containing !== undefined) return title.includes(wanted.containing)
+  return title !== wanted.except
+}`
+
+/**
+ * Führt `fn` im Hauptprozess mit dem ersten Fenster aus, das zu `window` passt
+ * (sonst `undefined`), und mit `arg`. `fn` wird als Quelltext übertragen: Sie darf
+ * keine Variablen von außen verwenden.
+ */
+const onWindow = (window, fn, arg) => main((electron, [wanted, matcher, source, arg]) => {
+  const matches = new Function(`return (${matcher})`)()
+  const target = electron.BrowserWindow.getAllWindows().find((one) => matches(one, wanted))
+  return new Function(`return (${source})`)()(target, arg, electron)
+}, [which(window), matcherSource, fn.toString(), arg])
+
+/** Ein Eintrag des Menüs der App über seinen Pfad aus Beschriftungen, etwa `['Datei', 'Startseite']`. */
+const findByPath = `(menu, path) => path.reduce((items, label, index) => {
+  const item = items.find((entry) => entry.label === label)
+  return index === path.length - 1 ? item : item.submenu.items
+}, menu.items)`
+
+export const host = {
+  /** Das Menü der App. */
+  menu: {
+    /** Die Beschriftungen der obersten Ebene. */
+    labels: () => main((electron) => electron.Menu.getApplicationMenu().items.map((item) => item.label)),
+
+    /**
+     * Klickt den Eintrag unter `path` (Beschriftungen, etwa `['Datei', 'Speichern']`),
+     * mit `window` als Fenster, so wie ein Kürzel ihn auslöst. Liefert Kürzel und Haken.
+     */
+    click: (path, { window } = {}) => main((electron, [path, source, wanted, matcher]) => {
+      const item = new Function(`return (${source})`)()(electron.Menu.getApplicationMenu(), path)
+      const matches = new Function(`return (${matcher})`)()
+      const target = wanted && electron.BrowserWindow.getAllWindows().find((one) => matches(one, wanted))
+      if (wanted) item.click(undefined, target)
+      else item.click()
+      return { accelerator: item.accelerator, checked: item.checked }
+    }, [path, findByPath, window && which(window), matcherSource]),
+
+    /** Klickt den Eintrag mit dieser ID, mit `window` als Fenster, wenn angegeben. */
+    clickId: (id, { window } = {}) => main((electron, [id, wanted, matcher]) => {
+      const item = electron.Menu.getApplicationMenu().getMenuItemById(id)
+      if (!wanted) return item.click()
+      const matches = new Function(`return (${matcher})`)()
+      item.click(undefined, electron.BrowserWindow.getAllWindows().find((one) => matches(one, wanted)))
+    }, [id, window && which(window), matcherSource]),
+
+    /**
+     * Klickt den Eintrag mit dieser ID im Fenster `window`, aber nur, wenn es das
+     * Fenster gibt und der Eintrag da und wählbar ist. Liefert, ob geklickt wurde.
+     */
+    clickIdIfEnabled: (id, window) => main((electron, [id, wanted, matcher]) => {
+      const matches = new Function(`return (${matcher})`)()
+      const target = electron.BrowserWindow.getAllWindows().find((one) => matches(one, wanted))
+      const item = electron.Menu.getApplicationMenu()?.getMenuItemById(id)
+      if (!target || !item?.enabled) return false
+      item.click(undefined, target)
+      return true
+    }, [id, which(window), matcherSource]),
+
+    /** Ob der Eintrag mit dieser ID wählbar ist. */
+    enabled: (id) => main((electron, id) => electron.Menu.getApplicationMenu().getMenuItemById(id).enabled, id),
+
+    /** Wählt den Auswahl-Eintrag (`radio`) mit dieser Beschriftung, etwa unter „Ansicht → Sprache“. */
+    chooseRadio: (label) => main((electron, wanted) => {
+      const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
+      all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
+    }, label),
+
+    /** Ob der Auswahl-Eintrag mit dieser Beschriftung gewählt ist. */
+    radioChecked: (label) => main((electron, wanted) => {
+      const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
+      return all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted)?.checked
+    }, label)
+  },
+
+  /**
+   * Rechtsklick-Menüs. Ein natives Menü lässt sich nicht anklicken: `capture` fängt
+   * das nächste ab, statt es zu zeigen. Danach `restore` aufrufen.
+   */
+  contextMenu: {
+    /** Fängt Menüs ab und vergisst das zuletzt abgefangene. */
+    capture: () => main((electron) => {
+      globalThis.minimapPopup ??= electron.Menu.prototype.popup
+      electron.Menu.prototype.popup = function () { globalThis.minimapMenu = this }
+      globalThis.minimapMenu = undefined
+    }),
+    /** Vergisst das zuletzt abgefangene Menü. */
+    forget: () => main(() => { globalThis.minimapMenu = undefined }),
+    /** Ob seit `capture` oder `forget` ein Menü abgefangen wurde. */
+    captured: () => main(() => !!globalThis.minimapMenu),
+    /** Die Einträge des abgefangenen Menüs als `[Beschriftung, wählbar]`. */
+    items: () => main(() => globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled])),
+    /** Wählt im abgefangenen Menü einen Eintrag. */
+    choose: (label) => main((_electron, wanted) =>
+      globalThis.minimapMenu.items.find((item) => item.label === wanted).click(), label),
+    /** Zeigt Menüs wieder. */
+    restore: () => main((electron) => {
+      if (globalThis.minimapPopup) electron.Menu.prototype.popup = globalThis.minimapPopup
+    })
+  },
+
+  /** Die Zwischenablage des Systems (Text). */
+  clipboard: {
+    read: () => main((electron) => electron.clipboard.readText()),
+    write: (text) => main((electron, text) => electron.clipboard.writeText(text), text),
+    clear: () => main((electron) => electron.clipboard.clear())
+  },
+
+  /**
+   * Ersetzt einen Dialog des Systems (`showOpenDialog`, `showMessageBox`, …).
+   * Liefert `resolveWith`, `rejectWith`, `implement`, `calls` und `restore`.
+   */
+  mockDialog: (method) => mockMain('dialog', method),
+
+  /** Ersetzt eine Funktion der Shell (`openExternal`, `openPath`, `trashItem`, …), wie `mockDialog`. */
+  mockShell: (method) => mockMain('shell', method),
+
+  /** Die Fenster der App. `window` wie bei `which`: Titel, `{ containing }` oder `{ except }`. */
+  window: {
+    /** Die Titel aller Fenster ohne „(2) “ davor und „ – Minimap“ dahinter, sortiert. */
+    titles: () => main((electron) =>
+      electron.BrowserWindow.getAllWindows().map((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')).sort()),
+
+    /** Wie viele Fenster offen sind. */
+    count: () => main((electron) => electron.BrowserWindow.getAllWindows().length),
+
+    /**
+     * Das nächste neue Fenster, auf das `predicate` passt. Ohne `async`: Wer davor
+     * `windows()` liest, verpasst kein Fenster, das dazwischen entsteht.
+     */
+    next: ({ predicate, timeout }) => electronApp().waitForEvent('window', { predicate, timeout }),
+
+    /** Größe `[Breite, Höhe]`; `undefined` ohne passendes Fenster. */
+    size: (window) => onWindow(window, (target) => target?.getSize()),
+
+    /** Setzt die Größe; ohne passendes Fenster geschieht nichts. */
+    resize: (window, width, height) =>
+      onWindow(window, (target, [w, h]) => { target?.setSize(w, h) }, [width, height]),
+
+    /** Setzt die Größe des Inhalts; ohne passendes Fenster geschieht nichts. */
+    resizeContent: (window, width, height) =>
+      onWindow(window, (target, [w, h]) => { target?.setContentSize(w, h) }, [width, height]),
+
+    /** Wie Ziehen am Fensterrand: `steps` Schritte zu je `every` ms, je `by` px schmaler. */
+    narrowStepwise: (window, { steps, by, every }) => onWindow(window, async (target, { steps, by, every }) => {
+      const bounds = target.getBounds()
+      for (let step = 1; step <= steps; step++) {
+        target.setBounds({ ...bounds, width: bounds.width - step * by })
+        await new Promise((done) => setTimeout(done, every))
+      }
+    }, { steps, by, every }),
+
+    /** Schließt das erste passende Fenster. */
+    close: (window) => onWindow(window, (target) => { target.close() }),
+
+    /** Schließt jedes Fenster, dessen roher Titel nicht `title` ist. */
+    closeAllExcept: (title) => main((electron, start) => electron.BrowserWindow.getAllWindows()
+      .filter((window) => window.getTitle() !== start).forEach((window) => window.close()), title),
+
+    /**
+     * Ob `window` das einzige Fenster ist und sich weiterverwenden lässt: sichtbar,
+     * nicht minimiert, nicht im Vollbild des Systems, Oberfläche nicht abgestürzt.
+     */
+    isOnlyAndUsable: (window) => main((electron, [wanted, matcher]) => {
+      const all = electron.BrowserWindow.getAllWindows()
+      if (all.length !== 1) return false
+      const [target] = all
+      return new Function(`return (${matcher})`)()(target, wanted) && target.isVisible() && !target.isMinimized() && !target.isFullScreen() &&
+        !target.webContents.isCrashed()
+    }, [which(window), matcherSource]),
+
+    /** Sandbox, Kontext-Isolation und Node im ersten Fenster. */
+    webPreferences: () => main((electron) => {
+      const { sandbox, contextIsolation, nodeIntegration } =
+        electron.BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences()
+      return { sandbox, contextIsolation, nodeIntegration }
+    }),
+
+    /**
+     * Zählt, wie oft die App `window` nach vorn holt (`focus`). Den Stand liest
+     * `focusCalls`.
+     */
+    countFocus: (window) => onWindow(window, (target) => {
+      const focus = target.focus.bind(target)
+      globalThis.minimapFocusCalls = 0
+      target.focus = () => {
+        globalThis.minimapFocusCalls += 1
+        focus()
+      }
+    }),
+    focusCalls: () => main(() => globalThis.minimapFocusCalls),
+
+    /** Ein Tastendruck wie von der Tastatur: erst an die Seite, dann ans Menü. */
+    pressKey: (window, keyCode, modifiers) => onWindow(window, (target, [keyCode, modifiers]) => {
+      target.focus()
+      target.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+      target.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+    }, [keyCode, modifiers]),
+
+    /**
+     * Lässt die Oberfläche von `window` nach 100 ms abstürzen; mit `kill` endet der
+     * Prozess des Renderers hart. Die Seite bleibt für `evaluateCrashed` gemerkt.
+     */
+    crash: (window, { kill }) => onWindow(window, (target, kill) => {
+      const page = target.webContents
+      globalThis.minimapCrashed = page
+      setTimeout(() => kill ? process.kill(page.getOSProcessId(), 'SIGKILL') : page.forcefullyCrashRenderer(), 100)
+    }, kill),
+
+    /**
+     * Führt `script` (Quelltext) in der Seite aus, die `crash` traf. Solange sie
+     * zerstört, abgestürzt oder am Laden ist, liefert es `''`.
+     */
+    evaluateCrashed: (script) => main((_electron, script) => {
+      const page = globalThis.minimapCrashed
+      if (page.isDestroyed() || page.isCrashed() || page.isLoading()) return ''
+      return page.executeJavaScript(script)
+    }, script)
+  },
+
+  /** `MINIMAP_LANGUAGE` im Hauptprozess, die feste Sprache der Suite. */
+  language: {
+    get: () => main(() => process.env.MINIMAP_LANGUAGE),
+    unset: () => main(() => { delete process.env.MINIMAP_LANGUAGE }),
+    /** Setzt den Wert wie eine Zuweisung an `process.env` (`undefined` wird zu „undefined“). */
+    set: (value) => main((_electron, value) => { process.env.MINIMAP_LANGUAGE = value }, value)
+  },
+
+  /** Ordner der App (`app.getPath`). */
+  paths: {
+    userData: () => main((electron) => electron.app.getPath('userData')),
+    logs: () => main((electron) => electron.app.getPath('logs'))
+  },
+
+  /** Beendet die App wie Cmd+Q; Rückfragen der App kommen wie sonst. */
+  quit: () => main((electron) => electron.app.quit()),
+
+  /** Hilfsprozesse der App. */
+  process: {
+    /** Beendet den Hilfsprozess mit diesem Namen (`app.getAppMetrics`). Liefert, ob es ihn gab. */
+    kill: (name) => main((electron, name) => {
+      const helper = electron.app.getAppMetrics().find((metric) => metric.name === name)
+      if (helper) process.kill(helper.pid)
+      return !!helper
+    }, name)
+  },
+
+  /** Messungen im Hauptprozess. */
+  measure: {
+    /** Verzögerung der Ereignisschleife: `start`, dann `stop` mit Höchstwert und 99. Perzentil in ms. */
+    eventLoopDelay: {
+      start: () => main(() => {
+        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
+        const delay = monitorEventLoopDelay({ resolution: 10 })
+        delay.enable()
+        globalThis.m12 = delay
+      }),
+      stop: () => main(() => {
+        const delay = globalThis.m12
+        delay.disable()
+        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6) }
+      })
+    },
+
+    /**
+     * Ereignisschleife und Nachrichten `terminal.data` an `window`: `start`, dann
+     * `stop` mit Verzögerung, Zahl der Nachrichten und Dauer in s.
+     */
+    terminalTraffic: {
+      start: (window) => onWindow(window, (target) => {
+        const { monitorEventLoopDelay } = process.getBuiltinModule('node:perf_hooks')
+        const delay = monitorEventLoopDelay({ resolution: 10 })
+        delay.enable()
+        const send = target.webContents.send.bind(target.webContents)
+        globalThis.m08 = { delay, data: 0, startedAt: Date.now(), restore: () => { target.webContents.send = send } }
+        target.webContents.send = (channel, ...args) => {
+          if (channel === 'terminal.data') globalThis.m08.data += 1
+          send(channel, ...args)
+        }
+      }),
+      stop: () => main(() => {
+        const { delay, data, startedAt, restore } = globalThis.m08
+        restore()
+        delay.disable()
+        return { mainMaxDelayMs: Math.round(delay.max / 1e6), mainP99Ms: Math.round(delay.percentile(99) / 1e6), dataMessages: data, seconds: (Date.now() - startedAt) / 1000 }
+      })
+    }
+  }
+}
