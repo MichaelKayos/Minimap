@@ -12,7 +12,7 @@ references:
 
 **Blocked by:** 28
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Was gebaut wird
 
@@ -30,9 +30,9 @@ references:
 
 ## Abnahmekriterien
 
-- [ ] Der Umschalter zeigt Logo, Ordnername und Branch; bei langen Namen kürzt erst der Branch, dann der Name; im schmalen Fenster ohne Branch.
+- [x] Der Umschalter zeigt Logo, Ordnername und Branch; bei langen Namen kürzt erst der Branch, dann der Name; im schmalen Fenster ohne Branch.
 - [x] Das Menü listet die zuletzt geöffneten Ordner mit Häkchen am aktuellen, dazu „Ordner öffnen …“ und „Startseite“.
-- [ ] Ein anderer Ordner öffnet sich im eigenen Fenster oder kommt nach vorn; das aktuelle Fenster bleibt offen und fragt nichts (Unit-Test im Hauptprozess, E2E).
+- [x] Ein anderer Ordner öffnet sich im eigenen Fenster oder kommt nach vorn; das aktuelle Fenster bleibt offen und fragt nichts (Unit-Test im Hauptprozess, E2E).
 - [x] Bedienbar nur mit der Tastatur; Esc gibt den Fokus an den Knopf zurück (Komponententest).
 - [x] Ein Beobachter für den Branch, Statusleiste und Umschalter zeigen denselben Wert.
 - [x] Texte in `de` und `en`; `npm run check` grün.
@@ -56,3 +56,5 @@ references:
 - Das Menü ist ein eigenes `role="menu"` im Stil der Board-Menüs (`usePopupMenu`, `menu-keys`); Typeahead (Anfangsbuchstabe) kommt von dort. Als Pfeil am Knopf dient das Symbol `right`, gedreht.
 - „Startseite“ nutzt `app.showStartPage` (öffnet oder holt die Startseite nach vorn); das Fenster der Umgebung bleibt offen.
 - `Zurück`/`Vor` (30) sind nicht berührt; Tests der Titelzeile (`TitleBar.test.ts`, `App.test.ts`) auf die neue Klasse angepasst.
+
+2026-12-08: Vom Nutzer unter Windows von Hand geprüft: alles wie gewünscht. Geschlossen.

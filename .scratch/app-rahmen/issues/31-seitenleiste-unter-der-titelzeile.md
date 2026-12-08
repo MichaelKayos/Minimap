@@ -12,7 +12,7 @@ references:
 
 **Blocked by:** 28, 29
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Was gebaut wird
 
@@ -28,12 +28,12 @@ references:
 
 ## Abnahmekriterien
 
-- [ ] Seitenleiste und Titelzeile darüber sind eine Fläche ohne Linie; zum Arbeitsbereich trennt der Tonwechsel; Verbreitern geht weiter (Screenshot neben dem Dummy).
-- [ ] Die Reiter sind ein Schalter über die volle Breite; Kürzel, Pfeiltasten und `aria-selected` wie bisher (bestehende Tests grün).
+- [x] Seitenleiste und Titelzeile darüber sind eine Fläche ohne Linie; zum Arbeitsbereich trennt der Tonwechsel; Verbreitern geht weiter (Screenshot neben dem Dummy).
+- [x] Die Reiter sind ein Schalter über die volle Breite; Kürzel, Pfeiltasten und `aria-selected` wie bisher (bestehende Tests grün).
 - [x] Kein Suchfeld und keine Ordnerzeile mehr in der Seitenleiste; Datei suchen und Ordnerwechsel gehen über die Titelzeile und die Kürzel.
 - [x] Session-Baum unverändert in Inhalt und Verhalten (bestehende Tests von `SessionTree` grün, unverändert).
 - [x] Im breiten Fenster klappt der Knopf (und „Ansicht → Seitenleiste“) die Seitenleiste ein und aus; der Arbeitsbereich nutzt die volle Breite, die Titelzeile rückt nach; `aria-expanded` stimmt; der Zustand übersteht einen Neustart (Unit- und Komponententest).
-- [ ] Schmales Fenster: Die Seitenleiste als Schublade hat dieselbe Form.
+- [x] Schmales Fenster: Die Seitenleiste als Schublade hat dieselbe Form.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -54,3 +54,5 @@ references:
 - Keine Screenshots: Die App lässt sich ohne Ordnerdialog nicht in eine Umgebung bringen, die Oberfläche ließ sich hier nicht bedienen. Darum bleiben „Seitenleiste und Titelzeile eine Fläche (Screenshot neben dem Dummy)“, „Reiter als Schalter über die volle Breite“ (die Tastaturbedienung ist unverändert, die Form nur im CSS) und „Schmales Fenster: Schublade mit derselben Form“ ungehakt. Ein Review sollte die Optik gegen den Klick-Dummy ansehen.
 - E2E nicht gelaufen. Angepasst nur die Stellen, die das Ticket entfernt (Test zu dateien/23, Tooltip „Ordner wechseln“). `switchFolder()` in `minimap.e2e.mjs` (Ordnerwechsel in den Abläufen zu Rückfrage und Fehlern) sucht weiter `button=Ordner wechseln` und stammt noch aus der Zeit vor 29; dort braucht es den Umschalter der Titelzeile. Kein neuer E2E für das Einklappen.
 - Das Häkchen im echten nativen Menü nur über Tests der Vorlage und des Hauptprozess-Moduls (mit Fake für `Menu`) geprüft, nicht im laufenden Electron.
+
+2026-12-08: Vom Nutzer unter Windows von Hand geprüft: alles wie gewünscht. Geschlossen. Nachtrag auf Wunsch des Nutzers: Die Seitenleiste bekommt doch eine Linie rechts (`border-right: 1px solid var(--line)`), die in der Titelzeile über ihr weiterläuft, damit sie nahtlos an die Linie unter der Titelzeile anschließt. Das ersetzt „die Linie rechts der Seitenleiste entfällt“.

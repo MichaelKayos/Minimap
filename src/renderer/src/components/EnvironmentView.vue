@@ -753,8 +753,9 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  /* Seamless mit der Titelzeile; zum Arbeitsbereich trennt der Tonwechsel (app-rahmen/31). */
+  /* Seamless mit der Titelzeile; zum Arbeitsbereich trennt eine Linie, die in der Titelzeile weiterläuft. */
   background: var(--sidebar);
+  border-right: 1px solid var(--line);
 }
 
 /* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */

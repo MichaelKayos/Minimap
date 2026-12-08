@@ -42,10 +42,10 @@ Heute hat jedes Fenster unter Windows drei Leisten übereinander: die Titelleist
 ## Abnahmekriterien
 
 - [x] Windows: keine Titelleiste und keine Menüleiste des Systems; die Titelzeile ist 40 px hoch, die Fensterknöpfe kommen aus `titleBarOverlay` in den Farben der App.
-- [ ] Von Hand unter Windows 11: Verweilen auf „Maximieren“ zeigt das Snap-Layout-Menü; Ergebnis mit Screenshot unter Comments.
+- [x] Von Hand unter Windows 11: Verweilen auf „Maximieren“ zeigt das Snap-Layout-Menü; Ergebnis mit Screenshot unter Comments.
 - [x] Bei Zoom +3 und zurück sind Overlay und Titelzeile gleich hoch (Screenshot).
-- [ ] Ziehen an jeder freien Stelle verschiebt das Fenster, Doppelklick maximiert und stellt wieder her; kein Bedienelement startet ein Ziehen. Ein offener Dialog lässt sich über der Titelzeile per Klick auf den Hintergrund schließen, ohne das Fenster zu ziehen.
-- [ ] ☰ und Alt allein öffnen das App-Menü am Knopf; AltGr (z. B. AltGr+Q für @) öffnet es nicht. Alle Kürzel aus `menu-template.ts` funktionieren ohne sichtbare Menüleiste (E2E: mindestens ein Kürzel per Tastatur).
+- [x] Ziehen an jeder freien Stelle verschiebt das Fenster, Doppelklick maximiert und stellt wieder her; kein Bedienelement startet ein Ziehen. Ein offener Dialog lässt sich über der Titelzeile per Klick auf den Hintergrund schließen, ohne das Fenster zu ziehen.
+- [x] ☰ und Alt allein öffnen das App-Menü am Knopf; AltGr (z. B. AltGr+Q für @) öffnet es nicht. Alle Kürzel aus `menu-template.ts` funktionieren ohne sichtbare Menüleiste (E2E: mindestens ein Kürzel per Tastatur).
 - [x] Fenstertitel in Taskleiste und Alt+Tab unverändert („Ordner – Minimap“, mit Zahl).
 - [x] Laden, Startup-Hinweis, Startseite und Umgebung haben die Titelzeile; die Startseite ohne die Teile einer Umgebung.
 - [x] Bei 640 × 420 und bei 760 px Breite überlappt in der Titelzeile nichts, die Overlay-Knöpfe verdecken nichts (Screenshots in beiden Sprachen).
@@ -86,3 +86,5 @@ Umgesetzt wie beschrieben. `npm run check` grün (fallow nur berichtend, Befunde
 - Die Zoom-Rollen im Menü sind durch eigene Einträge mit denselben Kürzeln ersetzt (Rollen rufen kein `click` auf); der Zoom gilt je Herkunft, daher wird das Overlay aller Fenster angepasst.
 - Platz für das Overlay über `padding-right` aus `env(titlebar-area-x/width)`.
 - Solange ein modaler Dialog offen ist, ist die ganze Zeile `no-drag` (`:root:has(dialog:modal)`), weil Ziehflächen keinen z-index kennen.
+
+2026-12-08: Vom Nutzer unter Windows von Hand geprüft: alles wie gewünscht. Offen bleibt nur macOS (Ampel, Menü in der Menüleiste); deshalb weiter `ready-for-human`.

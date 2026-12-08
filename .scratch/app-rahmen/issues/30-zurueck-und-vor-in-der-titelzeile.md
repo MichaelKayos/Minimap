@@ -12,7 +12,7 @@ references:
 
 **Blocked by:** 28
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Was gebaut wird
 
@@ -26,8 +26,8 @@ references:
 
 - [x] Unit-Tests des Verlaufs: Wechsel, Zurück, Vor, Verwerfen von „Vor“, Überspringen verschwundener Einträge, Höchstzahl an Einträgen.
 - [x] Zurück und Vor in der Titelzeile, aus, wenn es nichts gibt; Tooltip mit Kürzel.
-- [ ] Raster → Session → Board → Zurück → Zurück landet wieder im Raster; Vor wieder in der Session (E2E).
-- [ ] Maustasten Zurück/Vor wirken wie die Knöpfe.
+- [x] Raster → Session → Board → Zurück → Zurück landet wieder im Raster; Vor wieder in der Session (E2E).
+- [x] Maustasten Zurück/Vor wirken wie die Knöpfe.
 - [x] Texte in `de` und `en`; `npm run check` grün.
 
 ## Comments
@@ -52,3 +52,5 @@ Basis: `feature/28-eigener-fensterrahmen` (Fast-Forward in den Arbeitszweig, wei
 - Kriterium „Maustasten Zurück/Vor“ offen: im Test nur mit gesendeten `mouseup`-Ereignissen (Taste 3 und 4) geprüft, nicht mit echter Maus. Unter Windows kann Electron die Tasten zusätzlich als `app-command` melden; falls `mouseup` dort nicht ankommt, braucht es `win.on('app-command')` im Hauptprozess.
 - Überspringen verschwundener Dateien: Sessions und Features werden geprüft (`resolves`), Dateien nicht, weil der Renderer keine billige Prüfung auf Existenz hat. Eine Datei, die weg ist, zeigt die Vorschau mit ihrem eigenen Hinweis. Der Verlauf selbst überspringt sie nur über die allgemeine Logik (getestet mit `resolves`).
 - Echte Tasten im Terminal (Alt+← darf nicht eingreifen) nur über ein Ereignis auf `.xterm` getestet, nicht mit echtem `claude`.
+
+2026-12-08: Vom Nutzer unter Windows von Hand geprüft: alles wie gewünscht. Geschlossen.
