@@ -17,6 +17,20 @@ const uiErrorReportSchema = v.strictObject({
 
 export type UiErrorReport = v.InferOutput<typeof uiErrorReportSchema>
 
+/** Die Antworten auf die Rückfrage beim Beenden, in der Reihenfolge der Knöpfe. */
+export const QUIT_CHOICES = ['keep', 'stop', 'cancel'] as const
+export type QuitChoice = (typeof QUIT_CHOICES)[number]
+
+/** Die Rückfrage beim Beenden, mit den Texten aus dem Hauptprozess. */
+export interface QuitQuestion {
+  requestId: number
+  message: string
+  detail: string
+  keep: string
+  stop: string
+  cancel: string
+}
+
 export const app = {
   /**
    * Ist `claude` da und neu genug? Ein Erfolg gilt bis zum Ende der App, nach
@@ -49,7 +63,14 @@ export const app = {
   /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
   answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
-  focusWindow: message('app.focus-window', { in: none })
+  focusWindow: message('app.focus-window', { in: none }),
+  /**
+   * Die App soll enden, während Sessions laufen: Das Fenster fragt, was mit
+   * ihnen geschieht (app-rahmen/27). Antwort mit `app.answerQuit`.
+   */
+  quitQuestion: event('app.quit-question', type<QuitQuestion>()),
+  /** Die Antwort auf `quitQuestion`. */
+  answerQuit: message('app.answer-quit', { in: v.object({ requestId, choice: v.picklist(QUIT_CHOICES) }) })
 }
 
 // Nicht unter `app`: Das Preload-Skript antwortet selbst, solange die

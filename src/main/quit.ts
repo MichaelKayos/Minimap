@@ -1,12 +1,14 @@
 /**
  * Die Rückfrage beim Beenden der App. Gezählt werden die Sessions mit Status
  * *läuft* im Raster der offenen Umgebungs-Fenster. Nur diese beendet „3
- * laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3).
+ * laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3). Gefragt
+ * wird in einem Fenster (app-rahmen/27, siehe quit-question.ts).
  */
 import { app, BrowserWindow } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
 import { sessionTitle } from '../shared/session-title'
 import { askToLeave } from './leave'
+import { askQuit } from './quit-question'
 import { showMessage } from './message-box'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
@@ -28,22 +30,6 @@ function countsForQuit({ archived, status, location }: Session): boolean {
 async function runningSessions(deps: QuitDependencies): Promise<Session[]> {
   const counted = (await deps.openSessions()).filter(countsForQuit)
   return [...new Map(counted.map((session) => [session.id, session])).values()]
-}
-
-type Choice = 'keep' | 'stop' | 'cancel'
-
-async function ask(count: number): Promise<Choice> {
-  const choices: Choice[] = ['keep', 'stop', 'cancel']
-  const text = messages().dialogs.quit
-  const response = await showMessage(BrowserWindow.getFocusedWindow(), {
-    type: 'question',
-    message: text.stillRunning(count),
-    detail: text.stillRunningDetail,
-    buttons: [text.keep, text.stopAll(count), text.cancel],
-    defaultId: 0,
-    cancelId: 2
-  })
-  return choices[response] ?? 'cancel'
 }
 
 /**
@@ -113,7 +99,7 @@ async function mayQuit(deps: QuitDependencies): Promise<boolean> {
     return []
   })
   if (!running.length) return true
-  const choice = await ask(running.length)
+  const choice = await askQuit(running.length)
   if (choice === 'stop') return stopAll(deps, running)
   return choice === 'keep'
 }

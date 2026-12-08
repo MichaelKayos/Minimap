@@ -47,9 +47,34 @@ async function shutdown() {
   pressed.buttons.clear()
   if (!app) return
   const process = app.process()
+  await answerQuitQuestion(app)
   const closed = app.close().then(() => true, () => false)
   const inTime = await Promise.race([closed, new Promise((done) => setTimeout(() => done(false), 15_000))])
-  if (!inTime && process.exitCode === null) process.kill()
+  if (inTime || process.exitCode !== null) return
+  console.warn('[harness] Die App endete nicht binnen 15 s und wird hart beendet.')
+  process.kill()
+}
+
+/**
+ * Laufen beim Beenden noch Sessions, fragt die App, was mit ihnen geschieht
+ * (app-rahmen/27). Der Test antwortet „Im Hintergrund weiterlaufen lassen“ wie
+ * zuvor das harte Ende: Nichts wird beendet, nichts wartet. Im Fenster klickt ein
+ * Beobachter den Knopf, sobald der Dialog erscheint; die Meldung des Systems
+ * (nur ohne bereites Fenster) antwortet ohne Fenster mit dem ersten Knopf.
+ */
+async function answerQuitQuestion(app) {
+  const armed = Promise.all([
+    app.evaluate((electron) => {
+      electron.dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false })
+    }),
+    ...app.windows().filter((open) => !open.isClosed()).map((open) => open.evaluate(() => {
+      const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
+      new MutationObserver(keep).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] })
+      keep()
+    }))
+  ])
+  // Ein Fenster, das gerade schließt oder hängt, hält das Beenden nicht auf.
+  await Promise.race([armed.catch(() => {}), pause(2_000)])
 }
 
 /** Gibt Warnungen und Fehler aus Haupt- und Renderer-Prozess aus (wie `captureMainProcessLogs`). */

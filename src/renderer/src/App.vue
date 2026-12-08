@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import type { ClaudeCheckResult } from '../../shared/claude-check'
+import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
 import type { Environment } from '../../shared/environment'
 import EnvironmentView from './components/EnvironmentView.vue'
 import LoadingNotice from './components/LoadingNotice.vue'
+import QuitQuestionDialog from './components/QuitQuestionDialog.vue'
 import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
 import { liveText } from './announcer'
@@ -32,6 +34,14 @@ async function check(): Promise<void> {
 // Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
 api.app.onNotice(receiveNotice)
 
+// Die Rückfrage beim Beenden kann jedes Fenster treffen, auch die Startseite (app-rahmen/27).
+const quitQuestion = shallowRef<QuitQuestion>()
+api.app.onQuitQuestion((question) => (quitQuestion.value = question))
+function answerQuit(requestId: number, choice: QuitChoice): void {
+  if (quitQuestion.value?.requestId === requestId) quitQuestion.value = undefined
+  api.app.answerQuit({ requestId, choice })
+}
+
 onMounted(async () => {
   environment.value = await api.app.environment()
   await check()
@@ -43,6 +53,7 @@ onMounted(async () => {
   <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
   <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
   <StartPage v-else />
+  <QuitQuestionDialog v-if="quitQuestion" :key="quitQuestion.requestId" :question="quitQuestion" @answer="answerQuit" />
   <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
   <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>
 </template>

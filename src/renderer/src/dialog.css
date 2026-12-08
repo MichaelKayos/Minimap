@@ -8,6 +8,10 @@
  * `.close`), Inhalt und Knopfleiste (`.actions`). Die Regeln stehen unter der
  * Klasse des Dialogs und wiegen damit so viel wie zuvor die `scoped` Regeln der
  * Komponenten. Was eine Komponente darüber hinaus braucht, bleibt bei ihr.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`) und
+ * Antworten, etwa vor dem Beenden einer Session oder der App. Die Breite setzt
+ * jede selbst.
  */
 .modal-dialog {
   max-height: calc(100vh - 32px);
@@ -51,4 +55,23 @@
 .simple-dialog .actions {
   justify-content: flex-end;
   border-top: 1px solid var(--line);
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
 }
