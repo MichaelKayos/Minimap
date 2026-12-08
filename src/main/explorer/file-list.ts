@@ -64,36 +64,48 @@ export async function listFiles(
   { limit = MAX_SEARCH_FILES, signal }: { limit?: number | undefined; signal?: AbortSignal | undefined } = {}
 ): Promise<void> {
   const folders = ['']
-  let chunk: string[] = []
-  let count = 0
-  let truncated = false
-  let unreadable = 0
+  const tally: Tally = { chunk: [], count: 0, truncated: false, unreadable: 0 }
   let reportedAt = performance.now()
+  const due = (): boolean => tally.chunk.length >= CHUNK_FILES || performance.now() - reportedAt >= CHUNK_MS
 
-  for (let next = 0; next < folders.length && !truncated; ) {
+  for (let next = 0; next < folders.length && !tally.truncated; ) {
     if (signal?.aborted) return
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length
     const results = await Promise.all(batch.map((folder) => contentsOf(environmentPath, folder)))
-    for (const found of results) {
-      if (found.unreadable) unreadable++
-      for (const subfolder of found.folders) folders.push(subfolder)
-      for (const file of found.files) {
-        if (count === limit) {
-          truncated = true
-          break
-        }
-        chunk.push(file)
-        count++
-      }
-    }
-    if (chunk.length >= CHUNK_FILES || performance.now() - reportedAt >= CHUNK_MS) {
+    for (const found of results) take(tally, found, folders, limit)
+    if (due()) {
       if (signal?.aborted) return
-      report({ files: chunk, done: false, truncated: false, unreadable })
-      chunk = []
+      report({ files: tally.chunk, done: false, truncated: false, unreadable: tally.unreadable })
+      tally.chunk = []
       reportedAt = performance.now()
     }
   }
   if (signal?.aborted) return
-  report({ files: chunk, done: true, truncated, unreadable })
+  report({ files: tally.chunk, done: true, truncated: tally.truncated, unreadable: tally.unreadable })
+}
+
+/** Was `listFiles` bisher gefunden hat; `chunk` ist noch nicht gemeldet. */
+interface Tally {
+  chunk: string[]
+  count: number
+  truncated: boolean
+  unreadable: number
+}
+
+/**
+ * Nimmt den Inhalt eines Ordners auf: seine Ordner zum Lesen später, seine Dateien bis zur
+ * Obergrenze. Ist sie erreicht, zählen unlesbare Ordner und neue Ordner trotzdem noch.
+ */
+function take(tally: Tally, found: Found, folders: string[], limit: number): void {
+  if (found.unreadable) tally.unreadable++
+  for (const subfolder of found.folders) folders.push(subfolder)
+  for (const file of found.files) {
+    if (tally.count === limit) {
+      tally.truncated = true
+      return
+    }
+    tally.chunk.push(file)
+    tally.count++
+  }
 }

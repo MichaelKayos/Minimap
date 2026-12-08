@@ -57,7 +57,7 @@ export interface SetupRecord {
 export type SetupAction = 'create' | 'section' | 'skip' | 'done'
 
 /** Welche Art Eintrag: eine Inhaltsdatei, der Ticket-Ordner, die Workflow-Konfiguration, eine Startvorlage, `setup.json`. */
-export type SetupItemKind = 'content' | 'folder' | 'workflow' | 'template' | 'record'
+type SetupItemKind = 'content' | 'folder' | 'workflow' | 'template' | 'record'
 
 export interface SetupPlanItem {
   path: string

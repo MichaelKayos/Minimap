@@ -38,8 +38,7 @@ export function ticketEntry(ticket: { type: string }): 'ticket' | 'bug-ticket' {
 }
 
 /** Woher eine Vorlage kommt: aus dem Repository, aus dem Benutzerdatenordner oder eingebaut. */
-export const templateOrigins = ['repo', 'local', 'builtin'] as const
-export type TemplateOrigin = (typeof templateOrigins)[number]
+export type TemplateOrigin = 'repo' | 'local' | 'builtin'
 /** Was als Datei liegt. */
 export type TemplateFileOrigin = Exclude<TemplateOrigin, 'builtin'>
 
@@ -49,7 +48,7 @@ export const REPO_TEMPLATES_PATH = '.minimap/templates'
 export const LOCAL_TEMPLATES_FOLDER = 'templates'
 
 /** Die ID ist der Dateiname ohne `.md`: Kleinbuchstaben, Ziffern, `-`. */
-export const TEMPLATE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const TEMPLATE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const MAX_TEMPLATE_ID = 60
 export const MAX_TEMPLATE_NAME = 80
 export const MAX_TEMPLATE_DESCRIPTION = 300

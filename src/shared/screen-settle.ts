@@ -1,9 +1,9 @@
 /** So lange ohne neue Ausgabe, dann steht das Bild. */
-export const SETTLE_QUIET_MS = 150
+const SETTLE_QUIET_MS = 150
 /** Nach dem Ende einer synchronisierten Ausgabe reicht weniger Ruhe. */
-export const SETTLE_AFTER_SYNC_MS = 50
+const SETTLE_AFTER_SYNC_MS = 50
 /** Spätestens dann wird gezeigt, was da ist, auch wenn weiter Ausgabe kommt. */
-export const SETTLE_AT_MOST_MS = 2_000
+const SETTLE_AT_MOST_MS = 2_000
 /**
  * Kommt nach dem ersten Stück so lange nur „Attaching…“ oder „Session is
  * starting“, wird trotzdem gezeigt, was da ist. Das Wecken einer ruhenden
@@ -58,9 +58,9 @@ export function isPlaceholderLine(line: string): boolean {
 }
 
 /** Was ein Zwischentext über den Aufbau sagt. */
-export type PlaceholderNote = 'waking' | 'service'
+type PlaceholderNote = 'waking' | 'service'
 
-export interface SettleDetector {
+interface SettleDetector {
   receive(data: string): void
   dispose(): void
 }

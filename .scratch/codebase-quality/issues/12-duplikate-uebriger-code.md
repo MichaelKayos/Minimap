@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 12: Duplikate im übrigen Code auflösen
 
 **What to build:** Die 7 kleinen Klon-Gruppen außerhalb von Vue und Tests sind aufgelöst.
@@ -8,14 +11,16 @@
 
 ## Abnahmekriterien
 
-- [ ] Aufgelöst:
-  - [ ] `src/main/adapters/platform/unix.ts` (zwei Gruppen, um Zeile 206/243 und 215/261)
-  - [ ] `src/main/workflow/write.ts` (zwei Gruppen, um Zeile 506/610 und 528/624)
-  - [ ] `src/shared/workflow/markdown.ts` (um Zeile 390/532)
-  - [ ] `scripts/diagnose-terminal-colors.mjs`, `scripts/measure-terminal.mjs`, `scripts/measure-pty-start.mjs` (zwei Gruppen)
-- [ ] `npm run quality -- dupes` meldet außerhalb von Vue und Tests keine Klon-Gruppe mehr.
-- [ ] `npm run check` grün.
+- [x] Aufgelöst:
+  - [x] `src/main/adapters/platform/unix.ts` (zwei Gruppen, um Zeile 206/243 und 215/261)
+  - [x] `src/main/workflow/write.ts` (zwei Gruppen, um Zeile 506/610 und 528/624)
+  - [x] `src/shared/workflow/markdown.ts` (um Zeile 390/532)
+  - [x] `scripts/diagnose-terminal-colors.mjs`, `scripts/measure-terminal.mjs`, `scripts/measure-pty-start.mjs` (zwei Gruppen)
+- [x] `npm run quality -- dupes` meldet außerhalb von Vue und Tests keine Klon-Gruppe mehr.
+- [x] `npm run check` grün.
 
 ## Comments
 
 Zeilen nach dem Bericht vom 2026-12-07, nach dem Merge von PR20 unverändert (`../research/fallow/bericht-2026-12-07-nach-pr20.md`); sie können sich durch andere Tickets verschieben. Entscheidung 5 in Ticket 05.
+- fallow Klon-Gruppen: 57 → 50 gesamt, außerhalb von Vue und Tests 7 → 0. `npm run check` Exit 0 (1643 Tests grün).
+- `unix.ts`: gemeinsame `collect()` (Ausgabe sammeln, Zeitlimit, Fehler, Ende) für `runDirect` und `runInLoginShell`. `write.ts`: `findFeature()` und `writeSpec()` für `setFeatureSunset` und `editFeature`. `markdown.ts`: `editBody()` und `commentsHeading()`. Skripte: `scripts/lib/run-child.mjs` (`runChild`), im Unterordner, damit es kein weiterer Einstiegspunkt aus `scripts/*.mjs` wird; fallow meldet keine neue Datei und keinen Export als ungenutzt. Verhalten unverändert; die Skripte wurden nur auf Syntax geprüft (`node --check`), nicht gegen ein echtes claude gestartet.

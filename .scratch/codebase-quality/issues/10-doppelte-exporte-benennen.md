@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 10: Doppelte Exporte: zusammenführen und eindeutig benennen
 
 **What to build:** `TerminalSize` gibt es nur noch einmal, und die fünf gleichnamigen Exporte mit verschiedener Bedeutung tragen Namen, die sagen, was sie sind.
@@ -8,16 +11,19 @@
 
 ## Abnahmekriterien
 
-- [ ] `TerminalSize` steht nur noch in `src/shared/terminal.ts`; `src/renderer/src/terminal-sizing.ts` importiert es von dort.
-- [ ] Umbenannt, Name nach Bedeutung (Vorschläge, die umsetzende Session darf bessere finden):
-  - [ ] `hashOf` in `src/main/explorer/canvas-file.ts` (sha256 von Text) und `src/main/explorer/preview.ts` (sha1 von Bytes)
-  - [ ] `SaveResult` in `src/shared/canvas/model.ts` und `src/shared/explorer.ts` (etwa `CanvasSaveResult` / `FileSaveResult`)
-  - [ ] `statusWord` in `src/renderer/src/status.ts` (Session-Status) und `src/shared/workflow/markdown.ts` (Statuszeile)
-  - [ ] `currentLanguage` in `src/main/language.ts` und `src/shared/i18n/current.ts`
-  - [ ] `uiErrorReport` in `src/renderer/src/report-error.ts` (Funktion) und `src/shared/contract/app.ts` (valibot-Schema)
-- [ ] `npm run quality -- dead-code` meldet außerhalb der i18n-Kataloge keine doppelten Exporte mehr.
-- [ ] `npm run check` grün.
+- [x] `TerminalSize` steht nur noch in `src/shared/terminal.ts`; `src/renderer/src/terminal-sizing.ts` importiert es von dort.
+- [x] Umbenannt, Name nach Bedeutung (Vorschläge, die umsetzende Session darf bessere finden):
+  - [x] `hashOf` in `src/main/explorer/canvas-file.ts` (sha256 von Text) und `src/main/explorer/preview.ts` (sha1 von Bytes)
+  - [x] `SaveResult` in `src/shared/canvas/model.ts` und `src/shared/explorer.ts` (etwa `CanvasSaveResult` / `FileSaveResult`)
+  - [x] `statusWord` in `src/renderer/src/status.ts` (Session-Status) und `src/shared/workflow/markdown.ts` (Statuszeile)
+  - [x] `currentLanguage` in `src/main/language.ts` und `src/shared/i18n/current.ts`
+  - [x] `uiErrorReport` in `src/renderer/src/report-error.ts` (Funktion) und `src/shared/contract/app.ts` (valibot-Schema)
+- [x] `npm run quality -- dead-code` meldet außerhalb der i18n-Kataloge keine doppelten Exporte mehr.
+- [x] `npm run check` grün.
 
 ## Comments
 
 Entscheidung 4 in Ticket 05. Die i18n-Kataloge nimmt Ticket 07 aus.
+- fallow doppelte Exporte: 15 → 9 (nach Ticket 09 vorher 13); übrig sind nur die 9 i18n-Kataloge (Ticket 07). `npm run check` Exit 0.
+- Neue Namen: `hashOf` → `sha256OfText` (canvas-file) / `sha1OfBytes` (preview); `SaveResult` → `CanvasSaveResult` / `FileSaveResult`; `statusWord` → `sessionStatusWord` (renderer) / `statusLineWord` (markdown); `currentLanguage` → `chosenLanguage` (main/language.ts) / `processLanguage` (shared/i18n/current.ts); das valibot-Schema `uiErrorReport` → `uiErrorReportSchema` (nicht exportiert, die Funktion in report-error.ts behält ihren Namen).
+- Abweichung: `currentLanguage` in `src/renderer/src/i18n.ts` (reaktive Sprache des Fensters) ist ein dritter Export gleichen Namens, den fallow nicht meldet; unverändert gelassen.

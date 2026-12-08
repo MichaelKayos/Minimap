@@ -6,7 +6,7 @@
 /** So lange muss die Eingabe ruhen. */
 export const AUTO_SAVE_DELAY_MS = 1000
 
-export interface AutoSaverOptions {
+interface AutoSaverOptions {
   /** Der Schalter in der App. */
   enabled(): boolean
   /** Es gibt etwas zu speichern, und nichts steht im Weg, etwa ein Konflikt. */

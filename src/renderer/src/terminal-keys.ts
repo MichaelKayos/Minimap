@@ -53,7 +53,7 @@ const NEW_LINE = '\n'
  * So liest Claude Code ein Bild aus der Zwischenablage selbst: unter Windows
  * mit Alt+V, unter Linux mit Strg+V (das Steuerzeichen 0x16).
  */
-export const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
+const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
 
 /**
  * Was eine Taste im Terminal unter Windows und Linux tut, wie in Windows
@@ -65,21 +65,27 @@ export const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
  * darum `!altKey`.
  */
 export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
-  if (event.type !== 'keydown') return PASS
-  if (event.isComposing || event.keyCode === 229 || event.key === 'Dead' || event.altGraph) return PASS
-  if (event.metaKey) return PASS
-  const letter = letterOf(event)
-  if (event.ctrlKey && !event.altKey) {
-    if (letter === 'v') return { kind: 'paste' }
-    if (letter === 'c' && hasSelection) return { kind: 'copy' }
-    // Strg+Umschalt+C schickt nie ^C; ohne Markierung bleibt die Zwischenablage, wie sie ist (T14).
-    if (letter === 'c' && event.shiftKey) return { kind: 'ignore' }
-    if (event.shiftKey && MENU_LETTERS.has(letter)) return { kind: 'menu' }
-    return PASS
-  }
+  if (event.type !== 'keydown' || untouched(event)) return PASS
+  if (event.ctrlKey && !event.altKey) return ctrlActionOf(event, hasSelection)
   if (event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey) {
     return { kind: 'send', data: NEW_LINE }
   }
+  return PASS
+}
+
+/** Eingabe-Editor, Akzent-Taste, AltGr und Cmd bleiben bei xterm.js. */
+function untouched(event: KeyInput): boolean {
+  return event.isComposing || event.keyCode === 229 || event.key === 'Dead' || event.altGraph || event.metaKey
+}
+
+/** Strg ohne Alt, mit oder ohne Umschalt. */
+function ctrlActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
+  const letter = letterOf(event)
+  if (letter === 'v') return { kind: 'paste' }
+  if (letter === 'c' && hasSelection) return { kind: 'copy' }
+  // Strg+Umschalt+C schickt nie ^C; ohne Markierung bleibt die Zwischenablage, wie sie ist (T14).
+  if (letter === 'c' && event.shiftKey) return { kind: 'ignore' }
+  if (event.shiftKey && MENU_LETTERS.has(letter)) return { kind: 'menu' }
   return PASS
 }
 
@@ -109,7 +115,7 @@ export function droppedPathsText(paths: readonly string[]): string {
   return quoted.length ? `${quoted.join(' ')} ` : ''
 }
 
-export interface TerminalKeys {
+interface TerminalKeys {
   /** Was Claude Code bekommt, wenn in der Zwischenablage nur ein Bild liegt. */
   pasteImage: string
   keyActionOf: typeof keyActionOf

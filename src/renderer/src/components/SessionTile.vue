@@ -5,13 +5,14 @@ import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { useNow } from '../now'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
-import { originIcon, originTitle, originWord, statusClass, statusTitle, statusWord, titleOf } from '../status'
+import { originIcon, originTitle, originWord, statusClass, sessionStatusWord, statusTitle as statusTitleOf, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
+import TileSurface from './TileSurface.vue'
 
 const props = defineProps<{
   session: Session
@@ -94,7 +95,7 @@ const titleText = computed(() => props.session.title || build.value?.name ||
 const statusText = computed(() => {
   if (failed.value && starting.value) return t.value.environment.common.startFailed
   if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
-  return statusWord(props.session.status)
+  return sessionStatusWord(props.session.status)
 })
 /**
  * Das Model kurz, damit es neben Status und Zeit nicht vorlaut wird:
@@ -110,6 +111,29 @@ const origin = computed(() => {
   // Dieselbe Bedingung wie in `originWord`: Ohne sie sagte es nur „unbekannt“.
   return props.provisional || (!from && location !== 'background') ? '' : originWord(props.session)
 })
+
+const pulseStyle = computed(() => (pulseDelay.value ? { '--pulse-delay': pulseDelay.value } : undefined))
+const openLabel = computed(() =>
+  titleText.value ? t.value.environment.tile.openNamed(titleText.value) : t.value.environment.tile.open)
+/** Der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
+const statusTitle = computed(() => statusTitleOf(props.session) ?? t.value.environment.tile.status)
+/**
+ * Ohne Terminal: wo die Session sonst läuft, bei einer beendeten ihre letzten
+ * Nachrichten. Wie sie live erscheint, sagt der Hinweis über dem Raster einmal für alle (Q4).
+ */
+const summary = computed((): { kind: 'elsewhere' | 'transcript'; text: string } | undefined => {
+  const { location, hostApp, recentMessages } = props.session
+  const texts = t.value.environment.tile
+  if (location === 'app') return { kind: 'elsewhere', text: texts.otherWindow }
+  if (hostApp) return { kind: 'elsewhere', text: texts.runsInHostApp(hostApp) }
+  if (location === 'terminal') return { kind: 'elsewhere', text: texts.inTerminal }
+  if (location === 'nowhere') return { kind: 'transcript', text: recentMessages?.join('\n') ?? texts.noHistory }
+  return undefined
+})
+
+function showMenu(): void {
+  if (!props.provisional) terminals.showMenu(props.session)
+}
 
 function open(): void {
   if (openable.value) emit('open')
@@ -127,9 +151,9 @@ function retry(): void {
     ref="tile"
     class="tile session"
     :class="[statusClass(session.status), { openable, 'has-live': hasTerminal, 'starting-tile': provisional, failed }]"
-    :style="pulseDelay ? { '--pulse-delay': pulseDelay } : undefined"
+    :style="pulseStyle"
     @click="open"
-    @contextmenu.prevent="!provisional && terminals.showMenu(session)"
+    @contextmenu.prevent="showMenu"
   >
     <div class="heading">
       <h2 class="title" :title="titleText">
@@ -137,7 +161,7 @@ function retry(): void {
           v-if="openable"
           type="button"
           class="open-session"
-          :aria-label="titleText ? t.environment.tile.openNamed(titleText) : t.environment.tile.open"
+          :aria-label="openLabel"
           @click.stop="open"
         >
           <span>{{ titleText }}</span>
@@ -153,7 +177,7 @@ function retry(): void {
       <span
         class="status-word"
         :class="{ empty: !statusText }"
-        :title="statusTitle(session) ?? t.environment.tile.status"
+        :title="statusTitle"
       >{{ statusText }}</span>
       <span class="model" :title="session.model">{{ modelText }}</span>
       <time
@@ -166,23 +190,10 @@ function retry(): void {
     <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
     <div v-if="hasSurface" ref="slot" class="live">
-      <div v-if="surface" class="surface" :class="{ failed: surface.retry }" :role="surface.retry ? 'alert' : 'status'">
-        <p class="step">{{ surface.text }}</p>
-        <button v-if="surface.retry" type="button" class="button" @click.stop="retry">
-          {{ t.start.steps.retry }}
-        </button>
-      </div>
+      <TileSurface v-if="surface" :text="surface.text" :retry="surface.retry" @retry="retry" />
     </div>
     <div v-else class="summary">
-      <p v-if="session.location === 'app'" class="elsewhere">{{ t.environment.tile.otherWindow }}</p>
-      <p v-else-if="session.hostApp" class="elsewhere">
-        {{ t.environment.tile.runsInHostApp(session.hostApp) }}
-      </p>
-      <!-- Wie sie live erscheint, sagt der Hinweis über dem Raster einmal für alle (Q4). -->
-      <p v-else-if="session.location === 'terminal'" class="elsewhere">{{ t.environment.tile.inTerminal }}</p>
-      <p v-else-if="session.location === 'nowhere'" class="transcript">
-        {{ session.recentMessages?.join('\n') ?? t.environment.tile.noHistory }}
-      </p>
+      <p v-if="summary" :class="summary.kind">{{ summary.text }}</p>
     </div>
     <footer class="tile-meta">
       <p v-if="origin" class="location" :title="originTitle(session)">
@@ -424,37 +435,6 @@ function retry(): void {
 
 .elsewhere {
   color: var(--muted);
-  font-size: var(--text-s);
-}
-
-/* Über der Terminal-Fläche, bis das Bild steht: Schritt oder Fehler, mittig (T1). */
-.surface {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  padding: 8px;
-  text-align: center;
-  background: var(--base);
-}
-
-.surface .step {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
-.surface.failed .step {
-  color: var(--text);
-}
-
-.surface .button {
-  min-height: 26px;
-  padding: 3px 10px;
   font-size: var(--text-s);
 }
 

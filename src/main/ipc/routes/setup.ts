@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
-import { currentLanguage } from '../../../shared/i18n/current'
+import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import { asObject, readJsonFile, writeJsonFile } from '../../json-file'
@@ -59,7 +59,7 @@ function addFolder(key: string, environmentPath: string): void {
 }
 
 /** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (app-rahmen/26). */
-const context = (language: Language = currentLanguage()): SetupContext => ({
+const context = (language: Language = processLanguage()): SetupContext => ({
   userTemplatesFolder: join(app.getPath('userData'), USER_SETUP_TEMPLATES_FOLDER),
   appVersion: app.getVersion(),
   language,

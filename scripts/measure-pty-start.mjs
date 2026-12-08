@@ -11,11 +11,11 @@
 // Gibt nur Zeiten aus, keine Inhalte.
 //
 // Aufruf: node scripts/measure-pty-start.mjs <vertrauter Ordner> [runs]
-import { spawn as spawnChild } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { runChild } from './lib/run-child.mjs'
 
 const [folder, runsArg = '10'] = process.argv.slice(2)
 if (!folder || process.platform !== 'win32') {
@@ -38,13 +38,7 @@ const DA1_ANSWER = '\x1b[?1;2c'
 const PROLOGUE = /^(?:\x1b\[1t|\x1b\[0?c|\x1b\[\?1004h|\x1b\[\?9001h)+$/
 const GIVE_UP_MS = 20_000
 
-const run = (args) => new Promise((done) => {
-  const child = spawnChild(claude, args, { cwd: folder, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })
-  let out = ''
-  child.stdout.on('data', (d) => (out += d))
-  child.stderr.on('data', (d) => (out += d))
-  child.on('close', (code) => done({ code, out }))
-})
+const run = (args) => runChild(claude, args, { cwd: folder, windowsHide: true, shell: false })
 
 /** Ein Anhängen: Zeit bis `started` (pid > 0) und bis zur ersten Ausgabe von claude. */
 function attach(id) {

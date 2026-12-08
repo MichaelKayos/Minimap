@@ -58,7 +58,7 @@ function runInWorker(file: string, args: readonly string[], cwd?: string, comman
   })
 }
 
-export interface WindowsLaunchDependencies {
+interface WindowsLaunchDependencies {
   find(): ClaudeLaunch | undefined
   exists(file: string): boolean
   run(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult>

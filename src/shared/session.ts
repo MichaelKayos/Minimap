@@ -121,7 +121,7 @@ export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
 
-export interface StartSessionFailure {
+interface StartSessionFailure {
   ok: false
   failure: Failure
 }
@@ -136,7 +136,7 @@ export interface StopQuestion {
   detail: string
 }
 
-export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
+type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
 
 /** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
 export interface SessionMenuEntry {

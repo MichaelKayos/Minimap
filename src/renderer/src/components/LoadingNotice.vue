@@ -4,7 +4,7 @@ defineProps<{ label: string }>()
 
 <template>
   <p class="loading-notice" role="status">
-    <span class="indicator" aria-hidden="true"></span>
+    <span class="indicator spinner" aria-hidden="true"></span>
     <span>{{ label }}</span>
   </p>
 </template>
@@ -18,21 +18,9 @@ defineProps<{ label: string }>()
   color: var(--muted);
 }
 
+/* Der Kreis selbst: `.spinner` in App.vue. */
 .indicator {
   width: .85em;
   height: .85em;
-  flex: none;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: turn .9s linear infinite;
-}
-
-@keyframes turn {
-  to { transform: rotate(1turn); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .indicator { animation: none; }
 }
 </style>

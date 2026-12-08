@@ -95,7 +95,7 @@ export function readList(value: string | string[] | undefined): string[] {
 }
 
 /** `**Label:** Wert` oder `Label: Wert` im Text eines Tickets. */
-export function legacyField(body: string, label: string): string | undefined {
+function legacyField(body: string, label: string): string | undefined {
   return new RegExp(`^(?:\\*\\*)?${escapeRegExp(label)}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'mi').exec(ticketPart(body))?.[1]?.trim()
 }
 
@@ -108,31 +108,48 @@ const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
  * stehen Status, Abhängigkeiten und Kriterien; dieselben Zeilen in einem
  * Kommentar oder Beispiel sind Text.
  */
-export function ticketPart(body: string): string {
-  const skipped: [number, number][] = []
-  let fence: number | undefined
-  let comments: number | undefined
-  let offset = 0
-  for (const line of body.split('\n')) {
-    if (/^[ \t]*(?:```|~~~)/.test(line)) {
-      if (fence === undefined) fence = offset
-      else {
-        skipped.push([fence, offset + line.length])
-        fence = undefined
-      }
-    } else if (fence === undefined && /^#{1,2}[ \t]/.test(line)) {
-      if (comments !== undefined) skipped.push([comments, offset])
-      comments = COMMENTS_HEADING.test(line) ? offset : undefined
-    }
-    offset += line.length + 1
-  }
-  if (fence !== undefined) skipped.push([fence, body.length])
-  if (comments !== undefined) skipped.push([comments, body.length])
+function ticketPart(body: string): string {
   let masked = body
-  for (const [from, to] of skipped) {
+  for (const [from, to] of skippedRanges(body)) {
     masked = masked.slice(0, from) + masked.slice(from, to).replace(/[^\n]/g, ' ') + masked.slice(to)
   }
   return masked
+}
+
+/** Wo ein offener Code-Block und ein offener Abschnitt „Comments“ beginnen, beim Lesen Zeile für Zeile. */
+interface SkipScan {
+  skipped: [number, number][]
+  fence?: number | undefined
+  comments?: number | undefined
+}
+
+/** Eine Zaun-Zeile öffnet einen Code-Block oder schließt den offenen samt dieser Zeile. */
+function onFence(scan: SkipScan, offset: number, end: number): void {
+  if (scan.fence === undefined) scan.fence = offset
+  else {
+    scan.skipped.push([scan.fence, end])
+    scan.fence = undefined
+  }
+}
+
+/** Eine Überschrift (`#` oder `##`) schließt einen offenen Abschnitt „Comments“ und öffnet vielleicht einen neuen. */
+function onHeading(scan: SkipScan, line: string, offset: number): void {
+  if (scan.comments !== undefined) scan.skipped.push([scan.comments, offset])
+  scan.comments = COMMENTS_HEADING.test(line) ? offset : undefined
+}
+
+/** Die Bereiche, die `ticketPart` ausblendet: Code-Blöcke und Abschnitte „Comments“, beide bis zum Ende, wenn nichts sie schließt. */
+function skippedRanges(body: string): [number, number][] {
+  const scan: SkipScan = { skipped: [] }
+  let offset = 0
+  for (const line of body.split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) onFence(scan, offset, offset + line.length)
+    else if (scan.fence === undefined && /^#{1,2}[ \t]/.test(line)) onHeading(scan, line, offset)
+    offset += line.length + 1
+  }
+  if (scan.fence !== undefined) scan.skipped.push([scan.fence, body.length])
+  if (scan.comments !== undefined) scan.skipped.push([scan.comments, body.length])
+  return scan.skipped
 }
 
 /** Höchstens so viele Nummern ergibt ein Bereich. */
@@ -148,7 +165,7 @@ const BLOCKER = new RegExp(String.raw`^#?(?:(${FEATURE_PREFIX})\/#?)?(\d+)$`, 'i
  * Eine Abhängigkeit als ID: `04` im selben Feature, `sessions/28` in einem anderen.
  * `undefined`, wenn der Text keine ist.
  */
-export function blockerId(raw: string): string | undefined {
+function blockerId(raw: string): string | undefined {
   const match = BLOCKER.exec(raw.trim())
   if (!match?.[2]) return undefined
   return match[1] ? `${match[1]}/${pad(match[2])}` : pad(match[2])
@@ -194,7 +211,7 @@ function criterionMatches(body: string): RegExpMatchArray[] {
   return [...ticketPart(body).matchAll(CRITERION)]
 }
 
-export function criteriaOf(body: string): Criterion[] {
+function criteriaOf(body: string): Criterion[] {
   return criterionMatches(body).map((match) => ({ checked: match[2] !== ' ', label: (match[4] ?? '').trim() }))
 }
 
@@ -206,7 +223,7 @@ function replaceCriterion(body: string, index: number, line: (match: RegExpMatch
 }
 
 /** Das Statuswort vorn, ohne Formatierung: „resolved — siehe unten“ ergibt `resolved`. */
-export function statusWord(text: string): string {
+export function statusLineWord(text: string): string {
   return /^[`*_]*([\w-]+)/.exec(text)?.[1]?.toLowerCase() ?? ''
 }
 
@@ -251,7 +268,7 @@ function headingsOf(body: string): Heading[] {
  * beginnen mit dem ersten Abschnitt, der eine Checkliste enthält; ohne ihn
  * zählen alle Abschnitte vor „Comments“.
  */
-export function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
+function sectionsOf(body: string): { sections: TicketSection[]; comments: string } {
   const headings = headingsOf(body).filter(({ level }) => level <= 2)
   const criteriaAt = criterionMatches(body)[0]?.index ?? Infinity
   const sections: TicketSection[] = []
@@ -291,7 +308,7 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
     title: field('title') || /^#[ \t]+(?:#?\d+:[ \t]*)?(.+)$/m.exec(body)?.[1]?.trim() || location.file.slice(0, -3),
     description: field('description') || legacyField(body, 'What to build') || '',
     type: (field('type') || legacyField(body, 'Type') || 'task').toLowerCase(),
-    status: statusWord(statusText),
+    status: statusLineWord(statusText),
     statusText,
     stage: field('stage'),
     blockedBy: blockedByField === undefined
@@ -315,7 +332,7 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
  */
 export function featureInfo(id: string, spec: string | undefined): { title: string; description: string; sunset: boolean; sunsetReason: string } {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
-  const sunset = statusWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
+  const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
   const title = fieldText(frontmatter, 'title') || /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim()
   const fallback = id.replace(/[-_]+/g, ' ').replace(/^./u, (letter) => letter.toLocaleUpperCase())
@@ -382,22 +399,33 @@ export function removeCriterion(markdown: string, index: number): string {
   })
 }
 
+/** Wie `edit`, aber die Änderung bekommt den Text nach dem Frontmatter und davor `head` (Frontmatter samt Zeilenende). */
+function editBody(markdown: string, change: (body: string, head: string) => string): string {
+  return edit(markdown, (text) => {
+    const { body } = splitMarkdown(text)
+    return change(body, text.slice(0, text.length - body.length))
+  })
+}
+
+/** Die Überschrift „Comments“ im Text, wenn es sie gibt. */
+function commentsHeading(body: string): RegExpExecArray | null {
+  return new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+}
+
 /**
  * Hängt ein Kriterium an die letzte Checkliste an. Ohne Checkliste entsteht
  * der Abschnitt `heading` vor „## Comments“ oder am Ende.
  */
 export function addCriterion(markdown: string, label: string, heading: string): string {
   const line = `- [ ] ${label.replace(/\s+/g, ' ').trim()}`
-  return edit(markdown, (text) => {
-    const { body } = splitMarkdown(text)
-    const head = text.slice(0, text.length - body.length)
+  return editBody(markdown, (body, head) => {
     const last = criterionMatches(body).at(-1)
     if (last?.index !== undefined) {
       const end = last.index + last[0].length
       return head + body.slice(0, end) + `\n${line}` + body.slice(end)
     }
     const section = `## ${heading}\n\n${line}\n\n`
-    const comments = new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+    const comments = commentsHeading(body)
     if (comments) return head + body.slice(0, comments.index) + section + body.slice(comments.index)
     return head + body.replace(/\n*$/, '\n\n') + section.replace(/\n+$/, '\n')
   })
@@ -453,7 +481,7 @@ export function restoreTicket(markdown: string, previous: string): string {
 /** Schließt ein Ticket. `previous`: die bisherige Statuszeile, für `reopenTicket`. */
 export function resolveTicket(markdown: string, previous: string): string {
   const next = setStatus(markdown, 'resolved')
-  return previous && statusWord(previous) !== 'resolved' ? setField(next, 'resolved_from', previous) : next
+  return previous && statusLineWord(previous) !== 'resolved' ? setField(next, 'resolved_from', previous) : next
 }
 
 /**
@@ -530,10 +558,8 @@ export function editFeatureSpec(markdown: string, before: { title: string }, aft
 /** Hängt eine Zeile an den Abschnitt „Comments“ an; ohne ihn entsteht er am Ende. */
 export function appendComment(markdown: string, note: string): string {
   const line = `- ${note.replace(/\s+/g, ' ').trim()}`
-  return edit(markdown, (text) => {
-    const { body } = splitMarkdown(text)
-    const head = text.slice(0, text.length - body.length)
-    const comments = new RegExp(COMMENTS_HEADING.source, 'mi').exec(body)
+  return editBody(markdown, (body, head) => {
+    const comments = commentsHeading(body)
     if (!comments) return head + body.replace(/\n*$/, '\n\n') + `## Comments\n\n${line}\n`
     const start = comments.index + comments[0].length
     const following = /\n#{1,2}[ \t]/.exec(body.slice(start))
@@ -625,7 +651,7 @@ export function folderSlug(title: string, length = 40): string {
 }
 
 /** Ein Bild im Markdown: `![alt](src)`. */
-export interface MarkdownImage {
+interface MarkdownImage {
   alt: string
   src: string
 }

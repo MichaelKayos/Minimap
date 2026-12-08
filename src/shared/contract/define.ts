@@ -11,7 +11,7 @@
 import * as v from 'valibot'
 
 /** Trägt nur einen Typ, keinen Wert. */
-export interface Phantom<T> {
+interface Phantom<T> {
   readonly __type?: T
 }
 
@@ -55,13 +55,6 @@ export function message<In extends v.GenericSchema>(channel: string, spec: { in:
 export function event<T>(channel: string, value: Phantom<T>): EventEntry<T> {
   return { kind: 'event', channel, value }
 }
-
-/** Was die Oberfläche übergibt. */
-export type InputOf<E> = E extends RequestEntry<infer In, unknown>
-  ? v.InferInput<In>
-  : E extends MessageEntry<infer In>
-    ? v.InferInput<In>
-    : never
 
 export type OutputOf<E> = E extends RequestEntry<v.GenericSchema, infer Out> ? Out : never
 

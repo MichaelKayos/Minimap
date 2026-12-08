@@ -1,11 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, type BigIntStats, type Stats } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readHistoryFile } from './history'
+import { readTranscriptSummary } from './jsonl-reader'
 import { watchTranscripts } from './transcripts'
 import { watchFolder } from './watch-folder'
 
 vi.mock('./watch-folder', () => ({ watchFolder: vi.fn() }))
+vi.mock('./jsonl-reader', () => ({ readTranscriptSummary: vi.fn() }))
+vi.mock('./history', () => ({ readHistoryFile: vi.fn() }))
 
 it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächters', async () => {
   const cwd = resolve('projekt')
@@ -17,6 +21,91 @@ it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächter
   const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn() })
 
   expect(index.modifiedAt('abc')).toBe(1_767_000_000_001.25)
+})
+
+describe('Änderungen an den Dateien', () => {
+  const claudeDir = resolve('claude')
+  const transcript = resolve(claudeDir, 'projects', 'projekt', 'abc.jsonl')
+  const stats = (size: number, ino = 1) => ({ dev: 1, ino, size, mtimeMs: size }) as Stats
+
+  async function watched() {
+    let update!: Parameters<typeof watchFolder>[1]['update']
+    vi.mocked(watchFolder).mockImplementation(async (_root, folder) => {
+      update = folder.update
+    })
+    const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn() })
+    return { index, update }
+  }
+
+  beforeEach(() => {
+    vi.mocked(readTranscriptSummary).mockReset().mockResolvedValue({})
+    vi.mocked(readHistoryFile).mockReset().mockResolvedValue([])
+  })
+
+  it('übergeht fremde Dateien', async () => {
+    const { update } = await watched()
+    expect(update(['projekt', 'notiz.txt'], resolve(claudeDir, 'notiz.txt'), false, stats(1))).toBe(false)
+    expect(update(['projekt', 'abc', 'anderes', 'x.json'], resolve(claudeDir, 'x.json'), false, stats(1))).toBe(false)
+  })
+
+  it('erkennt ein Anhängen an dieselbe Datei, sonst nur neue Metadaten', async () => {
+    const { index, update } = await watched()
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(10))).toBe('metadata')
+    expect(index.modifiedAt('abc')).toBe(10)
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('append')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('metadata')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(30, 2))).toBe('metadata')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(15))).toBe('metadata')
+    expect(update(['projekt', 'abc.jsonl'], transcript, false)).toBe('metadata')
+    expect(index.modifiedAt('abc')).toBeUndefined()
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(40))).toBe('metadata')
+  })
+
+  it('zählt das Anhängen nur für die Datei, die die Session gerade hat', async () => {
+    const { index, update } = await watched()
+    const other = resolve(claudeDir, 'projects', 'anderes', 'abc.jsonl')
+    update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
+    update(['anderes', 'abc.jsonl'], other, false, stats(10))
+    // Die Session hatte zuletzt die andere Datei; jetzt wieder diese.
+    expect(update(['projekt', 'abc.jsonl'], transcript, false, stats(20))).toBe('metadata')
+    // Eine Datei, die die Session nicht mehr hat, verschwindet: Sie bleibt bei ihrer.
+    expect(update(['anderes', 'abc.jsonl'], other, true)).toBe('metadata')
+    expect(index.modifiedAt('abc')).toBe(20)
+    expect(update(['projekt', 'abc.jsonl'], transcript, true)).toBe('metadata')
+    expect(index.modifiedAt('abc')).toBeUndefined()
+    await expect(index.historyOf('abc')).resolves.toEqual([])
+    expect(readHistoryFile).not.toHaveBeenCalled()
+  })
+
+  it('liest Zusammenfassung und Verlauf nach jeder Änderung neu', async () => {
+    const { index, update } = await watched()
+    update(['projekt', 'abc.jsonl'], transcript, false, stats(10))
+    await index.summaryOf('abc')
+    await index.summaryOf('abc')
+    await index.historyOf('abc')
+    await index.historyOf('abc')
+    expect(readTranscriptSummary).toHaveBeenCalledOnce()
+    expect(readHistoryFile).toHaveBeenCalledOnce()
+    update(['projekt', 'abc.jsonl'], transcript, false, stats(20))
+    await index.summaryOf('abc')
+    await index.historyOf('abc')
+    expect(readTranscriptSummary).toHaveBeenCalledTimes(2)
+    expect(readHistoryFile).toHaveBeenCalledTimes(2)
+  })
+
+  it('meldet Archiv-Marke und Dateien der Subagents', async () => {
+    const { update } = await watched()
+    const mark = resolve(claudeDir, 'projects', 'projekt', 'abc', 'archived.json')
+    const meta = resolve(claudeDir, 'projects', 'projekt', 'abc', 'subagents', 'agent-x.meta.json')
+    const parts = ['projekt', 'abc', 'subagents', 'agent-x.meta.json']
+    expect(update(['projekt', 'abc', 'archived.json'], mark, false, stats(1))).toBe('metadata')
+    expect(update(['projekt', 'abc', 'archived.json'], mark, true)).toBe('metadata')
+    expect(update(parts, meta, true)).toBe(false)
+    expect(update(parts, meta, false, stats(1))).toBe('subagents')
+    expect(update(parts, meta, false, stats(2))).toBe('subagents')
+    expect(update(parts, meta, true)).toBe('subagents')
+    expect(update(parts, meta, true)).toBe(false)
+  })
 })
 
 it('liest die erste Zeile neu, wenn die Datei ersetzt oder gekürzt wurde', async () => {

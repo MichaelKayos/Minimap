@@ -2,9 +2,10 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
+import { useSessionOf } from '../session-of'
 import type { Half } from '../split-view'
 import { isComplete } from '../start-steps'
-import { originTitle, originWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
+import { originTitle, originWord, statusClass, statusHint, sessionStatusWord, subagentLabel, subagentName, titleOf } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -26,7 +27,7 @@ defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
-const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
 const build = computed(() => props.sessionId === undefined
   ? terminals.newSession?.build
@@ -45,7 +46,7 @@ const failed = computed(() => starting.value &&
   (build.value?.failure !== undefined || (props.sessionId === undefined && !!terminals.newSession?.failure)))
 const statusText = computed(() => {
   if (failed.value) return t.value.environment.common.startFailed
-  return fresh.value ? t.value.environment.common.starting : statusWord(session.value?.status)
+  return fresh.value ? t.value.environment.common.starting : sessionStatusWord(session.value?.status)
 })
 /** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
 const titleText = computed(() =>
@@ -54,10 +55,12 @@ const titleText = computed(() =>
   (build.value?.fresh || starting.value ? t.value.environment.common.newSession : titleOf(session.value)))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
 const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
+/** Beenden geht, außer in der Leseansicht. */
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
-  return !!option && !option.blocked
+  return !!option && !option.blocked && !props.reading
 })
+const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.environment.sessionHeader.status)
 const agentCount = computed(() => {
   const count = session.value?.subagents?.length
   if (!count) return ''
@@ -91,7 +94,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           <span
             class="status-word"
             :class="{ empty: !statusText }"
-            :title="statusHint(session?.status) ?? t.environment.sessionHeader.status"
+            :title="statusTitle"
           >{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
@@ -126,7 +129,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           {{ t.environment.sessionHeader.takeOver }}
         </button>
         <button
-          v-if="stoppable && !reading"
+          v-if="stoppable"
           type="button"
           class="button stop"
           :title="t.environment.sessionHeader.stop"

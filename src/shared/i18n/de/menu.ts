@@ -3,7 +3,7 @@
  * von hier. Wo Windows, Linux und macOS andere Wörter haben, steht der Text je System
  * (U14): Das Menü wählt nur nach `host`, es verzweigt nicht.
  */
-export interface PerHost {
+interface PerHost {
   darwin: string
   win32: string
   linux: string

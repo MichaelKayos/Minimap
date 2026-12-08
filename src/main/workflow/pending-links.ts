@@ -8,7 +8,7 @@
 import type { PendingLink } from '../../shared/contract/workflow'
 
 /** So viele hält die App je Umgebung höchstens; die ältesten fallen weg. */
-export const MAX_PENDING_LINKS = 100
+const MAX_PENDING_LINKS = 100
 
 const byEnvironment = new Map<string, Map<string, PendingLink>>()
 

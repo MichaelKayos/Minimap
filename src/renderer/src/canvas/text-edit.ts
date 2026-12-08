@@ -7,7 +7,7 @@ import { ref, type Ref } from 'vue'
 
 export const TEXT_COMMIT_MS = 2000
 
-export interface TextEditDeps {
+interface TextEditDeps {
   /** Der Text im Dokument; `undefined`, wenn es den Knoten nicht mehr gibt. */
   textOf(id: string): string | undefined
   commit(id: string, text: string, undoGroup: string): void

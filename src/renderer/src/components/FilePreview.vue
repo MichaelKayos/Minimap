@@ -1,18 +1,13 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import {
-  PREVIEW_IMAGE_BYTES,
-  PREVIEW_TEXT_BYTES,
-  type FilePreview
-} from '../../../shared/explorer'
+import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
 import type { CanvasMode } from '../canvas/document'
 import { createAutoSaver } from '../preview/auto-saver'
 import { createEditModel, type Notice } from '../preview/edit-model'
 import { languageOf } from '../preview/language'
-import { editorLines, lineCount, lineDigits, longestLine } from '../preview/line-count'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore, type EditGuard } from '../stores/editing'
@@ -20,8 +15,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import CanvasView from './canvas/CanvasView.vue'
-import MarkdownView from './MarkdownView.vue'
-import LoadingNotice from './LoadingNotice.vue'
+import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import { api } from '../app/api'
 
@@ -80,7 +74,7 @@ const model = createEditModel({
 // Eine Canvas schreibt nur die Canvas-Ansicht, nie der Texteditor: sonst schrieben zwei in dieselbe Datei.
 const editable = computed(() => !isCanvas && model.editing.value)
 const dirty = model.dirty
-const area = useTemplateRef<HTMLTextAreaElement>('area')
+const content = useTemplateRef('content')
 
 const autoSaver = createAutoSaver({
   enabled: () => edits.autoSave,
@@ -134,8 +128,8 @@ const noticeText = computed(() => {
   return model.notice.value ? texts[model.notice.value] : ''
 })
 
-function onInput(event: Event): void {
-  model.draft.value = (event.target as HTMLTextAreaElement).value
+function onInput(text: string): void {
+  model.draft.value = text
   autoSaver.touch()
 }
 
@@ -161,7 +155,7 @@ watch(
 
 /** Der Hauptprozess meldet jeden neuen Stand der Datei. */
 function received(update: FilePreview): void {
-  const field = area.value
+  const field = content.value?.area
   const caret =
     field && document.activeElement === field
       ? { start: field.selectionStart, end: field.selectionEnd }
@@ -173,25 +167,12 @@ function received(update: FilePreview): void {
   // Lädt der Editor nach, rückt die Schreibmarke so wenig wie möglich.
   if (caret) {
     void nextTick(() => {
-      const length = area.value?.value.length ?? 0
-      area.value?.setSelectionRange(Math.min(caret.start, length), Math.min(caret.end, length))
+      const area = content.value?.area
+      const length = area?.value.length ?? 0
+      area?.setSelectionRange(Math.min(caret.start, length), Math.min(caret.end, length))
     })
   }
 }
-
-/** Die Zeilennummern als ein Text, eine je Zeile. */
-const numbers = computed(() => {
-  if (text.value === undefined) return ''
-  const count = lineCount(text.value)
-  return Array.from({ length: count }, (_, index) => index + 1).join('\n')
-})
-/** So breit wie die längste Nummer, gleich ob die Farben schon da sind. */
-const digits = computed(() => lineDigits(text.value ?? ''))
-/** Der Editor liegt über der Darstellung und ist so groß wie sie. */
-const editorSize = computed(() => ({
-  '--lines': editorLines(text.value ?? ''),
-  '--cols': longestLine(text.value ?? '')
-}))
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed<RenderJob | undefined>(() => {
@@ -224,49 +205,8 @@ watch(
   }
 )
 
-/** Das Bild als Adresse für `<img>`. Darin läuft auch in einem SVG kein Skript. */
-const imageUrl = ref<string>()
-const imageBroken = ref(false)
-function dropImage(): void {
-  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
-  imageUrl.value = undefined
-  imageBroken.value = false
-}
-watch(preview, (current) => {
-  dropImage()
-  if (current?.kind !== 'image') return
-  const blob = new Blob([current.data as Uint8Array<ArrayBuffer>], {
-    type: current.mimeType
-  })
-  imageUrl.value = URL.createObjectURL(blob)
-})
-
 const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
 
-/** „Keine Vorschau“ und warum, falls es etwas zu sagen gibt. */
-const nothing = computed<{ reason?: string } | undefined>(() => {
-  // Ungespeicherte Änderungen bleiben im Editor, was die Datei auch wird.
-  if (editable.value) return undefined
-  const current = preview.value
-  const texts = t.value.files.preview
-  if (current?.kind === 'none') {
-    return {
-      reason: current.tooLarge ? texts.imageTooLarge(megabytes(PREVIEW_IMAGE_BYTES)) : ''
-    }
-  }
-  if (current?.kind === 'unavailable') {
-    return {
-      reason: {
-        missing: texts.missing,
-        outside: texts.outside,
-        unreadable: texts.unreadable
-      }[current.reason]
-    }
-  }
-  return imageBroken.value ? { reason: texts.imageBroken } : undefined
-})
-const canOpen = computed(() => preview.value?.kind !== 'unavailable')
-const isImage = computed(() => !editable.value && preview.value?.kind === 'image')
 const truncated = computed(() => preview.value?.kind === 'text' && preview.value.truncated)
 
 async function openFile(): Promise<void> {
@@ -321,7 +261,6 @@ onBeforeUnmount(() => {
   edits.unregister(props.half, guard)
   api.preview.show({ slot: props.half })
   renderer.close()
-  dropImage()
 })
 </script>
 
@@ -377,20 +316,20 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </header>
-    <p v-if="truncated" class="banner">
+    <p v-if="truncated" class="banner notice-banner">
       {{ t.files.preview.truncated(megabytes(PREVIEW_TEXT_BYTES)) }}
       <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
     </p>
-    <p v-if="openFailure" class="banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
-    <p v-if="model.notice.value" class="banner" role="alert">
+    <p v-if="openFailure" class="banner notice-banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
+    <p v-if="model.notice.value" class="banner notice-banner" role="alert">
       {{ noticeText }}
       <button type="button" class="button" @click="reloadFromDisk">{{ t.files.editing.reload }}</button>
       <button type="button" class="button" @click="keepMine">{{ t.files.editing.keepMine }}</button>
     </p>
-    <p v-if="model.failure.value" class="banner failure" role="alert">
+    <p v-if="model.failure.value" class="banner notice-banner failure" role="alert">
       {{ t.files.editing.saveFailed(model.failure.value) }}
     </p>
-    <p v-if="canvasBanner" class="banner">{{ canvasBanner }}</p>
+    <p v-if="canvasBanner" class="banner notice-banner">{{ canvasBanner }}</p>
     <div class="body" :class="{ 'has-canvas': showCanvas }" tabindex="0" :aria-label="t.files.preview.content">
       <!-- Bleibt auch hinter dem Quelltext stehen, damit eine wieder gültige Datei sich zeigt. -->
       <CanvasView
@@ -402,52 +341,19 @@ onBeforeUnmount(() => {
         @mode="canvasMode = $event"
         @close="leave()"
       />
-      <template v-if="!showCanvas">
-        <LoadingNotice v-if="!preview" class="notice" :label="t.files.preview.reading" />
-        <div v-else-if="nothing" class="nothing">
-          <h2>{{ t.files.preview.nothing }}</h2>
-          <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
-          <button v-if="canOpen" type="button" class="button" @click="openFile">
-            {{ t.files.preview.openExternally }}
-          </button>
-        </div>
-        <div v-else-if="isImage" class="image">
-          <img
-            v-if="imageUrl"
-            :src="imageUrl"
-            :alt="label"
-            draggable="false"
-            @error="imageBroken = true"
-          />
-        </div>
-        <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
-        <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />
-        <div v-else class="numbered" :style="{ '--digits': digits }">
-          <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
-          <!--
-            Der Editor ist ein durchsichtiges Textfeld über der eingefärbten
-            Darstellung und deckt sie genau. Das HTML ist maskiert, siehe
-            `preview/highlight.ts`.
-          -->
-          <div v-if="editable" class="code editor" :style="editorSize">
-            <div v-if="html !== undefined" class="layer" v-html="html"></div>
-            <pre v-else class="layer plain">{{ text }}</pre>
-            <textarea
-              ref="area"
-              class="input"
-              :aria-label="t.files.editing.textArea"
-              spellcheck="false"
-              autocomplete="off"
-              autocapitalize="off"
-              wrap="off"
-              :value="text"
-              @input="onInput"
-            ></textarea>
-          </div>
-          <div v-else-if="html !== undefined" class="code" v-html="html"></div>
-          <pre v-else class="code">{{ text }}</pre>
-        </div>
-      </template>
+      <FilePreviewContent
+        v-if="!showCanvas"
+        ref="content"
+        :preview="preview"
+        :editable="editable"
+        :label="label"
+        :text="text"
+        :as-markdown="asMarkdown"
+        :html="html"
+        :pending="pending"
+        @open="openFile"
+        @input="onInput"
+      />
     </div>
   </div>
 </template>
@@ -573,21 +479,6 @@ onBeforeUnmount(() => {
   background: var(--hover);
 }
 
-.banner {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 12px 15px 0;
-  padding: 8px 12px;
-  color: var(--amber);
-  background: var(--amber-bg);
-  overflow-wrap: anywhere;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-m);
-}
-
 .body {
   flex: 1;
   min-height: 0;
@@ -616,31 +507,12 @@ onBeforeUnmount(() => {
   padding: 28px 22px;
 }
 
-.nothing h2,
-.nothing p {
-  margin: 0;
-}
-
-.nothing h2 {
-  font-size: var(--text-l);
-  font-weight: 670;
-}
-
-.nothing .button,
 .banner .button {
   white-space: normal;
 }
 
 .image {
   padding: 16px;
-}
-
-/* Kariert, damit man auch dunkle Bilder ohne Hintergrund sieht. */
-.image img {
-  display: block;
-  max-width: 100%;
-  margin: 0 auto;
-  background: repeating-conic-gradient(var(--checker-light) 0 25%, var(--checker-dark) 0 50%) 0 0 / 16px 16px;
 }
 
 /* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
@@ -650,88 +522,6 @@ onBeforeUnmount(() => {
   min-width: 100%;
   min-height: 100%;
   background: var(--base);
-}
-
-.gutter,
-.code,
-.code :deep(pre) {
-  font-family: var(--mono);
-  font-size: var(--text-m);
-  line-height: 22px;
-}
-
-.code :deep(code) {
-  font: inherit;
-}
-
-/* Bleibt beim waagerechten Scrollen stehen und kommt nicht mit in die Zwischenablage. */
-.gutter {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  flex-shrink: 0;
-  width: calc(var(--digits) * 1ch + 28px);
-  box-sizing: border-box;
-  margin: 0;
-  padding: 12px 12px 12px 16px;
-  color: var(--hidden);
-  text-align: right;
-  background: var(--base);
-  user-select: none;
-}
-
-.code {
-  flex: 1;
-}
-
-pre.code,
-.layer.plain,
-.code :deep(pre) {
-  min-height: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 12px 16px;
-  background: var(--base) !important;
-  tab-size: 4;
-}
-
-/* Die Darstellung gibt die Größe vor, das Textfeld liegt genau darüber. */
-.editor {
-  position: relative;
-  min-width: calc(var(--cols) * 1ch + 32px);
-  min-height: calc(var(--lines) * 22px + 24px);
-}
-
-/* Kopiert wird der Text des Textfelds, nicht zusätzlich der der Darstellung. */
-.layer {
-  user-select: none;
-}
-
-.input {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 12px 16px;
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 22px;
-  color: transparent;
-  white-space: pre;
-  tab-size: 4;
-  resize: none;
-  background: transparent;
-  border: 0;
-  outline: none;
-  caret-color: var(--text);
-}
-
-.input::selection {
-  color: transparent;
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .banner.failure {

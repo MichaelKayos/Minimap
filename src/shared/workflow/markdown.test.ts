@@ -187,6 +187,16 @@ describe('Was nur Text ist', () => {
     expect(removeCriterion(text, 0)).toContain('## Abnahmekriterien\n\n\n```md\n- [ ] im Code')
   })
 
+  it('endet „Comments“ am nächsten Abschnitt, übersieht Überschriften in Code und blendet offene Code-Blöcke bis zum Ende aus', () => {
+    const criteria = (body: string): string[] => readTicket(path, body, 'h')!.criteria.map(({ label }) => label)
+    expect(criteria('# 01: T\n\n## Kommentare\n\n- [ ] weg\n\n## Kriterien\n\n- [ ] da\n')).toEqual(['da'])
+    expect(criteria('# 01: T\n\n## Comments\n\n- [ ] weg\n\n# Neu\n\n- [x] auch da\n')).toEqual(['auch da'])
+    expect(criteria('# 01: T\n\n## Comments\n\n~~~\n## Kriterien\n~~~\n\n- [ ] weg\n')).toEqual([])
+    expect(criteria('# 01: T\n\n- [ ] da\n\n  ```\n- [ ] im Code\n')).toEqual(['da'])
+    expect(criteria('# 01: T\n\n### Unterabschnitt\n\n- [ ] da\n')).toEqual(['da'])
+    expect(criteria('# 01: T\n\n## Comments\n\n### Tief\n\n- [ ] weg\n')).toEqual([])
+  })
+
   it('liest und setzt den Status nur im Kopf des Tickets', () => {
     const late = '# 01: T\n\n## Comments\n\nStatus: done heißt hier etwas anderes\n'
     expect(readTicket(path, late, 'h')!.status).toBe('')

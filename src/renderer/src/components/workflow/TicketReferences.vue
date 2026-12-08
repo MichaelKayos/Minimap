@@ -5,7 +5,7 @@
  * im schmalen Fenster ein Knopf, wo der Explorer fehlt. Den Pfad von Hand gibt
  * es hinter „Pfad eingeben …“.
  */
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
@@ -117,12 +117,17 @@ watch(() => props.ticket.path, () => {
   typing.value = false
   manualPath.value = ''
 })
+
+/** Der Abschnitt zeigt, dass er eine gezogene Datei annimmt. */
+const armed = computed(() => !props.readOnly && terminals.dragging === 'file')
+const dropText = computed(() => (dropping.value ? t.value.workflow.ticket.dropNow : t.value.workflow.ticket.dropHere))
+const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
 </script>
 
 <template>
   <section
     class="section references-section"
-    :class="{ dropping, armed: !readOnly && terminals.dragging === 'file' }"
+    :class="{ dropping, armed }"
     aria-labelledby="ticket-references"
     @dragenter="dragOver"
     @dragover="dragOver"
@@ -153,7 +158,7 @@ watch(() => props.ticket.path, () => {
       </li>
     </ul>
     <div v-if="!readOnly" class="dropzone" :class="{ active: dropping }">
-      <p class="drop-text"><AppIcon name="link" /> <span>{{ dropping ? t.workflow.ticket.dropNow : t.workflow.ticket.dropHere }}</span></p>
+      <p class="drop-text"><AppIcon name="link" /> <span>{{ dropText }}</span></p>
       <div class="drop-actions">
         <button type="button" class="button" @click="choosing = true"><AppIcon name="file" /> {{ t.workflow.ticket.chooseFile }}</button>
         <button v-if="!typing" type="button" class="button quiet" @click="startTyping">{{ t.workflow.ticket.enterPathToggle }}</button>
@@ -170,7 +175,7 @@ watch(() => props.ticket.path, () => {
           :placeholder="t.workflow.ticket.enterPath"
           @keydown="pathKeydown"
         />
-        <button type="submit" class="button" :disabled="!manualPath.trim() || busy"><AppIcon name="plus" /> {{ t.workflow.ticket.add }}</button>
+        <button type="submit" class="button" :disabled="cannotAdd"><AppIcon name="plus" /> {{ t.workflow.ticket.add }}</button>
       </form>
     </div>
     <FileSearch v-if="choosing" @close="choosing = false" @open="chosen" />

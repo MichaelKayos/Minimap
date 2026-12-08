@@ -1,0 +1,176 @@
+<script setup lang="ts">
+/**
+ * Die Karte „Neue Session“ vorn im Raster (EnvironmentView.vue): Ein Klick
+ * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, der Pfeil
+ * daneben die Vorlagen für eine Session ohne Feature.
+ */
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { api } from '../app/api'
+import { appShortcut as shortcut } from '../app/shortcut'
+import { useMessages } from '../i18n'
+import { choiceSummary } from '../new-session-options'
+import { measureAfterPaint } from '../performance'
+import { reportError } from '../report-error'
+import { useTerminalsStore } from '../stores/terminals'
+import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
+import AppIcon from './AppIcon.vue'
+import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
+
+const terminals = useTerminalsStore()
+const workflow = useWorkflowStore()
+const t = useMessages()
+
+/** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
+const quickChoices = ref('')
+let stopChoices: (() => void) | undefined
+
+/** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
+function newSessionClicked(event: MouseEvent): void {
+  if (event.altKey) return terminals.openDialog()
+  // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
+  const clickedAt = performance.now()
+  void terminals.startNewSession()
+  measureAfterPaint('minimap.sessions.new-frame', clickedAt)
+}
+
+/**
+ * Der Pfeil neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
+ * für eine Session ohne Feature füllt den Prompt im Dialog „Neue Session“;
+ * Ordner, Worktree und Modell wählt man dort.
+ */
+function continueWithTemplate(choice: TemplateChoice): void {
+  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+}
+
+onMounted(() => {
+  stopChoices = api.newSession.onChoicesChanged((choices) => (quickChoices.value = choiceSummary(choices)))
+  api.newSession.choices()
+    .then((choices) => (quickChoices.value = choiceSummary(choices)))
+    .catch((error: unknown) => reportError('Gemerkte Wahl lesen', error))
+})
+onBeforeUnmount(() => stopChoices?.())
+</script>
+
+<template>
+  <div class="new-card">
+    <button
+      type="button"
+      class="new-session"
+      :title="t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
+      aria-describedby="new-session-hint"
+      @click="newSessionClicked"
+    >
+      <span class="new-icon"><AppIcon name="plus" /></span>
+      {{ t.environment.common.newSession }}
+      <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
+      <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
+    </button>
+    <!-- Der Pfeil öffnet die Vorlagen für eine Session ohne Feature; „Weiter“ führt in den Dialog. -->
+    <TemplateSplitButton
+      class="new-options-split"
+      entry="session"
+      :subject="() => ({ kind: 'session' })"
+      arrow-class="button quiet"
+      :context="t.workflow.templates.picker.forSession"
+      :start-label="t.workflow.templates.picker.continue"
+      :picker-title="t.workflow.templates.picker.sessionTitle"
+      @start="continueWithTemplate"
+    >
+      <button type="button" class="button quiet new-options main" @click="terminals.openDialog()">
+        {{ t.environment.view.withOptions }}
+      </button>
+    </TemplateSplitButton>
+    <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
+    <span id="new-session-hint" class="visually-hidden">
+      {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
+    </span>
+  </div>
+</template>
+
+<style scoped>
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+.new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-session:focus-visible {
+  outline: 0;
+}
+
+.new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card:hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+.quick-choices {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 var(--text-s) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.new-options-split {
+  /* Über der Fläche von „Neue Session“ (::after): Ein Klick hier startet keine Session. */
+  position: relative;
+  margin-top: -12px;
+}
+
+.new-options,
+.new-options-split :deep(.arrow) {
+  min-height: 26px;
+  font-size: var(--text-s);
+}
+
+.new-options {
+  padding: 3px 8px;
+}
+
+@container (max-width: 560px) {
+  .new-card { min-height: 116px; }
+}
+</style>

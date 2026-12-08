@@ -10,11 +10,13 @@
  * schließt und gibt den Fokus an den Knopf zurück, ein Buchstabe springt zum
  * nächsten Wort mit diesem Anfang.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import { usePopupMenu } from '../../popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { statusMenuKey } from './status-menu-keys'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
 const workflow = useWorkflowStore()
@@ -24,9 +26,9 @@ const hintId = useId()
 /** Das Menü hängt am Knopf (CSS-Anker), damit der rollende Bereich der Details es nicht abschneidet. */
 const anchor = `--status-menu-${menuId.replace(/[^a-zA-Z0-9_-]/g, '')}`
 
-const open = ref(false)
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
+const { open, hide } = usePopupMenu(root, toggle)
 const items = ref<HTMLButtonElement[]>([])
 
 const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
@@ -38,12 +40,6 @@ async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
   const current = manualStatuses.findIndex((status) => status === props.status)
   const at = focus === 'last' ? items.value.length - 1 : focus === 'current' && current >= 0 ? current : 0
   items.value[at]?.focus()
-}
-
-function hide(returnFocus: boolean): void {
-  if (!open.value) return
-  open.value = false
-  if (returnFocus) toggle.value?.focus()
 }
 
 async function choose(status: ManualStatus): Promise<void> {
@@ -73,44 +69,23 @@ function focusItem(at: number): void {
 
 function onMenuKey(event: KeyboardEvent): void {
   const at = items.value.findIndex((item) => item === document.activeElement)
-  if (event.key === 'Escape') {
+  const action = statusMenuKey(event, at, choices.value.map(({ word }) => word))
+  if (!action) return
+  if (action.kind === 'focus') {
+    event.preventDefault()
+    focusItem(action.at)
+    return
+  }
+  // Esc gehört dem Menü allein; Tab schließt und geht weiter zum nächsten Element.
+  if (action.returnFocus) {
     event.preventDefault()
     event.stopPropagation()
-    hide(true)
-  } else if (event.key === 'Tab') {
-    hide(false)
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    focusItem(at + (event.key === 'ArrowDown' ? 1 : -1))
-  } else if (event.key === 'Home' || event.key === 'End') {
-    event.preventDefault()
-    focusItem(event.key === 'Home' ? 0 : -1)
-  } else if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    // Tippen springt zum nächsten Wort mit diesem Anfang.
-    const letter = event.key.toLocaleLowerCase()
-    const list = choices.value
-    for (let step = 1; step <= list.length; step++) {
-      const next = (at + step) % list.length
-      if (list[next]!.word.toLocaleLowerCase().startsWith(letter)) {
-        event.preventDefault()
-        focusItem(next)
-        return
-      }
-    }
   }
+  hide(action.returnFocus)
 }
 
-/** Ein Klick daneben schließt das Menü. */
-function outside(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node)) hide(false)
-}
-watch(open, (now) => {
-  if (now) document.addEventListener('pointerdown', outside, true)
-  else document.removeEventListener('pointerdown', outside, true)
-})
 watch(() => props.busy, (now) => now && hide(false))
 watch(() => props.path, () => hide(false))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
 </script>
 
 <template>
@@ -235,29 +210,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   flex-direction: column;
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
 .menu-item {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px 0 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item[aria-checked='true'] .item-word {

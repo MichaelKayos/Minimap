@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, realpath, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { CANVAS_EDIT_BYTES, type CanvasState, type SaveResult } from '../../shared/canvas/model'
+import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import { isInside } from '../folders'
 import { resolveEntry } from './entries'
 
@@ -11,7 +11,7 @@ const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
 const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
 
 /** Die Prüfsumme, mit der die Oberfläche merkt, ob die Datei sich geändert hat. */
-export function hashOf(text: string): string {
+export function sha256OfText(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
@@ -37,7 +37,7 @@ async function stateOf(file: FileHandle): Promise<CanvasState> {
   try {
     // Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert.
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-    return { kind: 'text', text, hash: hashOf(text) }
+    return { kind: 'text', text, hash: sha256OfText(text) }
   } catch {
     return unreadable
   }
@@ -73,7 +73,7 @@ export async function readCanvas(environmentPath: string, entry: unknown): Promi
   return readTarget(found.target)
 }
 
-function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message: string): SaveResult {
+function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message: string): CanvasSaveResult {
   return { kind: 'failed', reason, message }
 }
 
@@ -122,6 +122,46 @@ async function newEntry(
   return { folder, name: basename(full) }
 }
 
+/** Wohin das Speichern schreibt: das aufgelöste Ziel, sein Ordner und ob die Datei neu entsteht. */
+interface SaveTarget {
+  folder: string
+  target: string
+  isNew: boolean
+}
+
+/** Das Ziel zum Speichern, sonst warum es keines gibt. Ohne `create` entsteht keine neue Datei. */
+async function saveTargetOf(
+  environmentPath: string,
+  entry: string,
+  create: boolean
+): Promise<SaveTarget | ReturnType<typeof failed>> {
+  const found = await resolveEntry(environmentPath, entry)
+  if (found) {
+    if (found.target) return { folder: dirname(found.target), target: found.target, isNew: false }
+    const reason = await unresolvedReason(found.path)
+    return failed(reason, `${reason}: ${entry}`)
+  }
+  const fresh = await newEntry(environmentPath, entry)
+  if (fresh === 'outside') return failed('outside', `outside: ${entry}`)
+  if (fresh === 'missing' || !create) return failed('missing', `missing: ${entry}`)
+  if (fresh === 'exists') {
+    // Inzwischen ist sie doch da: Wie jedes Speichern.
+    const again = await resolveEntry(environmentPath, entry)
+    if (!again?.target) return failed('outside', `outside: ${entry}`)
+    return { folder: dirname(again.target), target: again.target, isNew: false }
+  }
+  return { folder: fresh.folder, target: join(fresh.folder, fresh.name), isNew: true }
+}
+
+/** Der Stand der Datei, wenn er nicht mehr der bei `baseHash` ist; sonst `undefined`. */
+async function changedSince(target: string, baseHash: string, create: boolean): Promise<CanvasState | undefined> {
+  const current = await readTarget(target)
+  if (current.kind === 'text' && current.hash === baseHash) return undefined
+  // Weg, seit die Oberfläche es sah: Wiederherstellen ist gewollt.
+  if (current.kind === 'unavailable' && current.reason === 'missing' && create) return undefined
+  return current
+}
+
 /**
  * Schreibt `text`, wenn die Datei noch so ist wie bei `baseHash`. Sonst bleibt
  * sie, wie sie ist, und die Antwort nennt ihren Stand. `create` legt eine
@@ -135,54 +175,23 @@ export async function saveCanvas(
   baseHash: string,
   text: string,
   create: boolean
-): Promise<SaveResult> {
+): Promise<CanvasSaveResult> {
   if (typeof entry !== 'string') return failed('missing', 'missing: no path')
-  let found = await resolveEntry(environmentPath, entry)
-  let folder: string
-  let target: string
-  let isNew = false
-  if (found) {
-    if (!found.target) {
-      const reason = await unresolvedReason(found.path)
-      return failed(reason, `${reason}: ${entry}`)
-    }
-    target = found.target
-    folder = dirname(target)
-  } else {
-    const fresh = await newEntry(environmentPath, entry)
-    if (fresh === 'outside') return failed('outside', `outside: ${entry}`)
-    if (fresh === 'missing' || !create) return failed('missing', `missing: ${entry}`)
-    if (fresh === 'exists') {
-      // Inzwischen ist sie doch da: Wie jedes Speichern.
-      found = await resolveEntry(environmentPath, entry)
-      if (!found?.target) return failed('outside', `outside: ${entry}`)
-      target = found.target
-      folder = dirname(target)
-    } else {
-      isNew = true
-      folder = fresh.folder
-      target = join(fresh.folder, fresh.name)
-    }
-  }
+  const place = await saveTargetOf(environmentPath, entry, create)
+  if ('kind' in place) return place
+  const { folder, target, isNew } = place
 
   const temp = join(folder, `.${basename(target)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
   try {
     await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
     // Vergleichen und ersetzen liegen nur durch das Lesen getrennt.
-    if (!isNew) {
-      const current = await readTarget(target)
-      const same = current.kind === 'text' && current.hash === baseHash
-      if (!same) {
-        if (current.kind === 'unavailable' && current.reason === 'missing' && create) {
-          // Weg, seit die Oberfläche es sah: Wiederherstellen ist gewollt.
-        } else {
-          await rm(temp, { force: true })
-          return { kind: 'changed', state: current }
-        }
-      }
+    const changed = isNew ? undefined : await changedSince(target, baseHash, create)
+    if (changed) {
+      await rm(temp, { force: true })
+      return { kind: 'changed', state: changed }
     }
     await replaceFile(temp, target)
-    return { kind: 'saved', hash: hashOf(text) }
+    return { kind: 'saved', hash: sha256OfText(text) }
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined)
     const message = error instanceof Error ? error.message : String(error)

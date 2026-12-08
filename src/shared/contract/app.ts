@@ -8,14 +8,14 @@ import { event, message, none, request, type } from './define'
 import { requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
-export const uiErrorReport = v.strictObject({
+const uiErrorReportSchema = v.strictObject({
   operation: v.pipe(v.string(), v.maxLength(200)),
   type: v.pipe(v.string(), v.maxLength(100)),
   message: v.optional(v.pipe(v.string(), v.maxLength(1000))),
   frames: v.pipe(v.array(v.pipe(v.string(), v.maxLength(500))), v.maxLength(8))
 })
 
-export type UiErrorReport = v.InferOutput<typeof uiErrorReport>
+export type UiErrorReport = v.InferOutput<typeof uiErrorReportSchema>
 
 export const app = {
   /**
@@ -45,7 +45,7 @@ export const app = {
    */
   notice: event('app.notice', type<WindowNotice>()),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
-  reportError: message('app.report-error', { in: uiErrorReport }),
+  reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
   answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */

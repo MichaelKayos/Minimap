@@ -8,7 +8,7 @@ import { reportError } from '../report-error'
 /** Danach gibt die App auf und zeigt den reinen Text. */
 const TIMEOUT_MS = 20_000
 
-export interface PreviewRenderer {
+interface PreviewRenderer {
   /** Von den wartenden Aufträgen zählt nur der letzte. */
   render(job: RenderJob): void
   close(): void

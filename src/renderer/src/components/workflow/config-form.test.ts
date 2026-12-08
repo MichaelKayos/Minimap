@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../shared/workflow/config'
-import { byAttention, codeParts, firstLine, isDirty, keepReason } from './config-form'
+import { byAttention, codeParts, firstLine, footerNote, isDirty, keepReason } from './config-form'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'a', 'b', 'c')
@@ -43,6 +43,15 @@ describe('codeParts', () => {
       { text: '{{datei}}', code: true },
       { text: ' und Text', code: false }
     ])
+  })
+})
+
+describe('footerNote', () => {
+  it('nennt einen Fehler vor dem, was das Speichern aufhält, und sonst nichts', () => {
+    expect(footerNote('kaputt', 'Name fehlt')).toEqual({ text: 'kaputt', error: true })
+    expect(footerNote(undefined, 'Name fehlt')).toEqual({ text: 'Name fehlt', error: false })
+    expect(footerNote('', '')).toBeUndefined()
+    expect(footerNote(undefined, undefined)).toBeUndefined()
   })
 })
 

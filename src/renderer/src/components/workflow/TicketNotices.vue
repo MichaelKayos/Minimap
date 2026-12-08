@@ -40,6 +40,11 @@ const visible = computed(() => showsNotices({
   conflictPath: pending.value?.path,
   failedLinks: failedLinks.value.length
 }))
+/** Der Knopf zur Änderung: neu anwenden nach einer Änderung von außen, sonst noch einmal versuchen. */
+const retryLabel = computed(() => (pending.value?.reason === 'changed' ? t.value.workflow.pending.reapply : t.value.workflow.pending.retry))
+/** „Datei ansehen“ nur bei einer Änderung von außen und nicht schon im Reiter Markdown. */
+const showViewFile = computed(() => pending.value?.reason === 'changed' && workflow.tab !== 'markdown')
+const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
 </script>
 
 <template>
@@ -48,10 +53,10 @@ const visible = computed(() => showsNotices({
       <p>{{ pendingText }}</p>
       <div class="notice-actions">
         <button type="button" class="button" :disabled="busy" @click="workflow.reapply(ticket.path)">
-          {{ pending.reason === 'changed' ? t.workflow.pending.reapply : t.workflow.pending.retry }}
+          {{ retryLabel }}
         </button>
         <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">{{ t.workflow.pending.discard }}</button>
-        <button v-if="pending.reason === 'changed' && workflow.tab !== 'markdown'" type="button" class="text-button" @click="workflow.tab = 'markdown'">
+        <button v-if="showViewFile" type="button" class="text-button" @click="workflow.tab = 'markdown'">
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>
@@ -64,7 +69,7 @@ const visible = computed(() => showsNotices({
       </div>
     </div>
     <!-- Eigener Bereich je Art: Ein Fehler wird sofort angesagt, ein Erfolg höflich. -->
-    <div v-if="notice" class="ticket-notice" :class="tone" :role="tone === 'error' ? 'alert' : 'status'">
+    <div v-if="notice" class="ticket-notice" :class="tone" :role="noticeRole">
       <p>{{ notice.text }}</p>
       <button v-if="notice.action" type="button" class="text-button notice-action" @click="notice.action.run()">{{ notice.action.label }}</button>
       <button type="button" class="icon-button dismiss" :aria-label="t.workflow.ticketDetails.dismiss" :title="t.workflow.ticketDetails.dismiss" @click="workflow.dismissNotice()">

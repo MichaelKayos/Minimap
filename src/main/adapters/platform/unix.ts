@@ -3,9 +3,10 @@
  * wo Claude Code liegt und welche Variablen gelten (ADR 0007). Was sich je
  * System unterscheidet (Shell, Ordner), steht in `darwin.ts` und `linux.ts`.
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { messages } from '../../../shared/i18n/current'
 import { randomUUID } from 'node:crypto'
+import type { Readable } from 'node:stream'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { OutputFilter, ShellResult } from '../../ports/claude-cli'
@@ -194,25 +195,27 @@ export function createUnixPlatform(
   }
 }
 
-/** Startet `claude` ohne Shell, mit den Variablen der Login-Shell. */
-function runDirect(
-  file: string,
-  args: readonly string[],
-  env: Record<string, string | undefined>,
-  cwd?: string
+/**
+ * Sammelt stdout und stderr eines Kindprozesses bis zum Ende. `kill` beendet ihn
+ * nach dem Zeitlimit; `finish` macht aus Ausgabe und Exitcode das Ergebnis oder
+ * einen Fehler.
+ */
+function collect(
+  child: ChildProcessByStdio<null, Readable, Readable>,
+  timeoutMessage: string,
+  kill: () => void,
+  finish: (exitCode: number | null, stdout: string, stderr: string) => ShellResult | Error
 ): Promise<ShellResult> {
   return new Promise((resolve, reject) => {
-    // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-    const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
     child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
     const timeout = setTimeout(() => {
-      child.kill('SIGKILL')
+      kill()
       child.stdout.destroy()
       child.stderr.destroy()
-      reject(new Error(messages().failures.platform.claudeTimeout))
+      reject(new Error(timeoutMessage))
     }, SHELL_TIMEOUT_MS)
     child.on('error', (error) => {
       clearTimeout(timeout)
@@ -220,10 +223,29 @@ function runDirect(
     })
     child.on('close', (exitCode) => {
       clearTimeout(timeout)
-      if (exitCode === null) reject(new Error(messages().failures.platform.claudeEnded))
-      else resolve({ stdout, stderr, exitCode })
+      const result = finish(exitCode, stdout, stderr)
+      if (result instanceof Error) reject(result)
+      else resolve(result)
     })
   })
+}
+
+/** Startet `claude` ohne Shell, mit den Variablen der Login-Shell. */
+function runDirect(
+  file: string,
+  args: readonly string[],
+  env: Record<string, string | undefined>,
+  cwd?: string
+): Promise<ShellResult> {
+  // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
+  const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  return collect(
+    child,
+    messages().failures.platform.claudeTimeout,
+    () => child.kill('SIGKILL'),
+    (exitCode, stdout, stderr) =>
+      exitCode === null ? new Error(messages().failures.platform.claudeEnded) : { stdout, stderr, exitCode }
+  )
 }
 
 function runInLoginShell(
@@ -231,23 +253,19 @@ function runInLoginShell(
   command: string,
   options: { cwd?: string | undefined } = {}
 ): Promise<ShellResult> {
-  return new Promise((resolve, reject) => {
-    const marker = newMarker()
-    const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
-      cwd: options.cwd,
-      // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
-      // `npm run dev` nicht das Terminal an sich ziehen.
-      detached: true
-    })
-
-    let stdout = ''
-    let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
-    child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
-
-    const timeout = setTimeout(() => {
+  const marker = newMarker()
+  const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
+    cwd: options.cwd,
+    // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
+    // `npm run dev` nicht das Terminal an sich ziehen.
+    detached: true
+  })
+  return collect(
+    child,
+    messages().failures.platform.loginShellTimeout,
+    () => {
       // Die ganze Prozessgruppe beenden, nicht nur die Shell.
       if (child.pid) {
         try {
@@ -256,26 +274,16 @@ function runInLoginShell(
           // Die Gruppe ist schon weg.
         }
       }
-      child.stdout.destroy()
-      child.stderr.destroy()
-      reject(new Error(messages().failures.platform.loginShellTimeout))
-    }, SHELL_TIMEOUT_MS)
-
-    child.on('error', (error) => {
-      clearTimeout(timeout)
-      reject(error)
-    })
-    child.on('close', (exitCode) => {
-      clearTimeout(timeout)
+    },
+    (exitCode, stdout, stderr) => {
       const out = betweenMarkers(stdout, marker)
       const err = betweenMarkers(stderr, marker)
       if (exitCode === null || out === undefined || err === undefined) {
         // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
         const text = messages().failures
-        reject(new Error(exitCode === null ? text.platform.loginShellFailed : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`))
-      } else {
-        resolve({ stdout: out, stderr: err, exitCode })
+        return new Error(exitCode === null ? text.platform.loginShellFailed : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`)
       }
-    })
-  })
+      return { stdout: out, stderr: err, exitCode }
+    }
+  )
 }

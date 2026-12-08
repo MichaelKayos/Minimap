@@ -55,7 +55,7 @@ export function watchCanvas(
   }
 }
 
-export interface FilesWatcher {
+interface FilesWatcher {
   /** Ersetzt die Dateien, höchstens `MAX_CANVAS_FILES`. Pfade wie im Knoten. */
   set(files: readonly string[]): void
   close(): void

@@ -45,9 +45,9 @@ export interface ContentStep {
   hash?: string
 }
 
-export const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
+const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 /** Die Dateien, die die Einrichtung nur anlegt, wenn sie fehlen, mit ihrer Vorlage. */
-export const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
+const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
   ['GLOSSARY.md', 'glossary'],
   ['docs/agents/issue-tracker.md', 'issue-tracker'],
   ['docs/agents/triage-labels.md', 'triage-labels'],
@@ -95,7 +95,7 @@ function ownSection(text: string, section: string): string | undefined {
   return found !== undefined && found === withEnding(section, lineEnding(text)) ? found : undefined
 }
 
-export interface ContentInput {
+interface ContentInput {
   templates: Record<SetupTemplateId, ResolvedTemplate>
   files: Record<string, Probe>
   /** Weitere Dateien, die nur angelegt werden, wenn sie fehlen: das erste Feature. */
@@ -139,31 +139,34 @@ function sectionStep(path: string, resolved: ResolvedTemplate, probe: Probe): Co
  */
 export function planContent({ templates, files, extra = [] }: ContentInput): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
   const probe = (path: string): Probe => files[path] ?? { kind: 'missing' }
-  const agents = probe('AGENTS.md')
-  const claude = probe('CLAUDE.md')
+  const { agentFile, steps } = agentSteps(templates, probe('AGENTS.md'), probe('CLAUDE.md'))
+  for (const [path, template] of [...PLAIN_FILES, ...extra]) steps.push(plainStep(path, template, templates[template], probe(path)))
+  return { agentFile, steps }
+}
+
+/** Die Agenten-Datei für den Abschnitt, falls es schon eine gibt, und die Schritte für beide. */
+function agentSteps(templates: ContentInput['templates'], agents: Probe, claude: Probe): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
   // Was ein früherer Lauf genau so angelegt hat, zählt hier als fehlend.
   const ours = (found: Probe, id: SetupTemplateId): boolean => found.kind === 'file' && found.text === templates[id].text
   const agentsThere = agents.kind !== 'missing' && !ours(agents, 'agents')
   const claudeThere = claude.kind !== 'missing' && !ours(claude, 'claude-import')
-  const steps: ContentStep[] = []
-  let agentFile: SetupRecord['agentFile'] = 'AGENTS.md'
   if (!agentsThere && !claudeThere) {
-    steps.push(plainStep('AGENTS.md', 'agents', templates.agents, agents))
-    steps.push(plainStep('CLAUDE.md', 'claude-import', templates['claude-import'], claude))
-  } else {
-    agentFile = agentsThere ? 'AGENTS.md' : 'CLAUDE.md'
-    const other = agentFile === 'AGENTS.md' ? 'CLAUDE.md' : 'AGENTS.md'
-    const section = sectionStep(agentFile, templates['agents-section'], agentFile === 'AGENTS.md' ? agents : claude)
-    steps.push(section)
-    const otherProbe = probe(other)
-    // Die andere wird nicht angelegt; gibt es sie, bleibt sie unberührt.
-    if (otherProbe.kind !== 'missing') {
-      const template = other === 'AGENTS.md' ? 'agents' : 'claude-import'
-      steps.push(step(other, template, templates[template], 'skip', 'skipped'))
+    return {
+      agentFile: 'AGENTS.md',
+      steps: [
+        plainStep('AGENTS.md', 'agents', templates.agents, agents),
+        plainStep('CLAUDE.md', 'claude-import', templates['claude-import'], claude)
+      ]
     }
-    steps.sort((a, b) => AGENT_FILES.indexOf(a.path as 'AGENTS.md') - AGENT_FILES.indexOf(b.path as 'AGENTS.md'))
   }
-  for (const [path, template] of [...PLAIN_FILES, ...extra]) steps.push(plainStep(path, template, templates[template], probe(path)))
+  const agentFile = agentsThere ? 'AGENTS.md' : 'CLAUDE.md'
+  const steps = [sectionStep(agentFile, templates['agents-section'], agentsThere ? agents : claude)]
+  // Die andere wird nicht angelegt; gibt es sie, bleibt sie unberührt.
+  const [other, otherProbe, template] = agentsThere
+    ? (['CLAUDE.md', claude, 'claude-import'] as const)
+    : (['AGENTS.md', agents, 'agents'] as const)
+  if (otherProbe.kind !== 'missing') steps.push(step(other, template, templates[template], 'skip', 'skipped'))
+  steps.sort((a, b) => AGENT_FILES.indexOf(a.path as 'AGENTS.md') - AGENT_FILES.indexOf(b.path as 'AGENTS.md'))
   return { agentFile, steps }
 }
 

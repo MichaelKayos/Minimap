@@ -37,7 +37,7 @@ import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/con
 import { api } from '../../app/api'
 import { presetColor, type CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
-import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
+import { createCanvasDocument, type CanvasMode, type CanvasNotice } from '../../canvas/document'
 import { createFirstFit, fitPadding, toFlow, visiblePaths, type CanvasEdgeData, type CanvasNodeData } from '../../canvas/flow'
 import {
   FILE_NODE_SIZE,
@@ -55,7 +55,8 @@ import {
   reconnectEdge,
   sideAt,
   vaultFrom,
-  type EdgeEnd
+  type EdgeEnd,
+  type KeyAction
 } from '../../canvas/interaction'
 import { createTextEdit } from '../../canvas/text-edit'
 import { currentLanguage, useMessages } from '../../i18n'
@@ -557,16 +558,40 @@ function dragStop(event: DragEvent): void {
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 }
-function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing || !usable.value) return
+/** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Hälften haben Vorrang. */
+function ownsKey(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.isComposing || !usable.value) return false
   // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
-  if (document.querySelector('dialog:modal') || terminals.pickerOpen || terminals.dialogOpen || terminals.searchOpen) return
+  if (document.querySelector('dialog:modal') || terminals.pickerOpen || terminals.dialogOpen || terminals.searchOpen) return false
   // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
   const element = root.value
-  if (!element || element.getClientRects().length === 0) return
+  if (!element || element.getClientRects().length === 0) return false
   const scope = element.parentElement ?? element
   const target = event.target
-  if (!(target instanceof Node) || !(target === document.body || scope.contains(target))) return
+  return target instanceof Node && (target === document.body || scope.contains(target))
+}
+
+/** Was jede Tasten-Aktion an der Canvas tut. */
+const KEY_ACTIONS: { [K in KeyAction['kind']]: (action: Extract<KeyAction, { kind: K }>) => void } = {
+  delete: () => remove(),
+  undo: () => canvas.undo(),
+  redo: () => canvas.redo(),
+  selectAll: () => {
+    clearSelection()
+    // Alles, nicht nur das Gezeichnete: `getNodes` kennt mit `onlyRenderVisibleElements` nur den Ausschnitt.
+    addSelectedNodes(store.nodes.filter((n) => !n.hidden))
+    addSelectedEdges(store.edges.filter((e) => !e.hidden))
+  },
+  clearSelection: () => clearSelection(),
+  move: (action) => {
+    const chosen = selection.value
+    // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
+    canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
+  }
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!ownsKey(event)) return
   const action = keyAction(event, {
     active: props.active,
     typing: isTyping(event.target),
@@ -575,31 +600,7 @@ function onKeydown(event: KeyboardEvent): void {
   })
   if (!action) return
   event.preventDefault()
-  const chosen = selection.value
-  switch (action.kind) {
-    case 'delete':
-      remove()
-      break
-    case 'undo':
-      canvas.undo()
-      break
-    case 'redo':
-      canvas.redo()
-      break
-    case 'selectAll':
-      clearSelection()
-      // Alles, nicht nur das Gezeichnete: `getNodes` kennt mit `onlyRenderVisibleElements` nur den Ausschnitt.
-      addSelectedNodes(store.nodes.filter((n) => !n.hidden))
-      addSelectedEdges(store.edges.filter((e) => !e.hidden))
-      break
-    case 'clearSelection':
-      clearSelection()
-      break
-    case 'move':
-      // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
-      canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
-      break
-  }
+  ;(KEY_ACTIONS[action.kind] as (action: KeyAction) => void)(action)
 }
 
 // --- Hinweise und Schließen ---
@@ -614,6 +615,24 @@ const notice = computed(() => {
   }
   if (current.kind === 'saveFailed') return { kind: current.kind, text: texts.saveFailed(current.message) }
   return { kind: current.kind, text: current.kind === 'invalid' ? texts.invalid : texts.deleted }
+})
+
+/** Die Knöpfe im Hinweis, je Art. */
+const noticeActions = computed((): { label: string; run: () => void }[] => {
+  const texts = t.value.files.canvas.edit
+  const actions: Record<CanvasNotice['kind'], { label: string; run: () => void }[]> = {
+    overwritten: [
+      { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
+      { label: texts.dismiss, run: () => { canvas.notice.value = undefined } }
+    ],
+    deleted: [
+      { label: texts.restore, run: () => canvas.restore() },
+      { label: texts.close, run: () => emit('close') }
+    ],
+    saveFailed: [{ label: texts.retry, run: () => void canvas.flush() }],
+    invalid: []
+  }
+  return notice.value ? actions[notice.value.kind] : []
 })
 
 /** So lange wartet ein erneuter Versuch, damit eine kurze Sperre vorbeigehen kann. */
@@ -690,19 +709,9 @@ onBeforeUnmount(() => {
   <div ref="root" class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
     <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.files.canvas.loading" />
     <template v-else-if="usable && canvas.doc.value">
-      <p v-if="notice" class="canvas-banner" :class="`is-${notice.kind}`" role="status">
+      <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>
-        <template v-if="notice.kind === 'overwritten'">
-          <button type="button" class="button" @click="canvas.restoreOverwritten()">{{ t.files.canvas.edit.undoOverwritten }}</button>
-          <button type="button" class="button" @click="canvas.notice.value = undefined">{{ t.files.canvas.edit.dismiss }}</button>
-        </template>
-        <template v-else-if="notice.kind === 'deleted'">
-          <button type="button" class="button" @click="canvas.restore()">{{ t.files.canvas.edit.restore }}</button>
-          <button type="button" class="button" @click="emit('close')">{{ t.files.canvas.edit.close }}</button>
-        </template>
-        <button v-else-if="notice.kind === 'saveFailed'" type="button" class="button" @click="canvas.flush()">
-          {{ t.files.canvas.edit.retry }}
-        </button>
+        <button v-for="action in noticeActions" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
       </p>
       <div ref="surface" class="surface" @dblclick="onDoubleClick">
         <CanvasMarkers :uid="uid" :colors="markerColors" />
@@ -779,22 +788,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* Wie `.banner` in der Vorschau. */
-.canvas-banner {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 12px 15px 0;
-  padding: 8px 12px;
-  color: var(--amber);
-  background: var(--amber-bg);
-  overflow-wrap: anywhere;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-m);
-}
-
+/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in App.vue. */
 .canvas-banner .button {
   white-space: normal;
 }

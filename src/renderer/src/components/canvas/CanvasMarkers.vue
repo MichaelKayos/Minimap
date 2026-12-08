@@ -11,6 +11,19 @@ defineProps<{
   /** Die Farben der Kanten; `undefined` ist die Standardfarbe. */
   colors: (string | undefined)[]
 }>()
+
+/** Die Form jeder Spitze im Feld 10 × 10: Element, Maße und ob gefüllt, umrandet oder nur ein Strich. */
+const TIPS: Record<(typeof ARROWS)[number], { tag: 'path' | 'circle'; attrs: Record<string, string>; look: 'solid' | 'outline' | 'stroke' }> = {
+  triangle: { tag: 'path', attrs: { d: 'M 0 0 L 10 5 L 0 10 Z' }, look: 'solid' },
+  'triangle-outline': { tag: 'path', attrs: { d: 'M 0.8 0.8 L 9.2 5 L 0.8 9.2 Z' }, look: 'outline' },
+  'thin-triangle': { tag: 'path', attrs: { d: 'M 0 2 L 10 5 L 0 8 Z' }, look: 'solid' },
+  'halved-triangle': { tag: 'path', attrs: { d: 'M 0 0 L 10 5 L 0 5 Z' }, look: 'solid' },
+  diamond: { tag: 'path', attrs: { d: 'M 0 5 L 5 0 L 10 5 L 5 10 Z' }, look: 'solid' },
+  'diamond-outline': { tag: 'path', attrs: { d: 'M 0.8 5 L 5 0.8 L 9.2 5 L 5 9.2 Z' }, look: 'outline' },
+  circle: { tag: 'circle', attrs: { cx: '5', cy: '5', r: '4.2' }, look: 'solid' },
+  'circle-outline': { tag: 'circle', attrs: { cx: '5', cy: '5', r: '3.8' }, look: 'outline' },
+  blunt: { tag: 'path', attrs: { d: 'M 5 0 L 5 10' }, look: 'stroke' }
+}
 </script>
 
 <template>
@@ -32,15 +45,7 @@ defineProps<{
           orient="auto-start-reverse"
           :style="{ '--marker-color': color ?? 'var(--hidden)' }"
         >
-          <path v-if="arrow === 'triangle'" d="M 0 0 L 10 5 L 0 10 Z" class="solid" />
-          <path v-else-if="arrow === 'triangle-outline'" d="M 0.8 0.8 L 9.2 5 L 0.8 9.2 Z" class="outline" />
-          <path v-else-if="arrow === 'thin-triangle'" d="M 0 2 L 10 5 L 0 8 Z" class="solid" />
-          <path v-else-if="arrow === 'halved-triangle'" d="M 0 0 L 10 5 L 0 5 Z" class="solid" />
-          <path v-else-if="arrow === 'diamond'" d="M 0 5 L 5 0 L 10 5 L 5 10 Z" class="solid" />
-          <path v-else-if="arrow === 'diamond-outline'" d="M 0.8 5 L 5 0.8 L 9.2 5 L 5 9.2 Z" class="outline" />
-          <circle v-else-if="arrow === 'circle'" cx="5" cy="5" r="4.2" class="solid" />
-          <circle v-else-if="arrow === 'circle-outline'" cx="5" cy="5" r="3.8" class="outline" />
-          <path v-else d="M 5 0 L 5 10" class="stroke" />
+          <component :is="TIPS[arrow].tag" v-bind="TIPS[arrow].attrs" :class="TIPS[arrow].look" />
         </marker>
       </template>
     </defs>

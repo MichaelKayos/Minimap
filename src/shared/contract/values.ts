@@ -25,7 +25,7 @@ export const sessionId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 export const requestId = v.pipe(v.number(), v.safeInteger())
 
 /** Eine Anzahl von Spalten oder Zeilen. */
-export const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CELLS))
+const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CELLS))
 
 /** Eine Stelle ab 0, etwa der Cursor. */
 export const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_CELLS))

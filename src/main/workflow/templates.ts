@@ -6,9 +6,8 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
-import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import {
   isTemplateId,
@@ -26,12 +25,12 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { logError } from '../logger'
 import { readText } from './read'
-import { checkReference, serially } from './write'
+import { checkReference, replaceChecked, serially } from './write'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
 export type TemplateStore =
@@ -90,7 +89,7 @@ export async function readTemplates(store: TemplateStore): Promise<{ templates: 
     const id = templateIdOf(file)
     const text = id === undefined ? undefined : await readFileOf(store, id)
     const template = id === undefined || text === undefined ? undefined : parseTemplate(id, store.origin, text)
-    if (template && text !== undefined) templates.push({ ...template, hash: hashOf(text) })
+    if (template && text !== undefined) templates.push({ ...template, hash: sha256OfText(text) })
     else invalid.push({ origin: store.origin, file })
   }
   return { templates, invalid }
@@ -122,6 +121,12 @@ async function existing(path: string): Promise<'none' | 'file' | 'other'> {
   }
 }
 
+/** Legt die Datei an, nie über eine vorhandene (`wx`). */
+async function createTemplateFile(full: string, text: string, saved: () => TemplateWriteResult): Promise<TemplateWriteResult> {
+  await writeFile(full, text, { encoding: 'utf8', flag: 'wx' })
+  return saved()
+}
+
 /**
  * Schreibt eine Vorlage nach `<id>.md`. `expected`: `null` legt die Datei an
  * und überschreibt nie eine vorhandene; ein Kennzeichen schreibt nur, wenn die
@@ -137,36 +142,20 @@ export async function writeTemplate(
   if (!(await allowed(store, id))) return { kind: 'refused' }
   const { full } = locate(store, id)
   const text = serializeTemplate(content)
-  const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: hashOf(text) } })
+  const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: sha256OfText(text) } })
   return serially(full, async (): Promise<TemplateWriteResult> => {
     writes.begin()
     try {
       await mkdir(dirname(full), { recursive: true })
       const found = await existing(full)
       if (found === 'other') return { kind: 'refused' }
-      if (expected === null) {
-        if (found === 'file') return { kind: 'exists' }
-        await writeFile(full, text, { encoding: 'utf8', flag: 'wx' })
-        return saved()
-      }
+      if (expected === null) return found === 'file' ? { kind: 'exists' } : await createTemplateFile(full, text, saved)
       const current = found === 'file' ? await readFileOf(store, id) : undefined
-      const unchanged = (now: string | undefined): boolean => expected === undefined || (now !== undefined && hashOf(now) === expected)
+      const unchanged = (now: string | undefined): boolean => expected === undefined || (now !== undefined && sha256OfText(now) === expected)
       if (!unchanged(current)) return { kind: 'changed' }
       if (current === text) return saved()
-      const temp = join(dirname(full), `.${basename(full)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
-      try {
-        await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
-        // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
-        if (expected !== undefined && !unchanged(await readFileOf(store, id))) {
-          await rm(temp, { force: true })
-          return { kind: 'changed' }
-        }
-        await replaceFile(temp, full)
-      } catch (error) {
-        await rm(temp, { force: true }).catch(() => undefined)
-        throw error
-      }
-      return saved()
+      const replaced = await replaceChecked(full, text, expected === undefined ? undefined : async () => unchanged(await readFileOf(store, id)))
+      return replaced === 'changed' ? { kind: 'changed' } : saved()
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
       return { kind: 'failed', message: message(error) }
@@ -188,7 +177,7 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
       if (found === 'other') return { kind: 'refused' }
       if (expected !== undefined) {
         const current = await readFileOf(store, id)
-        if (current === undefined || hashOf(current) !== expected) return { kind: 'changed' }
+        if (current === undefined || sha256OfText(current) !== expected) return { kind: 'changed' }
       }
       await rm(full)
       return { kind: 'deleted' }
@@ -241,7 +230,7 @@ export interface TemplateFolderWatch {
   close(): void
 }
 
-export interface WatchTiming {
+interface WatchTiming {
   /** So lange sammelt die App Änderungen, bevor sie meldet. */
   collectMs: number
   /** Gibt es den Ordner nicht, sieht die App so oft nach, ob er entstanden ist. */

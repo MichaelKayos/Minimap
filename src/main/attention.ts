@@ -10,7 +10,7 @@
 import type { Session } from '../shared/session'
 import type { PlatformId } from './ports/host-platform'
 
-export interface Attention {
+interface Attention {
   /** Die Sessions, die jetzt auf dich warten. */
   waiting: ReadonlySet<string>
   /** Eine kam neu dazu, und das Fenster hat keinen Fokus. */
@@ -39,7 +39,7 @@ export function windowTitle(name: string, waiting: number): string {
 }
 
 /** Welche Zeichen das System kennt. */
-export interface AttentionSignals {
+interface AttentionSignals {
   /** Der Knopf in der Taskleiste blinkt, bis das Fenster Fokus bekommt. */
   flashFrame: boolean
   /** Ein Punkt auf dem Symbol in der Taskleiste, solange eine Session wartet. */

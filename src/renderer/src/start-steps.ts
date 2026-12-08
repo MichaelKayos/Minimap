@@ -8,10 +8,10 @@ import type { SessionStatus } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { currentLocale, m } from './i18n'
 
-export type StepKey = 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
+type StepKey = 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
 export type StepState = 'open' | 'running' | 'done' | 'failed'
 
-export interface Step {
+interface Step {
   key: StepKey
   state: StepState
   startedAt?: number
@@ -39,9 +39,9 @@ export interface Build {
 }
 
 /** Ab dann zeigt ein Schritt, wie lange er schon läuft. */
-export const SHOW_DURATION_MS = 1_000
+const SHOW_DURATION_MS = 1_000
 /** Ab dann kommt „Das dauert länger als üblich.“ */
-export const SLOW_MS = 8_000
+const SLOW_MS = 8_000
 
 /** Was ein Fortschritt aus dem Hauptprozess beginnen lässt. */
 export const stepOfPhase: Record<StartPhase, StepKey> = {
@@ -218,7 +218,7 @@ export function isSlow(current: Build, now: number): boolean {
 type KeyPress = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }
 
 /** Wie die Tastatur des Systems vor dem ersten Bild zählt: Werte, keine Abfragen je System. */
-export interface TypeAheadKeys {
+interface TypeAheadKeys {
   /** Die Wahltaste allein gibt Zeichen (macOS, deutsche Tastatur: `@ [ ] { } |`). */
   optionComposes: boolean
   /** Mit welcher Taste „V“ einfügt. */

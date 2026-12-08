@@ -4,7 +4,7 @@
  * laden soll. Die Sessions laufen im Hauptprozess und in Claude Code weiter;
  * nach dem Neuladen hängen sich die Terminals wieder an.
  */
-export interface WatchedPage {
+interface WatchedPage {
   on(
     event: 'render-process-gone',
     listener: (event: unknown, details: { reason: string; exitCode: number }) => void
@@ -14,7 +14,7 @@ export interface WatchedPage {
   isDestroyed(): boolean
 }
 
-export interface HealthLog {
+interface HealthLog {
   error(operation: string, error: unknown): void
   info(operation: string, details: Record<string, unknown>): void
 }

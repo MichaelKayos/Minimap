@@ -14,17 +14,9 @@ import { liveJobAttachId, startedSessionId } from './jobs'
 import { bypassDisclaimerAccepted, defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
 import { watchTranscripts } from './transcripts'
 
-export type {
-  ClaudeData,
-  DesktopArchive,
-  FoundSubagent,
-  LocatedSession,
-  TranscriptChange,
-  TranscriptIndex,
-  TranscriptSummary
-} from '../../ports/claude-data'
+export type { LocatedSession } from '../../ports/claude-data'
 
-export interface ClaudeDataPlaces extends SettingsSources {
+interface ClaudeDataPlaces extends SettingsSources {
   /** `~/.claude` oder was `CLAUDE_CONFIG_DIR` nennt. */
   claudeDir(): string
   /** Wo die Desktop-App ihre Datensätze ablegt. */
@@ -32,7 +24,7 @@ export interface ClaudeDataPlaces extends SettingsSources {
 }
 
 /** Was der Adapter vom Agent SDK braucht. Tests geben ein eigenes, ohne das SDK. */
-export type SessionStore = Pick<ClaudeData, 'listSessions' | 'renameSession' | 'archiveSession'>
+type SessionStore = Pick<ClaudeData, 'listSessions' | 'renameSession' | 'archiveSession'>
 
 const agentSdk: SessionStore = {
   async listSessions() {

@@ -20,6 +20,7 @@ import AppIcon from '../AppIcon.vue'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
+import { createProblem, newTicketInput } from './new-ticket-form'
 
 const props = defineProps<{ bug?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -62,6 +63,22 @@ const template = computed(() => workflow.defaultTemplate(entry))
 const submitLabel = computed(() => (busy.value
   ? t.value.workflow.newTicket.busy
   : startSession.value && template.value ? t.value.workflow.templates.picker.createWith(template.value.name) : text.value.create))
+// Für die Knöpfe im Fuß: gesperrt, solange etwas fehlt; der Hinweis dazu erst nach der ersten Eingabe.
+const blocked = computed(() => busy.value || !ready.value)
+const missingShown = computed(() => started.value && !ready.value)
+const describedBy = computed(() => (missingShown.value ? 'new-ticket-missing' : undefined))
+const missingText = computed(() => t.value.workflow.newTicket.missing(missing.value))
+const withTemplate = computed(() => startSession.value && !!template.value)
+const picker = computed(() => t.value.workflow.templates.picker)
+const pickerContext = computed(() => (props.bug ? picker.value.forNewBug : picker.value.forNewTicket))
+const templateTitle = computed(() => (ready.value
+  ? `${picker.value.startWith(template.value?.name ?? '')}. ${picker.value.altHint}`
+  : missingText.value))
+const submitTitle = computed(() => (ready.value ? undefined : missingText.value))
+const submitIcon = computed<'bug' | 'plus'>(() =>(props.bug ? 'bug' : 'plus'))
+function paste(event: ClipboardEvent): void {
+  if (props.bug) imageField.value?.paste(event)
+}
 /** Für die Vorschau: das Ticket, wie es entstehen wird (Pfad, Typ, Triage). */
 const subject = (): PromptSubject => ({
   kind: 'ticket',
@@ -91,13 +108,10 @@ async function create(picked?: TemplateChoice): Promise<void> {
   try {
     // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
     const pictures = images.value.map(({ image }) => ({ type: image.type, data: image.data as Uint8Array<ArrayBuffer> }))
-    const result = await api.workflow.createTicket(props.bug
-      ? {
-          feature, title: title.value.trim(), type: 'bug', description: actual.value,
-          bug: { actual: actual.value, expected: expected.value, steps: steps.value },
-          ...(pictures.length ? { images: pictures } : {})
-        }
-      : { feature, title: title.value.trim(), type: type.value, description: description.value })
+    const result = await api.workflow.createTicket(newTicketInput({
+      bug: !!props.bug, feature, title: title.value, type: type.value, description: description.value,
+      actual: actual.value, expected: expected.value, steps: steps.value, images: pictures
+    }))
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
@@ -105,12 +119,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
       workflow.openCreated(result.path, text.value.created(result.path), startSession.value ? { entry, choice } : undefined)
       return
     }
-    problem.value = result.kind === 'failed'
-      ? t.value.workflow.ticket.writeFailed(result.message)
-      : result.kind === 'invalid' && result.reason === 'sunset' ? t.value.workflow.sunset.newTicket
-        : result.kind === 'invalid' && result.reason === 'image' ? t.value.workflow.images.invalid
-          : result.kind === 'invalid' && result.reason === 'root' ? t.value.workflow.newFeature.invalidRoot
-            : t.value.workflow.newTicket.invalidTitle
+    problem.value = createProblem(result, t.value.workflow)
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -120,7 +129,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog :title="text.title" :busy="busy" @close="emit('close')" @submit="create()" @paste="bug && imageField?.paste($event)">
+  <WorkflowDialog :title="text.title" :busy="busy" @close="emit('close')" @submit="create()" @paste="paste">
     <label class="field">
       <span class="caption">{{ t.workflow.newTicket.name }}</span>
       <input v-model="title" type="text" maxlength="200" required autofocus aria-describedby="new-ticket-result" />
@@ -165,25 +174,25 @@ async function create(picked?: TemplateChoice): Promise<void> {
     </label>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <p v-if="started && !ready" id="new-ticket-missing" class="dialog-note">{{ t.workflow.newTicket.missing(missing) }}</p>
+      <p v-if="missingShown" id="new-ticket-missing" class="dialog-note">{{ missingText }}</p>
       <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
       <TemplateSplitButton
-        v-if="startSession && template"
+        v-if="withTemplate"
         :entry="entry"
         :subject="subject"
         arrow-class="button primary"
-        :disabled="busy || !ready"
-        :context="bug ? t.workflow.templates.picker.forNewBug : t.workflow.templates.picker.forNewTicket"
-        :start-label="t.workflow.templates.picker.createAndStart"
-        :options-label="t.workflow.templates.picker.createWithOptions"
+        :disabled="blocked"
+        :context="pickerContext"
+        :start-label="picker.createAndStart"
+        :options-label="picker.createWithOptions"
         @start="create"
       >
         <button
           type="submit"
           class="button primary main"
-          :disabled="busy || !ready"
-          :title="ready ? `${t.workflow.templates.picker.startWith(template.name)}. ${t.workflow.templates.picker.altHint}` : t.workflow.newTicket.missing(missing)"
-          :aria-describedby="started && !ready ? 'new-ticket-missing' : undefined"
+          :disabled="blocked"
+          :title="templateTitle"
+          :aria-describedby="describedBy"
           @click="(event: MouseEvent) => (altSubmit = event.altKey)"
         >
           <AppIcon name="play" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
@@ -193,11 +202,11 @@ async function create(picked?: TemplateChoice): Promise<void> {
         v-else
         type="submit"
         class="button primary"
-        :disabled="busy || !ready"
-        :title="ready ? undefined : t.workflow.newTicket.missing(missing)"
-        :aria-describedby="started && !ready ? 'new-ticket-missing' : undefined"
+        :disabled="blocked"
+        :title="submitTitle"
+        :aria-describedby="describedBy"
       >
-        <AppIcon :name="bug ? 'bug' : 'plus'" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        <AppIcon :name="submitIcon" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>

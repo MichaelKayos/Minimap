@@ -23,7 +23,7 @@ import {
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
 } from '../session-tree'
-import { statusClass, statusWord, titleOf, waitingWord } from '../status'
+import { sessionStatusWord, statusClass, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
@@ -117,7 +117,7 @@ const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'sessi
 function sessionLabel(session: Session, title: string): string {
   const words = t.value.sidebar
   const count = session.subagents?.length ?? 0
-  return [title, statusWord(session.status), waitingWord(session), count ? words.subagents(count) : ''].filter(Boolean).join(', ')
+  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : ''].filter(Boolean).join(', ')
 }
 
 function labelOf(row: TreeRow): string {
@@ -672,7 +672,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
     >
       <strong>{{ tipNode.title }}</strong>
       <span>
-        <span :class="statusClass(tipNode.session.status)" class="status-word">{{ statusWord(tipNode.session.status) }}</span>
+        <span :class="statusClass(tipNode.session.status)" class="status-word">{{ sessionStatusWord(tipNode.session.status) }}</span>
         <template v-if="waitingWord(tipNode.session)"> · {{ waitingWord(tipNode.session) }}</template>
         <template v-if="tipNode.session.subagents?.length"> · {{ t.sidebar.subagents(tipNode.session.subagents.length) }}</template>
       </span>
@@ -772,20 +772,9 @@ ul {
   list-style: none;
 }
 
+/* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
 .row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   height: 28px;
-  /* Wie im Explorer: Einzug 13px je Ebene, begrenzt, der Pfeil bündig mit dem Suchfeld. */
-  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
-  overflow: hidden;
-  color: var(--text);
-  border-radius: var(--radius-s);
-  font-size: var(--text-m);
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
 }
 
 .row:hover {

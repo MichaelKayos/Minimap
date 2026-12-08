@@ -30,7 +30,7 @@ export function canOpen(session: Session): boolean {
 }
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
-export function isReadOnly(session: Session): boolean {
+function isReadOnly(session: Session): boolean {
   return session.location === 'terminal' || session.location === 'nowhere'
 }
 
@@ -60,7 +60,7 @@ interface NewSessionState {
 }
 
 /** Ergebnis von `startInBackground`. */
-export type BackgroundStart =
+type BackgroundStart =
   | { kind: 'started'; sessionId: string }
   | { kind: 'failed'; message: string }
   /** Claude Code will eine Bestätigung: Der Start ist im Vollbild, dort fragt es. */
@@ -1333,7 +1333,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     readingId,
     previewPath,
     showFile: guarded(showFile),
-    showFileBeside: guarded(showFileBeside, ['secondary']),
     registerLeaveGuard,
     unregisterLeaveGuard,
     hasGuardedUnsaved,

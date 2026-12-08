@@ -12,7 +12,7 @@ import { resolveEntry } from './entries'
  * `.url`, `.py`, `.command`, Dateien ohne Endung …) und öffnet erst nach einer Rückfrage.
  * Eine Liste der harmlosen Arten statt einer der gefährlichen: Die zweite wird nie vollständig.
  */
-export const documentExtensions: ReadonlySet<string> = new Set([
+const documentExtensions: ReadonlySet<string> = new Set([
   // Text und Daten
   '.txt', '.md', '.markdown', '.rst', '.log', '.csv', '.tsv', '.json', '.jsonl', '.yaml', '.yml',
   '.toml', '.ini', '.xml', '.rtf',
@@ -30,7 +30,7 @@ export const documentExtensions: ReadonlySet<string> = new Set([
  * Startet eine Datei mit gesetztem Ausführungsrecht beim Öffnen ein Programm?
  * Unter macOS ja (Terminal führt sie aus), unter Windows zählt nur die Endung.
  */
-export const executableBitRuns: Record<PlatformId, boolean> = { win32: false, darwin: true, linux: true }
+const executableBitRuns: Record<PlatformId, boolean> = { win32: false, darwin: true, linux: true }
 
 /** Was über ein Ziel des Öffnens bekannt ist. */
 export interface OpenTarget {

@@ -66,7 +66,7 @@ export class WindowPart<D extends Disposable> {
 }
 
 /** Was eine Seite für ihren Bereich sein muss. `WebContents` passt. */
-export interface ScopedPage {
+interface ScopedPage {
   isDestroyed(): boolean
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
 }

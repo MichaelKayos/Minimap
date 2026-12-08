@@ -3,8 +3,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef,
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { isComplete } from '../start-steps'
-import { originWord, statusClass, statusWord, titleOf } from '../status'
+import { originWord, statusClass, sessionStatusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import SwitchRowEnd from './SwitchRowEnd.vue'
 
 const props = defineProps<{
   sessions: Session[]
@@ -28,7 +29,9 @@ const available = computed(() => props.sessions.filter((session) =>
 ))
 const groups = computed(() => statuses.flatMap((status) => {
   const sessions = available.value.filter((session) => session.status === status)
-  return sessions.length ? [{ status, sessions, label: status ? statusWord(status) : t.value.environment.switcher.unknown }] : []
+  if (!sessions.length) return []
+  const label = status ? sessionStatusWord(status) : t.value.environment.switcher.unknown
+  return [{ status, key: status ?? 'unknown', sessions, label, heading: label[0]!.toUpperCase() + label.slice(1) }]
 }))
 const otherSessions = computed(() => groups.value.flatMap(({ sessions }) => sessions)
   .filter(({ id }) => id !== props.activeId))
@@ -58,7 +61,7 @@ const badges = computed(() => [
   { width: 'wide', ...badge(2) },
   { width: 'mid', ...badge(1) },
   { width: 'narrow', ...badge(0) }
-])
+].map((shown) => ({ ...shown, classes: [shown.width, shown.attention ? 'attention status-needs-you' : 'count'] })))
 const summary = computed(() => t.value.environment.switcher.summary(available.value.length, waiting.value))
 
 function rowDetails(session: Session): string {
@@ -72,8 +75,25 @@ function nameOf(session: Session): string {
 
 function shortcutLabel(session: Session): string {
   const words = t.value.environment.switcher
-  const status = session.status ? statusWord(session.status) : words.statusUnknown
+  const status = session.status ? sessionStatusWord(session.status) : words.statusUnknown
   return [nameOf(session), status, session.id === props.otherHalfId && words.otherHalf].filter(Boolean).join(' · ')
+}
+
+/** Das Statuswort am Schnellziel; ohne Status „unbekannt“. */
+function shortcutStatus(session: Session): string {
+  return session.status ? sessionStatusWord(session.status) : t.value.environment.switcher.unknown
+}
+
+/** Am Eintrag der Liste: „Aktuell“ oder „Nebenan geöffnet“; sonst steht dort ein Pfeil. */
+function openLabel(session: Session): string | undefined {
+  const words = t.value.environment.switcher
+  if (session.id === props.activeId) return words.current
+  if (session.id === props.otherHalfId) return words.otherHalf
+  return undefined
+}
+
+function ariaCurrent(session: Session): 'true' | undefined {
+  return session.id === props.activeId ? 'true' : undefined
 }
 
 function focusRow(sessionId?: string): void {
@@ -194,7 +214,7 @@ onUnmounted(() => {
       <!-- Derselbe Punkt mit Wort wie überall, auch für „braucht dich“ (F4, Q7). -->
       <span class="dot marker" aria-hidden="true"></span>
       <bdi class="truncate">{{ nameOf(session) }}</bdi>
-      <span class="shortcut-status">{{ session.status ? statusWord(session.status) : t.environment.switcher.unknown }}</span>
+      <span class="shortcut-status">{{ shortcutStatus(session) }}</span>
     </button>
     <button
       ref="trigger"
@@ -215,7 +235,7 @@ onUnmounted(() => {
       <span
         v-for="shown in badges"
         :key="shown.width"
-        :class="[shown.width, shown.attention ? 'attention status-needs-you' : 'count']"
+        :class="shown.classes"
         aria-hidden="true"
       >
         <span v-if="shown.attention" class="dot marker"></span>
@@ -239,13 +259,13 @@ onUnmounted(() => {
       </header>
       <section
         v-for="group in groups"
-        :key="group.status ?? 'unknown'"
+        :key="group.key"
         class="switch-group"
         :class="statusClass(group.status)"
       >
         <h3>
           <span class="dot marker" aria-hidden="true"></span>
-          {{ group.label[0]!.toUpperCase() + group.label.slice(1) }}
+          {{ group.heading }}
         </h3>
         <button
           v-for="session in group.sessions"
@@ -253,16 +273,14 @@ onUnmounted(() => {
           class="switch-row"
           type="button"
           :data-session-id="session.id"
-          :aria-current="session.id === activeId ? 'true' : undefined"
+          :aria-current="ariaCurrent(session)"
           @click="openSession(session.id)"
         >
           <span class="row-label">
             <bdi class="truncate">{{ nameOf(session) }}</bdi>
             <small class="row-detail">{{ rowDetails(session) }}</small>
           </span>
-          <span v-if="session.id === activeId" class="open-label">{{ t.environment.switcher.current }}</span>
-          <span v-else-if="session.id === otherHalfId" class="open-label">{{ t.environment.switcher.otherHalf }}</span>
-          <svg v-else class="icon row-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
+          <SwitchRowEnd :label="openLabel(session)" />
         </button>
       </section>
       <p v-if="!available.length" class="empty">{{ t.environment.switcher.empty }}</p>

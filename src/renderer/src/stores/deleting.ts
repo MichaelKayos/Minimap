@@ -16,13 +16,16 @@ import { useEditingStore } from './editing'
 import { useTerminalsStore } from './terminals'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
-export interface DeleteRun {
+interface DeleteRun {
   targets: string[]
   /** Fehlt, solange es läuft. Leer, wenn abgebrochen. */
   deleted?: string[]
 }
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+/** Ist der Eintrag jetzt fort, gelöscht oder schon vorher? */
+const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted' || outcome.result === 'gone'
 
 export const useDeletingStore = defineStore('deleting', () => {
   const editing = useEditingStore()
@@ -104,25 +107,32 @@ export const useDeletingStore = defineStore('deleting', () => {
     current.value = { targets }
     const deleted: string[] = []
     try {
-      if (!(await confirm(targets))) return deleted
-      const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
-      const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
-      const failures: DeleteOutcome[] = outcomes.filter((outcome) => outcome.result === 'failed' || outcome.result === 'refused')
-      for (const outcome of outcomes) if (outcome.result === 'deleted' || outcome.result === 'gone') deleted.push(outcome.path)
-      if (noTrash.length && (await confirmPermanent(noTrash))) {
-        const permanent = await api.explorer.delete({ paths: noTrash, permanent: true })
-        for (const outcome of permanent) {
-          if (outcome.result === 'deleted' || outcome.result === 'gone') deleted.push(outcome.path)
-          else failures.push(outcome)
-        }
-      }
-      reportFailures(failures)
-      if (deleted.length) {
-        terminals.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
-      }
+      if (await confirm(targets)) await deleteConfirmed(targets, deleted)
       return deleted
     } finally {
       current.value = { targets, deleted }
+    }
+  }
+
+  /**
+   * Löscht nach der Zustimmung, ohne Papierkorb erst nach einer zweiten Rückfrage. Schreibt
+   * das Gelöschte nach und nach in `deleted`: Bricht es ab, steht dort, was schon fort ist.
+   */
+  async function deleteConfirmed(targets: string[], deleted: string[]): Promise<void> {
+    const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
+    const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
+    const failures: DeleteOutcome[] = outcomes.filter((outcome) => outcome.result === 'failed' || outcome.result === 'refused')
+    for (const outcome of outcomes) if (isGone(outcome)) deleted.push(outcome.path)
+    if (noTrash.length && (await confirmPermanent(noTrash))) {
+      const permanent = await api.explorer.delete({ paths: noTrash, permanent: true })
+      for (const outcome of permanent) {
+        if (isGone(outcome)) deleted.push(outcome.path)
+        else failures.push(outcome)
+      }
+    }
+    reportFailures(failures)
+    if (deleted.length) {
+      terminals.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
     }
   }
 

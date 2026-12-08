@@ -28,7 +28,7 @@ async function copy(): Promise<void> {
 <template>
   <dialog
     ref="dialog"
-    class="take-over-hint"
+    class="modal-dialog simple-dialog take-over-hint"
     aria-labelledby="take-over-title"
     @cancel.prevent="$emit('cancel')"
     @close="$emit('cancel')"
@@ -60,50 +60,15 @@ async function copy(): Promise<void> {
 </template>
 
 <style scoped>
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
 .take-over-hint {
   width: min(470px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
-  box-sizing: border-box;
-  padding: 0;
-  color: var(--text);
   white-space: normal;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
   overflow: auto;
-}
-
-.take-over-hint::backdrop {
-  background: var(--backdrop);
-}
-
-h1 {
-  margin: 0;
-  font-size: var(--text-l);
 }
 
 p {
   margin: 0;
-}
-
-.dialog-heading,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 12px 16px;
-}
-
-.dialog-heading {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-
-.close {
-  width: 30px;
-  height: 30px;
-  min-height: 0;
-  padding: 0;
 }
 
 .instructions {
@@ -136,10 +101,5 @@ p {
 
 .copy-status.failed {
   color: var(--red);
-}
-
-.actions {
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
 }
 </style>

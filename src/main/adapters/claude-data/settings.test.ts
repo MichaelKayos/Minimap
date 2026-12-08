@@ -165,6 +165,19 @@ describe('defaultsFrom: lokale Datei', () => {
 
     expect(defaults().model).toBe('haupt')
   })
+
+  it.each([
+    ['ohne gitdir', 'kein Verweis\n'],
+    ['mit gitdir außerhalb eines Worktrees', 'gitdir: ../anderswo/.git\n']
+  ])('nimmt bei einer .git-Datei %s deren Ordner als Wurzel', (_name, content) => {
+    const submodule = join(root, 'modul')
+    start = join(submodule, 'app')
+    mkdirSync(start, { recursive: true })
+    write(join(submodule, '.git'), content)
+    local({ model: 'modul' }, submodule)
+
+    expect(defaults().model).toBe('modul')
+  })
 })
 
 describe('defaultsFrom: Effort', () => {

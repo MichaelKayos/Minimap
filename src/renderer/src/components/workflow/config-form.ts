@@ -7,7 +7,7 @@ import type { AttentionCounts } from '../../../../shared/workflow/board'
 import type { WorkflowConfig } from '../../../../shared/workflow/model'
 
 /** Warum eine Spalte nicht entfernt werden kann, oder `undefined`: Sie kann weg. */
-export type KeepReason = 'closed' | 'used' | 'minimum'
+type KeepReason = 'closed' | 'used' | 'minimum'
 
 export function keepReason(config: WorkflowConfig, id: string, usedStages: readonly string[]): KeepReason | undefined {
   if (id === config.mapping.resolved) return 'closed'
@@ -42,6 +42,16 @@ export function codeParts(text: string): { text: string; code: boolean }[] {
     part.startsWith('`') && part.endsWith('`') && part.length > 1
       ? { text: part.slice(1, -1), code: true }
       : { text: part, code: /^\{\{[^}]+\}\}$/.test(part) })
+}
+
+/**
+ * Der Hinweis im Fuß von „Workflow konfigurieren“: ein Fehler beim Speichern
+ * vor dem, was das Speichern aufhält. Ohne beides keiner.
+ */
+export function footerNote(failure: string | undefined, blocker: string | undefined): { text: string; error: boolean } | undefined {
+  if (failure) return { text: failure, error: true }
+  if (blocker) return { text: blocker, error: false }
+  return undefined
 }
 
 /** Die erste nicht leere Zeile einer Vorlage, für die eingeklappte Ansicht. */

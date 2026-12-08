@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../tests/file-symlink'
 import { CANVAS_EDIT_BYTES } from '../../shared/canvas/model'
 import { PREVIEW_TEXT_BYTES } from '../../shared/explorer'
-import { hashOf, readCanvas, saveCanvas, vaultRootOf } from './canvas-file'
+import { sha256OfText, readCanvas, saveCanvas, vaultRootOf } from './canvas-file'
 
 let root: string
 let environment: string
@@ -28,7 +28,7 @@ describe('readCanvas', () => {
   it('liest die ganze Datei mit Prüfsumme', async () => {
     const text = `{"nodes":"${'ä'.repeat(PREVIEW_TEXT_BYTES)}"}`
     const name = await file('gross.canvas', text)
-    expect(await readCanvas(environment, name)).toEqual({ kind: 'text', text, hash: hashOf(text) })
+    expect(await readCanvas(environment, name)).toEqual({ kind: 'text', text, hash: sha256OfText(text) })
   })
 
   it('meldet tooLarge über CANVAS_EDIT_BYTES', async () => {
@@ -59,8 +59,8 @@ describe('readCanvas', () => {
 describe('saveCanvas', () => {
   it('speichert bei passender Prüfsumme und meldet die neue', async () => {
     const name = await file('a.canvas', 'alt')
-    const result = await saveCanvas(environment, name, hashOf('alt'), 'neu', false)
-    expect(result).toEqual({ kind: 'saved', hash: hashOf('neu') })
+    const result = await saveCanvas(environment, name, sha256OfText('alt'), 'neu', false)
+    expect(result).toEqual({ kind: 'saved', hash: sha256OfText('neu') })
     expect(await readFile(join(environment, name), 'utf8')).toBe('neu')
     // Keine Temp-Dateien übrig.
     expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
@@ -68,10 +68,10 @@ describe('saveCanvas', () => {
 
   it('lehnt Schreiben mit veraltetem Stand ab', async () => {
     const name = await file('b.canvas', 'von außen geändert')
-    const result = await saveCanvas(environment, name, hashOf('alt'), 'meins', false)
+    const result = await saveCanvas(environment, name, sha256OfText('alt'), 'meins', false)
     expect(result).toEqual({
       kind: 'changed',
-      state: { kind: 'text', text: 'von außen geändert', hash: hashOf('von außen geändert') }
+      state: { kind: 'text', text: 'von außen geändert', hash: sha256OfText('von außen geändert') }
     })
     expect(await readFile(join(environment, name), 'utf8')).toBe('von außen geändert')
     expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
@@ -81,30 +81,43 @@ describe('saveCanvas', () => {
     if (!(await tryFileSymlink(join(root, 'geheim.canvas'), join(environment, 'nach-aussen.canvas')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    const result = await saveCanvas(environment, 'nach-aussen.canvas', hashOf('geheim'), 'x', false)
+    const result = await saveCanvas(environment, 'nach-aussen.canvas', sha256OfText('geheim'), 'x', false)
     expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
   })
 
   it('schreibt nicht aus der Umgebung hinaus', async () => {
-    const result = await saveCanvas(environment, '../geheim.canvas', hashOf('geheim'), 'x', true)
+    const result = await saveCanvas(environment, '../geheim.canvas', sha256OfText('geheim'), 'x', true)
     expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
   })
 
   it('legt eine gelöschte Datei nur mit create an', async () => {
     await mkdir(join(environment, 'neu'), { recursive: true })
-    const ohne = await saveCanvas(environment, 'neu/weg.canvas', hashOf(''), '{}', false)
+    const ohne = await saveCanvas(environment, 'neu/weg.canvas', sha256OfText(''), '{}', false)
     expect(ohne).toMatchObject({ kind: 'failed', reason: 'missing' })
     await expect(lstat(join(environment, 'neu', 'weg.canvas'))).rejects.toThrow()
 
-    const mit = await saveCanvas(environment, 'neu/weg.canvas', hashOf(''), '{}', true)
-    expect(mit).toEqual({ kind: 'saved', hash: hashOf('{}') })
+    const mit = await saveCanvas(environment, 'neu/weg.canvas', sha256OfText(''), '{}', true)
+    expect(mit).toEqual({ kind: 'saved', hash: sha256OfText('{}') })
     expect(await readFile(join(environment, 'neu', 'weg.canvas'), 'utf8')).toBe('{}')
   })
 
+  it('vergleicht auch mit create, solange die Datei da ist, und kennt nur Pfade als Text', async () => {
+    const name = await file('c.canvas', 'von außen')
+    const result = await saveCanvas(environment, name, sha256OfText('alt'), 'meins', true)
+    expect(result).toMatchObject({ kind: 'changed', state: { kind: 'text', text: 'von außen' } })
+    expect(await readFile(join(environment, name), 'utf8')).toBe('von außen')
+    expect(await saveCanvas(environment, 42, sha256OfText(''), '{}', true)).toEqual({
+      kind: 'failed',
+      reason: 'missing',
+      message: 'missing: no path'
+    })
+    expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
+  })
+
   it('legt nichts an, wenn der Ordner fehlt', async () => {
-    const result = await saveCanvas(environment, 'kein-ordner/x.canvas', hashOf(''), '{}', true)
+    const result = await saveCanvas(environment, 'kein-ordner/x.canvas', sha256OfText(''), '{}', true)
     expect(result).toMatchObject({ kind: 'failed', reason: 'missing' })
   })
 
@@ -113,8 +126,8 @@ describe('saveCanvas', () => {
     if (!(await tryFileSymlink(join(environment, 'ziel.canvas'), join(environment, 'verweis.canvas')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    const result = await saveCanvas(environment, 'verweis.canvas', hashOf('alt'), 'neu', false)
-    expect(result).toEqual({ kind: 'saved', hash: hashOf('neu') })
+    const result = await saveCanvas(environment, 'verweis.canvas', sha256OfText('alt'), 'neu', false)
+    expect(result).toEqual({ kind: 'saved', hash: sha256OfText('neu') })
     expect((await lstat(join(environment, 'verweis.canvas'))).isSymbolicLink()).toBe(true)
     expect(await readFile(join(environment, 'ziel.canvas'), 'utf8')).toBe('neu')
   })

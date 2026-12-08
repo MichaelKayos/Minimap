@@ -64,6 +64,16 @@ function sessionFileOf(parts: string[]): SessionFile | undefined {
   return undefined
 }
 
+/** Dieselbe Datei, nur länger: Es wurde angehängt. */
+function grew(previous: WatchedStats, stats: WatchedStats): boolean {
+  return previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
+}
+
+/** Ersetzt oder gekürzt statt nur ergänzt: Was aus dem alten Inhalt gelesen wurde, gilt nicht mehr. */
+function rewritten(previous: WatchedStats, stats: WatchedStats): boolean {
+  return previous.dev !== stats.dev || previous.ino !== stats.ino || stats.size < previous.size
+}
+
 /** In diesen Ordnern können solche Dateien liegen. */
 function isWatchedFolder(parts: string[]): boolean {
   return parts.length <= 2 || (parts.length === 3 && parts[2] === 'subagents')
@@ -104,33 +114,52 @@ export async function watchTranscripts(
     if (!found) return false
     const { kind, sessionId } = found
     if (kind === 'transcript') {
-      const previous = fileStats.get(file)
-      const appended = !removed && previous && stats && files.get(sessionId) === file &&
-        previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
-      summaries.delete(file)
-      histories.delete(file)
-      // Ersetzt oder gekürzt statt nur ergänzt: Was aus dem alten Inhalt gelesen wurde, gilt nicht mehr.
-      const rewritten = !removed && previous && stats &&
-        (previous.dev !== stats.dev || previous.ino !== stats.ino || stats.size < previous.size)
-      if (removed) endingReaders.delete(file)
-      if (removed || rewritten) {
-        startReaders.delete(file)
-        launches.delete(file)
-      }
-      if (!removed) files.set(sessionId, file)
-      else if (files.get(sessionId) === file) files.delete(sessionId)
-      if (!removed && stats) fileStats.set(file, stats)
-      else fileStats.delete(file)
-      return appended ? 'append' : 'metadata'
+      return removed ? removeTranscript(sessionId, file) : updateTranscript(sessionId, file, stats)
     } else if (kind === 'subagent') {
-      const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
-      if (removed) return known.delete(file) ? 'subagents' : false
-      const entry = known.get(file) ?? {}
-      entry.read = undefined
-      subagents.set(sessionId, known.set(file, entry))
-      return 'subagents'
+      return updateSubagent(sessionId, file, removed)
     }
     return 'metadata'
+  }
+
+  /** Was aus der Datei gelesen war, gilt nach einer Änderung nicht mehr. */
+  function forgetRead(file: string): void {
+    summaries.delete(file)
+    histories.delete(file)
+  }
+
+  /** Starts und Herkunft neu lesen, wenn die Datei ersetzt, gekürzt oder entfernt wurde. */
+  function forgetStarts(file: string): void {
+    startReaders.delete(file)
+    launches.delete(file)
+  }
+
+  function updateTranscript(sessionId: string, file: string, stats: WatchedStats | undefined): TranscriptChange {
+    const previous = fileStats.get(file)
+    const appended = !!previous && !!stats && files.get(sessionId) === file && grew(previous, stats)
+    forgetRead(file)
+    if (previous && stats && rewritten(previous, stats)) forgetStarts(file)
+    files.set(sessionId, file)
+    if (stats) fileStats.set(file, stats)
+    else fileStats.delete(file)
+    return appended ? 'append' : 'metadata'
+  }
+
+  function removeTranscript(sessionId: string, file: string): TranscriptChange {
+    forgetRead(file)
+    forgetStarts(file)
+    endingReaders.delete(file)
+    if (files.get(sessionId) === file) files.delete(sessionId)
+    fileStats.delete(file)
+    return 'metadata'
+  }
+
+  function updateSubagent(sessionId: string, file: string, removed: boolean): TranscriptChange | false {
+    const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
+    if (removed) return known.delete(file) ? 'subagents' : false
+    const entry = known.get(file) ?? {}
+    entry.read = undefined
+    subagents.set(sessionId, known.set(file, entry))
+    return 'subagents'
   }
 
   function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {

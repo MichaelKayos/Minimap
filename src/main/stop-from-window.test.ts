@@ -1,0 +1,143 @@
+import type { WebContents } from 'electron'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { checkedAttachId, claudeCli } from './adapters/claude-cli'
+import type { ListedNow } from './sessions/activity'
+import type { StopDependencies } from './stop'
+import { stopFromWindow } from './stop-from-window'
+import { askStop } from './stop-question'
+import { hasTerminalWork } from './terminals'
+import { showNotice } from './window-notice'
+
+vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
+vi.mock('./stop-question', () => ({ askStop: vi.fn() }))
+vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
+vi.mock('./window-notice', () => ({ showNotice: vi.fn(), detailOf: (error: unknown) => String(error) }))
+
+const id = 'window-session'
+const owner = { isDestroyed: () => false } as WebContents
+const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
+
+/** Beide Wege unabhängig vom System, auf dem der Test läuft. */
+function dependencies(host: 'win32' | 'darwin') {
+  const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
+  return {
+    platform,
+    cli: claudeCli(platform),
+    listedNow: vi.fn(async (_id: string): Promise<ListedNow | undefined> => background),
+    listedAfresh: vi.fn(async (_id: string): Promise<ListedNow | undefined> => background),
+    continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),
+    pushNow: vi.fn(async () => {}),
+    forgetLocation: vi.fn(),
+    schedulePush: vi.fn()
+  } satisfies StopDependencies
+}
+
+describe('Beenden aus einem Fenster', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('fragt bei einer laufenden Session nach und prüft danach erneut', async () => {
+    const deps = dependencies('darwin')
+    deps.listedNow.mockResolvedValue({ ...background, status: 'running' })
+    vi.mocked(askStop).mockResolvedValue(true)
+    const progress = vi.fn()
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+    expect(vi.mocked(askStop).mock.calls.map(([, question]) => question)).toEqual([
+      { message: '„Entwurf“ läuft noch. Beenden?', detail: 'Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.' }
+    ])
+    expect(deps.listedNow.mock.calls.flat()).toEqual([id, id])
+    expect(deps.listedAfresh).toHaveBeenCalledOnce()
+    expect(progress.mock.calls.flat()).toEqual(['confirming', 'checking', 'disconnecting', 'verifying', 'stopping'])
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+  })
+
+  it('lässt die Session beim Abbrechen der Rückfrage laufen', async () => {
+    const deps = dependencies('darwin')
+    deps.listedNow.mockResolvedValue({ ...background, status: 'running' })
+    vi.mocked(askStop).mockResolvedValue(false)
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
+    expect(deps.listedNow).toHaveBeenCalledOnce()
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+  })
+
+  it('meldet eine schon beendete Session nur neu', async () => {
+    const deps = dependencies('darwin')
+    deps.listedNow.mockResolvedValue(undefined)
+    const progress = vi.fn()
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+    expect(askStop).not.toHaveBeenCalled()
+    expect(progress).not.toHaveBeenCalled()
+    expect(deps.schedulePush).toHaveBeenCalledOnce()
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+  })
+
+  it('beendet unter Windows ohne Terminal und ohne Rückfrage, wenn sie nicht *läuft*', async () => {
+    const deps = dependencies('win32')
+    vi.mocked(hasTerminalWork).mockReturnValue(false)
+    const progress = vi.fn()
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+    expect(askStop).not.toHaveBeenCalled()
+    expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
+    expect(deps.listedNow).not.toHaveBeenCalled()
+    expect(progress.mock.calls.flat()).toEqual(['stopping'])
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+  })
+
+  it('beendet unter Windows mit Terminal nichts weiter, wenn die Fortsetzung dieselbe ID hat', async () => {
+    const deps = dependencies('win32')
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    vi.mocked(askStop).mockResolvedValue(true)
+    deps.listedAfresh.mockResolvedValue(undefined)
+    deps.continuationOf.mockResolvedValue(id)
+    const progress = vi.fn()
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+    expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying'])
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+  })
+
+  it('beendet unter Windows mit Terminal die Fortsetzung, wenn sie läuft', async () => {
+    const deps = dependencies('win32')
+    vi.mocked(hasTerminalWork).mockImplementation((sessionId) => sessionId === id)
+    vi.mocked(askStop).mockResolvedValue(true)
+    deps.listedAfresh.mockImplementation(async (sessionId) => (sessionId === id ? undefined : background))
+    deps.continuationOf.mockImplementation(async (sessionId) => (sessionId === id ? 'continuation' : undefined))
+    const progress = vi.fn()
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+    expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'checking', 'stopping'])
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+  })
+
+  it('zeigt einen Fehler im Fenster und gibt `false`', async () => {
+    const deps = dependencies('darwin')
+    deps.listedNow.mockRejectedValue(new Error('kaputt'))
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith(owner, {
+      message: '„Entwurf“ ließ sich nicht beenden.',
+      detail: 'Error: kaputt'
+    })
+  })
+
+  it('ignoriert ein zweites Beenden, solange das erste läuft', async () => {
+    const deps = dependencies('darwin')
+    deps.listedNow.mockResolvedValue({ ...background, status: 'running' })
+    let answer: (value: boolean) => void = () => {}
+    vi.mocked(askStop).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+    const first = stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
+    answer(false)
+    await expect(first).resolves.toBe(false)
+    // Danach geht es wieder.
+    vi.mocked(askStop).mockResolvedValue(false)
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
+    expect(askStop).toHaveBeenCalledTimes(2)
+  })
+})

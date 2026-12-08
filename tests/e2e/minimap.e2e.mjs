@@ -5309,7 +5309,6 @@ ${before}`)
     })
 
     /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
-    // Lokal, verdeckt den Import `centerOf` (Element) aus dem Gerüst nur in diesem Block.
     const centerOf = (text) => inPage((wanted) => {
       // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
       const host = document.querySelector('.pane:not(.preview) .host')

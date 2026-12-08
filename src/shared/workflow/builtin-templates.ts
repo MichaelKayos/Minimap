@@ -32,7 +32,7 @@ import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './pr
 import type { SessionTemplate, TemplateEntry } from './templates'
 
 /** Was der eingebaute Satz von der Workflow-Konfiguration braucht. */
-export type BuiltinSource = Pick<WorkflowConfig, 'columns' | 'mapping' | 'fallback' | 'sessionTarget' | 'prompt' | 'featurePrompt' | 'boardPrompt'>
+type BuiltinSource = Pick<WorkflowConfig, 'columns' | 'mapping' | 'fallback' | 'sessionTarget' | 'prompt' | 'featurePrompt' | 'boardPrompt'>
 
 /** Die IDs des eingebauten Satzes, in der Folge, in der sie angelegt werden. */
 export const builtinTemplateIds = [

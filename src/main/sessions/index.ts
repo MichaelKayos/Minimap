@@ -35,7 +35,7 @@ import { showAttention } from '../attention-window'
 const PUSH_DELAY_MS = 250
 
 /** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
-export interface SessionSources {
+interface SessionSources {
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'listAgents'>
   data: ClaudeData

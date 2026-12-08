@@ -10,7 +10,7 @@ const FOLDER_CHECK_MS = 2_000
 /** Beim ersten Scan kann Chokidar unter Windows BigIntStats melden. */
 export type WatchedStats = Stats | BigIntStats
 
-export interface FolderWatch<Change> {
+interface FolderWatch<Change> {
   depth: number
   /** Was gar nicht erst beobachtet wird. `parts` ist der Pfad ab dem Ordner, in Teile zerlegt. */
   ignored(parts: string[], stats: WatchedStats): boolean

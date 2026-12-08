@@ -1,0 +1,70 @@
+<script setup lang="ts">
+/** Die Fußzeile einer Umgebung (EnvironmentView.vue): Pfad des Ordners und, in einem Repo, der Git-Branch. */
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { api } from '../app/api'
+import { useMessages } from '../i18n'
+import AppIcon from './AppIcon.vue'
+
+defineProps<{ path: string }>()
+
+const t = useMessages()
+/** Der Git-Branch der Umgebung, solange sie zu einem Repo gehört. */
+const gitBranch = ref<string>()
+let stopGitBranch: (() => void) | undefined
+
+onMounted(() => {
+  stopGitBranch = api.git.onBranch((branch) => (gitBranch.value = branch))
+  api.git.watchBranch()
+})
+onBeforeUnmount(() => stopGitBranch?.())
+</script>
+
+<template>
+  <footer class="statusbar">
+    <AppIcon name="folder" /> <span :title="path">{{ path }}</span>
+    <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
+      <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
+    </span>
+  </footer>
+</template>
+
+<style scoped>
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 15px;
+  background: var(--sidebar);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.statusbar span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.statusbar .branch {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 40%;
+  margin-left: 10px;
+}
+
+.statusbar .branch span {
+  min-width: 0;
+}
+
+.statusbar .ui-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+</style>

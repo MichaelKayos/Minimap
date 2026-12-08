@@ -5,6 +5,7 @@ import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
 import { readableError, type ReadableError } from '../readable-error'
 import { createRenderer } from '../preview/renderer'
+import { useSessionOf } from '../session-of'
 import { useTerminalsStore } from '../stores/terminals'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -30,7 +31,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
-const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const session = useSessionOf(props)
 const history = shallowRef<HistoryEntry[]>()
 const failure = ref<ReadableError>()
 const scroller = ref<HTMLElement>()
@@ -78,6 +79,16 @@ async function keepingPlace(change: () => void): Promise<void> {
  * ging. Bis dahin stehen sie als Klartext da.
  */
 const rendered = shallowRef(new Map<string, string | null>())
+
+type MessageEntry = Extract<HistoryEntry, { kind: 'message' }>
+type ToolEntry = Extract<HistoryEntry, { kind: 'tool' }>
+/** Das HTML einer Nachricht; fehlt es, steht sie als Klartext da. */
+const htmlOf = (entry: MessageEntry): string | null | undefined => rendered.value.get(entry.text)
+const authorOf = (entry: MessageEntry): string => (entry.role === 'user' ? t.value.files.reading.you : t.value.files.reading.claude)
+const toolLabelOf = (entry: ToolEntry): string => (entry.subagent ? t.value.files.reading.subagent : t.value.files.reading.tool)
+/** Nach einem Fehler steht nur die Meldung da, nicht der Verlauf von davor. */
+const shownHistory = computed(() => (failure.value ? [] : (history.value ?? [])))
+const half = computed(() => (props.secondary ? 'secondary' : 'primary'))
 /**
  * Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei
  * scheiterten. Die Darstellung fügt eigenen Text ein (etwa „Bild:“): Nach dem
@@ -162,7 +173,7 @@ onUnmounted(() => {
     <SessionHeader
       :session-id="sessionId"
       :sessions="sessions"
-      :half="secondary ? 'secondary' : 'primary'"
+      :half="half"
       :take-over="canTakeOver"
       reading
       @take-over="hintOpen = true"
@@ -184,24 +195,15 @@ onUnmounted(() => {
       </div>
       <LoadingNotice v-else-if="!history" class="notice" :label="t.files.reading.loading" />
       <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
-      <template v-else>
-        <template v-for="(entry, index) in history" :key="index">
-          <template v-if="entry.kind === 'message'">
-            <div class="message" :class="[entry.role, { plain: !rendered.get(entry.text) }]">
-              <span class="author">{{ entry.role === 'user' ? t.files.reading.you : t.files.reading.claude }}</span>
-              <MarkdownView
-                v-if="rendered.get(entry.text)"
-                class="message-body"
-                :html="rendered.get(entry.text)!"
-                line-numbers
-              />
-              <p v-else class="message-body plain">{{ entry.text }}</p>
-            </div>
-          </template>
-          <p v-else class="tool" :class="{ subagent: entry.subagent }">
-            {{ entry.subagent ? t.files.reading.subagent : t.files.reading.tool }}: {{ entry.name }}
-          </p>
-        </template>
+      <template v-for="(entry, index) in shownHistory" :key="index">
+        <div v-if="entry.kind === 'message'" class="message" :class="[entry.role, { plain: !htmlOf(entry) }]">
+          <span class="author">{{ authorOf(entry) }}</span>
+          <MarkdownView v-if="htmlOf(entry)" class="message-body" :html="htmlOf(entry)!" line-numbers />
+          <p v-else class="message-body plain">{{ entry.text }}</p>
+        </div>
+        <p v-else class="tool" :class="{ subagent: entry.subagent }">
+          {{ toolLabelOf(entry) }}: {{ entry.name }}
+        </p>
       </template>
     </div>
     <TakeOverHint v-if="hintOpen" @cancel="hintOpen = false" />

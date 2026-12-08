@@ -27,7 +27,7 @@ export function statusClass(status: SessionStatus | undefined): string | undefin
 }
 
 /** Das Wort für den Status, leer, wenn er fehlt. */
-export function statusWord(status: SessionStatus | undefined): string {
+export function sessionStatusWord(status: SessionStatus | undefined): string {
   return status ? m().status.session[status] : ''
 }
 

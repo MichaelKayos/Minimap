@@ -38,7 +38,7 @@ const ORDER: readonly SetupGroupId[] = ['agents', 'tickets', 'board']
 /** Das erste Feature gehört zu den Tickets, nicht zu den Anweisungen. */
 const FEATURE_TEMPLATES = new Set(['feature-spec', 'feature-ticket'])
 
-export function groupOf(item: SetupPlanItem): SetupGroupId {
+function groupOf(item: SetupPlanItem): SetupGroupId {
   if (item.kind === 'folder') return 'tickets'
   if (item.kind === 'content') return item.template && FEATURE_TEMPLATES.has(item.template) ? 'tickets' : 'agents'
   return 'board'
@@ -88,7 +88,7 @@ export function rowsOf(items: readonly SetupPlanItem[]): SetupRow[] {
 }
 
 /** Der Pfad, wie der Dialog ihn zeigt: Ordner mit `/`. */
-export const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
+const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
 
 /**
  * Ordner und Name getrennt, damit das Auge den Namen findet:

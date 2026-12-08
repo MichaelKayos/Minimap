@@ -94,20 +94,23 @@ function managedSettings(userFolder: string, systemFolder: string): Record<strin
 function repositoryRoot(folder: string): string | undefined {
   for (let current = folder; ; current = dirname(current)) {
     const git = join(current, '.git')
-    if (existsSync(git)) {
-      try {
-        if (statSync(git).isDirectory()) return current
-        // Im Worktree ist „.git“ eine Datei, die ins Haupt-Repository zeigt.
-        const target = /^gitdir:\s*(.+)$/m.exec(readFileSync(git, 'utf8'))?.[1]?.trim()
-        const marker = `${sep}.git${sep}worktrees${sep}`
-        const path = target ? resolve(current, target) : ''
-        const at = path.indexOf(marker)
-        return at < 0 ? current : path.slice(0, at)
-      } catch {
-        return current
-      }
-    }
+    if (existsSync(git)) return rootAt(current, git)
     if (dirname(current) === current) return undefined
+  }
+}
+
+/** Die Wurzel zu `.git` im Ordner `current`. */
+function rootAt(current: string, git: string): string {
+  try {
+    if (statSync(git).isDirectory()) return current
+    // Im Worktree ist „.git“ eine Datei, die ins Haupt-Repository zeigt.
+    const target = /^gitdir:\s*(.+)$/m.exec(readFileSync(git, 'utf8'))?.[1]?.trim()
+    const marker = `${sep}.git${sep}worktrees${sep}`
+    const path = target ? resolve(current, target) : ''
+    const at = path.indexOf(marker)
+    return at < 0 ? current : path.slice(0, at)
+  } catch {
+    return current
   }
 }
 

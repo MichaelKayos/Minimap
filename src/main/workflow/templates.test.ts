@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { builtinTemplates } from '../../shared/workflow/builtin-templates'
 import { defaultConfig } from '../../shared/workflow/config'
 import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../shared/workflow/templates'
-import { hashOf } from '../explorer/canvas-file'
+import { sha256OfText } from '../explorer/canvas-file'
 import {
   deleteTemplate,
   planBuiltinTemplates,
@@ -63,7 +63,7 @@ describe('Vorlagen lesen', () => {
     expect(lists.repo).toEqual([
       {
         id: 'review', origin: 'repo', name: 'Review', description: 'Beschreibung Review', entries: ['ticket'], defaults: ['ticket'],
-        target: 'verify', prompt: 'Prompt Review {{file}}', hash: hashOf(repoText)
+        target: 'verify', prompt: 'Prompt Review {{file}}', hash: sha256OfText(repoText)
       }
     ])
     expect(lists.local.map(({ id, origin }) => ({ id, origin }))).toEqual([{ id: 'eigene', origin: 'local' }])
@@ -122,7 +122,7 @@ describe('Vorlagen schreiben', () => {
     expect(result).toMatchObject({ kind: 'saved', template: { id: 'grilling', origin: 'repo', name: 'Grilling', target: '' } })
     const text = await readFile(join(environment, '.minimap', 'templates', 'grilling.md'), 'utf8')
     expect(text).toBe(serializeTemplate(content('Grilling', { target: '' })))
-    expect(result.kind === 'saved' && result.template.hash).toBe(hashOf(text))
+    expect(result.kind === 'saved' && result.template.hash).toBe(sha256OfText(text))
     expect((await readTemplates(store)).templates).toEqual([result.kind === 'saved' && result.template])
   })
 
@@ -169,7 +169,7 @@ describe('Vorlagen schreiben', () => {
     const text = serializeTemplate(content('Weg'))
     await putRepo('weg.md', text)
     expect(await deleteTemplate(store, 'weg', 'anderer-stand')).toEqual({ kind: 'changed' })
-    expect(await deleteTemplate(store, 'weg', hashOf(text))).toEqual({ kind: 'deleted' })
+    expect(await deleteTemplate(store, 'weg', sha256OfText(text))).toEqual({ kind: 'deleted' })
     expect(await deleteTemplate(store, 'weg')).toEqual({ kind: 'missing' })
     expect((await readTemplates(store)).templates).toEqual([])
   })

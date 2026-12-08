@@ -16,12 +16,12 @@ export function linkNamesTarget(text: string, uri: string): boolean {
 }
 
 /** Das, was ein Bereich im Puffer zeigt. Spalten und Zeilen zählen ab 1, das Ende gehört dazu. */
-export interface TextRange {
+interface TextRange {
   start: { x: number; y: number }
   end: { x: number; y: number }
 }
 
-export interface LineReader {
+interface LineReader {
   getLine(y: number): { translateToString(trimRight?: boolean, start?: number, end?: number): string } | undefined
 }
 

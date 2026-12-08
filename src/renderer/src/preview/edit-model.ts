@@ -5,7 +5,7 @@
  * Reine Logik ohne Oberfläche.
  */
 import { computed, ref, shallowRef } from 'vue'
-import type { FilePreview, SaveResult } from '../../../shared/explorer'
+import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 
 /** Ein Textfeld kennt nur LF. Das Zeilenende der Datei stellt das Speichern wieder her. */
 export const normalizeLineEndings = (text: string): string => text.replace(/\r\n?/g, '\n')
@@ -13,7 +13,7 @@ export const normalizeLineEndings = (text: string): string => text.replace(/\r\n
 type TextPreview = Extract<FilePreview, { kind: 'text' }>
 
 /** Bearbeitbar ist, was die Vorschau ganz als Text erkennt. */
-export const isEditable = (preview: FilePreview | undefined): preview is TextPreview =>
+const isEditable = (preview: FilePreview | undefined): preview is TextPreview =>
   preview?.kind === 'text' && !preview.truncated
 
 /**
@@ -33,14 +33,14 @@ interface Base {
   hash: string | null
 }
 
-export interface EditModelOptions {
+interface EditModelOptions {
   path: string
   save(
     path: string,
     text: string,
     expectedHash: string | null,
     overwrite: boolean
-  ): Promise<SaveResult>
+  ): Promise<FileSaveResult>
   /** Die Datei ist nicht mehr, wie sie geladen wurde. `true`: Trotzdem überschreiben. */
   confirmOverwrite(): Promise<boolean>
   /** Die Ansicht soll diesen Stand der Datei zeigen. */
@@ -198,5 +198,3 @@ export function createEditModel(options: EditModelOptions) {
     restore
   }
 }
-
-export type EditModel = ReturnType<typeof createEditModel>

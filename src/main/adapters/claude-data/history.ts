@@ -26,25 +26,26 @@ export function readHistory(text: string): HistoryEntry[] {
   const history: HistoryEntry[] = []
   for (const line of text.split('\n')) {
     const found = messageLine(line)
-    if (!found) continue
-    const { role, message } = found
-    if (role === 'user') {
-      const typed = asTyped(textOf(message.content)).trim()
-      if (typed && !MARKERS.test(typed)) history.push({ kind: 'message', role, text: typed })
-      continue
-    }
-    const blocks: unknown[] = Array.isArray(message.content) ? message.content : [message.content]
-    for (const block of blocks) {
-      const blockText = textOf(isObject(block) ? [block] : block).trim()
-      if (blockText && !MARKERS.test(blockText)) {
-        history.push({ kind: 'message', role, text: blockText })
-      } else if (isObject(block)) {
-        const tool = toolEntry(block)
-        if (tool) history.push(tool)
-      }
-    }
+    if (found) history.push(...entriesOf(found))
   }
   return history
+}
+
+/** Die Zeilen eines Beitrags: das Getippte, bei einer Antwort jeder Block. */
+function entriesOf({ role, message }: NonNullable<ReturnType<typeof messageLine>>): HistoryEntry[] {
+  if (role === 'user') {
+    const typed = asTyped(textOf(message.content)).trim()
+    return typed && !MARKERS.test(typed) ? [{ kind: 'message', role, text: typed }] : []
+  }
+  const blocks: unknown[] = Array.isArray(message.content) ? message.content : [message.content]
+  return blocks.flatMap((block) => assistantEntry(block) ?? [])
+}
+
+/** Ein Block einer Antwort: Text, sonst ein Werkzeug-Aufruf. */
+function assistantEntry(block: unknown): HistoryEntry | undefined {
+  const blockText = textOf(isObject(block) ? [block] : block).trim()
+  if (blockText && !MARKERS.test(blockText)) return { kind: 'message', role: 'assistant', text: blockText }
+  return isObject(block) ? toolEntry(block) : undefined
 }
 
 /** Liest den Verlauf aus einer Datei. Ist sie nicht lesbar, ist er leer. */
