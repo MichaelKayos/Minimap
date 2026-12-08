@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 83: E2E-Treiberschicht
 
 **What to build:** E2E-Fälle greifen nicht mehr selbst in den Hauptprozess. Sie rufen einen Treiber (`host.menu`, `host.clipboard`, `host.mockDialog`, …), der die heutigen 84 `main(...)`-Aufrufe und 8 `mockMain`-Stellen kapselt. Bei einem anderen Backend wird nur der Treiber neu geschrieben.
@@ -29,7 +33,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt G2. Plan: [T
 ## Abnahmekriterien
 
 - [x] Kein E2E-Fall ruft `main(`, `mockMain(` oder `electronApp(`; ein Test in `tests/lint/` erzwingt das.
-- [ ] `npm run test:e2e` grün, alle Stufen; die Zahl der Fälle ist dieselbe wie vorher und steht unter „Comments“.
+- [x] `npm run test:e2e` grün, alle Stufen; die Zahl der Fälle ist dieselbe wie vorher und steht unter „Comments“.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -43,3 +47,4 @@ Umsetzung (Agent, 2026-12-08):
 - Die Funktionen des Treibers liefen gegen einen nachgebauten `electron` (Übertragung als Quelltext, Fenster-Auswahl, Menüpfade); ein E2E-Lauf fehlt.
 - Offen: Kriterium 2 braucht einen vollen `npm run test:e2e` (alle Stufen), den hier keiner lief; die Zahl der Fälle trägt der Lauf nach. Zu beobachten: in der Stufe `fake` Fälle mit Menüs, Zwischenablage, Absturz, Messungen 08/12 und Diagnose; `real` (Beenden-Frage, ConPTY nur Windows); `sprache` und `englisch`.
 - `npm run check` grün (391 Testdateien, 4112 Tests; fallow nur berichtend, Befund `WindowRef` in `src/main/windows.ts` ist nicht von hier).
+- E2E (Koordination, 2026-12-08): `npm run test:e2e` auf `aa68d31` grün; Fälle wie vorher: fake 98 bestanden (6 übersprungen), real 3 (1 übersprungen), sprache 1, englisch 1.
