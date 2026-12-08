@@ -5,9 +5,10 @@ import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/prom
 import { join } from 'node:path'
 import { projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, exists, expect, find, findAll, inPage, innerText, keys, main, page, pointer, restartApp, switchTo, test, waitUntil,
+  Key, exists, expect, find, findAll, inPage, innerText, keys, page, pointer, restartApp, switchTo, test, waitUntil,
   windows
 } from './support/harness.mjs'
+import { host } from './support/driver.mjs'
 
 const root = process.env.MINIMAP_E2E_ROOT
 const project = join(root, projectName)
@@ -33,10 +34,7 @@ const focusIn = (panel) => inPage((wanted) =>
   !!document.activeElement?.closest(`#sidebar-panel-${wanted} [role="tree"]`), panel)
 
 /** Gehe zu › … über das Menü, im Fenster des Projekts, wie die Kürzel es auslösen. */
-const goTo = (id) => main((electron, [name, wanted]) => {
-  const window = electron.BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(name))
-  electron.Menu.getApplicationMenu().getMenuItemById(wanted).click(undefined, window)
-}, [projectName, id])
+const goTo = (id) => host.menu.clickId(id, { window: { containing: projectName } })
 
 /** Öffnet das Projekt von der Startseite und wartet, bis das Raster da ist. */
 async function openProject() {

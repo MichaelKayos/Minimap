@@ -2,7 +2,8 @@
 // vom ersten Bild an englisch; Menü und Fenster prüfen die Vitest-Tests der Sprache.
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, innerText, main, mockMain, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, innerText, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
 
 // app-rahmen/26: Die Dateien der Einrichtung entstehen in der Sprache, die der Dialog wählt, nicht in der der App.
 test.describe('Projekt einrichten mit anderer Sprache der Dateien (app-rahmen/26)', () => {
@@ -12,7 +13,7 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (app-rahmen/26
     await mkdir(folder, { recursive: true })
     await expect(find('h1=Home')).toBeVisible()
     const known = windows()
-    const choose = await mockMain('dialog', 'showOpenDialog')
+    const choose = await host.mockDialog('showOpenDialog')
     try {
       await choose.resolveWith({ canceled: false, filePaths: [folder] })
       await find('button*=Open folder').click()
@@ -22,13 +23,7 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (app-rahmen/26
     }
     // Erst wenn die Liste geladen ist, hört das Fenster auf das Menü.
     await expect(find('button*=Ended (')).toBeVisible()
-    await waitUntil(() => main((electron) => {
-      const window = electron.BrowserWindow.getAllWindows().find((one) => one.getTitle().includes('Westwind'))
-      const item = electron.Menu.getApplicationMenu()?.getMenuItemById('project-setup')
-      if (!window || !item?.enabled) return false
-      item.click(undefined, window)
-      return true
-    }), { timeoutMsg: 'Set Up Project … fehlt im Menü' })
+    await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), { timeoutMsg: 'Set Up Project … fehlt im Menü' })
     const dialog = find('dialog[open].setup-dialog')
     await expect(dialog).toBeVisible()
 

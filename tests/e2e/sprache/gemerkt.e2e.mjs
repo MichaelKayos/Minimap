@@ -3,26 +3,21 @@
 // Neustart weiter (offenes Kriterium in .scratch/app-rahmen/issues/06).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, inPage, main, restartApp, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, inPage, restartApp, test, waitUntil } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
 
 const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
 
 /** Wählt im Menü „Ansicht → Sprache“ den Eintrag mit diesem Namen. */
-const chooseLanguage = (label) => main((electron, wanted) => {
-  const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
-  all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted).click()
-}, label)
+const chooseLanguage = (label) => host.menu.chooseRadio(label)
 
 /** Ob der Menüeintrag dieser Sprache gewählt ist. */
-const languageChecked = (label) => main((electron, wanted) => {
-  const all = (items) => items.flatMap((item) => [item, ...(item.submenu ? all(item.submenu.items) : [])])
-  return all(electron.Menu.getApplicationMenu().items).find((item) => item.type === 'radio' && item.label === wanted)?.checked
-}, label)
+const languageChecked = (label) => host.menu.radioChecked(label)
 
 test.describe('Sprache ohne MINIMAP_LANGUAGE', () => {
   test('merkt sich die im Menü gewählte Sprache über einen Neustart', async () => {
     await waitUntil(async () => (await inPage(() => document.querySelector('h1')?.textContent ?? '')) !== '')
-    expect(await main(() => process.env.MINIMAP_LANGUAGE)).toBeUndefined()
+    expect(await host.language.get()).toBeUndefined()
 
     await chooseLanguage('English')
     await expect(find('h1=Home')).toBeVisible()
