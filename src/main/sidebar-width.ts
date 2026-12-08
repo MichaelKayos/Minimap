@@ -2,11 +2,10 @@
  * Die Breite der Seitenleiste, die der Nutzer gezogen hat. Gilt für alle Fenster
  * und bleibt über einen Neustart, in `userData/settings.json` unter `sidebarWidth`.
  */
-import { BrowserWindow } from 'electron'
 import { app as appContract } from '../shared/contract/app'
 import { normalizeSidebarWidth } from '../shared/sidebar-width'
 import { appFile, SETTINGS_FILE } from './app-files'
-import { publish } from './ipc/publish'
+import { broadcast } from './ipc/publish'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
 
@@ -42,5 +41,5 @@ export function setSidebarWidth(width: number): void {
     // Bis zum Beenden gilt die Breite trotzdem.
     logError('sidebar-width.write', error)
   }
-  for (const window of BrowserWindow.getAllWindows()) publish(window.webContents, appContract.sidebarWidthChanged, next)
+  broadcast(appContract.sidebarWidthChanged, next)
 }

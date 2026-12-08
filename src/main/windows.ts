@@ -137,6 +137,11 @@ function bringToFront(window: BrowserWindow): void {
 }
 
 /** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
+/** Die Seiten aller offenen Fenster, für `broadcast` (`ipc/publish.ts`). */
+export function appPages(): WebContents[] {
+  return BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).map((window) => window.webContents)
+}
+
 export function bringAppToFront(): void {
   const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((open) => !open.isDestroyed())
   if (window) bringToFront(window)

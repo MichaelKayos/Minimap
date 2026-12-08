@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 52: `broadcast` in `ipc/publish.ts`
 
 **What to build:** `broadcast(entry, value)` in `src/main/ipc/publish.ts` schickt ein Ereignis an alle Seiten. Es ersetzt die vier Schleifen über `BrowserWindow.getAllWindows()`.
@@ -27,8 +31,12 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt B1. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] In den vier Dateien steht kein `BrowserWindow.getAllWindows` mehr.
-- [ ] Unit-Test: zerstörte Seiten werden übersprungen, alle anderen bekommen das Ereignis genau einmal.
-- [ ] `npm run check` grün.
+- [x] In den vier Dateien steht kein `BrowserWindow.getAllWindows` mehr.
+- [x] Unit-Test: zerstörte Seiten werden übersprungen, alle anderen bekommen das Ereignis genau einmal.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- `publish.ts` bleibt ohne Electron-Import: `broadcast` nimmt die Seiten aus einer Funktion, die `app/compose.ts` mit `providePages(appPages)` setzt; `appPages()` steht in `windows.ts` und liefert die `webContents` der nicht zerstörten Fenster. Vor `providePages` wirft `broadcast` (`providePages fehlt.`, in `tests/lint/feste-texte.test.ts` erlaubt).
+- `broadcast` prüft zusätzlich `isDestroyed()` je Seite; bisher taten die Schleifen das nicht (`getAllWindows` listet zerstörte Fenster nicht).
+- Der E2E-Fall zum Sprachwechsel (Menü, `tests/e2e/sprache/`) ist nicht gelaufen: E2E läuft beim Koordinator. Außerdem `session-baum.e2e.mjs` (Seitenleistenbreite) und die Fälle zu „Automatisch speichern“ und Board-Einstellungen.

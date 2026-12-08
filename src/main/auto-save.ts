@@ -1,8 +1,7 @@
 /** Der Schalter „Automatisch speichern“. Er gilt für die ganze App und bleibt über einen Neustart. */
-import { BrowserWindow } from 'electron'
 import { preview } from '../shared/contract/preview'
 import { appFile, SETTINGS_FILE } from './app-files'
-import { publish } from './ipc/publish'
+import { broadcast } from './ipc/publish'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
 
@@ -38,7 +37,5 @@ export function setAutoSave(value: boolean): void {
       logError('auto-save.write', error)
     }
   }
-  for (const window of BrowserWindow.getAllWindows()) {
-    publish(window.webContents, preview.autoSaveChanged, value)
-  }
+  broadcast(preview.autoSaveChanged, value)
 }

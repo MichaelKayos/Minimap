@@ -4,11 +4,10 @@
  * „Neuer Bug“ (workflow-board/39). Gilt für alle Boards und Fenster und bleibt
  * über einen Neustart, in `settings.json`.
  */
-import { BrowserWindow } from 'electron'
 import { workflow } from '../../shared/contract/workflow'
 import type { BoardPreferences } from '../../shared/workflow/model'
 import { appFile, SETTINGS_FILE } from '../app-files'
-import { publish } from '../ipc/publish'
+import { broadcast } from '../ipc/publish'
 import { asObject, readJsonFile, writeJsonFile } from '../json-file'
 import { logError } from '../logger'
 
@@ -61,5 +60,5 @@ export function setBoardPreferences(change: { [K in keyof BoardPreferences]?: Bo
     // Bis zum Beenden gilt die Wahl trotzdem.
     logError('workflow.preferences.write', error)
   }
-  for (const window of BrowserWindow.getAllWindows()) publish(window.webContents, workflow.preferencesChanged, next)
+  broadcast(workflow.preferencesChanged, next)
 }

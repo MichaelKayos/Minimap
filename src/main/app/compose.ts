@@ -36,7 +36,8 @@ import {
   terminalForRenaming
 } from '../terminals'
 import { messages } from '../../shared/i18n/current'
-import { bringAppToFront, showStartWindow } from '../windows'
+import { appPages, bringAppToFront, showStartWindow } from '../windows'
+import { providePages } from '../ipc/publish'
 import { quitAfterTerminals } from './quit-drain'
 import { followWindowLifecycle } from './window-lifecycle'
 import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
@@ -91,6 +92,7 @@ export function compose({ platform, claudeData }: AppParts): void {
   })
   logToFolder(logFolder())
   logUncaught()
+  providePages(appPages)
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
   const cli = claudeCli(platform)

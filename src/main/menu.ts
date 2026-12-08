@@ -9,7 +9,7 @@ import { preview } from '../shared/contract/preview'
 import { appInfo, logFolder } from './app-files'
 import { autoSaveOn, setAutoSave } from './auto-save'
 import { chooseEnvironment } from './open-environment'
-import { publish } from './ipc/publish'
+import { broadcast, publish } from './ipc/publish'
 import {
   diagnosticFolder,
   diagnosticsRecording,
@@ -149,8 +149,6 @@ export function installMenu(platform: HostPlatform): void {
   app.on('browser-window-focus', () => setImmediate(updateEnvironmentItems))
   onLanguageChanged((language) => {
     buildMenu(platform)
-    for (const window of BrowserWindow.getAllWindows()) {
-      publish(window.webContents, appContract.languageChanged, language)
-    }
+    broadcast(appContract.languageChanged, language)
   })
 }

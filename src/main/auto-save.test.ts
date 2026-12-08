@@ -3,19 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const electron = vi.hoisted(() => ({
-  userData: '',
-  windows: [] as { webContents: object }[]
-}))
-vi.mock('electron', () => ({
-  BrowserWindow: { getAllWindows: () => electron.windows }
-}))
+const electron = vi.hoisted(() => ({ userData: '' }))
 vi.mock('./app-files', () => ({
   appFile: (name: string) => `${electron.userData}/${name}`,
   SETTINGS_FILE: 'settings.json'
 }))
-const publish = vi.hoisted(() => vi.fn())
-vi.mock('./ipc/publish', () => ({ publish }))
+const broadcast = vi.hoisted(() => vi.fn())
+vi.mock('./ipc/publish', () => ({ broadcast }))
 vi.mock('./logger', () => ({ logError: vi.fn() }))
 
 let folder: string
@@ -24,8 +18,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'minimap-autosave-'))
   file = join(folder, 'settings.json')
   electron.userData = folder
-  electron.windows = []
-  publish.mockClear()
+  broadcast.mockClear()
   // Der Schalter merkt sich seinen Stand im Modul.
   vi.resetModules()
 })
@@ -68,19 +61,13 @@ describe('Schalter „Automatisch speichern“', () => {
   })
 
   it('meldet die Änderung allen Fenstern', async () => {
-    const one = { webContents: {} }
-    const two = { webContents: {} }
-    electron.windows = [one, two]
     ;(await load()).setAutoSave(true)
-    expect(publish).toHaveBeenCalledTimes(2)
-    expect(publish).toHaveBeenCalledWith(one.webContents, expect.anything(), true)
-    expect(publish).toHaveBeenCalledWith(two.webContents, expect.anything(), true)
+    expect(broadcast).toHaveBeenCalledExactlyOnceWith(expect.anything(), true)
   })
 
   it('schreibt nichts, wenn sich die Wahl nicht ändert, meldet sie aber', async () => {
-    electron.windows = [{ webContents: {} }]
     ;(await load()).setAutoSave(false)
     expect(() => readFileSync(file)).toThrow()
-    expect(publish).toHaveBeenCalledOnce()
+    expect(broadcast).toHaveBeenCalledOnce()
   })
 })
