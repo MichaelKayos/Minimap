@@ -15,16 +15,19 @@ import { currentLocale, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import {
+  activeHitId,
+  countNote,
   enterOutcome,
   folderLabel,
   highlightedIndex,
-  nameParts,
+  isSearching,
   pendingEnterAfter,
   scrollKey,
   searchHint,
   searchKey,
   steppedChoice
 } from '../search/file-search-logic'
+import { nameParts } from '../search/name-parts'
 import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
@@ -54,6 +57,16 @@ const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: namePar
 const chosen = ref<string>()
 const highlighted = computed(() => highlightedIndex(hits.value, chosen.value))
 const hint = computed(() => searchHint(failed.value, state.value, current.value))
+const activeDescendant = computed(() => activeHitId(hits.value.length, highlighted.value))
+const busy = computed(() => isSearching(failed.value, current.value))
+/** Solange Treffer kommen: neue Eingabe, oder die Dateien werden noch gelesen. */
+const loadingLabel = computed(() => (hint.value === 'updating' || hint.value === 'reading' ? t.value.files.fileSearch[hint.value] : undefined))
+/** Wie viele Treffer; fehlt, solange keine zur Eingabe da sind. */
+const countText = computed(() => {
+  const note = countNote(current.value)
+  if (note === 'firstHits') return t.value.files.fileSearch.firstHits(SHOWN_FILE_HITS)
+  return note ? t.value.files.fileSearch.fileCount(hits.value.length) : undefined
+})
 /** Enter kam, bevor die Treffer zur Eingabe da waren. */
 let enterPending = false
 let queryStartedAt: number | undefined
@@ -197,7 +210,7 @@ onBeforeUnmount(() => {
           aria-expanded="true"
           aria-controls="file-hits"
           aria-autocomplete="list"
-          :aria-activedescendant="hits.length ? `file-hit-${highlighted}` : undefined"
+          :aria-activedescendant="activeDescendant"
           autocomplete="off"
           spellcheck="false"
           :placeholder="t.files.fileSearch.placeholder"
@@ -206,7 +219,7 @@ onBeforeUnmount(() => {
           <AppIcon name="close" />
         </button>
       </div>
-      <div class="results" :aria-busy="!failed && !current?.done">
+      <div class="results" :aria-busy="busy">
         <ul id="file-hits" ref="list" role="listbox" :aria-label="t.files.fileSearch.hits">
           <li
             v-for="({ hit, name }, index) in labeledHits"
@@ -231,8 +244,7 @@ onBeforeUnmount(() => {
         </ul>
       </div>
       <p v-if="hint === 'failed'" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
-      <LoadingNotice v-else-if="hint === 'updating'" class="hint" :label="t.files.fileSearch.updating" />
-      <LoadingNotice v-else-if="hint === 'reading'" class="hint" :label="t.files.fileSearch.reading" />
+      <LoadingNotice v-else-if="loadingLabel" class="hint" :label="loadingLabel" />
       <p v-else-if="hint === 'noMatch'" class="hint" role="status">
         {{ t.files.fileSearch.noMatch }}
       </p>
@@ -243,7 +255,7 @@ onBeforeUnmount(() => {
         {{ t.files.fileSearch.tooManyFiles(MAX_SEARCH_FILES, MAX_SEARCH_FILES.toLocaleString(currentLocale())) }}
       </p>
       <footer class="search-footer">
-        <span v-if="current">{{ current.more ? t.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.files.fileSearch.fileCount(hits.length) }}</span>
+        <span v-if="countText">{{ countText }}</span>
         <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} · <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span>
       </footer>
     </div>

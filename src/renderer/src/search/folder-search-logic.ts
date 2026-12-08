@@ -43,3 +43,16 @@ export function hitsNote(count: number): 'noMatch' | 'firstHits' | undefined {
   if (!count) return 'noMatch'
   return count === SHOWN_FOLDER_HITS ? 'firstHits' : undefined
 }
+
+/** Wie das Feld auf die offene Liste zeigt: auf die Treffer, den markierten oder den Hinweis. */
+export function listAria(
+  open: boolean,
+  hasList: boolean,
+  hitCount: number,
+  highlighted: number
+): { controls?: string; activeDescendant?: string; describedBy?: string } {
+  if (!open) return {}
+  // Treffer gibt es nur mit gelesener Liste.
+  if (hitCount) return { controls: 'folder-hits', activeDescendant: `folder-hit-${highlighted}` }
+  return { ...(hasList ? { controls: 'folder-hits' } : {}), describedBy: 'folder-search-hint' }
+}

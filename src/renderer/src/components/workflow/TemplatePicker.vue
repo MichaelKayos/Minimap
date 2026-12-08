@@ -30,8 +30,7 @@ import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow
 import { useMessages } from '../../i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { NO_TEMPLATE_ID } from './no-template'
-import { closesPicker, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateFilePath, textOf, withEdit, withoutEdit } from './template-picker'
+import { closesPicker, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint, type TemplateChip } from './template-picker'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -80,6 +79,17 @@ const edited = computed(() => text.value !== filled.value)
 /** Datei der Vorlage: im Repository, im Benutzerdatenordner oder keine (eingebaut). */
 const file = computed(() => (selected.value ? templateFilePath(selected.value.origin, selected.value.id, words.value.localPath) : undefined))
 
+/** Statt der Datei: „Keine Vorlage“ erklärt sich, sonst ist die Vorlage eingebaut. */
+const withoutFile = computed(() => withoutFileHint(selected.value?.id, props.files, words.value))
+
+const dialogTitle = computed(() => props.title ?? words.value.title)
+const startText = computed(() => props.startLabel ?? words.value.start)
+
+const isSelected = (template: SessionTemplate): boolean => template.id === selected.value?.id
+
+/** Die Marken neben dem Namen (`templateChips`). */
+const chipsOf = (template: SessionTemplate): TemplateChip[] => templateChips(template, standard.value?.id, words.value)
+
 /** Was mit dem Ticket geschieht; nur, wo es eines gibt. */
 const move = computed(() => {
   const template = selected.value
@@ -110,20 +120,17 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 </script>
 
 <template>
-  <WorkflowDialog class="template-picker" :title="title ?? words.title" @close="emit('close')" @submit="start()" @keydown="escape">
+  <WorkflowDialog class="template-picker" :title="dialogTitle" @close="emit('close')" @submit="start()" @keydown="escape">
     <p v-if="context" class="hint">{{ context }}</p>
     <div class="picker-body">
       <fieldset ref="list" class="template-list">
         <legend class="visually-hidden">{{ words.list }}</legend>
-        <label v-for="template in templates" :key="template.id" class="template-option" :class="{ selected: template.id === selected?.id }">
+        <label v-for="template in templates" :key="template.id" class="template-option" :class="{ selected: isSelected(template) }">
           <input v-model="selectedId" type="radio" :name="ids.list" :value="template.id" />
           <span class="option-text">
             <span class="option-head">
               <span class="option-name">{{ template.name }}</span>
-              <template v-if="template.id !== NO_TEMPLATE_ID">
-                <span v-if="template.id === standard?.id" class="chip standard">{{ words.standard }}</span>
-                <span class="chip" :title="words.originHint[template.origin]">{{ words.origin[template.origin] }}</span>
-              </template>
+              <span v-for="chip in chipsOf(template)" :key="chip.key" :class="chip.class" :title="chip.title">{{ chip.text }}</span>
             </span>
             <span v-if="template.description" class="option-description">{{ template.description }}</span>
           </span>
@@ -132,8 +139,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
       <div v-if="selected" class="preview">
         <p class="preview-info">
           <span v-if="file" class="path">{{ file }}</span>
-          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ manyFiles(files) ? words.noneHintFiles : words.noneHint }}</span>
-          <span v-else>{{ words.originHint.builtin }}</span>
+          <span v-else>{{ withoutFile }}</span>
           <span v-if="move"> · {{ move }}</span>
         </p>
         <label class="field prompt-field">
@@ -150,7 +156,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
         {{ optionsLabel }}
       </button>
       <button type="submit" class="button primary" :disabled="!selected">
-        <AppIcon name="play" /> {{ startLabel ?? words.start }} <kbd>{{ keys.submit }}</kbd>
+        <AppIcon name="play" /> {{ startText }} <kbd>{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>

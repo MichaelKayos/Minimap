@@ -24,3 +24,17 @@ export function noticeView(notice: CanvasNotice | undefined, texts: NoticeTexts)
   if (notice.kind === 'saveFailed') return { kind: notice.kind, text: texts.saveFailed(notice.message) }
   return { kind: notice.kind, text: notice.kind === 'invalid' ? texts.invalid : texts.deleted }
 }
+
+/** Die Knöpfe im Hinweis, je Art; die Komponente weiß, was jeder tut. */
+export type NoticeAction = 'undoOverwritten' | 'dismiss' | 'restore' | 'close' | 'retry'
+
+const ACTIONS: Record<CanvasNotice['kind'], NoticeAction[]> = {
+  overwritten: ['undoOverwritten', 'dismiss'],
+  deleted: ['restore', 'close'],
+  saveFailed: ['retry'],
+  invalid: []
+}
+
+export function noticeActions(kind: CanvasNotice['kind'] | undefined): NoticeAction[] {
+  return kind ? ACTIONS[kind] : []
+}

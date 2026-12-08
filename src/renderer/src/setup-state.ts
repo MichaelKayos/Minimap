@@ -3,6 +3,7 @@
  * was der Dialog zeigt, wann „Einrichten“ gesperrt ist und wann der Dialog von
  * selbst aufgeht. `SetupDialog.vue` und `ProjectSetup.vue` stellen nur dar.
  */
+import type { Language } from '../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult, SetupStatus } from '../../shared/setup/model'
 
 type ReadyPlan = Extract<SetupPlan, { kind: 'ready' }>
@@ -34,19 +35,35 @@ export function configuredNotice(plan: SetupPlan | undefined, result: SetupResul
   return known.newer ? 'newer' : 'configured'
 }
 
-/** Was der Plan ändert, steht oben; was schon da ist und bleibt, liegt darunter. */
-export function groupItems(items: SetupPlanItem[]): { changing: SetupPlanItem[]; unchanged: SetupPlanItem[] } {
-  return {
-    changing: items.filter(({ action }) => action === 'create' || action === 'section'),
-    unchanged: items.filter(({ action }) => action === 'skip' || action === 'done')
-  }
-}
-
 /** Ordner enden in der Liste mit einem Schrägstrich. */
 export const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
 
-/** Der Ticket-Ordner geht nur mit, wenn er nicht festliegt; sonst gilt der aus `.minimap/workflow.json`. */
-export const runInput = (locked: boolean, root: string): { root?: string } => (locked ? {} : { root })
+/**
+ * Was Planen und Einrichten mitbekommen: die Sprache der Dateien immer, den Ticket-Ordner nur, wenn er nicht
+ * festliegt (sonst gilt der aus `.minimap/workflow.json`).
+ */
+export const runInput = (locked: boolean, root: string, language: Language): { root?: string; language: Language } =>
+  locked ? { language } : { root, language }
+
+/** Was die Prüfung des Plans mitbekommt: die Sprache immer, den Ordner nur, wenn einer gewünscht ist. */
+export const planInput = (wanted: string | undefined, language: Language): { root?: string; language: Language } =>
+  wanted === undefined ? { language } : { root: wanted, language }
+
+/** Welcher Ordner neu geplant wird, wenn sich die Sprache ändert: keiner, wo er feststeht oder noch leer ist. */
+export const rootToPlan = (locked: boolean, root: string): string | undefined => (locked || !root ? undefined : root)
+
+/** Eine andere Sprache gilt nur, solange nicht eingerichtet wird. */
+export const canChooseLanguage = (next: Language, current: Language, busy: boolean): boolean => next !== current && !busy
+
+/** Was unter dem Feld für den Ticket-Ordner steht: das Problem, dass er feststeht, oder der Hinweis. */
+export const rootNote = (problem: boolean, locked: boolean): 'problem' | 'locked' | 'hint' => (problem ? 'problem' : locked ? 'locked' : 'hint')
+
+/** Nach einem Fehler: ob schon etwas angelegt ist, wovon die Liste folgt. */
+export const createdNote = (failure: Pick<FailedResult, 'created'> | undefined): 'createdBefore' | 'nothingCreated' =>
+  failure?.created.length ? 'createdBefore' : 'nothingCreated'
+
+/** Danach bleibt nur „Schließen“: nach dem Einrichten, und wenn schon alles eingerichtet war. */
+export const closeOnly = (finished: boolean, configured: unknown): boolean => finished || !!configured
 
 /** Eine Anfrage, die selbst scheiterte, zeigt der Dialog wie einen gescheiterten Schritt. */
 export const requestFailed = (error: unknown): FailedResult => ({

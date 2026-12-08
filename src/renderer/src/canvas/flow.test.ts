@@ -103,6 +103,13 @@ describe('visiblePaths', () => {
     expect(visiblePaths(nodes, view, 50)).toEqual(['a.md', 'b.md'])
   })
 
+  it('zählt den Rand auf allen vier Seiten bis genau an seine Kante', () => {
+    const at = (id: string, x: number, y: number) => fileNode(id, x, y, `${id}.md`, { width: 100, height: 100 })
+    const inside = [at('links', -1100, 0), at('rechts', 2000, 0), at('oben', 0, -1100), at('unten', 0, 2000)]
+    const beyond = [at('links2', -1101, 0), at('rechts2', 2001, 0), at('oben2', 0, -1101), at('unten2', 0, 2001)]
+    expect(visiblePaths(flowOf([...inside, ...beyond]), view, 50)).toEqual(['links.md', 'rechts.md', 'oben.md', 'unten.md'])
+  })
+
   it('nimmt Gruppenhintergründe, aber keine Textknoten', () => {
     const nodes = flowOf([node('t', 0, 0), node('g', 0, 0, { type: 'group', background: 'bg.png' })])
     expect(visiblePaths(nodes, view, 50)).toEqual(['bg.png'])

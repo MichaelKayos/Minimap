@@ -17,6 +17,11 @@ Eine lokale Claude-Code-Unterhaltung, die in einer Umgebung gestartet wurde, ega
 _Avoid_: Agent, Chat, Konversation
 _English_: Session. _Not_: Chat, Conversation
 
+**Gestartet aus**:
+Eine Session, die eine andere mit `claude --bg` gestartet hat, ist deren *startende Session*. Minimap liest das aus ihrem Transkript (der Aufruf und die Antwort „backgrounded · <kurze ID>“) und merkt es sich; der Session-Baum hängt die gestartete eingerückt darunter. Hat nichts mit *Subagent* zu tun. Im Code `startedFrom`.
+_Avoid_: Kind-Session, Eltern-Session (in der Oberfläche)
+_English_: Started from
+
 **Subagent**:
 Ein Helfer, den eine Session für eine Teilaufgabe startet. Er gehört immer zu genau einer Session.
 _Avoid_: Agent (allein), Task
@@ -82,18 +87,29 @@ _English_: Merge
 
 **Feature**:
 Ein Ordner im Basisordner des Workflows (Standard `.scratch/`) mit `spec.md`, `map.md` oder `issues/`. Sein Name kommt aus dem Titel der `spec.md`, sonst aus dem Ordnernamen. Im Code `Feature` (`src/shared/workflow/`).
-_Avoid_: Vorhaben, Projekt, Epic
-_English_: Feature
+In diesem Repo ist jedes Feature ein **Bereich** (_English_: area): ein Ordner je Teil des Produkts, etwa `sessions` oder `workflow-board`. Ein Plan für eine größere Arbeit ist kein eigenes Feature, sondern liegt im Bereich unter `specs/`; neue Tickets kommen in den Bereich, den sie ändern. Welche Bereiche es gibt, sagen die Ordner unter `.scratch/` selbst.
+_Avoid_: Vorhaben, Projekt, Epic; „Bereich“ für etwas anderes als einen solchen Ordner (siehe *Fenster-Bereich*)
+_English_: Feature; in diesem Repo area
 
 **Ticket**:
 Eine Datei `issues/NN-slug.md` in einem Feature, im Format des lokalen Trackers (`docs/agents/issue-tracker.md`). Ihr Pfad relativ zur Umgebung identifiziert sie; der *Triage-Status* steht in `Status:`, die Spalte des Boards optional als `stage` im Frontmatter.
 _Avoid_: Issue (in der Oberfläche), Karte (das ist nur seine Darstellung im Board), Aufgabe
 _English_: Ticket
 
+**Session-Baum**:
+Der Reiter **Sessions** der Seitenleiste: die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Daneben der Reiter **Explorer**.
+_Avoid_: Session-Liste, Sidebar (in der Oberfläche heißt sie „Seitenleiste“)
+_English_: Session tree
+
 **Workflow-Board**:
 Die Ansicht eines Features mit seinen Tickets in Spalten, erreichbar über **Features** neben dem Session-Raster. Die Spalten haben stabile IDs und sind je Umgebung einstellbar. Hat nichts mit einer Canvas zu tun.
 _Avoid_: Board (allein, wegen Canvas), Kanban
 _English_: Board (in der Oberfläche, wo der Zusammenhang klar ist)
+
+**Spalte**:
+Eine Spalte des Workflow-Boards: stabile `id`, Titel und Farbe, eingestellt in `.minimap/workflow.json` oder lokal. Die `id` ändert sich nicht, wenn der Titel sich ändert; sie steht als `stage` im Frontmatter eines Tickets, wenn seine Spalte von der seines Status abweicht. Jeder Status gehört über `mapping` zu einer Spalte, `resolved` zur geschlossenen. Startet eine Session an einem Ticket, rückt es in die Zielspalte (`sessionTarget`, oder `target` der Vorlage). Die Spalten rechts davon, vor der geschlossenen, sind **Prüfspalten** (in der Vorgabe „Nachprüfen“, `verify`): Dorthin schiebt die umsetzende Session ein fertiges Ticket, statt es zu schließen, und eine Review-Session oder der Nutzer schließt es. Ohne Prüfspalte schließt die umsetzende Session selbst. Im Code `WorkflowColumn` (`src/shared/workflow/model.ts`).
+_Avoid_: Lane, Stage, Phase (im Text; `stage` ist nur das Feld)
+_English_: column; Prüfspalte: review column
 
 **Vorlage** (Session-Vorlage):
 Die erste Nachricht für eine Session, die vom Workflow-Board aus startet, mit Name, Beschreibung, den *Einstiegen*, an denen sie angeboten wird (Ticket, Bug-Ticket, Neues Ticket, Neuer Bug, Neues Feature, Neue Session im Feature), der Standard-Markierung je Einstieg und der Zielspalte. Eine Datei `<id>.md` in `.minimap/templates/` (*Repo*, für alle im Team) oder in `templates/` im Benutzerdatenordner (*Lokal*, nur auf diesem Rechner); bei gleicher ID gilt die lokale. Dazu kommt ein eingebauter Satz (*Vorgabe*). Format in `docs/agents/issue-tracker.md`, im Code `SessionTemplate` (`src/shared/workflow/templates.ts`).
@@ -101,7 +117,7 @@ _Avoid_: Prompt (das ist nur ihr Text), Preset, Muster
 _English_: Template (in der Oberfläche), Session template
 
 **Einrichtung**:
-Was „Projekt einrichten …“ in einer Umgebung anlegt, damit Agenten darin arbeiten können: die Agenten-Datei (`AGENTS.md` mit Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`, oder ein gekennzeichneter Minimap-Abschnitt in einer vorhandenen), `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, `docs/adr/README.md`, den Ticket-Ordner mit dem Feature „Erste Schritte“ (nur, wenn er noch keines hat), `.minimap/workflow.json` und die Startvorlagen. Die Inhalte sind eine allgemeine Abschrift der Anleitungen von Minimap selbst (`src/shared/setup/content/`). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog einmal von selbst auf. Nur nach Bestätigung im Dialog, und nur was fehlt: Vorhandenes bleibt unverändert. Die Inhalte kommen aus eingebauten Vorlagen in der Sprache der App; eine gleichnamige Datei in `setup-templates/` im Benutzerdatenordner ersetzt eine eingebaute. Im Code `src/main/setup/`.
+Was „Projekt einrichten …“ in einer Umgebung anlegt, damit Agenten darin arbeiten können: die Agenten-Datei (`AGENTS.md` mit Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`, oder ein gekennzeichneter Minimap-Abschnitt in einer vorhandenen, die noch nicht auf `docs/agents/` verweist), `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, `docs/adr/README.md`, den Ticket-Ordner mit dem Feature „Erste Schritte“ (nur, wenn er noch keines hat), `.minimap/workflow.json` und die Startvorlagen. Die Inhalte sind eine allgemeine Abschrift der Anleitungen von Minimap selbst (`src/shared/setup/content/`). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog einmal von selbst auf. Nur nach Bestätigung im Dialog, und nur was fehlt: Vorhandenes bleibt unverändert. Die Inhalte kommen aus eingebauten Vorlagen in der Sprache, die der Dialog wählt (vorbelegt mit der der App); eine gleichnamige Datei in `setup-templates/` im Benutzerdatenordner ersetzt eine eingebaute. Im Code `src/main/setup/`.
 _Avoid_: Initialisierung, Onboarding, Scaffolding
 _English_: Setup (in der Oberfläche „Set Up Project …“)
 

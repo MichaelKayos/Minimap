@@ -31,6 +31,11 @@ export function openColumnsOf(config: WorkflowConfig | undefined): WorkflowConfi
   return config?.columns.filter(({ id }) => id !== config.mapping.resolved) ?? []
 }
 
+/** Die Spalten zur Wahl für einen Status: Die geschlossene nimmt nur `resolved` auf, darum kann nur dieser Status jede wählen. */
+export function mappingColumnsOf(config: WorkflowConfig | undefined, status: TriageStatus): WorkflowConfig['columns'] {
+  return status === 'resolved' ? config?.columns ?? [] : openColumnsOf(config)
+}
+
 export function setColumnTitle(config: WorkflowConfig, id: string, title: string): WorkflowConfig {
   return { ...config, columns: config.columns.map((column) => (column.id === id ? { ...column, title } : column)) }
 }
@@ -61,8 +66,11 @@ export function setMappingOf(config: WorkflowConfig, status: TriageStatus, colum
 /** Ein fehlender Ordner hält das Speichern nicht auf: „Neues Feature“ legt ihn an. */
 export const isRootError = (problem: RootProblem | undefined): boolean => !!problem && problem !== 'missing'
 
-/** Prüft den Basisordner: ohne gültigen Pfad `invalid`, sonst fragt `check`; ein Fehler dabei heißt `unreadable`. */
-export async function checkedRoot(root: string, check: (relative: string) => Promise<RootProblem | undefined>): Promise<RootProblem | undefined> {
+/**
+ * Prüft den Basisordner: ohne gültigen Pfad sofort `invalid` (ohne Warten, damit
+ * der Dialog es gleich zeigt), sonst fragt `check`; ein Fehler dabei heißt `unreadable`.
+ */
+export function checkedRoot(root: string, check: (relative: string) => Promise<RootProblem | undefined>): RootProblem | Promise<RootProblem | undefined> {
   const relative = relativePath(root)
   if (relative === undefined) return 'invalid'
   return check(relative).catch(() => 'unreadable' as const)

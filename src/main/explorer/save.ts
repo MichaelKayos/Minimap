@@ -2,16 +2,16 @@
 import { constants } from 'node:fs'
 import { lstat, open, realpath, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { PREVIEW_TEXT_BYTES, type SaveResult } from '../../shared/explorer'
+import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
 import { isInside } from '../folders'
 import { resolveEntry } from './entries'
-import { hashOf, readStart } from './preview'
+import { sha1OfBytes, readStart } from './preview'
 import { writes } from './write-guard'
 
 const BOM = [0xef, 0xbb, 0xbf]
 
-const failed = (message: string): SaveResult => ({ ok: false, reason: 'failed', message })
+const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 
 /** Der erste Zeilenumbruch gibt vor, welcher gilt. Ohne einen: LF. */
 export function lineEndingOf(text: string): '\n' | '\r\n' | '\r' {
@@ -122,7 +122,7 @@ export async function saveFile(
   text: unknown,
   expectedHash: unknown,
   overwrite: unknown
-): Promise<SaveResult> {
+): Promise<FileSaveResult> {
   if (typeof text !== 'string' || (expectedHash !== null && typeof expectedHash !== 'string')) {
     return failed(messages().failures.save.invalidInput)
   }
@@ -137,7 +137,7 @@ export async function saveFile(
     if (!(await file.stat()).isFile()) return failed(messages().failures.save.notAFile)
     // Eine neue Datei ist leer: Dann gibt es nichts zu vergleichen.
     const current = opened.created ? undefined : await readStart(file, PREVIEW_TEXT_BYTES + 1)
-    if (current && overwrite !== true && hashOf(current) !== expectedHash) {
+    if (current && overwrite !== true && sha1OfBytes(current) !== expectedHash) {
       return { ok: false, reason: 'changed', message: messages().failures.save.changed }
     }
     const bytes = encodeLike(text, current?.length ? current : undefined)
@@ -146,7 +146,7 @@ export async function saveFile(
     }
     await file.truncate(0)
     await file.writeFile(bytes)
-    return { ok: true, hash: hashOf(bytes) }
+    return { ok: true, hash: sha1OfBytes(bytes) }
   } catch (error) {
     return failed(describe(error))
   } finally {

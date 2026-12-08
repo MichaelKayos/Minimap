@@ -24,11 +24,12 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   it('„Zurück zu den Sessions“, „Features“ und „Session wechseln“ führen aus, was ihr Name sagt', () => {
     expect(planGo('backToGrid', state())).toEqual({ do: 'backToGrid' })
     expect(planGo('features', state())).toEqual({ do: 'features' })
-    expect(planGo('switchSession', state())).toEqual({ do: 'switchSession' })
+    expect(planGo('explorer', state())).toEqual({ do: 'sidebarTab', tab: 'explorer' })
+    expect(planGo('sessions', state())).toEqual({ do: 'sidebarTab', tab: 'sessions' })
   })
 
   it('ein Dialog, die Suche oder das Umbenennen behält die Tastatur: nichts geschieht', () => {
-    for (const command of ['backToGrid', 'features', 'switchSession', 'nextNeedsYou', 'openBeside'] as const) {
+    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'openBeside'] as const) {
       expect(planGo(command, state({ dialogOpen: true }))).toEqual({ do: 'nothing' })
       expect(planGo(command, state({ searchOpen: true }))).toEqual({ do: 'nothing' })
       expect(planGo(command, state({ renameId: 'a' }))).toEqual({ do: 'nothing' })

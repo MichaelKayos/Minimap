@@ -4,7 +4,7 @@
  * `will-quit` das Ende zu, auch wenn ein Terminal nicht geantwortet hat.
  * Sonst bliebe ein Prozess ohne Fenster zurück.
  */
-export interface QuitDrainDependencies {
+interface QuitDrainDependencies {
   /** Unter macOS gibt es keinen Helfer: nichts zu warten. */
   usesHelper: boolean
   detachAll(): void

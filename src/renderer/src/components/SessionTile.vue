@@ -6,13 +6,14 @@ import { useMessages } from '../i18n'
 import { shortModel } from '../model-name'
 import { useNow } from '../now'
 import { hasFailed, isStarting, pulseDelay, startStatusText, startTitle, tileOrigin, tileSummary, tileSurface } from '../session-facts'
-import { originIcon, originTitle, statusClass, statusHint } from '../status'
+import { originIcon, originTitle, statusClass, statusTitle as statusTitleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
+import TileSurface from './TileSurface.vue'
 
 const props = defineProps<{
   session: Session
@@ -88,6 +89,16 @@ const summary = computed(() => tileSummary(props.session))
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
 const origin = computed(() => tileOrigin(props.session, !!props.provisional))
 
+const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value } : undefined))
+const openLabel = computed(() =>
+  titleText.value ? t.value.environment.tile.openNamed(titleText.value) : t.value.environment.tile.open)
+/** Der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
+const statusTitle = computed(() => statusTitleOf(props.session) ?? t.value.environment.tile.status)
+
+function showMenu(): void {
+  if (!props.provisional) terminals.showMenu(props.session)
+}
+
 function open(): void {
   if (openable.value) emit('open')
 }
@@ -104,9 +115,9 @@ function retry(): void {
     ref="tile"
     class="tile session"
     :class="[statusClass(session.status), { openable, 'has-live': hasTerminal, 'starting-tile': provisional, failed }]"
-    :style="pulse ? { '--pulse-delay': pulse } : undefined"
+    :style="pulseStyle"
     @click="open"
-    @contextmenu.prevent="!provisional && terminals.showMenu(session)"
+    @contextmenu.prevent="showMenu"
   >
     <div class="heading">
       <h2 class="title" :title="titleText">
@@ -114,7 +125,7 @@ function retry(): void {
           v-if="openable"
           type="button"
           class="open-session"
-          :aria-label="titleText ? t.environment.tile.openNamed(titleText) : t.environment.tile.open"
+          :aria-label="openLabel"
           @click.stop="open"
         >
           <span>{{ titleText }}</span>
@@ -130,7 +141,7 @@ function retry(): void {
       <span
         class="status-word"
         :class="{ empty: !statusText }"
-        :title="statusHint(session.status) ?? t.environment.tile.status"
+        :title="statusTitle"
       >{{ statusText }}</span>
       <span class="model" :title="session.model">{{ modelText }}</span>
       <time
@@ -143,12 +154,7 @@ function retry(): void {
     <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
     <div v-if="hasSurface" ref="slot" class="live">
-      <div v-if="surface" class="surface" :class="{ failed: surface.retry }" :role="surface.retry ? 'alert' : 'status'">
-        <p class="step">{{ surface.text }}</p>
-        <button v-if="surface.retry" type="button" class="button" @click.stop="retry">
-          {{ t.start.steps.retry }}
-        </button>
-      </div>
+      <TileSurface v-if="surface" :text="surface.text" :retry="surface.retry" @retry="retry" />
     </div>
     <div v-else class="summary">
       <!-- Wo sie läuft oder ihre letzten Nachrichten; wie sie live erscheint, sagt der Hinweis über dem Raster (Q4). -->
@@ -394,37 +400,6 @@ function retry(): void {
 
 .elsewhere {
   color: var(--muted);
-  font-size: var(--text-s);
-}
-
-/* Über der Terminal-Fläche, bis das Bild steht: Schritt oder Fehler, mittig (T1). */
-.surface {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  padding: 8px;
-  text-align: center;
-  background: var(--base);
-}
-
-.surface .step {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
-.surface.failed .step {
-  color: var(--text);
-}
-
-.surface .button {
-  min-height: 26px;
-  padding: 3px 10px;
   font-size: var(--text-s);
 }
 

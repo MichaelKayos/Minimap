@@ -58,7 +58,7 @@ export interface PreviewUpdate {
 }
 
 /** Das Ergebnis von „Speichern“. */
-export type SaveResult =
+export type FileSaveResult =
   /** `hash` kennzeichnet die geschriebenen Bytes wie `FilePreview`. */
   | { ok: true; hash: string }
   /**

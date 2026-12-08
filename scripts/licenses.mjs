@@ -6,13 +6,12 @@
 // `node scripts/licenses.mjs`
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { BUNDLED_IN_RENDERER } from './bundled-in-renderer.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const target = join(root, 'build', 'licenses')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-/** Was Vite in out/renderer bündelt; steht in devDependencies, landet aber im Paket. */
-export const BUNDLED_IN_RENDERER = ['vue', 'pinia', '@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-web-links', '@xterm/addon-webgl', 'shiki', 'markdown-it', 'pele']
 
 /** Sucht ein Paket wie Node: im eigenen node_modules, dann weiter oben. */
 function packageDir(name, from) {

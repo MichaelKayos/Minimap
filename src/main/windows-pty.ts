@@ -45,38 +45,34 @@ let nextId = 0
 /** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
 let reportedMissingConpty = false
 
+/** Eine Nachricht, die zu einem Terminal gehört. */
+type TerminalMessage = Extract<PtyMessage, { id: number }>
+
 function handleMessage(current: Helper, message: PtyMessage): void {
-  const { terminals } = current
   if (message.kind === 'hello') {
     logInfo('ConPTY-Helfer gestartet', {
       nodePty: message.nodePty,
       conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
       ...(message.conpty.present ? {} : { missing: message.conpty.path })
     })
-    return
-  }
-  if (message.kind === 'fatal') return logError('ConPTY-Helfer: Ausnahme', message.stack)
-  if (message.kind === 'conpty-missing') {
+  } else if (message.kind === 'fatal') {
+    logError('ConPTY-Helfer: Ausnahme', message.stack)
+  } else if (message.kind === 'conpty-missing') {
     if (!reportedMissingConpty) logError('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
     reportedMissingConpty = true
-    return
+  } else {
+    const terminal = current.terminals.get(message.id)
+    if (terminal) handleTerminalMessage(current, terminal, message)
   }
-  const terminal = terminals.get(message.id)
-  if (!terminal) return
+}
+
+function handleTerminalMessage(current: Helper, terminal: Terminal, message: TerminalMessage): void {
   if (message.kind === 'started') {
     current.failedOpens = 0
     terminal.started()
-  }
-  else if (message.kind === 'data') terminal.events.emit('data', message.data)
-  else if (message.kind === 'open-failed') {
-    logError('Terminal öffnen', message.error)
-    terminal.events.emit('data', `${messages().failures.terminal.openFailed(message.error)}\r\n`)
-    if (++current.failedOpens >= FAILED_OPENS_BEFORE_RESTART) {
-      logError('ConPTY-Helfer wird neu gestartet', `${current.failedOpens} Terminals in Folge nicht geöffnet`)
-      current.failedOpens = 0
-      current.child.kill()
-    }
-  } else if (message.kind === 'start-failed') {
+  } else if (message.kind === 'data') terminal.events.emit('data', message.data)
+  else if (message.kind === 'open-failed') openFailed(current, terminal, message.error)
+  else if (message.kind === 'start-failed') {
     logError('Terminal-Start gescheitert', `Code ${message.exitCode}`)
     terminal.events.emit('data', `${messages().failures.terminal.startFailed(message.exitCode)}\r\n`)
   } else {
@@ -85,6 +81,17 @@ function handleMessage(current: Helper, message: PtyMessage): void {
       logError('ConPTY-Helfer: verschluckte Fehler', counts.join(', '))
     }
     terminal.finish(message)
+  }
+}
+
+/** Gehen zu viele Terminals in Folge nicht auf, startet der Helfer neu. */
+function openFailed(current: Helper, terminal: Terminal, error: string): void {
+  logError('Terminal öffnen', error)
+  terminal.events.emit('data', `${messages().failures.terminal.openFailed(error)}\r\n`)
+  if (++current.failedOpens >= FAILED_OPENS_BEFORE_RESTART) {
+    logError('ConPTY-Helfer wird neu gestartet', `${current.failedOpens} Terminals in Folge nicht geöffnet`)
+    current.failedOpens = 0
+    current.child.kill()
   }
 }
 

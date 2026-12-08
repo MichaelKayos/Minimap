@@ -75,8 +75,12 @@ export interface Session {
   origin?: Origin | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
   hostApp?: HostApp | undefined
+  /** Bei *braucht dich*: worauf sie wartet, wie `claude agents --json` es sagt (etwa `permission prompt`). */
+  waitingFor?: string | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
   replaces?: string[] | undefined
+  /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */
+  startedFrom?: string | undefined
   title?: string | undefined
   model?: string | undefined
   lastMessage?: string | undefined
@@ -117,7 +121,7 @@ export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
 /** Ergebnis von „Neue Session“. */
 export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
 
-export interface StartSessionFailure {
+interface StartSessionFailure {
   ok: false
   failure: Failure
 }
@@ -132,7 +136,7 @@ export interface StopQuestion {
   detail: string
 }
 
-export type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
+type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
 
 /** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
 export interface SessionMenuEntry {
@@ -157,3 +161,6 @@ export type ResumeSessionResult =
 
 /** Ergebnis von „Umbenennen“. */
 export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }
+
+/** Ergebnis von „Archivieren“ im Session-Baum. */
+export type ArchiveSessionResult = RenameSessionResult

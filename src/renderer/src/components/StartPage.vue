@@ -5,16 +5,24 @@ import type { RecentEnvironment } from '../../../shared/environment'
 import type { WindowNotice } from '../../../shared/contract/app'
 import type { SessionOverviews } from '../../../shared/session'
 import { api } from '../app/api'
-import { formatTime, formatWhen } from '../format'
 import { readableError, type ReadableError } from '../readable-error'
 import { useMessages } from '../i18n'
 import { shortcutsFor } from '../shortcuts'
-import { ariaShortcut, indexAfterForget, needYouCount, nextEntryIndex, startCards, UNDO_MS } from '../start-page'
-import { statusClass, statusHint, statusWord } from '../status'
+import {
+  ariaShortcut,
+  indexAfterForget,
+  needYouCount,
+  nextEntryIndex,
+  noEnvironments as listIsEmpty,
+  overviewFailed as numbersMissing,
+  startCards,
+  UNDO_MS
+} from '../start-page'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'
+import RecentCard from './RecentCard.vue'
 
 const environments = ref<RecentEnvironment[]>()
 /** Die Liste ließ sich nicht laden: Statt der Karten steht der Fehler da. */
@@ -29,6 +37,10 @@ let overviewRevision = 0
 const cards = computed(() => startCards(environments.value, overviews.value))
 /** Wie viele Ordner eine Session haben, die dich braucht: Das steht zuerst da. */
 const needYou = computed(() => needYouCount(cards.value))
+/** Die Liste ist geladen und leer. */
+const noEnvironments = computed(() => listIsEmpty(environments.value))
+/** Die Zahlen fehlen, obwohl es Karten gibt, die sie zeigen würden. */
+const overviewFailed = computed(() => numbersMissing(overviewUnavailable.value, cards.value))
 const unsubscribe: (() => void)[] = []
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
@@ -211,7 +223,7 @@ function moveFocus(event: KeyboardEvent): void {
         <span>{{ t.start.forgotten(forgotten.name) }}</span>
         <button ref="undoButton" type="button" class="button quiet" @click="undoForget">{{ t.start.undo }}</button>
       </p>
-      <p v-if="overviewUnavailable && cards?.length" class="overview-failed" role="status">
+      <p v-if="overviewFailed" class="overview-failed" role="status">
         <span>{{ t.start.overviewFailed }}</span>
         <button type="button" class="button quiet" @click="loadOverviews()">{{ t.start.retry }}</button>
       </p>
@@ -232,78 +244,21 @@ function moveFocus(event: KeyboardEvent): void {
       <ErrorDetails :error="failure" />
       <button type="button" class="button" @click="retryList">{{ t.start.retry }}</button>
     </div>
-    <div v-else-if="environments?.length === 0" class="state empty">
+    <div v-else-if="noEnvironments" class="state empty">
       <p class="empty-title">{{ t.start.noEnvironments }}</p>
       <p>{{ t.start.emptyHint(shortcut.command('openFolder')) }}</p>
     </div>
     <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else ref="list" class="cards" aria-labelledby="recent-heading" @keydown="moveFocus">
-      <li v-for="({ environment, overview }, index) in cards" :key="environment.path">
-        <!-- Ein fehlender Ordner öffnet nichts. Die Karte sagt es und bietet das Entfernen an (U19). -->
-        <div v-if="environment.missing" class="card missing">
-          <AppIcon name="folder" class="folder" />
-          <span class="card-label">
-            <span class="name" :title="environment.name">{{ environment.name }}</span>
-            <span class="path" :title="environment.path">{{ environment.path }}</span>
-            <span class="card-details missing-note">{{ t.start.missing }}</span>
-          </span>
-          <button
-            type="button"
-            class="button remove-missing"
-            data-entry
-            @click="forget(environment, index)"
-            @keydown.delete.prevent="forget(environment, index)"
-          >
-            {{ t.start.forget }}
-          </button>
-        </div>
-        <template v-else>
-          <button
-            type="button"
-            class="card"
-            :class="statusClass(overview?.status)"
-            :disabled="opening !== undefined"
-            :aria-busy="opening === environment.path"
-            aria-keyshortcuts="Delete"
-            data-entry
-            @click="openRecent(environment.path)"
-            @keydown.delete.prevent="forget(environment, index)"
-          >
-            <AppIcon name="folder" class="folder" />
-            <span class="card-label">
-              <span class="name" :title="environment.name">{{ environment.name }}</span>
-              <span class="path" :title="environment.path">{{ environment.path }}</span>
-              <span class="card-details">
-                <template v-if="overview">
-                  <span>{{ t.start.sessionCount(overview.count) }}</span>
-                  <span v-if="overview.status" class="state-word" :title="statusHint(overview.status)">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    <span class="status-word">{{ statusWord(overview.status) }}</span>
-                  </span>
-                </template>
-                <!-- Ohne Übersicht keine Zahl, kein „–“ (L3). -->
-                <time :datetime="new Date(environment.openedAt).toISOString()" :title="formatTime(environment.openedAt)">
-                  {{ formatWhen(environment.openedAt) }}
-                </time>
-              </span>
-            </span>
-            <!-- Platz für ✕, das über der Karte liegt: Name und Pfad laufen nicht darunter. -->
-            <span class="forget-slot" aria-hidden="true"></span>
-            <span v-if="opening === environment.path" class="spinner" aria-hidden="true"></span>
-            <AppIcon v-else name="right" class="arrow" />
-          </button>
-          <button
-            type="button"
-            class="button quiet forget"
-            :aria-label="t.start.forgetNamed(environment.name)"
-            :title="t.start.forget"
-            :disabled="opening !== undefined"
-            @click="forget(environment, index)"
-          >
-            <AppIcon name="close" />
-          </button>
-        </template>
-      </li>
+      <RecentCard
+        v-for="({ environment, overview }, index) in cards"
+        :key="environment.path"
+        :environment="environment"
+        :overview="overview"
+        :opening="opening"
+        @open="openRecent(environment.path)"
+        @forget="forget(environment, index)"
+      />
     </ul>
   </main>
 </template>
@@ -437,7 +392,9 @@ h2 {
   font-size: var(--text-s);
 }
 
-.status-dot {
+/* Auch der Punkt in den Karten (RecentCard.vue). */
+.status-dot,
+.cards :deep(.status-dot) {
   flex: none;
   width: 7px;
   height: 7px;
@@ -487,168 +444,5 @@ h2 {
 .cards li {
   position: relative;
   display: grid;
-}
-
-.card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px 14px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.card:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: var(--line-hover);
-}
-
-.card:disabled {
-  cursor: wait;
-}
-
-/* Eine Session in diesem Ordner braucht dich: der Rahmen der Kachel, das Wort steht in der Zeile. */
-.card.status-needs-you {
-  background: var(--amber-bg);
-  border-color: var(--amber-line-strong);
-}
-
-.card.status-needs-you:hover:not(:disabled) {
-  background: var(--amber-bg-strong);
-}
-
-.card.missing {
-  cursor: default;
-}
-
-.card.missing .folder {
-  color: var(--hidden);
-}
-
-.missing-note {
-  color: var(--red);
-  font-weight: 600;
-}
-
-.forget-slot {
-  flex: none;
-  width: 28px;
-}
-
-/* Ruhig, bis die Zeile gemeint ist: beim Zeigen auf die Karte oder mit der Tastatur. */
-.forget {
-  position: absolute;
-  top: 50%;
-  right: 41px;
-  width: 30px;
-  min-height: 30px;
-  height: 30px;
-  padding: 0;
-  transform: translateY(-50%);
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.cards li:hover .forget,
-.forget:focus-visible {
-  opacity: 1;
-}
-
-.forget .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.card-label {
-  display: grid;
-  flex: 1;
-  gap: 1px;
-  min-width: 0;
-}
-
-.name {
-  font-weight: 650;
-}
-
-.name,
-.path {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.path {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-}
-
-.card-details {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 0;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-/* Der Punkt zwischen den Angaben entfällt, wenn eine Angabe fehlt. */
-.card-details > * + *::before {
-  content: "·";
-  margin: 0 6px;
-  color: var(--hidden);
-}
-
-.state-word {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.card-details > .state-word::before {
-  margin-right: 1px;
-}
-
-.card-details time {
-  font-variant-numeric: tabular-nums;
-}
-
-.folder,
-.arrow {
-  color: var(--muted);
-}
-
-.card:hover:not(:disabled) .arrow,
-.card:focus-visible .arrow {
-  color: var(--accent);
-}
-
-.spinner {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  box-sizing: border-box;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: turn .9s linear infinite;
-}
-
-@keyframes turn {
-  to { transform: rotate(1turn); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
-  .card,
-  .forget { transition: none; }
 }
 </style>

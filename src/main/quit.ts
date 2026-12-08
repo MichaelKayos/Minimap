@@ -14,7 +14,7 @@ import { logError } from './logger'
 import { setTitleProgress } from './window-title'
 import { allowClosing, environmentWindowContents } from './windows'
 
-export type QuitDependencies = StopDependencies & {
+type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
   openSessions(): Promise<Session[]>
 }

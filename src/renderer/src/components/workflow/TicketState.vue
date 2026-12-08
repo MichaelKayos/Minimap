@@ -16,14 +16,13 @@ import { computed } from 'vue'
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
-import { ticketEntry } from '../../../../shared/workflow/templates'
-import { statusClass, statusHint, statusWord } from '../../status'
+import { statusClass, statusHint, sessionStatusWord } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
-import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import TemplateSplitButton from './TemplateSplitButton.vue'
 import { cardState, nextSession } from './ticket-view'
+import TicketBlocker from './TicketBlocker.vue'
+import TicketStateActions from './TicketStateActions.vue'
 
 const props = defineProps<{
   ticket: Ticket
@@ -33,95 +32,71 @@ const props = defineProps<{
 
 const workflow = useWorkflowStore()
 const sessions = useSessionsStore()
-const terminals = useTerminalsStore()
 const t = useMessages()
 
-const id = computed(() => `#${props.ticket.number}`)
 const next = computed(() => workflow.nextStart(props.ticket))
-/** Wort, Session und Knöpfe der Karte (`cardState`); die Session ist die dringendste verknüpfte. */
+/** Wort, Session und Knöpfe der Karte (`cardState`, das Wort aus `ticketStateWord`); die Session ist die dringendste verknüpfte. */
 const state = computed(() => cardState(props.ticket, {
   next: next.value,
   session: nextSession(next.value, sessions.sessions),
   starting: workflow.isStarting(props.ticket.path),
   blocked: props.blockers.length > 0
 }))
+const word = computed(() => state.value.word)
 const session = computed(() => state.value.session)
 const preferOpen = computed(() => state.value.preferOpen)
 const showSession = computed(() => state.value.showSession)
 const canStart = computed(() => state.value.canStart)
-const accent = computed(() => state.value.accent)
-const entry = computed(() => ticketEntry(props.ticket))
-const template = computed(() => workflow.defaultTemplate(entry.value))
-
-function openSession(): void {
-  if (session.value && canOpen(session.value)) terminals.openSession(session.value)
-}
+/** Die Session als Wort, wenn das Wort sie zeigt. */
+const sessionWord = computed(() => {
+  const shown = word.value === 'session' ? session.value : undefined
+  return shown && { className: statusClass(shown.status), hint: statusHint(shown.status), text: sessionStatusWord(shown.status) }
+})
+/** Die Abhängigkeiten als Knopf (mit Ticket) oder als Wort; zwischen ihnen ein Komma. */
+const blockerItems = computed(() => props.blockers.map((blocker, index) => ({
+  id: blocker.id,
+  label: blockerLabel(blocker),
+  ticket: blocker.ticket,
+  last: index === props.blockers.length - 1
+})))
+const hasActions = computed(() => showSession.value || canStart.value)
+/** Die Session für „Öffnen“, wenn es sie zu zeigen gibt. */
+const shownSession = computed(() => (showSession.value ? session.value : undefined))
 </script>
 
 <template>
   <span class="ticket-state">
-    <span v-if="state.word === 'archived'" class="state archived" :title="workflow.statusTitle('archived')">
+    <span v-if="word === 'archived'" class="state archived" :title="workflow.statusTitle('archived')">
       <AppIcon name="archive" /> {{ workflow.statusLabel('archived') }}
     </span>
-    <span v-else-if="state.word === 'closed'" class="state closed" :title="workflow.statusTitle('resolved')">
+    <span v-else-if="word === 'closed'" class="state closed" :title="workflow.statusTitle('resolved')">
       <AppIcon name="check" /> {{ workflow.statusLabel('resolved') }}
     </span>
-    <span v-else-if="state.word === 'starting'" class="state starting">
+    <span v-else-if="word === 'starting'" class="state starting">
       <AppIcon name="terminal" /> {{ t.workflow.startingSession.label }}
     </span>
-    <span v-else-if="state.word === 'session' && session" class="state session" :class="statusClass(session.status)" :title="statusHint(session.status)">
-      <span class="status-dot" aria-hidden="true"></span> {{ statusWord(session.status) }}
+    <span v-else-if="sessionWord" class="state session" :class="sessionWord.className" :title="sessionWord.hint">
+      <span class="status-dot" aria-hidden="true"></span> {{ sessionWord.text }}
     </span>
-    <span v-else-if="state.word === 'blocked'" class="state blocked">
+    <span v-else-if="word === 'blocked'" class="state blocked">
       <AppIcon name="lock" /> {{ t.workflow.board.blockedWord }} ·
-      <template v-for="(blocker, index) in blockers" :key="blocker.id">
-        <button
-          v-if="blocker.ticket"
-          type="button"
-          class="blocker"
-          :aria-label="t.workflow.board.blockerOpen(blockerLabel(blocker))"
-          :title="blocker.ticket.title"
-          @click="workflow.openTicket(blocker.ticket.path)"
-        >{{ blockerLabel(blocker) }}</button>
-        <span v-else class="blocker missing">{{ blockerLabel(blocker) }}</span>
-        <template v-if="index < blockers.length - 1">, </template>
+      <template v-for="blocker in blockerItems" :key="blocker.id">
+        <TicketBlocker :label="blocker.label" :ticket="blocker.ticket" />
+        <template v-if="!blocker.last">, </template>
       </template>
     </span>
-    <span v-else-if="state.word === 'status'" class="state status" :title="workflow.statusTitle(ticket.status)">{{ workflow.statusLabel(ticket.status) }}</span>
+    <span v-else-if="word === 'status'" class="state status" :title="workflow.statusTitle(ticket.status)">{{ workflow.statusLabel(ticket.status) }}</span>
     <span v-else class="state none">{{ t.workflow.board.noStatus }}</span>
   </span>
-  <span v-if="showSession || canStart" class="state-actions">
-    <button
-      v-if="showSession && session"
-      type="button"
-      class="state-button open"
-      :class="{ labelled: preferOpen }"
-      :aria-label="t.workflow.board.openSession(id)"
-      :title="t.workflow.board.openSession(id)"
-      @click="openSession"
-    >
-      <AppIcon name="terminal" /><span v-if="preferOpen">{{ t.workflow.board.openShort }}</span>
-    </button>
-    <TemplateSplitButton
-      v-if="canStart && template"
-      :entry="entry"
-      :subject="() => workflow.ticketSubject(ticket)"
-      :arrow-class="accent ? 'state-button accent' : 'state-button'"
-      :context="t.workflow.templates.picker.forTicket(id, ticket.title)"
-      @start="(choice) => workflow.startSession(ticket.path, choice)"
-    >
-      <button
-        type="button"
-        class="state-button start labelled main"
-        :class="{ accent }"
-        :aria-label="t.workflow.templates.picker.startTicket(template.name, id)"
-        :title="next ? `${t.workflow.templates.picker.startWith(template.name)}. ${workflow.phaseExplain(next.phase)}. ${t.workflow.templates.picker.altHint}` : undefined"
-        @click="(event: MouseEvent) => workflow.requestStart(ticket.path, event.altKey)"
-      >
-        <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>
-      </button>
-    </TemplateSplitButton>
-  </span>
+  <TicketStateActions
+    v-if="hasActions"
+    :ticket="ticket"
+    :next="next"
+    :session="shownSession"
+    :prefer-open="preferOpen"
+    :can-start="canStart"
+    :accent="state.accent"
+  />
 </template>
 
 <style scoped>
@@ -197,70 +172,6 @@ function openSession(): void {
   color: var(--muted);
   text-decoration: none;
   cursor: default;
-}
-
-.state-actions {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 6px;
-  margin-left: auto;
-}
-
-/* Klein, aber mit 30 px gut zu treffen; das Wort sagt, was der Start tut. */
-.state-actions :deep(.state-button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  box-sizing: border-box;
-  min-width: 30px;
-  height: 30px;
-  padding: 0;
-  font: inherit;
-  font-size: var(--text-s);
-  font-weight: 600;
-  color: var(--muted);
-  white-space: nowrap;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: pointer;
-}
-
-.state-actions :deep(.state-button.labelled) {
-  padding: 0 10px 0 8px;
-}
-
-.state-actions :deep(.state-button .ui-icon) {
-  width: 14px;
-  height: 14px;
-}
-
-.state-actions :deep(.state-button:hover) {
-  color: var(--text);
-  background: var(--hover);
-  border-color: var(--line-hover);
-}
-
-.state-actions :deep(.state-button.open.labelled) {
-  color: var(--text);
-}
-
-/* Bereit für einen Agenten: der Start, um den es geht. */
-.state-actions :deep(.state-button.accent) {
-  color: var(--accent);
-  border-color: var(--line-accent);
-}
-
-.state-actions :deep(.state-button.accent:hover) {
-  background: var(--accent-bg);
-}
-
-/* Lange Namen von Vorlagen kürzen; der volle steht im zugänglichen Namen. */
-.start-name {
-  max-width: 14em;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 @media (forced-colors: active) {

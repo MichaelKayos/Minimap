@@ -1,6 +1,6 @@
 /** Vertrag für den Bereich Canvas. */
 import * as v from 'valibot'
-import { CANVAS_EDIT_BYTES, type CanvasUpdate, type SaveResult } from '../canvas/model'
+import { CANVAS_EDIT_BYTES, type CanvasUpdate, type CanvasSaveResult } from '../canvas/model'
 import type { FilePreview, PreviewSlot } from '../explorer'
 import { event, message, request, type } from './define'
 import { path } from './values'
@@ -35,7 +35,7 @@ export const canvas = {
       text: v.pipe(v.string(), v.maxLength(CANVAS_EDIT_BYTES)),
       create: v.optional(v.boolean())
     }),
-    out: type<SaveResult>()
+    out: type<CanvasSaveResult>()
   }),
   /** Die Dateiknoten der gezeigten Canvas, Pfade wie im Knoten. Ersetzt die bisherigen. */
   watchFiles: message('canvas.watch-files', {

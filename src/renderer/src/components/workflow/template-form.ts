@@ -129,7 +129,7 @@ export function makeDefault(draft: TemplateDraft, entry: TemplateEntry): Templat
 }
 
 /** Woher der Entwurf kam: eine Datei, eine eingebaute Vorlage oder nichts (neu). */
-export type DraftSource = Pick<SessionTemplate, 'origin' | 'id' | 'hash' | 'defaults'> | undefined
+type DraftSource = Pick<SessionTemplate, 'origin' | 'id' | 'hash' | 'defaults'> | undefined
 
 const isFile = (source: DraftSource): source is NonNullable<DraftSource> & { origin: TemplateFileOrigin } =>
   !!source && source.origin !== 'builtin'
@@ -149,7 +149,7 @@ function claimedOf(draft: TemplateDraft, source: DraftSource): TemplateEntry[] {
  * Quelle, und die anderen Vorlagen seines Orts tragen die neu markierten
  * Standards nicht mehr. Für die Vorschau unter „Einstiege“.
  */
-export function listsWith(lists: TemplateLists, draft: TemplateDraft, source: DraftSource): TemplateLists {
+function listsWith(lists: TemplateLists, draft: TemplateDraft, source: DraftSource): TemplateLists {
   const claimed = claimedOf(draft, source)
   const keep = (origin: TemplateFileOrigin) => (template: SessionTemplate): boolean =>
     !(isFile(source) && source.origin === origin && source.id === template.id) && !(draft.origin === origin && draft.id === template.id)
@@ -172,7 +172,7 @@ export function listsWith(lists: TemplateLists, draft: TemplateDraft, source: Dr
  *   lokale vor einer aus dem Repository);
  * - `other`: Standard ist `by` (oder keine).
  */
-export type EntryState =
+type EntryState =
   | { kind: 'off' }
   | { kind: 'default' }
   | { kind: 'implicit' }
@@ -231,7 +231,7 @@ export interface TemplateIo {
 }
 
 /** Ein Schritt nach dem ersten, der nicht gelang. */
-export interface StepFailure {
+interface StepFailure {
   step: TemplateStep
   result: Exclude<TemplateWriteResult | TemplateDeleteResult, { kind: 'saved' | 'deleted' | 'missing' }>
 }
@@ -242,7 +242,7 @@ export interface StepFailure {
  * - `refused`: Die Vorlage selbst ließ sich nicht schreiben (`exists`, `refused`, `failed`).
  * - `saved`: Sie ist geschrieben; `failures` nennt spätere Schritte, die nicht gelangen.
  */
-export type StepsOutcome =
+type StepsOutcome =
   | { kind: 'conflict' }
   | { kind: 'refused'; failure: StepFailure }
   | { kind: 'saved'; template: SessionTemplate; failures: StepFailure[] }
@@ -285,7 +285,7 @@ export function seedQuestionEntries(draft: TemplateDraft, lists: TemplateLists, 
 export type SeedChoice = 'yes' | 'no'
 
 /** Ob `runSave` die Vorgaben angelegt hat, und was `seed` meldete. */
-export type SeedOutcome<Result> = { ran: false } | { ran: true; result: Result }
+type SeedOutcome<Result> = { ran: false } | { ran: true; result: Result }
 
 /**
  * Speichern mit der Antwort auf die Frage. Zuerst die Vorlage (`runSteps`), erst
@@ -318,8 +318,70 @@ export function rebase(source: Pick<SessionTemplate, 'hash'>, current: SessionTe
   return current ? 'reload' : 'gone'
 }
 
+/** Die Texte für `entryStateText`, aus dem Katalog. */
+interface EntryStateWords {
+  notOffered: string
+  implicit: string
+  noDefault: string
+  overruled: (name: string) => string
+  otherDefault: (name: string) => string
+}
+
+/** Was eine Zeile je Einstieg neben „Standard“ sagt; `undefined`: nichts, sie ist Standard. */
+export function entryStateText(state: EntryState, words: EntryStateWords): string | undefined {
+  switch (state.kind) {
+    case 'off': return words.notOffered
+    case 'default': return undefined
+    case 'implicit': return words.implicit
+    case 'overruled': return words.overruled(state.by.name)
+    case 'other': return state.by ? words.otherDefault(state.by.name) : words.noDefault
+  }
+}
+
+/**
+ * Was ein neuer Stand der Dateien (`lists`) mit dem Reiter macht:
+ * - `openFirst`: die erste Vorlage der Liste öffnen;
+ * - `open`: diese Vorlage öffnen (der Entwurf ist unverändert);
+ * - `source`: dieselbe Datei, nur der gelesene Stand wird ihr neuer;
+ * - `conflict`: die Datei änderte sich, aber der Entwurf ist geändert;
+ * - `none`: nichts zu tun.
+ * `selected`: der Schlüssel des offenen Eintrags (`templateKey`, `new` oder keiner).
+ */
+type ListsReaction =
+  | { kind: 'none' | 'openFirst' | 'conflict' }
+  | { kind: 'open' | 'source'; template: SessionTemplate }
+
+export function listsReaction(
+  from: SessionTemplate | undefined,
+  selected: string | undefined,
+  dirty: boolean,
+  lists: TemplateLists,
+  items: readonly TemplateListItem[]
+): ListsReaction {
+  if (!from) return { kind: selected === undefined ? 'openFirst' : 'none' }
+  if (from.origin === 'builtin') return builtinReaction(from, selected, dirty, lists, items)
+  const current = lists[from.origin].find(({ id }) => id === from.id)
+  const next = rebase(from, current, dirty)
+  if (next === 'gone' || next === 'conflict') return { kind: next === 'gone' ? 'openFirst' : 'conflict' }
+  return current ? { kind: next === 'keep' ? 'source' : 'open', template: current } : { kind: 'none' }
+}
+
+/** Eine offene Vorgabe: nach „Vorlagen anlegen“ die Datei gleicher ID statt ihrer. */
+function builtinReaction(
+  from: SessionTemplate,
+  selected: string | undefined,
+  dirty: boolean,
+  lists: TemplateLists,
+  items: readonly TemplateListItem[]
+): ListsReaction {
+  if (dirty) return { kind: 'none' }
+  const file = lists.local.find(({ id }) => id === from.id) ?? lists.repo.find(({ id }) => id === from.id)
+  if (file) return { kind: 'open', template: file }
+  return { kind: items.some(({ template }) => templateKey(template) === selected) ? 'none' : 'openFirst' }
+}
+
 /** Ein Eintrag der Liste links: die Vorlage, ob eine lokale sie verdeckt, und wo sie Standard ist. */
-export interface TemplateListItem {
+interface TemplateListItem {
   template: SessionTemplate
   /** Eine Repo-Vorlage, an deren Stelle für dich eine lokale gleicher ID gilt. */
   shadowed: boolean

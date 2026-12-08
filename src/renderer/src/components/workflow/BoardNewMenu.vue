@@ -6,9 +6,9 @@
  */
 import { nextTick, ref, useId, watch } from 'vue'
 import { useMessages } from '../../i18n'
+import { usePopupMenu } from '../../popup-menu'
 import AppIcon from '../AppIcon.vue'
 import { menuKey, menuToggleKey } from './menu-keys'
-import { usePopupMenu } from './popup-menu'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
 const emit = defineEmits<{ ticket: []; bug: [] }>()
@@ -142,29 +142,11 @@ watch(() => props.disabled, (now) => now && hide(false))
   border-radius: var(--radius-m);
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
 .menu-item {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px;
-  font: inherit;
-  color: var(--text);
   white-space: nowrap;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item .ui-icon {

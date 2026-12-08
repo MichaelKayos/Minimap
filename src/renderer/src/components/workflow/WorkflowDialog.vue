@@ -58,7 +58,7 @@ function keydown(event: KeyboardEvent): void {
 <template>
   <dialog
     ref="dialog"
-    class="workflow-dialog"
+    class="modal-dialog workflow-dialog"
     :class="{ wide }"
     :aria-labelledby="titleId"
     @cancel.prevent="cancel"
@@ -79,24 +79,14 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style>
+/* Rahmen und Schleier: `modal-dialog` in dialog.css. */
 .workflow-dialog {
   width: min(528px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
-  box-sizing: border-box;
-  padding: 0;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
   overflow: hidden;
 }
 
 .workflow-dialog.wide {
   width: min(620px, calc(100vw - 24px));
-}
-
-.workflow-dialog::backdrop {
-  background: var(--backdrop);
 }
 
 /* Kopf und Fuß stehen, nur die Felder scrollen: Die Knöpfe bleiben erreichbar. */

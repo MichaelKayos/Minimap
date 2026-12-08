@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   fieldText,
   hitsNote,
+  listAria,
   isListOpen,
   resolution,
   SHOWN_FOLDER_HITS,
@@ -50,5 +51,18 @@ describe('Ordnersuche', () => {
     expect(hitsNote(1)).toBeUndefined()
     expect(hitsNote(SHOWN_FOLDER_HITS - 1)).toBeUndefined()
     expect(hitsNote(SHOWN_FOLDER_HITS)).toBe('firstHits')
+  })
+})
+
+describe('listAria', () => {
+  it('zeigt bei geschlossener Liste auf nichts', () => {
+    expect(listAria(false, true, 3, 0)).toEqual({})
+  })
+  it('zeigt bei Treffern auf die Liste und den markierten', () => {
+    expect(listAria(true, true, 3, 2)).toEqual({ controls: 'folder-hits', activeDescendant: 'folder-hit-2' })
+  })
+  it('zeigt ohne Treffer auf den Hinweis, auf die Liste nur wenn gelesen', () => {
+    expect(listAria(true, true, 0, 0)).toEqual({ controls: 'folder-hits', describedBy: 'folder-search-hint' })
+    expect(listAria(true, false, 0, 0)).toEqual({ describedBy: 'folder-search-hint' })
   })
 })

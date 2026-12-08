@@ -5,16 +5,7 @@
  */
 import { ARROWS } from '../../../../shared/canvas/model'
 import { colorKey, markerId } from '../../canvas/context'
-import { markerRefX, markerShape, type Arrow } from '../../canvas/marker-shapes'
-
-function circleRadius(arrow: Arrow): number {
-  const shape = markerShape(arrow)
-  return shape.element === 'circle' ? shape.r : 0
-}
-function pathData(arrow: Arrow): string {
-  const shape = markerShape(arrow)
-  return shape.element === 'path' ? shape.d : ''
-}
+import { markerRefX, markerTip } from '../../canvas/marker-shapes'
 
 defineProps<{
   uid: string
@@ -42,8 +33,7 @@ defineProps<{
           orient="auto-start-reverse"
           :style="{ '--marker-color': color ?? 'var(--hidden)' }"
         >
-          <circle v-if="markerShape(arrow).element === 'circle'" cx="5" cy="5" :r="circleRadius(arrow)" :class="markerShape(arrow).fill" />
-          <path v-else :d="pathData(arrow)" :class="markerShape(arrow).fill" />
+          <component :is="markerTip(arrow).tag" v-bind="markerTip(arrow).attrs" :class="markerTip(arrow).look" />
         </marker>
       </template>
     </defs>

@@ -69,6 +69,16 @@ export function shortcutLabel(
   return [name, status, isOtherHalf && otherHalf].filter(Boolean).join(' · ')
 }
 
+/** Was am Ende eines Eintrags steht: „Aktuell“, „Nebenan geöffnet“ oder (`undefined`) ein Pfeil. */
+export function openMarker(
+  sessionId: string,
+  activeId: string | undefined,
+  otherHalfId: string | undefined
+): 'current' | 'otherHalf' | undefined {
+  if (sessionId === activeId) return 'current'
+  return sessionId === otherHalfId ? 'otherHalf' : undefined
+}
+
 /** Der Anfang eines Gruppennamens groß. */
 export function capitalized(label: string): string {
   return label ? label[0]!.toUpperCase() + label.slice(1) : label

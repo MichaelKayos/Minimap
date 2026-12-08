@@ -11,7 +11,7 @@ export const sessionTitles = {
 export const lastReply =
   'Die Startseite ist fertig. Zuletzt geöffnete Projekte stehen jetzt direkt im Überblick.'
 /** Eine Zwischenantwort mit Markdown in der beendeten Session. */
-export const markdownReply = [
+const markdownReply = [
   '## Plan für die Startseite',
   '',
   '- Zuletzt geöffnete Projekte',

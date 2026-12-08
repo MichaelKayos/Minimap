@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
+import { useSessionOf } from '../session-of'
 import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
 import { isActiveHalf, type Half } from '../split-view'
 import { originTitle, originWord, statusClass, statusHint } from '../status'
@@ -26,7 +27,7 @@ defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
-const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
 const build = computed(() => props.sessionId === undefined
   ? terminals.newSession?.build
@@ -46,10 +47,12 @@ const statusText = computed(() => startStatusText(session.value?.status, build.v
 const titleText = computed(() => startTitle(session.value, build.value, starting.value))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
 const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
+/** Beenden geht, außer in der Leseansicht. */
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
-  return !!option && !option.blocked
+  return !!option && !option.blocked && !props.reading
 })
+const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.environment.sessionHeader.status)
 /**
  * Die Subagents stehen in der Kopfzeile, nicht in einer eigenen Zeile: So
  * ändert das Terminal seine Größe nicht, wenn einer kommt (L4, U5). Namen und
@@ -77,7 +80,7 @@ const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?
           <span
             class="status-word"
             :class="{ empty: !statusText }"
-            :title="statusHint(session?.status) ?? t.environment.sessionHeader.status"
+            :title="statusTitle"
           >{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
@@ -112,7 +115,7 @@ const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?
           {{ t.environment.sessionHeader.takeOver }}
         </button>
         <button
-          v-if="stoppable && !reading"
+          v-if="stoppable"
           type="button"
           class="button stop"
           :title="t.environment.sessionHeader.stop"

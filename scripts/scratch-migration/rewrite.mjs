@@ -74,27 +74,35 @@ const fullId = (t) => `${t.area}/${t.newNumber}`
 
 // A: Markdown-Links relativ zur Datei.
 function rewriteLinks(text, oldPath, newPath) {
+  return text.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/g, (all, label, href) => rewriteLink(label, href, oldPath, newPath) ?? all)
+}
+
+/** Ein Link `[label](href)` mit neuem Ziel, oder `undefined`, wenn er bleibt, wie er ist. */
+function rewriteLink(label, href, oldPath, newPath) {
+  if (/^([a-z]+:|#|\/|\$\{)/i.test(href)) return undefined
+  const [path, anchor = ''] = href.split(/(?=#)/)
+  const slash = path.endsWith('/') ? '/' : ''
+  const oldTarget = posix.normalize(posix.join(posix.dirname(oldPath), path))
+  const mapped = mapPath(oldTarget + slash)
+  if (!mapped && oldPath === newPath) return undefined
+  if (!mapped && !existsSync(oldTarget)) {
+    // Schon vorher kein Ziel: Links von der Wurzel aus (wie in einer PR-Beschreibung) bleiben so geschrieben.
+    const fromRoot = mapPath(posix.normalize(path) + slash)
+    return fromRoot ? `[${label}](${fromRoot}${anchor})` : undefined
+  }
+  const target = mapped ?? oldTarget
+  let rel = posix.relative(posix.dirname(newPath), target.replace(/\/$/, '')) || '.'
+  if (target.endsWith('/')) rel += '/'
+  return `[${ticketLabel(label, target, newPath)}](${rel}${anchor})`
+}
+
+/** Linktext, der die alte Nummer des Ziel-Tickets ist, bekommt die neue. */
+function ticketLabel(label, target, newPath) {
+  const t = ticketAt.get(target)
+  const number = /^(#?)(\d{1,2})$/.exec(label)
+  if (!t || !number || number[2].padStart(2, '0') !== t.number) return label
   const fromArea = newPath.startsWith('.scratch/') ? newPath.split('/')[1] : undefined
-  return text.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/g, (all, label, href) => {
-    if (/^([a-z]+:|#|\/|\$\{)/i.test(href)) return all
-    const [path, anchor = ''] = href.split(/(?=#)/)
-    const oldTarget = posix.normalize(posix.join(posix.dirname(oldPath), path))
-    const mapped = mapPath(oldTarget + (path.endsWith('/') ? '/' : ''))
-    if (!mapped && oldPath === newPath) return all
-    if (!mapped && !existsSync(oldTarget)) {
-      // Schon vorher kein Ziel: Links von der Wurzel aus (wie in einer PR-Beschreibung) bleiben so geschrieben.
-      const fromRoot = mapPath(posix.normalize(path) + (path.endsWith('/') ? '/' : ''))
-      return fromRoot ? `[${label}](${fromRoot}${anchor})` : all
-    }
-    const target = mapped ?? oldTarget
-    let rel = posix.relative(posix.dirname(newPath), target.replace(/\/$/, '')) || '.'
-    if (target.endsWith('/')) rel += '/'
-    // Linktext, der die alte Nummer des Ziel-Tickets ist, bekommt die neue.
-    const t = ticketAt.get(target)
-    const number = /^(#?)(\d{1,2})$/.exec(label)
-    if (t && number && number[2].padStart(2, '0') === t.number) label = number[1] + (fromArea ? idFor(t, fromArea) : fullId(t))
-    return `[${label}](${rel}${anchor})`
-  })
+  return number[1] + (fromArea ? idFor(t, fromArea) : fullId(t))
 }
 
 // D: Pfade in Backticks relativ zur Datei (`../assets/…`) oder zum alten Feature-Ordner (`assets/…`).

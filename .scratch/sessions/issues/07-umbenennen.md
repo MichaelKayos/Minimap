@@ -2,14 +2,15 @@
 description: "Wie benennt die App eine Session um, und geht das in jedem Ort (App, Hintergrund, Terminal, beendet) ohne zwei Schreiber?"
 ---
 
-# Wie benennt die App eine Session um?
+# 07: Wie benennt die App eine Session um?
 
 **Früher:** `session-app/14`
 
 Map: [Session-App (Minimap)](../specs/session-app-map.md)
-Type: research
-Status: resolved
-Blocked by:
+
+**Type:** research
+
+**Status:** resolved
 
 ## Question
 

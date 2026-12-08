@@ -17,23 +17,27 @@
  * ein unveränderter Entwurf still neu; ein geänderter bleibt, bis du wählst.
  */
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { MAX_COLUMNS, moveColumn, removeColumn } from '../../../../shared/workflow/config'
-import { triageStatuses, type ColumnColor, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
+import { MAX_COLUMNS } from '../../../../shared/workflow/config'
+import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import ConfigColorPicker from './ConfigColorPicker.vue'
+import ConfigCodeText from './ConfigCodeText.vue'
+import ConfigColumnList from './ConfigColumnList.vue'
+import ConfigColumnOptions from './ConfigColumnOptions.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import ConfigFooterActions from './ConfigFooterActions.vue'
+import ConfigRootState from './ConfigRootState.vue'
 import ConfigSourceLine from './ConfigSourceLine.vue'
 import ConfigTemplatesTab from './ConfigTemplatesTab.vue'
 import {
-  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, configTabs, isRootError, openColumnsOf, saveBlocker, saveEffect, savedRoot,
-  setColumnColor, setColumnTitle, setMappingOf, tabAfterKey, usedStagesOf, type ConfigTab
+  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, configTabs, isRootError, mappingColumnsOf, openColumnsOf, saveBlocker, saveEffect, savedRoot,
+  setMappingOf, tabAfterKey, type ConfigTab
 } from './config-dialog'
-import { codeParts, isDirty, keepReason } from './config-form'
+import { footerNote, isDirty } from './config-form'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -98,6 +102,8 @@ const tab = ref<ConfigTab>('workflow')
 const templatesPanel = useTemplateRef<InstanceType<typeof ConfigTemplatesTab>>('templatesPanel')
 const templatesDirty = computed<boolean>(() => !!templatesPanel.value?.dirty)
 const working = computed<boolean>(() => busy.value || !!templatesPanel.value?.busy)
+const tabIndex = (one: ConfigTab): number => (tab.value === one ? 0 : -1)
+const tabLabel = (one: ConfigTab): string => (one === 'workflow' ? t.value.workflow.config.tabWorkflow : t.value.workflow.config.tabTemplates)
 
 function tabKey(event: KeyboardEvent): void {
   const next = tabAfterKey(event.key, tab.value, tabs)
@@ -120,42 +126,17 @@ watch(() => draft.value?.root, async (root) => {
   rootChecked.value = false
   if (root === undefined) return
   const mine = ++check
-  const found = await checkedRoot(root, (relative) => api.workflow.checkRoot(relative))
+  // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
+  const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative))
+  const found = typeof pending === 'string' ? pending : await pending
   if (mine !== check) return
   rootProblem.value = found
   rootChecked.value = true
 }, { immediate: true })
 
-/** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
-const usedStages = computed(() => usedStagesOf(workflow.tickets))
-/** Warum eine Spalte bleiben muss; steht sichtbar an der Zeile, der Knopf bleibt per Tab erreichbar (Bug 29). */
-const reasonOf = (id: string) => (draft.value ? keepReason(draft.value, id, usedStages.value) : undefined)
-
-function remove(id: string): void {
-  if (!draft.value || reasonOf(id)) return
-  change(removeColumn(draft.value, id))
-}
-
-function reasonText(id: string): string | undefined {
-  const reason = reasonOf(id)
-  return reason && t.value.workflow.config.keepReason[reason]
-}
-
-function removeLabel(id: string, title: string): string {
-  const reason = reasonOf(id)
-  const texts = t.value.workflow.config
-  return reason ? texts.keepReasonLong[reason](title || id) : texts.remove(title || id)
-}
-
 const openColumns = computed(() => openColumnsOf(draft.value))
-
-function setTitle(id: string, title: string): void {
-  if (draft.value) change(setColumnTitle(draft.value, id, title))
-}
-
-function setColor(id: string, color: ColumnColor): void {
-  if (draft.value) change(setColumnColor(draft.value, id, color))
-}
+/** Die geschlossene Spalte nimmt nur `resolved` auf, darum kann nur dieser Status jede Spalte wählen. */
+const columnsFor = (status: TriageStatus) => mappingColumnsOf(draft.value, status)
 
 function addColumn(): void {
   if (draft.value) change(addColumnTo(draft.value, workflow.tickets.map(({ stage }) => stage), t.value.workflow.config.newColumn))
@@ -178,6 +159,32 @@ const blocker = computed(() => {
   const texts = t.value.workflow.config
   return reason === 'root' ? texts.blockedRoot : reason === 'title' ? texts.blockedTitle : undefined
 })
+
+/*
+ * Der Fuß je Reiter: Hinweis, Beschriftung und ob „Speichern“ geht. Im Reiter
+ * „Vorlagen“ schreibt Speichern die offene Vorlage in ihre Datei.
+ */
+const workflowFooter = computed(() => ({
+  note: footerNote(failure.value, blocker.value),
+  cancelLabel: t.value.workflow.config.cancel,
+  saveLabel: t.value.workflow.config.save,
+  ready: valid.value,
+  busy: busy.value
+}))
+/** Bevor der Reiter „Vorlagen“ eingehängt ist: nichts aufzuhalten, nichts zu speichern. */
+const NO_PANEL = { blocker: undefined, builtin: false, canSave: false }
+const templatesFooter = computed(() => {
+  const { blocker: panelBlocker, builtin, canSave } = templatesPanel.value ?? NO_PANEL
+  const texts = t.value.workflow.templates.manage
+  return {
+    note: footerNote(undefined, panelBlocker),
+    cancelLabel: texts.close,
+    saveLabel: builtin ? texts.saveAsFile : texts.save,
+    ready: canSave,
+    busy: working.value
+  }
+})
+const footer = computed(() => (tab.value === 'templates' ? templatesFooter.value : workflowFooter.value))
 
 /** Absenden (Knopf oder Strg/Cmd+Enter): je nach Reiter die Konfiguration oder die offene Vorlage. */
 function submit(): void {
@@ -228,10 +235,10 @@ async function save(): Promise<void> {
         role="tab"
         :aria-selected="tab === one"
         :aria-controls="`workflow-panel-${one}`"
-        :tabindex="tab === one ? 0 : -1"
+        :tabindex="tabIndex(one)"
         @click="tab = one"
       >
-        {{ one === 'workflow' ? t.workflow.config.tabWorkflow : t.workflow.config.tabTemplates }}
+        {{ tabLabel(one) }}
       </button>
     </div>
 
@@ -256,19 +263,7 @@ async function save(): Promise<void> {
           aria-describedby="workflow-root-state"
           @input="change({ ...draft, root: ($event.target as HTMLInputElement).value })"
         />
-        <small
-          id="workflow-root-state"
-          class="root-state"
-          :class="{ error: rootError, missing: rootProblem === 'missing', ok: rootChecked && !rootProblem }"
-          role="status"
-        >
-          <template v-if="rootProblem">
-            {{ t.workflow.features.rootProblem(draft.root, rootProblem) }}
-            <template v-if="rootProblem === 'missing'"> {{ t.workflow.features.missingRootHint }}</template>
-          </template>
-          <template v-else-if="rootChecked"><AppIcon name="check" /> {{ t.workflow.config.rootOk }}</template>
-          <template v-else>{{ t.workflow.config.rootHint }}</template>
-        </small>
+        <ConfigRootState :root="draft.root" :problem="rootProblem" :checked="rootChecked" :error="rootError" />
       </div>
     </section>
 
@@ -276,58 +271,10 @@ async function save(): Promise<void> {
       <div class="group-heading">
         <h2 id="workflow-config-columns">{{ t.workflow.config.columns }}</h2>
         <p class="hint">
-          <template v-for="(part, index) in codeParts(t.workflow.config.columnsHint)" :key="index"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>
+          <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.columnsHint"><code>{{ text }}</code></ConfigCodeText>
         </p>
       </div>
-      <ol class="columns">
-        <li v-for="(column, index) in draft.columns" :key="column.id" class="column-row">
-          <span class="position" aria-hidden="true">{{ index + 1 }}</span>
-          <input
-            class="column-title"
-            :value="column.title"
-            type="text"
-            maxlength="40"
-            required
-            :aria-label="t.workflow.config.columnName(index + 1)"
-            :aria-invalid="!column.title.trim()"
-            @input="setTitle(column.id, ($event.target as HTMLInputElement).value)"
-          />
-          <span class="column-meta">
-            <code class="column-id" :title="column.id">{{ column.id }}</code>
-            <span v-if="reasonText(column.id)" class="keep-reason">
-              <AppIcon name="lock" /> {{ reasonText(column.id) }}
-            </span>
-          </span>
-          <ConfigColorPicker
-            class="column-color"
-            :color="column.color"
-            :label="t.workflow.config.colorButton(index + 1, t.workflow.colors[column.color])"
-            :group-label="t.workflow.config.columnColor(index + 1)"
-            @change="setColor(column.id, $event)"
-          />
-          <div class="row-actions">
-            <button type="button" class="icon-button" :disabled="index === 0" :aria-label="t.workflow.config.left(column.title)" :title="t.workflow.config.left(column.title)" @click="change(moveColumn(draft, column.id, -1))">
-              <AppIcon name="left" />
-            </button>
-            <button type="button" class="icon-button" :disabled="index === draft.columns.length - 1" :aria-label="t.workflow.config.right(column.title)" :title="t.workflow.config.right(column.title)" @click="change(moveColumn(draft, column.id, 1))">
-              <AppIcon name="right" />
-            </button>
-            <!-- Gesperrt per aria-disabled, nicht disabled: So erreicht ihn die Tastatur, und der Grund wird vorgelesen. -->
-            <button
-              type="button"
-              class="icon-button remove"
-              :aria-disabled="!!reasonOf(column.id)"
-              :aria-label="removeLabel(column.id, column.title)"
-              :title="removeLabel(column.id, column.title)"
-              @click="remove(column.id)"
-            >
-              <svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 6h12M8.5 6V4.5h3V6M5.5 6l.7 9.6a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9L14.5 6M8.5 9v4.5m3-4.5v4.5" />
-              </svg>
-            </button>
-          </div>
-        </li>
-      </ol>
+      <ConfigColumnList :config="draft" @change="change" />
       <div class="columns-footer">
         <button type="button" class="button add-column" :disabled="draft.columns.length >= maxColumns" @click="addColumn"><AppIcon name="plus" /> {{ t.workflow.config.addColumn }}</button>
         <small class="column-count">{{ t.workflow.config.columnCount(draft.columns.length, maxColumns) }}</small>
@@ -338,13 +285,13 @@ async function save(): Promise<void> {
       <div class="group-heading">
         <h2 id="workflow-config-mapping">{{ t.workflow.config.mapping }}</h2>
         <p class="hint">
-          <template v-for="(part, index) in codeParts(t.workflow.config.mappingHint)" :key="index"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>
+          <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.mappingHint"><code>{{ text }}</code></ConfigCodeText>
         </p>
       </div>
       <label class="field">
         <span class="caption">{{ t.workflow.config.fallback }}</span>
         <select :value="draft.fallback" @change="change({ ...draft, fallback: ($event.target as HTMLSelectElement).value })">
-          <option v-for="column in openColumns" :key="column.id" :value="column.id">{{ column.title || column.id }}</option>
+          <ConfigColumnOptions :columns="openColumns" />
         </select>
       </label>
       <div class="mapping">
@@ -355,7 +302,7 @@ async function save(): Promise<void> {
           </span>
           <AppIcon name="arrow" />
           <select :value="draft.mapping[status]" @change="setMapping(status, ($event.target as HTMLSelectElement).value)">
-            <option v-for="column in status === 'resolved' ? draft.columns : openColumns" :key="column.id" :value="column.id">{{ column.title || column.id }}</option>
+            <ConfigColumnOptions :columns="columnsFor(status)" />
           </select>
         </label>
       </div>
@@ -367,7 +314,7 @@ async function save(): Promise<void> {
         <label class="caption" for="workflow-session-target">{{ t.workflow.config.target }}</label>
         <select id="workflow-session-target" :value="draft.sessionTarget" aria-describedby="workflow-session-target-hint" @change="change({ ...draft, sessionTarget: ($event.target as HTMLSelectElement).value })">
           <option value="">{{ t.workflow.config.keepColumn }}</option>
-          <option v-for="column in openColumns" :key="column.id" :value="column.id">{{ column.title || column.id }}</option>
+          <ConfigColumnOptions :columns="openColumns" />
         </select>
         <small id="workflow-session-target-hint">{{ t.workflow.config.targetHint }}</small>
       </div>
@@ -403,21 +350,8 @@ async function save(): Promise<void> {
 
     <template #actions="{ keys }">
       <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
-      <!-- Reiter „Vorlagen“: Speichern schreibt die offene Vorlage in ihre Datei. -->
-      <template v-else-if="tab === 'templates'">
-        <p v-if="templatesPanel?.blocker" class="footer-note">{{ templatesPanel.blocker }}</p>
-        <button type="button" class="button quiet" :disabled="working" @click="requestClose">{{ t.workflow.templates.manage.close }} <kbd>{{ keys.cancel }}</kbd></button>
-        <button type="submit" class="button primary" :disabled="!templatesPanel?.canSave || working">
-          {{ templatesPanel?.builtin ? t.workflow.templates.manage.saveAsFile : t.workflow.templates.manage.save }} <kbd v-if="!working">{{ keys.submit }}</kbd>
-        </button>
-      </template>
-      <template v-else>
-        <!-- Was das Speichern aufhält, steht neben dem Knopf: Der Fuß bleibt beim Scrollen sichtbar. -->
-        <p v-if="failure" class="footer-note error" role="alert">{{ failure }}</p>
-        <p v-else-if="blocker" class="footer-note">{{ blocker }}</p>
-        <button type="button" class="button quiet" :disabled="busy" @click="requestClose">{{ t.workflow.config.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-        <button type="submit" class="button primary" :disabled="!valid || busy">{{ t.workflow.config.save }} <kbd v-if="!busy">{{ keys.submit }}</kbd></button>
-      </template>
+      <!-- Was das Speichern aufhält, steht neben dem Knopf: Der Fuß bleibt beim Scrollen sichtbar. -->
+      <ConfigFooterActions v-else :keys="keys" v-bind="footer" @cancel="requestClose" />
     </template>
   </WorkflowDialog>
 </template>
@@ -573,116 +507,8 @@ async function save(): Promise<void> {
   color: var(--text);
 }
 
-.workflow-config small.root-state .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-
 .workflow-config small.root-state.error {
   color: var(--red);
-}
-
-/* Spalten: eine Zeile je Spalte; der Ton steht nur im Farbfeld, nicht als Streifen. */
-.workflow-config .columns {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.workflow-config .column-row {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto auto auto;
-  grid-template-areas: 'position title meta color actions';
-  align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
-
-.workflow-config .column-row:focus-within {
-  border-color: var(--line-hover);
-}
-
-.workflow-config .position {
-  grid-area: position;
-  color: var(--hidden);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.workflow-config .column-row .column-title {
-  grid-area: title;
-  min-width: 0;
-  width: 100%;
-}
-
-/* Feste Breite in jeder Zeile, damit die Namensfelder untereinander gleich breit sind. */
-.workflow-config .column-meta {
-  grid-area: meta;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  width: 136px;
-  min-width: 0;
-}
-
-.workflow-config .column-id {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-s);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Warum die Spalte bleibt: sichtbar an der Zeile, nicht nur im Tooltip. */
-.workflow-config .keep-reason {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  color: var(--muted);
-  font-size: var(--text-s);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.workflow-config .keep-reason .ui-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.workflow-config .column-color {
-  grid-area: color;
-}
-
-.workflow-config .row-actions {
-  grid-area: actions;
-  display: flex;
-  align-items: center;
-}
-
-.workflow-config .row-actions .remove:hover:not([aria-disabled='true']) {
-  color: var(--red);
-}
-
-/* Gesperrt, aber fokussierbar: wie ein gesperrter Knopf, ohne Hover. */
-.workflow-config .row-actions .remove[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
-
-.workflow-config .row-actions .remove[aria-disabled='true']:hover {
-  color: var(--muted);
-  background: transparent;
 }
 
 .workflow-config .columns-footer {
@@ -695,21 +521,6 @@ async function save(): Promise<void> {
 
 .workflow-config small.column-count {
   font-variant-numeric: tabular-nums;
-}
-
-/* Schmal: Name und Knöpfe oben, ID und Farben darunter. */
-@container (max-width: 559px) {
-  .workflow-config .column-row {
-    grid-template-columns: 16px minmax(0, 1fr) auto;
-    grid-template-areas:
-      'position title actions'
-      '. meta color';
-    row-gap: 4px;
-  }
-
-  .workflow-config .row-actions {
-    justify-self: end;
-  }
 }
 
 /* Status-Zuordnung: Status → Spalte, zwei Spalten, wo Platz ist. */
@@ -784,19 +595,5 @@ async function save(): Promise<void> {
 .workflow-config small.toggle-hint {
   padding-left: 24px;
   line-height: 1.5;
-}
-
-/* Fuß: Hinweis links, Knöpfe rechts. */
-.workflow-config .footer-note {
-  flex: 1 1 200px;
-  min-width: 0;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
-.workflow-config .footer-note.error {
-  color: var(--red);
 }
 </style>

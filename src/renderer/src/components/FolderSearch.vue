@@ -7,6 +7,7 @@ import {
   fieldText,
   hitsNote,
   isListOpen,
+  listAria,
   resolution,
   SHOWN_FOLDER_HITS,
   steppedHighlight
@@ -46,6 +47,9 @@ const hits = computed(() =>
     ? []
     : fuzzyMatches(props.list.folders, query.value, SHOWN_HITS)
 )
+
+const listAriaState = computed(() => listAria(listOpen.value, !!props.list, hits.value.length, highlighted.value))
+const placeholder = computed(() => (query.value === undefined ? '' : t.value.files.folderSearch.placeholder))
 
 watch(query, () => {
   highlighted.value = 0
@@ -128,14 +132,14 @@ defineExpose({ settle })
       role="combobox"
       :aria-label="t.files.folderSearch.field"
       :aria-expanded="listOpen"
-      :aria-controls="listOpen && list ? 'folder-hits' : undefined"
-      :aria-activedescendant="listOpen && hits.length ? `folder-hit-${highlighted}` : undefined"
-      :aria-describedby="listOpen && !hits.length ? 'folder-search-hint' : undefined"
+      :aria-controls="listAriaState.controls"
+      :aria-activedescendant="listAriaState.activeDescendant"
+      :aria-describedby="listAriaState.describedBy"
       :aria-invalid="invalid"
       aria-autocomplete="list"
       autocomplete="off"
       spellcheck="false"
-      :placeholder="query === undefined ? '' : t.files.folderSearch.placeholder"
+      :placeholder="placeholder"
       @input="query = ($event.target as HTMLInputElement).value"
       @focus="focused = true; ($event.target as HTMLInputElement).select()"
       @click="open"

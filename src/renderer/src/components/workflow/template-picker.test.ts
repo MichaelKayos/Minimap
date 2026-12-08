@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { templateFile } from './test-support'
-import { closesPicker, filePathOf, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateFilePath, textOf, withEdit, withoutEdit } from './template-picker'
+import { messagesFor } from '../../../../shared/i18n'
+import { closesPicker, filePathOf, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint } from './template-picker'
 
 const a = templateFile('a', { name: 'A' })
 const b = templateFile('b', { name: 'B' })
@@ -68,6 +69,22 @@ describe('Dateien', () => {
     expect(templateFilePath('local', 'bauen', local)).toBe('(lokal)/bauen.md')
     expect(templateFilePath('builtin', 'bauen', local)).toBeUndefined()
     expect(filePathOf('repo', 'x', local)).toBe('.minimap/templates/x.md')
+  })
+})
+
+describe('Marken und Hinweis ohne Datei', () => {
+  const words = messagesFor('de').workflow.templates.picker
+
+  it('zeigt am Standard „Standard“ vor der Herkunft, an „Keine Vorlage“ nichts', () => {
+    expect(templateChips(a, 'a', words).map(({ key }) => key)).toEqual(['standard', 'origin'])
+    expect(templateChips(b, 'a', words)).toEqual([{ key: 'origin', class: 'chip', title: words.originHint[b.origin], text: words.origin[b.origin] }])
+    expect(templateChips(none, undefined, words)).toEqual([])
+  })
+
+  it('erklärt „Keine Vorlage“ je nach Zahl der Dateien, sonst die eingebaute', () => {
+    expect(withoutFileHint(none.id, undefined, words)).toBe(words.noneHint)
+    expect(withoutFileHint(none.id, 2, words)).toBe(words.noneHintFiles)
+    expect(withoutFileHint('bauen', 2, words)).toBe(words.originHint.builtin)
   })
 })
 

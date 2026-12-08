@@ -4,14 +4,14 @@ import { columnColors, legacyColumnColors, triageStatuses, type ColumnColor, typ
 import { relativePath } from './paths'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
 
-export const DEFAULT_ROOT = '.scratch'
+const DEFAULT_ROOT = '.scratch'
 export const MAX_COLUMNS = 12
 export const MAX_COLUMN_TITLE = 40
 export const MAX_PROMPT_TEMPLATE = 10_000
 
 /** Die Spalten des Clickdummys. Die Namen kommen aus dem Katalog der Sprache. */
-export const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'] as const
-export type DefaultColumnId = (typeof defaultColumnIds)[number]
+const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'] as const
+type DefaultColumnId = (typeof defaultColumnIds)[number]
 
 const defaultColors: Record<DefaultColumnId, ColumnColor> = {
   inbox: 'slate', clarify: 'violet', ready: 'teal', build: 'orchid', verify: 'moss', closed: 'stone'
@@ -70,56 +70,76 @@ export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: s
 
 const COLUMN_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/
 
+type ConfigInput = Partial<Record<keyof WorkflowConfig, unknown>>
+
+/** Die gültigen Spalten aus `raw`: eindeutige IDs, Namen gekürzt, alte Farben umgestellt. */
+function normalizeColumns(raw: unknown): WorkflowColumn[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const columns: WorkflowColumn[] = []
+  for (const entry of raw.slice(0, MAX_COLUMNS) as unknown[]) {
+    const column = (entry ?? {}) as Partial<Record<keyof WorkflowColumn, unknown>>
+    if (typeof column.id !== 'string' || !COLUMN_ID.test(column.id) || seen.has(column.id)) continue
+    seen.add(column.id)
+    const title = typeof column.title === 'string' && column.title.trim() ? column.title.trim().slice(0, MAX_COLUMN_TITLE) : column.id
+    columns.push({ id: column.id, title, color: column.color as ColumnColor })
+  }
+  const colors = migrateColumnColors(columns.map(({ color }) => color))
+  columns.forEach((column, index) => (column.color = colors[index]!))
+  return columns
+}
+
+/** Ein ausdrücklich leeres Ziel bleibt leer; ohne Angabe gilt die Vorgabe, wenn sie eine offene Spalte ist. */
+function sessionTargetOf(value: unknown, otherwise: string, isOpen: (id: unknown) => id is string): string {
+  if (isOpen(value)) return value
+  return value === undefined && isOpen(otherwise) ? otherwise : ''
+}
+
+/** Auffangspalte, Zuordnung und Zielspalte, alle auf vorhandenen Spalten; die geschlossene ist nie Auffang- oder Zielspalte. */
+function normalizeMapping(
+  input: ConfigInput,
+  usable: readonly WorkflowColumn[],
+  fallback: WorkflowConfig
+): Pick<WorkflowConfig, 'mapping' | 'fallback' | 'sessionTarget'> {
+  const has = (id: unknown): id is string => typeof id === 'string' && usable.some((column) => column.id === id)
+  const mappingInput = (input.mapping && typeof input.mapping === 'object' ? input.mapping : {}) as Record<string, unknown>
+  const resolved = [mappingInput.resolved, fallback.mapping.resolved].find(has) ?? usable.at(-1)!.id
+  const isOpen = (id: unknown): id is string => has(id) && id !== resolved
+  const openId = (id: unknown, otherwise: string): string => [id, otherwise].find(isOpen) ?? usable.find((column) => column.id !== resolved)!.id
+  const fallbackColumn = openId(input.fallback, fallback.fallback)
+  const mapping = Object.fromEntries(triageStatuses.map((status) => [
+    status,
+    status === 'resolved' ? resolved : openId(mappingInput[status], has(fallback.mapping[status]) ? fallback.mapping[status] : fallbackColumn)
+  ])) as Record<TriageStatus, string>
+  return { mapping, fallback: fallbackColumn, sessionTarget: sessionTargetOf(input.sessionTarget, fallback.sessionTarget, isOpen) }
+}
+
+/** Eine Vorlage, wenn sie nicht leer ist, auf `MAX_PROMPT_TEMPLATE` gekürzt; sonst die Vorgabe. */
+function templateOf(value: unknown, otherwise: string): string {
+  return typeof value === 'string' && value.trim() ? value.slice(0, MAX_PROMPT_TEMPLATE) : otherwise
+}
+
+const switchOf = (value: unknown, otherwise: boolean): boolean => (typeof value === 'boolean' ? value : otherwise)
+
 /**
  * Übernimmt aus gespeicherten oder geschickten Einstellungen, was gültig ist,
  * und ergänzt den Rest aus `fallback`. Zuordnungen zeigen danach immer auf
  * vorhandene Spalten; die geschlossene Spalte ist nie Auffang- oder Zielspalte.
  */
 export function normalizeConfig(value: unknown, fallback: WorkflowConfig): WorkflowConfig {
-  const input = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof WorkflowConfig, unknown>>
-  const seen = new Set<string>()
-  const columns: WorkflowColumn[] = []
-  if (Array.isArray(input.columns)) {
-    for (const raw of input.columns.slice(0, MAX_COLUMNS) as unknown[]) {
-      const column = (raw ?? {}) as Partial<Record<keyof WorkflowColumn, unknown>>
-      if (typeof column.id !== 'string' || !COLUMN_ID.test(column.id) || seen.has(column.id)) continue
-      seen.add(column.id)
-      const title = typeof column.title === 'string' && column.title.trim() ? column.title.trim().slice(0, MAX_COLUMN_TITLE) : column.id
-      columns.push({ id: column.id, title, color: column.color as ColumnColor })
-    }
-    const colors = migrateColumnColors(columns.map(({ color }) => color))
-    columns.forEach((column, index) => (column.color = colors[index]!))
-  }
+  const input = (value && typeof value === 'object' ? value : {}) as ConfigInput
+  const columns = normalizeColumns(input.columns)
   const usable = columns.length >= 2 ? columns : fallback.columns.map((column) => ({ ...column }))
-  const has = (id: unknown): id is string => typeof id === 'string' && usable.some((column) => column.id === id)
-  const mappingInput = (input.mapping && typeof input.mapping === 'object' ? input.mapping : {}) as Record<string, unknown>
-
-  const resolved = has(mappingInput.resolved) ? mappingInput.resolved
-    : has(fallback.mapping.resolved) ? fallback.mapping.resolved : usable.at(-1)!.id
-  const open = usable.filter(({ id }) => id !== resolved)
-  const openId = (id: unknown, otherwise: string): string =>
-    has(id) && id !== resolved ? id : has(otherwise) && otherwise !== resolved ? otherwise : open[0]!.id
-  const fallbackColumn = openId(input.fallback, fallback.fallback)
-  const mapping = Object.fromEntries(triageStatuses.map((status) => [
-    status,
-    status === 'resolved' ? resolved : openId(mappingInput[status], has(fallback.mapping[status]) ? fallback.mapping[status] : fallbackColumn)
-  ])) as Record<TriageStatus, string>
-  const target = input.sessionTarget === '' ? '' : has(input.sessionTarget) && input.sessionTarget !== resolved
-    ? input.sessionTarget
-    : input.sessionTarget === undefined && has(fallback.sessionTarget) && fallback.sessionTarget !== resolved ? fallback.sessionTarget : ''
   const root = typeof input.root === 'string' ? relativePath(input.root) : undefined
-  const prompt = typeof input.prompt === 'string' && input.prompt.trim() ? input.prompt.slice(0, MAX_PROMPT_TEMPLATE) : fallback.prompt
-  const featurePrompt = typeof input.featurePrompt === 'string' && input.featurePrompt.trim()
-    ? input.featurePrompt.slice(0, MAX_PROMPT_TEMPLATE)
-    : fallback.featurePrompt
-  const boardPrompt = typeof input.boardPrompt === 'string' && input.boardPrompt.trim()
-    ? input.boardPrompt.slice(0, MAX_PROMPT_TEMPLATE)
-    : fallback.boardPrompt
-  const featureSession = typeof input.featureSession === 'boolean' ? input.featureSession : fallback.featureSession
-  const ticketSession = typeof input.ticketSession === 'boolean' ? input.ticketSession : fallback.ticketSession
   return {
-    root: root ?? fallback.root, columns: usable, mapping, fallback: fallbackColumn, sessionTarget: target,
-    prompt, ticketSession, featureSession, featurePrompt, boardPrompt
+    root: root ?? fallback.root,
+    columns: usable,
+    ...normalizeMapping(input, usable, fallback),
+    prompt: templateOf(input.prompt, fallback.prompt),
+    ticketSession: switchOf(input.ticketSession, fallback.ticketSession),
+    featureSession: switchOf(input.featureSession, fallback.featureSession),
+    featurePrompt: templateOf(input.featurePrompt, fallback.featurePrompt),
+    boardPrompt: templateOf(input.boardPrompt, fallback.boardPrompt)
   }
 }
 
@@ -174,7 +194,7 @@ export function changeResolvedColumn(config: WorkflowConfig, id: string): Workfl
 }
 
 /** Die Vorgaben der drei Vorlagen, für „Vorgabe wiederherstellen“. */
-export type TemplateKey = 'prompt' | 'featurePrompt' | 'boardPrompt'
+type TemplateKey = 'prompt' | 'featurePrompt' | 'boardPrompt'
 
 export function defaultTemplates(language: Language): Record<TemplateKey, string> {
   return { prompt: defaultPrompts[language], featurePrompt: defaultFeaturePrompts[language], boardPrompt: defaultBoardPrompts[language] }

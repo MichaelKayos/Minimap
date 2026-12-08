@@ -4,7 +4,7 @@
  * würde der Browser sonst das Formular abschicken; in einem mehrzeiligen
  * Feld bleibt Enter ein Zeilenumbruch.
  */
-export type DialogKey = 'submit' | 'swallow' | 'block' | 'pass'
+type DialogKey = 'submit' | 'swallow' | 'block' | 'pass'
 
 interface KeyTarget {
   tagName?: string

@@ -8,7 +8,7 @@ Tickets und Specs dieses Projekts liegen als Markdown-Dateien in `{{tickets}}/`.
 - Die Spec des Features ist `{{tickets}}/<feature>/spec.md`: Titel, Beschreibung und eine Liste ihrer Pläne.
 - Ein Plan für eine größere Arbeit ist eine Datei unter `{{tickets}}/<feature>/specs/<plan>.md`; Karte, Umsetzungsplan oder Review liegen daneben als `specs/<plan>-map.md`, `specs/<plan>-plan.md` und so weiter. Recherchen, Prototypen und Bilder kommen unter `research/<plan>/`, `prototype/<plan>/` und `assets/<plan>/`.
 - Umsetzungs-Tickets sind eine Datei je Ticket unter `{{tickets}}/<feature>/issues/<NN>-<slug>.md`, nummeriert ab `01`, nie eine gemeinsame Ticket-Datei.
-- Der Triage-Stand steht als Zeile `Status:` oben in jeder Ticket-Datei (die Wörter stehen in `triage-labels.md`).
+- Der Triage-Stand steht als Zeile `**Status:**` oben in jeder Ticket-Datei (die Wörter stehen in `triage-labels.md`).
 - Kommentare und Verlauf werden unten in der Datei unter der Überschrift `## Comments` angehängt.
 
 Das Workflow-Board in Minimap liest und schreibt diese Dateien. Halte dich an die Formate unten, damit das Board jedes Feature und jedes Ticket richtig zeigt.
@@ -57,7 +57,8 @@ Tickets halten ihre Daten in Tracker-Zeilen im Text, nicht im Frontmatter. In di
 ## Comments
 ```
 
-- `# NN: Titel`: Die Nummer entspricht dem Dateinamen.
+- `# NN: Titel`: Die Nummer entspricht dem Dateinamen. Jedes Ticket hat diese Überschrift, auch Wayfinding-Tickets.
+- Die Tracker-Zeilen stehen fett, in jedem Ticket, auch in Wayfinding-Tickets: `**Type:**`, `**Status:**`, `**Blocked by:**`.
 - `**What to build:**` ist die Beschreibung auf der Karte im Board. Ein Ticket, das stattdessen eine Frage stellt (Wegfindung: research, grilling, prototype), darf seine Beschreibung in einem Satz auch als `description: "…"` ins Frontmatter schreiben.
 - `**Type:**` ist eines von `task`, `bug`, `research`, `prototype`, `grilling`, `review`. Ohne die Zeile zählt ein Ticket als `task`.
 - Ein `bug`-Ticket hat zwischen den Tracker-Zeilen und den Kriterien bis zu drei Abschnitte: `## Was passiert` (Pflicht; derselbe Text, in einer Zeile, ist die Zeile `**What to build:**`), dann optional `## Was passieren sollte` und `## Schritte zum Nachstellen`. Seine Kriterien sagen, dass ein Test den Fehler nachstellt und nach der Korrektur besteht, und, wenn es Schritte gibt, dass die Schritte ihn nicht mehr zeigen. Die Korrektur beginnt damit, den Fehler nachzustellen und einen fehlschlagenden Test zu schreiben.
@@ -135,8 +136,8 @@ Lies die Datei unter dem genannten Pfad. Meist nennt der Nutzer den Pfad oder di
 Wird von `/wayfinder` genutzt. Die **Karte** ist eine Datei mit einer **Kind**-Datei je Ticket.
 
 - **Karte**: `{{tickets}}/<vorhaben>/map.md` (Notes / Decisions-so-far / Fog).
-- **Kind-Ticket**: `{{tickets}}/<vorhaben>/issues/NN-<slug>.md`, nummeriert ab `01`, mit der Frage im Text und einer `description` in einem Satz im Frontmatter (siehe „Dateiformate“). Eine Zeile `Type:` hält den Ticket-Typ fest (`research`/`prototype`/`grilling`/`task`); eine Zeile `Status:` hält `claimed`/`resolved` fest.
-- **Blockieren**: eine Zeile `Blocked by: NN, NN` oben (`<feature>/NN` für ein Ticket in einem anderen Feature). Ein Ticket ist frei, wenn jede Datei, die es nennt, `resolved` ist.
+- **Kind-Ticket**: `{{tickets}}/<vorhaben>/issues/NN-<slug>.md`, nummeriert ab `01`, mit der Frage im Text und einer `description` in einem Satz im Frontmatter (siehe „Dateiformate“). Wie jedes Ticket hat es eine Überschrift `# NN: Titel`. Eine Zeile `**Type:**` hält den Ticket-Typ fest (`research`/`prototype`/`grilling`/`task`); eine Zeile `**Status:**` hält `claimed`/`resolved` fest.
+- **Blockieren**: eine Zeile `**Blocked by:** NN, NN` oben (`<feature>/NN` für ein Ticket in einem anderen Feature). Ein Ticket ist frei, wenn jede Datei, die es nennt, `resolved` ist.
 - **Nächstes Ticket**: Durchsuche `{{tickets}}/<vorhaben>/issues/` nach Dateien, die offen, frei und nicht beansprucht sind; die kleinste Nummer gewinnt.
-- **Beanspruchen**: Setze `Status: claimed` und speichere, bevor die Arbeit beginnt.
-- **Abschließen**: Hänge die Antwort unter der Überschrift `## Answer` an, setze `Status: resolved` und ergänze dann einen Verweis (Kern + Link) unter Decisions-so-far in `map.md`.
+- **Beanspruchen**: Setze `**Status:** claimed` und speichere, bevor die Arbeit beginnt.
+- **Abschließen**: Hänge die Antwort unter der Überschrift `## Answer` an, setze `**Status:** resolved` und ergänze dann einen Verweis (Kern + Link) unter Decisions-so-far in `map.md`.

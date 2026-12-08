@@ -15,7 +15,7 @@ export interface ShellResult {
   exitCode: number
 }
 
-export interface ClaudeRunOptions {
+interface ClaudeRunOptions {
   cwd?: string
   /** Unter diesem Namen misst die Plattform, wo sie es kann, die Teile des Starts. */
   timing?: string
@@ -57,7 +57,12 @@ export interface ListedAgent {
   startedAt?: unknown
   pid?: unknown
   kind?: unknown
+  /** `busy`, `waiting` oder `idle`, nur solange der Prozess lebt. */
   status?: unknown
+  /** Nur im Hintergrund: `working`, `blocked`, `done`, `stopped`, `failed`, auch ohne Prozess. */
+  state?: unknown
+  /** Worauf sie wartet, etwa `permission prompt`. Nur bei `waiting`. */
+  waitingFor?: unknown
 }
 
 /** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */

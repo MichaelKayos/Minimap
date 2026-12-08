@@ -3,11 +3,11 @@
  * Tickets der Filter durchlässt, welche Spalten und Zeilen es gibt, die kleinen
  * Hinweise auf Karte und Zeile, wohin eine Karte darf (Ziehen, Alt+←/→, Liste)
  * und welche Taste im Board etwas tut. Store-Abfragen und Texte kommen als
- * Parameter herein; `WorkflowBoard.vue` bindet nur.
+ * Parameter herein; `WorkflowBoard.vue` und die Komponenten des Boards binden nur.
  */
 import { columnOf, isArchived, isClosed, matchesQuery, type AttentionCounts, type MoveRefusal, type SessionPhase, type TicketSessionState } from '../../../../shared/workflow/board'
 import type { Messages } from '../../../../shared/i18n'
-import type { Ticket, WorkflowColumn, WorkflowConfig } from '../../../../shared/workflow/model'
+import type { Feature, Ticket, WorkflowColumn, WorkflowConfig } from '../../../../shared/workflow/model'
 import { columnInfo, keyboardMove } from './BoardRules'
 
 type WorkflowText = Messages['workflow']
@@ -16,9 +16,9 @@ type BoardText = WorkflowText['board']
 /** Die Zähler „braucht dich“ und „läuft“ filtern die Karten, wie im Raster. */
 export type Attention = 'needs-you' | 'running'
 
-/** Eingestellt, geschlossen oder archiviert: keine Arbeit mehr, also weder ziehen noch verschieben. */
-export function canWork(ticket: Ticket, sunset: boolean): boolean {
-  return !sunset && !isClosed(ticket) && !isArchived(ticket)
+/** Eingestellt, geschlossen oder archiviert: nur noch Lesen, kein Ziehen und Verschieben. */
+export function canWorkOn(ticket: Pick<Ticket, 'status'>, feature: Pick<Feature, 'sunset'> | undefined): boolean {
+  return !feature?.sunset && !isClosed(ticket) && !isArchived(ticket)
 }
 
 export interface BoardFilter {
@@ -113,7 +113,9 @@ export interface Hint {
   done?: boolean
 }
 
-export function ticketHints(ticket: Ticket, text: BoardText): Hint[] {
+type HintWords = Pick<BoardText, 'hintCriteria' | 'hintReferences' | 'hintSessions'>
+
+export function hintsOf(ticket: Pick<Ticket, 'criteria' | 'references' | 'sessions'>, text: HintWords): Hint[] {
   const hints: Hint[] = []
   const all = ticket.criteria.length
   if (all) {
@@ -225,39 +227,53 @@ export function keyMovePlan(
   direction: -1 | 1,
   refusalOf: (column: string) => MoveRefusal | undefined
 ): { target: string } | { refusal: MoveRefusal | 'edge' | 'sunset' } {
-  if (!canWork(ticket, sunset)) return { refusal: sunset ? 'sunset' : 'closed' }
+  if (!canWorkOn(ticket, { sunset })) return { refusal: sunset ? 'sunset' : 'closed' }
   return keyboardMove(config.columns.map((column) => column.id), columnOf(ticket, config), direction, refusalOf)
 }
 
-/** Was der Fokus im Board gerade sagt, für die Tasten N und /. */
-export interface BoardKeyFacts {
-  /** Der Fokus steht in einem Eingabefeld (Feld, Auswahl, bearbeitbarer Text). */
-  inField: boolean
-  /** Der Fokus steht außerhalb der Workflow-Ansicht, etwa im Explorer oder Terminal. */
-  outside: boolean
-  /** Ein Dialog, die Suche oder die Session-Auswahl liegt darüber. */
-  covered: boolean
-  /** Das Board ist gerade nicht zu sehen. */
-  hidden: boolean
-  /** Es gibt ein Feature, das neue Tickets nimmt (nicht eingestellt). */
-  canCreate: boolean
+/** Was eine Taste im Board auslöst: in die Suche springen oder ein Ticket anlegen. */
+type BoardShortcut = 'search' | 'new'
+
+interface ShortcutTarget {
+  closest(selectors: string): unknown
+}
+
+type BoardKeyEvent = Pick<KeyboardEvent, 'key' | 'defaultPrevented' | 'ctrlKey' | 'metaKey' | 'altKey' | 'isComposing'>
+
+interface BoardKeyContext {
+  /** Das Element, auf dem die Taste ankam; fehlt es, gilt sie dem Fenster. */
+  target: ShortcutTarget | undefined
+  /** `document.body`: Taste ohne Fokus irgendwo. */
+  body: unknown
+  /** Liegt das Board vorn: zu sehen und unter keinem Dialog? Erst gefragt, wenn alles andere passt. */
+  inFront: () => boolean
+  /** Lässt das Board neue Tickets zu (Feature da, nicht eingestellt)? */
+  canAdd: boolean
+}
+
+const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+
+/** Die Taste selbst: N oder /, ohne Zusatztaste und nicht schon von jemand anderem behandelt. */
+function shortcutOf(event: BoardKeyEvent): BoardShortcut | undefined {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return undefined
+  if (event.key === '/') return 'search'
+  return event.key === 'n' || event.key === 'N' ? 'new' : undefined
+}
+
+/** Nicht in Eingabefeldern, und nur im Board oder ohne Fokus irgendwo. */
+function targetsBoard({ target, body }: BoardKeyContext): boolean {
+  if (!target) return true
+  if (target.closest(FIELDS)) return false
+  return target === body || !!target.closest('.workflow')
 }
 
 /**
- * Tasten im Board: N legt ein Ticket an, / springt in die Suche. Nicht mit
- * Modifikatoren, nicht beim Zusammensetzen eines Zeichens, nicht in Feldern,
- * außerhalb der Ansicht oder unter einem Dialog. `facts` wird nur gelesen,
- * wenn die Taste überhaupt in Frage kommt.
+ * Tasten im Board: N legt ein Ticket an, / springt in die Suche. Nicht in
+ * Eingabefeldern und im Terminal, nicht unter einem Dialog, und nur, solange
+ * das Board zu sehen ist.
  */
-export function boardShortcut(
-  event: Keys & Pick<KeyboardEvent, 'defaultPrevented' | 'isComposing'>,
-  facts: () => BoardKeyFacts
-): 'search' | 'newTicket' | undefined {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return undefined
-  const key = event.key
-  if (key !== 'n' && key !== 'N' && key !== '/') return undefined
-  const now = facts()
-  if (now.inField || now.outside || now.covered || now.hidden) return undefined
-  if (key === '/') return 'search'
-  return now.canCreate ? 'newTicket' : undefined
+export function boardShortcut(event: BoardKeyEvent, context: BoardKeyContext): BoardShortcut | undefined {
+  const shortcut = shortcutOf(event)
+  if (!shortcut || !targetsBoard(context) || !context.inFront()) return undefined
+  return shortcut === 'search' || context.canAdd ? shortcut : undefined
 }

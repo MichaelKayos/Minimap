@@ -213,4 +213,30 @@ watch(() => [workflow.view, workflow.featureId], async () => {
 .workflow .text-button:hover:not(:disabled) {
   color: var(--accent);
 }
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.workflow .menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.workflow .menu-item:hover,
+.workflow .menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.workflow .menu-item:focus-visible {
+  outline-offset: -2px;
+}
 </style>

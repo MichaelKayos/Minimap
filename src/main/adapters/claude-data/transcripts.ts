@@ -21,6 +21,8 @@ import {
   type Endings,
   type SubagentMeta
 } from './subagents'
+import { followStarts, readLaunchedFrom } from './started-sessions'
+import type { StartedSession } from '../../ports/claude-data'
 import { RecentCache } from '../../../shared/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
 
@@ -62,6 +64,16 @@ function sessionFileOf(parts: string[]): SessionFile | undefined {
   return undefined
 }
 
+/** Dieselbe Datei, nur länger: Es wurde angehängt. */
+function grew(previous: WatchedStats, stats: WatchedStats): boolean {
+  return previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
+}
+
+/** Ersetzt oder gekürzt statt nur ergänzt: Was aus dem alten Inhalt gelesen wurde, gilt nicht mehr. */
+function rewritten(previous: WatchedStats, stats: WatchedStats): boolean {
+  return previous.dev !== stats.dev || previous.ino !== stats.ino || stats.size < previous.size
+}
+
 /** In diesen Ordnern können solche Dateien liegen. */
 function isWatchedFolder(parts: string[]): boolean {
   return parts.length <= 2 || (parts.length === 3 && parts[2] === 'subagents')
@@ -92,32 +104,62 @@ export async function watchTranscripts(
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
   const endingReaders = new Map<string, () => Promise<Endings>>()
+  /** Liest die Starts mit `claude --bg` aus einem Transkript, nach dessen Pfad. */
+  const startReaders = new Map<string, () => Promise<StartedSession[]>>()
+  /** Aus welcher Session ein Transkript gestartet wurde, nach dessen Pfad. Die erste Zeile ändert sich nicht. */
+  const launches = new Map<string, string | undefined>()
 
   function update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): TranscriptChange | false {
     const found = sessionFileOf(parts)
     if (!found) return false
     const { kind, sessionId } = found
     if (kind === 'transcript') {
-      const previous = fileStats.get(file)
-      const appended = !removed && previous && stats && files.get(sessionId) === file &&
-        previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
-      summaries.delete(file)
-      histories.delete(file)
-      if (removed) endingReaders.delete(file)
-      if (!removed) files.set(sessionId, file)
-      else if (files.get(sessionId) === file) files.delete(sessionId)
-      if (!removed && stats) fileStats.set(file, stats)
-      else fileStats.delete(file)
-      return appended ? 'append' : 'metadata'
+      return removed ? removeTranscript(sessionId, file) : updateTranscript(sessionId, file, stats)
     } else if (kind === 'subagent') {
-      const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
-      if (removed) return known.delete(file) ? 'subagents' : false
-      const entry = known.get(file) ?? {}
-      entry.read = undefined
-      subagents.set(sessionId, known.set(file, entry))
-      return 'subagents'
+      return updateSubagent(sessionId, file, removed)
     }
     return 'metadata'
+  }
+
+  /** Was aus der Datei gelesen war, gilt nach einer Änderung nicht mehr. */
+  function forgetRead(file: string): void {
+    summaries.delete(file)
+    histories.delete(file)
+  }
+
+  /** Starts und Herkunft neu lesen, wenn die Datei ersetzt, gekürzt oder entfernt wurde. */
+  function forgetStarts(file: string): void {
+    startReaders.delete(file)
+    launches.delete(file)
+  }
+
+  function updateTranscript(sessionId: string, file: string, stats: WatchedStats | undefined): TranscriptChange {
+    const previous = fileStats.get(file)
+    const appended = !!previous && !!stats && files.get(sessionId) === file && grew(previous, stats)
+    forgetRead(file)
+    if (previous && stats && rewritten(previous, stats)) forgetStarts(file)
+    files.set(sessionId, file)
+    if (stats) fileStats.set(file, stats)
+    else fileStats.delete(file)
+    return appended ? 'append' : 'metadata'
+  }
+
+  function removeTranscript(sessionId: string, file: string): TranscriptChange {
+    forgetRead(file)
+    forgetStarts(file)
+    endingReaders.delete(file)
+    if (files.get(sessionId) === file) files.delete(sessionId)
+    fileStats.delete(file)
+    return 'metadata'
+  }
+
+  function updateSubagent(sessionId: string, file: string, removed: boolean): TranscriptChange | false {
+    const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
+    if (removed) return known.delete(file) ? 'subagents' : false
+    const entry = known.get(file) ?? {}
+    entry.read = undefined
+    subagents.set(sessionId, known.set(file, entry))
+    return 'subagents'
   }
 
   function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {
@@ -199,6 +241,26 @@ export async function watchTranscripts(
         summaries.set(file, summary)
       }
       return summary
+    },
+    async startedSessionsOf(ids) {
+      const read = ids.flatMap((id) => files.get(id) ?? []).map((file) => {
+        const readStarts = startReaders.get(file) ?? followStarts(file)
+        startReaders.set(file, readStarts)
+        return readStarts()
+      })
+      return (await Promise.all(read)).flat()
+    },
+    async launchedFrom(ids) {
+      for (const file of ids.flatMap((id) => files.get(id) ?? [])) {
+        if (!launches.has(file)) {
+          const { from, complete } = await readLaunchedFrom(file).catch(() => ({ from: undefined, complete: false }))
+          if (!complete) continue
+          launches.set(file, from)
+        }
+        const from = launches.get(file)
+        if (from) return from
+      }
+      return undefined
     },
     async subagentsOf(ids) {
       const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])

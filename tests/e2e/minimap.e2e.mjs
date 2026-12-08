@@ -305,6 +305,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     // Seine Sessions blieben sonst in der Liste, und die Fälle danach griffen deren Kacheln.
     await writeFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), seededAgents)
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
+    // Der Reiter der Seitenleiste gilt je Ordner und bleibt im Profil: Jeder Fall beginnt wieder mit dem Explorer.
+    await findStartWindow().then((handle) => switchTo(handle)).then(() => inPage(() => localStorage.removeItem('minimap.sidebar.tab')))
     // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
     startWindow = await findStartWindow()
     let stuck = false
@@ -334,7 +336,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   }
 
   async function openProject() {
-    await projectCard().click()
+    // Unter macOS geht das Fenster mit der Karte gelegentlich noch während des Klicks zu.
+    await clickClosingWindow(projectCard())
     return switchToProjectWindow()
   }
 
@@ -637,6 +640,52 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeVisible()
   })
 
+  test('springt im Baum per Tippen, hat „Ordner wechseln“ unten und den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
+    // Der Hinweis gilt, bis zum ersten Mal etwas aus dem Baum gezogen wurde: für den Fall frisch.
+    await inPage(() => localStorage.removeItem('minimap.explorer.drag-hint-seen'))
+    await openProject()
+    const footer = () => find('#environment-explorer .explorer-footer')
+    const hint = () => find('.drag-hint', footer())
+    await expect(find('button.switch-folder', footer())).toHaveText('Ordner wechseln', innerText)
+    await expect(hint()).toHaveText('Dateien in eine offene Session oder ein Ticket ziehen.', innerText)
+    // Von oben nach unten: Suche, Wurzel, Baum, dann die Fußleiste mit „Ordner wechseln“.
+    const order = await inPage(() => {
+      const top = (selector) => document.querySelector(selector).getBoundingClientRect().top
+      return [top('#environment-explorer .search-trigger'), top('#environment-explorer .environment-name'),
+        top('#environment-explorer [role="tree"]'), top('#environment-explorer .explorer-footer')]
+    })
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+
+    // Tippen springt zum ersten Eintrag mit diesem Anfang; nach einer Pause beginnt ein neues Wort.
+    const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const expectCursor = (path) => waitUntil(async () => (await cursor()) === path,
+      { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
+    await inPage(() => document.querySelector('#environment-explorer [role="tree"]').focus())
+    await keys('p')
+    await expectCursor('plan.canvas')
+    await pause(800)
+    await keys('r', 'e')
+    await expectCursor('README.md')
+    await pause(800)
+    await keys('s')
+    await expectCursor('src')
+    // Bild auf und ab: eine Seite weiter, hier bis an den Rand des kurzen Baums.
+    const [firstRow, lastRow] = await inPage(() => {
+      const rows = [...document.querySelectorAll('#sidebar-panel-explorer [role="treeitem"]')].map((row) => row.title.split('\n')[0])
+      return [rows[0], rows.at(-1)]
+    })
+    await keys(Key.PageUp)
+    await expectCursor(firstRow)
+    await keys(Key.PageDown)
+    await expectCursor(lastRow)
+
+    // Das erste Ziehen aus dem Baum: Der Hinweis geht und bleibt weg.
+    await explorerRow('README.md').dragTo(find('.new-session'))
+    await expect(hint()).not.toBeAttached()
+    expect(await inPage(() => localStorage.getItem('minimap.explorer.drag-hint-seen'))).not.toBeNull()
+    await expect(find('button.switch-folder', footer())).toBeVisible()
+  })
+
   test('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {
     const names = ['loeschen-1.md', 'loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md', 'loeschen-5.txt']
     for (const name of names) await writeFile(join(project, name), `# ${name}\n`)
@@ -913,10 +962,10 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(find('.ticket-id=#02', find('section.column*=Bereit'))).toBeVisible()
       // Die Nummer des Blockers ist ein eigenes Element (ein Knopf, wenn es das Ticket gibt).
       await expect(find('.state.blocked', card('03'))).toHaveText(/^Blockiert ·\s+#09$/, innerText)
-      await find('input[type="search"]').fill('zwei')
+      await find('main input[type="search"]').fill('zwei')
       await expect(find('.result-count')).toHaveText('1 von 3 Tickets', innerText)
       // Leeren per Tastatur: `clearValue` löst kein `input` aus.
-      await find('input[type="search"]').click()
+      await find('main input[type="search"]').click()
       await keys(Key.End, Key.Backspace, Key.Backspace, Key.Backspace, Key.Backspace)
       await expect(find('.result-count')).toHaveText('3 von 3 Tickets', innerText)
       const toggleTop = () => inPage(() => Math.round(document.querySelector('.filters .toggle').getBoundingClientRect().top))
@@ -944,7 +993,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await find('button.feature-row*=Alpha').click()
       await expect(find('.result-count')).toHaveText('2 von 3 Tickets · 1 geschlossen ausgeblendet', innerText)
       // Dasselbe per Tastatur: Tab von der Suche zum Filter, Leertaste schaltet.
-      await find('input[type="search"]').click()
+      await find('main input[type="search"]').click()
       await keys(Key.Tab)
       await expect(find('input', find('label*=Nur offene'))).toBeFocused()
       await keys(Key.Space)
@@ -4169,7 +4218,6 @@ ${before}`)
     })
 
     /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
-    // Lokal, verdeckt den Import `centerOf` (Element) aus dem Gerüst nur in diesem Block.
     const centerOf = (text) => inPage((wanted) => {
       // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
       const host = document.querySelector('.pane:not(.preview) .host')
@@ -4509,7 +4557,7 @@ ${before}`)
     })
 
     test('verschiebt den Teiler bis höchstens 15 % und beginnt jede Teilung bei 50/50', async () => {
-      const divider = () => find('[role="separator"]')
+      const divider = () => find('[role="separator"]:not([aria-controls="environment-explorer"])')
       /** Zieht den Teiler zu `share` der Breite des Hauptbereichs und lässt los. */
       async function dragDivider(share) {
         const { content } = await rects()
@@ -4583,7 +4631,7 @@ ${before}`)
       expect(share((await rects()).previews[0], now.content)).toBe(15)
 
       // Tastatursteuerung behält den Fokus am Teiler, auch neben einem Terminal.
-      await inPage(() => document.querySelector('[role="separator"]').focus())
+      await inPage(() => document.querySelector('[role="separator"]:not([aria-controls="environment-explorer"])').focus())
       await keys(Key.Home)
       await expect(divider()).toHaveAttribute('aria-valuenow', '15')
       await keys(Key.ArrowRight)
@@ -4681,14 +4729,17 @@ ${before}`)
         await expect(find('h1=Sessions')).toBeVisible()
         await expect(find('.pane:not(.preview) .host')).not.toBeVisible()
 
-        // Strg+Umschalt+S: die Liste oben auf, der Fokus darin.
+        // Strg+Umschalt+S: der Reiter „Sessions“ der Seitenleiste, der Fokus im Baum (sessions/42).
         await backToTerminal()
         await press('S', ctrlShift)
-        await expect(find('.switch-panel')).toBeVisible()
-        await waitUntil(() => inPage(() => !!document.activeElement?.closest('.switch-panel')),
-          { timeoutMsg: 'Der Fokus steht nicht in der Liste.' })
-        await keys(Key.Escape)
-        await expect(find('.switch-panel')).not.toBeVisible()
+        await expect(find('#sidebar-tab-sessions')).toHaveAttribute('aria-selected', 'true')
+        await waitUntil(() => inPage(() => !!document.activeElement?.closest('#session-tree')),
+          { timeoutMsg: 'Der Fokus steht nicht im Session-Baum.' })
+        // Strg+Umschalt+E: zurück zum Explorer, der Fokus in seinem Baum.
+        await press('E', ctrlShift)
+        await expect(find('#sidebar-tab-explorer')).toHaveAttribute('aria-selected', 'true')
+        await waitUntil(() => inPage(() => !!document.activeElement?.closest('#sidebar-panel-explorer [role="tree"]')),
+          { timeoutMsg: 'Der Fokus steht nicht im Explorer.' })
 
         // Strg+Umschalt+D: das Popup „Session daneben öffnen“.
         await backToTerminal()
@@ -4730,7 +4781,9 @@ ${before}`)
         `Ordner wechseln (${isMac ? 'Cmd+O' : 'Ctrl+Shift+O'})`)
       await tile().click()
       await expect(find('.context-top button.back')).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
-      await expect(find('.switch-trigger')).toHaveAttribute('title', `Session wechseln (${mod}+Shift+S)`)
+      // Das Kürzel Strg+Umschalt+S gehört jetzt dem Reiter „Sessions“ der Seitenleiste (sessions/42).
+      await expect(find('.switch-trigger')).toHaveAttribute('title', 'Session wechseln')
+      await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Sessions (${mod}+Shift+S)`)
       await expect(find('button[aria-label="Daneben"]')).toHaveAttribute('title', containing(`(${mod}+Shift+D)`))
       await find('.context-top button.back').click()
 

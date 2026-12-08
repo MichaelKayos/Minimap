@@ -3,18 +3,19 @@ import type { ClaudeCheckResult } from '../claude-check'
 import type { Environment } from '../environment'
 import type { Language } from '../i18n'
 import * as v from 'valibot'
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../sidebar-width'
 import { event, message, none, request, type } from './define'
 import { requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
-export const uiErrorReport = v.strictObject({
+const uiErrorReportSchema = v.strictObject({
   operation: v.pipe(v.string(), v.maxLength(200)),
   type: v.pipe(v.string(), v.maxLength(100)),
   message: v.optional(v.pipe(v.string(), v.maxLength(1000))),
   frames: v.pipe(v.array(v.pipe(v.string(), v.maxLength(500))), v.maxLength(8))
 })
 
-export type UiErrorReport = v.InferOutput<typeof uiErrorReport>
+export type UiErrorReport = v.InferOutput<typeof uiErrorReportSchema>
 
 export const app = {
   /**
@@ -30,13 +31,21 @@ export const app = {
   language: request('app.language', { in: none, out: type<Language>() }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
   languageChanged: event('app.language-changed', type<Language>()),
+  /** Die gemerkte Breite der Seitenleiste in Pixeln; `undefined`, solange der Nutzer keine gewählt hat. */
+  sidebarWidth: request('app.sidebar-width', { in: none, out: type<number | undefined>() }),
+  /** Der Nutzer hat die Seitenleiste breiter oder schmaler gezogen. */
+  setSidebarWidth: message('app.set-sidebar-width', {
+    in: v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))
+  }),
+  /** Die Breite der Seitenleiste hat sich geändert, auch in einem anderen Fenster. Geht an alle Fenster. */
+  sidebarWidthChanged: event('app.sidebar-width-changed', type<number>()),
   /**
    * Eine Meldung des Hauptprozesses, die zu diesem Fenster gehört, etwa ein
    * gescheitertes Beenden (U8). Das Fenster zeigt sie als Hinweis.
    */
   notice: event('app.notice', type<WindowNotice>()),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
-  reportError: message('app.report-error', { in: uiErrorReport }),
+  reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
   answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */

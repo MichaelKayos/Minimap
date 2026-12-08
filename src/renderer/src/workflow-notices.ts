@@ -4,7 +4,7 @@
  */
 
 /** Wie ein Hinweis aussieht: Erfolg und Eingabehinweis neutral, Fehler rot und angesagt (workflow-board/26). */
-export type NoticeTone = 'success' | 'hint' | 'error'
+type NoticeTone = 'success' | 'hint' | 'error'
 
 export function noticeTone(notice: { error: boolean; hint?: boolean | undefined }): NoticeTone {
   if (notice.hint) return 'hint'

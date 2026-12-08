@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CANVAS_EDIT_BYTES, type CanvasDoc, type CanvasNode, type SaveResult } from '../../../shared/canvas/model'
+import { CANVAS_EDIT_BYTES, type CanvasDoc, type CanvasNode, type CanvasSaveResult } from '../../../shared/canvas/model'
 import { parseCanvas } from '../../../shared/canvas/parse'
 import { serializeCanvas } from '../../../shared/canvas/serialize'
 import { createCanvasDocument } from './document'
@@ -49,7 +49,7 @@ function setup(first?: CanvasDoc) {
   let now = 0
   const timers: { at: number; fn: () => void; live: boolean }[] = []
   const calls: { text: string; baseHash: string; create: boolean }[] = []
-  const results: (SaveResult | Promise<SaveResult>)[] = []
+  const results: (CanvasSaveResult | Promise<CanvasSaveResult>)[] = []
   const canvas = createCanvasDocument({
     save(t, baseHash, create) {
       calls.push({ text: t, baseHash, create })
@@ -153,10 +153,10 @@ describe('Dokument einer Canvas', () => {
 
   it('ein Stand, den das eigene Schreiben ersetzt hat, kommt zu spät und setzt nichts zurück', async () => {
     const { canvas, calls, results, advance } = setup(doc(node('a'), node('b')))
-    let answer: (result: SaveResult) => void = () => undefined
+    let answer: (result: CanvasSaveResult) => void = () => undefined
     const theirs = state(doc(node('a'), node('b', { text: 'neu' })), 'h2')
     results.push({ kind: 'changed', state: theirs })
-    results.push(new Promise<SaveResult>((resolve) => (answer = resolve)))
+    results.push(new Promise<CanvasSaveResult>((resolve) => (answer = resolve)))
     canvas.apply(patch('a', { x: 10 }))
     await advance(500)
     // Zusammengeführt, der zweite Versuch läuft noch; da meldet der Wächter den Stand von außen.
@@ -178,8 +178,8 @@ describe('Dokument einer Canvas', () => {
     const { canvas, calls, results, advance } = setup(doc(node('a')))
     const theirs = state(doc(node('a'), node('b')), 'h2')
     canvas.receive(theirs)
-    let answer: (result: SaveResult) => void = () => undefined
-    results.push(new Promise<SaveResult>((resolve) => (answer = resolve)))
+    let answer: (result: CanvasSaveResult) => void = () => undefined
+    results.push(new Promise<CanvasSaveResult>((resolve) => (answer = resolve)))
     canvas.apply(patch('a', { x: 10 }))
     await advance(500)
     expect(calls).toHaveLength(1)
@@ -252,8 +252,8 @@ describe('Dokument einer Canvas', () => {
 
   it('eine Änderung von außen während des Schreibens wartet auf die Antwort', async () => {
     const { canvas, calls, results, advance } = setup(doc(node('a')))
-    let answer: (result: SaveResult) => void = () => undefined
-    results.push(new Promise<SaveResult>((resolve) => (answer = resolve)))
+    let answer: (result: CanvasSaveResult) => void = () => undefined
+    results.push(new Promise<CanvasSaveResult>((resolve) => (answer = resolve)))
     canvas.apply(patch('a', { x: 10 }))
     await advance(500)
     expect(calls).toHaveLength(1)

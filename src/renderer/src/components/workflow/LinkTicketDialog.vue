@@ -73,16 +73,9 @@ function linkFirst(): void {
 </template>
 
 <style scoped>
+/* Das Feld selbst wie alle in Workflow-Dialogen (WorkflowView.vue), hier volle Breite. */
 .filter {
   width: 100%;
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
 }
 
 .empty {

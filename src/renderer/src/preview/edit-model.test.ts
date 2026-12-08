@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { FilePreview, SaveResult } from '../../../shared/explorer'
+import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 import { createEditModel, normalizeLineEndings } from './edit-model'
 
 const text = (content: string, hash: string, truncated = false): FilePreview => ({
@@ -9,7 +9,7 @@ const text = (content: string, hash: string, truncated = false): FilePreview => 
   hash
 })
 
-function setup(save?: (...args: unknown[]) => Promise<SaveResult>) {
+function setup(save?: (...args: unknown[]) => Promise<FileSaveResult>) {
   const shown: FilePreview[] = []
   const saveFile = vi.fn(save ?? (async () => ({ ok: true as const, hash: 'neu' })))
   const confirmOverwrite = vi.fn(async () => true)
@@ -172,7 +172,7 @@ describe('Speichern', () => {
   })
 
   it('wartet mit einem Stand, der beim Speichern eintrifft, bis es fertig ist', async () => {
-    let finish!: (result: SaveResult) => void
+    let finish!: (result: FileSaveResult) => void
     const { model } = setup(() => new Promise((resolve) => (finish = resolve)))
     model.accept(text('eins', 'h1'))
     model.draft.value = 'zwei'
@@ -190,7 +190,7 @@ describe('Speichern', () => {
   })
 
   it('fragt nach, wenn sich die Datei seit dem Laden geändert hat, und schreibt nur mit Ja', async () => {
-    const results: SaveResult[] = [
+    const results: FileSaveResult[] = [
       { ok: false, reason: 'changed', message: 'geändert' },
       { ok: true, hash: 'h9' }
     ]
@@ -243,7 +243,7 @@ describe('Speichern', () => {
   })
 
   it('fragt auch mit offenem Hinweis nach: „Abbrechen“ lässt Hinweis und *, „Überschreiben“ nimmt beide', async () => {
-    const results: SaveResult[] = [
+    const results: FileSaveResult[] = [
       { ok: false, reason: 'changed', message: 'geändert' },
       { ok: false, reason: 'changed', message: 'geändert' },
       { ok: true, hash: 'h9' }

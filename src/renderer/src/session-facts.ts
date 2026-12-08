@@ -8,7 +8,7 @@
 import type { Session, SessionStatus, Subagent } from '../../shared/session'
 import { m } from './i18n'
 import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
-import { originWord, statusWord, subagentLabel, subagentName, titleOf } from './status'
+import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
 /** Eine neue Session „startet“, bis ihr Terminal das erste Bild zeigt (L2, L5, T7). */
 export function isStarting(build: Build | undefined): boolean {
@@ -36,7 +36,7 @@ export function startStatusText(
   const words = m().environment.common
   if (state.failed && state.starting) return words.startFailed
   if (state.starting || (build?.fresh && !status)) return words.starting
-  return statusWord(status)
+  return sessionStatusWord(status)
 }
 
 /**

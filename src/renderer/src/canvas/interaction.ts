@@ -2,14 +2,14 @@
 import type { Box, Point } from '../../../shared/canvas/geometry'
 import { groupContents } from '../../../shared/canvas/geometry'
 import { moveNodes, removeItems, setEdgeFields } from '../../../shared/canvas/edit'
-import type { CanvasDoc, Side } from '../../../shared/canvas/model'
+import type { CanvasDoc, CanvasNode, Side } from '../../../shared/canvas/model'
 import type { MergeConflict } from '../../../shared/canvas/merge'
 
 /** So weit verschiebt eine Pfeiltaste, mit Umschalt feiner (Canvas-Einheiten). */
-export const ARROW_STEP = 10
-export const ARROW_STEP_FINE = 1
+const ARROW_STEP = 10
+const ARROW_STEP_FINE = 1
 
-export interface Selection {
+interface Selection {
   nodes: string[]
   edges: string[]
 }
@@ -53,15 +53,22 @@ const ARROWS: Record<string, [number, number]> = {
  */
 export function keyAction(input: KeyInput, context: KeyContext): KeyAction | undefined {
   if (!context.active || context.typing) return undefined
-  const command = input.ctrlKey || input.metaKey
-  const letter = input.key.toLowerCase()
-  if (command && !input.altKey) {
-    if (letter === 'a') return { kind: 'selectAll' }
-    if (letter === 'z' && context.editable) return { kind: input.shiftKey ? 'redo' : 'undo' }
-    return undefined
-  }
+  if ((input.ctrlKey || input.metaKey) && !input.altKey) return commandAction(input, context)
   if (input.key === 'Escape') return context.hasSelection ? { kind: 'clearSelection' } : undefined
   if (!context.editable || !context.hasSelection || input.altKey) return undefined
+  return selectionAction(input)
+}
+
+/** Strg oder Cmd mit einem Buchstaben: alles wählen, Rückgängig, Wiederholen. */
+function commandAction(input: KeyInput, context: KeyContext): KeyAction | undefined {
+  const letter = input.key.toLowerCase()
+  if (letter === 'a') return { kind: 'selectAll' }
+  if (letter === 'z' && context.editable) return { kind: input.shiftKey ? 'redo' : 'undo' }
+  return undefined
+}
+
+/** Eine Taste ohne Strg und Cmd an einer Auswahl, die sich ändern lässt: löschen oder verschieben. */
+function selectionAction(input: KeyInput): KeyAction | undefined {
   if (input.key === 'Delete' || input.key === 'Backspace') return { kind: 'delete' }
   const arrow = ARROWS[input.key]
   if (!arrow) return undefined
@@ -173,17 +180,30 @@ export function conflictLabel(doc: CanvasDoc, conflict: MergeConflict): string {
   if (conflict.kind === 'edge') return doc.edges.find((e) => e.id === conflict.id)?.label || conflict.id
   const node = doc.nodes.find((n) => n.id === conflict.id)
   if (!node) return conflict.id
-  const first = (node.text ?? '').split('\n').find((line) => line.trim())?.trim()
-  if (node.type === 'text' && first) return first.length > 40 ? `${first.slice(0, 40)}…` : first
-  if (node.type === 'file' && node.file) return node.file.slice(node.file.lastIndexOf('/') + 1)
-  if (node.type === 'link' && node.url) {
-    try {
-      return new URL(node.url).host || node.url
-    } catch {
-      return node.url
-    }
+  return CONTENT_LABEL[node.type]?.(node) ?? (node.label || conflict.id)
+}
+
+/** So viele Zeichen der ersten Zeile nennt der Hinweis bei einem Textknoten. */
+const LABEL_CHARS = 40
+
+/** Wie der Inhalt einen Knoten nennt, je Art; `undefined`: Er sagt nichts, dann zählen Name und id. */
+const CONTENT_LABEL: Partial<Record<CanvasNode['type'], (node: CanvasNode) => string | undefined>> = {
+  text: (node) => {
+    const first = (node.text ?? '').split('\n').find((line) => line.trim())?.trim()
+    if (!first) return undefined
+    return first.length > LABEL_CHARS ? `${first.slice(0, LABEL_CHARS)}…` : first
+  },
+  file: (node) => (node.file ? node.file.slice(node.file.lastIndexOf('/') + 1) : undefined),
+  link: (node) => (node.url ? hostOf(node.url) : undefined)
+}
+
+/** Der Host einer Adresse, sonst die Adresse selbst. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host || url
+  } catch {
+    return url
   }
-  return node.label || conflict.id
 }
 
 /** Tippt der Nutzer gerade in ein Feld? Dann gehören ihm die Tasten. */

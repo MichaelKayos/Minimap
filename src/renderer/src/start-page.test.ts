@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecentEnvironment } from '../../shared/environment'
-import { ariaShortcut, indexAfterForget, needYouCount, nextEntryIndex, startCards, UNDO_MS } from './start-page'
+import { ariaShortcut, indexAfterForget, needYouCount, nextEntryIndex, noEnvironments, overviewFailed, startCards, UNDO_MS } from './start-page'
 
 const env = (name: string, extra: Partial<RecentEnvironment> = {}): RecentEnvironment => ({ name, path: `/p/${name}`, openedAt: 1, ...extra })
 
@@ -84,4 +84,22 @@ describe('ariaShortcut', () => {
 
 it('lässt „Rückgängig“ acht Sekunden', () => {
   expect(UNDO_MS).toBe(8000)
+})
+
+describe('noEnvironments', () => {
+  it('gilt nur für eine geladene, leere Liste', () => {
+    expect(noEnvironments(undefined)).toBe(false)
+    expect(noEnvironments([])).toBe(true)
+    expect(noEnvironments([env('a')])).toBe(false)
+  })
+})
+
+describe('overviewFailed', () => {
+  it('meldet fehlende Zahlen nur, wenn es Karten gibt, die sie zeigen würden', () => {
+    const cards = startCards([env('a')], {})
+    expect(overviewFailed(true, cards)).toBe(true)
+    expect(overviewFailed(false, cards)).toBe(false)
+    expect(overviewFailed(true, [])).toBe(false)
+    expect(overviewFailed(true, undefined)).toBe(false)
+  })
 })

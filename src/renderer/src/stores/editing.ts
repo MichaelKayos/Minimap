@@ -23,12 +23,12 @@ export interface EditGuard {
 }
 
 /** Die Änderungen einer Ansicht, die ohne Rückfrage weichen musste, bis die Datei wieder aufgeht. */
-export interface HeldDraft {
+interface HeldDraft {
   draft: string
   base: { text: string | undefined; hash: string | null }
 }
 
-export interface AskChoice {
+interface AskChoice {
   id: string
   label: string
 }
@@ -50,7 +50,7 @@ export interface Ask {
 }
 
 /** Rückfrage „Speichern, Verwerfen, Abbrechen“. */
-export type UnsavedChoice = 'save' | 'discard' | 'cancel'
+type UnsavedChoice = 'save' | 'discard' | 'cancel'
 
 /**
  * Die Dateien im Editor und was beim Verlassen mit ihren ungespeicherten

@@ -88,36 +88,45 @@ export async function deleteEntries(
   ops: DeleteOps
 ): Promise<DeleteOutcome[]> {
   const outcomes: DeleteOutcome[] = []
-  for (const entry of paths) {
-    const full = join(environmentPath, entry)
-    if (entry === '' || full === join(environmentPath) || !isInside(environmentPath, full)) {
-      outcomes.push({ path: entry, result: 'refused' })
-      continue
-    }
-    const found = await resolveEntry(environmentPath, entry)
-    if (!found) {
-      // Fehlt er, war er schon weg. Sonst lag er über einen Verweis außerhalb.
-      outcomes.push({ path: entry, result: (await exists(full)) ? 'refused' : 'gone' })
-      continue
-    }
-    if (await isEnvironment(environmentPath, found.path).catch(() => true)) {
-      outcomes.push({ path: entry, result: 'refused' })
-      continue
-    }
-    try {
-      await (permanent ? ops.remove(found.path) : ops.trash(found.path))
-      outcomes.push({ path: entry, result: 'deleted' })
-    } catch (error) {
-      const reason = reasonOf(error)
-      // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
-      if (!(await exists(found.path))) outcomes.push({ path: entry, result: 'deleted' })
-      else if (permanent || BLOCKED.test(reason)) outcomes.push({ path: entry, result: 'failed', reason })
-      else {
-        const blocked = await (ops.probe ?? probeMove)(found.path)
-        if (blocked !== undefined) outcomes.push({ path: entry, result: 'failed', reason: blocked })
-        else outcomes.push({ path: entry, result: 'no-trash', reason })
-      }
-    }
-  }
+  for (const entry of paths) outcomes.push(await deleteEntry(environmentPath, entry, permanent, ops))
   return outcomes
+}
+
+/** Löscht einen Eintrag, nachdem sein Pfad neu geprüft ist. */
+async function deleteEntry(
+  environmentPath: string,
+  entry: string,
+  permanent: boolean,
+  ops: DeleteOps
+): Promise<DeleteOutcome> {
+  const full = join(environmentPath, entry)
+  if (entry === '' || full === join(environmentPath) || !isInside(environmentPath, full)) {
+    return { path: entry, result: 'refused' }
+  }
+  const found = await resolveEntry(environmentPath, entry)
+  // Fehlt er, war er schon weg. Sonst lag er über einen Verweis außerhalb.
+  if (!found) return { path: entry, result: (await exists(full)) ? 'refused' : 'gone' }
+  if (await isEnvironment(environmentPath, found.path).catch(() => true)) return { path: entry, result: 'refused' }
+  try {
+    await (permanent ? ops.remove(found.path) : ops.trash(found.path))
+    return { path: entry, result: 'deleted' }
+  } catch (error) {
+    return failedOutcome(entry, found.path, reasonOf(error), permanent, ops)
+  }
+}
+
+/** Was ein gescheitertes Löschen heißt: doch fort, gesperrt oder „kein Papierkorb“. */
+async function failedOutcome(
+  entry: string,
+  path: string,
+  reason: string,
+  permanent: boolean,
+  ops: DeleteOps
+): Promise<DeleteOutcome> {
+  // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
+  if (!(await exists(path))) return { path: entry, result: 'deleted' }
+  if (permanent || BLOCKED.test(reason)) return { path: entry, result: 'failed', reason }
+  const blocked = await (ops.probe ?? probeMove)(path)
+  if (blocked !== undefined) return { path: entry, result: 'failed', reason: blocked }
+  return { path: entry, result: 'no-trash', reason }
 }

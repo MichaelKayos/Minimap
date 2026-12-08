@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { originOfEntrypoint, type Session } from '../../shared/session'
 import { setLanguage } from './i18n'
-import { originIcon, originTitle, originWord, statusCountWord, switcherDetail } from './status'
+import { originIcon, originTitle, originWord, statusCountWord, statusTitle, switcherDetail, waitingWord } from './status'
 
 type Where = Pick<Session, 'origin' | 'location'>
 
@@ -94,5 +94,29 @@ describe('Zähler über dem Raster (app-rahmen/21)', () => {
     expect(statusCountWord('needs-you', 1)).toBe('needs you')
     expect(statusCountWord('needs-you', 2)).toBe('need you')
     expect(statusCountWord('running', 3)).toBe('running')
+  })
+})
+
+describe('Worauf eine Session wartet (E1)', () => {
+  afterEach(() => setLanguage('de'))
+
+  it('übersetzt bekannte Gründe und nennt andere in den Worten der CLI', () => {
+    expect(waitingWord({ status: 'needs-you', waitingFor: 'permission prompt' })).toBe('wartet auf deine Erlaubnis')
+    expect(waitingWord({ status: 'needs-you', waitingFor: 'input needed' })).toBe('wartet auf deine Eingabe')
+    expect(waitingWord({ status: 'needs-you', waitingFor: 'plan review' })).toBe('wartet auf: plan review')
+    setLanguage('en')
+    expect(waitingWord({ status: 'needs-you', waitingFor: 'permission prompt' })).toBe('waiting for your permission')
+  })
+
+  it('nur bei braucht dich, und nur mit Grund', () => {
+    expect(waitingWord({ status: 'running', waitingFor: 'permission prompt' })).toBeUndefined()
+    expect(waitingWord({ status: 'needs-you' })).toBeUndefined()
+    expect(waitingWord({ status: 'needs-you', waitingFor: 'toString' })).toBe('wartet auf: toString')
+  })
+
+  it('hängt den Grund an den Satz aus dem Glossar', () => {
+    expect(statusTitle({ status: 'needs-you', waitingFor: 'permission prompt' })).toMatch(/^braucht dich: .+\nwartet auf deine Erlaubnis$/)
+    expect(statusTitle({ status: 'free' })).toMatch(/^frei: /)
+    expect(statusTitle({})).toBeUndefined()
   })
 })

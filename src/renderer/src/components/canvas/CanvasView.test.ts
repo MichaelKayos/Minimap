@@ -2,8 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountWithApp } from '../../../../../tests/unit/mount'
-import type { SaveResult } from '../../../../shared/canvas/model'
-import { SAVE_DELAY_MS } from '../../canvas/document'
+import type { CanvasSaveResult } from '../../../../shared/canvas/model'
 import CanvasView from './CanvasView.vue'
 
 // Vue Flow braucht eine echte Fläche; hier steht ein Platzhalter, dessen Ereignisse die Tests selbst auslösen.
@@ -52,6 +51,8 @@ vi.mock('@xyflow/vue', async () => {
 // Der Arbeits-Thread rendert Markdown; ohne ihn zeigen die Knoten den reinen Text.
 vi.mock('../../preview/renderer', () => ({ createRenderer: () => ({ render: vi.fn(), close: vi.fn() }) }))
 
+/** So lange nach der letzten Änderung wird geschrieben (`canvas/document.ts`). */
+const SAVE_DELAY_MS = 500
 const HASH = 'h1'
 const TEXT = JSON.stringify({
   nodes: [
@@ -81,13 +82,13 @@ interface Options {
   half?: 'primary' | 'secondary'
   active?: boolean
   text?: string | null
-  save?: (input: { path: string; baseHash: string; text: string; create?: boolean | undefined }) => Promise<SaveResult>
+  save?: (input: { path: string; baseHash: string; text: string; create?: boolean | undefined }) => Promise<CanvasSaveResult>
 }
 
 async function open({ path = 'plan.canvas', half = 'primary', active = true, text = TEXT, save }: Options = {}) {
   const mounted = mountWithApp(CanvasView, {
     props: { path, half, active },
-    api: { canvas: { save: save ?? (() => Promise.resolve<SaveResult>({ kind: 'saved', hash: 'h2' })) } },
+    api: { canvas: { save: save ?? (() => Promise.resolve<CanvasSaveResult>({ kind: 'saved', hash: 'h2' })) } },
     stubs: { FileSearch: FileSearchStub },
     attach: true
   })
@@ -404,7 +405,7 @@ describe('CanvasView', () => {
 
     it('zeigt einen Schreibfehler mit „Erneut versuchen“', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<SaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
@@ -439,7 +440,7 @@ describe('CanvasView', () => {
     it('schreibt vor dem Schließen und fragt erst, wenn es dreimal scheitert', async () => {
       vi.useFakeTimers()
       const confirm = stubConfirm(false)
-      const save = () => Promise.resolve<SaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()

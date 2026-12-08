@@ -98,21 +98,25 @@ describe('Zielspalte', () => {
 
 describe('entryRowOf', () => {
   const winner = templateFile('w', { name: 'Gewinner' })
+  const words = {
+    notOffered: 'nicht angeboten', implicit: 'gilt', noDefault: 'kein Standard',
+    overruled: (name: string) => `überstimmt von ${name}`, otherDefault: (name: string) => `Standard: ${name}`
+  }
 
   it('übersetzt jeden Zustand in Text, Markierung und Knopf „Zum Standard machen“', () => {
-    expect(entryRowOf({ kind: 'off' })).toEqual({ standard: false, text: { kind: 'notOffered' }, canMake: false })
-    expect(entryRowOf({ kind: 'default' })).toEqual({ standard: true, text: { kind: 'none' }, canMake: false })
-    expect(entryRowOf({ kind: 'implicit' })).toEqual({ standard: false, text: { kind: 'implicit' }, canMake: true })
-    expect(entryRowOf({ kind: 'overruled', by: winner })).toEqual({ standard: false, text: { kind: 'overruled', by: 'Gewinner' }, canMake: false })
-    expect(entryRowOf({ kind: 'other', by: winner })).toEqual({ standard: false, text: { kind: 'otherDefault', by: 'Gewinner' }, canMake: true })
-    expect(entryRowOf({ kind: 'other', by: undefined })).toEqual({ standard: false, text: { kind: 'noDefault' }, canMake: true })
+    expect(entryRowOf({ kind: 'off' }, words)).toEqual({ standard: false, text: 'nicht angeboten', canMake: false })
+    expect(entryRowOf({ kind: 'default' }, words)).toEqual({ standard: true, text: undefined, canMake: false })
+    expect(entryRowOf({ kind: 'implicit' }, words)).toEqual({ standard: false, text: 'gilt', canMake: true })
+    expect(entryRowOf({ kind: 'overruled', by: winner }, words)).toEqual({ standard: false, text: 'überstimmt von Gewinner', canMake: false })
+    expect(entryRowOf({ kind: 'other', by: winner }, words)).toEqual({ standard: false, text: 'Standard: Gewinner', canMake: true })
+    expect(entryRowOf({ kind: 'other', by: undefined }, words)).toEqual({ standard: false, text: 'kein Standard', canMake: true })
   })
 
   it('passt zu dem, was entryState für einen Entwurf sagt', () => {
     const other = templateFile('o', { name: 'Anderer', entries: ['ticket'], defaults: ['ticket'], origin: 'repo' })
     const state = entryState(draft({ id: 'mine', entries: ['ticket', 'session'] }), 'ticket', lists({ repo: [other] }), undefined, [])
-    expect(entryRowOf(state)).toEqual({ standard: false, text: { kind: 'otherDefault', by: 'Anderer' }, canMake: true })
-    expect(entryRowOf(entryState(draft({ entries: ['ticket', 'session'] }), 'session', lists(), undefined, []))).toMatchObject({ canMake: true })
+    expect(entryRowOf(state, words)).toEqual({ standard: false, text: 'Standard: Anderer', canMake: true })
+    expect(entryRowOf(entryState(draft({ entries: ['ticket', 'session'] }), 'session', lists(), undefined, []), words)).toMatchObject({ canMake: true })
   })
 })
 

@@ -3,7 +3,7 @@
  * von hier. Wo Windows, Linux und macOS andere Wörter haben, steht der Text je System
  * (U14): Das Menü wählt nur nach `host`, es verzweigt nicht.
  */
-export interface PerHost {
+interface PerHost {
   darwin: string
   win32: string
   linux: string
@@ -37,7 +37,8 @@ export const menu = {
     label: 'Gehe zu',
     backToGrid: 'Zurück zu den Sessions',
     features: 'Features',
-    switchSession: 'Session wechseln …',
+    explorer: 'Explorer',
+    sessions: 'Sessions',
     nextNeedsYou: 'Nächste Session, die dich braucht',
     openBeside: 'Daneben öffnen …'
   },

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { queryPieces } from '../fuzzy'
 import {
+  activeHitId,
+  countNote,
   enterOutcome,
   folderLabel,
   highlightedIndex,
-  nameParts,
+  isSearching,
   pendingEnterAfter,
   scrollKey,
   searchHint,
@@ -13,6 +15,7 @@ import {
   type SearchKeyPress
 } from './file-search-logic'
 import type { FileHit } from './file-index'
+import { nameParts } from './name-parts'
 import type { SearchState } from './search-messages'
 
 const hit = (path: string): FileHit => ({ path, name: path.split('/').at(-1)! })
@@ -201,5 +204,23 @@ describe('Hinweis unter den Treffern', () => {
 
   it('schweigt bei Treffern', () => {
     expect(searchHint(false, state({ hits: [hit('a')] }), state({ hits: [hit('a')] }))).toBeUndefined()
+  })
+})
+
+describe('Anzeige der Suche', () => {
+  it('nennt den markierten Treffer nur mit Treffern', () => {
+    expect(activeHitId(0, 0)).toBeUndefined()
+    expect(activeHitId(3, 2)).toBe('file-hit-2')
+  })
+  it('sucht, bis die Treffer zur Eingabe fertig sind, außer bei Ausfall', () => {
+    expect(isSearching(false, undefined)).toBe(true)
+    expect(isSearching(false, state({ done: false }))).toBe(true)
+    expect(isSearching(false, state({ done: true }))).toBe(false)
+    expect(isSearching(true, undefined)).toBe(false)
+  })
+  it('zählt die ersten Treffer oder alle, ohne Treffer zur Eingabe nichts', () => {
+    expect(countNote(undefined)).toBeUndefined()
+    expect(countNote(state({ more: true }))).toBe('firstHits')
+    expect(countNote(state({ more: false }))).toBe('fileCount')
   })
 })

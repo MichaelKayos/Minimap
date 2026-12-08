@@ -20,6 +20,53 @@ function confirmed(contents: WebContents, title: string, attached = false): Prom
   })
 }
 
+interface StopRequest {
+  deps: StopDependencies
+  sessionId: string
+  title: string
+  contents: WebContents
+  progress: (phase: StopPhase) => void
+}
+
+const lookup = (deps: StopDependencies, sessionId: string, fresh: boolean) =>
+  timeOperation('sessions:stop.lookup', () => runningOf(deps, sessionId, fresh))
+
+/**
+ * Unter Windows mit offenem Terminal: vor dem Trennen fragen, denn „Abbrechen“
+ * lässt das Terminal offen. Ob die Session beendet werden darf, entscheidet
+ * danach allein die frische Abfrage.
+ */
+async function stopWithTerminal({ deps, sessionId, title, contents, progress }: StopRequest): Promise<boolean> {
+  progress('confirming')
+  if (!(await confirmed(contents, title, true))) return false
+  if (await stopRunning(deps, sessionId, progress)) return true
+  // Ist die bisherige ID verschwunden, kann /bg sie weitergeführt haben.
+  const continuation = await deps.continuationOf(sessionId)
+  if (continuation && continuation !== sessionId) {
+    progress('checking')
+    const running = await lookup(deps, continuation, true)
+    if (running) await stopRunning(deps, running.id, progress, running)
+  }
+  return true
+}
+
+/** Ohne Terminal: Die Liste sagt, ob und unter welcher ID die Session läuft. */
+async function stopListed({ deps, sessionId, title, contents, progress }: StopRequest, fresh: boolean): Promise<boolean> {
+  let running = await lookup(deps, sessionId, fresh)
+  // Rückfrage nur bei Status *läuft*.
+  if (running?.status === 'running') {
+    progress('confirming')
+    if (!(await confirmed(contents, title))) return false
+    // Während der Rückfrage kann `/bg` ihr eine neue ID gegeben haben.
+    progress('checking')
+    running = await lookup(deps, sessionId, fresh)
+  }
+  if (running) await stopRunning(deps, running.id, progress, fresh ? running : undefined)
+  // Sie war schon beendet. Das Fenster hatte noch den alten Stand.
+  else deps.schedulePush()
+  return true
+}
+
 /** `true`: Die Session läuft nicht mehr. */
 export async function stopFromWindow(
   deps: StopDependencies,
@@ -30,36 +77,10 @@ export async function stopFromWindow(
 ): Promise<boolean> {
   if (requested.has(sessionId)) return false
   requested.add(sessionId)
+  const request: StopRequest = { deps, sessionId, title, contents, progress }
   try {
     const fresh = deps.platform.id === 'win32'
-    if (fresh && hasTerminalWork(sessionId)) {
-      // Vor dem Trennen fragen: „Abbrechen“ lässt das Terminal offen. Ob die
-      // Session beendet werden darf, entscheidet danach allein die frische Abfrage.
-      progress('confirming')
-      if (!(await confirmed(contents, title, true))) return false
-      if (await stopRunning(deps, sessionId, progress)) return true
-      // Ist die bisherige ID verschwunden, kann /bg sie weitergeführt haben.
-      const continuation = await deps.continuationOf(sessionId)
-      if (continuation && continuation !== sessionId) {
-        progress('checking')
-        const running = await timeOperation('sessions:stop.lookup', () => runningOf(deps, continuation, true))
-        if (running) await stopRunning(deps, running.id, progress, running)
-      }
-      return true
-    }
-    let running = await timeOperation('sessions:stop.lookup', () => runningOf(deps, sessionId, fresh))
-    // Rückfrage nur bei Status *läuft*.
-    if (running?.status === 'running') {
-      progress('confirming')
-      if (!(await confirmed(contents, title))) return false
-      // Während der Rückfrage kann `/bg` ihr eine neue ID gegeben haben.
-      progress('checking')
-      running = await timeOperation('sessions:stop.lookup', () => runningOf(deps, sessionId, fresh))
-    }
-    if (running) await stopRunning(deps, running.id, progress, fresh ? running : undefined)
-    // Sie war schon beendet. Das Fenster hatte noch den alten Stand.
-    else deps.schedulePush()
-    return true
+    return fresh && hasTerminalWork(sessionId) ? await stopWithTerminal(request) : await stopListed(request, fresh)
   } catch (error) {
     // Im Fenster, das gefragt hat (U8). Ist es zu, als Dialog.
     showNotice(contents, { message: messages().dialogs.stop.failed(title), detail: detailOf(error) })

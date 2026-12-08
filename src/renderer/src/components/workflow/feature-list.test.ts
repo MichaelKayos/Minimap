@@ -59,7 +59,7 @@ describe('rootNotices', () => {
 })
 
 describe('isSearchKey', () => {
-  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, altKey: false, shiftKey: false, ...fields })
+  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, altKey: false, shiftKey: false, defaultPrevented: false, ...fields })
 
   it('Strg/Cmd+F, auch groß', () => {
     expect(isSearchKey(press('f'), true, false)).toBe(true)
@@ -72,5 +72,9 @@ describe('isSearchKey', () => {
     expect(isSearchKey(press('f', { shiftKey: true }), true, false)).toBe(false)
     expect(isSearchKey(press('f'), true, true)).toBe(false)
     expect(isSearchKey(press('g'), true, false)).toBe(false)
+  })
+
+  it('nicht, wenn die Taste schon behandelt ist (Session-Suche der Seitenleiste)', () => {
+    expect(isSearchKey(press('f', { defaultPrevented: true }), true, false)).toBe(false)
   })
 })

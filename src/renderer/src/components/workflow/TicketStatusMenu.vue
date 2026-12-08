@@ -13,10 +13,10 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import { usePopupMenu } from '../../popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { menuKey, menuToggleKey } from './menu-keys'
-import { usePopupMenu } from './popup-menu'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
 const workflow = useWorkflowStore()
@@ -198,29 +198,11 @@ watch(() => props.path, () => hide(false))
   flex-direction: column;
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
 .menu-item {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px 0 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item[aria-checked='true'] .item-word {

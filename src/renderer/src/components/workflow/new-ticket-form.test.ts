@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createTicketRequest, missingFields, startedTyping, submitLabelKind, ticketFailure, ticketResultPath, type TicketFields } from './new-ticket-form'
+import { messagesFor } from '../../../../shared/i18n'
+import { createProblem, createTicketRequest, missingFields, startedTyping, submitLabelKind, ticketResultPath, type TicketFields } from './new-ticket-form'
 
 const fields = (more: Partial<TicketFields> = {}): TicketFields => ({ title: '', type: 'task', description: '', actual: '', expected: '', steps: '', ...more })
 
@@ -80,14 +81,44 @@ describe('createTicketRequest', () => {
   })
 })
 
-describe('ticketFailure', () => {
-  it('ordnet jedes Ergebnis einer Meldung zu', () => {
-    expect(ticketFailure({ kind: 'failed', message: 'kaputt', created: [] })).toEqual({ kind: 'writeFailed', message: 'kaputt' })
-    expect(ticketFailure({ kind: 'invalid', reason: 'sunset' })).toEqual({ kind: 'sunset' })
-    expect(ticketFailure({ kind: 'invalid', reason: 'image' })).toEqual({ kind: 'image' })
-    expect(ticketFailure({ kind: 'invalid', reason: 'root' })).toEqual({ kind: 'root' })
-    expect(ticketFailure({ kind: 'invalid', reason: 'name' })).toEqual({ kind: 'title' })
-    expect(ticketFailure({ kind: 'invalid', reason: 'reserved' })).toEqual({ kind: 'title' })
-    expect(ticketFailure({ kind: 'exists', path: 'x' })).toEqual({ kind: 'title' })
+describe('Neues Ticket: Angaben an den Hauptprozess', () => {
+  const filled = fields({ title: '  Titel  ', description: 'Text', actual: 'Kaputt', expected: 'Heil', steps: '1. Klick' })
+  const image = (n: number) => ({ type: 'image/png' as const, data: new Uint8Array([n]) })
+
+  it('schickt Titel ohne Leerraum, Typ und Beschreibung, ohne Bug-Felder', () => {
+    expect(createTicketRequest('board', filled, false, [])).toEqual({ feature: 'board', title: 'Titel', type: 'task', description: 'Text' })
+  })
+
+  it('schickt einen Bug mit „Was passiert“ als Beschreibung und seinen Abschnitten', () => {
+    expect(createTicketRequest('board', filled, true, [])).toEqual({
+      feature: 'board', title: 'Titel', type: 'bug', description: 'Kaputt',
+      bug: { actual: 'Kaputt', expected: 'Heil', steps: '1. Klick' }
+    })
+  })
+
+  it('hängt Bilder nur an einen Bug und nur, wenn es welche gibt', () => {
+    expect(createTicketRequest('board', filled, true, [image(1), image(2)])).toMatchObject({ images: [image(1), image(2)] })
+    expect(createTicketRequest('board', filled, true, [])).not.toHaveProperty('images')
+    expect(createTicketRequest('board', filled, false, [image(1)])).not.toHaveProperty('images')
+  })
+})
+
+describe('Neues Ticket: Meldung, wenn es nicht entsteht', () => {
+  const workflow = messagesFor('de').workflow
+
+  it('nennt den Fehler beim Schreiben', () => {
+    expect(createProblem({ kind: 'failed', message: 'EACCES', created: [] }, workflow)).toBe(workflow.ticket.writeFailed('EACCES'))
+  })
+
+  it('nennt eingestelltes Feature, ungültiges Bild und Basisordner', () => {
+    expect(createProblem({ kind: 'invalid', reason: 'sunset' }, workflow)).toBe(workflow.sunset.newTicket)
+    expect(createProblem({ kind: 'invalid', reason: 'image' }, workflow)).toBe(workflow.images.invalid)
+    expect(createProblem({ kind: 'invalid', reason: 'root' }, workflow)).toBe(workflow.newFeature.invalidRoot)
+  })
+
+  it('sagt sonst, dass aus dem Titel kein Dateiname entsteht', () => {
+    expect(createProblem({ kind: 'invalid', reason: 'name' }, workflow)).toBe(workflow.newTicket.invalidTitle)
+    expect(createProblem({ kind: 'invalid', reason: 'reserved' }, workflow)).toBe(workflow.newTicket.invalidTitle)
+    expect(createProblem({ kind: 'exists', path: 'x' }, workflow)).toBe(workflow.newTicket.invalidTitle)
   })
 })

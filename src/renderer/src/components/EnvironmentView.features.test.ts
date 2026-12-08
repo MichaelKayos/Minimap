@@ -14,7 +14,7 @@ const stubs = {
   TemplatePicker: true, TemplateSplitButton: true, SessionSwitcher: true, SessionPicker: true,
   NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
   ArchiveList: true, EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
-  AskDialog: true, SessionHeader: true, EdgeDropZones: true
+  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: true
 }
 const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
 

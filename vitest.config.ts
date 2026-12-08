@@ -34,7 +34,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/{main,preload,shared}/**/*.test.ts', 'tests/**/*.test.ts'],
+          include: ['src/{main,preload,shared}/**/*.test.ts', 'tests/**/*.test.ts', 'scripts/**/*.test.ts'],
           exclude
         }
       },
@@ -49,10 +49,37 @@ export default defineConfig({
           // ihrem eigenen VM-Kontext getrennt (ADR 0010).
           pool: 'vmThreads',
           include: ['src/renderer/**/*.test.ts'],
-          exclude,
+          exclude: [...exclude, 'src/renderer/**/*.ssr.test.ts'],
           setupFiles: ['./tests/unit/setup-dom.ts']
         }
+      },
+      {
+        // Komponenten ohne DOM auf dem Server gerendert (`vue/server-renderer`), siehe
+        // src/renderer/src/components/render.testutil.ts. Nur `*.ssr.test.ts`.
+        plugins: [vue(), fakeApiModule()],
+        define: { __MINIMAP_E2E__: 'false' },
+        test: {
+          name: 'ssr',
+          environment: 'node',
+          include: ['src/renderer/**/*.ssr.test.ts'],
+          exclude
+        }
       }
-    ]
+    ],
+    // Gemessene Abdeckung für die CRAP-Werte von fallow (codebase-quality/13). Nur `npm test` schaltet
+    // sie ein (--coverage), damit ein direkter `vitest run <datei>` die Datei nicht mit Teilwerten
+    // überschreibt (`npm test -- <datei>` tut es).
+    // scripts/quality.mjs gibt coverage/coverage-final.json an fallow weiter. Nur das Istanbul-JSON,
+    // keine Text- oder HTML-Tabelle: Sie wäre lang und hier kein Ziel.
+    coverage: {
+      provider: 'v8',
+      reporter: ['json'],
+      reportsDirectory: 'coverage',
+      // Auch Dateien, die kein Test lädt; sie zählen dann als ungetestet statt geschätzt. Mit .vue:
+      // Das Vue-Plugin der Projekte dom und ssr übersetzt die Komponenten, und die SSR-Tests (render.testutil.ts) laden
+      // viele davon. Sie erreichen nur den Weg bis vor onMounted; Handler und Logik nach dem
+      // Einhängen bleiben bei 0 %, bis Tests sie aufrufen.
+      include: ['src/**/*.ts', 'src/**/*.vue', 'scripts/**/*.mjs']
+    }
   }
 })

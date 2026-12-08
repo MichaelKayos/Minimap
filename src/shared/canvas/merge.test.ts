@@ -68,6 +68,15 @@ describe('mergeCanvas', () => {
     expect(conflicts).toEqual([{ kind: 'node', id: 'a', fields: ['text'] }])
   })
 
+  it('nimmt eine gleiche Änderung beider Seiten ohne Konflikt, auch ein beidseitig entferntes Feld', () => {
+    const base = doc([node('a', { color: '1', label: 'L' })])
+    const mine = doc([node('a', { color: '2', x: 5 })])
+    const theirs = doc([node('a', { color: '2', y: 9 })])
+    const { doc: merged, conflicts } = mergeCanvas(base, mine, theirs)
+    expect(merged.nodes[0]).toEqual({ id: 'a', type: 'text', x: 5, y: 9, width: 100, height: 50, text: 'a', color: '2' })
+    expect(conflicts).toEqual([])
+  })
+
   it('zählt ein entferntes Feld als Änderung dieses Felds', () => {
     const base = doc([node('a', { color: '1' })])
     const mine = doc([node('a', { color: '2' })])

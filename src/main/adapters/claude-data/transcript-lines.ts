@@ -78,7 +78,7 @@ export function continuationLine(line: string): string | undefined {
 }
 
 /** Eine Zeile des Gesprächs: wer sprach, und die Nachricht darin. */
-export interface MessageLine {
+interface MessageLine {
   role: 'user' | 'assistant'
   message: Json
   /** Der Wert des Feldes `entrypoint`, ungeprüft. */

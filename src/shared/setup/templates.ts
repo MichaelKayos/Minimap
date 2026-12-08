@@ -15,7 +15,7 @@
 import { LANGUAGES, type Language } from '../i18n'
 import { setupTemplateIds, type SetupTemplateId } from './model'
 
-export interface BuiltinTemplate {
+interface BuiltinTemplate {
   version: number
   text: Record<Language, string>
 }
@@ -38,7 +38,7 @@ export const builtinTemplates: Record<SetupTemplateId, BuiltinTemplate> = Object
 }])) as Record<SetupTemplateId, BuiltinTemplate>
 
 /** Die Werte der Platzhalter. */
-export interface SetupPlaceholders {
+interface SetupPlaceholders {
   project: string
   tickets: string
 }

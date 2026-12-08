@@ -33,7 +33,7 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
     electron.system = ['en-US', 'de-DE']
     const language = await fresh()
     expect(language.languageSetting()).toBe('system')
-    expect(language.currentLanguage()).toBe('en')
+    expect(language.chosenLanguage()).toBe('en')
   })
 
   it('merkt die Wahl in settings.json, ohne andere Einträge zu verlieren, und liest sie nach dem Neustart', async () => {
@@ -48,13 +48,13 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
 
     const restarted = await fresh()
     expect(restarted.languageSetting()).toBe('en')
-    expect(restarted.currentLanguage()).toBe('en')
+    expect(restarted.chosenLanguage()).toBe('en')
   })
 
   it('MINIMAP_LANGUAGE geht vor', async () => {
     writeFileSync(join(electron.userData, 'settings.json'), JSON.stringify({ language: 'de' }))
     vi.stubEnv('MINIMAP_LANGUAGE', 'en')
-    expect((await fresh()).currentLanguage()).toBe('en')
+    expect((await fresh()).chosenLanguage()).toBe('en')
   })
 
   it('nimmt bei kaputter Datei oder fremdem Wert das System', async () => {

@@ -1,6 +1,7 @@
 /** Vertrag für den Bereich Sessions. */
 import * as v from 'valibot'
 import type {
+  ArchiveSessionResult,
   HistoryEntry,
   RenameSessionResult,
   ResumeSessionResult,
@@ -62,6 +63,8 @@ export const sessions = {
     in: v.object({ sessionId, name }),
     out: type<RenameSessionResult>()
   }),
+  /** Archiviert eine Session der Umgebung über das Agent SDK (Session-Baum, sessions/42). */
+  archive: request('sessions.archive', { in: sessionId, out: type<ArchiveSessionResult>() }),
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
   showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }) }),
   /** Was im Rechtsklick-Menü gewählt wurde. */

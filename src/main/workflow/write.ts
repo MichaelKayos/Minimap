@@ -37,6 +37,7 @@ import {
   MAX_TICKET_IMAGE_BYTES,
   MAX_TICKET_IMAGES,
   type CreateResult,
+  type Feature,
   type FeatureEditResult,
   type SunsetResult,
   type Ticket,
@@ -47,14 +48,14 @@ import {
 } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
 import { bugCriteria, fileHeadings, firstTickets, reviveNotes, screenshotAlts, sunsetNotes } from '../../shared/workflow/prompt'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { sha256OfText, replaceFile } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { isInside } from '../folders'
 import { readText, readWorkflow, resolveRoot } from './read'
 
 /** So viele Dateireferenzen trägt ein Ticket höchstens. */
-export const MAX_REFERENCES = 200
+const MAX_REFERENCES = 200
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
 
@@ -132,79 +133,93 @@ type Change = TicketChange | { kind: 'wontfix'; note: string } | { kind: 'revive
 
 type Applied = { text: string } | { refused: Extract<TicketWriteResult, { kind: 'refused' }>['reason'] }
 
-async function applyChange(
-  environmentPath: string,
-  config: WorkflowConfig,
-  ticket: Ticket,
-  text: string,
-  change: Change,
+/** Was eine Änderung über das Ticket und seine Umgebung wissen muss. */
+interface ChangeContext {
+  environmentPath: string
+  config: WorkflowConfig
+  ticket: Ticket
+  text: string
   language: Language
-): Promise<Applied> {
-  switch (change.kind) {
-    case 'archive':
-      return { text: isArchived(ticket) ? text : archiveTicket(text, ticket.statusText || ticket.status) }
-    case 'restore':
-      return { text: isArchived(ticket) ? restoreTicket(text, ticket.archivedFrom) : text }
-    case 'wontfix':
-      return { text: isOpenWork(ticket) ? sunsetTicket(text, ticket.statusText || ticket.status, change.note) : text }
-    case 'revive':
-      return { text: ticket.status === 'wontfix' && ticket.sunsetFrom ? reviveTicket(text, ticket.sunsetFrom, change.note(ticket.sunsetFrom)) : text }
-    case 'stage': {
-      const refusal = moveRefusal(ticket, change.stage, config)
-      // Geschlossene und archivierte wie bisher als `column`; `triage` mit eigenem Grund.
-      if (refusal) return { refused: refusal === 'triage' ? 'triage' : 'column' }
-      return { text: setField(text, 'stage', change.stage) }
-    }
-    case 'criterion': {
-      const index = criterionIndex(ticket, change)
-      if (index === undefined) return { refused: 'gone' }
-      return { text: setCriterion(text, index, change.checked) }
-    }
-    case 'addCriterion':
-      return { text: addCriterion(text, change.label, fileHeadings[language].criteria) }
-    case 'removeCriterion': {
-      const index = criterionIndex(ticket, change)
-      if (index === undefined) return { refused: 'gone' }
-      return { text: removeCriterion(text, index) }
-    }
-    case 'resolve': {
-      const { tickets } = await readWorkflow(environmentPath, config.root)
-      const refusal = closeRefusal(ticket, tickets.map((one) => (one.path === ticket.path ? ticket : one)))
-      if (refusal) return { refused: refusal }
-      return { text: resolveTicket(text, ticket.statusText || ticket.status) }
-    }
-    case 'reopen':
-      return { text: isClosed(ticket) ? reopenTicket(text, ticket.resolvedFrom) : text }
-    case 'addReference': {
-      const problem = pathProblem(change.path)
-      if (problem) return { refused: problem }
-      const checked = await checkReference(environmentPath, change.path)
-      if (checked === undefined) return { refused: 'outside' }
-      if (ticket.references.includes(checked)) return { text }
-      if (ticket.references.length >= MAX_REFERENCES) return { refused: 'limit' }
-      return { text: setField(text, 'references', [...ticket.references, checked]) }
-    }
-    case 'removeReference': {
-      const path = relativePath(change.path) ?? change.path
-      if (!ticket.references.includes(path)) return { text }
-      return { text: setField(text, 'references', ticket.references.filter((one) => one !== path)) }
-    }
-    case 'status': {
-      // Geschlossene und archivierte Tickets gehen über ihre eigenen Aktionen.
-      if (isClosed(ticket) || isArchived(ticket)) return { refused: 'closed' }
-      if (await isFeatureSunset(environmentPath, config, ticket.feature)) return { refused: 'sunset' }
-      if (ticket.status === change.status) return { text }
-      return { text: changeStatus(text, ticket.statusText, change.status) }
-    }
-    case 'linkSession': {
-      const sessions = [...new Set([...ticket.sessions, change.sessionId])]
-      let next = setField(text, 'sessions', sessions)
-      if (change.stage && change.stage !== ticket.stage && canMove(ticket, change.stage, config)) {
-        next = setField(next, 'stage', change.stage)
-      }
-      return { text: next }
-    }
-  }
+}
+
+type ChangeOf<K extends Change['kind']> = Extract<Change, { kind: K }>
+type ChangeHandlers = { [K in Change['kind']]: (context: ChangeContext, change: ChangeOf<K>) => Applied | Promise<Applied> }
+
+/** Der Status, den ein Vermerk festhält: das Statuswort, wie es in der Datei steht. */
+const statusOf = (ticket: Ticket): string => ticket.statusText || ticket.status
+
+/** Ein Kriterium ändern oder entfernen, wenn es noch da ist (siehe `criterionIndex`). */
+function withCriterion(ticket: Ticket, change: { index: number; label: string }, apply: (index: number) => string): Applied {
+  const index = criterionIndex(ticket, change)
+  return index === undefined ? { refused: 'gone' } : { text: apply(index) }
+}
+
+async function addReference({ environmentPath, ticket, text }: ChangeContext, path: string): Promise<Applied> {
+  const problem = pathProblem(path)
+  if (problem) return { refused: problem }
+  const checked = await checkReference(environmentPath, path)
+  if (checked === undefined) return { refused: 'outside' }
+  if (ticket.references.includes(checked)) return { text }
+  if (ticket.references.length >= MAX_REFERENCES) return { refused: 'limit' }
+  return { text: setField(text, 'references', [...ticket.references, checked]) }
+}
+
+function removeReference({ ticket, text }: ChangeContext, raw: string): Applied {
+  const path = relativePath(raw) ?? raw
+  if (!ticket.references.includes(path)) return { text }
+  return { text: setField(text, 'references', ticket.references.filter((one) => one !== path)) }
+}
+
+async function resolveIfAllowed({ environmentPath, config, ticket, text }: ChangeContext): Promise<Applied> {
+  const { tickets } = await readWorkflow(environmentPath, config.root)
+  const refusal = closeRefusal(ticket, tickets.map((one) => (one.path === ticket.path ? ticket : one)))
+  if (refusal) return { refused: refusal }
+  return { text: resolveTicket(text, statusOf(ticket)) }
+}
+
+async function setManualStatus({ environmentPath, config, ticket, text }: ChangeContext, status: ChangeOf<'status'>['status']): Promise<Applied> {
+  // Geschlossene und archivierte Tickets gehen über ihre eigenen Aktionen.
+  if (isClosed(ticket) || isArchived(ticket)) return { refused: 'closed' }
+  if (await isFeatureSunset(environmentPath, config, ticket.feature)) return { refused: 'sunset' }
+  if (ticket.status === status) return { text }
+  return { text: changeStatus(text, ticket.statusText, status) }
+}
+
+function linkSession({ config, ticket, text }: ChangeContext, { sessionId, stage }: ChangeOf<'linkSession'>): Applied {
+  const next = setField(text, 'sessions', [...new Set([...ticket.sessions, sessionId])])
+  const move = stage && stage !== ticket.stage && canMove(ticket, stage, config)
+  return { text: move ? setField(next, 'stage', stage) : next }
+}
+
+function moveToStage({ config, ticket, text }: ChangeContext, stage: string): Applied {
+  const refusal = moveRefusal(ticket, stage, config)
+  // Geschlossene und archivierte wie bisher als `column`; `triage` mit eigenem Grund.
+  if (refusal) return { refused: refusal === 'triage' ? 'triage' : 'column' }
+  return { text: setField(text, 'stage', stage) }
+}
+
+/** Je Art der Änderung, was sie mit dem Text des Tickets macht, oder warum sie nicht geht. */
+const changeHandlers: ChangeHandlers = {
+  archive: ({ ticket, text }) => ({ text: isArchived(ticket) ? text : archiveTicket(text, statusOf(ticket)) }),
+  restore: ({ ticket, text }) => ({ text: isArchived(ticket) ? restoreTicket(text, ticket.archivedFrom) : text }),
+  wontfix: ({ ticket, text }, { note }) => ({ text: isOpenWork(ticket) ? sunsetTicket(text, statusOf(ticket), note) : text }),
+  revive: ({ ticket, text }, { note }) =>
+    ({ text: ticket.status === 'wontfix' && ticket.sunsetFrom ? reviveTicket(text, ticket.sunsetFrom, note(ticket.sunsetFrom)) : text }),
+  stage: (context, { stage }) => moveToStage(context, stage),
+  criterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => setCriterion(text, index, change.checked)),
+  addCriterion: ({ text, language }, { label }) => ({ text: addCriterion(text, label, fileHeadings[language].criteria) }),
+  removeCriterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => removeCriterion(text, index)),
+  resolve: resolveIfAllowed,
+  reopen: ({ ticket, text }) => ({ text: isClosed(ticket) ? reopenTicket(text, ticket.resolvedFrom) : text }),
+  addReference: (context, { path }) => addReference(context, path),
+  removeReference: (context, { path }) => removeReference(context, path),
+  status: (context, { status }) => setManualStatus(context, status),
+  linkSession
+}
+
+async function applyChange(context: ChangeContext, change: Change): Promise<Applied> {
+  const handler = changeHandlers[change.kind] as (context: ChangeContext, change: Change) => Applied | Promise<Applied>
+  return handler(context, change)
 }
 
 /**
@@ -235,11 +250,11 @@ async function writeTicket(
 ): Promise<TicketWriteResult> {
   const text = await readText(target)
   if (text === undefined) return { kind: 'changed' }
-  const ticket = readTicket(path, text, hashOf(text))
+  const ticket = readTicket(path, text, sha256OfText(text))
   if (!ticket) return { kind: 'refused', reason: 'outside' }
   if (ticket.hash !== hash) return { kind: 'changed', ticket }
 
-  const applied = await applyChange(environmentPath, config, ticket, text, change, language)
+  const applied = await applyChange({ environmentPath, config, ticket, text, language }, change)
   if ('refused' in applied) return { kind: 'refused', reason: applied.refused }
   if (applied.text === text) return { kind: 'saved', ticket }
 
@@ -249,13 +264,13 @@ async function writeTicket(
     await writeFile(temp, applied.text, { encoding: 'utf8', flag: 'wx' })
     // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
     const current = await readText(target)
-    if (current === undefined || hashOf(current) !== hash) {
+    if (current === undefined || sha256OfText(current) !== hash) {
       await rm(temp, { force: true })
-      const changed = current === undefined ? undefined : readTicket(path, current, hashOf(current))
+      const changed = current === undefined ? undefined : readTicket(path, current, sha256OfText(current))
       return { kind: 'changed', ticket: changed }
     }
     await replaceFile(temp, target)
-    return { kind: 'saved', ticket: readTicket(path, applied.text, hashOf(applied.text))! }
+    return { kind: 'saved', ticket: readTicket(path, applied.text, sha256OfText(applied.text))! }
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined)
     return { kind: 'failed', message: message(error) }
@@ -265,7 +280,7 @@ async function writeTicket(
 }
 
 /** Was ein neues Ticket mitbringt. `bug`: die Angaben eines Bugs, je ein Abschnitt; `images` nur dazu. */
-export interface NewTicket {
+interface NewTicket {
   feature: string
   title: string
   type: string
@@ -320,6 +335,82 @@ export async function createTicket(
   return serially(issues, () => writeNewTicket(config, input, issues, created, language))
 }
 
+/** Legt einen Ordner an. `false`, wenn es ihn schon gab; andere Fehler gehen weiter. */
+async function makeFolder(full: string): Promise<boolean> {
+  try {
+    await mkdir(full)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+    throw error
+  }
+}
+
+/** Legt `issues/assets` an, wenn es fehlt. Die Fehlermeldung, wenn es nicht geht oder dort kein Ordner ist. */
+async function prepareAssets(assets: string, relative: string, created: string[]): Promise<string | undefined> {
+  try {
+    if (await makeFolder(assets)) created.push(relative)
+  } catch (error) {
+    return message(error)
+  }
+  // Ein Verweis an dieser Stelle könnte nach draußen führen.
+  const stats = await lstat(assets).catch(() => undefined)
+  return stats?.isDirectory() ? undefined : `${TICKET_ASSETS}: ENOTDIR`
+}
+
+/** Die vergebenen Nummern in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
+async function usedNumbers(issues: string, assets: string | undefined): Promise<string[]> {
+  const names = await readdir(issues)
+  const all = assets ? [...names, ...(await readdir(assets))] : names
+  return all.map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0')
+}
+
+/** Der Text eines neuen Tickets. Ein Bug bekommt seine Abschnitte, die Bilder unter „Was passiert“. */
+function newTicketText(input: NewTicket, number: string, imageNames: readonly string[], language: Language): string {
+  const headings = fileHeadings[language]
+  const bug = input.bug
+  const pictures = imageNames.map((file, index) => `![${screenshotAlts[language](index + 1)}](${TICKET_ASSETS}/${file})`).join('\n')
+  return ticketMarkdown({
+    number, title: input.title, type: input.type, description: input.description, status: 'needs-triage',
+    criteriaHeading: headings.criteria,
+    // Das Kriterium zu den Schritten nur, wenn es Schritte gibt.
+    criteria: input.criteria ?? (bug ? bugCriteria[language].slice(0, bug.steps.trim() ? 2 : 1) : undefined),
+    sections: bug && [
+      { heading: headings.actual, body: pictures ? `${bug.actual.trim()}\n\n${pictures}` : bug.actual },
+      { heading: headings.expected, body: bug.expected },
+      { heading: headings.steps, body: bug.steps }
+    ]
+  })
+}
+
+/**
+ * Schreibt erst die Bilder, dann das Ticket, alle mit `wx`. `taken`, wenn
+ * einer der Namen schon vergeben ist; andere Fehler gehen weiter. Ohne Ticket
+ * keine Bilder: Was schon geschrieben ist, geht wieder.
+ */
+async function writeTicketFiles(
+  ticket: string,
+  text: string,
+  images: readonly { file: string; data: TicketImage['data'] }[]
+): Promise<'written' | 'taken'> {
+  const written: string[] = []
+  writes.begin()
+  try {
+    for (const { file, data } of images) {
+      await writeFile(file, data, { flag: 'wx' })
+      written.push(file)
+    }
+    await writeFile(ticket, text, { encoding: 'utf8', flag: 'wx' })
+    return 'written'
+  } catch (error) {
+    await Promise.all(written.map((file) => rm(file, { force: true }).catch(() => undefined)))
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    return 'taken'
+  } finally {
+    writes.end()
+  }
+}
+
 async function writeNewTicket(
   config: WorkflowConfig,
   input: NewTicket,
@@ -329,62 +420,24 @@ async function writeNewTicket(
 ): Promise<CreateResult> {
   const slug = folderSlug(input.title) || 'ticket'
   const images = input.images ?? []
-  const assets = join(issues, TICKET_ASSETS)
-  if (images.length) {
-    try {
-      await mkdir(assets)
-      created.push(joinPath(config.root, input.feature, 'issues', TICKET_ASSETS))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return { kind: 'failed', message: message(error), created }
-    }
-    // Ein Verweis an dieser Stelle könnte nach draußen führen.
-    const stats = await lstat(assets).catch(() => undefined)
-    if (!stats?.isDirectory()) return { kind: 'failed', message: `${TICKET_ASSETS}: ENOTDIR`, created }
-  }
+  const assets = images.length ? join(issues, TICKET_ASSETS) : undefined
+  const failed = (problem: string): CreateResult => ({ kind: 'failed', message: problem, created })
+  const assetsProblem = assets && await prepareAssets(assets, joinPath(config.root, input.feature, 'issues', TICKET_ASSETS), created)
+  if (assetsProblem) return failed(assetsProblem)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
-    let names: string[]
     try {
-      names = await readdir(issues)
-      if (images.length) names = [...names, ...(await readdir(assets))]
-    } catch (error) {
-      return { kind: 'failed', message: message(error), created }
-    }
-    const number = nextNumber(names.map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0'))
-    const name = `${number}-${slug}.md`
-    const headings = fileHeadings[language]
-    const bug = input.bug
-    const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
-    const pictures = imageNames.map((file, index) => `![${screenshotAlts[language](index + 1)}](${TICKET_ASSETS}/${file})`).join('\n')
-    const text = ticketMarkdown({
-      number, title: input.title, type: input.type, description: input.description, status: 'needs-triage',
-      criteriaHeading: headings.criteria,
-      // Das Kriterium zu den Schritten nur, wenn es Schritte gibt.
-      criteria: input.criteria ?? (bug ? bugCriteria[language].slice(0, bug.steps.trim() ? 2 : 1) : undefined),
-      sections: bug && [
-        { heading: headings.actual, body: pictures ? `${bug.actual.trim()}\n\n${pictures}` : bug.actual },
-        { heading: headings.expected, body: bug.expected },
-        { heading: headings.steps, body: bug.steps }
-      ]
-    })
-    const written: string[] = []
-    writes.begin()
-    try {
-      for (const [index, image] of images.entries()) {
-        const file = join(assets, imageNames[index]!)
-        await writeFile(file, image.data, { flag: 'wx' })
-        written.push(file)
+      const number = nextNumber(await usedNumbers(issues, assets))
+      const name = `${number}-${slug}.md`
+      const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
+      const files = images.map(({ data }, index) => ({ file: join(assets!, imageNames[index]!), data }))
+      if ((await writeTicketFiles(join(issues, name), newTicketText(input, number, imageNames, language), files)) === 'written') {
+        return { kind: 'created', path: joinPath(config.root, input.feature, 'issues', name) }
       }
-      await writeFile(join(issues, name), text, { encoding: 'utf8', flag: 'wx' })
-      return { kind: 'created', path: joinPath(config.root, input.feature, 'issues', name) }
     } catch (error) {
-      // Ohne Ticket keine Bilder: Was schon geschrieben ist, geht wieder.
-      await Promise.all(written.map((file) => rm(file, { force: true }).catch(() => undefined)))
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return { kind: 'failed', message: message(error), created }
-    } finally {
-      writes.end()
+      return failed(message(error))
     }
   }
-  return { kind: 'failed', message: 'EEXIST', created }
+  return failed('EEXIST')
 }
 
 /**
@@ -419,65 +472,162 @@ async function firstTicket(
 export async function createFeature(
   environmentPath: string,
   config: WorkflowConfig,
-  input: { slug: string; title: string; description: string; complete?: boolean | undefined; startSession?: boolean | undefined },
+  input: NewFeature,
   language: Language
 ): Promise<CreateResult> {
   if (!FEATURE_SLUG.test(input.slug) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (isReservedName(input.slug)) return { kind: 'invalid', reason: 'reserved' }
   const folder = joinPath(config.root, input.slug)
   const created: string[] = []
-
-  let root = await resolveRoot(environmentPath, config.root)
-  if ('problem' in root && root.problem === 'missing') {
-    // Erst prüfen, wohin der vorhandene Teil des Pfads zeigt: Nichts entsteht außerhalb.
-    if ((await checkReference(environmentPath, config.root)) === undefined) return { kind: 'invalid', reason: 'root' }
-    const full = join(environmentPath, ...config.root.split('/'))
-    try {
-      await mkdir(full, { recursive: true })
-      created.push(config.root)
-    } catch (error) {
-      return { kind: 'failed', message: message(error), created }
-    }
-    root = await resolveRoot(environmentPath, config.root)
-  }
-  if ('problem' in root) return { kind: 'invalid', reason: 'root' }
-
+  const root = await ensureRoot(environmentPath, config.root, created)
+  if ('kind' in root) return root
   const target = join(root.path, input.slug)
-  try {
-    // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
-    const taken = (await readdir(root.path)).some((name) => name.toLowerCase() === input.slug)
-    if (taken && !input.complete) return { kind: 'exists', path: folder }
-    if (!taken) {
-      await mkdir(target)
-      created.push(folder)
-    } else if (!(await resolveEntry(environmentPath, folder))?.target) {
-      return { kind: 'exists', path: folder }
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'exists', path: folder }
-    return { kind: 'failed', message: message(error), created }
-  }
+  const refusal = await claimFeatureFolder(environmentPath, root.path, input, folder, created)
+  if (refusal) return refusal
 
   writes.begin()
   try {
-    const spec = featureMarkdown(input.title.trim(), input.description.trim(), fileHeadings[language].tickets)
-    try {
-      await writeFile(join(target, 'spec.md'), spec, { encoding: 'utf8', flag: 'wx' })
-      created.push(joinPath(folder, 'spec.md'))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !input.complete) throw error
-    }
-    try {
-      await mkdir(join(target, 'issues'))
-      created.push(joinPath(folder, 'issues'))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-    }
+    await writeFeatureFiles(target, folder, input, created, language)
     return { kind: 'created', path: folder, ticket: await firstTicket(environmentPath, config, input.slug, join(target, 'issues'), language, input.startSession ?? config.featureSession) }
   } catch (error) {
     return { kind: 'failed', message: message(error), created }
   } finally {
     writes.end()
+  }
+}
+
+/** Was ein neues Feature mitbringt; siehe `createFeature`. */
+interface NewFeature {
+  slug: string
+  title: string
+  description: string
+  complete?: boolean | undefined
+  startSession?: boolean | undefined
+}
+
+/**
+ * Der Basisordner auf der Platte. Fehlt er, entsteht er, aber nur, wenn der
+ * vorhandene Teil des Pfads nicht nach draußen zeigt.
+ */
+async function ensureRoot(environmentPath: string, rootPath: string, created: string[]): Promise<{ path: string } | CreateResult> {
+  const root = await resolveRoot(environmentPath, rootPath)
+  if (!('problem' in root)) return root
+  if (root.problem !== 'missing') return { kind: 'invalid', reason: 'root' }
+  // Erst prüfen, wohin der vorhandene Teil des Pfads zeigt: Nichts entsteht außerhalb.
+  if ((await checkReference(environmentPath, rootPath)) === undefined) return { kind: 'invalid', reason: 'root' }
+  try {
+    await mkdir(join(environmentPath, ...rootPath.split('/')), { recursive: true })
+    created.push(rootPath)
+  } catch (error) {
+    return { kind: 'failed', message: message(error), created }
+  }
+  const again = await resolveRoot(environmentPath, rootPath)
+  return 'problem' in again ? { kind: 'invalid', reason: 'root' } : again
+}
+
+/**
+ * Legt den Feature-Ordner an. Gibt es ihn schon, nur mit `complete` und wenn
+ * er in der Umgebung liegt; sonst `exists`. `undefined`, wenn es weitergeht.
+ */
+async function claimFeatureFolder(
+  environmentPath: string,
+  rootPath: string,
+  input: NewFeature,
+  folder: string,
+  created: string[]
+): Promise<CreateResult | undefined> {
+  try {
+    // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
+    const taken = (await readdir(rootPath)).some((name) => name.toLowerCase() === input.slug)
+    if (!taken) {
+      await mkdir(join(rootPath, input.slug))
+      created.push(folder)
+      return undefined
+    }
+    if (!input.complete || !(await resolveEntry(environmentPath, folder))?.target) return { kind: 'exists', path: folder }
+    return undefined
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'exists', path: folder }
+    return { kind: 'failed', message: message(error), created }
+  }
+}
+
+/** Schreibt `spec.md` und legt `issues/` an. Mit `complete` bleibt eine vorhandene `spec.md` stehen. */
+async function writeFeatureFiles(target: string, folder: string, input: NewFeature, created: string[], language: Language): Promise<void> {
+  const spec = featureMarkdown(input.title.trim(), input.description.trim(), fileHeadings[language].tickets)
+  try {
+    await writeFile(join(target, 'spec.md'), spec, { encoding: 'utf8', flag: 'wx' })
+    created.push(joinPath(folder, 'spec.md'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !input.complete) throw error
+  }
+  if (await makeFolder(join(target, 'issues'))) created.push(joinPath(folder, 'issues'))
+}
+
+/** Das Feature samt Ordner und allen Tickets, oder warum es nicht geht. */
+async function findFeature(
+  environmentPath: string,
+  config: WorkflowConfig,
+  id: string
+): Promise<
+  | { feature: Feature; folder: string; tickets: Ticket[] }
+  | { kind: 'refused'; reason: 'gone' | 'outside' }
+> {
+  const { features, tickets } = await readWorkflow(environmentPath, config.root)
+  const feature = features.find((one) => one.id === id)
+  if (!feature) return { kind: 'refused', reason: 'gone' }
+  const folder = (await resolveEntry(environmentPath, feature.path))?.target
+  if (!folder) return { kind: 'refused', reason: 'outside' }
+  return { feature, folder, tickets }
+}
+
+/**
+ * Schreibt `spec.md` neu, oder legt sie an, wenn es sie nicht gab. Mit
+ * `stillCurrent` wird vor dem Ersetzen noch einmal geprüft, ob die Datei so
+ * ist, wie der Aufrufer sie kannte; sonst `'changed'`.
+ */
+async function writeSpec(
+  spec: string,
+  current: string | undefined,
+  next: string,
+  stillCurrent?: (again: string | undefined) => boolean
+): Promise<'saved' | 'changed'> {
+  writes.begin()
+  try {
+    if (current === undefined) {
+      await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
+      return 'saved'
+    }
+    return await replaceChecked(spec, next, stillCurrent && (async () => stillCurrent(await readText(spec))))
+  } finally {
+    writes.end()
+  }
+}
+
+/**
+ * Ersetzt `target` durch `text`: erst in eine Temp-Datei daneben, die dann die
+ * Datei ersetzt. `stillCurrent` liest davor noch einmal; passt der Stand nicht
+ * mehr, bleibt die Datei, wie sie ist (`'changed'`). Fehler gehen weiter, die
+ * Temp-Datei nicht. `writes.begin()` ist Sache des Aufrufers.
+ */
+export async function replaceChecked(
+  target: string,
+  text: string,
+  stillCurrent?: () => Promise<boolean>
+): Promise<'saved' | 'changed'> {
+  const temp = join(dirname(target), `.${basename(target)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
+  try {
+    await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
+    // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
+    if (stillCurrent && !(await stillCurrent())) {
+      await rm(temp, { force: true })
+      return 'changed'
+    }
+    await replaceFile(temp, target)
+    return 'saved'
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => undefined)
+    throw error
   }
 }
 
@@ -503,49 +653,62 @@ export async function setFeatureSunset(
   language: Language
 ): Promise<SunsetResult> {
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/')) return { kind: 'refused', reason: 'outside' }
-  const { features, tickets } = await readWorkflow(environmentPath, config.root)
-  const feature = features.find(({ id }) => id === input.feature)
-  if (!feature) return { kind: 'refused', reason: 'gone' }
-  const folder = (await resolveEntry(environmentPath, feature.path))?.target
-  if (!folder) return { kind: 'refused', reason: 'outside' }
+  const found = await findFeature(environmentPath, config, input.feature)
+  if ('kind' in found) return found
+  const sunset = { environmentPath, config, language, ...found }
 
+  const done = input.reason === undefined ? 0 : await sunsetTickets(sunset, input.reason)
+  if (typeof done !== 'number') return done
+  const written = await writeSunsetSpec(sunset, input.reason, done)
+  if (written.kind !== 'saved' || input.reason !== undefined || !input.restoreTickets) return written
+  return reviveTickets(sunset)
+}
+
+/** Was Einstellen und Wiederbeleben über ein Feature wissen müssen. */
+interface SunsetContext {
+  environmentPath: string
+  config: WorkflowConfig
+  language: Language
+  feature: Feature
+  folder: string
+  tickets: Ticket[]
+}
+
+const today = (): string => new Date().toISOString().slice(0, 10)
+
+/** Setzt die offenen Tickets des Features auf `wontfix`. Wie viele es wurden, oder der Fehler. */
+async function sunsetTickets({ environmentPath, config, language, feature, tickets }: SunsetContext, reason: string): Promise<number | SunsetResult> {
+  const date = today()
   let done = 0
-  if (input.reason !== undefined) {
-    const date = new Date().toISOString().slice(0, 10)
-    for (const ticket of tickets.filter((one) => one.feature === feature.id && isOpenWork(one))) {
-      const note = sunsetNotes[language](date, ticket.status, input.reason.replace(/\s+/g, ' ').trim())
-      const result = await wontfix(environmentPath, config, ticket.path, note, language)
-      if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: done }
-      if (result.kind === 'saved') done++
-    }
+  for (const ticket of tickets.filter((one) => one.feature === feature.id && isOpenWork(one))) {
+    const note = sunsetNotes[language](date, ticket.status, reason.replace(/\s+/g, ' ').trim())
+    const result = await wontfix(environmentPath, config, ticket.path, note, language)
+    if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: done }
+    if (result.kind === 'saved') done++
   }
+  return done
+}
 
+/** Setzt den Status in `spec.md` (`reason`: eingestellt, `undefined`: aktiv) und legt eine fehlende an. */
+function writeSunsetSpec({ language, feature, folder }: SunsetContext, reason: string | undefined, done: number): Promise<SunsetResult> {
   const spec = join(folder, 'spec.md')
-  const written = await serially(spec, async (): Promise<SunsetResult> => {
+  return serially(spec, async (): Promise<SunsetResult> => {
     const current = await readText(spec)
     const text = current ?? featureMarkdown(feature.title, feature.description, fileHeadings[language].tickets)
-    const next = setSunset(text, input.reason)
+    const next = setSunset(text, reason)
     if (next === current) return { kind: 'saved', tickets: done }
-    const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
-    writes.begin()
     try {
-      if (current === undefined) {
-        await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
-      } else {
-        await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
-        await replaceFile(temp, spec)
-      }
+      await writeSpec(spec, current, next)
       return { kind: 'saved', tickets: done }
     } catch (error) {
-      await rm(temp, { force: true }).catch(() => undefined)
       return { kind: 'failed', message: message(error), tickets: done }
-    } finally {
-      writes.end()
     }
   })
-  if (written.kind !== 'saved' || input.reason !== undefined || !input.restoreTickets) return written
+}
 
-  const date = new Date().toISOString().slice(0, 10)
+/** Gibt den Tickets, die noch `wontfix` sind und `sunset_from` tragen, ihren Status zurück. */
+async function reviveTickets({ environmentPath, config, language, feature, tickets }: SunsetContext): Promise<SunsetResult> {
+  const date = today()
   let restored = 0
   for (const ticket of restorableTickets(tickets, feature.id)) {
     const result = await rewrite(environmentPath, config, ticket.path, { kind: 'revive', note: (status) => reviveNotes[language](date, status) }, language,
@@ -586,7 +749,7 @@ async function rewrite(
     const text = await readText(target)
     if (text === undefined) return { kind: 'skipped' }
     const result = await serially(target, () =>
-      writeTicket(environmentPath, config, path, target, hashOf(text), change, language))
+      writeTicket(environmentPath, config, path, target, sha256OfText(text), change, language))
     if (result.kind === 'saved') return { kind: changed(result.ticket) ? 'saved' : 'skipped' }
     if (result.kind === 'failed') return result
     if (result.kind === 'refused') return { kind: 'skipped' }
@@ -607,43 +770,25 @@ export async function editFeature(
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
     return { kind: 'refused', reason: 'outside' }
   }
-  const { features } = await readWorkflow(environmentPath, config.root)
-  const feature = features.find(({ id }) => id === input.feature)
-  if (!feature) return { kind: 'refused', reason: 'gone' }
-  const folder = (await resolveEntry(environmentPath, feature.path))?.target
-  if (!folder) return { kind: 'refused', reason: 'outside' }
+  const found = await findFeature(environmentPath, config, input.feature)
+  if ('kind' in found) return found
+  const { feature, folder } = found
   const spec = join(folder, 'spec.md')
   return serially(spec, async () => {
     const current = await readText(spec)
-    if ((current === undefined ? '' : hashOf(current)) !== input.hash) return { kind: 'changed' }
+    if ((current === undefined ? '' : sha256OfText(current)) !== input.hash) return { kind: 'changed' }
     const before = { title: feature.title }
     const after = { title: input.title, description: input.description }
     const next = current === undefined
       ? featureMarkdown(after.title, after.description.trim(), fileHeadings[language].tickets)
       : editFeatureSpec(current, before, after)
     if (next === current) return { kind: 'saved' }
-    const temp = join(folder, `.spec.md.minimap-${randomBytes(6).toString('hex')}.tmp`)
-    writes.begin()
     try {
-      if (current === undefined) {
-        await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
-        return { kind: 'saved' }
-      }
-      await writeFile(temp, next, { encoding: 'utf8', flag: 'wx' })
-      // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
-      const again = await readText(spec)
-      if (again === undefined || hashOf(again) !== input.hash) {
-        await rm(temp, { force: true })
-        return { kind: 'changed' }
-      }
-      await replaceFile(temp, spec)
-      return { kind: 'saved' }
+      const written = await writeSpec(spec, current, next, (again) => again !== undefined && sha256OfText(again) === input.hash)
+      return { kind: written }
     } catch (error) {
-      await rm(temp, { force: true }).catch(() => undefined)
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'changed' }
       return { kind: 'failed', message: message(error) }
-    } finally {
-      writes.end()
     }
   })
 }

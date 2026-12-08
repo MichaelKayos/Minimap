@@ -51,6 +51,8 @@ describe('JSON-Dateien der App', () => {
     expect(readJsonFile(broken)).toBeUndefined()
     writeFileSync(broken, '')
     expect(readJsonFile(broken)).toBeUndefined()
+    // Unter einer Datei kann keine liegen: auf jedem System „fehlt“ (ENOENT bzw. ENOTDIR).
+    expect(readJsonFile(join(broken, 'unten.json'))).toBeUndefined()
   })
 
   it('wirft, wenn die Datei da, aber nicht lesbar ist: Sonst würde ihr Inhalt überschrieben', () => {

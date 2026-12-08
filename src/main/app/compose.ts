@@ -139,7 +139,12 @@ export function compose({ platform, claudeData }: AppParts): void {
     routeSessions(router, {
       resume: resumeDependencies,
       stop: stopDependencies,
-      rename: renameDependencies
+      rename: renameDependencies,
+      archive: {
+        sessionsOf: (path) => environmentSessions(path, { fresh: true }),
+        archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
+        schedulePush: invalidateSessionMetadata
+      }
     })
   }
 

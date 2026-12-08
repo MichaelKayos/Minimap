@@ -25,6 +25,12 @@ export function needYouCount(cards: StartCard[] | undefined): number {
   return cards?.filter(({ environment, overview }) => !environment.missing && overview?.status === 'needs-you').length ?? 0
 }
 
+/** Die Liste ist geladen und leer. */
+export const noEnvironments = (environments: RecentEnvironment[] | undefined): boolean => environments?.length === 0
+
+/** Die Zahlen fehlen, obwohl es Karten gibt, die sie zeigen würden. */
+export const overviewFailed = (unavailable: boolean, cards: StartCard[] | undefined): boolean => unavailable && !!cards?.length
+
 /** Die Tasten, mit denen man durch die Liste geht. */
 const MOVES = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 

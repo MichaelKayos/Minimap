@@ -11,8 +11,8 @@ export type GoPlan =
   | { do: 'nothing' }
   | { do: 'backToGrid' }
   | { do: 'features' }
-  /** Die Liste oben auf, im Raster der Fokus auf die erste Kachel. */
-  | { do: 'switchSession' }
+  /** Der Reiter der Seitenleiste mit dem Fokus in seinem Baum (Strg+Umschalt+E/S). */
+  | { do: 'sidebarTab'; tab: 'explorer' | 'sessions' }
   /** Öffnet die Session, im Vollbild über die gemeinsame Leiste, sonst über das Raster. */
   | { do: 'openSession'; session: Session }
   /** Ein Hinweis statt einer Aktion; `notice` ist der Schlüssel in `environment.view`. */
@@ -55,8 +55,9 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
       return { do: 'backToGrid' }
     case 'features':
       return { do: 'features' }
-    case 'switchSession':
-      return { do: 'switchSession' }
+    case 'explorer':
+    case 'sessions':
+      return { do: 'sidebarTab', tab: command }
     case 'nextNeedsYou': {
       const next = nextNeedingYou(state.sessions, state.currentId, state.canOpen)
       return next ? { do: 'openSession', session: next } : { do: 'notice', notice: 'noneNeedsYou' }

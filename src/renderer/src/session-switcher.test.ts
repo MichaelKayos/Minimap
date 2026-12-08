@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { session } from '../../../tests/unit/builders'
 import type { Build } from './start-steps'
 import {
-  availableSessions, badgeFor, capitalized, groupByStatus, othersOf, rowAfterKey, shortcutLabel, startsFresh
+  availableSessions, badgeFor, capitalized, groupByStatus, openMarker, othersOf, rowAfterKey, shortcutLabel, startsFresh
 } from './session-switcher'
 
 const build = (fields: Partial<Build> = {}): Build => ({
@@ -124,6 +124,13 @@ describe('Beschriftung und Namen', () => {
   it('schreibt den ersten Buchstaben groß', () => {
     expect(capitalized('braucht dich')).toBe('Braucht dich')
     expect(capitalized('')).toBe('')
+  })
+
+  it('markiert die aktive und die nebenan geöffnete Session, sonst nichts', () => {
+    expect(openMarker('a', 'a', 'b')).toBe('current')
+    expect(openMarker('b', 'a', 'b')).toBe('otherHalf')
+    expect(openMarker('c', 'a', 'b')).toBeUndefined()
+    expect(openMarker('a', 'a', 'a')).toBe('current')
   })
 })
 

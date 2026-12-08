@@ -68,10 +68,11 @@ import {
   moveSelection,
   reconnectEdge,
   sideAt,
-  vaultFrom
+  vaultFrom,
+  type KeyAction
 } from '../../canvas/interaction'
 import { canLeave, flushWithRetries } from '../../canvas/leave'
-import { noticeView } from '../../canvas/notice'
+import { noticeActions, noticeView, type NoticeAction } from '../../canvas/notice'
 import { markdownSources, markerColors as colorsOfEdges } from '../../canvas/sources'
 import { createTextEdit } from '../../canvas/text-edit'
 import { createWatchReporter } from '../../canvas/watch-files'
@@ -468,15 +469,39 @@ function dragStop(event: DragEvent): void {
 }
 
 // --- Tasten ---
-function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing || !usable.value) return
+/** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Hälften haben Vorrang. */
+function ownsKey(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.isComposing || !usable.value) return false
   // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
-  if (document.querySelector('dialog:modal') || terminals.pickerOpen || terminals.dialogOpen || terminals.searchOpen) return
+  if (document.querySelector('dialog:modal') || terminals.pickerOpen || terminals.dialogOpen || terminals.searchOpen) return false
   // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
   const element = root.value
-  if (!element || element.getClientRects().length === 0) return
+  if (!element || element.getClientRects().length === 0) return false
   const scope = element.parentElement ?? element
-  if (!keyBelongsHere(event.target, document.body, scope)) return
+  return keyBelongsHere(event.target, document.body, scope)
+}
+
+/** Was jede Tasten-Aktion an der Canvas tut. */
+const KEY_ACTIONS: { [K in KeyAction['kind']]: (action: Extract<KeyAction, { kind: K }>) => void } = {
+  delete: () => remove(),
+  undo: () => canvas.undo(),
+  redo: () => canvas.redo(),
+  selectAll: () => {
+    clearSelection()
+    // Alles, nicht nur das Gezeichnete: `getNodes` kennt mit `onlyRenderVisibleElements` nur den Ausschnitt.
+    addSelectedNodes(store.nodes.filter((n) => !n.hidden))
+    addSelectedEdges(store.edges.filter((e) => !e.hidden))
+  },
+  clearSelection: () => clearSelection(),
+  move: (action) => {
+    const chosen = selection.value
+    // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
+    canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
+  }
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!ownsKey(event)) return
   const action = keyAction(event, {
     active: props.active,
     typing: isTypingTarget(event.target as HTMLElement | null),
@@ -485,35 +510,24 @@ function onKeydown(event: KeyboardEvent): void {
   })
   if (!action) return
   event.preventDefault()
-  const chosen = selection.value
-  switch (action.kind) {
-    case 'delete':
-      remove()
-      break
-    case 'undo':
-      canvas.undo()
-      break
-    case 'redo':
-      canvas.redo()
-      break
-    case 'selectAll':
-      clearSelection()
-      // Alles, nicht nur das Gezeichnete: `getNodes` kennt mit `onlyRenderVisibleElements` nur den Ausschnitt.
-      addSelectedNodes(store.nodes.filter((n) => !n.hidden))
-      addSelectedEdges(store.edges.filter((e) => !e.hidden))
-      break
-    case 'clearSelection':
-      clearSelection()
-      break
-    case 'move':
-      // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
-      canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
-      break
-  }
+  ;(KEY_ACTIONS[action.kind] as (action: KeyAction) => void)(action)
 }
 
 // --- Hinweise und Schließen ---
 const notice = computed(() => noticeView(canvas.notice.value, t.value.files.canvas.edit))
+
+/** Was jeder Knopf im Hinweis tut; welche es gibt, bestimmt `noticeActions`. */
+const noticeButtons = computed(() => {
+  const texts = t.value.files.canvas.edit
+  const buttons: Record<NoticeAction, { label: string; run: () => void }> = {
+    undoOverwritten: { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
+    dismiss: { label: texts.dismiss, run: () => { canvas.notice.value = undefined } },
+    restore: { label: texts.restore, run: () => canvas.restore() },
+    close: { label: texts.close, run: () => emit('close') },
+    retry: { label: texts.retry, run: () => void canvas.flush() }
+  }
+  return noticeActions(notice.value?.kind).map((action) => buttons[action])
+})
 
 /** Schreibt alles, auch das offene Textfeld; ein gescheitertes Schreiben darf es noch zweimal versuchen. */
 async function writeAll(): Promise<boolean> {
@@ -585,19 +599,9 @@ onBeforeUnmount(() => {
   <div ref="root" class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
     <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.files.canvas.loading" />
     <template v-else-if="usable && canvas.doc.value">
-      <p v-if="notice" class="canvas-banner" :class="`is-${notice.kind}`" role="status">
+      <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>
-        <template v-if="notice.kind === 'overwritten'">
-          <button type="button" class="button" @click="canvas.restoreOverwritten()">{{ t.files.canvas.edit.undoOverwritten }}</button>
-          <button type="button" class="button" @click="canvas.notice.value = undefined">{{ t.files.canvas.edit.dismiss }}</button>
-        </template>
-        <template v-else-if="notice.kind === 'deleted'">
-          <button type="button" class="button" @click="canvas.restore()">{{ t.files.canvas.edit.restore }}</button>
-          <button type="button" class="button" @click="emit('close')">{{ t.files.canvas.edit.close }}</button>
-        </template>
-        <button v-else-if="notice.kind === 'saveFailed'" type="button" class="button" @click="canvas.flush()">
-          {{ t.files.canvas.edit.retry }}
-        </button>
+        <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
       </p>
       <div ref="surface" class="surface" @dblclick="onDoubleClick">
         <CanvasMarkers :uid="uid" :colors="markerColors" />
@@ -674,22 +678,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* Wie `.banner` in der Vorschau. */
-.canvas-banner {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 12px 15px 0;
-  padding: 8px 12px;
-  color: var(--amber);
-  background: var(--amber-bg);
-  overflow-wrap: anywhere;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-m);
-}
-
+/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in App.vue. */
 .canvas-banner .button {
   white-space: normal;
 }

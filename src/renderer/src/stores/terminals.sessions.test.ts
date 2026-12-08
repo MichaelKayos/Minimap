@@ -43,6 +43,14 @@ const session = (id: string, location: Session['location'] = 'background', more:
   buildSession({ id, location, title: `Titel ${id}`, ...more })
 
 let store: ReturnType<typeof useTerminalsStore>
+
+/** „Daneben öffnen“ wie aus dem Menü einer Datei (der Store gibt `showFileBeside` nicht heraus). */
+function showFileBeside(path: string): void {
+  store.follow()
+  store.showEntryMenu(path, undefined, true)
+  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (path: string) => void)(path)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   api.terminal.showElsewhere.mockResolvedValue(false)
@@ -64,7 +72,7 @@ function dragStarted(kind: 'file' | 'session'): void {
 describe('Zurück ins Raster aus der Teilung', () => {
   it('verlässt beide Hälften, und die Session bleibt angehängt', async () => {
     await store.open('a')
-    store.showFileBeside('README.md')
+    showFileBeside('README.md')
     await vi.waitFor(() => expect(store.splitView.second).toBeDefined())
 
     await store.back()
@@ -185,7 +193,7 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
     await store.open('a')
     const insert = vi.fn()
     store.setInsertable('a', insert)
-    store.showFileBeside('README.md')
+    showFileBeside('README.md')
     expect(store.splitView.active).toBe('secondary')
 
     store.showEntryMenu('src/b.md', '@src/b.md', true)
@@ -233,7 +241,7 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
 
 describe('Datei neben Datei', () => {
   it('eine Datei im Vollbild und eine zweite am Rand geben zwei Dateien nebeneinander', () => {
-    store.showFileBeside('README.md')
+    showFileBeside('README.md')
     expect(store.previewPath).toBe('README.md')
     dragStarted('file')
     store.dropAtEdge('right', { path: 'docs/b.md' })

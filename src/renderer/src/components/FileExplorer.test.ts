@@ -82,7 +82,6 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 describe('FileExplorer: Baum', () => {
   it('zeigt die Zeilen als Baum mit Ebene, Verweisen und dem Namen der Umgebung', async () => {
     const { wrapper } = await mountTree([folder('docs'), file('a.md', 'inside'), file('b.md')])
-    expect(wrapper.get('h2').text()).toBe('Explorer')
     expect(wrapper.get('.environment-name').text()).toBe('Beispielprojekt')
     expect(tree(wrapper).attributes('aria-label')).toBe('Beispielprojekt')
     expect(paths(wrapper)).toEqual(['docs', 'a.md', 'b.md'])
@@ -116,12 +115,13 @@ describe('FileExplorer: Baum', () => {
     expect(api.explorer.showFolders).toHaveBeenLastCalledWith([''])
   })
 
-  it('„Alle zuklappen“ schließt alle Ordner', async () => {
+  // Der Knopf „Alle zuklappen“ gehört seit der Seitenleiste zu `SidePanel.vue`; hier zählt, dass der Baum folgt.
+  it('schließt alle Ordner, wenn der Store sie zuklappt', async () => {
     const { wrapper, api } = await mountTree()
     await open(wrapper, api, 'docs', [file('Konzept.md')])
     expect(paths(wrapper)).toContain('docs/Konzept.md')
-    await wrapper.get('button.collapse').trigger('click')
-    expect(wrapper.get('button.collapse').attributes('aria-label')).toBe('Alle zuklappen')
+    useExplorerStore().collapseAll()
+    await flushPromises()
     expect(paths(wrapper)).not.toContain('docs/Konzept.md')
     expect(row(wrapper, 'docs').attributes('aria-expanded')).toBe('false')
   })

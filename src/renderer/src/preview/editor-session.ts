@@ -3,7 +3,7 @@
  * automatische Speichern (`auto-saver`) und was beide verbindet. Die Ansicht
  * ruft nur noch auf, was der Nutzer tut. Reine Logik ohne Oberfläche.
  */
-import type { FilePreview, SaveResult } from '../../../shared/explorer'
+import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 import type { EditGuard } from '../stores/editing'
 import { createAutoSaver } from './auto-saver'
 import { createEditModel } from './edit-model'
@@ -16,7 +16,7 @@ export interface SaveRequest {
 }
 
 /** Scheitert der Aufruf selbst, ist es ein gescheitertes Speichern mit Grund. */
-export function failedSave(error: unknown): SaveResult {
+export function failedSave(error: unknown): FileSaveResult {
   return { ok: false, reason: 'failed', message: error instanceof Error ? error.message : String(error) }
 }
 
@@ -24,7 +24,7 @@ export interface EditorSessionOptions {
   path: string
   /** Der Name der Datei für die Rückfrage. */
   name: string
-  save(request: SaveRequest): Promise<SaveResult>
+  save(request: SaveRequest): Promise<FileSaveResult>
   confirmOverwrite(): Promise<boolean>
   show(preview: FilePreview): void
   /** Der Schalter „Automatisch speichern“. */

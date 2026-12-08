@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ARROWS } from '../../../shared/canvas/model'
-import { markerRefX, markerShape } from './marker-shapes'
+import { markerRefX, markerShape, markerTip } from './marker-shapes'
 
 describe('Pfeilspitzen', () => {
   it('kennt eine Form für jede Art', () => {
@@ -20,5 +20,9 @@ describe('Pfeilspitzen', () => {
   it('setzt die Spitze an den Rand, nur der stumpfe Strich sitzt in der Mitte', () => {
     expect(markerRefX('blunt')).toBe(5)
     for (const arrow of ARROWS.filter((a) => a !== 'blunt')) expect(markerRefX(arrow)).toBe(10)
+  })
+  it('liefert je Spitze Tag, Attribute und Aussehen für die Vorlage', () => {
+    expect(markerTip('circle')).toEqual({ tag: 'circle', attrs: { cx: '5', cy: '5', r: '4.2' }, look: 'solid' })
+    expect(markerTip('blunt')).toEqual({ tag: 'path', attrs: { d: 'M 5 0 L 5 10' }, look: 'stroke' })
   })
 })

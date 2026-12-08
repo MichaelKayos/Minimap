@@ -132,6 +132,45 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
     expect(watch.activityOf('s1').status).toBe('running')
   })
 
+  // Hintergrund-Sessions: `state` auch ohne Prozess (E1, aufgezeichnet mit Claude Code 2.1.337).
+  it.each([
+    [{ status: 'waiting', state: 'blocked', waitingFor: 'permission prompt' }, 'needs-you', 'permission prompt'],
+    [{ state: 'blocked', waitingFor: 'input needed' }, 'needs-you', 'input needed'],
+    [{ state: 'blocked' }, 'needs-you', undefined],
+    [{ status: 'busy', state: 'working' }, 'running', undefined],
+    [{ status: 'idle', state: 'working' }, 'running', undefined],
+    [{ state: 'working' }, 'running', undefined],
+    [{ state: 'done' }, 'free', undefined],
+    [{ state: 'stopped' }, undefined, undefined],
+    [{ state: 'failed' }, undefined, undefined],
+    [{ state: 'etwas' }, undefined, undefined],
+    [{ status: 'waiting', waitingFor: '  ' }, 'needs-you', undefined]
+  ])('liest %j als %s, wartet auf %s', async (fields, status, waitingFor) => {
+    const { watch, afterPoll } = watchWith([[session({ kind: 'background', ...fields })]])
+    await afterPoll(1)
+
+    expect(watch.activityOf('s1')).toMatchObject({ status, waitingFor })
+  })
+
+  it('wartet bei idle mit done die 5 Sekunden wie bisher', async () => {
+    const { watch, afterPoll } = watchWith([[session({ status: 'idle', state: 'done' })]])
+    await afterPoll(1)
+
+    expect(watch.activityOf('s1').status).toBeUndefined()
+  })
+
+  it('meldet einen neuen Grund als Änderung', async () => {
+    const { changed, afterPoll } = watchWith([
+      [session({ status: 'waiting', waitingFor: 'permission prompt' })],
+      [session({ status: 'waiting', waitingFor: 'input needed' })]
+    ])
+    await afterPoll(1)
+    const before = changed.mock.calls.length
+    await afterPoll(2)
+
+    expect(changed.mock.calls.length).toBe(before + 1)
+  })
+
   it('übernimmt nur einen vergebenen Namen, nicht die kurze ID als Ersatz', async () => {
     const { watch, afterPoll } = watchWith([
       [

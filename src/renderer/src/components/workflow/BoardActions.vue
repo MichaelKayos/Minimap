@@ -1,0 +1,79 @@
+<script setup lang="ts">
+/**
+ * Was sich im Board anlegen lässt: „Neue Session“ startet die Standard-Vorlage
+ * des Einstiegs `feature-session` (session-templates/05), Alt-Klick mit
+ * Optionen; daneben „Neu“ für Ticket und Bug. Nur in einem aktiven Feature.
+ */
+import { computed } from 'vue'
+import { useMessages } from '../../i18n'
+import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import AppIcon from '../AppIcon.vue'
+import BoardNewMenu from './BoardNewMenu.vue'
+import TemplateSplitButton from './TemplateSplitButton.vue'
+
+const workflow = useWorkflowStore()
+const t = useMessages()
+
+const boardTemplate = computed(() => workflow.defaultTemplate('feature-session'))
+const picker = computed(() => t.value.workflow.templates.picker)
+const context = computed(() => picker.value.forFeature(workflow.feature?.title ?? ''))
+const sessionTitle = computed(() =>
+  [picker.value.startWith(boardTemplate.value?.name ?? ''), boardTemplate.value?.description, picker.value.altHint].filter(Boolean).join('. '))
+
+const subject = () => workflow.feature && { kind: 'board' as const, feature: workflow.feature }
+
+function start(choice?: TemplateChoice): void {
+  if (workflow.featureId) void workflow.startBoardSession(workflow.featureId, choice)
+}
+
+function startFromButton(event: MouseEvent): void {
+  start(event.altKey ? workflow.optionsChoice('feature-session') : undefined)
+}
+</script>
+
+<template>
+  <div class="actions">
+    <TemplateSplitButton
+      v-if="boardTemplate"
+      entry="feature-session"
+      :subject="subject"
+      :context="context"
+      @start="start"
+    >
+      <button
+        type="button"
+        class="button new-session main"
+        :title="sessionTitle"
+        :aria-label="boardTemplate.name"
+        @click="startFromButton"
+      >
+        <AppIcon name="terminal" /><span class="label">{{ boardTemplate.name }}</span>
+      </button>
+    </TemplateSplitButton>
+    <BoardNewMenu
+      :light="!workflow.ticketPath"
+      :disabled="false"
+      @ticket="workflow.newTicketOpen = true"
+      @bug="workflow.newBugOpen = true"
+    />
+  </div>
+</template>
+
+<style scoped>
+/* Die Aktionen brechen nur als Gruppe um, nie ein einzelner Knopf. */
+.board-page .actions {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.new-session .label {
+  white-space: nowrap;
+}
+
+@container board (max-width: 520px) {
+  .new-session .label { display: none; }
+  .new-session { width: 34px; padding: 0; }
+}
+</style>

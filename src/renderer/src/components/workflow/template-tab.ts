@@ -13,7 +13,7 @@ import type {
   TemplateLists,
   TemplateWriteResult
 } from '../../../../shared/workflow/templates'
-import { draftOf, takenIds, uniqueTemplateId, type EntryState, type TemplateDraft } from './template-form'
+import { draftOf, entryStateText, takenIds, uniqueTemplateId, type TemplateDraft } from './template-form'
 
 /** Wohin eine neue Vorlage gespeichert wird, solange niemand anders wählt. */
 export const NEW_ORIGIN: TemplateFileOrigin = 'local'
@@ -64,29 +64,18 @@ export function unknownTargetOf(draft: Pick<TemplateDraft, 'target'> | undefined
 /** Der Ort der Datei aus dem Feld „Speichern in“. */
 export const originOf = (value: string): TemplateFileOrigin => (value === 'repo' ? 'repo' : 'local')
 
-/** Was die Zeile eines Einstiegs sagt; der Text kommt aus dem Katalog. */
-export type EntryRowText =
-  | { kind: 'notOffered' }
-  | { kind: 'none' }
-  | { kind: 'implicit' }
-  | { kind: 'overruled'; by: string }
-  | { kind: 'otherDefault'; by: string }
-  | { kind: 'noDefault' }
-
 interface EntryRowInfo {
+  /** Diese Vorlage ist dort Standard. */
   standard: boolean
-  text: EntryRowText
+  /** Was die Zeile neben „Standard“ sagt (`entryStateText`). */
+  text: string | undefined
+  /** „Zum Standard machen“ geht. */
   canMake: boolean
 }
 
-export function entryRowOf(state: EntryState): EntryRowInfo {
-  switch (state.kind) {
-    case 'off': return { standard: false, text: { kind: 'notOffered' }, canMake: false }
-    case 'default': return { standard: true, text: { kind: 'none' }, canMake: false }
-    case 'implicit': return { standard: false, text: { kind: 'implicit' }, canMake: true }
-    case 'overruled': return { standard: false, text: { kind: 'overruled', by: state.by.name }, canMake: false }
-    case 'other': return { standard: false, text: state.by ? { kind: 'otherDefault', by: state.by.name } : { kind: 'noDefault' }, canMake: true }
-  }
+/** Was die Zeile eines Einstiegs zeigt; der Text kommt aus dem Katalog (`entryStateText`). */
+export function entryRowOf(state: Parameters<typeof entryStateText>[0], words: Parameters<typeof entryStateText>[1]): EntryRowInfo {
+  return { standard: state.kind === 'default', text: entryStateText(state, words), canMake: state.kind === 'implicit' || state.kind === 'other' }
 }
 
 /** Die Repo-Vorlage, die die gewählte lokale verdeckt (`shadowing`), oder umgekehrt (`shadowed`). */

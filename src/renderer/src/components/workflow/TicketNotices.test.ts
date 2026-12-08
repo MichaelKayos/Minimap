@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../../tests/unit/mount'
-import type { PendingChange } from '../../stores/workflow'
+import type { PendingChange } from './ticket-view'
 import TicketNotices from './TicketNotices.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
 

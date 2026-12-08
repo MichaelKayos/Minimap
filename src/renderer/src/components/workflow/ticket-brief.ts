@@ -3,10 +3,12 @@
  * Abschnitte mit Text oder Bild, nummerierte Schritte als Liste, verlinkte
  * Bilder neben dem Text statt als Markdown darin (workflow-board/42).
  */
-import { markdownImages, type MarkdownImage } from '../../../../shared/workflow/markdown'
+import { markdownImages } from '../../../../shared/workflow/markdown'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { bugSectionKey } from '../../../../shared/workflow/prompt'
 import { numberedSteps } from '../../workflow-notices'
+
+type MarkdownImage = ReturnType<typeof markdownImages>[number]
 
 /** Ein Markdown-Bild, wie `markdownImages` es findet; im Text wird es entfernt. */
 const IMAGE = /!\[[^\]]*\]\(\s*(?:<[^>]+>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/g

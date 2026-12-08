@@ -50,7 +50,22 @@ describe('parseProperties', () => {
     ])
   })
 
+  it('überspringt Leerzeilen und Kommentare und lässt leere Einträge einer Liste weg', () => {
+    expect(
+      parseProperties(['# Kopf', 'liste:', '  - 1', '', '  -', '  - true', '  - ~', 'danach: x', '', ''].join('\r\n'))
+    ).toEqual([
+      { key: 'liste', value: ['1', 'true'] },
+      { key: 'danach', value: 'x' }
+    ])
+    expect(parseProperties('nur:\n  -\n  - null')).toEqual([{ key: 'nur', value: null }])
+  })
+
   it.each([
+    'liste:\n  - [a]',
+    'liste:\n  - {a: 1}',
+    'liste:\n  - |',
+    'liste:\n  - "offen',
+    'liste:\n  - a\n  weiter',
     'meta:\n  autor: A',
     'text: |\n  zwei\n  Zeilen',
     'a: &anker 1',

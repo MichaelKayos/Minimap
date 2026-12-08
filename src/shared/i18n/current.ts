@@ -19,6 +19,6 @@ export function useLanguage(language: Language): void {
 }
 
 /** Die Sprache dieses Prozesses, etwa für Vorgaben, die nicht aus dem Katalog kommen. */
-export function currentLanguage(): Language {
+export function processLanguage(): Language {
   return current
 }

@@ -4,6 +4,8 @@ out-e2e/
 out-e2e-real/
 dist/
 artifacts/e2e/
+# Von npm test erzeugt (Vitest-Coverage für fallow)
+coverage/
 .DS_Store
 *.tsbuildinfo
 

@@ -5,14 +5,14 @@
  * darüber hinausgeht, erscheint als YAML-Code, damit nichts verloren geht.
  */
 
-export type PropertyValue = string | number | boolean | null | string[]
+type PropertyValue = string | number | boolean | null | string[]
 
-export interface Property {
+interface Property {
   key: string
   value: PropertyValue
 }
 
-export interface Frontmatter {
+interface Frontmatter {
   /** Der YAML-Text zwischen den Linien. */
   yaml: string
   /** Undefiniert: Der Kopf geht über das einfache YAML hinaus. */
@@ -42,39 +42,56 @@ export function parseProperties(yaml: string): Property[] | undefined {
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
     if (!line.trim() || /^\s*#/.test(line)) continue
-    const keyMatch = KEY_LINE.exec(line)
-    if (!keyMatch) return undefined
-    const key = unquote(keyMatch[1]!.trim())
-    const rest = stripComment(keyMatch[2] ?? '').trim()
-    if (rest) {
-      const value = parseInline(rest)
-      if (value === undefined) return undefined
-      properties.push({ key, value })
-      continue
-    }
-    // Ohne Wert in der Zeile: Es folgt eine Liste oder nichts.
-    const items: string[] = []
-    while (index + 1 < lines.length) {
-      const next = lines[index + 1]!
-      if (!next.trim()) {
-        index++
-        continue
-      }
-      const item = LIST_ITEM.exec(next)
-      if (!item) break
-      const text = stripComment(item[1] ?? '').trim()
-      if (/^[[{]|^[|>]/.test(text)) return undefined
-      const scalar = text ? parseScalar(text) : null
-      if (scalar === undefined) return undefined
-      if (scalar !== null) items.push(String(scalar))
-      index++
-    }
-    // Eingerückt, aber keine Liste: eine Unterebene, die die App nicht kennt.
-    const next = lines[index + 1]
-    if (next !== undefined && /^[ \t]+\S/.test(next)) return undefined
-    properties.push({ key, value: items.length ? items : null })
+    const parsed = parseProperty(lines, index)
+    if (!parsed) return undefined
+    properties.push(parsed.property)
+    index = parsed.end - 1
   }
   return properties
+}
+
+/** Die Eigenschaft in Zeile `index`, samt einer Liste darunter. `end`: die erste Zeile danach. */
+function parseProperty(lines: string[], index: number): { property: Property; end: number } | undefined {
+  const keyMatch = KEY_LINE.exec(lines[index]!)
+  if (!keyMatch) return undefined
+  const key = unquote(keyMatch[1]!.trim())
+  const rest = stripComment(keyMatch[2] ?? '').trim()
+  if (rest) {
+    const value = parseInline(rest)
+    return value === undefined ? undefined : { property: { key, value }, end: index + 1 }
+  }
+  // Ohne Wert in der Zeile: Es folgt eine Liste oder nichts.
+  const list = parseBlockList(lines, index + 1)
+  return list && { property: { key, value: list.items.length ? list.items : null }, end: list.end }
+}
+
+/**
+ * Die Liste ab Zeile `start`, Leerzeilen dazwischen eingeschlossen. `end`: die
+ * erste Zeile danach. `undefined`, wenn ein Eintrag oder das Danach über das
+ * einfache YAML hinausgeht.
+ */
+function parseBlockList(lines: string[], start: number): { items: string[]; end: number } | undefined {
+  const items: string[] = []
+  let end = start
+  for (; end < lines.length; end++) {
+    const line = lines[end]!
+    if (!line.trim()) continue
+    const item = LIST_ITEM.exec(line)
+    if (!item) break
+    const scalar = parseListItem(item[1] ?? '')
+    if (scalar === undefined) return undefined
+    if (scalar !== null) items.push(String(scalar))
+  }
+  // Eingerückt, aber keine Liste: eine Unterebene, die die App nicht kennt.
+  if (end < lines.length && /^[ \t]+\S/.test(lines[end]!)) return undefined
+  return { items, end }
+}
+
+/** Ein Eintrag einer Liste; `null`, wenn er leer ist. */
+function parseListItem(raw: string): Exclude<PropertyValue, string[]> | undefined {
+  const text = stripComment(raw).trim()
+  if (/^[[{]|^[|>]/.test(text)) return undefined
+  return text ? parseScalar(text) : null
 }
 
 function parseInline(text: string): PropertyValue | undefined {
@@ -179,7 +196,7 @@ function kindOf({ key, value }: Property, isLink: (text: string) => boolean): Ki
   return 'text'
 }
 
-export interface PropertyHtml {
+interface PropertyHtml {
   escape: (text: string) => string
   isWebAddress: (address: string) => boolean
   /** Überschrift und „Leer“ in der Sprache der Oberfläche. Die Schlüssel bleiben, wie sie in der Datei stehen. */

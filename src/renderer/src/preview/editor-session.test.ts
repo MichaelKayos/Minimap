@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FilePreview, SaveResult } from '../../../shared/explorer'
+import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from './auto-saver'
 import { createEditorSession, failedSave } from './editor-session'
 
@@ -10,7 +10,7 @@ const text = (value: string, hash: string): FilePreview => ({ kind: 'text', text
 
 function setup(autoSave = true) {
   const state = { autoSave }
-  const save = vi.fn<(request: unknown) => Promise<SaveResult>>(async () => ({ ok: true, hash: 'h2' }))
+  const save = vi.fn<(request: unknown) => Promise<FileSaveResult>>(async () => ({ ok: true, hash: 'h2' }))
   const session = createEditorSession({
     path: 'a.txt',
     name: 'a.txt',

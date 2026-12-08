@@ -7,6 +7,7 @@ import { reportError, reportUncaught, sendErrorsTo } from './report-error'
 import { loadTerminalFont } from './terminal-font'
 import { terminalDrawingFor } from './terminal-look'
 import './status.css'
+import './dialog.css'
 
 followLanguage(api)
 // Gleich beim Start: Die Schrittliste zeigt sich erst mit der Schrift der Terminals (T12).

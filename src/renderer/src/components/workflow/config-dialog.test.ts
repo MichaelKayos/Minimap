@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../shared/workflow/config'
 import type { WorkflowConfig } from '../../../../shared/workflow/model'
 import {
-  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, isRootError, openColumnsOf, saveBlocker, saveEffect, savedRoot, setColumnColor, setColumnTitle,
+  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, isRootError, mappingColumnsOf, openColumnsOf, saveBlocker, saveEffect, savedRoot, setColumnColor, setColumnTitle,
   setMappingOf, tabAfterKey, usedStagesOf
 } from './config-dialog'
 
@@ -42,6 +42,12 @@ describe('Spalten', () => {
   it('lässt die geschlossene Spalte aus den offenen weg', () => {
     expect(openColumnsOf(config()).map(({ id }) => id)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
     expect(openColumnsOf(undefined)).toEqual([])
+  })
+
+  it('bietet nur „erledigt“ auch die geschlossene Spalte an', () => {
+    expect(mappingColumnsOf(config(), 'resolved').map(({ id }) => id)).toEqual(ids(config()))
+    expect(mappingColumnsOf(config(), 'ready-for-agent').map(({ id }) => id)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+    expect(mappingColumnsOf(undefined, 'resolved')).toEqual([])
   })
 
   it('benennt eine Spalte um, ohne die anderen zu ändern', () => {
@@ -88,7 +94,7 @@ describe('Basisordner', () => {
   it('nennt einen ungültigen Pfad `invalid`, ohne zu fragen', async () => {
     let asked = false
     const check = () => { asked = true; return Promise.resolve(undefined) }
-    for (const root of ['', '/abs', 'C:/x', '../x', 'a/../b']) expect(await checkedRoot(root, check)).toBe('invalid')
+    for (const root of ['', '/abs', 'C:/x', '../x', 'a/../b']) expect(checkedRoot(root, check)).toBe('invalid')
     expect(asked).toBe(false)
   })
 

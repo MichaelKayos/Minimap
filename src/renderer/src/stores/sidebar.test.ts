@@ -1,0 +1,73 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSidebarStore } from './sidebar'
+
+const api = vi.hoisted(() => ({
+  app: {
+    sidebarWidth: vi.fn(),
+    setSidebarWidth: vi.fn(),
+    onSidebarWidthChanged: vi.fn()
+  }
+}))
+vi.mock('../app/api', () => ({ api }))
+vi.mock('../report-error', () => ({ reportError: vi.fn() }))
+
+describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { innerWidth: 1600, addEventListener: vi.fn() })
+    setActivePinia(createPinia())
+    api.app.sidebarWidth.mockReset().mockResolvedValue(undefined)
+    api.app.setSidebarWidth.mockReset()
+    api.app.onSidebarWidthChanged.mockReset()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('nimmt ohne gemerkte Breite die Voreinstellung', async () => {
+    const sidebar = useSidebarStore()
+    sidebar.follow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.shown).toBe(252)
+  })
+
+  it('lädt die gemerkte Breite und folgt Änderungen', async () => {
+    api.app.sidebarWidth.mockResolvedValue(320)
+    const sidebar = useSidebarStore()
+    sidebar.follow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.width).toBe(320)
+    api.app.onSidebarWidthChanged.mock.calls[0]![0](400)
+    expect(sidebar.width).toBe(400)
+  })
+
+  it('zeigt beim Ziehen die Vorschau und merkt erst beim Loslassen', () => {
+    const sidebar = useSidebarStore()
+    sidebar.preview(300)
+    expect(sidebar.shown).toBe(300)
+    expect(api.app.setSidebarWidth).not.toHaveBeenCalled()
+    sidebar.save(310)
+    expect(api.app.setSidebarWidth).toHaveBeenCalledExactlyOnceWith(310)
+  })
+
+  it('fasst Tastenschritte zusammen und speichert einmal nach der Pause', () => {
+    const sidebar = useSidebarStore()
+    sidebar.saveSoon(268)
+    sidebar.saveSoon(284)
+    vi.advanceTimersByTime(399)
+    expect(api.app.setSidebarWidth).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(api.app.setSidebarWidth).toHaveBeenCalledExactlyOnceWith(284)
+  })
+
+  it('kürzt in einem schmalen Fenster nur die Anzeige', () => {
+    vi.stubGlobal('window', { innerWidth: 500, addEventListener: vi.fn() })
+    setActivePinia(createPinia())
+    const sidebar = useSidebarStore()
+    sidebar.preview(400)
+    expect(sidebar.shown).toBe(250)
+    expect(sidebar.width).toBe(400)
+  })
+})

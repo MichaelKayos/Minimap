@@ -11,9 +11,13 @@ import type { Session } from '../../../../shared/session'
 import { closeRefusal, isArchived, isClosed, isOpenWork, ticketOfSession, type NextStart } from '../../../../shared/workflow/board'
 import type { Criterion, Feature, Ticket } from '../../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../../shared/workflow/paths'
-import type { PendingChange } from '../../stores/workflow'
+import type { useWorkflowStore } from '../../stores/workflow'
+import { ticketStateWord, type TicketStateWord } from './ticket-state'
 
 type WorkflowText = Messages['workflow']
+
+/** Eine nicht gespeicherte Änderung, wie der Store sie je Ticket hält. */
+export type PendingChange = ReturnType<typeof useWorkflowStore>['pending'] extends ReadonlyMap<string, infer Change> ? Change : never
 
 /** Warum ein Ticket nur zu lesen ist; `undefined`: Es lässt sich bearbeiten. */
 type ReadOnlyReason = 'archived' | 'sunset' | 'closed'
@@ -123,11 +127,8 @@ export function pendingText(waiting: PendingChange | undefined, text: WorkflowTe
     : text.pending.failed(waiting.description, text.ticket.writeFailed(waiting.message ?? ''))
 }
 
-/** Welches Wort links auf Karte und Zeile steht. */
-type StateWord = 'archived' | 'closed' | 'starting' | 'session' | 'blocked' | 'status' | 'none'
-
 interface CardState {
-  word: StateWord
+  word: TicketStateWord
   /** Die verknüpfte Session, die die Karte zeigt und öffnet. */
   session: Session | undefined
   /** Braucht dich oder läuft: Öffnen ist die Handlung, kein neuer Start. */
@@ -157,17 +158,10 @@ export function cardState(
   const starting = !done && !session && facts.starting
   const canStart = !!facts.next?.canStart && !preferOpen && !starting
   const accent = facts.next?.phase === 'build' && ticket.status === 'ready-for-agent'
-  return { word: stateWord(ticket, { preferOpen, showSession, starting, blocked: facts.blocked }), session, preferOpen, showSession, canStart, accent }
-}
-
-function stateWord(ticket: Ticket, facts: { preferOpen: boolean; showSession: boolean; starting: boolean; blocked: boolean }): StateWord {
-  if (isArchived(ticket)) return 'archived'
-  if (isClosed(ticket)) return 'closed'
-  if (facts.starting) return 'starting'
-  if (facts.preferOpen) return 'session'
-  if (facts.blocked) return 'blocked'
-  if (facts.showSession) return 'session'
-  return ticket.status ? 'status' : 'none'
+  const word = ticketStateWord({
+    archived: isArchived(ticket), closed: isClosed(ticket), starting, preferOpen, showSession, blocked: facts.blocked, hasStatus: !!ticket.status
+  })
+  return { word, session, preferOpen, showSession, canStart, accent }
 }
 
 /**

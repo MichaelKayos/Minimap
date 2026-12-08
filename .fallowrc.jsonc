@@ -29,6 +29,65 @@
   "ignoreDependencies": [
     "eslint-import-resolver-typescript"
   ],
+  // Pakete, die Vite in out/renderer bündelt und die darum in devDependencies stehen (electron-builder soll
+  // sie nicht doppelt einpacken). fallow meldet sie sonst als "devDependency in Produktion". Der Eintrag
+  // unter toolingDependencies nimmt nur diese Meldung weg; ungenutzt würden sie weiter gemeldet
+  // (anders als bei ignoreDependencies). Weder rules noch overrides taugen dafür: Die Regel gilt für das
+  // ganze Projekt und schaltet sich nur für alle Pakete zugleich ab.
+  // Die Liste steht auch in scripts/bundled-in-renderer.mjs (BUNDLED_IN_RENDERER); tests/lint/gebuendelte-pakete.test.ts
+  // hält beide im Gleichschritt.
+  "framework": [
+    {
+      "name": "vite-gebuendelte-ui-pakete",
+      "detection": { "type": "fileExists", "pattern": "package.json" },
+      "toolingDependencies": [
+        "vue",
+        "pinia",
+        "@xterm/xterm",
+        "@xterm/addon-fit",
+        "@xterm/addon-web-links",
+        "@xterm/addon-webgl",
+        "@xyflow/vue",
+        "shiki",
+        "markdown-it",
+        "pele"
+      ]
+    }
+  ],
+  // Die Kataloge de/ und en/ haben absichtlich dieselben Exportnamen. Nur dafür; andere doppelte
+  // Exporte bleiben gemeldet (codebase-quality/05, Entscheidung 4).
+  "ignoreExports": [
+    { "file": "src/shared/i18n/de/**", "exports": ["*"] },
+    { "file": "src/shared/i18n/en/**", "exports": ["*"] }
+  ],
+  // Schwellen ausdrücklich (fallow-Standard, codebase-quality/05, Entscheidungen 5 und 6):
+  // Duplikate ab 5 Zeilen / 50 Tokens, Komplexität zyklomatisch 20, kognitiv 15.
+  // Tests bleiben bei der Duplikat-Prüfung außen vor, in der Prüfung auf toten Code aber drin.
+  "duplicates": {
+    "minLines": 5,
+    "minTokens": 50,
+    "ignore": ["**/*.test.ts", "tests/**"]
+  },
+  "health": {
+    "maxCyclomatic": 20,
+    "maxCognitive": 15,
+    // CRAP-Schwelle (fallow-Standard), bestätigt in codebase-quality/17. fallow meldet ab 30,0
+    // einschließlich; die Coverage dafür schreibt `npm test` (codebase-quality/13).
+    "maxCrap": 30,
+    // Ausnahme nach Entscheidung des Nutzers vom 2026-12-08 (codebase-quality/17, Option a): E2E-Code und
+    // die Mess- und Rauchtest-Skripte laufen nur gegen Playwright, ConPTY oder die gepackte App. Vitest-Coverage
+    // erreicht sie nicht, ihr CRAP-Wert bliebe darum immer geschätzt. Sie zählen für Komplexität und CRAP nicht.
+    "ignore": [
+      "tests/e2e/**",
+      "scripts/measure-pty-start.mjs",
+      "scripts/measure-terminal.mjs",
+      "scripts/smoke-win-package.mjs"
+    ]
+  },
+  // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
+  "ignoreBinaries": [
+    "xvfb-run"
+  ],
   // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür
   // meldet es als überflüssig. Ergänzt wird nur, was Git nicht ausschließt.
   "ignorePatterns": [

@@ -8,29 +8,37 @@
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
 import {
+  canChooseLanguage,
   canSubmit as canSubmitNow,
+  closeOnly as closeOnlyNow,
   configuredNotice,
   configuredPlan,
+  createdNote,
   failureOf,
-  groupItems,
   isFinished,
   isRootLocked,
+  planInput,
   planProblem,
   requestFailed,
+  rootNote,
+  rootToPlan,
   runInput,
-  shouldStartSession,
-  shownPath,
-  submitLabel
+  shouldStartSession
 } from '../../setup-state'
-import { useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
+import CreatedPaths from './CreatedPaths.vue'
+import { groupPlan } from './plan-groups'
+import SetupActions from './SetupActions.vue'
+import SetupLanguage from './SetupLanguage.vue'
+import SetupPlanView from './SetupPlanView.vue'
 
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -41,6 +49,8 @@ const workflow = useWorkflowStore()
 const startSession = ref(true)
 
 const root = ref('')
+/** Die Sprache der Dateien (app-rahmen/26): vorbelegt mit der der App, geraten wird nicht. */
+const language = ref<Language>(currentLanguage())
 const plan = ref<SetupPlan>()
 /** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */
 const items = ref<SetupPlanItem[]>([])
@@ -54,7 +64,7 @@ async function load(wanted: string | undefined): Promise<void> {
   const mine = ++check
   checking.value = true
   try {
-    const latest = await api.setup.plan(wanted === undefined ? {} : { root: wanted })
+    const latest = await api.setup.plan(planInput(wanted, language.value))
     if (mine !== check) return
     plan.value = latest
     loadFailed.value = false
@@ -82,6 +92,14 @@ function input(value: string): void {
 }
 onBeforeUnmount(() => clearTimeout(pending))
 
+/** Eine andere Sprache ändert Namen und Inhalte (etwa das erste Feature): neu planen. */
+function chooseLanguage(next: Language): void {
+  if (!canChooseLanguage(next, language.value, busy.value)) return
+  language.value = next
+  clearTimeout(pending)
+  void load(rootToPlan(locked.value, root.value))
+}
+
 const locked = computed(() => isRootLocked(plan.value))
 const problem = computed(() => planProblem(plan.value))
 const configured = computed(() => configuredPlan(plan.value))
@@ -90,15 +108,32 @@ const finished = computed(() => isFinished(result.value))
 const failure = computed(() => failureOf(result.value))
 const canSubmit = computed(() => canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value }))
 
-/** Was geschieht, steht oben; was schon da ist und bleibt, liegt eingeklappt darunter. */
-const changing = computed(() => groupItems(items.value).changing)
-const unchanged = computed(() => groupItems(items.value).unchanged)
+/** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
+const groups = computed(() => groupPlan(items.value))
+
+/** Während der ersten Prüfung gibt es noch keine Liste, die blass stehen bleiben könnte. */
+const firstCheck = computed(() => checking.value && !items.value.length)
+const stale = computed(() => checking.value || !!problem.value)
+const filesBusy = computed(() => checking.value || undefined)
+
+/** Schon eingerichtet, laut Plan oder nach „Einrichten“: der Satz dazu, sonst keiner. */
+const configuredText = computed(() => (notice.value ? t.value.setup.dialog[notice.value] : undefined))
+/** Danach bleibt nur „Schließen“. */
+const closeOnly = computed(() => closeOnlyNow(finished.value, configured.value))
+
+const rootState = computed(() => {
+  const text = t.value.setup.dialog
+  const note = rootNote(!!problem.value, locked.value)
+  return note === 'problem' ? text.rootProblem(problem.value!) : note === 'locked' ? text.rootLocked : text.rootHint
+})
+/** Nach einem Fehler: ob schon etwas angelegt ist; die Liste dazu folgt. */
+const createdBefore = computed(() => t.value.setup.dialog[createdNote(failure.value)])
 
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
   busy.value = true
   try {
-    result.value = await api.setup.run(runInput(locked.value, root.value))
+    result.value = await api.setup.run(runInput(locked.value, root.value, language.value))
   } catch (error) {
     result.value = requestFailed(error)
   } finally {
@@ -130,12 +165,10 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   <WorkflowDialog class="setup-dialog" :title="t.setup.dialog.title" wide :busy="busy" @close="emit('close')" @submit="submit">
     <div v-if="result?.kind === 'done'" class="outcome" role="status">
       <p>{{ t.setup.dialog.done(result.created.length) }}</p>
-      <ul class="paths">
-        <li v-for="path in result.created" :key="path"><code>{{ path }}</code></li>
-      </ul>
+      <CreatedPaths :paths="result.created" />
     </div>
-    <p v-else-if="notice" class="outcome" role="status">
-      {{ notice === 'newer' ? t.setup.dialog.newer : t.setup.dialog.configured }}
+    <p v-else-if="configuredText" class="outcome" role="status">
+      {{ configuredText }}
     </p>
     <p v-else-if="loadFailed" class="outcome error" role="alert">{{ t.setup.dialog.loadFailed }}</p>
     <template v-else>
@@ -144,95 +177,68 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
       <div v-if="failure" class="outcome failed">
         <!-- Nur der Grund ist eine Meldung; die Liste danach liest man selbst. -->
         <p class="error" role="alert">{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
-        <p v-if="!failure.created.length">{{ t.setup.dialog.nothingCreated }}</p>
-        <template v-else>
-          <p>{{ t.setup.dialog.createdBefore }}</p>
-          <ul class="paths">
-            <li v-for="path in failure.created" :key="path"><code>{{ path }}</code></li>
-          </ul>
-        </template>
+        <p>{{ createdBefore }}</p>
+        <CreatedPaths v-if="failure.created.length" :paths="failure.created" />
         <p>{{ t.setup.dialog.retry }}</p>
       </div>
 
-      <div class="field">
-        <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
-        <input
-          id="setup-root"
-          :value="root"
-          type="text"
-          spellcheck="false"
-          maxlength="400"
-          required
-          :autofocus="!locked"
-          :readonly="locked"
-          :aria-invalid="!!problem"
-          aria-describedby="setup-root-state"
-          @input="input(($event.target as HTMLInputElement).value)"
-        />
-        <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">
-          <template v-if="problem">{{ t.setup.dialog.rootProblem(problem) }}</template>
-          <template v-else-if="locked">{{ t.setup.dialog.rootLocked }}</template>
-          <template v-else>{{ t.setup.dialog.rootHint }}</template>
-        </small>
-      </div>
-
-      <!-- Die Entscheidungen stehen beisammen, vor der langen Liste. -->
-      <div class="session-choice">
-        <label class="toggle">
-          <input v-model="startSession" type="checkbox" aria-describedby="setup-session-hint" />
-          {{ t.setup.dialog.startSession }}
-        </label>
-        <small id="setup-session-hint" class="toggle-hint">{{ t.setup.dialog.startSessionHint }}</small>
-      </div>
-
-      <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
-        <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
-        <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
-        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
-        <div v-else class="plan-groups" :class="{ stale: checking || !!problem }">
-          <ul v-if="changing.length" class="plan">
-            <li v-for="item in changing" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-              <code>{{ shownPath(item) }}</code>
-              <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-            </li>
-          </ul>
-          <details v-if="unchanged.length" class="unchanged">
-            <summary>{{ t.setup.dialog.unchanged(unchanged.length) }}</summary>
-            <ul class="plan">
-              <li v-for="item in unchanged" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-                <code>{{ shownPath(item) }}</code>
-                <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-              </li>
-            </ul>
-          </details>
+      <!-- Die beiden Entscheidungen nebeneinander, vor der Liste, die aus ihnen folgt. -->
+      <div class="choices">
+        <div class="field root-field">
+          <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
+          <input
+            id="setup-root"
+            :value="root"
+            type="text"
+            spellcheck="false"
+            maxlength="400"
+            required
+            :autofocus="!locked"
+            :readonly="locked"
+            :aria-invalid="!!problem"
+            aria-describedby="setup-root-state"
+            @input="input(($event.target as HTMLInputElement).value)"
+          />
+          <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">{{ rootState }}</small>
         </div>
+        <SetupLanguage :language="language" :disabled="busy" @choose="chooseLanguage" />
+      </div>
+
+      <section class="files" :aria-label="t.setup.dialog.files" :aria-busy="filesBusy">
+        <p v-if="firstCheck" class="muted">{{ t.setup.dialog.checking }}</p>
+        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Plans: blass. -->
+        <SetupPlanView v-else :groups="groups" :stale="stale" />
       </section>
+
+      <p class="later">{{ t.setup.dialog.later }}</p>
     </template>
 
     <template #actions="{ keys }">
-      <template v-if="finished || configured">
-        <button type="button" class="button primary" @click="emit('close')">{{ t.setup.dialog.close }}</button>
-      </template>
-      <template v-else>
-        <p class="dialog-note">{{ t.setup.dialog.later }}</p>
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-        <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
-        <button type="submit" class="button primary" :disabled="!canSubmit">
-          <AppIcon v-if="startSession && !busy" name="play" />
-          {{ t.setup.dialog[submitLabel(busy, startSession)] }}
-          <kbd v-if="!busy">{{ keys.submit }}</kbd>
-        </button>
-      </template>
+      <SetupActions
+        v-model:start-session="startSession"
+        :close-only="closeOnly"
+        :busy="busy"
+        :can-submit="canSubmit"
+        :show-choice="!loadFailed"
+        :keys="keys"
+        @close="emit('close')"
+      />
     </template>
   </WorkflowDialog>
 </template>
 
 <style scoped>
+/* Breiter als „wide“: Pfade und die beiden Entscheidungen brauchen eine Zeile. */
+.setup-dialog {
+  width: min(680px, calc(100vw - 24px));
+}
+
 .intro,
 .outcome p {
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
+  max-width: 62ch;
 }
 
 .outcome {
@@ -248,71 +254,31 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   color: var(--red);
 }
 
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
-.root-state {
-  color: var(--muted);
-  line-height: 1.5;
+.language-field {
+  max-width: 220px;
 }
 
-/* Beschriftet wie ein Feld (`.caption`), nicht als Überschrift. */
-.files h2 {
-  margin: 0 0 8px;
+.root-state,
+.field small {
+  line-height: 1.45;
 }
 
 #setup-root:read-only {
   color: var(--muted);
-}
-
-.plan-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.unchanged summary {
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.unchanged .plan {
-  margin-top: 4px;
-}
-
-.plan-groups.stale {
-  opacity: 0.5;
-}
-
-.plan,
-.paths {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.plan li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.plan .action {
-  color: var(--muted);
-  font-size: var(--text-m);
-}
-
-.plan .action-create .action,
-.plan .action-section .action {
-  color: var(--text);
 }
 
 .muted {
@@ -320,29 +286,9 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   color: var(--muted);
 }
 
-.session-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.toggle input {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
+.later {
   margin: 0;
-}
-
-small.toggle-hint {
-  padding-inline-start: 24px;
   color: var(--muted);
-  line-height: 1.5;
+  font-size: var(--text-s);
 }
 </style>

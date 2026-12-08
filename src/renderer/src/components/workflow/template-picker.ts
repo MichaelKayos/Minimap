@@ -4,6 +4,7 @@
  * je Vorlage, die Datei der Vorlage und die Wahl, die der Start meldet.
  */
 import { REPO_TEMPLATES_PATH, templateFileName, type SessionTemplate, type TemplateEntry, type TemplateFileOrigin } from '../../../../shared/workflow/templates'
+import type { Messages } from '../../../../shared/i18n'
 import type { TemplateChoice } from '../../stores/workflow'
 import { NO_TEMPLATE_ID } from './no-template'
 
@@ -14,6 +15,30 @@ export function noTemplateOf(entry: TemplateEntry, name: string, description: st
 
 /** Ab zwei Dateien spricht „Keine Vorlage“ von Dateien (session-templates/10). */
 export const manyFiles = (files: number | undefined): boolean => (files ?? 1) > 1
+
+type PickerWords = Messages['workflow']['templates']['picker']
+
+/** Eine Marke neben dem Namen einer Vorlage. */
+export interface TemplateChip {
+  key: 'standard' | 'origin'
+  class: string
+  title?: string
+  text: string
+}
+
+/** Die Marken neben dem Namen: „Standard“ und die Herkunft; „Keine Vorlage“ hat keine. */
+export function templateChips(template: SessionTemplate, standardId: string | undefined, words: Pick<PickerWords, 'standard' | 'origin' | 'originHint'>): TemplateChip[] {
+  if (template.id === NO_TEMPLATE_ID) return []
+  const origin: TemplateChip = { key: 'origin', class: 'chip', title: words.originHint[template.origin], text: words.origin[template.origin] }
+  if (template.id !== standardId) return [origin]
+  return [{ key: 'standard', class: 'chip standard', text: words.standard }, origin]
+}
+
+/** Statt der Datei: „Keine Vorlage“ erklärt sich (ab zwei Dateien von Dateien), sonst ist die Vorlage eingebaut. */
+export function withoutFileHint(templateId: string | undefined, files: number | undefined, words: Pick<PickerWords, 'originHint' | 'noneHint' | 'noneHintFiles'>): string {
+  if (templateId !== NO_TEMPLATE_ID) return words.originHint.builtin
+  return manyFiles(files) ? words.noneHintFiles : words.noneHint
+}
 
 /** Die Liste der Auswahl: mit `none` „Keine Vorlage“ zuerst. */
 export function pickerTemplates(none: boolean | undefined, noTemplate: SessionTemplate, templates: readonly SessionTemplate[]): SessionTemplate[] {

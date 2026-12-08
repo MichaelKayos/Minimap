@@ -32,6 +32,15 @@ const dirty = computed(() => editDirty(workflow.feature, title.value, descriptio
 const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
 const restoreTickets = ref(true)
 
+// Für die Knöpfe: Einstellen nur für ein aktives Feature und ohne ungespeicherte Eingaben (`canSunset`).
+const sunsetOffered = computed(() => !!workflow.feature && !workflow.feature.sunset)
+const sunsetBlocked = computed(() => !canSunset(dirty.value, busy.value))
+const sunsetTitle = computed(() => (dirty.value ? t.value.workflow.editFeature.saveFirst : undefined))
+const saveBlocked = computed(() => !canSaveEdit(title.value, dirty.value, busy.value))
+const saveTitle = computed(() => (dirty.value ? undefined : t.value.workflow.editFeature.unchanged))
+const saveLabel = computed(() => (working.value === 'save' ? t.value.workflow.editFeature.busy : t.value.workflow.editFeature.save))
+const reviveLabel = computed(() => (working.value === 'revive' ? t.value.workflow.restore.busy : t.value.workflow.restore.confirm))
+
 /* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
 function sunset(): void {
   if (!canSunset(dirty.value, false)) return
@@ -105,7 +114,7 @@ async function save(): Promise<void> {
       <small v-else>{{ t.workflow.restore.none }}</small>
       <div class="revive-action">
         <button type="button" class="button" :disabled="busy" @click="revive">
-          <AppIcon name="history" /> {{ working === 'revive' ? t.workflow.restore.busy : t.workflow.restore.confirm }}
+          <AppIcon name="history" /> {{ reviveLabel }}
         </button>
       </div>
       <div v-if="reviveProblem" class="error-row">
@@ -116,11 +125,11 @@ async function save(): Promise<void> {
 
     <template #actions="{ keys }">
       <button
-        v-if="workflow.feature && !workflow.feature.sunset"
+        v-if="sunsetOffered"
         type="button"
         class="button side-action"
-        :disabled="busy || dirty"
-        :title="dirty ? t.workflow.editFeature.saveFirst : undefined"
+        :disabled="sunsetBlocked"
+        :title="sunsetTitle"
         @click="sunset"
       >
         <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
@@ -129,10 +138,10 @@ async function save(): Promise<void> {
       <button
         type="submit"
         class="button primary"
-        :disabled="busy || !title.trim() || !dirty"
-        :title="dirty ? undefined : t.workflow.editFeature.unchanged"
+        :disabled="saveBlocked"
+        :title="saveTitle"
       >
-        <AppIcon name="check" /> {{ working === 'save' ? t.workflow.editFeature.busy : t.workflow.editFeature.save }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
+        <AppIcon name="check" /> {{ saveLabel }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>

@@ -3,7 +3,7 @@ import type { CanvasDoc, Side } from './model'
 
 export type Box = { x: number; y: number; width: number; height: number }
 export type Point = { x: number; y: number }
-export type PathKind = 'bezier' | 'direct' | 'square' | 'a-star'
+type PathKind = 'bezier' | 'direct' | 'square' | 'a-star'
 
 /** Knoten (ohne die Gruppe selbst), deren Rechteck ganz im Rechteck der Gruppe liegt; Ränder zählen mit. */
 export function groupContents(doc: CanvasDoc, groupId: string): string[] {

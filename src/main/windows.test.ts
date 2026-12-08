@@ -42,7 +42,7 @@ vi.mock('./leave', () => leave)
 vi.mock('./page-health', () => ({ watchPageHealth: vi.fn() }))
 vi.mock('./message-box', () => ({ showMessage: vi.fn() }))
 vi.mock('./logger', () => ({ logError: vi.fn(), logInfo: vi.fn() }))
-vi.mock('./language', () => ({ currentLanguage: () => 'de' }))
+vi.mock('./language', () => ({ chosenLanguage: () => 'de' }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
 vi.mock('./window-state-store', () => state)
 

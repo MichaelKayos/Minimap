@@ -2,7 +2,7 @@ import type { HostInfo } from '../../shared/host'
 import { shortcutLabelOf, type MenuCommand } from '../../shared/menu-keys'
 
 /** Kürzel der Oberfläche, je System. Das Menü nutzt `CommandOrControl` von Electron. */
-export interface Shortcuts {
+interface Shortcuts {
   /** Eigenschaft eines Tastatur-Ereignisses, die für Kürzel gilt (Cmd bzw. Strg). */
   modifier: 'metaKey' | 'ctrlKey'
   /** Kürzel mit dieser Taste, so wie das Menü es schreibt. */

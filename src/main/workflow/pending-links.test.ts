@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { forgetLink, MAX_PENDING_LINKS, pendingLinks, rememberLink } from './pending-links'
+import { forgetLink, pendingLinks, rememberLink } from './pending-links'
+
+/** Wie `MAX_PENDING_LINKS` in pending-links.ts. */
+const MAX_PENDING_LINKS = 100
 
 let counter = 0
 const environment = (): string => `/env/pending-${++counter}`

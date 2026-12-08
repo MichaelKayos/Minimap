@@ -1,6 +1,6 @@
 /** Vertrag für den Bereich Vorschau. */
 import * as v from 'valibot'
-import { PREVIEW_TEXT_BYTES, type PreviewUpdate, type SaveResult } from '../explorer'
+import { PREVIEW_TEXT_BYTES, type PreviewUpdate, type FileSaveResult } from '../explorer'
 import { event, message, none, request, type } from './define'
 import { filledPath, path } from './values'
 
@@ -38,7 +38,7 @@ export const preview = {
       expectedHash: v.nullable(hash),
       overwrite: v.boolean()
     }),
-    out: type<SaveResult>()
+    out: type<FileSaveResult>()
   }),
   /** Im Menü wurde „Speichern“ gewählt, auch mit dem Kürzel. */
   saveRequested: event('preview.save-requested', type<void>()),

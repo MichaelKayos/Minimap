@@ -3,7 +3,7 @@
  * sind und in welcher Folge, ihre Zähler und Balken, die Hinweise zum
  * Basisordner und wann Strg/Cmd+F in die Suche springt.
  */
-import { countTickets, matchesFeature, type AttentionCounts, type TicketCounts } from '../../../../shared/workflow/board'
+import { countTickets, matchesFeature, type AttentionCounts } from '../../../../shared/workflow/board'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../../../shared/workflow/model'
 import { byAttention } from './config-form'
 
@@ -25,7 +25,7 @@ export function shownFeatures(visible: readonly Feature[], query: string, attent
  * Die Zähler eines Features. `done` und `stuck` sind die Anteile geschlossener
  * und blockierter Tickets an den nicht archivierten, für den Fortschrittsbalken.
  */
-export type FeatureStats = TicketCounts & { total: number; done: number; stuck: number }
+export type FeatureStats = ReturnType<typeof countTickets> & { total: number; done: number; stuck: number }
 
 export const NO_STATS: FeatureStats = { open: 0, blocked: 0, closed: 0, archived: 0, total: 0, done: 0, stuck: 0 }
 
@@ -78,7 +78,11 @@ export function rootNotices(snapshot: WorkflowSnapshot | undefined, featureCount
   }
 }
 
-/** Strg/Cmd+F (ohne Alt und Umschalt) springt in die Suche, solange kein Dialog offen ist. */
-export function isSearchKey(event: Pick<KeyboardEvent, 'key' | 'altKey' | 'shiftKey'>, modifier: boolean, dialogOpen: boolean): boolean {
-  return modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f' && !dialogOpen
+/**
+ * Strg/Cmd+F (ohne Alt und Umschalt) springt in die Suche, solange kein Dialog
+ * offen ist. Hat schon jemand die Taste behandelt (die Session-Suche der
+ * Seitenleiste, sessions/42), bleibt sie dort.
+ */
+export function isSearchKey(event: Pick<KeyboardEvent, 'key' | 'altKey' | 'shiftKey' | 'defaultPrevented'>, modifier: boolean, dialogOpen: boolean): boolean {
+  return modifier && !event.altKey && !event.shiftKey && !event.defaultPrevented && event.key.toLowerCase() === 'f' && !dialogOpen
 }

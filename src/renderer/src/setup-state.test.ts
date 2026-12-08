@@ -2,15 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { de } from '../../shared/i18n/de'
 import type { SetupPlan, SetupPlanItem, SetupResult, SetupStatus } from '../../shared/setup/model'
 import {
+  canChooseLanguage,
   canSubmit,
   configuredNotice,
   dismissedStatus,
   failureOf,
-  groupItems,
+  closeOnly,
+  createdNote,
   isFinished,
   isRootLocked,
+  planInput,
   planProblem,
   requestFailed,
+  rootNote,
+  rootToPlan,
   runInput,
   shouldOffer,
   shouldStartSession,
@@ -45,12 +50,8 @@ describe('Dialog: Plan und Ordner (6793)', () => {
     expect(canSubmit({ ...base, result: requestFailed(new Error('x')) })).toBe(true)
   })
 
-  it('setzt „wird angelegt“ nach oben und „schon da“ darunter, mit Ordnern und Schrägstrich', () => {
-    const items = [item('AGENTS.md', 'create'), item('CLAUDE.md', 'section'), item('GLOSSARY.md', 'skip'), item('docs/adr/README.md', 'done'), item('tickets', 'create', 'folder')]
-    const { changing, unchanged } = groupItems(items)
-    expect(changing.map(({ path }) => path)).toEqual(['AGENTS.md', 'CLAUDE.md', 'tickets'])
-    expect(unchanged.map(({ path }) => path)).toEqual(['GLOSSARY.md', 'docs/adr/README.md'])
-    expect(changing.map(shownPath)).toEqual(['AGENTS.md', 'CLAUDE.md', 'tickets/'])
+  it('zeigt Ordner mit Schrägstrich und sagt je Aktion, was geschieht', () => {
+    expect([item('AGENTS.md', 'create'), item('tickets', 'create', 'folder')].map(shownPath)).toEqual(['AGENTS.md', 'tickets/'])
     expect(de.setup.dialog.action('create')).toBe('wird angelegt')
     expect(de.setup.dialog.action('section')).toBe('bekommt den Minimap-Abschnitt')
     expect(de.setup.dialog.action('skip')).toBe('ist da, bleibt unverändert')
@@ -62,8 +63,43 @@ describe('Dialog: Plan und Ordner (6793)', () => {
     expect(isRootLocked(ready(true))).toBe(true)
     expect(isRootLocked(ready(false))).toBe(false)
     expect(isRootLocked({ kind: 'invalid', problem: 'invalid' })).toBe(false)
-    expect(runInput(true, 'tickets')).toEqual({})
-    expect(runInput(false, 'tickets')).toEqual({ root: 'tickets' })
+    expect(runInput(true, 'tickets', 'de')).toEqual({ language: 'de' })
+    expect(runInput(false, 'tickets', 'en')).toEqual({ root: 'tickets', language: 'en' })
+  })
+})
+
+describe('Dialog: Sprache der Dateien', () => {
+  it('schickt zum Planen die Sprache immer und den Ordner nur, wenn einer gewünscht ist', () => {
+    expect(planInput(undefined, 'de')).toEqual({ language: 'de' })
+    expect(planInput('tickets', 'en')).toEqual({ root: 'tickets', language: 'en' })
+  })
+  it('plant bei neuer Sprache keinen Ordner, der feststeht oder noch leer ist', () => {
+    expect(rootToPlan(true, 'tickets')).toBeUndefined()
+    expect(rootToPlan(false, '')).toBeUndefined()
+    expect(rootToPlan(false, 'tickets')).toBe('tickets')
+  })
+  it('nimmt eine andere Sprache nur an, solange nicht eingerichtet wird', () => {
+    expect(canChooseLanguage('en', 'de', false)).toBe(true)
+    expect(canChooseLanguage('de', 'de', false)).toBe(false)
+    expect(canChooseLanguage('en', 'de', true)).toBe(false)
+  })
+})
+
+describe('Dialog: Hinweise', () => {
+  it('sagt unter dem Feld: Problem vor Festliegen vor Hinweis', () => {
+    expect(rootNote(true, true)).toBe('problem')
+    expect(rootNote(false, true)).toBe('locked')
+    expect(rootNote(false, false)).toBe('hint')
+  })
+  it('sagt nach einem Fehler, ob schon etwas angelegt ist', () => {
+    expect(createdNote(undefined)).toBe('nothingCreated')
+    expect(createdNote({ created: [] })).toBe('nothingCreated')
+    expect(createdNote({ created: ['AGENTS.md'] })).toBe('createdBefore')
+  })
+  it('lässt nach dem Einrichten nur „Schließen“', () => {
+    expect(closeOnly(true, undefined)).toBe(true)
+    expect(closeOnly(false, { kind: 'configured', newer: false })).toBe(true)
+    expect(closeOnly(false, undefined)).toBe(false)
   })
 })
 

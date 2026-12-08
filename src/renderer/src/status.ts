@@ -27,7 +27,7 @@ export function statusClass(status: SessionStatus | undefined): string | undefin
 }
 
 /** Das Wort für den Status, leer, wenn er fehlt. */
-export function statusWord(status: SessionStatus | undefined): string {
+export function sessionStatusWord(status: SessionStatus | undefined): string {
   return status ? m().status.session[status] : ''
 }
 
@@ -39,6 +39,21 @@ export function statusCountWord(status: SessionStatus, count: number): string {
 /** Der Satz aus dem Glossar zum Status, für den Tooltip (U12). */
 export function statusHint(status: SessionStatus | undefined): string | undefined {
   return status && m().status.sessionHint[status]
+}
+
+/** Worauf eine Session wartet, die dich braucht. Sonst nichts. */
+export function waitingWord(session: Pick<Session, 'status' | 'waitingFor'> | undefined): string | undefined {
+  if (session?.status !== 'needs-you' || !session.waitingFor) return undefined
+  const words = m().status.waitingFor
+  const known = words[session.waitingFor as keyof typeof words]
+  return typeof known === 'string' ? known : words.other(session.waitingFor)
+}
+
+/** Der Tooltip am Status: der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
+export function statusTitle(session: Pick<Session, 'status' | 'waitingFor'>): string | undefined {
+  const hint = statusHint(session.status)
+  const waiting = waitingWord(session)
+  return hint && waiting ? `${hint}\n${waiting}` : hint
 }
 
 /** Wie die Session heißt, nie „–“ (L3, U17). */

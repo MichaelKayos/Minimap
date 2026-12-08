@@ -10,7 +10,6 @@ import type { Session } from '../../../shared/session'
 import {
   attentionCounts,
   columnOf,
-  linkedSessions,
   liveSession,
   moveRefusal,
   needsYouFirst,
@@ -23,7 +22,6 @@ import {
   ticketOfSession,
   ticketSessionState,
   type AttentionCounts,
-  type LinkedSession,
   type MoveRefusal,
   type NextStart,
   type SessionPhase,
@@ -64,7 +62,7 @@ import { noticeTone } from '../workflow-notices'
 import { useSessionsStore } from './sessions'
 import { useTerminalsStore, type TicketLink } from './terminals'
 
-export type WorkflowView = 'features' | 'board'
+type WorkflowView = 'features' | 'board'
 
 /**
  * Mit welcher Vorlage eine Session startet (session-templates/05): ohne Wahl
@@ -92,7 +90,7 @@ export interface StartQuestion {
 }
 
 /** Der Start an einem Ticket: Einstieg (sonst der der Karte) und die Wahl im Auswahldialog. */
-export interface TicketStart {
+interface TicketStart {
   entry?: TemplateEntry | undefined
   choice?: TemplateChoice | undefined
 }
@@ -103,7 +101,7 @@ export interface TicketStart {
  * bleibt je Ticket stehen, bis sie erneut angewandt oder verworfen wird,
  * auch wenn dazwischen ein anderes Ticket offen ist.
  */
-export interface PendingChange {
+interface PendingChange {
   path: string
   change: TicketChange
   reason: 'changed' | 'failed'
@@ -113,33 +111,30 @@ export interface PendingChange {
   message?: string | undefined
 }
 
-/** Früherer Name; die Details zeigen damit die Änderung des offenen Tickets. */
-export type Conflict = PendingChange
-
 /**
  * Was ein Hinweis anbieten kann. `kind` sagt der Oberfläche, worum es geht
  * (etwa für ein Symbol oder einen Test), `run` tut es. Der Hinweis
  * verschwindet nach `run`.
  */
-export type NoticeActionKind = 'undoMove' | 'reopen' | 'reapply' | 'retry' | 'openTicket' | 'retryLink' | 'undoRemove' | 'restart'
+type NoticeActionKind = 'undoMove' | 'reopen' | 'reapply' | 'retry' | 'openTicket' | 'retryLink' | 'undoRemove' | 'restart'
 
 /** Welcher Dialog eine Session startet: „Neues Ticket“ oder „Neuer Bug“ (workflow-board/39). */
-export type SessionChoiceKind = 'ticket' | 'bug'
+type SessionChoiceKind = 'ticket' | 'bug'
 
 /** Was „Speichern“ in „Workflow konfigurieren“ ergab; `message` ist der Text für den Dialog. */
-export type SaveConfigOutcome =
+type SaveConfigOutcome =
   | { kind: 'saved' }
   | Extract<SaveConfigResult, { kind: 'invalid' }>
   | { kind: 'changed' | 'failed'; message: string }
 
-export interface NoticeAction {
+interface NoticeAction {
   kind: NoticeActionKind
   label: string
   run: () => void
 }
 
 /** Ein Hinweis in den Ticket-Details oder unter dem Kopf des Boards. */
-export interface WorkflowNotice {
+interface WorkflowNotice {
   text: string
   error: boolean
   /**
@@ -152,11 +147,11 @@ export interface WorkflowNotice {
 }
 
 /** So lange bleibt ein Erfolg stehen; mit einer Aktion (etwa „Rückgängig“) etwas länger. Fehler bleiben. */
-export const NOTICE_MS = 6_000
-export const NOTICE_ACTION_MS = 10_000
+const NOTICE_MS = 6_000
+const NOTICE_ACTION_MS = 10_000
 
 /** Die Änderung in Worten, für Hinweise zu nicht Gespeichertem. */
-export function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
+function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
   const text = m().workflow.change
   switch (change.kind) {
     case 'stage': return text.stage(columnTitle(change.stage))
@@ -187,11 +182,11 @@ export function statusTitle(status: string): string {
 }
 
 /** Name des Starts je Phase („Triagieren“) und der Satz, was die Session tut. */
-export function phaseAction(phase: SessionPhase): string {
+function phaseAction(phase: SessionPhase): string {
   return m().workflow.phase.action[phase]
 }
 
-export function phaseExplain(phase: SessionPhase): string {
+function phaseExplain(phase: SessionPhase): string {
   return m().workflow.phase.explain[phase]
 }
 
@@ -238,8 +233,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const ticketNotice = shallowRef<WorkflowNotice>()
   /** Nicht gespeicherte Änderungen, je Ticket. */
   const pending = shallowRef(new Map<string, PendingChange>())
-  /** Die nicht gespeicherte Änderung des offenen Tickets. */
-  const conflict = computed(() => (ticketPath.value ? pending.value.get(ticketPath.value) : undefined))
   /**
    * Sessions, deren Verknüpfung nach dem Start scheiterte. Der Hauptprozess
    * hält sie je Umgebung, damit sie ein Neuladen des Fensters überstehen.
@@ -365,8 +358,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   /** Der dringendste Status der verknüpften Sessions eines Tickets, `none` ohne bekannte. */
   const sessionState = (ticket: Ticket): TicketSessionState => ticketSessionState(ticket, findSession.value)
-  /** Die verknüpften Sessions, die es noch gibt, die dringendste zuerst. */
-  const sessionsOf = (ticket: Ticket): LinkedSession[] => linkedSessions(ticket, findSession.value)
   /**
    * Die laufende Session eines Tickets (`liveSession`): verknüpft, nicht
    * archiviert, ihr Prozess lebt noch. Nur dann fragt der Start-Knopf nach.
@@ -1231,7 +1222,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     showSunset,
     boardNotice,
     ticketNotice,
-    conflict,
     pending,
     lastMove,
     failedLinks,
@@ -1248,7 +1238,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     columnTitle,
     inboxColumn,
     sessionState,
-    sessionsOf,
     runningSessionOf,
     startQuestion,
     requestStart,

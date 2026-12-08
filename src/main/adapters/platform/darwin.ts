@@ -10,7 +10,7 @@ import { createUnixPlatform, type DirectRun, type LoginShell, type UnixFlavor } 
 
 export type { DirectRun, LoginShell } from './unix'
 
-export const MAC_FLAVOR: UnixFlavor = {
+const MAC_FLAVOR: UnixFlavor = {
   id: 'darwin',
   shell: 'zsh',
   resolveScript: RESOLVE_SCRIPT,

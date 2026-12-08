@@ -2,11 +2,12 @@
 import { app } from '../../../shared/contract/app'
 import type { ClaudeCheckResult } from '../../../shared/claude-check'
 import { checkClaude } from '../../claude-check'
-import { currentLanguage } from '../../language'
+import { chosenLanguage } from '../../language'
 import { answerLeave } from '../../leave'
 import { reportUiError } from '../../logger'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
+import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
 import { environmentOf, focusWindowOf, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -35,7 +36,9 @@ export function routeApp(
     router.handle(app.checkClaude, () => checkClaudeOnce()),
     router.handle(app.environment, (_input, sender) => environmentOf(sender)),
     router.handle(app.showStartPage, () => showStartWindow()),
-    router.handle(app.language, () => currentLanguage()),
+    router.handle(app.language, () => chosenLanguage()),
+    router.handle(app.sidebarWidth, () => sidebarWidth()),
+    router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender))

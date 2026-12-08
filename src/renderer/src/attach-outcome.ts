@@ -4,8 +4,8 @@
  * Anhängen ins andere Fenster oder meldete die Session als gescheitert, während
  * der neue Versuch läuft (Nachlauf 02).
  */
-export type AttachOutcome = 'attached' | 'elsewhere' | 'failed'
-export type AttachFollowUp = 'fit' | 'leave' | 'fail' | 'nothing'
+type AttachOutcome = 'attached' | 'elsewhere' | 'failed'
+type AttachFollowUp = 'fit' | 'leave' | 'fail' | 'nothing'
 
 export function attachFollowUp(outcome: AttachOutcome, unmounted: boolean): AttachFollowUp {
   if (unmounted) return 'nothing'

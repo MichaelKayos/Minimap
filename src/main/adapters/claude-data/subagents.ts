@@ -13,7 +13,7 @@ import { cleanSessionName } from '../../../shared/session-name'
 import type { Ending, SubagentMeta } from '../../ports/claude-data'
 import { isObject, parseLine, type Json } from './transcript-lines'
 
-export type { Ending, SubagentMeta } from '../../ports/claude-data'
+export type { SubagentMeta } from '../../ports/claude-data'
 
 /**
  * Gilt, solange sich eine Datei noch nie ganz lesen ließ. Ohne Namen sagt die

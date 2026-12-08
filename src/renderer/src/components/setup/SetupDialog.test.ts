@@ -50,7 +50,7 @@ describe('SetupDialog', () => {
     expect((dialog(wrapper).element as HTMLDialogElement).open).toBe(true)
     expect(wrapper.get('h1').text()).toBe('Projekt einrichten')
     expect(wrapper.get('.intro').text()).toBe(de.setup.dialog.intro('Ostlicht'))
-    expect(api.setup.plan).toHaveBeenCalledWith({})
+    expect(api.setup.plan).toHaveBeenCalledWith({ language: 'de' })
     expect((wrapper.get('#setup-root').element as HTMLInputElement).value).toBe('.scratch')
     expect(wrapper.get('#setup-root-state').text()).toBe(de.setup.dialog.rootHint)
     wrapper.unmount()
@@ -58,7 +58,7 @@ describe('SetupDialog', () => {
 
   it('zeigt „wird angelegt“ oben, was schon da ist, eingeklappt darunter, und Ordner mit Schrägstrich', async () => {
     const { wrapper } = await mountDialog()
-    expect(rows(wrapper, '.plan-groups > ul.plan > li')).toEqual([
+    expect(rows(wrapper, '.plan-groups .group > ul.plan > li')).toEqual([
       'AGENTS.mdwird angelegt',
       'CLAUDE.mdwird angelegt',
       '.scratch/wird angelegt'
@@ -81,14 +81,14 @@ describe('SetupDialog', () => {
     expect(submit.attributes('disabled')).toBeDefined()
     await vi.advanceTimersByTimeAsync(250)
     await nextTick()
-    expect(plan).toHaveBeenLastCalledWith({ root: '../draußen' })
+    expect(plan).toHaveBeenLastCalledWith({ root: '../draußen', language: 'de' })
     const state = wrapper.get('#setup-root-state')
     expect(state.text()).toBe('Der Pfad führt aus dem Ordner hinaus.')
     expect(state.classes()).toContain('error')
     expect(wrapper.get('#setup-root').attributes('aria-invalid')).toBe('true')
     expect(submit.attributes('disabled')).toBeDefined()
     expect(wrapper.get('.plan-groups').classes()).toContain('stale')
-    expect(rows(wrapper, '.plan-groups > ul.plan > li')).toContain('AGENTS.mdwird angelegt')
+    expect(rows(wrapper, '.plan-groups .group > ul.plan > li')).toContain('AGENTS.mdwird angelegt')
     wrapper.unmount()
   })
 
@@ -102,7 +102,7 @@ describe('SetupDialog', () => {
     expect(api.setup.plan).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(50)
     expect(api.setup.plan).toHaveBeenCalledTimes(2)
-    expect(api.setup.plan).toHaveBeenLastCalledWith({ root: 'tickets' })
+    expect(api.setup.plan).toHaveBeenLastCalledWith({ root: 'tickets', language: 'de' })
     wrapper.unmount()
   })
 
@@ -113,7 +113,7 @@ describe('SetupDialog', () => {
     expect(wrapper.get('#setup-root-state').text()).toBe(de.setup.dialog.rootLocked)
     await wrapper.get('.session-choice input').setValue(false)
     await wrapper.get('form').trigger('submit')
-    expect(api.setup.run).toHaveBeenCalledWith({})
+    expect(api.setup.run).toHaveBeenCalledWith({ language: 'de' })
     wrapper.unmount()
   })
 
@@ -160,7 +160,7 @@ describe('SetupDialog', () => {
 
       await wrapper.get('form').trigger('submit')
       await flushPromises()
-      expect(api.setup.run).toHaveBeenCalledWith({ root: '.scratch' })
+      expect(api.setup.run).toHaveBeenCalledWith({ root: '.scratch', language: 'de' })
       const outcome = wrapper.get('.outcome')
       expect(outcome.attributes('role')).toBe('status')
       expect(outcome.text()).toContain('Eingerichtet. Angelegt oder ergänzt: 2 Einträge.')
@@ -279,8 +279,20 @@ describe('SetupDialog', () => {
     const { wrapper } = await mountDialog({ language: 'en' })
     expect(wrapper.get('h1').text()).toBe('Set Up Project')
     expect(wrapper.get('.intro').text()).toBe(en.setup.dialog.intro('Ostlicht'))
-    expect(rows(wrapper, '.plan-groups > ul.plan > li')[0]).toBe('AGENTS.mdwill be created')
+    expect(rows(wrapper, '.plan-groups .group > ul.plan > li')[0]).toBe('AGENTS.mdwill be created')
     expect(wrapper.get('button[type="submit"]').text()).toContain('Set Up and Start Session')
+    wrapper.unmount()
+  })
+
+  it('plant bei einer anderen Sprache der Dateien neu und schickt sie beim Einrichten mit', async () => {
+    const { wrapper, api } = await mountDialog({ run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' }) })
+    await wrapper.get('.segmented button[lang="en"]').trigger('click')
+    await flushPromises()
+    expect(api.setup.plan).toHaveBeenLastCalledWith({ root: '.scratch', language: 'en' })
+    await wrapper.get('.session-choice input').setValue(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.setup.run).toHaveBeenCalledWith({ root: '.scratch', language: 'en' })
     wrapper.unmount()
   })
 })

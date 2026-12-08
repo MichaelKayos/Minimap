@@ -2,14 +2,17 @@
 description: "Was zeigt eine Kachel je Ort, welche Knöpfe hat sie, und welche Status-Wörter und Umbenennen-Wege gelten für Subagents und Sessions?"
 ---
 
-# Was zeigt eine Kachel?
+# 09: Was zeigt eine Kachel?
 
 **Früher:** `session-app/16`
 
 Map: [Session-App (Minimap)](../specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by: terminal/02
+
+**Type:** grilling
+
+**Status:** resolved
+
+**Blocked by:** terminal/02
 
 ## Question
 

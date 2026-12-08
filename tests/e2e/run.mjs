@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { installFakeClaude } from '../fake-claude/install.mjs'
 import { seedFixtures } from './fixtures.mjs'
+import { emptyLoginHome } from '../../scripts/lib/login-home.mjs'
 
 const screenshots = process.argv.includes('--screenshots')
 // `--real-only`: nur die zweite Stufe, etwa beim Arbeiten an ihr.
 const realOnly = process.argv.includes('--real-only')
-// `--stage=<name>`: nur diese Stufe (fake, real, sprache).
+// `--stage=<name>`: nur diese Stufe (fake, real, sprache, englisch).
 const only = process.argv.find((arg) => arg.startsWith('--stage='))?.slice('--stage='.length)
 
 const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
@@ -75,16 +76,27 @@ if (!screenshots) await runStage('real', async (root, env) => {
   const bin = await installFakeClaude(root)
   const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
   env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
+  // Unter Linux und macOS sucht die App `claude` über eine Login-Shell. Mit den Profilen
+  // des Nutzers stünde dort sein echtes `claude` (etwa aus ~/.local/bin) vor dem
+  // nachgebauten (technik/46). Windows kennt keine Login-Shell.
+  if (process.platform !== 'win32') Object.assign(env, emptyLoginHome(join(root, 'home')))
   return undefined
 })
 
-// Dritte Stufe: Sprache ohne MINIMAP_LANGUAGE, gewählt im Menü und nach dem Neustart noch da. Mit nachgebauter Plattform.
+// Dritte Stufe: Sprache ohne MINIMAP_LANGUAGE, gewählt im Menü und nach dem Neustart noch da.
+// Vierte Stufe: Start mit MINIMAP_LANGUAGE=en. Beide mit nachgebauter Plattform.
 if (!screenshots && !realOnly) {
   await runStage('sprache', async (root, env) => {
     await seedFixtures(root)
-    // Diese Stufe beginnt mit gefundenem claude.
+    // Diese Stufen beginnen mit gefundenem claude.
     await rm(join(root, 'claude-fehlt'), { force: true })
     delete env.MINIMAP_LANGUAGE
+    return undefined
+  })
+  await runStage('englisch', async (root, env) => {
+    await seedFixtures(root)
+    await rm(join(root, 'claude-fehlt'), { force: true })
+    env.MINIMAP_LANGUAGE = 'en'
     return undefined
   })
 }

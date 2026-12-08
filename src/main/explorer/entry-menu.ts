@@ -24,7 +24,7 @@ export interface EntryMenuOffer {
   canOpenDefault: boolean
 }
 
-export interface EntryMenuActions {
+interface EntryMenuActions {
   insert(): void
   newSession(): void
   openBeside(): void

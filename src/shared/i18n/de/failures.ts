@@ -104,7 +104,7 @@ export const failures = {
   explorer: {
     outside: 'Das Ziel fehlt oder liegt außerhalb des Ordners.'
   },
-  /** Warum „Speichern“ in der Vorschau nicht ging (`SaveResult.message`). */
+  /** Warum „Speichern“ in der Vorschau nicht ging (`FileSaveResult.message`). */
   save: {
     outside: 'Der Pfad liegt nicht in der Umgebung.',
     linkOutside: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',

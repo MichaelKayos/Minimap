@@ -1,8 +1,9 @@
 /**
  * Regeln von „Neues Ticket“ und „Neuer Bug“ ohne Vue: was noch fehlt, die
  * Datei, die entstehen wird, die Anfrage an den Hauptprozess und was ein
- * Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt.
+ * Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt. Ohne Seiteneffekte.
  */
+import type { Messages } from '../../../../shared/i18n'
 import { nextNumber } from '../../../../shared/workflow/board'
 import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult, TicketImage } from '../../../../shared/workflow/model'
@@ -60,18 +61,13 @@ export function createTicketRequest(feature: string, fields: TicketFields, bug: 
   }
 }
 
-/** Was ein Ergebnis dem Dialog sagt; der Text kommt aus dem Katalog. */
-type TicketFailure =
-  | { kind: 'writeFailed'; message: string }
-  | { kind: 'sunset' }
-  | { kind: 'image' }
-  | { kind: 'root' }
-  | { kind: 'title' }
-
-export function ticketFailure(result: Exclude<CreateResult, { kind: 'created' }>): TicketFailure {
-  if (result.kind === 'failed') return { kind: 'writeFailed', message: result.message }
-  if (result.kind === 'invalid' && result.reason === 'sunset') return { kind: 'sunset' }
-  if (result.kind === 'invalid' && result.reason === 'image') return { kind: 'image' }
-  if (result.kind === 'invalid' && result.reason === 'root') return { kind: 'root' }
-  return { kind: 'title' }
+/** Was der Dialog sagt, wenn kein Ticket entstand. */
+export function createProblem(result: Exclude<CreateResult, { kind: 'created' }>, workflow: Messages['workflow']): string {
+  if (result.kind === 'failed') return workflow.ticket.writeFailed(result.message)
+  const reasons: Partial<Record<Extract<CreateResult, { kind: 'invalid' }>['reason'], string>> = {
+    sunset: workflow.sunset.newTicket,
+    image: workflow.images.invalid,
+    root: workflow.newFeature.invalidRoot
+  }
+  return (result.kind === 'invalid' ? reasons[result.reason] : undefined) ?? workflow.newTicket.invalidTitle
 }

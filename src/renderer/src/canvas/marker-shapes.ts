@@ -27,3 +27,10 @@ export function markerShape(arrow: Arrow): MarkerShape {
 export function markerRefX(arrow: Arrow): number {
   return arrow === 'blunt' ? 5 : 10
 }
+
+/** Die Spitze als Element für die Vorlage: Tag, Attribute und Aussehen (gefüllt, umrandet oder nur ein Strich). */
+export function markerTip(arrow: Arrow): { tag: 'path' | 'circle'; attrs: Record<string, string>; look: 'solid' | 'outline' | 'stroke' } {
+  const shape = SHAPES[arrow]
+  if (shape.element === 'circle') return { tag: 'circle', attrs: { cx: '5', cy: '5', r: String(shape.r) }, look: shape.fill }
+  return { tag: 'path', attrs: { d: shape.d }, look: shape.fill }
+}

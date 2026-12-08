@@ -43,6 +43,14 @@ const ended = (id: string): Session => ({ ...running(id), location: 'nowhere' })
 
 let store: ReturnType<typeof useTerminalsStore>
 let editing: ReturnType<typeof useEditingStore>
+
+/** „Daneben öffnen“ wie aus dem Menü einer Datei (der Store gibt `showFileBeside` nicht heraus). */
+function showFileBeside(path: string): void {
+  store.follow()
+  store.showEntryMenu(path, undefined, true)
+  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (path: string) => void)(path)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   api.terminal.showElsewhere.mockResolvedValue(false)
@@ -167,7 +175,7 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
 describe('Wächter für ungespeicherte Dateien: Hälfte schließen und Neue Session', () => {
   beforeEach(async () => {
     await store.showFile('c.txt')
-    await store.showFileBeside('d.txt')
+    showFileBeside('d.txt')
     editing.register('secondary', dirty('d.txt'))
   })
 

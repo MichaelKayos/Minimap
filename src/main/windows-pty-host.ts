@@ -11,7 +11,7 @@ export type PtyRequest =
   | { kind: 'force'; id: number }
 
 /** Fehler, die der Helfer abfängt, weil der Prozess schon weg sein kann. Gezählt je Terminal. */
-export type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force' | 'socket', number>>
+type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force' | 'socket', number>>
 
 /** Nachrichten vom Helfer. */
 export type PtyMessage =
@@ -48,7 +48,7 @@ export interface FakeablePty {
   onError(listener: (error: Error) => void): unknown
 }
 
-export interface PtyHostDependencies {
+interface PtyHostDependencies {
   send(message: PtyMessage): void
   spawn(file: string, args: string[] | string, options: IPtyForkOptions & { useConptyDll: boolean }): FakeablePty
   /** Ob das mitgelieferte ConPTY da ist. */
@@ -210,7 +210,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
   }
 }
 
-export interface FatalExitDependencies {
+interface FatalExitDependencies {
   post(message: PtyMessage): void
   writeStderr(text: string): void
   exit(code: number): void

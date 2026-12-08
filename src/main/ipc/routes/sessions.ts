@@ -4,6 +4,7 @@ import { sessions } from '../../../shared/contract/sessions'
 import type { ResumeSessionResult } from '../../../shared/session'
 import { logError } from '../../logger'
 import { timeOperation } from '../../../shared/timing'
+import { archiveSession, type ArchiveDependencies } from '../../archive'
 import { renameSession, type RenameDependencies } from '../../rename/rename'
 import { resumeSession, resumingWindow, type ResumeDependencies } from '../../resume'
 import { showSessionMenu } from '../../session-menu'
@@ -20,10 +21,11 @@ import { disposeAll } from './dispose-all'
 import { showTerminalElsewhere } from './terminal'
 import { environmentPathOf, reportSessionProgress } from './window'
 
-export interface SessionsDependencies {
+interface SessionsDependencies {
   resume: ResumeDependencies
   stop: StopDependencies
   rename: RenameDependencies
+  archive: ArchiveDependencies
 }
 
 /** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
@@ -80,6 +82,9 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     ),
     router.handle(sessions.rename, ({ sessionId, name }, sender) =>
       renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name)
+    ),
+    router.handle(sessions.archive, (sessionId, sender) =>
+      archiveSession(dependencies.archive, environmentPathOf(sender), sessionId)
     ),
     router.on(sessions.showMenu, ({ sessionId, entries }, sender) =>
       showSessionMenu(sessionId, entries, sender)

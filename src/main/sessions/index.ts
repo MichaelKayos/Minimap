@@ -18,16 +18,24 @@ import type {
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
-import { cacheSessionList, isSessionInside, overviewOf, sessionsOf } from './session-list'
+import {
+  cacheSessionList,
+  isSessionInside,
+  overviewOf,
+  sessionsOf,
+  type StartedFromSource
+} from './session-list'
+import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import { logError } from '../logger'
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { join } from 'node:path'
 import { showAttention } from '../attention-window'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
 
 /** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
-export interface SessionSources {
+interface SessionSources {
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'listAgents'>
   data: ClaudeData
@@ -48,6 +56,20 @@ export function initSessions(given: SessionSources): void {
 function ready(): SessionSources {
   if (!sources) throw new Error('initSessions fehlt.')
   return sources
+}
+
+let startedFromSource: StartedFromSource | undefined
+
+/** Merkt sich in `userData/started-from.json`, welche Session welche gestartet hat. */
+function startedFrom(): StartedFromSource {
+  if (!startedFromSource) {
+    const store = createStartedFromStore(join(app.getPath('userData'), 'started-from.json'))
+    const scanner = createStartedFromScanner(store, schedulePush, (error) =>
+      logError('Sessions gestartet aus', error)
+    )
+    startedFromSource = { pairs: () => store.pairs(), scan: scanner.request }
+  }
+  return startedFromSource
 }
 
 let transcripts: Promise<TranscriptIndex> | undefined
@@ -148,7 +170,7 @@ export async function environmentSessions(
   const watched = await watchedTranscripts()
   const desktop = await watchedDesktopArchive()
   const all = await (fresh ? sessionList.fresh() : sessionList.read())
-  return sessionsOf(environmentPath, all, watched, desktop, liveActivity)
+  return sessionsOf(environmentPath, all, watched, desktop, liveActivity, startedFrom())
 }
 
 /**
@@ -170,7 +192,7 @@ export async function openWindowSessions(): Promise<Session[]> {
   const desktop = await watchedDesktopArchive()
   const all = await sessionList.fresh()
   const lists = windows.map(({ environment }) =>
-    sessionsOf(environment.path, all, watched, desktop, liveActivity)
+    sessionsOf(environment.path, all, watched, desktop, liveActivity, startedFrom())
   )
   return (await Promise.all(lists)).flat()
 }
@@ -246,7 +268,7 @@ async function push(): Promise<void> {
     for (const { environment, contents } of targets) {
       const live = watchedActivity()
       const sessions = await timeOperation('sessions.project', () =>
-        sessionsOf(environment.path, all, watched, desktop, live)
+        sessionsOf(environment.path, all, watched, desktop, live, startedFrom())
       )
       // Das Fenster kann inzwischen zu sein.
       if (contents.isDestroyed()) continue

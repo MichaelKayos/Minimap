@@ -6,7 +6,7 @@ import type { HistoryEntry } from '../shared/session'
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 
-export interface HistoryDependencies {
+interface HistoryDependencies {
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
   historyOf(sessionId: string): Promise<HistoryEntry[]>

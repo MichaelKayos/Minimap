@@ -17,6 +17,9 @@ import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
+import OrderedPair from './OrderedPair.vue'
+import PermissionModes from './PermissionModes.vue'
+import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
 import type { DialogPreset, TicketLink } from '../stores/terminals'
 
@@ -103,6 +106,9 @@ onMounted(() => {
 
 /** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
 const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
+const summaryToggle = computed(() =>
+  optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
+)
 /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
@@ -144,7 +150,7 @@ function keydown(event: KeyboardEvent): void {
   -->
   <dialog
     ref="dialog"
-    class="new-session-dialog"
+    class="modal-dialog simple-dialog new-session-dialog"
     aria-labelledby="new-session-title"
     @cancel.prevent="$emit('cancel')"
     @close="$emit('cancel')"
@@ -163,126 +169,98 @@ function keydown(event: KeyboardEvent): void {
       </button>
     </header>
     <div class="fields">
-      <div v-if="preset?.ticket" class="ticket-preset">
-        <p v-if="preset.ticket.phase" class="phase-explain">{{ preset.ticket.phase.explain }}</p>
-        <p class="ticket-path"><AppIcon name="file" /> <span>{{ t.workflow.start.preset(preset.ticket.label) }} · <code>{{ preset.ticket.path }}</code></span></p>
-        <p v-if="preset.ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
-      </div>
+      <TicketPreset v-if="preset?.ticket" :ticket="preset.ticket" />
       <div v-if="failure" class="failure" role="alert">
         {{ failure.text }}
         <ErrorDetails :error="failure" />
       </div>
 
-      <!-- Aus einem Ticket: erst Name und Auftrag, das Übrige darunter. -->
-      <template v-if="preset">
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-          <input v-model="input.name" type="text" autocomplete="off" />
-        </label>
-
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-          <textarea v-model="input.prompt" rows="9" autofocus></textarea>
-        </label>
-
-        <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
-        <label v-if="preset.ticket?.moveTo" class="move-ticket">
-          <input v-model="moveTicket" type="checkbox" />
-          {{ t.workflow.start.move(preset.ticket.moveTo.title) }}
-        </label>
-      </template>
-
-      <div class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
-        <FolderSearch
-          ref="folderSearch"
-          v-model="input.folder"
-          :list="folders"
-          :environment-name="environmentName"
-        />
-      </div>
-
-      <button
-        v-if="preset?.ticket"
-        type="button"
-        class="options-summary"
-        aria-controls="new-session-options"
-        :aria-expanded="optionsOpen"
-        @click="optionsOpen = !optionsOpen"
-      >
-        <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
-        <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
-        <span class="summary-toggle">– {{ optionsOpen ? t.sessionDialogs.newSession.collapse : t.sessionDialogs.newSession.change }}</span>
-      </button>
-
-      <div v-show="optionsOpen" id="new-session-options" class="options">
-        <div class="pair">
+      <!-- Aus einem Ticket: erst Name und Auftrag, das Übrige darunter; sonst umgekehrt. -->
+      <OrderedPair :reversed="!preset">
+        <template #first>
           <label class="field">
-            <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
-            <select v-model="input.model">
-              <option v-for="option in options.models" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
+            <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+            <input v-model="input.name" type="text" autocomplete="off" />
           </label>
-          <label class="field">
-            <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
-            <select v-model="input.effort">
-              <option v-for="option in options.efforts" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
-        </div>
 
-        <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
-        <fieldset class="field">
-          <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
-          <div class="modes">
-            <label
-              v-for="option in options.permissionModes"
-              :key="option.value"
-              :class="{ danger: option.value === 'bypassPermissions' }"
-            >
-              <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
-              <span class="mode">
-                <span class="mode-name">
-                  {{ option.label }}
-                  <code v-if="option.value">{{ option.value }}</code>
-                  <span v-if="option.warning">{{ option.warning }}</span>
-                </span>
-                <small v-if="option.explanation" class="mode-explanation">{{ option.explanation }}</small>
-              </span>
-            </label>
+          <label class="field">
+            <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+            <textarea v-model="input.prompt" :rows="preset ? 9 : 3" autofocus></textarea>
+          </label>
+
+          <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
+          <label v-if="preset?.ticket?.moveTo" class="move-ticket">
+            <input v-model="moveTicket" type="checkbox" />
+            {{ t.workflow.start.move(preset.ticket.moveTo.title) }}
+          </label>
+        </template>
+        <template #second>
+          <div class="field">
+            <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
+            <FolderSearch
+              ref="folderSearch"
+              v-model="input.folder"
+              :list="folders"
+              :environment-name="environmentName"
+            />
           </div>
-        </fieldset>
-      </div>
 
-      <template v-if="!preset">
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-          <input v-model="input.name" type="text" autocomplete="off" />
-        </label>
+          <button
+            v-if="preset?.ticket"
+            type="button"
+            class="options-summary"
+            aria-controls="new-session-options"
+            :aria-expanded="optionsOpen"
+            @click="optionsOpen = !optionsOpen"
+          >
+            <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
+            <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
+            <span class="summary-toggle">– {{ summaryToggle }}</span>
+          </button>
 
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
-          <textarea v-model="input.prompt" rows="3" autofocus></textarea>
-        </label>
-      </template>
+          <div v-show="optionsOpen" id="new-session-options" class="options">
+            <div class="pair">
+              <label class="field">
+                <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
+                <select v-model="input.model">
+                  <option v-for="option in options.models" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="caption">{{ t.sessionDialogs.newSession.effort }}</span>
+                <select v-model="input.effort">
+                  <option v-for="option in options.efforts" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
+            <fieldset class="field">
+              <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
+              <PermissionModes v-model="input.permissionMode" :options="options.permissionModes" />
+            </fieldset>
+          </div>
+        </template>
+      </OrderedPair>
     </div>
 
     <div class="actions">
-      <button
-        v-if="changed"
-        type="button"
-        class="button quiet reset"
-        :title="t.sessionDialogs.newSession.resetHint"
-        aria-describedby="new-session-reset-hint"
-        @click="reset"
-      >
-        {{ t.sessionDialogs.newSession.reset }}
-      </button>
-      <span v-if="changed" id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
+      <template v-if="changed">
+        <button
+          type="button"
+          class="button quiet reset"
+          :title="t.sessionDialogs.newSession.resetHint"
+          aria-describedby="new-session-reset-hint"
+          @click="reset"
+        >
+          {{ t.sessionDialogs.newSession.reset }}
+        </button>
+        <span id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
+      </template>
       <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
@@ -292,15 +270,9 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
-  box-sizing: border-box;
-  padding: 0;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
   overflow: auto;
 }
 
@@ -309,22 +281,9 @@ function keydown(event: KeyboardEvent): void {
   flex-direction: column;
 }
 
-.new-session-dialog::backdrop {
-  background: var(--backdrop);
-}
-
 .dialog-heading,
 .actions {
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 7px;
-  padding: 12px 16px;
-}
-
-.dialog-heading {
-  border-bottom: 1px solid var(--line);
 }
 
 .fields {
@@ -333,16 +292,6 @@ function keydown(event: KeyboardEvent): void {
   flex-shrink: 0;
   gap: 11px;
   padding: 14px 16px;
-}
-
-h1 {
-  margin: 0;
-  font-size: var(--text-l);
-}
-
-.ticket-preset p {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .heading-text {
@@ -354,38 +303,6 @@ h1 {
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-.ticket-preset {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.phase-explain {
-  color: var(--text);
-}
-
-.ticket-path {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.ticket-path :deep(svg) {
-  flex: none;
-  align-self: center;
-}
-
-.ticket-path code {
-  font-family: var(--mono);
-}
-
-/* Ein Hinweis, kein Status: Amber gehört „braucht dich“. */
-.linked-notice {
-  color: var(--text);
 }
 
 .options {
@@ -443,13 +360,6 @@ h1 {
   gap: 8px;
 }
 
-.close {
-  width: 30px;
-  height: 30px;
-  min-height: 0;
-  padding: 0;
-}
-
 .failure {
   margin: 0;
   color: var(--red);
@@ -491,60 +401,8 @@ legend {
   padding: 0 4px;
 }
 
-.modes {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.modes label {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 23px;
-  padding: 2px 0;
-  font-size: var(--text-s);
-  cursor: pointer;
-}
-
-.mode {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Zwischen Elementen mit Zeilenumbruch fällt das Leerzeichen weg. */
-.mode-name > span {
-  margin-left: 4px;
-}
-
-.mode-name code {
-  margin-left: 4px;
-  color: var(--muted);
-  font: var(--text-s) var(--mono);
-}
-
-.mode-explanation {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 400;
-}
-
 .reset {
   margin-right: auto;
-}
-
-.modes input {
-  margin: 3px 0 0;
-  accent-color: var(--accent);
-}
-
-.modes .danger {
-  color: var(--red);
-  font-weight: 600;
-}
-
-.danger input {
-  accent-color: var(--red);
 }
 
 select,
@@ -566,8 +424,6 @@ textarea {
 }
 
 .actions {
-  justify-content: flex-end;
   flex-wrap: wrap;
-  border-top: 1px solid var(--line);
 }
 </style>

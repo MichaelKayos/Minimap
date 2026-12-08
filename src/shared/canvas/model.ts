@@ -6,7 +6,7 @@
 import type { PreviewSlot } from '../explorer'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
-export type End = 'none' | 'arrow'
+type End = 'none' | 'arrow'
 
 export interface CanvasNode {
   id: string
@@ -118,7 +118,7 @@ export interface CanvasUpdate {
   state: CanvasState
 }
 
-export type SaveResult =
+export type CanvasSaveResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei weicht von `baseHash` ab; nichts wurde geschrieben. */
   | { kind: 'changed'; state: CanvasState }

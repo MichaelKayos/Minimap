@@ -34,15 +34,15 @@ export function affectedBy(paths: readonly string[], targets: readonly string[])
 }
 
 /** Ordner an der Wurzel, deren Löschen eine eigene Warnung bekommt. */
-export const SENSITIVE_FOLDERS = ['.git', '.minimap'] as const
-export type SensitiveFolder = (typeof SENSITIVE_FOLDERS)[number]
+const SENSITIVE_FOLDERS = ['.git', '.minimap'] as const
+type SensitiveFolder = (typeof SENSITIVE_FOLDERS)[number]
 
 export function sensitiveIn(targets: readonly string[]): SensitiveFolder[] {
   return SENSITIVE_FOLDERS.filter((folder) => targets.includes(folder))
 }
 
 /** So viele Namen nennt die Rückfrage, danach nur noch die Anzahl. */
-export const NAMED_IN_QUESTION = 5
+const NAMED_IN_QUESTION = 5
 
 /** Die ersten Einträge und wie viele danach noch kommen. */
 export function listed(paths: readonly string[], limit = NAMED_IN_QUESTION): { shown: string[]; more: number } {

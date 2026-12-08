@@ -170,6 +170,26 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'C:/app/conpty.dll']])
   })
 
+  it('nennt ein fehlendes mitgeliefertes ConPTY beim Start und meldet es danach nur einmal', () => {
+    windowsPty.startPtyHelper()
+    helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: false, path: 'conpty.dll' } })
+    expect(log.logInfo).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
+      nodePty: '1.2.0-beta.19',
+      conpty: 'eingebaut',
+      missing: 'conpty.dll'
+    })
+    helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
+    helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
+    const missing = log.logError.mock.calls.filter(([name]) => name === 'Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten')
+    expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'conpty.dll']])
+  })
+
+  it('ignoriert Nachrichten für ein unbekanntes Terminal', () => {
+    const terminal = watch(windowsPty.spawnWindowsPty('claude', [], {}))
+    helper().emit('message', { kind: 'data', id: -1, data: 'fremd' })
+    expect(terminal.output).toEqual([])
+  })
+
   it('nennt beim Absturz Code und das Ende von stderr', () => {
     windowsPty.startPtyHelper()
     helper().stderr.emit('data', Buffer.from('a'.repeat(5_000)))

@@ -8,7 +8,7 @@
  */
 import { computed, nextTick } from 'vue'
 import { useMessages } from '../../i18n'
-import { statusWord, titleOf } from '../../status'
+import { sessionStatusWord, titleOf } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
@@ -41,7 +41,7 @@ function answer(kind: 'open' | 'new' | 'cancel'): void {
 
 <template>
   <WorkflowDialog :title="words.title(id)" @close="answer('cancel')" @submit="answer('open')">
-    <p class="start-question-text">{{ words.text(titleOf(session), statusWord(session?.status)) }}</p>
+    <p class="start-question-text">{{ words.text(titleOf(session), sessionStatusWord(session?.status)) }}</p>
     <template #actions="{ keys }">
       <button type="button" class="button quiet" @click="answer('cancel')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
       <button type="button" class="button start-new" @click="answer('new')">

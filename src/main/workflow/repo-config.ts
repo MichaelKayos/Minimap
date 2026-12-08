@@ -6,18 +6,17 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
-import { randomBytes } from 'node:crypto'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
 import { workflowConfig, workflowDefaults } from './config-store'
 import { readText } from './read'
-import { checkReference, serially } from './write'
+import { checkReference, replaceChecked, serially } from './write'
 
 type RepoRead =
   | { kind: 'none' }
@@ -40,7 +39,7 @@ export async function readRepoConfig(environmentPath: string, language: Language
   const version = (value as { version?: unknown }).version
   // Ohne `version` gilt die erste Fassung: So taugt auch eine von Hand geschriebene Datei.
   if (version !== undefined && version !== REPO_CONFIG_VERSION) return { kind: 'problem', problem: 'version' }
-  return { kind: 'ok', config: normalizeConfig(value, workflowDefaults(language)), hash: hashOf(text) }
+  return { kind: 'ok', config: normalizeConfig(value, workflowDefaults(language)), hash: sha256OfText(text) }
 }
 
 /** Die Konfiguration der Umgebung: aus dem Repository, wenn es die Datei gibt und sie taugt, sonst die lokale. */
@@ -72,7 +71,7 @@ export function repoConfigText(config: WorkflowConfig, withPrompts = true): stri
   return `${JSON.stringify(ordered, null, 2)}\n`
 }
 
-export type RepoWriteResult =
+type RepoWriteResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei hat sich seit `expected` geändert (oder entstand/verschwand). Sie bleibt, wie sie ist. */
   | { kind: 'changed' }
@@ -82,6 +81,13 @@ export type RepoWriteResult =
   | { kind: 'failed'; message: string }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** Legt `.minimap/workflow.json` samt Ordner an; nie über eine vorhandene Datei. */
+async function createRepoConfig(target: string, text: string): Promise<RepoWriteResult> {
+  await mkdir(dirname(target), { recursive: true })
+  await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
+  return { kind: 'saved', hash: sha256OfText(text) }
+}
 
 /**
  * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das
@@ -104,30 +110,12 @@ export async function writeRepoConfig(
     const current = found?.target ? await readText(found.target) : undefined
     writes.begin()
     try {
-      if (expected === null) {
-        if (found) return { kind: 'exists' }
-        await mkdir(dirname(target), { recursive: true })
-        await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
-        return { kind: 'saved', hash: hashOf(text) }
-      }
-      if (current === undefined || hashOf(current) !== expected) return { kind: 'changed' }
+      if (expected === null) return found ? { kind: 'exists' } : await createRepoConfig(target, text)
+      const unchanged = (now: string | undefined): boolean => now !== undefined && sha256OfText(now) === expected
+      if (!unchanged(current)) return { kind: 'changed' }
       if (current === text) return { kind: 'saved', hash: expected }
-      const real = found!.target!
-      const temp = join(dirname(real), `.${basename(real)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
-      try {
-        await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
-        // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
-        const again = await readText(real)
-        if (again === undefined || hashOf(again) !== expected) {
-          await rm(temp, { force: true })
-          return { kind: 'changed' }
-        }
-        await replaceFile(temp, real)
-      } catch (error) {
-        await rm(temp, { force: true }).catch(() => undefined)
-        throw error
-      }
-      return { kind: 'saved', hash: hashOf(text) }
+      const replaced = await replaceChecked(found!.target!, text, async () => unchanged(await readText(found!.target!)))
+      return replaced === 'changed' ? { kind: 'changed' } : { kind: 'saved', hash: sha256OfText(text) }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
       return { kind: 'failed', message: message(error) }

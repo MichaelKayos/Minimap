@@ -6,7 +6,7 @@ import { columnOf } from '../../shared/workflow/board'
 import { defaultConfig } from '../../shared/workflow/config'
 import type { Ticket } from '../../shared/workflow/model'
 import { bugCriteria } from '../../shared/workflow/prompt'
-import { hashOf, replaceFile } from '../explorer/canvas-file'
+import { replaceFile, sha256OfText } from '../explorer/canvas-file'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
 import { readTicketImage } from './images'
 import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } from './repo-config'
@@ -175,7 +175,7 @@ describe('Schreiben', () => {
     expect(await updateTicket(environment, config, path, hash, { kind: 'addReference', path: '../x' }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
     expect(await updateTicket(environment, config, path, hash, { kind: 'addReference', path: 'notes: 1.md' }, 'de')).toEqual({ kind: 'refused', reason: 'unsupported' })
     await put('.scratch/a/spec.md', '# A')
-    expect(await updateTicket(environment, config, '.scratch/a/spec.md', hashOf('# A'), { kind: 'stage', stage: 'build' }, 'de'))
+    expect(await updateTicket(environment, config, '.scratch/a/spec.md', sha256OfText('# A'), { kind: 'stage', stage: 'build' }, 'de'))
       .toEqual({ kind: 'refused', reason: 'outside' })
   })
 

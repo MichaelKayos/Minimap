@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CanvasDoc } from '../../../shared/canvas/model'
-import { noticeView, type NoticeTexts } from './notice'
+import { noticeActions, noticeView, type NoticeTexts } from './notice'
 
 const texts: NoticeTexts = {
   overwritten: (what, more) => `überschrieben: ${what} +${more}`,
@@ -25,5 +25,15 @@ describe('noticeView', () => {
     expect(noticeView({ kind: 'saveFailed', message: 'gesperrt' }, texts)).toEqual({ kind: 'saveFailed', text: 'Fehler: gesperrt' })
     expect(noticeView({ kind: 'invalid' }, texts)).toEqual({ kind: 'invalid', text: 'ungültig' })
     expect(noticeView({ kind: 'deleted' }, texts)).toEqual({ kind: 'deleted', text: 'gelöscht' })
+  })
+})
+
+describe('noticeActions', () => {
+  it('bietet je Art die passenden Knöpfe', () => {
+    expect(noticeActions(undefined)).toEqual([])
+    expect(noticeActions('overwritten')).toEqual(['undoOverwritten', 'dismiss'])
+    expect(noticeActions('deleted')).toEqual(['restore', 'close'])
+    expect(noticeActions('saveFailed')).toEqual(['retry'])
+    expect(noticeActions('invalid')).toEqual([])
   })
 })

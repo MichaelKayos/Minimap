@@ -37,7 +37,7 @@ import { event, message, none, request, type } from './define'
 import { filledPath, MAX_NAME, path, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
-export const MAX_REFERENCE_PATHS = 200
+const MAX_REFERENCE_PATHS = 200
 
 const columnId = v.pipe(v.string(), v.maxLength(40))
 const text = (max: number): v.GenericSchema<string> => v.pipe(v.string(), v.maxLength(max))
@@ -121,7 +121,7 @@ export type SaveConfigResult =
   | { kind: 'failed'; message: string }
 
 /** Ergebnis von „Im Repository speichern“. */
-export type StoreInRepoResult =
+type StoreInRepoResult =
   | { kind: 'saved'; state: WorkflowConfigState }
   /** Es gibt `.minimap/workflow.json` schon; sie bleibt, wie sie ist. */
   | { kind: 'exists'; state: WorkflowConfigState }

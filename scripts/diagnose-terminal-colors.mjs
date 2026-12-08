@@ -7,7 +7,7 @@
 //
 // Aufruf: node scripts/diagnose-terminal-colors.mjs <vertrauter Ordner> [Ausgabeordner]
 // Der Ordner muss in Claude Code schon vertraut sein („Workspace not trusted“ sonst).
-import { execFileSync, spawn as spawnChild } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, release, tmpdir } from 'node:os'
@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path'
 // Dieselbe Suche nach `claude` (auch `claude.cmd` von npm) und dieselbe Umgebung
 // wie die App. Node lädt die TypeScript-Datei direkt; sie hängt nur an `node:*`.
 import { claudeEnvironment, findClaudeLaunch } from '../src/main/adapters/platform/win32-launch.ts'
+import { runChild } from './lib/run-child.mjs'
 
 const [folder, outArg] = process.argv.slice(2)
 if (!folder) {
@@ -43,13 +44,7 @@ function appEnv(without = []) {
   return env
 }
 
-const run = (args, env) => new Promise((done) => {
-  const child = spawnChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-  let out = ''
-  child.stdout.on('data', (d) => (out += d))
-  child.stderr.on('data', (d) => (out += d))
-  child.on('close', (code) => done({ code, out }))
-})
+const run = (args, env) => runChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true })
 
 const attach = (id, env, label) => new Promise((done) => {
   let raw = ''
