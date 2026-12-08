@@ -5,9 +5,6 @@
  */
 import { join } from 'node:path'
 
-/** Der Name der Datei mit den Einstellungen der App im Nutzerdatenordner. */
-export const SETTINGS_FILE = 'settings.json'
-
 interface AppInfo {
   version: string
   packaged: boolean

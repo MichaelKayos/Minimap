@@ -2,9 +2,16 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { createAppData } from '../adapters/app-data'
 import type { Session } from '../../shared/session'
 import type { TranscriptIndex } from '../ports/claude-data'
 import { createStartedFromScanner, createStartedFromStore, matchStarts, withStartedFrom } from './started-from'
+
+/** Der Pfad einer Datei in einem neuen Ordner. */
+const inTempFolder = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'minimap-scan-'))
+  return (name: string) => join(dir, name)
+}
 
 const parentId = 'aaaaaaaa-0000-4000-8000-000000000001'
 const childId = 'b2818665-0000-4000-8000-000000000002'
@@ -90,33 +97,42 @@ describe('Speicher der Paare', () => {
   const folder = mkdtempSync(join(tmpdir(), 'minimap-started-from-'))
   afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
+  /** Ein eigener Ordner je Fall: Die Datei heißt immer `started-from.json`. */
+  const profile = (name: string): string => {
+    const dir = join(folder, name)
+    mkdirSync(dir)
+    return dir
+  }
+  const dataIn = (dir: string) => createAppData((name) => join(dir, name))
+
   it('beginnt leer ohne Datei und bei kaputter Datei', () => {
-    expect(createStartedFromStore(join(folder, 'fehlt.json')).pairs()).toEqual({})
-    const broken = join(folder, 'kaputt.json')
-    writeFileSync(broken, '{nicht json')
-    expect(createStartedFromStore(broken).pairs()).toEqual({})
+    expect(createStartedFromStore(dataIn(profile('fehlt'))).pairs()).toEqual({})
+    const broken = profile('kaputt')
+    writeFileSync(join(broken, 'started-from.json'), '{nicht json')
+    expect(createStartedFromStore(dataIn(broken)).pairs()).toEqual({})
   })
 
   it('schreibt nur, wenn etwas Neues dazukommt, und liest es wieder', () => {
-    const file = join(folder, 'paare.json')
-    const store = createStartedFromStore(file)
+    const dir = profile('paare')
+    const file = join(dir, 'started-from.json')
+    const store = createStartedFromStore(dataIn(dir))
     expect(store.add({})).toBe(false)
     expect(store.add({ a: 'p' })).toBe(true)
     const written = readFileSync(file, 'utf8')
     expect(store.add({ a: 'p' })).toBe(false)
     expect(readFileSync(file, 'utf8')).toBe(written)
-    expect(createStartedFromStore(file).pairs()).toEqual({ a: 'p' })
+    expect(createStartedFromStore(dataIn(dir)).pairs()).toEqual({ a: 'p' })
   })
 
   it('behält höchstens so viele Paare und lässt die ältesten fallen', () => {
-    const store = createStartedFromStore(join(folder, 'viele.json'), 2)
+    const store = createStartedFromStore(dataIn(profile('viele')), 2)
     store.add({ a: 'p' })
     store.add({ b: 'p', c: 'p' })
     expect(Object.keys(store.pairs())).toEqual(['b', 'c'])
   })
 
   it('zählt ein geändertes Paar als neu und kürzt es nicht zuerst weg', () => {
-    const store = createStartedFromStore(join(folder, 'geaendert.json'), 2)
+    const store = createStartedFromStore(dataIn(profile('geaendert')), 2)
     store.add({ a: 'p', b: 'p' })
     store.add({ a: 'q', c: 'p' })
     expect(store.pairs()).toEqual({ a: 'q', c: 'p' })
@@ -124,16 +140,16 @@ describe('Speicher der Paare', () => {
 
   it('überschreibt eine Datei nicht, die nur gerade nicht lesbar ist', () => {
     // Ein Ordner statt der Datei: Lesen schlägt mit EISDIR fehl, nicht mit ENOENT.
-    const unreadable = join(folder, 'ordner.json')
-    mkdirSync(unreadable)
-    const store = createStartedFromStore(unreadable)
+    const dir = profile('ordner')
+    mkdirSync(join(dir, 'started-from.json'))
+    const store = createStartedFromStore(dataIn(dir))
     expect(store.pairs()).toEqual({})
     expect(store.add({ a: 'p' })).toBe(false)
   })
 
   it('merkt ein Paar erst, wenn das Schreiben gelang, und versucht es erneut', () => {
     const blocker = join(folder, 'datei')
-    const store = createStartedFromStore(join(blocker, 'unten.json'))
+    const store = createStartedFromStore(dataIn(join(blocker, 'unten')))
     // Erst lesen (es gibt noch nichts), dann das Schreiben sperren: Eine Datei steht,
     // wo der Ordner hin müsste. Vorher gesperrt, schlüge unter macOS und Linux schon
     // das Lesen fehl (ENOTDIR statt ENOENT), und add schriebe gar nicht erst.
@@ -148,7 +164,7 @@ describe('Speicher der Paare', () => {
 
 describe('Suche im Hintergrund', () => {
   it('findet Paare, speichert sie und meldet es einmal', async () => {
-    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const store = createStartedFromStore(createAppData(inTempFolder()))
     const found = vi.fn()
     const transcripts = {
       startedSessionsOf: async (ids: string[]) => (ids.includes(parentId) ? [start] : []),
@@ -167,7 +183,7 @@ describe('Suche im Hintergrund', () => {
   })
 
   it('verliert keine Anfrage eines anderen Ordners, während eine Suche läuft', async () => {
-    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const store = createStartedFromStore(createAppData(inTempFolder()))
     const waiting: (() => void)[] = []
     const release = (): void => waiting.forEach((resolve) => resolve())
     const slow = {
@@ -194,7 +210,7 @@ describe('Suche im Hintergrund', () => {
   })
 
   it('nimmt den Vermerk von Claude Code (derived-from) vor dem Schluss aus backgrounded', async () => {
-    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const store = createStartedFromStore(createAppData(inTempFolder()))
     const desktopParent = 'ffffffff-0000-4000-8000-000000000006'
     const launchedChild = '12345678-0000-4000-8000-000000000007'
     const transcripts = {
@@ -207,7 +223,7 @@ describe('Suche im Hintergrund', () => {
   })
 
   it('ersetzt ein früher aus backgrounded gemerktes Paar, sobald derived-from etwas anderes nennt', async () => {
-    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const store = createStartedFromStore(createAppData(inTempFolder()))
     store.add({ [childId]: parentId })
     const desktopParent = 'ffffffff-0000-4000-8000-000000000006'
     const transcripts = {
@@ -221,7 +237,7 @@ describe('Suche im Hintergrund', () => {
   })
 
   it('meldet einen Fehler der Suche und läuft danach weiter', async () => {
-    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const store = createStartedFromStore(createAppData(inTempFolder()))
     const onError = vi.fn()
     const broken = { startedSessionsOf: async () => { throw new Error('kaputt') }, launchedFrom: async () => undefined } as unknown as TranscriptIndex
     const working = { startedSessionsOf: async () => [start], launchedFrom: async () => undefined } as unknown as TranscriptIndex

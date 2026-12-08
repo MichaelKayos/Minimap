@@ -7,7 +7,10 @@ import type { Environment } from '../shared/environment'
 import { asWindow, createFakeWindow, type FakeWindow } from '../../tests/unit/fake-window'
 
 const electron = vi.hoisted(() => ({ userData: '', showOpenDialog: vi.fn() }))
-vi.mock('./app-files', () => ({ appFile: (name: string) => `${electron.userData}/${name}` }))
+vi.mock('./app-data', async () => {
+  const { createAppData } = await import('./adapters/app-data')
+  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
+})
 vi.mock('electron', () => ({
   dialog: { showOpenDialog: electron.showOpenDialog }
 }))

@@ -6,10 +6,11 @@
  */
 import { workflow } from '../../shared/contract/workflow'
 import type { BoardPreferences } from '../../shared/workflow/model'
-import { appFile, SETTINGS_FILE } from '../app-files'
+import { asObject } from '../../shared/as-object'
+import { appData } from '../app-data'
 import { broadcast } from '../ipc/publish'
-import { asObject, readJsonFile, writeJsonFile } from '../json-file'
 import { logError } from '../logger'
+import { APP_FILES } from '../ports/app-data'
 
 const KEYS = {
   openOnly: 'workflowOpenOnly',
@@ -17,7 +18,6 @@ const KEYS = {
   ticketSession: 'workflowTicketSession',
   bugSession: 'workflowBugSession'
 } as const
-const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 let current: BoardPreferences | undefined
 
@@ -25,7 +25,7 @@ export function boardPreferences(): BoardPreferences {
   if (!current) {
     let stored: Record<string, unknown> = {}
     try {
-      stored = asObject(readJsonFile(settingsFilePath()))
+      stored = asObject(appData().read(APP_FILES.settings))
     } catch (error) {
       logError('workflow.preferences.read', error)
     }
@@ -54,8 +54,7 @@ export function setBoardPreferences(change: { [K in keyof BoardPreferences]?: Bo
   current = next
   try {
     // Andere Einstellungen in der Datei bleiben. Eine Wahl, die es noch nicht gibt, kommt nicht in die Datei.
-    const stored = Object.fromEntries(keys.filter((key) => next[key] !== undefined).map((key) => [KEYS[key], next[key]]))
-    writeJsonFile(settingsFilePath(), { ...asObject(readJsonFile(settingsFilePath())), ...stored })
+    for (const key of keys) if (next[key] !== undefined) appData().setKey(APP_FILES.settings, KEYS[key], next[key])
   } catch (error) {
     // Bis zum Beenden gilt die Wahl trotzdem.
     logError('workflow.preferences.write', error)

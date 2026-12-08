@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
-vi.mock('./app-files', () => ({
-  appFile: (name: string) => `${electron.userData}/${name}`,
-  SETTINGS_FILE: 'settings.json'
-}))
+vi.mock('./app-data', async () => {
+  const { createAppData } = await import('./adapters/app-data')
+  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
+})
 const broadcast = vi.hoisted(() => vi.fn())
 vi.mock('./ipc/publish', () => ({ broadcast }))
 vi.mock('./logger', () => ({ logError: vi.fn() }))

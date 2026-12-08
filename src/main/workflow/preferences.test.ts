@@ -10,10 +10,10 @@ const sent: { channel: string; value: unknown }[] = []
 vi.mock('../ipc/publish', () => ({
   broadcast: (entry: { channel: string }, value: unknown) => sent.push({ channel: entry.channel, value })
 }))
-vi.mock('../app-files', () => ({
-  appFile: (name: string) => `${userData}/${name}`,
-  SETTINGS_FILE: 'settings.json'
-}))
+vi.mock('../app-data', async () => {
+  const { createAppData } = await import('../adapters/app-data')
+  return { appData: () => createAppData((name) => `${userData}/${name}`) }
+})
 vi.mock('../logger', () => ({ logError: vi.fn() }))
 
 const settingsFile = (): string => join(userData, 'settings.json')

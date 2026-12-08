@@ -1,12 +1,14 @@
 /** Anfragen der Einrichtung eines Ordners (app-rahmen/22). */
+import { asObject } from '../../../shared/as-object'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
-import { appFile, appInfo, SETTINGS_FILE } from '../../app-files'
-import { asObject, readJsonFile, writeJsonFile } from '../../json-file'
+import { appData } from '../../app-data'
+import { appFile, appInfo } from '../../app-files'
 import { logError } from '../../logger'
+import { APP_FILES } from '../../ports/app-data'
 import { sessionTemplateSeeder } from '../../setup/session-templates'
 import { planSetup, runSetup, setupState, type SetupContext } from '../../setup/setup'
 import { environmentWindowContents } from '../../windows'
@@ -25,12 +27,11 @@ const DISMISSED_KEY = 'setupHintDismissed'
 const OFFERED_KEY = 'setupOffered'
 /** `false` in `settings.json`: Der Dialog geht nie von selbst auf (etwa in den Testprofilen der E2E-Tests). */
 const AUTO_OFFER_KEY = 'setupAutoOffer'
-const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 /** Geht der Dialog in einem neuen Ordner von selbst auf? Vorgabe: ja. */
 function autoOffer(): boolean {
   try {
-    return asObject(readJsonFile(settingsFilePath()))[AUTO_OFFER_KEY] !== false
+    return asObject(appData().read(APP_FILES.settings))[AUTO_OFFER_KEY] !== false
   } catch {
     return true
   }
@@ -38,7 +39,7 @@ function autoOffer(): boolean {
 
 function foldersIn(key: string): string[] {
   try {
-    const value = asObject(readJsonFile(settingsFilePath()))[key]
+    const value = asObject(appData().read(APP_FILES.settings))[key]
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
   } catch (error) {
     logError(`setup.${key}.read`, error)
@@ -49,9 +50,8 @@ function foldersIn(key: string): string[] {
 /** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
 function addFolder(key: string, environmentPath: string): void {
   try {
-    const file = settingsFilePath()
     const folders = foldersIn(key)
-    if (!folders.includes(environmentPath)) writeJsonFile(file, { ...asObject(readJsonFile(file)), [key]: [...folders, environmentPath] })
+    if (!folders.includes(environmentPath)) appData().setKey(APP_FILES.settings, key, [...folders, environmentPath])
   } catch (error) {
     logError(`setup.${key}.write`, error)
   }

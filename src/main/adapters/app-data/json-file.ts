@@ -2,12 +2,6 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-/** Was kein Objekt ist, gilt als leeres. */
-export const asObject = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-
 /**
  * `undefined`, wenn es die Datei nicht gibt oder sie kein JSON enthält.
  * Nicht lesbar heißt nicht leer: Dann schlägt der Aufruf fehl, sonst würde der

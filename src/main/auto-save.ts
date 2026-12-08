@@ -1,18 +1,17 @@
 /** Der Schalter „Automatisch speichern“. Er gilt für die ganze App und bleibt über einen Neustart. */
 import { preview } from '../shared/contract/preview'
-import { appFile, SETTINGS_FILE } from './app-files'
+import { asObject } from '../shared/as-object'
+import { appData } from './app-data'
 import { broadcast } from './ipc/publish'
-import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
-
-const settingsFilePath = (): string => appFile(SETTINGS_FILE)
+import { APP_FILES } from './ports/app-data'
 
 let on: boolean | undefined
 
 export function autoSaveOn(): boolean {
   if (on === undefined) {
     try {
-      on = asObject(readJsonFile(settingsFilePath()))['autoSave'] === true
+      on = asObject(appData().read(APP_FILES.settings))['autoSave'] === true
     } catch (error) {
       logError('auto-save.read', error)
       on = false
@@ -28,10 +27,7 @@ export function setAutoSave(value: boolean): void {
   if (before !== value) {
     try {
       // Andere Einstellungen in der Datei bleiben.
-      writeJsonFile(settingsFilePath(), {
-        ...asObject(readJsonFile(settingsFilePath())),
-        autoSave: value
-      })
+      appData().setKey(APP_FILES.settings, 'autoSave', value)
     } catch (error) {
       // Bis zum Beenden gilt die Wahl trotzdem.
       logError('auto-save.write', error)

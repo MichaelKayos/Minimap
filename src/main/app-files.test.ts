@@ -20,7 +20,7 @@ describe('Ordner und Angaben der App', () => {
     const files = await fresh()
     files.initAppFiles({ userData: 'daten', logs: join('daten', 'logs'), version: '1.2.3', packaged: true, runtime: '40.0.0' })
 
-    expect(files.appFile(files.SETTINGS_FILE)).toBe(join('daten', 'settings.json'))
+    expect(files.appFile('settings.json')).toBe(join('daten', 'settings.json'))
     expect(files.logFolder()).toBe(join('daten', 'logs'))
     expect(files.appInfo()).toEqual({ version: '1.2.3', packaged: true, runtime: '40.0.0' })
   })

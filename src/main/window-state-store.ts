@@ -3,16 +3,15 @@
  * und gibt sie beim nächsten Öffnen zurück (`window-state.ts` entscheidet).
  */
 import { screen, type BrowserWindow } from 'electron'
-import { appFile } from './app-files'
-import { asObject, readJsonFile, writeJsonFile } from './json-file'
+import { asObject } from '../shared/as-object'
+import { appData } from './app-data'
 import { logError } from './logger'
+import { APP_FILES } from './ports/app-data'
 import { restoredState, type WindowState } from './window-state'
-
-const stateFilePath = (): string => appFile('window-state.json')
 
 function readAll(): Record<string, unknown> {
   try {
-    return asObject(readJsonFile(stateFilePath()))
+    return asObject(appData().read(APP_FILES.windowState))
   } catch (error) {
     logError('window-state.read', error)
     return {}
@@ -30,7 +29,7 @@ export function rememberWindowState(path: string, window: BrowserWindow): void {
   window.on('close', () => {
     const bounds = window.getNormalBounds()
     try {
-      writeJsonFile(stateFilePath(), { ...readAll(), [path]: { ...bounds, maximized: window.isMaximized() } })
+      appData().replace(APP_FILES.windowState, { ...readAll(), [path]: { ...bounds, maximized: window.isMaximized() } })
     } catch (error) {
       logError('window-state.write', error)
     }

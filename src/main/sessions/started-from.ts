@@ -8,7 +8,8 @@
  * Dieser Vermerk gilt vor dem Schluss aus `backgrounded`.
  */
 import { sessionByAnyId, type Session } from '../../shared/session'
-import { asObject, readJsonFile, writeJsonFile } from '../json-file'
+import { asObject } from '../../shared/as-object'
+import { APP_FILES, type AppData } from '../ports/app-data'
 import type { StartedSession, TranscriptIndex } from '../ports/claude-data'
 
 /** So viele Paare bleiben gespeichert. Die ältesten fallen weg. */
@@ -101,14 +102,14 @@ interface StartedFromStore {
  * Ist sie nur gerade nicht lesbar, bleibt sie unberührt: `pairs()` ist dann leer,
  * `add` schreibt nichts, und der nächste Aufruf liest erneut.
  */
-export function createStartedFromStore(file: string, kept = STARTED_FROM_KEPT): StartedFromStore {
+export function createStartedFromStore(data: AppData, kept = STARTED_FROM_KEPT): StartedFromStore {
   let pairs: StartedFromPairs | undefined
 
   function load(): StartedFromPairs | undefined {
     if (!pairs) {
       const loaded: StartedFromPairs = {}
       try {
-        for (const [child, parent] of Object.entries(asObject(readJsonFile(file)))) {
+        for (const [child, parent] of Object.entries(asObject(data.read(APP_FILES.startedFrom)))) {
           if (typeof parent === 'string') loaded[child] = parent
         }
       } catch {
@@ -130,7 +131,7 @@ export function createStartedFromStore(file: string, kept = STARTED_FROM_KEPT): 
       const rest = Object.entries(known).filter(([child]) => !fresh.some(([key]) => key === child))
       const next = Object.fromEntries([...rest, ...fresh].slice(-kept))
       // Erst nach dem Schreiben im Speicher: Schlägt es fehl, versucht es der nächste Fund erneut.
-      writeJsonFile(file, next)
+      data.replace(APP_FILES.startedFrom, next)
       pairs = next
       return true
     }

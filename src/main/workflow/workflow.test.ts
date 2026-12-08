@@ -7,6 +7,8 @@ import { defaultConfig } from '../../shared/workflow/config'
 import type { Ticket } from '../../shared/workflow/model'
 import { bugCriteria } from '../../shared/workflow/prompt'
 import { replaceFile, sha256OfText } from '../explorer/canvas-file'
+import { createAppData } from '../adapters/app-data'
+import type { AppData } from '../ports/app-data'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
 import { readTicketImage } from './images'
 import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } from './repo-config'
@@ -443,7 +445,7 @@ describe('Feature bearbeiten', () => {
 
 describe('Einstellungen je Umgebung', () => {
   it('speichert und lädt je Umgebung', async () => {
-    const file = join(temp, 'workflow.json')
+    const file = createAppData((name) => join(temp, name))
     expect(workflowConfig(file, '/a', 'en').columns[0]!.title).toBe('Inbox')
     saveWorkflowConfig(file, '/a', { ...config, root: 'docs/features' }, 'de')
     expect(workflowConfig(file, '/a', 'de').root).toBe('docs/features')
@@ -537,7 +539,7 @@ describe('Neues Ticket in der Spalte seines Status (workflow-board/44)', () => {
 })
 
 describe('Konfiguration im Repository (workflow-board/41)', () => {
-  const local = (): string => join(temp, `local-${counter}.json`)
+  const local = (): AppData => createAppData((name) => join(temp, `local-${counter}`, name))
 
   it('gilt ohne Datei unverändert lokal', async () => {
     saveWorkflowConfig(local(), environment, { ...config, root: 'docs' }, 'de')

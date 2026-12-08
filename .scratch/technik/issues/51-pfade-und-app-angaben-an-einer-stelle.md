@@ -44,3 +44,4 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt B3. Plan: [T
 - „`settings.json` an genau einer Stelle“ gilt für die Datei der App. Die `settings.json` von Claude Code (`adapters/claude-data/settings.ts`) ist eine andere Datei und bleibt.
 - E2E-Harness (`tests/e2e/profile.ts` setzt `userData` und `logs` per `app.setPath` vor `compose`): unverändert, `initAppFiles` liest die Pfade danach. `tests/e2e/main.ts` und `main-real.ts` mussten nicht geändert werden. E2E nicht gelaufen (läuft beim Koordinator).
 - Die Unit-Tests ersetzen das `getPath`-Mock durch ein Mock von `app-files`.
+- Nachtrag aus Ticket 73: `SETTINGS_FILE` entfiel wieder; der Dateiname steht in `APP_FILES.settings` (`ports/app-data.ts`), weiterhin an genau einer Stelle.

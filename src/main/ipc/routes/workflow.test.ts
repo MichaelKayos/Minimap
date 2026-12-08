@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../app-files', () => ({ appFile: (name: string) => `/profil/${name}` }))
+vi.mock('../../app-data', () => ({ appData: () => ({}) }))
 vi.mock('../../logger', () => ({ logError: mocks.logError }))
 vi.mock('../../windows', () => ({
   environmentOf: () => null,

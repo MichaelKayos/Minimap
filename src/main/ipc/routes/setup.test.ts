@@ -21,9 +21,12 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../../app-files', () => ({
   appFile: (name: string) => `${state.userData}/${name}`,
-  SETTINGS_FILE: 'settings.json',
   appInfo: () => ({ version: '1.0.0', packaged: true, runtime: '1' })
 }))
+vi.mock('../../app-data', async () => {
+  const { createAppData } = await import('../../adapters/app-data')
+  return { appData: () => createAppData((name) => `${state.userData}/${name}`) }
+})
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
 vi.mock('../../windows', () => ({ environmentWindowContents: () => state.windows }))
 vi.mock('../../setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))

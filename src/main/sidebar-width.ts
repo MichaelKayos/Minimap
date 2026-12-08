@@ -3,14 +3,14 @@
  * und bleibt über einen Neustart, in `userData/settings.json` unter `sidebarWidth`.
  */
 import { app as appContract } from '../shared/contract/app'
+import { asObject } from '../shared/as-object'
 import { normalizeSidebarWidth } from '../shared/sidebar-width'
-import { appFile, SETTINGS_FILE } from './app-files'
+import { appData } from './app-data'
 import { broadcast } from './ipc/publish'
-import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
+import { APP_FILES } from './ports/app-data'
 
 const KEY = 'sidebarWidth'
-const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 let loaded = false
 let current: number | undefined
@@ -20,7 +20,7 @@ export function sidebarWidth(): number | undefined {
   if (!loaded) {
     loaded = true
     try {
-      current = normalizeSidebarWidth(asObject(readJsonFile(settingsFilePath()))[KEY])
+      current = normalizeSidebarWidth(asObject(appData().read(APP_FILES.settings))[KEY])
     } catch (error) {
       logError('sidebar-width.read', error)
     }
@@ -35,8 +35,7 @@ export function setSidebarWidth(width: number): void {
   current = next
   try {
     // Andere Einstellungen in der Datei bleiben.
-    const file = settingsFilePath()
-    writeJsonFile(file, { ...asObject(readJsonFile(file)), [KEY]: next })
+    appData().setKey(APP_FILES.settings, KEY, next)
   } catch (error) {
     // Bis zum Beenden gilt die Breite trotzdem.
     logError('sidebar-width.write', error)

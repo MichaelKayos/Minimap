@@ -6,7 +6,9 @@
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron'
-import { initAppFiles, logFolder } from '../app-files'
+import { appFile, initAppFiles, logFolder } from '../app-files'
+import { provideAppData } from '../app-data'
+import { createAppData } from '../adapters/app-data'
 import { finishDiagnosticsOnQuit } from '../diagnostics'
 import { initLanguage } from '../language'
 import { installMenu } from '../menu'
@@ -90,6 +92,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     packaged: app.isPackaged,
     runtime: process.versions.electron
   })
+  provideAppData(createAppData(appFile))
   logToFolder(logFolder())
   logUncaught()
   providePages(appPages)

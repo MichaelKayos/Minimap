@@ -4,7 +4,8 @@ import { messagesFor } from '../../shared/i18n'
 import { defaultConfig, normalizeConfig } from '../../shared/workflow/config'
 import type { WorkflowConfig } from '../../shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../shared/workflow/prompt'
-import { asObject, readJsonFile, writeJsonFile } from '../json-file'
+import { asObject } from '../../shared/as-object'
+import { APP_FILES, type AppData } from '../ports/app-data'
 
 /** Was gilt, bis der Nutzer etwas speichert. Spaltennamen und Vorlage folgen der Sprache. */
 export function workflowDefaults(language: Language): WorkflowConfig {
@@ -12,19 +13,19 @@ export function workflowDefaults(language: Language): WorkflowConfig {
 }
 
 /** Ohne gespeicherten Eintrag gilt die Vorgabe. Von Hand Geändertes wird geprüft. */
-export function workflowConfig(file: string, environmentPath: string, language: Language): WorkflowConfig {
+export function workflowConfig(data: AppData, environmentPath: string, language: Language): WorkflowConfig {
   const defaults = workflowDefaults(language)
-  const stored = asObject(readJsonFile(file))[environmentPath]
+  const stored = asObject(data.read(APP_FILES.workflow))[environmentPath]
   return stored === undefined ? defaults : normalizeConfig(stored, defaults)
 }
 
 export function saveWorkflowConfig(
-  file: string,
+  data: AppData,
   environmentPath: string,
   config: WorkflowConfig,
   language: Language
 ): WorkflowConfig {
   const next = normalizeConfig(config, workflowDefaults(language))
-  writeJsonFile(file, { ...asObject(readJsonFile(file)), [environmentPath]: next })
+  data.setKey(APP_FILES.workflow, environmentPath, next)
   return next
 }

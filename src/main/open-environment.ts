@@ -6,7 +6,7 @@ import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import { dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
-import { appFile } from './app-files'
+import { appData } from './app-data'
 import { isFolderNow } from './folders'
 import { detailOf, showNotice } from './window-notice'
 import { messages } from '../shared/i18n/current'
@@ -21,11 +21,9 @@ import {
 } from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
-const recentFilePath = (): string => appFile('environments.json')
-
 /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {
-  return markMissing(listRecentEnvironments(recentFilePath()), isFolderNow)
+  return markMissing(listRecentEnvironments(appData()), isFolderNow)
 }
 
 /** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
@@ -33,7 +31,7 @@ const forgotten = new Map<string, number>()
 
 /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
 export function forgetRecentEnvironment(path: string): void {
-  const removed = forgetEnvironment(recentFilePath(), path)
+  const removed = forgetEnvironment(appData(), path)
   if (removed) forgotten.set(removed.path, removed.openedAt)
   updateStartWindow(recentEnvironments())
 }
@@ -47,7 +45,7 @@ export function restoreRecentEnvironment(entry: { path: string }): void {
   const openedAt = forgotten.get(entry.path)
   if (openedAt === undefined) return
   forgotten.delete(entry.path)
-  restoreEnvironment(recentFilePath(), { path: entry.path, openedAt })
+  restoreEnvironment(appData(), { path: entry.path, openedAt })
   updateStartWindow(recentEnvironments())
 }
 
@@ -57,7 +55,7 @@ export function restoreRecentEnvironment(entry: { path: string }): void {
  * inzwischen, zeigt die Startseite das an der Karte, ohne System-Dialog (U19).
  */
 export async function openRecentEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
-  if (!isRecentEnvironment(recentFilePath(), path)) return
+  if (!isRecentEnvironment(appData(), path)) return
   if (!isFolderNow(path)) {
     updateStartWindow(recentEnvironments())
     return
@@ -94,7 +92,7 @@ export async function openEnvironment(path: string, origin: BrowserWindow | null
   let notSaved: { error: unknown } | undefined
   if (opened) {
     try {
-      rememberEnvironment(recentFilePath(), resolved)
+      rememberEnvironment(appData(), resolved)
       updateStartWindow(recentEnvironments())
     } catch (error) {
       notSaved = { error }
