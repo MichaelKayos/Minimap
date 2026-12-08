@@ -19,6 +19,7 @@ import {
   attachTerminal,
   resizeTerminal,
   terminalOwner,
+  terminalsEnded,
   terminalScreenReceived,
   writeTerminal
 } from '../../terminals'
@@ -111,6 +112,8 @@ async function attachNow(
   if (!ownStart && !(await sessionInEnvironment(environment.path, sessionId))) {
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
+  // Ein endendes `attach` der Session läuft erst zu Ende, dann kommt das neue.
+  await terminalsEnded(sessionId)
   // Eine neu geladene Seite fragt selbst noch einmal: Für den alten Aufruf startet keine PTY.
   if (!scope.alive) return false
   const session = { id: sessionId, attachId, cwd: environment.path }

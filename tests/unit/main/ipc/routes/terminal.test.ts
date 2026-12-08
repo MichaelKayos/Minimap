@@ -29,6 +29,7 @@ vi.mock('../../../../../src/main/terminals', () => ({
   resizeTerminal: vi.fn(),
   terminalOwner: vi.fn(),
   terminalScreenReceived: vi.fn(),
+  terminalsEnded: async () => {},
   writeTerminal: vi.fn()
 }))
 vi.mock('../../../../../src/main/windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }))
