@@ -107,8 +107,12 @@ describe('Speicher der Paare', () => {
 
   it('merkt ein Paar erst, wenn das Schreiben gelang, und versucht es erneut', () => {
     const blocker = join(folder, 'datei')
-    writeFileSync(blocker, '')
     const store = createStartedFromStore(join(blocker, 'unten.json'))
+    // Erst lesen (es gibt noch nichts), dann das Schreiben sperren: Eine Datei steht,
+    // wo der Ordner hin müsste. Vorher gesperrt, schlüge unter macOS und Linux schon
+    // das Lesen fehl (ENOTDIR statt ENOENT), und add schriebe gar nicht erst.
+    expect(store.pairs()).toEqual({})
+    writeFileSync(blocker, '')
     expect(() => store.add({ a: 'p' })).toThrow()
     expect(store.pairs()).toEqual({})
     rmSync(blocker)
