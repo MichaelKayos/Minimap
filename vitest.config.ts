@@ -45,6 +45,9 @@ export default defineConfig({
         test: {
           name: 'dom',
           environment: 'happy-dom',
+          // Je Worker einmal happy-dom statt je Datei; jede Datei bleibt in
+          // ihrem eigenen VM-Kontext getrennt (ADR 0010).
+          pool: 'vmThreads',
           include: ['src/renderer/**/*.test.ts'],
           exclude,
           setupFiles: ['./tests/unit/setup-dom.ts']

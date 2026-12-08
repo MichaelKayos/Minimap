@@ -8,6 +8,8 @@ Komponententests heißen `Foo.test.ts` und liegen neben `Foo.vue`. Gestubbt werd
 
 **Warum happy-dom:** Im Spike (Ticket 40) liefen `AskDialog.vue` (`<dialog>` mit `showModal()`, Esc als `cancel`) und `FilePreview.vue` (Editor, Speichern, An- und Abmelden) ohne Änderung an den Komponenten. jsdom kennt `showModal()` nicht. Renderer-Tests in Chrome (`docs/electron-testing.md`) wären näher am Fenster, kosten aber einen Browser je Lauf. Grenzen von happy-dom 21: `:modal` trifft nie zu, `showModal()` setzt den Fokus nicht auf `autofocus`, und `autofocus` fehlt als Eigenschaft (`tests/unit/setup-dom.ts` ergänzt sie, sonst setzt Vue `:autofocus="false"` als Attribut). `selectionStart` und `setSelectionRange` funktionieren. Fokus nach dem Öffnen eines Dialogs und Layout (Größen, Scrollen) bleiben deshalb E2E.
 
+Das Projekt `dom` läuft mit `pool: 'vmThreads'`: happy-dom entsteht einmal je Worker statt je Datei, jede Datei bleibt in ihrem eigenen VM-Kontext. Mit `forks` kostete das Anlegen der Umgebung 75 % der Laufzeit (62,7 s für 180 Dateien), mit `vmThreads` laufen sie in 16–20 s.
+
 Die Pakete sind exakt gepinnt. `@vue/test-utils` zieht über `js-beautify` alte `glob`/`minimatch` mit Sicherheitsmeldungen; ein `overrides`-Eintrag hebt sie auf die Versionen, die der Rest des Projekts schon nutzt.
 
 Grundlage: `.scratch/codebase-quality/research/tests/e2e-zu-unit-2026-12-08.md` und Ticket 40; entschieden am 8. Dezember 2026.

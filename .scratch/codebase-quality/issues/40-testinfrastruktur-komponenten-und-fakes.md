@@ -45,3 +45,5 @@ Beispiele: Komponente `AskDialog.test.ts`, `FilePreview.test.ts`; Hauptprozess m
 fallow: für `tests/unit/` keine Meldung (`createFakeApi` aufgeteilt). Bleibt: `resolveId` in `vitest.config.ts` genau auf CRAP 30.0 (geschätzte Coverage, Konfiguration wird nicht getestet).
 
 Laufzeit `npm test`: vorher 39,5 s (unter Last durch parallel laufende Agenten), nachher 28,7 s Vitest-Dauer im `npm run check` ohne andere Agenten; beide Messungen nicht unter gleicher Last. Die Umgebung happy-dom kostet laut Vitest 77 % der gemessenen Zeit (60 Dateien); `pool: 'vmThreads'` oder `isolate: false` wären der nächste Hebel, nicht umgesetzt. `npm run check` grün (Exit 0).
+
+**Nachtrag (2026-12-08):** Nach den Komponententests der Tickets 43–58 dauerte `npm test` 78 s (180 Dateien im Projekt `dom`, Umgebung 64 %). Das Projekt `dom` läuft jetzt mit `pool: 'vmThreads'`: `dom` allein 62,7 s mit `forks`, 16,3–19,8 s mit `vmThreads`; `npm test` gesamt 31,8 s. Gemessen, während im Hintergrund die E2E-Suite lief, beide Varianten unter derselben Last. Alle 3190 Tests grün.
