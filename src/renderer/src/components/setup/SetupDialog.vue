@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * Der Dialog „Projekt einrichten“ (app-rahmen/22): fragt nach dem
+ * Der Dialog „Projekt einrichten“ (setup-onboarding/01): fragt nach dem
  * Ticket-Ordner und zeigt je Datei, ob sie angelegt, um den Minimap-Abschnitt
  * ergänzt oder übersprungen wird. Geschrieben wird erst mit „Einrichten“; der
  * Hauptprozess plant dann selbst neu und überschreibt nichts. Danach startet
- * auf Wunsch die Einrichtungs-Session (app-rahmen/23): eine Claude-Session, die
+ * auf Wunsch die Einrichtungs-Session (setup-onboarding/02): eine Claude-Session, die
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -49,7 +49,7 @@ const workflow = useWorkflowStore()
 const startSession = ref(true)
 
 const root = ref('')
-/** Die Sprache der Dateien (app-rahmen/26): vorbelegt mit der der App, geraten wird nicht. */
+/** Die Sprache der Dateien (setup-onboarding/05): vorbelegt mit der der App, geraten wird nicht. */
 const language = ref<Language>(currentLanguage())
 const plan = ref<SetupPlan>()
 /** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */

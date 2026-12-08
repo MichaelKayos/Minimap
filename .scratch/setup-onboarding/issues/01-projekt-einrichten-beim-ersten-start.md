@@ -2,7 +2,9 @@
 stage: verify
 ---
 
-# 22: Projekt einrichten beim ersten Start in einem Ordner
+# 01: Projekt einrichten beim ersten Start in einem Ordner
+
+**Früher:** `app-rahmen/22`
 
 **What to build:** Minimap richtet einen Ordner auf Wunsch für die Arbeit mit Agenten ein. Ist der geöffnete Ordner nicht eingerichtet (kein `.minimap/setup.json`), zeigt die App einen unaufdringlichen Hinweis; dazu gibt es jederzeit die Aktion „Projekt einrichten…“. Ein Dialog zeigt, welche Dateien angelegt und welche übersprungen werden, und fragt nach dem Ticket-Ordner. Nach der Bestätigung legt Minimap die Agenten-Datei, `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, den Ticket-Ordner, `.minimap/workflow.json`, die Startvorlagen für Sessions und `.minimap/setup.json` an, ohne Vorhandenes zu überschreiben.
 

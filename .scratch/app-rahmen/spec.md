@@ -16,3 +16,5 @@ Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 
 - `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02, 03, 04, 05, 20
 - `feinschliff` ([Spezifikation](../technik/specs/feinschliff.md)): 15, 16, 17, 18, 19
+
+Die Tickets 22 bis 26 („Projekt einrichten“) stehen seit 2026-12-08 im Bereich [Setup & Onboarding](../setup-onboarding/spec.md) als 01 bis 05.

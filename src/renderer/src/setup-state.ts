@@ -1,5 +1,5 @@
 /**
- * Die Entscheidungen hinter „Projekt einrichten“ (app-rahmen/22, 23), ohne Vue:
+ * Die Entscheidungen hinter „Projekt einrichten“ (setup-onboarding/01, 02), ohne Vue:
  * was der Dialog zeigt, wann „Einrichten“ gesperrt ist und wann der Dialog von
  * selbst aufgeht. `SetupDialog.vue` und `ProjectSetup.vue` stellen nur dar.
  */

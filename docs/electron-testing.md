@@ -36,7 +36,7 @@ In `minimap.e2e.mjs` beginnt jeder Fall mit genau einem Fenster. Ließ der Fall 
 | `fake` | ersetzt (`tests/fakes/`) | ersetzt | die Abläufe der Oberfläche, siehe unten |
 | `real` | echt, wie in der App (`compose(hostParts())`, Bau `out-e2e-real/`) | nachgebaut (`tests/fake-claude/`), vorn im `PATH`; unter Windows als `claude.cmd` wie von npm | Prüfung beim Start, neue Session über `claude --bg`, `claude attach` in der echten PTY, Eingabe kommt an, Rückfall ohne mitgeliefertes ConPTY, Rückfrage beim Beenden im Fenster |
 | `sprache` | ersetzt | ersetzt | ohne `MINIMAP_LANGUAGE`: die im Menü gewählte Sprache bleibt über einen Neustart |
-| `englisch` | ersetzt | ersetzt | mit `MINIMAP_LANGUAGE=en`: die Einrichtung eines Projekts schreibt deutsche Dateien, obwohl die App englisch ist (`app-rahmen/26`); Startseite und Menü auf Englisch prüfen die Unit- und Komponententests |
+| `englisch` | ersetzt | ersetzt | mit `MINIMAP_LANGUAGE=en`: die Einrichtung eines Projekts schreibt deutsche Dateien, obwohl die App englisch ist (`setup-onboarding/05`); Startseite und Menü auf Englisch prüfen die Unit- und Komponententests |
 
 Die zweite Stufe kam mit Ticket `technik/22` dazu. Nur sie nutzt node-pty wirklich; die erste läuft mit einem nachgebauten `attach` (`terminal-fixture.cjs`), das Ausgabe schreibt und Eingabe mitschreibt. Unter Linux und macOS läuft sie mit eigenem `HOME` (und `ZDOTDIR`) im Testordner, mit leeren Startdateien der Shell (`scripts/lib/login-home.mjs`): Die App sucht `claude` über eine Login-Shell, und mit den Profilen des Nutzers stünde dort sein echtes `claude` vor dem nachgebauten (`technik/46`). `run.mjs` setzt sonst `MINIMAP_LANGUAGE=de`, damit die Sprache des Rechners nicht mitspielt.
 

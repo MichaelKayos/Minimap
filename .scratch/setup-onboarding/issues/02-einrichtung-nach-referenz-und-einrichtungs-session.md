@@ -2,13 +2,15 @@
 stage: verify
 ---
 
-# 23: Einrichtung nach der Referenz und Einrichtungs-Session
+# 02: Einrichtung nach der Referenz und Einrichtungs-Session
 
-**What to build:** Die Einrichtung aus app-rahmen/22 legt alles an, was ein Ordner für die Arbeit mit Minimap braucht, nach dem Vorbild dieses Repos (`CLAUDE.md`, `docs/agents/`, `docs/adr/`, ein erstes Feature). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog von selbst auf. Danach startet auf Wunsch eine Einrichtungs-Session, die den Nutzer befragt und prüft, ob alles zum Arbeiten mit der App und ihrem Workflow passt.
+**Früher:** `app-rahmen/23`
+
+**What to build:** Die Einrichtung aus setup-onboarding/01 legt alles an, was ein Ordner für die Arbeit mit Minimap braucht, nach dem Vorbild dieses Repos (`CLAUDE.md`, `docs/agents/`, `docs/adr/`, ein erstes Feature). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog von selbst auf. Danach startet auf Wunsch eine Einrichtungs-Session, die den Nutzer befragt und prüft, ob alles zum Arbeiten mit der App und ihrem Workflow passt.
 
 **Type:** task
 
-**Blocked by:** 22
+**Blocked by:** 01
 
 **Status:** claimed
 

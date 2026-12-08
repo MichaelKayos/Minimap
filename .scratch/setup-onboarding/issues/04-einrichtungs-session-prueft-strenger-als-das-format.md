@@ -2,13 +2,15 @@
 stage: verify
 ---
 
-# 25: Einrichtungs-Session prüft Tickets strenger als das Format
+# 04: Einrichtungs-Session prüft Tickets strenger als das Format
+
+**Früher:** `app-rahmen/25`
 
 **What to build:** Der Auftrag `init-session` verlangt für jedes Ticket `# NN: Title` und `**Status:**`, `docs/agents/issue-tracker.md` erlaubt für Wayfinding-Tickets aber auch `Status:` ohne Fettdruck und eine Überschrift ohne Nummer.
 
 **Type:** bug
 
-**Blocked by:** 23
+**Blocked by:** 02
 
 **Status:** ready-for-agent
 

@@ -33,7 +33,20 @@ const timesAnnounced = (text) => inPage((wanted) =>
 const listEntry = (title) => find(`//li[.//span[contains(@class, "name") and normalize-space(.)="${title}"]]`)
 const switchPanel = () => find('.context-top .switch-panel')
 const endedButton = () => find('button*=Beendet (')
-const switchFolder = () => find('button=Ordner wechseln')
+/**
+ * Ordner wechseln im Fenster des Projekts: „Datei → Ordner öffnen …“ ersetzt das Fenster.
+ * Den Knopf in der Seitenleiste gibt es seit app-rahmen/31 nicht mehr; der Umschalter
+ * der Titelzeile (29) öffnet daneben, statt zu ersetzen.
+ */
+const switchFolder = () => ({
+  click: () => main((electron, title) => {
+    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
+    const item = file.submenu.items.find((entry) => entry.label === 'Ordner öffnen …')
+    const window = electron.BrowserWindow.getAllWindows()
+      .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+    item.click(undefined, window)
+  }, projectName)
+})
 const openFolder = () => find('button*=Ordner öffnen')
 const startTitle = 'Minimap'
 const isWindows = process.platform === 'win32'
@@ -503,7 +516,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Der Rest des Fensters ist `inert`: Der Fokus bleibt im Baum.
       await expect(tree()).toBeFocused()
 
-      await find('button[aria-label="Datei suchen"]').click()
+      // Die Suche steht in der Titelzeile (app-rahmen/28), die bei offener Schublade `inert` ist: Das Kürzel öffnet sie.
+      await keys(isMac ? Key.Meta : Key.Ctrl, 'p')
       await expect(find('dialog.file-search input')).toBeFocused()
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
@@ -5414,7 +5428,7 @@ ${before}`)
     })
   })
 
-  test.describe('Projekt einrichten (app-rahmen/22)', () => {
+  test.describe('Projekt einrichten (setup-onboarding/01)', () => {
     const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
     const setupDialog = () => find('dialog[open].setup-dialog')
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
@@ -5427,7 +5441,7 @@ ${before}`)
       return switchToNewWindow([startWindow], environmentReady)
     }
     const submit = () => find('button[type="submit"]', setupDialog())
-    /** Der Haken „Danach eine Einrichtungs-Session starten“ (app-rahmen/23). */
+    /** Der Haken „Danach eine Einrichtungs-Session starten“ (setup-onboarding/02). */
     const sessionToggle = () => find('.session-choice input[type="checkbox"]', setupDialog())
     const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
     /** Schaltet in `settings.json` das Öffnen von selbst ein oder aus; die übrigen Einstellungen bleiben. */
@@ -5438,7 +5452,7 @@ ${before}`)
     test.beforeAll(() => autoOffer(true))
     test.afterAll(() => autoOffer(false))
 
-    test('startet nach dem Einrichten die Einrichtungs-Session (app-rahmen/23)', async () => {
+    test('startet nach dem Einrichten die Einrichtungs-Session (setup-onboarding/02)', async () => {
       const fresh = folder('Nordwind')
       await rm(fresh, { recursive: true, force: true })
       await mkdir(fresh, { recursive: true })

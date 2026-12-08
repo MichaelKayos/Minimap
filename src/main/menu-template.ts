@@ -17,7 +17,7 @@ export interface MenuActions {
   newSessionDialog(window: BaseWindow | undefined): void
   fileSearch(window: BaseWindow | undefined): void
   openFolder(window: BaseWindow | undefined): void
-  /** „Projekt einrichten …“ geht an das Fenster der Umgebung (app-rahmen/22). */
+  /** „Projekt einrichten …“ geht an das Fenster der Umgebung (setup-onboarding/01). */
   setup(window: BaseWindow | undefined): void
   /** „Speichern“ geht an die Vorschau des Fensters. */
   save(window: BaseWindow | undefined): void

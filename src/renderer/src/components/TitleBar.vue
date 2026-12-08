@@ -161,9 +161,9 @@ onBeforeUnmount(() => {
     <div v-if="environment" class="main" :inert="drawer.visible">
       <FolderSwitcher :environment="environment" />
       <span class="space"></span>
-      <!-- Hinweis und Dialog „Projekt einrichten …“ (app-rahmen/22). -->
+      <!-- Hinweis und Dialog „Projekt einrichten …“ (setup-onboarding/01). -->
       <ProjectSetup :environment-name="environment.name" />
-      <button type="button" class="search" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="openSearch">
+      <button type="button" class="search" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="openSearch">
         <AppIcon name="search" />
         <span class="label">{{ t.files.explorer.searchFile }}</span>
         <kbd aria-hidden="true">{{ searchShortcut }}</kbd>

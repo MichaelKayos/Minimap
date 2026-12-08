@@ -959,7 +959,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /**
-   * Die Einrichtungs-Session (app-rahmen/23), mit den gemerkten Optionen. Sie
+   * Die Einrichtungs-Session (setup-onboarding/02), mit den gemerkten Optionen. Sie
    * hängt am Ticket „Einrichtung prüfen“, sobald das Board es gelesen hat; die
    * Spalte bleibt. Liest das Board es nicht binnen `wait` ms, startet sie ohne
    * Verknüpfung: Der Auftrag nennt das Ticket ohnehin.

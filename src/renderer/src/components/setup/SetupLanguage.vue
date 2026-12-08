@@ -2,7 +2,7 @@
 import { LANGUAGES, languageNames, type Language } from '../../../../shared/i18n'
 import { useMessages } from '../../i18n'
 
-/** Die Sprache der Dateien in „Projekt einrichten“ (app-rahmen/26), als Segmente. */
+/** Die Sprache der Dateien in „Projekt einrichten“ (setup-onboarding/05), als Segmente. */
 defineProps<{ language: Language; disabled: boolean }>()
 const emit = defineEmits<{ choose: [language: Language] }>()
 const t = useMessages()

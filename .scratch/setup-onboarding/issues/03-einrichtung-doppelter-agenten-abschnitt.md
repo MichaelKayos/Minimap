@@ -2,13 +2,15 @@
 stage: verify
 ---
 
-# 24: Einrichtung hängt einen zweiten Agenten-Abschnitt an
+# 03: Einrichtung hängt einen zweiten Agenten-Abschnitt an
+
+**Früher:** `app-rahmen/24`
 
 **What to build:** Hat die `CLAUDE.md` schon einen Abschnitt „Agent skills“ ohne Minimap-Marker, hängt die Einrichtung trotzdem einen zweiten zwischen `<!-- minimap:start -->` und `<!-- minimap:end -->` an.
 
 **Type:** bug
 
-**Blocked by:** 23
+**Blocked by:** 02
 
 **Status:** ready-for-agent
 
@@ -40,5 +42,5 @@ Verweist die Agenten-Datei schon auf `docs/agents/` (oder hat einen Abschnitt �
 - Tests: `plan.test.ts` mit der `CLAUDE.md` dieses Repos auf 58c9055 (vor der Behebung rot), auch in CRLF und für `AGENTS.md`; eine Datei ohne Verweis bekommt den Abschnitt weiter (dazu der E2E-Fall „ergänzt eine vorhandene CLAUDE.md“).
 - Schritte nachgestellt: Einrichtung auf einem Worktree von 58c9055 ohne `.minimap/setup.json`, `git diff CLAUDE.md` leer, `setup.json` führt `CLAUDE.md` als `skipped`. Über einen temporären Vitest-Lauf mit `runSetup`, nicht über die Oberfläche.
 - Grenze: Geprüft wird nur die Agenten-Datei, die den Abschnitt bekäme. Gibt es `AGENTS.md` ohne Verweis und `CLAUDE.md` mit, bekommt `AGENTS.md` den Abschnitt.
-- Nebenbei: `GLOSSARY.md` (Einrichtung) und `issue-tracker.md` nennen die Regel; der Eintrag im Glossar sagte noch „in der Sprache der App“ und nennt jetzt die Wahl im Dialog (app-rahmen/26).
+- Nebenbei: `GLOSSARY.md` (Einrichtung) und `issue-tracker.md` nennen die Regel; der Eintrag im Glossar sagte noch „in der Sprache der App“ und nennt jetzt die Wahl im Dialog (setup-onboarding/05).
 

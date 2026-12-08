@@ -2,7 +2,9 @@
 stage: verify
 ---
 
-# 26: Einrichtung schreibt in der Sprache der App statt des Repos
+# 05: Einrichtung schreibt in der Sprache der App statt des Repos
+
+**Früher:** `app-rahmen/26`
 
 **What to build:** Die Einrichtung schreibt ihre Dateien in der Sprache der Oberfläche.
 
