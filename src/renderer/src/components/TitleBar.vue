@@ -96,7 +96,6 @@ onBeforeUnmount(() => {
   <header
     class="title-bar"
     :class="{ inactive: !active, mac, 'in-environment': !!environment, 'side-closed': sidebarClosed }"
-    :style="environment ? { '--sidebar-width': `${sidebar.shown}px` } : undefined"
   >
     <div class="side">
       <button
@@ -191,17 +190,7 @@ onBeforeUnmount(() => {
   padding-left: 6px;
 }
 
-/* Über der Seitenleiste so breit wie sie, in ihrer Fläche; ihre Linie rechts läuft hier weiter. */
-.in-environment .side {
-  width: var(--sidebar-width, 252px);
-  border-right: 1px solid var(--line);
-}
-
-/* Eingeklappt: nur die Knöpfe; der Umschalter des Ordners rückt nach links. */
-.in-environment.side-closed .side {
-  width: auto;
-  border-right: 0;
-}
+/* Der Umschalter des Ordners folgt gleich auf die Knöpfe, ob die Seitenleiste offen ist oder nicht. */
 
 /* Unter macOS steht links die Ampel. */
 .mac .side {
@@ -266,11 +255,6 @@ onBeforeUnmount(() => {
 
 /* Schmales Fenster: Schublade statt Seitenleiste, kein Hinweis zum Einrichten. */
 @media (max-width: 760px) {
-  .in-environment .side {
-    width: auto;
-    border-right: 0;
-  }
-
   .main :deep(.setup-hint) {
     display: none;
   }
