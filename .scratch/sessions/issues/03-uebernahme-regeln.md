@@ -2,14 +2,17 @@
 description: "Welche Aktionen bietet die App für Sessions außerhalb der App je Ort, und wie verhindert sie zwei Schreiber in dieselbe Session?"
 ---
 
-# Regeln für fremde, laufende Sessions
+# 03: Regeln für fremde, laufende Sessions
 
 **Früher:** `session-app/07`
 
 Map: [Session-App](../specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by: 01
+
+**Type:** grilling
+
+**Status:** resolved
+
+**Blocked by:** 01
 
 ## Question
 

@@ -2,14 +2,17 @@
 description: "Bleibt die App bei Electron, oder wird sie als Terminal-App gebaut?"
 ---
 
-# Electron oder Terminal-App?
+# 04: Electron oder Terminal-App?
 
 **Früher:** `session-app/12`
 
 Map: [Session-App](../../sessions/specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by: 03
+
+**Type:** grilling
+
+**Status:** resolved
+
+**Blocked by:** 03
 
 ## Question
 

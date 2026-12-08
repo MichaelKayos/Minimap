@@ -2,14 +2,17 @@
 description: "Wie sieht die v1-Spezifikation von Minimap aus, die alle Entscheidungen der Karte zusammenfasst?"
 ---
 
-# Spezifikation zusammensetzen
+# 06: Spezifikation zusammensetzen
 
 **Früher:** `session-app/13`
 
 Map: [Session-App (Minimap)](../specs/session-app-map.md)
-Type: task
-Status: resolved
-Blocked by: 01, 02, terminal/01, app-rahmen/01, dateien/01, technik/01, 03, 04, 05, technik/02, technik/03, technik/04
+
+**Type:** task
+
+**Status:** resolved
+
+**Blocked by:** 01, 02, terminal/01, app-rahmen/01, dateien/01, technik/01, 03, 04, 05, technik/02, technik/03, technik/04
 
 ## Question
 
