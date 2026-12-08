@@ -3,29 +3,24 @@
  * kommen aus dem Agent SDK, ohne Transkript aus `claude agents --json`. Model,
  * letzte Nachricht und die aktuelle Änderungszeit kommen aus den Transkripten.
  * Führt `/bg` eine Session unter neuer ID weiter, zählt nur noch diese.
- * Archiviert ist, was das SDK oder die Desktop-App so nennt.
+ * Archiviert ist, was das SDK oder die Desktop-App so nennt. Was davon rein
+ * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
+ * und der Zwischenspeicher mit seiner Zeitmessung.
  */
-import {
-  sessionStatuses,
-  type Session,
-  type SessionLocation,
-  type SessionOverview,
-  type Subagent
-} from '../../shared/session'
-import { cwdMatches } from '../../shared/path-containment'
-import { pathPlatform } from '../adapters/platform'
-import type {
-  DesktopArchive,
-  FoundSubagent,
-  LocatedSession,
-  TranscriptIndex,
-  TranscriptSummary
-} from '../ports/claude-data'
-import type { ActivityWatch } from './activity'
+import type { Session, SessionOverview } from '../../shared/session'
 import { continuationsAmong } from '../../shared/sessions/continuations'
-import { subagentStatus } from '../../shared/sessions/subagent-status'
-import type { StartCandidate, StartedFromPairs } from './started-from'
-import { withStartedFrom } from './started-from'
+import {
+  isArchived,
+  overviewFrom,
+  sessionsInside as listedInside,
+  sortByStart,
+  subagentsWithStatus,
+  summaryAcrossIds
+} from '../../shared/sessions/session-list'
+import { withStartedFrom, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
+import { pathPlatform } from '../adapters/platform'
+import type { DesktopArchive, LocatedSession, TranscriptIndex, TranscriptSummary } from '../ports/claude-data'
+import type { ActivityWatch } from './activity'
 
 export type { LocatedSession } from '../ports/claude-data'
 
@@ -77,27 +72,9 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
   }
 }
 
-/**
- * Ohne Nachricht hat eine Session noch kein Transkript, und das SDK kennt sie
- * nicht. Läuft sie im Hintergrund, kommt sie darum aus der Abfrage dazu.
- */
-function unrecorded(all: LocatedSession[], activity: ActivityWatch): LocatedSession[] {
-  const recorded = new Set(all.map((info) => info.sessionId))
-  return activity.inBackground().flatMap(([sessionId, { cwd, runningSince: since, name }]) => {
-    if (recorded.has(sessionId) || !cwd || since === undefined) return []
-    return [{ sessionId, cwd, summary: name ?? '', createdAt: since, lastModified: since }]
-  })
-}
-
-function sessionsInside(
-  environmentPath: string,
-  all: LocatedSession[],
-  activity: ActivityWatch
-): LocatedSession[] {
-  return [...all, ...unrecorded(all, activity)].filter((info) =>
-    cwdMatches(environmentPath, info.cwd, pathPlatform)
-  )
-}
+/** Die Sessions im Ordner der Umgebung, auch die laufenden ohne Transkript. */
+const sessionsInside = (environmentPath: string, all: LocatedSession[], activity: ActivityWatch): LocatedSession[] =>
+  listedInside(environmentPath, all, activity.inBackground(), pathPlatform)
 
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
 export function isSessionInside(
@@ -140,11 +117,6 @@ async function currentSessions(
   return { sessions: inside.filter((info) => !replaced.has(info.sessionId)), predecessors }
 }
 
-/** Eine der beiden Quellen genügt, auch wenn die andere widerspricht. */
-function isArchived(info: LocatedSession, desktop: DesktopArchive): boolean {
-  return info.archived === true || desktop.isArchived(info.sessionId)
-}
-
 /** Archivierte Sessions zählen nicht, auch nicht für die Farbe. */
 export async function overviewOf(
   environmentPath: string,
@@ -155,45 +127,13 @@ export async function overviewOf(
 ): Promise<SessionOverview> {
   const { sessions } = await currentSessions(environmentPath, all, transcripts, activity)
   const inside = sessions.filter((info) => !isArchived(info, desktop))
-  const present = new Set(inside.map((info) => activity.activityOf(info.sessionId).status))
-  const urgent = sessionStatuses.find((status) => present.has(status))
-  // *beendet* hieße: Nichts läuft mehr. Das steht nicht fest, solange ein Status fehlt.
-  const undetermined = urgent === 'ended' && present.has(undefined)
-  return { count: inside.length, status: undetermined ? undefined : urgent }
+  return overviewFrom(inside.map((info) => activity.activityOf(info.sessionId).status))
 }
 
-/**
- * Was eine Kachel aus den Transkripten zeigt. Direkt nach `/bg` steht unter der
- * neuen ID noch keine Nachricht. Dann gilt, was unter der früheren steht.
- */
-async function summaryAcrossIds(
-  ids: string[],
-  transcripts: TranscriptIndex
-): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
+/** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */
+async function summaryOfIds(ids: string[], transcripts: TranscriptIndex): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
-  const { continuedIn: _own, ...summary } = own!
-  // Die Herkunft gilt über alle IDs, auch wenn die neue schon Nachrichten hat.
-  const origin = summary.origin ?? earlier.find((found) => found.origin)?.origin
-  const before = summary.lastMessage ? undefined : earlier.find((found) => found.lastMessage)
-  if (!before) return origin ? { ...summary, origin } : summary
-  const { model, lastMessage, recentMessages } = before
-  return { ...summary, model: summary.model ?? model, origin, lastMessage, recentMessages }
-}
-
-/** Die laufenden zuerst: Die Kachel hat nur für wenige Zeilen Platz. */
-function subagentsWithStatus(
-  found: FoundSubagent[],
-  location: SessionLocation | undefined
-): Subagent[] {
-  const parentRuns = location !== undefined && location !== 'nowhere'
-  const subagents = found.map(({ id, meta, ending }) => ({
-    id,
-    name: meta.name,
-    status: subagentStatus(meta, ending, parentRuns)
-  }))
-  return subagents.sort(
-    (a, b) => Number(b.status === 'running') - Number(a.status === 'running')
-  )
+  return summaryAcrossIds(own!, earlier)
 }
 
 /** Wie `sessionsOf` Starts mit `claude --bg` erfährt. */
@@ -219,24 +159,11 @@ export async function sessionsOf(
     ...(current.predecessors.get(sessionId) ?? [])
   ]
   const byId = new Map(all.map((info) => [info.sessionId, info]))
-  // Das Transkript kann erst mit der ersten Nachricht beginnen, lange nach dem
-  // Start. War der Start schon einmal zu sehen, zählt darum der frühere Zeitpunkt.
-  // Auch frühere IDs zählen: So behält die Session ihren Platz im Raster.
-  const startOf = (info: LocatedSession): number => {
-    const starts = idsOf(info.sessionId).flatMap((id) => [
-      byId.get(id)?.createdAt ?? Infinity,
-      activity.firstStartOf(id) ?? Infinity
-    ])
-    const known = Math.min(info.createdAt ?? Infinity, ...starts)
-    return Number.isFinite(known) ? known : info.lastModified
-  }
-  const sorted = current.sessions.sort(
-    (a, b) => startOf(a) - startOf(b) || a.sessionId.localeCompare(b.sessionId)
-  )
+  const sorted = sortByStart(current.sessions, idsOf, (id) => byId.get(id)?.createdAt, (id) => activity.firstStartOf(id))
   const sessions = await Promise.all(
     sorted.map(async (info) => {
       const ids = idsOf(info.sessionId)
-      const summary = await summaryAcrossIds(ids, transcripts)
+      const summary = await summaryOfIds(ids, transcripts)
       const found = await transcripts.subagentsOf(ids)
       // Erst nach dem Warten: So ist es der neueste Stand.
       const live = activity.activityOf(info.sessionId)
