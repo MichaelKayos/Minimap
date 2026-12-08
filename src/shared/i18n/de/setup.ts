@@ -37,7 +37,17 @@ export const setup = {
     rootHint: 'Relativer Pfad im Ordner, etwa .scratch. Fehlt er, wird er angelegt.',
     rootLocked: 'Festgelegt in .minimap/workflow.json.',
     rootProblem: (problem: SetupRootProblem) => rootProblems[problem],
+    language: 'Sprache der Dateien',
+    languageHint: 'Gilt für alles, was angelegt wird. Die Sprache der App bleibt.',
     files: 'Was geschieht',
+    // Die Liste nach Zweck (Gestaltung nach app-rahmen/23): je Gruppe ein Name und wozu sie dient.
+    groups: {
+      agents: { title: 'Anweisungen für Agenten', hint: 'Wie Agenten hier arbeiten: Tickets, Status-Wörter, Begriffe und Entscheidungen.' },
+      tickets: { title: 'Tickets', hint: 'Der Ordner, den das Board liest; ist er leer, dazu ein erstes Feature.' },
+      board: { title: 'Board und Vorlagen', hint: 'Spalten, Zuordnung der Status und Startvorlagen für Sessions, im Repository geteilt.' }
+    },
+    groupCount: (created: number, extended: number) => [created ? `${created} neu` : '', extended ? `${extended} ergänzt` : ''].filter(Boolean).join(' · '),
+    templates: (count: number) => (count === 1 ? '1 Startvorlage für Sessions' : `${count} Startvorlagen für Sessions`),
     unchanged: (count: number) => `${entries(count)} schon da, ohne Änderung`,
     action: (action: SetupAction) => actions[action],
     checking: 'Wird geprüft …',

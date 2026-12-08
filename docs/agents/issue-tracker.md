@@ -180,7 +180,7 @@ The built-in contents are a generic copy of this repository's own `docs/agents/`
 ```
 
 - `version`: the format, currently `1`. A file with a newer `version` is left unchanged; the folder still counts as set up.
-- `minimap`: the app version of the last setup. `language`: the language of the written files (`de`, `en`). `agentFile`: the file with the Minimap section.
+- `minimap`: the app version of the last setup. `language`: the language of the written files (`de`, `en`), chosen in the dialog under "Sprache der Dateien" ("Language of the files") and preset to the app's language; it applies to everything the setup writes, including `workflow.json`, the first feature, the session templates and the prompt of the setup session, while the template ids stay the same in both languages. `agentFile`: the file with the Minimap section.
 - `files`: one entry per file the setup looked at. `template` and `templateVersion`: the built-in template and its number, which grows when its content changes. A `section` entry names `agents-section`, the template of the section alone; a created `AGENTS.md` names `agents`, which contains the same section. `source`: `builtin`, or `user` for a template from `setup-templates/<template>.md` (or `<template>.<language>.md`) in Minimap's user data folder. `mode`: `file` (created), `section` (section added) or `skipped` (existed, left untouched). `hash`: SHA-256 of what was written; for `section` only of the section.
 - The ticket folder is only in `workflow.json`; session templates and `workflow.json` are not listed. No dates: they would only be noise in git.
 

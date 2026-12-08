@@ -2,6 +2,7 @@
 import { join } from 'node:path'
 import { app } from 'electron'
 import { setup } from '../../../shared/contract/setup'
+import type { Language } from '../../../shared/i18n'
 import { currentLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
@@ -57,11 +58,12 @@ function addFolder(key: string, environmentPath: string): void {
   }
 }
 
-const context = (): SetupContext => ({
+/** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (app-rahmen/26). */
+const context = (language: Language = currentLanguage()): SetupContext => ({
   userTemplatesFolder: join(app.getPath('userData'), USER_SETUP_TEMPLATES_FOLDER),
   appVersion: app.getVersion(),
-  language: currentLanguage(),
-  sessionTemplates: sessionTemplateSeeder(currentLanguage())
+  language,
+  sessionTemplates: sessionTemplateSeeder(language)
 })
 
 async function statusOf(environmentPath: string): Promise<SetupStatus> {
@@ -80,10 +82,10 @@ async function publishStatus(environmentPath: string): Promise<void> {
 export function routeSetup(router: AppRouter): Disposable {
   return disposeAll([
     router.handle(setup.status, (_input, sender) => statusOf(environmentPathOf(sender))),
-    router.handle(setup.plan, ({ root }, sender) => planSetup(environmentPathOf(sender), root, context())),
-    router.handle(setup.run, async ({ root }, sender) => {
+    router.handle(setup.plan, ({ root, language }, sender) => planSetup(environmentPathOf(sender), root, context(language))),
+    router.handle(setup.run, async ({ root, language }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await runSetup(environmentPath, root, context())
+      const result = await runSetup(environmentPath, root, context(language))
       if (result.kind === 'failed') logError('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
       await publishStatus(environmentPath)
       return result
