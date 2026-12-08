@@ -40,6 +40,21 @@ describe('Aufmerksamkeit am Fenster (Windows)', () => {
     expect(window.setOverlayIcon).toHaveBeenCalledWith(expect.anything(), expect.any(String))
   })
 
+  it('zeigt den Titel bei 0, 1, 2 und wieder 0 wartenden Sessions', () => {
+    const window = newWindow()
+    const titleAfter = (waiting: number): string => {
+      const sessions = Array.from({ length: waiting }, (_, index) => session(`s${index}`, 'needs-you'))
+      showAttention('win32', asWindow(window), 'Nordlicht', [session('ruhig', 'running'), ...sessions])
+      return window.title
+    }
+    expect([titleAfter(0), titleAfter(1), titleAfter(2), titleAfter(0)]).toEqual([
+      'Nordlicht – Minimap',
+      '(1) Nordlicht – Minimap',
+      '(2) Nordlicht – Minimap',
+      'Nordlicht – Minimap'
+    ])
+  })
+
   it('blinkt, wenn eine weitere Session wartet und das Fenster keinen Fokus hat, bis es ihn bekommt', () => {
     const window = newWindow()
     showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'running')])

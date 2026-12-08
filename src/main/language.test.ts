@@ -63,4 +63,27 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
     writeFileSync(join(electron.userData, 'settings.json'), JSON.stringify({ language: 'fr' }))
     expect((await fresh()).languageSetting()).toBe('system')
   })
+
+  it('meldet jedem Zuhörer den Wechsel, auch bei gleicher Sprache, bis er sich abmeldet', async () => {
+    const language = await fresh()
+    const first: string[] = []
+    const second: string[] = []
+    const stopFirst = language.onLanguageChanged((next) => first.push(next))
+    language.onLanguageChanged((next) => second.push(next))
+    language.setLanguageSetting('en')
+    language.setLanguageSetting('en')
+    stopFirst()
+    language.setLanguageSetting('de')
+    expect(first).toEqual(['en', 'en'])
+    expect(second).toEqual(['en', 'en', 'de'])
+  })
+
+  it('"system" meldet die Sprache des Systems', async () => {
+    electron.system = ['en-GB']
+    const language = await fresh()
+    const heard: string[] = []
+    language.onLanguageChanged((next) => heard.push(next))
+    language.setLanguageSetting('system')
+    expect(heard).toEqual(['en'])
+  })
 })

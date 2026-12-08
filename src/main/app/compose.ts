@@ -37,6 +37,7 @@ import {
 import { messages } from '../../shared/i18n/current'
 import { bringAppToFront, showStartWindow } from '../windows'
 import { quitAfterTerminals } from './quit-drain'
+import { followWindowLifecycle } from './window-lifecycle'
 import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
 import { logError, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
@@ -151,6 +152,13 @@ export function compose({ platform, claudeData }: AppParts): void {
     })
   }
 
+  const lifecycle = {
+    platform: platform.id,
+    openWindowCount: () => BrowserWindow.getAllWindows().length,
+    showStartWindow,
+    quit: () => app.quit()
+  }
+
   nativeTheme.themeSource = 'dark'
 
   // Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
@@ -184,9 +192,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     followAttachments()
     installMenu(platform)
     showStartWindow()
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) showStartWindow()
-    })
+    followWindowLifecycle(app, 'activate', lifecycle)
   }).catch((error: unknown) => {
     // Sonst bliebe ein Prozess ohne Fenster zurück.
     logError('Start der App', error)
@@ -196,7 +202,5 @@ export function compose({ platform, claudeData }: AppParts): void {
   })
 
   // Auf macOS bleibt die App ohne Fenster im Dock.
-  app.on('window-all-closed', () => {
-    if (platform.id !== 'darwin') app.quit()
-  })
+  followWindowLifecycle(app, 'window-all-closed', lifecycle)
 }
