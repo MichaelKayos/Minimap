@@ -15,7 +15,7 @@ import type { Feature, Ticket } from '../../shared/workflow/model'
 export type TreeSession = Pick<Session, 'id' | 'status' | 'archived' | 'lastActivity'> &
   Partial<Pick<Session, 'replaces' | 'startedFrom'>>
 
-export interface SessionNode<S extends TreeSession = TreeSession> {
+interface SessionNode<S extends TreeSession = TreeSession> {
   kind: 'session'
   key: string
   session: S
@@ -25,13 +25,13 @@ export interface SessionNode<S extends TreeSession = TreeSession> {
   children: TreeNode<S>[]
 }
 
-export interface FoldNode<S extends TreeSession = TreeSession> {
+interface FoldNode<S extends TreeSession = TreeSession> {
   kind: 'fold'
   key: string
   children: SessionNode<S>[]
 }
 
-export interface TicketNode<S extends TreeSession = TreeSession> {
+interface TicketNode<S extends TreeSession = TreeSession> {
   kind: 'ticket'
   key: string
   ticket: Pick<Ticket, 'path' | 'number' | 'title'>
@@ -42,7 +42,7 @@ export interface TicketNode<S extends TreeSession = TreeSession> {
   children: TreeNode<S>[]
 }
 
-export interface GroupNode<S extends TreeSession = TreeSession> {
+interface GroupNode<S extends TreeSession = TreeSession> {
   /** Ein Feature oder „Ohne Ticket“ (`loose`). */
   kind: 'feature' | 'loose'
   key: string
@@ -250,7 +250,7 @@ export interface Expansion {
   searching: boolean
 }
 
-export function isExpanded(node: TreeNode, expansion: Expansion): boolean {
+function isExpanded(node: TreeNode, expansion: Expansion): boolean {
   if (expansion.searching) return true
   return node.kind === 'fold' ? expansion.openFolds.has(node.key) : !expansion.collapsed.has(node.key)
 }
@@ -286,7 +286,7 @@ export function firstSession<S extends TreeSession>(rows: readonly TreeRow<S>[])
 }
 
 /** Ein Stück Text, `hit`: das Gesuchte. */
-export interface TextPart {
+interface TextPart {
   text: string
   hit: boolean
 }

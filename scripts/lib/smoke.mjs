@@ -7,7 +7,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { devtools, until } from './devtools.mjs'
 
 /** Die Zeile, die das nachgebaute `claude attach` ausgibt und der Test im Terminal sucht. */
-export const LINE = 'Rauchzeichen aus dem Paket'
+const LINE = 'Rauchzeichen aus dem Paket'
 
 /**
  * Der Rumpf des nachgebauten `claude`, ohne Kopfzeile: Es kennt eine

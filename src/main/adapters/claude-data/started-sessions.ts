@@ -9,8 +9,6 @@ import { open } from 'node:fs/promises'
 import type { StartedSession } from '../../ports/claude-data'
 import { isObject, parseLine, type Json } from './transcript-lines'
 
-export type { StartedSession } from '../../ports/claude-data'
-
 /** Ruft der Befehl `claude` mit `--bg` auf? `cat bg.stdout.txt` zählt nicht. */
 const BG_COMMAND = /(?:^|[\s;&|(])claude(?:\.exe)?\b[^\n]*\s--bg\b/
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell'])
@@ -19,7 +17,7 @@ const BACKGROUNDED = /^[ \t]*backgrounded\W+([0-9a-f]{8})(?![\w-])/gim
 const COMMANDS_KEPT = 500
 
 /** Die Aufrufe, deren Antwort noch aussteht, nach `tool_use`-ID, mit ihrer Zeit. */
-export type StartScan = Map<string, number | undefined>
+type StartScan = Map<string, number | undefined>
 
 export function newStartScan(): StartScan {
   return new Map()

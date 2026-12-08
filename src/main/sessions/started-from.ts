@@ -12,7 +12,7 @@ import { asObject, readJsonFile, writeJsonFile } from '../json-file'
 import type { StartedSession, TranscriptIndex } from '../ports/claude-data'
 
 /** So viele Paare bleiben gespeichert. Die ältesten fallen weg. */
-export const STARTED_FROM_KEPT = 2000
+const STARTED_FROM_KEPT = 2000
 /** Der Aufruf kann kurz vor dem Anlegen der Session liegen, die Antwort danach. */
 const BEFORE_COMMAND_MS = 10_000
 const AFTER_RESULT_MS = 60_000
@@ -74,7 +74,7 @@ export function withStartedFrom(sessions: Session[], pairs: StartedFromPairs): S
   })
 }
 
-export interface StartedFromStore {
+interface StartedFromStore {
   pairs(): StartedFromPairs
   /** Merkt neue Paare. `true`, wenn etwas dazukam. Schreibt nur dann. */
   add(found: StartedFromPairs): boolean
