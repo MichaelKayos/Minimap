@@ -31,6 +31,12 @@ export interface QuitQuestion {
   cancel: string
 }
 
+/** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */
+const pagePoint = v.strictObject({
+  x: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000)),
+  y: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000))
+})
+
 export const app = {
   /**
    * Ist `claude` da und neu genug? Ein Erfolg gilt bis zum Ende der App, nach
@@ -62,6 +68,12 @@ export const app = {
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
   answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
+  /**
+   * Öffnet das App-Menü als natives Popup an dieser Stelle der Seite: ☰ in der
+   * Titelzeile oder Alt allein (app-rahmen/28). Unter macOS ohne Wirkung, dort
+   * steht das Menü in der Menüleiste des Systems.
+   */
+  showMenu: message('app.show-menu', { in: pagePoint }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
   focusWindow: message('app.focus-window', { in: none }),
   /**

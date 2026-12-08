@@ -6,6 +6,7 @@ const electron = vi.hoisted(() => ({
   created: [] as unknown[],
   options: [] as unknown[],
   focused: undefined as unknown,
+  zoomFactor: 1,
   openExternal: vi.fn()
 }))
 
@@ -28,8 +29,10 @@ vi.mock('electron', async () => {
         }),
         maximize: vi.fn(),
         loadURL: vi.fn(),
-        loadFile: vi.fn()
+        loadFile: vi.fn(),
+        setTitleBarOverlay: vi.fn()
       })
+      Object.assign(window.webContents, { getZoomFactor: () => electron.zoomFactor })
       electron.created.push(window)
       return window as unknown as BrowserWindow
     }
@@ -59,7 +62,9 @@ beforeEach(async () => {
   electron.focused = undefined
   vi.clearAllMocks()
   state.windowStateOf.mockReturnValue({ x: 10, y: 20, width: 900, height: 600, maximized: false })
+  electron.zoomFactor = 1
   windows = await import('./windows')
+  windows.setWindowHost('win32')
 })
 afterEach(() => vi.useRealTimers())
 
@@ -124,6 +129,43 @@ describe('Umgebungs-Fenster', () => {
     const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
     window.webContents.emit('will-navigate', away)
     expect(away.preventDefault).toHaveBeenCalled()
+  })
+})
+
+describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
+  it('ohne Titelleiste und Menüleiste des Systems; die Fensterknöpfe in den Farben der App, 40 px hoch', () => {
+    windows.showStartWindow()
+    windows.showEnvironmentWindow(environment)
+    for (const options of electron.options) {
+      expect(options).toMatchObject({
+        titleBarStyle: 'hidden',
+        titleBarOverlay: { color: '#15191f', symbolColor: '#a4afbf', height: 40 }
+      })
+    }
+  })
+
+  it('setzt die Fensterknöpfe nach dem Laden auf die Höhe beim Zoom des Fensters', () => {
+    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow & {
+      setTitleBarOverlay: ReturnType<typeof vi.fn>
+    }
+    electron.zoomFactor = 1.728
+    window.webContents.emit('did-finish-load')
+    expect(window.setTitleBarOverlay).toHaveBeenCalledWith({ height: 69 })
+  })
+
+  it('macOS: Ampel statt Fensterknöpfen', async () => {
+    vi.resetModules()
+    windows = await import('./windows')
+    windows.setWindowHost('darwin')
+    windows.showStartWindow()
+    expect(electron.options[0]).toMatchObject({ titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } })
+    expect(electron.options[0]).not.toHaveProperty('titleBarOverlay')
+  })
+
+  it('ohne bekanntes System baut es kein Fenster', async () => {
+    vi.resetModules()
+    windows = await import('./windows')
+    expect(() => windows.showStartWindow()).toThrow(/System/)
   })
 })
 

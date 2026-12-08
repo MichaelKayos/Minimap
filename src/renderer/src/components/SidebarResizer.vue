@@ -139,6 +139,7 @@ onBeforeUnmount(() => end())
 
 .shield {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: 0;
   z-index: 1000;
   cursor: col-resize;

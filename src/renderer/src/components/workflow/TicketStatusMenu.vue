@@ -177,6 +177,7 @@ watch(() => props.path, () => hide(false))
 
 .menu {
   position: fixed;
+  -webkit-app-region: no-drag;
   top: calc(anchor(bottom) + 4px);
   left: calc(anchor(left) - 6px);
   position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;

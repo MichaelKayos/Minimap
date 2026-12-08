@@ -8,6 +8,7 @@ import LoadingNotice from './components/LoadingNotice.vue'
 import QuitQuestionDialog from './components/QuitQuestionDialog.vue'
 import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
+import TitleBar from './components/TitleBar.vue'
 import { liveText } from './announcer'
 import { appView, loadingLabel } from './app-view'
 import { useMessages } from './i18n'
@@ -49,10 +50,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app[loadingLabel(environment)]" />
-  <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
-  <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
-  <StartPage v-else />
+  <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
+  <div class="app-frame">
+    <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
+    <div class="app-view" :class="{ lined: view !== 'environment' }">
+      <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app[loadingLabel(environment)]" />
+      <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
+      <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
+      <StartPage v-else />
+    </div>
+  </div>
   <QuitQuestionDialog v-if="quitQuestion" :key="quitQuestion.requestId" :question="quitQuestion" @answer="answerQuit" />
   <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
   <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>
@@ -131,6 +138,8 @@ onMounted(async () => {
   --radius-m: 7px;
   --radius-l: 12px;
   --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
   scrollbar-color: #3c4656 transparent;
 }
 
@@ -146,6 +155,33 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
 }
 
 .button,

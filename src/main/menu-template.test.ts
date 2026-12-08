@@ -18,7 +18,8 @@ const actions: MenuActions = {
   openDiagnosticFolder: vi.fn(),
   about: vi.fn(),
   openLogFolder: vi.fn(),
-  setLanguage: vi.fn()
+  setLanguage: vi.fn(),
+  zoom: vi.fn()
 }
 
 const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => ({
@@ -66,6 +67,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Projekt einrichten …', undefined],
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
+      ['Originalgröße', 'CommandOrControl+0'],
+      ['Vergrößern', 'CommandOrControl+Plus'],
+      ['Verkleinern', 'CommandOrControl+-'],
       ['Zurück zu den Sessions', `${mod}+Shift+G`],
       ['Features', `${mod}+Shift+F`],
       ['Explorer', `${mod}+Shift+E`],
@@ -104,6 +108,15 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(actions.setAutoSave).toHaveBeenCalledWith(true)
     all.find((item) => item.id === 'save')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.save).toHaveBeenCalledWith(undefined)
+  })
+
+  it('zoomt über eigene Einträge statt Rollen, damit die Fensterknöpfe mitgehen (app-rahmen/28)', () => {
+    const zoom = all.filter((item) => item.id?.startsWith('zoom-'))
+    expect(zoom.map((item) => item.role)).toEqual([undefined, undefined, undefined])
+    for (const [id, step] of [['zoom-in', 'in'], ['zoom-out', 'out'], ['zoom-reset', 'reset']] as const) {
+      all.find((item) => item.id === id)!.click!(undefined as never, undefined, undefined as never)
+      expect(actions.zoom).toHaveBeenLastCalledWith(undefined, step)
+    }
   })
 
   it('kennt die Einträge für die Diagnose an ihrer ID', () => {

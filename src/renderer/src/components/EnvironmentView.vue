@@ -26,6 +26,7 @@ import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useSidebarStore } from '../stores/sidebar'
+import { useDrawerStore } from '../stores/drawer'
 import { drawerWidth } from '../sidebar-width'
 import type { Session } from '../../../shared/session'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
@@ -39,7 +40,6 @@ import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
 import EnvironmentDialogs from './EnvironmentDialogs.vue'
-import EnvironmentHeader from './EnvironmentHeader.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
 import FilePreview from './FilePreview.vue'
 import NewSessionCard from './NewSessionCard.vue'
@@ -66,10 +66,11 @@ const t = useMessages()
 const edits = useEditingStore()
 const deleting = useDeletingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
-const narrow = ref(drawerLayout.matches)
-const sidebarOpen = ref(false)
-const drawerVisible = computed(() => narrow.value && sidebarOpen.value)
-const header = useTemplateRef('header')
+// Den Knopf der Schublade trägt die Titelzeile (app-rahmen/28).
+const drawer = useDrawerStore()
+drawer.narrow = drawerLayout.matches
+drawer.open = false
+const drawerVisible = computed(() => drawer.visible)
 const content = ref<HTMLElement>()
 const overview = ref<HTMLElement>()
 const overviewTop = useTemplateRef('overviewTop')
@@ -259,8 +260,8 @@ const sidePanel = ref<InstanceType<typeof SidePanel>>()
 
 /** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum; im schmalen Fenster in der Schublade. */
 async function showSidebarTab(tab: SidebarTab): Promise<void> {
-  if (narrow.value && !drawerVisible.value) {
-    sidebarOpen.value = true
+  if (drawer.narrow && !drawerVisible.value) {
+    drawer.open = true
     await nextTick()
   }
   await sidePanel.value?.show(tab, true)
@@ -364,10 +365,11 @@ async function showFeaturesFromMenu(): Promise<void> {
  */
 const backTarget = computed(() => backTargetOf(workflow.view, workflow.feature))
 
+/** Der Knopf der Seitenleiste in der Titelzeile (app-rahmen/28). */
 async function toggleSidebar(): Promise<void> {
-  if (!narrow.value) return
+  if (!drawer.narrow) return
   if (drawerVisible.value) return closeSidebar(true)
-  sidebarOpen.value = true
+  drawer.open = true
   await nextTick()
   if (!drawerVisible.value) return
   // Gleich in den Baum des offenen Reiters: Pfeiltasten und Tippen wirken sofort.
@@ -376,8 +378,8 @@ async function toggleSidebar(): Promise<void> {
 
 function closeSidebar(restoreFocus = false): void {
   if (!drawerVisible.value) return
-  sidebarOpen.value = false
-  if (restoreFocus) header.value?.focusToggle()
+  drawer.open = false
+  if (restoreFocus) drawer.focusToggle()
 }
 
 /**
@@ -393,13 +395,13 @@ function closeSidebarForSession(): void {
     const field = content.value?.querySelector<HTMLElement>(`.fullscreen${half} .xterm-helper-textarea`)
     // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
     if (field) field.focus({ preventScroll: true })
-    else header.value?.focusToggle()
+    else drawer.focusToggle()
   })
 }
 
 function updateDrawerLayout(event: MediaQueryListEvent): void {
-  narrow.value = event.matches
-  if (!event.matches) sidebarOpen.value = false
+  drawer.narrow = event.matches
+  if (!event.matches) drawer.open = false
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -499,13 +501,17 @@ const { choose: chooseEnvironment } = api.environments
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => terminals.fileDragEnded()
+let stopToggle: (() => void) | undefined
 onMounted(() => {
+  stopToggle = drawer.handleToggle(toggleSidebar)
   drawerLayout.addEventListener('change', updateDrawerLayout)
   window.addEventListener('dragend', endFileDrag)
   window.addEventListener('drop', endFileDrag)
   window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  stopToggle?.()
+  drawer.open = false
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
@@ -553,7 +559,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 
 <template>
   <div class="environment" :style="sidebarStyle">
-    <EnvironmentHeader ref="header" :environment="environment" :drawer-visible="drawerVisible" @toggle-sidebar="toggleSidebar" />
     <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
     <aside id="environment-explorer" class="explorer" :class="{ 'drawer-open': drawerVisible }"
@@ -563,7 +568,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
         :environment-name="environment.name"
         :environment-path="environment.path"
         :current-id="activeContextSessionId"
-        :narrow="narrow"
+        :narrow="drawer.narrow"
         @open-file="openFileFromDrawer"
         @open="openFromTree"
         @open-beside="openBesideFromTree"
@@ -707,13 +712,14 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 </template>
 
 <style scoped>
+/* Unter der Titelzeile (TitleBar.vue in App.vue): Seitenleiste, Arbeitsbereich, Fußzeile. */
 .environment {
   position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr);
-  grid-template-rows: 53px minmax(0, 1fr) 30px;
-  grid-template-areas: 'header header' 'explorer workspace' 'status status';
-  height: 100vh;
+  grid-template-rows: minmax(0, 1fr) 30px;
+  grid-template-areas: 'explorer workspace' 'status status';
+  height: 100%;
 }
 
 .sidebar-scrim {
@@ -745,6 +751,8 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
+  /* Die Linie unter der Titelzeile steht nur über dem Arbeitsbereich, nicht über der Seitenleiste. */
+  border-top: 1px solid var(--line);
 }
 
 .context-top {
@@ -881,14 +889,16 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 @media (max-width: 760px) {
   .environment {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'header' 'workspace' 'status';
+    grid-template-areas: 'workspace' 'status';
   }
 
+  /* Ziehflächen kennen keinen z-index: Was über der Titelzeile liegen kann, zieht nie das Fenster. */
   .explorer,
   .sidebar-scrim {
     position: absolute;
-    inset: 53px 0 30px;
+    inset: 0 0 30px;
     z-index: 40;
+    -webkit-app-region: no-drag;
   }
 
   .sidebar-scrim {

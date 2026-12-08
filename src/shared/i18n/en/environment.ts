@@ -15,6 +15,10 @@ export const environment: EnvironmentMessages = {
     newSession: 'New session',
     untitled: 'Untitled session'
   },
+  titleBar: {
+    menu: 'Menu',
+    menuTitle: 'Menu (Alt)'
+  },
   app: {
     opening: 'Opening Minimap …',
     checking: 'Checking Claude Code …'

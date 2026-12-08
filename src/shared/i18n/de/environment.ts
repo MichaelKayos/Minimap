@@ -17,6 +17,12 @@ export const environment = {
     newSession: 'Neue Session',
     untitled: 'Unbenannte Session'
   },
+  /** Die Titelzeile jedes Fensters (app-rahmen/28). */
+  titleBar: {
+    /** ☰ öffnet das App-Menü; Alt allein ebenso. */
+    menu: 'Menü',
+    menuTitle: 'Menü (Alt)'
+  },
   app: {
     opening: 'Minimap wird geöffnet …',
     checking: 'Claude Code wird geprüft …'

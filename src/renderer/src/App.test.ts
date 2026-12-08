@@ -21,7 +21,7 @@ const folder: Environment = { name: 'Nordlicht', path: '/p/Nordlicht' }
 
 async function mountApp(environment: Environment | null, check: ClaudeCheckResult | (() => Promise<ClaudeCheckResult>), options: Partial<MountOptions<typeof App>> = {}) {
   const mounted = mountWithApp(App, {
-    stubs: { EnvironmentView },
+    stubs: { EnvironmentView, ProjectSetup: true },
     api: {
       app: { environment: () => Promise.resolve(environment), checkClaude: typeof check === 'function' ? check : () => Promise.resolve(check) },
       environments: { recent: () => Promise.resolve([]) },
@@ -37,7 +37,7 @@ describe('App', () => {
   it('sagt zuerst, dass die Umgebung geöffnet wird, dann, dass claude geprüft wird', async () => {
     let release!: (result: ClaudeCheckResult) => void
     const { wrapper } = mountWithApp(App, {
-      stubs: { EnvironmentView },
+      stubs: { EnvironmentView, ProjectSetup: true },
       api: {
         app: { environment: () => Promise.resolve(folder), checkClaude: () => new Promise<ClaudeCheckResult>((resolve) => (release = resolve)) }
       }
@@ -70,6 +70,33 @@ describe('App', () => {
     await flushPromises()
     expect(calls).toBe(2)
     expect(wrapper.get('.environment-view').text()).toBe('Nordlicht')
+  })
+
+  it('hat in jeder Ansicht die Titelzeile; nur die Umgebung füllt sie mit ihren Teilen (app-rahmen/28)', async () => {
+    let release!: (result: ClaudeCheckResult) => void
+    const loading = mountWithApp(App, {
+      stubs: { EnvironmentView, ProjectSetup: true },
+      api: { app: { environment: () => Promise.resolve(folder), checkClaude: () => new Promise<ClaudeCheckResult>((resolve) => (release = resolve)) } }
+    })
+    const bar = () => loading.wrapper.get('.app-frame > header.title-bar')
+    expect(loading.wrapper.find('.checking').exists()).toBe(true)
+    expect(bar().find('.folder').exists()).toBe(false)
+    await flushPromises()
+    expect(bar().find('.folder').exists()).toBe(false)
+    release(ok)
+    await flushPromises()
+    expect(bar().get('.folder').text()).toBe('Nordlicht')
+    loading.wrapper.unmount()
+
+    const hint = await mountApp(folder, missing)
+    expect(hint.wrapper.find('main.hint').exists()).toBe(true)
+    expect(hint.wrapper.get('header.title-bar').find('.folder').exists()).toBe(false)
+    hint.wrapper.unmount()
+
+    const start = await mountApp(null, ok)
+    expect(start.wrapper.findComponent(StartPage).exists()).toBe(true)
+    expect(start.wrapper.get('header.title-bar').find('.main').exists()).toBe(false)
+    expect(start.wrapper.find('header.title-bar button[aria-haspopup="menu"]').exists()).toBe(true)
   })
 
   it('hört auf Hinweise des Hauptprozesses von Anfang an', async () => {
