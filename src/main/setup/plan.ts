@@ -114,13 +114,20 @@ function plainStep(path: string, template: SetupTemplateId, resolved: ResolvedTe
   return step(path, template, resolved, 'skip', 'skipped')
 }
 
+/**
+ * Verweist die Datei schon auf `docs/agents/`, hat sie ihren eigenen Abschnitt
+ * für Agenten, etwa ein „Agent skills“ ohne Kennzeichen (app-rahmen/24). Ein
+ * zweiter widerspräche ihm womöglich.
+ */
+const DOCS_AGENTS = 'docs/agents/'
+
 /** Die vorhandene Agenten-Datei bekommt den Abschnitt, wenn er fehlt. */
 function sectionStep(path: string, resolved: ResolvedTemplate, probe: Probe): ContentStep {
   if (probe.kind !== 'file') return step(path, 'agents-section', resolved, 'skip', 'skipped')
   const own = ownSection(probe.text, resolved.text)
   if (own !== undefined) return step(path, 'agents-section', resolved, 'done', 'section', { hash: hashText(own) })
-  // Ein anderer, schon vorhandener Abschnitt bleibt, wie er ist.
-  if (probe.text.includes(SECTION_START)) return step(path, 'agents-section', resolved, 'skip', 'skipped')
+  // Ein anderer, schon vorhandener Abschnitt bleibt, wie er ist, ob mit Kennzeichen oder ohne.
+  if (probe.text.includes(SECTION_START) || probe.text.includes(DOCS_AGENTS)) return step(path, 'agents-section', resolved, 'skip', 'skipped')
   const appended = appendSection(probe.text, resolved.text)
   return step(path, 'agents-section', resolved, 'section', 'section', { write: appended.text, before: probe.text, hash: hashText(appended.section) })
 }
