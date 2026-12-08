@@ -19,3 +19,4 @@ coverage/
 
 # Von scripts/licenses.mjs erzeugt
 build/licenses/
+.claude/worktrees/
