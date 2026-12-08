@@ -2228,10 +2228,6 @@ ${before}`)
   })
 
   test('lässt die Session-Suche der Seitenleiste im Fokus, wenn das Terminal dahinter fertig anhängt (Feinschliff 25)', async () => {
-    // Bekannter Fehler: TerminalPane.vue (`activate`) schützt nur noch die entfernte Liste
-    // `.switch-panel`; das fertig angehängte Terminal nimmt der Session-Suche den Fokus.
-    // `test.fail` entfällt, sobald das behoben ist.
-    test.fail(true, 'Das Terminal nimmt der Session-Suche beim Anhängen den Fokus (TerminalPane.vue, activate).')
     await withHeldAttaches(async ({ release }) => {
       await inPage(() => [...document.querySelectorAll('article.has-live')]
         .find((tile) => !tile.innerText.includes('Wartet auf Verbindung'))?.querySelector('button.open-session')?.click())

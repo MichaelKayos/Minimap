@@ -325,7 +325,10 @@ function searchKeydown(event: KeyboardEvent): void {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     const first = firstSession(rows.value)
-    if (first) openSession(first.session)
+    if (!first) return
+    // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
+    if (event.target instanceof HTMLElement) event.target.blur()
+    openSession(first.session)
   } else if (event.key === 'Escape' && query.value) {
     event.preventDefault()
     event.stopPropagation()

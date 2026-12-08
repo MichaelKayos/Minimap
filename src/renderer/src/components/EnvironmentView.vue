@@ -790,7 +790,8 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 
 .explorer:hover,
 .explorer:focus-within {
-  scrollbar-color: var(--scrollbar-thumb, #3c4656) transparent;
+  /* Wieder die Farbe der Seite (App.vue). */
+  scrollbar-color: inherit;
 }
 
 /* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */
