@@ -5,32 +5,20 @@
  * „Markdown als Arbeitsstand“). Beim Schreiben bleiben Zeilenenden, unbekannte
  * Felder und der übrige Text erhalten.
  */
+import { markdownShape, stripBom, toLf } from '../text-shape'
 import type { Criterion, Ticket, TicketSection } from './model'
 
 /** `NN-slug.md` im Ordner `issues/`. */
 export const ISSUE_FILE = /^(\d+)-[^/\\]+\.md$/i
 
-/** Was eine Datei an Zeilenenden und Marke am Anfang hat. */
-interface Shape {
-  bom: boolean
-  eol: '\n' | '\r\n'
-}
-
-function shapeOf(text: string): Shape {
-  return { bom: text.startsWith('\uFEFF'), eol: /\r\n/.test(text) ? '\r\n' : '\n' }
-}
-
+/** Ohne BOM und mit LF: die Form, in der der Text gelesen und bearbeitet wird. */
 export function normalize(text: string): string {
-  return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
-}
-
-function restore(text: string, shape: Shape): string {
-  return (shape.bom ? '\uFEFF' : '') + (shape.eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text)
+  return toLf(stripBom(text))
 }
 
 /** Ändert den Text in normalisierter Form und gibt ihn in der Form der Datei zurück. */
 function edit(markdown: string, change: (text: string) => string): string {
-  return restore(change(normalize(markdown)), shapeOf(markdown))
+  return markdownShape.reshape(change(normalize(markdown)), markdownShape.shapeOf(markdown))
 }
 
 export function splitMarkdown(markdown: string): { frontmatter: string | undefined; body: string } {

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { FileHandle } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, type FilePreview } from '../../shared/explorer'
+import type { Sha1OfBytes } from '../../shared/text-shape'
 import { environmentFiles as files } from '../adapters/node-files/text-files'
 import type { ReadResult } from '../ports/environment-files'
 
@@ -21,8 +22,8 @@ const neverText = new Set(['.pdf'])
 const missing: FilePreview = { kind: 'unavailable', reason: 'missing' }
 const noPreview: FilePreview = { kind: 'none' }
 
-/** Kennzeichnet Bytes. Zwei Stände mit gleichem Kennzeichen gelten als gleich. */
-export const sha1OfBytes = (bytes: Uint8Array): string => createHash('sha1').update(bytes).digest('hex')
+/** Kennzeichnet Bytes. Zwei Stände mit gleichem Kennzeichen gelten als gleich (`Sha1OfBytes` in `text-shape`). */
+export const sha1OfBytes: Sha1OfBytes = (bytes) => createHash('sha1').update(bytes).digest('hex')
 
 /** Höchstens `length` Bytes vom Anfang. */
 export async function readStart(file: FileHandle, length: number): Promise<Uint8Array> {

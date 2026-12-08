@@ -4,9 +4,12 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SECTION_START, SETUP_PATH } from '../../shared/setup/model'
 import { REPO_CONFIG_PATH } from '../../shared/workflow/model'
-import { hashText } from './plan'
+import { setupHash } from '../../shared/text-shape'
+import { sha256OfText } from '../adapters/node-files/text-files'
 import { sessionTemplateSeeder } from './session-templates'
 import { planSetup, runSetup, setupState, type SessionTemplateSeeder, type SetupContext } from './setup'
+
+const hashText = setupHash(sha256OfText)
 
 let temp: string
 let environment: string
@@ -65,7 +68,11 @@ describe('Einrichtung ausführen', () => {
     expect((await read('docs/adr/README.md')).startsWith('# Architekturentscheidungen\n')).toBe(true)
     const setup = await record()
     expect(setup).toMatchObject({ version: 1, minimap: '1.4.0', language: 'de', agentFile: 'AGENTS.md' })
-    expect(setup.files['CLAUDE.md']).toEqual({ template: 'claude-import', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText('@AGENTS.md\n') })
+    // Byte für Byte der Wert von vor technik/77, als hashText in setup/plan noch selbst rechnete.
+    expect(setup.files['CLAUDE.md']).toEqual({
+      template: 'claude-import', templateVersion: 1, source: 'builtin', mode: 'file',
+      hash: 'sha256:336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49'
+    })
     expect(await setupState(environment)).toEqual({ configured: true, newer: false })
     expect(await planSetup(environment, undefined, context)).toEqual({ kind: 'configured', newer: false })
   })
@@ -257,5 +264,13 @@ describe('Startvorlagen (session-templates/04)', () => {
     expect(JSON.parse(await read(REPO_CONFIG_PATH)).prompt).toBeUndefined()
     // `setup.json` führt die Startvorlagen nicht auf: Ihre Fassung regelt session-templates/04.
     expect(Object.keys((await record()).files).some((path) => path.startsWith('.minimap/'))).toBe(false)
+  })
+})
+
+describe('Kennzeichen in setup.json', () => {
+  it('bleibt Byte für Byte, was es vor technik/77 war: sha256 über den Text in UTF-8', () => {
+    expect(hashText('@AGENTS.md\n')).toBe('sha256:336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49')
+    expect(hashText('# Glossar\r\n\r\nUmgebung – ein Ordner mit Größe\r\n'))
+      .toBe('sha256:2e6934ae4c8c484a8ecd6d513121023fcba4ffe4fb448c9fc1b94d0d43d9c3ad')
   })
 })
