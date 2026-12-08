@@ -9,7 +9,7 @@
  * Kommentare. Unten eine Zeile Aktionen mit dem, was sie bewirken.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { blockerLabel, canMove, closeRefusal, columnFromStage, columnOf, inTriage, isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
+import { blockerLabel, closeRefusal, columnFromStage, columnOf, inTriage, openBlockers } from '../../../../shared/workflow/board'
 import type { Criterion } from '../../../../shared/workflow/model'
 import { statusWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { ticketEntry } from '../../../../shared/workflow/templates'
@@ -22,6 +22,17 @@ import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import { commentItems } from '../../workflow-notices'
 import AppIcon from '../AppIcon.vue'
+import { columnChoices as columnChoicesOf } from './board-view'
+import {
+  archiveNeedsConfirmation,
+  criteriaProgress,
+  criterionChecked,
+  detailsKey,
+  footerHint as footerHintOf,
+  nextSession,
+  statusComment as statusCommentOf,
+  ticketAccess
+} from './ticket-view'
 import TicketBrief from './TicketBrief.vue'
 import TicketConfirmDialog from './TicketConfirmDialog.vue'
 import TicketNotices from './TicketNotices.vue'
@@ -39,55 +50,46 @@ const heading = useTemplateRef('heading')
 
 const ticket = computed(() => workflow.ticket)
 const config = computed(() => workflow.config)
-const archived = computed(() => !!ticket.value && isArchived(ticket.value))
 const sunset = computed(() => !!ticket.value && workflow.isSunset(ticket.value.feature))
+/** Was die Details erlauben (`ticketAccess`): nur lesen, und warum; „Wieder öffnen“. */
+const access = computed(() => (ticket.value ? ticketAccess(ticket.value, sunset.value) : undefined))
+const archived = computed(() => !!access.value?.archived)
 /**
  * Geschlossen, archiviert oder im eingestellten Feature: nur lesen.
  * Archivieren und Wiederherstellen gehen trotzdem, Wieder öffnen bei geschlossenen.
  */
-const closed = computed(() => !!ticket.value && (isClosed(ticket.value) || archived.value || sunset.value))
-/** Geschlossen, aber nicht archiviert und das Feature läuft noch: „Wieder öffnen“. */
-const reopenable = computed(() => !!ticket.value && isClosed(ticket.value) && !archived.value && !sunset.value)
+const closed = computed(() => !!access.value?.readOnly)
+const reopenable = computed(() => !!access.value?.reopenable)
 const blockers = computed(() => (ticket.value ? openBlockers(ticket.value, workflow.tickets) : []))
 const column = computed(() => (ticket.value && config.value ? columnOf(ticket.value, config.value) : ''))
 const columnChoices = computed(() => {
   const current = ticket.value
   const settings = config.value
   if (!current || !settings) return []
-  return settings.columns.filter(({ id }) => id === column.value || canMove(current, id, settings))
+  return columnChoicesOf(settings, column.value, (id) => workflow.moveRefusalOf(current, id))
 })
 /** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status, verschoben wird über das Status-Menü (workflow-board/44). */
 const columnByStatus = computed(() => !!ticket.value && inTriage(ticket.value))
 const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
-const checkedCount = computed(() => ticket.value?.criteria.filter(({ checked }) => checked).length ?? 0)
+const criteria = computed(() => criteriaProgress(ticket.value?.criteria ?? []))
+const checkedCount = computed(() => criteria.value.checked)
 /** Nur zur Anzeige: Anteil geprüfter Kriterien für den Balken. */
-const progress = computed(() => {
-  const all = ticket.value?.criteria.length ?? 0
-  return all ? Math.round((checkedCount.value / all) * 100) : 0
-})
+const progress = computed(() => criteria.value.percent)
 /** Nur zur Anzeige: warum das Ticket nur zu lesen ist. */
-const readOnlyReason = computed<'archived' | 'sunset' | 'closed' | undefined>(() => {
-  if (archived.value) return 'archived'
-  if (sunset.value) return 'sunset'
-  return closed.value ? 'closed' : undefined
-})
+const readOnlyReason = computed(() => access.value?.reason)
 const linked = computed(() => (ticket.value?.sessions ?? []).map((id) => ({
   id,
   session: sessions.sessions?.find((session) => session.id === id)
 })))
 const busy = computed(() => !!ticket.value && workflow.isBusy(ticket.value.path))
 /** Die Statuszeile ohne das Wort vorn, falls dahinter ein Kommentar steht. */
-const statusComment = computed(() => {
-  const text = ticket.value?.statusText ?? ''
-  return text.replace(/^[`*_]*[\w-]+[`*_]*\s*[—–:-]?\s*/, '')
-})
+const statusComment = computed(() => statusCommentOf(ticket.value?.statusText ?? ''))
 const comments = computed(() => commentItems(ticket.value?.comments ?? ''))
 
 /* Der nächste Schritt: eine Session öffnen, die dich braucht oder läuft, sonst die nächste starten. */
 const next = computed(() => (ticket.value && !closed.value ? workflow.nextStart(ticket.value) : undefined))
 const openFirst = computed(() => {
-  const found = next.value?.preferOpen ? next.value.session : undefined
-  const session = found && sessions.sessions?.find(({ id }) => id === found.id)
+  const session = next.value?.preferOpen ? nextSession(next.value, sessions.sessions) : undefined
   return session && canOpen(session) ? session : undefined
 })
 /* Der Start mit der Standard-Vorlage der Karte (session-templates/05); der Pfeil daneben wählt eine andere. */
@@ -97,14 +99,15 @@ const template = computed(() => workflow.defaultTemplate(entry.value))
 const footerHint = computed(() => {
   const current = ticket.value
   if (!current) return ''
-  if (reopenable.value) return t.value.workflow.reopen.hint(trackerStatus(current.resolvedFrom))
-  const step = next.value
-  if (!step) return ''
-  if (openFirst.value) return t.value.workflow.ticketDetails.openHint[openFirst.value.status ?? ''] ?? ''
-  if (!step.canStart) return step.reason ? t.value.workflow.startRefusal[step.reason] : ''
-  if (!refusal.value) return t.value.workflow.ticketDetails.closeHint
   const target = template.value && workflow.moveOf(current, template.value)
-  return t.value.workflow.ticketDetails.startHint(target ? workflow.columnTitle(target) : undefined)
+  return footerHintOf(current, {
+    reopenable: reopenable.value,
+    resolvedFromWord: trackerStatus(current.resolvedFrom),
+    next: next.value,
+    openFirst: openFirst.value,
+    tickets: workflow.tickets,
+    target: target ? workflow.columnTitle(target) : undefined
+  }, t.value.workflow)
 })
 
 /** `withOptions`: Alt+Klick auf den Start, in den Dialog „Neue Session“ (session-templates/11). */
@@ -171,7 +174,7 @@ async function setCriterion(event: Event, index: number, label: string): Promise
   const current = ticket.value
   if (!current) return
   await workflow.update(current.path, { kind: 'criterion', index, label, checked: box.checked })
-  box.checked = !!ticket.value?.criteria.find((criterion, at) => at === index && criterion.label === label)?.checked
+  box.checked = criterionChecked(ticket.value, index, label)
 }
 
 /* Rückfragen im App-Dialog: Schließen immer, Archivieren bei einem offenen Ticket. */
@@ -202,7 +205,7 @@ function confirmed(): void {
 function archive(): void {
   const current = ticket.value
   if (!current) return
-  if (!isClosed(current) && current.status !== 'wontfix') return ask('archive')
+  if (archiveNeedsConfirmation(current)) return ask('archive')
   void workflow.archiveTicket(current.path)
 }
 
@@ -218,21 +221,18 @@ watch(() => workflow.ticketPath, async (path) => {
 /* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet, Strg/Cmd+1 und 2 wechseln die Ansicht. */
 const choosing = ref(false)
 function keydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || choosing.value || document.querySelector('dialog:modal')) return
-  if (event.key === 'Escape') {
-    event.preventDefault()
+  const action = detailsKey(event, {
+    modifier: event[shortcut.modifier],
+    covered: choosing.value || !!document.querySelector('dialog:modal'),
+    canPrimary: !!openFirst.value || !!next.value?.canStart
+  })
+  if (!action) return
+  event.preventDefault()
+  if (action === 'close') {
     workflow.closeTicket()
     void nextTick(() => document.querySelector<HTMLElement>('.card-title[aria-current], #board-title')?.focus())
-    return
-  }
-  if (!event[shortcut.modifier] || event.shiftKey || event.altKey) return
-  if (event.key === 'Enter' && (openFirst.value || next.value?.canStart)) {
-    event.preventDefault()
-    primary()
-  } else if (event.key === '1' || event.key === '2') {
-    event.preventDefault()
-    workflow.tab = event.key === '1' ? 'overview' : 'markdown'
-  }
+  } else if (action === 'primary') primary()
+  else workflow.tab = action
 }
 </script>
 

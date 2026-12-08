@@ -3,9 +3,10 @@
  * Das Board eines Features: Kopf mit Zählern, Suche und Filtern, darunter die
  * Spalten mit ihren Karten oder dieselben Tickets als Liste. Karten, deren
  * Session dich braucht, stehen oben und tragen den gelben Rahmen der Kachel.
+ * Was gezeigt wird und wohin eine Karte darf, entscheidet `board-view.ts`.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { columnOf, countTickets, isArchived, isClosed, matchesQuery, openBlockers, type Blocker, type MoveRefusal } from '../../../../shared/workflow/board'
+import { columnOf, countTickets, isArchived, isClosed, openBlockers, type Blocker, type MoveRefusal } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { useExplorerStore } from '../../stores/explorer'
@@ -13,7 +14,27 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'
-import { columnInfo, keyboardMove } from './BoardRules'
+import {
+  attentionItems as attentionItemsOf,
+  boardColumns,
+  boardShortcut,
+  canDrop,
+  canWork as canWorkOn,
+  closedHidden as closedHiddenOf,
+  columnChoices,
+  columnInfoText,
+  dragRefusal,
+  emptyColumnText,
+  filterTickets,
+  filtersActive as filtersActiveOf,
+  keyMoveDirection,
+  keyMovePlan,
+  listRows,
+  moveRefusalText,
+  showKind,
+  ticketHints,
+  type Attention
+} from './board-view'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import TicketState from './TicketState.vue'
 
@@ -32,31 +53,23 @@ const issuesFolder = computed(() => (workflow.feature ? `${workflow.feature.path
 const sunset = computed(() => !!workflow.feature?.sunset)
 /** „Neue Session“ startet die Standard-Vorlage des Einstiegs `feature-session` (session-templates/05). */
 const boardTemplate = computed(() => workflow.defaultTemplate('feature-session'))
-const canWork = (ticket: Ticket): boolean => !sunset.value && !isClosed(ticket) && !isArchived(ticket)
+const canWork = (ticket: Ticket): boolean => canWorkOn(ticket, sunset.value)
 
 /** Die Zähler „braucht dich“ und „läuft“ filtern die Karten, wie im Raster. */
-type Attention = 'needs-you' | 'running'
 const attention = ref<Attention>()
 watch(() => workflow.featureId, () => (attention.value = undefined))
-const attentionCounts = computed(() => workflow.boardAttention)
-const attentionItems = computed(() => ([
-  { status: 'needs-you' as const, count: attentionCounts.value.needsYou, text: t.value.workflow.needsYou.count(attentionCounts.value.needsYou) },
-  { status: 'running' as const, count: attentionCounts.value.running, text: t.value.workflow.needsYou.running(attentionCounts.value.running) }
-]).filter(({ status, count }) => count > 0 || attention.value === status))
+const attentionItems = computed(() => attentionItemsOf(workflow.boardAttention, attention.value, t.value.workflow.needsYou))
 function toggleAttention(status: Attention): void {
   attention.value = attention.value === status ? undefined : status
 }
 
-const filtersActive = computed(() => !!workflow.query.trim() || workflow.openOnly || !!attention.value)
-const matching = computed(() => all.value.filter((ticket) =>
-  !(workflow.openOnly && isClosed(ticket)) &&
-  (!attention.value || workflow.sessionState(ticket) === attention.value) &&
-  matchesQuery(ticket, workflow.query, workflow.typeName(ticket.type))))
+const filter = computed(() => ({ query: workflow.query, openOnly: workflow.openOnly, attention: attention.value, showArchived: workflow.showArchived }))
+const filtersActive = computed(() => filtersActiveOf(filter.value))
 /** Archivierte nur mit „Archiv zeigen“, dann in ihrer eigenen Spalte. */
-const shown = computed(() => matching.value.filter((ticket) => workflow.showArchived || !isArchived(ticket)))
+const shown = computed(() => filterTickets(all.value, filter.value, workflow.sessionState, workflow.typeName).shown)
 const counts = computed(() => countTickets(all.value, workflow.tickets))
 /** Wie viele geschlossene „Nur offene“ gerade ausblendet, für den Zähler. */
-const closedHidden = computed(() => (workflow.openOnly ? all.value.filter(isClosed).length : 0))
+const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly))
 
 function resetFilters(): void {
   workflow.query = ''
@@ -66,44 +79,25 @@ function resetFilters(): void {
 
 const fallbackTitle = computed(() => (workflow.config ? workflow.columnTitle(workflow.config.fallback) : ''))
 
-const columns = computed(() => {
-  const config = workflow.config
-  if (!config) return []
-  const active = shown.value.filter((ticket) => !isArchived(ticket))
-  const columns = config.columns.map((column) => ({
-    ...column,
-    archive: false,
-    cards: workflow.sortForColumn(active.filter((ticket) => columnOf(ticket, config) === column.id))
-  // „Nur offene“ blendet die geschlossene Spalte aus, solange darin nichts Offenes steht.
-  })).filter((column) => !(workflow.openOnly && column.id === config.mapping.resolved && !column.cards.length))
-  // Ohne Archivierte auch keine Spalte: Den Schalter dafür gibt es dann nicht.
-  if (!workflow.showArchived || !counts.value.archived) return columns
-  // Keine Spalte der Einstellungen (deren IDs beginnen nie mit `_`): Hierher lässt sich nichts ziehen.
-  const archived = { id: '_archive', title: t.value.workflow.board.archiveColumn, color: 'slate' as const, archive: true }
-  return [...columns, { ...archived, cards: shown.value.filter(isArchived) }]
-})
+const columns = computed(() => (workflow.config
+  ? boardColumns(workflow.config, shown.value, {
+    openOnly: workflow.openOnly,
+    showArchived: workflow.showArchived,
+    archivedCount: counts.value.archived,
+    archiveTitle: t.value.workflow.board.archiveColumn
+  }, workflow.sortForColumn)
+  : []))
 
 const blockersOf = (ticket: Ticket): Blocker[] => openBlockers(ticket, workflow.tickets)
-/** Der Typ steht nur, wenn er nicht der übliche ist: „Bau-Ticket“ auf jeder Karte sagt nichts. */
-const showKind = (ticket: Ticket): boolean => ticket.type !== 'task'
 
 /** Die Liste: dieselben Tickets in derselben Reihenfolge wie in den Spalten. */
-const rows = computed(() => columns.value.flatMap((column) => column.cards.map((ticket) => ({ ticket, column }))))
+const rows = computed(() => listRows(columns.value))
 
 /* Was eine Spalte bedeutet: Status, Auffang, was eine Session dort tut. Aufklappbar im Spaltenkopf. */
 const infoOpen = ref<string>()
 function infoText(column: string): string {
   const config = workflow.config
-  if (!config) return ''
-  const text = t.value.workflow.board
-  const info = columnInfo(column, config)
-  if (info.closed) return text.columnClosed
-  const parts: string[] = []
-  if (info.statuses.length) parts.push(text.columnStatuses(info.statuses.map((status) => `${workflow.statusLabel(status)} (${status})`).join(', ')))
-  if (info.fallback) parts.push(text.columnFallback)
-  if (info.phases.length) parts.push(text.columnSession(info.phases.map((phase) => workflow.phaseAction(phase)).join(', ')))
-  if (info.target) parts.push(text.columnTarget)
-  return parts.join(' ')
+  return config ? columnInfoText(column, config, t.value.workflow.board, workflow.statusLabel, workflow.phaseAction) : ''
 }
 
 /* Ziehen zwischen Spalten. Nur innerhalb dieses Boards: Die Marke trägt den Pfad nicht. */
@@ -121,14 +115,10 @@ function dragStart(event: DragEvent, ticket: Ticket): void {
 }
 
 /** Warum die gezogene Karte nicht in diese Spalte darf; die Archiv-Spalte nimmt nie etwas. */
-function refusalOf(column: string): MoveRefusal | undefined {
-  const ticket = draggedTicket.value
-  if (!ticket || column === draggedFrom.value) return undefined
-  if (column.startsWith('_')) return 'column'
-  return workflow.moveRefusalOf(ticket, column)
-}
-const droppable = (column: string): boolean => !!draggedTicket.value && column !== draggedFrom.value && !refusalOf(column)
-const refused = (column: string): boolean => !!draggedTicket.value && !!refusalOf(column)
+const refusalOf = (column: string): MoveRefusal | undefined =>
+  dragRefusal(draggedTicket.value, draggedFrom.value, column, workflow.moveRefusalOf)
+const droppable = (column: string): boolean => canDrop(draggedTicket.value, draggedFrom.value, refusalOf(column), column)
+const refused = (column: string): boolean => !!refusalOf(column)
 
 function dragOver(event: DragEvent, column: string): void {
   if (!event.dataTransfer?.types.includes(DRAG_TYPE) || !droppable(column)) return
@@ -148,10 +138,8 @@ function drop(event: DragEvent, column: string): void {
 
 /** Leere Spalte: beim Ziehen „Hier ablegen“, sonst der Hinweis aufs Ziehen, wo das geht. */
 function emptyText(column: string, archive: boolean): string {
-  const text = t.value.workflow.board
-  if (droppable(column)) return text.dropHere
   const closed = column === workflow.config?.mapping.resolved
-  return archive || closed || sunset.value ? text.noCards : text.dropHint
+  return emptyColumnText({ droppable: droppable(column), archive, closed, sunset: sunset.value }, t.value.workflow.board)
 }
 
 function dragEnd(): void {
@@ -161,33 +149,18 @@ function dragEnd(): void {
 
 /* Mit der Tastatur: Alt+←/→ auf dem Titel schiebt die Karte in die nächste erlaubte Spalte. */
 const refocus = ref<string>()
-function refusalText(refusal: MoveRefusal | 'edge' | 'sunset', id: string): string {
-  const text = t.value.workflow
-  if (refusal === 'edge') return text.board.moveEdge(id)
-  if (refusal === 'sunset') return text.board.moveRefused(id, text.startRefusal.sunset)
-  if (refusal === 'triage') return text.board.moveRefused(id, `${text.moveRefusal.triage}. ${text.moveRefusalHint.triage}`)
-  return text.board.moveRefused(id, text.moveRefusal[refusal])
-}
-
 async function keyMove(event: KeyboardEvent, ticket: Ticket): Promise<void> {
-  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+  const direction = keyMoveDirection(event)
   const config = workflow.config
   if (!direction || !config) return
   event.preventDefault()
-  const id = `#${ticket.number}`
-  if (!canWork(ticket)) {
-    workflow.notifyBoard(refusalText(sunset.value ? 'sunset' : 'closed', id))
-    return
-  }
-  const result = keyboardMove(config.columns.map((column) => column.id), columnOf(ticket, config), direction,
-    (column) => workflow.moveRefusalOf(ticket, column))
-  if (!('target' in result)) {
-    workflow.notifyBoard(refusalText(result.refusal, id))
+  const plan = keyMovePlan(ticket, config, sunset.value, direction, (column) => workflow.moveRefusalOf(ticket, column))
+  if (!('target' in plan)) {
+    workflow.notifyBoard(moveRefusalText(plan.refusal, `#${ticket.number}`, t.value.workflow))
     return
   }
   refocus.value = ticket.path
-  const moved = await workflow.moveTicket(ticket.path, result.target)
+  const moved = await workflow.moveTicket(ticket.path, plan.target)
   if (!moved) refocus.value = undefined
   // Kommt der neue Stand nie, soll ein späteres Neuzeichnen den Fokus nicht mehr verschieben.
   else setTimeout(() => refocus.value === ticket.path && (refocus.value = undefined), 3_000)
@@ -208,8 +181,7 @@ watch(columns, () => {
 /** In der Liste: die Spalte als Auswahl, nur mit den erlaubten Zielen. */
 function choicesOf(ticket: Ticket, current: string): { id: string; title: string }[] {
   const config = workflow.config
-  if (!config) return []
-  return config.columns.filter(({ id }) => id === current || !workflow.moveRefusalOf(ticket, id))
+  return config ? columnChoices(config, current, (column) => workflow.moveRefusalOf(ticket, column)) : []
 }
 
 async function moveFromList(event: Event, ticket: Ticket, current: string): Promise<void> {
@@ -218,31 +190,7 @@ async function moveFromList(event: Event, ticket: Ticket, current: string): Prom
   if (!moved) select.value = current
 }
 
-/** Was Karte und Zeile klein dazu sagen: Kriterien, Dateireferenzen, Sessions. Nur Zahlen, das Wort steht im Tooltip. */
-interface Hint {
-  key: string
-  icon: 'check' | 'file' | 'history'
-  text: string
-  label: string
-  done?: boolean
-}
-function hintsOf(ticket: Ticket): Hint[] {
-  const hints: Hint[] = []
-  const all = ticket.criteria.length
-  if (all) {
-    const checked = ticket.criteria.filter((criterion) => criterion.checked).length
-    hints.push({ key: 'criteria', icon: 'check', text: `${checked}/${all}`, label: t.value.workflow.board.hintCriteria(checked, all), done: checked === all })
-  }
-  if (ticket.references.length) {
-    const count = ticket.references.length
-    hints.push({ key: 'references', icon: 'file', text: `${count}`, label: t.value.workflow.board.hintReferences(count) })
-  }
-  if (ticket.sessions.length) {
-    const count = ticket.sessions.length
-    hints.push({ key: 'sessions', icon: 'history', text: `${count}`, label: t.value.workflow.board.hintSessions(count) })
-  }
-  return hints
-}
+const hintsOf = (ticket: Ticket) => ticketHints(ticket, t.value.workflow.board)
 
 /* Das geöffnete Ticket rollt ins Bild, etwa ein eben angelegtes unten in einer langen Spalte (workflow-board/39). */
 watch(() => workflow.ticketPath, async (path) => {
@@ -298,28 +246,22 @@ function showIssues(): void {
   if (issuesFolder.value) explorer.reveal(issuesFolder.value)
 }
 
-/*
- * Tasten im Board: N legt ein Ticket an, / springt in die Suche. Nicht in
- * Eingabefeldern und im Terminal, nicht unter einem Dialog, und nur, solange
- * das Board zu sehen ist.
- */
+/* Tasten im Board: N legt ein Ticket an, / springt in die Suche (`boardShortcut`). */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
-  const key = event.key
-  if (key !== 'n' && key !== 'N' && key !== '/') return
-  const target = event.target instanceof HTMLElement ? event.target : undefined
-  if (target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
-  if (target && target !== document.body && !target.closest('.workflow')) return
-  if (document.querySelector('dialog:modal') || terminals.dialogOpen || terminals.searchOpen || terminals.pickerOpen) return
-  if (!page.value || page.value.offsetParent === null) return
-  if (key === '/') {
-    event.preventDefault()
-    search.value?.focus()
-    return
-  }
-  if (!workflow.feature || sunset.value) return
+  const action = boardShortcut(event, () => {
+    const target = event.target instanceof HTMLElement ? event.target : undefined
+    return {
+      inField: !!target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'),
+      outside: !!target && target !== document.body && !target.closest('.workflow'),
+      covered: !!document.querySelector('dialog:modal') || terminals.dialogOpen || terminals.searchOpen || terminals.pickerOpen,
+      hidden: !page.value || page.value.offsetParent === null,
+      canCreate: !!workflow.feature && !sunset.value
+    }
+  })
+  if (!action) return
   event.preventDefault()
-  workflow.newTicketOpen = true
+  if (action === 'search') search.value?.focus()
+  else workflow.newTicketOpen = true
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => {

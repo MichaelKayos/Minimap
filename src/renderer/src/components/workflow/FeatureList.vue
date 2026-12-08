@@ -5,13 +5,22 @@
  * oben und sagen es („1 braucht dich“), danach die mit laufender Session.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
-import { countTickets, matchesFeature } from '../../../../shared/workflow/board'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import LoadingNotice from '../LoadingNotice.vue'
-import { byAttention } from './config-form'
+import {
+  featureStats,
+  isSearchKey,
+  NO_STATS,
+  openTotal as openTotalOf,
+  rootNotices,
+  shownFeatures,
+  sunsetCount as sunsetCountOf,
+  visibleFeatures,
+  type FeatureStats
+} from './feature-list'
 
 defineEmits<{ back: [] }>()
 
@@ -20,12 +29,9 @@ const t = useMessages()
 const search = useTemplateRef('search')
 
 /** Eingestellte nur mit „Eingestellte zeigen“. */
-const visible = computed(() => workflow.features.filter((feature) => workflow.showSunset || !feature.sunset))
-const sunsetCount = computed(() => workflow.features.filter(({ sunset }) => sunset).length)
-const shown = computed(() => byAttention(
-  visible.value.filter((feature) => matchesFeature(feature, workflow.featureQuery)),
-  workflow.attentionOf
-))
+const visible = computed(() => visibleFeatures(workflow.features, workflow.showSunset))
+const sunsetCount = computed(() => sunsetCountOf(workflow.features))
+const shown = computed(() => shownFeatures(visible.value, workflow.featureQuery, workflow.attentionOf))
 const searching = computed(() => workflow.featureQuery.trim() !== '')
 
 /** Enter in der Suche öffnet den ersten Treffer. */
@@ -34,40 +40,22 @@ function openFirst(): void {
   if (first) workflow.showBoard(first.id)
 }
 
-type Stats = ReturnType<typeof countTickets> & { total: number; done: number; stuck: number }
+/** Zähler je sichtbarem Feature, einmal gerechnet (`featureStats`). */
+const stats = computed(() => featureStats(visible.value, workflow.ticketsOf, workflow.tickets))
 
-/**
- * Zähler je sichtbarem Feature, einmal gerechnet. `done` und `stuck` sind die Anteile
- * geschlossener und blockierter Tickets an den nicht archivierten, für den Fortschrittsbalken.
- */
-const stats = computed(() => {
-  const all = new Map<string, Stats>()
-  for (const feature of visible.value) {
-    const own = workflow.ticketsOf(feature.id)
-    const counts = countTickets(own, workflow.tickets)
-    const active = counts.open + counts.closed
-    all.set(feature.id, {
-      ...counts,
-      total: own.length,
-      done: active ? (counts.closed / active) * 100 : 0,
-      stuck: active ? (counts.blocked / active) * 100 : 0
-    })
-  }
-  return all
-})
-
-function statsOf(id: string): Stats {
-  return stats.value.get(id) ?? { open: 0, blocked: 0, closed: 0, archived: 0, total: 0, done: 0, stuck: 0 }
+function statsOf(id: string): FeatureStats {
+  return stats.value.get(id) ?? NO_STATS
 }
 
 /** Offene Tickets der sichtbaren Features, für die Kopfzeile. */
-const openTotal = computed(() => [...stats.value.values()].reduce((sum, one) => sum + one.open, 0))
+const openTotal = computed(() => openTotalOf(stats.value))
 
 /* Hinweise zum Basisordner: Fehler gerahmt in Rot; ein fehlender Ordner ruhig, ohne Features im leeren Zustand. */
-const problem = computed(() => workflow.snapshot?.problem)
-const missingInEmpty = computed(() => problem.value === 'missing' && !workflow.features.length)
-const unreadableShown = computed(() => workflow.snapshot?.unreadable.slice(0, 3) ?? [])
-const unreadableMore = computed(() => Math.max(0, (workflow.snapshot?.unreadable.length ?? 0) - 3))
+const notices = computed(() => rootNotices(workflow.snapshot, workflow.features.length))
+const problem = computed(() => notices.value.problem)
+const missingInEmpty = computed(() => notices.value.missingInEmpty)
+const unreadableShown = computed(() => notices.value.unreadable)
+const unreadableMore = computed(() => notices.value.unreadableMore)
 
 function configure(): void {
   if (workflow.config) workflow.configOpen = true
@@ -77,8 +65,7 @@ function configure(): void {
 const searchKey = computed(() => shortcut.label('F'))
 
 function onKey(event: KeyboardEvent): void {
-  if (!event[shortcut.modifier] || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
-  if (document.querySelector('dialog[open]') || !search.value) return
+  if (!isSearchKey(event, event[shortcut.modifier], !!document.querySelector('dialog[open]')) || !search.value) return
   event.preventDefault()
   search.value.focus()
   search.value.select()

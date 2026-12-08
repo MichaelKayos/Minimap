@@ -7,7 +7,6 @@
  */
 import { nextTick, ref, watch } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { pathProblem, relativePath } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
 import { droppedPath, isFileDrag } from '../../file-drag'
 import { useMessages } from '../../i18n'
@@ -16,6 +15,7 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import FileSearch from '../FileSearch.vue'
+import { referenceToAdd } from './ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
 /** Ob die Dateisuche offen ist: Esc gehört dann ihr, nicht den Details. */
@@ -41,11 +41,12 @@ watch(() => props.ticket.references.join('\n'), async () => {
 }, { immediate: true })
 
 function addReference(path: string): void {
-  const relative = relativePath(path)
+  const text = t.value.workflow.ticket
+  const result = referenceToAdd(path, props.ticket.references)
   // Ein Hinweis zur Eingabe, kein Fehler (workflow-board/26).
-  if (!relative) return workflow.notifyHint(pathProblem(path) === 'unsupported' ? t.value.workflow.ticket.unsupported : t.value.workflow.ticket.outside)
-  if (props.ticket.references.includes(relative)) return workflow.notify(t.value.workflow.ticket.alreadyLinked)
-  void workflow.update(props.ticket.path, { kind: 'addReference', path: relative }, t.value.workflow.ticket.linked)
+  if ('problem' in result) return workflow.notifyHint(text[result.problem])
+  if ('already' in result) return workflow.notify(text.alreadyLinked)
+  void workflow.update(props.ticket.path, { kind: 'addReference', path: result.add }, text.linked)
 }
 
 /** Entfernen schreibt sofort; der Hinweis danach bietet „Rückgängig“ an. */

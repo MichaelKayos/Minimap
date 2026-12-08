@@ -1,0 +1,69 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { feature } from '../../../../../tests/unit/builders'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import type { Ticket } from '../../../../shared/workflow/model'
+import { useTerminalsStore } from '../../stores/terminals'
+import TicketLink from './TicketLink.vue'
+import { openBoard, standardTickets, ticket } from './workflow-fixture'
+
+let pinia: Pinia
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
+})
+
+async function mountLink(sessionId: string | undefined, tickets: Ticket[], setup: (workflow: ReturnType<typeof openBoard>) => void = () => undefined) {
+  const workflow = openBoard({ tickets })
+  workflow.view = undefined
+  setup(workflow)
+  const mounted = mountWithApp(TicketLink, { props: { sessionId }, pinia, stubs: { LinkTicketDialog: true } })
+  await flushPromises()
+  return { ...mounted, workflow }
+}
+
+describe('TicketLink', () => {
+  it('verknüpft: der Chip „Alpha #02“ springt zum Ticket', async () => {
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, sessions: ['s1'] } : one))
+    const { wrapper, workflow } = await mountLink('s1', tickets)
+    const chip = wrapper.get('button.ticket-link')
+    expect(chip.text()).toBe('Alpha#02')
+    vi.spyOn(useTerminalsStore(), 'back').mockResolvedValue()
+    await chip.trigger('click')
+    expect(workflow.ticketPath).toBe('.scratch/alpha/issues/02-t.md')
+    expect(workflow.view).toBe('board')
+  })
+
+  it('gescheitert: „Erneut verknüpfen“ und Verwerfen', async () => {
+    const { wrapper, api, workflow } = await mountLink('s2', standardTickets(), (store) => {
+      store.failedLinks = [{ sessionId: 's2', path: '.scratch/alpha/issues/02-t.md' }]
+    })
+    const failed = wrapper.get('.link-failed')
+    expect(failed.attributes('role')).toBe('status')
+    expect(failed.get('.failed-word').text()).toContain('Alpha #02')
+    await failed.get('button.icon').trigger('click')
+    expect(api.workflow.forgetLink).toHaveBeenCalledWith({ sessionId: 's2' })
+    expect(workflow.failedLinks).toEqual([])
+    await flushPromises()
+    expect(wrapper.find('.link-failed').exists()).toBe(false)
+  })
+
+  it('ohne Ticket: „Verknüpfen …“ öffnet die Auswahl, nur wenn es offene Tickets gibt', async () => {
+    const { wrapper } = await mountLink('s3', standardTickets())
+    await wrapper.get('button.link-offer').trigger('click')
+    expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(true)
+
+    const closedOnly = await mountLink('s3', [ticket('01', { status: 'resolved' })])
+    expect(closedOnly.wrapper.find('button').exists()).toBe(false)
+    const sunset = await mountLink('s3', standardTickets(), (store) => {
+      store.snapshot = { ...store.snapshot!, features: [feature({ sunset: true })] }
+    })
+    expect(sunset.wrapper.find('button.link-offer').exists()).toBe(false)
+  })
+
+  it('ohne Session nichts', async () => {
+    const { wrapper } = await mountLink(undefined, standardTickets())
+    expect(wrapper.find('button').exists()).toBe(false)
+  })
+})

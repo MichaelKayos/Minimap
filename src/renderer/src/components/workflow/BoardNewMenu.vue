@@ -4,29 +4,26 @@
  * öffnet ein kleines Menü mit „Neuer Bug“. Mit `light` ist er der eine helle
  * Knopf der Ansicht; bei offenen Details gibt er das Licht ab (One Light).
  */
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { nextTick, ref, useId, watch } from 'vue'
 import { useMessages } from '../../i18n'
 import AppIcon from '../AppIcon.vue'
+import { menuKey, menuToggleKey } from './menu-keys'
+import { usePopupMenu } from './popup-menu'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
 const emit = defineEmits<{ ticket: []; bug: [] }>()
 const t = useMessages()
 const menuId = useId()
 
-const open = ref(false)
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
+const item = ref<HTMLButtonElement>()
+const { open, hide } = usePopupMenu(root, toggle)
 
 async function show(focusFirst: boolean): Promise<void> {
   open.value = true
   await nextTick()
-  if (focusFirst) root.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-}
-
-function hide(returnFocus: boolean): void {
-  if (!open.value) return
-  open.value = false
-  if (returnFocus) toggle.value?.focus()
+  if (focusFirst) item.value?.focus()
 }
 
 function choose(): void {
@@ -34,36 +31,26 @@ function choose(): void {
   emit('bug')
 }
 
+/* Am Knopf öffnen Pfeil runter, Enter und Leertaste beim Eintrag; Pfeil hoch tut hier nichts. */
 function onToggleKey(event: KeyboardEvent): void {
-  if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    void show(true)
-  }
+  if (menuToggleKey(event.key) !== 'current') return
+  event.preventDefault()
+  void show(true)
 }
 
 function onMenuKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.preventDefault()
+  const action = menuKey(event, 0, 1)
+  if (!action) return
+  if (action.kind === 'leave') return hide(false)
+  // Ein Eintrag: Pfeile, Pos1 und Ende lassen ihm den Fokus.
+  event.preventDefault()
+  if (action.kind === 'close') {
     event.stopPropagation()
     hide(true)
-  } else if (event.key === 'Tab') {
-    hide(false)
-  } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-    // Ein Eintrag: Er behält den Fokus.
-    event.preventDefault()
   }
 }
 
-/** Ein Klick daneben schließt das Menü. */
-function outside(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node)) hide(false)
-}
-watch(open, (now) => {
-  if (now) document.addEventListener('pointerdown', outside, true)
-  else document.removeEventListener('pointerdown', outside, true)
-})
 watch(() => props.disabled, (now) => now && hide(false))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
 </script>
 
 <template>
@@ -96,7 +83,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       <AppIcon name="right" class="chevron" />
     </button>
     <div v-if="open" :id="menuId" class="menu" role="menu" @keydown="onMenuKey">
-      <button type="button" role="menuitem" class="menu-item" @click="choose">
+      <button ref="item" type="button" role="menuitem" class="menu-item" @click="choose">
         <AppIcon name="bug" /> {{ t.workflow.board.newBug }}
       </button>
     </div>

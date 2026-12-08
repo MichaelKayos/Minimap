@@ -13,8 +13,7 @@
  * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
 import { computed } from 'vue'
-import type { Session } from '../../../../shared/session'
-import { blockerLabel, isArchived, isClosed, type Blocker } from '../../../../shared/workflow/board'
+import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { ticketEntry } from '../../../../shared/workflow/templates'
@@ -24,6 +23,7 @@ import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
+import { cardState, nextSession } from './ticket-view'
 
 const props = defineProps<{
   ticket: Ticket
@@ -37,23 +37,21 @@ const terminals = useTerminalsStore()
 const t = useMessages()
 
 const id = computed(() => `#${props.ticket.number}`)
-const done = computed(() => isClosed(props.ticket) || isArchived(props.ticket))
 const next = computed(() => workflow.nextStart(props.ticket))
-/** Die verknüpfte Session, die am dringendsten ist, als volle Session zum Öffnen. */
-const session = computed<Session | undefined>(() => {
-  const linked = next.value?.session
-  return linked && sessions.sessions?.find((one) => one.id === linked.id)
-})
-/** Braucht dich oder läuft: Dann ist Öffnen die Handlung, kein neuer Start. */
-const preferOpen = computed(() => !done.value && !!session.value && !!next.value?.preferOpen)
-const showSession = computed(() => !done.value && !!session.value)
-/** Gestartet, noch nicht verknüpft: kein zweiter Start, nur das Wort. */
-const starting = computed(() => !done.value && !session.value && workflow.isStarting(props.ticket.path))
-const canStart = computed(() => !!next.value?.canStart && !preferOpen.value && !starting.value)
+/** Wort, Session und Knöpfe der Karte (`cardState`); die Session ist die dringendste verknüpfte. */
+const state = computed(() => cardState(props.ticket, {
+  next: next.value,
+  session: nextSession(next.value, sessions.sessions),
+  starting: workflow.isStarting(props.ticket.path),
+  blocked: props.blockers.length > 0
+}))
+const session = computed(() => state.value.session)
+const preferOpen = computed(() => state.value.preferOpen)
+const showSession = computed(() => state.value.showSession)
+const canStart = computed(() => state.value.canStart)
+const accent = computed(() => state.value.accent)
 const entry = computed(() => ticketEntry(props.ticket))
 const template = computed(() => workflow.defaultTemplate(entry.value))
-/** Nur der Bau eines fertig beschriebenen Tickets bekommt den Akzent. */
-const accent = computed(() => next.value?.phase === 'build' && props.ticket.status === 'ready-for-agent')
 
 function openSession(): void {
   if (session.value && canOpen(session.value)) terminals.openSession(session.value)
@@ -62,19 +60,19 @@ function openSession(): void {
 
 <template>
   <span class="ticket-state">
-    <span v-if="isArchived(ticket)" class="state archived" :title="workflow.statusTitle('archived')">
+    <span v-if="state.word === 'archived'" class="state archived" :title="workflow.statusTitle('archived')">
       <AppIcon name="archive" /> {{ workflow.statusLabel('archived') }}
     </span>
-    <span v-else-if="isClosed(ticket)" class="state closed" :title="workflow.statusTitle('resolved')">
+    <span v-else-if="state.word === 'closed'" class="state closed" :title="workflow.statusTitle('resolved')">
       <AppIcon name="check" /> {{ workflow.statusLabel('resolved') }}
     </span>
-    <span v-else-if="starting" class="state starting">
+    <span v-else-if="state.word === 'starting'" class="state starting">
       <AppIcon name="terminal" /> {{ t.workflow.startingSession.label }}
     </span>
-    <span v-else-if="preferOpen && session" class="state session" :class="statusClass(session.status)" :title="statusHint(session.status)">
+    <span v-else-if="state.word === 'session' && session" class="state session" :class="statusClass(session.status)" :title="statusHint(session.status)">
       <span class="status-dot" aria-hidden="true"></span> {{ statusWord(session.status) }}
     </span>
-    <span v-else-if="blockers.length" class="state blocked">
+    <span v-else-if="state.word === 'blocked'" class="state blocked">
       <AppIcon name="lock" /> {{ t.workflow.board.blockedWord }} ·
       <template v-for="(blocker, index) in blockers" :key="blocker.id">
         <button
@@ -89,10 +87,7 @@ function openSession(): void {
         <template v-if="index < blockers.length - 1">, </template>
       </template>
     </span>
-    <span v-else-if="showSession && session" class="state session" :class="statusClass(session.status)" :title="statusHint(session.status)">
-      <span class="status-dot" aria-hidden="true"></span> {{ statusWord(session.status) }}
-    </span>
-    <span v-else-if="ticket.status" class="state status" :title="workflow.statusTitle(ticket.status)">{{ workflow.statusLabel(ticket.status) }}</span>
+    <span v-else-if="state.word === 'status'" class="state status" :title="workflow.statusTitle(ticket.status)">{{ workflow.statusLabel(ticket.status) }}</span>
     <span v-else class="state none">{{ t.workflow.board.noStatus }}</span>
   </span>
   <span v-if="showSession || canStart" class="state-actions">
