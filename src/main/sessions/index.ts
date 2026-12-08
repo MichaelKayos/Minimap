@@ -27,9 +27,9 @@ import {
   type StartedFromSource
 } from './session-list'
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
+import { appFile } from '../app-files'
 import { logError } from '../logger'
-import { app, BrowserWindow } from 'electron'
-import { join } from 'node:path'
+import { BrowserWindow } from 'electron'
 import { showAttention } from '../attention-window'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
@@ -64,7 +64,7 @@ let startedFromSource: StartedFromSource | undefined
 /** Merkt sich in `userData/started-from.json`, welche Session welche gestartet hat. */
 function startedFrom(): StartedFromSource {
   if (!startedFromSource) {
-    const store = createStartedFromStore(join(app.getPath('userData'), 'started-from.json'))
+    const store = createStartedFromStore(appFile('started-from.json'))
     const scanner = createStartedFromScanner(store, schedulePush, (error) =>
       logError('Sessions gestartet aus', error)
     )

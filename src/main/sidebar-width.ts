@@ -2,16 +2,16 @@
  * Die Breite der Seitenleiste, die der Nutzer gezogen hat. Gilt für alle Fenster
  * und bleibt über einen Neustart, in `userData/settings.json` unter `sidebarWidth`.
  */
-import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { app as appContract } from '../shared/contract/app'
 import { normalizeSidebarWidth } from '../shared/sidebar-width'
+import { appFile, SETTINGS_FILE } from './app-files'
 import { publish } from './ipc/publish'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
 
 const KEY = 'sidebarWidth'
-const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
+const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 let loaded = false
 let current: number | undefined

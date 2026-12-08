@@ -6,6 +6,7 @@ import { search } from '../shared/contract/search'
 import { setup } from '../shared/contract/setup'
 import { go } from '../shared/contract/go'
 import { preview } from '../shared/contract/preview'
+import { appInfo, logFolder } from './app-files'
 import { autoSaveOn, setAutoSave } from './auto-save'
 import { chooseEnvironment } from './open-environment'
 import { publish } from './ipc/publish'
@@ -95,7 +96,7 @@ async function showAbout(platform: HostPlatform, window: BaseWindow | undefined)
   await showMessage(window ?? null, {
     type: 'info',
     message: text.message,
-    detail: text.detail(app.getVersion(), process.versions.electron, claude)
+    detail: text.detail(appInfo().version, appInfo().runtime, claude)
   })
 }
 
@@ -127,14 +128,14 @@ function buildMenu(platform: HostPlatform): void {
         openDiagnosticFolder: () => void showDiagnosticFolder(),
         about: (window) => void showAbout(platform, window),
         openLogFolder: () =>
-          void openFolder(app.getPath('logs'), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
+          void openFolder(logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
         setLanguage: setLanguageSetting
       }, {
         messages: messages(),
         language: languageSetting(),
         recording: diagnosticsRecording(),
         inEnvironment: focusedIsEnvironment(),
-        packaged: app.isPackaged,
+        packaged: appInfo().packaged,
         autoSave: autoSaveOn()
       })
     )

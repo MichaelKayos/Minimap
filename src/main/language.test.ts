@@ -6,9 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const electron = vi.hoisted(() => ({ userData: '', system: ['de-DE'] }))
 vi.mock('electron', () => ({
   app: {
-    getPath: () => electron.userData,
     getPreferredSystemLanguages: () => electron.system
   }
+}))
+vi.mock('./app-files', () => ({
+  appFile: (name: string) => `${electron.userData}/${name}`,
+  SETTINGS_FILE: 'settings.json'
 }))
 vi.mock('./logger', () => ({ logError: vi.fn() }))
 

@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 51: Pfade und App-Angaben an einer Stelle
 
 **What to build:** Ein Modul `src/main/app-files.ts` liefert die Ordner der App (Nutzerdaten, Protokolle), Version, Paketstatus und Laufzeit. Es ersetzt 16 `app.getPath`-Aufrufe in 14 Dateien und die fünf eigenen Definitionen des Pfads von `settings.json`.
@@ -28,9 +32,15 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt B3. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] `app.getPath`, `app.getVersion` und `app.isPackaged` kommen nur noch unter `src/main/app/**` vor; eine ESLint-Regel (`no-restricted-syntax`) erzwingt das, mit Test in `tests/lint/`.
-- [ ] Der Dateiname `settings.json` ist an genau einer Stelle definiert.
-- [ ] Unit-Test: `appFile` vor `initAppFiles` wirft.
-- [ ] `npm run check` grün.
+- [x] `app.getPath`, `app.getVersion` und `app.isPackaged` kommen nur noch unter `src/main/app/**` vor; eine ESLint-Regel (`no-restricted-syntax`) erzwingt das, mit Test in `tests/lint/`.
+- [x] Der Dateiname `settings.json` ist an genau einer Stelle definiert.
+- [x] Unit-Test: `appFile` vor `initAppFiles` wirft.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- Umgesetzt wie entworfen: `src/main/app-files.ts` (`initAppFiles`, `appFile`, `logFolder`, `appInfo`, `SETTINGS_FILE`), aufgerufen in `app/compose.ts` vor `logToFolder`. `appInfo().runtime` ist `process.versions.electron`.
+- Die ESLint-Regel (`eslint.config.js`, `no-restricted-syntax`) gilt für `src/**` außer `src/main/app/**` und Tests; die bestehende `ipcMain`-Regel wurde dafür in zwei Listen (`ipcMainRestrictions`, `appInfoRestrictions`) geteilt, weil Flat Config je Datei nur einen Eintrag je Regel kennt. Test in `tests/lint/grenzen.test.ts`.
+- „`settings.json` an genau einer Stelle“ gilt für die Datei der App. Die `settings.json` von Claude Code (`adapters/claude-data/settings.ts`) ist eine andere Datei und bleibt.
+- E2E-Harness (`tests/e2e/profile.ts` setzt `userData` und `logs` per `app.setPath` vor `compose`): unverändert, `initAppFiles` liest die Pfade danach. `tests/e2e/main.ts` und `main-real.ts` mussten nicht geändert werden. E2E nicht gelaufen (läuft beim Koordinator).
+- Die Unit-Tests ersetzen das `getPath`-Mock durch ein Mock von `app-files`.

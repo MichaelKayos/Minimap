@@ -1,12 +1,12 @@
 /** Der Schalter „Automatisch speichern“. Er gilt für die ganze App und bleibt über einen Neustart. */
-import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { preview } from '../shared/contract/preview'
+import { appFile, SETTINGS_FILE } from './app-files'
 import { publish } from './ipc/publish'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
 
-const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
+const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 let on: boolean | undefined
 

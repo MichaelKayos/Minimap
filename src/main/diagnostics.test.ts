@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { timeOperation } from '../shared/timing'
 
 const electron = vi.hoisted(() => ({ userData: '', quitHandlers: [] as ((event: { preventDefault(): void }) => void)[], quit: vi.fn() }))
+vi.mock('./app-files', () => ({
+  appFile: (name: string) => `${electron.userData}/${name}`,
+  appInfo: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
+}))
 vi.mock('electron', () => ({
   app: {
-    getPath: () => electron.userData,
-    getVersion: () => '9.9.9',
     getAppMetrics: () => [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 }, extra: 'weg' }],
     on: (_event: string, handler: (event: { preventDefault(): void }) => void) => electron.quitHandlers.push(handler),
     quit: electron.quit

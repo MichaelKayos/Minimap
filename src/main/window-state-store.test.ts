@@ -6,9 +6,9 @@ import { asWindow, createFakeWindow } from '../../tests/unit/fake-window'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
 vi.mock('electron', () => ({
-  app: { getPath: () => electron.userData },
   screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }] }
 }))
+vi.mock('./app-files', () => ({ appFile: (name: string) => `${electron.userData}/${name}` }))
 const logError = vi.hoisted(() => vi.fn())
 vi.mock('./logger', () => ({ logError }))
 

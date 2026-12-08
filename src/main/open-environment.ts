@@ -4,9 +4,9 @@
  */
 import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
-import { join } from 'node:path'
-import { app, dialog, type BrowserWindow } from 'electron'
+import { dialog, type BrowserWindow } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
+import { appFile } from './app-files'
 import { isFolderNow } from './folders'
 import { detailOf, showNotice } from './window-notice'
 import { messages } from '../shared/i18n/current'
@@ -21,7 +21,7 @@ import {
 } from './recent-environments'
 import { showEnvironmentWindow, updateStartWindow } from './windows'
 
-const recentFilePath = (): string => join(app.getPath('userData'), 'environments.json')
+const recentFilePath = (): string => appFile('environments.json')
 
 /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {

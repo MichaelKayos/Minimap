@@ -6,6 +6,7 @@
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron'
+import { initAppFiles, logFolder } from '../app-files'
 import { finishDiagnosticsOnQuit } from '../diagnostics'
 import { initLanguage } from '../language'
 import { installMenu } from '../menu'
@@ -80,7 +81,15 @@ export function compose({ platform, claudeData }: AppParts): void {
     return
   }
   // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
-  logToFolder(app.getPath('logs'))
+  // Vor dem Protokoll: Die Ordner der App kennt sonst nur Electron.
+  initAppFiles({
+    userData: app.getPath('userData'),
+    logs: app.getPath('logs'),
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    runtime: process.versions.electron
+  })
+  logToFolder(logFolder())
   logUncaught()
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
@@ -203,7 +212,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     // Sonst bliebe ein Prozess ohne Fenster zurück.
     logError('Start der App', error)
     const text = messages().dialogs.appStart
-    dialog.showErrorBox(text.failed, text.detail(error instanceof Error ? error.message : String(error), app.getPath('logs')))
+    dialog.showErrorBox(text.failed, text.detail(error instanceof Error ? error.message : String(error), logFolder()))
     app.exit(1)
   })
 

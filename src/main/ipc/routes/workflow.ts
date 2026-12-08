@@ -1,9 +1,8 @@
 /** Anfragen des Bereichs Workflow-Board. */
-import { join } from 'node:path'
-import { app } from 'electron'
 import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
+import { appFile } from '../../app-files'
 import { publish } from '../publish'
 import { environmentOf, environmentWindowContents } from '../../windows'
 import { resolveEntry } from '../../explorer/entries'
@@ -26,9 +25,9 @@ import { logError } from '../../logger'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf } from './window'
 
-const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
+const configFilePath = (): string => appFile('workflow.json')
 /** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
-const localTemplatesFolder = (): string => join(app.getPath('userData'), LOCAL_TEMPLATES_FOLDER)
+const localTemplatesFolder = (): string => appFile(LOCAL_TEMPLATES_FOLDER)
 
 const templateStore = (origin: TemplateFileOrigin, environmentPath: string): TemplateStore =>
   origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder() }

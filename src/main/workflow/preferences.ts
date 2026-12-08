@@ -4,10 +4,10 @@
  * „Neuer Bug“ (workflow-board/39). Gilt für alle Boards und Fenster und bleibt
  * über einen Neustart, in `settings.json`.
  */
-import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { workflow } from '../../shared/contract/workflow'
 import type { BoardPreferences } from '../../shared/workflow/model'
+import { appFile, SETTINGS_FILE } from '../app-files'
 import { publish } from '../ipc/publish'
 import { asObject, readJsonFile, writeJsonFile } from '../json-file'
 import { logError } from '../logger'
@@ -18,7 +18,7 @@ const KEYS = {
   ticketSession: 'workflowTicketSession',
   bugSession: 'workflowBugSession'
 } as const
-const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
+const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 let current: BoardPreferences | undefined
 

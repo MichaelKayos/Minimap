@@ -1,8 +1,7 @@
 /** Anfragen des Bereichs Neue Session. */
-import { join } from 'node:path'
-import { app } from 'electron'
 import { newSession } from '../../../shared/contract/new-session'
 import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
+import { appFile } from '../../app-files'
 import { listFolders, resolveFolder } from '../../folders'
 import { logError } from '../../logger'
 import { startNewSession, type NewSessionDependencies, type RunInTerminal, type StartInput } from '../../new-session'
@@ -19,7 +18,7 @@ import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf, reportSessionProgress } from './window'
 
-const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
+const choicesFilePath = (): string => appFile('new-session.json')
 
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
 async function announceChoices(sender: WebContents, environmentPath: string): Promise<void> {

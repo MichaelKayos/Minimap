@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[] }))
 vi.mock('electron', () => ({
-  app: { getPath: () => electron.userData },
   BrowserWindow: { getAllWindows: () => [{ webContents: {} }] }
+}))
+vi.mock('./app-files', () => ({
+  appFile: (name: string) => `${electron.userData}/${name}`,
+  SETTINGS_FILE: 'settings.json'
 }))
 vi.mock('./logger', () => ({ logError: vi.fn() }))
 vi.mock('./ipc/publish', () => ({ publish: (_target: unknown, _event: unknown, value: unknown) => electron.sent.push(value) }))

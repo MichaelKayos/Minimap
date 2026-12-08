@@ -1,6 +1,7 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { app, BrowserWindow, type WebContents } from 'electron'
+import { BrowserWindow, type WebContents } from 'electron'
+import { appInfo } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
 import { logError, logInfo } from './logger'
@@ -118,7 +119,7 @@ const APP_INDEX = join(import.meta.dirname, '../renderer/index.html')
 
 /** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
 function appDevServerUrl(): string | undefined {
-  return app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
+  return appInfo().packaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
 }
 
 let appPage: ((url: string) => boolean) | undefined

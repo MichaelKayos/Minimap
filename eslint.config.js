@@ -122,6 +122,26 @@ const platformProperty = {
   message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
 }
 
+/** `ipcMain` steht nur im Zusammenbau und in der IPC-Schicht. */
+const ipcMainRestrictions = [
+  {
+    selector: "ImportDeclaration[source.value='electron'] ImportSpecifier[imported.name='ipcMain']",
+    message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
+  },
+  {
+    selector: "MemberExpression[property.name='ipcMain']",
+    message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
+  }
+]
+
+/** Pfade, Version und Paketstatus der App fragt nur der Zusammenbau bei Electron (`initAppFiles`). */
+const appInfoRestrictions = [
+  {
+    selector: "MemberExpression[object.name='app'][property.name=/^(getPath|getVersion|isPackaged)$/]",
+    message: 'app.getPath, app.getVersion und app.isPackaged stehen nur in src/main/app. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/app-files.ts.'
+  }
+]
+
 /** Node-Globals, die die Oberfläche nicht kennt; `globals.browser` kennt dieselben Namen nur teils. */
 const nodeOnlyGlobals = Object.fromEntries(
   Object.keys(globals.node)
@@ -247,19 +267,13 @@ export default tseslint.config(
     // Nur der Zusammenbau und die IPC-Schicht nehmen Anfragen der Oberfläche an.
     files: ['src/**/*.{ts,vue}'],
     ignores: ['src/main/app/**', 'src/main/ipc/**', ...tests],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "ImportDeclaration[source.value='electron'] ImportSpecifier[imported.name='ipcMain']",
-          message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
-        },
-        {
-          selector: "MemberExpression[property.name='ipcMain']",
-          message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
-        }
-      ]
-    }
+    rules: { 'no-restricted-syntax': ['error', ...ipcMainRestrictions, ...appInfoRestrictions] }
+  },
+  {
+    // Ordner und Angaben der App kommen aus app-files.ts; gefragt wird nur im Zusammenbau.
+    files: ['src/main/ipc/**/*.ts'],
+    ignores: tests,
+    rules: { 'no-restricted-syntax': ['error', ...appInfoRestrictions] }
   },
   // Die Oberfläche (ohne Tests): keine Host-APIs. Ersetzt die Blöcke oben für diese Dateien, darum vollständig.
   {

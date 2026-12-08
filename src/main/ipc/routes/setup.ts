@@ -1,11 +1,10 @@
 /** Anfragen der Einrichtung eines Ordners (app-rahmen/22). */
-import { join } from 'node:path'
-import { app } from 'electron'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
+import { appFile, appInfo, SETTINGS_FILE } from '../../app-files'
 import { asObject, readJsonFile, writeJsonFile } from '../../json-file'
 import { logError } from '../../logger'
 import { sessionTemplateSeeder } from '../../setup/session-templates'
@@ -26,7 +25,7 @@ const DISMISSED_KEY = 'setupHintDismissed'
 const OFFERED_KEY = 'setupOffered'
 /** `false` in `settings.json`: Der Dialog geht nie von selbst auf (etwa in den Testprofilen der E2E-Tests). */
 const AUTO_OFFER_KEY = 'setupAutoOffer'
-const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
+const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 /** Geht der Dialog in einem neuen Ordner von selbst auf? Vorgabe: ja. */
 function autoOffer(): boolean {
@@ -60,8 +59,8 @@ function addFolder(key: string, environmentPath: string): void {
 
 /** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (app-rahmen/26). */
 const context = (language: Language = processLanguage()): SetupContext => ({
-  userTemplatesFolder: join(app.getPath('userData'), USER_SETUP_TEMPLATES_FOLDER),
-  appVersion: app.getVersion(),
+  userTemplatesFolder: appFile(USER_SETUP_TEMPLATES_FOLDER),
+  appVersion: appInfo().version,
   language,
   sessionTemplates: sessionTemplateSeeder(language)
 })

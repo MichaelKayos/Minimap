@@ -129,6 +129,16 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(real('src/main/ipc/router.ts'), named)).toEqual([])
   })
 
+  it.each(["app.getPath('userData')", 'app.getVersion()', 'app.isPackaged'])('lässt %s nur im Zusammenbau zu', async (expression) => {
+    const code = `import { app } from 'electron'\nexport const x = ${expression}\n`
+
+    for (const file of ['src/main/windows.ts', 'src/main/ipc/router.ts', 'src/main/sessions/index.ts']) {
+      expect(await findings(real(file), code)).toEqual([expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getVersion/)])
+    }
+    expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
+    expect(await findings('src/main/probe.test.ts', code)).toEqual([])
+  })
+
   it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {
     const code = 'export const x = window.minimap\n'
 

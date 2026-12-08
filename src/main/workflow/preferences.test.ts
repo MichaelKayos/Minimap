@@ -9,8 +9,11 @@ const sent: { channel: string; value: unknown }[] = []
 const windows = [{ webContents: { send: (channel: string, value: unknown) => sent.push({ channel, value }) } }]
 
 vi.mock('electron', () => ({
-  app: { getPath: () => userData },
   BrowserWindow: { getAllWindows: () => windows }
+}))
+vi.mock('../app-files', () => ({
+  appFile: (name: string) => `${userData}/${name}`,
+  SETTINGS_FILE: 'settings.json'
 }))
 vi.mock('../logger', () => ({ logError: vi.fn() }))
 

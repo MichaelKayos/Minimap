@@ -8,8 +8,11 @@ const electron = vi.hoisted(() => ({
   windows: [] as { webContents: object }[]
 }))
 vi.mock('electron', () => ({
-  app: { getPath: () => electron.userData },
   BrowserWindow: { getAllWindows: () => electron.windows }
+}))
+vi.mock('./app-files', () => ({
+  appFile: (name: string) => `${electron.userData}/${name}`,
+  SETTINGS_FILE: 'settings.json'
 }))
 const publish = vi.hoisted(() => vi.fn())
 vi.mock('./ipc/publish', () => ({ publish }))

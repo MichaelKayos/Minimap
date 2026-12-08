@@ -9,6 +9,7 @@ const electron = vi.hoisted(() => ({
   openExternal: vi.fn()
 }))
 
+vi.mock('./app-files', () => ({ appInfo: () => ({ version: '1', packaged: true, runtime: '1' }) }))
 vi.mock('electron', async () => {
   const { createFakeWindow: build } = await import('../../tests/unit/fake-window')
   class BrowserWindow {
@@ -34,7 +35,7 @@ vi.mock('electron', async () => {
       return window as unknown as BrowserWindow
     }
   }
-  return { app: { isPackaged: true }, BrowserWindow, shell: { openExternal: electron.openExternal } }
+  return { app: {}, BrowserWindow, shell: { openExternal: electron.openExternal } }
 })
 
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))

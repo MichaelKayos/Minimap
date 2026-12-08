@@ -3,14 +3,14 @@
  * `userData/settings.json`, sonst wie das System. `MINIMAP_LANGUAGE` nagelt sie
  * für Tests und Screenshots fest (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.2).
  */
-import { join } from 'node:path'
 import { app } from 'electron'
 import { resolveLanguage, toLanguageSetting, type Language, type LanguageSetting } from '../shared/i18n'
+import { appFile, SETTINGS_FILE } from './app-files'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
 import { useLanguage } from '../shared/i18n/current'
 
-const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
+const settingsFilePath = (): string => appFile(SETTINGS_FILE)
 
 let setting: LanguageSetting | undefined
 const listeners = new Set<(language: Language) => void>()

@@ -2,13 +2,13 @@
  * Merkt Größe, Lage und „maximiert“ je Umgebung in `userData/window-state.json`
  * und gibt sie beim nächsten Öffnen zurück (`window-state.ts` entscheidet).
  */
-import { join } from 'node:path'
-import { app, screen, type BrowserWindow } from 'electron'
+import { screen, type BrowserWindow } from 'electron'
+import { appFile } from './app-files'
 import { asObject, readJsonFile, writeJsonFile } from './json-file'
 import { logError } from './logger'
 import { restoredState, type WindowState } from './window-state'
 
-const stateFilePath = (): string => join(app.getPath('userData'), 'window-state.json')
+const stateFilePath = (): string => appFile('window-state.json')
 
 function readAll(): Record<string, unknown> {
   try {
