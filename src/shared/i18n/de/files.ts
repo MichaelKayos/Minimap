@@ -212,13 +212,30 @@ export const files = {
     diagramFailed: (error: string) => `Diagramm nicht darstellbar: ${error}`
   },
   reading: {
-    /** Vor `/bg`. */
-    hostApp: (app: 'desktop' | 'vscode') =>
-      `Läuft ${app === 'desktop' ? 'in der Claude-Desktop-App' : 'in VS Code'}. Kein „Übernehmen“: Das geht nur aus einem Terminal mit`,
-    /** Nach `/bg`. */
-    hostAppAfter: '. Du kannst hier mitlesen und die Session fortsetzen, sobald sie beendet ist.',
-    terminal: 'Diese Session läuft in einem Terminal. Tippe dort',
-    terminalAfter: ', um sie zu übernehmen.',
+    /** Der Ort, am Anfang des Bereichs über dem Verlauf. Kein Statuswort: „läuft“ ist ein Status. */
+    place: {
+      terminal: 'Im Terminal',
+      desktop: 'In der Claude-Desktop-App',
+      vscode: 'In VS Code'
+    },
+    /** Was die App hier kann, solange die Session woanders läuft. */
+    readOnly: 'Du liest mit, schreiben geht nur dort.',
+    howTakeOver: 'Wie übernehmen?',
+    whyNoTakeOver: 'Warum nicht übernehmen?',
+    /** Um `<code>/bg</code>` herum. */
+    takeOverBefore: 'Tippe im Terminal',
+    takeOverAfter: 'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
+    hostAppOnly: 'Übernehmen geht nur aus einem Terminal. Fortsetzen kannst du sie hier, sobald sie beendet ist.',
+    /** Nach `<code>/bg</code>` im Knopf. */
+    copy: 'kopieren',
+    copied: 'Kopiert. Füge es im Terminal ein.',
+    copyFailed: 'Kopieren ging nicht. Markiere den Befehl und kopiere ihn selbst.',
+    /** Am Ende des Verlaufs, nach dem Wort für *braucht dich*. */
+    answerThere: 'Antworte dort, wo sie läuft.',
+    toEnd: 'Zum Ende',
+    /** Eine Zeile eingeklappter Werkzeug-Aufrufe. */
+    tools: (count: number) => (count === 1 ? '1 Werkzeug' : `${count} Werkzeuge`),
+    toolsSubagents: (count: number) => (count === 1 ? 'davon 1 Subagent' : `davon ${count} Subagents`),
     resumeFailed: (error: string) => `Fortsetzen nicht möglich: ${error}`,
     history: 'Verlauf',
     loadFailed: (error: string) => `Der Verlauf ließ sich nicht laden: ${error}`,

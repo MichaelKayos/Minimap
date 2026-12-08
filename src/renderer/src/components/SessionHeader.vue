@@ -56,7 +56,8 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
 /**
  * Die Subagents stehen in der Kopfzeile, nicht in einer eigenen Zeile: So
  * ändert das Terminal seine Größe nicht, wenn einer kommt (L4, U5). Namen und
- * Status zeigt der Tooltip, je Zeile einer.
+ * Status zeigt der Tooltip, je Zeile einer. Die Leseansicht hat dafür eine
+ * eigene Zeile darunter und zeigt die Zahl nur dort.
  */
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
@@ -86,7 +87,7 @@ const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
           </span>
-          <span v-if="agentCount" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
+          <span v-if="agentCount && !reading" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
           <TicketLink :session-id="session?.id" />
         </p>
       </div>

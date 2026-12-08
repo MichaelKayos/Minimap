@@ -6,14 +6,13 @@ import { subagentCount, subagentTooltip } from '../session-facts'
 import { subagentLabel, subagentName } from '../status'
 
 /**
- * Die Subagents einer Session mit Name und Subagent-Status: in der Kachel als
- * Liste, in der Leseansicht als Zeile. Beides ist begrenzt hoch und scrollt.
- * Im Vollbild stehen sie in der Kopfzeile (Feinschliff 10).
+ * Die Subagents einer Session mit Name und Subagent-Status, in der Kachel als
+ * Liste, begrenzt hoch und scrollbar. Im Vollbild stehen sie in der Kopfzeile
+ * (Feinschliff 10), in der Leseansicht in `SubagentStrip`.
  */
 const props = defineProps<{
   /** Fehlt, wenn sich nichts über sie sagen lässt. */
   subagents?: Subagent[] | undefined
-  row?: boolean
   /** Eine feste Zeile („3 Subagents · 1 läuft“) statt der Liste; die Namen stehen im Tooltip. Die Kachel bleibt so gleich hoch. */
   compact?: boolean
 }>()
@@ -36,7 +35,7 @@ const summary = computed(() => {
     class="subagents compact"
     :title="subagentTooltip(subagents)"
   >{{ summary }}</p>
-  <ul v-else-if="subagents?.length" class="subagents" :class="{ row }" :aria-label="t.environment.subagents.label">
+  <ul v-else-if="subagents?.length" class="subagents" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->
       <bdi class="name" :title="subagentName(subagent)">{{ subagentName(subagent) }}</bdi>
@@ -66,7 +65,7 @@ const summary = computed(() => {
 }
 
 /* In der Kachel: eingerückt, dreieinhalb Zeilen. Die angeschnittene zeigt, dass mehr folgt. */
-ul.subagents:not(.row) {
+ul.subagents {
   flex-shrink: 0;
   max-height: 56px;
   padding: 0 0 0 10px;
@@ -90,26 +89,6 @@ li {
   flex-shrink: 0;
 }
 
-/* In der Leseansicht: eine Zeile, nur wenn es Subagents gibt. */
-.subagents.row {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 18px;
-  box-sizing: border-box;
-  height: 28px;
-  padding: 0 12px;
-  overflow: auto hidden;
-  white-space: nowrap;
-  background: var(--base);
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: thin;
-}
-
-.row li {
-  flex-shrink: 0;
-}
-
 /* Ein Punkt vor dem Zustand trennt die Einträge, in der Kachel wie in der Zeile (app-rahmen/21, F7). */
 .state::before {
   display: inline-block;
@@ -120,10 +99,6 @@ li {
   background: currentColor;
   content: '';
   vertical-align: 1px;
-}
-
-.row .name {
-  max-width: 40ch;
 }
 
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */

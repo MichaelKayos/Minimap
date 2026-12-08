@@ -36,7 +36,7 @@ async function open(entries: HistoryEntry[] | Error, props: Record<string, unkno
         history: entries instanceof Error ? vi.fn().mockRejectedValue(entries) : vi.fn().mockResolvedValue(entries)
       }
     },
-    stubs: { SessionHeader: true, SubagentList: true, TakeOverHint: true }
+    stubs: { SessionHeader: true, SubagentStrip: true }
   })
   views.push(mounted.wrapper)
   await flushPromises()
@@ -73,7 +73,7 @@ describe('ReadingView', () => {
     const mounted = mountWithApp(ReadingView, {
       props: { sessionId: 's1', sessions: [session({ id: 's1' })] },
       api: { sessions: { history: () => new Promise(() => undefined) } },
-      stubs: { SessionHeader: true, SubagentList: true }
+      stubs: { SessionHeader: true, SubagentStrip: true }
     })
     views.push(mounted.wrapper)
     expect(mounted.wrapper.get('[role="status"]').text()).toBe('Verlauf wird geladen …')
@@ -92,20 +92,49 @@ describe('ReadingView', () => {
   })
 
   describe('Hinweise', () => {
-    it('weist bei einer Session im Terminal aufs Übernehmen mit /bg hin', async () => {
+    it('sagt bei einer Session im Terminal, wo sie läuft, und bietet /bg zum Kopieren', async () => {
       const { wrapper } = await open(history, {}, { location: 'terminal' })
-      expect(wrapper.get('p.banner').text()).toContain('Diese Session läuft in einem Terminal.')
-      expect(wrapper.get('p.banner code').text()).toBe('/bg')
+      expect(wrapper.get('.handover .place').text()).toBe('Im Terminal')
+      expect(wrapper.get('.handover button.copy').text()).toBe('/bg kopieren')
+      expect(wrapper.get('.handover summary').text()).toBe('Wie übernehmen?')
     })
 
     it('sagt bei einer Host-App, dass es kein Übernehmen gibt', async () => {
       const { wrapper } = await open(history, {}, { location: 'terminal', hostApp: 'vscode' })
-      expect(wrapper.get('p.banner').text()).toContain('Läuft in VS Code.')
+      expect(wrapper.get('.handover .place').text()).toBe('In VS Code')
+      expect(wrapper.find('.handover button.copy').exists()).toBe(false)
+      expect(wrapper.get('.handover details').text()).toContain('Übernehmen geht nur aus einem Terminal')
     })
 
     it('hat sonst keinen Hinweis', async () => {
       const { wrapper } = await open(history, {}, { location: 'background' })
-      expect(wrapper.find('p.banner').exists()).toBe(false)
+      expect(wrapper.find('.handover').exists()).toBe(false)
+    })
+
+    it('zeigt am Ende des Verlaufs den Status und bei braucht dich, worauf sie wartet', async () => {
+      const { wrapper } = await open(history, {}, { status: 'needs-you', waitingFor: 'permission prompt' })
+      const live = wrapper.get('.chat .live')
+      expect(live.classes()).toContain('status-needs-you')
+      expect(live.get('.live-word').text()).toBe('braucht dich')
+      expect(live.get('.live-detail').text()).toBe('Wartet auf deine Erlaubnis. Antworte dort, wo sie läuft.')
+    })
+
+    it('zeigt bei einer beendeten Session keinen Status am Ende', async () => {
+      const { wrapper } = await open(history, {}, { status: 'ended' })
+      expect(wrapper.find('.chat .live').exists()).toBe(false)
+    })
+
+    it('fasst Werkzeug-Aufrufe zwischen Nachrichten zu einer Zeile mit lesbaren Namen zusammen', async () => {
+      const { wrapper } = await open([
+        history[0]!,
+        { kind: 'tool', name: 'mcp__ccd_turn__update_plan', subagent: false },
+        { kind: 'tool', name: 'Read', subagent: false },
+        { kind: 'tool', name: 'Read', subagent: false },
+        history[1]!
+      ])
+      const tools = wrapper.findAll('.chat .tool')
+      expect(tools).toHaveLength(1)
+      expect(tools[0]!.text().replace(/\s+/g, ' ')).toBe('3 Werkzeuge Read ×2, update plan')
     })
 
     it('zeigt, warum sich die Session nicht fortsetzen ließ', async () => {

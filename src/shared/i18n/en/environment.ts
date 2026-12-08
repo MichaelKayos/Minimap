@@ -113,7 +113,8 @@ export const environment: EnvironmentMessages = {
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent status'
+    status: 'Subagent status',
+    more: (count) => `${count} more`
   },
   terminal: {
     attachEnded: (code) => `"claude attach" ended (code ${code}).`,
@@ -125,18 +126,6 @@ export const environment: EnvironmentMessages = {
     reconnected: 'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
       `"${title}": The terminal was detached or the session ended, so Minimap is showing the grid again.`
-  },
-  takeOver: {
-    title: 'Take over session',
-    close: 'Close dialog',
-    typeBefore: 'Type',
-    typeBetween: 'in the other terminal, or press',
-    typeAfter: 'there with an empty prompt.',
-    copy: 'Copy',
-    copied: 'Command copied.',
-    copyFailed: 'Could not copy the command. You can select and copy it.',
-    after: 'The session then appears here on its own.',
-    cancel: 'Cancel'
   },
   stop: {
     blockedByHostApp: (hostApp) => `Running ${hostApps[hostApp]}. End it there.`,

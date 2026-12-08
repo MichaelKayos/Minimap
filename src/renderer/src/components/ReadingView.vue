@@ -5,16 +5,24 @@ import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
 import { readableError, type ReadableError } from '../readable-error'
 import { handlesEscape, leaveKind } from '../preview/escape'
-import { canTakeOver as canTakeOverSession, isAtEnd, mergeRendered, topLineIndex } from '../preview/reading'
+import {
+  canTakeOver as canTakeOverSession,
+  groupHistory,
+  isAtEnd,
+  mergeRendered,
+  toolSummary,
+  topLineIndex
+} from '../preview/reading'
 import { createRenderer } from '../preview/renderer'
 import { useSessionOf } from '../session-of'
 import { useTerminalsStore } from '../stores/terminals'
+import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../status'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'
-import SubagentList from './SubagentList.vue'
-import TakeOverHint from './TakeOverHint.vue'
+import SubagentStrip from './SubagentStrip.vue'
+import HandoverPanel from './HandoverPanel.vue'
 import { api } from '../app/api'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
@@ -39,11 +47,16 @@ const failure = ref<ReadableError>()
 const scroller = ref<HTMLElement>()
 const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
 // Übernehmen geht nur aus einem Terminal: Dort lässt sich `/bg` tippen.
-const hostApp = computed(() => session.value?.hostApp)
 const canTakeOver = computed(() => canTakeOverSession(session.value))
-const hintOpen = ref(false)
-// Läuft die Session nicht mehr im Terminal, ist der Hinweis überholt.
-watch([() => props.sessionId, canTakeOver], () => (hintOpen.value = false))
+// Was die App zu einer Session in einem Terminal oder einer Host-App zu sagen hat.
+const handoverShown = computed(() => session.value?.location === 'terminal')
+const handover = ref<InstanceType<typeof HandoverPanel>>()
+// Folgt der Leser dem Ende? Sonst bietet die Ansicht den Sprung dorthin an.
+const atEnd = ref(true)
+const onScroll = (): void => {
+  if (scroller.value) atEnd.value = isAtEnd(scroller.value)
+}
+const toEnd = (): void => scroller.value?.scrollTo({ top: scroller.value.scrollHeight })
 
 /** Die erste Zeile des Verlaufs, die oben im Bild steht, mit ihrem Abstand zum Rand. */
 function topLine(el: HTMLElement): { index: number; offset: number } | undefined {
@@ -81,13 +94,24 @@ async function keepingPlace(change: () => void): Promise<void> {
 const rendered = shallowRef(new Map<string, string | null>())
 
 type MessageEntry = Extract<HistoryEntry, { kind: 'message' }>
-type ToolEntry = Extract<HistoryEntry, { kind: 'tool' }>
 /** Das HTML einer Nachricht; fehlt es, steht sie als Klartext da. */
 const htmlOf = (entry: MessageEntry): string | null | undefined => rendered.value.get(entry.text)
 const authorOf = (entry: MessageEntry): string => (entry.role === 'user' ? t.value.files.reading.you : t.value.files.reading.claude)
-const toolLabelOf = (entry: ToolEntry): string => (entry.subagent ? t.value.files.reading.subagent : t.value.files.reading.tool)
 /** Nach einem Fehler steht nur die Meldung da, nicht der Verlauf von davor. */
-const shownHistory = computed(() => (failure.value ? [] : (history.value ?? [])))
+const shownRows = computed(() => (failure.value ? [] : groupHistory(history.value ?? [])))
+/**
+ * Am Ende des Verlaufs, wo man liest: was die Session gerade tut. Bei *braucht
+ * dich* dazu, worauf sie wartet. Beendete brauchen das nicht.
+ */
+const live = computed(() => {
+  const status = session.value?.status
+  if (!status || status === 'ended' || failure.value || !history.value?.length) return undefined
+  const waiting = waitingWord(session.value)
+  const detail = waiting
+    ? `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. ${t.value.files.reading.answerThere}`
+    : statusHint(status)
+  return { status, word: sessionStatusWord(status), detail }
+})
 const half = computed(() => (props.secondary ? 'secondary' : 'primary'))
 /**
  * Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei
@@ -155,7 +179,7 @@ watch([() => props.sessionId, () => session.value?.lastActivity], load, { immedi
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
   const blocked = () =>
-    terminals.dialogOpen || terminals.pickerOpen || terminals.searchOpen || !!terminals.renameId || hintOpen.value
+    terminals.dialogOpen || terminals.pickerOpen || terminals.searchOpen || !!terminals.renameId
   if (!handlesEscape(event, props.active, blocked)) return
   if (leaveKind(props.split || props.secondary) === 'close') emit('close')
   else emit('back')
@@ -175,42 +199,54 @@ onUnmounted(() => {
       :half="half"
       :take-over="canTakeOver"
       reading
-      @take-over="hintOpen = true"
+      @take-over="handover?.copy()"
     />
-    <SubagentList row :subagents="session?.subagents" />
-    <p v-if="hostApp" class="banner">
-      {{ t.files.reading.hostApp(hostApp) }} <code>/bg</code>{{ t.files.reading.hostAppAfter }}
-    </p>
-    <p v-else-if="canTakeOver" class="banner">
-      {{ t.files.reading.terminal }} <code>/bg</code>{{ t.files.reading.terminalAfter }}
-    </p>
+    <SubagentStrip :subagents="session?.subagents" />
+    <HandoverPanel v-if="handoverShown && session" ref="handover" :session="session" />
     <p v-if="resumeFailure" class="banner failure" role="alert">
       {{ t.files.reading.resumeFailed(resumeFailure) }}
     </p>
-    <div ref="scroller" class="chat" tabindex="0" :aria-label="t.files.reading.history">
-      <div v-if="failure" class="notice">
-        <p>{{ t.files.reading.loadFailed(failure.text) }}</p>
-        <ErrorDetails :error="failure" />
-      </div>
-      <LoadingNotice v-else-if="!history" class="notice" :label="t.files.reading.loading" />
-      <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
-      <template v-for="(entry, index) in shownHistory" :key="index">
-        <div v-if="entry.kind === 'message'" class="message" :class="[entry.role, { plain: !htmlOf(entry) }]">
-          <span class="author">{{ authorOf(entry) }}</span>
-          <MarkdownView v-if="htmlOf(entry)" class="message-body" :html="htmlOf(entry)!" line-numbers />
-          <p v-else class="message-body plain">{{ entry.text }}</p>
+    <div class="chat-frame">
+      <div ref="scroller" class="chat" tabindex="0" :aria-label="t.files.reading.history" @scroll.passive="onScroll">
+        <div v-if="failure" class="notice">
+          <p>{{ t.files.reading.loadFailed(failure.text) }}</p>
+          <ErrorDetails :error="failure" />
         </div>
-        <p v-else class="tool" :class="{ subagent: entry.subagent }">
-          {{ toolLabelOf(entry) }}: {{ entry.name }}
+        <LoadingNotice v-else-if="!history" class="notice" :label="t.files.reading.loading" />
+        <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
+        <template v-for="row in shownRows" :key="row.key">
+          <div
+            v-if="row.kind === 'message'"
+            class="message"
+            :class="[row.entry.role, { plain: !htmlOf(row.entry) }]"
+          >
+            <span class="author">{{ authorOf(row.entry) }}</span>
+            <MarkdownView v-if="htmlOf(row.entry)" class="message-body" :html="htmlOf(row.entry)!" line-numbers />
+            <p v-else class="message-body plain">{{ row.entry.text }}</p>
+          </div>
+          <p v-else class="tool" :title="row.tools.map(({ name, count }) => `${name} ×${count}`).join('\n')">
+            <span class="tool-count">{{ t.files.reading.tools(row.count) }}</span>{{ ' ' }}
+            <span class="tool-names">{{ toolSummary(row.tools) }}</span>{{ ' ' }}
+            <span v-if="row.subagents" class="tool-sub">{{ t.files.reading.toolsSubagents(row.subagents) }}</span>
+          </p>
+        </template>
+        <p v-if="live" class="live" :class="statusClass(live.status)">
+          <span class="live-word">{{ live.word }}</span>
+          <span v-if="live.detail" class="live-detail">{{ live.detail }}</span>
         </p>
-      </template>
+      </div>
+      <button v-if="!atEnd && history?.length" type="button" class="button to-end" @click="toEnd">
+        {{ t.files.reading.toEnd }}
+      </button>
     </div>
-    <TakeOverHint v-if="hintOpen" @cancel="hintOpen = false" />
   </div>
 </template>
 
 <style scoped>
+/* Ein linker Rand für Kopf, Zeilen und Verlauf: Alles beginnt an derselben Kante. */
 .reading {
+  --reading-inline: max(16px, min(3vw, 32px));
+  --reading-gutter: 72px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -219,25 +255,34 @@ onUnmounted(() => {
 .banner {
   flex-shrink: 0;
   max-height: 40%;
-  margin: 15px 16px 0;
+  margin: 10px var(--reading-inline) 0;
   padding: 10px 12px;
   overflow: auto;
   overflow-wrap: anywhere;
-  border: 1px solid var(--amber-line);
+  border: 1px solid var(--red-line);
   border-radius: var(--radius-m);
-  background: var(--amber-bg);
-  color: var(--amber);
-  font-size: var(--text-s);
-}
-
-/* Die Meldung von `claude` hat eigene Zeilen. */
-.failure {
-  border-color: var(--red-line);
   background: var(--red-bg);
   color: var(--red);
+  font-size: var(--text-s);
+  /* Die Meldung von `claude` hat eigene Zeilen. */
   white-space: pre-wrap;
 }
 
+.chat-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.to-end {
+  position: absolute;
+  right: var(--reading-inline);
+  bottom: 12px;
+}
+
+/* Die volle Breite: Tabellen und Code nutzen sie, Fließtext hält seine Zeilenlänge. */
 .chat {
   /* Die Stelle hält `keepingPlace`; Chromium soll nicht zusätzlich verschieben. */
   overflow-anchor: none;
@@ -245,33 +290,67 @@ onUnmounted(() => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 15px max(16px, min(4vw, 40px)) 25px;
+  padding: 8px var(--reading-inline) 56px;
   overflow: auto;
+  container-type: inline-size;
 }
 
 .notice,
 .message,
-.tool {
+.tool,
+.live {
+  flex: none;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .notice {
+  padding-top: 8px;
   color: var(--muted);
 }
 
+/* Wer spricht, steht in einer schmalen Spalte links; der Text beginnt an einer Kante. */
 .message {
-  width: min(100%, 70ch);
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: var(--reading-gutter) minmax(0, 1fr);
+  align-items: start;
+  padding: 10px 0;
 }
 
 .author {
-  display: block;
-  margin-bottom: 5px;
+  /* Auf Höhe der ersten Textzeile, auch wenn die Nachricht mit einer Tabelle beginnt. */
+  padding-top: 3px;
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 650;
+}
+
+/* Deine Prompts sind die Wegmarken: eine Runde beginnt mit Abstand, Linie und eigener Fläche. Keine Sprechblase. */
+.message.user {
+  margin-top: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.message.user:first-child {
+  margin-top: 0;
+  padding-top: 10px;
+  border-top: 0;
+}
+
+.message.user .author {
+  padding-top: 12px;
+  color: var(--text);
+}
+
+.message.user .message-body {
+  justify-self: start;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .message-body.plain {
@@ -287,6 +366,20 @@ onUnmounted(() => {
   margin-bottom: 0;
 }
 
+/* Fließtext bleibt lesbar lang; Tabellen, Code und Bilder dürfen die Breite nehmen. */
+.message-body :deep(> p),
+.message-body :deep(> ul),
+.message-body :deep(> ol),
+.message-body :deep(> blockquote),
+.message-body :deep(> h1),
+.message-body :deep(> h2),
+.message-body :deep(> h3),
+.message-body :deep(> h4),
+.message-body.plain {
+  max-width: 92ch;
+  text-wrap: pretty;
+}
+
 .message-body :deep(a) {
   color: var(--accent);
 }
@@ -295,16 +388,85 @@ onUnmounted(() => {
   border: 1px solid var(--line);
 }
 
-/* Eingeklappt: nur der Name, in einer Zeile. */
+/* Eingeklappt: eine Zeile für alle Aufrufe zwischen zwei Nachrichten, eingerückt wie der Text. */
 .tool {
-  align-self: flex-start;
+  display: flex;
+  gap: 8px;
   max-width: 100%;
-  padding: 7px 0;
+  padding: 4px 0 4px var(--reading-gutter);
   overflow: hidden;
   color: var(--muted);
   font-size: var(--text-s);
   white-space: nowrap;
+}
+
+.tool-count {
+  flex: none;
+  font-weight: 600;
+}
+
+.tool-names {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.tool-sub {
+  flex: none;
+}
+
+/* Am Ende: der Status mit Wort und Punkt, in der Farbe des Status (status.css). */
+.live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 14px;
+  padding: 12px 0 0 var(--reading-gutter);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-s);
+}
+
+.live-word {
+  color: var(--status-color, var(--text));
+  font-weight: 650;
+}
+
+.live-word::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+  vertical-align: 1px;
+}
+
+.live-detail {
+  color: var(--muted);
+}
+
+/* Schmal, etwa in einer geteilten Hälfte: der Name über dem Text statt daneben. */
+@container (max-width: 560px) {
+  .message {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .author,
+  .message.user .author {
+    padding-top: 0;
+  }
+
+  .tool,
+  .live {
+    padding-left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .live-word::before {
+    border: 1px solid CanvasText;
+  }
+}
 </style>

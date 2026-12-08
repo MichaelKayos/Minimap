@@ -35,9 +35,4 @@ describe('SubagentList', () => {
     expect(mountWithApp(SubagentList, { props: { subagents: [] } }).wrapper.find('ul').exists()).toBe(false)
     expect(mountWithApp(SubagentList, { props: {} }).wrapper.find('ul').exists()).toBe(false)
   })
-
-  it('als Zeile in der Leseansicht', () => {
-    const { wrapper } = mountWithApp(SubagentList, { props: { subagents, row: true } })
-    expect(wrapper.get('ul').classes()).toContain('row')
-  })
 })

@@ -124,7 +124,9 @@ export const environment = {
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent-Status'
+    status: 'Subagent-Status',
+    /** Die eingeklappten übrigen, wenn nicht alle fertig sind. */
+    more: (count: number) => `${count} weitere`
   },
   terminal: {
     attachEnded: (code: number) => `„claude attach“ wurde beendet (Code ${code}).`,
@@ -138,19 +140,6 @@ export const environment = {
     /** Im Raster, wenn das Terminal im Vollbild ohne Fehler endete. */
     endedHere: (title: string) =>
       `„${title}“: Das Terminal wurde getrennt oder die Session beendet. Darum zeigt Minimap wieder das Raster.`
-  },
-  takeOver: {
-    title: 'Session übernehmen',
-    close: 'Dialog schließen',
-    /** Um `<code>/bg</code>` und `<kbd>←</kbd>` herum. */
-    typeBefore: 'Tippe im anderen Terminal',
-    typeBetween: 'ein oder drücke dort',
-    typeAfter: 'bei leerer Eingabe.',
-    copy: 'Kopieren',
-    copied: 'Befehl kopiert.',
-    copyFailed: 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.',
-    after: 'Danach erscheint die Session hier von selbst.',
-    cancel: 'Abbrechen'
   },
   stop: {
     blockedByHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}, dort beenden`,

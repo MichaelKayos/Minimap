@@ -26,7 +26,8 @@ describe('ReadingView', () => {
 
   it('erklärt im Terminal, wie die Session übernommen wird', async () => {
     const html = await renderHtml(ReadingView, { sessionId: 's1', sessions: [session({ location: 'terminal' })] })
-    expect(html).toMatch(/<p class="banner">[^<]*<code>\/bg<\/code>/)
+    expect(html).toContain('Im Terminal')
+    expect(html).toMatch(/<code[^>]*>\/bg<\/code>/)
     expect(html).toContain('<button type="button" class="button">Übernehmen</button>')
   })
 
@@ -35,7 +36,8 @@ describe('ReadingView', () => {
       sessionId: 's1',
       sessions: [session({ location: 'terminal', hostApp: 'vscode' } as Partial<Session>)]
     })
-    expect(html).toMatch(/<p class="banner">[^<]*<code>\/bg<\/code>/)
+    expect(html).toContain('In VS Code')
+    expect(html).not.toContain('class="button copy"')
     expect(html).not.toContain('<button type="button" class="button">Übernehmen</button>')
   })
 
