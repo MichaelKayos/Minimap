@@ -35,6 +35,13 @@ export const status = {
     running: 'läuft: arbeitet, du musst nichts tun',
     ended: 'beendet: die Unterhaltung bleibt und lässt sich fortsetzen'
   },
+  /** Worauf eine Session wartet, die dich braucht (`waitingFor` aus `claude agents --json`). */
+  waitingFor: {
+    'permission prompt': 'wartet auf deine Erlaubnis',
+    'input needed': 'wartet auf deine Eingabe',
+    /** Ein Grund, den Minimap nicht kennt, in den Worten der CLI. */
+    other: (reason: string): string => `wartet auf: ${reason}`
+  },
   /** Tooltip an der Herkunft. */
   originHint: {
     app: 'Herkunft: in der Claude-Desktop-App gestartet.',
