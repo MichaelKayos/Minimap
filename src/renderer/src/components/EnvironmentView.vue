@@ -780,6 +780,19 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   border-right: 1px solid var(--line);
 }
 
+/*
+ * Die Scrollleisten von Explorer und Session-Baum zeigen sich erst, wenn die Maus über der Seitenleiste
+ * steht oder der Fokus in ihr ist. Unsichtbar statt weg: Der Platz bleibt, nichts verrutscht.
+ */
+.explorer {
+  scrollbar-color: transparent transparent;
+}
+
+.explorer:hover,
+.explorer:focus-within {
+  scrollbar-color: var(--scrollbar-thumb, #3c4656) transparent;
+}
+
 /* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */
 .environment.side-closed {
   grid-template-columns: 0 minmax(0, 1fr);
