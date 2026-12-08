@@ -13,7 +13,7 @@
 - [x] `FileExplorer.test.ts`: „Alle zuklappen“ (646), Ziehen-Hinweis und Fußleiste (676), Klick- und Mehrfachauswahl mit Umschalt und Strg, Entf, Cursor nach dem Löschen (722), markierte Dateien in Baumreihenfolge an „Neue Session mit Datei…“ (5098), versteckte Einträge mit Tooltip (6486), „Ordner ist leer“ (7028).
 - [x] `FileSearch.test.ts`: Lupe fokussiert, Enter öffnet (6474), Pfeile und „Keine Datei passt.“ (6516), Esc schließt nur die Suche, Klick auf den Hinweis behält den Fokus (6543), die Markierung ruft `scrollIntoView` (6577).
 - [ ] E2E: 676, 5098, 6486, 6516, 6543, 6577, 7028 entfernt; 646, 722, 6474 gekürzt (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -45,3 +45,5 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Das echte Ziehen aus dem Baum
 - 6474 „öffnet mit der Lupe, zeigt bei Enter die Datei …“ (6140): Lupe öffnet die Suche, Feld fokussiert, Enter öffnet den Treffer abgedeckt. Bleibt gekürzt: Kopfzeile und Scrollen des Baums zur Datei (`waitForMarkedRow`).
 
 **Offen:** die E2E-Kriterien und `npm run check` (Koordinator). Keine Änderung außerhalb der Dateien dieses Tickets; `stores/terminals.ts` blieb unverändert.
+
+- E2E entfernt (Koordinator, 2026-12-08): „springt im Baum per Tippen, hat „Ordner wechseln“ unten und den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)“; „graut einen versteckten Ordner und die Einträge darin aus“; „findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen“; „schließt mit Esc nur die Suche“; „hält die Markierung in der Trefferliste sichtbar“. Kriterium bleibt offen. Es bleiben: „nimmt bei „Neue Session mit Datei…“ alle markierten Dateien in Baumreihenfolge mit (session-templates/10)“ (5098; Text im Vorlagen-Dialog „Mit 2 Dateien.“ und Platzhalter `{datei}` gehören zu `TemplatePicker`/`NewSessionDialog` und sind dort nicht getestet) und „sagt in einem leeren Ordner den nächsten Schritt, auch im Explorer“ (7028; `.empty-raster` ist in `EnvironmentView.test.ts` nur `not.toBe('')`, vorher den Katalogtext mit `toBe` prüfen; der Fall erzeugt `assetShot('ordner-leer')`). 646, 722, 6474 kürzt Ticket 56.

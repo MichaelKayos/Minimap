@@ -16,7 +16,7 @@
 - [ ] `SessionSwitcher.test.ts`, `EndedList.test.ts`, `ReadingView.test.ts`: Chips, Fokus auf der wartenden Zeile, Enter, Beendet-Liste ohne Archivierte, „Fortsetzen nicht möglich“, Markdown-Struktur der Leseansicht; eine unbenannte Session heißt in Kachel, Kopfzeile und Liste gleich (464, 591, 2424).
 - [ ] Filterzustand der Zähler aus `EnvironmentView.vue` in ein Composable oder eine Funktion gezogen und getestet: `aria-pressed`, Enter, Leertaste, Esc, „Alle zeigen“ (2891).
 - [ ] E2E: 913, 2424, 2543, 6189 entfernt; 464, 591, 2891, 3210, 6304, 6338 auf Layout, Wächter und echtes Terminal gekürzt (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -55,3 +55,4 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. 2543 läuft heute nur unter W
 
 **Offen:** das Kriterium zu `SessionSwitcher`, `EndedList` und `ReadingView` (andere Dateien), Enter und Leertaste beim Filter (siehe 2891), das Kürzen und Entfernen der E2E-Fälle (Ticket 56) und `npm run check`.
 
+- E2E entfernt (Koordinator, 2026-12-08): „führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)“; „zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel“; „zeigt auf einer wartenden Kachel einmal „Wartet auf Verbindung …“ und hängt sie an, sobald sie dran ist (Feinschliff 21)“; „zeigt ohne Herkunft im Transkript nichts auf der Kachel, in der Kopfzeile „–“ und „Herkunft unbekannt.“ (sessions/40)“. Kriterium bleibt offen. Es bleibt: „nennt eine unbenannte Session überall gleich“ (2424), weil die Liste im Wechsel-Panel und die Karte im Popup ungeprüft sind (`SessionSwitcher.test.ts`/`SessionPicker.test.ts` prüfen den Namen nicht; Entscheidung des Nutzers, ob `session-names.test.ts` genügt). 464, 591, 2891, 3210, 6304, 6338 kürzt Ticket 56.

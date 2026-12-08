@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 53: Startseite und Sprache als Komponenten prüfen
 
 **What to build:** Die Startseite und das Umschalten der Sprache in der Oberfläche haben Komponententests; die Stufe `englisch` der E2E-Suite entfällt.
@@ -12,8 +16,8 @@
 
 - [x] `StartPage.test.ts`: Intro, Kartenzahl „3 Sessions“, „aus der Liste entfernen“ mit „Rückgängig“, Karte „Ordner nicht gefunden“ (377, 6985, 7006).
 - [x] `src/renderer/src/i18n.test.ts` (neu): `lang` am Dokument, die Oberfläche folgt einem Sprachwechsel (3925, Stufe `englisch`).
-- [ ] E2E: 6985, 7006 und die Stufe `englisch` entfernt (`tests/e2e/sprache/englisch.e2e.mjs`, Einträge in `run.mjs` und `playwright.config.mjs`); 377 und 3925 gekürzt (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] E2E: 6985, 7006 und die Stufe `englisch` entfernt (`tests/e2e/sprache/englisch.e2e.mjs`, Einträge in `run.mjs` und `playwright.config.mjs`); 377 und 3925 gekürzt (Ticket 56).
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -30,3 +34,5 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Die Stufe `englisch` braucht 
 - E2E 3925 „Sprache ohne Neustart auf Englisch und zurück“: `lang` und Wechsel der Oberfläche sind in `i18n.test.ts` gedeckt (Menü in `menu-template.test.ts`/`language.test.ts`, Ticket 52). Bleibt gekürzt (Menüwahl, offenes Fenster wird englisch, neues Fenster englisch).
 - Stufe `englisch` (`sprache/englisch:6`): die englischen Texte der Startseite prüfen `StartPage.test.ts` und `App.test.ts` mit `language: 'en'`, `lang` `i18n.test.ts`, die Menüreihenfolge `menu-template.test.ts` (52). Für den Koordinator: `tests/e2e/sprache/englisch.e2e.mjs` löschen und die Einträge in `tests/e2e/run.mjs` und `tests/e2e/playwright.config.mjs` entfernen; die Stufe `gemerkt` behält die englische Startprüfung nach Neustart.
 - Offen: E2E-Kriterium und `npm run check` (Koordinator).
+- E2E entfernt (Koordinator, 2026-12-08): „entfernt eine Umgebung aus der Liste der Startseite, nicht den Ordner“; „zeigt einen gelöschten Ordner an seiner Karte, ohne System-Dialog“. Das Kürzen von 377 und 3925 ist Ticket 56.
+- Die Stufe `englisch` ist entfernt (`tests/e2e/sprache/englisch.e2e.mjs` gelöscht, Einträge in `run.mjs` und `playwright.config.mjs`, Tabellenzeile in `docs/electron-testing.md`). Das Menü im echten Electron bei `MINIMAP_LANGUAGE=en` und `window.minimap.language` über den Preload sind damit nicht mehr im E2E; „schaltet ohne Neustart auf Englisch und zurück“ prüft das Menü nach dem Wechsel weiter. Die Screenshots `ordner-fehlt` (`assetShot`) und `ordner-leer` entstehen nicht mehr aus Fall 6672; `ordner-leer` kommt weiter aus dem bleibenden Fall „sagt in einem leeren Ordner den nächsten Schritt …“.

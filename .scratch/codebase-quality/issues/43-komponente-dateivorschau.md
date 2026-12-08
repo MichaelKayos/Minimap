@@ -23,7 +23,7 @@
   - [x] „Automatisch speichern“ nach der letzten Eingabe, mit Fake-Timern (4755)
   - [x] Banner-Knöpfe „Meine Fassung behalten“ und „Neu laden“ (Rest von 4633)
 - [ ] E2E: 4086, 4258, 4284, 4313, 4335, 4597, 4633, 4755 entfernt; 3477, 3964, 4205 auf Layout und Zwischenablage gekürzt (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -53,3 +53,4 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. `FilePreview.vue` hat 761 Zei
 - 4755 (Auto-Speichern nach der letzten Eingabe, Cmd+S sofort): gedeckt mit Fake-Timern.
 - 4786 („pausiert bei einer Änderung von außen, bis im Hinweis gewählt wurde“): gedeckt in `FilePreview.test.ts` und `editor-session.test.ts`; entfällt im E2E.
 - 3477, 3964, 4205: Umschalter, Kopfzeilenpfad, Esc, Nummern und Speichern sind gedeckt; bleiben als Layout-/Zwischenablage-/Smoke-Rest in Ticket 56 (Ausrichtung der letzten Zeile, Kopieren ohne Nummern, `scrollLeft`, Menü-Speichern auf Platte).
+- E2E entfernt (Koordinator, 2026-12-08): „lädt die Vorschau neu und öffnet anderes im Standardprogramm“; „lässt Markdown gerendert nur lesen und im Quelltext bearbeiten, ohne Änderungen beim Umschalten zu verlieren“; „bearbeitet nur, was die Vorschau als Text erkennt“; „meldet ein gescheitertes Speichern und behält * und Text“; „lässt mit * die Wahl: „Meine Fassung behalten“ oder „Neu laden““; „speichert kurz nach der letzten Eingabe, und Cmd+S speichert weiter sofort“; „pausiert bei einer Änderung von außen, bis im Hinweis gewählt wurde“. Kriterium bleibt offen. Es bleiben: „schreibt nur in die aktive Hälfte“ (4335; der Fall zieht echt an den Rand, Rest ist das Ziehen, das „öffnet die Datei beim Loslassen, hält genau eine Hälfte aktiv und schreibt nur dorthin“ schon prüft, Entscheidung des Nutzers) und „behält beim stillen Nachladen Auswahl und Scrollstand“ (4597; `scrollTop` ist Layout, der Fall wird auf `scrollTop` gekürzt, Ticket 56). 3477, 3964, 4205 kürzt Ticket 56.

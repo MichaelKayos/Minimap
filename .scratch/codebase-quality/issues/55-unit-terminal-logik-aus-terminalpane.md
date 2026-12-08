@@ -14,8 +14,8 @@
 - [x] `src/main/windows-pty.test.ts`: Ein fehlendes ConPTY wird genau einmal protokolliert (real:72).
 - [x] `src/renderer/src/stores/terminals.pane.test.ts` (neue Datei, `terminals.test.ts` gehört mehreren Tickets): Hinweis nach Absturz des ConPTY-Helfers genau einmal (3239).
 - [ ] Optional: Banner „Neu verbinden“ mit gemocktem xterm (3294), nur wenn der Test nicht bloß den Stub prüft.
-- [ ] E2E: 5280 entfernt; 3239, 4886, 5229, real:72 gekürzt (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] E2E: 5280 entfernt; 3239, 4886, 5229, real:72 gekürzt (Ticket 56).
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -26,3 +26,7 @@ Umsetzung (Agent): `takes()` ist jetzt `terminalTakesDrop()` in `file-drag.ts`. 
 E2E-Fälle, die die Unit-Tests vollständig decken: 5280 „Nach gescheitertem attach keine Datei annehmen“ (Entfernen macht der Koordinator nach E2E-Lauf).
 Teilweise gedeckt, bleiben E2E (kürzen in Ticket 56): 3239 (Hinweis einmal und Neuanhängen höchstens je Minute sind unit; der echte Absturz des Helfers und das erneute Zeichnen der Kacheln bleiben), 4886 (Annahme-Regel unit; echter Drop und Fokus bleiben), 5229 (Filterbedingungen unit; echtes xterm im Mausmodus bleibt), real:72 (ein Protokolleintrag unit; echter Start ohne ConPTY bleibt).
 Nicht gemacht: 3294 (optionaler Banner-Test mit gemocktem xterm; würde großteils den Stub prüfen). Die Kriterien zum Kürzen/Entfernen der E2E-Fälle und `npm run check` bleiben offen: `npm run typecheck` scheitert gerade an Dateien anderer Tickets (`open-entry.test.ts`, `watch.test.ts`, `FileExplorer.vue`, `setup-state.test.ts`), nicht an diesen.
+
+### Umsetzung (2026-12-08)
+
+- E2E entfernt (Koordinator, 2026-12-08): „nimmt nach einem gescheiterten attach keine Datei an“. Das Kürzen von 3239, 4886, 5229 und real:72 ist Ticket 56.

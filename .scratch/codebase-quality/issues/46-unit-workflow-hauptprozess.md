@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 46: Workflow-Board im Hauptprozess mit Vitest prüfen
 
 **What to build:** Die ungetesteten Module des Workflow-Boards im Hauptprozess (Einstellungen, Konfiguration je Umgebung, Wächter, ausstehende Verknüpfungen, Bilder) haben Unit-Tests mit Temp-Ordner.
@@ -14,7 +18,7 @@
 - [x] `src/main/workflow/pending-links.test.ts` (neu): Die Verknüpfung von Ticket und Session scheitert und wird wiederholt (1280).
 - [x] Test für `workflow-images.ts`: Bilder am neuen Bug (2120).
 - [x] Schreibfehler beim Speichern eines Tickets per Fake-Dateisystem statt `chmod` in `workflow.test.ts` (1015).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 

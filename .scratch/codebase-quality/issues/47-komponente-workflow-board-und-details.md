@@ -17,8 +17,8 @@
 - [ ] `ConfigSourceLine.test.ts` („Liegt im Repository“, Fehler) (1785).
 - [ ] `NewTicketImages.test.ts`, `TicketImageView.test.ts`: Miniaturen, Entfernen, Alt-Texte, Klick öffnet die Vorschau (2120).
 - [ ] `menu-template.test.ts` kennt „Gehe zu → Features“ (1571).
-- [ ] E2E: 1461, 1571, 1785, 2120, 2166 entfernt; 1015 gekürzt auf Features → Board → Details → Spalte schreibt die Datei → Referenz ziehen, mit `workflow-features.png` und `workflow-ticket.png` (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] E2E: 1461, 1571, 1785, 2120, 2166 entfernt; 1015 gekürzt auf Features → Board → Details → Spalte schreibt die Datei → Referenz ziehen, mit `workflow-features.png` und `workflow-ticket.png` (Ticket 56).
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -50,3 +50,5 @@ Board, Details, Liste, Statusmenü, Bilder und Feature-Übersicht. Die Dialoge (
 - 2166: abgedeckt (fünf `menuitemradio`, `aria-checked`, Wahl schreibt den Status; #05 mit `stage: build` und `needs-info` steht in „Klären“ und folgt dem neuen Status). Dass `stage` beim Schreiben entfällt und der Kommentar hinter dem Status bleibt, prüft `src/main/workflow/workflow.test.ts` (geprüft). Löschbar.
 
 Übrig: `pendingNotice` im Store wiederholt `pendingText` (der Store blieb unberührt); einfache Bedingungen wie `canWork(ticket) && !column.archive` stehen noch im Template. Die Templates von `WorkflowBoard.vue` und `TicketDetails.vue` liegen weiter über den Schwellen von fallow (Ticket 14); hier wurde nur Logik herausgezogen, kein Template zerlegt.
+
+- E2E entfernt (Koordinator, 2026-12-08): „archiviert Tickets, stellt das Feature ein und belebt es wieder (workflow-board/15, 16)“; „verschiebt mit „Rückgängig“ und hält ungeklärte Tickets in der Triage (workflow-board/31, 32, 38)“; „nimmt die Konfiguration aus .minimap/workflow.json und legt sie dort an (workflow-board/41)“; „hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)“; „setzt den Status über das Menü und stellt ungeklärte Tickets vor ihre Spalte (workflow-board/43, 44)“. Das Kürzen von 1015 ist Ticket 56.

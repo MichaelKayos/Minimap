@@ -22,7 +22,7 @@
 - [x] `src/renderer/src/app/shortcut.test.ts` (neu): Kürzel in den Tooltips, de und en, je Plattform (5931).
 - [x] Kürzung des Model-Namens aus `SessionTile.vue` in eine Funktion gezogen und getestet (913).
 - [ ] E2E: 3061, 5656, 5769, 5931, 6133, 6682, 6706 entfernt; 3080, 3372, 5519, 5837 gehen in Smoke-Fällen auf (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -60,3 +60,4 @@ Offen:
 
 - E2E-Fälle 3061, 5656, 5769, 5931, 6133, 6682, 6706 entfernen und 3080, 3372, 5519, 5837 in Smoke-Fälle überführen: Der Koordinator macht das nach einem E2E-Lauf (Ticket 56).
 - `npm run check` nicht vollständig gelaufen: `npm run typecheck` meldet Fehler in `FileExplorer.vue` (Arbeit anderer Tickets), keiner in den Dateien dieses Tickets. Vitest (`node` und `dom`), ESLint und oxlint sind für die geänderten Dateien grün.
+- E2E entfernt (Koordinator, 2026-12-08): „zeigt „Umbenennen“ im Rechtsklick-Menü wie ✎“; „schreibt den Titel einer beendeten Session über das Agent SDK“; „sperrt ✎ bei einer Session im Terminal mit Hinweis“. Kriterium bleibt offen. Es bleiben (Rest ungeprüft, Entscheidung des Nutzers): „zeigt ein gescheitertes Beenden als Hinweis im Fenster, ohne Dialog des Systems“ (3061; Darstellung des Hinweises und „Schließen“), „verlässt mit ◀ Raster beide Hälften und lässt die Session angehängt“ (5656; Pixelmaße des Vollbilds), „teilt auch Datei + Datei“ (5769), „zeigt die Kürzel in den Tooltips“ (5931; Aufrufe der Vorlagen, Sprachwahl im echten Menü) und „teilt Datei + Session und öffnet eine Session außerhalb des Hintergrunds als Leseansicht“ (6133; echtes Ziehen, `sessions/41` dabei kommentieren statt still schließen). 3080, 3372, 5519, 5837 kürzt Ticket 56.

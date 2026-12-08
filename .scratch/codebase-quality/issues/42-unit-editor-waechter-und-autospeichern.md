@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 42: Editor-Wächter und automatisches Speichern mit Vitest prüfen
 
 **What to build:** Die Rückfrage vor dem Verlassen ungespeicherter Dateien (`stores/editing.ts`, Wächter in `stores/terminals.ts`) und der Schalter „Automatisch speichern“ (`src/main/auto-save.ts`) haben Unit-Tests; die E2E-Fälle dazu sind entfernt oder gehen im Bearbeiten-Smoke auf.
@@ -11,8 +15,8 @@
 - [x] `src/renderer/src/stores/editing.test.ts` (ergänzt, Fake-`EditGuard`s): Abbrechen lässt alles (4398), Verwerfen schreibt nicht, Speichern ruft `guard.save()`; mit „Automatisch speichern“ wird ohne Frage gespeichert (4775); scheitert das, wird doch gefragt (4804).
 - [x] `src/renderer/src/stores/terminals.editing.test.ts` (neu statt `terminals.test.ts`, das mehrere Sitzungen teilen): Der Wächter `leaving` fragt mit Änderungen im Editor bei anderer Datei (4433), bei Strg+P und Session-Wechsel (4454), beim Schließen einer Hälfte und bei „Neue Session“ (4493); ohne Änderungen nie.
 - [x] `src/main/auto-save.test.ts` (neu, Temp-Ordner, `vi.mock('electron')`): Der Schalter liest und schreibt `settings.json`, behält andere Einträge und meldet die Änderung (4745).
-- [ ] E2E: 4433, 4454, 4493, 4745, 4775, 4804 entfernt; 4398 geht im Bearbeiten-Smoke auf (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] E2E: 4433, 4454, 4493, 4745, 4775, 4804 entfernt; 4398 geht im Bearbeiten-Smoke auf (Ticket 56).
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -34,3 +38,5 @@ Von den Unit-Tests vollständig abgedeckte E2E-Fälle (Entfernen erledigt der Ko
 Noch nicht ersetzt: „fragt bei Esc und lässt mit „Abbrechen“ alles, wie es war“ (4398). Der Store-Teil (Abbrechen, Verwerfen schreibt nicht, Speichern ruft `save()`, Esc im Dialog = `cancelId`) ist abgedeckt; Esc-Taste in der Datei und Dialog sichtbar gehen im Bearbeiten-Smoke (Ticket 56) auf.
 
 Offene Kriterien: E2E-Fälle entfernen (Koordinator), `npm run check` (Typecheck derzeit durch fremde Dateien rot).
+
+- E2E entfernt (Koordinator, 2026-12-08): „fragt auch bei einer anderen Datei, und ohne Änderungen nie“; „fragt bei Cmd+P und beim Session-Wechsel in der Leiste“; „fragt beim Schließen der Hälfte und bei „Neue Session““; „merkt sich den Schalter in den Einstellungen der App“; „speichert beim Verlassen sofort und fragt nicht“; „meldet ein gescheitertes Speichern und fragt dann beim Verlassen doch nach“. Das Kürzen von 4398 im Bearbeiten-Smoke ist Ticket 56.

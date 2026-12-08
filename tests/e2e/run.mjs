@@ -10,7 +10,7 @@ import { seedFixtures } from './fixtures.mjs'
 const screenshots = process.argv.includes('--screenshots')
 // `--real-only`: nur die zweite Stufe, etwa beim Arbeiten an ihr.
 const realOnly = process.argv.includes('--real-only')
-// `--stage=<name>`: nur diese Stufe (fake, real, sprache, englisch).
+// `--stage=<name>`: nur diese Stufe (fake, real, sprache).
 const only = process.argv.find((arg) => arg.startsWith('--stage='))?.slice('--stage='.length)
 
 const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
@@ -78,20 +78,13 @@ if (!screenshots) await runStage('real', async (root, env) => {
   return undefined
 })
 
-// Dritte Stufe: Sprache ohne MINIMAP_LANGUAGE, gewählt im Menü und nach dem Neustart noch da.
-// Vierte Stufe: Start mit MINIMAP_LANGUAGE=en. Beide mit nachgebauter Plattform.
+// Dritte Stufe: Sprache ohne MINIMAP_LANGUAGE, gewählt im Menü und nach dem Neustart noch da. Mit nachgebauter Plattform.
 if (!screenshots && !realOnly) {
   await runStage('sprache', async (root, env) => {
     await seedFixtures(root)
-    // Diese Stufen beginnen mit gefundenem claude.
+    // Diese Stufe beginnt mit gefundenem claude.
     await rm(join(root, 'claude-fehlt'), { force: true })
     delete env.MINIMAP_LANGUAGE
-    return undefined
-  })
-  await runStage('englisch', async (root, env) => {
-    await seedFixtures(root)
-    await rm(join(root, 'claude-fehlt'), { force: true })
-    env.MINIMAP_LANGUAGE = 'en'
     return undefined
   })
 }

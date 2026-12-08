@@ -17,7 +17,7 @@
 - [ ] `TemplatePicker.test.ts`, `TemplateSplitButton.test.ts`: Auswahl, Esc wird verbraucht und der Fokus geht zurück, „Weiter“ füllt den Dialog „Neue Session“, auch mit Datei im Prompt (1963, 5042).
 - [x] `StartQuestionDialog.test.ts`: Fokus auf „Zur Session wechseln“, Fokus zurück zur Karte (Rest von 2017).
 - [ ] E2E: 1618, 1686, 1830, 1915, 1963, 2017, 5042 entfernt; 1280 gekürzt auf neues Feature mit Session → Vertrauensfrage → Ticket hängt an der Session → Sprung hin und zurück (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -49,3 +49,5 @@ E2E-Fälle:
 - 1280 (Feature und Ticket anlegen): gekürzt werden kann auf Hauptpfad. Gedeckt sind jetzt Pfadvorschau, „Anlegen + Feature klären“, „existiert bereits“ mit Esc und „Verwerfen“, „Anlegen + Ticket bearbeiten“, der Haken je Konfiguration, Bug-Felder und Pflicht „Was passiert“, kein Typ „bug“ im Ticket-Dialog, Teilzustand. Offen und nicht hier: Suche in der Übersicht mit Zähler und Leertext (`FeatureList.test.ts`), die Karte mit Bug-Markierung (Anzeige).
 
 Verhalten unverändert: Texte, Klassen, Struktur und Ereignisse der Komponenten blieben. Zwei Hinweise: `LinkTicketDialog.vue` fängt ein von `linkSession` geworfenes Versprechen nicht ab (der Store gibt `false` statt zu werfen, daher bisher folgenlos); und `workflow-fixture.ts` (nicht von mir) hat Umlaute in Zeichenketten und lässt `tests/lint/feste-texte.test.ts` scheitern.
+
+- E2E entfernt (Koordinator, 2026-12-08): „legt im Reiter „Vorlagen“ eine Vorlage an, die ihr Einstieg anbietet, und löscht sie wieder (session-templates/06)“; „fragt beim ersten eigenen Speichern, ob die Vorgaben mit angelegt werden, und legt sie bei „Ja“ am selben Ort an (session-templates/09)“. Kriterium bleibt offen. Es bleiben: „speichert Basisordner und Spalten je Umgebung …“ (1618) und „merkt sich „Danach gleich eine Session starten“ je Dialog …“ (1686) wegen der Boardanzeige (Gamma in „Umsetzen“, Delta ohne Session) und „Session startet …“ auf der Karte, die `TicketState.test.ts` nicht ausdrücklich prüft (Entscheidung des Nutzers); „füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor“ (1963), „öffnet über „Neue Session mit Datei…“ Vorlagen und den Dialog mit der Datei im Prompt“ (5042) und „öffnet über „Mit Optionen…“ den Dialog mit Ticket-Block …“ (2017), weil `NewSessionDialog.test.ts` den vorbefüllten Prompt aus einer Vorlage, die Datei im Prompt und den Ticket-Block nicht prüft und `TicketState.test.ts` den Fokus zurück auf `button.main` nicht (die Notiz oben sagt „bleibt, bis …“). 1280 kürzt Ticket 56.

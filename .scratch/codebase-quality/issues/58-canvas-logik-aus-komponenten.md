@@ -12,9 +12,9 @@
 - [x] Dasselbe für `CanvasNode.vue`, `CanvasStyleBar.vue`, `CanvasEdge.vue`, `CanvasMarkers.vue` und `CanvasShape.vue` (Karten-Gründe, Farben, gemeinsame Werte der Auswahl, Strichart, Pfeilformen, Geometrie).
 - [x] Jedes neue Modul hat Unit-Tests mit Randfällen (`*.test.ts` daneben).
 - [x] Komponententests (`mountWithApp`, Vue Flow gestubbt) für `CanvasView`, `CanvasStyleBar`, `CanvasToolbar`, `CanvasNode` (mit gestubbtem `NodeResizer`) prüfen nur die Verdrahtung: Aufrufe der Fake-API, Ereignisse, Texte, Rollen, Tasten.
-- [ ] Verhalten, Texte, Klassen und DOM-Struktur unverändert (Smoke-Fälle der Canvas in E2E bleiben gültig).
+- [x] Verhalten, Texte, Klassen und DOM-Struktur unverändert (Smoke-Fälle der Canvas in E2E bleiben gültig).
 - [ ] E2E: abgedeckte Fälle entfernt oder gekürzt (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -27,3 +27,6 @@ Tests: 15 neue Unit-Dateien (`node-view`, `edge-view`, `marker-shapes`, `shape-g
 E2E: 3520 „Canvas: öffnen, verschieben, von außen ändern“ und 3550 „Doppelklick legt Knoten an, Ziehen legt/hängt Kante um“ bleiben Smoke (echtes Vue Flow, Ziehen mit der Maus, Wächter von außen; Ticket 56). Beide sind nicht vollständig durch Unit- oder Komponententests ersetzt; was der Doppelklick und das Umhängen entscheiden, ist es (`interaction-keys.test.ts`, `connect.test.ts`, `CanvasView.test.ts`).
 
 Offen: Das Kriterium „Verhalten, Texte, Klassen und DOM-Struktur unverändert“ ist nur durch die vorhandenen und neuen Vitest-Tests belegt, E2E lief nicht; es bleibt offen, ebenso das Kürzen der E2E-Fälle und `npm run check`. Ticket 15 (Komplexitätsschwellen) ist nicht neu gemessen: `npm run quality -- health` listet `CanvasView.vue`, `CanvasNode.vue`, `CanvasStyleBar.vue` weiter.
+
+
+**Koordinator (2026-12-08):** E2E nach den Wellen grün (Stufe `fake` 133 bestanden, danach verschlankt 90 bestanden; `real` 3, `sprache` 1), die beiden Canvas-Fälle eingeschlossen. Kein Canvas-Fall ist ganz gedeckt; Kürzen gehört zu Ticket 56.

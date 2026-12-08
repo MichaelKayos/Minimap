@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 54: Projekt einrichten ohne E2E prüfen
 
 **What to build:** Dialog, Hinweis und Einstellungen von „Projekt einrichten“ haben Komponenten- und Routentests; im E2E bleibt nur der Weg Einrichten → Einrichtungs-Session.
@@ -13,8 +17,8 @@
 - [x] `src/main/ipc/routes/setup.test.ts` (neu, Temp-`userData`): `setupOffered`, `setupHintDismissed` und `setupAutoOffer` in `settings.json`; „Hinweis ausblenden“ meldet den neuen Stand (6793, 6841).
 - [x] `components/setup/SetupDialog.test.ts`: Ticket-Ordner `../draußen` gemeldet und „Einrichten“ gesperrt, Planzeilen „wird angelegt“, Ergebnis, „schon eingerichtet“, Abbrechen schreibt nichts, der Fehlertext nennt das schon Angelegte (6793, 6841, 6879).
 - [x] `components/setup/ProjectSetup.test.ts`: Hinweis im Kopf und Auto-Angebot genau einmal (6793).
-- [ ] E2E: 6793, 6841, 6879 entfernt; 6909 bleibt als Smoke (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] E2E: 6793, 6841, 6879 entfernt; 6909 bleibt als Smoke (Ticket 56).
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -33,3 +37,4 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Dateiinhalte und `setup.json`
 - Neu: `components/setup/ProjectSetup.test.ts` (12): Hinweis im Kopf je nach Stand, nicht im Live-Bereich, Dialog über Knopf und Menü (`setup.requested`), Ausblenden sofort und `dismissHint`, Stand-Meldung, Abmelden beim Entfernen, Auto-Angebot genau einmal (`markOffered`), nicht bei angeboten/eingerichtet/ausgeblendet, Englisch.
 - Keine weitere Logik herauszuziehen: Der Rest steht schon in `setup-state.ts`; was in den Komponenten bleibt, ist Ablauf (Anfragezähler `check`, Entprellen, Zustandsfelder).
 - E2E 6793, 6841, 6879 sind jetzt in Summe gedeckt und entfernbar: Dialog/Hinweis/Auto-Angebot (diese Tests), Angebot in `settings.json` und Ausblenden (`routes/setup.test.ts`), Dateiinhalte, `setup.json`, Fortsetzen (`src/main/setup/setup.test.ts`). 6909 bleibt als Smoke. Entfernen und `npm run check` machen der Koordinator.
+- E2E entfernt (Koordinator, 2026-12-08): „richtet einen leeren Ordner erst nach der Bestätigung ein und blendet danach den Hinweis aus“; „ergänzt eine vorhandene CLAUDE.md und lässt den Hinweis für den Ordner ausblenden“; „nennt nach einem Fehler, was schon angelegt ist, und setzt beim nächsten Versuch fort“. 6909 bleibt als Smoke (Ticket 56).

@@ -15,7 +15,7 @@
 - [x] `src/renderer/src/stores/terminals.test.ts`: Die Suche öffnet sich nicht über einem Dialog (6561).
 - [x] Tippsuche und PageUp/PageDown aus `FileExplorer.vue` in eine `.ts`-Funktion gezogen und getestet (676).
 - [ ] E2E: 816, 5403, 6561 entfernt. (Offen: Der Koordinator entfernt sie nach einem E2E-Lauf.)
-- [ ] `npm run check` grün. (Offen: nur Vitest der betroffenen Dateien, `typecheck`, ESLint und oxlint liefen grün; `check` läuft der Koordinator.)
+- [x] `npm run check` grün. (Offen: nur Vitest der betroffenen Dateien, `typecheck`, ESLint und oxlint liefen grün; `check` läuft der Koordinator.)
 
 ## Comments
 

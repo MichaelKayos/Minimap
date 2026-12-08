@@ -20,7 +20,7 @@
 - [x] `RenameButton.test.ts`: gesperrt mit „Im Terminal /rename tippen.“ (6668).
 - [x] `LinkQuestionDialog.test.ts`: Fokus auf „Abbrechen“, Esc ist Nein, volle Adresse sichtbar (5353).
 - [ ] E2E: 5676, 6048, 6063, 6668 entfernt; 289, 646, 2225, 2948, 2983, 3104, 3178, 5353, 6079 gekürzt oder in Smoke-Fällen aufgegangen (Ticket 56).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -50,3 +50,4 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. 6063 ist der Fall hinter `ses
 - 2948 und 3104 (Beenden): Klick auf ■ beendet über die API und öffnet die Kachel nicht, Rückfrage mit Esc, ✕, „Abbrechen“, „Beenden“ abgedeckt; die Rückfrage des Systems und der echte Fokus bleiben im Smoke.
 - 5353 (Link): Rückfrage mit voller Adresse, Esc, ✕, „Abbrechen“, Ja abgedeckt; es bleiben Überfahren und Klicken im Terminal, `openExternal` mit echtem Ziel.
 - 6079 (Zwei Sessions teilen): Knopf gesperrt mit Grund, `aria-describedby`, Umschalter („Nebenan geöffnet“, Pfeiltasten, Esc) abgedeckt; das Ziehen aus dem Popup und das Tippen in die neue Hälfte bleiben als Smoke.
+- E2E entfernt (Koordinator, 2026-12-08): „öffnet das Popup über den Knopf; Esc und Klick daneben schließen es“. Kriterium bleibt offen. Es bleiben: „verschiebt den Teiler bis höchstens 15 % und beginnt jede Teilung bei 50/50“ (5676; echtes Ziehen mit Zeiger, Pixelbreiten und 50/50 sind nicht gedeckt, in einen Split-Smoke aufnehmen oder auf einen kurzen Fall kürzen) und „graut die offene Session aus und lässt sie nicht ziehen“ (6063; ob die App beim Ziehen einer ausgegrauten Karte wirklich keine Zone zeigt, ist ungeprüft; `sessions/39` kommentieren, Entscheidung des Nutzers). „sperrt ✎ bei einer Session im Terminal mit Hinweis“ (6668) ist mit Ticket 49 entfernt.
