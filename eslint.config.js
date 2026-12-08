@@ -406,6 +406,16 @@ export default tseslint.config(
     ignores: tests,
     rules: { 'no-restricted-properties': ['error', ...rendererProperties] }
   },
+  // Links in Vorlagen öffnen über api.app.openExternal: Der Hauptprozess erlaubt kein Fenster der App (app-rahmen/33).
+  {
+    files: ['src/renderer/**/*.vue'],
+    rules: {
+      'vue/no-restricted-static-attribute': [
+        'error',
+        { key: 'target', value: '_blank', message: 'Links öffnen über api.app.openExternal({ url }), nicht über target="_blank" (app-rahmen/33).' }
+      ]
+    }
+  },
   // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
   // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.
   ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'), { withNursery: true })

@@ -27,6 +27,12 @@ describe('ClaudeTroubleshootDialog (app-rahmen/32)', () => {
     expect(wrapper.find('.details').exists()).toBe(false)
   })
 
+  it('öffnet die Installationshilfe im Browser des Systems, beim Klick auf den Link (app-rahmen/33)', async () => {
+    const { wrapper, api } = mountWithApp(ClaudeTroubleshootDialog, { attach: true, props: { problem: install, checking: false } })
+    await wrapper.get('a').trigger('click')
+    expect(api.app.openExternal).toHaveBeenCalledWith({ url: 'https://code.claude.com/docs/en/setup' })
+  })
+
   it('zum Aktualisieren im Terminal, ohne Hilfe-Link, mit der Meldung', () => {
     const update: ClaudeProblem = { missing: 'Zu alt.', fix: { kind: 'update', command: 'claude update' }, details: 'Version 1.0' }
     const { wrapper } = mountWithApp(ClaudeTroubleshootDialog, { attach: true, props: { problem: update, checking: false }, api: { host: { id: 'darwin' } } })

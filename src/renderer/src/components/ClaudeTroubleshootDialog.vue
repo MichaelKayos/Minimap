@@ -22,6 +22,11 @@ const howTo = computed(() => {
 })
 /** Die Seite zur Installation. Links öffnet der Hauptprozess im Browser. */
 const HELP_URL = 'https://code.claude.com/docs/en/setup'
+
+/** Der Link öffnet die Seite im Browser des Systems; ein Fenster der App geht nicht (app-rahmen/33). */
+function openHelp(): void {
+  api.app.openExternal({ url: HELP_URL })
+}
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -61,7 +66,7 @@ onMounted(() => dialog.value!.showModal())
         </div>
       </template>
       <p v-if="problem.fix.kind === 'install'">
-        <a :href="HELP_URL" target="_blank" rel="noreferrer">{{ t.sessionDialogs.startupHint.help }}</a>
+        <a :href="HELP_URL" rel="noreferrer" @click.prevent="openHelp">{{ t.sessionDialogs.startupHint.help }}</a>
       </p>
       <template v-if="problem.details">
         <p class="muted">{{ t.sessionDialogs.startupHint.details }}</p>
