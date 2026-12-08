@@ -11,6 +11,7 @@ import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
 import { liveJobAttachId, startedSessionId } from './jobs'
+import { inProjectDirOrAnywhere } from './session-mutation'
 import { bypassDisclaimerAccepted, defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
 import { watchTranscripts } from './transcripts'
 
@@ -31,8 +32,8 @@ const agentSdk: SessionStore = {
     const all = await timeOperation('sdk.listSessions', () => listSessions())
     return all.filter((info): info is typeof info & LocatedSession => !!info.cwd)
   },
-  renameSession: (sessionId, title, dir) => renameSession(sessionId, title, { dir }),
-  archiveSession: (sessionId, dir) => archiveSession(sessionId, { dir })
+  renameSession: (sessionId, title, dir) => inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
+  archiveSession: (sessionId, dir) => inProjectDirOrAnywhere(sessionId, dir, (options) => archiveSession(sessionId, options))
 }
 
 export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: SessionStore = agentSdk): ClaudeData {
