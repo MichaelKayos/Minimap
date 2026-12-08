@@ -27,8 +27,8 @@ const t = useMessages()
 </template>
 
 <style scoped>
-/* Feld und Breite: `.field` und `.language-field` im Dialog. */
-small {
+/* Feld und Breite: `.field` und `.language-field` im Dialog; der Hinweis wie dort `.field small`. */
+.language-field small {
   line-height: 1.45;
 }
 
