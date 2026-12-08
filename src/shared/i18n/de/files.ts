@@ -229,7 +229,6 @@ export const files = {
     /** Nach `<code>/bg</code>` im Knopf. */
     copy: 'kopieren',
     copied: 'Kopiert. Füge es im Terminal ein.',
-    copyFailed: 'Kopieren ging nicht. Markiere den Befehl und kopiere ihn selbst.',
     /** Am Ende des Verlaufs, nach dem Wort für *braucht dich*. */
     answerThere: 'Antworte dort, wo sie läuft.',
     toEnd: 'Zum Ende',

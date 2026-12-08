@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Session } from '../../../shared/session'
+import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { canTakeOver } from '../preview/reading'
 
@@ -13,7 +14,7 @@ import { canTakeOver } from '../preview/reading'
 const props = defineProps<{ session: Session }>()
 
 const t = useMessages()
-const copyStatus = ref<'copied' | 'failed'>()
+const copied = ref(false)
 
 const place = computed(() => {
   const words = t.value.files.reading.place
@@ -22,13 +23,10 @@ const place = computed(() => {
 })
 const takeOver = computed(() => canTakeOver(props.session))
 
-async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText('/bg')
-    copyStatus.value = 'copied'
-  } catch {
-    copyStatus.value = 'failed'
-  }
+/** Schreibt der Hauptprozess (technik/47); er meldet nichts zurück, ein Fehlschlag ist hier nicht erreichbar. */
+function copy(): void {
+  api.clipboard.writeText('/bg')
+  copied.value = true
 }
 
 /** Der Knopf „Übernehmen“ in der Kopfzeile kopiert denselben Befehl. */
@@ -43,9 +41,7 @@ defineExpose({ copy })
       <button v-if="takeOver" type="button" class="button copy" @click="copy">
         <code>/bg</code> {{ t.files.reading.copy }}
       </button>
-      <span v-if="copyStatus" class="copy-status" :class="{ failed: copyStatus === 'failed' }" role="status">
-        {{ copyStatus === 'copied' ? t.files.reading.copied : t.files.reading.copyFailed }}
-      </span>
+      <span v-if="copied" class="copy-status" role="status">{{ t.files.reading.copied }}</span>
     </p>
     <details class="more">
       <summary>{{ takeOver ? t.files.reading.howTakeOver : t.files.reading.whyNoTakeOver }}</summary>
@@ -100,10 +96,6 @@ defineExpose({ copy })
 
 .copy-status {
   color: var(--green);
-}
-
-.copy-status.failed {
-  color: var(--red);
 }
 
 .more {

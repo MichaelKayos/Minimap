@@ -215,7 +215,6 @@ export const files: FilesMessages = {
     hostAppOnly: 'Taking over only works from a terminal. You can resume it here once it has ended.',
     copy: 'copy',
     copied: 'Copied. Paste it in the terminal.',
-    copyFailed: 'Could not copy. Select the command and copy it yourself.',
     answerThere: 'Answer where it is running.',
     toEnd: 'To the end',
     tools: (count) => (count === 1 ? '1 tool' : `${count} tools`),

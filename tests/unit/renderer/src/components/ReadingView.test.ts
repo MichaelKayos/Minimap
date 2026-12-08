@@ -99,6 +99,15 @@ describe('ReadingView', () => {
       expect(wrapper.get('.handover summary').text()).toBe('Wie übernehmen?')
     })
 
+    it('kopiert `/bg` über den Vertrag und sagt es (technik/47)', async () => {
+      const { wrapper, api } = await open(history, {}, { location: 'terminal' })
+      await wrapper.get('.handover button.copy').trigger('click')
+      expect(api.clipboard.writeText).toHaveBeenCalledWith('/bg')
+      const status = wrapper.get('.handover .copy-status')
+      expect(status.attributes('role')).toBe('status')
+      expect(status.text()).toBe('Kopiert. Füge es im Terminal ein.')
+    })
+
     it('sagt bei einer Host-App, dass es kein Übernehmen gibt', async () => {
       const { wrapper } = await open(history, {}, { location: 'terminal', hostApp: 'vscode' })
       expect(wrapper.get('.handover .place').text()).toBe('In VS Code')
