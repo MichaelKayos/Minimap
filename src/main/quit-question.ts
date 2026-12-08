@@ -8,6 +8,7 @@ import { BrowserWindow, type WebContents } from 'electron'
 import { app as appContract, QUIT_CHOICES, type QuitChoice, type QuitQuestion } from '../shared/contract/app'
 import { messages } from '../shared/i18n/current'
 import { publish } from './ipc/publish'
+import type { Page } from './ports/page'
 import { showMessage } from './message-box'
 import { windowQuestions } from './window-question'
 import { environmentOf, focusWindowOf } from './windows'
@@ -18,7 +19,7 @@ const questions = windowQuestions<QuitChoice>('cancel')
 export const quitAnswerReceived = questions.answer
 
 /** Eine Oberfläche, die eine Frage zeigen und beantworten kann. */
-function ready(contents: WebContents): boolean {
+function ready(contents: Page): boolean {
   return !contents.isDestroyed() && !contents.isCrashed() && !contents.isLoading()
 }
 

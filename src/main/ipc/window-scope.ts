@@ -6,6 +6,7 @@
  */
 
 import { logError } from '../logger'
+import type { Page } from '../ports/page'
 
 export interface Disposable {
   dispose(): void
@@ -65,9 +66,11 @@ export class WindowPart<D extends Disposable> {
   }
 }
 
-/** Was eine Seite für ihren Bereich sein muss. `WebContents` passt. */
-interface ScopedPage {
-  isDestroyed(): boolean
+/**
+ * Was `trackWindowScopes` von einer Seite braucht. `WebContents` passt. Die
+ * Ereignisse bleiben hier: Sie gehören zum Zusammenbau, nicht zum Port.
+ */
+interface ScopedPage extends Pick<Page, 'isDestroyed'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
 }
 
@@ -75,7 +78,7 @@ const scopes = new WeakMap<object, WindowScope>()
 let logScopeError: (operation: string, error: unknown) => void = logError
 
 /** Der Bereich der Seite, wie sie gerade ist. */
-export function scopeOf(page: Pick<ScopedPage, 'isDestroyed'>): WindowScope {
+export function scopeOf(page: Pick<Page, 'isDestroyed'>): WindowScope {
   let scope = scopes.get(page)
   if (!scope || !scope.alive) {
     scope = new WindowScope(logScopeError)

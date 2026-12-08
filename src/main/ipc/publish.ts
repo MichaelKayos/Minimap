@@ -1,8 +1,9 @@
 /** Meldet der Oberfläche ein Ereignis aus dem Vertrag. */
 import type { EventEntry, ValueOf } from '../../shared/contract/define'
+import type { Page } from '../ports/page'
 
 export function publish<E extends EventEntry<unknown>>(
-  target: { send(channel: string, ...args: unknown[]): void },
+  target: Pick<Page, 'send'>,
   entry: E,
   value: ValueOf<E>
 ): void {
@@ -10,15 +11,12 @@ export function publish<E extends EventEntry<unknown>>(
 }
 
 /** Eine Seite der App, wie `broadcast` sie braucht. */
-interface Page {
-  isDestroyed(): boolean
-  send(channel: string, ...args: unknown[]): void
-}
+type OpenPage = Pick<Page, 'isDestroyed' | 'send'>
 
-let pagesOf: (() => Page[]) | undefined
+let pagesOf: (() => OpenPage[]) | undefined
 
 /** Einmal im Zusammenbau: Woher `broadcast` die offenen Seiten nimmt (`windows.ts`). */
-export function providePages(pages: () => Page[]): void {
+export function providePages(pages: () => OpenPage[]): void {
   pagesOf = pages
 }
 
