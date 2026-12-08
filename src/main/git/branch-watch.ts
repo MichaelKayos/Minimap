@@ -5,10 +5,10 @@
  * das ganze Repo. Eine kurze Folge von Änderungen, etwa bei einem Rebase,
  * ergibt nur den Stand, den die Anzeige beim nächsten Nachsehen vorfindet.
  */
-import type { WebContents } from 'electron'
 import { git } from '../../shared/contract/git'
 import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import type { Page } from '../ports/page'
 import { nodeGitFiles, readGitBranch, type GitFiles } from './branch'
 
 /** So oft sieht die App nach dem Branch. */
@@ -57,7 +57,7 @@ class BranchOfWindow implements Disposable {
 const branches = new WindowPart<BranchOfWindow>()
 
 /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-export function showGitBranch(environmentPath: string, contents: WebContents): void {
+export function showGitBranch(environmentPath: string, contents: Page): void {
   const scope = scopeOf(contents)
   const watcher = branches.of(scope, () => new BranchOfWindow())
   watcher.dispose()

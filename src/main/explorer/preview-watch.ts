@@ -4,7 +4,7 @@
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
  */
 import { realpath, stat } from 'node:fs/promises'
-import type { WebContents } from 'electron'
+import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../ipc/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
@@ -102,7 +102,7 @@ export function showPreview(
   environmentPath: string,
   slot: PreviewSlot,
   entry: string | undefined,
-  contents: WebContents
+  contents: Page
 ): void {
   const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()

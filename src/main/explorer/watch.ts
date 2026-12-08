@@ -6,7 +6,7 @@
 import { watch, type FSWatcher } from 'chokidar'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { WebContents } from 'electron'
+import type { Page } from '../ports/page'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
@@ -48,7 +48,7 @@ class FolderView {
   constructor(
     private readonly environmentPath: string,
     private readonly folder: string,
-    private readonly contents: WebContents,
+    private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     private readonly entryTouched: (folder: string, name: string) => void
   ) {
@@ -163,7 +163,7 @@ const explorers = new WindowPart<ExplorerOfWindow>()
 export function showExplorerFolders(
   environmentPath: string,
   folders: readonly string[],
-  contents: WebContents
+  contents: Page
 ): void {
   const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.

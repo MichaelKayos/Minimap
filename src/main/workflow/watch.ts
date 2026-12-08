@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
-import type { WebContents } from 'electron'
+import type { Page } from '../ports/page'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
 import { publish } from '../ipc/publish'
@@ -22,9 +22,9 @@ const RETRY_MS = 2_000
 const HOLD_MS = 1_000
 
 /** Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
-let repoConfigListener: ((environmentPath: string, contents: WebContents) => void) | undefined
+let repoConfigListener: ((environmentPath: string, contents: Page) => void) | undefined
 
-export function onRepoConfigChange(listener: (environmentPath: string, contents: WebContents) => void): void {
+export function onRepoConfigChange(listener: (environmentPath: string, contents: Page) => void): void {
   repoConfigListener = listener
 }
 
@@ -33,9 +33,9 @@ export function onRepoConfigChange(listener: (environmentPath: string, contents:
  * (session-templates/03), und wo die lokalen liegen. Ohne Anmeldung beobachtet
  * die App keine Vorlagen.
  */
-let templateWatch: { localFolder: string; listener: (environmentPath: string, contents: WebContents) => void } | undefined
+let templateWatch: { localFolder: string; listener: (environmentPath: string, contents: Page) => void } | undefined
 
-export function onTemplatesChange(localFolder: string, listener: (environmentPath: string, contents: WebContents) => void): void {
+export function onTemplatesChange(localFolder: string, listener: (environmentPath: string, contents: Page) => void): void {
   templateWatch = { localFolder, listener }
 }
 
@@ -60,7 +60,7 @@ class WorkflowOfWindow implements Disposable {
   /** Wann zuletzt ein Stand ging. Ändert sich ständig etwas, geht spätestens nach `HOLD_MS` doch einer. */
   private sentAt = 0
 
-  constructor(private readonly contents: WebContents) {}
+  constructor(private readonly contents: Page) {}
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
   show(environmentPath: string, root: string): void {
@@ -193,11 +193,11 @@ class WorkflowOfWindow implements Disposable {
 const watchers = new WindowPart<WorkflowOfWindow>()
 
 /** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
-export function showWorkflow(environmentPath: string, root: string, contents: WebContents): void {
+export function showWorkflow(environmentPath: string, root: string, contents: Page): void {
   watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents)).show(environmentPath, root)
 }
 
 /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
-export function refreshWorkflow(contents: WebContents): void {
+export function refreshWorkflow(contents: Page): void {
   watchers.find(scopeOf(contents))?.schedule()
 }

@@ -7,7 +7,7 @@ import { appFile } from '../../app-files'
 import { publish } from '../publish'
 import { environmentOf, environmentWindowContents } from '../../windows'
 import { resolveEntry } from '../../explorer/entries'
-import type { WebContents } from 'electron'
+import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
 import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-store'
@@ -42,7 +42,7 @@ async function seedSet(environmentPath: string): Promise<ReturnType<typeof built
 }
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
-async function publishTemplatesTo(contents: WebContents, environmentPath: string): Promise<void> {
+async function publishTemplatesTo(contents: Page, environmentPath: string): Promise<void> {
   const lists = await readTemplateLists(environmentPath, localTemplatesFolder())
   if (!contents.isDestroyed()) publish(contents, workflow.templatesChanged, lists)
 }
@@ -83,7 +83,7 @@ function publishConfig(environmentPath: string, state: WorkflowConfigState): voi
   }
 }
 
-function publishConfigTo(contents: WebContents, environmentPath: string, state: WorkflowConfigState): void {
+function publishConfigTo(contents: Page, environmentPath: string, state: WorkflowConfigState): void {
   if (contents.isDestroyed()) return
   publish(contents, workflow.configChanged, state)
   showWorkflow(environmentPath, state.config.root, contents)

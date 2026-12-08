@@ -10,6 +10,15 @@
 // Danach `npm run lint -- --prune-suppressions` ausführen. Neue Einträge nur
 // mit Begründung im Pull Request.
 //
+// Erzeugt, nicht von Hand geschrieben: Die Liste hält die Dateien, die
+// `electron` außerhalb von src/main/app und src/main/adapters/electron
+// importieren (technik/65). Neu erzeugen (nimmt Neues auf, dann streicht es,
+// was nicht mehr vorkommt; die beiden Optionen gehen nicht in einem Aufruf):
+//   npx eslint . --suppress-rule no-restricted-imports --pass-on-unpruned-suppressions
+//   npx eslint . --prune-suppressions
+// Nur, wenn ESLint sonst nichts unter `no-restricted-imports` meldet: Der erste
+// Befehl nimmt jeden Verstoß gegen die Regel auf.
+//
 // Die Regeln für src/main/features/* gelten ab Phase 3: Den Ordner gibt es
 // noch nicht, sie greifen, sobald Dateien dorthin ziehen. Alle anderen Regeln
 // prüfen Ordner, die es heute gibt (tests/lint/grenzen.test.ts).
@@ -114,6 +123,15 @@ const platformObjectRestriction = {
   allowTypeImports: true,
   message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
 }
+
+/**
+ * `electron` im Hauptprozess nur im Zusammenbau und in seinem Adapter, auch als
+ * Typ (technik/65). Tests dürfen. Heutige Dateien stehen in eslint-suppressions.json.
+ */
+const electronMessage = 'electron steht im Hauptprozess nur in src/main/app und src/main/adapters/electron. Sonst gilt ein Port aus src/main/ports, etwa Page statt WebContents.'
+const electronRestriction = { name: 'electron', message: electronMessage }
+const electronPattern = { group: ['electron/*'], message: electronMessage }
+const electronAllowed = ['src/main/app/**', 'src/main/adapters/electron/**', ...tests]
 
 /** Schreibende Funktionen aus `node:fs`: Dateien der Umgebung schreibt der Port `ports/environment-files.ts`. */
 const environmentWriteRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].map((name) => ({
@@ -247,7 +265,8 @@ export default tseslint.config(
       'no-restricted-properties': ['error', platformProperty]
     }
   },
-  // Je Datei gilt nur ein Eintrag für no-restricted-imports; darum drei Blöcke.
+  // Je Datei gilt nur ein Eintrag für no-restricted-imports; darum mehrere Blöcke,
+  // jeder mit allen Einschränkungen, die für seine Dateien gelten.
   {
     files: ['src/**/*.{ts,vue}'],
     ignores: ['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', 'src/main/app/**'],
@@ -270,14 +289,42 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: [platformObjectRestriction] }]
     }
   },
+  // Dieselben drei Gruppen im Hauptprozess ohne Tests, dazu electron (technik/65).
+  {
+    files: ['src/main/**/*.ts'],
+    ignores: ['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', ...electronAllowed],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [claudeDataRestrictions.sdk, electronRestriction],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
+      }]
+    }
+  },
+  {
+    files: ['src/main/adapters/platform/**/*.ts'],
+    ignores: tests,
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [claudeDataRestrictions.sdk, electronRestriction],
+        patterns: [claudeDataRestrictions.files, electronPattern]
+      }]
+    }
+  },
+  {
+    files: ['src/main/adapters/claude-data/**/*.ts'],
+    ignores: tests,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [electronRestriction], patterns: [platformObjectRestriction, electronPattern] }]
+    }
+  },
   {
     // Board und Einrichtung schreiben Dateien der Umgebung nur über den Port (technik/57).
     files: ['src/main/workflow/**/*.ts', 'src/main/setup/**/*.ts'],
     ignores: tests,
     rules: {
       'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, ...environmentWriteRestrictions],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction]
+        paths: [claudeDataRestrictions.sdk, ...environmentWriteRestrictions, electronRestriction],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
       }]
     }
   },

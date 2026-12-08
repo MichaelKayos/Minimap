@@ -3,19 +3,19 @@
  * des Systems. Sie endet immer: Schließt, stürzt oder lädt das Fenster neu,
  * gilt sie als abgebrochen.
  */
-import type { WebContents } from 'electron'
+import type { Page } from './ports/page'
 import { scopeOf } from './ipc/window-scope'
 
 interface WindowQuestions<T> {
   /** Stellt die Frage; `send` schickt sie mit ihrer Nummer ans Fenster. */
-  ask(owner: WebContents, send: (requestId: number) => void): Promise<T>
+  ask(owner: Page, send: (requestId: number) => void): Promise<T>
   /** Nur das Fenster, das gefragt wurde, darf antworten. */
-  answer(requestId: number, value: T, from: WebContents): void
+  answer(requestId: number, value: T, from: Page): void
 }
 
 /** Eine Art Rückfrage mit eigenen Nummern. `cancelled` gilt, wenn keine Antwort mehr kommt. */
 export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
-  const open = new Map<number, { owner: WebContents; answer(value: T): void }>()
+  const open = new Map<number, { owner: Page; answer(value: T): void }>()
   let last = 0
   return {
     answer(requestId, value, from) {
