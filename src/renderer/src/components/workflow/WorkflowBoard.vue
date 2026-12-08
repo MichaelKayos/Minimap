@@ -234,10 +234,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .list-wrap {
   flex: 1;
   min-height: 0;
-  padding: 4px var(--page-x) 16px;
+  /* Oben kein Innenabstand: Die Kopfzeile der Liste klebt sonst darunter, und die Zeilen scheinen darüber durch. */
+  padding: 0 var(--page-x) 16px;
   overflow: auto;
   /* Die Liste richtet sich nach dem Platz, den sie hat, nicht nach dem Fenster:
      Neben den Ticket-Details ist er viel schmaler. */
   container: ticket-list / inline-size;
+}
+
+.list-wrap > :first-child {
+  margin-top: 4px;
 }
 </style>

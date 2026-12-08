@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (EnvironmentView.vue): Überschrift, die Knöpfe zu
- * Features, „Beendet“ und „Archiv“, die Zähler je Status und der Hinweis zu
+ * „Beendet“ und „Archiv“, die Zähler je Status und der Hinweis zu
  * Sessions im Terminal. Abstände und Breite des Kopfs setzt EnvironmentView (`.top`).
  */
 import { computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { useSessionsStore } from '../stores/sessions'
-import { useWorkflowStore } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
 
@@ -19,24 +18,17 @@ defineProps<{
   runsInTerminal: boolean
 }>()
 const emit = defineEmits<{
-  features: []
   list: [kind: 'archive' | 'ended']
   toggle: [status: SessionStatus]
   showAll: []
 }>()
 
 const store = useSessionsStore()
-const workflow = useWorkflowStore()
 const t = useMessages()
 const heading = useTemplateRef('heading')
 
 const ended = computed(() => store.ended?.length ?? 0)
 const archived = computed(() => store.archived?.length ?? 0)
-/** Mit der Zahl, die dich braucht, auch für den Screenreader. */
-const featuresLabel = computed(() => {
-  const waiting = workflow.needsYouTotal
-  return waiting ? t.value.workflow.needsYou.featuresButton(waiting) : undefined
-})
 
 /** Zurück ins Raster: Der Fokus landet auf der Überschrift, wenn nichts anderes ihn hatte. */
 defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true }) })
@@ -47,17 +39,6 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
     <div class="overview-title">
       <h1 ref="heading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
       <div class="list-buttons">
-        <!-- Ein anderer Ort als die Session-Listen daneben: zuerst und mit Abstand; mit der Zahl, die dich braucht. -->
-        <button
-          type="button"
-          class="button features-button"
-          :title="t.workflow.features.openHint"
-          :aria-label="featuresLabel"
-          @click="emit('features')"
-        >
-          <AppIcon name="board" /> {{ t.workflow.features.open }}
-          <span v-if="workflow.needsYouTotal" class="status-needs-you status-word">{{ t.workflow.needsYou.count(workflow.needsYouTotal) }}</span>
-        </button>
         <button
           type="button"
           class="button"
@@ -120,10 +101,5 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-/* Ein anderer Ort als die beiden Session-Listen: mit Abstand davor. */
-.features-button {
-  margin-inline-end: 16px;
 }
 </style>

@@ -81,9 +81,9 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 describe('FileExplorer: Baum', () => {
   it('zeigt die Zeilen als Baum mit Ebene, Verweisen und dem Namen der Umgebung', async () => {
     const { wrapper } = await mountTree([folder('docs'), file('a.md', 'inside'), file('b.md')])
-    // Name und Suche stehen nicht mehr hier: Ordner und „Datei suchen“ trägt die Titelzeile (app-rahmen/31).
+    // Den Ordner trägt die Titelzeile (app-rahmen/31); „Datei suchen“ steht wieder hier, wie „Session suchen“ im anderen Reiter.
     expect(wrapper.find('.environment-name').exists()).toBe(false)
-    expect(wrapper.find('.search-trigger').exists()).toBe(false)
+    expect(wrapper.find('.search-trigger').exists()).toBe(true)
     expect(tree(wrapper).attributes('aria-label')).toBe('Beispielprojekt')
     expect(paths(wrapper)).toEqual(['docs', 'a.md', 'b.md'])
     expect(row(wrapper, 'docs').attributes('aria-expanded')).toBe('false')
@@ -189,6 +189,23 @@ describe('FileExplorer: Fußleiste und Ziehen-Hinweis (dateien/23)', () => {
     // Von oben nach unten: Baum, Fußleiste.
     const order = wrapper.html()
     expect(order.indexOf('role="tree"')).toBeLessThan(order.indexOf('explorer-footer'))
+  })
+
+  it('öffnet über „Datei suchen“ die Suche, mit dem Kürzel im Tooltip', async () => {
+    const { wrapper, terminals } = await mountTree()
+    const trigger = wrapper.get('button.search-trigger')
+    expect(trigger.attributes('aria-label')).toBe('Datei suchen')
+    expect(trigger.attributes('title')).toBe('Datei suchen (Ctrl+P)')
+    expect(trigger.get('kbd').text()).toBe('Ctrl+P')
+    // Oben, über dem Baum.
+    expect(wrapper.html().indexOf('search-trigger')).toBeLessThan(wrapper.html().indexOf('role="tree"'))
+    await trigger.trigger('click')
+    expect(terminals.searchOpen).toBe(true)
+  })
+
+  it('schreibt das Kürzel unter macOS mit Cmd', async () => {
+    const { wrapper } = await mountTree(ROOT, { host: 'darwin' })
+    expect(wrapper.get('button.search-trigger kbd').text()).toBe('Cmd+P')
   })
 
   it('lässt die Fußleiste weg, wenn der Hinweis gesehen ist und nichts darin steht', async () => {

@@ -4,7 +4,6 @@ import { mountWithApp } from '../../../../tests/unit/mount'
 import type { Environment } from '../../../shared/environment'
 import { useDrawerStore } from '../stores/drawer'
 import { useSidebarStore } from '../stores/sidebar'
-import { useTerminalsStore } from '../stores/terminals'
 import { useViewHistoryStore } from '../stores/view-history'
 import type { View } from '../view-history'
 import TitleBar from './TitleBar.vue'
@@ -52,7 +51,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(api.app.showMenu).toHaveBeenCalledExactlyOnceWith({ x: 6, y: 36 })
   })
 
-  it('Umgebung: Knopf der Seitenleiste, Logo und Ordner, „Datei suchen“ mit Kürzel', async () => {
+  it('Umgebung: Knopf der Seitenleiste, Logo und Ordner; „Datei suchen“ steht im Explorer', () => {
     const { wrapper } = mountBar({ environment })
     expect(wrapper.get('header').classes()).toContain('in-environment')
     const toggle = wrapper.get('.sidebar-toggle')
@@ -65,24 +64,16 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
     expect(folder.text()).toBe('Nordlicht')
     expect(folder.find('svg.brand-logo').exists()).toBe(true)
-    // ☰, Seitenleiste, Zurück und Vor (30), der Umschalter des Ordners (29), die Suche.
-    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'bar-button', 'bar-button', 'switch', 'search'])
+    // ☰, Seitenleiste, Zurück und Vor (30), der Umschalter des Ordners (29); die Suche steht im Explorer.
+    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'bar-button', 'bar-button', 'switch'])
     expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
-
-    const search = wrapper.get('button.search')
-    expect(search.get('.label').text()).toBe('Datei suchen')
-    expect(search.get('kbd').text()).toBe('Ctrl+P')
-    expect(search.get('kbd').attributes('aria-hidden')).toBe('true')
-    expect(search.attributes('title')).toBe('Datei suchen (Ctrl+P)')
-    const openSearch = vi.spyOn(useTerminalsStore(), 'openSearch').mockImplementation(() => {})
-    await search.trigger('click')
-    expect(openSearch).toHaveBeenCalledOnce()
+    expect(wrapper.find('button.search').exists()).toBe(false)
   })
 
   it('auf Englisch', () => {
     const { wrapper } = mountBar({ environment, language: 'en' })
     expect(wrapper.get('button[aria-haspopup="menu"]').attributes('title')).toBe('Menu (Alt)')
-    expect(wrapper.get('button.search .label').text()).toBe('Find file')
+    expect(wrapper.get('.sidebar-toggle').attributes('aria-label')).toBe('Sidebar')
   })
 
   it('Schublade offen: Knopf mit aria-expanded, der Rest inert; der Knopf fragt die Umgebung, der Fokus kehrt zu ihm zurück', async () => {

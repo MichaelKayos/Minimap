@@ -12,7 +12,6 @@ import { gridKeyOf, nextTile } from '../grid-navigation'
 import { halfClass, shareStyle } from '../split-view'
 import { clearsFilterOn, countsShown, statusCounts, useStatusFilter } from '../status-filter'
 import {
-  backTarget as backTargetOf,
   closesDrawerOn,
   contextSessionIds,
   isFullscreen,
@@ -35,7 +34,6 @@ import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
 import { useViewHistory } from '../use-view-history'
-import AppIcon from './AppIcon.vue'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
@@ -48,7 +46,6 @@ import OperationStack from './OperationStack.vue'
 import OverviewTop from './OverviewTop.vue'
 import RasterNotice from './RasterNotice.vue'
 import SessionPicker from './SessionPicker.vue'
-import SessionSwitcher from './SessionSwitcher.vue'
 import SecondHalf from './SecondHalf.vue'
 import SidePanel, { type SidebarTab } from './SidePanel.vue'
 import SessionTile from './SessionTile.vue'
@@ -126,7 +123,6 @@ const secondaryStyle = computed(() => shareStyle(terminals.splitView, 'secondary
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(() => isFullscreen(terminals))
-const contextToolbar = fullscreen
 /** Nur unsichtbar statt ausgeblendet, siehe Template. */
 const overviewHidden = computed(() => fullscreen.value || !!list.value || !!workflow.view)
 /** Die erste Hälfte zeigt eine Session, auch die neue ohne ID. */
@@ -221,7 +217,7 @@ function retryPrimary(): void {
 function typeAheadPrimary(event: KeyboardEvent): void {
   terminals.typeAhead(event, terminals.activeId)
 }
-/** Die Sessions der beiden Hälften für die gemeinsame Leiste. */
+/** Die Session der Hälfte mit der Tastatur, im Session-Baum hervorgehoben. */
 const contextIds = computed(() => contextSessionIds({
   activeId: terminals.activeId,
   readingId: terminals.readingId,
@@ -230,7 +226,6 @@ const contextIds = computed(() => contextSessionIds({
   primaryHasKeys: terminals.primaryHasKeys
 }))
 const activeContextSessionId = computed(() => contextIds.value.active)
-const otherHalfSessionId = computed(() => contextIds.value.other)
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
@@ -271,6 +266,29 @@ async function showSidebarTab(tab: SidebarTab): Promise<void> {
     await nextTick()
   }
   await sidePanel.value?.show(tab, true)
+}
+
+/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht; im schmalen Fenster in der Schublade. */
+async function searchSessions(): Promise<void> {
+  if (drawer.narrow && !drawerVisible.value) {
+    drawer.open = true
+    await nextTick()
+  } else if (sidebarClosed.value) {
+    sidebarWidth.setCollapsed(false)
+    await nextTick()
+  }
+  await sidePanel.value?.searchSessions()
+}
+
+/**
+ * Strg+F sucht überall Sessions, wie Strg+P Dateien. Nur die Feature-Übersicht hat eine eigene Suche
+ * unter Strg+F; mit dem Fokus in der Seitenleiste gilt aber auch dort die Session-Suche.
+ */
+function searchesSessions(event: KeyboardEvent): boolean {
+  if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
+  if (document.querySelector('dialog:modal')) return false
+  const inSidebar = event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
+  return inSidebar || workflow.view !== 'features'
 }
 
 /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
@@ -365,11 +383,24 @@ async function showFeaturesFromMenu(): Promise<void> {
   workflow.showFeatures()
 }
 
-/**
- * Wohin „◀“ im Vollbild führt, sagt der Knopf: ins Board, aus dem die Session
- * kam, in die Features oder ins Raster (workflow-board/38).
- */
-const backTarget = computed(() => backTargetOf(workflow.view, workflow.feature))
+/** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
+const place = computed(() => {
+  if (fullscreen.value || list.value) return undefined
+  return workflow.view ? 'features' : 'grid'
+})
+
+/** „Alle Sessions“ über dem Session-Baum: immer ins Raster, auch aus einem Board. */
+function showGridFromTree(): void {
+  closeSidebar()
+  workflow.close()
+  void backToGrid()
+}
+
+/** „Features“ über dem Session-Baum, wie „Gehe zu → Features“. */
+function showFeaturesFromTree(): void {
+  closeSidebar()
+  void showFeaturesFromMenu()
+}
 
 /**
  * Der Knopf der Seitenleiste in der Titelzeile (app-rahmen/28) und „Ansicht →
@@ -425,6 +456,12 @@ function updateDrawerLayout(event: MediaQueryListEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (searchesSessions(event)) {
+    event.preventDefault()
+    event.stopPropagation()
+    void searchSessions()
+    return
+  }
   const closes = closesDrawerOn(event, {
     drawerVisible: drawerVisible.value,
     searchOpen: terminals.searchOpen,
@@ -481,12 +518,6 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory({ list, showSessionList })
-
-/** „Features“ über dem Raster: statt der Session-Listen das Board des Ordners. */
-function showFeatures(): void {
-  list.value = undefined
-  workflow.showFeatures()
-}
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
 // des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
@@ -598,22 +629,14 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
         @open-ticket="openTicketFromTree"
         @new-ticket-session="newTicketSessionFromTree"
         @new-session="newSessionFromTree"
+        :place="place"
+        @all-sessions="showGridFromTree"
+        @features="showFeaturesFromTree"
 
       />
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
-      <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" :title="shortcut.titled(backTarget.title, 'backToGrid')" @click="backToGrid">
-          <AppIcon name="back" /> <span class="back-label">{{ backTarget.label }}</span>
-        </button>
-        <SessionSwitcher
-          :sessions="rasterSessions"
-          :active-id="activeContextSessionId"
-          :other-half-id="otherHalfSessionId"
-          @open="openById"
-        />
-      </div>
-      <div ref="content" class="content" :class="{ 'with-toolbar': contextToolbar }">
+      <div ref="content" class="content">
       <!--
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
@@ -631,12 +654,11 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
           :show-counts="showCounts"
           :status-filter="statusFilter"
           :runs-in-terminal="runsInTerminal"
-          @features="showFeatures"
           @list="showSessionList"
           @toggle="toggleFilter"
           @show-all="showAll"
         />
-        <div class="raster" @keydown="moveInRaster">
+        <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
           <NewSessionCard />
           <RasterNotice :empty="!tiles.length" />
           <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
@@ -652,7 +674,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
       </div>
       <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-      <WorkflowView v-if="workflow.view" v-show="!fullscreen" @back="backToGrid" />
+      <WorkflowView v-if="workflow.view" v-show="!fullscreen" />
       <TerminalHalf
         ref="primaryHalf"
         :placement="primaryPlacement"
@@ -768,7 +790,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 }
 
 .workspace {
-  --workspace-toolbar-height: 48px;
   grid-area: workspace;
   display: flex;
   flex-direction: column;
@@ -779,33 +800,8 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   border-top: 1px solid var(--line);
 }
 
-.context-top {
-  position: relative;
-  z-index: 25;
-  display: flex;
-  flex: 0 0 var(--workspace-toolbar-height);
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.context-top .back {
-  padding-inline: 8px;
-}
-
-/* Ein langer Feature-Name kürzt sich; der Tooltip nennt ihn ganz. */
-.context-top .back-label {
-  max-width: 22ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .content {
   --header-height: 62px;
-  --preview-toolbar-reserve: var(--workspace-toolbar-height);
   /* Rand des Rahmens (2 × 8px), Linie (2 × 1px) und Innenabstand (2 × 12px). */
   --terminal-frame-inset: 42px;
   flex: 1;
@@ -815,10 +811,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   min-height: 0;
   /* Daraus berechnen die Terminals ihre Größe. */
   container-type: size;
-}
-
-.content.with-toolbar {
-  --preview-toolbar-reserve: 0px;
 }
 
 /* Alle Ansichten liegen übereinander. */
@@ -910,6 +902,12 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   padding-bottom: 36px;
 }
 
+/* Noch keine Sessions: eine Spalte, die Karte so breit wie eine Kachel und nur so hoch wie nötig, der Hinweis darunter. */
+.raster.empty {
+  grid-template-columns: minmax(0, 428px);
+  grid-auto-rows: auto;
+}
+
 @media (max-width: 760px) {
   .environment {
     grid-template-columns: minmax(0, 1fr);
@@ -946,7 +944,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 @container (max-width: 560px) {
   .overview { --overview-padding: 14px; }
   .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
-  .context-top { padding-inline: 9px; }
 }
 
 @media (max-width: 560px) {

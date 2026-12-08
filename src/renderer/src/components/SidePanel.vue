@@ -7,11 +7,14 @@
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade.
  */
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
+import { visibleFeatures } from './workflow/feature-list'
 import { useExplorerStore } from '../stores/explorer'
+import { useSessionsStore } from '../stores/sessions'
+import { useWorkflowStore } from '../stores/workflow'
 import FileExplorer from './FileExplorer.vue'
 import SessionTree from './SessionTree.vue'
 import SidebarResizer from './SidebarResizer.vue'
@@ -23,6 +26,8 @@ const props = defineProps<{
   environmentPath: string
   currentId?: string | undefined
   narrow: boolean
+  /** Welche Übersicht der Hauptbereich zeigt, für `aria-current` der Einträge über dem Baum. */
+  place?: 'grid' | 'features' | undefined
 }>()
 const emit = defineEmits<{
   'open-file': [path: string]
@@ -31,10 +36,19 @@ const emit = defineEmits<{
   'open-ticket': [path: string]
   'new-ticket-session': [path: string]
   'new-session': []
+  'all-sessions': []
+  features: []
 }>()
 
 const t = useMessages()
 const explorer = useExplorerStore()
+const sessions = useSessionsStore()
+const workflow = useWorkflowStore()
+
+/** Über dem Baum wie im Klick-Dummy: das Raster und die Features, je mit ihrer Zahl. */
+const sessionCount = computed(() => sessions.inRaster?.length)
+const featureCount = computed(() => visibleFeatures(workflow.features, workflow.showSunset).length)
+const needsYou = computed(() => workflow.needsYouTotal)
 const sessionTree = useTemplateRef('sessionTree')
 const head = useTemplateRef('head')
 
@@ -99,11 +113,10 @@ function collapseAll(): void {
   else sessionTree.value?.collapseAll()
 }
 
-/** Strg+F mit dem Fokus in der Seitenleiste: die Session-Suche, nicht die im Board. */
-function onKeydown(event: KeyboardEvent): void {
-  if (tab.value !== 'sessions' || !event[shortcut.modifier] || event.shiftKey || event.altKey) return
-  if (event.key.toLowerCase() !== 'f') return
-  event.preventDefault()
+/** Strg+F (EnvironmentView.vue): der Reiter „Sessions“ mit dem Fokus in seiner Suche. */
+async function searchSessions(): Promise<void> {
+  await show('sessions')
+  await nextTick()
   sessionTree.value?.focusSearch()
 }
 
@@ -118,11 +131,11 @@ async function focusCurrent(): Promise<void> {
   focusTree(tab.value)
 }
 
-defineExpose({ show, reveal, focusCurrent })
+defineExpose({ show, reveal, focusCurrent, searchSessions })
 </script>
 
 <template>
-  <div class="side-panel" @keydown="onKeydown">
+  <div class="side-panel">
     <div ref="head" class="panel-head">
       <div class="switch" role="tablist" :aria-label="t.sidebar.label" @keydown="onTabKey">
         <button
@@ -163,6 +176,23 @@ defineExpose({ show, reveal, focusCurrent })
       role="tabpanel"
       aria-labelledby="sidebar-tab-sessions"
     >
+      <nav class="views" :aria-label="t.sidebar.nav.label">
+        <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
+          <span class="name">{{ t.sidebar.nav.allSessions }}</span>
+          <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
+        </button>
+        <button
+          type="button"
+          class="view-row"
+          :aria-current="place === 'features' ? 'page' : undefined"
+          :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
+          @click="emit('features')"
+        >
+          <span class="name">{{ t.sidebar.nav.features }}</span>
+          <span v-if="needsYou" class="count status-needs-you status-word">{{ t.workflow.needsYou.count(needsYou) }}</span>
+          <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
+        </button>
+      </nav>
       <SessionTree
         ref="sessionTree"
         :current-id="currentId"
@@ -267,6 +297,62 @@ defineExpose({ show, reveal, focusCurrent })
   stroke-width: 1.45;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.views {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 10px 8px;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-row:hover {
+  background: var(--hover);
+}
+
+.view-row[aria-current='page'] {
+  background: var(--selected);
+}
+
+.view-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-row .count {
+  flex: none;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-row .count.status-needs-you {
+  color: var(--status-needs-you, var(--text));
 }
 
 .tab-panel {
