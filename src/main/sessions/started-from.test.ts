@@ -30,6 +30,16 @@ describe('Zuordnung der Starts zu Sessions', () => {
     expect(matchStarts(starts, [child(start.resultAt + 60_001)])).toEqual({})
   })
 
+  it('nimmt bei verschachtelten Aufrufen die innere Session, die zuletzt aufrief', () => {
+    // Die äußere ruft `claude -p '… claude --bg …'` auf, die innere führt `claude --bg` aus.
+    const outerId = 'eeeeeeee-0000-4000-8000-000000000005'
+    const outer = { id: outerId, starts: [{ ...start, commandAt: start.commandAt - 20_000, resultAt: start.resultAt + 5_000 }] }
+    const inner = { id: parentId, starts: [start] }
+    const candidates = [parent, { id: outerId, ids: [{ id: outerId }] }, child(start.commandAt + 1_000)]
+    expect(matchStarts([outer, inner], candidates)).toEqual({ [childId]: parentId })
+    expect(matchStarts([inner, outer], candidates)).toEqual({ [childId]: parentId })
+  })
+
   it('macht keine Session zu ihrer eigenen Elternsession', () => {
     expect(matchStarts([{ id: childId, starts: [start] }], [child()])).toEqual({})
   })

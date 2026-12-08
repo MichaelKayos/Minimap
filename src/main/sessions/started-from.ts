@@ -40,22 +40,28 @@ function isStartOf(child: StartCandidate, start: StartedSession): boolean {
   )
 }
 
-/** Nach der heutigen ID der gestarteten Session die der startenden. */
+/**
+ * Nach der heutigen ID der gestarteten Session die der startenden. Melden mehrere
+ * Sessions denselben Start, gilt der späteste Aufruf: Startet eine Session eine
+ * andere (`claude -p …`), die erst `claude --bg` aufruft, steht die Zeile
+ * `backgrounded` auch in der Antwort an die äußere.
+ */
 export function matchStarts(
   parents: { id: string; starts: StartedSession[] }[],
   children: StartCandidate[]
 ): StartedFromPairs {
-  const pairs: StartedFromPairs = {}
+  const best = new Map<string, { parent: string; at: number }>()
   for (const parent of parents) {
     for (const start of parent.starts) {
+      const at = start.commandAt ?? start.resultAt ?? -Infinity
       for (const child of children) {
-        if (child.id !== parent.id && !(child.id in pairs) && isStartOf(child, start)) {
-          pairs[child.id] = parent.id
-        }
+        if (child.id === parent.id || !isStartOf(child, start)) continue
+        const known = best.get(child.id)
+        if (!known || at > known.at) best.set(child.id, { parent: parent.id, at })
       }
     }
   }
-  return pairs
+  return Object.fromEntries([...best].map(([child, { parent }]) => [child, parent]))
 }
 
 /** Setzt `startedFrom`, wo die Elternsession in der Liste steht. */
