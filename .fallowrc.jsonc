@@ -9,10 +9,8 @@
     "src/preload/index.ts",
     // Renderer: index.html lädt main.ts per <script>, das fallow in der HTML-Datei nicht verfolgt.
     "src/renderer/src/main.ts",
-    // Skripte laufen direkt mit node, von Hand oder aus package.json. areas.mjs ist eine
-    // Bibliothek der Migration und steht darum nicht hier.
+    // Skripte laufen direkt mit node, von Hand oder aus package.json.
     "scripts/*.mjs",
-    "scripts/scratch-migration/{mapping,move,rewrite}.mjs",
     // E2E: Läufer, Playwright-Spezifikationen (testMatch steht in einer Variablen, die das
     // Playwright-Plugin nicht liest), Einstiege der E2E-Builds und die Programme, die die Tests
     // als Kindprozess starten. playwright.config.mjs liegt nicht im Wurzelordner, darum findet

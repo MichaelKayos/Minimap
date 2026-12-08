@@ -65,53 +65,76 @@ function hasLoneSurrogate(text: string): boolean {
   return /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text)
 }
 
+/** Was ein Lauf beobachtet: Ausgabe, Enden, ob nach einem Ende noch Ausgabe kam, und ob das Programm startete. */
+interface Observed {
+  chunks: string[]
+  exits: PtyExit[]
+  dataAfterExit: boolean
+  startedValue: boolean | undefined
+}
+
+function observe(pty: PtyHandle): Observed {
+  const seen: Observed = { chunks: [], exits: [], dataAfterExit: false, startedValue: undefined }
+  void pty.started.then((value) => (seen.startedValue = value))
+  pty.onData((text) => {
+    if (seen.exits.length) seen.dataAfterExit = true
+    seen.chunks.push(text)
+  })
+  pty.onExit((exit) => seen.exits.push(exit))
+  return seen
+}
+
+async function playStep(pty: PtyHandle, seen: Observed, step: Step): Promise<void> {
+  if ('waitStarted' in step) await until(() => seen.startedValue !== undefined, 'started')
+  else if ('write' in step) pty.write(step.write)
+  else if ('resize' in step) pty.resize(...step.resize)
+  else if ('kill' in step) pty.kill(step.kill)
+  else if ('waitData' in step) await until(() => seen.chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`)
+  else if ('waitExit' in step) await until(() => seen.exits.length > 0, 'Ende')
+  else if ('pause' in step) await sleep(step.pause)
+  else expect(seen.exits, 'das Programm sollte noch laufen').toHaveLength(0)
+}
+
+async function checkStarted(started: Expectation['started'], seen: Observed): Promise<void> {
+  if (started === 'settles') await until(() => seen.startedValue !== undefined, 'started')
+  else if (started !== undefined) expect(seen.startedValue).toBe(started)
+}
+
+function checkExit(want: Expectation, exits: PtyExit[]): void {
+  if (want.exitCount !== undefined) expect(exits).toHaveLength(want.exitCount)
+  if (want.exit) expect(exits[0]).toMatchObject(want.exit)
+  if (want.exitCodeNotZero) {
+    const first = exits[0]
+    expect(first?.kind).toBe('exited')
+    expect(first?.kind === 'exited' ? first.code : 0).not.toBe(0)
+  }
+}
+
+function checkOutput(want: NonNullable<Expectation['output']>, chunks: string[]): void {
+  const output = chunks.join('')
+  if (want.contains !== undefined) expect(output).toContain(want.contains)
+  if (want.equals !== undefined) expect(output).toBe(want.equals)
+  if (want.noReplacement) expect(output).not.toContain('�')
+  if (want.wholeCodePoints) {
+    for (const chunk of chunks) expect(hasLoneSurrogate(chunk), `zerschnittenes Zeichen in ${JSON.stringify(chunk)}`).toBe(false)
+  }
+}
+
 async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
   const [cols, rows] = test.size ?? DEFAULT_SIZE
   const { pty, cleanup } = driver.start(test.program, cols, rows)
   try {
-    const chunks: string[] = []
-    const exits: PtyExit[] = []
-    let dataAfterExit = false
-    let startedValue: boolean | undefined
-    void pty.started.then((value) => (startedValue = value))
-    pty.onData((text) => {
-      if (exits.length) dataAfterExit = true
-      chunks.push(text)
-    })
-    pty.onExit((exit) => exits.push(exit))
-
-    for (const step of test.steps ?? []) {
-      if ('waitStarted' in step) await until(() => startedValue !== undefined, 'started')
-      else if ('write' in step) pty.write(step.write)
-      else if ('resize' in step) pty.resize(...step.resize)
-      else if ('kill' in step) pty.kill(step.kill)
-      else if ('waitData' in step) await until(() => chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`)
-      else if ('waitExit' in step) await until(() => exits.length > 0, 'Ende')
-      else if ('pause' in step) await sleep(step.pause)
-      else expect(exits, 'das Programm sollte noch laufen').toHaveLength(0)
-    }
-    await until(() => exits.length > 0, 'Ende')
+    const seen = observe(pty)
+    for (const step of test.steps ?? []) await playStep(pty, seen, step)
+    await until(() => seen.exits.length > 0, 'Ende')
     await sleep(SETTLE_MS)
-    const output = chunks.join('')
     const want = test.expect
 
-    if (want.started === 'settles') await until(() => startedValue !== undefined, 'started')
-    else if (want.started !== undefined) expect(startedValue).toBe(want.started)
-    if (want.exitCount !== undefined) expect(exits).toHaveLength(want.exitCount)
-    if (want.exit) expect(exits[0]).toMatchObject(want.exit)
-    if (want.exitCodeNotZero) {
-      const first = exits[0]
-      expect(first?.kind).toBe('exited')
-      expect(first?.kind === 'exited' ? first.code : 0).not.toBe(0)
-    }
+    await checkStarted(want.started, seen)
+    checkExit(want, seen.exits)
     // Gilt für jeden Fall: nach dem Ende kommt keine Ausgabe mehr.
-    expect(dataAfterExit, 'Ausgabe nach dem Ende').toBe(false)
-    if (want.output?.contains !== undefined) expect(output).toContain(want.output.contains)
-    if (want.output?.equals !== undefined) expect(output).toBe(want.output.equals)
-    if (want.output?.noReplacement) expect(output).not.toContain('�')
-    if (want.output?.wholeCodePoints) {
-      for (const chunk of chunks) expect(hasLoneSurrogate(chunk), `zerschnittenes Zeichen in ${JSON.stringify(chunk)}`).toBe(false)
-    }
+    expect(seen.dataAfterExit, 'Ausgabe nach dem Ende').toBe(false)
+    if (want.output) checkOutput(want.output, seen.chunks)
   } finally {
     cleanup()
   }
