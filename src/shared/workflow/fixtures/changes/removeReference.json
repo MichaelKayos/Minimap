@@ -1,0 +1,29 @@
+{
+  "kind": "removeReference",
+  "cases": [
+    {
+      "note": "Referenz entfernen, auch mit ./ geschrieben",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nreferences: [\"src/app.ts\", \"src/b.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "removeReference",
+        "path": "./src/app.ts"
+      },
+      "expected": {
+        "text": "---\nreferences: [\"src/b.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "Referenz gibt es nicht",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nreferences: [\"src/app.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "removeReference",
+        "path": "src/c.ts"
+      },
+      "expected": {
+        "text": "---\nreferences: [\"src/app.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    }
+  ]
+}

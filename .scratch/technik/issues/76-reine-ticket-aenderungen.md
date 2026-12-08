@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 76: Reine Ticket-Änderungen
 
 **What to build:** Was eine Änderung an einem Ticket bewirkt, entscheidet eine reine Funktion in `src/shared/workflow`. `workflow/write.ts` holt nur noch die nötigen Fakten und schreibt.
@@ -28,9 +31,19 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D2. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] Fixtures `src/shared/workflow/fixtures/changes/*.json` (Ticket-Text, Änderung, Fakten → Text oder Ablehnung) für alle 15 Arten von Änderungen; der Test liest sie.
-- [ ] `write.ts` enthält keine Entscheidung mehr über den Inhalt eines Tickets, nur Fakten holen, die reine Funktion rufen, schreiben.
-- [ ] Die vorhandenen Tests zu `write.ts` laufen weiter.
-- [ ] `npm run check` grün.
+- [x] Fixtures `src/shared/workflow/fixtures/changes/*.json` (Ticket-Text, Änderung, Fakten → Text oder Ablehnung) für alle 15 Arten von Änderungen; der Test liest sie.
+- [x] `write.ts` enthält keine Entscheidung mehr über den Inhalt eines Tickets, nur Fakten holen, die reine Funktion rufen, schreiben.
+- [x] Die vorhandenen Tests zu `write.ts` laufen weiter.
+- [x] `npm run check` grün.
 
 ## Comments
+
+2026-12-08, umgesetzt:
+
+- `src/shared/workflow/apply-change.ts`: `factsNeeded`, `applyTicketChange`, dazu `newTicketText` und `NewTicket` aus `write.ts`. `write.ts` holt die Fakten in `gatherFacts` und ruft die reine Funktion; Lesen, Hash-Vergleich, Schreiben und die Wiederholung (`SUNSET_TRIES`, `rewrite`) bleiben dort.
+- Es gibt 14 Arten von Änderungen, nicht 15: die 12 aus `TicketChange` und `wontfix`, `revive` aus dem Einstellen und Wiederbeleben. Fixtures je Art unter `src/shared/workflow/fixtures/changes/<art>.json`, zusammen 55 Fälle; der Test prüft, dass es für jede Art eine Datei gibt.
+- Abweichung im Entwurf: `revive` trug bisher eine Funktion `note(status)`, die nicht in JSON passt. Jetzt `{ kind: 'revive', date }`; den Vermerk baut die reine Funktion mit `reviveNotes[language]`. So ist `today()` ein Parameter, wie im Entwurf verlangt. `wontfix` trägt weiter den fertigen Vermerk.
+- Fakten: `reference` ist `null`, wenn der Pfad nach draußen zeigt; fehlt ein Fakt, gilt die Referenz als draußen, das Board als leer, das Feature als aktiv. `factsNeeded` fragt keine Referenz an, wenn `pathProblem` den Pfad schon abweist (wie bisher: dann kein `checkReference`).
+- Kleiner Unterschied ohne sichtbare Folge: Bei `status` liest die Hülle jetzt immer, ob das Feature eingestellt ist, auch bei geschlossenen oder archivierten Tickets, die danach mit `closed` abgelehnt werden. Bisher kam die Prüfung erst nach dieser Ablehnung.
+- `codebase-quality/14` und `19` abgeglichen: 14 hatte `applyChange` in Handler zerlegt, die Tabelle zieht unverändert mit; 19 betrifft andere Funktionen (Routen, Wächter, Einstellungen), kein Konflikt.
+

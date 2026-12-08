@@ -1,0 +1,89 @@
+{
+  "kind": "addReference",
+  "cases": [
+    {
+      "note": "geprüfte Referenz kommt dazu",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "./src/app.ts"
+      },
+      "facts": {
+        "reference": "src/app.ts"
+      },
+      "expected": {
+        "text": "---\nreferences: [\"src/app.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "Referenz zeigt nach draußen",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "link/app.ts"
+      },
+      "facts": {
+        "reference": null
+      },
+      "expected": {
+        "refused": "outside"
+      }
+    },
+    {
+      "note": "absoluter Pfad",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "/etc/passwd"
+      },
+      "expected": {
+        "refused": "outside"
+      }
+    },
+    {
+      "note": "Name, den Windows nicht kennt",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "src/a:b.ts"
+      },
+      "expected": {
+        "refused": "unsupported"
+      }
+    },
+    {
+      "note": "Referenz gibt es schon",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nreferences: [\"src/app.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "src/app.ts"
+      },
+      "facts": {
+        "reference": "src/app.ts"
+      },
+      "expected": {
+        "text": "---\nreferences: [\"src/app.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "höchstens 200 Referenzen",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nreferences: [\"src/f0.ts\", \"src/f1.ts\", \"src/f2.ts\", \"src/f3.ts\", \"src/f4.ts\", \"src/f5.ts\", \"src/f6.ts\", \"src/f7.ts\", \"src/f8.ts\", \"src/f9.ts\", \"src/f10.ts\", \"src/f11.ts\", \"src/f12.ts\", \"src/f13.ts\", \"src/f14.ts\", \"src/f15.ts\", \"src/f16.ts\", \"src/f17.ts\", \"src/f18.ts\", \"src/f19.ts\", \"src/f20.ts\", \"src/f21.ts\", \"src/f22.ts\", \"src/f23.ts\", \"src/f24.ts\", \"src/f25.ts\", \"src/f26.ts\", \"src/f27.ts\", \"src/f28.ts\", \"src/f29.ts\", \"src/f30.ts\", \"src/f31.ts\", \"src/f32.ts\", \"src/f33.ts\", \"src/f34.ts\", \"src/f35.ts\", \"src/f36.ts\", \"src/f37.ts\", \"src/f38.ts\", \"src/f39.ts\", \"src/f40.ts\", \"src/f41.ts\", \"src/f42.ts\", \"src/f43.ts\", \"src/f44.ts\", \"src/f45.ts\", \"src/f46.ts\", \"src/f47.ts\", \"src/f48.ts\", \"src/f49.ts\", \"src/f50.ts\", \"src/f51.ts\", \"src/f52.ts\", \"src/f53.ts\", \"src/f54.ts\", \"src/f55.ts\", \"src/f56.ts\", \"src/f57.ts\", \"src/f58.ts\", \"src/f59.ts\", \"src/f60.ts\", \"src/f61.ts\", \"src/f62.ts\", \"src/f63.ts\", \"src/f64.ts\", \"src/f65.ts\", \"src/f66.ts\", \"src/f67.ts\", \"src/f68.ts\", \"src/f69.ts\", \"src/f70.ts\", \"src/f71.ts\", \"src/f72.ts\", \"src/f73.ts\", \"src/f74.ts\", \"src/f75.ts\", \"src/f76.ts\", \"src/f77.ts\", \"src/f78.ts\", \"src/f79.ts\", \"src/f80.ts\", \"src/f81.ts\", \"src/f82.ts\", \"src/f83.ts\", \"src/f84.ts\", \"src/f85.ts\", \"src/f86.ts\", \"src/f87.ts\", \"src/f88.ts\", \"src/f89.ts\", \"src/f90.ts\", \"src/f91.ts\", \"src/f92.ts\", \"src/f93.ts\", \"src/f94.ts\", \"src/f95.ts\", \"src/f96.ts\", \"src/f97.ts\", \"src/f98.ts\", \"src/f99.ts\", \"src/f100.ts\", \"src/f101.ts\", \"src/f102.ts\", \"src/f103.ts\", \"src/f104.ts\", \"src/f105.ts\", \"src/f106.ts\", \"src/f107.ts\", \"src/f108.ts\", \"src/f109.ts\", \"src/f110.ts\", \"src/f111.ts\", \"src/f112.ts\", \"src/f113.ts\", \"src/f114.ts\", \"src/f115.ts\", \"src/f116.ts\", \"src/f117.ts\", \"src/f118.ts\", \"src/f119.ts\", \"src/f120.ts\", \"src/f121.ts\", \"src/f122.ts\", \"src/f123.ts\", \"src/f124.ts\", \"src/f125.ts\", \"src/f126.ts\", \"src/f127.ts\", \"src/f128.ts\", \"src/f129.ts\", \"src/f130.ts\", \"src/f131.ts\", \"src/f132.ts\", \"src/f133.ts\", \"src/f134.ts\", \"src/f135.ts\", \"src/f136.ts\", \"src/f137.ts\", \"src/f138.ts\", \"src/f139.ts\", \"src/f140.ts\", \"src/f141.ts\", \"src/f142.ts\", \"src/f143.ts\", \"src/f144.ts\", \"src/f145.ts\", \"src/f146.ts\", \"src/f147.ts\", \"src/f148.ts\", \"src/f149.ts\", \"src/f150.ts\", \"src/f151.ts\", \"src/f152.ts\", \"src/f153.ts\", \"src/f154.ts\", \"src/f155.ts\", \"src/f156.ts\", \"src/f157.ts\", \"src/f158.ts\", \"src/f159.ts\", \"src/f160.ts\", \"src/f161.ts\", \"src/f162.ts\", \"src/f163.ts\", \"src/f164.ts\", \"src/f165.ts\", \"src/f166.ts\", \"src/f167.ts\", \"src/f168.ts\", \"src/f169.ts\", \"src/f170.ts\", \"src/f171.ts\", \"src/f172.ts\", \"src/f173.ts\", \"src/f174.ts\", \"src/f175.ts\", \"src/f176.ts\", \"src/f177.ts\", \"src/f178.ts\", \"src/f179.ts\", \"src/f180.ts\", \"src/f181.ts\", \"src/f182.ts\", \"src/f183.ts\", \"src/f184.ts\", \"src/f185.ts\", \"src/f186.ts\", \"src/f187.ts\", \"src/f188.ts\", \"src/f189.ts\", \"src/f190.ts\", \"src/f191.ts\", \"src/f192.ts\", \"src/f193.ts\", \"src/f194.ts\", \"src/f195.ts\", \"src/f196.ts\", \"src/f197.ts\", \"src/f198.ts\", \"src/f199.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "src/neu.ts"
+      },
+      "facts": {
+        "reference": "src/neu.ts"
+      },
+      "expected": {
+        "refused": "limit"
+      }
+    }
+  ]
+}

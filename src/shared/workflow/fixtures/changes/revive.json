@@ -1,0 +1,42 @@
+{
+  "kind": "revive",
+  "cases": [
+    {
+      "note": "wontfix mit sunset_from bekommt den Status zurück, mit Vermerk vom Tag",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nsunset_from: ready-for-agent\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** wontfix\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "revive",
+        "date": "2026-12-08"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n\n- 2026-12-08: Status ready-for-agent wiederhergestellt, weil das Feature wiederbelebt wurde.\n"
+      }
+    },
+    {
+      "note": "englischer Vermerk",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\nsunset_from: needs-info\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** wontfix\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "revive",
+        "date": "2026-12-08"
+      },
+      "language": "en",
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** needs-info\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n\n- 2026-12-08: Status needs-info restored because the feature was revived.\n"
+      }
+    },
+    {
+      "note": "wontfix ohne sunset_from bleibt, wie es ist",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** wontfix\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "revive",
+        "date": "2026-12-08"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** wontfix\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    }
+  ]
+}
