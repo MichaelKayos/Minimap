@@ -43,12 +43,17 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('<header class="app-header">')
     expect(html).not.toContain('sidebar-toggle')
     expect(html).not.toContain('sidebar-scrim')
-    // Suche und Ordnerwechsel stehen in der Titelzeile, nicht mehr in der Seitenleiste (app-rahmen/31).
+    // Der Ordnerwechsel steht in der Titelzeile (app-rahmen/31); „Datei suchen“ oben im Explorer.
     expect(html).not.toContain('switch-folder')
-    expect(html).not.toContain('search-trigger')
+    expect(html).toContain('<header> <div class="search-row"> <button class="search-trigger" type="button" aria-label="Datei suchen"')
+    // Die Reiter stehen allein in ihrer Zeile; „Alle zuklappen“ steht in jedem Reiter neben dem Suchfeld.
+    expect(html).toMatch(/<div class="panel-head"> <div class="switch" role="tablist"[^]*?<\/div> <\/div> <div id="sidebar-panel-explorer"/)
+    expect(html.match(/<button class="collapse" type="button"/g)).toHaveLength(2)
+    // Über dem Session-Baum: das Raster (gerade zu sehen) und die Features.
+    expect(html).toMatch(/<nav class="views" aria-label="Ansichten"> <button type="button" class="view-row" aria-current="page"> <span class="name">Alle Sessions<\/span>.*?<\/button> <button type="button" class="view-row"> <span class="name">Features<\/span>/)
     expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1">Sessions<\/h1> <div class="list-buttons">/)
     expect(html).not.toContain('context-top')
-    expect(html).toContain('<button type="button" class="button features-button" title="')
+    expect(html).not.toContain('features-button')
     expect(html).toMatch(/<button type="button" class="button" disabled> <svg[^>]*>.*?<\/svg> Beendet/)
     expect(html).not.toContain('class="counts"')
     expect(html).not.toContain('bg-hint')
@@ -89,19 +94,21 @@ describe('EnvironmentView', () => {
   it('sagt den nächsten Schritt im leeren Raster und meldet einen Fehler beim Laden', async () => {
     const sessions = useSessionsStore()
     sessions.sessions = []
-    expect(await render()).toMatch(/<\/div> <p class="empty-raster notice">[^<]+<\/p> <\/div>/)
+    expect(await render()).toMatch(/<div class="empty raster"> .*<div class="empty-raster"> <h2>Noch keine Sessions<\/h2> <p>[^<]+<code>\/bg<\/code>[^<]+<\/p> <\/div> <\/div>/)
     sessions.failure = { text: 'kaputt' } as never
     expect(await render()).toMatch(/<\/div> <div class="notice" role="alert">Die Sessions ließen sich nicht laden: kaputt <\/div> <\/div>/)
   })
 
-  it('zeigt im Vollbild die Leiste oben mit Weg zurück und Session-Wechsel', async () => {
+  it('zeigt im Vollbild keine Leiste oben: zurück geht es über die Seitenleiste', async () => {
     useSessionsStore().sessions = [session('a')]
     const terminals = useTerminalsStore()
     terminals.activeId = 'a'
     terminals.openIds = ['a']
     const html = await render()
-    expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="context-top"> <button type="button" class="back button quiet" title="[^"]+"> <svg[^>]*>.*?<\/svg> <span class="back-label">Sessions<\/span> <\/button> <nav class="switches"/)
-    expect(html).toMatch(/<div class="content with-toolbar"> <div class="hidden overview">/)
+    expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="hidden overview">/)
+    expect(html).not.toContain('context-top')
+    // Keine Übersicht zu sehen: Kein Eintrag über dem Baum ist der aktuelle.
+    expect(html).not.toContain('class="view-row" aria-current')
     expect(html).toMatch(/<div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane">/)
   })
 
@@ -145,7 +152,6 @@ describe('EnvironmentView', () => {
     preview.previewPath = 'C:/arbeit/projekt/x.md'
     preview.openPicker()
     html = await render()
-    expect(html).toContain('<div class="context-top" inert>')
     expect(html).toContain('<div class="file-preview" style="">')
     expect(html).toContain('<div class="backdrop"')
   })

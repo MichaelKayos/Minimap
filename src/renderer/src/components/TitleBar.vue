@@ -20,12 +20,10 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { altAlone } from '../alt-alone'
 import { api } from '../app/api'
-import { appShortcut } from '../app/shortcut'
 import { historyShortcut } from '../history-keys'
 import { useMessages } from '../i18n'
 import { useDrawerStore } from '../stores/drawer'
 import { useSidebarStore } from '../stores/sidebar'
-import { useTerminalsStore } from '../stores/terminals'
 import { useViewHistoryStore } from '../stores/view-history'
 import AppIcon from './AppIcon.vue'
 import FolderSwitcher from './FolderSwitcher.vue'
@@ -43,7 +41,6 @@ const mac = api.host.id === 'darwin'
 const sidebarExpanded = computed(() => (drawer.narrow ? drawer.visible : !sidebar.collapsed))
 /** Die Spalte der Seitenleiste fehlt: Der linke Teil schrumpft auf seine Knöpfe. */
 const sidebarClosed = computed(() => !drawer.narrow && sidebar.collapsed)
-const searchShortcut = appShortcut.command('fileSearch')
 const menuButton = useTemplateRef('menuButton')
 /** Ein Fenster ohne Fokus nimmt seine Titelzeile zurück. */
 const active = ref(true)
@@ -53,11 +50,6 @@ function openMenu(): void {
   const box = menuButton.value?.getBoundingClientRect()
   if (!box) return
   api.app.showMenu({ x: Math.max(0, Math.round(box.left)), y: Math.max(0, Math.round(box.bottom)) })
-}
-
-/** Datei suchen gibt es nur in einer Umgebung; der Speicher der Terminals gehört ihr. */
-function openSearch(): void {
-  useTerminalsStore().openSearch()
 }
 
 function rememberToggle(element: unknown): void {
@@ -104,7 +96,6 @@ onBeforeUnmount(() => {
   <header
     class="title-bar"
     :class="{ inactive: !active, mac, 'in-environment': !!environment, 'side-closed': sidebarClosed }"
-    :style="environment ? { '--sidebar-width': `${sidebar.shown}px` } : undefined"
   >
     <div class="side">
       <button
@@ -163,11 +154,6 @@ onBeforeUnmount(() => {
       <span class="space"></span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (setup-onboarding/01). -->
       <ProjectSetup :environment-name="environment.name" />
-      <button type="button" class="search" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="openSearch">
-        <AppIcon name="search" />
-        <span class="label">{{ t.files.explorer.searchFile }}</span>
-        <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
-      </button>
     </div>
   </header>
 </template>
@@ -204,17 +190,7 @@ onBeforeUnmount(() => {
   padding-left: 6px;
 }
 
-/* Über der Seitenleiste so breit wie sie, in ihrer Fläche; ihre Linie rechts läuft hier weiter. */
-.in-environment .side {
-  width: var(--sidebar-width, 252px);
-  border-right: 1px solid var(--line);
-}
-
-/* Eingeklappt: nur die Knöpfe; der Umschalter des Ordners rückt nach links. */
-.in-environment.side-closed .side {
-  width: auto;
-  border-right: 0;
-}
+/* Der Umschalter des Ordners folgt gleich auf die Knöpfe, ob die Seitenleiste offen ist oder nicht. */
 
 /* Unter macOS steht links die Ampel. */
 .mac .side {
@@ -266,38 +242,8 @@ onBeforeUnmount(() => {
   padding-block: 0;
 }
 
-.search {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  height: 28px;
-  padding: 0 8px 0 9px;
-  color: var(--hidden);
-  font-size: var(--text-m);
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: pointer;
-}
-
-.search:hover {
-  color: var(--muted);
-  border-color: var(--line-hover);
-}
-
-.search .label {
-  white-space: nowrap;
-}
-
-.search kbd {
-  font: var(--text-s)/1 var(--sans);
-}
-
 /* Fenster ohne Fokus: Symbole und Text treten zurück. Die Fensterknöpfe macht das System selbst. */
 .inactive,
-.inactive .search,
 .inactive :deep(.setup-hint),
 .inactive :deep(.setup-hint .button) {
   color: var(--hidden);
@@ -307,40 +253,10 @@ onBeforeUnmount(() => {
   color: var(--muted);
 }
 
-/* Schmales Fenster: Schublade statt Seitenleiste, Suche nur als Symbol, kein Hinweis zum Einrichten. */
+/* Schmales Fenster: Schublade statt Seitenleiste, kein Hinweis zum Einrichten. */
 @media (max-width: 760px) {
-  .in-environment .side {
-    width: auto;
-    border-right: 0;
-  }
-
   .main :deep(.setup-hint) {
     display: none;
-  }
-
-  .search {
-    width: 32px;
-    padding: 0;
-    justify-content: center;
-    background: transparent;
-    border-color: transparent;
-  }
-
-  .search:hover {
-    background: var(--hover);
-  }
-
-  .search kbd {
-    display: none;
-  }
-
-  /* Für Bildschirmleser bleibt der Name des Knopfs. */
-  .search .label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 </style>

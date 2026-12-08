@@ -328,7 +328,10 @@ function searchKeydown(event: KeyboardEvent): void {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     const first = firstSession(rows.value)
-    if (first) openSession(first.session)
+    if (!first) return
+    // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
+    if (event.target instanceof HTMLElement) event.target.blur()
+    openSession(first.session)
   } else if (event.key === 'Escape' && query.value) {
     event.preventDefault()
     event.stopPropagation()
@@ -551,7 +554,11 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
 
 <template>
   <div class="session-tree-panel">
-    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown" />
+    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown">
+      <slot name="beside-search" />
+    </SessionTreeSearch>
+    <!-- Zwischen Suche und Baum: „Alle Sessions“ und „Features“ der Seitenleiste (SidePanel.vue). -->
+    <slot name="above-tree" />
     <div class="scroller" @scroll="scrolled">
       <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
       <ul

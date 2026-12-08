@@ -24,10 +24,12 @@ const TileStub = defineComponent({
   }
 })
 
+const searchSessions = vi.fn(() => Promise.resolve())
+
 /** Die Seitenleiste hat eigene Tests; die Umgebung ruft nur ihre Methoden. */
 const SidePanelStub = defineComponent({
   setup(_props, { expose }) {
-    expose({ show: () => Promise.resolve(), focusCurrent: () => Promise.resolve(), reveal: () => {} })
+    expose({ show: () => Promise.resolve(), focusCurrent: () => Promise.resolve(), reveal: () => {}, searchSessions })
     return () => h('div', { class: 'side-panel-stub' })
   }
 })
@@ -36,7 +38,7 @@ const SidePanelStub = defineComponent({
 const stubs = {
   SessionTile: TileStub,
   TerminalPane: true, StartTerminal: true, FileExplorer: true, ProjectSetup: true, WorkflowView: true,
-  TemplatePicker: true, TemplateSplitButton: true, SessionSwitcher: true, SessionPicker: true,
+  TemplatePicker: true, TemplateSplitButton: true, SessionPicker: true,
   NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
   ArchiveList: true, EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
   AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: SidePanelStub
@@ -330,5 +332,50 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     await flushPromises()
     expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+})
+
+describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Features“ über dem Baum', () => {
+  const ctrlF = (target: EventTarget = window) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))
+
+  it('Strg+F klappt die Seitenleiste auf und setzt den Fokus in die Session-Suche', async () => {
+    searchSessions.mockClear()
+    const { api } = await view()
+    useSidebarStore().collapsed = true
+    await nextTick()
+    const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(event)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(searchSessions).toHaveBeenCalledOnce()
+  })
+
+  it('lässt Strg+F in der Feature-Übersicht deren Suche, außer der Fokus steht in der Seitenleiste', async () => {
+    searchSessions.mockClear()
+    const { wrapper } = await view()
+    useWorkflowStore().view = 'features'
+    await nextTick()
+    ctrlF()
+    await flushPromises()
+    expect(searchSessions).not.toHaveBeenCalled()
+    ctrlF(wrapper.get('#environment-explorer').element)
+    await flushPromises()
+    expect(searchSessions).toHaveBeenCalledOnce()
+  })
+
+  it('„Alle Sessions“ führt aus den Features ins Raster, „Features“ in die Übersicht', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const panel = wrapper.findComponent(SidePanelStub)
+    panel.vm.$emit('features')
+    await flushPromises()
+    expect(workflow.view).toBe('features')
+    expect(panel.attributes('place')).toBe('features')
+    panel.vm.$emit('all-sessions')
+    await flushPromises()
+    expect(workflow.view).toBeUndefined()
+    expect(panel.attributes('place')).toBe('grid')
   })
 })

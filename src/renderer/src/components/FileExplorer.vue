@@ -2,6 +2,7 @@
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
+import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
@@ -49,6 +50,7 @@ const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
+const searchShortcut = shortcutsFor(api.host).command('fileSearch')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
 const scroller = useTemplateRef('scroller')
@@ -350,6 +352,19 @@ function showMenu(row: EntryRow): void {
 
 <template>
   <header>
+    <!-- Wie „Session suchen“ im anderen Reiter: öffnet die Dateisuche (Strg+P). -->
+    <div class="search-row">
+    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
+      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="4.7" />
+        <path d="m12 12 4 4" />
+      </svg>
+      <span>{{ t.files.explorer.searchFile }}</span>
+      <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
+    </button>
+    <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
+    <slot name="beside-search" />
+    </div>
     <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
   <div
@@ -431,6 +446,58 @@ header {
   stroke-width: 1.45;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 12px;
+}
+
+.search-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 35px;
+  margin: 0;
+  padding: 0 8px;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-trigger:hover {
+  border-color: var(--line-hover);
+}
+
+.search-trigger:focus-visible {
+  border-color: var(--line-accent);
+  outline: none;
+}
+
+.search-trigger span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search-trigger kbd {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
 }
 
 /* Seltene Handgriffe für das ganze Feld unten. */

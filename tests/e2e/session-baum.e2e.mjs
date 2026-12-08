@@ -60,19 +60,22 @@ async function showSessions() {
   await expect(find('#session-tree')).toBeVisible()
 }
 
-/** Zurück ins Raster, damit der nächste Fall von dort ausgeht. */
+/** Die Einträge „Alle Sessions“ und „Features“ über dem Session-Baum. */
+const viewRow = (name) => find(`button.view-row*=${name}`, find('#sidebar-panel-sessions nav.views'))
+
+/** Zurück ins Raster über „Alle Sessions“, damit der nächste Fall von dort ausgeht. */
 async function backToGrid() {
-  const back = find('.context-top button.back')
-  if (await exists(back)) await back.click()
+  await showSessions()
+  await viewRow('Alle Sessions').click()
   await expect(find('h1=Sessions')).toBeVisible()
 }
 
-/** Ein Feature „Baum“ mit Ticket 01, an dem die aktive Session hängt. */
-async function seedTicket() {
+/** Ein Feature „Baum“ mit Ticket 01, an dem eine Session hängt (sonst die aktive). */
+async function seedTicket(linked = sessionId(2)) {
   await mkdir(join(scratch, 'issues'), { recursive: true })
   await writeFile(join(scratch, 'spec.md'), '---\ndescription: "Test des Session-Baums."\n---\n# Baum\n')
   await writeFile(join(scratch, 'issues', '01-ansicht.md'), `---
-sessions: ["${sessionId(2)}"]
+sessions: ["${linked}"]
 ---
 # 01: Ansicht prüfen
 
@@ -176,7 +179,8 @@ test.describe('Session-Baum (sessions/42)', () => {
     await expect(treeRow(sessionTitles.finished)).toHaveAttribute('aria-level', '2')
     await treeRow(sessionTitles.finished).click()
     await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
-    await expect(find('.context-top button.back')).toBeVisible()
+    // Im Vollbild ist keine der beiden Übersichten über dem Baum die aktuelle.
+    await expect(find('#sidebar-panel-sessions .view-row[aria-current]')).not.toBeAttached()
     await expect(treeRow(sessionTitles.finished)).toHaveAttribute('aria-current', 'true')
     await expect(treeRow(sessionTitles.active)).not.toHaveAttribute('aria-current', /.*/)
     await backToGrid()
@@ -339,6 +343,74 @@ test.describe('Session-Baum (sessions/42)', () => {
     } finally {
       await rm(scratch, { recursive: true, force: true })
     }
+    await expect(find('#session-tree li.kind-ticket')).not.toBeAttached({ timeout: 20_000 })
+  })
+
+  test('„Alle Sessions“ und „Features“ über dem Baum führen ins Raster und zu den Features und nennen, was dich braucht', async () => {
+    await showSessions()
+    const all = viewRow('Alle Sessions')
+    const features = viewRow('Features')
+    await expect(all).toHaveAttribute('aria-current', 'page')
+    await expect(features).not.toHaveAttribute('aria-current', /.*/)
+    try {
+      // Am Ticket hängt die wartende Session: „Features“ nennt das statt der Zahl der Features.
+      await seedTicket(sessionId(1))
+      await expect(features).toHaveAttribute('aria-label', 'Features: 1 Ticket braucht dich', { timeout: 20_000 })
+      await expect(find('.count.status-needs-you', features)).toHaveText('1 braucht dich', innerText)
+
+      await features.click()
+      await expect(find('h1#features-title')).toBeVisible()
+      await expect(features).toHaveAttribute('aria-current', 'page')
+      await expect(all).not.toHaveAttribute('aria-current', /.*/)
+      // Auch im Board eines Features ist „Features“ der aktuelle Ort.
+      await find('button.feature-row*=Baum').click()
+      await expect(find('h1=Baum')).toBeVisible()
+      await expect(features).toHaveAttribute('aria-current', 'page')
+
+      // „Alle Sessions“ schließt das Board und zeigt das Raster.
+      await all.click()
+      await expect(find('h1=Sessions')).toBeVisible()
+      await expect(find('.board-page')).not.toBeAttached()
+      await expect(all).toHaveAttribute('aria-current', 'page')
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+    await expect(features).not.toHaveAttribute('aria-label', /braucht dich/, { timeout: 20_000 })
+    await expect(find('#session-tree li.kind-ticket')).not.toBeAttached({ timeout: 20_000 })
+  })
+
+  test('Strg+F öffnet die Session-Suche, in der Feature-Übersicht nur mit dem Fokus in der Seitenleiste', async () => {
+    const ctrlF = () => keys(process.platform === 'darwin' ? Key.Meta : Key.Control, 'f')
+    // Aus dem Raster, mit dem Explorer offen: Reiter „Sessions“, der Fokus in der Suche.
+    await tab('explorer').click()
+    await find('h1=Sessions').click()
+    await ctrlF()
+    await expect(tab('sessions')).toHaveAttribute('aria-selected', 'true')
+    await expect(search()).toBeFocused()
+
+    // In der Feature-Übersicht sucht Strg+F dort nach Features (das Suchfeld gibt es erst mit einem Feature) …
+    try {
+      await seedTicket()
+      await tab('explorer').click()
+      await goTo('go-features')
+      const heading = find('h1#features-title')
+      const featureSearch = find('main input[type="search"]')
+      await expect(heading).toBeVisible()
+      await expect(featureSearch).toBeVisible({ timeout: 20_000 })
+      await heading.click()
+      await ctrlF()
+      await expect(featureSearch).toBeFocused()
+      await expect(tab('explorer')).toHaveAttribute('aria-selected', 'true')
+      // … mit dem Fokus in der Seitenleiste aber nach Sessions.
+      await tab('explorer').click()
+      await ctrlF()
+      await expect(tab('sessions')).toHaveAttribute('aria-selected', 'true')
+      await expect(search()).toBeFocused()
+      await backToGrid()
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+    // Erst wenn die Überschrift des Tickets weg ist, steht der Baum still für den nächsten Fall.
     await expect(find('#session-tree li.kind-ticket')).not.toBeAttached({ timeout: 20_000 })
   })
 

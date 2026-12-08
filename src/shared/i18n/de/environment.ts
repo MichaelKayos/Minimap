@@ -83,7 +83,9 @@ export const environment = {
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
     /** Das Raster ohne Sessions: der nächste Schritt. */
-    empty: 'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.',
+    /** Leeres Raster: Überschrift und Satz unter „Neue Session“; „/bg“ steht im Satz als Code. */
+    empty: 'Noch keine Sessions',
+    emptyHint: 'Schickst du eine Session im Terminal mit /bg in den Hintergrund, erscheint sie hier von selbst.',
     operations: 'Session-Vorgänge',
     closeNotice: 'Schließen',
     stopped: 'Session beendet',

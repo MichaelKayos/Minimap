@@ -16,7 +16,6 @@ import TicketDetails from './TicketDetails.vue'
 import WorkflowBoard from './WorkflowBoard.vue'
 import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
 
-defineEmits<{ back: [] }>()
 
 const workflow = useWorkflowStore()
 
@@ -30,7 +29,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
 
 <template>
   <div class="workflow" :class="{ 'with-details': workflow.view === 'board' && !!workflow.ticketPath }">
-    <FeatureList v-if="workflow.view === 'features'" @back="$emit('back')" />
+    <FeatureList v-if="workflow.view === 'features'" />
     <template v-else-if="workflow.view === 'board'">
       <WorkflowBoard />
       <TicketDetails />
@@ -85,6 +84,9 @@ watch(() => [workflow.view, workflow.featureId], async () => {
   align-items: flex-start;
   gap: 6px;
   padding: 24px clamp(14px, 3.2vw, 48px) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 .workflow-page .title-row {
@@ -117,6 +119,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
   min-height: 0;
   padding: 4px clamp(14px, 3.2vw, 48px) 18px;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .workflow .notice {

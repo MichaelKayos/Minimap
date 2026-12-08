@@ -4,6 +4,7 @@
  * (EnvironmentView.vue): der Fehler beim Laden, das Laden oder bei leerem Raster
  * der nächste Schritt (L7, U4).
  */
+import { computed } from 'vue'
 import { useMessages } from '../i18n'
 import { useSessionsStore } from '../stores/sessions'
 import ErrorDetails from './ErrorDetails.vue'
@@ -13,6 +14,11 @@ defineProps<{ empty: boolean }>()
 
 const store = useSessionsStore()
 const t = useMessages()
+/** Der Satz um „/bg“ herum; das Kommando selbst steht als Code. */
+const hint = computed(() => {
+  const [before = '', after = ''] = t.value.environment.view.emptyHint.split('/bg')
+  return { before, after }
+})
 </script>
 
 <template>
@@ -21,7 +27,10 @@ const t = useMessages()
     <ErrorDetails :error="store.failure" />
   </div>
   <LoadingNotice v-else-if="!store.sessions" :label="t.environment.view.loading" />
-  <p v-else-if="empty" class="notice empty-raster">{{ t.environment.view.empty }}</p>
+  <div v-else-if="empty" class="empty-raster">
+    <h2>{{ t.environment.view.empty }}</h2>
+    <p>{{ hint.before }}<code>/bg</code>{{ hint.after }}</p>
+  </div>
 </template>
 
 <style scoped>
@@ -31,10 +40,34 @@ const t = useMessages()
   overflow-wrap: anywhere;
 }
 
-/* Neben der Karte „Neue Session“, mittig zu ihr. */
+/* Unter der Karte „Neue Session“, an ihrer linken Kante. */
 .empty-raster {
-  align-self: center;
-  max-width: 36ch;
+  display: grid;
+  gap: 4px;
+  max-width: 52ch;
+  padding-inline: 2px;
+}
+
+.empty-raster h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.empty-raster p {
+  margin: 0;
+  color: var(--muted);
   line-height: 1.5;
+}
+
+.empty-raster code {
+  padding: 1px 5px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.92em;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
 }
 </style>
