@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 70: Gemeinsame Ausgabe-Pipeline: Bündeln und Marker-Filter
 
 **What to build:** Das Bündeln der Terminal-Ausgabe (erster Block sofort, danach alle 5 ms, letzter Block vor dem Ende, kein Schnitt mitten im Zeichen) wird eine reine Funktion in `src/shared` und gilt auf allen Systemen. Heute bündelt nur der Windows-Helfer; unter macOS und Linux geht jeder Block von node-pty einzeln an die Oberfläche.
@@ -30,7 +33,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt C2. Plan: [T
 ## Abnahmekriterien
 
 - [x] Tabellengetriebene Tests für den Bündler: erster Block sofort, Bündel nach 5 ms, letzter Block vor dem Ende, zurückgehaltene halbe Zeichen.
-- [ ] E2E-Fall „drei Sessions je 5 MB“ läuft unter Linux.
+- [x] E2E-Fall „drei Sessions je 5 MB“ läuft unter Linux.
 - [x] Zeit bis zur ersten Ausgabe und Echo-Verzögerung vorher und nachher stehen unter „Comments“ (Diagnoseaufzeichnung oder `scripts/measure-terminal.mjs`).
 - [x] `npm run check` grün.
 
@@ -48,3 +51,5 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt C2. Plan: [T
   Erste Ausgabe und Echo nach einer Pause sind unverändert. Folgt eine Taste innerhalb von 5 ms auf die letzte Ausgabe, wartet ihr Echo bis zum nächsten Bündel (höchstens 5 ms, gemessen im Median 2,6 ms); so verhält sich der Windows-Helfer schon seit Feinschliff 08.
 - Offen: „E2E-Fall ‚drei Sessions je 5 MB‘ läuft unter Linux“ (`tests/e2e/minimap.e2e.mjs`, „bleibt bedienbar, wenn drei Sessions zugleich je 5 MB ausgeben“): E2E läuft beim Koordinator. Die Fälle der normalen Stufe laufen über das echte node-pty unter Linux, also jetzt gebündelt; Prüfungen auf einzelne Stücke der Ausgabe können andere Grenzen sehen.
 - Keine Flusskontrolle, kein pause/resume, keine Quittung (terminal/21).
+
+Koordinator, 8. Dezember 2026: Nach dem Zusammenführen mit 65 bis 68 `npm run check` grün und `npm run test:e2e` unter Linux grün (fake 98, real 3, sprache 1, englisch 1); „drei Sessions je 5 MB“ in 4,0 s. Ein erster Lauf davor scheiterte am Board-Fall „liest alte Tickets …“ (Zeitgrenze 45 s, mehrere Fälle davor 10 bis 40 s langsamer). Gegenprobe: dieselbe Stufe auf 8a2a9a6 (65 bis 68) und auf 5f30c54 (69, 70) grün, danach auf dem Stand des Zusammenführens zweimal grün in normaler Zeit (3,9 s statt 46 s). Gewertet als Last der Maschine, nicht als Fehler; falls der Fall wieder hängt, zuerst die Quit-Pipeline (72) prüfen.
