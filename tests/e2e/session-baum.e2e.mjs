@@ -5,7 +5,7 @@ import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/prom
 import { join } from 'node:path'
 import { projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, exists, expect, find, findAll, inPage, innerText, keys, main, pointer, restartApp, switchTo, test, waitUntil,
+  Key, exists, expect, find, findAll, inPage, innerText, keys, main, page, pointer, restartApp, switchTo, test, waitUntil,
   windows
 } from './support/harness.mjs'
 
@@ -66,6 +66,31 @@ async function backToGrid() {
   if (await exists(back)) await back.click()
   await expect(find('h1=Sessions')).toBeVisible()
 }
+
+/** Ein Feature „Baum“ mit Ticket 01, an dem die aktive Session hängt. */
+async function seedTicket() {
+  await mkdir(join(scratch, 'issues'), { recursive: true })
+  await writeFile(join(scratch, 'spec.md'), '---\ndescription: "Test des Session-Baums."\n---\n# Baum\n')
+  await writeFile(join(scratch, 'issues', '01-ansicht.md'), `---
+sessions: ["${sessionId(2)}"]
+---
+# 01: Ansicht prüfen
+
+**What to build:** Die Ansicht.
+
+**Status:** ready-for-agent
+
+## Abnahmekriterien
+
+- [ ] a
+`)
+}
+
+/** Das offene Kontextmenü des Baums und seine Einträge. */
+const treeMenu = () => find('.session-tree-panel [role="menu"]')
+const menuEntries = () => findAll('.session-tree-panel [role="menuitem"]')
+  .evaluateAll((items) => items.map((item) => item.querySelector('span').textContent.trim()))
+const focusedKey = () => inPage(() => document.activeElement?.getAttribute('data-key'))
 
 test.describe('Session-Baum (sessions/42)', () => {
   let seededAgents
@@ -194,21 +219,7 @@ test.describe('Session-Baum (sessions/42)', () => {
   test('hängt Sessions eines Tickets unter dessen Überschrift „Feature › Nr Titel“', async () => {
     await showSessions()
     try {
-      await mkdir(join(scratch, 'issues'), { recursive: true })
-      await writeFile(join(scratch, 'spec.md'), '---\ndescription: "Test des Session-Baums."\n---\n# Baum\n')
-      await writeFile(join(scratch, 'issues', '01-ansicht.md'), `---
-sessions: ["${sessionId(2)}"]
----
-# 01: Ansicht prüfen
-
-**What to build:** Die Ansicht.
-
-**Status:** ready-for-agent
-
-## Abnahmekriterien
-
-- [ ] a
-`)
+      await seedTicket()
       const heading = find('#session-tree li.kind-ticket')
       await expect(heading).toBeVisible({ timeout: 20_000 })
       await expect(heading).toContainText('Baum › 01 Ansicht prüfen', innerText)
@@ -269,6 +280,145 @@ sessions: ["${sessionId(2)}"]
     await expect(treeRow('Baumkind')).not.toBeAttached()
     await keys(Key.ArrowRight)
     await expect(treeRow('Baumkind')).toBeVisible()
+  })
+
+  test('Kontextmenü: Rechtsklick und Umschalt+F10 zeigen die Einträge der Zeile, Esc gibt den Fokus zurück', async () => {
+    await showSessions()
+    const row = treeRow(sessionTitles.active)
+    await row.click({ button: 'right' })
+    await expect(treeMenu()).toHaveAttribute('aria-label', `Aktionen für „${sessionTitles.active}“`)
+    expect(await menuEntries()).toEqual(['Öffnen', 'Daneben öffnen', 'Umbenennen …', 'Archivieren', 'Beenden …'])
+    await keys(Key.Escape)
+    await expect(treeMenu()).not.toBeAttached()
+    await expect(row).toBeFocused()
+
+    // Überschriften: nur Auf- und Zuklappen, von der Tastatur aus.
+    const loose = find('#session-tree li.kind-loose')
+    await expect(loose).toHaveAttribute('aria-expanded', 'true')
+    await loose.focus()
+    await page().keyboard.press('Shift+F10')
+    expect(await menuEntries()).toEqual(['Zuklappen'])
+    await find('[role="menuitem"]=Zuklappen').click()
+    await expect(loose).toHaveAttribute('aria-expanded', 'false')
+    await expect(treeRow(sessionTitles.active)).not.toBeAttached()
+    await loose.click({ button: 'right' })
+    await find('[role="menuitem"]=Aufklappen').click()
+    await expect(loose).toHaveAttribute('aria-expanded', 'true')
+    await expect(treeRow(sessionTitles.active)).toBeVisible()
+  })
+
+  test('Tickets: Klick auf den Titel und „Ticket öffnen“ im Menü öffnen das Ticket im Board', async () => {
+    await showSessions()
+    const details = () => find('aside.ticket-details h2')
+    const closeTicket = async () => {
+      await goTo('go-backToGrid')
+      await expect(find('h1=Sessions')).toBeVisible()
+      await showSessions()
+    }
+    try {
+      await seedTicket()
+      const heading = find('#session-tree li.kind-ticket')
+      await expect(heading).toBeVisible({ timeout: 20_000 })
+
+      // Der Titel öffnet das Ticket; die Zeile bleibt dabei aufgeklappt.
+      await heading.locator('.ticket-title').click()
+      await expect(details()).toContainText('Ansicht prüfen')
+      await expect(heading).toHaveAttribute('aria-expanded', 'true')
+      await closeTicket()
+
+      await heading.click({ button: 'right' })
+      await expect(treeMenu()).toHaveAttribute('aria-label', 'Aktionen für „Baum, Ticket 01 Ansicht prüfen“')
+      expect(await menuEntries()).toEqual(['Ticket öffnen', 'Neue Session zum Ticket …', 'Zuklappen'])
+      await find('[role="menuitem"]=Ticket öffnen').click()
+      await expect(details()).toContainText('Ansicht prüfen')
+      await closeTicket()
+
+      // Die Session des Tickets bietet es im Menü ebenfalls an.
+      await treeRow(sessionTitles.active).click({ button: 'right' })
+      expect(await menuEntries()).toContain('Ticket öffnen')
+      await keys(Key.Escape)
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+    await expect(find('#session-tree li.kind-ticket')).not.toBeAttached({ timeout: 20_000 })
+  })
+
+  test('Tooltip: zeigt Titel, Status und Hinweis und bleibt nahe am unteren Rand im Fenster', async () => {
+    await showSessions()
+    const tip = find('#session-tree-tip')
+    const row = treeRow(sessionTitles.review)
+    await pointer.moveTo(row)
+    await expect(tip).toBeVisible()
+    await expect(tip).toContainText(sessionTitles.review)
+    await expect(tip).toContainText('Klick öffnet im Vollbild · Rechtsklick für mehr')
+    await expect(row).toHaveAttribute('aria-describedby', 'session-tree-tip')
+    // Neben der Zeile, auf ihrer Höhe.
+    const [tipBox, rowBox] = [await tip.boundingBox(), await row.boundingBox()]
+    expect(tipBox.x).toBeGreaterThanOrEqual(rowBox.x + rowBox.width)
+    expect(Math.round(tipBox.y)).toBe(Math.round(rowBox.y))
+    await pointer.move(1, 1)
+    await expect(tip).not.toBeAttached()
+    await expect(row).not.toHaveAttribute('aria-describedby', /.*/)
+
+    // Steht die Zeile ganz unten, rückt der Tooltip nach oben ins Fenster (8 px Abstand zum Rand).
+    try {
+      await inPage((title) => {
+        const scroller = document.querySelector('.session-tree-panel .scroller')
+        const target = document.querySelector(`#session-tree li[aria-label^="${title}, "]`)
+        const room = scroller.getBoundingClientRect().bottom - target.getBoundingClientRect().bottom - 2
+        scroller.style.paddingTop = `${Math.max(0, room)}px`
+      }, sessionTitles.review)
+      await pointer.moveTo(row)
+      await expect(tip).toBeVisible()
+      const placed = async () => {
+        const [box, rowTop, height] = [await tip.boundingBox(), (await row.boundingBox()).y, await inPage(() => window.innerHeight)]
+        return { box, rowTop, height }
+      }
+      const { box, rowTop, height } = await placed()
+      // Sonst prüfte der Fall nichts: Auf Höhe der Zeile ragte der Tooltip hinaus.
+      expect(rowTop + box.height).toBeGreaterThan(height - 8)
+      await waitUntil(async () => {
+        const now = await placed()
+        return Math.abs(now.box.y - (now.height - now.box.height - 8)) <= 1
+      }, { timeoutMsg: 'Der Tooltip ragt unten aus dem Fenster.' })
+    } finally {
+      await pointer.move(1, 1)
+      await inPage(() => { document.querySelector('.session-tree-panel .scroller').style.paddingTop = '' })
+    }
+  })
+
+  test('zeigt unter einer Session ohne bekannten Ort den Grund, „Erneut versuchen“ und räumt ihn weg, sobald der Ort bekannt ist', async () => {
+    await showSessions()
+    // Ein Eintrag ohne bekannte Art: Minimap weiß nicht, wo die Session läuft. Die Session war in
+    // diesem Lauf noch nie offen; eine offene ginge trotzdem auf.
+    const others = JSON.parse(seededAgents).filter((agent) => agent.sessionId !== sessionId(1))
+    await writeFile(agentsFile, JSON.stringify([...others,
+      { sessionId: sessionId(1), kind: 'unbekannt', status: 'busy', cwd: project, startedAt: Date.now() }]))
+    const row = treeRow(sessionTitles.review)
+    // Erst wenn die neue Liste da ist („läuft“ statt „wartet“), fehlt der Ort.
+    await expect(row).toHaveAttribute('aria-label', `${sessionTitles.review}, läuft`, { timeout: 20_000 })
+    const error = find('#session-tree .row-error')
+    const alert = find('#session-tree-error')
+
+    await row.click()
+    await expect(error).toContainText('Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.')
+    await expect(alert).toHaveAttribute('role', 'alert')
+    await expect(alert).toContainText('Enter versucht es erneut.')
+    await expect(row).toHaveAttribute('aria-describedby', /session-tree-error/)
+    await expect(row).toBeFocused()
+    await expect(find('h1=Sessions')).toBeVisible()
+
+    // Weiter unbekannt: Der Grund bleibt, der Fokus geht auf die Zeile.
+    await find('button=Erneut versuchen', error).click()
+    await expect(error).toBeVisible()
+    await waitUntil(async () => (await focusedKey()) === `s:${sessionId(1)}`,
+      { timeoutMsg: '„Erneut versuchen“ hat die Zeile nicht fokussiert.' })
+
+    // Kennt Minimap den Ort wieder (im Terminal), gilt der Grund nicht mehr.
+    await writeFile(agentsFile, seededAgents)
+    await expect(error).not.toBeAttached({ timeout: 20_000 })
+    await expect(alert).not.toBeAttached()
+    await expect(row).not.toHaveAttribute('aria-describedby', /session-tree-error/)
   })
 
   test('ändert die Breite der Seitenleiste mit Maus und Tastatur und merkt sie über einen Neustart', async () => {
