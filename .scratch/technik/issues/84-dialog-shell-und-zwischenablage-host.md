@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 84: Dialog-, Shell- und Zwischenablage-Host
 
 **What to build:** Drei Ports mit JSON-Signaturen für das, was der Hauptprozess vom System braucht: Meldungen und Ordnerwahl, Öffnen und Papierkorb, Zwischenablage. Die Electron-Adapter liegen unter `src/main/adapters/electron/` und werden über `host-parts.ts` hineingereicht; E2E übergibt Fakes statt Electron zu ersetzen.
@@ -33,8 +37,8 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt B2. Plan: [T
 ## Abnahmekriterien
 
 - [x] Die genannten Aufrufer importieren `electron` nicht mehr für Dialoge, Shell und Zwischenablage; die Liste der Ausnahmen aus Ticket 65 ist kürzer.
-- [ ] Die Fälle in E2E, die Dialoge und Shell ersetzen, gehen über Fakes der Ports.
-- [ ] `npm run test:e2e` grün.
+- [x] Die Fälle in E2E, die Dialoge und Shell ersetzen, gehen über Fakes der Ports.
+- [x] `npm run test:e2e` grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -54,3 +58,4 @@ Abweichungen vom Entwurf:
 - `tests/e2e/support/harness.mjs` ersetzt weiter `electron.dialog.showMessageBox` (Antwort beim Beenden, gesammelte Texte). Das greift, weil die Fakes ohne Ersatz den echten Adapter rufen; unverändert gelassen.
 
 Offen: Kriterien 2 und 3 brauchen einen E2E-Lauf, den diese Session nicht ausführen durfte. Kriterium 2 ist umgesetzt (siehe oben), aber erst mit grünem E2E belegt. Zu beobachten: `minimap.e2e.mjs` mit `withDialogs` (Ordnerwahl, Absturz-Dialog, `.bat`-Rückfrage „fragt vor „Im Standardprogramm öffnen“ bei einer .bat …“), die Fälle mit `openUrl` (Leseansicht-Link, „fragt vor einem Link …“, Vorschau-Netzlink), Löschen ohne Papierkorb (`trash`), `real/start.e2e.mjs` „fragt beim Beenden mit laufender Session im Fenster …“ und `sprache/englisch.e2e.mjs` „schreibt deutsche Dateien …“.
+- E2E (Koordination, 2026-12-08): `npm run test:e2e` auf `2abcfb4` grün, fake 98, real 3, sprache 1, englisch 1. Angenommen: `noLink` immer gesetzt (unter Windows schlichte Knöpfe auch im Rückfall der Beenden-Frage).
