@@ -267,6 +267,14 @@ describe('Startvorlagen (session-templates/04)', () => {
   })
 })
 
+describe('setup.json mit BOM', () => {
+  it('liest die Version auch bei einer Marke am Anfang', async () => {
+    await mkdir(join(environment, '.minimap'), { recursive: true })
+    await writeFile(join(environment, SETUP_PATH), '﻿' + JSON.stringify({ version: 2, minimap: '9.9.9', files: {} }))
+    expect(await setupState(environment)).toEqual({ configured: true, newer: true })
+  })
+})
+
 describe('Kennzeichen in setup.json', () => {
   it('bleibt Byte für Byte, was es vor technik/77 war: sha256 über den Text in UTF-8', () => {
     expect(hashText('@AGENTS.md\n')).toBe('sha256:336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49')

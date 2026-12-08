@@ -335,6 +335,35 @@
           "written": "x\r\ny\rz\r\n"
         }
       }
+    },
+    {
+      "note": "BOM vor JSON",
+      "file": "﻿{\"a\": 1}\n",
+      "edit": "x\n",
+      "json": "{\"a\": 1}\n",
+      "expected": {
+        "editor": {
+          "shape": {
+            "bom": true,
+            "eol": "\n"
+          },
+          "written": "﻿x\n"
+        },
+        "markdown": {
+          "shape": {
+            "bom": true,
+            "eol": "\n"
+          },
+          "written": "﻿x\n"
+        },
+        "setup": {
+          "shape": {
+            "bom": false,
+            "eol": "\n"
+          },
+          "written": "x\n"
+        }
+      }
     }
   ]
 }

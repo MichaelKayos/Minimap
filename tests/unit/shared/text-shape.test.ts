@@ -20,6 +20,10 @@ describe('Hilfen', () => {
     expect(stripBom('a')).toBe('a')
   })
 
+  it.each(table.cases.filter((c) => 'json' in c))('JSON-Text ohne Marke: $note', ({ file, json }) => {
+    expect(JSON.parse(stripBom(file))).toEqual(JSON.parse(json as string))
+  })
+
   it('setupHash setzt sha256: vor den Wert, den der Aufrufer rechnet', () => {
     expect(setupHash((text) => `<${text}>`)('x')).toBe('sha256:<x>')
   })

@@ -78,7 +78,7 @@ export async function setupState(environmentPath: string): Promise<{ configured:
   const text = found.target ? await readText(found.target) : undefined
   let version: unknown
   try {
-    version = text === undefined ? undefined : (JSON.parse(text) as { version?: unknown }).version
+    version = text === undefined ? undefined : (JSON.parse(stripBom(text)) as { version?: unknown }).version
   } catch {
     version = undefined
   }

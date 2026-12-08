@@ -603,6 +603,11 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', problem: 'version' })
   })
 
+  it('liest eine Datei mit BOM wie eine ohne (Editor speichert mit Marke)', async () => {
+    await put('.minimap/workflow.json', '﻿' + JSON.stringify({ version: 1, root: 'docs/features', columns: config.columns, mapping: config.mapping, fallback: 'inbox' }))
+    expect(await readRepoConfig(environment, 'de')).toMatchObject({ kind: 'ok', config: { root: 'docs/features' } })
+  })
+
   it('schreibt stabiles JSON und nie über eine fremde Änderung', async () => {
     const created = await writeRepoConfig(environment, config, null)
     expect(created.kind).toBe('saved')

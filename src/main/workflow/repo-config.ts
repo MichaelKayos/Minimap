@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
+import { stripBom } from '../../shared/text-shape'
 import type { AppData } from '../ports/app-data'
 import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { workflowConfig, workflowDefaults } from './config-store'
@@ -29,7 +30,8 @@ export async function readRepoConfig(environmentPath: string, language: Language
   if (text === undefined) return { kind: 'problem', problem: 'invalid' }
   let value: unknown
   try {
-    value = JSON.parse(text)
+    // Ein Editor speichert mit BOM; JSON.parse verlangt den Text ohne.
+    value = JSON.parse(stripBom(text))
   } catch {
     return { kind: 'problem', problem: 'invalid' }
   }
