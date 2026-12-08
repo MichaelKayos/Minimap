@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** needs-info — Entwurf durch 62b41f5 überholt
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.7. Plan: [Fundament](../specs/fundament.md), Welle 0.
 
@@ -42,3 +42,4 @@ Der Test ist auch unter Last grün.
 - `npm run check`, erster Lauf: rot. Schritt: Unit-Tests (vitest). Fehler: `tests/lint/oberflaeche-links.test.ts` › „hat keine Vorlage in src/renderer mit target=\"_blank\"“: `TestTimeoutError: Test timed out in 30000ms` (32 s). Das betrifft `app-rahmen/33` und nicht diesen Test; vermutlich Last. Ein zweiter Lauf direkt danach war grün: 414 Testdateien, 4376 Tests bestanden, 15 übersprungen; Exit 0. Die Kriterien stützen sich auf diesen zweiten Lauf.
 - Nicht geprüft: Windows (dort gibt es die Junction-Variante des Tests, nicht Teil dieses Tickets).
 - Ein Ticket-Status bleibt `ready-for-agent`, es gibt kein `stage: verify`, weil das Kriterium zur Reihenfolge offen ist.
+- 2026-12-08, Koordination (Plan Fundament): Das Ticket beschreibt einen Stand vor `62b41f5`. Dieser Commit (PR 20) lässt den Test schon auf die erste Meldung warten, bevor er schreibt; der alte Test ließ sich nachstellen, der aktuelle blieb in 50 Läufen unter Last grün. Status `needs-info`: Ein Mensch entscheidet, ob `62b41f5` das Ticket erledigt (dann schließen) oder ob das Rest-Fenster nach `waitFor(length 2)` noch festgelegt werden soll.
