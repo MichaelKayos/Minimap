@@ -13,6 +13,8 @@
   },
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:web": "vite --config vite.config.web.ts",
+    "test:web": "playwright test --config tests/web/playwright.config.mjs",
     "build": "electron-vite build",
     "build:win": "npm run build && node scripts/licenses.mjs && electron-builder --win --x64 --dir --publish never && node scripts/check-win-package.mjs",
     "build:linux": "npm run build && node scripts/licenses.mjs && electron-builder --linux --publish never && node scripts/check-linux-package.mjs",
