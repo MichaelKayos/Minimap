@@ -282,7 +282,8 @@ onBeforeUnmount(() => {
 .inactive,
 .inactive .folder,
 .inactive .search,
-.inactive :deep(.setup-hint) {
+.inactive :deep(.setup-hint),
+.inactive :deep(.setup-hint .button) {
   color: var(--hidden);
 }
 
