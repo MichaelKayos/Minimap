@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { rateLimit } from './rate-limit'
-import { LINKS_PER_WINDOW, mayNavigate, openOutside } from './window-guards'
+import { denyWindowOpen, LINKS_PER_WINDOW, mayNavigate, openOutside } from './window-guards'
 
 describe('Fenster bleiben bei der App', () => {
   it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
@@ -14,13 +14,13 @@ describe('Fenster bleiben bei der App', () => {
     expect(mayNavigate('http://localhost:5173/', 'http://localhost:5173/')).toBe(true)
   })
 
-  it('öffnet kein neues Fenster, gibt http und https an den Browser (A2)', () => {
+  it('gibt http und https an den Browser (A2)', () => {
     const open = vi.fn()
-    expect(openOutside('https://example.com/hilfe', open)).toEqual({ action: 'deny' })
+    openOutside('https://example.com/hilfe', open)
     expect(open).toHaveBeenCalledWith('https://example.com/hilfe')
   })
 
-  it('gibt andere Schemas und Adressen mit Zugangsdaten nicht weiter, das Fenster bleibt trotzdem zu', () => {
+  it('gibt andere Schemas und Adressen mit Zugangsdaten nicht weiter', () => {
     const open = vi.fn()
     for (const url of [
       'file:///C:/Windows/System32/calc.exe',
@@ -30,7 +30,7 @@ describe('Fenster bleiben bei der App', () => {
       'nur Text',
       ''
     ]) {
-      expect(openOutside(url, open)).toEqual({ action: 'deny' })
+      openOutside(url, open)
     }
     expect(open).not.toHaveBeenCalled()
   })
@@ -40,7 +40,7 @@ describe('Fenster bleiben bei der App', () => {
     const limit = rateLimit(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
     let now = 0
     const gate = (): boolean => limit.take(now).allowed
-    for (let index = 0; index < 8; index++) expect(openOutside('https://example.com/', open, gate)).toEqual({ action: 'deny' })
+    for (let index = 0; index < 8; index++) openOutside('https://example.com/', open, gate)
     expect(open).toHaveBeenCalledTimes(5)
     now = 10_000
     openOutside('https://example.com/', open, gate)
@@ -52,5 +52,9 @@ describe('Fenster bleiben bei der App', () => {
     const gate = vi.fn(() => true)
     openOutside('javascript:alert(1)', open, gate)
     expect(gate).not.toHaveBeenCalled()
+  })
+
+  it('öffnet nie ein neues Fenster der App', () => {
+    expect(denyWindowOpen()).toEqual({ action: 'deny' })
   })
 })

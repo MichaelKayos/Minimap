@@ -1,9 +1,8 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { app, BrowserWindow, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, type WebContents } from 'electron'
 import { appPageMatcher } from './app-page'
-import { LINKS_PER_WINDOW, mayNavigate, openOutside } from './window-guards'
-import { rateLimit } from './rate-limit'
+import { denyWindowOpen, mayNavigate } from './window-guards'
 import { logError, logInfo } from './logger'
 import { showMessage } from './message-box'
 import { messages } from '../shared/i18n/current'
@@ -102,12 +101,8 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
     () => window.close(),
     { error: logError, info: logInfo }
   )
-  // Links aus Terminal und Vorschau öffnet der Browser, nie ein Fenster der App.
-  // Nur http und https, ohne Zugangsdaten (A2).
-  const links = rateLimit(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
-  window.webContents.setWindowOpenHandler(({ url }) =>
-    openOutside(url, (address) => void shell.openExternal(address), () => links.take(Date.now()).allowed)
-  )
+  // Ein Fenster der App öffnet nie ein weiteres; Links gehen über `app.openExternal` (A2).
+  window.webContents.setWindowOpenHandler(denyWindowOpen)
 
   const devServerUrl = appDevServerUrl()
   if (devServerUrl) {

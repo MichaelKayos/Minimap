@@ -23,9 +23,13 @@ export function openOutside(
   url: string,
   openExternal: (address: string) => void,
   mayOpen: () => boolean = () => true
-): { action: 'deny' } {
+): void {
   const address = externalUrl(url)
-  // Gedrosselt: Eine Schleife mit `window.open` öffnet sonst unzählige Tabs (Nachlauf 01).
+  // Gedrosselt: Eine Schleife mit `app.openExternal` öffnet sonst unzählige Tabs (Nachlauf 01).
   if (address && mayOpen()) openExternal(address)
+}
+
+/** Ein Fenster der App öffnet nie ein weiteres Fenster; Links gehen über `app.openExternal`. */
+export function denyWindowOpen(): { action: 'deny' } {
   return { action: 'deny' }
 }

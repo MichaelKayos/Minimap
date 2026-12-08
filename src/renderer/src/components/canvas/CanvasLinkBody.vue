@@ -2,6 +2,7 @@
 /** Der Inhalt eines Linkknotens: Host und Adresse, ein Klick öffnet sie. Die Wurzel ist `.body` des Knotens. */
 import { computed } from 'vue'
 import type { CanvasNode } from '../../../../shared/canvas/model'
+import { api } from '../../app/api'
 import { linkHost } from '../../canvas/node-view'
 import { useMessages } from '../../i18n'
 
@@ -11,7 +12,7 @@ const t = useMessages()
 const host = computed(() => linkHost(props.node.url))
 function openLink(): void {
   // Der Hauptprozess prüft die Adresse und gibt sie an den Browser.
-  if (props.node.url) window.open(props.node.url)
+  if (props.node.url) api.app.openExternal({ url: props.node.url })
 }
 </script>
 

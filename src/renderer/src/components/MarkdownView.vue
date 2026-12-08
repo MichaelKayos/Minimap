@@ -3,6 +3,7 @@
  * Gerendertes Markdown, etwa einer Datei oder einer Nachricht. Das HTML kommt
  * maskiert aus `preview/markdown.ts`; der Inhalt ist nicht vertrauenswürdig.
  */
+import { api } from '../app/api'
 import { followLinkAction } from '../preview/link'
 
 defineProps<{
@@ -16,7 +17,7 @@ function followLink(event: MouseEvent): void {
   const action = followLinkAction((event.target as Element).closest('a'), event.type)
   if (!action.handled) return
   event.preventDefault()
-  if (action.open) window.open(action.open)
+  if (action.open) api.app.openExternal({ url: action.open })
 }
 </script>
 
