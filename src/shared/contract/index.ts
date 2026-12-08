@@ -20,7 +20,10 @@ import { workflow } from './workflow'
 
 export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, canvas, search, clipboard, go, git, workflow, setup }
 
-/** Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. */
+/**
+ * Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. Gebaut
+ * von `createApi` (`./client`) aus einem Transport, dazu `pathOfFile`.
+ */
 export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {
   /** Das System, auf dem die App läuft. Steht beim Laden fest. */
   readonly host: HostInfo
@@ -30,7 +33,7 @@ export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof 
     /**
      * Der Hauptprozess fragt, ob das Fenster schließen darf (`leaveRequested`).
      * Antwort mit `app.answerLeave`. Es gilt nur die letzte Anmeldung; ohne eine
-     * antwortet das Preload-Skript selbst mit Ja.
+     * antwortet der Client selbst mit Ja.
      */
     onLeaveRequested(listener: (requestId: number) => void): () => void
   }
@@ -40,8 +43,8 @@ export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof 
    */
   pathOfFile(file: File): string
   /**
-   * Je Session: Das Preload-Skript ordnet diese Ereignisse zu, bevor sie in die
-   * Oberfläche gehen. Je Session gilt nur die letzte Anmeldung.
+   * Je Session: Der Client ordnet diese Ereignisse zu, bevor sie an die
+   * Abonnenten gehen. Je Session gilt nur die letzte Anmeldung.
    */
   readonly terminal: {
     onData(sessionId: string, listener: (output: TerminalData) => void): () => void

@@ -1,6 +1,6 @@
 /**
  * Eine typisierte Fake-API für Tests der Oberfläche, abgeleitet aus dem Vertrag
- * wie `apiOf` in `src/preload/contract.ts`: Anfragen geben ein `Promise` zurück
+ * wie `apiOf` in `src/shared/contract/client.ts`: Anfragen geben ein `Promise` zurück
  * (ohne Vorgabe mit `undefined`), Nachrichten nichts; beides sind `vi.fn()`.
  * Ereignisse löst `emit('<bereich>.<ereignis>', wert)` aus, je Session
  * `emitFor('terminal.data', sessionId, wert)`.
