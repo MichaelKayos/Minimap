@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 80: `FileWatcher`-Port
 
 **What to build:** Ein Port `src/main/ports/file-watcher.ts` mit einem chokidar-Adapter ersetzt die fünf direkten Aufrufe von `chokidar.watch`. Der Vertrag benennt, was die Aufrufer wirklich brauchen, damit ein anderer Wächter (Rust `notify`) ihn erfüllen kann.
@@ -35,7 +39,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D7. Plan: [T
 - [x] Konformitätssuite für den Adapter in einem Temp-Ordner: anlegen, löschen, umbenennen, atomar ersetzen, fehlender Wurzelordner erscheint, Tiefengrenze, `keep`-Regel.
 - [x] `chokidar` wird nur noch im Adapter importiert; eine ESLint-Regel erzwingt das.
 - [x] In den fünf Aufrufern gibt es keine eigene Wiederholschleife mehr.
-- [ ] E2E-Fälle zu Änderungen von außen (Explorer, Board, Vorlagen) laufen unter Linux.
+- [x] E2E-Fälle zu Änderungen von außen (Explorer, Board, Vorlagen) laufen unter Linux.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -51,3 +55,4 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D7. Plan: [T
 - Vorlagen: Ein Fehler des Wächters wird protokolliert und gemeldet; der Wächter wird nicht mehr nach 2 s neu angehängt (die Wurzelprüfung im Adapter übernimmt Verschwinden und Ersetzen). `WatchTiming.retryMs` entfällt.
 - Entprellen unverändert: Explorer und Basisordner sammeln ab der ersten Meldung (50 ms bzw. dynamisch, 120 ms), `workflow.json` und Vorlagen beginnen bei jeder Meldung neu (120 ms), jetzt über `collect(ms, run, { restart })`.
 - `npm run check` grün (2026-12-08).
+- E2E (Koordination, 2026-12-08): `npm run test:e2e` auf `2cfb3b7` grün, fake 98, real 3, sprache 1, englisch 1; kein Muster aus `technik/94`.
