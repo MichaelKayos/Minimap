@@ -1,6 +1,6 @@
 # fallow: CRAP-Befunde gesichtet (2026-12-08)
 
-Sichtung für Ticket 17: jeder CRAP-Befund ab 30 mit gemessener Coverage, eingeordnet nach der festen Regel aus Ticket 17 und auf die Tickets 18–31 verteilt. Löst den Bericht `crap-2026-12-08.md` (Ticket 13, Stand vor 14–16 und ohne `.vue`-Coverage) als Arbeitsgrundlage ab.
+Sichtung für Ticket 17: jeder CRAP-Befund ab 30 mit gemessener Coverage, eingeordnet nach der festen Regel aus Ticket 17 und, bis auf 19 ohne Einordnung, auf die Tickets 18–31 verteilt. Löst den Bericht `crap-2026-12-08.md` (Ticket 13, Stand vor 14–16 und ohne `.vue`-Coverage) als Arbeitsgrundlage ab.
 
 - Stand: Branch `claude/codebase-quality-tickets` auf 1142c4c (nach den Tickets 14–16 und dem Nachtrag zu 13: Coverage auch für `.vue`). Die Zeilennummern gelten für diesen Stand.
 - Werkzeug: fallow 3.54.0; Coverage `@vitest/coverage-v8` 5.1.2, Istanbul-JSON in `coverage/coverage-final.json`, erfasst `src/**/*.ts`, `src/**/*.vue` und `scripts/**/*.mjs` (auch Dateien, die kein Test lädt). `tests/**` ist nicht erfasst.
@@ -50,8 +50,8 @@ Regel aus Ticket 17: über zyklomatisch 20 oder kognitiv 15 → „Code vereinfa
 | --- | --- | --- | --- | --- |
 | Workflow-Board | 44 | 0 | 0 | 18, 19 (Unit), 20, 21 (Komponenten) |
 | Explorer und Canvas | 36 | 0 | 0 | 22 (Unit), 23, 24 (Komponenten) |
-| übriger Code | 79 | 0 | 21 | 25–28 (Unit), 29–31 (Komponenten) |
-| **Summe** | **159** | **0** | **21** | 14 Tickets |
+| übriger Code | 81 | 0 | 19 | 25–28 (Unit), 29–31 (Komponenten) |
+| **Summe** | **161** | **0** | **19** | 14 Tickets |
 
 **Kein Befund fällt unter „Code vereinfachen“.** Die Komplexitätsbefunde haben 14–16 abgebaut; alle 180 CRAP-Befunde liegen bei zyklomatisch höchstens 19 und kognitiv höchstens 15. Grenzfälle genau bei kognitiv 15: `stores/workflow.ts` `startTicketSession`, `writeLink`, `setSunset` und `tests/lint/gebuendelte-pakete.test.ts` `runtimeImports`. Die höchste Zyklomatik ist 19 (`startTicketSession`, 64 % abgedeckt); jede Funktion lässt sich darum allein durch Tests unter 30 bringen (bei voller Abdeckung ist CRAP = zyklomatisch).
 
@@ -63,8 +63,8 @@ Komponenten-Tickets (20, 21, 23, 24, 29–31) warten auf Ticket 40 (Vue Test Uti
 
 Nach der Regel gilt für sie dasselbe wie für App-Code. Entscheidend ist, ob ein Vitest-Test den Wert von fallow überhaupt ändern kann:
 
-- **Test ergänzen** (Ticket 28): `scripts/scratch-migration/` (reine Textfunktionen, `rewrite.test.ts` gibt es schon) und die Test-Helfer ohne Playwright: `tests/lint/gebuendelte-pakete.test.ts` `runtimeImports` (schon getestet, nur nicht gemessen), `tests/fakes/platform.ts` `runClaude`, `tests/e2e/fixtures.mjs` `seedFixtures`. Dafür müssen diese Dateien in `coverage.include`.
-- **Ohne Einordnung** (21, unter `## Comments` von Ticket 17): Funktionen in Playwright-Specs (`minimap.e2e.mjs`, `real/start.e2e.mjs`), im Playwright-Gerüst `tests/e2e/support/harness.mjs` (importiert `@playwright/test`, läuft gegen das echte Fenster), in `tests/e2e/run.mjs` (startet die E2E-Stufen schon beim Import) und in den Mess- und Smoke-Skripten `scripts/measure-pty-start.mjs`, `scripts/measure-terminal.mjs`, `scripts/smoke-win-package.mjs` (brauchen ConPTY, ein echtes `claude` oder das gepackte Programm). Ein Unit-Test müsste genau das ersetzen, was sie prüfen oder messen. Vereinfachen hieße bei 0 % zyklomatisch höchstens 4 je Funktion; die Regel sieht das für sie nicht vor (sie liegen unter 20/15). Der Nutzer entscheidet.
+- **Test ergänzen** (Ticket 28): `scripts/scratch-migration/` (reine Textfunktionen, `rewrite.test.ts` gibt es schon) und Test-Helfer, die sich ohne Playwright ausführen lassen: `tests/fakes/platform.ts` `runClaude`, `tests/e2e/fixtures.mjs` `seedFixtures`, aus `tests/e2e/support/harness.mjs` die reine Textfunktion `selector` und die Warteschleife `waitUntil` (beide ohne `page()`, aber in einer Datei, die `@playwright/test` importiert; für den Test in ein eigenes Modul ziehen) und `tests/lint/gebuendelte-pakete.test.ts` `runtimeImports`. Letztere ruft der Test schon auf, aber Vitest nimmt Testdateien immer aus der Coverage aus (geprüft: `npx vitest run tests/lint/gebuendelte-pakete.test.ts --coverage --coverage.include=tests/lint/gebuendelte-pakete.test.ts` schreibt keinen Eintrag); sie muss in ein Hilfsmodul. Die Module müssen in `coverage.include`.
+- **Ohne Einordnung** (19, unter `## Comments` von Ticket 17): Funktionen in Playwright-Specs (`minimap.e2e.mjs`, `real/start.e2e.mjs`), die übrigen vier im Playwright-Gerüst `tests/e2e/support/harness.mjs` (Fixture `minimapTest`, Ereignis `console-message`, `keys` über `page().keyboard`, die Pfeilfunktion bei Zeile 173 im Hauptprozess der App), in `tests/e2e/run.mjs` (startet die E2E-Stufen schon beim Import) und in den Mess- und Smoke-Skripten `scripts/measure-pty-start.mjs`, `scripts/measure-terminal.mjs`, `scripts/smoke-win-package.mjs` (brauchen ConPTY, ein echtes `claude` oder das gepackte Programm). Ein Unit-Test müsste genau das ersetzen, was sie prüfen oder messen. Vereinfachen hieße bei 0 % zyklomatisch höchstens 4 je Funktion; die Regel sieht das für sie nicht vor (sie liegen unter 20/15). Der Nutzer entscheidet.
 
 ## Bekannte Grenzen
 
@@ -167,7 +167,7 @@ Spalten: CRAP, gemessene Abdeckung der Funktion, zyklomatisch, kognitiv, Herkunf
 | `renderer/stores/editing.ts` | `confirmLeave` | 176 | 30,5 | 35,7 % | 9 | 11 | gemessen | Test ergänzen | 22 |
 | `renderer/stores/explorer.ts` | `addFolder` | 36 | 90 | 0 % | 9 | 9 | gemessen | Test ergänzen | 22 |
 
-### übriger Code (79)
+### übriger Code (81)
 
 | Datei | Funktion | Zeile | CRAP | Abdeckung | zykl. | kogn. | Coverage | Einordnung | Ticket |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -248,10 +248,12 @@ Spalten: CRAP, gemessene Abdeckung der Funktion, zyklomatisch, kognitiv, Herkunf
 | `renderer/stores/terminals.ts` | Pfeilfunktion `api.terminal.onExit(…)` | 1243 | 38,9 | 13,3 % | 7 | 9 | gemessen | Test ergänzen | 26 |
 | `renderer/terminal-screen.ts` | Pfeilfunktion Zeilen-Rückruf in `Array.from` | 15 | 56 | 0 % | 7 | 8 | gemessen | Test ergänzen | 25 |
 | `tests/e2e/fixtures.mjs` | `seedFixtures` | 73 | 30 | geschätzt (none) | 5 | 7 | geschätzt | Test ergänzen | 28 |
+| `tests/e2e/support/harness.mjs` | `waitUntil` | 220 | 56 | geschätzt (none) | 7 | 11 | geschätzt | Test ergänzen | 28 |
+| `tests/e2e/support/harness.mjs` | `selector` | 412 | 182 | geschätzt (none) | 13 | 14 | geschätzt | Test ergänzen | 28 |
 | `tests/fakes/platform.ts` | `runClaude` | 28 | 63,6 | geschätzt (partial) | 15 | 9 | geschätzt | Test ergänzen | 28 |
 | `tests/lint/gebuendelte-pakete.test.ts` | `runtimeImports` | 31 | 43,1 | geschätzt (partial) | 12 | 15 | geschätzt | Test ergänzen | 28 |
 
-### Ohne Einordnung (21)
+### Ohne Einordnung (19)
 
 | Datei | Funktion | Zeile | CRAP | Abdeckung | zykl. | kogn. | Coverage | Einordnung | Ticket |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -271,8 +273,6 @@ Spalten: CRAP, gemessene Abdeckung der Funktion, zyklomatisch, kognitiv, Herkunf
 | `tests/e2e/real/start.e2e.mjs` | Pfeilfunktion | 22 | 30 | geschätzt (none) | 5 | 3 | geschätzt | keine (Kommentar 17) | – |
 | `tests/e2e/run.mjs` | `runStage` | 26 | 210 | geschätzt (none) | 14 | 8 | geschätzt | keine (Kommentar 17) | – |
 | `tests/e2e/support/harness.mjs` | Pfeilfunktion | 173 | 72 | geschätzt (none) | 8 | 5 | geschätzt | keine (Kommentar 17) | – |
-| `tests/e2e/support/harness.mjs` | `waitUntil` | 220 | 56 | geschätzt (none) | 7 | 11 | geschätzt | keine (Kommentar 17) | – |
 | `tests/e2e/support/harness.mjs` | `keys` | 272 | 42 | geschätzt (none) | 6 | 9 | geschätzt | keine (Kommentar 17) | – |
-| `tests/e2e/support/harness.mjs` | `selector` | 412 | 182 | geschätzt (none) | 13 | 14 | geschätzt | keine (Kommentar 17) | – |
 | `tests/e2e/support/harness.mjs` | `minimapTest` | 480 | 30 | geschätzt (none) | 5 | 4 | geschätzt | keine (Kommentar 17) | – |
 | `tests/e2e/support/harness.mjs` | `contents.on("console-message")` | 527 | 30 | geschätzt (none) | 5 | 3 | geschätzt | keine (Kommentar 17) | – |

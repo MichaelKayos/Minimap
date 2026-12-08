@@ -1,6 +1,6 @@
 # 28: CRAP: Tests für Migrationsskripte und Test-Helfer
 
-**What to build:** Die 11 Funktionen in `scripts/scratch-migration/` und in Test-Helfern, die ohne Playwright laufen mit CRAP ab 30 sind von Tests abgedeckt, sodass fallow sie nicht mehr meldet.
+**What to build:** Die 13 Funktionen in `scripts/scratch-migration/` und in Test-Helfern, die sich ohne Playwright ausführen lassen, mit CRAP ab 30 sind von Tests abgedeckt, sodass fallow sie nicht mehr meldet.
 
 **Type:** task
 
@@ -17,9 +17,11 @@
 - [ ] `scripts/scratch-migration/rewrite.mjs` Pfeilfunktion `text.replace(re, (all, prefix, feature, rest) => …)` (Zeile 165; zyklomatisch 9, kognitiv 7, Abdeckung 0 %, CRAP 90): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 37 % Abdeckung).
 - [ ] `scripts/scratch-migration/rewrite.mjs` Pfeilfunktion `readdirSync(dir).flatMap(…)` (Zeile 210; zyklomatisch 6, kognitiv 4, Abdeckung 0 %, CRAP 42): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 13 % Abdeckung).
 - [ ] `tests/e2e/fixtures.mjs` `seedFixtures` (Zeile 73; zyklomatisch 5, kognitiv 7, Abdeckung geschätzt (none), CRAP 30): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 0 % Abdeckung).
+- [ ] `tests/e2e/support/harness.mjs` `waitUntil` (Zeile 220; zyklomatisch 7, kognitiv 11, Abdeckung geschätzt (none), CRAP 56): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 23 % Abdeckung). Hinweis: Warteschleife ohne `page()`; wie `selector` in ein Modul ohne Playwright-Import ziehen.
+- [ ] `tests/e2e/support/harness.mjs` `selector` (Zeile 412; zyklomatisch 13, kognitiv 14, Abdeckung geschätzt (none), CRAP 182): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 54 % Abdeckung). Hinweis: reine Textfunktion ohne `page()`; `harness.mjs` importiert aber `@playwright/test`. Für den Test in ein eigenes Modul ohne Playwright-Import ziehen.
 - [ ] `tests/fakes/platform.ts` `runClaude` (Zeile 28; zyklomatisch 15, kognitiv 9, Abdeckung geschätzt (partial), CRAP 63,6): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 60 % Abdeckung).
-- [ ] `tests/lint/gebuendelte-pakete.test.ts` `runtimeImports` (Zeile 31; zyklomatisch 12, kognitiv 15, Abdeckung geschätzt (partial), CRAP 43,1): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 50 % Abdeckung). Hinweis: Der Test ruft die Funktion schon auf; geschätzt ist sie nur, weil `tests/**` nicht in `coverage.include` steht.
-- [ ] Die Test-Helfer aus `tests/` zählen in der gemessenen Coverage (`coverage.include` in `vitest.config.ts` um genau diese Dateien erweitert, nicht um ganz `tests/**`), sodass fallow sie mit `istanbul` statt `estimated` meldet.
+- [ ] `tests/lint/gebuendelte-pakete.test.ts` `runtimeImports` (Zeile 31; zyklomatisch 12, kognitiv 15, Abdeckung geschätzt (partial), CRAP 43,1): CRAP unter 30, also kein fallow-Befund mehr (braucht mehr als 50 % Abdeckung). Hinweis: Der Test ruft die Funktion schon auf. Vitest nimmt Testdateien aber immer aus der Coverage aus (geprüft: auch mit `--coverage.include` auf genau diese Datei fehlt sie im Ergebnis); die Funktion muss darum in ein Hilfsmodul ohne `.test` im Namen.
+- [ ] Die Funktionen aus `tests/` zählen in der gemessenen Coverage: Sie liegen in Modulen, die `coverage.include` in `vitest.config.ts` erfasst (nur diese Module, nicht ganz `tests/**`; Testdateien schließt Vitest immer aus), und fallow meldet sie mit `istanbul` statt `estimated`.
 - [ ] Verhalten unverändert: vorhandene Tests grün. Wo eine Funktion zum Testen zerlegt wird (Logik in eine `.ts`-Datei ziehen), bleibt ihr Verhalten gleich.
 - [ ] Keine `fallow-ignore`-Kommentare und keine Ausnahmen in `.fallowrc.jsonc`.
 - [ ] `npm run check` grün.
