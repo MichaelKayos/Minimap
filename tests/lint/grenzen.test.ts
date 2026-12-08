@@ -2,16 +2,20 @@
 // so, als stünde er in der genannten Datei. Die Regeln für Ordner, die es heute
 // gibt, prüfen echte Dateien (`real`). Die für src/main/features/* gelten ab
 // Phase 3; dort sind die Dateinamen ausgedacht.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
 const eslint = new ESLint({ cwd: process.cwd() })
 
-async function findings(filePath: string, code: string): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath })
-  return (result?.messages ?? []).map((message) => `${message.ruleId}: ${message.message}`)
+/** Die Befunde, nach Regel sortiert: So bleibt die Reihenfolge fest, wenn eine Zeile zwei Regeln trifft. */
+async function findings(filePath: string, code: string, linter = eslint): Promise<string[]> {
+  const [result] = await linter.lintText(code, { filePath })
+  return (result?.messages ?? []).map((message) => `${message.ruleId}: ${message.message}`).sort()
 }
+
+/** `electron` im Hauptprozess außerhalb von app/ und adapters/electron/ (technik/65). */
+const electronImport = expect.stringMatching(/^no-restricted-imports: .*electron steht im Hauptprozess nur in src\/main\/app/)
 
 /** Eine Datei, die es gibt: Die Prüfung ginge sonst an einem ausgedachten Pfad vorbei. */
 function real(path: string): string {
@@ -25,7 +29,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   it('verbietet electron in einer Funktion', async () => {
     const found = await findings('src/main/features/sessions/probe.ts', "import { app } from 'electron'\nexport const x = app\n")
 
-    expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: .*electron/)])
+    expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: .*electron/), electronImport])
   })
 
   it('verbietet node-pty in einer Funktion', async () => {
@@ -104,8 +108,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     ['src/main/ports/claude-cli.ts', 'node-pty']
   ])('verbietet %s den Import von %s', async (file, module) => {
     const found = await findings(real(file), `import * as x from '${module}'\nexport const y = x\n`)
+    const boundary = expect.stringMatching(new RegExp(`^boundaries/dependencies: shared und ports importieren ${module} nicht`))
 
-    expect(found).toEqual([expect.stringMatching(new RegExp(`^boundaries/dependencies: shared und ports importieren ${module} nicht`))])
+    expect(found).toEqual(file.startsWith('src/main/') && module === 'electron' ? [boundary, electronImport] : [boundary])
   })
 
   it.each(['src/shared/session.ts', 'src/main/ports/host-platform.ts'])('verbietet %s die Node-Module', async (file) => {
@@ -139,21 +144,96 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const member = "import * as electron from 'electron'\nexport const x = electron.ipcMain\n"
 
     for (const file of ['src/main/windows.ts', 'src/main/sessions/index.ts', 'src/main/adapters/platform/win32.ts']) {
-      expect(await findings(real(file), named)).toEqual([expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
-      expect(await findings(real(file), member)).toEqual([expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
+      expect(await findings(real(file), named)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
+      expect(await findings(real(file), member)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
     }
     expect(await findings(real('src/main/app/compose.ts'), named)).toEqual([])
-    expect(await findings(real('src/main/ipc/router.ts'), named)).toEqual([])
+    // Die IPC-Schicht darf ipcMain; electron selbst steht dort nur noch als Ausnahme (technik/65).
+    expect(await findings(real('src/main/ipc/router.ts'), named)).toEqual([electronImport])
   })
 
   it.each(["app.getPath('userData')", 'app.getVersion()', 'app.isPackaged'])('lässt %s nur im Zusammenbau zu', async (expression) => {
     const code = `import { app } from 'electron'\nexport const x = ${expression}\n`
 
     for (const file of ['src/main/windows.ts', 'src/main/ipc/router.ts', 'src/main/sessions/index.ts']) {
-      expect(await findings(real(file), code)).toEqual([expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getVersion/)])
+      expect(await findings(real(file), code)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getVersion/)])
     }
     expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
     expect(await findings('src/main/probe.test.ts', code)).toEqual([])
+  })
+
+  describe('electron im Hauptprozess nur in app/ und adapters/electron/ (technik/65)', () => {
+    const imports = [
+      "import { app } from 'electron'\nexport const x = app\n",
+      "import type { WebContents } from 'electron'\nexport type X = WebContents\n",
+      "import { app } from 'electron/main'\nexport const x = app\n"
+    ]
+
+    it.each([
+      'src/main/folders.ts',
+      'src/main/ipc/publish.ts',
+      'src/main/workflow/write.ts',
+      'src/main/adapters/platform/win32.ts',
+      'src/main/adapters/claude-data/history.ts'
+    ])('verbietet %s den Import, auch als Typ', async (file) => {
+      for (const code of imports) {
+        expect(await findings(real(file), code)).toEqual([electronImport])
+      }
+    })
+
+    it('behält daneben die übrigen Einschränkungen der Ordner', async () => {
+      const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
+      const platform = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
+      const write = "import { writeFile } from 'node:fs/promises'\nexport const x = writeFile\n"
+
+      for (const file of ['src/main/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write.ts']) {
+        expect(await findings(real(file), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
+      }
+      expect(await findings(real('src/main/folders.ts'), platform)).toEqual([expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)])
+      expect(await findings(real('src/main/adapters/claude-data/history.ts'), platform)).toEqual([
+        expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
+      ])
+      expect(await findings(real('src/main/workflow/write.ts'), write)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
+    })
+
+    it('erlaubt den Import im Zusammenbau, im Electron-Adapter und in Tests', async () => {
+      for (const code of imports) {
+        expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
+        expect(await findings('src/main/adapters/electron/probe.ts', code)).toEqual([])
+        expect(await findings('src/main/probe.test.ts', code)).toEqual([])
+        expect(await findings('src/main/adapters/platform/probe.test.ts', code)).toEqual([])
+      }
+    })
+
+    it('lässt die Dateien der Ausnahmeliste so, wie sie sind, aber nicht mit einem Import mehr', async () => {
+      const ratchet = new ESLint({ cwd: process.cwd(), applySuppressions: true })
+      const file = real('src/main/windows.ts')
+      const today = readFileSync(file, 'utf8')
+
+      expect(await findings(file, today, ratchet)).toEqual([])
+      const more = `${today}\nimport type { Rectangle } from 'electron/main'\nexport type R = Rectangle\n`
+      expect(await findings(file, more, ratchet)).toContainEqual(electronImport)
+      expect(await findings(real('src/main/folders.ts'), imports[0]!, ratchet)).toEqual([electronImport])
+    })
+
+    it('führt die Dateien, die der Page-Port frei gemacht hat, nicht als Ausnahme', () => {
+      const listed = Object.keys(JSON.parse(readFileSync('eslint-suppressions.json', 'utf8')) as object)
+      const free = [
+        'src/main/ipc/publish.ts',
+        'src/main/ipc/window-scope.ts',
+        'src/main/window-question.ts',
+        'src/main/stop-question.ts',
+        'src/main/leave.ts',
+        'src/main/explorer/canvas-watch.ts',
+        'src/main/explorer/file-search.ts',
+        'src/main/explorer/preview-watch.ts',
+        'src/main/explorer/watch.ts',
+        'src/main/git/branch-watch.ts',
+        'src/main/workflow/watch.ts'
+      ]
+
+      expect(listed.filter((file) => free.includes(file))).toEqual([])
+    })
   })
 
   it('lässt window.minimap nur im API-Zugang der Oberfläche zu', async () => {

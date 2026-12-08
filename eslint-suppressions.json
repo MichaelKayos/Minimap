@@ -1,1 +1,167 @@
-{}
+{
+  "src/main/attention-window.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/diagnostics.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/explorer/context-menu.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/explorer/entry-menu.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/explorer/open-entry.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/index.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/app.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/clipboard.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/environments.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/explorer.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/new-session.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/sessions.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/terminal.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/routes/window.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/ipc/sender.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/language.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/menu-template.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/menu.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/message-box.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/new-session.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/open-environment.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/quit-question.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/quit.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/resume.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/session-menu.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/sessions/index.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/start-terminal.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/stop-from-window.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/terminals.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/window-notice.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/window-state-store.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/windows-pty.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/windows.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  }
+}
