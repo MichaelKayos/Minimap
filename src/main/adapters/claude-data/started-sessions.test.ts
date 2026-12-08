@@ -86,6 +86,15 @@ describe('Fortlaufendes Lesen der Starts', () => {
     expect((await read()).map((found) => found.attachId)).toEqual(['4880274a'])
   })
 
+  it('gibt je Aufruf eine eigene Kopie', async () => {
+    const file = join(folder, 'kopie.jsonl')
+    writeFileSync(file, [call('t1', 'claude --bg a'), result('t1', 'backgrounded · b2818665'), ''].join('\n'))
+    const read = followStarts(file)
+    const first = await read()
+    first.length = 0
+    expect((await read()).map((found) => found.attachId)).toEqual(['b2818665'])
+  })
+
   it('liefert nichts für eine fehlende Datei', async () => {
     expect(await followStarts(join(folder, 'fehlt.jsonl'))()).toEqual([])
   })

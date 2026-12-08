@@ -14,11 +14,11 @@
 // `node scripts/smoke-linux-package.mjs [--break-terminal] [Ordner der entpackten App]`
 //   --break-terminal  das nachgebaute `claude attach` endet sofort: Der Lauf muss scheitern.
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { emptyLoginHome } from './lib/login-home.mjs'
-import { attachAndClose, fail, fakeClaude, finish } from './lib/smoke.mjs'
+import { attachAndClose, fail, fakeClaude, finish, workFolders } from './lib/smoke.mjs'
 
 const args = process.argv.slice(2)
 const breakTerminal = args.includes('--break-terminal')
@@ -42,11 +42,7 @@ if (!existsSync(program)) fail(`${program} fehlt. Erst „npm run build:linux“
 
 const PORT = 9348
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'minimap-smoke-')))
-const bin = join(work, 'bin')
-const project = join(work, 'Projekt')
-const profile = join(work, 'Profil')
-const claudeHome = join(work, 'claude-home')
-for (const dir of [bin, project, profile, claudeHome]) mkdirSync(dir, { recursive: true })
+const { bin, project, profile, claudeHome } = workFolders(work)
 // Die Oberfläche öffnet nur Umgebungen aus der Liste; neue kommen sonst über den Dialog.
 writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
 // Der Dialog „Projekt einrichten“ ginge sonst von selbst auf.

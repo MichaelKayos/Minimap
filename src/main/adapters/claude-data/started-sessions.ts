@@ -7,6 +7,7 @@
  */
 import { open } from 'node:fs/promises'
 import type { StartedSession } from '../../ports/claude-data'
+import { followLines } from './follow-lines'
 import { isObject, parseLine, type Json } from './transcript-lines'
 
 /** Ruft der Befehl `claude` mit `--bg` auf? `cat bg.stdout.txt` zählt nicht. */
@@ -86,8 +87,6 @@ export function collectStarts(text: string, scan: StartScan): StartedSession[] {
   return starts
 }
 
-const CHUNK_BYTES = 1024 * 1024
-
 /**
  * Liest ein Transkript fortlaufend (wie `followEndings`): Jeder Aufruf liest nur,
  * was seit dem letzten dazukam, und liefert alle bisher gefundenen Starts. Ist
@@ -96,43 +95,14 @@ const CHUNK_BYTES = 1024 * 1024
 export function followStarts(file: string): () => Promise<StartedSession[]> {
   let starts: StartedSession[] = []
   let scan = newStartScan()
-  /** So weit ist die Datei gelesen, immer bis hinter eine ganze Zeile. */
-  let offset = 0
-
-  async function readOn(): Promise<void> {
-    const handle = await open(file, 'r')
-    try {
-      const { size } = await handle.stat()
-      if (size < offset) {
-        offset = 0
-        starts = []
-        scan = newStartScan()
-      }
-      let length = CHUNK_BYTES
-      while (offset < size) {
-        const buffer = Buffer.alloc(Math.min(length, size - offset))
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
-        const end = buffer.subarray(0, bytesRead).lastIndexOf('\n') + 1
-        if (end) {
-          starts.push(...collectStarts(buffer.toString('utf8', 0, end), scan))
-          offset += end
-          length = CHUNK_BYTES
-        } else if (bytesRead === buffer.length && offset + bytesRead < size) {
-          // Die Zeile ist länger als der Ausschnitt.
-          length *= 2
-        } else break
-      }
-    } finally {
-      await handle.close()
-    }
-  }
-
-  let reading = Promise.resolve()
-  return () => {
-    // Nacheinander, sonst läsen zwei Aufrufe dieselbe Stelle.
-    reading = reading.then(readOn).catch(() => {})
-    return reading.then(() => [...starts])
-  }
+  return followLines(file, {
+    take: (text) => starts.push(...collectStarts(text, scan)),
+    reset: () => {
+      starts = []
+      scan = newStartScan()
+    },
+    snapshot: () => [...starts]
+  })
 }
 
 /** So viel liest die App höchstens für die erste Zeile eines Transkripts. */

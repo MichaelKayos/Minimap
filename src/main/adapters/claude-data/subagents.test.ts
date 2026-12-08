@@ -135,4 +135,15 @@ describe('Eltern-Transkript fortlaufend lesen', () => {
   it('liefert ohne lesbare Datei nichts', async () => {
     expect((await followEndings(join(folder, 'fehlt.jsonl'))()).size).toBe(0)
   })
+
+  it('liest Zeilen, die länger sind als ein Ausschnitt, und gibt je Aufruf eine eigene Kopie', async () => {
+    const file = join(folder, 'lang.jsonl')
+    const huge = JSON.stringify({ type: 'system', text: 'x'.repeat(1024 * 1024 + 10) })
+    writeFileSync(file, [lines.launched, huge, lines.killed, ''].join('\n'))
+    const read = followEndings(file)
+    const first = await read()
+    expect(first.get(ID)?.ended).toBe(true)
+    first.clear()
+    expect((await read()).get(ID)?.ended).toBe(true)
+  })
 })
