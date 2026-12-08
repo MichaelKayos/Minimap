@@ -17,7 +17,11 @@ export const environment: EnvironmentMessages = {
   },
   titleBar: {
     menu: 'Menu',
-    menuTitle: 'Menu (Alt)'
+    menuTitle: 'Menu (Alt)',
+    back: 'Back',
+    forward: 'Forward',
+    backTitle: (shortcut: string) => `Back (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Forward (${shortcut})`
   },
   app: {
     opening: 'Opening Minimap …',

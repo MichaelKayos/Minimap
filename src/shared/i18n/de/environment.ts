@@ -21,7 +21,12 @@ export const environment = {
   titleBar: {
     /** ☰ öffnet das App-Menü; Alt allein ebenso. */
     menu: 'Menü',
-    menuTitle: 'Menü (Alt)'
+    menuTitle: 'Menü (Alt)',
+    /** Zurück und Vor zwischen den zuletzt gezeigten Ansichten (app-rahmen/30). */
+    back: 'Zurück',
+    forward: 'Vor',
+    backTitle: (shortcut: string) => `Zurück (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Vor (${shortcut})`
   },
   app: {
     opening: 'Minimap wird geöffnet …',
