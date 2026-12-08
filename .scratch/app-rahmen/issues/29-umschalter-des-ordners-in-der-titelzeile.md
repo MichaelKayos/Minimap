@@ -31,10 +31,28 @@ references:
 ## Abnahmekriterien
 
 - [ ] Der Umschalter zeigt Logo, Ordnername und Branch; bei langen Namen kürzt erst der Branch, dann der Name; im schmalen Fenster ohne Branch.
-- [ ] Das Menü listet die zuletzt geöffneten Ordner mit Häkchen am aktuellen, dazu „Ordner öffnen …“ und „Startseite“.
+- [x] Das Menü listet die zuletzt geöffneten Ordner mit Häkchen am aktuellen, dazu „Ordner öffnen …“ und „Startseite“.
 - [ ] Ein anderer Ordner öffnet sich im eigenen Fenster oder kommt nach vorn; das aktuelle Fenster bleibt offen und fragt nichts (Unit-Test im Hauptprozess, E2E).
-- [ ] Bedienbar nur mit der Tastatur; Esc gibt den Fokus an den Knopf zurück (Komponententest).
-- [ ] Ein Beobachter für den Branch, Statusleiste und Umschalter zeigen denselben Wert.
-- [ ] Texte in `de` und `en`; `npm run check` grün.
+- [x] Bedienbar nur mit der Tastatur; Esc gibt den Fokus an den Knopf zurück (Komponententest).
+- [x] Ein Beobachter für den Branch, Statusleiste und Umschalter zeigen denselben Wert.
+- [x] Texte in `de` und `en`; `npm run check` grün.
 
 ## Comments
+
+### 2026-12-08, Umsetzung (Agent, Branch `worktree-agent-a0483f1d597b6a5df`, aufbauend auf `feature/28-eigener-fensterrahmen`)
+
+`npm run check` grün bis auf `npm ls --depth=0`: Im Worktree zeigt `node_modules` per Junction auf das Hauptverzeichnis, `npm ls` meldet deshalb „extraneous“. Typecheck, Lint, 369 Testdateien (3700 Tests) und `quality` laufen; fallow nur berichtend (`OrderedPair.vue`, `vue-eslint-parser`, Komplexität: nicht aus diesem Ticket).
+
+**Umgesetzt:** `FolderSwitcher.vue` (in `TitleBar.vue` an der Stelle von Logo und Name), gemeinsamer Branch-Beobachter `stores/git-branch.ts` (Statusleiste und Umschalter teilen eine Anmeldung bei `api.git`), neue Anfragen `environments.openBeside` und `environments.chooseBeside` (`openEnvironment(path, origin, { keepOrigin })` schließt das fragende Fenster nicht und löst damit auch kein `askBeforeClosing` aus).
+
+**Offen (deshalb bleibt `stage` unverändert):**
+- Kriterium 1 (Kürzen von Branch und Name, Branch weg im schmalen Fenster): nur per CSS umgesetzt (Branch hat `flex-shrink` 100, unter 760 px `display: none`), nicht im laufenden Fenster gemessen. Der Komponententest prüft Logo, Name, Branch und Tooltip.
+- Kriterium 3: Unit-Test im Hauptprozess ist da (`open-environment.test.ts`: Fenster bleibt offen, nichts wird gefragt, auch bei schon offenem Ziel, fehlendem Ordner und „Ordner öffnen …“). Ein E2E fehlt: Es bräuchte ein zweites Umgebungsfenster im E2E-Aufbau, das war nicht billig.
+
+**Entscheidungen und Abweichungen:**
+- „Ordner öffnen …“ im Umschalter lässt das aktuelle Fenster ebenfalls offen (`chooseBeside`); die Knöpfe „Ordner wechseln“ der Seitenleiste und das Menü der App ersetzen das Fenster weiter wie bisher (kommt mit 31).
+- Fehlt der Ordner eines Eintrags, zeigt der Umschalter den Hinweis im aktuellen Fenster (die Startseite ist ja nicht zu sehen).
+- Die Liste wird beim Öffnen des Menüs geholt (`environments.recent`), nicht abonniert. Steht der aktuelle Ordner nicht darin, erscheint er trotzdem oben mit Häkchen.
+- Das Menü ist ein eigenes `role="menu"` im Stil der Board-Menüs (`usePopupMenu`, `menu-keys`); Typeahead (Anfangsbuchstabe) kommt von dort. Als Pfeil am Knopf dient das Symbol `right`, gedreht.
+- „Startseite“ nutzt `app.showStartPage` (öffnet oder holt die Startseite nach vorn); das Fenster der Umgebung bleibt offen.
+- `Zurück`/`Vor` (30) sind nicht berührt; Tests der Titelzeile (`TitleBar.test.ts`, `App.test.ts`) auf die neue Klasse angepasst.

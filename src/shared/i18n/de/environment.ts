@@ -21,7 +21,15 @@ export const environment = {
   titleBar: {
     /** ☰ öffnet das App-Menü; Alt allein ebenso. */
     menu: 'Menü',
-    menuTitle: 'Menü (Alt)'
+    menuTitle: 'Menü (Alt)',
+    /** Der Umschalter des Ordners (app-rahmen/29). */
+    folder: {
+      menu: 'Ordner',
+      recent: 'Zuletzt geöffnet',
+      openFolder: 'Ordner öffnen …',
+      startPage: 'Startseite',
+      branch: (name: string) => `Branch: ${name}`
+    }
   },
   app: {
     opening: 'Minimap wird geöffnet …',

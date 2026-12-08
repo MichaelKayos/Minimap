@@ -17,7 +17,15 @@ export const environment: EnvironmentMessages = {
   },
   titleBar: {
     menu: 'Menu',
-    menuTitle: 'Menu (Alt)'
+    menuTitle: 'Menu (Alt)',
+    /** The folder switcher (app-rahmen/29). */
+    folder: {
+      menu: 'Folders',
+      recent: 'Recently opened',
+      openFolder: 'Open folder …',
+      startPage: 'Home',
+      branch: (name: string) => `Branch: ${name}`
+    }
   },
   app: {
     opening: 'Opening Minimap …',

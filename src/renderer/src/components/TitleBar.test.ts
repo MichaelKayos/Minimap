@@ -56,12 +56,12 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(toggle.attributes('aria-label')).toBe('Seitenleiste')
     expect(toggle.attributes('aria-controls')).toBe('environment-explorer')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    const folder = wrapper.get('.folder')
+    // Der Umschalter des Ordners (29) hat `FolderSwitcher.test.ts`; Zurück und Vor (30) gibt es hier noch nicht.
+    const folder = wrapper.get('button.switch')
     expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
     expect(folder.text()).toBe('Nordlicht')
     expect(folder.find('svg.brand-logo').exists()).toBe(true)
-    // Weder Umschalter (29) noch Zurück und Vor (30), auch nicht ausgegraut.
-    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'search'])
+    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'switch', 'search'])
     expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
 
     const search = wrapper.get('button.search')
@@ -129,7 +129,7 @@ describe('TitleBar (app-rahmen/28)', () => {
 
   it('macOS: kein ☰ und Alt öffnet nichts; das Menü steht in der Menüleiste des Systems', () => {
     const { wrapper, api } = mountBar({ environment, host: 'darwin' })
-    expect(wrapper.find('button[aria-haspopup="menu"]').exists()).toBe(false)
+    expect(wrapper.find('button.bar-button[aria-haspopup="menu"]').exists()).toBe(false)
     expect(wrapper.get('header').classes()).toContain('mac')
     key('keydown', { key: 'Alt', altKey: true })
     key('keyup', { key: 'Alt' })
