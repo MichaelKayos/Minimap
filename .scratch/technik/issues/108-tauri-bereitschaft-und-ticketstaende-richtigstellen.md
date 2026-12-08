@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 8. Plan: [Fundament](../specs/fundament.md), Welle 1.
 
@@ -38,3 +38,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 8. Plan: [
 - Berichtigt: `docs/review/tauri-readiness.md` (Verweis oben auf `foundation-review.md`; Zahl der Verträge in §1; „14 change kinds“ in Zeile 76; §F mit `-webkit-app-region`, `structuredClone` und Anchor-Positionierung). `81` und `93`: je ein Kommentar, kein `stage`, Status unverändert. `94`: Häkchen bei „Ursache benannt“ zurück, `stage: verify` entfernt, Status `needs-triage` bleibt. `76`: Fallzahl 55 → 51, gezählt wie oben. Das Abnahmekriterium von 76 nennt noch „15 Arten“ und ist damit falsch; es wurde nicht geändert, siehe dort.
 - Nicht geprüft: Die übrigen Zahlen in `tauri-readiness.md` (zum Beispiel 47 Dateien mit `electron`-Import, 105 E2E-Fälle, 84 `main(...)`-Aufrufe, 77 Test-Dateien, 16 `app.getPath`) sind nicht gegengezählt; der Entwurf nennt sie nicht.
 - `npm run check`: erster Lauf wurde beendet (Exit 137, Speicher; andere Agenten laufen); nach dem Warten Wiederholung grün (Exit 0): 414 Testdateien, 4377 Tests bestanden, 15 übersprungen. Fallow läuft nur berichtend (69 über der Schwelle, Hinweis wie in `codebase-quality/03`).
+- Review (2026-12-08): Alle Kriterien geprüft und erfüllt. Gegengezählt: Verträge 60/28/40 = 128 (Aufrufe von `request`/`message`/`event` in `src/shared/contract`), 14 Änderungsarten, 51 Fälle in 14 Fixture-Dateien, `-webkit-app-region` 12 Zeilen, `structuredClone` 3, Anchor-Positionierung in zwei Dateien. Die Abweichung vom Entwurf (128 statt 131) ist begründet. Änderungen an 76, 81, 93, 94 entsprechen dem Entwurf, kein fremdes Kriterium abgehakt, nichts auf resolved gesetzt, keine Tests oder Lint-Regeln geändert. `npm run check` grün (Exit 0).
