@@ -1,8 +1,50 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { findClaudeLaunch } from '../../../../../src/main/adapters/platform/win32-launch'
+import {
+  chooseLaunch,
+  findClaudeLaunch,
+  searchFoldersOf,
+  shimTargetOf,
+  type ClaudeLaunch
+} from '../../../../../src/main/adapters/platform/win32-launch'
+
+/** Die Regeln als Daten, auch für eine zweite Implementierung (technik/93). Pfade sind Windows-Text. */
+interface Rules {
+  shimTargetOf: { name: string; text: string; expected: string | null }[]
+  searchFoldersOf: { name: string; pathValue: string; home: string; expected: string[] }[]
+  /** `files`: Pfad → Inhalt; `null` heißt Datei, die sich nicht lesen lässt. */
+  chooseLaunch: { name: string; folders: string[]; files: Record<string, string | null>; expected: ClaudeLaunch | null }[]
+}
+
+const rules = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../../../src/main/adapters/platform/fixtures', 'win32-launch.json'), 'utf8')
+) as Rules
+
+describe('Startregeln für claude unter Windows (reine Regeln)', () => {
+  describe('Ziel eines Shims', () => {
+    it.each(rules.shimTargetOf)('$name', ({ text, expected }) => {
+      expect(shimTargetOf(text)).toBe(expected ?? undefined)
+    })
+  })
+
+  describe('Ordner aus dem PATH', () => {
+    it.each(rules.searchFoldersOf)('$name', ({ pathValue, home, expected }) => {
+      expect(searchFoldersOf(pathValue, home)).toEqual(expected)
+    })
+  })
+
+  describe('Auswahl', () => {
+    it.each(rules.chooseLaunch)('$name', ({ folders, files, expected }) => {
+      const lookup = {
+        isFile: (path: string) => path in files,
+        readText: (path: string) => files[path] ?? undefined
+      }
+      expect(chooseLaunch(folders, lookup)).toEqual(expected ?? undefined)
+    })
+  })
+})
 
 /** Legt eine Datei samt Ordnern an. */
 function touch(file: string, text = ''): void {

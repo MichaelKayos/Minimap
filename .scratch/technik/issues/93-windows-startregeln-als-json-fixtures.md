@@ -33,9 +33,15 @@ Bezug: Nachtrag aus `technik/62` (dort unter Comments: Die Windows-Shims blieben
 
 ## Abnahmekriterien
 
-- [ ] `shimTargetOf`, die PATH-Zerlegung und die Auswahl sind rein und werden aus `win32-launch.json` geprüft; Zahl der Regelfälle unter Comments (mindestens so viele wie die bisherigen Zusicherungen).
-- [ ] `findClaudeLaunch` liefert für die bestehenden Dateisystem-Fälle dasselbe wie vorher.
-- [ ] `npm run check` grün (läuft in CI auch unter macOS).
+- [x] `shimTargetOf`, die PATH-Zerlegung und die Auswahl sind rein und werden aus `win32-launch.json` geprüft; Zahl der Regelfälle unter Comments (mindestens so viele wie die bisherigen Zusicherungen).
+- [x] `findClaudeLaunch` liefert für die bestehenden Dateisystem-Fälle dasselbe wie vorher.
+- [x] `npm run check` grün (läuft in CI auch unter macOS).
 - [ ] Unter Windows startet die App `claude` über einen npm-Shim und über `claude.exe` wie vorher (von Hand oder E2E unter Windows; sonst offen lassen mit Hinweis).
 
 ## Comments
+
+- Umsetzung: `shimTargetOf`, `searchFoldersOf` und `chooseLaunch` stehen in `win32-launch.ts` neben `findClaudeLaunch`, ohne `node:path` und `node:fs` (die Datei bleibt für die Mess-Skripte ladbar). `chooseLaunch` fragt über `lookup` (`isFile`, `readText`) nach Daten; `findClaudeLaunch` verbindet sie mit `statSync` und `readFileSync` und reicht `delimiter` und `sep` des Systems durch (Vorgabe der reinen Teile: `;` und `\`), damit die Dateisystem-Fälle auch unter Linux und macOS laufen. Tabelle: `src/main/adapters/platform/fixtures/win32-launch.json`, Test: `tests/unit/main/adapters/platform/win32-launch.test.ts`.
+- Zahl der Regelfälle: vorher 6 Dateisystem-Tests (mit 9 Zusicherungen) → jetzt 31 Tabellenfälle (7 `shimTargetOf`, 9 `searchFoldersOf`, 15 `chooseLaunch`) plus die 6 Dateisystem-Tests unverändert als Verbindungstest (37 Tests in der Datei).
+- Abweichungen: (1) Die reinen Teile setzen Pfade selbst mit dem Trenner zusammen (Trenner am Ende des Ordners wird ersetzt) statt mit `join`; `join` hätte zusätzlich `..` und `.` aufgelöst, was in einem Shim von npm nicht vorkommt. (2) „Absolut“ ist jetzt ein Muster (`C:\`, `\\server`, `\`, `/` am Anfang), nicht `isAbsolute` des Systems; unter Windows gleich, unter Linux und macOS gilt zusätzlich `C:\…` als absolut. (3) Ein leerer Benutzerordner lässt `.local\bin` weg, wie vorher (dort ergab `join` einen relativen Pfad, der herausfiel). (4) `findClaudeLaunch` prüft `claude.cmd` jetzt über `isFile` und liest sie dann über `readText`; das Verhalten bei unlesbaren Einträgen (weiter suchen) ist unverändert und als Fall in der Tabelle.
+- Offen: Das letzte Kriterium (Start unter Windows über npm-Shim und `claude.exe`) ist nicht geprüft, es gab keine Windows-Maschine. Darum kein `stage` gesetzt.
+- `flock /tmp/minimap-check.lock npm run check` unter Linux: 397 Testdateien, 4202 Tests bestanden, 15 übersprungen (fallow nur berichtend). Ein früherer Lauf scheiterte an einem einzelnen, fremden Test, der Wiederholungslauf war grün. Nach dem letzten Edit (`LaunchLookup` nicht mehr exportiert) lief er erneut grün.
