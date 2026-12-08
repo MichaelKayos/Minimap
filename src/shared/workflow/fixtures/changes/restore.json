@@ -1,0 +1,38 @@
+{
+  "kind": "restore",
+  "cases": [
+    {
+      "note": "archiviertes Ticket bekommt den Status aus archived_from zurück",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\narchived_from: ready-for-human\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** archived\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "restore"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-human\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "ohne archived_from wird es needs-triage",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** archived\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "restore"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** needs-triage\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "nicht archiviertes Ticket bleibt, wie es ist",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "restore"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    }
+  ]
+}

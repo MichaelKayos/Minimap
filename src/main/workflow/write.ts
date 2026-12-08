@@ -7,29 +7,9 @@
  */
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
-import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal, nextNumber, restorableTickets } from '../../shared/workflow/board'
-import {
-  addCriterion,
-  archiveTicket,
-  changeStatus,
-  editFeatureSpec,
-  featureInfo,
-  featureMarkdown,
-  folderSlug,
-  ISSUE_FILE,
-  readTicket,
-  removeCriterion,
-  reopenTicket,
-  resolveTicket,
-  restoreTicket,
-  reviveTicket,
-  setCriterion,
-  setField,
-  setSunset,
-  sunsetTicket,
-  ticketLocation,
-  ticketMarkdown
-} from '../../shared/workflow/markdown'
+import { applyTicketChange, factsNeeded, newTicketText, type Change, type ChangeFacts, type NewTicket } from '../../shared/workflow/apply-change'
+import { isOpenWork, nextNumber, restorableTickets } from '../../shared/workflow/board'
+import { editFeatureSpec, featureInfo, featureMarkdown, folderSlug, ISSUE_FILE, readTicket, setSunset, ticketLocation } from '../../shared/workflow/markdown'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from '../../shared/workflow/images'
 import {
   MAX_TICKET_IMAGE_BYTES,
@@ -44,13 +24,11 @@ import {
   type TicketWriteResult,
   type WorkflowConfig
 } from '../../shared/workflow/model'
-import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
-import { bugCriteria, fileHeadings, firstTickets, reviveNotes, screenshotAlts, sunsetNotes } from '../../shared/workflow/prompt'
+import { FEATURE_SLUG, isReservedName, joinPath, relativePath } from '../../shared/workflow/paths'
+import { fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
 import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { readText, readWorkflow, resolveRoot } from './read'
 
-/** So viele Dateireferenzen trägt ein Ticket höchstens. */
-const MAX_REFERENCES = 200
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
 
@@ -99,112 +77,14 @@ async function isFeatureSunset(environmentPath: string, config: WorkflowConfig, 
   return !!spec?.target && featureInfo(feature, await readText(spec.target)).sunset
 }
 
-/**
- * Wo das gemeinte Kriterium jetzt steht: an seiner Stelle, wenn der Name noch
- * passt, sonst das erste mit diesem Namen. `undefined`, wenn es fehlt.
- */
-function criterionIndex(ticket: Ticket, change: { index: number; label: string }): number | undefined {
-  const label = change.label.trim()
-  if (ticket.criteria[change.index]?.label === label) return change.index
-  const found = ticket.criteria.findIndex((criterion) => criterion.label === label)
-  return found < 0 ? undefined : found
-}
-
-/**
- * Dazu, was die Oberfläche schicken darf: `wontfix` beim Einstellen eines
- * Features und `revive` beim Wiederbeleben mit Zurücksetzen der Tickets.
- */
-type Change = TicketChange | { kind: 'wontfix'; note: string } | { kind: 'revive'; note: (status: string) => string }
-
-type Applied = { text: string } | { refused: Extract<TicketWriteResult, { kind: 'refused' }>['reason'] }
-
-/** Was eine Änderung über das Ticket und seine Umgebung wissen muss. */
-interface ChangeContext {
-  environmentPath: string
-  config: WorkflowConfig
-  ticket: Ticket
-  text: string
-  language: Language
-}
-
-type ChangeOf<K extends Change['kind']> = Extract<Change, { kind: K }>
-type ChangeHandlers = { [K in Change['kind']]: (context: ChangeContext, change: ChangeOf<K>) => Applied | Promise<Applied> }
-
-/** Der Status, den ein Vermerk festhält: das Statuswort, wie es in der Datei steht. */
-const statusOf = (ticket: Ticket): string => ticket.statusText || ticket.status
-
-/** Ein Kriterium ändern oder entfernen, wenn es noch da ist (siehe `criterionIndex`). */
-function withCriterion(ticket: Ticket, change: { index: number; label: string }, apply: (index: number) => string): Applied {
-  const index = criterionIndex(ticket, change)
-  return index === undefined ? { refused: 'gone' } : { text: apply(index) }
-}
-
-async function addReference({ environmentPath, ticket, text }: ChangeContext, path: string): Promise<Applied> {
-  const problem = pathProblem(path)
-  if (problem) return { refused: problem }
-  const checked = await checkReference(environmentPath, path)
-  if (checked === undefined) return { refused: 'outside' }
-  if (ticket.references.includes(checked)) return { text }
-  if (ticket.references.length >= MAX_REFERENCES) return { refused: 'limit' }
-  return { text: setField(text, 'references', [...ticket.references, checked]) }
-}
-
-function removeReference({ ticket, text }: ChangeContext, raw: string): Applied {
-  const path = relativePath(raw) ?? raw
-  if (!ticket.references.includes(path)) return { text }
-  return { text: setField(text, 'references', ticket.references.filter((one) => one !== path)) }
-}
-
-async function resolveIfAllowed({ environmentPath, config, ticket, text }: ChangeContext): Promise<Applied> {
-  const { tickets } = await readWorkflow(environmentPath, config.root)
-  const refusal = closeRefusal(ticket, tickets.map((one) => (one.path === ticket.path ? ticket : one)))
-  if (refusal) return { refused: refusal }
-  return { text: resolveTicket(text, statusOf(ticket)) }
-}
-
-async function setManualStatus({ environmentPath, config, ticket, text }: ChangeContext, status: ChangeOf<'status'>['status']): Promise<Applied> {
-  // Geschlossene und archivierte Tickets gehen über ihre eigenen Aktionen.
-  if (isClosed(ticket) || isArchived(ticket)) return { refused: 'closed' }
-  if (await isFeatureSunset(environmentPath, config, ticket.feature)) return { refused: 'sunset' }
-  if (ticket.status === status) return { text }
-  return { text: changeStatus(text, ticket.statusText, status) }
-}
-
-function linkSession({ config, ticket, text }: ChangeContext, { sessionId, stage }: ChangeOf<'linkSession'>): Applied {
-  const next = setField(text, 'sessions', [...new Set([...ticket.sessions, sessionId])])
-  const move = stage && stage !== ticket.stage && canMove(ticket, stage, config)
-  return { text: move ? setField(next, 'stage', stage) : next }
-}
-
-function moveToStage({ config, ticket, text }: ChangeContext, stage: string): Applied {
-  const refusal = moveRefusal(ticket, stage, config)
-  // Geschlossene und archivierte wie bisher als `column`; `triage` mit eigenem Grund.
-  if (refusal) return { refused: refusal === 'triage' ? 'triage' : 'column' }
-  return { text: setField(text, 'stage', stage) }
-}
-
-/** Je Art der Änderung, was sie mit dem Text des Tickets macht, oder warum sie nicht geht. */
-const changeHandlers: ChangeHandlers = {
-  archive: ({ ticket, text }) => ({ text: isArchived(ticket) ? text : archiveTicket(text, statusOf(ticket)) }),
-  restore: ({ ticket, text }) => ({ text: isArchived(ticket) ? restoreTicket(text, ticket.archivedFrom) : text }),
-  wontfix: ({ ticket, text }, { note }) => ({ text: isOpenWork(ticket) ? sunsetTicket(text, statusOf(ticket), note) : text }),
-  revive: ({ ticket, text }, { note }) =>
-    ({ text: ticket.status === 'wontfix' && ticket.sunsetFrom ? reviveTicket(text, ticket.sunsetFrom, note(ticket.sunsetFrom)) : text }),
-  stage: (context, { stage }) => moveToStage(context, stage),
-  criterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => setCriterion(text, index, change.checked)),
-  addCriterion: ({ text, language }, { label }) => ({ text: addCriterion(text, label, fileHeadings[language].criteria) }),
-  removeCriterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => removeCriterion(text, index)),
-  resolve: resolveIfAllowed,
-  reopen: ({ ticket, text }) => ({ text: isClosed(ticket) ? reopenTicket(text, ticket.resolvedFrom) : text }),
-  addReference: (context, { path }) => addReference(context, path),
-  removeReference: (context, { path }) => removeReference(context, path),
-  status: (context, { status }) => setManualStatus(context, status),
-  linkSession
-}
-
-async function applyChange(context: ChangeContext, change: Change): Promise<Applied> {
-  const handler = changeHandlers[change.kind] as (context: ChangeContext, change: Change) => Applied | Promise<Applied>
-  return handler(context, change)
+/** Holt die Fakten, die `change` braucht (`factsNeeded`). */
+async function gatherFacts(environmentPath: string, config: WorkflowConfig, ticket: Ticket, change: Change): Promise<ChangeFacts> {
+  const needed = factsNeeded(change)
+  const facts: ChangeFacts = {}
+  if (needed.reference !== undefined) facts.reference = (await checkReference(environmentPath, needed.reference)) ?? null
+  if (needed.board) facts.boardTickets = (await readWorkflow(environmentPath, config.root)).tickets
+  if (needed.sunset) facts.featureSunset = await isFeatureSunset(environmentPath, config, ticket.feature)
+  return facts
 }
 
 /**
@@ -239,7 +119,8 @@ async function writeTicket(
   if (!ticket) return { kind: 'refused', reason: 'outside' }
   if (ticket.hash !== hash) return { kind: 'changed', ticket }
 
-  const applied = await applyChange({ environmentPath, config, ticket, text, language }, change)
+  const facts = await gatherFacts(environmentPath, config, ticket, change)
+  const applied = applyTicketChange(ticket, text, change, facts, config, language)
   if ('refused' in applied) return { kind: 'refused', reason: applied.refused }
   if (applied.text === text) return { kind: 'saved', ticket }
 
@@ -253,17 +134,6 @@ async function writeTicket(
   } catch (error) {
     return { kind: 'failed', message: message(error) }
   }
-}
-
-/** Was ein neues Ticket mitbringt. `bug`: die Angaben eines Bugs, je ein Abschnitt; `images` nur dazu. */
-interface NewTicket {
-  feature: string
-  title: string
-  type: string
-  description: string
-  criteria?: readonly string[] | undefined
-  bug?: { actual: string; expected: string; steps: string } | undefined
-  images?: readonly TicketImage[] | undefined
 }
 
 /** Taugen die Bilder? Nur an einem Bug, höchstens `MAX_TICKET_IMAGES`, und der Inhalt trägt den genannten Typ. */
@@ -327,24 +197,6 @@ async function usedNumbers(issues: string, assets: string | undefined): Promise<
   const names = await namesIn(issues)
   const all = assets ? [...names, ...(await namesIn(assets))] : names
   return all.map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0')
-}
-
-/** Der Text eines neuen Tickets. Ein Bug bekommt seine Abschnitte, die Bilder unter „Was passiert“. */
-function newTicketText(input: NewTicket, number: string, imageNames: readonly string[], language: Language): string {
-  const headings = fileHeadings[language]
-  const bug = input.bug
-  const pictures = imageNames.map((file, index) => `![${screenshotAlts[language](index + 1)}](${TICKET_ASSETS}/${file})`).join('\n')
-  return ticketMarkdown({
-    number, title: input.title, type: input.type, description: input.description, status: 'needs-triage',
-    criteriaHeading: headings.criteria,
-    // Das Kriterium zu den Schritten nur, wenn es Schritte gibt.
-    criteria: input.criteria ?? (bug ? bugCriteria[language].slice(0, bug.steps.trim() ? 2 : 1) : undefined),
-    sections: bug && [
-      { heading: headings.actual, body: pictures ? `${bug.actual.trim()}\n\n${pictures}` : bug.actual },
-      { heading: headings.expected, body: bug.expected },
-      { heading: headings.steps, body: bug.steps }
-    ]
-  })
 }
 
 /**
@@ -633,7 +485,7 @@ async function reviveTickets({ environmentPath, config, language, feature, ticke
   const date = today()
   let restored = 0
   for (const ticket of restorableTickets(tickets, feature.id)) {
-    const result = await rewrite(environmentPath, config, ticket.path, { kind: 'revive', note: (status) => reviveNotes[language](date, status) }, language,
+    const result = await rewrite(environmentPath, config, ticket.path, { kind: 'revive', date }, language,
       (saved) => saved.status !== 'wontfix')
     if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: restored }
     if (result.kind === 'saved') restored++

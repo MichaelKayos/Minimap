@@ -28,12 +28,13 @@ import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemp
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
+import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
+import { setupHash, stripBom } from '../../shared/text-shape'
 import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { readText, resolveRoot } from '../workflow/read'
 import { checkReference, serially } from '../workflow/write'
-import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from './plan'
 
 /**
  * Das Anlegen der Startvorlagen für Sessions (session-templates/04). `plan`
@@ -89,7 +90,7 @@ async function userTemplate(folder: string, id: SetupTemplateId, language: Langu
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
     const text = await files.readText(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
-    if (text !== undefined) return text.replace(/^\uFEFF/, '')
+    if (text !== undefined) return stripBom(text)
   }
   return undefined
 }
@@ -186,7 +187,7 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
   const extra = await featureFiles(environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
   const files = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(environmentPath, path)] as const)))
-  const { agentFile, steps } = planContent({ templates, files, extra })
+  const { agentFile, steps } = planContent({ templates, files, hash: setupHash(sha256OfText), extra })
   return {
     root: root.root,
     locked: root.locked,

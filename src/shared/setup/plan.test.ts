@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '../../shared/setup/model'
-import { builtinTemplates, fillPlaceholders, fillSection } from '../../shared/setup/templates'
-import { appendSection, hashText, planContent, sectionOf, setupRecord, setupRecordText, type Probe, type ResolvedTemplate } from './plan'
+import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from './model'
+import { builtinTemplates, fillPlaceholders, fillSection } from './templates'
+import { appendSection, planContent, sectionOf, setupRecord, setupRecordText, type Probe, type ResolvedTemplate } from './plan'
 
 const templates = Object.fromEntries(setupTemplateIds.map((id) => [id, {
   text: fillPlaceholders(builtinTemplates[id].text.de, { project: 'Demo', tickets: 'tickets' }),
@@ -10,8 +10,10 @@ const templates = Object.fromEntries(setupTemplateIds.map((id) => [id, {
 }])) as Record<SetupTemplateId, ResolvedTemplate>
 templates.agents = { ...templates.agents, text: fillSection(templates.agents.text, templates['agents-section'].text) }
 
+/** Ein Kennzeichen für den Test; das echte (SHA-256) gibt der Hauptprozess mit, siehe `setup.test.ts`. */
+const hashText = (text: string): string => `hash:${text.length}:${text}`
 const file = (text: string): Probe => ({ kind: 'file', text })
-const plan = (files: Record<string, Probe>) => planContent({ templates, files })
+const plan = (files: Record<string, Probe>) => planContent({ templates, files, hash: hashText })
 const actions = (files: Record<string, Probe>) => Object.fromEntries(plan(files).steps.map(({ path, action }) => [path, action]))
 
 describe('Platzhalter', () => {
@@ -161,6 +163,5 @@ describe('setup.json', () => {
     const text = setupRecordText(record)
     expect(text.endsWith('}\n')).toBe(true)
     expect(text).toMatch(/^\{\n {2}"version": 1,\n {2}"minimap": "1.4.0",/)
-    expect(hashText('x')).toMatch(/^sha256:[0-9a-f]{64}$/)
   })
 })

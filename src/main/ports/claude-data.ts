@@ -46,7 +46,7 @@ export interface Ending {
 }
 
 /** Ein Subagent, wie die Dateien ihn beschreiben. Ob er läuft, zeigt erst die Session. */
-export interface FoundSubagent {
+interface FoundSubagent {
   id: string
   meta: SubagentMeta
   /** Die Gegenprobe aus dem Eltern-Transkript. Fehlt, wenn sie nicht nötig ist. */

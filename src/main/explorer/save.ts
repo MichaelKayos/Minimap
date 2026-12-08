@@ -3,28 +3,22 @@ import { constants } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
+import { editorShape, type LineEnding } from '../../shared/text-shape'
 import { sha1OfBytes, readStart } from './preview'
 import { environmentFiles as files, writes } from '../adapters/node-files/text-files'
 
-const BOM = [0xef, 0xbb, 0xbf]
-
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 
-/** Der erste Zeilenumbruch gibt vor, welcher gilt. Ohne einen: LF. */
-export function lineEndingOf(text: string): '\n' | '\r\n' | '\r' {
-  const found = /\r\n|\n|\r/.exec(text)
-  return (found?.[0] as '\n' | '\r\n' | '\r' | undefined) ?? '\n'
-}
+/** Der erste Zeilenumbruch gibt vor, welcher gilt. Ohne einen: LF (`editorShape`). */
+export const lineEndingOf = (text: string): LineEnding => editorShape.shapeOf(text).eol
 
 /**
  * Der Text des Editors hat immer LF. In der Datei gilt, was sie bisher hatte:
  * Zeilenende und BOM. Eine neue Datei bekommt LF ohne BOM.
  */
 export function encodeLike(text: string, current: Uint8Array | undefined): Buffer {
-  const hasBom = !!current && BOM.every((byte, index) => current[index] === byte)
-  const ending = current ? lineEndingOf(new TextDecoder().decode(current)) : '\n'
-  const body = text.replace(/\r\n?/g, '\n').replaceAll('\n', ending)
-  return Buffer.from((hasBom ? '﻿' : '') + body, 'utf8')
+  const shape = current ? editorShape.shapeOf(new TextDecoder('utf-8', { ignoreBOM: true }).decode(current)) : { bom: false, eol: '\n' as const }
+  return Buffer.from(editorShape.reshape(text, shape), 'utf8')
 }
 
 type Where = { path: string; exists: boolean } | { problem: string }

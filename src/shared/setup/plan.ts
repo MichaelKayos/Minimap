@@ -3,10 +3,11 @@
  * im Ordner liegt, folgt je Datei, ob sie angelegt, um den Minimap-Abschnitt
  * ergänzt oder übersprungen wird. Was ein früherer, abgebrochener Lauf schon
  * genau so geschrieben hat, gilt als `done` und behält in `setup.json` seinen
- * Modus samt Kennzeichen, statt zu `skipped` zu werden.
+ * Modus samt Kennzeichen, statt zu `skipped` zu werden. Das Kennzeichen
+ * rechnet der Aufrufer (`hash`, siehe `setupHash` in `text-shape`).
  */
-import { createHash } from 'node:crypto'
-import type { Language } from '../../shared/i18n'
+import type { Language } from '../i18n'
+import { setupShape, stripBom } from '../text-shape'
 import {
   SECTION_END,
   SECTION_START,
@@ -18,7 +19,7 @@ import {
   type SetupRecord,
   type SetupSource,
   type SetupTemplateId
-} from '../../shared/setup/model'
+} from './model'
 
 /** Was an einem Pfad liegt: nichts, eine lesbare Textdatei oder etwas, das die Einrichtung nicht anfasst. */
 export type Probe = { kind: 'missing' } | { kind: 'file'; text: string } | { kind: 'other' }
@@ -57,12 +58,11 @@ const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
 /** Alle Inhaltsdateien, die die Einrichtung betrachtet. */
 export const CONTENT_PATHS = [...AGENT_FILES, ...PLAIN_FILES.map(([path]) => path)]
 
-export const hashText = (text: string): string => `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`
+/** Das Kennzeichen einer Datei für `setup.json`. */
+type Hash = (text: string) => string
 
-/** Das Zeilenende der Datei: CRLF, wenn sie eines hat, sonst LF. */
-const lineEnding = (text: string): string => (text.includes('\r\n') ? '\r\n' : '\n')
-
-const withEnding = (text: string, eol: string): string => text.replace(/\r\n/g, '\n').replace(/\n/g, eol)
+/** Der Text mit dem Zeilenende von `file` (`setupShape`: CRLF, wenn sie eines hat, sonst LF). */
+const withEndingOf = (text: string, file: string): string => setupShape.reshape(text, setupShape.shapeOf(file))
 
 /** Der Minimap-Abschnitt einer Datei, samt Zeilenende danach, oder `undefined`, wenn er fehlt. */
 export function sectionOf(text: string): string | undefined {
@@ -82,9 +82,9 @@ export function sectionOf(text: string): string | undefined {
  * in der Datei steht.
  */
 export function appendSection(existing: string, section: string): { text: string; section: string } {
-  const eol = lineEnding(existing)
-  const written = withEnding(section, eol)
-  const body = existing.replace(/^\uFEFF/, '')
+  const eol = setupShape.shapeOf(existing).eol
+  const written = setupShape.reshape(section, { bom: false, eol })
+  const body = stripBom(existing)
   const gap = !body.trim() ? '' : existing.endsWith(eol + eol) ? '' : existing.endsWith(eol) ? eol : eol + eol
   return { text: existing + gap + written, section: written }
 }
@@ -92,12 +92,14 @@ export function appendSection(existing: string, section: string): { text: string
 /** Gibt es den Abschnitt schon genau so, wie die Einrichtung ihn schreiben würde? */
 function ownSection(text: string, section: string): string | undefined {
   const found = sectionOf(text)
-  return found !== undefined && found === withEnding(section, lineEnding(text)) ? found : undefined
+  return found !== undefined && found === withEndingOf(section, text) ? found : undefined
 }
 
 interface ContentInput {
   templates: Record<SetupTemplateId, ResolvedTemplate>
   files: Record<string, Probe>
+  /** Das Kennzeichen für `setup.json`. */
+  hash: Hash
   /** Weitere Dateien, die nur angelegt werden, wenn sie fehlen: das erste Feature. */
   extra?: ReadonlyArray<readonly [string, SetupTemplateId]> | undefined
 }
@@ -108,9 +110,9 @@ function step(path: string, template: SetupTemplateId, resolved: ResolvedTemplat
 }
 
 /** Eine Datei, die nur angelegt wird, wenn sie fehlt. */
-function plainStep(path: string, template: SetupTemplateId, resolved: ResolvedTemplate, probe: Probe): ContentStep {
-  if (probe.kind === 'missing') return step(path, template, resolved, 'create', 'file', { write: resolved.text, hash: hashText(resolved.text) })
-  if (probe.kind === 'file' && probe.text === resolved.text) return step(path, template, resolved, 'done', 'file', { hash: hashText(resolved.text) })
+function plainStep(hash: Hash, path: string, template: SetupTemplateId, resolved: ResolvedTemplate, probe: Probe): ContentStep {
+  if (probe.kind === 'missing') return step(path, template, resolved, 'create', 'file', { write: resolved.text, hash: hash(resolved.text) })
+  if (probe.kind === 'file' && probe.text === resolved.text) return step(path, template, resolved, 'done', 'file', { hash: hash(resolved.text) })
   return step(path, template, resolved, 'skip', 'skipped')
 }
 
@@ -122,14 +124,14 @@ function plainStep(path: string, template: SetupTemplateId, resolved: ResolvedTe
 const DOCS_AGENTS = 'docs/agents/'
 
 /** Die vorhandene Agenten-Datei bekommt den Abschnitt, wenn er fehlt. */
-function sectionStep(path: string, resolved: ResolvedTemplate, probe: Probe): ContentStep {
+function sectionStep(hash: Hash, path: string, resolved: ResolvedTemplate, probe: Probe): ContentStep {
   if (probe.kind !== 'file') return step(path, 'agents-section', resolved, 'skip', 'skipped')
   const own = ownSection(probe.text, resolved.text)
-  if (own !== undefined) return step(path, 'agents-section', resolved, 'done', 'section', { hash: hashText(own) })
+  if (own !== undefined) return step(path, 'agents-section', resolved, 'done', 'section', { hash: hash(own) })
   // Ein anderer, schon vorhandener Abschnitt bleibt, wie er ist, ob mit Kennzeichen oder ohne.
   if (probe.text.includes(SECTION_START) || probe.text.includes(DOCS_AGENTS)) return step(path, 'agents-section', resolved, 'skip', 'skipped')
   const appended = appendSection(probe.text, resolved.text)
-  return step(path, 'agents-section', resolved, 'section', 'section', { write: appended.text, before: probe.text, hash: hashText(appended.section) })
+  return step(path, 'agents-section', resolved, 'section', 'section', { write: appended.text, before: probe.text, hash: hash(appended.section) })
 }
 
 /**
@@ -137,15 +139,15 @@ function sectionStep(path: string, resolved: ResolvedTemplate, probe: Probe): Co
  * geschrieben werden. Fehlen `AGENTS.md` und `CLAUDE.md`, entstehen beide;
  * sonst bekommt die vorhandene (bei beiden `AGENTS.md`) den Abschnitt.
  */
-export function planContent({ templates, files, extra = [] }: ContentInput): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
+export function planContent({ templates, files, hash, extra = [] }: ContentInput): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
   const probe = (path: string): Probe => files[path] ?? { kind: 'missing' }
-  const { agentFile, steps } = agentSteps(templates, probe('AGENTS.md'), probe('CLAUDE.md'))
-  for (const [path, template] of [...PLAIN_FILES, ...extra]) steps.push(plainStep(path, template, templates[template], probe(path)))
+  const { agentFile, steps } = agentSteps(templates, hash, probe('AGENTS.md'), probe('CLAUDE.md'))
+  for (const [path, template] of [...PLAIN_FILES, ...extra]) steps.push(plainStep(hash, path, template, templates[template], probe(path)))
   return { agentFile, steps }
 }
 
 /** Die Agenten-Datei für den Abschnitt, falls es schon eine gibt, und die Schritte für beide. */
-function agentSteps(templates: ContentInput['templates'], agents: Probe, claude: Probe): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
+function agentSteps(templates: ContentInput['templates'], hash: Hash, agents: Probe, claude: Probe): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
   // Was ein früherer Lauf genau so angelegt hat, zählt hier als fehlend.
   const ours = (found: Probe, id: SetupTemplateId): boolean => found.kind === 'file' && found.text === templates[id].text
   const agentsThere = agents.kind !== 'missing' && !ours(agents, 'agents')
@@ -154,13 +156,13 @@ function agentSteps(templates: ContentInput['templates'], agents: Probe, claude:
     return {
       agentFile: 'AGENTS.md',
       steps: [
-        plainStep('AGENTS.md', 'agents', templates.agents, agents),
-        plainStep('CLAUDE.md', 'claude-import', templates['claude-import'], claude)
+        plainStep(hash, 'AGENTS.md', 'agents', templates.agents, agents),
+        plainStep(hash, 'CLAUDE.md', 'claude-import', templates['claude-import'], claude)
       ]
     }
   }
   const agentFile = agentsThere ? 'AGENTS.md' : 'CLAUDE.md'
-  const steps = [sectionStep(agentFile, templates['agents-section'], agentsThere ? agents : claude)]
+  const steps = [sectionStep(hash, agentFile, templates['agents-section'], agentsThere ? agents : claude)]
   // Die andere wird nicht angelegt; gibt es sie, bleibt sie unberührt.
   const [other, otherProbe, template] = agentsThere
     ? (['CLAUDE.md', claude, 'claude-import'] as const)
