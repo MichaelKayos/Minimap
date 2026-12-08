@@ -1,0 +1,276 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { feature } from '../../../../builders'
+import type { FakeApi } from '../../../../fake-api'
+import { mountWithApp } from '../../../../mount'
+import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
+import { openBoard, standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+
+const stubs = { TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
+const archived = ticket('04', { title: 'Vier', status: 'archived', archivedFrom: 'ready-for-agent' })
+
+const mountedBoards: VueWrapper[] = []
+afterEach(() => {
+  for (const wrapper of mountedBoards.splice(0)) wrapper.unmount()
+})
+
+async function mountBoard(options: Parameters<typeof openBoard>[0] = {}) {
+  const mounted = mountWithApp(WorkflowBoard, { stubs, attach: true })
+  mountedBoards.push(mounted.wrapper)
+  const workflow = openBoard(options)
+  await flushPromises()
+  return { ...mounted, workflow }
+}
+
+/** Das Schreiben gelingt: Der Hauptprozess gibt das Ticket mit der Änderung zurück. */
+function saves(api: FakeApi, workflow: ReturnType<typeof useWorkflowStore>): void {
+  api.workflow.update.mockImplementation(({ path, change }: { path: string; change: TicketChange }) => {
+    const before = workflow.tickets.find((one) => one.path === path)!
+    const after: Ticket = change.kind === 'stage' ? { ...before, stage: change.stage } : before
+    return Promise.resolve({ kind: 'saved', ticket: after })
+  })
+}
+
+const cardsIn = (wrapper: VueWrapper, title: string): string[] =>
+  wrapper.findAll('section.column').find((column) => column.get('h2').text() === title)?.findAll('.ticket-id').map((id) => id.text()) ?? []
+const resultCount = (wrapper: VueWrapper): string => wrapper.get('.result-count').text()
+
+describe('WorkflowBoard', () => {
+  it('zeigt Titel, Ordner, Zähler und die Karten in ihren Spalten', async () => {
+    const { wrapper } = await mountBoard()
+    expect(wrapper.get('h1').text()).toBe('Alpha')
+    expect(wrapper.get('button.path').text()).toBe('.scratch/alpha/issues/')
+    const summary = wrapper.get('.summary').text()
+    expect(summary).toContain('2 offen')
+    expect(summary).toContain('1 blockiert')
+    expect(summary).toContain('1 geschlossen')
+    expect(resultCount(wrapper)).toBe('3 von 3 Tickets')
+    expect(cardsIn(wrapper, 'Bereit')).toEqual(['#02'])
+    expect(cardsIn(wrapper, 'Klären')).toEqual(['#03'])
+    expect(cardsIn(wrapper, 'Geschlossen')).toEqual(['#01'])
+    // Der Blocker steht als eigenes Element hinter „Blockiert“.
+    const blocked = wrapper.findAll('article.card').find((card) => card.text().includes('#03'))!.get('.state.blocked')
+    expect(blocked.text()).toMatch(/^Blockiert ·\s+#09$/)
+    expect(blocked.find('.blocker.missing').text()).toBe('#09')
+  })
+
+  it('sucht und zählt die Treffer', async () => {
+    const { wrapper } = await mountBoard()
+    await wrapper.get('input[type="search"]').setValue('zwei')
+    expect(resultCount(wrapper)).toBe('1 von 3 Tickets')
+    expect(wrapper.findAll('.ticket-id').map((id) => id.text())).toEqual(['#02'])
+    await wrapper.get('input[type="search"]').setValue('')
+    expect(resultCount(wrapper)).toBe('3 von 3 Tickets')
+  })
+
+  it('„Nur offene“ blendet Geschlossene und ihre leere Spalte aus und merkt sich die Wahl', async () => {
+    const { wrapper, api } = await mountBoard()
+    const box = wrapper.get('label.toggle input')
+    expect(wrapper.get('label.toggle').text()).toBe('Nur offene')
+    await box.setValue(true)
+    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ openOnly: true })
+    expect(resultCount(wrapper)).toBe('2 von 3 Tickets · 1 geschlossen ausgeblendet')
+    expect(wrapper.findAll('section.column h2').map((h) => h.text())).not.toContain('Geschlossen')
+    expect(wrapper.findAll('.ticket-id').map((id) => id.text())).not.toContain('#01')
+    await box.setValue(false)
+    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ openOnly: false })
+    expect(resultCount(wrapper)).toBe('3 von 3 Tickets')
+  })
+
+  it('ohne Treffer: Hinweis und „Filter zurücksetzen“', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    await wrapper.get('input[type="search"]').setValue('xyz')
+    expect(wrapper.get('.no-match').text()).toContain('Filter zurücksetzen')
+    await wrapper.get('.no-match button.reset').trigger('click')
+    expect(workflow.query).toBe('')
+    expect(wrapper.find('.no-match').exists()).toBe(false)
+  })
+
+  it('wechselt zwischen Board und Liste; die Liste folgt den Spalten', async () => {
+    const { wrapper, api } = await mountBoard()
+    const layout = wrapper.findAll('.layout button')
+    expect(layout.map((button) => [button.text(), button.attributes('aria-pressed')])).toEqual([['Board', 'true'], ['Liste', 'false']])
+    await layout[1]!.trigger('click')
+    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ layout: 'list' })
+    expect(wrapper.find('.columns').exists()).toBe(false)
+    const rows = wrapper.findAll('.ticket-list tbody tr').map((row) => {
+      const select = row.find('select.column-select')
+      const name = select.exists() ? (select.element as HTMLSelectElement).selectedOptions[0]!.textContent : row.get('.column-name').text()
+      return `${row.get('.ticket-id').text()} ${name!.trim()}`
+    })
+    expect(rows).toEqual(['#03 Klären', '#02 Bereit', '#01 Geschlossen'])
+    await wrapper.findAll('.layout button')[0]!.trigger('click')
+    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ layout: 'board' })
+    expect(wrapper.find('.columns').exists()).toBe(true)
+  })
+
+  it('bietet in der Liste nur erlaubte Spalten an: kein „Bauen“ für ein ungeklärtes Ticket', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    workflow.layout = 'list'
+    await flushPromises()
+    const options = (label: string) => wrapper.get(`select[aria-label="${label}"]`).findAll('option').map((option) => option.attributes('value'))
+    expect(options('Spalte von #03')).toEqual(['clarify'])
+    expect(options('Spalte von #02')).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+  })
+
+  it('verschiebt aus der Liste und stellt die Auswahl zurück, wenn das Schreiben scheitert', async () => {
+    const { wrapper, api } = await mountBoard()
+    api.workflow.update.mockResolvedValue({ kind: 'failed', message: 'EACCES' } as never)
+    useWorkflowStore().layout = 'list'
+    await flushPromises()
+    const select = wrapper.get('select[aria-label="Spalte von #02"]')
+    await select.setValue('build')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenCalledWith({ path: '.scratch/alpha/issues/02-t.md', hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect((select.element as HTMLSelectElement).value).toBe('ready')
+  })
+
+  it('zeigt „Archiv zeigen“ nur mit Archivierten, dann eine eigene Spalte', async () => {
+    const without = await mountBoard()
+    expect(without.wrapper.findAll('label.toggle').map((label) => label.text())).toEqual(['Nur offene'])
+    mountedBoards.splice(0).forEach((one) => one.unmount())
+
+    const { wrapper } = await mountBoard({ tickets: [...standardTickets(), archived] })
+    expect(wrapper.get('.summary').text()).toContain('1 archiviert')
+    expect(wrapper.find('section.column.archive').exists()).toBe(false)
+    const toggle = wrapper.findAll('label.toggle').find((label) => label.text() === 'Archiv zeigen')!
+    await toggle.get('input').setValue(true)
+    expect(wrapper.get('section.column.archive h2').text()).toBe('Archiv')
+    expect(wrapper.get('section.column.archive').findAll('.ticket-id').map((id) => id.text())).toEqual(['#04'])
+    // Die Archiv-Spalte hat keine Erklärung und nimmt nichts an.
+    expect(wrapper.get('section.column.archive').find('button.info').exists()).toBe(false)
+    useWorkflowStore().layout = 'list'
+    await flushPromises()
+    expect(wrapper.get('.ticket-list tbody tr:last-child .column-name').text()).toBe('Archiv')
+    expect(wrapper.get('.ticket-list tbody tr:last-child .ticket-id').text()).toBe('#04')
+  })
+
+  it('schiebt eine Karte mit Alt+→ und bietet „Rückgängig“ an', async () => {
+    const { wrapper, api, workflow } = await mountBoard()
+    saves(api, workflow)
+    await wrapper.get('.card-title[data-path$="02-t.md"]').trigger('keydown', { key: 'ArrowRight', altKey: true })
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: '.scratch/alpha/issues/02-t.md', hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect(cardsIn(wrapper, 'Bauen')).toEqual(['#02'])
+    const notice = wrapper.get('.board-notice.result')
+    expect(notice.get('.notice-text').text()).toBe('#02 ist jetzt in „Bauen“.')
+    await notice.get('button.notice-action').trigger('click')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: '.scratch/alpha/issues/02-t.md', hash: 'h02', change: { kind: 'stage', stage: 'ready' } })
+    expect(cardsIn(wrapper, 'Bereit')).toEqual(['#02'])
+    expect(wrapper.get('.board-notice.result .notice-text').text()).toBe('#02 ist wieder in „Bereit“.')
+  })
+
+  it('hält ein ungeklärtes Ticket mit Grund in seiner Spalte und schreibt nichts', async () => {
+    const { wrapper, api } = await mountBoard()
+    await wrapper.get('.card-title[data-path$="03-t.md"]').trigger('keydown', { key: 'ArrowRight', altKey: true })
+    await flushPromises()
+    expect(api.workflow.update).not.toHaveBeenCalled()
+    expect(wrapper.get('.board-notice.result').text()).toContain('#03: Erst triagieren')
+    expect(cardsIn(wrapper, 'Klären')).toEqual(['#03'])
+  })
+
+  it('stellt ein ungeklärtes Ticket in „Klären“, auch wenn `stage` noch „Bauen“ nennt; mit neuem Status folgt es', async () => {
+    const five = ticket('05', { title: 'Fünf', status: 'needs-info', stage: 'build' })
+    const { wrapper, workflow } = await mountBoard({ tickets: [...standardTickets(), five] })
+    expect(cardsIn(wrapper, 'Klären')).toEqual(['#03', '#05'])
+    expect(cardsIn(wrapper, 'Bauen')).toEqual([])
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [...standardTickets(), { ...five, status: 'ready-for-human', stage: '' }] }
+    await flushPromises()
+    expect(cardsIn(wrapper, 'Nachprüfen')).toEqual(['#05'])
+  })
+
+  it('öffnet ein Ticket per Klick auf den Titel und markiert es', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    await wrapper.get('.card-title[data-path$="02-t.md"]').trigger('click')
+    expect(workflow.ticketPath).toBe('.scratch/alpha/issues/02-t.md')
+    expect(wrapper.get('.card-title[data-path$="02-t.md"]').attributes('aria-current')).toBe('true')
+    expect(wrapper.get('article.card.selected .ticket-id').text()).toBe('#02')
+  })
+
+  it('erklärt eine Spalte auf Klick im Kopf', async () => {
+    const { wrapper } = await mountBoard()
+    const info = wrapper.get('button[aria-label*="Eingang"]')
+    expect(info.attributes('aria-expanded')).toBe('false')
+    await info.trigger('click')
+    expect(wrapper.get('#column-info-inbox').text()).toContain('ungeklärt (needs-triage)')
+    expect(info.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('ein eingestelltes Feature: kein Anlegen, Hinweis mit Grund und „Wiederbeleben“', async () => {
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, status: 'wontfix', sunsetFrom: 'ready-for-agent' } : one))
+    const { wrapper, api } = await mountBoard({ tickets, features: [feature({ sunset: true, sunsetReason: 'Ersetzt durch Beta' })] })
+    api.workflow.sunsetFeature.mockResolvedValue({ kind: 'saved', tickets: 1 } as never)
+    expect(wrapper.find('.new-split').exists()).toBe(false)
+    expect(wrapper.find('button.new-session').exists()).toBe(false)
+    expect(wrapper.get('.board-notice.sunset').text()).toContain('Ersetzt durch Beta')
+    const restore = wrapper.get('.sunset-actions label.check')
+    expect(restore.text()).toContain('1 Ticket')
+    expect((restore.get('input').element as HTMLInputElement).checked).toBe(true)
+    // Karten lassen sich nicht ziehen.
+    expect(wrapper.findAll('article.card').every((card) => card.attributes('draggable') === 'false')).toBe(true)
+    await wrapper.get('.sunset-actions button').trigger('click')
+    await flushPromises()
+    expect(api.workflow.sunsetFeature).toHaveBeenCalledWith({ feature: 'alpha', reason: undefined, restoreTickets: true })
+  })
+
+  it('zeigt den Fehler beim Wiederbeleben im Hinweis', async () => {
+    const { wrapper, api } = await mountBoard({ features: [feature({ sunset: true })] })
+    api.workflow.sunsetFeature.mockResolvedValue({ kind: 'failed', message: 'EACCES', tickets: 0 } as never)
+    await wrapper.get('.sunset-actions button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.sunset-error').attributes('role')).toBe('alert')
+    expect(wrapper.get('.sunset-error').text()).toContain('EACCES')
+  })
+
+  it('ohne Tickets: kein Filter, dafür der Weg zum ersten Ticket', async () => {
+    const { wrapper, workflow } = await mountBoard({ tickets: [] })
+    expect(wrapper.find('.filters').exists()).toBe(false)
+    expect(wrapper.get('.board-empty .empty-hint').text()).toContain('Eingang')
+    await wrapper.get('.board-empty button').trigger('click')
+    expect(workflow.newTicketOpen).toBe(true)
+  })
+
+  it('„Neues Ticket“ und „Neuer Bug“ öffnen ihre Dialoge, der Stift „Feature bearbeiten“', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    await wrapper.get('.new-split .main').trigger('click')
+    expect(workflow.newTicketOpen).toBe(true)
+    await wrapper.get('.new-split .more').trigger('click')
+    await wrapper.get('[role="menuitem"]').trigger('click')
+    expect(workflow.newBugOpen).toBe(true)
+    await wrapper.get('button[aria-label="Feature bearbeiten"]').trigger('click')
+    expect(workflow.editFeatureOpen).toBe(true)
+  })
+
+  it('N legt ein Ticket an, / springt in die Suche; nicht aus einem Feld heraus', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
+    wrapper.get('input[type="search"]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
+    expect(workflow.newTicketOpen).toBe(false)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
+    expect(workflow.newTicketOpen).toBe(true)
+  })
+
+  it('„Neue Session“ startet die Vorlage des Boards, Alt+Klick mit Optionen', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    const start = vi.spyOn(workflow, 'startBoardSession').mockResolvedValue()
+    const button = wrapper.get('button.new-session')
+    expect(button.text()).toBe(workflow.defaultTemplate('feature-session')!.name)
+    await button.trigger('click')
+    expect(start).toHaveBeenLastCalledWith('alpha', undefined)
+    await button.trigger('click', { altKey: true })
+    expect(start).toHaveBeenLastCalledWith('alpha', workflow.optionsChoice('feature-session'))
+    expect(start.mock.lastCall![1]).toMatchObject({ withOptions: true })
+  })
+
+  it('ein verschwundenes Feature sagt es', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    workflow.featureId = 'weg'
+    await flushPromises()
+    expect(wrapper.find('.columns').exists()).toBe(false)
+    expect(wrapper.get('p.board-notice').text()).toBeTruthy()
+  })
+})

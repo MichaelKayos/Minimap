@@ -1,0 +1,112 @@
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { forgetChoices, rememberChoices, rememberedChoices, startChoices, toChoices } from '../../../src/main/new-session-choices'
+import { createAppData } from '../../../src/main/adapters/app-data'
+import type { AppData } from '../../../src/main/ports/app-data'
+
+let folder: string
+let file: string
+let data: AppData
+let environment: string
+
+beforeEach(() => {
+  // Wie in der App ein echter Pfad: Unter Windows nennt tmpdir() oft eine 8.3-Kurzform.
+  folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-choices-')))
+  file = join(folder, 'new-session.json')
+  data = createAppData((name) => join(folder, name))
+  environment = join(folder, 'projekt')
+  mkdirSync(join(environment, 'app'), { recursive: true })
+})
+
+afterEach(() => {
+  rmSync(folder, { recursive: true, force: true })
+})
+
+const stored = () => JSON.parse(readFileSync(file, 'utf8'))
+
+describe('toChoices', () => {
+  it('übernimmt nur, was der Dialog anbietet', () => {
+    expect(
+      toChoices({ folder: 'app', model: 'gpt', effort: 'max', permissionMode: 'yolo', name: 'x' })
+    ).toEqual({ folder: 'app', model: undefined, effort: 'max', permissionMode: undefined })
+  })
+
+  it('nimmt für Unbrauchbares die Umgebung und „Standard“', () => {
+    expect(toChoices(undefined)).toEqual({ folder: '', model: undefined, effort: undefined, permissionMode: undefined })
+    expect(toChoices({ folder: 3 }).folder).toBe('')
+  })
+})
+
+describe('rememberedChoices', () => {
+  it('steht ohne gemerkten Eintrag überall auf „Standard“', () => {
+    expect(rememberedChoices(data, environment)).toEqual({
+      folder: '',
+      model: undefined,
+      effort: undefined,
+      permissionMode: undefined
+    })
+  })
+
+  it('übergeht bypassPermissions auch beim Lesen, weil sich die Datei von Hand ändern lässt', () => {
+    writeFileSync(file, JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } }))
+
+    expect(rememberedChoices(data, environment)).toEqual({
+      folder: 'app',
+      model: 'opus',
+      effort: undefined,
+      permissionMode: undefined
+    })
+  })
+})
+
+describe('rememberChoices', () => {
+  it('merkt sich die Wahl je Umgebung und lässt andere stehen', () => {
+    rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
+
+    expect(stored()).toEqual({
+      '/anderes': { folder: '', model: 'haiku' },
+      [environment]: { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' }
+    })
+  })
+
+  it('behält bei bypassPermissions den Modus von vorher', () => {
+    // Sonst fiele der Schnellstart auf „Standard“ zurück.
+    rememberChoices(data, environment, { folder: '', permissionMode: 'acceptEdits' })
+    rememberChoices(data, environment, { folder: 'app', permissionMode: 'bypassPermissions' })
+
+    expect(rememberedChoices(data, environment)).toMatchObject({ folder: 'app', permissionMode: 'acceptEdits' })
+  })
+
+  it('merkt sich bei bypassPermissions ohne Vorgänger „Standard“', () => {
+    rememberChoices(data, environment, { folder: '', permissionMode: 'bypassPermissions' })
+
+    expect(stored()[environment].permissionMode).toBeUndefined()
+  })
+})
+
+describe('forgetChoices', () => {
+  it('vergisst die Wahl dieser Umgebung und lässt andere stehen', () => {
+    rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(data, environment, { folder: 'app', model: 'opus' })
+    forgetChoices(data, environment)
+    expect(stored()).toEqual({ '/anderes': { folder: '', model: 'haiku' } })
+    expect(rememberedChoices(data, environment)).toEqual(toChoices(undefined))
+  })
+})
+
+describe('startChoices', () => {
+  it('beginnt mit dem gemerkten Startordner, wenn es ihn gibt', async () => {
+    rememberChoices(data, environment, { folder: 'app', model: 'sonnet' })
+
+    expect(await startChoices(data, environment)).toMatchObject({ folder: 'app', model: 'sonnet' })
+  })
+
+  it('nimmt die Umgebung, wenn der gemerkte Startordner fehlt', async () => {
+    rememberChoices(data, environment, { folder: 'weg', model: 'sonnet' })
+
+    expect(await startChoices(data, environment)).toMatchObject({ folder: '', model: 'sonnet' })
+  })
+})

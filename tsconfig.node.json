@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["electron.vite.config.ts", "vite.config.web.ts", "src/main/**/*.ts", "src/preload/**/*.ts", "src/shared/**/*.ts", "tests/e2e/**/*.ts", "tests/fakes/**/*.ts", "tests/pty/**/*.ts", "tests/fake-claude/**/*.ts", "tests/lint/**/*.ts", "tests/unit/fake-window.ts", "tests/unit/builders.ts"]
+  "include": ["electron.vite.config.ts", "vite.config.web.ts", "src/main/**/*.ts", "src/preload/**/*.ts", "src/shared/**/*.ts", "tests/e2e/**/*.ts", "tests/fakes/**/*.ts", "tests/pty/**/*.ts", "tests/fake-claude/**/*.ts", "tests/lint/**/*.ts", "tests/unit/fake-window.ts", "tests/unit/builders.ts", "tests/unit/main/**/*.ts", "tests/unit/preload/**/*.ts", "tests/unit/shared/**/*.ts"]
 }

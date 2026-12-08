@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest'
+import {
+  droppedPathsText,
+  keepsRightButton,
+  keepsSelection,
+  keyActionOf,
+  mouseActionOf,
+  terminalIsOperable,
+  terminalKeysFor,
+  type KeyInput
+} from '../../../../src/renderer/src/terminal-keys'
+
+const key = (input: Partial<KeyInput> & Pick<KeyInput, 'key'>): KeyInput => ({
+  type: 'keydown', code: '', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false,
+  isComposing: false, keyCode: 0, altGraph: false, ...input
+})
+
+describe('Tasten im Terminal unter Windows', () => {
+  it('Strg+V und Strg+Umschalt+V fügen ein', () => {
+    expect(keyActionOf(key({ key: 'v', ctrlKey: true }), false)).toEqual({ kind: 'paste' })
+    expect(keyActionOf(key({ key: 'V', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'paste' })
+  })
+
+  it('Strg+C kopiert nur bei Markierung, sonst geht ^C durch', () => {
+    expect(keyActionOf(key({ key: 'c', ctrlKey: true }), true)).toEqual({ kind: 'copy' })
+    expect(keyActionOf(key({ key: 'c', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('Strg+Umschalt+C kopiert die Markierung und schickt nie ^C; ohne Markierung tut es nichts (T14)', () => {
+    expect(keyActionOf(key({ key: 'C', ctrlKey: true, shiftKey: true }), true)).toEqual({ kind: 'copy' })
+    // Sonst stünde danach eine leere Zwischenablage da.
+    expect(keyActionOf(key({ key: 'C', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'ignore' })
+  })
+
+  it('erkennt Strg+V und Strg+C auf Tastaturen ohne lateinische Buchstaben an der Taste (T14)', () => {
+    // Russisches Layout: Die Taste V schreibt „м“, die Taste C „с“.
+    expect(keyActionOf(key({ key: 'м', code: 'KeyV', ctrlKey: true }), false)).toEqual({ kind: 'paste' })
+    expect(keyActionOf(key({ key: 'с', code: 'KeyC', ctrlKey: true }), true)).toEqual({ kind: 'copy' })
+    // Gibt die Taste einen lateinischen Buchstaben, gilt der: Dvorak schreibt auf KeyV ein „k“.
+    expect(keyActionOf(key({ key: 'k', code: 'KeyV', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'v', code: 'Period', ctrlKey: true }), false)).toEqual({ kind: 'paste' })
+  })
+
+  it('lässt die Menü-Kürzel mit Strg+Umschalt zum Menü durch, ohne sie an claude zu schicken', () => {
+    for (const letter of ['G', 'S', 'A', 'D', 'O', 'N']) {
+      expect(keyActionOf(key({ key: letter, ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'menu' })
+    }
+    // Ohne Umschalt bleiben sie bei claude, etwa Strg+O für das Transcript.
+    expect(keyActionOf(key({ key: 'o', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'g', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    // Strg+Umschalt+P ist kein Menü-Kürzel; Strg+Alt+Umschalt+G auch nicht.
+    expect(keyActionOf(key({ key: 'P', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'G', ctrlKey: true, shiftKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('Umschalt+Enter schickt eine neue Zeile statt abzuschicken', () => {
+    expect(keyActionOf(key({ key: 'Enter', shiftKey: true }), false)).toEqual({ kind: 'send', data: '\n' })
+    expect(keyActionOf(key({ key: 'Enter' }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('lässt AltGr, Strg+Alt und Akzent-Tasten unangetastet', () => {
+    // AltGr+Q ergibt auf deutscher Tastatur @ und meldet Strg und Alt zugleich.
+    expect(keyActionOf(key({ key: '@', code: 'KeyQ', ctrlKey: true, altKey: true, altGraph: true }), false))
+      .toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'v', ctrlKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'Dead', code: 'Equal' }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'v', ctrlKey: true, isComposing: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'v', ctrlKey: true, keyCode: 229 }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('lässt Alt+V durch: so liest Claude Code ein Bild selbst', () => {
+    expect(keyActionOf(key({ key: 'v', altKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('fasst nur keydown an: keyup und keypress gehen durch', () => {
+    expect(keyActionOf(key({ type: 'keyup', key: 'v', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('Rechtsklick kopiert bei Markierung, sonst fügt er ein', () => {
+    expect(mouseActionOf(true)).toEqual({ kind: 'copy' })
+    expect(mouseActionOf(false)).toEqual({ kind: 'paste' })
+  })
+})
+
+describe('Tasten je System', () => {
+  it('hängt unter macOS keinen Handler ein', () => {
+    expect(terminalKeysFor({ id: 'darwin' })).toBeUndefined()
+  })
+
+  it('hängt unter Windows den Handler ein; ein Bild holt Claude Code mit Alt+V', () => {
+    expect(terminalKeysFor({ id: 'win32' })).toEqual({ pasteImage: '\u001bv', keyActionOf, mouseActionOf, droppedPathsText })
+  })
+
+  it('hängt unter Linux denselben Handler ein; ein Bild holt Claude Code mit Strg+V', () => {
+    expect(terminalKeysFor({ id: 'linux' })).toEqual({ pasteImage: '\u0016', keyActionOf, mouseActionOf, droppedPathsText })
+  })
+})
+
+describe('Dateien aus dem Windows-Explorer aufs Terminal', () => {
+  it('fügt den Pfad ein, mit Anführungszeichen nur bei Leerzeichen, und trennt mit einem Leerzeichen', () => {
+    expect(droppedPathsText(['C:\\Projekte\\a.txt'])).toBe('C:\\Projekte\\a.txt ')
+    expect(droppedPathsText(['C:\\Meine Dateien\\b.md'])).toBe('"C:\\Meine Dateien\\b.md" ')
+    expect(droppedPathsText(['C:\\x', 'D:\\y z'])).toBe('C:\\x "D:\\y z" ')
+  })
+
+  it('lässt leere Pfade weg: Dann kam nichts aus dem Dateisystem', () => {
+    expect(droppedPathsText(['', ''])).toBe('')
+  })
+})
+
+describe('Mausmeldungen im Mausmodus (T14)', () => {
+  const operable = { fullscreen: true, attachState: 'running', hasKeys: true }
+
+  it('ist nur im Vollbild mit laufendem attach bedienbar', () => {
+    expect(terminalIsOperable(operable)).toBe(true)
+    expect(terminalIsOperable({ ...operable, fullscreen: false })).toBe(false)
+    expect(terminalIsOperable({ ...operable, attachState: 'ended' })).toBe(false)
+  })
+
+  it('hält die rechte Taste von claude fern, damit der Rechtsklick nur einmal einfügt', () => {
+    expect(keepsRightButton({ button: 2 }, operable)).toBe(true)
+    expect(keepsRightButton({ button: 0 }, operable)).toBe(false)
+    expect(keepsRightButton({ button: 1 }, operable)).toBe(false)
+  })
+
+  it('lässt die rechte Taste durch, wo der Rechtsklick nichts tut', () => {
+    expect(keepsRightButton({ button: 2 }, { ...operable, fullscreen: false })).toBe(false)
+    expect(keepsRightButton({ button: 2 }, { ...operable, attachState: 'starting' })).toBe(false)
+    expect(keepsRightButton({ button: 2 }, { ...operable, hasKeys: false })).toBe(false)
+  })
+
+  it('hält Bewegungen ohne Taste zurück, solange etwas markiert ist', () => {
+    expect(keepsSelection({ buttons: 0 }, { hasKeys: true, hasSelection: true })).toBe(true)
+  })
+
+  it('lässt Bewegungen durch ohne Markierung, mit gedrückter Taste (Markieren) und ohne Tastenbelegung', () => {
+    expect(keepsSelection({ buttons: 0 }, { hasKeys: true, hasSelection: false })).toBe(false)
+    expect(keepsSelection({ buttons: 1 }, { hasKeys: true, hasSelection: true })).toBe(false)
+    expect(keepsSelection({ buttons: 0 }, { hasKeys: false, hasSelection: true })).toBe(false)
+  })
+})

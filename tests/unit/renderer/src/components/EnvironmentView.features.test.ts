@@ -1,0 +1,88 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mountWithApp } from '../../../mount'
+import type { Environment } from '../../../../../src/shared/environment'
+import { useEditingStore, type EditGuard } from '../../../../../src/renderer/src/stores/editing'
+import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
+import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
+
+/** „Gehe zu → Features“ aus dem Menü: auch aus dem Vollbild, aber nicht, wenn eine Datei mit Änderungen erst fragt. */
+const stubs = {
+  SessionTile: true, TerminalPane: true, StartTerminal: true, FileExplorer: true, ProjectSetup: true, WorkflowView: true,
+  TemplatePicker: true, TemplateSplitButton: true, SessionSwitcher: true, SessionPicker: true,
+  NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
+  ArchiveList: true, EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
+  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: true
+}
+const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
+
+let mounted: { unmount(): void } | undefined
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+})
+
+async function view() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const workflow = useWorkflowStore()
+  vi.spyOn(workflow, 'follow').mockImplementation(() => {})
+  const showFeatures = vi.spyOn(workflow, 'showFeatures')
+  const terminals = useTerminalsStore()
+  const { wrapper, api } = mountWithApp(EnvironmentView, {
+    props: { environment },
+    api: { sessions: { list: () => Promise.resolve([]) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
+    pinia,
+    stubs,
+    attach: true
+  })
+  mounted = wrapper
+  await flushPromises()
+  return { api, terminals, workflow, showFeatures, edits: useEditingStore() }
+}
+
+const dirtyGuard = (): EditGuard => ({
+  path: 'notiz.txt', name: 'notiz.txt', isDirty: () => true, canAutoSave: () => false, snapshot: () => undefined,
+  save: () => Promise.resolve(true), autoSave: () => Promise.resolve(false)
+}) as unknown as EditGuard
+
+describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
+  it('zeigt die Features im Raster', async () => {
+    const { api, showFeatures, workflow } = await view()
+    api.emit('go.requested', 'features')
+    await flushPromises()
+    expect(showFeatures).toHaveBeenCalledOnce()
+    expect(workflow.view).toBe('features')
+  })
+
+  it('führt aus dem Vollbild zurück und zeigt die Features', async () => {
+    const { api, terminals, showFeatures, workflow } = await view()
+    terminals.previewPath = 'notiz.txt'
+    expect(terminals.previewPath).toBe('notiz.txt')
+    api.emit('go.requested', 'features')
+    await flushPromises()
+    expect(terminals.previewPath).toBeUndefined()
+    expect(showFeatures).toHaveBeenCalledOnce()
+    expect(workflow.view).toBe('features')
+  })
+
+  it('bleibt im Vollbild und zeigt die Features nicht, solange eine Datei mit Änderungen fragt', async () => {
+    const { api, terminals, edits, showFeatures, workflow } = await view()
+    terminals.previewPath = 'notiz.txt'
+    edits.register('primary', dirtyGuard())
+    api.emit('go.requested', 'features')
+    await flushPromises()
+    // Das Zurück wartet auf die Antwort der Rückfrage: Die Vorschau bleibt.
+    expect(edits.asking).toBeDefined()
+    expect(terminals.previewPath).toBe('notiz.txt')
+    expect(showFeatures).not.toHaveBeenCalled()
+    expect(workflow.view).not.toBe('features')
+    // Mit „Abbrechen“ bleibt alles, wie es war.
+    edits.asking!.resolve('cancel')
+    await flushPromises()
+    expect(terminals.previewPath).toBe('notiz.txt')
+    expect(showFeatures).not.toHaveBeenCalled()
+  })
+})

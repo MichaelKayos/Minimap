@@ -30,12 +30,13 @@ export default defineConfig({
     reporters: ['default', './tests/skipped-reporter.ts'],
     projects: [
       {
-        // Hauptprozess, Preload, gemeinsamer Code und Testhilfen: ohne DOM.
+        // Hauptprozess, Preload, gemeinsamer Code, Skripte und Testhilfen: ohne DOM.
+        // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92).
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/{main,preload,shared}/**/*.test.ts', 'tests/**/*.test.ts', 'scripts/**/*.test.ts'],
-          exclude
+          include: ['tests/**/*.test.ts'],
+          exclude: [...exclude, 'tests/unit/renderer/**']
         }
       },
       {
@@ -48,20 +49,20 @@ export default defineConfig({
           // Je Worker einmal happy-dom statt je Datei; jede Datei bleibt in
           // ihrem eigenen VM-Kontext getrennt (ADR 0010).
           pool: 'vmThreads',
-          include: ['src/renderer/**/*.test.ts'],
-          exclude: [...exclude, 'src/renderer/**/*.ssr.test.ts'],
+          include: ['tests/unit/renderer/**/*.test.ts'],
+          exclude: [...exclude, 'tests/unit/renderer/**/*.ssr.test.ts'],
           setupFiles: ['./tests/unit/setup-dom.ts']
         }
       },
       {
         // Komponenten ohne DOM auf dem Server gerendert (`vue/server-renderer`), siehe
-        // src/renderer/src/components/render.testutil.ts. Nur `*.ssr.test.ts`.
+        // tests/unit/renderer/src/components/render.testutil.ts. Nur `*.ssr.test.ts`.
         plugins: [vue(), fakeApiModule()],
         define: { __MINIMAP_E2E__: 'false' },
         test: {
           name: 'ssr',
           environment: 'node',
-          include: ['src/renderer/**/*.ssr.test.ts'],
+          include: ['tests/unit/renderer/**/*.ssr.test.ts'],
           exclude
         }
       }
