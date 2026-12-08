@@ -13,3 +13,14 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.
+
+## Project
+
+Minimap is an open-source desktop app (MIT) for macOS (Apple silicon), Windows x64 and, experimentally, Linux. One window shows an environment (Umgebung: a project folder) with its Claude Code sessions, a file explorer with preview and editing, and the workflow board for the Markdown tickets under `.scratch/`. It is for developers and teams who build with Claude Code agents. What matters most: restrained toward Claude Code (no hooks, no changes to its configuration), careful with running work (never two processes writing into one session), calm instead of intrusive, and status always also shown as a word. The UI is German and English; docs and tickets are mostly German. See `README.md`, `PRODUCT.md` and `GLOSSARY.md`.
+
+## Commands
+
+- `npm install`, `npm run dev`, `npm run build`
+- `npm run check`: dependencies, typecheck, lint, unit tests and quality. Run it before moving a ticket to review.
+- `npm run check:full`: adds E2E and the Windows package. Only on request. It does not check the Linux package (`technik/44`) or the macOS package (`technik/45`) yet.
+- `npm run test:e2e`: E2E alone.
