@@ -9,7 +9,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 - A plan for a larger piece of work is a file under `.scratch/<area>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
 - Before the areas, each plan had its own feature folder. Every ticket from that time carries a ``**Früher:** `<old-feature>/<NN>` `` line with its old number; the full table is in `docs/agents/scratch-migration/`. Keep the line.
 - Implementation issues are one file per ticket at `.scratch/<area>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- Triage state is recorded as a `**Status:**` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
 The workflow board in Minimap reads and writes these files (`.scratch/workflow-board/specs/ai-workflow.md`). Keep to the formats below so that the board shows every feature and ticket correctly.
@@ -58,7 +58,8 @@ Tickets use tracker lines in the body, not frontmatter, for their own data. This
 ## Comments
 ```
 
-- `# NN: Title`: the number matches the file name.
+- `# NN: Title`: the number matches the file name. Every ticket has this heading, wayfinding tickets too.
+- Tracker lines are written in bold, in every ticket including wayfinding tickets: `**Type:**`, `**Status:**`, `**Blocked by:**`.
 - `**What to build:**` is the description on the board's card. A ticket that asks a question instead (wayfinding: research, grilling, prototype) may put its one-sentence description in frontmatter as `description: "…"` instead.
 - `**Type:**` is one of `task`, `bug`, `research`, `prototype`, `grilling`, `review`. Without it a ticket counts as `task`.
 - A `bug` ticket has up to three sections between the tracker lines and the criteria: `## Was passiert` (required; the same text, on one line, is the `**What to build:**` line), then the optional `## Was passieren sollte` and `## Schritte zum Nachstellen` (English: `What happens`, `What should happen`, `Steps to reproduce`). Its criteria say that a test reproduces the bug and passes after the fix and, when there are steps, that the steps no longer show it. Fixing it starts with reproducing it and a failing test.
@@ -160,7 +161,7 @@ target: "build"
 
 ### Setup record: `.minimap/setup.json`
 
-"Projekt einrichten …" (File menu, or the hint in the header of a folder that is not set up) creates what agents need in a folder: the agent file, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`, `docs/adr/README.md`, the ticket folder (with a first feature "Erste Schritte" / "Getting started" and its ticket `01` "check the setup", only if the folder has no feature yet), `.minimap/workflow.json` and the starting session templates. It writes only after confirmation in its dialog and only what is missing; an existing `AGENTS.md` (or, without it, `CLAUDE.md`) gets a section between `<!-- minimap:start -->` and `<!-- minimap:end -->` that points to `docs/agents/`, if it has none. Its last step writes `.minimap/setup.json`; while the file exists, the folder counts as set up. A run that fails writes no `setup.json`, and the next run continues without overwriting anything.
+"Projekt einrichten …" (File menu, or the hint in the header of a folder that is not set up) creates what agents need in a folder: the agent file, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`, `docs/adr/README.md`, the ticket folder (with a first feature "Erste Schritte" / "Getting started" and its ticket `01` "check the setup", only if the folder has no feature yet), `.minimap/workflow.json` and the starting session templates. It writes only after confirmation in its dialog and only what is missing; an existing `AGENTS.md` (or, without it, `CLAUDE.md`) gets a section between `<!-- minimap:start -->` and `<!-- minimap:end -->` that points to `docs/agents/`, unless it already has one or already mentions `docs/agents/` (its own section for agents, with or without the markers). Its last step writes `.minimap/setup.json`; while the file exists, the folder counts as set up. A run that fails writes no `setup.json`, and the next run continues without overwriting anything.
 
 The built-in contents are a generic copy of this repository's own `docs/agents/` and of the "Agent skills" section of `CLAUDE.md`, without Minimap's own areas and rules, in `src/shared/setup/content/<language>/<template>.md`. The first time a folder that is not set up is opened, the dialog opens by itself once (remembered in `setupOffered` in `settings.json` in the user data folder; `"setupAutoOffer": false` there turns this off). With "Danach eine Einrichtungs-Session starten" (checked by default), a Claude session starts after the setup with the prompt from the template `init-session`: it interviews the user and checks that everything fits the app and its workflow. Like every template, `setup-templates/init-session.md` in the user data folder replaces it.
 
@@ -180,7 +181,7 @@ The built-in contents are a generic copy of this repository's own `docs/agents/`
 ```
 
 - `version`: the format, currently `1`. A file with a newer `version` is left unchanged; the folder still counts as set up.
-- `minimap`: the app version of the last setup. `language`: the language of the written files (`de`, `en`). `agentFile`: the file with the Minimap section.
+- `minimap`: the app version of the last setup. `language`: the language of the written files (`de`, `en`), chosen in the dialog under "Sprache der Dateien" ("Language of the files") and preset to the app's language; it applies to everything the setup writes, including `workflow.json`, the first feature, the session templates and the prompt of the setup session, while the template ids stay the same in both languages. `agentFile`: the file with the Minimap section.
 - `files`: one entry per file the setup looked at. `template` and `templateVersion`: the built-in template and its number, which grows when its content changes. A `section` entry names `agents-section`, the template of the section alone; a created `AGENTS.md` names `agents`, which contains the same section. `source`: `builtin`, or `user` for a template from `setup-templates/<template>.md` (or `<template>.<language>.md`) in Minimap's user data folder. `mode`: `file` (created), `section` (section added) or `skipped` (existed, left untouched). `hash`: SHA-256 of what was written; for `section` only of the section.
 - The ticket folder is only in `workflow.json`; session templates and `workflow.json` are not listed. No dates: they would only be noise in git.
 
@@ -218,8 +219,8 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body and a one-sentence `description` in frontmatter (see "File formats"). A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top (`<feature>/NN` for a ticket in another feature). A ticket is unblocked when every file it lists is `resolved`.
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body and a one-sentence `description` in frontmatter (see "File formats"). Like every ticket it has a `# NN: Title` heading. A `**Type:**` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `**Status:**` line records `claimed`/`resolved`.
+- **Blocking**: a `**Blocked by:** NN, NN` line near the top (`<feature>/NN` for a ticket in another feature). A ticket is unblocked when every file it lists is `resolved`.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
-- **Claim**: set `Status: claimed` and save before any work.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Claim**: set `**Status:** claimed` and save before any work.
+- **Resolve**: append the answer under an `## Answer` heading, set `**Status:** resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.

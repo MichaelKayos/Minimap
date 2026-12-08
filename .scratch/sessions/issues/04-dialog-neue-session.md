@@ -2,14 +2,15 @@
 description: "Welche Startoptionen bietet der Dialog Neue Session, was merkt sich die App pro Umgebung, und wie startet eine neue Session?"
 ---
 
-# Dialog „Neue Session“
+# 04: Dialog „Neue Session“
 
 **Früher:** `session-app/08`
 
 Map: [Session-App](../specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by:
+
+**Type:** grilling
+
+**Status:** resolved
 
 ## Question
 

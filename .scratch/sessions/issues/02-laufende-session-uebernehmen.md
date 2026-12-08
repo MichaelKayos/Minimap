@@ -2,14 +2,15 @@
 description: "Kann eine laufende Claude-Code-Session aus einem anderen Terminal übernommen oder mitgeschrieben werden, und mit welchen Einschränkungen?"
 ---
 
-# Kann eine fremde, laufende Session übernommen oder mitgeschrieben werden?
+# 02: Kann eine fremde, laufende Session übernommen oder mitgeschrieben werden?
 
 **Früher:** `session-app/02`
 
 Map: [Session-App](../specs/session-app-map.md)
-Type: research
-Status: resolved
-Blocked by:
+
+**Type:** research
+
+**Status:** resolved
 
 ## Question
 

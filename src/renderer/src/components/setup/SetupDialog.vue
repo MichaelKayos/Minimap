@@ -8,14 +8,16 @@
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { LANGUAGES, languageNames, type Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
-import { useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
+import { groupPlan, splitPath, templateName } from './plan-groups'
 
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -26,6 +28,8 @@ const workflow = useWorkflowStore()
 const startSession = ref(true)
 
 const root = ref('')
+/** Die Sprache der Dateien (app-rahmen/26): vorbelegt mit der der App, geraten wird nicht. */
+const language = ref<Language>(currentLanguage())
 const plan = ref<SetupPlan>()
 /** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */
 const items = ref<SetupPlanItem[]>([])
@@ -39,7 +43,7 @@ async function load(wanted: string | undefined): Promise<void> {
   const mine = ++check
   checking.value = true
   try {
-    const latest = await api.setup.plan(wanted === undefined ? {} : { root: wanted })
+    const latest = await api.setup.plan(wanted === undefined ? { language: language.value } : { root: wanted, language: language.value })
     if (mine !== check) return
     plan.value = latest
     loadFailed.value = false
@@ -67,6 +71,14 @@ function input(value: string): void {
 }
 onBeforeUnmount(() => clearTimeout(pending))
 
+/** Eine andere Sprache ändert Namen und Inhalte (etwa das erste Feature): neu planen. */
+function chooseLanguage(next: Language): void {
+  if (next === language.value || busy.value) return
+  language.value = next
+  clearTimeout(pending)
+  void load(locked.value || !root.value ? undefined : root.value)
+}
+
 const ready = computed(() => (plan.value?.kind === 'ready' ? plan.value : undefined))
 const locked = computed(() => !!ready.value?.rootLocked)
 const problem = computed(() => (plan.value?.kind === 'invalid' ? plan.value.problem : undefined))
@@ -75,17 +87,15 @@ const finished = computed(() => result.value?.kind === 'done' || result.value?.k
 const failure = computed(() => (result.value?.kind === 'failed' ? result.value : undefined))
 const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value && !finished.value)
 
-/** Was geschieht, steht oben; was schon da ist und bleibt, liegt eingeklappt darunter. */
-const changing = computed(() => items.value.filter(({ action }) => action === 'create' || action === 'section'))
-const unchanged = computed(() => items.value.filter(({ action }) => action === 'skip' || action === 'done'))
-
-const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
+/** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
+const groups = computed(() => groupPlan(items.value))
+const rowKey = (item: SetupPlanItem): string => `${item.kind}:${item.path}`
 
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
   busy.value = true
   try {
-    result.value = await api.setup.run(locked.value ? {} : { root: root.value })
+    result.value = await api.setup.run(locked.value ? { language: language.value } : { root: root.value, language: language.value })
   } catch (error) {
     result.value = { kind: 'failed', path: '', reason: 'error', message: error instanceof Error ? error.message : String(error), created: [] }
   } finally {
@@ -141,59 +151,97 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
         <p>{{ t.setup.dialog.retry }}</p>
       </div>
 
-      <div class="field">
-        <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
-        <input
-          id="setup-root"
-          :value="root"
-          type="text"
-          spellcheck="false"
-          maxlength="400"
-          required
-          :autofocus="!locked"
-          :readonly="locked"
-          :aria-invalid="!!problem"
-          aria-describedby="setup-root-state"
-          @input="input(($event.target as HTMLInputElement).value)"
-        />
-        <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">
-          <template v-if="problem">{{ t.setup.dialog.rootProblem(problem) }}</template>
-          <template v-else-if="locked">{{ t.setup.dialog.rootLocked }}</template>
-          <template v-else>{{ t.setup.dialog.rootHint }}</template>
-        </small>
+      <!-- Die beiden Entscheidungen nebeneinander, vor der Liste, die aus ihnen folgt. -->
+      <div class="choices">
+        <div class="field root-field">
+          <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
+          <input
+            id="setup-root"
+            :value="root"
+            type="text"
+            spellcheck="false"
+            maxlength="400"
+            required
+            :autofocus="!locked"
+            :readonly="locked"
+            :aria-invalid="!!problem"
+            aria-describedby="setup-root-state"
+            @input="input(($event.target as HTMLInputElement).value)"
+          />
+          <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">
+            <template v-if="problem">{{ t.setup.dialog.rootProblem(problem) }}</template>
+            <template v-else-if="locked">{{ t.setup.dialog.rootLocked }}</template>
+            <template v-else>{{ t.setup.dialog.rootHint }}</template>
+          </small>
+        </div>
+        <div class="field language-field">
+          <span id="setup-language" class="caption">{{ t.setup.dialog.language }}</span>
+          <div class="segmented" role="group" aria-labelledby="setup-language" aria-describedby="setup-language-hint">
+            <button
+              v-for="option in LANGUAGES"
+              :key="option"
+              type="button"
+              :lang="option"
+              :aria-pressed="language === option"
+              :disabled="busy"
+              @click="chooseLanguage(option)"
+            >{{ languageNames[option] }}</button>
+          </div>
+          <small id="setup-language-hint">{{ t.setup.dialog.languageHint }}</small>
+        </div>
       </div>
 
-      <!-- Die Entscheidungen stehen beisammen, vor der langen Liste. -->
-      <div class="session-choice">
-        <label class="toggle">
-          <input v-model="startSession" type="checkbox" aria-describedby="setup-session-hint" />
-          {{ t.setup.dialog.startSession }}
-        </label>
-        <small id="setup-session-hint" class="toggle-hint">{{ t.setup.dialog.startSessionHint }}</small>
-      </div>
-
-      <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
-        <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
+      <section class="files" :aria-label="t.setup.dialog.files" :aria-busy="checking || undefined">
         <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
-        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
+        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Plans: blass. -->
         <div v-else class="plan-groups" :class="{ stale: checking || !!problem }">
-          <ul v-if="changing.length" class="plan">
-            <li v-for="item in changing" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-              <code>{{ shownPath(item) }}</code>
-              <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-            </li>
-          </ul>
-          <details v-if="unchanged.length" class="unchanged">
-            <summary>{{ t.setup.dialog.unchanged(unchanged.length) }}</summary>
+          <section v-for="group in groups.changing" :key="group.id" class="group" :aria-labelledby="`setup-group-${group.id}`">
+            <header class="group-heading">
+              <h2 :id="`setup-group-${group.id}`">{{ t.setup.dialog.groups[group.id].title }}</h2>
+              <span class="group-count">{{ t.setup.dialog.groupCount(group.created, group.extended) }}</span>
+            </header>
+            <p class="group-hint">{{ t.setup.dialog.groups[group.id].hint }}</p>
             <ul class="plan">
-              <li v-for="item in unchanged" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-                <code>{{ shownPath(item) }}</code>
+              <template v-for="row in group.rows" :key="row.kind === 'item' ? rowKey(row.item) : `folder:${row.folder}`">
+                <li v-if="row.kind === 'item'" :class="`action-${row.item.action}`">
+                  <code><span class="dir">{{ splitPath(row.item).folder }}</span><span class="name">{{ splitPath(row.item).name }}</span></code>
+                  <!-- „wird angelegt“ sagt schon die Zahl im Kopf; für Screenreader steht es trotzdem an jeder Zeile. -->
+                  <span class="action" :class="{ 'visually-hidden': row.item.action === 'create' }">{{ t.setup.dialog.action(row.item.action) }}</span>
+                </li>
+                <!-- Mehrere neue Dateien eines Ordners: der Ordner einmal, die Namen dahinter. -->
+                <li v-else class="action-create folder-row">
+                  <code class="dir">{{ row.folder }}</code>
+                  <ul class="names">
+                    <li v-for="item in row.items" :key="rowKey(item)"><code class="name">{{ splitPath(item).name }}</code><span class="visually-hidden">{{ t.setup.dialog.action(item.action) }}</span></li>
+                  </ul>
+                </li>
+              </template>
+              <li v-if="group.templates.length" class="templates">
+                <details>
+                  <summary>
+                    <code><AppIcon name="right" class="disclosure" /><span class="dir">.minimap/</span><span class="name">templates/</span></code>
+                    <span class="action">{{ t.setup.dialog.templates(group.templates.length) }}</span>
+                  </summary>
+                  <ul class="template-names">
+                    <li v-for="item in group.templates" :key="rowKey(item)"><code>{{ templateName(item) }}</code></li>
+                  </ul>
+                </details>
+              </li>
+            </ul>
+          </section>
+          <details v-if="groups.unchanged.length" class="unchanged">
+            <summary><AppIcon name="right" class="disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}</summary>
+            <ul class="plan">
+              <li v-for="item in groups.unchanged" :key="rowKey(item)" :class="`action-${item.action}`">
+                <code><span class="dir">{{ splitPath(item).folder }}</span><span class="name">{{ splitPath(item).name }}</span></code>
                 <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
               </li>
             </ul>
           </details>
         </div>
       </section>
+
+      <p class="later">{{ t.setup.dialog.later }}</p>
     </template>
 
     <template #actions="{ keys }">
@@ -201,25 +249,40 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
         <button type="button" class="button primary" @click="emit('close')">{{ t.setup.dialog.close }}</button>
       </template>
       <template v-else>
-        <p class="dialog-note">{{ t.setup.dialog.later }}</p>
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-        <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
-        <button type="submit" class="button primary" :disabled="!canSubmit">
-          <AppIcon v-if="startSession && !busy" name="play" />
-          {{ busy ? t.setup.dialog.running : startSession ? t.setup.dialog.submitAndStart : t.setup.dialog.submit }}
-          <kbd v-if="!busy">{{ keys.submit }}</kbd>
-        </button>
+        <!-- Neben dem Knopf, dessen Wortlaut er ändert; der Fuß scrollt nicht mit. -->
+        <div v-if="!loadFailed" class="session-choice">
+          <label class="toggle">
+            <input v-model="startSession" type="checkbox" :disabled="busy" aria-describedby="setup-session-hint" />
+            {{ t.setup.dialog.startSession }}
+          </label>
+          <small id="setup-session-hint" class="toggle-hint">{{ t.setup.dialog.startSessionHint }}</small>
+        </div>
+        <div class="buttons">
+          <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+          <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
+          <button type="submit" class="button primary" :disabled="!canSubmit">
+            <AppIcon v-if="startSession && !busy" name="play" />
+            {{ busy ? t.setup.dialog.running : startSession ? t.setup.dialog.submitAndStart : t.setup.dialog.submit }}
+            <kbd v-if="!busy">{{ keys.submit }}</kbd>
+          </button>
+        </div>
       </template>
     </template>
   </WorkflowDialog>
 </template>
 
 <style scoped>
+/* Breiter als „wide“: Pfade und die beiden Entscheidungen brauchen eine Zeile. */
+.setup-dialog {
+  width: min(680px, calc(100vw - 24px));
+}
+
 .intro,
 .outcome p {
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
+  max-width: 62ch;
 }
 
 .outcome {
@@ -235,61 +298,183 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   color: var(--red);
 }
 
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
-.root-state {
-  color: var(--muted);
-  line-height: 1.5;
+.language-field {
+  max-width: 220px;
 }
 
-/* Beschriftet wie ein Feld (`.caption`), nicht als Überschrift. */
-.files h2 {
-  margin: 0 0 8px;
+.root-state,
+.field small {
+  line-height: 1.45;
 }
 
 #setup-root:read-only {
   color: var(--muted);
 }
 
+/* Wie die Segmente im Ticket (Übersicht | Markdown), hier so hoch wie das Feld daneben. */
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.segmented button {
+  min-height: 34px;
+  padding: 4px 14px;
+  font: inherit;
+  color: var(--muted);
+  background: var(--inset);
+  border: 0;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--field-line);
+}
+
+.segmented button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.segmented button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--selected);
+}
+
+.segmented button:disabled {
+  cursor: default;
+}
+
+/* Die Liste: eine eingelassene Fläche, die Gruppen durch Linien getrennt, nicht als Karten. */
 .plan-groups {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.unchanged summary {
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.unchanged .plan {
-  margin-top: 4px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  transition: opacity 120ms ease-out;
 }
 
 .plan-groups.stale {
   opacity: 0.5;
 }
 
-.plan,
-.paths {
+.group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  padding: 12px 14px 12px;
+}
+
+.group + .group,
+.unchanged {
+  border-top: 1px solid var(--line);
+}
+
+.group-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.group-heading h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.group-count {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--text-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.group-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.45;
+}
+
+.plan,
+.paths,
+.template-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.plan li {
+.plan > li,
+.templates summary {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 12px;
+  gap: 2px 12px;
+  min-height: 22px;
+}
+
+.plan code,
+.paths code,
+.template-names code {
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+/* Ordner einmal, die Namen dahinter, durch Punkte getrennt. */
+.plan > li.folder-row {
+  justify-content: flex-start;
+  gap: 2px 6px;
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li + li::before {
+  padding: 0 7px;
+  color: var(--hidden);
+  content: '·';
+}
+
+/* Der Ordner leise, der Name hell: So findet das Auge die Datei. */
+.plan .dir {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.plan .name {
+  font-size: var(--text-m);
+  color: var(--text);
 }
 
 .plan .action {
@@ -297,9 +482,98 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   font-size: var(--text-m);
 }
 
-.plan .action-create .action,
+/* Ergänzt statt angelegt: Das einzige, was eine vorhandene Datei ändert, steht hell da. */
 .plan .action-section .action {
   color: var(--text);
+}
+
+.templates details {
+  flex: 1;
+}
+
+.templates summary,
+.unchanged summary {
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+
+.templates summary {
+  list-style: none;
+}
+
+.templates summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Ein eigener Pfeil vor dem Ordner, wie im Explorer: zu nach rechts, offen nach unten. Er hängt links in den Rand. */
+.templates summary code {
+  position: relative;
+}
+
+.templates .disclosure {
+  position: absolute;
+  top: 50%;
+  left: -16px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  color: var(--muted);
+  transition: transform 120ms ease-out;
+}
+
+.templates details[open] .disclosure,
+.unchanged[open] .disclosure {
+  transform: rotate(90deg);
+}
+
+.unchanged summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -4px;
+  list-style: none;
+}
+
+.unchanged summary::-webkit-details-marker {
+  display: none;
+}
+
+.unchanged .disclosure {
+  width: 14px;
+  height: 14px;
+  transition: transform 120ms ease-out;
+}
+
+.templates summary:hover .action,
+.unchanged summary:hover {
+  color: var(--text);
+}
+
+.template-names {
+  flex-flow: row wrap;
+  gap: 4px 6px;
+  padding: 6px 0 4px;
+}
+
+.template-names code {
+  padding: 1px 7px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.unchanged {
+  padding: 10px 14px;
+}
+
+.unchanged summary {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.unchanged .plan {
+  margin-top: 8px;
 }
 
 .muted {
@@ -307,10 +581,24 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   color: var(--muted);
 }
 
+.later {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Der Fuß: oben die Session, darunter die Knöpfe, rechts. */
 .session-choice {
   display: flex;
+  flex: 1 1 100%;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .toggle {
@@ -330,6 +618,15 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
 small.toggle-hint {
   padding-inline-start: 24px;
   color: var(--muted);
-  line-height: 1.5;
+  line-height: 1.45;
+  max-width: 62ch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-groups,
+  .templates .disclosure,
+  .unchanged .disclosure {
+    transition: none;
+  }
 }
 </style>
