@@ -113,14 +113,12 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   it('lässt das Agent SDK und die Leser der Claude-Dateien nur hinter ClaudeData zu', async () => {
     const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
     const reader = "import { watchTranscripts } from '../adapters/claude-data/transcripts'\nexport const x = watchTranscripts\n"
-    const port = "import { claudeData } from '../adapters/claude-data'\nexport const x = claudeData\n"
+    const port = "import type { claudeData } from '../adapters/claude-data'\nexport type X = typeof claudeData\n"
 
     expect(await findings('src/main/sessions/probe.ts', sdk)).toEqual([
       expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)
     ])
-    expect(await findings('src/main/sessions/probe.ts', reader)).toEqual([
-      expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)
-    ])
+    expect(await findings('src/main/sessions/probe.ts', reader)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*ClaudeData/))
     expect(await findings('src/main/sessions/probe.ts', port)).toEqual([])
     expect(await findings('src/main/adapters/claude-data/probe.ts', sdk)).toEqual([])
   })
@@ -129,9 +127,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const code = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
     const type = "import type { platform } from '../adapters/platform'\nexport type X = typeof platform\n"
 
-    expect(await findings('src/main/sessions/probe.ts', code)).toEqual([
-      expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
-    ])
+    expect(await findings('src/main/sessions/probe.ts', code)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/))
     expect(await findings('src/main/sessions/probe.ts', type)).toEqual([])
     expect(await findings('src/main/app/probe.ts', code)).toEqual([])
   })
@@ -168,7 +164,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         expect.stringMatching(/^boundaries\/dependencies: shared und ports importieren keine Node-Module/)
       ])
     }
-    expect(await findings(real('src/main/folders.ts'), "import * as x from 'node:fs'\nexport const y = x\n")).toEqual([])
+    expect(await findings(real('src/main/adapters/node-files/read.ts'), "import * as x from 'node:fs'\nexport const y = x\n")).toEqual([])
   })
 
   it.each(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])('verbietet Board und Einrichtung %s ganz (technik/57, technik/71)', async (module) => {
@@ -180,7 +176,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       }
       // Tests und andere Ordner dürfen weiter, und die Grenze zu ClaudeData bleibt.
       expect(await findings('src/main/workflow/probe.test.ts', code)).toEqual([])
-      expect(await findings(real('src/main/explorer/save.ts'), code)).toEqual([])
+      expect(await findings(real('src/main/adapters/node-files/read.ts'), code)).toEqual([])
     }
     const whole = `import * as fs from '${module}'\nexport const x = fs\n`
     expect(await findings(real('src/main/workflow/templates.ts'), whole)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
@@ -199,11 +195,37 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     for (const [file, code] of imports) {
       expect(await findings(real(file), code)).toEqual([expect.stringMatching(/^no-restricted-imports: .*src\/main\/explorer/)])
     }
-    const port = "import { environmentFiles } from '../adapters/node-files/text-files'\nexport const x = environmentFiles\n"
+    const port = "import type { environmentFiles } from '../adapters/node-files/text-files'\nexport type X = typeof environmentFiles\n"
     expect(await findings(real('src/main/workflow/read.ts'), port)).toEqual([])
     // Andere Ordner und Tests dürfen.
     expect(await findings(real('src/main/ipc/routes/workflow.ts'), "import { resolveEntry } from '../../explorer/entries'\nexport const x = resolveEntry\n")).toEqual([])
     expect(await findings('src/main/workflow/probe.test.ts', "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n")).toEqual([])
+  })
+
+  it('lässt den Hauptprozess Adapter nur als Typ importieren (codebase-quality/67)', async () => {
+    const value = "import { environmentFiles } from '../adapters/node-files/text-files'\nexport const x = environmentFiles\n"
+    const type = "import type { environmentFiles } from '../adapters/node-files/text-files'\nexport type X = typeof environmentFiles\n"
+    const adapterMessage = expect.stringMatching(/^no-restricted-imports: .*nur Typen/)
+    expect(await findings('src/main/workflow/probe.ts', value)).toEqual([adapterMessage])
+    expect(await findings('src/main/sessions/probe.ts', value)).toEqual([adapterMessage])
+    expect(await findings('src/main/probe.ts', value.replace('../', './'))).toEqual([adapterMessage])
+    expect(await findings('src/main/workflow/probe.ts', type)).toEqual([])
+    // Der Zusammenbau und Tests dürfen.
+    expect(await findings('src/main/app/probe.ts', value)).toEqual([])
+    expect(await findings('src/main/workflow/probe.test.ts', value)).toEqual([])
+  })
+
+  it('lässt node:fs und node:child_process nur in Adaptern und im Zusammenbau zu (codebase-quality/67)', async () => {
+    const nodeMessage = expect.stringMatching(/^no-restricted-imports: .*node:fs und node:child_process stehen nur in src\/main\/adapters/)
+    for (const name of ['node:fs', 'node:fs/promises', 'node:child_process']) {
+      const code = `import * as system from '${name}'\nexport const x = system\n`
+      expect(await findings('src/main/sessions/probe.ts', code)).toEqual([nodeMessage])
+      expect(await findings('src/main/probe.ts', code)).toEqual([nodeMessage])
+      expect(await findings('src/main/workflow/probe.ts', code)).toHaveLength(1)
+      expect(await findings('src/main/adapters/node-files/probe.ts', code)).toEqual([])
+      expect(await findings('src/main/app/probe.ts', code)).toEqual([])
+      expect(await findings('src/main/sessions/probe.test.ts', code)).toEqual([])
+    }
   })
 
   it('lässt ipcMain nur im Zusammenbau und in der IPC-Schicht zu', async () => {
@@ -256,7 +278,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       for (const file of ['src/main/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write.ts']) {
         expect(await findings(real(file), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
       }
-      expect(await findings(real('src/main/folders.ts'), platform)).toEqual([expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)])
+      expect(await findings(real('src/main/folders.ts'), platform)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/))
       expect(await findings(real('src/main/adapters/claude-data/history.ts'), platform)).toEqual([
         expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
       ])
@@ -280,11 +302,10 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       expect(await findings(file, today, ratchet)).toEqual([])
       const more = `${today}\nimport type { Rectangle } from 'electron/main'\nexport type R = Rectangle\n`
       expect(await findings(file, more, ratchet)).toContainEqual(electronImport)
-      expect(await findings(real('src/main/folders.ts'), imports[0]!, ratchet)).toEqual([electronImport])
+      expect(await findings(real('src/main/about.ts'), imports[0]!, ratchet)).toEqual([electronImport])
     })
 
     it('führt die Dateien, die der Page-Port frei gemacht hat, nicht als Ausnahme', () => {
-      const listed = Object.keys(JSON.parse(readFileSync('eslint-suppressions.json', 'utf8')) as object)
       const free = [
         'src/main/ipc/publish.ts',
         'src/main/ipc/window-scope.ts',
@@ -321,7 +342,11 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/ipc/routes/explorer.ts'
       ]
 
-      expect(listed.filter((file) => free.includes(file))).toEqual([])
+      // Die Liste führt seit codebase-quality/67 auch Dateien wegen Adapter-Importen und node:fs;
+      // darum zählt, ob die Datei noch electron importiert.
+      const electronFiles = free.filter((file) => existsSync(file) && /from 'electron/.test(readFileSync(file, 'utf8')))
+
+      expect(electronFiles).toEqual([])
     })
   })
 
@@ -387,7 +412,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       const code = "import { readFileSync } from 'node:fs'\nexport const x = readFileSync\nexport const y = Buffer.from('')\n"
 
       expect(await findings('src/renderer/src/probe.test.ts', code)).toEqual([])
-      expect(await findings('src/main/probe.ts', code)).toEqual([])
+      expect(await findings('src/main/adapters/node-files/probe.ts', code)).toEqual([])
     })
   })
 })

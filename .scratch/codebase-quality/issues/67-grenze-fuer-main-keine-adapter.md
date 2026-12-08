@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 67: Grenze für `main`: keine Adapter, kein `node:fs` außerhalb der Adapter
 
 **What to build:** Für `eslint-plugin-boundaries` sind die 51 flachen Dateien in `src/main/` und die Funktionsordner das unbeschränkte Element `main`. 21 von ihnen importieren Adapter direkt, 15 `node:fs`. Eine Regel mit Ratsche hält den Stand fest und lässt ihn nur schrumpfen.
@@ -17,11 +21,17 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Ein neuer Import eines Adapters aus einer Datei in `src/main/workflow/` lässt `npm run lint` scheitern (Test in `tests/lint/grenzen.test.ts`).
-- [ ] Ein neuer Import von `node:fs` aus `src/main/sessions/` lässt `npm run lint` scheitern (Test).
-- [ ] Die Zahl der neuen Unterdrückungen steht unter `## Comments`.
-- [ ] `npm run check` grün.
+- [x] Ein neuer Import eines Adapters aus einer Datei in `src/main/workflow/` lässt `npm run lint` scheitern (Test in `tests/lint/grenzen.test.ts`).
+- [x] Ein neuer Import von `node:fs` aus `src/main/sessions/` lässt `npm run lint` scheitern (Test).
+- [x] Die Zahl der neuen Unterdrückungen steht unter `## Comments`.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.3.
+- 2026-12-09, umgesetzt in `eslint.config.js` (neuer Block für `src/main/**` ohne `adapters/`, `app/`, `ipc/`, `ports/`, Board und Einrichtung; Board und Einrichtung wiederholen die Einschränkungen im eigenen Block, weil je Datei nur ein Eintrag für `no-restricted-imports` gilt) und `tests/lint/grenzen.test.ts` (zwei neue Tests: Adapter nur als Typ, `node:fs`/`node:child_process` nur in Adaptern und `app/`; sie prüfen auch `workflow/` und `sessions/`). `npm run check` grün (mit `VITEST_MAX_WORKERS=2`). Windows, macOS, CI und E2E nicht geprüft.
+- Neue Unterdrückungen in `eslint-suppressions.json`: 43 Zeilen in 28 Dateien (vorher 14 Dateien mit je 1, jetzt 40 Dateien, Summe 57). Davon 24 Importzeilen von Adaptern in 21 Dateien (der Entwurf nannte 33 Zeilen; Typimporte zählen nicht) und 19 Importzeilen von `node:fs`, `node:fs/promises` oder `node:child_process` in 14 Dateien (die Regel für `workflow/` und `setup/` aus technik/57 und technik/71 bleibt in ihrem Block und verbietet `node:child_process` zusätzlich). Zwei Dateien (`diagnostics.ts`, `menu.ts`) hatten schon einen `electron`-Eintrag und stehen jetzt mit Zähler 2.
+- Abweichung: `ipc/` und `ports/` sind von der Adapter-Regel ausgenommen (`ipc/` ist ein eigenes Element mit der Zonenregel in fallow, `ports/` prüft `boundaries/dependencies`); `node:fs` gilt dagegen für alles außer `adapters/` und `app/`, auch `ipc/`.
+- Grenze der Ratsche: `no-restricted-imports` zählt je Datei über alle Gründe zusammen (electron, Adapter, `node:fs`). Wer in einer gelisteten Datei einen Import eines anderen Grundes hinzufügt, wird erst gemeldet, wenn die Summe den Zähler übersteigt. Darum prüfen zwei Tests in `grenzen.test.ts` ihre Eigenschaft jetzt an Dateien ohne Eintrag (`src/main/about.ts`) beziehungsweise am Quelltext (Liste der vom Page-Port befreiten Dateien enthält kein `electron` mehr); der zweite Test las vorher die Liste der Unterdrückungen.
+- Die Tests der Adapter für ClaudeData und Plattform erwarten jetzt zusätzlich die Meldung der neuen Regel für Wertimporte (`../adapters/claude-data` als Wert, nicht als Typ, wird nun ebenfalls gemeldet).
+- Die fünf ruhenden Regeln für `src/main/features/*` unverändert. `npm run quality:change -- --base feature/fundament` ohne Befund.

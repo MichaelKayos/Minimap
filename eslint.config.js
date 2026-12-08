@@ -174,6 +174,24 @@ const environmentFileRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/pr
   message: 'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
 }))
 
+/**
+ * Der Hauptprozess außerhalb von adapters/, app/ und ipc/ kennt Adapter nur als Typ
+ * und benutzt `node:fs` und `node:child_process` nicht selbst: Dateien und Prozesse
+ * gehen über einen Port (codebase-quality/67). Heutige Verstöße stehen in
+ * eslint-suppressions.json; die Liste räumen Welle 2 (Datei-Port) und Welle 3
+ * (Zusammenbau) ab. Die Richtungen zwischen den Zonen prüft fallow (.fallowrc.jsonc).
+ */
+const adapterRestriction = {
+  group: ['**/adapters', '**/adapters/**'],
+  allowTypeImports: true,
+  message: 'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
+}
+const nodeSystemMessage = 'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
+const nodeSystemRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises', 'node:child_process', 'child_process'].map((name) => ({
+  name,
+  message: nodeSystemMessage
+}))
+
 /** Board und Einrichtung greifen nicht in den Explorer (technik/71). */
 const explorerRestriction = {
   group: ['**/explorer/*', '**/explorer'],
@@ -358,13 +376,25 @@ export default tseslint.config(
     }
   },
   {
+    // Der Rest des Hauptprozesses: Adapter nur als Typ, kein node:fs, kein node:child_process.
+    // Board und Einrichtung stehen im nächsten Block; er wiederholt diese Einschränkungen.
+    files: ['src/main/**/*.ts'],
+    ignores: ['src/main/adapters/**', 'src/main/app/**', 'src/main/ipc/**', 'src/main/ports/**', 'src/main/workflow/**', 'src/main/setup/**', ...tests],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [claudeDataRestrictions.sdk, electronRestriction, ...nodeSystemRestrictions],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, adapterRestriction]
+      }]
+    }
+  },
+  {
     // Board und Einrichtung: Dateien der Umgebung nur über den Port (technik/57, technik/71).
     files: ['src/main/workflow/**/*.ts', 'src/main/setup/**/*.ts'],
     ignores: tests,
     rules: {
       'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, ...environmentFileRestrictions, electronRestriction],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, explorerRestriction]
+        paths: [claudeDataRestrictions.sdk, ...environmentFileRestrictions, ...nodeSystemRestrictions.slice(4), electronRestriction],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, explorerRestriction, adapterRestriction]
       }]
     }
   },
