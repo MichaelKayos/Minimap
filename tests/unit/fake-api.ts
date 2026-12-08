@@ -11,6 +11,10 @@
  */
 import { vi, type Mock } from 'vitest'
 import { contract, type MinimapApi } from '../../src/shared/contract'
+import { leaveRequested } from '../../src/shared/contract/app'
+import { createApi } from '../../src/shared/contract/client'
+import { terminalData, terminalReadScreen } from '../../src/shared/contract/terminal'
+import { createFakeTransport } from '../support/fake-transport'
 import type { EventEntry } from '../../src/shared/contract/define'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
@@ -67,60 +71,90 @@ export type FakeApiOverrides = {
 } & { pathOfFile?: MinimapApi['pathOfFile'] }
 
 export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
-  const listeners = new Map<string, Set<(value: unknown) => void>>()
-  const bySession = new Map<string, Map<string, (value: unknown) => void>>()
+  const fake = createFakeTransport()
+  const real = createApi(fake.transport)
 
-  const listen = (name: string) => (listener: (value: unknown) => void) => {
-    const set = listeners.get(name) ?? new Set()
-    listeners.set(name, set)
-    set.add(listener)
-    return () => set.delete(listener)
-  }
-
+  // Anmeldungen zählt die Hülle: `createApi` meldet sich je Kanal nur einmal beim Transport an.
+  const counts = new Map<string, number>()
   // Wie im Preload-Skript gilt je Session nur die letzte Anmeldung.
-  const listenFor = (name: string) => (sessionId: string, listener: (value: unknown) => void) => {
-    const map = bySession.get(name) ?? new Map<string, (value: unknown) => void>()
-    bySession.set(name, map)
-    map.set(sessionId, listener)
-    return () => {
-      if (map.get(sessionId) === listener) map.delete(sessionId)
-    }
-  }
+  const sessions = new Map<string, Map<string, object>>()
 
   const api: Record<string, unknown> = {}
-  for (const [section, entries] of Object.entries(contract)) api[section] = fakeSection(section, entries, listen)
-
-  // Die Sonderfälle der Preload (`src/preload/index.ts`).
-  const terminal = api.terminal as Record<string, unknown>
-  terminal.onData = vi.fn(listenFor('terminal.data'))
-  terminal.onSessionExit = vi.fn(listenFor('terminal.exit'))
-  terminal.onReadScreen = vi.fn(listenFor('terminal.readScreen'))
-  ;(api.app as Record<string, unknown>).onLeaveRequested = vi.fn(listen('app.leaveRequested'))
+  for (const [section, entries] of Object.entries(real)) {
+    if (section === 'host' || section === 'language') api[section] = entries
+    else api[section] = mockSection(section, entries as Record<string, unknown>, counts, sessions)
+  }
   api.pathOfFile = vi.fn(() => '')
-  api.host = { id: 'win32' } satisfies HostInfo
-  api.language = 'de' satisfies Language
   applyOverrides(api, overrides)
 
-  api.emit = (name: string, value: unknown) => {
-    for (const listener of [...(listeners.get(name) ?? [])]) listener(value)
-  }
-  api.emitFor = (name: string, sessionId: string, value: unknown) => {
-    bySession.get(name)?.get(sessionId)?.(value)
-  }
-  api.listeners = (name: string) => listeners.get(name)?.size ?? bySession.get(name)?.size ?? 0
+  api.emit = (name: string, value: unknown) => fake.emit(channelOf(name), value)
+  api.emitFor = (name: string, sessionId: string, value: SessionEvents[SessionEvent]) =>
+    fake.emit(channelOf(name), { ...value, sessionId })
+  api.listeners = (name: string) => counts.get(name) ?? sessions.get(name)?.size ?? 0
 
   return api as unknown as FakeApi
 }
 
-type Listen = (name: string) => (listener: (value: unknown) => void) => () => void
+/** Der Kanal zu `'<bereich>.<ereignis>'`; die Ereignisse je Session liegen nicht im Vertrag. */
+function channelOf(name: string): string {
+  if (name === 'terminal.data') return terminalData.channel
+  if (name === 'terminal.readScreen') return terminalReadScreen.channel
+  if (name === 'app.leaveRequested') return leaveRequested.channel
+  const [section, key] = name.split('.')
+  const entry = (contract as Record<string, Record<string, { channel: string }> | undefined>)[section ?? '']?.[key ?? '']
+  if (!entry) throw new Error(`Unbekanntes Ereignis ${name}`)
+  return entry.channel
+}
 
-/** Ein Bereich wie `apiOf`: Anfragen, Nachrichten und `on…` je Ereignis. */
-function fakeSection(section: string, entries: Record<string, { kind: string }>, listen: Listen): Record<string, unknown> {
+/** Der Name, unter dem `emit` und `listeners` ein `on…` der API kennen. */
+const eventNames: Record<string, string> = {
+  'terminal.onData': 'terminal.data',
+  'terminal.onSessionExit': 'terminal.exit',
+  'terminal.onReadScreen': 'terminal.readScreen',
+  'app.onLeaveRequested': 'app.leaveRequested'
+}
+const sessionEvents = new Set(['terminal.data', 'terminal.exit', 'terminal.readScreen'])
+
+/** Jede Funktion eines Bereichs wird zu `vi.fn` um die echte; `on…` zählt dazu die Anmeldungen. */
+function mockSection(
+  section: string,
+  entries: Record<string, unknown>,
+  counts: Map<string, number>,
+  sessions: Map<string, Map<string, object>>
+): Record<string, unknown> {
   const part: Record<string, unknown> = {}
-  for (const [name, entry] of Object.entries(entries)) {
-    if (entry.kind === 'request') part[name] = vi.fn(() => Promise.resolve(undefined))
-    else if (entry.kind === 'message') part[name] = vi.fn()
-    else part[`on${name[0]?.toUpperCase()}${name.slice(1)}`] = vi.fn(listen(`${section}.${name}`))
+  for (const [key, fn] of Object.entries(entries)) {
+    if (typeof fn !== 'function') continue
+    const original = fn as (...args: unknown[]) => unknown
+    if (!key.startsWith('on')) {
+      part[key] = vi.fn(original)
+      continue
+    }
+    const name = eventNames[`${section}.${key}`] ?? `${section}.${key[2]?.toLowerCase()}${key.slice(3)}`
+    if (sessionEvents.has(name)) {
+      part[key] = vi.fn((sessionId: string, listener: unknown) => {
+        const off = original(sessionId, listener) as () => void
+        const map = sessions.get(name) ?? new Map<string, object>()
+        sessions.set(name, map)
+        const token = {}
+        map.set(sessionId, token)
+        return () => {
+          if (map.get(sessionId) === token) map.delete(sessionId)
+          off()
+        }
+      })
+    } else {
+      part[key] = vi.fn((listener: unknown) => {
+        const off = original(listener) as () => void
+        counts.set(name, (counts.get(name) ?? 0) + 1)
+        let active = true
+        return () => {
+          if (active) counts.set(name, (counts.get(name) ?? 1) - 1)
+          active = false
+          off()
+        }
+      })
+    }
   }
   return part
 }
