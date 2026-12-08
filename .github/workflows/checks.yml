@@ -1,10 +1,13 @@
 name: Prüfungen
 
-# Typprüfung, ESLint, Unit-Tests und fallow (nur berichtend) auf beiden Systemen, für jeden Push und jeden Pull
-# Request. E2E läuft getrennt in electron-e2e.yml. Node kommt aus .nvmrc (24); ein weiterer Lauf unter macOS
-# prüft Node 26, die zweite Version aus `engines` in package.json.
+# Typprüfung, ESLint, Unit-Tests und fallow (nur berichtend) auf beiden Systemen, für jeden Pull Request und
+# jeden Push auf main. E2E läuft getrennt in electron-e2e.yml. Node kommt aus .nvmrc (24); ein weiterer Lauf
+# unter macOS prüft Node 26, die zweite Version aus `engines` in package.json.
+# Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt (push und pull_request),
+# und die gleichzeitigen macOS-Jobs warteten ohne Runner bis zum Timeout.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
