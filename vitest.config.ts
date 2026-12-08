@@ -19,10 +19,11 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['json'],
       reportsDirectory: 'coverage',
-      // Auch Dateien, die kein Test lädt; sie zählen dann als ungetestet statt geschätzt. Ohne
-      // .vue: Nur wenige Tests rendern eine Komponente (codebase-quality/15); fallow schätzt
-      // deren Abdeckung weiter aus dem Modulgraphen.
-      include: ['src/**/*.ts', 'scripts/**/*.mjs']
+      // Auch Dateien, die kein Test lädt; sie zählen dann als ungetestet statt geschätzt. Mit .vue:
+      // Das Vue-Plugin oben übersetzt die Komponenten, und die SSR-Tests (render.testutil.ts) laden
+      // viele davon. Sie erreichen nur den Weg bis vor onMounted; Handler und Logik nach dem
+      // Einhängen bleiben bei 0 %, bis Tests sie aufrufen.
+      include: ['src/**/*.ts', 'src/**/*.vue', 'scripts/**/*.mjs']
     }
   }
 })
