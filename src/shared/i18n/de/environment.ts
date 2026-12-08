@@ -29,7 +29,12 @@ export const environment = {
       openFolder: 'Ordner öffnen …',
       startPage: 'Startseite',
       branch: (name: string) => `Branch: ${name}`
-    }
+    },
+    /** Zurück und Vor zwischen den zuletzt gezeigten Ansichten (app-rahmen/30). */
+    back: 'Zurück',
+    forward: 'Vor',
+    backTitle: (shortcut: string) => `Zurück (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Vor (${shortcut})`
   },
   app: {
     opening: 'Minimap wird geöffnet …',

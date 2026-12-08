@@ -34,6 +34,7 @@ import { useWorkflowStore } from '../stores/workflow'
 import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
+import { useViewHistory } from '../use-view-history'
 import AppIcon from './AppIcon.vue'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
@@ -458,6 +459,9 @@ async function backToGrid(): Promise<void> {
     overviewFocus.focus()
   } else overviewTop.value?.focusHeading()
 }
+
+// Zurück und Vor in der Titelzeile (app-rahmen/30).
+useViewHistory({ list, showSessionList })
 
 /** „Features“ über dem Raster: statt der Session-Listen das Board des Ordners. */
 function showFeatures(): void {

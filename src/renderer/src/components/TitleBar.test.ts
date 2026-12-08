@@ -4,6 +4,8 @@ import { mountWithApp } from '../../../../tests/unit/mount'
 import type { Environment } from '../../../shared/environment'
 import { useDrawerStore } from '../stores/drawer'
 import { useTerminalsStore } from '../stores/terminals'
+import { useViewHistoryStore } from '../stores/view-history'
+import type { View } from '../view-history'
 import TitleBar from './TitleBar.vue'
 
 const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
@@ -61,7 +63,8 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
     expect(folder.text()).toBe('Nordlicht')
     expect(folder.find('svg.brand-logo').exists()).toBe(true)
-    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'switch', 'search'])
+    // ☰, Seitenleiste, Zurück und Vor (30), der Umschalter des Ordners (29), die Suche.
+    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'bar-button', 'bar-button', 'switch', 'search'])
     expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
 
     const search = wrapper.get('button.search')
@@ -98,6 +101,41 @@ describe('TitleBar (app-rahmen/28)', () => {
 
     drawer.focusToggle()
     expect(document.activeElement).toBe(wrapper.get('.sidebar-toggle').element)
+  })
+
+  it('Zurück und Vor (app-rahmen/30): aus ohne Verlauf, mit Tooltip und Kürzel, nur in der Umgebung', async () => {
+    const { wrapper } = mountBar({ environment })
+    const back = wrapper.get('.history-back')
+    const forward = wrapper.get('.history-forward')
+    expect(back.attributes('aria-label')).toBe('Zurück')
+    expect(back.attributes('title')).toBe('Zurück (Alt+←)')
+    expect(forward.attributes('title')).toBe('Vor (Alt+→)')
+    expect(back.attributes('disabled')).toBeDefined()
+    expect(forward.attributes('disabled')).toBeDefined()
+
+    const history = useViewHistoryStore()
+    const show = vi.fn(() => Promise.resolve())
+    let now: View = { kind: 'features' }
+    history.attach({ resolves: () => true, show, current: () => now })
+    history.record({ kind: 'grid' })
+    history.record({ kind: 'features' })
+    await nextTick()
+    expect(back.attributes('disabled')).toBeUndefined()
+    expect(forward.attributes('disabled')).toBeDefined()
+
+    now = { kind: 'grid' }
+    await back.trigger('click')
+    expect(show).toHaveBeenCalledExactlyOnceWith({ kind: 'grid' })
+    expect(back.attributes('disabled')).toBeDefined()
+    expect(forward.attributes('disabled')).toBeUndefined()
+  })
+
+  it('Zurück und Vor auf Englisch, unter macOS mit Cmd+[ und Cmd+]; ohne Umgebung gibt es sie nicht', () => {
+    const { wrapper } = mountBar({ environment, language: 'en', host: 'darwin' })
+    expect(wrapper.get('.history-back').attributes('title')).toBe('Back (Cmd+[)')
+    expect(wrapper.get('.history-forward').attributes('title')).toBe('Forward (Cmd+])')
+    unmount?.()
+    expect(mountBar().wrapper.find('.history-back').exists()).toBe(false)
   })
 
   it('Alt allein öffnet das Menü am Knopf; AltGr, Alt mit Taste und Alt mit Maus nicht', async () => {

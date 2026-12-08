@@ -19,10 +19,12 @@ import type { Environment } from '../../../shared/environment'
 import { altAlone } from '../alt-alone'
 import { api } from '../app/api'
 import { appShortcut } from '../app/shortcut'
+import { historyShortcut } from '../history-keys'
 import { useMessages } from '../i18n'
 import { useDrawerStore } from '../stores/drawer'
 import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
+import { useViewHistoryStore } from '../stores/view-history'
 import AppIcon from './AppIcon.vue'
 import FolderSwitcher from './FolderSwitcher.vue'
 import ProjectSetup from './setup/ProjectSetup.vue'
@@ -32,6 +34,7 @@ defineProps<{ environment?: Environment | undefined }>()
 const t = useMessages()
 const drawer = useDrawerStore()
 const sidebar = useSidebarStore()
+const viewHistory = useViewHistoryStore()
 /** Unter macOS steht das Menü in der Menüleiste des Systems, links die Ampel. */
 const mac = api.host.id === 'darwin'
 const searchShortcut = appShortcut.command('fileSearch')
@@ -123,6 +126,31 @@ onBeforeUnmount(() => {
       >
         <AppIcon name="panel" />
       </button>
+      <!-- Zurück und Vor zwischen den zuletzt gezeigten Ansichten (app-rahmen/30). -->
+      <button
+        v-if="environment"
+        type="button"
+        class="bar-button history-back"
+        :aria-label="t.environment.titleBar.back"
+        :title="t.environment.titleBar.backTitle(historyShortcut(api.host, 'back'))"
+        :disabled="!viewHistory.hasBack"
+        :inert="drawer.visible"
+        @click="viewHistory.back()"
+      >
+        <AppIcon name="back" />
+      </button>
+      <button
+        v-if="environment"
+        type="button"
+        class="bar-button history-forward"
+        :aria-label="t.environment.titleBar.forward"
+        :title="t.environment.titleBar.forwardTitle(historyShortcut(api.host, 'forward'))"
+        :disabled="!viewHistory.hasForward"
+        :inert="drawer.visible"
+        @click="viewHistory.forward()"
+      >
+        <AppIcon name="arrow" />
+      </button>
     </div>
     <div v-if="environment" class="main" :inert="drawer.visible">
       <FolderSwitcher :environment="environment" />
@@ -194,9 +222,15 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.bar-button:hover {
+.bar-button:hover:not(:disabled) {
   color: var(--text);
   background: var(--hover);
+}
+
+/* Zurück und Vor ohne Ziel: da, aber zurückgenommen. */
+.bar-button:disabled {
+  opacity: .38;
+  cursor: default;
 }
 
 .sidebar-toggle {
@@ -260,7 +294,7 @@ onBeforeUnmount(() => {
   color: var(--hidden);
 }
 
-.inactive .bar-button:hover {
+.inactive .bar-button:hover:not(:disabled) {
   color: var(--muted);
 }
 

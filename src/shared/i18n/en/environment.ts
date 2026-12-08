@@ -25,7 +25,11 @@ export const environment: EnvironmentMessages = {
       openFolder: 'Open folder …',
       startPage: 'Home',
       branch: (name: string) => `Branch: ${name}`
-    }
+    },
+    back: 'Back',
+    forward: 'Forward',
+    backTitle: (shortcut: string) => `Back (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Forward (${shortcut})`
   },
   app: {
     opening: 'Opening Minimap …',

@@ -1,0 +1,116 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { View } from '../view-history'
+import { useViewHistoryStore, type ViewHistoryHost } from './view-history'
+
+const grid: View = { kind: 'grid' }
+const features: View = { kind: 'features' }
+const board: View = { kind: 'board', feature: 'f' }
+
+/** Eine Umgebung, die das Gezeigte selbst nachführt. */
+function environment(overrides: Partial<ViewHistoryHost> = {}) {
+  const state = { now: grid }
+  const show = vi.fn(async (view: View): Promise<void> => {
+    state.now = view
+  })
+  const host: ViewHistoryHost = { resolves: () => true, show, current: () => state.now, ...overrides }
+  return { host, state, show }
+}
+
+beforeEach(() => setActivePinia(createPinia()))
+
+describe('Verlauf der Ansichten im Fenster (app-rahmen/30)', () => {
+  it('ohne Umgebung ist alles aus', async () => {
+    const history = useViewHistoryStore()
+    history.record(grid)
+    history.record(features)
+    expect(history.hasBack).toBe(false)
+    await history.back()
+  })
+
+  it('Zurück zeigt die frühere Ansicht und zählt dabei nicht als neuer Wechsel; Vor kehrt zurück', async () => {
+    const history = useViewHistoryStore()
+    const { host, state, show } = environment()
+    history.attach(host)
+    history.record(grid)
+    history.record(features)
+    history.record(board)
+    state.now = board
+
+    await history.back()
+    expect(show).toHaveBeenLastCalledWith(features)
+    expect(history.hasForward).toBe(true)
+    await history.back()
+    expect(show).toHaveBeenLastCalledWith(grid)
+    expect(history.hasBack).toBe(false)
+    await history.forward()
+    expect(show).toHaveBeenLastCalledWith(features)
+    expect(history.hasForward).toBe(true)
+  })
+
+  it('was während des Wechsels sichtbar wird, kommt nicht in den Verlauf', async () => {
+    const history = useViewHistoryStore()
+    const { host, state, show } = environment()
+    show.mockImplementation(async (view: View) => {
+      history.record({ kind: 'archive' })
+      state.now = view
+    })
+    history.attach(host)
+    history.record(grid)
+    history.record(features)
+    state.now = features
+    await history.back()
+    expect(history.hasForward).toBe(true)
+    await history.forward()
+    expect(history.hasForward).toBe(false)
+  })
+
+  it('bricht der Wechsel ab, etwa bei „Abbrechen“ in der Rückfrage, bleibt der Verlauf, wie er war', async () => {
+    const history = useViewHistoryStore()
+    const { host, state, show } = environment()
+    show.mockResolvedValue(undefined)
+    history.attach(host)
+    history.record(grid)
+    history.record(features)
+    state.now = features
+    await history.back()
+    expect(history.hasBack).toBe(true)
+    expect(history.hasForward).toBe(false)
+  })
+
+  it('endet der Wechsel woanders, ist das eine neue Ansicht', async () => {
+    const history = useViewHistoryStore()
+    const { host, state, show } = environment()
+    show.mockImplementation(async () => {
+      state.now = board
+    })
+    history.attach(host)
+    history.record(grid)
+    history.record(features)
+    state.now = features
+    await history.back()
+    expect(history.hasBack).toBe(true)
+    expect(history.hasForward).toBe(false)
+  })
+
+  it('Einträge, die es nicht mehr gibt, werden übersprungen', async () => {
+    const history = useViewHistoryStore()
+    const { host, state, show } = environment({ resolves: (view) => view.kind !== 'board' })
+    history.attach(host)
+    history.record(grid)
+    history.record(board)
+    history.record(features)
+    state.now = features
+    await history.back()
+    expect(show).toHaveBeenLastCalledWith(grid)
+  })
+
+  it('beim Abmelden beginnt der Verlauf neu', () => {
+    const history = useViewHistoryStore()
+    const detach = history.attach(environment().host)
+    history.record(grid)
+    history.record(features)
+    detach()
+    expect(history.hasBack).toBe(false)
+  })
+})
