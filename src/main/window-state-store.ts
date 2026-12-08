@@ -29,7 +29,10 @@ export function rememberWindowState(path: string, window: BrowserWindow): void {
   window.on('close', () => {
     const bounds = window.getNormalBounds()
     try {
-      appData().replace(APP_FILES.windowState, { ...readAll(), [path]: { ...bounds, maximized: window.isMaximized() } })
+      appData().update(APP_FILES.windowState, (current) => ({
+        ...asObject(current),
+        [path]: { ...bounds, maximized: window.isMaximized() }
+      }))
     } catch (error) {
       logError('window-state.write', error)
     }

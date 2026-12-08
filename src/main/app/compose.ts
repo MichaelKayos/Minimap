@@ -92,7 +92,7 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
     packaged: app.isPackaged,
     runtime: process.versions.electron
   })
-  provideAppData(createAppData(appFile))
+  provideAppData(createAppData(appFile, logger))
   logToFolder(logFolder())
   logUncaught()
   providePages(appPages)

@@ -16,9 +16,12 @@ function isStoredEntry(value: unknown): value is StoredEntry {
   return typeof entry?.path === 'string' && typeof entry.openedAt === 'number'
 }
 
-function readEntries(data: AppData): StoredEntry[] {
-  const stored = data.read(APP_FILES.environments)
+function entriesOf(stored: unknown): StoredEntry[] {
   return Array.isArray(stored) ? stored.filter(isStoredEntry) : []
+}
+
+function readEntries(data: AppData): StoredEntry[] {
+  return entriesOf(data.read(APP_FILES.environments))
 }
 
 /** Neueste zuerst. */
@@ -30,10 +33,15 @@ export function listRecentEnvironments(data: AppData): RecentEnvironment[] {
 
 /** Gibt den entfernten Eintrag zurück: Nur er lässt sich danach zurückholen. */
 export function forgetEnvironment(data: AppData, path: string): StoredEntry | undefined {
-  const entries = readEntries(data)
-  const removed = entries.find((entry) => entry.path === path)
+  // Ein unbekannter Pfad lässt die Datei unberührt, auch eine kaputte.
+  if (!isRecentEnvironment(data, path)) return undefined
+  let removed: StoredEntry | undefined
+  data.update(APP_FILES.environments, (current) => {
+    const entries = entriesOf(current)
+    removed = entries.find((entry) => entry.path === path)
+    return entries.filter((entry) => entry.path !== path)
+  })
   if (!removed) return undefined
-  data.replace(APP_FILES.environments, entries.filter((entry) => entry.path !== path))
   return { path: removed.path, openedAt: removed.openedAt }
 }
 
@@ -43,18 +51,19 @@ export function isRecentEnvironment(data: AppData, path: string): boolean {
 }
 
 export function rememberEnvironment(data: AppData, path: string): void {
-  const entries: StoredEntry[] = [
+  data.update(APP_FILES.environments, (current) => [
     { path, openedAt: Date.now() },
-    ...readEntries(data).filter((entry) => entry.path !== path)
-  ]
-  data.replace(APP_FILES.environments, entries)
+    ...entriesOf(current).filter((entry) => entry.path !== path)
+  ])
 }
 
 /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück, außer er ist schon wieder da (U19). */
 export function restoreEnvironment(data: AppData, entry: StoredEntry): void {
-  const entries = readEntries(data)
-  if (entries.some(({ path }) => path === entry.path)) return
-  data.replace(APP_FILES.environments, [...entries, { path: entry.path, openedAt: entry.openedAt }])
+  if (isRecentEnvironment(data, entry.path)) return
+  data.update(APP_FILES.environments, (current) => [
+    ...entriesOf(current),
+    { path: entry.path, openedAt: entry.openedAt }
+  ])
 }
 
 /** Markiert die Einträge, deren Ordner fehlt. Die Startseite zeigt sie mit Hinweis (U19). */

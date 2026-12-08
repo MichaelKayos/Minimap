@@ -1,6 +1,6 @@
 /**
  * Port „App-Daten“: Die Dateien der App im Nutzerdatenordner (nicht die von
- * Claude Code). Lesen, einen Schlüssel setzen, eine Datei ersetzen.
+ * Claude Code). Lesen, einen Schlüssel setzen, eine Datei ändern.
  * Umgesetzt in `adapters/app-data/`.
  */
 
@@ -25,9 +25,14 @@ export interface AppData {
   /**
    * Setzt einen Schlüssel der Datei (ein Objekt); die übrigen bleiben. `undefined` entfernt ihn.
    * Lesen, Ändern und Schreiben laufen ohne Unterbrechung: Zwei Schreiber derselben Datei
-   * verlieren einander keine Schlüssel.
+   * verlieren einander keine Schlüssel. Eine Datei, die kein JSON enthält, bleibt vorher als
+   * `<name>.corrupt-<Zeitstempel>` erhalten und kommt ins Protokoll.
    */
   setKey(file: AppFile, key: string, value: unknown): void
-  /** Ersetzt den ganzen Inhalt der Datei. */
-  replace(file: AppFile, value: unknown): void
+  /**
+   * Liest die Datei (`undefined`, wenn es sie nicht gibt oder sie kein JSON enthält), ruft `change`
+   * mit dem Inhalt auf und ersetzt die Datei durch das Ergebnis, in einem Zug.
+   * Eine Datei mit neuerer `version` bleibt unverändert; `change` läuft dann nicht.
+   */
+  update(file: AppFile, change: (current: unknown) => unknown): void
 }
