@@ -70,7 +70,10 @@
   },
   "health": {
     "maxCyclomatic": 20,
-    "maxCognitive": 15
+    "maxCognitive": 15,
+    // CRAP-Schwelle (fallow-Standard), bestätigt in codebase-quality/17. fallow meldet ab 30,0
+    // einschließlich; die Coverage dafür schreibt `npm test` (codebase-quality/13).
+    "maxCrap": 30
   },
   // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür
   // meldet es als überflüssig. Ergänzt wird nur, was Git nicht ausschließt.
