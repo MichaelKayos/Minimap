@@ -73,6 +73,12 @@ export const dialogs = {
     shown: 'Text im Terminal:',
     open: 'Im Browser öffnen'
   },
+  leaveUnanswered: {
+    message: 'Das Fenster antwortet nicht.',
+    detail: 'Ungespeicherte Änderungen darin gehen beim Schließen verloren.',
+    leave: 'Trotzdem schließen',
+    stay: 'Offen lassen'
+  },
   // Die Oberfläche eines Fensters ist abgestürzt (A15).
   crash: {
     message: 'Die Ansicht ist abgestürzt',

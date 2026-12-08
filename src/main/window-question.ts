@@ -1,14 +1,22 @@
 /**
  * Eine Rückfrage, die die Oberfläche eines Fensters zeigt statt einer Meldung
  * des Systems. Sie endet immer: Schließt, stürzt oder lädt das Fenster neu,
- * gilt sie als abgebrochen.
+ * gilt sie als abgebrochen. Antwortet die Oberfläche nicht innerhalb von
+ * `QUESTION_TIMEOUT_MS`, fragt stattdessen der Dialog des Systems (technik/97).
  */
 import type { Page } from './ports/page'
 import { scopeOf } from './ipc/window-scope'
 
+/** Wie lange die Oberfläche Zeit hat, bevor die App anders fragt. */
+export const QUESTION_TIMEOUT_MS = 10_000
+
 interface WindowQuestions<T> {
-  /** Stellt die Frage; `send` schickt sie mit ihrer Nummer ans Fenster. */
-  ask(owner: Page, send: (requestId: number) => void): Promise<T>
+  /**
+   * Stellt die Frage; `send` schickt sie mit ihrer Nummer ans Fenster. Bleibt die
+   * Antwort aus, gilt die der `unanswered`-Frage, etwa einer Meldung des Systems;
+   * ohne sie wartet die Frage ohne Grenze.
+   */
+  ask(owner: Page, send: (requestId: number) => void, unanswered?: () => Promise<T>): Promise<T>
   /** Nur das Fenster, das gefragt wurde, darf antworten. */
   answer(requestId: number, value: T, from: Page): void
 }
@@ -22,7 +30,7 @@ export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
       const question = open.get(requestId)
       if (question?.owner === from) question.answer(value)
     },
-    ask(owner, send) {
+    ask(owner, send, unanswered) {
       if (owner.isDestroyed()) return Promise.resolve(cancelled)
       const requestId = ++last
       return new Promise((resolve) => {
@@ -31,10 +39,21 @@ export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
         const scope = scopeOf(owner)
         const pending = { dispose: () => done(cancelled) }
         function done(value: T): void {
-          if (!open.delete(requestId)) return
-          scope.disown(pending)
+          if (!finish()) return
           resolve(value)
         }
+        function finish(): boolean {
+          if (!open.delete(requestId)) return false
+          clearTimeout(timer)
+          scope.disown(pending)
+          return true
+        }
+        // Hängt die Oberfläche, ohne abzustürzen, würde die Frage sonst ewig offen bleiben.
+        const timer = unanswered
+          ? setTimeout(() => {
+              if (finish()) resolve(unanswered())
+            }, QUESTION_TIMEOUT_MS)
+          : undefined
         open.set(requestId, { owner, answer: done })
         scope.own(pending)
         send(requestId)

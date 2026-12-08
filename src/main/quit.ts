@@ -104,16 +104,18 @@ async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   return choice === 'keep'
 }
 
-/** Prüft jedes Beenden der App, etwa mit Cmd+Q, und fragt dann vielleicht nach. */
+/**
+ * Prüft jedes Beenden der App, etwa mit Cmd+Q, und fragt dann vielleicht nach.
+ * Ein Beenden, das während einer offenen Frage kommt, merkt sie sich und fragt
+ * nach dem Ende der ersten noch einmal, wenn die App dann nicht endet.
+ */
 export function askBeforeQuit(deps: QuitDependencies): void {
   let allowed = false
   let asking = false
-  app.on('before-quit', (event) => {
-    if (allowed) return
-    // Electron wartet nicht. Die App beendet sich danach selbst noch einmal.
-    event.preventDefault()
-    if (asking) return
+  let again = false
+  const ask = (): void => {
     asking = true
+    again = false
     void mayQuit(deps)
       .then((quit) => {
         if (!quit) return
@@ -122,6 +124,16 @@ export function askBeforeQuit(deps: QuitDependencies): void {
         app.quit()
       })
       .catch((error: unknown) => logError('App beenden', error))
-      .finally(() => (asking = false))
+      .finally(() => {
+        asking = false
+        if (again && !allowed) ask()
+      })
+  }
+  app.on('before-quit', (event) => {
+    if (allowed) return
+    // Electron wartet nicht. Die App beendet sich danach selbst noch einmal.
+    event.preventDefault()
+    if (asking) again = true
+    else ask()
   })
 }

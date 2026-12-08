@@ -63,6 +63,7 @@ function askBeforeClosing(window: BrowserWindow): void {
         confirmed = true
         window.close()
       })
+      .catch((error: unknown) => logError('Fenster schließen', error))
       .finally(() => (asking = false))
   })
 }

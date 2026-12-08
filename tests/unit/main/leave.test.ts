@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { leaveRequested } from '../../../src/shared/contract/app'
 import { trackWindowScopes } from '../../../src/main/ipc/window-scope'
 import { askToLeave, answerLeave } from '../../../src/main/leave'
+import { QUESTION_TIMEOUT_MS } from '../../../src/main/window-question'
+import { fakeSystemHost } from '../fake-system-host'
 import { asContents, createFakeWebContents as createContents } from '../fake-window'
 
 // Wie im Zusammenbau: Der Bereich jeder Seite endet, wenn sie weg ist oder neu lädt.
@@ -102,5 +104,44 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
     answerLeave(id, false, asContents(contents))
     answerLeave(id, true, asContents(contents))
     await expect(answer).resolves.toBe(false)
+  })
+
+  it('fragt nach der Zeitgrenze mit dem Dialog des Systems, wenn die Seite nie antwortet', async () => {
+    vi.useFakeTimers()
+    const host = fakeSystemHost()
+    try {
+      const contents = createFakeWebContents()
+      host.dialog.message.mockResolvedValueOnce(0)
+      const answer = askToLeave(asContents(contents))
+      await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS - 1)
+      expect(host.dialog.message).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(answer).resolves.toBe(true)
+      expect(host.dialog.message).toHaveBeenCalledOnce()
+
+      // Eine späte Antwort ändert nichts; die nächste Frage läuft wieder normal.
+      answerLeave(requestId(contents), false, asContents(contents))
+      host.dialog.message.mockResolvedValueOnce(1)
+      const again = askToLeave(asContents(contents))
+      await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS)
+      await expect(again).resolves.toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hält die Frist nicht mehr, sobald die Seite geantwortet hat', async () => {
+    vi.useFakeTimers()
+    const host = fakeSystemHost()
+    try {
+      const contents = createFakeWebContents()
+      const answer = askToLeave(asContents(contents))
+      answerLeave(requestId(contents), false, asContents(contents))
+      await expect(answer).resolves.toBe(false)
+      await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS * 2)
+      expect(host.dialog.message).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

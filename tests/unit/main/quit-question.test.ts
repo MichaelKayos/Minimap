@@ -28,6 +28,7 @@ vi.mock('../../../src/main/windows', () => ({
 }))
 
 const { askQuit, questionPage, quitAnswerReceived } = await import('../../../src/main/quit-question')
+const { QUESTION_TIMEOUT_MS } = await import('../../../src/main/window-question')
 
 type FakePage = Page & EventEmitter & { sent: QuitQuestion[] }
 
@@ -129,5 +130,26 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
       defaultId: 0,
       cancelId: 2
     })])
+  })
+
+  it('fragt nach der Zeitgrenze mit der Meldung des Systems, wenn die Seite nie antwortet', async () => {
+    vi.useFakeTimers()
+    try {
+      const project = window()
+      electron.focused = project
+      electron.all = [project]
+      electron.nativeResponse = 2
+      const answer = askQuit(1)
+      await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS - 1)
+      expect(electron.nativeCalls).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(answer).resolves.toBe('cancel')
+      expect(electron.nativeCalls).toHaveLength(1)
+      // Eine späte Antwort der Seite ändert nichts mehr.
+      quitAnswerReceived(project.sent[0]!.requestId, 'stop', project)
+    } finally {
+      vi.useRealTimers()
+      endScopeOf(window())
+    }
   })
 })
