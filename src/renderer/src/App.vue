@@ -343,7 +343,7 @@ textarea,
 /*
  * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
  * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
- * bündig mit Umschalter und Suchfeld darüber (sessions/42). `:where` hält die
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
  * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
  * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
  */
@@ -351,7 +351,7 @@ textarea,
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
   overflow: hidden;
   color: var(--text);
   border-radius: var(--radius-s);

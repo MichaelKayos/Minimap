@@ -739,21 +739,21 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeVisible()
   })
 
-  test('springt im Baum per Tippen, hat „Ordner wechseln“ unten und den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
+  test('springt im Baum per Tippen und hat den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
     // Der Hinweis gilt, bis zum ersten Mal etwas aus dem Baum gezogen wurde: für den Fall frisch.
     await inPage(() => localStorage.removeItem('minimap.explorer.drag-hint-seen'))
     await openProject()
     const footer = () => find('#environment-explorer .explorer-footer')
     const hint = () => find('.drag-hint', footer())
-    await expect(find('button.switch-folder', footer())).toHaveText('Ordner wechseln', innerText)
     await expect(hint()).toHaveText('Dateien in eine offene Session oder ein Ticket ziehen.', innerText)
-    // Von oben nach unten: Suche, Wurzel, Baum, dann die Fußleiste mit „Ordner wechseln“.
+    // Von oben nach unten: Baum, dann die Fußleiste. Suche und Ordnerwechsel stehen in der Titelzeile (app-rahmen/31).
     const order = await inPage(() => {
       const top = (selector) => document.querySelector(selector).getBoundingClientRect().top
-      return [top('#environment-explorer .search-trigger'), top('#environment-explorer .environment-name'),
-        top('#environment-explorer [role="tree"]'), top('#environment-explorer .explorer-footer')]
+      return [top('#environment-explorer [role="tree"]'), top('#environment-explorer .explorer-footer')]
     })
     expect([...order].sort((a, b) => a - b)).toEqual(order)
+    await expect(find('#environment-explorer .search-trigger')).not.toBeAttached()
+    await expect(find('#environment-explorer .switch-folder')).not.toBeAttached()
 
     // Tippen springt zum ersten Eintrag mit diesem Anfang; nach einer Pause beginnt ein neues Wort.
     const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
@@ -782,7 +782,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await explorerRow('README.md').dragTo(find('.new-session'))
     await expect(hint()).not.toBeAttached()
     expect(await inPage(() => localStorage.getItem('minimap.explorer.drag-hint-seen'))).not.toBeNull()
-    await expect(find('button.switch-folder', footer())).toBeVisible()
   })
 
   test('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {
@@ -4878,8 +4877,6 @@ ${before}`)
       const mod = isMac ? 'Cmd' : 'Ctrl'
       await expect(find('.new-session')).toHaveAttribute('title',
         `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`)
-      await expect(find('button.switch-folder')).toHaveAttribute('title',
-        `Ordner wechseln (${isMac ? 'Cmd+O' : 'Ctrl+Shift+O'})`)
       await tile().click()
       await expect(find('.context-top button.back')).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       // Das Kürzel Strg+Umschalt+S gehört jetzt dem Reiter „Sessions“ der Seitenleiste (sessions/42).

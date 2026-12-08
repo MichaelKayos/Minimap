@@ -59,6 +59,14 @@ export const app = {
   }),
   /** Die Breite der Seitenleiste hat sich geändert, auch in einem anderen Fenster. Geht an alle Fenster. */
   sidebarWidthChanged: event('app.sidebar-width-changed', type<number>()),
+  /** Ist die Seitenleiste eingeklappt (app-rahmen/31)? `false`, solange der Nutzer sie nie eingeklappt hat. */
+  sidebarCollapsed: request('app.sidebar-collapsed', { in: none, out: type<boolean>() }),
+  /** Der Nutzer hat die Seitenleiste im breiten Fenster ein- oder ausgeklappt. */
+  setSidebarCollapsed: message('app.set-sidebar-collapsed', { in: v.boolean() }),
+  /** Die Seitenleiste wurde ein- oder ausgeklappt, auch in einem anderen Fenster. Geht an alle Fenster. */
+  sidebarCollapsedChanged: event('app.sidebar-collapsed-changed', type<boolean>()),
+  /** „Ansicht → Seitenleiste“ wurde gewählt: Das Fenster vorn tut, was sein Knopf in der Titelzeile tut. */
+  sidebarToggleRequested: event('app.sidebar-toggle-requested', type<void>()),
   /**
    * Eine Meldung des Hauptprozesses, die zu diesem Fenster gehört, etwa ein
    * gescheitertes Beenden (U8). Das Fenster zeigt sie als Hinweis.

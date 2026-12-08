@@ -42,6 +42,7 @@ export const menu: MenuMessages = {
   },
   view: {
     label: { darwin: 'View', win32: 'View', linux: 'View' },
+    sidebar: 'Sidebar',
     reload: 'Reload',
     forceReload: 'Force Reload',
     devTools: 'Developer Tools',

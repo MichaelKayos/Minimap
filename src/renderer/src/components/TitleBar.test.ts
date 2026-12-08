@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { mountWithApp } from '../../../../tests/unit/mount'
 import type { Environment } from '../../../shared/environment'
 import { useDrawerStore } from '../stores/drawer'
+import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
 import { useViewHistoryStore } from '../stores/view-history'
 import type { View } from '../view-history'
@@ -57,7 +58,8 @@ describe('TitleBar (app-rahmen/28)', () => {
     const toggle = wrapper.get('.sidebar-toggle')
     expect(toggle.attributes('aria-label')).toBe('Seitenleiste')
     expect(toggle.attributes('aria-controls')).toBe('environment-explorer')
-    expect(toggle.attributes('aria-expanded')).toBe('false')
+    // Breites Fenster, nicht eingeklappt: Die Seitenleiste ist zu sehen.
+    expect(toggle.attributes('aria-expanded')).toBe('true')
     // Der Umschalter des Ordners (29) hat `FolderSwitcher.test.ts`; Zurück und Vor (30) gibt es hier noch nicht.
     const folder = wrapper.get('button.switch')
     expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
@@ -101,6 +103,28 @@ describe('TitleBar (app-rahmen/28)', () => {
 
     drawer.focusToggle()
     expect(document.activeElement).toBe(wrapper.get('.sidebar-toggle').element)
+  })
+
+  it('Der Knopf ist in jeder Breite da; eingeklappt schrumpft der linke Teil, aria-expanded folgt (app-rahmen/31)', async () => {
+    const { wrapper } = mountBar({ environment })
+    const sidebar = useSidebarStore()
+    const toggle = wrapper.get('.sidebar-toggle')
+    expect(wrapper.get('header').classes()).not.toContain('side-closed')
+
+    sidebar.collapsed = true
+    await nextTick()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('header').classes()).toContain('side-closed')
+
+    // Im schmalen Fenster zählt die Schublade, nicht der gemerkte Stand.
+    const drawer = useDrawerStore()
+    drawer.narrow = true
+    await nextTick()
+    expect(wrapper.get('header').classes()).not.toContain('side-closed')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    drawer.open = true
+    await nextTick()
+    expect(toggle.attributes('aria-expanded')).toBe('true')
   })
 
   it('Zurück und Vor (app-rahmen/30): aus ohne Verlauf, mit Tooltip und Kürzel, nur in der Umgebung', async () => {

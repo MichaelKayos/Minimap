@@ -43,12 +43,11 @@ type Wrapper = VueWrapper
 
 async function mountTree(
   root: ExplorerEntry[] = ROOT,
-  options: { host?: 'win32' | 'darwin'; slots?: Record<string, string> } = {}
+  options: { host?: 'win32' | 'darwin' } = {}
 ) {
   const mounted = mountWithApp(FileExplorer, {
     props: { environmentName: 'Beispielprojekt' },
-    ...(options.host ? { api: { host: { id: options.host } } } : {}),
-    ...(options.slots ? { slots: options.slots } : {})
+    ...(options.host ? { api: { host: { id: options.host } } } : {})
   })
   mounted.api.emit('explorer.listing', { folder: '', entries: root })
   await flushPromises()
@@ -82,7 +81,9 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 describe('FileExplorer: Baum', () => {
   it('zeigt die Zeilen als Baum mit Ebene, Verweisen und dem Namen der Umgebung', async () => {
     const { wrapper } = await mountTree([folder('docs'), file('a.md', 'inside'), file('b.md')])
-    expect(wrapper.get('.environment-name').text()).toBe('Beispielprojekt')
+    // Name und Suche stehen nicht mehr hier: Ordner und „Datei suchen“ trägt die Titelzeile (app-rahmen/31).
+    expect(wrapper.find('.environment-name').exists()).toBe(false)
+    expect(wrapper.find('.search-trigger').exists()).toBe(false)
     expect(tree(wrapper).attributes('aria-label')).toBe('Beispielprojekt')
     expect(paths(wrapper)).toEqual(['docs', 'a.md', 'b.md'])
     expect(row(wrapper, 'docs').attributes('aria-expanded')).toBe('false')
@@ -177,32 +178,16 @@ describe('FileExplorer: Baum', () => {
     expect(selected(wrapper)).toEqual(['start.txt'])
     expect(row(wrapper, 'start.txt').classes()).toContain('selected')
   })
-
-  it('öffnet über die Lupe die Suche, mit dem Kürzel im Tooltip', async () => {
-    const { wrapper, terminals } = await mountTree()
-    const trigger = wrapper.get('button.search-trigger')
-    expect(trigger.attributes('aria-label')).toBe('Datei suchen')
-    expect(trigger.attributes('title')).toBe('Datei suchen (Ctrl+P)')
-    expect(trigger.get('kbd').text()).toBe('Ctrl+P')
-    await trigger.trigger('click')
-    expect(terminals.searchOpen).toBe(true)
-  })
-
-  it('schreibt das Kürzel unter macOS mit Cmd', async () => {
-    const { wrapper } = await mountTree(ROOT, { host: 'darwin' })
-    expect(wrapper.get('button.search-trigger kbd').text()).toBe('Cmd+P')
-  })
 })
 
 describe('FileExplorer: Fußleiste und Ziehen-Hinweis (dateien/23)', () => {
-  it('zeigt den Hinweis und den Platz für „Ordner wechseln“ unter dem Baum', async () => {
-    const { wrapper } = await mountTree(ROOT, { slots: { 'folder-action': '<button class="switch-folder">Ordner wechseln</button>' } })
+  it('zeigt den Hinweis unter dem Baum, ohne Ordnerwechsel (der steht in der Titelzeile)', async () => {
+    const { wrapper } = await mountTree()
     const footer = wrapper.get('footer.explorer-footer')
     expect(footer.get('.drag-hint').text()).toBe('Dateien in eine offene Session oder ein Ticket ziehen.')
-    expect(footer.get('.folder-action button.switch-folder').text()).toBe('Ordner wechseln')
-    // Von oben nach unten: Kopf, Baum, Fußleiste.
+    expect(footer.find('.folder-action').exists()).toBe(false)
+    // Von oben nach unten: Baum, Fußleiste.
     const order = wrapper.html()
-    expect(order.indexOf('search-trigger')).toBeLessThan(order.indexOf('role="tree"'))
     expect(order.indexOf('role="tree"')).toBeLessThan(order.indexOf('explorer-footer'))
   })
 
@@ -212,21 +197,14 @@ describe('FileExplorer: Fußleiste und Ziehen-Hinweis (dateien/23)', () => {
     expect(wrapper.find('footer').exists()).toBe(false)
   })
 
-  it('behält die Fußleiste ohne Hinweis, solange ein Knopf darin steht', async () => {
-    localStorage.setItem(DRAG_HINT_KEY, '1')
-    const { wrapper } = await mountTree(ROOT, { slots: { 'folder-action': '<button class="switch-folder">Ordner wechseln</button>' } })
-    expect(wrapper.find('.drag-hint').exists()).toBe(false)
-    expect(wrapper.find('.switch-folder').exists()).toBe(true)
-  })
-
   it('nimmt den Hinweis mit dem ersten Ziehen weg und merkt es sich', async () => {
-    const { wrapper } = await mountTree(ROOT, { slots: { 'folder-action': '<button class="switch-folder">Ordner wechseln</button>' } })
+    const { wrapper } = await mountTree()
     const data = { setData: vi.fn(), effectAllowed: '' }
     await row(wrapper, 'README.md').trigger('dragstart', { dataTransfer: data })
     expect(data.setData).toHaveBeenCalled()
     expect(wrapper.find('.drag-hint').exists()).toBe(false)
     expect(localStorage.getItem(DRAG_HINT_KEY)).toBe('1')
-    expect(wrapper.find('.switch-folder').exists()).toBe(true)
+    expect(wrapper.find('footer').exists()).toBe(false)
   })
 
   it('zieht nichts, was sich nicht erwähnen lässt, und lässt den Hinweis stehen', async () => {

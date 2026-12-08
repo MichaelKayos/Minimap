@@ -2,7 +2,6 @@
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
-import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
@@ -39,7 +38,6 @@ import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
 import { treeMove } from '../explorer-keys'
 import ExplorerEntryRow from './ExplorerEntryRow.vue'
-import FileGlyph from './FileGlyph.vue'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
 defineProps<{ environmentName: string }>()
@@ -51,7 +49,6 @@ const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
-const searchShortcut = shortcutsFor(api.host).command('fileSearch')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
 const scroller = useTemplateRef('scroller')
@@ -353,18 +350,6 @@ function showMenu(row: EntryRow): void {
 
 <template>
   <header>
-    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
-      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="8.5" cy="8.5" r="4.7" />
-        <path d="m12 12 4 4" />
-      </svg>
-      <span>{{ t.files.explorer.searchFile }}</span>
-      <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
-    </button>
-    <p class="environment-name" :title="environmentName">
-      <FileGlyph :name="environmentName" folder expanded />
-      <bdi class="name">{{ environmentName }}</bdi>
-    </p>
     <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
   <div
@@ -422,16 +407,13 @@ function showMenu(row: EntryRow): void {
       </ul>
     </div>
   </div>
-  <footer v-if="showDragHint || $slots['folder-action']" class="explorer-footer">
+  <footer v-if="showDragHint" class="explorer-footer">
     <p v-if="showDragHint" class="drag-hint">
       <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M4 4h7M4 7.5h5M4 11h3M11 10l5 2.2-2.2.8-.8 2.2L11 10Z" />
       </svg>
       <span>{{ t.files.explorer.dragHint }}</span>
     </p>
-    <div v-if="$slots['folder-action']" class="folder-action">
-      <slot name="folder-action" />
-    </div>
   </footer>
 </template>
 
@@ -451,47 +433,7 @@ header {
   stroke-linejoin: round;
 }
 
-.search-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: calc(100% - 24px);
-  min-width: 0;
-  min-height: 35px;
-  margin: 0 12px 12px;
-  padding: 0 8px;
-  color: var(--muted);
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.search-trigger:hover {
-  color: var(--text);
-  border-color: var(--line-hover);
-}
-
-.search-trigger span {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.search-trigger kbd {
-  flex: none;
-  margin-left: auto;
-  padding: 1px 5px;
-  color: var(--muted);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: var(--text-s)/1.5 var(--sans);
-}
-
-/* Seltene Handgriffe für das ganze Feld unten; oben bleiben Suche und Baum. */
+/* Seltene Handgriffe für das ganze Feld unten. */
 .explorer-footer {
   flex-shrink: 0;
   display: grid;
@@ -514,24 +456,6 @@ header {
 
 .drag-hint .icon {
   margin-top: 1px;
-}
-
-.folder-action {
-  display: flex;
-}
-
-.environment-name {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 28px;
-  margin: 0;
-  padding: 0 12px 3px;
-  color: var(--text);
-  font-size: var(--text-m);
-  font-weight: 680;
-  white-space: nowrap;
 }
 
 .scroller {

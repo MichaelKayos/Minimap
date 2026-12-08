@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Die Seitenleiste (sessions/42): oben eine Zeile mit dem Umschalter
- * „Explorer | Sessions“ und „Alle zuklappen“ für den offenen Reiter, darunter
- * der Explorer oder der Session-Baum. Welcher Reiter offen ist, merkt sie sich
+ * Die Seitenleiste (sessions/42, app-rahmen/31): oben eine Zeile mit dem
+ * Umschalter „Explorer | Sessions“ über die volle Breite und „Alle zuklappen“
+ * für den offenen Reiter, darunter der Explorer oder der Session-Baum. Suche und
+ * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade.
  */
@@ -153,9 +154,7 @@ defineExpose({ show, reveal, focusCurrent })
       role="tabpanel"
       aria-labelledby="sidebar-tab-explorer"
     >
-      <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
-        <template #folder-action><slot name="folder-action" /></template>
-      </FileExplorer>
+      <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)" />
     </div>
     <div
       v-show="tab === 'sessions'"
@@ -173,9 +172,6 @@ defineExpose({ show, reveal, focusCurrent })
         @new-ticket-session="emit('new-ticket-session', $event)"
         @new-session="emit('new-session')"
       />
-      <footer class="sessions-footer">
-        <slot name="folder-action" />
-      </footer>
     </div>
     <SidebarResizer
       v-if="!narrow"
@@ -195,43 +191,43 @@ defineExpose({ show, reveal, focusCurrent })
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 12px 8px 10px 12px;
+  gap: 4px;
+  padding: 6px 10px 8px;
 }
 
+/* Der Schalter über die volle Breite, als eingelassene Fläche (Klick-Dummy). */
 .switch {
-  display: inline-flex;
-  flex: none;
-  overflow: hidden;
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
 }
 
 .switch [role='tab'] {
+  flex: 1;
   min-height: 26px;
-  padding: 3px 10px;
+  padding: 0 10px;
   color: var(--muted);
   background: none;
   border: 0;
+  border-radius: 5px;
   font: inherit;
-  font-size: var(--text-s);
-  font-weight: 600;
+  font-size: var(--text-m);
   cursor: pointer;
-}
-
-.switch [role='tab'] + [role='tab'] {
-  border-left: 1px solid var(--line);
 }
 
 .switch [role='tab']:hover {
   color: var(--text);
-  background: var(--hover);
 }
 
 .switch [role='tab'][aria-selected='true'] {
   color: var(--text);
-  background: var(--selected);
+  background: var(--hover);
+  font-weight: 600;
 }
 
 .switch [role='tab']:focus-visible {
@@ -244,7 +240,7 @@ defineExpose({ show, reveal, focusCurrent })
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-left: auto;
+  flex: none;
   padding: 0;
   color: var(--muted);
   background: none;
@@ -278,17 +274,6 @@ defineExpose({ show, reveal, focusCurrent })
   flex: 1;
   flex-direction: column;
   min-height: 0;
-}
-
-.sessions-footer {
-  display: flex;
-  flex-shrink: 0;
-  padding: 10px 12px 8px;
-  border-top: 1px solid var(--line);
-}
-
-.sessions-footer:empty {
-  display: none;
 }
 
 @media (forced-colors: active) {
