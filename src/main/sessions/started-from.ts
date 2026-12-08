@@ -80,34 +80,42 @@ export interface StartedFromStore {
   add(found: StartedFromPairs): boolean
 }
 
-/** Ist die Datei nicht lesbar, beginnt der Speicher leer. */
+/**
+ * Gibt es die Datei nicht oder enthält sie kein JSON, beginnt der Speicher leer.
+ * Ist sie nur gerade nicht lesbar, bleibt sie unberührt: `pairs()` ist dann leer,
+ * `add` schreibt nichts, und der nächste Aufruf liest erneut.
+ */
 export function createStartedFromStore(file: string, kept = STARTED_FROM_KEPT): StartedFromStore {
   let pairs: StartedFromPairs | undefined
 
-  function load(): StartedFromPairs {
+  function load(): StartedFromPairs | undefined {
     if (!pairs) {
-      pairs = {}
+      const loaded: StartedFromPairs = {}
       try {
         for (const [child, parent] of Object.entries(asObject(readJsonFile(file)))) {
-          if (typeof parent === 'string') pairs[child] = parent
+          if (typeof parent === 'string') loaded[child] = parent
         }
       } catch {
-        // Nicht lesbar: Der nächste Fund schreibt die Datei neu.
+        return undefined
       }
+      pairs = loaded
     }
     return pairs
   }
 
   return {
-    pairs: load,
+    pairs: () => load() ?? {},
     add(found) {
       const known = load()
+      if (!known) return false
       const fresh = Object.entries(found).filter(([child, parent]) => known[child] !== parent)
       if (!fresh.length) return false
       // Neu Gefundenes ans Ende, damit das Kürzen zuerst die ältesten Paare trifft.
       const rest = Object.entries(known).filter(([child]) => !fresh.some(([key]) => key === child))
-      pairs = Object.fromEntries([...rest, ...fresh].slice(-kept))
-      writeJsonFile(file, pairs)
+      const next = Object.fromEntries([...rest, ...fresh].slice(-kept))
+      // Erst nach dem Schreiben im Speicher: Schlägt es fehl, versucht es der nächste Fund erneut.
+      writeJsonFile(file, next)
+      pairs = next
       return true
     }
   }
