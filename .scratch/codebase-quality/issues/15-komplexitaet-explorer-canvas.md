@@ -16,7 +16,7 @@
   - [x] `src/main/explorer/canvas-file.ts` `saveCanvas`, `src/main/explorer/file-list.ts` `listFiles`, `src/shared/canvas/merge.ts` `mergeRecord`
 - [ ] Verhalten unverändert: vorhandene Tests grün; wo ein Template oder eine Funktion ohne Test zerlegt wird, kommt ein Test dazu, der das Verhalten vorher festhält.
 - [x] Keine Ausnahmen in `.fallowrc.jsonc` und keine `fallow-ignore`-Kommentare.
-- [ ] `npm run check` und `npm run test:e2e` grün.
+- [x] `npm run check` und `npm run test:e2e` grün.
 
 ## Comments
 
@@ -83,3 +83,5 @@ Nicht geprüft:
 - Die Zerlegung von `FilePreview.vue` (Template) und `FileExplorer.vue` (Template, `navigate`) ist nicht durch einen Test von vorher abgesichert. Deshalb bleibt das Kriterium „Verhalten unverändert“ offen.
 - Symlink- und Rechte-Tests sind unter Windows übersprungen.
 - `branch-watch.test.ts` schlug einmal im Gesamtlauf fehl und lief allein grün (schon vorher wackelig, nicht berührt).
+
+Zusammengeführt auf `claude/codebase-quality-tickets` (2026-12-08): Ticket 09 hatte `CanvasNotice` und `KeyAction` nicht mehr exportiert, die Zerlegung von `CanvasView.vue` importiert sie; wieder exportiert (eigener Commit). In `CanvasStyleBar.vue` gilt die Fassung dieses Tickets, sie löst die Klon-Gruppe aus Ticket 11 mit auf. `npm run check` grün; `npm run test:e2e` auf dem Endstand grün (fake 145, real 3, sprache 1, englisch 2; ein voriger Lauf hatte drei zeitabhängige Fehlschläge in Workflow-Board und Raster-Popup, die im erneuten Lauf derselben Stufe bestanden). Ein unabhängiges Review hat die zerlegten Funktionen und Vorlagen mit dem alten Code verglichen und nichts gefunden, was das Verhalten ändert. Das Kriterium „Verhalten unverändert“ bleibt trotzdem offen, weil für `FilePreview` und `FileExplorer` (`<template>`, `navigate`) kein Test vor der Zerlegung geschrieben wurde.
