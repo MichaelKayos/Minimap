@@ -72,6 +72,8 @@ const drawer = useDrawerStore()
 drawer.narrow = drawerLayout.matches
 drawer.open = false
 const drawerVisible = computed(() => drawer.visible)
+/** Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich hat die volle Breite (app-rahmen/31). */
+const sidebarClosed = computed(() => !drawer.narrow && sidebarWidth.collapsed)
 const content = ref<HTMLElement>()
 const overview = ref<HTMLElement>()
 const overviewTop = useTemplateRef('overviewTop')
@@ -264,6 +266,9 @@ async function showSidebarTab(tab: SidebarTab): Promise<void> {
   if (drawer.narrow && !drawerVisible.value) {
     drawer.open = true
     await nextTick()
+  } else if (sidebarClosed.value) {
+    sidebarWidth.setCollapsed(false)
+    await nextTick()
   }
   await sidePanel.value?.show(tab, true)
 }
@@ -366,9 +371,18 @@ async function showFeaturesFromMenu(): Promise<void> {
  */
 const backTarget = computed(() => backTargetOf(workflow.view, workflow.feature))
 
-/** Der Knopf der Seitenleiste in der Titelzeile (app-rahmen/28). */
+/**
+ * Der Knopf der Seitenleiste in der Titelzeile (app-rahmen/28) und „Ansicht →
+ * Seitenleiste“: im schmalen Fenster die Schublade, im breiten die Spalte.
+ */
 async function toggleSidebar(): Promise<void> {
-  if (!drawer.narrow) return
+  if (!drawer.narrow) {
+    sidebarWidth.setCollapsed(!sidebarWidth.collapsed)
+    if (sidebarWidth.collapsed) return
+    // Wie bei der Schublade gleich in den Baum des offenen Reiters.
+    await nextTick()
+    return sidePanel.value?.focusCurrent()
+  }
   if (drawerVisible.value) return closeSidebar(true)
   drawer.open = true
   await nextTick()
@@ -376,6 +390,11 @@ async function toggleSidebar(): Promise<void> {
   // Gleich in den Baum des offenen Reiters: Pfeiltasten und Tippen wirken sofort.
   await sidePanel.value?.focusCurrent()
 }
+
+/** Beim Einklappen geht der Fokus aus der Seitenleiste auf den Knopf, auch wenn ein anderes Fenster einklappt. */
+watch(sidebarClosed, (closed) => {
+  if (closed && document.getElementById('environment-explorer')?.contains(document.activeElement)) drawer.focusToggle()
+})
 
 function closeSidebar(restoreFocus = false): void {
   if (!drawerVisible.value) return
@@ -497,9 +516,6 @@ watch(
   }
 )
 
-// Im Template gibt es `window` nicht.
-const { choose: chooseEnvironment } = api.environments
-
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
@@ -524,6 +540,7 @@ onBeforeUnmount(() => {
 
 let stopGo: (() => void) | undefined
 let stopNotices: (() => void) | undefined
+let stopSidebarToggle: (() => void) | undefined
 onMounted(() => {
   edits.follow()
   deleting.follow()
@@ -531,6 +548,7 @@ onMounted(() => {
   workflow.follow()
   void store.follow()
   sidebarWidth.follow()
+  stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
   stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
@@ -538,6 +556,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopGo?.()
   stopNotices?.()
+  stopSidebarToggle?.()
 })
 
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */
@@ -562,7 +581,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 </script>
 
 <template>
-  <div class="environment" :style="sidebarStyle">
+  <div class="environment" :class="{ 'side-closed': sidebarClosed }" :style="sidebarStyle">
     <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
     <aside id="environment-explorer" class="explorer" :class="{ 'drawer-open': drawerVisible }"
@@ -579,13 +598,8 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
         @open-ticket="openTicketFromTree"
         @new-ticket-session="newTicketSessionFromTree"
         @new-session="newSessionFromTree"
-      >
-        <template #folder-action>
-          <button type="button" class="button quiet switch-folder" :title="shortcut.titled(t.environment.view.switchFolder, 'openFolder')" @click="chooseEnvironment()">
-            <AppIcon name="folder" /> {{ t.environment.view.switchFolder }}
-          </button>
-        </template>
-      </SidePanel>
+
+      />
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
@@ -739,14 +753,17 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  /* Seamless mit der Titelzeile; zum Arbeitsbereich trennt der Tonwechsel (app-rahmen/31). */
   background: var(--sidebar);
-  border-right: 1px solid var(--line);
 }
 
-.switch-folder {
-  min-height: 30px;
-  padding: 4px 8px;
-  font-size: var(--text-s);
+/* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */
+.environment.side-closed {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.environment.side-closed .explorer {
+  display: none;
 }
 
 .workspace {

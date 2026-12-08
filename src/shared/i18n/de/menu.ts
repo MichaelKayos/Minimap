@@ -53,6 +53,7 @@ export const menu = {
   },
   view: {
     label: { darwin: 'Darstellung', win32: 'Ansicht', linux: 'Ansicht' } satisfies PerHost,
+    sidebar: 'Seitenleiste',
     reload: 'Neu laden',
     forceReload: 'Neu laden ohne Zwischenspeicher',
     devTools: 'Entwicklerwerkzeuge',

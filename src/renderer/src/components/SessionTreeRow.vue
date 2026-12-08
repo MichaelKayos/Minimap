@@ -86,7 +86,7 @@ function ticketClicked(event: MouseEvent): void {
 <style scoped>
 /* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
 .row {
-  height: 28px;
+  height: 30px;
 }
 
 .row:hover {

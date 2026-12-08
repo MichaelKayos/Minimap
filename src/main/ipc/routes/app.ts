@@ -8,6 +8,7 @@ import { reportUiError } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
+import { setSidebarCollapsed, sidebarCollapsed } from '../../sidebar-collapsed'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
 import { showAppMenu } from '../../title-bar'
 import { environmentOf, focusWindowOf, showStartWindow } from '../../windows'
@@ -41,6 +42,8 @@ export function routeApp(
     router.handle(app.language, () => chosenLanguage()),
     router.handle(app.sidebarWidth, () => sidebarWidth()),
     router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
+    router.handle(app.sidebarCollapsed, () => sidebarCollapsed()),
+    router.on(app.setSidebarCollapsed, (collapsed) => setSidebarCollapsed(collapsed)),
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender)),

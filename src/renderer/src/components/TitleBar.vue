@@ -5,7 +5,9 @@
  * Menüleiste des Systems und die frühere Kopfzeile der Umgebung.
  *
  * - Links ☰ für das App-Menü (nicht unter macOS; dort beginnt die Zeile rechts
- *   der Ampel) und in einer Umgebung der Knopf der Seitenleiste.
+ *   der Ampel) und in einer Umgebung der Knopf der Seitenleiste, in jeder Breite:
+ *   im breiten Fenster klappt er sie ein und aus (app-rahmen/31), im schmalen
+ *   öffnet er die Schublade.
  * - In einer Umgebung über dem Arbeitsbereich der Umschalter des Ordners
  *   (`FolderSwitcher.vue`: Logo, Ordner, Branch), rechts
  *   „Projekt einrichten …“ und „Datei suchen“. Rechts davon zeichnet das System
@@ -14,7 +16,7 @@
  *
  * Solange die Schublade offen ist, ist alles außer ihrem Knopf `inert`.
  */
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { altAlone } from '../alt-alone'
 import { api } from '../app/api'
@@ -37,6 +39,10 @@ const sidebar = useSidebarStore()
 const viewHistory = useViewHistoryStore()
 /** Unter macOS steht das Menü in der Menüleiste des Systems, links die Ampel. */
 const mac = api.host.id === 'darwin'
+/** Zu sehen ist die Seitenleiste als Schublade (schmal) oder als Spalte (breit, nicht eingeklappt). */
+const sidebarExpanded = computed(() => (drawer.narrow ? drawer.visible : !sidebar.collapsed))
+/** Die Spalte der Seitenleiste fehlt: Der linke Teil schrumpft auf seine Knöpfe. */
+const sidebarClosed = computed(() => !drawer.narrow && sidebar.collapsed)
 const searchShortcut = appShortcut.command('fileSearch')
 const menuButton = useTemplateRef('menuButton')
 /** Ein Fenster ohne Fokus nimmt seine Titelzeile zurück. */
@@ -97,7 +103,7 @@ onBeforeUnmount(() => {
 <template>
   <header
     class="title-bar"
-    :class="{ inactive: !active, mac, 'in-environment': !!environment }"
+    :class="{ inactive: !active, mac, 'in-environment': !!environment, 'side-closed': sidebarClosed }"
     :style="environment ? { '--sidebar-width': `${sidebar.shown}px` } : undefined"
   >
     <div class="side">
@@ -121,7 +127,7 @@ onBeforeUnmount(() => {
         class="bar-button sidebar-toggle"
         :aria-label="t.sidebar.label"
         aria-controls="environment-explorer"
-        :aria-expanded="drawer.visible"
+        :aria-expanded="sidebarExpanded"
         @click="drawer.toggle()"
       >
         <AppIcon name="panel" />
@@ -203,6 +209,11 @@ onBeforeUnmount(() => {
   width: var(--sidebar-width, 252px);
 }
 
+/* Eingeklappt: nur die Knöpfe; der Umschalter des Ordners rückt nach links. */
+.in-environment.side-closed .side {
+  width: auto;
+}
+
 /* Unter macOS steht links die Ampel. */
 .mac .side {
   padding-left: 80px;
@@ -231,10 +242,6 @@ onBeforeUnmount(() => {
 .bar-button:disabled {
   opacity: .38;
   cursor: default;
-}
-
-.sidebar-toggle {
-  display: none;
 }
 
 .main {
@@ -302,10 +309,6 @@ onBeforeUnmount(() => {
 @media (max-width: 760px) {
   .in-environment .side {
     width: auto;
-  }
-
-  .sidebar-toggle {
-    display: inline-grid;
   }
 
   .main :deep(.setup-hint) {

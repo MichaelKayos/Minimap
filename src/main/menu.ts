@@ -26,6 +26,7 @@ import { messages } from '../shared/i18n/current'
 import { ENVIRONMENT_ONLY, menuTemplate } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
 import { changeZoom } from './title-bar'
+import { sidebarCollapsed, syncSidebarMenuItem } from './sidebar-collapsed'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
@@ -113,6 +114,11 @@ function buildMenu(platform: HostPlatform): void {
         newSessionDialog: (window) => request(window, newSession.dialogRequested),
         fileSearch: (window) => request(window, search.requested),
         save: (window) => request(window, preview.saveRequested),
+        toggleSidebar: (window) => {
+          // Electron hat das Häkchen schon umgelegt; das Fenster meldet den neuen Stand, bis dahin gilt der alte.
+          syncSidebarMenuItem()
+          request(window, appContract.sidebarToggleRequested)
+        },
         setup: (window) => request(window, setup.requested),
         setAutoSave,
         openFolder: (window) => {
@@ -139,7 +145,8 @@ function buildMenu(platform: HostPlatform): void {
         recording: diagnosticsRecording(),
         inEnvironment: focusedIsEnvironment(),
         packaged: app.isPackaged,
-        autoSave: autoSaveOn()
+        autoSave: autoSaveOn(),
+        sidebarCollapsed: sidebarCollapsed()
       })
     )
   )

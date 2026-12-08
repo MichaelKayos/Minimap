@@ -8,7 +8,7 @@ import { rangeOf } from '../../shared/explorer-delete'
 import { fileMention } from './mention'
 
 /** Höhe jeder Zeile in Pixeln. */
-export const ROW_HEIGHT = 28
+export const ROW_HEIGHT = 30
 /** So viele Zeilen zeichnet die App über und unter dem Sichtbaren mit. */
 export const SPARE_ROWS = 10
 

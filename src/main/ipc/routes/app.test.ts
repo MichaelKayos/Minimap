@@ -12,6 +12,7 @@ vi.mock('../../language', () => ({ chosenLanguage: vi.fn() }))
 vi.mock('../../leave', () => ({ answerLeave: vi.fn() }))
 vi.mock('../../logger', () => ({ reportUiError: vi.fn() }))
 vi.mock('../../quit-question', () => ({ quitAnswerReceived: vi.fn() }))
+vi.mock('../../sidebar-collapsed', () => ({ setSidebarCollapsed: vi.fn(), sidebarCollapsed: vi.fn() }))
 vi.mock('../../sidebar-width', () => ({ setSidebarWidth: vi.fn(), sidebarWidth: vi.fn() }))
 
 it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (app-rahmen/28)', () => {

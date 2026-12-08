@@ -1,11 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, nextTick, type PropType } from 'vue'
 import { session } from '../../../../tests/unit/builders'
 import { mountWithApp } from '../../../../tests/unit/mount'
 import type { Environment } from '../../../shared/environment'
 import type { Session } from '../../../shared/session'
+import { useDrawerStore } from '../stores/drawer'
+import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
 import EnvironmentView from './EnvironmentView.vue'
@@ -22,6 +24,14 @@ const TileStub = defineComponent({
   }
 })
 
+/** Die Seitenleiste hat eigene Tests; die Umgebung ruft nur ihre Methoden. */
+const SidePanelStub = defineComponent({
+  setup(_props, { expose }) {
+    expose({ show: () => Promise.resolve(), focusCurrent: () => Promise.resolve(), reveal: () => {} })
+    return () => h('div', { class: 'side-panel-stub' })
+  }
+})
+
 /** Alles, was eigene Tests hat oder happy-dom nicht kann (xterm), bleibt außen vor. */
 const stubs = {
   SessionTile: TileStub,
@@ -29,7 +39,7 @@ const stubs = {
   TemplatePicker: true, TemplateSplitButton: true, SessionSwitcher: true, SessionPicker: true,
   NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
   ArchiveList: true, EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
-  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: true
+  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: SidePanelStub
 }
 
 const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
@@ -247,5 +257,78 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     const openSession = vi.spyOn(terminals, 'openSession').mockResolvedValue()
     await wrapper.findAll('.raster .open-session')[1]!.trigger('click')
     expect(openSession).toHaveBeenCalledWith(finished)
+  })
+})
+
+describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', () => {
+  it('der Knopf klappt im breiten Fenster ein und aus und merkt es', async () => {
+    const { wrapper, api } = await view()
+    const drawer = useDrawerStore()
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+
+    drawer.toggle()
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+    expect(useSidebarStore().collapsed).toBe(true)
+
+    drawer.toggle()
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+
+  it('übernimmt den gemerkten Stand beim Start und folgt einem anderen Fenster', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+    const { wrapper, api } = mountWithApp(EnvironmentView, {
+      props: { environment },
+      api: { app: { sidebarCollapsed: () => Promise.resolve(true) } },
+      pinia,
+      stubs,
+      attach: true
+    })
+    mounted = wrapper
+    await flushPromises()
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+    api.emit('app.sidebarCollapsedChanged', false)
+    await nextTick()
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+
+  it('„Ansicht → Seitenleiste“ tut dasselbe wie der Knopf', async () => {
+    const { wrapper, api } = await view()
+    api.emit('app.sidebarToggleRequested', undefined)
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+  })
+
+  it('beim Einklappen geht der Fokus aus der Seitenleiste auf den Knopf', async () => {
+    const { wrapper } = await view()
+    const drawer = useDrawerStore()
+    const button = document.createElement('button')
+    document.body.append(button)
+    drawer.toggleButton = button
+    const explorer = wrapper.get('#environment-explorer').element as HTMLElement
+    explorer.focus()
+    expect(document.activeElement).toBe(explorer)
+
+    drawer.toggle()
+    await flushPromises()
+    expect(document.activeElement).toBe(button)
+    button.remove()
+  })
+
+  it('ein Kürzel für einen Reiter klappt die eingeklappte Seitenleiste wieder auf', async () => {
+    const { wrapper, api } = await view()
+    useSidebarStore().collapsed = true
+    await nextTick()
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+    api.emit('go.requested', 'sessions')
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
 })

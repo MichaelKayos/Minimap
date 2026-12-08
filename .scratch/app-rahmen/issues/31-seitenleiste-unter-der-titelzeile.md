@@ -30,10 +30,27 @@ references:
 
 - [ ] Seitenleiste und Titelzeile darüber sind eine Fläche ohne Linie; zum Arbeitsbereich trennt der Tonwechsel; Verbreitern geht weiter (Screenshot neben dem Dummy).
 - [ ] Die Reiter sind ein Schalter über die volle Breite; Kürzel, Pfeiltasten und `aria-selected` wie bisher (bestehende Tests grün).
-- [ ] Kein Suchfeld und keine Ordnerzeile mehr in der Seitenleiste; Datei suchen und Ordnerwechsel gehen über die Titelzeile und die Kürzel.
-- [ ] Session-Baum unverändert in Inhalt und Verhalten (bestehende Tests von `SessionTree` grün, unverändert).
-- [ ] Im breiten Fenster klappt der Knopf (und „Ansicht → Seitenleiste“) die Seitenleiste ein und aus; der Arbeitsbereich nutzt die volle Breite, die Titelzeile rückt nach; `aria-expanded` stimmt; der Zustand übersteht einen Neustart (Unit- und Komponententest).
+- [x] Kein Suchfeld und keine Ordnerzeile mehr in der Seitenleiste; Datei suchen und Ordnerwechsel gehen über die Titelzeile und die Kürzel.
+- [x] Session-Baum unverändert in Inhalt und Verhalten (bestehende Tests von `SessionTree` grün, unverändert).
+- [x] Im breiten Fenster klappt der Knopf (und „Ansicht → Seitenleiste“) die Seitenleiste ein und aus; der Arbeitsbereich nutzt die volle Breite, die Titelzeile rückt nach; `aria-expanded` stimmt; der Zustand übersteht einen Neustart (Unit- und Komponententest).
 - [ ] Schmales Fenster: Die Seitenleiste als Schublade hat dieselbe Form.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
+
+### 2026-12-08, Umsetzung (Agent)
+
+`npm run check`: Typecheck, Lint, Unit-/Komponententests (3751 grün) und `quality` laufen durch; `npm ls` meldet im Worktree nur „extraneous“ (Junction auf `node_modules`, Worktree-Artefakt). `fallow` berichtet 2 Funde (`OrderedPair.vue`, `vue-eslint-parser`) und Komplexität, alles vor diesem Ticket vorhanden. Ein Lauf hatte einen Ausreißer in `branch-watch.test.ts` (zeitabhängig, nicht aus diesem Ticket), der zweite war grün.
+
+**Aufbau:**
+- Zustand „eingeklappt“: `main/sidebar-collapsed.ts` (wie `auto-save.ts`/`sidebar-width.ts`: `userData/settings.json`, Schlüssel `sidebarCollapsed`, gilt für alle Fenster), Vertrag `app.sidebarCollapsed`, `app.setSidebarCollapsed`, `app.sidebarCollapsedChanged`; Oberfläche in `stores/sidebar.ts` (`collapsed`, `setCollapsed`).
+- Menü: „Ansicht → Seitenleiste“ (`sidebar-toggle`, Häkchen = Seitenleiste ist zu sehen, nur in einer Umgebung an). Der Klick schickt `app.sidebarToggleRequested` an das Fenster vorn, das dasselbe tut wie sein Knopf (breit: ein-/ausklappen, schmal: Schublade). Das Häkchen folgt dem gemerkten Stand: Electron legt es beim Klick selbst um, `syncSidebarMenuItem()` holt es zurück, bis das Fenster den neuen Stand meldet.
+- `EnvironmentView.vue`: Klasse `side-closed` (Spalte 0, `aside` aus), Knopf/Menü über `drawer.toggle()`; Fokus geht beim Einklappen auf den Knopf (Watcher, auch wenn ein anderes Fenster einklappt); Strg+Umschalt+E/S klappen eine eingeklappte Leiste wieder auf; Ausklappen setzt den Fokus in den Baum wie die Schublade.
+- `TitleBar.vue`: Knopf in jeder Breite, `aria-expanded` aus Schublade (schmal) oder Spalte (breit), linker Teil schrumpft auf seine Knöpfe (`side-closed`).
+- `SidePanel.vue`/`FileExplorer.vue`: Reiter als Schalter über die volle Breite (`--inset`, gewählt `--hover` und fett), Suchfeld, Ordnerzeile und „Ordner wechseln“ samt Slot `folder-action` entfernt. `SidebarResizer`: Linie nur beim Überfahren. `border-right` der Seitenleiste entfällt.
+- Zeilen: Höhe 30 px (`ROW_HEIGHT`, `SessionTreeRow.vue`), Abstand 8 px (`:where(.side-panel) .row` in `App.vue`). `SessionTree.vue` und seine Tests unverändert.
+
+**Nicht geprüft / offen:**
+- Keine Screenshots: Die App lässt sich ohne Ordnerdialog nicht in eine Umgebung bringen, die Oberfläche ließ sich hier nicht bedienen. Darum bleiben „Seitenleiste und Titelzeile eine Fläche (Screenshot neben dem Dummy)“, „Reiter als Schalter über die volle Breite“ (die Tastaturbedienung ist unverändert, die Form nur im CSS) und „Schmales Fenster: Schublade mit derselben Form“ ungehakt. Ein Review sollte die Optik gegen den Klick-Dummy ansehen.
+- E2E nicht gelaufen. Angepasst nur die Stellen, die das Ticket entfernt (Test zu dateien/23, Tooltip „Ordner wechseln“). `switchFolder()` in `minimap.e2e.mjs` (Ordnerwechsel in den Abläufen zu Rückfrage und Fehlern) sucht weiter `button=Ordner wechseln` und stammt noch aus der Zeit vor 29; dort braucht es den Umschalter der Titelzeile. Kein neuer E2E für das Einklappen.
+- Das Häkchen im echten nativen Menü nur über Tests der Vorlage und des Hauptprozess-Moduls (mit Fake für `Menu`) geprüft, nicht im laufenden Electron.

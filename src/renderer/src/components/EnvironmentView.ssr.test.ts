@@ -43,7 +43,9 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('<header class="app-header">')
     expect(html).not.toContain('sidebar-toggle')
     expect(html).not.toContain('sidebar-scrim')
-    expect(html).toContain('class="button quiet switch-folder"')
+    // Suche und Ordnerwechsel stehen in der Titelzeile, nicht mehr in der Seitenleiste (app-rahmen/31).
+    expect(html).not.toContain('switch-folder')
+    expect(html).not.toContain('search-trigger')
     expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1">Sessions<\/h1> <div class="list-buttons">/)
     expect(html).not.toContain('context-top')
     expect(html).toContain('<button type="button" class="button features-button" title="')
