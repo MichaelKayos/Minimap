@@ -67,3 +67,28 @@ export function continuationsAmong(
   }
   return found
 }
+
+/** Was das Transkript einer ID über ihre Nachbarn sagt. */
+interface TranscriptLinks {
+  sessionId: string
+  /** Nach `/bg`: die neue ID, wie das alte Transkript sie nennt. */
+  continuedIn?: string | undefined
+  /** Nach `/clear`: die alte ID, wie das neue Transkript sie nennt. */
+  clearedFrom?: string | undefined
+}
+
+/** Nach der abgelösten ID ihre Nachfolgerin, aus `/bg` und `/clear` zusammen. */
+export function continuedInFrom(links: readonly TranscriptLinks[]): Map<string, string> {
+  const continuedIn = new Map<string, string>()
+  /** Nach der ID vor `/clear` die danach. Das sagt erst das neue Transkript. */
+  const cleared = new Map<string, string>()
+  for (const { sessionId, continuedIn: next, clearedFrom: before } of links) {
+    if (next) continuedIn.set(sessionId, next)
+    // Nennen zwei dieselbe frühere ID, gilt fest die kleinere, nicht die erste.
+    const known = before && cleared.get(before)
+    if (before && (!known || sessionId < known)) cleared.set(before, sessionId)
+  }
+  // Was das alte Transkript selbst sagt, gilt vor dem Vermerk im neuen.
+  for (const [before, after] of cleared) if (!continuedIn.has(before)) continuedIn.set(before, after)
+  return continuedIn
+}

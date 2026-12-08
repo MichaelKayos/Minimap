@@ -8,7 +8,7 @@
  * und der Zwischenspeicher mit seiner Zeitmessung.
  */
 import type { Session, SessionOverview } from '../../shared/session'
-import { continuationsAmong } from '../../shared/sessions/continuations'
+import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
   isArchived,
   overviewFrom,
@@ -101,27 +101,19 @@ async function currentSessions(
   const inside = sessionsInside(environmentPath, all, activity)
   const shown = inside.map((info) => info.sessionId)
   const neighbours = transcripts.neighboursOf(shown)
-  const continuedIn = new Map<string, string>()
-  /** Nach der ID vor `/clear` die danach. Das sagt erst das neue Transkript. */
-  const cleared = new Map<string, string>()
-  await Promise.all(
+  const links = await Promise.all(
     [...new Set([...shown, ...neighbours])].map(async (sessionId) => {
-      const [{ continuedIn: next }, before] = await Promise.all([
+      const [{ continuedIn }, clearedFrom] = await Promise.all([
         transcripts.summaryOf(sessionId),
         transcripts.clearedFrom(sessionId)
       ])
-      if (next) continuedIn.set(sessionId, next)
-      // Nennen zwei dieselbe frühere ID, gilt fest die kleinere, nicht die schnellere.
-      const known = before && cleared.get(before)
-      if (before && (!known || sessionId < known)) cleared.set(before, sessionId)
+      return { sessionId, continuedIn, clearedFrom }
     })
   )
-  // Was das alte Transkript selbst sagt, gilt vor dem Vermerk im neuen.
-  for (const [before, after] of cleared) if (!continuedIn.has(before)) continuedIn.set(before, after)
   const { replaced, predecessors } = continuationsAmong(
     shown,
     neighbours,
-    continuedIn,
+    continuedInFrom(links),
     (sessionId) => activity.activityOf(sessionId).location
   )
   return { sessions: inside.filter((info) => !replaced.has(info.sessionId)), predecessors }

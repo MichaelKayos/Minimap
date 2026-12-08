@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionLocation } from '../../../../src/shared/session'
-import { continuationsAmong } from '../../../../src/shared/sessions/continuations'
+import { continuationsAmong, continuedInFrom } from '../../../../src/shared/sessions/continuations'
 
 const nowhere = (): SessionLocation | undefined => undefined
 
@@ -67,5 +67,32 @@ describe('continuationsAmong', () => {
 
     expect(found.replaced.size).toBe(0)
     expect(found.predecessors.size).toBe(0)
+  })
+})
+
+describe('continuedInFrom', () => {
+  it('nimmt die neue ID nach /bg aus dem alten Transkript', () => {
+    expect(continuedInFrom([{ sessionId: 'alt', continuedIn: 'neu' }, { sessionId: 'neu' }])).toEqual(new Map([['alt', 'neu']]))
+  })
+
+  it('nimmt die alte ID nach /clear aus dem neuen Transkript', () => {
+    expect(continuedInFrom([{ sessionId: 'alt' }, { sessionId: 'neu', clearedFrom: 'alt' }])).toEqual(new Map([['alt', 'neu']]))
+  })
+
+  it('lässt das alte Transkript vor dem Vermerk im neuen gelten', () => {
+    const links = [
+      { sessionId: 'alt', continuedIn: 'hintergrund' },
+      { sessionId: 'geleert', clearedFrom: 'alt' }
+    ]
+
+    expect(continuedInFrom(links)).toEqual(new Map([['alt', 'hintergrund']]))
+  })
+
+  it('nimmt bei zwei Vermerken auf dieselbe ID fest die kleinere, gleich in welcher Reihenfolge', () => {
+    const b = { sessionId: 'b', clearedFrom: 'alt' }
+    const a = { sessionId: 'a', clearedFrom: 'alt' }
+
+    expect(continuedInFrom([b, a])).toEqual(new Map([['alt', 'a']]))
+    expect(continuedInFrom([a, b])).toEqual(new Map([['alt', 'a']]))
   })
 })
