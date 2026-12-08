@@ -4,7 +4,6 @@ import { leaveRequested } from '../../../shared/contract/app'
 import type { AppRouter } from '../sender'
 import { routeAll, type RouteDependencies } from './all'
 
-vi.mock('electron', () => ({ shell: {} }))
 // Die Route des Workflows legt beim Anmelden Beobachter an und liest den Nutzerdatenordner: beides hier nicht.
 vi.mock('../../app-files', () => ({ appFile: (name: string) => `/profil/${name}` }))
 vi.mock('../../workflow/watch', () => ({ onRepoConfigChange: vi.fn(), onTemplatesChange: vi.fn() }))

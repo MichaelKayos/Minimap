@@ -5,7 +5,7 @@ import { appInfo } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
 import { logError, logInfo } from './logger'
-import { showMessage } from './message-box'
+import { dialogHost } from './system-host'
 import { messages } from '../shared/i18n/current'
 import { watchPageHealth } from './page-health'
 import { environments as contract } from '../shared/contract/environments'
@@ -89,14 +89,13 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
     window.webContents,
     async () => {
       const text = messages().dialogs.crash
-      const answer = await showMessage(window, {
-        type: 'error',
+      const answer = await dialogHost().message(window.webContents, {
+        kind: 'error',
         message: text.message,
         detail: text.detail,
         buttons: [text.reload, text.close],
         defaultId: 0,
-        cancelId: 1,
-        noLink: true
+        cancelId: 1
       })
       return answer === 0 ? 'reload' : 'close'
     },

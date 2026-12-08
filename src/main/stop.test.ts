@@ -9,7 +9,6 @@ import { askStop } from './stop-question'
 import { closeTerminal, hasTerminalWork } from './terminals'
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
-vi.mock('./message-box', () => ({ showMessage: vi.fn() }))
 vi.mock('./stop-question', () => ({ askStop: vi.fn() }))
 vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
 

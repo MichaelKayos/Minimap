@@ -8,7 +8,7 @@ import { app as appContract, QUIT_CHOICES, type QuitChoice, type QuitQuestion } 
 import { messages } from '../shared/i18n/current'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
-import { showMessage } from './message-box'
+import { dialogHost } from './system-host'
 import { windowQuestions } from './window-question'
 import { appPages, environmentOf, focusedPage, focusPage } from './windows'
 
@@ -49,8 +49,8 @@ function questionText(count: number): Omit<QuitQuestion, 'requestId'> {
 
 /** Die Meldung des Systems, wenn kein Fenster fragen kann. */
 async function askNatively(question: Omit<QuitQuestion, 'requestId'>): Promise<QuitChoice> {
-  const response = await showMessage(null, {
-    type: 'question',
+  const response = await dialogHost().message(null, {
+    kind: 'question',
     message: question.message,
     detail: question.detail,
     buttons: [question.keep, question.stop, question.cancel],

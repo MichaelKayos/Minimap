@@ -13,17 +13,19 @@ function main(fn, arg) {
 }
 
 /**
- * Ersetzt `electron[api][method]`. Der Ersatz liefert `undefined`, bis
- * `resolveWith` oder `implement` etwas anderes festlegt, und zeichnet jeden
- * Aufruf auf. Fenster und andere Objekte aus Electron erscheinen in den
- * Aufrufen als `{ type, id }`.
+ * Ersetzt eine Methode eines Ports des Hauptprozesses (`dialog`, `shell`), die der
+ * E2E-Einstieg unter `globalThis.__minimapHost` ablegt (`tests/fakes/system-host.ts`,
+ * technik/84). Der Ersatz liefert `undefined`, bis `resolveWith` oder `implement`
+ * etwas anderes festlegt, und zeichnet jeden Aufruf auf. Seiten und andere Objekte
+ * aus Electron erscheinen in den Aufrufen als `{ type, id }`.
  */
 async function mockMain(api, method) {
   const key = `${api}.${method}`
-  await main((electron, [api, method, key]) => {
+  await main((_electron, [api, method, key]) => {
+    const port = globalThis.__minimapHost[api]
     const mocks = (globalThis.__minimapMocks ??= {})
-    if (mocks[key]) electron[api][method] = mocks[key].original
-    const original = electron[api][method]
+    if (mocks[key]) port[method] = mocks[key].original
+    const original = port[method]
     const mock = { original, calls: [], implementation: () => undefined }
     const plain = (value) => JSON.parse(JSON.stringify(value, (_name, item) => {
       if (item === null || typeof item !== 'object' || Array.isArray(item)) return item
@@ -32,7 +34,7 @@ async function mockMain(api, method) {
       return { type: item.constructor?.name ?? 'Object', id: item.id }
     }) ?? 'null')
     mocks[key] = mock
-    electron[api][method] = function (...args) {
+    port[method] = function (...args) {
       mock.calls.push(args.map((arg) => (arg === undefined ? undefined : plain(arg))))
       return mock.implementation.apply(this, args)
     }
@@ -56,10 +58,10 @@ async function mockMain(api, method) {
     /** Die bisherigen Aufrufe, je Aufruf die Argumente. */
     calls: () => main((_electron, key) => globalThis.__minimapMocks[key]?.calls ?? [], key),
     /** Stellt die echte Funktion wieder her. */
-    restore: () => main((electron, [api, method, key]) => {
+    restore: () => main((_electron, [api, method, key]) => {
       const mock = globalThis.__minimapMocks?.[key]
       if (!mock) return
-      electron[api][method] = mock.original
+      globalThis.__minimapHost[api][method] = mock.original
       delete globalThis.__minimapMocks[key]
     }, [api, method, key]).catch(() => {})
   }
@@ -188,12 +190,13 @@ export const host = {
   },
 
   /**
-   * Ersetzt einen Dialog des Systems (`showOpenDialog`, `showMessageBox`, …).
-   * Liefert `resolveWith`, `rejectWith`, `implement`, `calls` und `restore`.
+   * Ersetzt eine Methode des Ports `DialogHost` (`message`, `chooseFolder`, `fatal`).
+   * `message` löst mit der Nummer des Knopfs auf, `chooseFolder` mit einem Pfad
+   * oder `null`. Liefert `resolveWith`, `rejectWith`, `implement`, `calls` und `restore`.
    */
   mockDialog: (method) => mockMain('dialog', method),
 
-  /** Ersetzt eine Funktion der Shell (`openExternal`, `openPath`, `trashItem`, …), wie `mockDialog`. */
+  /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `reveal`, `trash`), wie `mockDialog`. */
   mockShell: (method) => mockMain('shell', method),
 
   /** Die Fenster der App. `window` wie bei `which`: Titel, `{ containing }` oder `{ except }`. */

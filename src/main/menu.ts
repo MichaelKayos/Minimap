@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { app, Menu, shell, type BaseWindow } from 'electron'
+import { app, Menu, type BaseWindow } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
@@ -16,7 +16,7 @@ import {
   startDiagnostics,
   stopDiagnostics
 } from './diagnostics'
-import { showMessage } from './message-box'
+import { dialogHost, shellHost } from './system-host'
 import { showNotice } from './window-notice'
 import type { HostPlatform, PlatformId } from './ports/host-platform'
 import { claudeVersionOf } from './about'
@@ -78,7 +78,7 @@ async function changeDiagnostics(host: PlatformId, record: boolean): Promise<voi
 async function openFolder(directory: string, operation: string, failed: string): Promise<void> {
   try {
     await mkdir(directory, { recursive: true })
-    const error = await shell.openPath(directory)
+    const error = await shellHost().openPath(directory)
     if (error) throw new Error(error)
   } catch (error) {
     logError(operation, error)
@@ -94,8 +94,8 @@ async function showAbout(platform: HostPlatform, window: BaseWindow | undefined)
       return null
     })
   const text = messages().dialogs.about
-  await showMessage(window ?? null, {
-    type: 'info',
+  await dialogHost().message(pageOfWindow(window), {
+    kind: 'info',
     message: text.message,
     detail: text.detail(appInfo().version, appInfo().runtime, claude)
   })

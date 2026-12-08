@@ -1,5 +1,4 @@
 /** Anfragen, die zum Fenster und zur App gehören. */
-import { shell } from 'electron'
 import { app } from '../../../shared/contract/app'
 import type { ClaudeCheckResult } from '../../../shared/claude-check'
 import { checkClaude } from '../../claude-check'
@@ -11,6 +10,7 @@ import { rateLimitPer } from '../../rate-limit'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
+import { shellHost } from '../../system-host'
 import { LINKS_PER_WINDOW, openOutside } from '../../window-guards'
 import { environmentOf, focusPage, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
@@ -49,7 +49,7 @@ export function routeApp(
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.openExternal, ({ url }, sender) =>
-      openOutside(url, (address) => void shell.openExternal(address), () => linksOf(sender).take(Date.now()).allowed)
+      openOutside(url, (address) => void shellHost().openUrl(address), () => linksOf(sender).take(Date.now()).allowed)
     ),
     router.on(app.focusWindow, (_input, sender) => focusPage(sender)),
     router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))

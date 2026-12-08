@@ -1,11 +1,9 @@
 import { stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
-import { shell } from 'electron'
-import { showMessage } from '../message-box'
+import { dialogHost, shellHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
-import { windowRefOf } from '../windows'
 import { resolveEntry } from './entries'
 
 /**
@@ -82,18 +80,16 @@ export async function openEntry(
   // Der Verweis selbst zählt mit seiner Endung, Art und Rechte sind die des Ziels.
   if (startsProgram(host, { ...opened, path: found.path }, opened)) {
     const text = messages().dialogs.runProgram
-    const window = asking ? windowRefOf(asking) : null
-    const answer = await showMessage(window, {
-      type: 'warning',
+    const answer = await dialogHost().message(asking, {
+      kind: 'warning',
       message: text.question(basename(found.path)),
       detail: text.detail,
       buttons: [text.showInFolder[host], text.open, text.cancel],
       defaultId: SHOW_IN_FOLDER,
-      cancelId: CANCEL,
-      noLink: true
+      cancelId: CANCEL
     })
-    if (answer === SHOW_IN_FOLDER) shell.showItemInFolder(found.path)
+    if (answer === SHOW_IN_FOLDER) shellHost().reveal(found.path)
     if (answer !== OPEN) return undefined
   }
-  return (await shell.openPath(target)) || undefined
+  return (await shellHost().openPath(target)) ?? undefined
 }

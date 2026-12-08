@@ -9,12 +9,12 @@ import { runsInBackground, type Session } from '../shared/session'
 import { sessionTitle } from '../shared/session-title'
 import { askToLeave } from './leave'
 import { askQuit } from './quit-question'
-import { showMessage } from './message-box'
+import { dialogHost } from './system-host'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
 import { setTitleProgress } from './window-title'
-import { allowClosing, environmentPages, focusedPage, openWindows, windowRefOf } from './windows'
+import { allowClosing, environmentPages, focusedPage, openWindows } from './windows'
 
 type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -67,9 +67,8 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
     })
   ).finally(done)
   if (!failures.length) return true
-  const focused = focusedPage()
-  await showMessage(focused && windowRefOf(focused), {
-    type: 'error',
+  await dialogHost().message(focusedPage(), {
+    kind: 'error',
     message: messages().dialogs.quit.stopFailed(failures.length),
     detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
   })

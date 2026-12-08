@@ -4,11 +4,11 @@
  */
 import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
-import { dialog } from 'electron'
 import type { RecentEnvironment } from '../shared/environment'
 import { appData } from './app-data'
 import { isFolderNow } from './folders'
 import { detailOf, showNotice } from './window-notice'
+import { dialogHost } from './system-host'
 import { messages } from '../shared/i18n/current'
 import {
   forgetEnvironment,
@@ -116,13 +116,8 @@ export async function chooseEnvironment(origin: Page | null): Promise<void> {
   if (choosing.has(key)) return
   choosing.add(key)
   try {
-    const options = { properties: ['openDirectory' as const, 'createDirectory' as const] }
-    const parent = origin ? windowRefOf(origin) : null
-    const { canceled, filePaths } = await (parent
-      ? dialog.showOpenDialog(parent, options)
-      : dialog.showOpenDialog(options))
-    const [path] = filePaths
-    if (!canceled && path) await openEnvironment(path, origin)
+    const path = await dialogHost().chooseFolder(origin)
+    if (path) await openEnvironment(path, origin)
   } finally {
     choosing.delete(key)
   }

@@ -1,9 +1,8 @@
 /** Die Zwischenablage für die Terminals. */
-import { clipboard as electronClipboard } from 'electron'
 import { clipboard } from '../../../shared/contract/clipboard'
-import { readPaste } from '../../clipboard-paste'
 import { logError } from '../../logger'
 import type { Page } from '../../ports/page'
+import { clipboardHost } from '../../system-host'
 import { focusedPage } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -16,12 +15,12 @@ function hasFocus(sender: Pick<Page, 'id'>): boolean {
 
 export function routeClipboard(router: AppRouter): Disposable {
   return disposeAll([
-    router.handle(clipboard.readText, (_input, sender) => (hasFocus(sender) ? electronClipboard.readText() : '')),
+    router.handle(clipboard.readText, (_input, sender) => (hasFocus(sender) ? clipboardHost().readText() : '')),
     router.handle(clipboard.readPaste, (_input, sender) =>
-      hasFocus(sender) ? readPaste(electronClipboard) : { kind: 'nothing' as const }),
+      hasFocus(sender) ? clipboardHost().readPaste() : { kind: 'nothing' as const }),
     router.on(clipboard.writeText, (text, sender) => {
       if (!hasFocus(sender)) return
-      electronClipboard.writeText(text).catch((error: unknown) => logError('In die Zwischenablage schreiben', error))
+      clipboardHost().writeText(text).catch((error: unknown) => logError('In die Zwischenablage schreiben', error))
     })
   ])
 }
