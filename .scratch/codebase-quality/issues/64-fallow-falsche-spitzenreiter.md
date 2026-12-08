@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan: [Fundament](../../technik/specs/fundament.md), Welle 1.
 
@@ -43,3 +43,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
   - `npm test` vorher: 414 Dateien, 4392 Tests (4377 bestanden, 15 übersprungen; Zahl aus dem ersten Lauf). Nachher: 413 Dateien, 4390 (4375 bestanden, 15 übersprungen). Der Unterschied ist der gelöschte `rewrite.test.ts`. Die Konformitätstests in `npm test` (`conformance.fake.test.ts`, `conformance.unix.pty.test.ts`) laufen grün.
 - `npm run check`: Der erste Lauf wurde beendet (Exit 137, vermutlich zu wenig Speicher bei parallelen Agenten, Ausgabe bricht bei einem Test-Lauf ab). Der zweite Lauf ist grün (Exit 0): Typecheck, Lint und `npm test` durch, `npm run quality` berichtend.
 - Nicht geprüft: Konformität unter Windows (ConPTY, `technik/91`); im Rahmen dieses Tickets nicht betroffen, da der Windows-Treiber übersprungen wird.
+- 2026-12-09, Review: alle Kriterien selbst geprüft. fallow (`npm run quality`) nennt weder `tests/pty/conformance.ts` noch `scripts/scratch-migration/` (60 Befunde); `npm run test:pty` 15 bestanden, 1 übersprungen (Windows); `npm run check` Exit 0. Aufteilung von `runCase` gleichwertig (gleiche Prüfungen, gleiche Reihenfolge). Gelöschter Test prüfte nur `rewrite.mjs`; keine weitere Nutzung der Skripte im Repo außer Doku und Tickets. Keine neuen Unterdrückungen. Erledigt.
