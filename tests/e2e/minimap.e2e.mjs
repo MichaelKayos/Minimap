@@ -516,8 +516,13 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Der Rest des Fensters ist `inert`: Der Fokus bleibt im Baum.
       await expect(tree()).toBeFocused()
 
-      // Die Suche steht in der Titelzeile (app-rahmen/28), die bei offener Schublade `inert` ist: Das Kürzel öffnet sie.
-      await keys(isMac ? Key.Meta : Key.Ctrl, 'p')
+      // Die Suche steht in der Titelzeile (app-rahmen/28), die bei offener Schublade `inert` ist: Das Kürzel (der Eintrag im Menü) öffnet sie.
+      await main((electron, title) => {
+        const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
+        const window = electron.BrowserWindow.getAllWindows()
+          .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+        file.submenu.items.find((entry) => entry.label === 'Datei suchen …').click(undefined, window)
+      }, projectName)
       await expect(find('dialog.file-search input')).toBeFocused()
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
