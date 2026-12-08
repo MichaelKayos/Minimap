@@ -43,6 +43,7 @@ import { logError, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
 import { checkClaude } from '../claude-check'
+import { setClaudeReady } from '../claude-ready'
 import { claudeStatusKeeper } from '../claude-status'
 import { app as appContract } from '../../shared/contract/app'
 import { publish } from '../ipc/publish'
@@ -98,6 +99,7 @@ export function compose({ platform, claudeData }: AppParts): void {
   const claudeStatus = claudeStatusKeeper(
     () => checkClaude(platform, cli),
     (status) => {
+      setClaudeReady(status.state === 'ok')
       for (const window of BrowserWindow.getAllWindows()) publish(window.webContents, appContract.claudeStatusChanged, status)
     },
     (error) => logError('Claude Code prüfen', error)

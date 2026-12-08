@@ -2,6 +2,7 @@
 import { join, relative } from 'node:path'
 import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
+import { claudeReady } from '../claude-ready'
 import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
 import { messages } from '../../shared/i18n/current'
@@ -41,6 +42,7 @@ export async function showEntryMenu(
     canOpenBeside,
     newSession,
     newSessionFiles,
+    canStartSession: claudeReady(),
     canOpenDefault: !!found.target
   }, {
     insert: () => answer(explorer.insertChosen),

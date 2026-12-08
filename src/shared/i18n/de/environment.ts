@@ -46,7 +46,9 @@ export const environment = {
     claudeUnavailable: 'Claude Code nicht verfügbar',
     claudeUnavailableTitle: 'Was fehlt und wie es sich beheben lässt',
     claudeFailed: 'Claude Code ist nicht verfügbar. Sessions lassen sich erst starten, wenn es bereit ist.',
-    claudeReady: 'Claude Code ist bereit.'
+    claudeReady: 'Claude Code ist bereit.',
+    /** Ein Start, während Claude Code noch geprüft wird: Er wartet nicht, er geht nicht. */
+    claudePending: 'Neue Sessions gehen, sobald Claude Code geprüft ist.'
   },
   view: {
     startPage: 'Startseite',

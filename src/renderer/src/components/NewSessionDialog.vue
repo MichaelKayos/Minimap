@@ -19,6 +19,7 @@ import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
 import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
+import { useStartupStore } from '../stores/startup'
 import type { DialogPreset, TicketLink } from '../stores/terminals'
 
 /**
@@ -58,6 +59,8 @@ const shortcut = shortcutsFor(api.host)
 const optionsOpen = ref(!props.preset?.ticket)
 
 const t = useMessages()
+/** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
+const startup = useStartupStore()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -130,7 +133,7 @@ async function reset(): Promise<void> {
 }
 
 function submit(): void {
-  if (!ready.value || !folderSearch.value?.settle()) return
+  if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle()) return
   emit('start', startRequest(input), ticketLinkFor(props.preset, moveTicket.value))
 }
 
@@ -268,7 +271,13 @@ function keydown(event: KeyboardEvent): void {
         <span id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
       </template>
       <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
-      <button type="button" class="button primary start" :disabled="!ready" @click="submit">
+      <button
+        type="button"
+        class="button primary start"
+        :disabled="!ready || !!startup.sessionBlock"
+        :title="startup.sessionBlockText"
+        @click="submit"
+      >
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>

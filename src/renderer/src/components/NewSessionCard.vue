@@ -19,7 +19,7 @@ import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 
 const terminals = useTerminalsStore()
 const workflow = useWorkflowStore()
-/** Ohne Claude Code sagt die Karte das; ein Klick öffnet die Fehlerbehebung (app-rahmen/32). */
+/** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 const t = useMessages()
 
@@ -55,11 +55,12 @@ onBeforeUnmount(() => stopChoices?.())
 </script>
 
 <template>
-  <div class="new-card" :class="{ unavailable: startup.claudeUnavailable }">
+  <div class="new-card" :class="{ unavailable: !!startup.sessionBlock }">
     <button
       type="button"
       class="new-session"
-      :title="t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
+      :disabled="!!startup.sessionBlock"
+      :title="startup.sessionBlockText ?? t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
     >
@@ -67,11 +68,12 @@ onBeforeUnmount(() => stopChoices?.())
       {{ t.environment.common.newSession }}
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
       <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{ t.environment.background.claudeUnavailable }}</small>
+      <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
       <small v-else-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button type="button" class="button quiet new-options" @click="terminals.openDialog()">
+      <button type="button" class="button quiet new-options" :disabled="!!startup.sessionBlock" @click="terminals.openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
       <TemplateSplitButton
@@ -83,6 +85,7 @@ onBeforeUnmount(() => stopChoices?.())
         :context="t.workflow.templates.picker.forSession"
         :start-label="t.workflow.templates.picker.continue"
         :picker-title="t.workflow.templates.picker.sessionTitle"
+        :disabled="!!startup.sessionBlock"
         @start="continueWithTemplate"
       />
     </div>
@@ -187,6 +190,16 @@ onBeforeUnmount(() => stopChoices?.())
 /* Ohne Claude Code: gedämpft, mit dem Grund als Wort (app-rahmen/32). */
 .new-card.unavailable .new-session {
   color: var(--muted);
+}
+
+.new-session:disabled {
+  cursor: default;
+}
+
+.claude-pending {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
 }
 
 .claude-unavailable {

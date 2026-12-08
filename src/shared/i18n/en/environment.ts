@@ -40,7 +40,8 @@ export const environment: EnvironmentMessages = {
     claudeUnavailable: 'Claude Code not available',
     claudeUnavailableTitle: 'What is missing and how to fix it',
     claudeFailed: 'Claude Code is not available. Sessions can be started once it is ready.',
-    claudeReady: 'Claude Code is ready.'
+    claudeReady: 'Claude Code is ready.',
+    claudePending: 'New sessions can start once Claude Code has been checked.'
   },
   view: {
     startPage: 'Home',

@@ -3,7 +3,8 @@
  * Claude Code, die der Hauptprozess hält, und weitere Ladevorgänge, die eine
  * Ansicht hier anmeldet. Der Statusbereich unten rechts (`BackgroundStatus.vue`)
  * zeigt sie als Wort; scheitert die Prüfung, öffnet seine Warnung das Fenster
- * zur Fehlerbehebung. Was Claude Code braucht, fragt vorher `requireClaude`.
+ * zur Fehlerbehebung. Was Claude Code braucht, fragt vorher `requireClaude`:
+ * Solange geprüft wird oder die Prüfung scheiterte, startet keine Session.
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -32,12 +33,25 @@ export const useStartupStore = defineStore('startup', () => {
   const rechecking = ref(false)
   /** Angemeldete Ladevorgänge, je Art gezählt. */
   const tasks = ref<Partial<Record<BackgroundTask, number>>>({})
-  let following = false
+  /** Das Fenster folgt der Prüfung (`App.vue`). Erst dann zählt ein fehlender Stand als „wird geprüft“. */
+  const following = ref(false)
   let heardChange = false
 
   const claudeUnavailable = computed(() => problem.value !== undefined)
   /** Die Prüfung läuft gerade, die erste oder eine erneute. */
   const checking = computed(() => claude.value?.state === 'checking' || rechecking.value)
+  /** Noch nicht bereit, ohne dass schon ein Problem bekannt ist: Die Prüfung läuft oder hat noch nichts gesagt. */
+  const claudePending = computed(() =>
+    !claudeUnavailable.value && (checking.value || (following.value && claude.value === undefined)))
+  /**
+   * Warum gerade keine Session starten kann, als Schlüssel der Texte unter
+   * `environment.background`; `undefined`, wenn sie kann. Jeder Einstieg in eine
+   * neue Session und „Fortsetzen“ sind dann aus und sagen das im Tooltip.
+   */
+  const sessionBlock = computed<'claudePending' | 'claudeUnavailable' | undefined>(() =>
+    claudeUnavailable.value ? 'claudeUnavailable' : claudePending.value ? 'claudePending' : undefined)
+  /** Der Satz zu `sessionBlock`, für Tooltips. */
+  const sessionBlockText = computed(() => (sessionBlock.value ? m().environment.background[sessionBlock.value] : undefined))
   /** Was gerade noch läuft, als Schlüssel der Texte. Leer: Der Statusbereich verschwindet. */
   const running = computed<BackgroundLabel[]>(() => [
     ...(checking.value ? (['claude'] as const) : []),
@@ -60,8 +74,8 @@ export const useStartupStore = defineStore('startup', () => {
 
   /** Einmal je Fenster: Stand holen und Änderungen folgen. */
   function follow(): void {
-    if (following) return
-    following = true
+    if (following.value) return
+    following.value = true
     api.app.onClaudeStatusChanged((next) => {
       heardChange = true
       apply(next)
@@ -89,14 +103,20 @@ export const useStartupStore = defineStore('startup', () => {
   }
 
   /**
-   * Darf etwas starten, das Claude Code braucht? Nur eine gescheiterte Prüfung
-   * sagt nein und öffnet das Fenster zur Fehlerbehebung; solange sie läuft,
-   * geht es weiter.
+   * Darf etwas starten, das Claude Code braucht? Solange die Prüfung läuft,
+   * nein: Ein Start ohne geprüftes `claude` schlüge womöglich fehl. Das sagt
+   * die Ansage. Nach einem Scheitern öffnet sich die Fehlerbehebung.
    */
   function requireClaude(): boolean {
-    if (!claudeUnavailable.value) return true
-    troubleshooting.value = true
-    return false
+    if (claudeUnavailable.value) {
+      troubleshooting.value = true
+      return false
+    }
+    if (claudePending.value) {
+      announce(m().environment.background.claudePending)
+      return false
+    }
+    return true
   }
 
   /** Meldet einen Ladevorgang an, solange `work` läuft. */
@@ -114,6 +134,9 @@ export const useStartupStore = defineStore('startup', () => {
     problem,
     checking,
     claudeUnavailable,
+    claudePending,
+    sessionBlock,
+    sessionBlockText,
     troubleshooting,
     rechecking,
     running,

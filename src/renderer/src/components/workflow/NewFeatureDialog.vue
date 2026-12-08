@@ -20,6 +20,7 @@ import {
   canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath as pathOf, shownSlug as slugOf, slugProblemOf, typedAnything
 } from './new-feature-form'
 import StartSessionToggle from './StartSessionToggle.vue'
+import { useStartupStore } from '../../stores/startup'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -38,6 +39,9 @@ const problem = ref<string>()
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
 const startSession = ref(!!workflow.config?.featureSession)
+/** Was gilt: Ohne bereites Claude Code startet keine Session (app-rahmen/32). */
+const startup = useStartupStore()
+const startNow = computed(() => startSession.value && !startup.sessionBlock)
 
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
 const confirming = ref(false)
@@ -60,9 +64,9 @@ const slugProblem = computed(() => {
 const template = computed(() => workflow.defaultTemplate('new-feature'))
 const canCreate = computed(() => canCreateFeature(fields.value, busy.value))
 const slugHint = computed(() => slugProblem.value ?? t.value.workflow.newFeature.slugHint)
-const sessionHint = computed(() => (startSession.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint))
+const sessionHint = computed(() => (startNow.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint))
 // Mit Haken und Standard-Vorlage ist der Knopf „Anlegen + <Vorlage>“.
-const withTemplate = computed(() => startSession.value && !!template.value)
+const withTemplate = computed(() => startNow.value && !!template.value)
 const picker = computed(() => t.value.workflow.templates.picker)
 const templateName = computed(() => template.value?.name ?? '')
 /** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
@@ -99,12 +103,12 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
   busy.value = true
   problem.value = undefined
   try {
-    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startSession.value))
+    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startNow.value))
     if (result.kind === 'created') {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({
-        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startSession.value, choice
+        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startNow.value, choice
       })
       return
     }

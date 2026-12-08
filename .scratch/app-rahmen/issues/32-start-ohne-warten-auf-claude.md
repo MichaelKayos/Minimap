@@ -20,7 +20,7 @@ stage: verify
 - **Prüfung im Hintergrund:** Der Hauptprozess beginnt die Prüfung gleich beim Start, unabhängig vom Fenster. Er hält ihren Stand (`checking`, `ok`, `failed`) und meldet jede Änderung allen Fenstern (`app.claudeStatus`, `app.recheckClaude`, `app.claudeStatusChanged`). Ein Erfolg gilt bis zum Ende der App.
 - **Statusbereich unten rechts:** dezent, mit Ladeindikator und Wort, etwa „Claude Code wird geprüft …“ oder „Sessions werden geladen …“. Er verschwindet, wenn nichts mehr läuft.
 - **Warnung:** Scheitert die Prüfung, steht dort „Claude Code nicht verfügbar“ als Knopf (rot wie Fehler, nicht Amber: Amber heißt „braucht dich“). Ein Klick öffnet ein modales Fenster zur Fehlerbehebung: was fehlt, der Befehl zum Installieren oder Aktualisieren mit „Kopieren“, die Meldung, „Erneut prüfen“. Ein Erfolg schließt es und nimmt die Warnung weg, in allen Fenstern.
-- **Was Claude braucht, ist erkennbar nicht verfügbar:** Neue Session (Karte, Kürzel, Menü, Dialog, Vorlagen, Board) und Fortsetzen öffnen bei gescheiterter Prüfung stattdessen das Fenster zur Fehlerbehebung; die Karte „Neue Session“ sagt „Claude Code nicht verfügbar“. Während die Prüfung noch läuft, sperrt nichts. Projekte öffnen, Explorer, Dateien, Board und Suche gehen immer.
+- **Was Claude braucht, ist erkennbar nicht verfügbar:** Solange Claude Code nicht geprüft und bereit ist (Prüfung läuft oder scheiterte), ist jeder Einstieg in eine neue Session aus, mit dem Grund als Tooltip oder Hinweis: Karte „Neue Session“ samt „Mit Optionen“ und Vorlagen, „Neue Session“ im leeren Session-Baum und im Menü eines Tickets im Baum, „Starten“ im Dialog, „Datei › Neue Session“ und „… mit Optionen“ samt Kürzel, „Neue Session mit Datei…“ im Explorer, die Starts im Board (Feature-Session, Ticket-Fuß, Kartenknöpfe) und die Haken „Session starten“ in „Neues Ticket“, „Neues Feature“ und „Projekt einrichten“. „Fortsetzen“ ebenso. Ein Start über einen anderen Weg (etwa ein Kürzel der Oberfläche) startet nicht: während der Prüfung mit Ansage, nach dem Scheitern mit dem Fenster zur Fehlerbehebung. Projekte öffnen, Explorer, Dateien, Board und Suche gehen immer.
 
 ## Abnahmekriterien
 
@@ -28,7 +28,7 @@ stage: verify
 - [x] Der Hauptprozess prüft Claude Code beim Start im Hintergrund, hält den Stand und meldet Änderungen an alle Fenster; ein Erfolg gilt bis zum Ende, „Erneut prüfen“ prüft nach einem Fehler neu, nie zwei Prüfungen zugleich (Unit-Test).
 - [x] Unten rechts zeigt ein Statusbereich mit Ladeindikator und Wort, was noch geprüft oder geladen wird, und verschwindet danach (Komponententest).
 - [x] Bei gescheiterter Prüfung steht dort eine anklickbare Warnung; sie öffnet ein modales Fenster mit Fehlen, Befehl, Meldung und „Erneut prüfen“; nach Erfolg sind Fenster und Warnung weg (Komponententest, E2E).
-- [x] Neue Session und Fortsetzen öffnen bei gescheiterter Prüfung das Fenster zur Fehlerbehebung statt zu starten; die Karte „Neue Session“ sagt, dass Claude Code nicht verfügbar ist; alles andere geht weiter (Unit-Test).
+- [x] Solange die Prüfung läuft oder scheiterte, ist jeder Einstieg in eine neue Session und „Fortsetzen“ aus und sagt warum; die Karte „Neue Session“ sagt es als Wort; alles andere geht weiter (Unit- und Komponententests).
 - [x] Texte deutsch und englisch; das Scheitern wird einmal über den Live-Bereich angesagt.
 - [x] Die E2E erwarten die alte Blockade nicht mehr.
 - [x] `npm run check` grün.
@@ -58,4 +58,12 @@ stage: verify
 ### 2026-12-08, Nachtrag (Agent)
 
 Zweiter Commit nach Review: `checking` zwischen zwei Ergebnissen löschte das Problem (Dialog schloss sich beim „Erneut prüfen“, „bereit“ wurde nie angesagt). Jetzt hält `stores/startup.ts` das letzte Problem bis zu einem Erfolg; Tests mit den echten Folgen `failed → checking → failed` und `→ ok`. `npm run check` grün, `npm run test:e2e -- --stage=fake` 104 bestanden.
+
+### 2026-12-08, Nachtrag 2 (Agent): Sperre schon während der Prüfung
+
+Wunsch des Nutzers: Solange Claude Code geprüft wird, sollen neue Sessions gesperrt sein, damit kein Start fehlschlägt; jeder Einstieg muss „disabled“ sein, solange die App nicht bereit ist.
+- `stores/startup.ts`: `sessionBlock` (`claudePending` oder `claudeUnavailable`) und `sessionBlockText`. Nach `follow()` zählt auch ein noch fehlender Stand als „wird geprüft“. `requireClaude` sperrt in beiden Fällen (Ansage bzw. Fehlerbehebung).
+- Aus mit Tooltip: `NewSessionCard` (auch „Mit Optionen“, Vorlagen), `SessionTree` (leerer Baum, „Neue Session“ am Ticket, „Fortsetzen“), `NewSessionDialog` („Starten“), `BoardActions`, `TicketFooter`, `TicketStateActions`, `ResumeButton`, `OperationStack` („Fortsetzen“ nach dem Beenden). Haken „Session starten“ (`StartSessionToggle`, `NewTicketDialog`) aus und leer, mit dem Grund; die gemerkte Wahl bleibt, angelegt wird ohne Session.
+- Hauptprozess: `main/claude-ready.ts`; „Datei › Neue Session“ und „… mit Optionen“ (samt Kürzel) und „Neue Session mit Datei…“ im Explorer sind aus, bis die Prüfung gelang.
+- Damit öffnet ein Klick auf die gesperrte Karte die Fehlerbehebung nicht mehr; dafür ist die Warnung unten rechts da.
 

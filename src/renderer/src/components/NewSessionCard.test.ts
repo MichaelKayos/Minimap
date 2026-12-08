@@ -1,30 +1,58 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../tests/unit/mount'
+import type { ClaudeStatus } from '../../../shared/claude-check'
 import { de } from '../../../shared/i18n/de'
 import { useStartupStore } from '../stores/startup'
 import NewSessionCard from './NewSessionCard.vue'
 
-const mountCard = () =>
+const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
+
+const mountCard = (status: ClaudeStatus = failed) =>
   mountWithApp(NewSessionCard, {
     stubs: { TemplateSplitButton: true },
     api: {
-      app: { claudeStatus: () => Promise.resolve({ state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }) },
+      app: { claudeStatus: () => Promise.resolve(status) },
       newSession: { choices: () => Promise.resolve({ folder: '' }) }
     }
   })
 
 describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
-  it('sagt, dass Claude Code nicht verfügbar ist, und öffnet beim Klick die Fehlerbehebung statt zu starten', async () => {
+  it('ist aus, wenn Claude Code nicht verfügbar ist, und sagt das (Wort und Tooltip)', async () => {
     const { wrapper, api } = mountCard()
-    const startup = useStartupStore()
-    startup.follow()
+    useStartupStore().follow()
     await flushPromises()
     expect(wrapper.get('.new-card').classes()).toContain('unavailable')
     expect(wrapper.get('.claude-unavailable').text()).toBe(de.environment.background.claudeUnavailable)
-    await wrapper.get('button.new-session').trigger('click')
-    await flushPromises()
+    const button = wrapper.get('button.new-session')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('title')).toBe(de.environment.background.claudeUnavailable)
+    expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
+    await button.trigger('click')
     expect(api.newSession.start).not.toHaveBeenCalled()
-    expect(startup.troubleshooting).toBe(true)
+  })
+
+  it('ist schon aus, bevor der Hauptprozess den Stand nennt', async () => {
+    const { wrapper } = mountWithApp(NewSessionCard, {
+      stubs: { TemplateSplitButton: true },
+      api: { app: { claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } }
+    })
+    useStartupStore().follow()
+    await flushPromises()
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-session').attributes('title')).toBe(de.environment.background.claudePending)
+  })
+
+  it('ist aus, solange Claude Code geprüft wird, und sagt das', async () => {
+    const { wrapper, api } = mountCard({ state: 'checking' })
+    useStartupStore().follow()
+    await flushPromises()
+    expect(wrapper.get('.claude-pending').text()).toBe(de.environment.background.claude)
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
+    api.emit('app.claudeStatusChanged', { state: 'ok' })
+    await flushPromises()
+    expect(wrapper.find('.claude-pending').exists()).toBe(false)
+    expect(wrapper.get('button.new-session').attributes('disabled')).toBeUndefined()
   })
 })

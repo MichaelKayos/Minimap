@@ -24,14 +24,29 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     expect(startup.running).toEqual([])
   })
 
-  it('während der Prüfung geht alles weiter; der Statusbereich nennt sie', async () => {
-    fakeApi().app.claudeStatus.mockResolvedValue({ state: 'checking' })
+  it('während der Prüfung startet keine Session; das wird angesagt, die Fehlerbehebung bleibt zu', async () => {
+    const api = fakeApi()
+    api.app.claudeStatus.mockResolvedValue({ state: 'checking' })
     const startup = useStartupStore()
     startup.follow()
     await flushPromises()
     expect(startup.running).toEqual(['claude'])
-    expect(startup.requireClaude()).toBe(true)
+    expect(startup.claudePending).toBe(true)
+    expect(startup.requireClaude()).toBe(false)
+    expect(liveText.value).toBe(de.environment.background.claudePending)
     expect(startup.troubleshooting).toBe(false)
+
+    const terminals = useTerminalsStore()
+    await terminals.startNewSession()
+    terminals.openDialog()
+    await terminals.resume('s1')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(api.sessions.resume).not.toHaveBeenCalled()
+    expect(terminals.dialogOpen).toBe(false)
+
+    api.emit('app.claudeStatusChanged', { state: 'ok' })
+    expect(startup.claudePending).toBe(false)
+    expect(startup.requireClaude()).toBe(true)
   })
 
   it('nach dem Scheitern öffnet, was Claude braucht, die Fehlerbehebung; einmal angesagt', async () => {
@@ -65,6 +80,20 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     expect(startup.troubleshooting).toBe(false)
     expect(liveText.value).toBe(de.environment.background.claudeReady)
     expect(startup.requireClaude()).toBe(true)
+  })
+
+  it('nennt den Grund, warum keine Session startet: erst „wird geprüft“, auch ohne Antwort, dann „nicht verfügbar“', async () => {
+    const api = fakeApi()
+    api.app.claudeStatus.mockReturnValue(new Promise<ClaudeStatus>(() => undefined))
+    const startup = useStartupStore()
+    expect(startup.sessionBlock).toBeUndefined()
+    startup.follow()
+    expect(startup.sessionBlock).toBe('claudePending')
+    expect(startup.sessionBlockText).toBe(de.environment.background.claudePending)
+    api.emit('app.claudeStatusChanged', failed)
+    expect(startup.sessionBlock).toBe('claudeUnavailable')
+    api.emit('app.claudeStatusChanged', { state: 'ok' })
+    expect(startup.sessionBlock).toBeUndefined()
   })
 
   it('zählt angemeldete Ladevorgänge, bis sie fertig sind, auch gescheiterte', async () => {

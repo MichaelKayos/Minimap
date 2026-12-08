@@ -36,6 +36,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
 import { groupPlan } from './plan-groups'
+import { useStartupStore } from '../../stores/startup'
 import SetupActions from './SetupActions.vue'
 import SetupLanguage from './SetupLanguage.vue'
 import SetupPlanView from './SetupPlanView.vue'
@@ -141,7 +142,8 @@ async function submit(): Promise<void> {
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  if (shouldStartSession(result.value, startSession.value)) await startSetupSession(result.value)
+  // Ohne bereites Claude Code keine Einrichtungs-Session (app-rahmen/32).
+  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock)) await startSetupSession(result.value)
 }
 
 /**

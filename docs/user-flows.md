@@ -90,7 +90,7 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
    - ob `claude agents --json` eine Liste liefert,
    - ob `claude attach` unterstützt wird.
 3. Schlägt ein Schritt fehl, steht unten rechts die Warnung **Claude Code nicht verfügbar**. Ein Klick öffnet den Dialog „Claude Code ist nicht bereit“ mit dem Problem und dem passenden Befehl zum Installieren oder Aktualisieren (`claude update`), mit **Kopieren** und **Hilfe zur Installation**. **Erneut prüfen** wiederholt die Prüfung; gelingt sie, verschwinden Dialog und Warnung in allen Fenstern.
-4. Bis dahin öffnen **Neue Session** (Karte, Kürzel, Menü, Dialog, Vorlagen) und **Fortsetzen** diesen Dialog, statt zu starten; die Karte **Neue Session** sagt „Claude Code nicht verfügbar“. Alles andere geht weiter.
+4. Solange die Prüfung läuft oder gescheitert ist, ist jeder Einstieg in eine neue Session aus (Karte, Menü und Kürzel, Dialog, Vorlagen, Session-Baum, Explorer, Board, die Haken „Session starten“), ebenso **Fortsetzen**. Der Tooltip sagt warum, die Karte **Neue Session** sagt es als Wort. Alles andere geht weiter.
 5. Ist die Prüfung einmal gelungen, gilt sie bis zum Beenden der App.
 
 ## 2. Startseite und Umgebung öffnen

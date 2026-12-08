@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { resumeView } from '../session-actions'
+import { useStartupStore } from '../stores/startup'
 import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
@@ -9,6 +10,8 @@ import AppIcon from './AppIcon.vue'
 /** „Fortsetzen“. Es steht nur bei einer Session da, die nirgends läuft. */
 const props = defineProps<{ session?: Session | undefined }>()
 const terminals = useTerminalsStore()
+/** Solange Claude Code nicht bereit ist, ist „Fortsetzen“ aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
 const t = useMessages()
 
 // Während des Fortsetzens bleibt der Knopf, auch wenn der Ort schon wechselt.
@@ -22,7 +25,8 @@ const shown = computed(() => view.value.shown)
     v-if="session && shown"
     type="button"
     class="button"
-    :disabled="resuming"
+    :disabled="resuming || !!startup.sessionBlock"
+    :title="startup.sessionBlockText"
     @click="terminals.resume(session.id)"
   >
     <AppIcon v-if="!resuming" name="play" />

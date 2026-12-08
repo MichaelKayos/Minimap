@@ -23,7 +23,8 @@ import { environmentWindowContents, showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
 import { messages } from '../shared/i18n/current'
-import { ENVIRONMENT_ONLY, menuTemplate } from './menu-template'
+import { claudeReady, onClaudeReadyChanged } from './claude-ready'
+import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
 import { changeZoom } from './title-bar'
 import { sidebarCollapsed, syncSidebarMenuItem } from './sidebar-collapsed'
@@ -40,13 +41,16 @@ function focusedIsEnvironment(): boolean {
   return environmentWindowContents().some(({ contents }) => contents === focused.webContents)
 }
 
-/** Die Einträge einer Umgebung sind im Fenster der Startseite aus (U14). */
+/**
+ * Die Einträge einer Umgebung sind im Fenster der Startseite aus (U14); die für
+ * eine neue Session auch, solange Claude Code nicht geprüft und bereit ist (app-rahmen/32).
+ */
 function updateEnvironmentItems(): void {
   const menu = Menu.getApplicationMenu()
   const enabled = focusedIsEnvironment()
   for (const id of ENVIRONMENT_ONLY) {
     const item = menu?.getMenuItemById(id)
-    if (item) item.enabled = enabled
+    if (item) item.enabled = enabled && (!NEEDS_CLAUDE.includes(id) || claudeReady())
   }
 }
 
@@ -150,6 +154,7 @@ function buildMenu(platform: HostPlatform): void {
       })
     )
   )
+  updateEnvironmentItems()
 }
 
 /** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
@@ -157,6 +162,7 @@ export function installMenu(platform: HostPlatform): void {
   buildMenu(platform)
   // Erst nach dem Anlegen: Das Fenster einer Umgebung ist dann als solches bekannt.
   app.on('browser-window-focus', () => setImmediate(updateEnvironmentItems))
+  onClaudeReadyChanged(updateEnvironmentItems)
   onLanguageChanged((language) => {
     buildMenu(platform)
     for (const window of BrowserWindow.getAllWindows()) {

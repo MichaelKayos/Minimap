@@ -48,6 +48,9 @@ export interface MenuActions {
  */
 export const SIDEBAR_MENU_ID = 'sidebar-toggle'
 
+/** Was eine neue Session startet: aus, bis Claude Code bereit ist (app-rahmen/32). */
+export const NEEDS_CLAUDE: readonly string[] = ['new-session', 'new-session-dialog']
+
 export const ENVIRONMENT_ONLY = [SIDEBAR_MENU_ID, 'new-session', 'new-session-dialog', 'file-search', 'project-setup', 'save', 'go-backToGrid',
   'go-features', 'go-explorer', 'go-sessions', 'go-nextNeedsYou', 'go-openBeside'] as const
 

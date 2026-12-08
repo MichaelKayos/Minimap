@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import NewSessionDialog from './NewSessionDialog.vue'
 import { renderHtml } from './render.testutil'
 import type { DialogPreset } from '../stores/terminals'
@@ -24,6 +25,9 @@ const icon = (path: string): string =>
   `stroke-linejoin="round" aria-hidden="true">\n<path d="${path}">\n</path>\n</svg>`
 
 /** Ohne DOM nur der Stand vor `onMounted`: Die gemerkte Wahl ist noch nicht geladen, Starten gesperrt. */
+// Haken und „Starten“ fragen den Stand von Claude Code (app-rahmen/32).
+beforeEach(() => setActivePinia(createPinia()))
+
 describe('NewSessionDialog', () => {
   it('zeigt ohne Vorgabe alle Optionen, Name und Nachricht darunter', async () => {
     const html = await renderHtml(NewSessionDialog, {})

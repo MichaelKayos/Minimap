@@ -13,6 +13,7 @@ import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
+import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { createAltSubmit } from './alt-submit'
@@ -49,13 +50,19 @@ const busy = ref(false)
 // Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
 const startSession = ref(workflow.sessionDefault(sessionKind))
+/** Was gilt und was der Haken zeigt: Ohne bereites Claude Code ist er aus und leer (app-rahmen/32). */
+const startup = useStartupStore()
+const startNow = computed({
+  get: () => startSession.value && !startup.sessionBlock,
+  set: (value: boolean) => (startSession.value = value)
+})
 const problem = ref<string>()
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
 const result = computed(() => ticketResultPath(workflow.feature?.path, workflow.featureTickets.map((ticket) => ticket.number), title.value))
 const entry = props.bug ? 'new-bug' : 'new-ticket'
 const template = computed(() => workflow.defaultTemplate(entry))
 const submitLabel = computed(() => {
-  const kind = submitLabelKind(busy.value, startSession.value, !!template.value)
+  const kind = submitLabelKind(busy.value, startNow.value, !!template.value)
   return kind === 'busy' ? t.value.workflow.newTicket.busy : kind === 'template' ? t.value.workflow.templates.picker.createWith(template.value!.name) : text.value.create
 })
 // Für die Knöpfe im Fuß: gesperrt, solange etwas fehlt; der Hinweis dazu erst nach der ersten Eingabe.
@@ -63,7 +70,7 @@ const blocked = computed(() => busy.value || !ready.value)
 const missingShown = computed(() => started.value && !ready.value)
 const describedBy = computed(() => (missingShown.value ? 'new-ticket-missing' : undefined))
 const missingText = computed(() => t.value.workflow.newTicket.missing(missing.value))
-const withTemplate = computed(() => startSession.value && !!template.value)
+const withTemplate = computed(() => startNow.value && !!template.value)
 const picker = computed(() => t.value.workflow.templates.picker)
 const pickerContext = computed(() => (props.bug ? picker.value.forNewBug : picker.value.forNewTicket))
 const templateTitle = computed(() => (ready.value
@@ -107,7 +114,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
       // Mit Haken startet gleich eine Session am neuen Ticket, im Hintergrund: Das Board bleibt.
-      workflow.openCreated(result.path, text.value.created(result.path), startSession.value ? { entry, choice } : undefined)
+      workflow.openCreated(result.path, text.value.created(result.path), startNow.value ? { entry, choice } : undefined)
       return
     }
     problem.value = createProblem(result, t.value.workflow)
@@ -160,9 +167,10 @@ async function create(picked?: TemplateChoice): Promise<void> {
     </template>
     <p class="hint">{{ text.hint(workflow.columnTitle(workflow.inboxColumn ?? '')) }}</p>
     <label class="toggle">
-      <input v-model="startSession" type="checkbox" />
+      <input v-model="startNow" type="checkbox" :disabled="!!startup.sessionBlock" />
       {{ t.workflow.newTicket.startSession }}
     </label>
+    <p v-if="startup.sessionBlockText" class="hint">{{ startup.sessionBlockText }}</p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
       <p v-if="missingShown" id="new-ticket-missing" class="dialog-note">{{ missingText }}</p>
