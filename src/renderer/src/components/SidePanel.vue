@@ -176,23 +176,6 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       role="tabpanel"
       aria-labelledby="sidebar-tab-sessions"
     >
-      <nav class="views" :aria-label="t.sidebar.nav.label">
-        <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
-          <span class="name">{{ t.sidebar.nav.allSessions }}</span>
-          <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
-        </button>
-        <button
-          type="button"
-          class="view-row"
-          :aria-current="place === 'features' ? 'page' : undefined"
-          :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
-          @click="emit('features')"
-        >
-          <span class="name">{{ t.sidebar.nav.features }}</span>
-          <span v-if="needsYou" class="count status-needs-you status-word">{{ t.workflow.needsYou.count(needsYou) }}</span>
-          <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
-        </button>
-      </nav>
       <SessionTree
         ref="sessionTree"
         :current-id="currentId"
@@ -201,7 +184,27 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         @open-ticket="emit('open-ticket', $event)"
         @new-ticket-session="emit('new-ticket-session', $event)"
         @new-session="emit('new-session')"
-      />
+      >
+        <template #above-tree>
+          <nav class="views" :aria-label="t.sidebar.nav.label">
+            <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
+              <span class="name">{{ t.sidebar.nav.allSessions }}</span>
+              <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
+            </button>
+            <button
+              type="button"
+              class="view-row"
+              :aria-current="place === 'features' ? 'page' : undefined"
+              :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
+              @click="emit('features')"
+            >
+              <span class="name">{{ t.sidebar.nav.features }}</span>
+              <span v-if="needsYou" class="count status-needs-you status-word">{{ t.workflow.needsYou.count(needsYou) }}</span>
+              <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
+            </button>
+          </nav>
+        </template>
+      </SessionTree>
     </div>
     <SidebarResizer
       v-if="!narrow"
@@ -302,8 +305,9 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
 .views {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: 1px;
-  padding: 0 10px 8px;
+  padding: 0 12px 8px;
 }
 
 .view-row {
