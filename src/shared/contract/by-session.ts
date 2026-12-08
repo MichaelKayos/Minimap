@@ -1,17 +1,13 @@
 /**
- * Ordnet Ereignisse eines Kanals vor dem Übergang in die Oberfläche der
- * Session zu. So bekommt bei vielen offenen Terminals nur das eine das
- * Ereignis, für das es gedacht ist, und je Kanal gibt es nur einen Empfänger.
+ * Ordnet Ereignisse eines Kanals der Session zu. So bekommt bei vielen offenen
+ * Terminals nur das eine das Ereignis, für das es gedacht ist, und je Kanal gibt
+ * es nur einen Abonnenten.
  */
-
-/** Der Teil von `ipcRenderer`, den die Zuordnung braucht. */
-export interface SessionIpc {
-  on(channel: string, handler: (event: unknown, value: unknown) => void): unknown
-}
+import type { Listen } from './client'
 
 /** Pro Session gibt es in einem Fenster genau ein Terminal, also einen Empfänger. */
 export function bySession<T extends { sessionId: string }>(
-  ipc: SessionIpc,
+  listen: Listen,
   channel: string
 ): (sessionId: string, listener: (value: T) => void) => () => void {
   const listeners = new Map<string, (value: T) => void>()
@@ -20,7 +16,7 @@ export function bySession<T extends { sessionId: string }>(
     if (!listening) {
       listening = true
       // Der Wert kommt vom Hauptprozess nach dem Vertrag.
-      ipc.on(channel, (_event, value) => {
+      listen(channel, (value) => {
         const typed = value as T
         listeners.get(typed.sessionId)?.(typed)
       })

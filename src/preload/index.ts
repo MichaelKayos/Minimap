@@ -1,46 +1,30 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { contract, type MinimapApi } from '../shared/contract'
-import { leaveRequested } from '../shared/contract/app'
-import { terminalData, terminalReadScreen } from '../shared/contract/terminal'
+import type { MinimapApi } from '../shared/contract'
+import { createApi, type Transport } from '../shared/contract/client'
 import { hostInfo } from '../shared/host'
 import { languageFromArguments } from '../shared/i18n'
-import { bySession } from './by-session'
-import { apiOf } from './contract'
-import { leaveListener } from './leave'
 
-const app = apiOf(contract.app)
-
-const api: MinimapApi = {
+/**
+ * Der Weg zum Hauptprozess unter Electron. Die Oberfläche bekommt ihn nicht
+ * selbst, nur das typisierte Objekt: kein allgemeines `invoke` für beliebige Kanäle.
+ */
+const electronTransport: Transport = {
+  invoke: (channel, input) => ipcRenderer.invoke(channel, input),
+  send: (channel, input) => ipcRenderer.send(channel, input),
+  // Ohne das Electron-Ereignis: Es trägt den Absender.
+  on: (channel, listener) => {
+    ipcRenderer.on(channel, (_event, value: unknown) => listener(value))
+  },
   // Auch in der Sandbox kennt das Preload-Skript beides, ohne zu warten: Das
   // Terminal braucht es schon beim Anlegen.
-  host: hostInfo(process.platform, process.getSystemVersion()),
-  language: languageFromArguments(process.argv),
-  app: {
-    ...app,
-    // Wer das Fenster schließen will, wartet auf die Antwort. Ist die Oberfläche
-    // noch nicht so weit, hat sie nichts zu verlieren.
-    onLeaveRequested: leaveListener(ipcRenderer, leaveRequested.channel, (requestId) =>
-      app.answerLeave({ requestId, allowed: true })
-    )
-  },
-  environments: apiOf(contract.environments),
-  sessions: apiOf(contract.sessions),
-  newSession: apiOf(contract.newSession),
-  terminal: {
-    ...apiOf(contract.terminal),
-    onData: bySession(ipcRenderer, terminalData.channel),
-    onSessionExit: bySession(ipcRenderer, contract.terminal.exit.channel),
-    onReadScreen: bySession(ipcRenderer, terminalReadScreen.channel)
-  },
-  explorer: apiOf(contract.explorer),
-  preview: apiOf(contract.preview),
-  canvas: apiOf(contract.canvas),
-  search: apiOf(contract.search),
-  clipboard: apiOf(contract.clipboard),
-  go: apiOf(contract.go),
-  git: apiOf(contract.git),
-  workflow: apiOf(contract.workflow),
-  setup: apiOf(contract.setup),
+  boot: {
+    host: hostInfo(process.platform, process.getSystemVersion()),
+    language: languageFromArguments(process.argv)
+  }
+}
+
+const api: MinimapApi = {
+  ...createApi(electronTransport),
   pathOfFile: (file) => webUtils.getPathForFile(file)
 }
 

@@ -1,28 +1,32 @@
 import { describe, expect, it, vi } from 'vitest'
-import { leaveListener, type LeaveIpc } from './leave'
+import type { Listen } from './client'
+import { leaveListener } from './leave'
 
-function fakeIpc() {
-  let handler: ((event: unknown, value: unknown) => void) | undefined
-  const ipc: LeaveIpc = { on: vi.fn((_channel, listener) => (handler = listener)) }
-  return { ipc, ask: (requestId: number) => handler?.({}, requestId) }
+function fakeListen() {
+  let handler: ((value: unknown) => void) | undefined
+  const listen = vi.fn<Listen>((_channel, listener) => {
+    handler = listener
+    return () => undefined
+  })
+  return { listen, ask: (requestId: number) => handler?.(requestId) }
 }
 
 describe('leaveListener', () => {
   it('antwortet selbst mit Ja, solange die Oberfläche nicht angemeldet ist', () => {
-    const { ipc, ask } = fakeIpc()
+    const { listen, ask } = fakeListen()
     const answerYes = vi.fn()
-    leaveListener(ipc, 'app.leave-requested', answerYes)
+    leaveListener(listen, 'app.leave-requested', answerYes)
 
     ask(1)
 
-    expect(ipc.on).toHaveBeenCalledWith('app.leave-requested', expect.any(Function))
+    expect(listen).toHaveBeenCalledWith('app.leave-requested', expect.any(Function))
     expect(answerYes).toHaveBeenCalledWith(1)
   })
 
   it('gibt die Frage nur an die letzte Anmeldung, und eine alte Abmeldung löscht sie nicht', () => {
-    const { ipc, ask } = fakeIpc()
+    const { listen, ask } = fakeListen()
     const answerYes = vi.fn()
-    const subscribe = leaveListener(ipc, 'app.leave-requested', answerYes)
+    const subscribe = leaveListener(listen, 'app.leave-requested', answerYes)
     const first = vi.fn()
     const second = vi.fn()
 

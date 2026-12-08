@@ -1,23 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bySession, type SessionIpc } from './by-session'
+import { bySession } from './by-session'
+import type { Listen } from './client'
 
-/** Wie ipcRenderer: merkt sich die Empfänger je Kanal. */
-function fakeIpc() {
-  const handlers = new Map<string, Array<(event: unknown, value: unknown) => void>>()
-  const ipc: SessionIpc = {
-    on: vi.fn((channel, handler) => {
-      handlers.set(channel, [...(handlers.get(channel) ?? []), handler])
-    })
-  }
+/** Wie die Verteilung des Clients: merkt sich die Abonnenten je Kanal. */
+function fakeListen() {
+  const handlers = new Map<string, Array<(value: unknown) => void>>()
+  const listen = vi.fn<Listen>((channel, handler) => {
+    handlers.set(channel, [...(handlers.get(channel) ?? []), handler])
+    return () => undefined
+  })
   const emit = (channel: string, value: unknown): void =>
-    handlers.get(channel)?.forEach((handler) => handler({}, value))
-  return { ipc, emit }
+    handlers.get(channel)?.forEach((handler) => handler(value))
+  return { listen, emit }
 }
 
 describe('bySession', () => {
   it('ruft bei 30 offenen Terminals je Ereignis genau einen Empfänger', () => {
-    const { ipc, emit } = fakeIpc()
-    const subscribe = bySession<{ sessionId: string }>(ipc, 'terminal.exit')
+    const { listen, emit } = fakeListen()
+    const subscribe = bySession<{ sessionId: string }>(listen, 'terminal.exit')
     const listeners = Array.from({ length: 30 }, (_, index) => {
       const listener = vi.fn()
       subscribe(`s${index}`, listener)
@@ -26,13 +26,13 @@ describe('bySession', () => {
 
     emit('terminal.exit', { sessionId: 's7' })
 
-    expect(ipc.on).toHaveBeenCalledTimes(1)
+    expect(listen).toHaveBeenCalledTimes(1)
     expect(listeners.flatMap((listener) => listener.mock.calls)).toEqual([[{ sessionId: 's7' }]])
   })
 
   it('meldet nach dem Abmelden nichts mehr', () => {
-    const { ipc, emit } = fakeIpc()
-    const subscribe = bySession<{ sessionId: string }>(ipc, 'terminal.exit')
+    const { listen, emit } = fakeListen()
+    const subscribe = bySession<{ sessionId: string }>(listen, 'terminal.exit')
     const listener = vi.fn()
 
     subscribe('a', listener)()
@@ -42,8 +42,8 @@ describe('bySession', () => {
   })
 
   it('lässt beim Ersetzen das neue Terminal angemeldet, auch wenn das alte sich abmeldet', () => {
-    const { ipc, emit } = fakeIpc()
-    const subscribe = bySession<{ sessionId: string }>(ipc, 'terminal.data')
+    const { listen, emit } = fakeListen()
+    const subscribe = bySession<{ sessionId: string }>(listen, 'terminal.data')
     const old = vi.fn()
     const replacement = vi.fn()
 

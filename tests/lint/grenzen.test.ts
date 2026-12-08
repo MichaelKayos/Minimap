@@ -91,10 +91,10 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(real('src/renderer/src/format.ts'), code)).toEqual([
       expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
     ])
-    expect(await findings(real('src/preload/contract.ts'), fromPreload)).toEqual([
+    expect(await findings(real('src/preload/index.ts'), fromPreload)).toEqual([
       expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
     ])
-    expect(await findings(real('src/preload/contract.ts'), shared)).toEqual([])
+    expect(await findings(real('src/preload/index.ts'), shared)).toEqual([])
   })
 
   it.each([
