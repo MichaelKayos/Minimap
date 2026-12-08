@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { ClaudeCheckResult } from '../../shared/claude-check'
 import type { Environment } from '../../shared/environment'
 import EnvironmentView from './components/EnvironmentView.vue'
@@ -7,6 +7,7 @@ import LoadingNotice from './components/LoadingNotice.vue'
 import StartPage from './components/StartPage.vue'
 import StartupHint from './components/StartupHint.vue'
 import { liveText } from './announcer'
+import { appView, loadingLabel } from './app-view'
 import { useMessages } from './i18n'
 import { api } from './app/api'
 import { receiveNotice } from './window-notices'
@@ -17,6 +18,7 @@ const checking = ref(false)
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environment = ref<Environment | null>()
 const t = useMessages()
+const view = computed(() => appView(result.value, environment.value))
 
 async function check(): Promise<void> {
   checking.value = true
@@ -37,10 +39,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <LoadingNotice v-if="!result || environment === undefined" class="checking"
-    :label="environment === undefined ? t.environment.app.opening : t.environment.app.checking" />
-  <StartupHint v-else-if="!result.ok" :problem="result" :checking="checking" @retry="check" />
-  <EnvironmentView v-else-if="environment" :environment="environment" />
+  <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app[loadingLabel(environment)]" />
+  <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
+  <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
   <StartPage v-else />
   <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
   <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>
