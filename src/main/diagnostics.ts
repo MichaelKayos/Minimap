@@ -94,12 +94,12 @@ async function finish(active: Recording): Promise<void> {
   ])
 }
 
-/** Chromium leert seinen Trace-Puffer beim Stoppen. Das Fenster darf schon schließen. */
-export function finishDiagnosticsOnQuit(): void {
-  app.on('will-quit', (event) => {
-    if (!recording && !transition) return
-    event.preventDefault()
-    void stopDiagnostics().catch((error: unknown) => logError('diagnostics.stop', error))
-      .finally(() => app.quit())
-  })
+/**
+ * Ein Schritt beim Beenden der App (`app/quit-pipeline.ts`): Läuft eine
+ * Aufzeichnung, wird sie gespeichert. Chromium leert seinen Trace-Puffer beim
+ * Stoppen; das Fenster darf schon geschlossen sein. Ohne Aufzeichnung nichts.
+ */
+export function finishDiagnostics(): Promise<void> | undefined {
+  if (!recording && !transition) return undefined
+  return stopDiagnostics()
 }

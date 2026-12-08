@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../tests/fakes/pty'
-import { quitAfterTerminals } from './quit-drain'
+import { terminalDrain } from './quit-drain'
 
 /** `waitsForExitsOnQuit`: wie unter Windows mit seinem PTY-Helfer. */
 function setup(exits: Promise<void>[], waitsForExitsOnQuit = true) {
@@ -8,57 +8,51 @@ function setup(exits: Promise<void>[], waitsForExitsOnQuit = true) {
   const deps = {
     pty: pty.port,
     detachAll: vi.fn(),
-    pendingExits: () => exits,
-    quit: vi.fn(),
+    pendingExits: vi.fn(() => exits),
     waitMs: 5_000
   }
-  const event = () => ({ preventDefault: vi.fn() })
-  return { deps, shutdowns: () => pty.calls.shutdown, handle: quitAfterTerminals(deps), event }
+  return { deps, drain: terminalDrain(deps) }
 }
 
 describe('Ende der App mit hängenden Terminals', () => {
-  it('lässt nach abgelaufener Wartezeit das Ende zu, auch wenn ein Terminal nie endet', async () => {
+  it('wartet höchstens die Wartezeit ab dem Trennen, auch wenn ein Terminal nie endet', async () => {
     vi.useFakeTimers()
-    const { deps, shutdowns, handle, event } = setup([new Promise(() => {})])
-    const first = event()
-    handle(first)
-    expect(first.preventDefault).toHaveBeenCalled()
-    expect(deps.quit).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(5_000)
-    expect(shutdowns()).toBe(1)
-    expect(deps.quit).toHaveBeenCalledOnce()
-    // app.quit() löst will-quit erneut aus: Jetzt darf die App enden.
-    const second = event()
-    handle(second)
-    expect(second.preventDefault).not.toHaveBeenCalled()
-    vi.useRealTimers()
+    try {
+      const { deps, drain } = setup([new Promise(() => {})])
+      drain.detach()
+      expect(deps.detachAll).toHaveBeenCalledOnce()
+      const settled = drain.settled()
+      expect(settled).toBeInstanceOf(Promise)
+      let done = false
+      void settled!.then(() => (done = true))
+      await vi.advanceTimersByTimeAsync(4_999)
+      expect(done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(done).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('wartet nur so lange, bis die Terminals geendet haben', async () => {
+    let finish!: () => void
+    const { drain } = setup([new Promise<void>((done) => (finish = done))])
+    drain.detach()
+    finish()
+    await expect(drain.settled()).resolves.toBeUndefined()
   })
 
   it('wartet nicht, wenn kein Terminal mehr endet', () => {
-    const { shutdowns, handle, event } = setup([])
-    const only = event()
-    handle(only)
-    expect(only.preventDefault).not.toHaveBeenCalled()
-    expect(shutdowns()).toBe(1)
+    const { drain } = setup([])
+    drain.detach()
+    expect(drain.settled()).toBeUndefined()
   })
 
-  it('ein zweites will-quit während des Wartens startet kein zweites Warten', async () => {
-    let finish!: () => void
-    const { deps, handle, event } = setup([new Promise<void>((done) => (finish = done))])
-    handle(event())
-    const during = event()
-    handle(during)
-    expect(during.preventDefault).toHaveBeenCalled()
-    finish()
-    await vi.waitFor(() => expect(deps.quit).toHaveBeenCalledOnce())
-  })
-
-  it('unter macOS und Linux wartet der Port nicht: nichts aufgehalten', () => {
-    const { deps, shutdowns, handle, event } = setup([new Promise(() => {})], false)
-    const only = event()
-    handle(only)
+  it('unter macOS und Linux wartet der Port nicht: nur trennen', () => {
+    const { deps, drain } = setup([new Promise(() => {})], false)
+    drain.detach()
     expect(deps.detachAll).toHaveBeenCalled()
-    expect(only.preventDefault).not.toHaveBeenCalled()
-    expect(shutdowns()).toBe(0)
+    expect(deps.pendingExits).not.toHaveBeenCalled()
+    expect(drain.settled()).toBeUndefined()
   })
 })

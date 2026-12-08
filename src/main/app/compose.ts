@@ -9,7 +9,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'elect
 import { appFile, initAppFiles, logFolder } from '../app-files'
 import { provideAppData } from '../app-data'
 import { createAppData } from '../adapters/app-data'
-import { finishDiagnosticsOnQuit } from '../diagnostics'
+import { finishDiagnostics } from '../diagnostics'
 import { initLanguage } from '../language'
 import { installMenu } from '../menu'
 import { askBeforeQuit } from '../quit'
@@ -40,7 +40,8 @@ import {
 import { messages } from '../../shared/i18n/current'
 import { appPages, bringAppToFront, showStartWindow } from '../windows'
 import { providePages } from '../ipc/publish'
-import { quitAfterTerminals } from './quit-drain'
+import { terminalDrain } from './quit-drain'
+import { quitPipeline } from './quit-pipeline'
 import { followWindowLifecycle } from './window-lifecycle'
 import { logError, logger, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
@@ -63,6 +64,8 @@ export interface AppParts {
 
 /** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
 const QUIT_WAIT_MS = 5_000
+/** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-pipeline.ts`). */
+const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
 export function compose({ platform, claudeData }: AppParts): void {
@@ -169,14 +172,21 @@ export function compose({ platform, claudeData }: AppParts): void {
   // Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
   trackWindowScopes(app, logError)
   askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
-  app.on('will-quit', quitAfterTerminals({
+  // Nach der Rückfrage: ein Handler für will-quit, Schritte der Reihe nach, genau ein app.quit().
+  // Die Terminals trennt der erste Schritt, ihre Wartezeit läuft ab da, auch während die
+  // Aufzeichnung gespeichert wird. Der PTY-Port schließt erst nach den Terminals.
+  const terminals = terminalDrain({
     pty,
     detachAll: detachAllTerminals,
     pendingExits: pendingTerminalExits,
-    quit: () => app.quit(),
     waitMs: QUIT_WAIT_MS
-  }))
-  finishDiagnosticsOnQuit()
+  })
+  quitPipeline(app, [
+    { name: 'terminals.detach', run: terminals.detach },
+    { name: 'diagnostics.stop', run: finishDiagnostics },
+    { name: 'terminals.settle', run: terminals.settled },
+    { name: 'pty.shutdown', run: () => pty.shutdown() }
+  ], { log: logger, stepLimitMs: QUIT_STEP_LIMIT_MS })
 
   // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2).
   app.on('second-instance', () => {

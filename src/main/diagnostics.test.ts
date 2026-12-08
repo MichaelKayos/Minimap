@@ -4,16 +4,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { timeOperation } from '../shared/timing'
 
-const electron = vi.hoisted(() => ({ userData: '', quitHandlers: [] as ((event: { preventDefault(): void }) => void)[], quit: vi.fn() }))
+const electron = vi.hoisted(() => ({ userData: '' }))
 vi.mock('./app-files', () => ({
   appFile: (name: string) => `${electron.userData}/${name}`,
   appInfo: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
 }))
 vi.mock('electron', () => ({
   app: {
-    getAppMetrics: () => [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 }, extra: 'weg' }],
-    on: (_event: string, handler: (event: { preventDefault(): void }) => void) => electron.quitHandlers.push(handler),
-    quit: electron.quit
+    getAppMetrics: () => [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 }, extra: 'weg' }]
   },
   contentTracing: {
     startRecording: vi.fn(async () => undefined),
@@ -23,7 +21,7 @@ vi.mock('electron', () => ({
 vi.mock('./logger', () => ({ logError: vi.fn() }))
 
 import { contentTracing } from 'electron'
-import { diagnosticFolder, diagnosticsRecording, finishDiagnosticsOnQuit, startDiagnostics, stopDiagnostics } from './diagnostics'
+import { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } from './diagnostics'
 
 const lines = (): Record<string, unknown>[] => {
   const [recording] = readdirSync(diagnosticFolder())
@@ -35,7 +33,6 @@ const lines = (): Record<string, unknown>[] => {
 
 beforeEach(() => {
   electron.userData = mkdtempSync(join(tmpdir(), 'minimap-diagnose-'))
-  electron.quitHandlers.length = 0
   vi.clearAllMocks()
 })
 afterEach(async () => {
@@ -76,18 +73,14 @@ describe('Diagnose-Aufzeichnung', () => {
     expect(lines().some((event) => event['operation'] === 'spaet')).toBe(false)
   })
 
-  it('hält beim Beenden der App an, bis die Aufzeichnung gespeichert ist, und beendet dann', async () => {
-    finishDiagnosticsOnQuit()
-    const [onQuit] = electron.quitHandlers
-    const idle = { preventDefault: vi.fn() }
-    onQuit!(idle)
-    expect(idle.preventDefault).not.toHaveBeenCalled()
+  it('beim Beenden der App: ohne Aufzeichnung nichts zu warten, sonst bis sie gespeichert ist', async () => {
+    expect(finishDiagnostics()).toBeUndefined()
 
     await startDiagnostics('win32')
-    const event = { preventDefault: vi.fn() }
-    onQuit!(event)
-    expect(event.preventDefault).toHaveBeenCalled()
-    await vi.waitFor(() => expect(electron.quit).toHaveBeenCalledOnce())
+    const finishing = finishDiagnostics()
+    expect(finishing).toBeInstanceOf(Promise)
+    await finishing
     expect(diagnosticsRecording()).toBe(false)
+    expect(lines().at(-1)).toMatchObject({ kind: 'stop' })
   })
 })
