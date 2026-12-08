@@ -6,8 +6,10 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
-import { dirname, join, resolve } from 'node:path'
-import { watch, type FSWatcher } from 'chokidar'
+import { dirname, join } from 'node:path'
+import type { FileWatcher } from '../ports/file-watcher'
+import { fileWatcher } from '../adapters/chokidar/file-watcher'
+import { collect } from '../../shared/collect'
 import {
   isTemplateId,
   MAX_TEMPLATES,
@@ -228,95 +230,49 @@ export interface TemplateFolderWatch {
 interface WatchTiming {
   /** So lange sammelt die App Änderungen, bevor sie meldet. */
   collectMs: number
-  /** Gibt es den Ordner nicht, sieht die App so oft nach, ob er entstanden ist. */
-  retryMs: number
 }
 
-const DEFAULT_TIMING: WatchTiming = { collectMs: 120, retryMs: 2_000 }
-
-const isFolder = (path: string): Promise<boolean> => files.stat(path).then((stats) => stats?.kind === 'folder', () => false)
+const DEFAULT_TIMING: WatchTiming = { collectMs: 120 }
 
 /**
  * Beobachtet einen Vorlagen-Ordner und ruft `onChange`, wenn sich darin etwas
- * ändert, er entsteht oder verschwindet. Ein Wächter auf einem fehlenden
- * Ordner meldet später keine Dateien darin; darum sieht die App, solange er
- * fehlt, alle `retryMs` nach und hängt den Wächter erst an, wenn es ihn gibt.
+ * ändert, er entsteht oder verschwindet. Dem Ordner selbst folgt der Wächter.
  */
-export function watchTemplateFolder(folder: string, onChange: () => void, timing: WatchTiming = DEFAULT_TIMING): TemplateFolderWatch {
-  let watcher: FSWatcher | undefined
-  let timer: NodeJS.Timeout | undefined
-  let retry: NodeJS.Timeout | undefined
+export function watchTemplateFolder(
+  folder: string,
+  onChange: () => void,
+  timing: WatchTiming = DEFAULT_TIMING,
+  watcher: FileWatcher = fileWatcher
+): TemplateFolderWatch {
   let closed = false
-  /** Jedes Anhängen zählt hoch; ein älteres, das noch wartet, tut danach nichts. */
-  let generation = 0
-
-  const stop = (): void => {
-    clearTimeout(retry)
-    const old = watcher
-    watcher = undefined
-    void old?.close()
-  }
-
-  async function arm(): Promise<void> {
-    const mine = ++generation
-    stop()
-    const present = await isFolder(folder)
-    if (closed || mine !== generation) return
-    if (!present) {
-      retry = setTimeout(() => {
-        void isFolder(folder).then((now) => {
-          if (closed || mine !== generation) return
-          if (now) changed()
-          void arm()
-        })
-      }, timing.retryMs)
-      return
-    }
-    const current = watch(folder, { depth: 0, ignoreInitial: true, followSymlinks: false, atomic: false })
-    watcher = current
-    // Ein abgelöster Wächter meldet nichts mehr.
-    const live = (): boolean => watcher === current && !closed
-    current
-      // Neu angehängt: Was zwischen dem Nachsehen und jetzt geschah, hat kein Wächter gesehen.
-      .on('ready', () => {
-        if (live() && mine > 1) changed()
-      })
-      .on('all', (_event, path) => {
-        if (!live()) return
-        // Der Ordner selbst verschwand oder entstand neu (git kann das in einem Zug): neu anhängen.
-        if (resolve(path) === resolve(folder)) void arm()
-        changed()
-      })
-      .on('error', (error) => {
-        if (!live()) return
-        logError(`Beobachten von ${folder}`, error)
-        changed()
-        // Nicht sofort: Ein Fehler, der bleibt, soll die App nicht in einer Schleife halten.
-        stop()
-        retry = setTimeout(() => void arm(), timing.retryMs)
-      })
-  }
-
-  function changed(): void {
+  const changes = collect(
+    timing.collectMs,
+    () => {
+      if (!closed) onChange()
+    },
+    { restart: true }
+  )
+  const watching = watcher.watch(folder, { depth: 0 }, (event) => {
     if (closed) return
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      if (closed) return
-      onChange()
-      // Verschwunden: wieder nachsehen, bis er neu entsteht.
-      void isFolder(folder).then((now) => {
-        if (!now && watcher && !closed) void arm()
-      })
-    }, timing.collectMs)
-  }
-
-  void arm()
+    switch (event.kind) {
+      case 'ready':
+        break
+      case 'error':
+        logError(`Beobachten von ${folder}`, event.message)
+        changes.touch()
+        break
+      // Neu, geändert, gelöscht; oder der Ordner selbst entstand, verschwand oder ist ein anderer.
+      case 'touched':
+      case 'rescan':
+        changes.touch()
+        break
+    }
+  })
   return {
     close(): void {
       closed = true
-      generation++
-      clearTimeout(timer)
-      stop()
+      changes.cancel()
+      watching.close()
     }
   }
 }

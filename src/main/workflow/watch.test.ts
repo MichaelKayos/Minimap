@@ -1,19 +1,26 @@
-import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
+import type { FileWatcher, WatchEvent } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../shared/contract/workflow'
 import type { WorkflowSnapshot } from '../../shared/workflow/model'
 import { endScopeOf } from '../ipc/window-scope'
 
-class FakeWatcher extends EventEmitter {
+/** Ein Wächter (Port `FileWatcher`), von Hand bedient. */
+class FakeWatcher {
   closed = false
-  constructor(readonly path: string) {
-    super()
+  constructor(
+    readonly path: string,
+    private readonly on: (event: WatchEvent) => void
+  ) {}
+  touch(): void {
+    this.on({ kind: 'touched', path: `${this.path}/x` })
   }
-  close(): Promise<void> {
+  rescan(): void {
+    this.on({ kind: 'rescan' })
+  }
+  close(): void {
     this.closed = true
-    return Promise.resolve()
   }
 }
 const watchers: FakeWatcher[] = []
@@ -24,21 +31,24 @@ const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
   unreadable: []
 })
 let current: WorkflowSnapshot
+let rootMissing = false
 
-vi.mock('chokidar', () => ({
-  watch: (path: string) => {
-    const watcher = new FakeWatcher(path)
+const files: FileWatcher = {
+  watch(path, _rule, on) {
+    const watcher = new FakeWatcher(path, on)
     watchers.push(watcher)
     return watcher
   }
-}))
+}
 vi.mock('./read', () => ({
-  resolveRoot: async (_environment: string, root: string) => ({ path: `/env/${root}` }),
+  resolveRoot: async (_environment: string, root: string) => (rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }),
   readWorkflow: async () => current
 }))
 vi.mock('../logger', () => ({ logError: vi.fn() }))
 
-import { onRepoConfigChange, refreshWorkflow, showWorkflow } from './watch'
+import { onRepoConfigChange, refreshWorkflow, showWorkflow as show } from './watch'
+
+const showWorkflow = (environmentPath: string, root: string, target: WebContents): void => show(environmentPath, root, target, files)
 
 let sent: { channel: string; value: unknown }[]
 let contents: WebContents
@@ -54,6 +64,7 @@ beforeEach(() => {
   watchers.length = 0
   sent = []
   current = snapshotOf('eins')
+  rootMissing = false
   contents = {
     send: (channel: string, value: unknown) => sent.push({ channel, value }),
     isDestroyed: () => false,
@@ -82,8 +93,8 @@ describe('Wächter des Workflow-Boards', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     const config = configWatcher()
-    config.emit('all', 'change', 'x')
-    config.emit('all', 'change', 'x')
+    config.touch()
+    config.touch()
     await vi.advanceTimersByTimeAsync(COLLECT - 1)
     expect(heard).toEqual([])
     await vi.advanceTimersByTimeAsync(1)
@@ -100,7 +111,7 @@ describe('Wächter des Workflow-Boards', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(config.closed).toBe(false)
 
-    config.emit('all', 'change', 'x')
+    config.touch()
     endScopeOf(contents)
     await vi.advanceTimersByTimeAsync(COLLECT * 2)
     expect(heard).toEqual([])
@@ -112,12 +123,12 @@ describe('Wächter des Workflow-Boards', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(snapshots()).toHaveLength(1)
 
-    folderWatcher().emit('all', 'change', 'x')
+    folderWatcher().touch()
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots()).toHaveLength(1)
 
     current = snapshotOf('eins', 'zwei')
-    folderWatcher().emit('all', 'add', 'y')
+    folderWatcher().touch()
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots()).toEqual([snapshotOf('eins'), snapshotOf('eins', 'zwei')])
   })
@@ -127,6 +138,23 @@ describe('Wächter des Workflow-Boards', () => {
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('neu')
     refreshWorkflow(contents)
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(snapshots().at(-1)).toEqual(current)
+  })
+
+  it('beobachtet einen fehlenden Basisordner an seiner Stelle und liest neu, sobald der Wächter ihn meldet', async () => {
+    rootMissing = true
+    current = { ...snapshotOf(), problem: 'missing' }
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(snapshots()).toEqual([current])
+
+    // Keine eigene Wiederholung: Ohne Meldung liest die App nicht neu.
+    current = snapshotOf('da')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(snapshots()).toHaveLength(1)
+
+    folderWatcher().rescan()
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots().at(-1)).toEqual(current)
   })

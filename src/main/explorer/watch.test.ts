@@ -5,31 +5,34 @@ import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExplorerListing } from '../../shared/explorer'
 import { endScopeOf } from '../ipc/window-scope'
+import type { FileWatcher, WatchEvent } from '../ports/file-watcher'
 
 /**
- * Der Wächter von chokidar, von Hand bedient: Der Test löst das Ereignis aus,
- * das das Dateisystem sonst nach unbestimmter Zeit melden würde.
+ * Der Wächter (Port `FileWatcher`), von Hand bedient: Der Test löst das
+ * Ereignis aus, das das Dateisystem sonst nach unbestimmter Zeit melden würde.
  */
-const fake = vi.hoisted(() => ({ watchers: [] as { path: string; closed: boolean; emit: (event: string, ...args: unknown[]) => boolean }[] }))
-vi.mock('chokidar', async () => {
-  const { EventEmitter: Emitter } = await import('node:events')
-  return {
-    watch: (path: string) => {
-      const watcher = Object.assign(new Emitter(), {
-        path,
-        closed: false,
-        close() {
-          this.closed = true
-          return Promise.resolve()
-        }
-      })
-      fake.watchers.push(watcher)
-      return watcher
+interface FakeWatch {
+  path: string
+  closed: boolean
+  on: (event: WatchEvent) => void
+}
+const fake = { watchers: [] as FakeWatch[] }
+const files: FileWatcher = {
+  watch(path, _rule, on) {
+    const watch: FakeWatch = { path, closed: false, on }
+    fake.watchers.push(watch)
+    return {
+      close: () => {
+        watch.closed = true
+      }
     }
   }
-})
+}
 
-const { showExplorerFolders } = await import('./watch')
+import { showExplorerFolders as show } from './watch'
+
+const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
+  show(environmentPath, folders, target, files)
 
 let environment: string
 let listings: ExplorerListing[]
@@ -54,8 +57,8 @@ const names = (listing: ExplorerListing | undefined): string[] | undefined => li
 const lastNames = (folder: string): string[] | undefined =>
   names(listings.findLast((listing) => listing.folder === folder))
 /** Der Wächter hat etwas bemerkt. */
-const touched = (watcher: { emit: (event: string, ...args: unknown[]) => boolean } | undefined, name: string): boolean =>
-  watcher?.emit('raw', 'change', name, {}) ?? false
+const touched = (watcher: FakeWatch | undefined, name: string): void =>
+  watcher?.on({ kind: 'touched', path: join(watcher.path, name) })
 
 describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
   it('meldet den Inhalt beim Zeigen, dann jede Änderung, sonst nichts', async () => {
@@ -111,6 +114,18 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
   it('meldet einen Ordner, der sich nicht lesen lässt, ohne Einträge', async () => {
     showExplorerFolders(environment, ['fehlt'], contents)
     await vi.waitFor(() => expect(listings).toEqual([{ folder: 'fehlt' }]))
+  })
+
+  it('beobachtet einen fehlenden Ordner an seiner Stelle und liest ihn, sobald der Wächter ihn meldet', async () => {
+    showExplorerFolders(environment, ['später'], contents)
+    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'später' }]))
+    const waiting = fake.watchers.find((watcher) => watcher.path === join(environment, 'später'))
+    expect(waiting?.closed).toBe(false)
+
+    await mkdir(join(environment, 'später'))
+    await writeFile(join(environment, 'später', 'a.md'), '')
+    waiting?.on({ kind: 'rescan' })
+    await vi.waitFor(() => expect(lastNames('später')).toEqual(['a.md']))
   })
 
   it('endet mit dem Fenster', async () => {

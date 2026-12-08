@@ -61,8 +61,8 @@ async function watchArchiveFolder(
   await watchFolder(
     root,
     {
-      depth: 2,
-      ignored: (parts, stats) => stats.isFile() && !isRecordFile(parts),
+      // <Organisation>/<Konto>/local_<ID>.json
+      rule: { depth: 2, keep: [{ depth: 2, suffix: '.json' }] },
       update(parts, file, removed) {
         if (!isRecordFile(parts)) return false
         const before = archived.get(file)

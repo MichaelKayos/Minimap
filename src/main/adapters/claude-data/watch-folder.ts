@@ -1,22 +1,23 @@
 /** Beobachtet einen Ordner von Claude, auch wenn es ihn noch nicht gibt. */
-import { existsSync, type BigIntStats, type Stats } from 'node:fs'
-import { relative, sep } from 'node:path'
-import { watch } from 'chokidar'
+import type { BigIntStats, Stats } from 'node:fs'
+import { readdir, stat } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
+import { ruleKeeps, type FileWatcher, type WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
+import { fileWatcher } from '../chokidar/file-watcher'
 
-/** So oft sieht die App nach, ob es den Ordner inzwischen gibt. */
-const FOLDER_CHECK_MS = 2_000
-
-/** Beim ersten Scan kann Chokidar unter Windows BigIntStats melden. */
+/** Die Angaben zu einer Datei. Tests geben auch BigIntStats. */
 export type WatchedStats = Stats | BigIntStats
 
 interface FolderWatch<Change> {
-  depth: number
-  /** Was gar nicht erst beobachtet wird. `parts` ist der Pfad ab dem Ordner, in Teile zerlegt. */
-  ignored(parts: string[], stats: WatchedStats): boolean
-  /** Nimmt eine Datei auf. `false`: Der beobachtete Stand bleibt gleich. */
+  /** Was beobachtet und beim Durchgehen gelesen wird. */
+  rule: WatchRule
+  /** Nimmt eine Datei auf. `false`: Der beobachtete Stand bleibt gleich. `parts` ist der Pfad ab dem Ordner, in Teile zerlegt. */
   update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): Change | false
 }
+
+/** Woran sich zeigt, dass sich eine Datei geändert hat. */
+const markOf = (stats: Stats): string => `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}`
 
 /**
  * Beginnt zu beobachten. Das Promise ist erfüllt, sobald die vorhandenen
@@ -26,42 +27,102 @@ export function watchFolder<Change>(
   root: string,
   folder: FolderWatch<Change>,
   changed: (change?: Change) => void,
-  logger: Logger
+  logger: Logger,
+  watcher: FileWatcher = fileWatcher
 ): Promise<void> {
   return new Promise((resolve) => {
-    let ready = false
-    const finish = (): void => {
-      ready = true
-      resolve()
+    /** Ab `ready` zählen die Meldungen des Wächters; davor erfasst der Durchgang alles. */
+    let watching = false
+    /** Je erfasster Datei ihr Stand. Meldet der Wächter sie ohne Änderung, bleibt alles, wie es ist. */
+    const known = new Map<string, string>()
+    /** Eins nach dem anderen, damit kein älterer Stand einen neueren überholt. */
+    let queue = Promise.resolve()
+    const serially = (job: () => Promise<void>): void => {
+      queue = queue.then(job).catch((error: unknown) => logger.error(`Beobachten von ${root}`, error))
     }
-    const startWatching = (): void => {
-      const partsOf = (path: string): string[] => relative(root, path).split(sep)
-      const watcher = watch(root, {
-        depth: folder.depth,
-        ignored: (path, stats) => !!stats && folder.ignored(partsOf(path), stats)
-      })
-      const update = (file: string, removed: boolean, stats?: WatchedStats): void => {
-        const change = folder.update(partsOf(file), file, removed, stats)
-        if (change !== false && ready) changed(change)
-      }
-      watcher.on('add', (file, stats) => update(file, false, stats))
-      watcher.on('change', (file, stats) => update(file, false, stats))
-      watcher.on('unlink', (file) => update(file, true))
-      watcher.on('error', (error) => logger.error(`Beobachten von ${root}`, error))
-      watcher.on('ready', () => {
-        // Entstand der Ordner erst jetzt, ist alles darin neu.
-        if (ready) changed()
-        else finish()
-      })
+    const partsOf = (path: string): string[] => relative(root, path).split(sep)
+    /** Wie bisher: Ein Projektordner kann ein Verweis sein. */
+    const rule: WatchRule = { ...folder.rule, followLinks: true }
+
+    /** Nimmt eine Datei auf, wenn sie sich geändert hat. */
+    async function look(file: string, notify: boolean): Promise<void> {
+      const stats = await stat(file).catch(() => undefined)
+      // Ein Verweis auf einen Ordner ist keine Datei.
+      if (stats?.isDirectory()) return
+      const mark = stats ? markOf(stats) : undefined
+      if (mark === known.get(file)) return
+      if (mark) known.set(file, mark)
+      else known.delete(file)
+      const change = folder.update(partsOf(file), file, !stats, stats)
+      if (change !== false && notify) changed(change)
     }
 
-    if (existsSync(root)) return startWatching()
-    // chokidar meldet in einem Ordner, der erst später entsteht, keine Dateien.
-    finish()
-    const check = setInterval(() => {
-      if (!existsSync(root)) return
-      clearInterval(check)
-      startWatching()
-    }, FOLDER_CHECK_MS)
+    /** Die Dateien unter `from` nach der Regel. */
+    async function filesUnder(from: string): Promise<string[]> {
+      const entries = await readdir(from, { withFileTypes: true }).catch(() => [])
+      const found = await Promise.all(
+        entries.map(async (entry) => {
+          const path = join(from, entry.name)
+          if (!ruleKeeps(rule, partsOf(path))) return []
+          // Ein Verweis zählt wie sein Ziel. Die Tiefe der Regel begrenzt auch Ringe.
+          const isFolder = entry.isSymbolicLink()
+            ? await stat(path).then((info) => info.isDirectory(), () => false)
+            : entry.isDirectory()
+          if (isFolder) return filesUnder(path)
+          return entry.isFile() || entry.isSymbolicLink() ? [path] : []
+        })
+      )
+      return found.flat()
+    }
+
+    /** Geht durch den Ordner. Was fehlt, ist entfernt. */
+    async function scan(under: string, notify: boolean): Promise<void> {
+      const found = await filesUnder(under)
+      const present = new Set(found)
+      const prefix = under === root ? '' : `${under}${sep}`
+      const gone = [...known.keys()].filter((file) => file.startsWith(prefix) && !present.has(file))
+      await Promise.all([...found, ...gone].map((file) => look(file, notify)))
+    }
+
+    /** Eine Meldung des Wächters: eine Datei, oder ein Ordner, der kam oder ging. */
+    async function touched(path: string): Promise<void> {
+      const stats = await stat(path).catch(() => undefined)
+      if (stats?.isDirectory()) return scan(path, true)
+      await look(path, true)
+      if (!stats) {
+        // Ein entfernter Ordner nimmt seine Dateien mit.
+        const prefix = `${path}${sep}`
+        await Promise.all([...known.keys()].filter((file) => file.startsWith(prefix)).map((file) => look(file, true)))
+      }
+    }
+
+    watcher.watch(root, rule, (event) => {
+      switch (event.kind) {
+        case 'ready':
+          watching = true
+          // Erst jetzt durchgehen: Was sich danach ändert, meldet der Wächter.
+          serially(async () => {
+            try {
+              await scan(root, false)
+            } finally {
+              resolve()
+            }
+          })
+          break
+        case 'rescan':
+          // Der Ordner entstand erst jetzt, verschwand oder ist ein anderer: alles neu.
+          serially(async () => {
+            await scan(root, false)
+            changed()
+          })
+          break
+        case 'touched':
+          if (watching && event.path !== root) serially(() => touched(event.path))
+          break
+        case 'error':
+          logger.error(`Beobachten von ${root}`, event.message)
+          break
+      }
+    })
   })
 }

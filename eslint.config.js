@@ -112,6 +112,16 @@ const policies = [
   {
     from: { element: [{ type: 'adapters', fileInternalPath: 'node-pty/**' }, { fileInternalPath: '**/*.test.ts' }] },
     allow: { to: { module: { origin: 'external', source: 'node-pty' } } }
+  },
+  // chokidar nur im Adapter des Ports FileWatcher (technik/80), auch in Tests.
+  {
+    from: { element: { type: ['shared', 'ports', 'feature', 'main-app', 'main-ipc', 'adapters', 'main', 'preload', 'renderer'] } },
+    disallow: { to: { module: { origin: 'external', source: 'chokidar' } } },
+    message: 'chokidar steht nur in src/main/adapters/chokidar. Sonst gilt der Port ports/file-watcher.ts.'
+  },
+  {
+    from: { element: { type: 'adapters', fileInternalPath: 'chokidar/**' } },
+    allow: { to: { module: { origin: 'external', source: 'chokidar' } } }
   }
 ]
 

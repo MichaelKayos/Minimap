@@ -7,6 +7,7 @@
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
 import { readHistoryFile } from './history'
+import type { WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import type { TranscriptChange, TranscriptIndex, TranscriptSummary } from '../../ports/claude-data'
 import { readTranscriptSummary } from './jsonl-reader'
@@ -74,9 +75,17 @@ function rewritten(previous: WatchedStats, stats: WatchedStats): boolean {
   return previous.dev !== stats.dev || previous.ino !== stats.ino || stats.size < previous.size
 }
 
-/** In diesen Ordnern können solche Dateien liegen. */
-function isWatchedFolder(parts: string[]): boolean {
-  return parts.length <= 2 || (parts.length === 3 && parts[2] === 'subagents')
+/**
+ * Wo solche Dateien liegen können: Tiefe 0 die Projekte, 1 die Transkripte und
+ * die Ordner der Sessions, 2 darin, 3 in `subagents/`.
+ */
+const watchedFiles: WatchRule = {
+  depth: 3,
+  keep: [
+    { depth: 2, name: 'archived.json' },
+    { depth: 2, name: 'subagents' },
+    { depth: 3, suffix: '.meta.json' }
+  ]
 }
 
 /**
@@ -194,13 +203,7 @@ export async function watchTranscripts(
 
   await watchFolder(
     join(claudeDir, 'projects'),
-    {
-      depth: 3,
-      ignored: (parts, stats) =>
-        (stats.isFile() && !sessionFileOf(parts)) ||
-        (stats.isDirectory() && !isWatchedFolder(parts)),
-      update
-    },
+    { rule: watchedFiles, update },
     changed,
     logger
   )
