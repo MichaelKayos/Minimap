@@ -235,7 +235,8 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px 8px;
+  /* Oben kein Abstand: Der Schalter beginnt auf der Höhe der Linie über dem Hauptbereich. */
+  padding: 0 12px 10px;
 }
 
 /* Der Schalter über die volle Breite, als eingelassene Fläche (Klick-Dummy). */
