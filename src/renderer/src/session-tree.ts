@@ -285,6 +285,26 @@ export function firstSession<S extends TreeSession>(rows: readonly TreeRow<S>[])
   return rows.find((row): row is TreeRow<S> & { node: SessionNode<S> } => row.node.kind === 'session')?.node
 }
 
+/**
+ * Bekommt eine Session eine neue ID (Fortsetzen, `/bg`), wandert die alte in
+ * `replaces`. Die Schlüssel ihrer Zeile und ihrer Zeile „n beendet“, alt → neu.
+ */
+export function renamedKeys(sessions: readonly Pick<TreeSession, 'id' | 'replaces'>[]): Map<string, string> {
+  const renamed = new Map<string, string>()
+  for (const { id, replaces } of sessions) {
+    for (const old of replaces ?? []) {
+      renamed.set(`s:${old}`, `s:${id}`)
+      renamed.set(`fold:s:${old}`, `fold:s:${id}`)
+    }
+  }
+  return renamed
+}
+
+/** Die Schlüssel nach dem Umbenennen; `undefined`, wenn keiner betroffen ist. */
+export function carriedKeys(keys: ReadonlySet<string>, renamed: ReadonlyMap<string, string>): Set<string> | undefined {
+  return [...keys].some((key) => renamed.has(key)) ? new Set([...keys].map((key) => renamed.get(key) ?? key)) : undefined
+}
+
 /** Ein Stück Text, `hit`: das Gesuchte. */
 interface TextPart {
   text: string

@@ -43,6 +43,32 @@ describe('Zuordnung der Starts zu Sessions', () => {
   it('macht keine Session zu ihrer eigenen Elternsession', () => {
     expect(matchStarts([{ id: childId, starts: [start] }], [child()])).toEqual({})
   })
+
+  it('lässt bei gleichem Zeitpunkt die erste Elternsession gelten, auch ohne Zeitpunkte', () => {
+    const otherId = 'cccccccc-0000-4000-8000-000000000003'
+    const other = { id: otherId, ids: [{ id: otherId }] }
+    const first = { id: parentId, starts: [start] }
+    const second = { id: otherId, starts: [start] }
+    expect(matchStarts([first, second], [parent, other, child()])).toEqual({ [childId]: parentId })
+    expect(matchStarts([second, first], [parent, other, child()])).toEqual({ [childId]: otherId })
+    const untimed = { attachId: start.attachId }
+    expect(matchStarts([{ id: otherId, starts: [untimed] }, { id: parentId, starts: [untimed] }], [child()])).toEqual({ [childId]: otherId })
+  })
+
+  it('nimmt ohne Aufruf den Zeitpunkt der Antwort', () => {
+    const otherId = 'cccccccc-0000-4000-8000-000000000003'
+    const answered = { id: otherId, starts: [{ attachId: start.attachId, resultAt: start.commandAt + 1 }] }
+    expect(matchStarts([{ id: parentId, starts: [start] }, answered], [child()])).toEqual({ [childId]: otherId })
+    const silent = { id: otherId, starts: [{ attachId: start.attachId }] }
+    expect(matchStarts([silent, { id: parentId, starts: [start] }], [child()])).toEqual({ [childId]: parentId })
+  })
+
+  it('ordnet mehrere Kinder aus mehreren Starts einer Session zu', () => {
+    const secondId = 'd0d0d0d0-0000-4000-8000-000000000004'
+    const second = { id: secondId, ids: [{ id: secondId }] }
+    const starts = [start, { ...start, attachId: 'd0d0d0d0' }]
+    expect(matchStarts([{ id: parentId, starts }], [parent, child(), second])).toEqual({ [childId]: parentId, [secondId]: parentId })
+  })
 })
 
 function session(id: string, replaces?: string[]): Session {

@@ -41,26 +41,42 @@ function isStartOf(child: StartCandidate, start: StartedSession): boolean {
   )
 }
 
+interface StartingSession {
+  id: string
+  starts: StartedSession[]
+}
+
+/** Ein mögliches Paar mit dem Zeitpunkt des Starts: der Aufruf, sonst die Antwort. */
+interface Match {
+  child: string
+  parent: string
+  at: number
+}
+
+/** Alle möglichen Paare, je startende Session, je Start, je Kandidat. */
+function possibleMatches(parents: StartingSession[], children: StartCandidate[]): Match[] {
+  return parents.flatMap((parent) =>
+    parent.starts.flatMap((start) => {
+      const at = start.commandAt ?? start.resultAt ?? -Infinity
+      return children
+        .filter((child) => child.id !== parent.id && isStartOf(child, start))
+        .map((child) => ({ child: child.id, parent: parent.id, at }))
+    })
+  )
+}
+
 /**
  * Nach der heutigen ID der gestarteten Session die der startenden. Melden mehrere
  * Sessions denselben Start, gilt der späteste Aufruf: Startet eine Session eine
  * andere (`claude -p …`), die erst `claude --bg` aufruft, steht die Zeile
- * `backgrounded` auch in der Antwort an die äußere.
+ * `backgrounded` auch in der Antwort an die äußere. Bei gleichem Zeitpunkt gilt
+ * der zuerst gefundene.
  */
-export function matchStarts(
-  parents: { id: string; starts: StartedSession[] }[],
-  children: StartCandidate[]
-): StartedFromPairs {
+export function matchStarts(parents: StartingSession[], children: StartCandidate[]): StartedFromPairs {
   const best = new Map<string, { parent: string; at: number }>()
-  for (const parent of parents) {
-    for (const start of parent.starts) {
-      const at = start.commandAt ?? start.resultAt ?? -Infinity
-      for (const child of children) {
-        if (child.id === parent.id || !isStartOf(child, start)) continue
-        const known = best.get(child.id)
-        if (!known || at > known.at) best.set(child.id, { parent: parent.id, at })
-      }
-    }
+  for (const { child, parent, at } of possibleMatches(parents, children)) {
+    const known = best.get(child)
+    if (!known || at > known.at) best.set(child, { parent, at })
   }
   return Object.fromEntries([...best].map(([child, { parent }]) => [child, parent]))
 }
