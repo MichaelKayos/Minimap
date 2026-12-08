@@ -7,8 +7,8 @@
  * und keinen Text. Das frühere `availableFormats()` gibt es nicht mehr.
  */
 import { fileURLToPath } from 'node:url'
-import type { ClipboardPaste } from '../shared/contract/clipboard'
-import { logError } from './logger'
+import type { ClipboardPaste } from '../../../shared/contract/clipboard'
+import type { Logger } from '../../ports/logger'
 
 /** Der Teil von Electrons `clipboard`, der hier gebraucht wird. */
 export interface PasteBoard {
@@ -16,7 +16,7 @@ export interface PasteBoard {
   read(): Promise<{ types: readonly string[]; getType(type: string): Promise<unknown> }[]>
 }
 
-export async function readPaste(board: PasteBoard): Promise<ClipboardPaste> {
+export async function readPaste(board: PasteBoard, log: Pick<Logger, 'error'>): Promise<ClipboardPaste> {
   try {
     const text = await board.readText()
     if (text) return { kind: 'text', text }
@@ -30,7 +30,7 @@ export async function readPaste(board: PasteBoard): Promise<ClipboardPaste> {
     }
     return paths.length ? { kind: 'files', paths } : { kind: 'nothing' }
   } catch (error) {
-    logError('Zwischenablage lesen', error)
+    log.error('Zwischenablage lesen', error)
     return { kind: 'nothing' }
   }
 }

@@ -148,11 +148,11 @@ async function showStartPage() {
 
 /** Führt `run` mit ersetzter Ordnerauswahl und ersetzten Meldungen aus. */
 async function withDialogs(run) {
-  const choose = await host.mockDialog('showOpenDialog')
-  const message = await host.mockDialog('showMessageBox')
+  const choose = await host.mockDialog('chooseFolder')
+  const message = await host.mockDialog('message')
   try {
-    await choose.resolveWith({ canceled: true, filePaths: [] })
-    await message.resolveWith({ response: 0 })
+    await choose.resolveWith(null)
+    await message.resolveWith(0)
     await run({ choose, message })
   } finally {
     await choose.restore()
@@ -160,7 +160,7 @@ async function withDialogs(run) {
   }
 }
 
-const pick = (choose, path) => choose.resolveWith({ canceled: false, filePaths: [path] })
+const pick = (choose, path) => choose.resolveWith(path)
 
 async function waitForCalls(mock, count) {
   await waitUntil(async () => (await mock.calls()).length >= count,
@@ -528,7 +528,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     )).toBe('none')
     const copied = await copyContents('[aria-label="Verlauf"] .message.assistant pre')
     expect(copied.trimEnd()).toBe('export const recent = []\nexport const pinned = []')
-    const external = await host.mockShell('openExternal')
+    const external = await host.mockShell('openUrl')
     try {
       await external.resolveWith(undefined)
       const address = page().url()
@@ -908,7 +908,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await onDisk(board)).toBe(false)
 
       // Ohne Papierkorb: zweite Rückfrage, „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei.
-      trash = await host.mockShell('trashItem')
+      trash = await host.mockShell('trash')
       await trash.rejectWith('Operation was aborted')
       await deleteVia('ohne-papierkorb.txt')
       await find('button=Löschen', dialog()).click()
@@ -3403,7 +3403,7 @@ ${before}`)
       '[Dateilink](README.md)'
     ].join('\n\n'))
     await writeFile(svg, `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" onload="${script}"><script>${script}</script><image href="https://example.invalid/pixel.png"/><rect width="40" height="30" fill="red"/></svg>`)
-    const external = await host.mockShell('openExternal')
+    const external = await host.mockShell('openUrl')
     try {
       await external.resolveWith(undefined)
       const windowHandle = await openProject()
@@ -4263,7 +4263,7 @@ ${before}`)
         sessionId: '00000000-0000-4000-8000-000000000003', id: 'link18', kind: 'background',
         status: 'idle', cwd: project, startedAt: Date.now()
       }]))
-      const external = await host.mockShell('openExternal')
+      const external = await host.mockShell('openUrl')
       try {
         await external.resolveWith(undefined)
         await openProject()
@@ -4312,13 +4312,13 @@ ${before}`)
       const script = join(project, 'start18.bat')
       await writeFile(script, '@echo off\r\necho Hallo\r\n')
       const openPath = await host.mockShell('openPath')
-      const showItem = await host.mockShell('showItemInFolder')
+      const showItem = await host.mockShell('reveal')
       try {
-        await openPath.resolveWith('')
+        await openPath.resolveWith(null)
         await withDialogs(async ({ message }) => {
           await openProject()
           // Abbrechen: nichts startet, nichts wird gezeigt.
-          await message.resolveWith({ response: 2 })
+          await message.resolveWith(2)
           await menuOf(explorerRow('start18.bat'))
           await chooseInEntryMenu('Im Standardprogramm öffnen')
           await waitForCalls(message, 1)
@@ -4332,14 +4332,14 @@ ${before}`)
           expect(await showItem.calls()).toEqual([])
 
           // Die Vorgabe zeigt die Datei im Ordner, statt sie zu starten.
-          await message.resolveWith({ response: 0 })
+          await message.resolveWith(0)
           await menuOf(explorerRow('start18.bat'))
           await chooseInEntryMenu('Im Standardprogramm öffnen')
           await waitForCalls(showItem, 1)
           expect(await openPath.calls()).toEqual([])
 
           // Erst „Öffnen“ startet sie.
-          await message.resolveWith({ response: 1 })
+          await message.resolveWith(1)
           await menuOf(explorerRow('start18.bat'))
           await chooseInEntryMenu('Im Standardprogramm öffnen')
           await waitForCalls(openPath, 1)

@@ -12,11 +12,13 @@ const electron = vi.hoisted(() => ({
   nativeResponse: 0,
   nativeCalls: [] as unknown[]
 }))
-vi.mock('./message-box', () => ({
-  showMessage: (_window: unknown, options: unknown) => {
-    electron.nativeCalls.push(options)
-    return Promise.resolve(electron.nativeResponse)
-  }
+vi.mock('./system-host', () => ({
+  dialogHost: () => ({
+    message: (_page: unknown, message: unknown) => {
+      electron.nativeCalls.push(message)
+      return Promise.resolve(electron.nativeResponse)
+    }
+  })
 }))
 vi.mock('./windows', () => ({
   focusedPage: () => electron.focused,

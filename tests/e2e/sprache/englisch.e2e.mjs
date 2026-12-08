@@ -13,9 +13,9 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (app-rahmen/26
     await mkdir(folder, { recursive: true })
     await expect(find('h1=Home')).toBeVisible()
     const known = windows()
-    const choose = await host.mockDialog('showOpenDialog')
+    const choose = await host.mockDialog('chooseFolder')
     try {
-      await choose.resolveWith({ canceled: false, filePaths: [folder] })
+      await choose.resolveWith(folder)
       await find('button*=Open folder').click()
       await switchTo(await waitUntil(() => windows().find((one) => !known.includes(one)), { timeoutMsg: 'Kein neues Fenster' }))
     } finally {

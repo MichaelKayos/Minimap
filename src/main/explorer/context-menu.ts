@@ -1,9 +1,10 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
 import { join, relative } from 'node:path'
-import { clipboard, Menu, shell } from 'electron'
+import { Menu } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
+import { clipboardHost, shellHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
@@ -53,9 +54,9 @@ export async function showEntryMenu(
         const failure = await openEntry(environmentPath, entry, host, contents)
         if (failure) showError(text.openFailed(failure))
       }),
-    showInFolder: () => void withEntry(({ path }) => shell.showItemInFolder(path)),
+    showInFolder: () => void withEntry(({ path }) => shellHost().reveal(path)),
     // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-    copyPath: () => void clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
+    copyPath: () => void clipboardHost().writeText(relative(environmentPath, join(environmentPath, entry))),
     // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
     delete: () => answer(explorer.deleteChosen)
   })).popup({ window })

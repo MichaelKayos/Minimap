@@ -5,7 +5,7 @@
 import { app as contract, type WindowNotice } from '../shared/contract/app'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
-import { showMessage } from './message-box'
+import { dialogHost } from './system-host'
 
 /** `page`: die Seite des Fensters, zu dem die Meldung gehört. */
 export function showNotice(page: Pick<Page, 'isDestroyed' | 'send'> | null | undefined, notice: WindowNotice): void {
@@ -13,7 +13,7 @@ export function showNotice(page: Pick<Page, 'isDestroyed' | 'send'> | null | und
     publish(page, contract.notice, notice)
     return
   }
-  void showMessage(null, { type: 'error', message: notice.message, ...(notice.detail ? { detail: notice.detail } : {}) })
+  void dialogHost().message(null, { kind: 'error', message: notice.message, ...(notice.detail ? { detail: notice.detail } : {}) })
 }
 
 /** Der Text eines Fehlers für `detail`. */

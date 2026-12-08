@@ -5,7 +5,7 @@
  * aus `tests/fakes/`. Kein anderes Modul holt sich ein fertiges Plattform-Objekt.
  */
 import { setTimeout as pause } from 'node:timers/promises'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, session } from 'electron'
 import { appFile, initAppFiles, logFolder } from '../app-files'
 import { provideAppData } from '../app-data'
 import { createAppData } from '../adapters/app-data'
@@ -48,6 +48,7 @@ import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { HostPlatform } from '../ports/host-platform'
+import { provideSystemHost, type SystemHost } from '../system-host'
 import { createRouter } from '../ipc/router'
 import { ptyPortFor } from './pty-spawner'
 import { unixPty } from '../adapters/node-pty/unix'
@@ -57,7 +58,7 @@ import { fromAppWindow } from '../ipc/sender'
 import { trackWindowScopes } from '../ipc/window-scope'
 
 /** Was der Hauptprozess von außen bekommt. */
-export interface AppParts {
+export interface AppParts extends SystemHost {
   platform: HostPlatform
   claudeData: ClaudeData
 }
@@ -68,7 +69,7 @@ const QUIT_WAIT_MS = 5_000
 const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
-export function compose({ platform, claudeData }: AppParts): void {
+export function compose({ platform, claudeData, dialog, shell, clipboard }: AppParts): void {
   // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
   // dieselben Sessions doppelt. Der zweite Start endet sofort.
   if (!app.requestSingleInstanceLock()) {
@@ -88,6 +89,7 @@ export function compose({ platform, claudeData }: AppParts): void {
   logToFolder(logFolder())
   logUncaught()
   providePages(appPages)
+  provideSystemHost({ dialog, shell, clipboard })
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
   const cli = claudeCli(platform)
@@ -212,7 +214,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     // Sonst bliebe ein Prozess ohne Fenster zurück.
     logError('Start der App', error)
     const text = messages().dialogs.appStart
-    dialog.showErrorBox(text.failed, text.detail(error instanceof Error ? error.message : String(error), logFolder()))
+    dialog.fatal(text.failed, text.detail(error instanceof Error ? error.message : String(error), logFolder()))
     app.exit(1)
   })
 

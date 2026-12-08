@@ -6,15 +6,13 @@ import { useLanguage } from '../shared/i18n/current'
 import type { Environment } from '../shared/environment'
 import type { Page } from './ports/page'
 import { asWindow, createFakeWindow, type FakeWindow } from '../../tests/unit/fake-window'
+import { fakeSystemHost } from '../../tests/unit/fake-system-host'
 
-const electron = vi.hoisted(() => ({ userData: '', showOpenDialog: vi.fn() }))
+const electron = vi.hoisted(() => ({ userData: '' }))
 vi.mock('./app-data', async () => {
   const { createAppData } = await import('./adapters/app-data')
   return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
 })
-vi.mock('electron', () => ({
-  dialog: { showOpenDialog: electron.showOpenDialog }
-}))
 
 const windows = vi.hoisted(() => {
   /** Die Fenster, deren Seite der Test weitergegeben hat. */
@@ -45,6 +43,8 @@ import {
 
 let root: string
 let target: FakeWindow
+const host = fakeSystemHost()
+const chooseFolder = host.dialog.chooseFolder
 
 /** Die Seite des Fensters, wie sie aus einer Anfrage kommt. */
 function pageOf(window: FakeWindow): Page {
@@ -184,7 +184,7 @@ describe('Umgebung öffnen', () => {
 
 describe('Ordnerauswahl', () => {
   it('Abbrechen lässt alles, wie es ist', async () => {
-    electron.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
+    chooseFolder.mockResolvedValue(null)
     const origin = createFakeWindow()
     await chooseEnvironment(pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
@@ -194,22 +194,23 @@ describe('Ordnerauswahl', () => {
 
   it('öffnet den gewählten Ordner, am Fenster gehängt', async () => {
     const path = folder('gewaehlt')
-    electron.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [path] })
+    chooseFolder.mockResolvedValue(path)
     const origin = createFakeWindow()
-    await chooseEnvironment(pageOf(origin))
-    expect(electron.showOpenDialog).toHaveBeenCalledWith(origin, expect.objectContaining({ properties: ['openDirectory', 'createDirectory'] }))
+    const page = pageOf(origin)
+    await chooseEnvironment(page)
+    expect(chooseFolder).toHaveBeenCalledWith(page)
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'gewaehlt' })
     expect(origin.close).toHaveBeenCalledOnce()
   })
 
   it('fragt ohne Fenster ohne Elternfenster', async () => {
-    electron.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
+    chooseFolder.mockResolvedValue(null)
     await chooseEnvironment(null)
-    expect(electron.showOpenDialog).toHaveBeenCalledWith(expect.objectContaining({ properties: expect.any(Array) }))
+    expect(chooseFolder).toHaveBeenCalledWith(null)
   })
 
   it('zeigt bei einem Fehler im gewählten Ordner den Hinweis und lässt das Fenster offen', async () => {
-    electron.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [join(root, 'weg')] })
+    chooseFolder.mockResolvedValue(join(root, 'weg'))
     const origin = createFakeWindow()
     await chooseEnvironment(pageOf(origin))
     expect(showNotice).toHaveBeenCalledOnce()
@@ -217,26 +218,26 @@ describe('Ordnerauswahl', () => {
   })
 
   it('je Fenster läuft nur eine Auswahl, auch nach einem Doppelklick; danach wieder', async () => {
-    let finish!: (value: { canceled: boolean; filePaths: string[] }) => void
-    electron.showOpenDialog.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    let finish!: (value: string | null) => void
+    chooseFolder.mockReturnValue(new Promise((resolve) => (finish = resolve)))
     const origin = pageOf(createFakeWindow())
     const first = chooseEnvironment(origin)
     await chooseEnvironment(origin)
-    expect(electron.showOpenDialog).toHaveBeenCalledOnce()
-    finish({ canceled: true, filePaths: [] })
+    expect(chooseFolder).toHaveBeenCalledOnce()
+    finish(null)
     await first
-    electron.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
+    chooseFolder.mockResolvedValue(null)
     await chooseEnvironment(origin)
-    expect(electron.showOpenDialog).toHaveBeenCalledTimes(2)
+    expect(chooseFolder).toHaveBeenCalledTimes(2)
   })
 
   it('ein Fehler im Dialog gibt die Sperre wieder frei', async () => {
-    electron.showOpenDialog.mockRejectedValueOnce(new Error('kaputt'))
+    chooseFolder.mockRejectedValueOnce(new Error('kaputt'))
     const origin = pageOf(createFakeWindow())
     await expect(chooseEnvironment(origin)).rejects.toThrow('kaputt')
-    electron.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
+    chooseFolder.mockResolvedValue(null)
     await chooseEnvironment(origin)
-    expect(electron.showOpenDialog).toHaveBeenCalledTimes(2)
+    expect(chooseFolder).toHaveBeenCalledTimes(2)
   })
 })
 

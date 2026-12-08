@@ -1,12 +1,11 @@
 import type { WebContents } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { app } from '../../../shared/contract/app'
+import { fakeSystemHost } from '../../../../tests/unit/fake-system-host'
 import type { AppRouter } from '../sender'
 import { routeApp } from './app'
 
-const openExternal = vi.hoisted(() => vi.fn(() => Promise.resolve()))
-
-vi.mock('electron', () => ({ shell: { openExternal } }))
+const openExternal = fakeSystemHost().shell.openUrl
 vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn(), showStartWindow: vi.fn() }))
 vi.mock('../../claude-check', () => ({ checkClaude: vi.fn() }))
 vi.mock('../../language', () => ({ chosenLanguage: vi.fn() }))

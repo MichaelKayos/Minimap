@@ -109,7 +109,7 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
   test('fragt beim Beenden mit laufender Session im Fenster, nicht mit einer Meldung des Systems (app-rahmen/27)', async () => {
     await waitUntil(() => inPage(() => [...document.querySelectorAll('.status-word')].some((word) => word.textContent.includes('läuft'))),
       { timeout: 20_000, timeoutMsg: 'Keine Session hat den Status „läuft“.' })
-    const native = await host.mockDialog('showMessageBox')
+    const native = await host.mockDialog('message')
     const question = find('dialog.quit-question')
     const appStillOpen = async () => expect(await host.window.count()).toBeGreaterThan(0)
     try {

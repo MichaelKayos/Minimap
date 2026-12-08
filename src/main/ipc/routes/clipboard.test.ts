@@ -1,15 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { clipboard } from '../../../shared/contract/clipboard'
 import type { Page } from '../../ports/page'
+import { fakeSystemHost } from '../../../../tests/unit/fake-system-host'
 import type { AppRouter } from '../sender'
 import { routeClipboard } from './clipboard'
 
 const focused = vi.hoisted(() => ({ contents: undefined as unknown }))
-const writeText = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+const writeText = fakeSystemHost().clipboard.writeText
 
-vi.mock('electron', () => ({ clipboard: { writeText, readText: () => 'gelesen' } }))
 vi.mock('../../windows', () => ({ focusedPage: () => focused.contents ?? null }))
-vi.mock('../../clipboard-paste', () => ({ readPaste: vi.fn() }))
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
 
 /** Die Nachricht „schreiben“, wie sie aus einem Fenster kommt. */

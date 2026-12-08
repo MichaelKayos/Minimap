@@ -24,27 +24,7 @@
       "count": 1
     }
   },
-  "src/main/explorer/open-entry.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/index.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/routes/app.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/routes/clipboard.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/routes/explorer.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -65,16 +45,6 @@
     }
   },
   "src/main/menu.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/message-box.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/open-environment.ts": {
     "no-restricted-imports": {
       "count": 1
     }

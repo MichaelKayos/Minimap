@@ -80,7 +80,8 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const files = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
       .map((file) => `main/${file.split(sep).join('/')}`)
-      .filter((file) => !file.startsWith('main/app/') && !shell.includes(file))
+      // Der Electron-Adapter (technik/84) sucht das Fenster eines Dialogs selbst.
+      .filter((file) => !file.startsWith('main/app/') && !file.startsWith('main/adapters/electron/') && !shell.includes(file))
       .filter((file) => /\b(WebContents|BrowserWindow)\b/.test(code(readFileSync(join('src', file), 'utf8'))))
 
     expect(files).toEqual([])
@@ -310,7 +311,14 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/ipc/routes/window.ts',
         'src/main/quit-question.ts',
         'src/main/sessions/index.ts',
-        'src/main/window-notice.ts'
+        'src/main/window-notice.ts',
+        // Dialog-, Shell- und Zwischenablage-Host (technik/84)
+        'src/main/message-box.ts',
+        'src/main/open-environment.ts',
+        'src/main/explorer/open-entry.ts',
+        'src/main/ipc/routes/app.ts',
+        'src/main/ipc/routes/clipboard.ts',
+        'src/main/ipc/routes/explorer.ts'
       ]
 
       expect(listed.filter((file) => free.includes(file))).toEqual([])

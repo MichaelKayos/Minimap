@@ -41,7 +41,7 @@ vi.mock('electron', async () => {
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
 vi.mock('./leave', () => leave)
 vi.mock('./page-health', () => ({ watchPageHealth: vi.fn() }))
-vi.mock('./message-box', () => ({ showMessage: vi.fn() }))
+vi.mock('./system-host', () => ({ dialogHost: () => ({ message: vi.fn() }) }))
 vi.mock('./logger', () => ({ logError: vi.fn(), logInfo: vi.fn() }))
 vi.mock('./language', () => ({ chosenLanguage: () => 'de' }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))

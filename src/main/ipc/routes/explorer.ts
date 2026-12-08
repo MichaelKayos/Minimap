@@ -1,9 +1,9 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
-import { shell } from 'electron'
 import { showEntryMenu } from '../../explorer/context-menu'
 import { deleteEntries, removeEntry } from '../../explorer/delete'
 import { showExplorerFolders } from '../../explorer/watch'
+import { shellHost } from '../../system-host'
 import { environmentOf } from '../../windows'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
@@ -22,7 +22,7 @@ export function routeExplorer(router: AppRouter, host: PlatformId): Disposable {
     ),
     router.handle(explorer.delete, ({ paths, permanent }, sender) =>
       deleteEntries(environmentPathOf(sender), paths, permanent, {
-        trash: (path) => shell.trashItem(path),
+        trash: (path) => shellHost().trash(path),
         remove: removeEntry
       })
     )
