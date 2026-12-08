@@ -6,10 +6,10 @@
 // `node scripts/smoke-win-package.mjs [--break-terminal] [Ordner der entpackten App]`
 //   --break-terminal  das nachgebaute `claude attach` endet sofort: Der Lauf muss scheitern.
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import { attachAndClose, fail, fakeClaude, finish } from './lib/smoke.mjs'
+import { attachAndClose, fail, fakeClaude, finish, workFolders } from './lib/smoke.mjs'
 
 const args = process.argv.slice(2)
 const breakTerminal = args.includes('--break-terminal')
@@ -20,11 +20,7 @@ if (!existsSync(exe)) fail(`${exe} fehlt. Erst „npm run build:win“.`)
 
 const PORT = 9347
 const work = mkdtempSync(join(tmpdir(), 'minimap-smoke-'))
-const bin = join(work, 'bin')
-const project = join(work, 'Projekt')
-const profile = join(work, 'Profil')
-const claudeHome = join(work, 'claude-home')
-for (const dir of [bin, project, profile, claudeHome]) mkdirSync(dir, { recursive: true })
+const { bin, project, profile, claudeHome } = workFolders(work)
 // Die Oberfläche öffnet nur Umgebungen aus der Liste; neue kommen sonst über den Dialog.
 // Der echte Pfad (nicht die 8.3-Kurzform von %TEMP%) gilt auch für das nachgebaute `claude`: Sonst passt die Session nicht zur Umgebung.
 const projectPath = realpathSync.native(project)

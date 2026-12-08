@@ -6,7 +6,7 @@ import { useMessages } from '../i18n'
 import { shortModel } from '../model-name'
 import { useNow } from '../now'
 import { hasFailed, isStarting, pulseDelay, startStatusText, startTitle, tileOrigin, tileSummary, tileSurface } from '../session-facts'
-import { originIcon, originTitle, statusClass, statusTitle as statusTitleOf } from '../status'
+import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -93,7 +93,7 @@ const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value 
 const openLabel = computed(() =>
   titleText.value ? t.value.environment.tile.openNamed(titleText.value) : t.value.environment.tile.open)
 /** Der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
-const statusTitle = computed(() => statusTitleOf(props.session) ?? t.value.environment.tile.status)
+const statusTitle = computed(() => sessionStatusTitle(props.session) ?? t.value.environment.tile.status)
 
 function showMenu(): void {
   if (!props.provisional) terminals.showMenu(props.session)

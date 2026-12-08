@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   ancestorKeys,
+  carriedKeys,
   firstSession,
   highlight,
   LOOSE_KEY,
   matches,
   RECENT_ENDED_MS,
+  renamedKeys,
   sessionTree,
   typeAheadIndex,
   visibleRows,
@@ -631,5 +633,25 @@ describe('Tippen im Baum', () => {
     expect(typeAheadIndex(texts, 'z', 0)).toBeUndefined()
     expect(typeAheadIndex([], 'a', 0)).toBeUndefined()
     expect(typeAheadIndex(texts, '', 0)).toBeUndefined()
+  })
+})
+
+describe('Neue IDs (Fortsetzen, /bg)', () => {
+  it('nennt je frühere ID die Schlüssel der Zeile und ihrer Zeile „n beendet“', () => {
+    const renamed = renamedKeys([session('neu', { replaces: ['alt', 'älter'] } as Partial<TestSession>), session('x')])
+    expect([...renamed]).toEqual([
+      ['s:alt', 's:neu'],
+      ['fold:s:alt', 'fold:s:neu'],
+      ['s:älter', 's:neu'],
+      ['fold:s:älter', 'fold:s:neu'],
+    ])
+    expect(renamedKeys([session('x')]).size).toBe(0)
+  })
+
+  it('zieht betroffene Schlüssel um und meldet sonst nichts', () => {
+    const renamed = new Map([['s:alt', 's:neu']])
+    expect(carriedKeys(new Set(['s:alt', 'f:loose']), renamed)).toEqual(new Set(['s:neu', 'f:loose']))
+    expect(carriedKeys(new Set(['f:loose']), renamed)).toBeUndefined()
+    expect(carriedKeys(new Set(), renamed)).toBeUndefined()
   })
 })

@@ -50,7 +50,7 @@ export function waitingWord(session: Pick<Session, 'status' | 'waitingFor'> | un
 }
 
 /** Der Tooltip am Status: der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
-export function statusTitle(session: Pick<Session, 'status' | 'waitingFor'>): string | undefined {
+export function sessionStatusTitle(session: Pick<Session, 'status' | 'waitingFor'>): string | undefined {
   const hint = statusHint(session.status)
   const waiting = waitingWord(session)
   return hint && waiting ? `${hint}\n${waiting}` : hint
