@@ -1,6 +1,7 @@
 /** Prüfung beim Start: Passt das installierte `claude`? Ohne Versionsvergleich. */
 import type { ClaudeCheckResult, ClaudeProblem } from '../shared/claude-check'
-import { commandNames, isAgentList, isAttachHelp } from './adapters/claude-cli'
+import { isAgentList, isAttachHelp } from '../shared/claude-cli'
+import { commandNames } from './adapters/claude-cli'
 import type { ClaudeCli, ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { Messages } from '../shared/i18n'

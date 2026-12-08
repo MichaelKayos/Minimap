@@ -2,18 +2,10 @@
  * Naht „Claude-CLI“: was die App von `claude` will, und was der Adapter dafür
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
-import type { NewSessionChoices, NewSessionRequest } from '../../shared/new-session'
+import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
 
-/** Die volle ID einer Session, wie sie `claude agents` und die Transkripte nennen. */
-export type SessionId = string & { readonly __brand: 'SessionId' }
-/** Die kurze ID für `claude attach`, `stop` und `rm`. Wer sie hat, hat sie geprüft. */
-export type AttachId = string & { readonly __brand: 'AttachId' }
-
-export interface ShellResult {
-  stdout: string
-  stderr: string
-  exitCode: number
-}
+// Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude-cli.ts`.
+export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
 
 interface ClaudeRunOptions {
   cwd?: string
@@ -46,27 +38,6 @@ export interface ClaudeProcess {
   /** Wie Claude Code in einem Terminal läuft. */
   claudeTerminal(args: readonly string[]): TerminalCommand
 }
-
-/** Ein Eintrag aus `claude agents --json`. Was die CLI nicht verlässlich liefert, bleibt `unknown`. */
-export interface ListedAgent {
-  sessionId: SessionId
-  /** Die ID für `claude attach`, nur bei Sessions im Hintergrund. */
-  attachId?: AttachId | undefined
-  cwd?: unknown
-  name?: unknown
-  startedAt?: unknown
-  pid?: unknown
-  kind?: unknown
-  /** `busy`, `waiting` oder `idle`, nur solange der Prozess lebt. */
-  status?: unknown
-  /** Nur im Hintergrund: `working`, `blocked`, `done`, `stopped`, `failed`, auch ohne Prozess. */
-  state?: unknown
-  /** Worauf sie wartet, etwa `permission prompt`. Nur bei `waiting`. */
-  waitingFor?: unknown
-}
-
-/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
-export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
 
 /** Eine Session, die `claude --bg` gestartet hat. */
 export interface Backgrounded {
