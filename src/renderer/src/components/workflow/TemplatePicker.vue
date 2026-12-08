@@ -57,12 +57,14 @@ const words = computed(() => t.value.workflow.templates.picker)
 const ids = { list: useId(), prompt: useId(), hint: useId() }
 const list = useTemplateRef('list')
 
+/** Ab zwei Dateien im Prompt spricht „Keine Vorlage“ von Dateien. */
+const manyFiles = computed(() => (props.files ?? 1) > 1)
 /** „Keine Vorlage“: leerer Prompt, gefüllt bleibt nur die Datei. */
 const noTemplate = computed<SessionTemplate>(() => ({
   id: NO_TEMPLATE_ID,
   origin: 'builtin',
   name: words.value.none,
-  description: (props.files ?? 1) > 1 ? words.value.noneDescriptionFiles : words.value.noneDescription,
+  description: manyFiles.value ? words.value.noneDescriptionFiles : words.value.noneDescription,
   entries: [props.entry],
   defaults: [],
   prompt: ''
@@ -90,6 +92,25 @@ const file = computed(() => {
   const name = templateFileName(template.id)
   return template.origin === 'repo' ? `${REPO_TEMPLATES_PATH}/${name}` : words.value.localPath(name)
 })
+
+/** Statt der Datei: „Keine Vorlage“ erklärt sich, sonst ist die Vorlage eingebaut. */
+const withoutFile = computed(() => {
+  if (selected.value?.id !== NO_TEMPLATE_ID) return words.value.originHint.builtin
+  return manyFiles.value ? words.value.noneHintFiles : words.value.noneHint
+})
+
+const dialogTitle = computed(() => props.title ?? words.value.title)
+const startText = computed(() => props.startLabel ?? words.value.start)
+
+const isSelected = (template: SessionTemplate): boolean => template.id === selected.value?.id
+
+/** Die Marken neben dem Namen: „Standard“ und die Herkunft; „Keine Vorlage“ hat keine. */
+function chipsOf(template: SessionTemplate): { key: string; class: string; title?: string; text: string }[] {
+  if (template.id === NO_TEMPLATE_ID) return []
+  const origin = { key: 'origin', class: 'chip', title: words.value.originHint[template.origin], text: words.value.origin[template.origin] }
+  if (template.id !== standard.value?.id) return [origin]
+  return [{ key: 'standard', class: 'chip standard', text: words.value.standard }, origin]
+}
 
 /** Was mit dem Ticket geschieht; nur, wo es eines gibt. */
 const move = computed(() => {
@@ -124,20 +145,17 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 </script>
 
 <template>
-  <WorkflowDialog class="template-picker" :title="title ?? words.title" @close="emit('close')" @submit="start()" @keydown="escape">
+  <WorkflowDialog class="template-picker" :title="dialogTitle" @close="emit('close')" @submit="start()" @keydown="escape">
     <p v-if="context" class="hint">{{ context }}</p>
     <div class="picker-body">
       <fieldset ref="list" class="template-list">
         <legend class="visually-hidden">{{ words.list }}</legend>
-        <label v-for="template in templates" :key="template.id" class="template-option" :class="{ selected: template.id === selected?.id }">
+        <label v-for="template in templates" :key="template.id" class="template-option" :class="{ selected: isSelected(template) }">
           <input v-model="selectedId" type="radio" :name="ids.list" :value="template.id" />
           <span class="option-text">
             <span class="option-head">
               <span class="option-name">{{ template.name }}</span>
-              <template v-if="template.id !== NO_TEMPLATE_ID">
-                <span v-if="template.id === standard?.id" class="chip standard">{{ words.standard }}</span>
-                <span class="chip" :title="words.originHint[template.origin]">{{ words.origin[template.origin] }}</span>
-              </template>
+              <span v-for="chip in chipsOf(template)" :key="chip.key" :class="chip.class" :title="chip.title">{{ chip.text }}</span>
             </span>
             <span v-if="template.description" class="option-description">{{ template.description }}</span>
           </span>
@@ -146,8 +164,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
       <div v-if="selected" class="preview">
         <p class="preview-info">
           <span v-if="file" class="path">{{ file }}</span>
-          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ (files ?? 1) > 1 ? words.noneHintFiles : words.noneHint }}</span>
-          <span v-else>{{ words.originHint.builtin }}</span>
+          <span v-else>{{ withoutFile }}</span>
           <span v-if="move"> · {{ move }}</span>
         </p>
         <label class="field prompt-field">
@@ -164,7 +181,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
         {{ optionsLabel }}
       </button>
       <button type="submit" class="button primary" :disabled="!selected">
-        <AppIcon name="play" /> {{ startLabel ?? words.start }} <kbd>{{ keys.submit }}</kbd>
+        <AppIcon name="play" /> {{ startText }} <kbd>{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>

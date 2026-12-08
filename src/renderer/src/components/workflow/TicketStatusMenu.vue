@@ -16,6 +16,7 @@ import { useMessages } from '../../i18n'
 import { usePopupMenu } from '../../popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { statusMenuKey } from './status-menu-keys'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
 const workflow = useWorkflowStore()
@@ -68,31 +69,19 @@ function focusItem(at: number): void {
 
 function onMenuKey(event: KeyboardEvent): void {
   const at = items.value.findIndex((item) => item === document.activeElement)
-  if (event.key === 'Escape') {
+  const action = statusMenuKey(event, at, choices.value.map(({ word }) => word))
+  if (!action) return
+  if (action.kind === 'focus') {
+    event.preventDefault()
+    focusItem(action.at)
+    return
+  }
+  // Esc gehört dem Menü allein; Tab schließt und geht weiter zum nächsten Element.
+  if (action.returnFocus) {
     event.preventDefault()
     event.stopPropagation()
-    hide(true)
-  } else if (event.key === 'Tab') {
-    hide(false)
-  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    focusItem(at + (event.key === 'ArrowDown' ? 1 : -1))
-  } else if (event.key === 'Home' || event.key === 'End') {
-    event.preventDefault()
-    focusItem(event.key === 'Home' ? 0 : -1)
-  } else if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    // Tippen springt zum nächsten Wort mit diesem Anfang.
-    const letter = event.key.toLocaleLowerCase()
-    const list = choices.value
-    for (let step = 1; step <= list.length; step++) {
-      const next = (at + step) % list.length
-      if (list[next]!.word.toLocaleLowerCase().startsWith(letter)) {
-        event.preventDefault()
-        focusItem(next)
-        return
-      }
-    }
   }
+  hide(action.returnFocus)
 }
 
 watch(() => props.busy, (now) => now && hide(false))

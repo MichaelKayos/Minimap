@@ -6,6 +6,8 @@ import {
   draftOf,
   draftProblem,
   entryState,
+  entryStateText,
+  listsReaction,
   makeDefault,
   rebase,
   runSave,
@@ -271,6 +273,62 @@ describe('rebase', () => {
   it('überschreibt einen geänderten Entwurf nicht, sondern meldet den Konflikt', () => {
     expect(rebase(read, { ...read, hash: 'neu' }, true)).toBe('conflict')
     expect(rebase(read, undefined, true)).toBe('conflict')
+  })
+})
+
+describe('entryStateText', () => {
+  const words = {
+    notOffered: 'nicht angeboten',
+    implicit: 'Standard, weil keine andere',
+    noDefault: 'kein Standard',
+    overruled: (name: string) => `überstimmt von ${name}`,
+    otherDefault: (name: string) => `Standard: ${name}`
+  }
+
+  it('sagt je Zustand den Text der Zeile, bei Standard keinen', () => {
+    const other = template('o', 'local')
+    expect(entryStateText({ kind: 'off' }, words)).toBe('nicht angeboten')
+    expect(entryStateText({ kind: 'default' }, words)).toBeUndefined()
+    expect(entryStateText({ kind: 'implicit' }, words)).toBe('Standard, weil keine andere')
+    expect(entryStateText({ kind: 'overruled', by: other }, words)).toBe('überstimmt von o')
+    expect(entryStateText({ kind: 'other', by: other }, words)).toBe('Standard: o')
+    expect(entryStateText({ kind: 'other', by: undefined }, words)).toBe('kein Standard')
+  })
+})
+
+describe('listsReaction', () => {
+  const read = template('a', 'repo', { hash: 'alt' })
+  const builtin = template('b', 'builtin')
+  const items = (all: TemplateLists, extra: SessionTemplate[] = []) => templateList(all, extra)
+
+  it('öffnet ohne offenen Entwurf die erste, außer eine neue ist offen', () => {
+    expect(listsReaction(undefined, undefined, false, lists([read]), items(lists([read])))).toEqual({ kind: 'openFirst' })
+    expect(listsReaction(undefined, 'new', false, lists([read]), items(lists([read])))).toEqual({ kind: 'none' })
+  })
+
+  it('folgt der Datei: gleicher Stand, still neu laden, verschwunden oder Konflikt', () => {
+    const same = lists([{ ...read }])
+    expect(listsReaction(read, 'repo:a', false, same, items(same))).toEqual({ kind: 'source', template: same.repo[0] })
+    const changed = lists([{ ...read, hash: 'neu' }])
+    expect(listsReaction(read, 'repo:a', false, changed, items(changed))).toEqual({ kind: 'open', template: changed.repo[0] })
+    expect(listsReaction(read, 'repo:a', true, changed, items(changed))).toEqual({ kind: 'conflict' })
+    expect(listsReaction(read, 'repo:a', false, lists([]), [])).toEqual({ kind: 'openFirst' })
+    expect(listsReaction(read, 'repo:a', true, lists([]), [])).toEqual({ kind: 'conflict' })
+  })
+
+  it('öffnet nach „Vorlagen anlegen“ statt der Vorgabe die Datei gleicher ID, lokal vor Repo', () => {
+    const repo = template('b', 'repo')
+    const local = template('b', 'local')
+    expect(listsReaction(builtin, 'builtin:b', false, lists([repo], [local]), [])).toEqual({ kind: 'open', template: local })
+    expect(listsReaction(builtin, 'builtin:b', false, lists([repo]), [])).toEqual({ kind: 'open', template: repo })
+    expect(listsReaction(builtin, 'builtin:b', true, lists([repo]), [])).toEqual({ kind: 'none' })
+  })
+
+  it('lässt eine Vorgabe offen, solange sie in der Liste steht, sonst die erste', () => {
+    const all = lists([])
+    const offered = [{ template: builtin, shadowed: false, defaultFor: [] }]
+    expect(listsReaction(builtin, 'builtin:b', false, all, offered)).toEqual({ kind: 'none' })
+    expect(listsReaction(builtin, 'builtin:b', false, all, [])).toEqual({ kind: 'openFirst' })
   })
 })
 

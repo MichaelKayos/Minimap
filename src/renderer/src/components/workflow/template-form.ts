@@ -318,6 +318,68 @@ export function rebase(source: Pick<SessionTemplate, 'hash'>, current: SessionTe
   return current ? 'reload' : 'gone'
 }
 
+/** Die Texte für `entryStateText`, aus dem Katalog. */
+interface EntryStateWords {
+  notOffered: string
+  implicit: string
+  noDefault: string
+  overruled: (name: string) => string
+  otherDefault: (name: string) => string
+}
+
+/** Was eine Zeile je Einstieg neben „Standard“ sagt; `undefined`: nichts, sie ist Standard. */
+export function entryStateText(state: EntryState, words: EntryStateWords): string | undefined {
+  switch (state.kind) {
+    case 'off': return words.notOffered
+    case 'default': return undefined
+    case 'implicit': return words.implicit
+    case 'overruled': return words.overruled(state.by.name)
+    case 'other': return state.by ? words.otherDefault(state.by.name) : words.noDefault
+  }
+}
+
+/**
+ * Was ein neuer Stand der Dateien (`lists`) mit dem Reiter macht:
+ * - `openFirst`: die erste Vorlage der Liste öffnen;
+ * - `open`: diese Vorlage öffnen (der Entwurf ist unverändert);
+ * - `source`: dieselbe Datei, nur der gelesene Stand wird ihr neuer;
+ * - `conflict`: die Datei änderte sich, aber der Entwurf ist geändert;
+ * - `none`: nichts zu tun.
+ * `selected`: der Schlüssel des offenen Eintrags (`templateKey`, `new` oder keiner).
+ */
+type ListsReaction =
+  | { kind: 'none' | 'openFirst' | 'conflict' }
+  | { kind: 'open' | 'source'; template: SessionTemplate }
+
+export function listsReaction(
+  from: SessionTemplate | undefined,
+  selected: string | undefined,
+  dirty: boolean,
+  lists: TemplateLists,
+  items: readonly TemplateListItem[]
+): ListsReaction {
+  if (!from) return { kind: selected === undefined ? 'openFirst' : 'none' }
+  if (from.origin === 'builtin') return builtinReaction(from, selected, dirty, lists, items)
+  const current = lists[from.origin].find(({ id }) => id === from.id)
+  const next = rebase(from, current, dirty)
+  if (next === 'gone' || next === 'conflict') return { kind: next === 'gone' ? 'openFirst' : 'conflict' }
+  return current ? { kind: next === 'keep' ? 'source' : 'open', template: current } : { kind: 'none' }
+}
+
+/** Eine offene Vorgabe: nach „Vorlagen anlegen“ die Datei gleicher ID statt ihrer. */
+function builtinReaction(
+  from: SessionTemplate,
+  selected: string | undefined,
+  dirty: boolean,
+  lists: TemplateLists,
+  items: readonly TemplateListItem[]
+): ListsReaction {
+  if (dirty) return { kind: 'none' }
+  const file = lists.local.find(({ id }) => id === from.id) ?? lists.repo.find(({ id }) => id === from.id)
+  if (file) return { kind: 'open', template: file }
+  return { kind: items.some(({ template }) => templateKey(template) === selected) ? 'none' : 'openFirst' }
+}
+
 /** Ein Eintrag der Liste links: die Vorlage, ob eine lokale sie verdeckt, und wo sie Standard ist. */
 interface TemplateListItem {
   template: SessionTemplate

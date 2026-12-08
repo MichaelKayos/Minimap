@@ -109,30 +109,47 @@ const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
  * Kommentar oder Beispiel sind Text.
  */
 function ticketPart(body: string): string {
-  const skipped: [number, number][] = []
-  let fence: number | undefined
-  let comments: number | undefined
-  let offset = 0
-  for (const line of body.split('\n')) {
-    if (/^[ \t]*(?:```|~~~)/.test(line)) {
-      if (fence === undefined) fence = offset
-      else {
-        skipped.push([fence, offset + line.length])
-        fence = undefined
-      }
-    } else if (fence === undefined && /^#{1,2}[ \t]/.test(line)) {
-      if (comments !== undefined) skipped.push([comments, offset])
-      comments = COMMENTS_HEADING.test(line) ? offset : undefined
-    }
-    offset += line.length + 1
-  }
-  if (fence !== undefined) skipped.push([fence, body.length])
-  if (comments !== undefined) skipped.push([comments, body.length])
   let masked = body
-  for (const [from, to] of skipped) {
+  for (const [from, to] of skippedRanges(body)) {
     masked = masked.slice(0, from) + masked.slice(from, to).replace(/[^\n]/g, ' ') + masked.slice(to)
   }
   return masked
+}
+
+/** Wo ein offener Code-Block und ein offener Abschnitt „Comments“ beginnen, beim Lesen Zeile für Zeile. */
+interface SkipScan {
+  skipped: [number, number][]
+  fence?: number | undefined
+  comments?: number | undefined
+}
+
+/** Eine Zaun-Zeile öffnet einen Code-Block oder schließt den offenen samt dieser Zeile. */
+function onFence(scan: SkipScan, offset: number, end: number): void {
+  if (scan.fence === undefined) scan.fence = offset
+  else {
+    scan.skipped.push([scan.fence, end])
+    scan.fence = undefined
+  }
+}
+
+/** Eine Überschrift (`#` oder `##`) schließt einen offenen Abschnitt „Comments“ und öffnet vielleicht einen neuen. */
+function onHeading(scan: SkipScan, line: string, offset: number): void {
+  if (scan.comments !== undefined) scan.skipped.push([scan.comments, offset])
+  scan.comments = COMMENTS_HEADING.test(line) ? offset : undefined
+}
+
+/** Die Bereiche, die `ticketPart` ausblendet: Code-Blöcke und Abschnitte „Comments“, beide bis zum Ende, wenn nichts sie schließt. */
+function skippedRanges(body: string): [number, number][] {
+  const scan: SkipScan = { skipped: [] }
+  let offset = 0
+  for (const line of body.split('\n')) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) onFence(scan, offset, offset + line.length)
+    else if (scan.fence === undefined && /^#{1,2}[ \t]/.test(line)) onHeading(scan, line, offset)
+    offset += line.length + 1
+  }
+  if (scan.fence !== undefined) scan.skipped.push([scan.fence, body.length])
+  if (scan.comments !== undefined) scan.skipped.push([scan.comments, body.length])
+  return scan.skipped
 }
 
 /** Höchstens so viele Nummern ergibt ein Bereich. */

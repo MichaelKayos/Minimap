@@ -12,7 +12,7 @@ import { bugSectionKey } from '../../../../shared/workflow/prompt'
 import { useMessages } from '../../i18n'
 import { markdownImages } from '../../workflow-images'
 import { numberedSteps } from '../../workflow-notices'
-import TicketImageView from './TicketImageView.vue'
+import TicketBriefBlock from './TicketBriefBlock.vue'
 
 const props = defineProps<{ ticket: Ticket }>()
 const t = useMessages()
@@ -39,69 +39,29 @@ const sections = computed(() => props.ticket.sections
 const lead = computed(() => split(props.ticket.description))
 /** Bei einem Bug steht „Was passiert“ schon als Abschnitt da; die Beschreibung wiederholte es nur. */
 const showLead = computed(() => !!props.ticket.description.trim() && !sections.value.some(({ key }) => key === 'actual'))
+const visible = computed(() => showLead.value || sections.value.length > 0)
+/** Die erste Überschrift trägt die ID, auf die der Abschnitt zeigt. */
+const headingId = (index: number): string | undefined => (!showLead.value && index === 0 ? 'ticket-brief' : undefined)
 </script>
 
 <template>
-  <section v-if="showLead || sections.length" class="section brief" aria-labelledby="ticket-brief">
-    <div v-if="showLead" class="block">
-      <h3 id="ticket-brief">{{ t.workflow.sections.brief }}</h3>
-      <p v-if="lead.text" class="text">{{ lead.text }}</p>
-      <div v-if="lead.images.length" class="images">
-        <TicketImageView v-for="(image, at) in lead.images" :key="`${at}:${image.src}`" :ticket-path="ticket.path" :src="image.src" :alt="image.alt" :index="at + 1" />
-      </div>
-    </div>
-    <div v-for="(section, index) in sections" :key="`${index}:${section.heading}`" class="block">
-      <h3 :id="!showLead && index === 0 ? 'ticket-brief' : undefined">{{ section.heading }}</h3>
-      <ol v-if="section.steps" class="steps">
-        <li v-for="(step, at) in section.steps" :key="at">{{ step }}</li>
-      </ol>
-      <p v-else-if="section.body" class="text">{{ section.body }}</p>
-      <div v-if="section.images.length" class="images">
-        <TicketImageView v-for="(image, at) in section.images" :key="`${at}:${image.src}`" :ticket-path="ticket.path" :src="image.src" :alt="image.alt" :index="at + 1" />
-      </div>
-    </div>
+  <section v-if="visible" class="section brief" aria-labelledby="ticket-brief">
+    <TicketBriefBlock v-if="showLead" :ticket-path="ticket.path" :heading="t.workflow.sections.brief" heading-id="ticket-brief" :text="lead.text" :images="lead.images" />
+    <TicketBriefBlock
+      v-for="(section, index) in sections"
+      :key="`${index}:${section.heading}`"
+      :ticket-path="ticket.path"
+      :heading="section.heading"
+      :heading-id="headingId(index)"
+      :text="section.body"
+      :steps="section.steps"
+      :images="section.images"
+    />
   </section>
 </template>
 
 <style scoped>
 .brief {
   gap: 16px;
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.text {
-  margin: 0;
-  line-height: 1.5;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.images {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  margin-top: 4px;
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding-left: 22px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.steps li::marker {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 </style>

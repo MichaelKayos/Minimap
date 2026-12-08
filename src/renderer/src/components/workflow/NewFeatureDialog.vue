@@ -58,6 +58,12 @@ const slugProblem = computed(() => {
 
 const template = computed(() => workflow.defaultTemplate('new-feature'))
 const canCreate = computed(() => !busy.value && !!title.value.trim() && !!shownSlug.value && !slugProblem.value)
+const slugHint = computed(() => slugProblem.value ?? t.value.workflow.newFeature.slugHint)
+const sessionHint = computed(() => (startSession.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint))
+// Mit Haken und Standard-Vorlage ist der Knopf „Anlegen + <Vorlage>“.
+const withTemplate = computed(() => startSession.value && !!template.value)
+const picker = computed(() => t.value.workflow.templates.picker)
+const templateName = computed(() => template.value?.name ?? '')
 /** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
 const subject = (): PromptSubject => {
   const path = `${root.value}/${shownSlug.value}`
@@ -133,7 +139,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
         aria-describedby="feature-slug-hint feature-result"
         @input="editSlug"
       />
-      <small id="feature-slug-hint">{{ slugProblem ?? t.workflow.newFeature.slugHint }}</small>
+      <small id="feature-slug-hint">{{ slugHint }}</small>
     </label>
     <div class="field">
       <span class="caption">{{ t.workflow.newFeature.result }}</span>
@@ -146,7 +152,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
     <StartSessionToggle
       v-model="startSession"
       :label="t.workflow.newFeature.startSession"
-      :hint="startSession ? t.workflow.newFeature.startSessionHint : t.workflow.newFeature.hint"
+      :hint="sessionHint"
       hint-id="feature-session-hint"
     />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
@@ -159,24 +165,24 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
         </button>
         <button type="button" class="button quiet" :disabled="busy" @click="requestClose">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
         <TemplateSplitButton
-          v-if="startSession && template"
+          v-if="withTemplate"
           entry="new-feature"
           :subject="subject"
           arrow-class="button primary"
           :disabled="!canCreate"
-          :context="t.workflow.templates.picker.forNewFeature(title.trim())"
-          :start-label="t.workflow.templates.picker.createAndStart"
-          :options-label="t.workflow.templates.picker.createWithOptions"
+          :context="picker.forNewFeature(title.trim())"
+          :start-label="picker.createAndStart"
+          :options-label="picker.createWithOptions"
           @start="(choice) => create(false, choice)"
         >
           <button
             type="submit"
             class="button primary main"
             :disabled="!canCreate"
-            :title="`${t.workflow.templates.picker.startWith(template.name)}. ${t.workflow.templates.picker.altHint}`"
+            :title="`${picker.startWith(templateName)}. ${picker.altHint}`"
             @click="(event: MouseEvent) => (altSubmit = event.altKey)"
           >
-            <AppIcon name="play" /> {{ t.workflow.templates.picker.createWith(template.name) }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+            <AppIcon name="play" /> {{ picker.createWith(templateName) }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
           </button>
         </TemplateSplitButton>
         <button v-else type="submit" class="button primary" :disabled="!canCreate">
