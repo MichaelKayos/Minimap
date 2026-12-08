@@ -1,10 +1,10 @@
 import type { PlatformId } from '../ports/host-platform'
-import type { TerminalSpawner } from '../terminals'
+import type { PtyPort } from '../ports/pty'
 
 /**
  * Unter Windows laufen alle Terminals im PTY-Helfer (`windows-pty.ts`). Unter
- * macOS gibt es keinen Helfer: node-pty läuft dort im Hauptprozess wie bisher.
+ * macOS und Linux gibt es keinen Helfer: node-pty läuft dort im Hauptprozess.
  */
-export function ptySpawnerFor(id: PlatformId, windows: TerminalSpawner): TerminalSpawner | undefined {
-  return id === 'win32' ? windows : undefined
+export function ptyPortFor(id: PlatformId, ports: { windows: PtyPort; unix: PtyPort }): PtyPort {
+  return id === 'win32' ? ports.windows : ports.unix
 }

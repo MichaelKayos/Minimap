@@ -6,6 +6,7 @@ import type { TerminalSize } from '../../../shared/terminal'
 import type { AttachId } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { PtyPort } from '../../ports/pty'
 import { logError } from '../../logger'
 import { messages } from '../../../shared/i18n/current'
 import { mayAttach } from '../../new-session'
@@ -19,8 +20,7 @@ import {
   resizeTerminal,
   terminalOwner,
   terminalScreenReceived,
-  writeTerminal,
-  type TerminalSpawner
+  writeTerminal
 } from '../../terminals'
 import { environmentOf, focusWindowOf } from '../../windows'
 import { publish } from '../publish'
@@ -109,14 +109,13 @@ async function attachNow(
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(dependencies.platform, session, size, asking, dependencies.spawnPty)
+  return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty)
 }
 
 export interface TerminalDependencies {
-  platform: Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess'>
+  platform: Pick<HostPlatform, 'claudeTerminal'>
   data: Pick<ClaudeData, 'liveJobAttachId'>
-  /** Ohne gilt node-pty im Hauptprozess. */
-  spawnPty: TerminalSpawner | undefined
+  pty: PtyPort
 }
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {

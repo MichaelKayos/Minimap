@@ -45,7 +45,9 @@ import { claudeCli } from '../adapters/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { HostPlatform } from '../ports/host-platform'
 import { createRouter } from '../ipc/router'
-import { ptySpawnerFor } from './pty-spawner'
+import { ptyPortFor } from './pty-spawner'
+import { unixPty } from '../adapters/node-pty/unix'
+import { windowsTransitionPty } from '../adapters/node-pty/win32-transition'
 import { fromAppWindow } from '../ipc/sender'
 import { trackWindowScopes } from '../ipc/window-scope'
 import { routeApp } from '../ipc/routes/app'
@@ -126,8 +128,12 @@ export function compose({ platform, claudeData }: AppParts): void {
     routeClipboard(router)
     routeEnvironments(router)
     // Unter Windows laufen Terminals in einem eigenen Prozess.
-    const spawnPty = ptySpawnerFor(platform.id, spawnWindowsPty)
-    routeNewSession(router, { platform, cli, data: claudeData, sessionIdOf: sessionIdOfAttachId, spawnPty })
+    const log = { error: logError }
+    const pty = ptyPortFor(platform.id, {
+      windows: windowsTransitionPty({ spawn: spawnWindowsPty, start: startPtyHelper, stop: stopPtyHelper }, log),
+      unix: unixPty(log)
+    })
+    routeNewSession(router, { platform, cli, data: claudeData, sessionIdOf: sessionIdOfAttachId, pty })
     routeExplorer(router, platform.id)
     routeGit(router)
     routePreview(router, platform.id)
@@ -135,7 +141,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     routeSearch(router)
     routeWorkflow(router)
     routeSetup(router)
-    routeTerminal(router, { platform, data: claudeData, spawnPty })
+    routeTerminal(router, { platform, data: claudeData, pty })
     routeSessions(router, {
       resume: resumeDependencies,
       stop: stopDependencies,

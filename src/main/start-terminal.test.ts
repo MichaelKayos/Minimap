@@ -10,7 +10,8 @@ import {
   runInStartTerminal,
   writeStartTerminal
 } from './start-terminal'
-import type { TerminalSpawner } from './terminals'
+import { fakePtyPort } from '../../tests/fakes/pty'
+import { CONNECTION_LOST_EXIT_CODE } from '../shared/terminal'
 
 vi.mock('./logger', () => ({ logError: vi.fn() }))
 
@@ -27,28 +28,10 @@ function window() {
   return { owner: owner as unknown as WebContents & EventEmitter, sent }
 }
 
-/** Eine PTY, deren Ausgabe und Ende der Test bestimmt. */
-function fakePty() {
-  const emitter = new EventEmitter()
-  const pty = {
-    write: vi.fn(),
-    resize: vi.fn(),
-    kill: vi.fn(() => emitter.emit('exit', { exitCode: 1, signal: 0 })),
-    onData: (listener: (data: string) => void) => {
-      emitter.on('data', listener)
-      return { dispose: () => {} }
-    },
-    onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => {
-      emitter.on('exit', listener)
-      return { dispose: () => {} }
-    }
-  }
-  const spawn = vi.fn(() => pty) as unknown as TerminalSpawner & ReturnType<typeof vi.fn>
-  return { pty, spawn, emit: (event: string, value: unknown) => emitter.emit(event, value) }
-}
+/** Ein Port, dessen PTYs beim Beenden mit Code 1 enden. Ausgabe und Ende bestimmt der Test. */
+const fakePorts = () => fakePtyPort({ onKill: (pty) => pty.exit({ code: 1 }) })
 
 const platform = {
-  canSignalTerminalProcess: false,
   claudeTerminal: (args: readonly string[]) => ({
     file: 'claude',
     args: [...args],
@@ -62,22 +45,23 @@ describe('claude --bg im Terminal des Fensters', () => {
   it('zeigt die Ausgabe nur diesem Fenster und liefert sie am Ende zurück', async () => {
     const { owner, sent } = window()
     const other = window()
-    const { pty, spawn, emit } = fakePty()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 7, spawn)
-    expect(spawn).toHaveBeenCalledWith('claude', ['--bg'], expect.objectContaining({ cwd: 'C:\\projekt', cols: 100, rows: 30 }))
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 7, ptys.port)
+    const pty = ptys.last()
+    expect(pty.request).toEqual({ file: 'claude', args: ['--bg'], cwd: 'C:\\projekt', env: {}, cols: 100, rows: 30 })
 
-    emit('data', 'Trust this folder?')
+    pty.output('Trust this folder?')
     writeStartTerminal(other.owner, 7, '\r')
     resizeStartTerminal(other.owner, 7, { cols: 10, rows: 10 })
-    expect(pty.write).not.toHaveBeenCalled()
-    expect(pty.resize).not.toHaveBeenCalled()
+    expect(pty.written).toEqual([])
+    expect(pty.resized).toEqual([])
     writeStartTerminal(owner, 7, '\r')
     resizeStartTerminal(owner, 7, { cols: 120, rows: 40 })
-    expect(pty.write).toHaveBeenCalledExactlyOnceWith('\r')
-    expect(pty.resize).toHaveBeenCalledExactlyOnceWith(120, 40)
+    expect(pty.written).toEqual(['\r'])
+    expect(pty.resized).toEqual([[120, 40]])
 
-    emit('data', 'backgrounded · abc')
-    emit('exit', { exitCode: 0 })
+    pty.output('backgrounded · abc')
+    pty.exit({ code: 0 })
     await expect(run).resolves.toEqual({ stdout: 'Trust this folder?backgrounded · abc', stderr: '', exitCode: 0 })
     expect(sent).toEqual([
       { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'Trust this folder?' } },
@@ -88,44 +72,56 @@ describe('claude --bg im Terminal des Fensters', () => {
 
   it('bricht ab, wenn das Fenster die Bestätigung verlässt', async () => {
     const { owner } = window()
-    const { pty, spawn } = fakePty()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, spawn)
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, ptys.port)
     closeStartTerminal(owner, 1)
-    expect(pty.kill).toHaveBeenCalledOnce()
+    expect(ptys.last().kills).toEqual(['terminate'])
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
   })
 
   it('bricht ab, wenn der Bereich des Fensters endet (Schließen, Absturz, Neuladen)', async () => {
     const { owner } = window()
-    const { pty, spawn } = fakePty()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, spawn)
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, ptys.port)
     endScopeOf(owner)
-    expect(pty.kill).toHaveBeenCalledOnce()
+    expect(ptys.last().kills).toEqual(['terminate'])
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
   })
 
   it('hebt nur das Ende der Ausgabe auf (A14)', async () => {
     const { owner } = window()
-    const { spawn, emit } = fakePty()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 2, spawn)
-    for (let i = 0; i < 40; i++) emit('data', 'x'.repeat(10_000))
-    emit('data', 'backgrounded · abc')
-    emit('exit', { exitCode: 0 })
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 2, ptys.port)
+    const pty = ptys.last()
+    for (let i = 0; i < 40; i++) pty.output('x'.repeat(10_000))
+    pty.output('backgrounded · abc')
+    pty.exit({ code: 0 })
     const { stdout } = await run
     expect(stdout.length).toBe(COLLECTED_LIMIT)
     expect(stdout.endsWith('backgrounded · abc')).toBe(true)
+  })
+
+  it('meldet ein Signal wie die Shell und eine verlorene Verbindung mit ihrem eigenen Code', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const signalled = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 3, ptys.port)
+    ptys.last().exit({ code: 0, signal: 15 })
+    await expect(signalled).resolves.toMatchObject({ exitCode: 143 })
+    const lost = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 4, ptys.port)
+    ptys.last().exit({ kind: 'host-lost' })
+    await expect(lost).resolves.toMatchObject({ exitCode: CONNECTION_LOST_EXIT_CODE })
   })
 })
 
 describe('Start-Terminal: die App beendet den Prozess selbst', () => {
   it('beendet den Prozess, sobald `stop` auslöst, und liefert sein Ende', async () => {
     const { owner } = window()
-    const { pty, spawn } = fakePty()
+    const ptys = fakePorts()
     const stop = new AbortController()
-    const run = runInStartTerminal(platform, ['--dangerously-skip-permissions'], '/tmp', size, owner, 1, spawn, stop.signal)
-    expect(pty.kill).not.toHaveBeenCalled()
+    const run = runInStartTerminal(platform, ['--dangerously-skip-permissions'], '/tmp', size, owner, 1, ptys.port, stop.signal)
+    expect(ptys.last().kills).toEqual([])
     stop.abort()
-    expect(pty.kill).toHaveBeenCalledOnce()
+    expect(ptys.last().kills).toEqual(['terminate'])
     expect(await run).toMatchObject({ exitCode: 1 })
     endScopeOf(owner)
   })

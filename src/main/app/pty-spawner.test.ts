@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { TerminalSpawner } from '../terminals'
-import { ptySpawnerFor } from './pty-spawner'
+import { fakePtyPort } from '../../../tests/fakes/pty'
+import { ptyPortFor } from './pty-spawner'
 
 describe('Wo node-pty läuft', () => {
-  const helper = (() => { throw new Error('nicht aufrufen') }) as unknown as TerminalSpawner
+  const ports = { windows: fakePtyPort().port, unix: fakePtyPort().port }
 
   it('unter Windows im Helfer', () => {
-    expect(ptySpawnerFor('win32', helper)).toBe(helper)
+    expect(ptyPortFor('win32', ports)).toBe(ports.windows)
   })
 
-  it('unter macOS weiter im Hauptprozess: kein Helfer', () => {
-    expect(ptySpawnerFor('darwin', helper)).toBeUndefined()
+  it('unter macOS und Linux im Hauptprozess: kein Helfer', () => {
+    expect(ptyPortFor('darwin', ports)).toBe(ports.unix)
+    expect(ptyPortFor('linux', ports)).toBe(ports.unix)
   })
 })
