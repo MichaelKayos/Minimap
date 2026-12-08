@@ -7,7 +7,8 @@ const electron = vi.hoisted(() => ({
   options: [] as unknown[],
   focused: undefined as unknown,
   zoomFactor: 1,
-  openExternal: vi.fn()
+  openExternal: vi.fn(),
+  app: { isPackaged: true, getAppPath: () => 'C:/repo' }
 }))
 
 vi.mock('electron', async () => {
@@ -37,7 +38,7 @@ vi.mock('electron', async () => {
       return window as unknown as BrowserWindow
     }
   }
-  return { app: { isPackaged: true }, BrowserWindow, shell: { openExternal: electron.openExternal } }
+  return { app: electron.app, BrowserWindow, shell: { openExternal: electron.openExternal } }
 })
 
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
@@ -63,6 +64,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   state.windowStateOf.mockReturnValue({ x: 10, y: 20, width: 900, height: 600, maximized: false })
   electron.zoomFactor = 1
+  electron.app.isPackaged = true
   windows = await import('./windows')
   windows.setWindowHost('win32')
 })
@@ -160,6 +162,23 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
     windows.showStartWindow()
     expect(electron.options[0]).toMatchObject({ titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } })
     expect(electron.options[0]).not.toHaveProperty('titleBarOverlay')
+  })
+
+  it('beim Entwickeln trägt das Fenster das Symbol von Minimap, nicht das von Electron', async () => {
+    electron.app.isPackaged = false
+    windows.showStartWindow()
+    expect(electron.options[0]).toMatchObject({ icon: expect.stringMatching(/repo[\\/]build[\\/]icon\.png$/) })
+  })
+
+  it('im Paket und unter macOS kein Symbol am Fenster: das Programm bzw. das Dock trägt es', async () => {
+    windows.showStartWindow()
+    expect(electron.options[0]).not.toHaveProperty('icon')
+    electron.app.isPackaged = false
+    vi.resetModules()
+    windows = await import('./windows')
+    windows.setWindowHost('darwin')
+    windows.showStartWindow()
+    expect(electron.options[1]).not.toHaveProperty('icon')
   })
 
   it('ohne bekanntes System baut es kein Fenster', async () => {

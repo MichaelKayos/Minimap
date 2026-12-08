@@ -66,6 +66,17 @@ function askBeforeClosing(window: BrowserWindow): void {
   })
 }
 
+/**
+ * Beim Entwickeln läuft Minimap als `electron.exe`, und Taskleiste und Alt+Tab
+ * zeigten das Symbol von Electron. Das Fenster bringt darum das von Minimap mit.
+ * Im Paket trägt das Programm selbst das Symbol (electron-builder.yml); unter
+ * macOS gilt das Symbol im Dock, nicht das des Fensters.
+ */
+function windowIcon(host: PlatformId): { icon?: string } {
+  if (app.isPackaged || host === 'darwin') return {}
+  return { icon: join(app.getAppPath(), 'build', 'icon.png') }
+}
+
 /** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
 function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): BrowserWindow {
   const frameHost = windowHost()
@@ -73,6 +84,7 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
     title,
     // Keine Titelleiste und keine Menüleiste des Systems: Die Titelzeile zeichnet die Seite (ADR 0012).
     ...frameOptions(frameHost),
+    ...windowIcon(frameHost),
     width: state.width,
     height: state.height,
     // Ohne Lage stellt Electron das Fenster in die Mitte.
