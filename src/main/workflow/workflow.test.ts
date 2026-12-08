@@ -1,17 +1,23 @@
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { columnOf } from '../../shared/workflow/board'
 import { defaultConfig } from '../../shared/workflow/config'
 import type { Ticket } from '../../shared/workflow/model'
 import { bugCriteria } from '../../shared/workflow/prompt'
-import { hashOf } from '../explorer/canvas-file'
+import { hashOf, replaceFile } from '../explorer/canvas-file'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
 import { readTicketImage } from './images'
 import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } from './repo-config'
 import { readWorkflow, resolveRoot } from './read'
 import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from './write'
+
+// Das Ersetzen der Datei lässt sich so scheitern lassen, ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
+vi.mock('../explorer/canvas-file', async (original) => {
+  const actual = await original<typeof import('../explorer/canvas-file')>()
+  return { ...actual, replaceFile: vi.fn(actual.replaceFile) }
+})
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P', 'F', 'B')
@@ -122,6 +128,18 @@ describe('Schreiben', () => {
     expect(result.kind).toBe('saved')
     const text = await readFile(join(environment, path), 'utf8')
     expect(text).toBe(`---\nunbekannt: bleibt\nstage: build\n---\n${ticketText('ready-for-agent')}`)
+  })
+
+  it('meldet einen Schreibfehler, lässt die Datei stehen und räumt die Temp-Datei weg', async () => {
+    await put(path, ticketText('ready-for-agent'))
+    const ticket = await ticketAt(path)
+    vi.mocked(replaceFile).mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }))
+    const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')
+    expect(result).toEqual({ kind: 'failed', message: 'EACCES: permission denied' })
+    expect(await readFile(join(environment, path), 'utf8')).toBe(ticketText('ready-for-agent'))
+    expect(await readdir(join(environment, '.scratch/a/issues'))).toEqual(['01-eins.md'])
+    // Nach dem Fehler geht dasselbe Speichern wieder.
+    expect((await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')).kind).toBe('saved')
   })
 
   it('schreibt nicht über eine parallele Änderung', async () => {

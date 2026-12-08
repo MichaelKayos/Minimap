@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { forgetLink, MAX_PENDING_LINKS, pendingLinks, rememberLink } from './pending-links'
+
+let counter = 0
+const environment = (): string => `/env/pending-${++counter}`
+
+describe('Ausstehende Verknüpfungen von Ticket und Session', () => {
+  it('merkt eine gescheiterte Verknüpfung, bis sie gelingt, und vergisst sie dann', () => {
+    const env = environment()
+    expect(pendingLinks(env)).toEqual([])
+    expect(rememberLink(env, { sessionId: 's1', path: '.scratch/a/issues/01-x.md', stage: 'build' })).toEqual([
+      { sessionId: 's1', path: '.scratch/a/issues/01-x.md', stage: 'build' }
+    ])
+    // Für alle Fenster der Umgebung und nach einem Neuladen: dieselbe Liste.
+    expect(pendingLinks(env)).toHaveLength(1)
+    expect(forgetLink(env, 's1')).toEqual([])
+    expect(pendingLinks(env)).toEqual([])
+  })
+
+  it('wiederholt: Ein erneut gescheiterter Versuch ersetzt den alten und rückt ans Ende', () => {
+    const env = environment()
+    rememberLink(env, { sessionId: 's1', path: 'a.md' })
+    rememberLink(env, { sessionId: 's2', path: 'b.md' })
+    expect(rememberLink(env, { sessionId: 's1', path: 'c.md', stage: 'verify' })).toEqual([
+      { sessionId: 's2', path: 'b.md' },
+      { sessionId: 's1', path: 'c.md', stage: 'verify' }
+    ])
+  })
+
+  it('schreibt keine Spalte, wenn es keine gibt', () => {
+    const env = environment()
+    const [link] = rememberLink(env, { sessionId: 's1', path: 'a.md' })
+    expect(link).toEqual({ sessionId: 's1', path: 'a.md' })
+    expect(link).not.toHaveProperty('stage')
+  })
+
+  it('trennt die Umgebungen und ignoriert das Vergessen von Unbekanntem', () => {
+    const a = environment()
+    const b = environment()
+    rememberLink(a, { sessionId: 's1', path: 'a.md' })
+    expect(pendingLinks(b)).toEqual([])
+    expect(forgetLink(b, 's1')).toEqual([])
+    expect(forgetLink(a, 'unbekannt')).toHaveLength(1)
+  })
+
+  it('hält höchstens MAX_PENDING_LINKS; die ältesten fallen weg', () => {
+    const env = environment()
+    for (let i = 0; i < MAX_PENDING_LINKS + 5; i++) rememberLink(env, { sessionId: `s${i}`, path: `${i}.md` })
+    const links = pendingLinks(env)
+    expect(links).toHaveLength(MAX_PENDING_LINKS)
+    expect(links[0]?.sessionId).toBe('s5')
+    expect(links.at(-1)?.sessionId).toBe(`s${MAX_PENDING_LINKS + 4}`)
+  })
+})
