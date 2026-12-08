@@ -155,6 +155,27 @@ describe('Router für Nachrichten', () => {
     expect(listener).toHaveBeenCalledWith({ id: 's1', data: 'ls' }, fromApp.sender)
   })
 
+  it('fängt einen Handler, der wirft, und einen, der ablehnt: Protokoll und Hinweis, keine unbehandelte Ausnahme', async () => {
+    const { ipc, listeners } = fakeIpc()
+    const log = vi.fn()
+    const notice = vi.fn()
+    const router = createRouter(ipc, isAppFrame, log, notice)
+    router.on(write, () => {
+      throw new Error('wirft')
+    })
+    router.on(message('test.later', { in: none }), () => Promise.reject(new Error('lehnt ab')))
+
+    expect(() => listeners.get('test.write')?.(fromApp, { id: 's1', data: 'ls' })).not.toThrow()
+    listeners.get('test.later')?.(fromApp)
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(log).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalledWith('Nachricht test.write', new Error('wirft'))
+    expect(log).toHaveBeenCalledWith('Nachricht test.later', new Error('lehnt ab'))
+    expect(notice).toHaveBeenCalledTimes(2)
+    expect(notice).toHaveBeenCalledWith(fromApp.sender, new Error('wirft'))
+  })
+
   it('verwirft falsch geformte Nachrichten und solche von fremden Absendern', () => {
     const { ipc, listeners } = fakeIpc()
     const log = vi.fn()

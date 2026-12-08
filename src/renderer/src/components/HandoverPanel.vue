@@ -23,10 +23,9 @@ const place = computed(() => {
 })
 const takeOver = computed(() => canTakeOver(props.session))
 
-/** Schreibt der Hauptprozess (technik/47); er meldet nichts zurück, ein Fehlschlag ist hier nicht erreichbar. */
-function copy(): void {
-  api.clipboard.writeText('/bg')
-  copied.value = true
+/** Schreibt der Hauptprozess (technik/47). „Kopiert“ erscheint nur, wenn er es meldet. */
+async function copy(): Promise<void> {
+  copied.value = (await api.clipboard.writeText('/bg')).ok
 }
 
 /** Der Knopf „Übernehmen“ in der Kopfzeile kopiert denselben Befehl. */

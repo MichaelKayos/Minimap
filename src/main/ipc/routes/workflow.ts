@@ -106,7 +106,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
     void publishTemplatesTo(contents, environmentPath).catch((error: unknown) => logError('Vorlagen lesen', error))
   })
   return disposeAll([
-    router.on(workflow.show, async (_input, sender) => {
+    router.handle(workflow.show, async (_input, sender) => {
       const environment = environmentOf(sender)
       if (environment) showWorkflow(environment.path, (await configOf(environment.path)).root, sender)
     }),

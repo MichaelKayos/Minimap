@@ -59,6 +59,7 @@ import { unixPty } from '../adapters/node-pty/unix'
 import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow } from '../ipc/sender'
+import { detailOf, showNotice } from '../window-notice'
 import { trackWindowScopes } from '../ipc/window-scope'
 
 /** Was der Hauptprozess von außen bekommt. */
@@ -114,7 +115,8 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   )
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
-  const router = createRouter(ipcMain, fromAppWindow, logError)
+  const router = createRouter(ipcMain, fromAppWindow, logError, (sender, error) =>
+    showNotice(sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) }))
 
   const resumeDependencies: ResumeDependencies = {
     cli,

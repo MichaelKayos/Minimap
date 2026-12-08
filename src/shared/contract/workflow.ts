@@ -133,8 +133,9 @@ export const workflow = {
   /**
    * Das Fenster zeigt den Workflow seiner Umgebung. Der Stand kommt über
    * `snapshot`, danach bei jeder Änderung im Basisordner. Dort vorher anmelden.
+   * Scheitert das Lesen der Konfiguration, lehnt die Anfrage ab; kein Stand kommt.
    */
-  show: message('workflow.show', { in: none }),
+  show: request('workflow.show', { in: none, out: type<void>() }),
   snapshot: event('workflow.snapshot', type<WorkflowSnapshot>()),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:

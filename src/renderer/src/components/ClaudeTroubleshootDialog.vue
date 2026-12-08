@@ -25,9 +25,9 @@ const HELP_URL = 'https://code.claude.com/docs/en/setup'
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
-function copy(): void {
-  api.clipboard.writeText(props.problem.fix.command)
-  copied.value = true
+async function copy(): Promise<void> {
+  copied.value = (await api.clipboard.writeText(props.problem.fix.command)).ok
+  if (!copied.value) return
   clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => (copied.value = false), 2000)
 }

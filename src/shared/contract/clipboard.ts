@@ -2,7 +2,7 @@
  * Vertrag für die Zwischenablage des Terminals. Sie geht über den Hauptprozess:
  * Die Seite selbst bekommt kein Recht auf `navigator.clipboard`.
  */
-import { message, none, request, type } from './define'
+import { none, request, type } from './define'
 import { terminalText } from './values'
 
 /**
@@ -18,5 +18,6 @@ export type ClipboardPaste =
 export const clipboard = {
   readText: request('clipboard.read-text', { in: none, out: type<string>() }),
   readPaste: request('clipboard.read-paste', { in: none, out: type<ClipboardPaste>() }),
-  writeText: message('clipboard.write-text', { in: terminalText })
+  /** `ok`: Es steht in der Zwischenablage. Ohne Fokus oder bei einem Fehler des Systems ist es `false`. */
+  writeText: request('clipboard.write-text', { in: terminalText, out: type<{ ok: boolean }>() })
 }
