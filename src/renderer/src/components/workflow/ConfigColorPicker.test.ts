@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../../tests/unit/mount'
 import { columnColors } from '../../../../shared/workflow/model'
 import ConfigColorPicker from './ConfigColorPicker.vue'
@@ -47,5 +47,44 @@ describe('ConfigColorPicker', () => {
     expect(wrapper.emitted('change')).toEqual([[columnColors[2]]])
     expect(hide).toHaveBeenCalledTimes(2)
     wrapper.unmount()
+  })
+
+  describe('Platzierung', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const rect = (r: { top: number; bottom: number; right: number; height?: number }) => () => ({ ...r, left: 0, width: 28, height: r.height ?? r.bottom - r.top, x: 0, y: r.top, toJSON: () => ({}) }) as DOMRect
+
+    async function open(support: boolean, button: Parameters<typeof rect>[0], popoverHeight: number) {
+      vi.stubGlobal('CSS', { supports: () => support })
+      vi.stubGlobal('innerHeight', 600)
+      Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 })
+      const { wrapper } = mountPicker()
+      wrapper.get('button.swatch-button').element.getBoundingClientRect = rect(button)
+      const box = wrapper.get('[popover]').element as HTMLElement
+      box.getBoundingClientRect = rect({ top: 0, bottom: popoverHeight, right: 0 })
+      box.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }))
+      await wrapper.vm.$nextTick()
+      return { wrapper, box }
+    }
+
+    it('steht ohne anchor-name rechtsbündig unter dem Knopf', async () => {
+      const { wrapper, box } = await open(false, { top: 100, bottom: 128, right: 300 }, 200)
+      expect(box.style.top).toBe('132px')
+      expect(box.style.right).toBe('700px')
+      wrapper.unmount()
+    })
+
+    it('klappt ohne anchor-name nach oben, wenn unten kein Platz ist', async () => {
+      const { wrapper, box } = await open(false, { top: 500, bottom: 528, right: 300 }, 200)
+      expect(box.style.top).toBe('296px')
+      expect(box.style.right).toBe('700px')
+      wrapper.unmount()
+    })
+
+    it('setzt mit anchor-name keine Position', async () => {
+      const { wrapper, box } = await open(true, { top: 100, bottom: 128, right: 300 }, 200)
+      expect([box.style.top, box.style.right, box.style.margin]).toEqual(['', '', ''])
+      wrapper.unmount()
+    })
   })
 })

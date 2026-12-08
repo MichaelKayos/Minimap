@@ -18,8 +18,31 @@ const button = useTemplateRef('button')
 /* Ein Anker je Instanz: Das Popover liegt in der obersten Ebene und richtet sich nach dem Knopf. */
 const anchor = computed(() => `--config-color-${id.replace(/[^a-zA-Z0-9_-]/g, '')}`)
 
+/** Abstand zwischen Knopf und Popover, wie `margin` im CSS. */
+const GAP = 4
+
+/**
+ * Rückfall ohne CSS Anchor Positioning (Safari vor 27, WebKitGTK): Das Popover liegt in der
+ * obersten Ebene, ein umgebender Block hilft nicht. Also unter dem Knopf rechtsbündig in px
+ * setzen, oder darüber, wenn unten kein Platz ist. Mit Unterstützung bleibt das dem CSS überlassen.
+ */
+function placeWithoutAnchor(): void {
+  if (CSS.supports('anchor-name', '--a')) return
+  const box = popover.value
+  const anchorRect = button.value?.getBoundingClientRect()
+  if (!box || !anchorRect) return
+  const height = box.getBoundingClientRect().height
+  const below = anchorRect.bottom + GAP
+  const above = anchorRect.top - GAP - height
+  const fitsBelow = below + height <= window.innerHeight
+  box.style.margin = '0'
+  box.style.top = `${fitsBelow || above < 0 ? below : above}px`
+  box.style.right = `${document.documentElement.clientWidth - anchorRect.right}px`
+}
+
 async function opened(event: ToggleEvent): Promise<void> {
   if (event.newState !== 'open') return
+  placeWithoutAnchor()
   await nextTick()
   popover.value?.querySelector<HTMLInputElement>('input:checked')?.focus()
 }
