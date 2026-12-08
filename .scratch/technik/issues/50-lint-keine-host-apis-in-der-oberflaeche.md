@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 50: Lint: keine Host-APIs in der Oberfläche
 
 **What to build:** ESLint verbietet in `src/renderer/**` die Host-APIs, die an Electron oder Chromium vorbei gehen: `window.open`, `window.confirm`, `navigator.clipboard`, `process.platform`, Importe von `electron` und `node:*` sowie Node-Globals.
@@ -27,8 +31,14 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt A11. Plan: [
 
 ## Abnahmekriterien
 
-- [ ] Ein Lint-Test gibt je verbotener Nutzung ein Beispiel und erwartet den Fehler, auch für `process.platform` im Renderer.
-- [ ] `npm run lint` ohne neue Ausnahmen in `eslint-suppressions.json`.
-- [ ] `npm run check` grün.
+- [x] Ein Lint-Test gibt je verbotener Nutzung ein Beispiel und erwartet den Fehler, auch für `process.platform` im Renderer.
+- [x] `npm run lint` ohne neue Ausnahmen in `eslint-suppressions.json`.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- Der Renderer-Block ist aufgeteilt: ein Block für `no-restricted-globals`/`no-restricted-imports` (ohne Tests), je ein Block für `no-restricted-properties` (mit und ohne `window.minimap` im API-Zugang `src/renderer/src/app`); jeder wiederholt `process.platform`. Die Imports wiederholen die Grenzen zu ClaudeData und Plattform-Objekt, weil sie sonst für den Renderer wegfielen (derselbe Ersetzungsfehler).
+- Node-Globals: `globals.node` wird für die Oberfläche (ohne Tests) mit `off` abgeschaltet (nur Namen, die `globals.browser` nicht kennt). Weil `no-undef` für `.ts` ausgeschaltet ist, verbietet zusätzlich `no-restricted-globals` `process`, `Buffer`, `require`, `module`, `__dirname`, `__filename`, `global`, `setImmediate`, `clearImmediate`.
+- Über das Ticket hinaus, gleiche Lücke: das bloße `open()` und `confirm()` (sie sind `window.open`/`window.confirm`) verbietet ebenfalls `no-restricted-globals`. Importe: `electron`, `electron/*`, `node:*`; Node-Module ohne `node:`-Vorsilbe sind nicht gesperrt.
+- Tests der Oberfläche (`*.test.ts`, `tests/**`) sind ausgenommen, wie bei den anderen Grenzen.
+- `npm run lint` fand keine Verstöße im Bestand; `eslint-suppressions.json` ist unverändert.

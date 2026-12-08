@@ -137,4 +137,61 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     ])
     expect(await findings('src/renderer/src/app/probe.ts', code)).toEqual([])
   })
+
+  describe('Oberfläche ohne Host-APIs', () => {
+    const file = real('src/renderer/src/format.ts')
+
+    it.each([
+      ['window.open', "window.open('https://example.com/')", /^no-restricted-properties: .*api\.app\.openExternal/],
+      ['window.confirm', "window.confirm('Sicher?')", /^no-restricted-properties: .*window\.confirm/],
+      ['navigator.clipboard', "navigator.clipboard.writeText('x')", /^no-restricted-properties: .*api\.clipboard/],
+      ['process.platform', 'process.platform', /^no-restricted-properties: .*process\.platform steht nur/],
+      ['open()', "open('https://example.com/')", /^no-restricted-globals: .*open\(\) ist window\.open/],
+      ['confirm()', "confirm('Sicher?')", /^no-restricted-globals: .*confirm\(\) ist window\.confirm/]
+    ])('verbietet %s', async (_name, expression, expected) => {
+      const found = await findings(file, `export const x = ${expression}\n`)
+
+      expect(found).toContainEqual(expect.stringMatching(expected))
+    })
+
+    it('verbietet process.platform auch in einer Datei der Oberfläche, die window.minimap darf', async () => {
+      const found = await findings('src/renderer/src/app/probe.ts', 'export const x = process.platform\n')
+
+      expect(found).toContainEqual(expect.stringMatching(/^no-restricted-properties: .*process\.platform steht nur/))
+      expect(await findings('src/renderer/src/app/probe.ts', 'export const x = window.minimap\n')).toEqual([])
+    })
+
+    it('verbietet weiter window.minimap außerhalb des API-Zugangs', async () => {
+      expect(await findings(file, 'export const x = window.minimap\n')).toEqual([
+        expect.stringMatching(/^no-restricted-properties: .*API-Zugang/)
+      ])
+    })
+
+    it.each(['electron', 'electron/main', 'node:fs', 'node:path'])('verbietet den Import von %s', async (module) => {
+      const found = await findings(file, `import * as x from '${module}'\nexport const y = x\n`)
+
+      expect(found).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Die Oberfläche importiert/))
+    })
+
+    it('behält in der Oberfläche die Grenzen zu ClaudeData und Plattform-Objekt', async () => {
+      const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
+      const platform = "import { platform } from '../../main/adapters/platform'\nexport const x = platform\n"
+
+      expect(await findings(file, sdk)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*ClaudeData/))
+      expect(await findings(file, platform)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/))
+    })
+
+    it.each(['process', 'Buffer', 'require', '__dirname', 'global', 'setImmediate'])('kennt das Node-Global %s nicht', async (name) => {
+      const found = await findings(file, `export const x = typeof ${name}\n`)
+
+      expect(found).toContainEqual(expect.stringMatching(new RegExp(`^no-restricted-globals: .*${name} ist ein Node-Global`)))
+    })
+
+    it('gilt nur für die Oberfläche und nicht für ihre Tests', async () => {
+      const code = "import { readFileSync } from 'node:fs'\nexport const x = readFileSync\nexport const y = Buffer.from('')\n"
+
+      expect(await findings('src/renderer/src/probe.test.ts', code)).toEqual([])
+      expect(await findings('src/main/probe.ts', code)).toEqual([])
+    })
+  })
 })
