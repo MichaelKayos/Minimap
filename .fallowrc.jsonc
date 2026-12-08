@@ -19,6 +19,10 @@
     // das Playwright-Plugin sie nicht selbst; run.mjs übergibt sie mit --config.
     "tests/e2e/run.mjs",
     "tests/e2e/playwright.config.mjs",
+    "tests/web/playwright.config.mjs",
+    "tests/web/*.web.mjs",
+    "tests/web/entry.ts",
+    "vite.config.web.ts",
     "tests/e2e/**/*.e2e.mjs",
     "tests/e2e/main*.ts",
     "tests/e2e/*.cjs",

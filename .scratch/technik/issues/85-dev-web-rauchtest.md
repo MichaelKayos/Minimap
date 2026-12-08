@@ -29,8 +29,14 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt F4. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] `npm run dev:web` zeigt die Umgebungsansicht im Browser ohne Fehler in der Konsole.
+- [x] `npm run dev:web` zeigt die Umgebungsansicht im Browser ohne Fehler in der Konsole.
 - [ ] Ein Rauchtest (`npm run test:web`) läuft in Chromium und WebKit; was in WebKit abweicht, steht unter „Comments“ (unter anderem `@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`, Farbwähler).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- Umsetzung: `vite.config.web.ts` (Einstieg über ein Vite-Plugin, das `src/main.ts` im HTML durch `tests/web/entry.ts` ersetzt; CSP als Header aus `index.html` gelesen), `tests/web/` (Einstieg, Beispieldaten, Playwright-Konfiguration, `smoke.web.mjs`), Skripte `dev:web` und `test:web`. Außerhalb der Dateiliste: `tsconfig.node.json`, `tsconfig.web.json` (neue Dateien einbezogen) und `.fallowrc.jsonc` (neue Einstiege). `?view=start` zeigt die Startseite.
+- Zweites Kriterium offen: Auf diesem Rechner (Linux) ist weder Playwright-Chromium noch -WebKit installiert (nichts heruntergeladen), `npm run test:web` ist darum nicht gelaufen. Die Abweichungen in WebKit (`@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`, Farbwähler) sind nicht untersucht.
+- Erstes Kriterium: geprüft im Chromium von Electron (Playwright `_electron` lud `http://127.0.0.1:5174/`): Umgebungsansicht, Startseite und Board erscheinen, keine Fehler und Warnungen in der Konsole. Nicht in Playwright-Chromium oder WebKit.
+- Die Sessions im Raster zeigen „Terminal wird verbunden …“ (leeres Terminal: `terminal.attach` antwortet `true`, keine Ausgabe).
+- `npm run check`: Exit 0 (4163 Tests grün); fallow berichtet nur (ein ungenutzter Typ in `src/main/windows.ts`, nicht aus diesem Ticket).

@@ -11,6 +11,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/renderer/src/**/*.ts", "src/renderer/src/**/*.vue", "src/shared/**/*.ts", "tests/unit/**/*.ts", "tests/support/**/*.ts"],
+  "include": ["src/renderer/src/**/*.ts", "src/renderer/src/**/*.vue", "src/shared/**/*.ts", "tests/unit/**/*.ts", "tests/support/**/*.ts", "tests/web/**/*.ts"],
   "exclude": ["tests/unit/fake-window.ts"]
 }
