@@ -1,6 +1,5 @@
 /** Liest und schreibt die Datei einer Canvas. */
-import { constants } from 'node:fs'
-import { open, stat, type FileHandle } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
@@ -8,44 +7,28 @@ import { environmentFiles as files, sha256OfText } from '../adapters/node-files/
 const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
 const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
 
-/** Die ganze Datei, soweit sie Text in UTF-8 ist. */
-async function stateOf(file: FileHandle): Promise<CanvasState> {
-  const stats = await file.stat()
-  if (stats.isDirectory()) return missing
-  // Aus einer Pipe oder einem Gerät liest die App nicht.
-  if (!stats.isFile()) return unreadable
-  if (stats.size > CANVAS_EDIT_BYTES) return { kind: 'tooLarge' }
-
-  // Eins mehr: Die Datei kann inzwischen gewachsen sein.
-  const buffer = new Uint8Array(stats.size + 1)
-  let filled = 0
-  while (filled < buffer.length) {
-    const { bytesRead } = await file.read(buffer, filled, buffer.length - filled, filled)
-    if (!bytesRead) break
-    filled += bytesRead
+/** Liest das aufgelöste Ziel, ganz, soweit es Text in UTF-8 ist. Wird es jetzt zum Verweis, öffnet die App es nicht. */
+async function readTarget(target: string): Promise<CanvasState> {
+  const read = await files.readBytes(target, CANVAS_EDIT_BYTES)
+  switch (read.kind) {
+    case 'bytes':
+      break
+    case 'missing':
+    case 'folder':
+      return missing
+    case 'tooLarge':
+      return { kind: 'tooLarge' }
+    // Aus einer Pipe oder einem Gerät liest die App nicht.
+    default:
+      return unreadable
   }
-  if (filled > CANVAS_EDIT_BYTES) return { kind: 'tooLarge' }
-  const bytes = buffer.subarray(0, filled)
-  if (bytes.includes(0)) return unreadable
+  if (read.data.includes(0)) return unreadable
   try {
     // Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert.
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(read.data)
     return { kind: 'text', text, hash: sha256OfText(text) }
   } catch {
     return unreadable
-  }
-}
-
-/** Liest das aufgelöste Ziel. Wird es jetzt zum Verweis, öffnet die App es nicht. */
-async function readTarget(target: string): Promise<CanvasState> {
-  let file: FileHandle | undefined
-  try {
-    file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-    return await stateOf(file)
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? missing : unreadable
-  } finally {
-    await file?.close()
   }
 }
 

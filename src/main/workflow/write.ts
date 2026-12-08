@@ -5,7 +5,6 @@
  * geändert, bleibt sie, wie sie ist, und die Antwort bringt den neuen Stand.
  * Neue Dateien entstehen mit `wx`, überschreiben also nie etwas.
  */
-import { lstat, mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal, nextNumber, restorableTickets } from '../../shared/workflow/board'
@@ -90,6 +89,9 @@ async function ticketTarget(environmentPath: string, config: WorkflowConfig, pat
  */
 export const checkReference = (environmentPath: string, path: string): Promise<string | undefined> =>
   files.checkReference(environmentPath, path)
+
+/** Die Namen in einem Ordner. Wirft, wenn er sich nicht lesen lässt. */
+const namesIn = async (folder: string): Promise<string[]> => (await files.readDir(folder)).map(({ name }) => name)
 
 /** Ist das Feature eingestellt (`Status: sunset` in `spec.md`)? */
 async function isFeatureSunset(environmentPath: string, config: WorkflowConfig, feature: string): Promise<boolean> {
@@ -316,14 +318,14 @@ async function prepareAssets(assets: string, relative: string, created: string[]
     return message(error)
   }
   // Ein Verweis an dieser Stelle könnte nach draußen führen.
-  const stats = await lstat(assets).catch(() => undefined)
-  return stats?.isDirectory() ? undefined : `${TICKET_ASSETS}: ENOTDIR`
+  const stats = await files.stat(assets, { follow: false }).catch(() => undefined)
+  return stats?.kind === 'folder' ? undefined : `${TICKET_ASSETS}: ENOTDIR`
 }
 
 /** Die vergebenen Nummern in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
 async function usedNumbers(issues: string, assets: string | undefined): Promise<string[]> {
-  const names = await readdir(issues)
-  const all = assets ? [...names, ...(await readdir(assets))] : names
+  const names = await namesIn(issues)
+  const all = assets ? [...names, ...(await namesIn(assets))] : names
   return all.map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0')
 }
 
@@ -418,7 +420,7 @@ async function firstTicket(
   startSession: boolean
 ): Promise<string | undefined> {
   if (!startSession) return undefined
-  const names = await readdir(issues).catch(() => undefined)
+  const names = await namesIn(issues).catch(() => undefined)
   if (!names || names.some((name) => ISSUE_FILE.test(name))) return undefined
   const text = firstTickets[language]
   const result = await createTicket(environmentPath, config, { feature, type: 'grilling', ...text }, language)
@@ -476,7 +478,7 @@ async function ensureRoot(environmentPath: string, rootPath: string, created: st
   // Erst prüfen, wohin der vorhandene Teil des Pfads zeigt: Nichts entsteht außerhalb.
   if ((await checkReference(environmentPath, rootPath)) === undefined) return { kind: 'invalid', reason: 'root' }
   try {
-    await mkdir(join(environmentPath, ...rootPath.split('/')), { recursive: true })
+    await files.makeFolder(join(environmentPath, ...rootPath.split('/')), { parents: true })
     created.push(rootPath)
   } catch (error) {
     return { kind: 'failed', message: message(error), created }
@@ -498,7 +500,7 @@ async function claimFeatureFolder(
 ): Promise<CreateResult | undefined> {
   try {
     // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
-    const taken = (await readdir(rootPath)).some((name) => name.toLowerCase() === input.slug)
+    const taken = (await namesIn(rootPath)).some((name) => name.toLowerCase() === input.slug)
     if (!taken) {
       if ((await files.makeFolder(join(rootPath, input.slug))) === 'exists') return { kind: 'exists', path: folder }
       created.push(folder)

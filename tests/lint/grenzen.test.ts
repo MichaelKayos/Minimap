@@ -147,9 +147,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(real('src/main/folders.ts'), "import * as x from 'node:fs'\nexport const y = x\n")).toEqual([])
   })
 
-  it.each(['node:fs', 'node:fs/promises'])('lässt Board und Einrichtung nicht mit %s schreiben', async (module) => {
-    const files = ['src/main/workflow/write.ts', 'src/main/setup/setup.ts']
-    for (const name of ['rename', 'writeFile', 'rm']) {
+  it.each(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])('verbietet Board und Einrichtung %s ganz (technik/57, technik/71)', async (module) => {
+    const files = ['src/main/workflow/write.ts', 'src/main/workflow/read.ts', 'src/main/setup/setup.ts']
+    for (const name of ['rename', 'writeFile', 'rm', 'readdir', 'mkdir', 'lstat', 'realpath', 'open', 'constants']) {
       const code = `import { ${name} } from '${module}'\nexport const x = ${name}\n`
       for (const file of files) {
         expect(await findings(real(file), code)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
@@ -158,10 +158,28 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       expect(await findings('src/main/workflow/probe.test.ts', code)).toEqual([])
       expect(await findings(real('src/main/explorer/save.ts'), code)).toEqual([])
     }
-    const reading = `import { readdir, mkdir } from '${module}'\nexport const x = [readdir, mkdir]\n`
-    expect(await findings(real('src/main/workflow/write.ts'), reading)).toEqual([])
+    const whole = `import * as fs from '${module}'\nexport const x = fs\n`
+    expect(await findings(real('src/main/workflow/templates.ts'), whole)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
+    const type = `import type { Dirent } from '${module}'\nexport type X = Dirent\n`
+    expect(await findings(real('src/main/setup/setup.ts'), type)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
     const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
     expect(await findings(real('src/main/workflow/write.ts'), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
+  })
+
+  it('verbietet Board und Einrichtung Importe aus dem Explorer (technik/71)', async () => {
+    const imports = [
+      ["src/main/workflow/read.ts", "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n"],
+      ["src/main/workflow/images.ts", "import { readStart } from '../explorer/preview'\nexport const x = readStart\n"],
+      ["src/main/setup/setup.ts", "import type { EntryPaths } from '../explorer/entries'\nexport type X = EntryPaths\n"]
+    ] as const
+    for (const [file, code] of imports) {
+      expect(await findings(real(file), code)).toEqual([expect.stringMatching(/^no-restricted-imports: .*src\/main\/explorer/)])
+    }
+    const port = "import { environmentFiles } from '../adapters/node-files/text-files'\nexport const x = environmentFiles\n"
+    expect(await findings(real('src/main/workflow/read.ts'), port)).toEqual([])
+    // Andere Ordner und Tests dürfen.
+    expect(await findings(real('src/main/ipc/routes/workflow.ts'), "import { resolveEntry } from '../../explorer/entries'\nexport const x = resolveEntry\n")).toEqual([])
+    expect(await findings('src/main/workflow/probe.test.ts', "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n")).toEqual([])
   })
 
   it('lässt ipcMain nur im Zusammenbau und in der IPC-Schicht zu', async () => {

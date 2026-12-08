@@ -6,7 +6,6 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
-import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
@@ -83,7 +82,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 /** Legt `.minimap/workflow.json` samt Ordner an; nie über eine vorhandene Datei. */
 async function createRepoConfig(target: string, text: string): Promise<RepoWriteResult> {
-  await mkdir(dirname(target), { recursive: true })
+  await files.makeFolder(dirname(target), { parents: true })
   if ((await files.createExclusive(target, text)) === 'exists') return { kind: 'exists' }
   return { kind: 'saved', hash: sha256OfText(text) }
 }

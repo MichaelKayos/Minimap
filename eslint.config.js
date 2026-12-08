@@ -144,12 +144,20 @@ const electronRestriction = { name: 'electron', message: electronMessage }
 const electronPattern = { group: ['electron/*'], message: electronMessage }
 const electronAllowed = ['src/main/app/**', 'src/main/adapters/electron/**', ...tests]
 
-/** Schreibende Funktionen aus `node:fs`: Dateien der Umgebung schreibt der Port `ports/environment-files.ts`. */
-const environmentWriteRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].map((name) => ({
+/**
+ * `node:fs` ganz: Board und Einrichtung lösen auf, lesen und schreiben Dateien
+ * der Umgebung nur über den Port `ports/environment-files.ts` (technik/57, technik/71).
+ */
+const environmentFileRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].map((name) => ({
   name,
-  importNames: ['rename', 'writeFile', 'rm', 'renameSync', 'writeFileSync', 'rmSync'],
-  message: 'Dateien der Umgebung schreibt nur der Port environmentFiles (src/main/adapters/node-files/text-files.ts).'
+  message: 'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
 }))
+
+/** Board und Einrichtung greifen nicht in den Explorer (technik/71). */
+const explorerRestriction = {
+  group: ['**/explorer/*', '**/explorer'],
+  message: 'Board und Einrichtung importieren nichts aus src/main/explorer. Auflösen und Lesen gehen über den Port environmentFiles.'
+}
 
 /** `process.platform` steht nur in der Auswahl der Plattform. Eigener Wert, weil ihn auch der Renderer-Block wiederholen muss. */
 const platformProperty = {
@@ -329,13 +337,13 @@ export default tseslint.config(
     }
   },
   {
-    // Board und Einrichtung schreiben Dateien der Umgebung nur über den Port (technik/57).
+    // Board und Einrichtung: Dateien der Umgebung nur über den Port (technik/57, technik/71).
     files: ['src/main/workflow/**/*.ts', 'src/main/setup/**/*.ts'],
     ignores: tests,
     rules: {
       'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, ...environmentWriteRestrictions, electronRestriction],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
+        paths: [claudeDataRestrictions.sdk, ...environmentFileRestrictions, electronRestriction],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, explorerRestriction]
       }]
     }
   },

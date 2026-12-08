@@ -1,11 +1,11 @@
 /**
  * Port „Dateien der Umgebung“: Textdateien im Projektordner schreiben, auf
  * genau eine Weise (technik/57), und Pfade aus der Oberfläche auflösen und
- * prüfen (technik/71). Umgesetzt in
- * `adapters/node-files/` (`text-files.ts`, `resolve.ts`).
+ * prüfen sowie Dateien lesen (technik/71). Umgesetzt in
+ * `adapters/node-files/` (`text-files.ts`, `resolve.ts`, `read.ts`).
  *
- * Schreiben nimmt Pfade, die schon aufgelöst und geprüft sind: Es
- * prüft nicht, ob sie in der Umgebung liegen. Das tun allein `resolve`,
+ * Schreiben und Lesen nehmen Pfade, die schon aufgelöst und geprüft sind: Sie
+ * prüfen nicht, ob sie in der Umgebung liegen. Das tun allein `resolve`,
  * `resolveEntry`, `resolveNew` und `checkReference`.
  *
  * Nicht hier: das Speichern des Editors an Ort und Stelle (`explorer/save.ts`)
@@ -46,6 +46,46 @@ export interface EntryPaths {
   target?: string | undefined
 }
 
+/**
+ * Was beim Lesen herauskommt. `bytes`: höchstens so viele, wie verlangt;
+ * `size` ist die Größe beim Öffnen. Sonst: es fehlt (`missing`), ist ein Ordner
+ * (`folder`), keine normale Datei (`notFile`, etwa eine Pipe oder ein Verweis
+ * ohne `follow`), zu groß (`tooLarge`, nur bei `whole`) oder nicht lesbar.
+ */
+export type ReadResult =
+  | { kind: 'bytes'; data: Uint8Array; size: number }
+  | { kind: 'missing' | 'folder' | 'notFile' | 'tooLarge' | 'unreadable' }
+
+export interface ReadOptions {
+  /**
+   * `whole` (Vorgabe): die ganze Datei, sonst `tooLarge`. `start`: höchstens
+   * `maxBytes` vom Anfang, auch wenn die Datei größer ist.
+   */
+  mode?: 'whole' | 'start'
+  /**
+   * Einem Verweis am letzten Glied folgen. Ohne (Vorgabe) öffnet das Lesen
+   * einen Verweis nicht: Das Ziel ist schon aufgelöst, und wird es jetzt zum
+   * Verweis, könnte er nach außen führen. Nur für Dateien außerhalb der Umgebung.
+   */
+  follow?: boolean
+}
+
+/** Ein Eintrag eines Ordners. `link`: ein Verweis, ohne ihm zu folgen. */
+export interface FolderEntry {
+  name: string
+  kind: 'file' | 'folder' | 'link' | 'other'
+}
+
+/**
+ * Was es an einem Pfad gibt. `version` ist undurchsichtig: Ändert sich die
+ * Datei, ändert sie sich auch (Gerät, Inode, Art, Größe, Zeiten).
+ */
+export interface FileStat {
+  kind: 'file' | 'folder' | 'link' | 'other'
+  size: number
+  version: string
+}
+
 export interface EnvironmentFiles {
   /**
    * Löst `entry` (relativ zur Umgebung) auf, siehe `Resolved`. Die
@@ -72,7 +112,20 @@ export interface EnvironmentFiles {
    * sonst `undefined`.
    */
   checkReference(environmentPath: string, path: string): Promise<string | undefined>
-
+  /** Liest Bytes, siehe `ReadResult` und `ReadOptions`. */
+  readBytes(target: string, maxBytes: number, options?: ReadOptions): Promise<ReadResult>
+  /**
+   * Der Text einer normalen Datei bis `maxBytes`, wenn er UTF-8 ohne Nullbyte
+   * ist; eine BOM bleibt im Text. Sonst `undefined`.
+   */
+  readText(target: string, maxBytes: number, options?: Pick<ReadOptions, 'follow'>): Promise<string | undefined>
+  /** Die Einträge eines Ordners, ohne Verweisen zu folgen. Wirft, wenn er sich nicht lesen lässt. */
+  readDir(folder: string): Promise<FolderEntry[]>
+  /**
+   * Was es dort gibt; `undefined`, wenn nichts (ENOENT). Andere Fehler
+   * gehen weiter. `follow: false` beschreibt einen Verweis selbst (`link`).
+   */
+  stat(target: string, options?: { follow?: boolean }): Promise<FileStat | undefined>
   /**
    * Schreibt `text` (UTF-8, so wie er ist: Zeilenenden und BOM bestimmt der
    * Aufrufer) erst in eine Temp-Datei im selben Ordner, prüft dann `expect` und
@@ -85,8 +138,12 @@ export interface EnvironmentFiles {
   writeText(target: string, text: string, expect: WriteExpectation): Promise<'saved' | 'changed' | 'exists'>
   /** Legt eine Datei an, nie über eine vorhandene (`wx`). Text als UTF-8. */
   createExclusive(target: string, data: string | Uint8Array): Promise<'created' | 'exists'>
-  /** Legt einen Ordner an (nur die letzte Stufe). */
-  makeFolder(target: string): Promise<'created' | 'exists'>
+  /**
+   * Legt einen Ordner an, nur die letzte Stufe. Mit `parents` auch fehlende
+   * Ordner darüber (`mkdir -p`); dann geht ein Fehler weiter, auch EEXIST für
+   * eine Datei an der Stelle.
+   */
+  makeFolder(target: string, options?: { parents?: boolean }): Promise<'created' | 'exists'>
   /** Löscht eine Datei. */
   remove(target: string): Promise<'removed' | 'missing'>
   /**

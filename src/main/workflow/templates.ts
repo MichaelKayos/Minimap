@@ -6,7 +6,6 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
-import { lstat, mkdir, readdir, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import {
@@ -73,8 +72,8 @@ export async function readTemplates(store: TemplateStore): Promise<{ templates: 
   if (!folder) return { templates: [], invalid: [] }
   let names: string[]
   try {
-    names = (await readdir(folder, { withFileTypes: true }))
-      .filter((entry) => !entry.isDirectory() && entry.name.toLowerCase().endsWith('.md'))
+    names = (await files.readDir(folder))
+      .filter((entry) => entry.kind !== 'folder' && entry.name.toLowerCase().endsWith('.md'))
       .map(({ name }) => name)
       .sort()
       .slice(0, MAX_TEMPLATES)
@@ -113,9 +112,11 @@ async function allowed(store: TemplateStore, id: string): Promise<boolean> {
 /** Gibt es dort etwas, und ist es eine normale Datei (kein Verweis, kein Ordner)? */
 async function existing(path: string): Promise<'none' | 'file' | 'other'> {
   try {
-    return (await lstat(path)).isFile() ? 'file' : 'other'
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : 'other'
+    const found = await files.stat(path, { follow: false })
+    if (!found) return 'none'
+    return found.kind === 'file' ? 'file' : 'other'
+  } catch {
+    return 'other'
   }
 }
 
@@ -142,7 +143,7 @@ export async function writeTemplate(
   const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: sha256OfText(text) } })
   return serially(full, async (): Promise<TemplateWriteResult> => {
     try {
-      await mkdir(dirname(full), { recursive: true })
+      await files.makeFolder(dirname(full), { parents: true })
       // Erneut geprüft, in der Warteschlange und nach dem Anlegen des Ordners:
       // Inzwischen kann `.minimap` oder `templates` ein Verweis nach draußen sein.
       if (!(await allowed(store, id))) return { kind: 'refused' }
@@ -233,7 +234,7 @@ interface WatchTiming {
 
 const DEFAULT_TIMING: WatchTiming = { collectMs: 120, retryMs: 2_000 }
 
-const isFolder = (path: string): Promise<boolean> => stat(path).then((stats) => stats.isDirectory(), () => false)
+const isFolder = (path: string): Promise<boolean> => files.stat(path).then((stats) => stats?.kind === 'folder', () => false)
 
 /**
  * Beobachtet einen Vorlagen-Ordner und ruft `onChange`, wenn sich darin etwas
