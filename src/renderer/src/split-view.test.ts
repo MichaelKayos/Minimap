@@ -145,3 +145,23 @@ describe('Teiler zwischen den Hälften verschieben', () => {
     expect(resize(hover(whole, 'right'), 30)).toEqual(hover(whole, 'right'))
   })
 })
+
+describe('Datei neben Datei', () => {
+  it('zeigt beim Ziehen einer zweiten Datei an den rechten Rand beide nebeneinander, jede mit ✕', () => {
+    // Die erste Datei füllt den Hauptbereich (`primary`), die zweite kommt dazu.
+    const split = drop(hover(whole, 'right'), 'right', file('docs/b.md'))
+    expect(placement(split)).toEqual({ primary: 'left', secondary: 'right', target: false })
+    expect(shares(split)).toEqual({ left: 50, right: 50 })
+    // Beide Hälften lassen sich schließen: Die andere wird wieder Vollbild.
+    expect(close(split, 'secondary')).toEqual({ view: whole, promote: undefined })
+    expect(close(split, 'primary')).toEqual({ view: whole, promote: file('docs/b.md') })
+  })
+
+  it('am linken Rand liegt die zweite Datei links und die erste rechts', () => {
+    expect(placement(drop(hover(whole, 'left'), 'left', file('docs/b.md')))).toEqual({
+      primary: 'right',
+      secondary: 'left',
+      target: false
+    })
+  })
+})

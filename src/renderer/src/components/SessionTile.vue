@@ -3,6 +3,7 @@ import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
+import { shortModel } from '../model-name'
 import { useNow } from '../now'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
 import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
@@ -96,11 +97,8 @@ const statusText = computed(() => {
   if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
   return statusWord(props.session.status)
 })
-/**
- * Das Model kurz, damit es neben Status und Zeit nicht vorlaut wird:
- * „claude-sonnet-5-5“ heißt „sonnet-5-5“, ein Datum dahinter fällt weg. Der Tooltip nennt es ganz.
- */
-const modelText = computed(() => props.session.model?.replace(/^claude-/, '').replace(/-\d{8}$/, ''))
+/** Das Model kurz (`model-name.ts`); der Tooltip nennt es ganz. */
+const modelText = computed(() => shortModel(props.session.model))
 /**
  * Die Herkunft. Fehlt, wenn sich nichts sagen lässt, statt „–“: Auf vielen
  * Kacheln wäre der Strich nur Rauschen (sessions/40). Fehlt auch bei einer startenden Session.

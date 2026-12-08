@@ -1,0 +1,69 @@
+/**
+ * Was die Einträge unter „Gehe zu“ tun, auch über ihr Kürzel aus dem Terminal.
+ * Reine Entscheidung ohne Vue: `planGo` nennt den Schritt, die Ansicht führt ihn aus.
+ */
+import type { GoCommand } from '../../shared/contract/go'
+import type { Session } from '../../shared/session'
+
+/** Was die Ansicht jetzt tun soll. */
+export type GoPlan =
+  /** Ein Dialog oder die Suche liegt darüber und behält die Tastatur. */
+  | { do: 'nothing' }
+  | { do: 'backToGrid' }
+  | { do: 'features' }
+  /** Die Liste oben auf, im Raster der Fokus auf die erste Kachel. */
+  | { do: 'switchSession' }
+  /** Öffnet die Session, im Vollbild über die gemeinsame Leiste, sonst über das Raster. */
+  | { do: 'openSession'; session: Session }
+  /** Ein Hinweis statt einer Aktion; `notice` ist der Schlüssel in `environment.view`. */
+  | { do: 'notice'; notice: 'noneNeedsYou' | 'besideNeedsContent' }
+  /** Das Popup „Daneben öffnen …“. */
+  | { do: 'openPicker' }
+
+export interface GoState {
+  dialogOpen: boolean
+  searchOpen: boolean
+  renameId: string | undefined
+  /** Was im Hauptbereich steht: Session im Vollbild, Leseansicht oder Datei. */
+  activeId: string | undefined
+  readingId: string | undefined
+  previewPath: string | undefined
+  /** Die Sessions des Rasters in der Folge ihrer Kacheln. */
+  sessions: Session[]
+  /** Die Session, die gerade im Vordergrund ist, falls es eine gibt. */
+  currentId: string | undefined
+  /** Ob die Session aufgeht, sobald ihr Ort bekannt ist (`canOpen` im Store). */
+  canOpen: (session: Session) => boolean
+}
+
+/** Die nächste Session, die dich braucht: reihum in der Folge des Rasters. */
+export function nextNeedingYou(
+  sessions: Session[],
+  currentId: string | undefined,
+  canOpen: (session: Session) => boolean
+): Session | undefined {
+  const waiting = sessions.filter((session) => session.id && session.status === 'needs-you' && canOpen(session))
+  const current = waiting.findIndex(({ id }) => id === currentId)
+  const next = waiting[(current + 1) % Math.max(waiting.length, 1)]
+  return next && next.id !== currentId ? next : undefined
+}
+
+export function planGo(command: GoCommand, state: GoState): GoPlan {
+  if (state.dialogOpen || state.searchOpen || state.renameId) return { do: 'nothing' }
+  switch (command) {
+    case 'backToGrid':
+      return { do: 'backToGrid' }
+    case 'features':
+      return { do: 'features' }
+    case 'switchSession':
+      return { do: 'switchSession' }
+    case 'nextNeedsYou': {
+      const next = nextNeedingYou(state.sessions, state.currentId, state.canOpen)
+      return next ? { do: 'openSession', session: next } : { do: 'notice', notice: 'noneNeedsYou' }
+    }
+    case 'openBeside':
+      return state.activeId || state.readingId || state.previewPath
+        ? { do: 'openPicker' }
+        : { do: 'notice', notice: 'besideNeedsContent' }
+  }
+}

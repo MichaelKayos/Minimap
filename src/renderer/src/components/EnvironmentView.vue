@@ -24,6 +24,7 @@ import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 import WorkflowView from './workflow/WorkflowView.vue'
 import ProjectSetup from './setup/ProjectSetup.vue'
 import type { GoCommand } from '../../../shared/contract/go'
+import { planGo } from '../go-commands'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ReadingView from './ReadingView.vue'
@@ -250,41 +251,48 @@ async function focusSwitcher(): Promise<void> {
   overview.value?.querySelector<HTMLElement>('.raster > article:not(.filtered-out) .open-session')?.focus()
 }
 
-/** „Nächste Session, die dich braucht“: reihum in der Folge des Rasters. */
-function openNextNeedingYou(): void {
-  const waiting = tiles.value.map(({ session }) => session)
-    .filter((session) => session.id && session.status === 'needs-you' && canOpen(session))
-  const current = waiting.findIndex(({ id }) => id === activeContextSessionId.value)
-  const next = waiting[(current + 1) % Math.max(waiting.length, 1)]
-  if (!next || next.id === activeContextSessionId.value) {
-    terminals.showNotice(t.value.environment.view.noneNeedsYou)
-    return
-  }
-  list.value = undefined
-  if (fullscreen.value) void openById(next.id)
-  else terminals.openSession(next)
+/** „Nächste Session, die dich braucht“ und „Daneben öffnen …“ als Ergebnis von `planGo`. */
+function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
+  terminals.showNotice(t.value.environment.view[notice])
 }
 
-/** „Daneben öffnen …“: das Popup mit dem Raster, wie der Knopf in der Kopfzeile. */
-function openBeside(): void {
-  if (!terminals.activeId && !terminals.readingId && !terminals.previewPath) {
-    terminals.showNotice(t.value.environment.view.besideNeedsContent)
-    return
-  }
-  terminals.openPicker()
-}
-
-/** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal. */
+/** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
 function goTo(command: GoCommand): void {
-  // Ein Dialog oder die Suche liegt darüber und behält die Tastatur.
-  if (terminals.dialogOpen || terminals.searchOpen || terminals.renameId) return
-  if (command === 'backToGrid') {
-    terminals.closePicker()
-    void backToGrid()
-  } else if (command === 'features') void showFeaturesFromMenu()
-  else if (command === 'switchSession') void focusSwitcher()
-  else if (command === 'nextNeedsYou') openNextNeedingYou()
-  else openBeside()
+  const plan = planGo(command, {
+    dialogOpen: terminals.dialogOpen,
+    searchOpen: terminals.searchOpen,
+    renameId: terminals.renameId,
+    activeId: terminals.activeId,
+    readingId: terminals.readingId,
+    previewPath: terminals.previewPath,
+    sessions: tiles.value.map(({ session }) => session),
+    currentId: activeContextSessionId.value,
+    canOpen
+  })
+  switch (plan.do) {
+    case 'nothing':
+      return
+    case 'backToGrid':
+      terminals.closePicker()
+      void backToGrid()
+      return
+    case 'features':
+      void showFeaturesFromMenu()
+      return
+    case 'switchSession':
+      void focusSwitcher()
+      return
+    case 'openSession':
+      list.value = undefined
+      if (fullscreen.value) void openById(plan.session.id)
+      else terminals.openSession(plan.session)
+      return
+    case 'notice':
+      showGoNotice(plan.notice)
+      return
+    case 'openPicker':
+      terminals.openPicker()
+  }
 }
 
 /** „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst. */
