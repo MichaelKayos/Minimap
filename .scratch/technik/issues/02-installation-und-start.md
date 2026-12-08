@@ -2,14 +2,17 @@
 description: "Wie kommt die Electron-App auf den Mac (Paketierung, Signierung, Updates), und was prüft sie beim Start?"
 ---
 
-# Installation und Start auf dem eigenen Mac
+# 02: Installation und Start auf dem eigenen Mac
 
 **Früher:** `session-app/10`
 
 Map: [Session-App](../../sessions/specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by: 04
+
+**Type:** grilling
+
+**Status:** resolved
+
+**Blocked by:** 04
 
 ## Question
 

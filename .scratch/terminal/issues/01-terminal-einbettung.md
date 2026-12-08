@@ -2,14 +2,15 @@
 description: "Welche Desktop-Technik bettet ein vollwertiges Terminal mit PTY für das interaktive claude-Programm auf macOS und Windows am besten ein?"
 ---
 
-# Plattformübergreifende Terminal-Einbettung
+# 01: Plattformübergreifende Terminal-Einbettung
 
 **Früher:** `session-app/03`
 
 Map: [Session-App](../../sessions/specs/session-app-map.md)
-Type: research
-Status: resolved
-Blocked by:
+
+**Type:** research
+
+**Status:** resolved
 
 ## Question
 

@@ -2,14 +2,15 @@
 description: "Wie ist das Umgebungs-Fenster mit Explorer, Kachel-Raster, Vollbild und Startseite aufgebaut, und welche Layout-Variante wird gewählt?"
 ---
 
-# Fenster-Layout
+# 01: Fenster-Layout
 
 **Früher:** `session-app/04`
 
 Map: [Session-App](../../sessions/specs/session-app-map.md)
-Type: prototype
-Status: resolved
-Blocked by:
+
+**Type:** prototype
+
+**Status:** resolved
 
 ## Question
 

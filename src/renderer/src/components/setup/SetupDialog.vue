@@ -8,17 +8,19 @@
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
-import { useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
-import StartSessionToggle from '../workflow/StartSessionToggle.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
+import { groupPlan } from './plan-groups'
 import SetupActions from './SetupActions.vue'
-import SetupPlanList from './SetupPlanList.vue'
+import SetupLanguage from './SetupLanguage.vue'
+import SetupPlanView from './SetupPlanView.vue'
 
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -29,6 +31,8 @@ const workflow = useWorkflowStore()
 const startSession = ref(true)
 
 const root = ref('')
+/** Die Sprache der Dateien (app-rahmen/26): vorbelegt mit der der App, geraten wird nicht. */
+const language = ref<Language>(currentLanguage())
 const plan = ref<SetupPlan>()
 /** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */
 const items = ref<SetupPlanItem[]>([])
@@ -42,7 +46,7 @@ async function load(wanted: string | undefined): Promise<void> {
   const mine = ++check
   checking.value = true
   try {
-    const latest = await api.setup.plan(wanted === undefined ? {} : { root: wanted })
+    const latest = await api.setup.plan(wanted === undefined ? { language: language.value } : { root: wanted, language: language.value })
     if (mine !== check) return
     plan.value = latest
     loadFailed.value = false
@@ -70,6 +74,14 @@ function input(value: string): void {
 }
 onBeforeUnmount(() => clearTimeout(pending))
 
+/** Eine andere Sprache ändert Namen und Inhalte (etwa das erste Feature): neu planen. */
+function chooseLanguage(next: Language): void {
+  if (next === language.value || busy.value) return
+  language.value = next
+  clearTimeout(pending)
+  void load(locked.value || !root.value ? undefined : root.value)
+}
+
 const ready = computed(() => (plan.value?.kind === 'ready' ? plan.value : undefined))
 const locked = computed(() => !!ready.value?.rootLocked)
 const problem = computed(() => (plan.value?.kind === 'invalid' ? plan.value.problem : undefined))
@@ -78,9 +90,8 @@ const finished = computed(() => result.value?.kind === 'done' || result.value?.k
 const failure = computed(() => (result.value?.kind === 'failed' ? result.value : undefined))
 const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value && !finished.value)
 
-/** Was geschieht, steht oben; was schon da ist und bleibt, liegt eingeklappt darunter. */
-const changing = computed(() => items.value.filter(({ action }) => action === 'create' || action === 'section'))
-const unchanged = computed(() => items.value.filter(({ action }) => action === 'skip' || action === 'done'))
+/** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
+const groups = computed(() => groupPlan(items.value))
 
 /** Während der ersten Prüfung gibt es noch keine Liste, die blass stehen bleiben könnte. */
 const firstCheck = computed(() => checking.value && !items.value.length)
@@ -111,7 +122,7 @@ async function submit(): Promise<void> {
   if (!canSubmit.value) return
   busy.value = true
   try {
-    result.value = await api.setup.run(locked.value ? {} : { root: root.value })
+    result.value = await api.setup.run(locked.value ? { language: language.value } : { root: root.value, language: language.value })
   } catch (error) {
     result.value = { kind: 'failed', path: '', reason: 'error', message: error instanceof Error ? error.message : String(error), created: [] }
   } finally {
@@ -160,52 +171,44 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
         <p>{{ t.setup.dialog.retry }}</p>
       </div>
 
-      <div class="field">
-        <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
-        <input
-          id="setup-root"
-          :value="root"
-          type="text"
-          spellcheck="false"
-          maxlength="400"
-          required
-          :autofocus="!locked"
-          :readonly="locked"
-          :aria-invalid="!!problem"
-          aria-describedby="setup-root-state"
-          @input="input(($event.target as HTMLInputElement).value)"
-        />
-        <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">{{ rootState }}</small>
+      <!-- Die beiden Entscheidungen nebeneinander, vor der Liste, die aus ihnen folgt. -->
+      <div class="choices">
+        <div class="field root-field">
+          <label class="caption" for="setup-root">{{ t.setup.dialog.root }}</label>
+          <input
+            id="setup-root"
+            :value="root"
+            type="text"
+            spellcheck="false"
+            maxlength="400"
+            required
+            :autofocus="!locked"
+            :readonly="locked"
+            :aria-invalid="!!problem"
+            aria-describedby="setup-root-state"
+            @input="input(($event.target as HTMLInputElement).value)"
+          />
+          <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">{{ rootState }}</small>
+        </div>
+        <SetupLanguage :language="language" :disabled="busy" @choose="chooseLanguage" />
       </div>
 
-      <!-- Die Entscheidungen stehen beisammen, vor der langen Liste. -->
-      <StartSessionToggle
-        v-model="startSession"
-        :label="t.setup.dialog.startSession"
-        :hint="t.setup.dialog.startSessionHint"
-        hint-id="setup-session-hint"
-      />
-
-      <section class="files" aria-labelledby="setup-files" :aria-busy="filesBusy">
-        <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
+      <section class="files" :aria-label="t.setup.dialog.files" :aria-busy="filesBusy">
         <p v-if="firstCheck" class="muted">{{ t.setup.dialog.checking }}</p>
-        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
-        <div v-else class="plan-groups" :class="{ stale }">
-          <SetupPlanList :items="changing" />
-          <details v-if="unchanged.length" class="unchanged">
-            <summary>{{ t.setup.dialog.unchanged(unchanged.length) }}</summary>
-            <SetupPlanList :items="unchanged" />
-          </details>
-        </div>
+        <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Plans: blass. -->
+        <SetupPlanView v-else :groups="groups" :stale="stale" />
       </section>
+
+      <p class="later">{{ t.setup.dialog.later }}</p>
     </template>
 
     <template #actions="{ keys }">
       <SetupActions
+        v-model:start-session="startSession"
         :close-only="closeOnly"
         :busy="busy"
         :can-submit="canSubmit"
-        :start-session="startSession"
+        :show-choice="!loadFailed"
         :keys="keys"
         @close="emit('close')"
       />
@@ -214,11 +217,17 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
 </template>
 
 <style scoped>
+/* Breiter als „wide“: Pfade und die beiden Entscheidungen brauchen eine Zeile. */
+.setup-dialog {
+  width: min(680px, calc(100vw - 24px));
+}
+
 .intro,
 .outcome p {
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
+  max-width: 62ch;
 }
 
 .outcome {
@@ -234,56 +243,41 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   color: var(--red);
 }
 
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
-.root-state {
-  color: var(--muted);
-  line-height: 1.5;
+.language-field {
+  max-width: 220px;
 }
 
-/* Beschriftet wie ein Feld (`.caption`), nicht als Überschrift. */
-.files h2 {
-  margin: 0 0 8px;
+.root-state,
+.field small {
+  line-height: 1.45;
 }
 
 #setup-root:read-only {
   color: var(--muted);
 }
 
-.plan-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.unchanged summary {
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.unchanged .plan {
-  margin-top: 4px;
-}
-
-.plan-groups.stale {
-  opacity: 0.5;
-}
-
-.paths {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .muted {
   margin: 0;
   color: var(--muted);
+}
+
+.later {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 </style>

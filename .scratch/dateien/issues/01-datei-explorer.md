@@ -2,14 +2,15 @@
 description: "Wie verhält sich der Datei-Explorer beim Ansehen von Dateien in Bezug auf Vorschau, Sichtbarkeit, Live-Aktualisierung, Aktionen und Suche?"
 ---
 
-# Wie verhält sich der Datei-Explorer?
+# 01: Wie verhält sich der Datei-Explorer?
 
 **Früher:** `session-app/05`
 
 Map: [Session-App](../../sessions/specs/session-app-map.md)
-Type: grilling
-Status: resolved
-Blocked by:
+
+**Type:** grilling
+
+**Status:** resolved
 
 ## Question
 

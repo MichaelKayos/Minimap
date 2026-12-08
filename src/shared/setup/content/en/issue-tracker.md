@@ -8,7 +8,7 @@ Issues and specs for this project live as markdown files in `{{tickets}}/`.
 - The feature's spec is `{{tickets}}/<feature>/spec.md`: title, description and a list of the plans in it.
 - A plan for a larger piece of work is a file under `{{tickets}}/<feature>/specs/<plan>.md`; its map, implementation plan or review sit next to it as `specs/<plan>-map.md`, `specs/<plan>-plan.md` and so on. Research, prototypes and images go under `research/<plan>/`, `prototype/<plan>/` and `assets/<plan>/`.
 - Implementation issues are one file per ticket at `{{tickets}}/<feature>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file.
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings).
+- Triage state is recorded as a `**Status:**` line near the top of each issue file (see `triage-labels.md` for the role strings).
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading.
 
 The workflow board in Minimap reads and writes these files. Keep to the formats below so that the board shows every feature and ticket correctly.
@@ -57,7 +57,8 @@ Tickets use tracker lines in the body, not frontmatter, for their own data. This
 ## Comments
 ```
 
-- `# NN: Title`: the number matches the file name.
+- `# NN: Title`: the number matches the file name. Every ticket has this heading, wayfinding tickets too.
+- Tracker lines are written in bold, in every ticket including wayfinding tickets: `**Type:**`, `**Status:**`, `**Blocked by:**`.
 - `**What to build:**` is the description on the board's card. A ticket that asks a question instead (wayfinding: research, grilling, prototype) may put its one-sentence description in frontmatter as `description: "…"` instead.
 - `**Type:**` is one of `task`, `bug`, `research`, `prototype`, `grilling`, `review`. Without it a ticket counts as `task`.
 - A `bug` ticket has up to three sections between the tracker lines and the criteria: `## What happens` (required; the same text, on one line, is the `**What to build:**` line), then the optional `## What should happen` and `## Steps to reproduce`. Its criteria say that a test reproduces the bug and passes after the fix and, when there are steps, that the steps no longer show it. Fixing it starts with reproducing it and a failing test.
@@ -135,8 +136,8 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `{{tickets}}/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
-- **Child ticket**: `{{tickets}}/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body and a one-sentence `description` in frontmatter (see "File formats"). A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top (`<feature>/NN` for a ticket in another feature). A ticket is unblocked when every file it lists is `resolved`.
+- **Child ticket**: `{{tickets}}/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body and a one-sentence `description` in frontmatter (see "File formats"). Like every ticket it has a `# NN: Title` heading. A `**Type:**` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `**Status:**` line records `claimed`/`resolved`.
+- **Blocking**: a `**Blocked by:** NN, NN` line near the top (`<feature>/NN` for a ticket in another feature). A ticket is unblocked when every file it lists is `resolved`.
 - **Frontier**: scan `{{tickets}}/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
-- **Claim**: set `Status: claimed` and save before any work.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Claim**: set `**Status:** claimed` and save before any work.
+- **Resolve**: append the answer under an `## Answer` heading, set `**Status:** resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.

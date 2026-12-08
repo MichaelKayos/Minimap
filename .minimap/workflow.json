@@ -43,7 +43,7 @@
     "resolved": "closed"
   },
   "fallback": "inbox",
-  "sessionTarget": "clarify",
+  "sessionTarget": "build",
   "ticketSession": true,
   "featureSession": true,
   "prompt": "Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under \"Comments\".",

@@ -2,14 +2,15 @@
 description: "Wie viel Speicher und CPU kostet es, an jede laufende Session per claude attach angehängt zu bleiben, und braucht es eine Obergrenze?"
 ---
 
-# Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?
+# 02: Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?
 
 **Früher:** `session-app/17`
 
 Map: [Session-App (Minimap)](../../sessions/specs/session-app-map.md)
-Type: task
-Status: resolved
-Blocked by:
+
+**Type:** task
+
+**Status:** resolved
 
 ## Question
 

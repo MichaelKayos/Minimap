@@ -8,6 +8,8 @@ defineProps<{
   hint: string
   /** ID des Hinweises, auf den der Haken mit `aria-describedby` zeigt. */
   hintId: string
+  /** Gesperrt, etwa solange „Projekt einrichten“ schreibt. */
+  disabled?: boolean
 }>()
 const checked = defineModel<boolean>({ required: true })
 </script>
@@ -15,7 +17,7 @@ const checked = defineModel<boolean>({ required: true })
 <template>
   <div class="session-choice">
     <label class="toggle">
-      <input v-model="checked" type="checkbox" :aria-describedby="hintId" />
+      <input v-model="checked" type="checkbox" :disabled="disabled" :aria-describedby="hintId" />
       {{ label }}
     </label>
     <small :id="hintId" class="toggle-hint">{{ hint }}</small>

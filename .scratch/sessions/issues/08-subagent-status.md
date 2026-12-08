@@ -2,14 +2,15 @@
 description: "Woran erkennt die App den Status eines Subagents (läuft, fertig, unbekannt), und woher kommt sein Anzeigename?"
 ---
 
-# Woran erkennt die App den Status eines Subagents?
+# 08: Woran erkennt die App den Status eines Subagents?
 
 **Früher:** `session-app/15`
 
 Map: [Session-App (Minimap)](../specs/session-app-map.md)
-Type: research
-Status: resolved
-Blocked by:
+
+**Type:** research
+
+**Status:** resolved
 
 ## Question
 

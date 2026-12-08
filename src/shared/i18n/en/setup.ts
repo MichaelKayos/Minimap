@@ -38,7 +38,16 @@ export const setup: Messages['setup'] = {
     rootHint: 'Relative path in the folder, such as .scratch. It is created if missing.',
     rootLocked: 'Set in .minimap/workflow.json.',
     rootProblem: (problem: SetupRootProblem) => rootProblems[problem],
+    language: 'Language of the files',
+    languageHint: 'Applies to everything that is created. The app language stays as it is.',
     files: 'What happens',
+    groups: {
+      agents: { title: 'Instructions for agents', hint: 'How agents work here: tickets, status words, terms and decisions.' },
+      tickets: { title: 'Tickets', hint: 'The folder the board reads; if it is empty, a first feature as well.' },
+      board: { title: 'Board and templates', hint: 'Columns, status mapping and session templates, shared in the repository.' }
+    },
+    groupCount: (created: number, extended: number) => [created ? `${created} new` : '', extended ? `${extended} extended` : ''].filter(Boolean).join(' · '),
+    templates: (count: number) => (count === 1 ? '1 session template' : `${count} session templates`),
     unchanged: (count: number) => `${entries(count)} already there, unchanged`,
     action: (action: SetupAction) => actions[action],
     checking: 'Checking …',
