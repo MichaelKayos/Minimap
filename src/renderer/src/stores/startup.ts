@@ -15,9 +15,9 @@ import { m } from '../i18n'
 import { reportError } from '../report-error'
 
 /** Was der Statusbereich außer der Prüfung nennen kann. */
-export type BackgroundTask = 'overviews'
+type BackgroundTask = 'overviews'
 /** Was der Statusbereich nennt, in dieser Reihenfolge. */
-export type BackgroundLabel = 'claude' | BackgroundTask
+type BackgroundLabel = 'claude' | BackgroundTask
 
 export const useStartupStore = defineStore('startup', () => {
   /** `undefined`, solange der Hauptprozess nichts gesagt hat: Dann sperrt nichts. */

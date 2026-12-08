@@ -40,7 +40,7 @@ describe('TicketNotices', () => {
     expect(box.text()).toContain('inzwischen geändert')
     const buttons = box.findAll('button').map((one) => one.text())
     expect(buttons).toEqual(['Auf neuem Stand anwenden', 'Meine Änderung verwerfen', 'Datei ansehen'])
-    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined)
+    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockResolvedValue()
     await box.findAll('button')[2]!.trigger('click')
     expect(show).toHaveBeenCalledWith(two.path)
     await wrapper.findAll('.ticket-notice.error button')[1]!.trigger('click')

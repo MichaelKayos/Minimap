@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { session } from '../../../tests/unit/builders'
 import { attachBuild, fail, finish } from './start-steps'
 import {
   closesDrawerOn,

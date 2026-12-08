@@ -333,6 +333,11 @@ h2:focus {
   border-bottom: 1px solid var(--line);
 }
 
+/* Ein leiser Knopf: das Symbol bündig mit dem Titel darüber. */
+.tools .open-file {
+  margin-left: -12px;
+}
+
 .panel-body {
   flex: 1;
   min-height: 0;

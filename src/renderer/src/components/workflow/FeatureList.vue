@@ -79,7 +79,7 @@ function onKey(event: KeyboardEvent): void {
 }
 
 /*
- * Rechtsklick (oder Kontextmenü-Taste, Umschalt+F10) auf einer Zeile: Board öffnen,
+ * Rechtsklick, der ⋯-Knopf (oder Kontextmenü-Taste, Umschalt+F10) auf einer Zeile: Board öffnen,
  * eine Session im Feature starten, das Feature bearbeiten. Wie im Session-Baum
  * in der Oberfläche (`ContextMenu`), mit Pfeiltasten; Esc gibt den Fokus zurück.
  */
@@ -106,7 +106,8 @@ const menuItems = computed<MenuItem[]>(() => {
 })
 
 function showMenu(feature: Feature, x: number, y: number, opener: EventTarget | null): void {
-  menuOpener = opener instanceof HTMLElement ? opener.closest<HTMLElement>('.feature-row') ?? undefined : undefined
+  // Der Fokus kehrt zur Zeile zurück oder zum ⋯-Knopf, je nachdem, woher das Menü kam.
+  menuOpener = opener instanceof HTMLElement ? opener.closest<HTMLElement>('.feature-row, .row-more') ?? undefined : undefined
   menu.value = { id: ++menuCount, feature, x, y }
 }
 
@@ -115,6 +116,11 @@ function menuFromKeyboard(event: KeyboardEvent, feature: Feature): void {
   event.preventDefault()
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   showMenu(feature, box.left + 24, box.bottom, event.currentTarget)
+}
+
+function menuFromButton(event: MouseEvent, feature: Feature): void {
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  showMenu(feature, box.left, box.bottom + 4, event.currentTarget)
 }
 
 function closeMenu(restoreFocus: boolean): void {
@@ -181,6 +187,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               @contextmenu.prevent="showMenu(feature, $event.clientX, $event.clientY, $event.currentTarget)"
               @keydown="menuFromKeyboard($event, feature)"
             />
+            <button
+              type="button"
+              class="row-more"
+              :class="{ open: menu?.feature.id === feature.id }"
+              :aria-label="t.workflow.features.menu.label(feature.title)"
+              :title="t.workflow.features.menu.label(feature.title)"
+              aria-haspopup="menu"
+              :aria-expanded="menu?.feature.id === feature.id"
+              @click="menuFromButton($event, feature)"
+            >
+              <AppIcon name="more" />
+            </button>
           </li>
         </ul>
         <FeatureListEmpty
@@ -251,5 +269,46 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Der ⋯-Knopf liegt neben der Zeile, nicht darin (kein Knopf im Knopf); die Zeile hält ihm rechts Platz frei. */
+.feature-list li {
+  position: relative;
+}
+
+.row-more {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.row-more:hover,
+.row-more.open {
+  color: var(--text);
+  background: var(--selected);
+}
+
+/* Auf dem ⋯-Knopf gehört die Zeile dazu, wie beim Zeigen auf die Zeile selbst. */
+.feature-list li:has(.row-more:hover) .feature-row:not(.needs-you) {
+  background: var(--hover);
+  border-color: var(--line-hover);
+}
+
+@container workflow (max-width: 720px) {
+  .row-more {
+    top: 8px;
+    transform: none;
+  }
 }
 </style>

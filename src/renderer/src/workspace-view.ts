@@ -4,7 +4,6 @@
  * führt und wann Esc die Seitenleiste schließt. Reine Funktionen über den
  * Stand der Stores.
  */
-import type { Session } from '../../shared/session'
 import { m } from './i18n'
 import { isComplete, type Build } from './start-steps'
 

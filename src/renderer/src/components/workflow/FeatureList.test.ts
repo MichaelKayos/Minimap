@@ -55,6 +55,22 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     expect(entries()).toHaveLength(0)
     expect(document.activeElement).toBe(row.element)
   })
+
+  it('öffnet dasselbe Menü über den ⋯-Knopf neben der Zeile; Esc gibt ihm den Fokus zurück', async () => {
+    const { wrapper } = await mountList()
+    const more = wrapper.findAll('button.row-more')[0]!
+    expect(more.attributes('aria-haspopup')).toBe('menu')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    expect(more.element.closest('.feature-row')).toBeNull()
+    ;(more.element as HTMLElement).focus()
+    await more.trigger('click')
+    expect(entries()).toHaveLength(3)
+    expect(more.attributes('aria-expanded')).toBe('true')
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(entries()).toHaveLength(0)
+    expect(document.activeElement).toBe(more.element)
+  })
 })
 
 describe('FeatureList', () => {
