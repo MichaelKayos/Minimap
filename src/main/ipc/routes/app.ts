@@ -44,7 +44,7 @@ export function routeApp(
     router.handle(app.environment, (_input, sender) => environmentOf(sender)),
     router.handle(app.showStartPage, () => showStartWindow()),
     router.handle(app.language, () => chosenLanguage()),
-    router.handle(app.sidebarWidth, () => sidebarWidth()),
+    router.handle(app.sidebarWidth, () => sidebarWidth() ?? null),
     router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),

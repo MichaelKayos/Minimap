@@ -83,7 +83,7 @@ describe('EnvironmentView: Git-Branch in der Statusleiste', () => {
     await flushPromises()
     expect(wrapper.get('.statusbar .branch').text()).toBe('a1b2c3d')
 
-    api.emit('git.branch', undefined)
+    api.emit('git.branch', null)
     await flushPromises()
     expect(wrapper.find('.statusbar .branch').exists()).toBe(false)
   })

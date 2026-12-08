@@ -9,7 +9,7 @@ defineProps<{ path: string }>()
 
 const t = useMessages()
 /** Der Git-Branch der Umgebung, solange sie zu einem Repo gehört. */
-const gitBranch = ref<string>()
+const gitBranch = ref<string | null>(null)
 let stopGitBranch: (() => void) | undefined
 
 onMounted(() => {

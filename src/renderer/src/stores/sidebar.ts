@@ -32,7 +32,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
     api.app
       .sidebarWidth()
       .then((stored) => {
-        if (!reported && stored !== undefined) width.value = clamp(stored)
+        if (!reported && stored !== null) width.value = clamp(stored)
       })
       .catch((error: unknown) => reportError('Breite der Seitenleiste lesen', error))
   }

@@ -25,7 +25,7 @@ export const preview = {
   }),
   update: event('preview.update', type<PreviewUpdate>()),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
-  openFile: request('preview.open-file', { in: path, out: type<string | undefined>() }),
+  openFile: request('preview.open-file', { in: path, out: type<string | null>() }),
   /**
    * Schreibt den Text in die Datei der Umgebung. `expectedHash` ist der Stand,
    * den der Editor geladen hat (`null`: Die Datei sollte fehlen). Hat sie sich

@@ -170,8 +170,8 @@ export const workflow = {
   }),
   /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
   preferencesChanged: event('workflow.preferences-changed', type<BoardPreferences>()),
-  /** Prüft einen Basisordner, ohne zu speichern. `undefined`: taugt. */
-  checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | undefined>() }),
+  /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
+  checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | null>() }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
     in: v.object({ path: filledPath, hash: text(128), change }),

@@ -45,8 +45,8 @@ export const app = {
   language: request('app.language', { in: none, out: type<Language>() }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
   languageChanged: event('app.language-changed', type<Language>()),
-  /** Die gemerkte Breite der Seitenleiste in Pixeln; `undefined`, solange der Nutzer keine gewählt hat. */
-  sidebarWidth: request('app.sidebar-width', { in: none, out: type<number | undefined>() }),
+  /** Die gemerkte Breite der Seitenleiste in Pixeln; `null`, solange der Nutzer keine gewählt hat. */
+  sidebarWidth: request('app.sidebar-width', { in: none, out: type<number | null>() }),
   /** Der Nutzer hat die Seitenleiste breiter oder schmaler gezogen. */
   setSidebarWidth: message('app.set-sidebar-width', {
     in: v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))

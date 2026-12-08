@@ -17,7 +17,7 @@ export function routePreview(router: AppRouter, host: PlatformId): Disposable {
       const environment = environmentOf(sender)
       if (environment) showPreview(environment.path, slot, path, sender)
     }),
-    router.handle(preview.openFile, (path, sender) => openEntry(environmentPathOf(sender), path, host, sender)),
+    router.handle(preview.openFile, async (path, sender) => (await openEntry(environmentPathOf(sender), path, host, sender)) ?? null),
     router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>
       saveFile(environmentPathOf(sender), path, text, expectedHash, overwrite)
     ),

@@ -115,7 +115,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
     router.on(workflow.setPreferences, (change) => setBoardPreferences(change)),
     router.handle(workflow.checkRoot, async (root, sender) => {
       const resolved = await resolveRoot(environmentPathOf(sender), root)
-      return 'problem' in resolved ? resolved.problem : undefined
+      return 'problem' in resolved ? resolved.problem : null
     }),
     router.handle(workflow.saveConfig, async ({ config: input, hash }, sender) => {
       const environmentPath = environmentPathOf(sender)

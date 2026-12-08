@@ -7,7 +7,7 @@ import { seedWorkflow, settle } from './test-support'
 import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
 
 interface Options {
-  checkRoot?: (relative: string) => Promise<RootProblem | undefined>
+  checkRoot?: (relative: string) => Promise<RootProblem | null>
   saveConfig?: (input: { config: WorkflowConfig }) => Promise<unknown>
   tickets?: Parameters<typeof ticket>[0][]
 }
@@ -20,7 +20,7 @@ async function mountDialog({ checkRoot, saveConfig, tickets = [] }: Options = {}
     api: {
       app: { environment: () => Promise.resolve({ name: 'Umgebung' } as never) },
       workflow: {
-        checkRoot: checkRoot ?? (() => Promise.resolve(undefined)),
+        checkRoot: checkRoot ?? (() => Promise.resolve(null)),
         saveConfig: (saveConfig ?? ((input: { config: WorkflowConfig }) => Promise.resolve({ kind: 'saved', state: { config: input.config, source: 'local' } }))) as never
       }
     },
@@ -109,7 +109,7 @@ describe('WorkflowConfigDialog: Spalten', () => {
 
 describe('WorkflowConfigDialog: Basisordner', () => {
   it('sagt „ungültig“ ohne Anfrage, „gibt es nicht“ mit Hinweis, „gefunden“', async () => {
-    const checkRoot = vi.fn((relative: string): Promise<RootProblem | undefined> => Promise.resolve(relative === 'docs/fehlt' ? 'missing' : undefined))
+    const checkRoot = vi.fn((relative: string): Promise<RootProblem | null> => Promise.resolve(relative === 'docs/fehlt' ? 'missing' : null))
     const { wrapper } = await mountDialog({ checkRoot })
     expect(rootState(wrapper)).toContain('Ordner gefunden.')
     checkRoot.mockClear()
@@ -136,8 +136,8 @@ describe('WorkflowConfigDialog: Basisordner', () => {
   })
 
   it('meldet einen Fehler der Prüfung als nicht lesbar und lässt eine alte Antwort nicht gewinnen', async () => {
-    let slow: (value: RootProblem | undefined) => void = () => undefined
-    const checkRoot = vi.fn((relative: string) => (relative === 'langsam' ? new Promise<RootProblem | undefined>((resolve) => (slow = resolve)) : Promise.resolve(undefined)))
+    let slow: (value: RootProblem | null) => void = () => undefined
+    const checkRoot = vi.fn((relative: string) => (relative === 'langsam' ? new Promise<RootProblem | null>((resolve) => (slow = resolve)) : Promise.resolve(null)))
     const { wrapper } = await mountDialog({ checkRoot })
     await rootInput(wrapper).setValue('langsam')
     await rootInput(wrapper).setValue('schnell')
