@@ -1,0 +1,44 @@
+/** Alle Routen der App an einer Stelle. Der Test `coverage.test.ts` prüft diese Liste gegen den Vertrag. */
+import type { ClaudeCli } from '../../ports/claude-cli'
+import type { ClaudeData } from '../../ports/claude-data'
+import type { HostPlatform } from '../../ports/host-platform'
+import type { PtyPort } from '../../ports/pty'
+import type { AppRouter } from '../sender'
+import { routeApp } from './app'
+import { routeCanvas } from './canvas'
+import { routeClipboard } from './clipboard'
+import { routeEnvironments } from './environments'
+import { routeExplorer } from './explorer'
+import { routeGit } from './git'
+import { routeNewSession, type NewSessionRouteDependencies } from './new-session'
+import { routePreview } from './preview'
+import { routeSearch } from './search'
+import { routeSessions, type SessionsDependencies } from './sessions'
+import { routeSetup } from './setup'
+import { routeTerminal } from './terminal'
+import { routeWorkflow } from './workflow'
+
+export interface RouteDependencies {
+  platform: HostPlatform
+  cli: ClaudeCli
+  data: ClaudeData
+  sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
+  pty: PtyPort
+  sessions: SessionsDependencies
+}
+
+export function routeAll(router: AppRouter, { platform, cli, data, sessionIdOf, pty, sessions }: RouteDependencies): void {
+  routeApp(router, platform, cli)
+  routeClipboard(router)
+  routeEnvironments(router)
+  routeNewSession(router, { platform, cli, data, sessionIdOf, pty })
+  routeExplorer(router, platform.id)
+  routeGit(router)
+  routePreview(router, platform.id)
+  routeCanvas(router)
+  routeSearch(router)
+  routeWorkflow(router)
+  routeSetup(router)
+  routeTerminal(router, { platform, data, pty })
+  routeSessions(router, sessions)
+}

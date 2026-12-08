@@ -52,21 +52,9 @@ import { createRouter } from '../ipc/router'
 import { ptyPortFor } from './pty-spawner'
 import { unixPty } from '../adapters/node-pty/unix'
 import { windowsTransitionPty } from '../adapters/node-pty/win32-transition'
+import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow } from '../ipc/sender'
 import { trackWindowScopes } from '../ipc/window-scope'
-import { routeApp } from '../ipc/routes/app'
-import { routeCanvas } from '../ipc/routes/canvas'
-import { routeClipboard } from '../ipc/routes/clipboard'
-import { routeEnvironments } from '../ipc/routes/environments'
-import { routeExplorer } from '../ipc/routes/explorer'
-import { routeGit } from '../ipc/routes/git'
-import { routePreview } from '../ipc/routes/preview'
-import { routeSearch } from '../ipc/routes/search'
-import { routeNewSession } from '../ipc/routes/new-session'
-import { routeSessions } from '../ipc/routes/sessions'
-import { routeTerminal } from '../ipc/routes/terminal'
-import { routeWorkflow } from '../ipc/routes/workflow'
-import { routeSetup } from '../ipc/routes/setup'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -138,32 +126,27 @@ export function compose({ platform, claudeData }: AppParts): void {
   }
 
   function handleRequests(): void {
-    routeApp(router, platform, cli)
-    routeClipboard(router)
-    routeEnvironments(router)
     // Unter Windows laufen Terminals in einem eigenen Prozess.
     const log = { error: logError }
     const pty = ptyPortFor(platform.id, {
       windows: windowsTransitionPty({ spawn: spawnWindowsPty, start: startPtyHelper, stop: stopPtyHelper }, log),
       unix: unixPty(log)
     })
-    routeNewSession(router, { platform, cli, data: claudeData, sessionIdOf: sessionIdOfAttachId, pty })
-    routeExplorer(router, platform.id)
-    routeGit(router)
-    routePreview(router, platform.id)
-    routeCanvas(router)
-    routeSearch(router)
-    routeWorkflow(router)
-    routeSetup(router)
-    routeTerminal(router, { platform, data: claudeData, pty })
-    routeSessions(router, {
-      resume: resumeDependencies,
-      stop: stopDependencies,
-      rename: renameDependencies,
-      archive: {
-        sessionsOf: (path) => environmentSessions(path, { fresh: true }),
-        archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
-        schedulePush: invalidateSessionMetadata
+    routeAll(router, {
+      platform,
+      cli,
+      data: claudeData,
+      sessionIdOf: sessionIdOfAttachId,
+      pty,
+      sessions: {
+        resume: resumeDependencies,
+        stop: stopDependencies,
+        rename: renameDependencies,
+        archive: {
+          sessionsOf: (path) => environmentSessions(path, { fresh: true }),
+          archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
+          schedulePush: invalidateSessionMetadata
+        }
       }
     })
   }
