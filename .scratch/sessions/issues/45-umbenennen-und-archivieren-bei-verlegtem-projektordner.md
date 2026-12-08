@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Gefunden bei `technik/61` (SDK-Auflistung gegen ein Fixture-Home), siehe dort unter Comments.
 
@@ -15,14 +15,20 @@ Gefunden bei `technik/61` (SDK-Auflistung gegen ein Fixture-Home), siehe dort un
 - Nachgestellt mit dem Fixture-Home aus `technik/61`: Die Sessions in `projects/D--demo` haben den `cwd` `/Users/alice/code/demo`. Ausprobiert nur mit einem Wegwerf-Skript gegen eine Temp-Kopie (SDK 0.3.332), kein Test im Repository.
 - Offen: wann das in der Praxis vorkommt (etwa ein Ordner, der nach dem Start der Session umbenannt oder verschoben wurde, ein `cd` in der Session, ein Home von einem anderen System). Bei der Triage klären und hier festhalten.
 
-## Mögliche Lösung (zur Triage, nicht entschieden)
+## Entwurf (Triage 2026-12-08, vom Nutzer freigegeben)
+
+- Umbenennen und Archivieren rufen das SDK weiter mit `dir` auf. Scheitert der Aufruf, weil die Session in dem Projektordner nicht gefunden wird, folgt genau ein zweiter Aufruf ohne `dir` (das SDK durchsucht dann alle Projektordner). Andere Fehler gehen unverändert weiter.
+- Damit verhalten sich Sessions in passenden Ordnern genau wie bisher, und das Durchsuchen aller Projekte kostet nur im Fehlerfall.
+- Ort: der Adapter `src/main/adapters/claude-data/` (dort, wo `renameSession` und `archiveSession` mit `{ dir }` aufgerufen werden), nicht die Aufrufer.
+
+## Mögliche Lösungen (Stand vor der Triage)
 
 - `SessionMutationOptions.dir` ist optional; ohne `dir` durchsucht das SDK alle Projektordner (`sdk.d.ts`, „When omitted, all project directories are searched for the session file“). Möglich: ohne `dir` aufrufen, oder mit `dir` und bei „not found“ ohne wiederholen. Kosten des Durchsuchens bei vielen Projekten prüfen.
 - Alternativ den tatsächlichen Projektordner aus der Auflistung mitführen, falls das SDK ihn liefert.
 
 ## Abnahmekriterien
 
-- [ ] Ein Test gegen das Fixture-Home aus `technik/61` (`src/main/adapters/claude-data/sdk-listing.test.ts`, gleiche Schutzregeln: nie das echte `~/.claude`) benennt eine Session in einem verlegten Ordner um und archiviert sie; der erwartete Inhalt steht als JSON neben den anderen erwarteten Werten.
+- [ ] Ein Test gegen das Fixture-Home aus `technik/61` (`tests/unit/main/adapters/claude-data/sdk-listing.test.ts`, gleiche Schutzregeln: nie das echte `~/.claude`) benennt eine Session in einem verlegten Ordner um und archiviert sie; der erwartete Inhalt steht als JSON neben den anderen erwarteten Werten.
 - [ ] Sessions in passenden Ordnern verhalten sich unverändert (bestehende Fälle grün).
 - [ ] `npm run check` grün.
 
