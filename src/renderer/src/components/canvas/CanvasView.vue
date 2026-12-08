@@ -405,24 +405,48 @@ function perform(action: ConnectAction | undefined): void {
   }
 }
 
+/**
+ * Wo der Zeiger beim Ziehen einer Kante zuletzt war. Vue Flow rastet an einem nahen Anschluss ein, auch wenn der
+ * Zeiger auf einem anderen Knoten liegt; der Knoten unter dem Zeiger soll gewinnen.
+ */
+let pointer: { clientX: number; clientY: number } | undefined
+function trackPointer(event: PointerEvent): void {
+  pointer = { clientX: event.clientX, clientY: event.clientY }
+}
+function startTracking(): void {
+  pointer = undefined
+  window.addEventListener('pointermove', trackPointer, true)
+}
+function stopTracking(): void {
+  window.removeEventListener('pointermove', trackPointer, true)
+  pointer = undefined
+}
+onBeforeUnmount(stopTracking)
+function underPointer(): { node: string; side: Side } | undefined {
+  return pointer ? dropTarget(pointer) : undefined
+}
+
 function onConnectStart({ nodeId, handleId }: { nodeId?: string; handleId?: string | null }): void {
+  startTracking()
   connector.connectStart(nodeId, handleId)
 }
 function onConnect(connection: Connection): void {
-  perform(connector.connect(connection))
+  perform(connector.connect(connection, underPointer))
 }
 function onReconnectStart({ edge, handleType }: EdgeReconnectStartEvent): void {
+  startTracking()
   connector.reconnectStart(edge.id, handleType)
 }
 /** Vue Flow hat das gezogene Ende an einem Anschluss losgelassen. */
 function onReconnect({ edge, connection }: EdgeReconnectEvent): void {
-  perform(connector.reconnect(edge.id, connection))
+  perform(connector.reconnect(edge.id, connection, underPointer))
 }
 function onReconnectEnd(): void {
+  stopTracking()
   connector.reconnectEnd()
 }
-/** Der Knoten unter dem Zeiger und die Seite, deren Rand ihm am nächsten liegt. */
-function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined {
+/** Der Knoten unter dem Punkt und die Seite, deren Rand ihm am nächsten liegt. */
+function dropTarget(event: { clientX: number; clientY: number }): { node: string; side: Side } | undefined {
   const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
   const id = element && surface.value?.contains(element) ? element.dataset.id : undefined
   const target = id === undefined ? undefined : getInternalNode(id)
@@ -436,6 +460,7 @@ function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined
  * wie beim Umhängen.
  */
 function onConnectEnd({ event }: ConnectEndEvent): void {
+  stopTracking()
   perform(connector.connectEnd(() => (event instanceof MouseEvent ? dropTarget(event) : undefined)))
 }
 

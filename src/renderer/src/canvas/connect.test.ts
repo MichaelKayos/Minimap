@@ -24,6 +24,15 @@ describe('Kante anlegen', () => {
     expect(createConnector(() => true).connect(conn('a', 'x', 'b', 'left'))).toBeUndefined()
     expect(createConnector(() => true).connect(conn('a', 'right', 'b', null))).toBeUndefined()
   })
+  it('der Knoten unter dem Zeiger gewinnt gegen den nahen Anschluss eines anderen', () => {
+    const c = createConnector(() => true)
+    const under = () => ({ node: 'c', side: 'top' as const })
+    expect(c.connect(conn('a', 'right', 'b', 'left'), under)).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'c', toSide: 'top' })
+    // Liegt der Zeiger auf dem Knoten, an dem Vue Flow einrastet, bleibt dessen Anschluss.
+    expect(c.connect(conn('a', 'right', 'b', 'left'), () => ({ node: 'b', side: 'top' }))).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })
+    // Kein Knoten unter dem Zeiger: wie Vue Flow verbindet.
+    expect(c.connect(conn('a', 'right', 'b', 'left'), () => undefined)).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })
+  })
   it('verbindet beim Loslassen auf dem Knoten vom angefangenen Anschluss aus', () => {
     const c = createConnector(() => true)
     c.connectStart('a', 'bottom')
