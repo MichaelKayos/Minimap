@@ -1,7 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
 import { leaveRequested } from '../shared/contract/app'
+import { trackWindowScopes } from './ipc/window-scope'
 import { askToLeave, answerLeave } from './leave'
-import { asContents, createFakeWebContents } from '../../tests/unit/fake-window'
+import { asContents, createFakeWebContents as createContents } from '../../tests/unit/fake-window'
+
+// Wie im Zusammenbau: Der Bereich jeder Seite endet, wenn sie weg ist oder neu lädt.
+const app = new EventEmitter()
+trackWindowScopes(app, vi.fn())
+
+function createFakeWebContents(): ReturnType<typeof createContents> {
+  const contents = createContents()
+  app.emit('web-contents-created', {}, contents)
+  return contents
+}
+
+/** Die Listener der Seite, je Ereignis gezählt. */
+const listeners = (contents: EventEmitter): Record<string, number> =>
+  Object.fromEntries(contents.eventNames().map((name) => [String(name), contents.listenerCount(name)]))
 
 /** Die Nummer der Anfrage, die das Fenster zuletzt bekommen hat. */
 function requestId(contents: ReturnType<typeof createFakeWebContents>): number {
@@ -38,8 +54,23 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
     const answer = askToLeave(asContents(contents))
     contents.destroy()
     await expect(answer).resolves.toBe(true)
-    expect(contents.listenerCount('destroyed')).toBe(0)
-    expect(contents.listenerCount('render-process-gone')).toBe(0)
+  })
+
+  it('erlaubt das Schließen, wenn die Seite während der Frage neu lädt, und hinterlässt keinen Listener', async () => {
+    const contents = createFakeWebContents()
+    const before = listeners(contents)
+    const answer = askToLeave(asContents(contents))
+    expect(listeners(contents)).toEqual(before)
+
+    contents.emit('did-navigate')
+    await expect(answer).resolves.toBe(true)
+    expect(listeners(contents)).toEqual(before)
+
+    // Die neue Seite kennt die Frage nicht; eine späte Antwort ändert nichts mehr.
+    const again = askToLeave(asContents(contents))
+    answerLeave(requestId(contents) - 1, false, asContents(contents))
+    answerLeave(requestId(contents), false, asContents(contents))
+    await expect(again).resolves.toBe(false)
   })
 
   it('erlaubt das Schließen, wenn der Renderer-Prozess ausfällt', async () => {
