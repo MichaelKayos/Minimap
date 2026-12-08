@@ -2582,23 +2582,25 @@ ${before}`)
         const form = find('dialog.new-session-dialog')
         await expect(form).toBeVisible()
         await expect(find('.caption=Aufwand (Effort)', form)).toBeVisible()
-        // Jede Berechtigung: Name, Wert für claude in Schreibmaschinenschrift, eine Zeile Erklärung.
-        const modes = []
-        for (const label of await findAll('.modes label', form).all()) {
-          modes.push({
-            code: await exists(find('code', label)) ? await textOf(find('code', label)) : '',
-            explanation: await exists(find('.mode-explanation', label)) ? await textOf(find('.mode-explanation', label)) : ''
-          })
+        // Jede Berechtigung im Dropdown; die gewählte zeigt darunter den Wert für claude in
+        // Schreibmaschinenschrift und eine Zeile Erklärung.
+        const modeSelect = find('select[aria-describedby="permission-mode-note"]', form)
+        const codes = []
+        for (const option of await findAll('option', modeSelect).all()) codes.push(await option.getAttribute('value'))
+        expect(codes).toEqual(['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'])
+        await expect(find('.mode-note', form)).not.toBeAttached()
+        for (const code of codes.slice(1)) {
+          await modeSelect.selectOption({ value: code })
+          await expect(find('.mode-note code', form)).toHaveText(code)
+          expect((await textOf(find('.mode-note', form))).length).toBeGreaterThan(code.length + 10)
         }
-        expect(modes.map(({ code }) => code))
-          .toEqual(['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'])
-        expect(modes.slice(1).every(({ explanation }) => explanation.length > 10)).toBe(true)
+        await modeSelect.selectOption({ value: '' })
         // Modelle beim Namen.
         expect((await findAll('option', findAll('select', form).nth(0)).allInnerTexts()).map((text) => text.trim()))
           .toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
         await assetShot('16-neue-session-de')
         await findAll('select', form).nth(0).selectOption({ value: 'opus' })
-        await find('input[value="plan"]', form).click()
+        await modeSelect.selectOption({ value: 'plan' })
         // Mit diesem Auftrag gelingt der Start im Test (tests/fakes/platform.ts).
         await find('textarea', form).fill('langsamer Start')
         await find('button*=Starten', form).click()
@@ -5105,15 +5107,6 @@ ${before}`)
     const writeMeta = (id, meta) =>
       writeFile(join(folder, `agent-${id}.meta.json`), JSON.stringify(meta))
 
-    /** Jede Zeile als „Name | Status | Farbe | Schrift“. */
-    const lines = (selector) => inPage((wanted) =>
-      Array.from(document.querySelectorAll(`${wanted} li`), (li) => {
-        const state = li.querySelector('.state')
-        const { color, fontStyle } = getComputedStyle(state)
-        return [li.querySelector('.name').textContent, state.textContent.trim(), color, fontStyle]
-          .join(' | ')
-      }), selector)
-
     const waitForText = (element, text) =>
       expect(element()).toContainText(text, innerText)
 
@@ -5143,10 +5136,11 @@ ${before}`)
       await writeMeta('a2', { agentType: 'general-purpose', name: hostile, finished: true })
       // Ohne „finished“ gilt der Subagent als laufend, solange das Transkript kein Ende nennt.
       await waitForText(tileList, 'läuft')
-      expect(await lines('article .subagents')).toEqual([
-        'Explore · Dateien suchen | läuft | rgb(162, 191, 255) | normal',
-        // Fertig ist gedämpft, nicht grün: Grün heißt „frei“ (app-rahmen/21, F6).
-        `${hostile} | fertig | rgb(164, 175, 191) | normal`
+      // Die Kachel fasst sie in einer Zeile zusammen; Namen und Status stehen im Tooltip.
+      await expect(tileList()).toHaveText('2 Subagents · 1 läuft', innerText)
+      expect((await tileList().getAttribute('title')).split('\n')).toEqual([
+        'Explore · Dateien suchen · läuft',
+        `${hostile} · fertig`
       ])
       await expect(find('img', tile())).not.toBeAttached()
 
@@ -5191,9 +5185,9 @@ ${before}`)
       await Promise.all(Array.from({ length: 30 }, (_, n) => writeMeta(`b${n}`,
         { agentType: 'general-purpose', description: `Aufgabe ${n} ${'lang '.repeat(40)}`,
           ...(n === 29 ? {} : { finished: true }) })))
-      await waitUntil(async () => (await lines('article.has-live')).length === 30)
-      // Die laufenden stehen oben.
-      expect((await lines('article.has-live'))[0]).toContain('| läuft | rgb(162, 191, 255)')
+      await waitForText(tileList, '30 Subagents · 1 läuft')
+      // Die laufenden stehen im Tooltip oben.
+      expect((await tileList().getAttribute('title')).split('\n')[0]).toMatch(/^general-purpose · Aufgabe 29 .* · läuft$/)
       expect(await terminalState()).toEqual({ ...before, same: true })
       // Die Liste ist begrenzt, dem Terminal bleibt Platz.
       expect(roomBefore - await liveHeight()).toBeLessThanOrEqual(48)
