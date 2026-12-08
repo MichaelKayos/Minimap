@@ -3,6 +3,14 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
 import { useMessages } from '../i18n'
+import {
+  fieldText,
+  hitsNote,
+  isListOpen,
+  resolution,
+  SHOWN_FOLDER_HITS,
+  steppedHighlight
+} from '../search/folder-search-logic'
 import AppIcon from './AppIcon.vue'
 import LoadingNotice from './LoadingNotice.vue'
 
@@ -15,7 +23,7 @@ const props = defineProps<{
 /** Der gewählte Ordner, relativ zur Umgebung. `''` ist die Umgebung selbst. */
 const folder = defineModel<string>({ required: true })
 
-const SHOWN_HITS = 50
+const SHOWN_HITS = SHOWN_FOLDER_HITS
 const t = useMessages()
 
 /** Die Eingabe, solange man sucht. `undefined` heißt: Es wird nicht gesucht. */
@@ -25,7 +33,7 @@ const invalid = ref(false)
 /** Mit den Pfeiltasten gewählt. Dann zählt der Treffer auch ohne Eingabe. */
 let moved = false
 const focused = ref(false)
-const listOpen = computed(() => focused.value && query.value !== undefined)
+const listOpen = computed(() => isListOpen(focused.value, query.value))
 const field = useTemplateRef('field')
 const options = useTemplateRef('options')
 
@@ -67,9 +75,9 @@ function pick(path: string): void {
 
 async function move(step: number): Promise<void> {
   if (query.value === undefined) return open()
-  const count = hits.value.length
-  if (!count) return
-  highlighted.value = (highlighted.value + step + count) % count
+  const next = steppedHighlight(highlighted.value, step, hits.value.length)
+  if (next === undefined) return
+  highlighted.value = next
   moved = true
   await nextTick()
   options.value?.[highlighted.value]?.scrollIntoView({ block: 'nearest' })
@@ -87,14 +95,10 @@ function enter(): void {
  * Dann bleibt die Eingabe stehen, und der alte Ordner gilt nicht.
  */
 function resolve(): boolean {
-  if (!query.value && !moved) {
-    close()
-    return true
-  }
-  const hit = hits.value[highlighted.value]
-  if (hit === undefined) return false
-  pick(hit)
-  return true
+  const outcome = resolution(query.value, moved, hits.value[highlighted.value])
+  if (outcome.kind === 'keep') close()
+  else if (outcome.kind === 'pick') pick(outcome.folder)
+  return outcome.kind !== 'invalid'
 }
 
 // Schon beim Verlassen: Ein Klick auf „Starten“ nimmt dem Feld zuerst den
@@ -119,7 +123,7 @@ defineExpose({ settle })
   <div class="search">
     <input
       ref="field"
-      :value="query ?? label(folder)"
+      :value="fieldText(query, label(folder))"
       type="text"
       role="combobox"
       :aria-label="t.files.folderSearch.field"
@@ -159,8 +163,8 @@ defineExpose({ settle })
             <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
           </li>
         </ul>
-        <p v-if="!hits.length" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
-        <p v-else-if="hits.length === SHOWN_HITS" class="hint">
+        <p v-if="hitsNote(hits.length) === 'noMatch'" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
+        <p v-else-if="hitsNote(hits.length) === 'firstHits'" class="hint">
           {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
         </p>
         <p v-if="list.truncated" class="hint">

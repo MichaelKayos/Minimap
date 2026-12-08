@@ -14,6 +14,17 @@ import { queryPieces } from '../fuzzy'
 import { currentLocale, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
+import {
+  enterOutcome,
+  folderLabel,
+  highlightedIndex,
+  nameParts,
+  pendingEnterAfter,
+  scrollKey,
+  searchHint,
+  searchKey,
+  steppedChoice
+} from '../search/file-search-logic'
 import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
@@ -35,15 +46,14 @@ const t = useMessages()
 const current = computed(() => state.value?.input === query.value ? state.value : undefined)
 const hits = computed(() => current.value?.hits ?? [])
 const pieces = computed(() => queryPieces(query.value))
-const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name) })))
+const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name, pieces.value) })))
 /**
  * Mit den Pfeiltasten gewählt. Kommen weitere Dateien dazu, bleibt die
  * Markierung bei dieser Datei, sonst beim besten Treffer.
  */
 const chosen = ref<string>()
-const highlighted = computed(() =>
-  Math.max(0, hits.value.findIndex(({ path }) => path === chosen.value))
-)
+const highlighted = computed(() => highlightedIndex(hits.value, chosen.value))
+const hint = computed(() => searchHint(failed.value, state.value, current.value))
 /** Enter kam, bevor die Treffer zur Eingabe da waren. */
 let enterPending = false
 let queryStartedAt: number | undefined
@@ -56,7 +66,7 @@ const list = useTemplateRef('list')
 // Sonst öffnete Enter eine Datei außerhalb des Blicks. Ohne Änderung an ihr
 // bleibt, wohin der Nutzer gescrollt hat.
 watch(
-  () => [state.value?.input, highlighted.value, hits.value[highlighted.value]?.path].join('\0'),
+  () => scrollKey(state.value?.input, highlighted.value, hits.value),
   () => list.value?.children[highlighted.value]?.scrollIntoView({ block: 'nearest' }),
   { flush: 'post' }
 )
@@ -77,9 +87,9 @@ function pick(hit: FileHit): void {
 
 /** Öffnet nur, was zur Eingabe passt, nicht einen Treffer von davor. */
 function enter(): void {
-  const hit = hits.value[highlighted.value]
-  if (hit) pick(hit)
-  else enterPending = !current.value?.done
+  const outcome = enterOutcome(hits.value[highlighted.value], current.value)
+  if ('open' in outcome) pick(outcome.open)
+  else enterPending = outcome.pending
 }
 
 function received(next: SearchState): void {
@@ -88,70 +98,34 @@ function received(next: SearchState): void {
     measureAfterPaint('minimap.search.results', queryStartedAt)
     queryStartedAt = undefined
   }
-  if (!enterPending || next.input !== query.value) return
-  if (next.hits.length) {
+  const pending = pendingEnterAfter(enterPending, next, query.value)
+  if (pending === 'open') {
     enterPending = false
     enter()
-  } else if (next.done) enterPending = false
+  } else if (pending === 'drop') enterPending = false
 }
 
 function move(step: number): void {
-  const count = hits.value.length
-  if (count) chosen.value = hits.value[(highlighted.value + step + count) % count]!.path
-}
-
-function nameParts(filename: string): { text: string; match: boolean }[] {
-  const name = visibleName(filename).normalize('NFC')
-  const lower = name.toLowerCase()
-  // Ein Unicode-Zeichen kann beim Kleinschreiben länger werden.
-  if (!pieces.value.length || lower.length !== name.length) return [{ text: name, match: false }]
-  const positions = new Set<number>()
-  for (const piece of pieces.value) {
-    const contiguous = lower.indexOf(piece)
-    if (contiguous !== -1) {
-      for (let offset = 0; offset < piece.length; offset++) positions.add(contiguous + offset)
-      continue
-    }
-    // Ein Stück kann im Pfad passen. Nur Stücke markieren, die im Namen passen.
-    const found: number[] = []
-    let from = 0
-    for (let index = 0; index < piece.length; index++) {
-      const position = lower.indexOf(piece[index]!, from)
-      if (position === -1) break
-      found.push(position)
-      from = position + 1
-    }
-    if (found.length === piece.length) found.forEach((position) => positions.add(position))
-  }
-  const parts: { text: string; match: boolean }[] = []
-  let offset = 0
-  for (const character of name) {
-    const match = positions.has(offset)
-    const last = parts.at(-1)
-    if (last?.match === match) last.text += character
-    else parts.push({ text: character, match })
-    offset += character.length
-  }
-  return parts
+  const choice = steppedChoice(hits.value, highlighted.value, step)
+  if (choice !== undefined) chosen.value = choice
 }
 
 function keydown(event: KeyboardEvent): void {
-  if (event.isComposing) return
-  if (event.key === 'Escape') {
+  const { action, swallowed } = searchKey({
+    key: event.key,
+    isComposing: event.isComposing,
+    repeat: event.repeat,
+    inField: event.target === field.value
+  })
+  if (!swallowed) return
+  event.preventDefault()
+  if (action === 'close') {
     // Esc schließt nur die Suche, nicht auch die Vorschau darunter.
     event.stopPropagation()
-    event.preventDefault()
     emit('close')
-    return
-  }
-  if (event.target !== field.value) return
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    move(event.key === 'ArrowDown' ? 1 : -1)
-  } else if (event.key === 'Enter') {
-    event.preventDefault()
-    if (!event.repeat) enter()
-  }
+  } else if (action === 'next') move(1)
+  else if (action === 'previous') move(-1)
+  else if (action === 'enter') enter()
 }
 
 // Der Fokus bleibt im Feld, auch bei einem Klick auf Treffer, Hinweise oder den
@@ -251,15 +225,15 @@ onBeforeUnmount(() => {
                   <mark v-if="match">{{ text }}</mark><template v-else>{{ text }}</template>
                 </template>
               </bdi>
-              <bdi v-if="hit.folder !== undefined" class="folder">{{ visibleName(hit.folder) || './' }}</bdi>
+              <bdi v-if="hit.folder !== undefined" class="folder">{{ folderLabel(hit.folder) }}</bdi>
             </span>
           </li>
         </ul>
       </div>
-      <p v-if="failed" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
-      <LoadingNotice v-else-if="state && !current" class="hint" :label="t.files.fileSearch.updating" />
-      <LoadingNotice v-else-if="!current?.done" class="hint" :label="t.files.fileSearch.reading" />
-      <p v-else-if="!hits.length" class="hint" role="status">
+      <p v-if="hint === 'failed'" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
+      <LoadingNotice v-else-if="hint === 'updating'" class="hint" :label="t.files.fileSearch.updating" />
+      <LoadingNotice v-else-if="hint === 'reading'" class="hint" :label="t.files.fileSearch.reading" />
+      <p v-else-if="hint === 'noMatch'" class="hint" role="status">
         {{ t.files.fileSearch.noMatch }}
       </p>
       <p v-if="state?.unreadable" class="hint">

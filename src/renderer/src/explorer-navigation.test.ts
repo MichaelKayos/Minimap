@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { nextSelectable, pageSize, pageTarget, TYPE_AHEAD_MS, TypeAhead, type NavigableRow } from './explorer-navigation'
+import {
+  isDeleteKey,
+  isMoveKey,
+  leftTarget,
+  nextSelectable,
+  pageSize,
+  pageTarget,
+  rightTarget,
+  scrollTopToShow,
+  TYPE_AHEAD_MS,
+  TypeAhead,
+  type KeyPress,
+  type NavigableRow,
+  type TreeRow
+} from './explorer-navigation'
 
 const entry = (name: string): NavigableRow => ({ kind: 'file', name })
 const note: NavigableRow = { kind: 'note' }
@@ -81,5 +95,99 @@ describe('Bild auf und ab im Baum (dateien/23)', () => {
     expect(pageTarget('PageUp', tree, 3, 9)).toBe(0)
     expect(nextSelectable(tree, 1, 1)).toBe(2)
     expect(nextSelectable(tree, 3, 1)).toBeUndefined()
+  })
+})
+
+describe('Löschtaste', () => {
+  const press = (fields: Partial<KeyPress>): KeyPress => ({
+    key: '',
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    isComposing: false,
+    ...fields
+  })
+
+  it('löscht unter Windows und Linux mit Entf, unter macOS mit Cmd+Rücktaste', () => {
+    expect(isDeleteKey(press({ key: 'Delete' }), false)).toBe(true)
+    expect(isDeleteKey(press({ key: 'Backspace' }), false)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Backspace', metaKey: true }), true)).toBe(true)
+    expect(isDeleteKey(press({ key: 'Delete' }), true)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Backspace' }), true)).toBe(false)
+  })
+
+  it('löscht mit weiteren Tasten oder beim Tippen im Eingabemodus nichts', () => {
+    expect(isDeleteKey(press({ key: 'Delete', ctrlKey: true }), false)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Delete', metaKey: true }), false)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Delete', shiftKey: true }), false)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Delete', altKey: true }), false)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Delete', isComposing: true }), false)).toBe(false)
+    expect(isDeleteKey(press({ key: 'Backspace', metaKey: true, ctrlKey: true }), true)).toBe(false)
+  })
+
+  it('kennt die Tasten, die den Cursor bewegen', () => {
+    for (const key of ['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']) expect(isMoveKey(key)).toBe(true)
+    for (const key of ['ArrowLeft', 'ArrowRight', 'a', 'Enter']) expect(isMoveKey(key)).toBe(false)
+  })
+})
+
+describe('Pfeile nach rechts und links', () => {
+  const tree: TreeRow[] = [
+    { kind: 'folder', path: 'docs', depth: 0, expandable: true, expanded: true },
+    { kind: 'file', path: 'docs/a.md', depth: 1, expandable: false, expanded: false },
+    { kind: 'folder', path: 'docs/leer', depth: 1, expandable: true, expanded: true },
+    { kind: 'note', path: 'docs/leer', depth: 2 },
+    { kind: 'folder', path: 'src', depth: 0, expandable: true, expanded: false },
+    { kind: 'file', path: 'start.txt', depth: 0, expandable: false, expanded: false }
+  ]
+
+  it('rechts klappt einen zugeklappten Ordner auf', () => {
+    expect(rightTarget(tree, 4)).toBe('open')
+  })
+
+  it('rechts springt in einem offenen Ordner auf das erste Kind', () => {
+    expect(rightTarget(tree, 0)).toBe(1)
+  })
+
+  it('rechts springt nicht auf einen Hinweis und nicht aus der Ebene', () => {
+    expect(rightTarget(tree, 2)).toBeUndefined()
+    expect(rightTarget(tree, 1)).toBeUndefined()
+    expect(rightTarget(tree, 5)).toBeUndefined()
+    expect(rightTarget(tree, 3)).toBeUndefined()
+    expect(rightTarget(tree, 99)).toBeUndefined()
+  })
+
+  it('links klappt einen offenen Ordner zu', () => {
+    expect(leftTarget(tree, 0)).toBe('close')
+    expect(leftTarget(tree, 2)).toBe('close')
+  })
+
+  it('links springt auf den Elternordner', () => {
+    expect(leftTarget(tree, 1)).toBe(0)
+  })
+
+  it('links bleibt an der Wurzel und auf Hinweisen stehen', () => {
+    expect(leftTarget(tree, 4)).toBeUndefined()
+    expect(leftTarget(tree, 5)).toBeUndefined()
+    expect(leftTarget(tree, 3)).toBeUndefined()
+  })
+
+  it('links meldet -1, wenn der Elternordner nicht im Baum steht', () => {
+    expect(leftTarget([{ kind: 'file', path: 'x/y', depth: 1, expandable: false, expanded: false }], 0)).toBe(-1)
+  })
+})
+
+describe('Scrollen zum Cursor', () => {
+  it('lässt eine Zeile im Blick stehen', () => {
+    expect(scrollTopToShow(2, 0, 280, 28)).toBe(0)
+  })
+
+  it('scrollt nach unten so weit, dass die Zeile ganz unten steht', () => {
+    expect(scrollTopToShow(20, 0, 280, 28)).toBe(20 * 28 + 28 - 280)
+  })
+
+  it('scrollt nach oben bis an den Anfang der Zeile', () => {
+    expect(scrollTopToShow(2, 560, 280, 28)).toBe(56)
   })
 })

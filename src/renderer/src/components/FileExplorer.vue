@@ -6,8 +6,36 @@ import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
-import { nextSelectable, pageSize, pageTarget, TypeAhead } from '../explorer-navigation'
-import { entryMention, fileMention, sessionFiles, visibleName } from '../mention'
+import {
+  isDeleteKey,
+  isMoveKey,
+  leftTarget,
+  nextSelectable,
+  pageSize,
+  pageTarget,
+  rightTarget,
+  scrollTopToShow,
+  TypeAhead
+} from '../explorer-navigation'
+import {
+  anchorWhenExtending,
+  clickOutcome,
+  cursorRowIndex,
+  deleteTargets,
+  dragHintDue,
+  firstRendered,
+  inTreeOrder,
+  isHighlighted,
+  isHiddenPath,
+  menuTargets,
+  rememberDragHint,
+  renderedCount,
+  revealScrollTop,
+  ROW_HEIGHT,
+  rowTitle,
+  stillShown
+} from '../explorer-view'
+import { entryMention, sessionFiles, visibleName } from '../mention'
 import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
@@ -27,11 +55,6 @@ const isMac = api.host.id === 'darwin'
 const searchShortcut = shortcutsFor(api.host).command('fileSearch')
 const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
 
-/** Höhe jeder Zeile in Pixeln. */
-const ROW_HEIGHT = 28
-/** So viele Zeilen zeichnet die App über und unter dem Sichtbaren mit. */
-const SPARE_ROWS = 10
-
 const scroller = useTemplateRef('scroller')
 const tree = useTemplateRef('tree')
 const scrollTop = ref(0)
@@ -48,31 +71,18 @@ const selected = computed(() => new Set(selection.value))
 /** Die Pfade aller Einträge in der Reihenfolge des Baums. */
 const entryPaths = computed(() => store.rows.flatMap((row) => (row.kind === 'note' ? [] : [row.path])))
 /** Die Auswahl in der Reihenfolge des Baums. */
-const orderedSelection = (): string[] => entryPaths.value.filter((path) => selected.value.has(path))
-const isSelected = (row: EntryRow): boolean =>
-  selected.value.size ? selected.value.has(row.path) : row.path === activeFile.value
+const orderedSelection = (): string[] => inTreeOrder(entryPaths.value, selected.value)
+const isSelected = (row: EntryRow): boolean => isHighlighted(selected.value, activeFile.value, row.path)
 
 // Nur die sichtbaren Zeilen entstehen im Dokument: Ein Ordner wie
 // `node_modules` hat leicht Tausende.
-const first = computed(() => {
-  // Nach dem Zuklappen kann die alte Stelle hinter dem Ende liegen.
-  const last = Math.max(0, store.rows.length - Math.ceil(height.value / ROW_HEIGHT))
-  return Math.max(0, Math.min(Math.floor(scrollTop.value / ROW_HEIGHT), last) - SPARE_ROWS)
-})
-const visible = computed(() =>
-  store.rows.slice(first.value, first.value + Math.ceil(height.value / ROW_HEIGHT) + 2 * SPARE_ROWS)
-)
+const first = computed(() => firstRendered(scrollTop.value, height.value, store.rows.length))
+const visible = computed(() => store.rows.slice(first.value, first.value + renderedCount(height.value)))
 
 // Der Baum behält den Fokus beim Scrollen, auch wenn dabei einzelne Zeilen ersetzt werden.
-const cursorIndex = computed(() => {
-  const start = Math.max(0, Math.floor(scrollTop.value / ROW_HEIGHT) - first.value)
-  const end = Math.ceil((scrollTop.value + height.value) / ROW_HEIGHT) - first.value
-  const inView = visible.value.slice(start, end)
-  const path = cursorPath.value ?? activeFile.value
-  const preferred = inView.findIndex((row) => row.kind !== 'note' && row.path === path)
-  const offset = preferred < 0 ? inView.findIndex((row) => row.kind !== 'note') : preferred
-  return offset < 0 ? undefined : first.value + start + offset
-})
+const cursorIndex = computed(() =>
+  cursorRowIndex(visible.value, first.value, scrollTop.value, height.value, cursorPath.value ?? activeFile.value)
+)
 
 // Wird der Baum kürzer, schiebt der Browser die Stelle nach oben, ohne das
 // immer zu melden.
@@ -85,9 +95,8 @@ watch(
 // Was im Baum nicht mehr zu sehen ist, etwa unter einem zugeklappten Ordner, löscht Entf nicht.
 watch(entryPaths, (paths) => {
   if (!selection.value.length) return
-  const shown = new Set(paths)
-  if (selection.value.every((path) => shown.has(path))) return
-  selection.value = selection.value.filter((path) => shown.has(path))
+  const remaining = stillShown(selection.value, new Set(paths))
+  if (remaining !== selection.value) selection.value = [...remaining]
 })
 
 // Nach dem Löschen: Auswahl leeren, Fokus auf den nächsten Eintrag, der bleibt.
@@ -119,10 +128,9 @@ watch(
     if (path === undefined || !complete || !element?.clientHeight) return
     const index = rows.findIndex((row) => row.kind !== 'note' && row.path === path)
     if (index < 0) return
-    const top = index * ROW_HEIGHT
-    const above = top < element.scrollTop
-    if (above || top + ROW_HEIGHT > element.scrollTop + element.clientHeight) {
-      element.scrollTop = top - (element.clientHeight - ROW_HEIGHT) / 2
+    const target = revealScrollTop(index, element.scrollTop, element.clientHeight)
+    if (target !== undefined) {
+      element.scrollTop = target
       scrollTop.value = element.scrollTop
     }
     store.endReveal()
@@ -157,20 +165,7 @@ function mentionOf(row: EntryRow): string | undefined {
   return entryMention(row.link, row.path)
 }
 
-/** Ein Eintrag mit Punkt am Anfang oder darin. Die Zeile ist zurückgenommen. */
-const HIDDEN_PATH = /(^|\/)\./
-
-function titleOf(row: EntryRow): string {
-  const lines = [row.path]
-  const texts = t.value.files.explorer
-  // Nicht nur die Farbe sagt es: Der Hinweis nennt es auch.
-  if (HIDDEN_PATH.test(row.path)) lines.push(texts.hidden)
-  if (row.link) {
-    lines.push({ inside: texts.link, outside: texts.linkOutside, broken: texts.linkBroken }[row.link])
-  }
-  if (fileMention(row.path) === undefined) lines.push(texts.noMention)
-  return lines.join('\n')
-}
+const titleOf = (row: EntryRow): string => rowTitle(row, t.value.files.explorer)
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
@@ -184,30 +179,26 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
 /** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */
 function pointed(event: MouseEvent, row: EntryRow): void {
   const toggle = isMac ? event.metaKey : event.ctrlKey
-  if (!toggle && !event.shiftKey) {
+  const outcome = clickOutcome(
+    { selection: selection.value, anchor: anchorPath.value, cursor: cursorPath.value, active: activeFile.value },
+    entryPaths.value,
+    row.path,
+    { toggle, shift: event.shiftKey }
+  )
+  anchorPath.value = outcome.anchor
+  if (outcome.kind === 'open') {
     selection.value = []
-    anchorPath.value = row.path
     clicked(row)
     return
   }
   tree.value?.focus({ preventScroll: true })
-  if (event.shiftKey) {
-    const anchor = anchorPath.value ?? cursorPath.value ?? activeFile.value ?? row.path
-    anchorPath.value = anchor
-    selection.value = rangeOf(entryPaths.value, anchor, row.path)
-  } else {
-    // Die erste Wahl nimmt den Eintrag mit, auf dem man gerade steht.
-    const start = selection.value.length || cursorPath.value === undefined ? selection.value : [cursorPath.value]
-    selection.value = start.includes(row.path) ? start.filter((path) => path !== row.path) : [...start, row.path]
-    anchorPath.value = row.path
-  }
+  selection.value = outcome.selection
   cursorPath.value = row.path
 }
 
 /** Entf: die Auswahl löschen, ohne Auswahl den Eintrag unter dem Cursor. */
 function deleteSelection(row: EntryRow): void {
-  const targets = selection.value.length ? orderedSelection() : [row.path]
-  void deleting.remove(targets)
+  void deleting.remove(deleteTargets(selection.value, orderedSelection(), row.path))
 }
 
 function clicked(row: EntryRow): void {
@@ -229,8 +220,7 @@ function moveCursor(index: number, step: number): void {
   const next = nextSelectable(store.rows, index, step)
   if (next === undefined) return
   cursorPath.value = store.rows[next]!.path
-  const top = next * ROW_HEIGHT
-  element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
+  element.scrollTop = scrollTopToShow(next, element.scrollTop, element.clientHeight, ROW_HEIGHT)
   scrollTop.value = element.scrollTop
 }
 
@@ -242,20 +232,10 @@ function jumpByTyping(key: string, index: number): void {
   if (next !== undefined) moveCursor(next, 1)
 }
 
-/** Löscht die Taste die Auswahl? Nur im Baum: Eingabefelder und Editor bekommen sie nie. */
-function isDeleteKey(event: KeyboardEvent): boolean {
-  if (event.altKey || event.shiftKey || event.isComposing) return false
-  if (isMac) return event.metaKey && !event.ctrlKey && event.key === 'Backspace'
-  return !event.metaKey && !event.ctrlKey && event.key === 'Delete'
-}
-
-/** Tasten, die den Cursor bewegen. Mit Umschalt erweitern sie die Auswahl. */
-const MOVES = new Set(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
-
 function navigate(event: KeyboardEvent): void {
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
-  if (isDeleteKey(event)) {
+  if (isDeleteKey(event, isMac)) {
     event.preventDefault()
     if (!event.repeat && row && row.kind !== 'note') deleteSelection(row)
     return
@@ -263,9 +243,9 @@ function navigate(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (index === undefined || !row || row.kind === 'note') return
   const page = pageSize(height.value, ROW_HEIGHT)
-  const extending = event.shiftKey && MOVES.has(event.key)
-  if (extending) anchorPath.value = selection.value.length ? (anchorPath.value ?? row.path) : row.path
-  else if (MOVES.has(event.key)) {
+  const extending = event.shiftKey && isMoveKey(event.key)
+  if (extending) anchorPath.value = anchorWhenExtending(selection.value, anchorPath.value, row.path)
+  else if (isMoveKey(event.key)) {
     selection.value = []
     anchorPath.value = undefined
   }
@@ -289,18 +269,18 @@ function navigate(event: KeyboardEvent): void {
     case 'End':
       moveCursor(store.rows.length - 1, -1)
       break
-    case 'ArrowRight':
-      if (row.expandable && !row.expanded) clicked(row)
-      else if (store.rows[index + 1]?.depth === row.depth + 1 &&
-        store.rows[index + 1]?.kind !== 'note') moveCursor(index + 1, 1)
+    case 'ArrowRight': {
+      const target = rightTarget(store.rows, index)
+      if (target === 'open') clicked(row)
+      else if (target !== undefined) moveCursor(target, 1)
       break
-    case 'ArrowLeft':
-      if (row.expandable && row.expanded) clicked(row)
-      else if (row.depth > 0) {
-        const parent = row.path.slice(0, row.path.lastIndexOf('/'))
-        moveCursor(store.rows.findIndex((entry) => entry.path === parent), -1)
-      }
+    }
+    case 'ArrowLeft': {
+      const target = leftTarget(store.rows, index)
+      if (target === 'close') clicked(row)
+      else if (target !== undefined) moveCursor(target, -1)
       break
+    }
     case ' ':
       // Mitten im Tippen gehört das Leerzeichen zum Namen.
       if (typeAhead.typing()) jumpByTyping(event.key, index)
@@ -333,25 +313,12 @@ function navigate(event: KeyboardEvent): void {
  * Der Hinweis aufs Ziehen steht, bis jemand zum ersten Mal etwas aus dem Baum
  * zieht. Danach weiß er es.
  */
-const DRAG_HINT_KEY = 'minimap.explorer.drag-hint-seen'
-const showDragHint = ref(readDragHint())
-
-function readDragHint(): boolean {
-  try {
-    return localStorage.getItem(DRAG_HINT_KEY) === null
-  } catch {
-    return true
-  }
-}
+const showDragHint = ref(dragHintDue())
 
 function dragHintSeen(): void {
   if (!showDragHint.value) return
   showDragHint.value = false
-  try {
-    localStorage.setItem(DRAG_HINT_KEY, '1')
-  } catch {
-    // Dann kommt der Hinweis im nächsten Fenster wieder.
-  }
+  rememberDragHint()
 }
 
 /**
@@ -361,7 +328,7 @@ function dragHintSeen(): void {
 function showMenu(row: EntryRow): void {
   // Gehört der Eintrag zur Auswahl, gilt „Löschen …“ für die ganze Auswahl,
   // „Neue Session mit Datei…“ für ihre Dateien (session-templates/10).
-  const targets = selected.value.has(row.path) ? orderedSelection() : [row.path]
+  const targets = menuTargets(selected.value, orderedSelection(), row.path)
   const selectedRows = store.rows.filter((entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path))
   terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
     targets,
@@ -428,7 +395,7 @@ function showMenu(row: EntryRow): void {
             :id="`explorer-row-${first + offset}`"
             class="row"
             :class="{
-              dotfile: HIDDEN_PATH.test(row.path),
+              dotfile: isHiddenPath(row.path),
               cursor: cursorIndex === first + offset,
               selected: isSelected(row)
             }"
