@@ -130,6 +130,11 @@ _English_: setup session
 Die Datei `.minimap/setup.json`, die die Einrichtung zuletzt schreibt. Gibt es sie, gilt die Umgebung als eingerichtet, und der Hinweis „Projekt einrichten …“ erscheint nicht. Sie hält je betrachteter Datei Vorlage, Vorlagen-Fassung, Herkunft, Modus (`file`, `section`, `skipped`) und das Kennzeichen des Geschriebenen, für eine spätere Aktualisierung. Format in `docs/agents/issue-tracker.md`.
 _Avoid_: Setup-Datei, Marker
 
+**Titelzeile**:
+Die oberste Zeile jedes Fensters (40 px), die Minimap selbst zeichnet, statt Titelleiste und Menüleiste des Systems: Menü (☰, nicht unter macOS), Knopf der Seitenleiste, Zurück und Vor, Umschalter des Ordners, „Projekt einrichten …“, Datei suchen und die Fensterknöpfe des Systems (`titleBarOverlay`; unter macOS die Ampel). Freie Stellen sind Ziehfläche. Entscheidung in ADR 0012, im Code `TitleBar.vue`.
+_Avoid_: Kopfzeile (so hieß die frühere Leiste der Umgebung), Header, Titelleiste (die des Systems)
+_English_: title bar
+
 ## Für Entwickler
 
 **Das Bild steht**:

@@ -10,6 +10,7 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 ## Spezifikationen
 
 - [Mehrsprachigkeit: Deutsch und Englisch](specs/i18n.md) (früher `i18n`): Minimap spricht Deutsch und Englisch, folgt beim ersten Start der Systemsprache und lässt sich im Menü sofort umstellen.
+- [Eigener Fensterrahmen](specs/fensterrahmen.md): Eine Titelzeile im Stil der App ersetzt Titelleiste, Menüleiste und Kopfzeile; Tickets 28 bis 31.
 
 Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 

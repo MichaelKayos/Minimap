@@ -1,59 +1,57 @@
 ---
 references:
   - .scratch/app-rahmen/prototype/fensterrahmen/index.html
+  - .scratch/app-rahmen/specs/fensterrahmen.md
 ---
 
 # 28: Eigener Fensterrahmen mit einer Titelzeile
 
-**What to build:** Minimap zeichnet seinen Fensterrahmen selbst: Titelleiste des Systems, Menüleiste und Kopfzeile werden zu einer Titelzeile im Stil der App, wie im Klick-Dummy `prototype/fensterrahmen/`.
+**What to build:** Minimap zeichnet seinen Fensterrahmen selbst: Titelleiste des Systems, Menüleiste und Kopfzeile werden zu einer Titelzeile von 40 px mit Menü, Seitenleisten-Knopf, „Projekt einrichten …“, Datei suchen und den Fensterknöpfen des Systems.
 
 **Type:** task
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Ausgangslage
 
-Heute hat jedes Fenster unter Windows drei Leisten übereinander: die Titelleiste von Windows (32 px), die Menüleiste von Electron (Datei, Gehe zu, Bearbeiten, Ansicht, Hilfe) und die Kopfzeile der Umgebung (`EnvironmentHeader.vue`, 53 px: Marke, unter macOS der Ordner, „Projekt einrichten …“). Die Titelleiste des Systems passt farblich nicht zur App und kostet Platz. Vorbild sind Obsidian und die Claude-App: Die Seitenleiste reicht bis an den oberen Rand, und eine schmale Titelzeile trägt Menü, Navigation und Fensterknöpfe.
-
-Der Klick-Dummy liegt unter [`prototype/fensterrahmen/index.html`](../prototype/fensterrahmen/index.html) (im Browser öffnen; oben umschaltbar: Neu/Heute, Windows/macOS, Breit/Schmal). Er ist abgenommen und gilt als Vorlage für Aufbau und Verhalten, nicht als Code.
+Heute hat jedes Fenster unter Windows drei Leisten übereinander: die Titelleiste von Windows, die Menüleiste von Electron und die Kopfzeile der Umgebung (`EnvironmentHeader.vue`, 53 px). Die Titelleiste des Systems passt farblich nicht zur App und kostet Platz. Plan, Spike-Ergebnisse und Aufbau: [`specs/fensterrahmen.md`](../specs/fensterrahmen.md). Vorlage für Aufbau und Verhalten ist der abgenommene Klick-Dummy [`prototype/fensterrahmen/`](../prototype/fensterrahmen/index.html). Entscheidung: ADR 0012.
 
 ## Was gebaut wird
 
-1. **Fenster ohne Rahmen des Systems** (`src/main/windows.ts`): `titleBarStyle: 'hidden'` für das Fenster der Startseite und die Umgebungs-Fenster.
-   - **Windows und Linux:** `titleBarOverlay` mit `color` = `--sidebar` (`#15191f`), `symbolColor` = `--muted` (`#a4afbf`), `height: 40`. Die Fensterknöpfe zeichnet damit das System, samt Snap-Layouts beim Verweilen auf „Maximieren“ (Windows 11). Die Titelzeile lässt rechts Platz für sie (`env(titlebar-area-x)` / `env(titlebar-area-width)` der Window Controls Overlay API oder eine feste Breite je System).
-   - **macOS:** Ampel links über `trafficLightPosition`, vertikal mittig in der 40-px-Zeile.
-   - Der Fenstertitel („Ordner – Minimap“, mit Zahl aus Ticket 14) bleibt gesetzt: Taskleiste, Alt+Tab und Bildschirmleser lesen ihn weiter (U5).
-   - Mindestgröße 640 × 420 bleibt; auch dort überlappt in der Titelzeile nichts.
-2. **Titelzeile** (40 px, ersetzt `EnvironmentHeader.vue`), Aufbau wie im Dummy:
-   - Über der Seitenleiste: ☰ Menü (nur Windows und Linux), Seitenleiste ein/aus, Zurück, Vor. Unter macOS beginnt die Gruppe rechts der Ampel.
-   - Über dem Arbeitsbereich, bündig mit ihm: Umschalter des Ordners (Logo, Ordnername, Git-Branch, Pfeil). Er öffnet die zuletzt geöffneten Ordner (mit Häkchen am aktuellen, „N braucht dich“ an anderen, wenn bekannt), „Ordner öffnen …“ und „Startseite“. Ein anderer Ordner öffnet sich wie heute in seinem eigenen Fenster.
-   - Rechts: „Projekt einrichten …“ (das bisherige `ProjectSetup`), „Datei suchen“ mit Kürzel, dann die Fensterknöpfe.
-   - Alles Freie ist Ziehfläche (`-webkit-app-region: drag`), jedes Bedienelement `no-drag`. Doppelklick auf die Ziehfläche maximiert bzw. stellt wieder her (Verhalten des Systems).
-   - Die Seitenleiste hat dieselbe Fläche wie die Titelzeile und reicht ohne Linie nach oben; nur über dem Arbeitsbereich trennt eine 1-px-Linie (`--line`).
-   - Inaktives Fenster: Symbole und Texte der Titelzeile treten zurück (`--hidden`).
-3. **Menü unter Windows und Linux:** Die Menüleiste von Electron verschwindet. Das bestehende App-Menü (`menu-template.ts`) bleibt die eine Quelle für Einträge und Kürzel; der ☰-Knopf öffnet es als Popup (`Menu.popup()` am Knopf) oder als eigenes Menü in der Oberfläche mit denselben Einträgen. Alt allein (drücken und loslassen) öffnet es ebenfalls; Pfeiltasten, Enter und Esc bedienen es. Alle Kürzel gelten weiter, auch ohne sichtbare Menüleiste. Unter macOS bleibt das Menü in der Menüleiste des Systems.
-4. **Zurück / Vor:** Ein Verlauf der Ansichten im Fenster (Session-Raster, Session, Features/Board, Archiv, Vorschau einer Datei). Zurück und Vor sind aus, wenn es nichts gibt; „Zurück zu den Sessions“ (Ctrl+Shift+G) bleibt, wie es ist.
-5. **Schmales Fenster** (bis 760 px, wie heute): Die Seitenleiste ist eine Schublade, die der Knopf Seitenleiste öffnet; Branch, „Projekt einrichten …“ und die Beschriftung der Suche fallen weg, die Suche bleibt als Symbol.
-6. **Startseite:** bekommt dieselbe Titelzeile, ohne Seitenleiste, Zurück/Vor und Umschalter; Ziehfläche, Menü und Fensterknöpfe gleich.
+1. **Fenster** (`src/main/windows.ts`), für die Startseite und jede Umgebung: `titleBarStyle: 'hidden'`.
+   - Windows und Linux: `titleBarOverlay` mit `color` `#15191f` (`--sidebar`), `symbolColor` `#a4afbf` (`--muted`), Höhe 40. Ändert sich der Zoom (Ansicht → Vergrößern, Verkleinern, Originalgröße), setzt der Hauptprozess die Höhe neu auf 40 × Zoomfaktor (`setTitleBarOverlay`), damit Overlay und Titelzeile gleich hoch bleiben.
+   - macOS: Ampel links, mittig in der Zeile (`trafficLightPosition`).
+   - Der Fenstertitel („Ordner – Minimap“, mit Zahl) bleibt gesetzt.
+2. **Titelzeile** `TitleBar.vue` in `App.vue`, über jeder Ansicht (Laden, Startup-Hinweis, Startseite, Umgebung):
+   - Links: ☰ Menü (nur Windows und Linux), in einer Umgebung der Knopf der Seitenleiste. Unter macOS beginnt die Gruppe rechts der Ampel.
+   - In einer Umgebung, über dem Arbeitsbereich: vorerst Logo und Ordnername ohne Menü (der Umschalter kommt mit 29).
+   - Rechts, in einer Umgebung: „Projekt einrichten …“ (`ProjectSetup`), „Datei suchen“ mit Kürzel. Rechts davon Platz für die Overlay-Knöpfe (`env(titlebar-area-width)`).
+   - Ziehfläche überall, wo kein Bedienelement ist; Doppelklick maximiert (macht das System). Alles, was über der Zeile liegen kann (Dialog-Hintergrund, Schublade, Scrim), ist `no-drag`.
+   - Über der Seitenleiste hat die Zeile die Fläche der Seitenleiste und keine Linie; nur über dem Arbeitsbereich trennt `--line`.
+   - Inaktives Fenster: Symbole und Text der Zeile in `--hidden`.
+   - `EnvironmentHeader.vue` entfällt; was es konnte, bleibt (Schublade mit `inert`, `focusToggle`, Hinweis zum Einrichten).
+3. **Menü:** Unter Windows und Linux öffnet ☰ das App-Menü als natives Popup am Knopf (neuer IPC-Eintrag `app.showMenu` → `Menu.getApplicationMenu().popup`). Alt allein (drücken und loslassen, ohne andere Taste, nicht AltGr) öffnet es ebenso, auch mit Fokus im Terminal. Unter macOS bleibt das Menü in der Menüleiste des Systems.
+4. **Schmales Fenster** (bis 760 px): Seitenleiste als Schublade wie heute; „Projekt einrichten …“ und die Beschriftung der Suche fallen weg, die Suche bleibt als Symbol.
+5. Texte in `de` und `en`. Der Begriff **Titelzeile** steht schon im GLOSSARY.
 
 ## Nicht in diesem Ticket
 
-- Eigene, selbst gezeichnete Fensterknöpfe unter Windows (entschieden: `titleBarOverlay`, wegen Snap-Layouts, Zugänglichkeit und weniger eigenem Code).
-- Änderungen an Statusleiste, Seitenleiste oder Raster außer dem Anschluss an die Titelzeile.
+- Umschalter des Ordners mit Liste (29), Zurück und Vor (30). Ihre Knöpfe kommen mit ihren Tickets, nicht vorher ausgegraut.
+- Ein eigenes Menü im Stil der App statt des nativen Popups (ADR 0012).
 
 ## Abnahmekriterien
 
-- [ ] Windows: Keine Titelleiste und keine Menüleiste des Systems mehr; die Titelzeile ist 40 px hoch, die Fensterknöpfe stammen aus `titleBarOverlay` in den Farben der App, das Snap-Layout-Menü erscheint beim Verweilen auf „Maximieren“.
-- [ ] macOS: Ampel links, mittig in der Titelzeile; das Menü bleibt in der Menüleiste des Systems. (Prüfung auf einem Mac oder als offener Punkt unter Comments.)
-- [ ] Die Titelzeile zeigt Menü (nicht unter macOS), Seitenleiste, Zurück, Vor, den Umschalter des Ordners, „Projekt einrichten …“ und „Datei suchen“, wie im Klick-Dummy; Screenshot in beiden Sprachen.
-- [ ] Ziehen an jeder freien Stelle der Titelzeile verschiebt das Fenster, Doppelklick maximiert und stellt wieder her; kein Bedienelement startet ein Ziehen.
-- [ ] ☰ und Alt öffnen das komplette App-Menü; jeder Eintrag und jedes Kürzel aus `menu-template.ts` funktioniert wie vorher (Unit-Test der Vorlage unverändert grün, E2E für mindestens ein Kürzel ohne sichtbare Menüleiste).
-- [ ] Der Umschalter listet die zuletzt geöffneten Ordner, öffnet einen anderen im eigenen Fenster und bietet „Ordner öffnen …“ und „Startseite“; mit der Tastatur bedienbar, Esc gibt den Fokus an den Knopf zurück.
-- [ ] Zurück und Vor wechseln zwischen den zuletzt gezeigten Ansichten und sind aus, wenn es keine gibt (Unit-Test des Verlaufs).
+- [ ] Windows: keine Titelleiste und keine Menüleiste des Systems; die Titelzeile ist 40 px hoch, die Fensterknöpfe kommen aus `titleBarOverlay` in den Farben der App.
+- [ ] Von Hand unter Windows 11: Verweilen auf „Maximieren“ zeigt das Snap-Layout-Menü; Ergebnis mit Screenshot unter Comments.
+- [ ] Bei Zoom +3 und zurück sind Overlay und Titelzeile gleich hoch (Screenshot).
+- [ ] Ziehen an jeder freien Stelle verschiebt das Fenster, Doppelklick maximiert und stellt wieder her; kein Bedienelement startet ein Ziehen. Ein offener Dialog lässt sich über der Titelzeile per Klick auf den Hintergrund schließen, ohne das Fenster zu ziehen.
+- [ ] ☰ und Alt allein öffnen das App-Menü am Knopf; AltGr (z. B. AltGr+Q für @) öffnet es nicht. Alle Kürzel aus `menu-template.ts` funktionieren ohne sichtbare Menüleiste (E2E: mindestens ein Kürzel per Tastatur).
 - [ ] Fenstertitel in Taskleiste und Alt+Tab unverändert („Ordner – Minimap“, mit Zahl).
-- [ ] Bei 640 × 420 und bei 760 px Breite überlappt in der Titelzeile nichts, die Fensterknöpfe verdecken nichts (Screenshot).
+- [ ] Laden, Startup-Hinweis, Startseite und Umgebung haben die Titelzeile; die Startseite ohne die Teile einer Umgebung.
+- [ ] Bei 640 × 420 und bei 760 px Breite überlappt in der Titelzeile nichts, die Overlay-Knöpfe verdecken nichts (Screenshots in beiden Sprachen).
 - [ ] Inaktives Fenster: Titelzeile sichtbar zurückgenommen.
-- [ ] Die Startseite hat dieselbe Titelzeile ohne die Teile einer Umgebung.
+- [ ] Schublade: Knopf der Seitenleiste mit `aria-expanded`, Rest `inert`, Fokus kehrt nach dem Schließen zum Knopf zurück (bestehende Tests grün oder angepasst).
+- [ ] macOS: Ampel mittig in der Titelzeile, Menü in der Menüleiste des Systems. Ohne Mac als offener Punkt unter Comments, Ticket dann `ready-for-human`.
 - [ ] `npm run check` grün.
 
 ## Comments
