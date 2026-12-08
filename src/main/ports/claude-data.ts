@@ -133,5 +133,5 @@ export interface ClaudeData {
    * Werte von `settingsVariables`, so wie Claude Code sie bekommt. `chosenModel`:
    * die Wahl im Dialog, denn der Effort kann je Model verschieden sein.
    */
-  claudeDefaults(startFolder: string, shell: Record<string, string | undefined>, chosenModel?: Model): ClaudeDefaults
+  claudeDefaults(startFolder: string, shell: Record<string, string | undefined>, chosenModel?: Model): Promise<ClaudeDefaults>
 }

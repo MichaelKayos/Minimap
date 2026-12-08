@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { claudeData } from '../adapters/claude-data'
+import { locateGit } from '../adapters/node-files/git-files'
 import { nodeGitFiles, readGitBranch, type GitFiles } from './branch'
 
 /** Ein Dateisystem im Speicher. Ein Ordner steht als `null`. */
@@ -109,6 +111,67 @@ describe('readGitBranch auf der Festplatte', () => {
       expect(await readGitBranch(path.join(dir, 'sub'), nodeGitFiles)).toBe('main')
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+/**
+ * `.git`-Dateien liest eine Stelle (`locateGit`) für den Branch und für die
+ * Wurzel des Repositorys in den Einstellungen von Claude (`claudeDefaults`).
+ */
+describe('readGitBranch und claudeDefaults lesen eine .git-Datei gleich', () => {
+  async function worktreeWith(content: (gitDir: string) => string) {
+    const dir = await realpath(await mkdtemp(path.join(tmpdir(), 'minimap-gitdir-')))
+    const repository = path.join(dir, 'repo')
+    const gitDir = path.join(repository, '.git', 'worktrees', 'wt')
+    const worktree = path.join(dir, 'worktree')
+    const start = path.join(worktree, 'app')
+    await mkdir(gitDir, { recursive: true })
+    await mkdir(start, { recursive: true })
+    await writeFile(path.join(gitDir, 'HEAD'), 'ref: refs/heads/zweig\n')
+    await writeFile(path.join(worktree, '.git'), content(gitDir))
+    // Je eine lokale Einstellungsdatei an der Wurzel des Haupt-Checkouts und im Worktree.
+    for (const [folder, model] of [[repository, 'haupt'], [worktree, 'worktree']] as const) {
+      await mkdir(path.join(folder, '.claude'), { recursive: true })
+      await writeFile(path.join(folder, '.claude', 'settings.local.json'), JSON.stringify({ model }))
+    }
+    return { dir, repository, gitDir, worktree, start }
+  }
+
+  /** Das Model aus den Einstellungen; der Benutzerordner liegt im Temp-Ordner. */
+  const settingsModel = async (dir: string, start: string): Promise<string | undefined> => {
+    const places = {
+      claudeDir: () => path.join(dir, 'claude'),
+      managedSettingsDir: () => path.join(dir, 'managed'),
+      readsLocalSettingsAtRepositoryRoot: true,
+      desktopSessionsDirs: () => []
+    }
+    const data = claudeData(places, { error: () => undefined, info: () => undefined })
+    return (await data.claudeDefaults(start, {})).model
+  }
+
+  it('folgt „gitdir:“ mit Pfad in derselben Zeile, auch mit CRLF', async () => {
+    const at = await worktreeWith((gitDir) => `gitdir: ${gitDir}\r\n`)
+    try {
+      expect((await locateGit(at.start))?.gitDir).toBe(at.gitDir)
+      expect(await readGitBranch(at.start)).toBe('zweig')
+      // Die Wurzel ist die des Haupt-Checkouts.
+      expect(await settingsModel(at.dir, at.start)).toBe('haupt')
+    } finally {
+      await rm(at.dir, { recursive: true, force: true })
+    }
+  })
+
+  it('folgt keinem Ziel, wenn nach „gitdir:“ gleich das Zeilenende steht', async () => {
+    const at = await worktreeWith((gitDir) => `gitdir:\n${gitDir}\n`)
+    try {
+      expect(await locateGit(at.start)).toEqual({ folder: at.worktree, gitDir: undefined })
+      expect(await readGitBranch(at.start)).toBeUndefined()
+      // Die Wurzel ist der Worktree selbst. Früher las settings.ts mit `\s*` die
+      // nächste Zeile als Ziel und nahm das Haupt-Repository.
+      expect(await settingsModel(at.dir, at.start)).toBe('worktree')
+    } finally {
+      await rm(at.dir, { recursive: true, force: true })
     }
   })
 })

@@ -44,239 +44,239 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-describe('defaultsFrom: Quellen und Reihenfolge', () => {
-  it('kennt ohne Dateien und Variablen keinen Wert', () => {
-    expect(defaults()).toEqual({ model: undefined, effort: undefined, permissionMode: undefined })
+describe('defaultsFrom: Quellen und Reihenfolge', async () => {
+  it('kennt ohne Dateien und Variablen keinen Wert', async () => {
+    expect(await defaults()).toEqual({ model: undefined, effort: undefined, permissionMode: undefined })
   })
 
-  it('nimmt die höchste Datei: Firma, lokal, Projekt, Benutzer', () => {
+  it('nimmt die höchste Datei: Firma, lokal, Projekt, Benutzer', async () => {
     user({ model: 'benutzer' })
-    expect(defaults().model).toBe('benutzer')
+    expect((await defaults()).model).toBe('benutzer')
     project({ model: 'projekt' })
-    expect(defaults().model).toBe('projekt')
+    expect((await defaults()).model).toBe('projekt')
     local({ model: 'lokal' })
-    expect(defaults().model).toBe('lokal')
+    expect((await defaults()).model).toBe('lokal')
     managed({ model: 'firma' })
-    expect(defaults().model).toBe('firma')
+    expect((await defaults()).model).toBe('firma')
   })
 
-  it('zählt einen leeren Text wie nicht gesetzt', () => {
+  it('zählt einen leeren Text wie nicht gesetzt', async () => {
     user({ model: 'benutzer' })
     project({ model: '' })
 
-    expect(defaults().model).toBe('benutzer')
+    expect((await defaults()).model).toBe('benutzer')
   })
 
-  it('übergeht Dateien, die kein JSON enthalten', () => {
+  it('übergeht Dateien, die kein JSON enthalten', async () => {
     user({ model: 'benutzer' })
     project('{ kaputt')
 
-    expect(defaults().model).toBe('benutzer')
+    expect((await defaults()).model).toBe('benutzer')
   })
 
-  it('liest die Projektdatei nur im Startordner, nicht darüber', () => {
+  it('liest die Projektdatei nur im Startordner, nicht darüber', async () => {
     write(join(repository, '.claude', 'settings.json'), { model: 'darüber' })
 
-    expect(defaults().model).toBeUndefined()
+    expect((await defaults()).model).toBeUndefined()
   })
 
-  it('nimmt ANTHROPIC_MODEL vor jeder Datei und ANTHROPIC_DEFAULT_MODEL nach allen', () => {
-    expect(defaults({ ANTHROPIC_DEFAULT_MODEL: 'rückfall' }).model).toBe('rückfall')
+  it('nimmt ANTHROPIC_MODEL vor jeder Datei und ANTHROPIC_DEFAULT_MODEL nach allen', async () => {
+    expect((await defaults({ ANTHROPIC_DEFAULT_MODEL: 'rückfall' })).model).toBe('rückfall')
     user({ model: 'benutzer' })
-    expect(defaults({ ANTHROPIC_DEFAULT_MODEL: 'rückfall' }).model).toBe('benutzer')
-    expect(defaults({ ANTHROPIC_MODEL: 'variable' }).model).toBe('variable')
+    expect((await defaults({ ANTHROPIC_DEFAULT_MODEL: 'rückfall' })).model).toBe('benutzer')
+    expect((await defaults({ ANTHROPIC_MODEL: 'variable' })).model).toBe('variable')
   })
 
-  it('lässt einen Eintrag unter „env“ den Wert aus der Shell ersetzen', () => {
+  it('lässt einen Eintrag unter „env“ den Wert aus der Shell ersetzen', async () => {
     user({ env: { ANTHROPIC_MODEL: 'aus-env' } })
 
-    expect(defaults({ ANTHROPIC_MODEL: 'aus-shell' }).model).toBe('aus-env')
+    expect((await defaults({ ANTHROPIC_MODEL: 'aus-shell' })).model).toBe('aus-env')
   })
 
-  it('liest den Benutzerordner aus CLAUDE_CONFIG_DIR, wenn die Shell ihn nennt', () => {
+  it('liest den Benutzerordner aus CLAUDE_CONFIG_DIR, wenn die Shell ihn nennt', async () => {
     const elsewhere = join(root, 'anderswo')
     write(join(elsewhere, 'settings.json'), { model: 'anderswo' })
     user({ model: 'benutzer' })
 
-    expect(defaults({ CLAUDE_CONFIG_DIR: elsewhere }).model).toBe('anderswo')
+    expect((await defaults({ CLAUDE_CONFIG_DIR: elsewhere })).model).toBe('anderswo')
   })
 })
 
-describe('defaultsFrom: Vorgaben der Firma', () => {
-  it('nimmt die vom Server geholten Vorgaben statt der Dateien', () => {
+describe('defaultsFrom: Vorgaben der Firma', async () => {
+  it('nimmt die vom Server geholten Vorgaben statt der Dateien', async () => {
     managed({ model: 'datei', permissions: { defaultMode: 'plan' } })
     remote({ model: 'server' })
 
-    expect(defaults()).toMatchObject({ model: 'server', permissionMode: undefined })
+    expect(await defaults()).toMatchObject({ model: 'server', permissionMode: undefined })
   })
 
-  it('lässt spätere Ergänzungen frühere ersetzen, in der Reihenfolge der Namen', () => {
+  it('lässt spätere Ergänzungen frühere ersetzen, in der Reihenfolge der Namen', async () => {
     managed({ model: 'basis' })
     dropIn('20-b.json', { model: 'zwanzig' })
     dropIn('10-a.json', { model: 'zehn' })
 
-    expect(defaults().model).toBe('zwanzig')
+    expect((await defaults()).model).toBe('zwanzig')
   })
 
-  it('übergeht versteckte Ergänzungen und andere Dateien', () => {
+  it('übergeht versteckte Ergänzungen und andere Dateien', async () => {
     managed({ model: 'basis' })
     dropIn('.versteckt.json', { model: 'versteckt' })
     dropIn('notiz.txt', '{"model":"text"}')
 
-    expect(defaults().model).toBe('basis')
+    expect((await defaults()).model).toBe('basis')
   })
 
-  it('führt env, permissions und modelSettings Schlüssel für Schlüssel zusammen', () => {
+  it('führt env, permissions und modelSettings Schlüssel für Schlüssel zusammen', async () => {
     managed({ env: { ANTHROPIC_MODEL: 'aus-basis' }, permissions: { defaultMode: 'plan' } })
     dropIn('10.json', { env: { CLAUDE_CODE_EFFORT_LEVEL: 'low' }, permissions: { allow: [] } })
 
-    expect(defaults()).toEqual({ model: 'aus-basis', effort: 'low', permissionMode: 'plan' })
+    expect(await defaults()).toEqual({ model: 'aus-basis', effort: 'low', permissionMode: 'plan' })
   })
 })
 
-describe('defaultsFrom: lokale Datei', () => {
-  it('liest sie an der Wurzel des Repositorys und lässt sie vor der im Startordner gelten', () => {
+describe('defaultsFrom: lokale Datei', async () => {
+  it('liest sie an der Wurzel des Repositorys und lässt sie vor der im Startordner gelten', async () => {
     local({ model: 'start' })
-    expect(defaults().model).toBe('start')
+    expect((await defaults()).model).toBe('start')
     local({ model: 'wurzel' }, repository)
-    expect(defaults().model).toBe('wurzel')
+    expect((await defaults()).model).toBe('wurzel')
   })
 
-  it('liest nur den Startordner, wenn die Plattform die Wurzel nicht kennt', () => {
+  it('liest nur den Startordner, wenn die Plattform die Wurzel nicht kennt', async () => {
     places.atRepositoryRoot = false
     local({ model: 'wurzel' }, repository)
 
-    expect(defaults().model).toBeUndefined()
+    expect((await defaults()).model).toBeUndefined()
   })
 
-  it('liest nur den Startordner, wenn die Wurzel der Benutzerordner ist', () => {
+  it('liest nur den Startordner, wenn die Wurzel der Benutzerordner ist', async () => {
     places.home = repository
     local({ model: 'wurzel' }, repository)
 
-    expect(defaults().model).toBeUndefined()
+    expect((await defaults()).model).toBeUndefined()
   })
 
-  it('nimmt im Worktree die Wurzel des Haupt-Checkouts', () => {
+  it('nimmt im Worktree die Wurzel des Haupt-Checkouts', async () => {
     const worktree = join(root, 'worktree')
     start = join(worktree, 'app')
     mkdirSync(start, { recursive: true })
     write(join(worktree, '.git'), `gitdir: ${join(repository, '.git', 'worktrees', 'wt')}\n`)
     local({ model: 'haupt' }, repository)
 
-    expect(defaults().model).toBe('haupt')
+    expect((await defaults()).model).toBe('haupt')
   })
 
   it.each([
     ['ohne gitdir', 'kein Verweis\n'],
     ['mit gitdir außerhalb eines Worktrees', 'gitdir: ../anderswo/.git\n']
-  ])('nimmt bei einer .git-Datei %s deren Ordner als Wurzel', (_name, content) => {
+  ])('nimmt bei einer .git-Datei %s deren Ordner als Wurzel', async (_name, content) => {
     const submodule = join(root, 'modul')
     start = join(submodule, 'app')
     mkdirSync(start, { recursive: true })
     write(join(submodule, '.git'), content)
     local({ model: 'modul' }, submodule)
 
-    expect(defaults().model).toBe('modul')
+    expect((await defaults()).model).toBe('modul')
   })
 })
 
-describe('defaultsFrom: Effort', () => {
-  it('lässt CLAUDE_CODE_EFFORT_LEVEL allen Dateien vorgehen', () => {
+describe('defaultsFrom: Effort', async () => {
+  it('lässt CLAUDE_CODE_EFFORT_LEVEL allen Dateien vorgehen', async () => {
     managed({ effortLevel: 'low' })
 
-    expect(defaults({ CLAUDE_CODE_EFFORT_LEVEL: 'HIGH' }).effort).toBe('high')
+    expect((await defaults({ CLAUDE_CODE_EFFORT_LEVEL: 'HIGH' })).effort).toBe('high')
   })
 
-  it.each(['auto', 'unset'])('kennt bei CLAUDE_CODE_EFFORT_LEVEL=%s keinen Wert', (level) => {
+  it.each(['auto', 'unset'])('kennt bei CLAUDE_CODE_EFFORT_LEVEL=%s keinen Wert', async (level) => {
     managed({ effortLevel: 'low' })
 
-    expect(defaults({ CLAUDE_CODE_EFFORT_LEVEL: level }).effort).toBeUndefined()
+    expect((await defaults({ CLAUDE_CODE_EFFORT_LEVEL: level })).effort).toBeUndefined()
   })
 
-  it('nimmt max nur aus der Variablen, nicht aus einer Datei', () => {
+  it('nimmt max nur aus der Variablen, nicht aus einer Datei', async () => {
     project({ effortLevel: 'max' })
-    expect(defaults().effort).toBeUndefined()
-    expect(defaults({ CLAUDE_CODE_EFFORT_LEVEL: 'max' }).effort).toBe('max')
+    expect((await defaults()).effort).toBeUndefined()
+    expect((await defaults({ CLAUDE_CODE_EFFORT_LEVEL: 'max' })).effort).toBe('max')
   })
 
-  it('nimmt den Eintrag für das Model vor dem allgemeinen', () => {
+  it('nimmt den Eintrag für das Model vor dem allgemeinen', async () => {
     project({
       model: 'opus',
       effortLevel: 'low',
       modelSettings: { 'claude-opus-5-5': { effortLevel: 'high' } }
     })
 
-    expect(defaults().effort).toBe('high')
+    expect((await defaults()).effort).toBe('high')
   })
 
-  it('erkennt das Model unter Alias, mit „[1m]“, Datum und eigener Zuordnung', () => {
+  it('erkennt das Model unter Alias, mit „[1m]“, Datum und eigener Zuordnung', async () => {
     project({ modelSettings: { 'Claude-Sonnet-5-5-20261101[1m]': { effortLevel: 'medium' } } })
-    expect(defaults({}, 'sonnet').effort).toBe('medium')
+    expect((await defaults({}, 'sonnet')).effort).toBe('medium')
 
     project({ modelSettings: { 'mein-haiku': { effortLevel: 'low' } } })
-    expect(defaults({ ANTHROPIC_DEFAULT_HAIKU_MODEL: 'mein-haiku' }, 'haiku').effort).toBe('low')
+    expect((await defaults({ ANTHROPIC_DEFAULT_HAIKU_MODEL: 'mein-haiku' }, 'haiku')).effort).toBe('low')
   })
 
-  it('richtet sich nach der Wahl im Dialog statt nach dem Standard-Model', () => {
+  it('richtet sich nach der Wahl im Dialog statt nach dem Standard-Model', async () => {
     project({
       model: 'opus',
       modelSettings: { opus: { effortLevel: 'high' }, haiku: { effortLevel: 'low' } }
     })
 
-    expect(defaults({}, 'haiku').effort).toBe('low')
+    expect((await defaults({}, 'haiku')).effort).toBe('low')
   })
 
-  it('kennt ohne Model keinen Wert, sobald eine Datei Einträge je Model hat', () => {
+  it('kennt ohne Model keinen Wert, sobald eine Datei Einträge je Model hat', async () => {
     project({ effortLevel: 'low', modelSettings: { opus: { effortLevel: 'high' } } })
 
-    expect(defaults().effort).toBeUndefined()
+    expect((await defaults()).effort).toBeUndefined()
   })
 
-  it('nimmt effortLevel des Benutzers nur für Opus 5, Fable 5.1 und ältere', () => {
+  it('nimmt effortLevel des Benutzers nur für Opus 5, Fable 5.1 und ältere', async () => {
     user({ effortLevel: 'low' })
 
-    expect(defaults({ ANTHROPIC_MODEL: 'claude-opus-5' }).effort).toBe('low')
-    expect(defaults({ ANTHROPIC_MODEL: 'claude-fable-5-1' }).effort).toBe('low')
-    expect(defaults({ ANTHROPIC_MODEL: 'claude-opus-5-5' }).effort).toBeUndefined()
+    expect((await defaults({ ANTHROPIC_MODEL: 'claude-opus-5' })).effort).toBe('low')
+    expect((await defaults({ ANTHROPIC_MODEL: 'claude-fable-5-1' })).effort).toBe('low')
+    expect((await defaults({ ANTHROPIC_MODEL: 'claude-opus-5-5' })).effort).toBeUndefined()
     // Für ein unbekanntes Model steht es nicht fest.
-    expect(defaults({ ANTHROPIC_MODEL: 'etwas' }).effort).toBeUndefined()
+    expect((await defaults({ ANTHROPIC_MODEL: 'etwas' })).effort).toBeUndefined()
   })
 
-  it('nimmt effortLevel aus dem Projekt für jedes Model', () => {
+  it('nimmt effortLevel aus dem Projekt für jedes Model', async () => {
     project({ effortLevel: 'low' })
 
-    expect(defaults({ ANTHROPIC_MODEL: 'claude-opus-5-5' }).effort).toBe('low')
+    expect((await defaults({ ANTHROPIC_MODEL: 'claude-opus-5-5' })).effort).toBe('low')
   })
 })
 
-describe('defaultsFrom: Berechtigungsmodus', () => {
-  it('liest „default“ als „manual“ und übergeht Unbekanntes', () => {
+describe('defaultsFrom: Berechtigungsmodus', async () => {
+  it('liest „default“ als „manual“ und übergeht Unbekanntes', async () => {
     user({ permissions: { defaultMode: 'default' } })
-    expect(defaults().permissionMode).toBe('manual')
+    expect((await defaults()).permissionMode).toBe('manual')
 
     project({ permissions: { defaultMode: 'yolo' } })
-    expect(defaults().permissionMode).toBe('manual')
+    expect((await defaults()).permissionMode).toBe('manual')
   })
 
-  it.each(['auto', 'bypassPermissions'])('lässt ein Projekt sich %s nicht selbst geben', (mode) => {
+  it.each(['auto', 'bypassPermissions'])('lässt ein Projekt sich %s nicht selbst geben', async (mode) => {
     user({ permissions: { defaultMode: 'plan' } })
     project({ permissions: { defaultMode: mode } })
     local({ permissions: { defaultMode: mode } })
 
-    expect(defaults().permissionMode).toBe('plan')
+    expect((await defaults()).permissionMode).toBe('plan')
   })
 
   it.each([
     ['auto', 'disableAutoMode'],
     ['bypassPermissions', 'disableBypassPermissionsMode']
-  ])('kennt %s nicht mehr, wenn eine Datei %s setzt', (mode, key) => {
+  ])('kennt %s nicht mehr, wenn eine Datei %s setzt', async (mode, key) => {
     user({ permissions: { defaultMode: mode } })
-    expect(defaults().permissionMode).toBe(mode)
+    expect((await defaults()).permissionMode).toBe(mode)
 
     project({ permissions: { [key]: 'disable' } })
-    expect(defaults().permissionMode).toBeUndefined()
+    expect((await defaults()).permissionMode).toBeUndefined()
 
     project({ [key]: 'disable' })
-    expect(defaults().permissionMode).toBeUndefined()
+    expect((await defaults()).permissionMode).toBeUndefined()
   })
 })
