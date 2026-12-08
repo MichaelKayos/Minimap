@@ -5,7 +5,7 @@
  * einen Neustart der App. Die Datei des Tickets ist die Wahrheit; das hier ist
  * nur die Erinnerung, es noch einmal zu versuchen.
  */
-import type { PendingLink } from '../../shared/contract/workflow'
+import type { PendingLink } from '../contract/workflow'
 
 /** So viele hält die App je Umgebung höchstens; die ältesten fallen weg. */
 const MAX_PENDING_LINKS = 100

@@ -14,7 +14,7 @@ import { Failed, failureOf } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { TerminalScreen } from '../../shared/terminal'
 import type { ListedNow } from '../sessions/activity'
-import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from './prompt-screen'
+import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from '../../shared/rename/prompt-screen'
 
 /** Das `claude attach` einer Session, genau das, was beim Fragen lief. */
 export interface RenameTerminal {

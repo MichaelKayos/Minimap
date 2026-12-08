@@ -3,7 +3,7 @@
  * Für den Nutzer bleibt es dieselbe Session: Die alte ID zählt dann nicht mehr
  * als eigene. Ihr Transkript nennt die neue.
  */
-import type { SessionLocation } from '../../shared/session'
+import type { SessionLocation } from '../session'
 
 interface Continuations {
   /** Abgelöste Sessions. Sie stehen nirgends mehr für sich. */

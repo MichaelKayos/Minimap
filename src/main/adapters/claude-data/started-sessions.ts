@@ -8,7 +8,7 @@
 import { open } from 'node:fs/promises'
 import type { StartedSession } from '../../ports/claude-data'
 import { followLines } from './follow-lines'
-import { isObject, parseLine, type Json } from './transcript-lines'
+import { isObject, parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
 
 /** Ruft der Befehl `claude` mit `--bg` auf? `cat bg.stdout.txt` zählt nicht. */
 const BG_COMMAND = /(?:^|[\s;&|(])claude(?:\.exe)?\b[^\n]*\s--bg\b/

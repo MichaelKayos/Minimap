@@ -22,8 +22,8 @@ import type {
   TranscriptSummary
 } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
-import { continuationsAmong } from './continuations'
-import { subagentStatus } from './subagent-status'
+import { continuationsAmong } from '../../shared/sessions/continuations'
+import { subagentStatus } from '../../shared/sessions/subagent-status'
 import type { StartCandidate, StartedFromPairs } from './started-from'
 import { withStartedFrom } from './started-from'
 

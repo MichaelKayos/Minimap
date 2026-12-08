@@ -40,7 +40,7 @@ vi.mock('../../explorer/entries', () => ({ resolveEntry: vi.fn() }))
 vi.mock('../../workflow/config-store', () => ({ saveWorkflowConfig: vi.fn(), workflowDefaults: vi.fn() }))
 vi.mock('../../workflow/images', () => ({ readTicketImage: vi.fn() }))
 vi.mock('../../workflow/read', () => ({ resolveRoot: vi.fn() }))
-vi.mock('../../workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
+vi.mock('../../../shared/workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
 vi.mock('../../workflow/preferences', () => ({ boardPreferences: vi.fn(), setBoardPreferences: vi.fn() }))
 vi.mock('../../workflow/write', () => ({
   checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()

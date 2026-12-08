@@ -6,7 +6,7 @@
 import { open } from 'node:fs/promises'
 import { originOfEntrypoint } from '../../../shared/session'
 import type { TranscriptSummary } from '../../ports/claude-data'
-import { asTyped, continuationLine, MARKERS, messageLine, textOf } from './transcript-lines'
+import { asTyped, continuationLine, MARKERS, messageLine, textOf } from '../../../shared/claude-data/transcript-lines'
 
 const MAX_MESSAGE_LENGTH = 300
 
