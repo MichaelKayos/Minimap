@@ -1,33 +1,21 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseClaudeRuntime, RESOLVE_SCRIPT } from './darwin-runtime'
+import { parseClaudeRuntime, RESOLVE_SCRIPT, type ClaudeRuntime } from './darwin-runtime'
 
-const env = 'PATH=/opt/homebrew/bin:/usr/bin\0HOME=/Users/alice\0MULTI=eins\nzwei\0PWD=/irgendwo\0SHLVL=2\0_=/usr/bin/env\0'
+/** Ausgabe des Skripts und erwartete Laufzeit, auch für eine zweite Implementierung (technik/62). */
+interface RuntimeCase {
+  name: string
+  output: string
+  expected: ClaudeRuntime
+}
+
+const cases = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'darwin-runtime.json'), 'utf8')) as RuntimeCase[]
 
 describe('Claude Code einmal aus der Login-Shell auflösen', () => {
-  it('startet ein Programm direkt, mit den exportierten Variablen der Shell', () => {
-    const runtime = parseClaudeRuntime(`claude: command\n\0/Users/alice/.local/bin/claude\n\0${env}`)
-
-    expect(runtime).toEqual({
-      kind: 'direct',
-      file: '/Users/alice/.local/bin/claude',
-      env: { PATH: '/opt/homebrew/bin:/usr/bin', HOME: '/Users/alice', MULTI: 'eins\nzwei' }
-    })
-  })
-
-  it.each(['alias', 'function', 'builtin', 'reserved'])('bleibt bei einem %s auf dem Weg über die Shell', (kind) => {
-    const runtime = parseClaudeRuntime(`claude: ${kind}\n\0/Users/alice/.local/bin/claude\n\0${env}`)
-
-    expect(runtime).toMatchObject({ kind: 'shell', reason: kind })
-    // Auch dann gelten die Variablen der Shell, etwa für die Einstellungen.
-    expect(runtime.env['PATH']).toBe('/opt/homebrew/bin:/usr/bin')
-  })
-
-  it('meldet ein fehlendes claude', () => {
-    expect(parseClaudeRuntime(`claude: none\n\0\0${env}`)).toMatchObject({ kind: 'missing' })
-  })
-
-  it('bleibt bei einem Programm ohne absoluten Pfad auf dem Weg über die Shell', () => {
-    expect(parseClaudeRuntime(`claude: command\n\0claude\n\0${env}`)).toMatchObject({ kind: 'shell' })
+  // Bei einem Weg über die Shell gelten die Variablen der Shell auch, etwa für die Einstellungen.
+  it.each(cases)('$name', ({ output, expected }) => {
+    expect(parseClaudeRuntime(output)).toEqual(expected)
   })
 
   it('fragt Art, Pfad und Variablen in einem Lauf ab', () => {

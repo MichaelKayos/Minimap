@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { copyFile, link, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -9,50 +10,20 @@ import { collectTimings, type TimedOperation } from '../../../shared/timing'
 import { ClaudeNotStarted, createWindowsPlatform, readableWorkerFailure, windowsPlatform } from './win32'
 import { claudeEnvironment } from './win32-launch'
 
+/** Umgebung hinein, Umgebung für claude heraus, auch für eine zweite Implementierung (technik/62). */
+interface EnvironmentCase {
+  name: string
+  input: Record<string, string>
+  expected: Record<string, string>
+}
+
+const environmentCases = JSON.parse(
+  readFileSync(join(import.meta.dirname, 'fixtures', 'claude-environment.json'), 'utf8')
+) as EnvironmentCase[]
+
 describe('Umgebung für claude unter Windows', () => {
-  const OWN = { TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
-
-  it('setzt TERM und COLORTERM selbst: node-pty setzt TERM unter Windows nicht', () => {
-    const env = claudeEnvironment({ PATH: 'C:\\bin', TERM: 'dumb' })
-    expect(env).toEqual({ PATH: 'C:\\bin', ...OWN })
-  })
-
-  it('nimmt NO_COLOR und FORCE_COLOR heraus, in jeder Schreibweise: sonst zeigt claude attach keine Farben', () => {
-    const env = claudeEnvironment({ PATH: 'C:\\bin', NO_COLOR: '1', force_color: '0', Term: 'dumb' })
-    expect(env).toEqual({ PATH: 'C:\\bin', ...OWN })
-  })
-
-  it('nimmt die Kennung des startenden Terminals heraus: Minimap ist das Terminal', () => {
-    const env = claudeEnvironment({
-      PATH: 'C:\\bin',
-      CLAUDE_CONFIG_DIR: 'D:\\claude',
-      TERM_PROGRAM: 'vscode',
-      TERM_PROGRAM_VERSION: '1.99.0',
-      WT_SESSION: 'abc',
-      WT_PROFILE_ID: '{1}',
-      VSCODE_PID: '42',
-      vscode_injection: '1',
-      MSYSTEM: 'MINGW64',
-      ConEmuANSI: 'ON',
-      ANSICON: '80x25',
-      CLAUDECODE: '1',
-      CLAUDE_CODE_ENTRYPOINT: 'cli'
-    })
-    expect(env).toEqual({ PATH: 'C:\\bin', CLAUDE_CONFIG_DIR: 'D:\\claude', ...OWN })
-  })
-
-  it('nimmt GIT_ASKPASS aus VS Code und TERMINAL_EMULATOR heraus (B11)', () => {
-    const fromVsCode = claudeEnvironment({
-      PATH: 'C:\\bin',
-      GIT_ASKPASS: 'c:\\Code\\askpass.sh',
-      VSCODE_GIT_ASKPASS_NODE: 'Code.exe',
-      VSCODE_GIT_IPC_HANDLE: '\\\\.\\pipe\\vscode-git',
-      TERMINAL_EMULATOR: 'JetBrains-JediTerm'
-    })
-    expect(fromVsCode).toEqual({ PATH: 'C:\\bin', ...OWN })
-    // Ein eigenes GIT_ASKPASS ohne VS Code bleibt.
-    expect(claudeEnvironment({ PATH: 'C:\\bin', GIT_ASKPASS: 'C:\\tools\\askpass.exe' }))
-      .toEqual({ PATH: 'C:\\bin', GIT_ASKPASS: 'C:\\tools\\askpass.exe', ...OWN })
+  it.each(environmentCases)('$name', ({ input, expected }) => {
+    expect(claudeEnvironment(input)).toEqual(expected)
   })
 })
 

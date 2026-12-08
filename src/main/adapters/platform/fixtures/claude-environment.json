@@ -1,0 +1,85 @@
+[
+  {
+    "name": "setzt TERM und COLORTERM selbst: node-pty setzt TERM unter Windows nicht",
+    "input": {
+      "PATH": "C:\\bin",
+      "TERM": "dumb"
+    },
+    "expected": {
+      "PATH": "C:\\bin",
+      "TERM": "xterm-256color",
+      "COLORTERM": "truecolor",
+      "FORCE_HYPERLINK": "1"
+    }
+  },
+  {
+    "name": "nimmt NO_COLOR und FORCE_COLOR heraus, in jeder Schreibweise: sonst zeigt claude attach keine Farben",
+    "input": {
+      "PATH": "C:\\bin",
+      "NO_COLOR": "1",
+      "force_color": "0",
+      "Term": "dumb"
+    },
+    "expected": {
+      "PATH": "C:\\bin",
+      "TERM": "xterm-256color",
+      "COLORTERM": "truecolor",
+      "FORCE_HYPERLINK": "1"
+    }
+  },
+  {
+    "name": "nimmt die Kennung des startenden Terminals heraus: Minimap ist das Terminal",
+    "input": {
+      "PATH": "C:\\bin",
+      "CLAUDE_CONFIG_DIR": "D:\\claude",
+      "TERM_PROGRAM": "vscode",
+      "TERM_PROGRAM_VERSION": "1.99.0",
+      "WT_SESSION": "abc",
+      "WT_PROFILE_ID": "{1}",
+      "VSCODE_PID": "42",
+      "vscode_injection": "1",
+      "MSYSTEM": "MINGW64",
+      "ConEmuANSI": "ON",
+      "ANSICON": "80x25",
+      "CLAUDECODE": "1",
+      "CLAUDE_CODE_ENTRYPOINT": "cli"
+    },
+    "expected": {
+      "PATH": "C:\\bin",
+      "CLAUDE_CONFIG_DIR": "D:\\claude",
+      "TERM": "xterm-256color",
+      "COLORTERM": "truecolor",
+      "FORCE_HYPERLINK": "1"
+    }
+  },
+  {
+    "name": "nimmt GIT_ASKPASS aus VS Code und TERMINAL_EMULATOR heraus (B11)",
+    "input": {
+      "PATH": "C:\\bin",
+      "GIT_ASKPASS": "c:\\Code\\askpass.sh",
+      "VSCODE_GIT_ASKPASS_NODE": "Code.exe",
+      "VSCODE_GIT_IPC_HANDLE": "\\\\.\\pipe\\vscode-git",
+      "TERMINAL_EMULATOR": "JetBrains-JediTerm"
+    },
+    "expected": {
+      "PATH": "C:\\bin",
+      "TERM": "xterm-256color",
+      "COLORTERM": "truecolor",
+      "FORCE_HYPERLINK": "1"
+    }
+  },
+  {
+    "name": "lässt ein eigenes GIT_ASKPASS ohne VS Code stehen (B11)",
+    "input": {
+      "PATH": "C:\\bin",
+      "GIT_ASKPASS": "C:\\tools\\askpass.exe"
+    },
+    "expected": {
+      "PATH": "C:\\bin",
+      "GIT_ASKPASS": "C:\\tools\\askpass.exe",
+      "TERM": "xterm-256color",
+      "COLORTERM": "truecolor",
+      "FORCE_HYPERLINK": "1"
+    }
+  }
+]

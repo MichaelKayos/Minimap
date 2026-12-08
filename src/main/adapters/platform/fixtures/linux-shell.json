@@ -1,0 +1,7 @@
+[
+  { "name": "nimmt zsh mit dem Skript von macOS", "shell": "/usr/bin/zsh", "expected": { "shell": "/usr/bin/zsh", "script": "zsh" } },
+  { "name": "nimmt bash mit dem Skript für bash", "shell": "/bin/bash", "expected": { "shell": "/bin/bash", "script": "bash" } },
+  { "name": "fragt bei fish bash", "shell": "/usr/bin/fish", "expected": { "shell": "bash", "script": "bash" } },
+  { "name": "fragt bei sh bash", "shell": "/bin/sh", "expected": { "shell": "bash", "script": "bash" } },
+  { "name": "fragt ohne bekannte Login-Shell bash", "shell": null, "expected": { "shell": "bash", "script": "bash" } }
+]
