@@ -35,6 +35,12 @@ interface ArchiveCase {
   content: Record<string, unknown>
 }
 
+/** Verlegter Ordner: `cwd` der Session passt nicht zum Namen ihres Projektordners. */
+interface RelocatedCases {
+  rename: RenameCase
+  archive: ArchiveCase
+}
+
 const ENV_NAMES = ['CLAUDE_CONFIG_DIR', 'HOME', 'USERPROFILE'] as const
 let saved: Partial<Record<(typeof ENV_NAMES)[number], string | undefined>>
 let root: string
@@ -115,40 +121,61 @@ describe('Agent SDK gegen das Fixture-Home', () => {
   // Der Projektordner der Fixture kodiert einen POSIX-Pfad. Unter Windows
   // kodierte das SDK den Arbeitsordner mit Laufwerk und fände ihn nicht.
   it.skipIf(process.platform === 'win32')('Umbenennen hängt genau eine Zeile ans Transkript', async () => {
-    const expected = readJson<RenameCase>('expected', 'rename.json')
-    const before = snapshotFiles()
-    const session = (await data.listSessions()).find((info) => info.sessionId === expected.sessionId)
-
-    guardConfigDir()
-    await data.renameSession(expected.sessionId, expected.title, session?.cwd ?? '')
-
-    const after = snapshotFiles()
-    expect(after.get(expected.file)).toBe(`${before.get(expected.file)}${expected.appendedLine}\n`)
-    for (const [file, content] of before) if (file !== expected.file) expect(after.get(file), file).toBe(content)
-    expect([...after.keys()].sort()).toEqual([...before.keys()].sort())
+    await expectRenamed(readJson<RenameCase>('expected', 'rename.json'))
   })
 
   it.skipIf(process.platform === 'win32')('Archivieren legt nur die Marke neben das Transkript', async () => {
-    const expected = readJson<ArchiveCase>('expected', 'archive.json')
-    const before = snapshotFiles()
-    const session = (await data.listSessions()).find((info) => info.sessionId === expected.sessionId)
-    const started = Date.now()
+    await expectArchived(readJson<ArchiveCase>('expected', 'archive.json'))
+  })
 
-    guardConfigDir()
-    await data.archiveSession(expected.sessionId, session?.cwd ?? '')
+  // Verlegter Ordner (sessions/45): Der `cwd` der Sessions in `D--demo` passt
+  // nicht zum Ordnernamen. Mit `dir` findet das SDK sie nicht; der Adapter
+  // fragt dann ohne `dir`, und das SDK durchsucht alle Projektordner.
+  it.skipIf(process.platform === 'win32')('Umbenennen findet eine Session in einem verlegten Ordner', async () => {
+    await expectRenamed(readJson<RelocatedCases>('expected', 'relocated.json').rename)
+  })
 
-    const after = snapshotFiles()
-    expect(before.has(expected.file)).toBe(false)
-    const mark = JSON.parse(after.get(expected.file) ?? '{}') as Record<string, unknown>
-    // `at` ist die Uhrzeit des Archivierens: geprüft, dann ersetzt.
-    const at = Date.parse(String(mark['at']))
-    expect(at).toBeGreaterThanOrEqual(started - 1000)
-    expect(at).toBeLessThanOrEqual(Date.now() + 1000)
-    expect({ ...mark, at: CLOCK }).toEqual(expected.content)
-    after.delete(expected.file)
-    expect(after).toEqual(before)
-    // Das Transkript bleibt, wie es war; die Auflistung zeigt die Marke.
-    expect(statSync(inHome(expected.file.replace(/\/archived\.json$/, '.jsonl'))).mtimeMs).toBe(session?.lastModified)
-    expect((await listed()).find((info) => info['sessionId'] === expected.sessionId)).toMatchObject({ archived: true })
+  it.skipIf(process.platform === 'win32')('Archivieren findet eine Session in einem verlegten Ordner', async () => {
+    await expectArchived(readJson<RelocatedCases>('expected', 'relocated.json').archive)
   })
 })
+
+/** Benennt um wie Minimap (`cwd` aus der Auflistung als `dir`); nur die erwartete Zeile kommt dazu. */
+async function expectRenamed(expected: RenameCase): Promise<void> {
+  const before = snapshotFiles()
+  const session = (await data.listSessions()).find((info) => info.sessionId === expected.sessionId)
+  expect(session, expected.sessionId).toBeDefined()
+
+  guardConfigDir()
+  await data.renameSession(expected.sessionId, expected.title, session?.cwd ?? '')
+
+  const after = snapshotFiles()
+  expect(after.get(expected.file)).toBe(`${before.get(expected.file)}${expected.appendedLine}\n`)
+  for (const [file, content] of before) if (file !== expected.file) expect(after.get(file), file).toBe(content)
+  expect([...after.keys()].sort()).toEqual([...before.keys()].sort())
+}
+
+/** Archiviert wie Minimap; nur die Marke kommt neben das Transkript. */
+async function expectArchived(expected: ArchiveCase): Promise<void> {
+  const before = snapshotFiles()
+  const session = (await data.listSessions()).find((info) => info.sessionId === expected.sessionId)
+  expect(session, expected.sessionId).toBeDefined()
+  const started = Date.now()
+
+  guardConfigDir()
+  await data.archiveSession(expected.sessionId, session?.cwd ?? '')
+
+  const after = snapshotFiles()
+  expect(before.has(expected.file)).toBe(false)
+  const mark = JSON.parse(after.get(expected.file) ?? '{}') as Record<string, unknown>
+  // `at` ist die Uhrzeit des Archivierens: geprüft, dann ersetzt.
+  const at = Date.parse(String(mark['at']))
+  expect(at).toBeGreaterThanOrEqual(started - 1000)
+  expect(at).toBeLessThanOrEqual(Date.now() + 1000)
+  expect({ ...mark, at: CLOCK }).toEqual(expected.content)
+  after.delete(expected.file)
+  expect(after).toEqual(before)
+  // Das Transkript bleibt, wie es war; die Auflistung zeigt die Marke.
+  expect(statSync(inHome(expected.file.replace(/\/archived\.json$/, '.jsonl'))).mtimeMs).toBe(session?.lastModified)
+  expect((await listed()).find((info) => info['sessionId'] === expected.sessionId)).toMatchObject({ archived: true })
+}

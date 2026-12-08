@@ -1,0 +1,13 @@
+{
+  "rename": {
+    "sessionId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "title": "Datei gelesen",
+    "file": "projects/D--demo/aaaaaaaa-0000-4000-8000-000000000001.jsonl",
+    "appendedLine": "{\"type\":\"custom-title\",\"customTitle\":\"Datei gelesen\",\"sessionId\":\"aaaaaaaa-0000-4000-8000-000000000001\"}"
+  },
+  "archive": {
+    "sessionId": "bbbbbbbb-0000-4000-8000-000000000002",
+    "file": "projects/D--demo/bbbbbbbb-0000-4000-8000-000000000002/archived.json",
+    "content": { "archived": true, "at": "<Zeit>", "by": "sdk" }
+  }
+}
