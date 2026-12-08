@@ -43,3 +43,8 @@ Bezug: aufgetreten während der Zusammenführung der Tauri-Bereitschaft ([Plan](
 - [ ] `npm run check` grün.
 
 ## Comments
+- Diagnose (Koordination, 2026-12-08, auf `23ff495`): 5 volle Läufe (4 grün, 1 rot) und 7 Läufe der Fake-Stufe mit CPU-Messung je Electron-Prozess alle 2 s (6 grün, 1 rot). Beide roten Läufe: ab Fall 54/55 („Datei bearbeiten …“) langsam (4–18 s statt < 1 s, glatte Sekunden), Fall 63 „Datei aufs Terminal ziehen … im Vollbild“ scheitert an `article.has-live` nach 10 s. Der Beginn ist also nicht an Fall 5 gebunden.
+- Während der langsamen Phase sind alle Electron-Prozesse untätig (0–2 % CPU). Die App ist nicht überlastet, sie wartet; glatte Sekunden passen zum 1-s-Takt, in dem Playwright nachfragt, wenn die Seite keine Bilder (Frames) liefert.
+- Alle 4 roten Läufe des Tages fielen in Zeiten, in denen der Bildschirm gesperrt bzw. aus war (Cinnamon unter X11, `:0`; Bildschirmschoner nach 15 min, Bildschirm aus nach 30 min ohne Eingabe). In zwei Fällen passt der Beginn auf den Moment, in dem der Bildschirm ausging (18:42:00 → 18:42:33; ca. 18:05:35 → ca. 18:06). Nicht jeder Lauf bei ausgeschaltetem Bildschirm war rot. In Zeiten mit Eingaben war kein Lauf rot.
+- Vermutung: Kein Fehler der App, sondern die Umgebung. Das Fenster, das offen ist, wenn der Bildschirm ausgeht (oder sich an der Anzeige etwas ändert), bekommt keine Frames mehr; ein neu gestartetes Fenster läuft wieder normal. CI läuft unter einer virtuellen Anzeige und ist davon nicht betroffen.
+- Noch nicht bewiesen. Gegenprobe: während eines Laufs den Bildschirm ausschalten (`xset dpms force off`) bzw. E2E unter `xvfb-run` laufen lassen.
