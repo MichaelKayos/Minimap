@@ -6,6 +6,7 @@
 import type { WebContents } from 'electron'
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
+import { terminalNotice } from '../shared/terminal-notice'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
@@ -120,6 +121,9 @@ export function attachTerminal(
     timings.exited()
     clearTimeout(showAllTimeout)
     if (!isCurrent()) return
+    // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal.
+    const notice = terminalNotice(exit)
+    if (notice) output.receive(notice)
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
     attachments.delete(session.id)

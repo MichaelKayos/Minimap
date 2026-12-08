@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DA1_ANSWER } from './windows-pty-da1'
-import { fatalExit, ptyHost, type FakeablePty, type PtyMessage } from './windows-pty-host'
+import { DA1_ANSWER } from './da1'
+import { fatalExit, ptyHost, type FakeablePty, type PtyMessage } from './host'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {
@@ -54,7 +54,7 @@ describe('Ein Helfer für viele Terminals', () => {
     expect(ptys[0]!.kill).toHaveBeenCalledTimes(1)
     expect(ptys[1]!.kill).not.toHaveBeenCalled()
     ptys[0]!.end(1)
-    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, swallowed: { socket: 1 } })
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, beforeOutput: true, killed: true, swallowed: { socket: 1 } })
     ptys[1]!.output('weiter da')
     expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter da' })
   })
@@ -93,7 +93,7 @@ describe('Ein Helfer für viele Terminals', () => {
     start(1)
     start(2)
     ptys[0]!.end(0)
-    expect(sent).toContainEqual({ kind: 'exit', id: 1, exitCode: 0 })
+    expect(sent).toContainEqual({ kind: 'exit', id: 1, exitCode: 0, beforeOutput: true, killed: false })
     // Nachrichten an das beendete Terminal gehen ins Leere.
     host.handle({ kind: 'write', id: 1, data: 'weg' })
     expect(ptys[0]!.write).not.toHaveBeenCalled()
@@ -124,7 +124,7 @@ describe('Ein Helfer für viele Terminals', () => {
     host.handle({ kind: 'start', id: 7, file: 'claude', args: [], options: {} })
     expect(sent).toEqual([
       { kind: 'open-failed', id: 7, error: 'Error: kaputt' },
-      { kind: 'exit', id: 7, exitCode: 1 }
+      { kind: 'exit', id: 7, exitCode: 1, beforeOutput: true, killed: false }
     ])
   })
 
@@ -156,14 +156,11 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
     expect(killProcess).not.toHaveBeenCalled()
   })
 
-  it('endet der Prozess vor der ersten Ausgabe, meldet der Helfer „Start gescheitert“ mit Code', () => {
+  it('endet der Prozess vor der ersten Ausgabe, meldet der Helfer das mit Code im Ende (Start gescheitert)', () => {
     const { sent, ptys, start } = setup()
     start(1)
     ptys[0]!.end(-1)
-    expect(sent.slice(-2)).toEqual([
-      { kind: 'start-failed', id: 1, exitCode: -1 },
-      { kind: 'exit', id: 1, exitCode: -1 }
-    ])
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: -1, beforeOutput: true, killed: false })
   })
 
   it('nach der ersten Ausgabe oder nach kill ist ein Ende kein gescheiterter Start', () => {
@@ -174,7 +171,10 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
     ptys[0]!.end(1)
     host.handle({ kind: 'kill', id: 2 })
     ptys[1]!.end(1)
-    expect(sent.filter(({ kind }) => kind === 'start-failed')).toEqual([])
+    expect(sent.filter(({ kind }) => kind === 'exit')).toEqual([
+      { kind: 'exit', id: 1, exitCode: 1, beforeOutput: false, killed: false },
+      { kind: 'exit', id: 2, exitCode: 1, beforeOutput: true, killed: true }
+    ])
   })
 
   it('beantwortet DA1 im Vorspann des ConPTY sofort und schickt den Rest mit der ersten Ausgabe', () => {
@@ -195,7 +195,7 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
     ])
     // Der Vorspann allein ist keine Ausgabe von claude.
     ptys[0]!.end(1)
-    expect(sent).toContainEqual({ kind: 'start-failed', id: 1, exitCode: 1 })
+    expect(sent).toContainEqual({ kind: 'exit', id: 1, exitCode: 1, beforeOutput: true, killed: false })
   })
 
   it('eine spätere Abfrage geht wie jede Ausgabe an die Oberfläche', () => {
@@ -215,7 +215,7 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
     host.handle({ kind: 'write', id: 1, data: 'b' })
     ptys[0]!.output('x')
     ptys[0]!.end(0)
-    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, swallowed: { write: 2 } })
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, beforeOutput: false, killed: false, swallowed: { write: 2 } })
   })
 })
 
@@ -264,7 +264,7 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
       ptys[0]!.end(0)
       expect(sent.slice(-2)).toEqual([
         { kind: 'data', id: 1, data: 'Tschüss' },
-        { kind: 'exit', id: 1, exitCode: 0 }
+        { kind: 'exit', id: 1, exitCode: 0, beforeOutput: false, killed: false }
       ])
       vi.advanceTimersByTime(10)
       expect(data(sent)).toHaveLength(1)

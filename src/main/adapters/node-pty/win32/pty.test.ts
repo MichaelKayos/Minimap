@@ -1,0 +1,286 @@
+import { EventEmitter } from 'node:events'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PtyExit, PtyHandle, PtyPort } from '../../../ports/pty'
+
+type Helper = EventEmitter & { postMessage: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn>; stderr: EventEmitter }
+const forks = vi.hoisted(() => [] as unknown[])
+const forkOptions = vi.hoisted(() => [] as unknown[])
+vi.mock('electron', () => ({
+  utilityProcess: {
+    fork: (_path: string, _args: string[], options: unknown) => {
+      forkOptions.push(options)
+      const process = Object.assign(new EventEmitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new EventEmitter() })
+      forks.push(process)
+      return process
+    }
+  }
+}))
+vi.mock('./process?modulePath', () => ({ default: 'helper.js' }))
+vi.mock('../../../../shared/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
+
+const log = { error: vi.fn(), info: vi.fn() }
+let port: PtyPort
+beforeEach(async () => {
+  forks.length = 0
+  log.error.mockClear()
+  log.info.mockClear()
+  vi.resetModules()
+  const { windowsPty } = await import('./pty')
+  port = windowsPty(log)
+})
+
+const request = { file: 'C:\\claude.exe', args: ['attach', 'abc'], cwd: 'C:\\projekt', env: { TERM: 'xterm-256color' }, cols: 80, rows: 24 }
+const spawn = (): PtyHandle => port.spawn(request)
+
+const helper = (index = 0): Helper => forks[index] as Helper
+/** Was die Terminals an den Helfer geschickt haben. */
+const requests = (of: Helper, kind: string) =>
+  of.postMessage.mock.calls.map(([message]) => message as { kind: string; id: number }).filter((message) => message.kind === kind)
+/** Die Nummer des zuletzt gestarteten Terminals. */
+const lastId = (of = helper()) => requests(of, 'start').at(-1)!.id
+const exited = (exitCode: number, facts: { beforeOutput?: boolean; killed?: boolean } = {}) =>
+  ({ kind: 'exit', exitCode, beforeOutput: false, killed: false, ...facts })
+
+function watch(pty: PtyHandle) {
+  const output: string[] = []
+  const exits: PtyExit[] = []
+  pty.onData((data) => output.push(data))
+  pty.onExit((exit) => exits.push(exit))
+  return { output, exits }
+}
+
+/** Lässt wartende `then` laufen. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+describe('Ein Helfer für alle Terminals', () => {
+  it('liest nur stderr des Helfers; stdout geht nirgends hin und kann nicht volllaufen (Nachlauf 02)', () => {
+    forkOptions.length = 0
+    port.warmUp()
+    expect(forkOptions[0]).toMatchObject({ stdio: ['ignore', 'ignore', 'pipe'] })
+  })
+
+  it('steht schon vor dem ersten Terminal bereit und bleibt einer', () => {
+    port.warmUp()
+    expect(forks).toHaveLength(1)
+    spawn()
+    spawn()
+    expect(forks).toHaveLength(1)
+    const ids = requests(helper(), 'start').map(({ id }) => id)
+    expect(new Set(ids).size).toBe(2)
+    expect(port.waitsForExitsOnQuit).toBe(true)
+  })
+
+  it('startet im Helfer mit Befehl, Ordner, Umgebung und Größe', () => {
+    spawn()
+    expect(requests(helper(), 'start')[0]).toEqual({
+      kind: 'start', id: 1, file: 'C:\\claude.exe', args: ['attach', 'abc'],
+      options: { name: 'xterm-256color', cols: 80, rows: 24, cwd: 'C:\\projekt', env: { TERM: 'xterm-256color' } }
+    })
+  })
+
+  it('verteilt Ausgabe und Ende nach der Nummer', () => {
+    const first = watch(spawn())
+    const second = watch(spawn())
+    const [a, b] = requests(helper(), 'start').map(({ id }) => id)
+    helper().emit('message', { kind: 'data', id: b, data: 'zwei' })
+    helper().emit('message', { kind: 'data', id: a, data: 'eins' })
+    helper().emit('message', { id: a, ...exited(0) })
+    expect(first).toEqual({ output: ['eins'], exits: [{ kind: 'exited', code: 0, beforeOutput: false, killed: false }] })
+    expect(second).toEqual({ output: ['zwei'], exits: [] })
+    expect(helper().kill).not.toHaveBeenCalled()
+  })
+
+  it('hangup und terminate sind dasselbe erste kill, force das zweite; nie ein drittes (node-pty #983)', async () => {
+    const pty = spawn()
+    helper().emit('message', { kind: 'started', id: lastId() })
+    pty.kill('hangup')
+    pty.kill('terminate')
+    pty.kill('terminate')
+    expect(requests(helper(), 'kill')).toHaveLength(1)
+    pty.kill('force')
+    pty.kill('force')
+    await settle()
+    expect(requests(helper(), 'kill')).toHaveLength(1)
+    expect(requests(helper(), 'force')).toHaveLength(1)
+    expect(helper().kill).not.toHaveBeenCalled()
+  })
+
+  it('force wartet auf started und schließt zuerst die Pseudokonsole', async () => {
+    const pty = spawn()
+    pty.kill('force')
+    await settle()
+    expect(requests(helper(), 'force')).toHaveLength(0)
+    helper().emit('message', { kind: 'started', id: lastId() })
+    await settle()
+    expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual(['start', 'kill', 'force'])
+  })
+
+  it('endet der Helfer, enden alle Terminals mit host-lost, und ein neues Anhängen geht danach', () => {
+    vi.useFakeTimers()
+    const first = watch(spawn())
+    const second = watch(spawn())
+    const [a] = requests(helper(), 'start').map(({ id }) => id)
+    helper().emit('message', { kind: 'started', id: a })
+    vi.advanceTimersByTime(5_000)
+    helper().emit('exit', 1)
+    vi.useRealTimers()
+    for (const terminal of [first, second]) {
+      expect(terminal.output).toEqual([])
+      expect(terminal.exits).toEqual([{ kind: 'host-lost' }])
+    }
+    // Der Helfer startet neu und nimmt das nächste Terminal.
+    expect(forks).toHaveLength(2)
+    const third = watch(spawn())
+    helper(1).emit('message', { kind: 'data', id: lastId(helper(1)), data: 'wieder da' })
+    expect(third.output).toEqual(['wieder da'])
+  })
+
+  it('stürzt er gleich nach dem Start ab, startet er erst mit dem nächsten Terminal neu', () => {
+    const first = watch(spawn())
+    helper().emit('exit', 1)
+    expect(first.exits).toEqual([{ kind: 'host-lost' }])
+    expect(forks).toHaveLength(1)
+    spawn()
+    expect(forks).toHaveLength(2)
+  })
+
+  it('startet den Helfer neu, wenn drei Terminals in Folge nicht aufgehen (Nachlauf 02)', () => {
+    port.warmUp()
+    const open = () => {
+      spawn()
+      return lastId()
+    }
+    // Ein gelungener Start dazwischen setzt die Zählung zurück.
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    helper().emit('message', { kind: 'started', id: open() })
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    expect(helper().kill).not.toHaveBeenCalled()
+    helper().emit('message', { kind: 'open-failed', id: open(), error: 'EINVAL' })
+    expect(helper().kill).toHaveBeenCalledOnce()
+    expect(log.error).toHaveBeenCalledWith('ConPTY-Helfer wird neu gestartet', expect.stringContaining('3'))
+  })
+
+  it('beim Beenden der App startet der Helfer nicht neu', () => {
+    port.warmUp()
+    port.shutdown()
+    expect(helper().kill).toHaveBeenCalledOnce()
+    helper().emit('exit', 0)
+    expect(forks).toHaveLength(1)
+  })
+})
+
+describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
+  it('ein gescheiterter Start ist ein Ende vor der Ausgabe mit Code und steht im Protokoll', async () => {
+    const pty = spawn()
+    const terminal = watch(pty)
+    helper().emit('message', { id: lastId(), ...exited(-1, { beforeOutput: true }) })
+    expect(terminal.output).toEqual([])
+    expect(terminal.exits).toEqual([{ kind: 'exited', code: -1, beforeOutput: true, killed: false }])
+    expect(log.error).toHaveBeenCalledWith('Terminal-Start gescheitert', 'Code -1')
+    await expect(pty.started).resolves.toBe(false)
+  })
+
+  it('schreibt Version und ConPTY, Absturz-Stack, open-failed und verschluckte Fehler ins Protokoll', () => {
+    port.warmUp()
+    helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: true, path: 'conpty.dll' } })
+    expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
+    helper().emit('message', { kind: 'fatal', stack: 'Error: kaputt\n    at x' })
+    expect(log.error).toHaveBeenCalledWith('ConPTY-Helfer: Ausnahme', 'Error: kaputt\n    at x')
+    const failing = watch(spawn())
+    helper().emit('message', { kind: 'open-failed', id: lastId(), error: 'Error: nicht da' })
+    expect(log.error).toHaveBeenCalledWith('Terminal öffnen', 'Error: nicht da')
+    expect(failing.exits).toEqual([{ kind: 'open-failed', error: 'Error: nicht da' }])
+    watch(spawn())
+    helper().emit('message', { id: lastId(), ...exited(0), swallowed: { write: 2 } })
+    expect(log.error).toHaveBeenCalledWith('ConPTY-Helfer: verschluckte Fehler', 'write 2')
+  })
+
+  it('protokolliert ein fehlendes mitgeliefertes ConPTY genau einmal, auch bei mehreren Meldungen', () => {
+    port.warmUp()
+    helper().emit('message', { kind: 'conpty-missing', path: 'C:/app/conpty.dll' })
+    helper().emit('message', { kind: 'conpty-missing', path: 'C:/app/conpty.dll' })
+    const missing = log.error.mock.calls.filter(([name]) => String(name).startsWith('Mitgeliefertes ConPTY fehlt'))
+    expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'C:/app/conpty.dll']])
+  })
+
+  it('nennt ein fehlendes mitgeliefertes ConPTY beim Start und meldet es danach nur einmal', () => {
+    port.warmUp()
+    helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: false, path: 'conpty.dll' } })
+    expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
+      nodePty: '1.2.0-beta.19',
+      conpty: 'eingebaut',
+      missing: 'conpty.dll'
+    })
+    helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
+    helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
+    const missing = log.error.mock.calls.filter(([name]) => name === 'Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten')
+    expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'conpty.dll']])
+  })
+
+  it('ignoriert Nachrichten für ein unbekanntes Terminal', () => {
+    const terminal = watch(spawn())
+    helper().emit('message', { kind: 'data', id: -1, data: 'fremd' })
+    expect(terminal.output).toEqual([])
+  })
+
+  it('nennt beim Absturz Code und das Ende von stderr', () => {
+    port.warmUp()
+    helper().stderr.emit('data', Buffer.from('a'.repeat(5_000)))
+    helper().stderr.emit('data', Buffer.from('\nFATAL: zuletzt'))
+    helper().emit('exit', 3)
+    const [operation, details] = log.error.mock.calls.find(([name]) => name === 'ConPTY-Helfer unerwartet beendet')!
+    expect(operation).toBe('ConPTY-Helfer unerwartet beendet')
+    expect(details).toMatch(/^Code 3, 0 Terminals, stderr: a+\nFATAL: zuletzt$/)
+    expect(details.length).toBeLessThan(2_200)
+  })
+
+  it('hängt ein Start 30 s, endet er mit start-timeout, der Helfer endet und die übrigen Terminals melden host-lost', () => {
+    vi.useFakeTimers()
+    const first = watch(spawn())
+    helper().emit('message', { kind: 'started', id: lastId() })
+    vi.advanceTimersByTime(29_000)
+    const second = watch(spawn())
+    vi.advanceTimersByTime(1_000)
+    expect(helper().kill).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(29_000)
+    expect(helper().kill).toHaveBeenCalledOnce()
+    expect(second.output).toEqual([])
+    expect(second.exits).toEqual([{ kind: 'start-timeout' }])
+    helper().emit('exit', 1)
+    vi.useRealTimers()
+    expect(first.exits).toEqual([{ kind: 'host-lost' }])
+    expect(second.exits).toEqual([{ kind: 'start-timeout' }])
+  })
+
+  it('Nachrichten eines alten Helfers erreichen die Terminals des neuen nicht', () => {
+    vi.useFakeTimers()
+    port.warmUp()
+    vi.advanceTimersByTime(5_000)
+    helper().emit('exit', 1)
+    vi.useRealTimers()
+    const terminal = watch(spawn())
+    const id = lastId(helper(1))
+    helper(0).emit('message', { kind: 'data', id, data: 'alt' })
+    helper(0).emit('message', { id, ...exited(0) })
+    helper(1).emit('message', { kind: 'data', id, data: 'neu' })
+    expect(terminal).toEqual({ output: ['neu'], exits: [] })
+  })
+
+  it('Ausgabe, Tippen und Größe gehen durch, nach dem Ende nicht mehr', () => {
+    const pty = spawn()
+    const terminal = watch(pty)
+    const id = lastId()
+    helper().emit('message', { kind: 'started', id })
+    helper().emit('message', { kind: 'data', id, data: 'Hallo' })
+    pty.write('x')
+    pty.resize(100, 30)
+    helper().emit('message', { id, ...exited(0) })
+    pty.write('y')
+    pty.resize(10, 10)
+    pty.kill('terminate')
+    expect(terminal.output).toEqual(['Hallo'])
+    expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual(['start', 'write', 'resize'])
+  })
+})

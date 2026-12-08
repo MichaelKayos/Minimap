@@ -111,6 +111,17 @@ describe('claude --bg im Terminal des Fensters', () => {
     ptys.last().exit({ kind: 'host-lost' })
     await expect(lost).resolves.toMatchObject({ exitCode: CONNECTION_LOST_EXIT_CODE })
   })
+
+  it('schreibt den Hinweis zu einem gescheiterten Start ins Terminal und ins Ergebnis', async () => {
+    const { owner, sent } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 5, ptys.port)
+    ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
+    await expect(run).resolves.toEqual({ stdout: 'Öffnen nicht möglich: Error: EINVAL\r\n', stderr: '', exitCode: 1 })
+    expect(sent).toEqual([
+      { channel: newSession.terminalData.channel, value: { requestId: 5, data: 'Öffnen nicht möglich: Error: EINVAL\r\n' } }
+    ])
+  })
 })
 
 describe('Start-Terminal: die App beendet den Prozess selbst', () => {

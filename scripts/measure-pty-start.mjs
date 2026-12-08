@@ -61,7 +61,7 @@ function attach(id) {
     let firstOutputMs
     term.onData((data) => {
       da1Anywhere += data.split(/\x1b\[0?c/).length - 1
-      // Wie der Helfer (src/main/windows-pty-da1.ts): Vorspann des ConPTY
+      // Wie der Helfer (src/main/adapters/node-pty/win32/da1.ts): Vorspann des ConPTY
       // zurückhalten, DA1 darin sofort beantworten.
       if (first) {
         if (PROLOGUE.test(data)) {

@@ -1,4 +1,9 @@
 {
+  "src/main/adapters/node-pty/win32/pty.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
   "src/main/attention-window.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -150,11 +155,6 @@
     }
   },
   "src/main/window-state-store.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/windows-pty.ts": {
     "no-restricted-imports": {
       "count": 1
     }

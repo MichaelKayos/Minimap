@@ -37,7 +37,7 @@ async function readModel() {
       managedSettingsDir: () => join(home, 'managed'),
       readsLocalSettingsAtRepositoryRoot: false
     },
-    { error: vi.fn() },
+    { error: vi.fn(), info: vi.fn() },
     { listSessions: async () => listed, renameSession: vi.fn(), archiveSession: vi.fn() }
   )
   const all = await data.listSessions()

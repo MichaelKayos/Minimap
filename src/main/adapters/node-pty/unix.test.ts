@@ -37,7 +37,7 @@ const request = { file: '/bin/claude', args: ['attach', 'abc'], cwd: '/projekt',
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
   const node = fakeNodePty(options)
-  const log = { error: vi.fn() }
+  const log = { error: vi.fn(), info: vi.fn() }
   const port = unixPty(log, node.spawn)
   const pty = port.spawn(request)
   const exits: PtyExit[] = []
@@ -109,6 +109,27 @@ describe('PTY unter Unix (node-pty)', () => {
     node.emit('data', 'spät')
     expect(data).toEqual(['Hallo ✓'])
     expect(exits).toEqual([{ kind: 'exited', code: 0, signal: 15, beforeOutput: false, killed: true }])
+  })
+
+  it('bündelt die Ausgabe wie unter Windows: erstes Stück sofort, dann alle 5 ms, der Rest vor dem Ende', () => {
+    vi.useFakeTimers()
+    try {
+      const { node, pty, exits } = setup()
+      const data: string[] = []
+      pty.onData((text) => data.push(text))
+      node.emit('data', 'a')
+      node.emit('data', 'b')
+      node.emit('data', 'c')
+      expect(data).toEqual(['a'])
+      vi.advanceTimersByTime(5)
+      expect(data).toEqual(['a', 'bc'])
+      node.emit('data', 'd')
+      node.emit('exit', { exitCode: 0 })
+      expect(data).toEqual(['a', 'bc', 'd'])
+      expect(exits).toEqual([{ kind: 'exited', code: 0, beforeOutput: false, killed: false }])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('ohne Ausgabe und ohne kill: beforeOutput true, killed false, kein Signal', () => {

@@ -9,26 +9,23 @@ type Disposable = ReturnType<PtyHandle['onData']>
 
 export type KillMode = Parameters<PtyHandle['kill']>[0]
 
-/** Das Ende, wie node-pty es meldet. */
-export interface RawExit {
-  exitCode: number
-  signal?: number | undefined
-}
-
-/** Ein Terminal mit der Form von node-pty, ohne `kill`: Das bildet jeder Adapter selbst ab. */
-interface RawPty {
+/**
+ * Ein Terminal mit der Form von node-pty, ohne `kill`: Das bildet jeder Adapter
+ * selbst ab. `E`: wie es sein Ende meldet.
+ */
+interface RawPty<E> {
   write(data: string): void
   resize(cols: number, rows: number): void
   onData(listener: (data: string) => void): unknown
-  onExit(listener: (exit: RawExit) => void): unknown
+  onExit(listener: (exit: E) => void): unknown
 }
 
-interface HandleOptions {
+interface HandleOptions<E> {
   started: Promise<boolean>
   /** Schickt die Art des Beendens an den Prozess. Je Art höchstens einmal, `force` erst nach dem Start. */
   kill(mode: KillMode): void
-  /** Macht aus dem Ende von node-pty die Fakten des Ports. */
-  exitOf(raw: RawExit, facts: { beforeOutput: boolean; killed: boolean }): PtyExit
+  /** Macht aus dem gemeldeten Ende die Fakten des Ports. */
+  exitOf(raw: E, facts: { beforeOutput: boolean; killed: boolean }): PtyExit
   log: Logger
 }
 
@@ -46,7 +43,7 @@ function listeners<T>() {
   }
 }
 
-export function ptyHandle(raw: RawPty, options: HandleOptions): PtyHandle {
+export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): PtyHandle {
   const { started, log } = options
   const data = listeners<string>()
   const exits = listeners<PtyExit>()

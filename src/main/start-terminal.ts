@@ -7,6 +7,7 @@
 import type { WebContents } from 'electron'
 import { newSession } from '../shared/contract/new-session'
 import type { StartTerminalData, TerminalSize } from '../shared/terminal'
+import { terminalNotice } from '../shared/terminal-notice'
 import { publish } from './ipc/publish'
 import { scopeOf } from './ipc/window-scope'
 import type { ShellResult } from './ports/claude-cli'
@@ -108,6 +109,9 @@ export function runInStartTerminal(
   return new Promise((resolve) => {
     pty.onExit((exit) => {
       stop?.removeEventListener('abort', stopNow)
+      // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal und im Ergebnis.
+      const notice = terminalNotice(exit)
+      if (notice) output.receive(notice)
       output.release()
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)

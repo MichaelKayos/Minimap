@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { spawn } from 'node-pty'
-import { bundledConpty } from './windows-pty-conpty'
-import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './windows-pty-host'
+import { bundledConpty } from './conpty'
+import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
 
 /**
- * Der Helfer für alle Terminals unter Windows (`windows-pty.ts`). Er läuft ab
+ * Der Helfer für alle Terminals unter Windows (`pty.ts`). Er läuft ab
  * dem Start der App. node-pty ist nicht für mehrere Threads gebaut; ein eigener
  * Prozess ist der erprobte Weg (VS Code: `ptyHostMain.ts`).
  */
