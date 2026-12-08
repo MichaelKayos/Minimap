@@ -32,7 +32,7 @@ export interface KeyContext {
   hasSelection: boolean
 }
 
-type KeyAction =
+export type KeyAction =
   | { kind: 'delete' }
   | { kind: 'undo' }
   | { kind: 'redo' }

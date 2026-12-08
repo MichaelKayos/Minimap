@@ -30,7 +30,7 @@ interface CanvasDocumentDeps {
   setTimer(fn: () => void, ms: number): () => void // für Tests ersetzbar
 }
 
-type CanvasNotice =
+export type CanvasNotice =
   /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
   | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
   | { kind: 'invalid' }
