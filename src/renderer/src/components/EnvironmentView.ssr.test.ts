@@ -36,16 +36,13 @@ describe('EnvironmentView', () => {
     setActivePinia(createPinia())
   })
 
-  it('zeigt Kopf, Seitenleiste, Raster beim Laden und Fußzeile', async () => {
+  it('zeigt Seitenleiste, Raster beim Laden und Fußzeile; Knopf und Ordner trägt die Titelzeile', async () => {
     const html = await render()
-    expect(html).toMatch(/^<div class="environment" style="--sidebar-width:\d+px;--drawer-width:\d+px;"> <header class="app-header">/)
-    expect(html).toContain('<button type="button" class="brand" title="')
-    expect(html).not.toContain('environment-label')
-    expect(html).toContain('<div class="inert-slot">')
-    expect(html).toContain('<button type="button" class="button quiet sidebar-toggle" aria-label="')
-    expect(html).toContain('aria-controls="environment-explorer" aria-expanded="false">')
+    // Die frühere Kopfzeile ist in die Titelzeile gewandert (TitleBar.vue in App.vue, app-rahmen/28).
+    expect(html).toMatch(/^<div class="environment" style="--sidebar-width:\d+px;--drawer-width:\d+px;"> <aside id="environment-explorer" class="explorer" aria-label="[^"]+" tabindex="-1">/)
+    expect(html).not.toContain('<header class="app-header">')
+    expect(html).not.toContain('sidebar-toggle')
     expect(html).not.toContain('sidebar-scrim')
-    expect(html).toMatch(/<aside id="environment-explorer" class="explorer" aria-label="[^"]+" tabindex="-1">/)
     expect(html).toContain('class="button quiet switch-folder"')
     expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1">Sessions<\/h1> <div class="list-buttons">/)
     expect(html).not.toContain('context-top')
@@ -64,12 +61,6 @@ describe('EnvironmentView', () => {
     expect(html).toContain('<div class="parking" inert> </div> </div> </main>')
     expect(html).toMatch(/<footer class="statusbar"> <svg[^>]*>.*?<\/svg> <span title="C:\/arbeit\/projekt">C:\/arbeit\/projekt<\/span> <\/footer> <\/div>$/)
     expect(html).not.toContain('operation-stack')
-  })
-
-  it('zeigt außerhalb von Windows den Ordner im Kopf', async () => {
-    host.id = 'linux'
-    const html = await render()
-    expect(html).toMatch(/<span class="environment-label" title="C:\/arbeit\/projekt"> <svg[^>]*>.*?<\/svg> <span>projekt<\/span> <\/span>/)
   })
 
   it('zeigt Zähler, Kacheln, Listen-Knöpfe und den Hinweis zu Terminals', async () => {

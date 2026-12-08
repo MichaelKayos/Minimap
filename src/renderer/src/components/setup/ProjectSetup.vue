@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * „Projekt einrichten …“ (app-rahmen/22): der unaufdringliche Hinweis in der
- * Kopfzeile, solange der Ordner nicht eingerichtet ist, und der Dialog, der
+ * Titelzeile (app-rahmen/28), solange der Ordner nicht eingerichtet ist, und der Dialog, der
  * auch über das Menü aufgeht. Beim ersten Öffnen eines nicht eingerichteten
  * Ordners geht der Dialog einmal von selbst auf (app-rahmen/23), außer der
  * Hinweis ist für ihn ausgeblendet. Der Hinweis meldet sich nicht im Live-Bereich:

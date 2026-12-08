@@ -35,7 +35,7 @@ import {
   terminalForRenaming
 } from '../terminals'
 import { messages } from '../../shared/i18n/current'
-import { bringAppToFront, showStartWindow } from '../windows'
+import { bringAppToFront, setWindowHost, showStartWindow } from '../windows'
 import { quitAfterTerminals } from './quit-drain'
 import { followWindowLifecycle } from './window-lifecycle'
 import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
@@ -73,6 +73,8 @@ const QUIT_WAIT_MS = 5_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
 export function compose({ platform, claudeData }: AppParts): void {
+  // Vor jedem Fenster: Der Rahmen hängt vom System ab (app-rahmen/28).
+  setWindowHost(platform.id)
   // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
   // dieselben Sessions doppelt. Der zweite Start endet sofort.
   if (!app.requestSingleInstanceLock()) {

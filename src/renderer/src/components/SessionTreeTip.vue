@@ -40,6 +40,7 @@ defineExpose({ height: (): number | undefined => box.value?.offsetHeight })
 <style scoped>
 .tip {
   position: fixed;
+  -webkit-app-region: no-drag;
   z-index: 55;
   display: grid;
   gap: 2px;

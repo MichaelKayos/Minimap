@@ -1,0 +1,148 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { mountWithApp } from '../../../../tests/unit/mount'
+import type { Environment } from '../../../shared/environment'
+import { useDrawerStore } from '../stores/drawer'
+import { useTerminalsStore } from '../stores/terminals'
+import TitleBar from './TitleBar.vue'
+
+const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
+
+let unmount: (() => void) | undefined
+afterEach(() => {
+  unmount?.()
+  unmount = undefined
+})
+
+function mountBar(options: { environment?: Environment; host?: 'win32' | 'darwin' | 'linux'; language?: 'de' | 'en' } = {}) {
+  const mounted = mountWithApp(TitleBar, {
+    props: options.environment ? { environment: options.environment } : {},
+    attach: true,
+    language: options.language ?? 'de',
+    api: { host: { id: options.host ?? 'win32' } },
+    stubs: { ProjectSetup: true }
+  })
+  unmount = () => mounted.wrapper.unmount()
+  return mounted
+}
+
+const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit): void => {
+  window.dispatchEvent(new KeyboardEvent(type, init))
+}
+
+describe('TitleBar (app-rahmen/28)', () => {
+  it('Startseite, Laden, Hinweis: nur ☰ und Ziehfläche, ohne die Teile einer Umgebung', () => {
+    const { wrapper } = mountBar()
+    const menu = wrapper.get('button[aria-haspopup="menu"]')
+    expect(menu.attributes('aria-label')).toBe('Menü')
+    expect(menu.attributes('title')).toBe('Menü (Alt)')
+    expect(wrapper.find('.sidebar-toggle').exists()).toBe(false)
+    expect(wrapper.find('.main').exists()).toBe(false)
+    expect(wrapper.get('header').classes()).not.toContain('in-environment')
+  })
+
+  it('☰ öffnet das App-Menü unter dem Knopf, in ganzen CSS-Pixeln', async () => {
+    const { wrapper, api } = mountBar()
+    const button = wrapper.get('button[aria-haspopup="menu"]')
+    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue({ left: 6.4, bottom: 35.6 } as DOMRect)
+    await button.trigger('click')
+    expect(api.app.showMenu).toHaveBeenCalledExactlyOnceWith({ x: 6, y: 36 })
+  })
+
+  it('Umgebung: Knopf der Seitenleiste, Logo und Ordner, „Datei suchen“ mit Kürzel', async () => {
+    const { wrapper } = mountBar({ environment })
+    expect(wrapper.get('header').classes()).toContain('in-environment')
+    const toggle = wrapper.get('.sidebar-toggle')
+    expect(toggle.attributes('aria-label')).toBe('Seitenleiste')
+    expect(toggle.attributes('aria-controls')).toBe('environment-explorer')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    const folder = wrapper.get('.folder')
+    expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
+    expect(folder.text()).toBe('Nordlicht')
+    expect(folder.find('svg.brand-logo').exists()).toBe(true)
+    // Weder Umschalter (29) noch Zurück und Vor (30), auch nicht ausgegraut.
+    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'search'])
+    expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
+
+    const search = wrapper.get('button.search')
+    expect(search.get('.label').text()).toBe('Datei suchen')
+    expect(search.get('kbd').text()).toBe('Ctrl+P')
+    expect(search.get('kbd').attributes('aria-hidden')).toBe('true')
+    expect(search.attributes('title')).toBe('Datei suchen (Ctrl+P)')
+    const openSearch = vi.spyOn(useTerminalsStore(), 'openSearch').mockImplementation(() => {})
+    await search.trigger('click')
+    expect(openSearch).toHaveBeenCalledOnce()
+  })
+
+  it('auf Englisch', () => {
+    const { wrapper } = mountBar({ environment, language: 'en' })
+    expect(wrapper.get('button[aria-haspopup="menu"]').attributes('title')).toBe('Menu (Alt)')
+    expect(wrapper.get('button.search .label').text()).toBe('Find file')
+  })
+
+  it('Schublade offen: Knopf mit aria-expanded, der Rest inert; der Knopf fragt die Umgebung, der Fokus kehrt zu ihm zurück', async () => {
+    const { wrapper } = mountBar({ environment })
+    const drawer = useDrawerStore()
+    const toggled = vi.fn()
+    drawer.handleToggle(toggled)
+    await wrapper.get('.sidebar-toggle').trigger('click')
+    expect(toggled).toHaveBeenCalledOnce()
+
+    drawer.narrow = true
+    drawer.open = true
+    await nextTick()
+    expect(wrapper.get('.sidebar-toggle').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('.sidebar-toggle').attributes('inert')).toBeUndefined()
+    expect(wrapper.get('.main').attributes('inert')).toBeDefined()
+    expect(wrapper.get('button[aria-haspopup="menu"]').attributes('inert')).toBeDefined()
+
+    drawer.focusToggle()
+    expect(document.activeElement).toBe(wrapper.get('.sidebar-toggle').element)
+  })
+
+  it('Alt allein öffnet das Menü am Knopf; AltGr, Alt mit Taste und Alt mit Maus nicht', async () => {
+    const { wrapper, api } = mountBar({ environment })
+    vi.spyOn(wrapper.get('button[aria-haspopup="menu"]').element, 'getBoundingClientRect').mockReturnValue({ left: 6, bottom: 35 } as DOMRect)
+
+    key('keydown', { key: 'Alt', altKey: true })
+    key('keyup', { key: 'Alt' })
+    expect(api.app.showMenu).toHaveBeenCalledExactlyOnceWith({ x: 6, y: 35 })
+
+    // AltGr unter Windows: Strg+Alt.
+    key('keydown', { key: 'Control', ctrlKey: true })
+    key('keydown', { key: 'Alt', ctrlKey: true, altKey: true })
+    key('keydown', { key: 'q', ctrlKey: true, altKey: true })
+    key('keyup', { key: 'Alt', ctrlKey: true })
+    // Alt+F4 und Alt mit Klick.
+    key('keydown', { key: 'Alt', altKey: true })
+    key('keydown', { key: 'F4', altKey: true })
+    key('keyup', { key: 'Alt' })
+    key('keydown', { key: 'Alt', altKey: true })
+    window.dispatchEvent(new Event('pointerdown'))
+    key('keyup', { key: 'Alt' })
+    // Alt+Tab: Das Fenster verliert den Fokus.
+    key('keydown', { key: 'Alt', altKey: true })
+    window.dispatchEvent(new Event('blur'))
+    key('keyup', { key: 'Alt' })
+    expect(api.app.showMenu).toHaveBeenCalledOnce()
+  })
+
+  it('macOS: kein ☰ und Alt öffnet nichts; das Menü steht in der Menüleiste des Systems', () => {
+    const { wrapper, api } = mountBar({ environment, host: 'darwin' })
+    expect(wrapper.find('button[aria-haspopup="menu"]').exists()).toBe(false)
+    expect(wrapper.get('header').classes()).toContain('mac')
+    key('keydown', { key: 'Alt', altKey: true })
+    key('keyup', { key: 'Alt' })
+    expect(api.app.showMenu).not.toHaveBeenCalled()
+  })
+
+  it('ein Fenster ohne Fokus nimmt die Titelzeile zurück', async () => {
+    const { wrapper } = mountBar({ environment })
+    window.dispatchEvent(new Event('blur'))
+    await nextTick()
+    expect(wrapper.get('header').classes()).toContain('inactive')
+    window.dispatchEvent(new Event('focus'))
+    await nextTick()
+    expect(wrapper.get('header').classes()).not.toContain('inactive')
+  })
+})

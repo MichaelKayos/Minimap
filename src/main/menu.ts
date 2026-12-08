@@ -25,6 +25,7 @@ import { languageSetting, onLanguageChanged, setLanguageSetting } from './langua
 import { messages } from '../shared/i18n/current'
 import { ENVIRONMENT_ONLY, menuTemplate } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
+import { changeZoom } from './title-bar'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
@@ -128,7 +129,10 @@ function buildMenu(platform: HostPlatform): void {
         about: (window) => void showAbout(platform, window),
         openLogFolder: () =>
           void openFolder(app.getPath('logs'), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
-        setLanguage: setLanguageSetting
+        setLanguage: setLanguageSetting,
+        zoom: (window, step) => {
+          if (window instanceof BrowserWindow) changeZoom(host, window, step)
+        }
       }, {
         messages: messages(),
         language: languageSetting(),

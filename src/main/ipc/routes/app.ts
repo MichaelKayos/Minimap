@@ -9,6 +9,7 @@ import { quitAnswerReceived } from '../../quit-question'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
+import { showAppMenu } from '../../title-bar'
 import { environmentOf, focusWindowOf, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -16,7 +17,7 @@ import { disposeAll } from './dispose-all'
 
 export function routeApp(
   router: AppRouter,
-  platform: Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>,
+  platform: Pick<HostPlatform, 'id' | 'findClaude' | 'claudeInstallCommand'>,
   cli: Pick<ClaudeCli, 'probeList' | 'probeAttach'>
 ): Disposable {
   let claudeCheck: Promise<ClaudeCheckResult> | undefined
@@ -43,6 +44,7 @@ export function routeApp(
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender)),
+    router.on(app.showMenu, (point, sender) => showAppMenu(platform.id, sender, point)),
     router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
   ])
 }

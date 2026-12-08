@@ -10,6 +10,7 @@ import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '.
 import type { GoCommand } from '../shared/contract/go'
 import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
 import type { PlatformId } from './ports/host-platform'
+import type { ZoomStep } from './title-bar'
 
 export interface MenuActions {
   newSession(window: BaseWindow | undefined): void
@@ -32,6 +33,11 @@ export interface MenuActions {
   about(window: BaseWindow | undefined): void
   openLogFolder(): void
   setLanguage(setting: LanguageSetting): void
+  /**
+   * Vergrößern, Verkleinern, Originalgröße. Nicht über die Rollen von Electron:
+   * Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
+   */
+  zoom(window: BaseWindow | undefined, step: ZoomStep): void
 }
 
 /**
@@ -180,9 +186,10 @@ export function menuTemplate(
     label: m.view.label[host],
     submenu: [
       ...developer,
-      { role: 'resetZoom', label: m.view.resetZoom },
-      { role: 'zoomIn', label: m.view.zoomIn },
-      { role: 'zoomOut', label: m.view.zoomOut },
+      // Dieselben Kürzel wie die Rollen `resetZoom`, `zoomIn` und `zoomOut`.
+      { id: 'zoom-reset', label: m.view.resetZoom, accelerator: 'CommandOrControl+0', click: (_item, window) => actions.zoom(window, 'reset') },
+      { id: 'zoom-in', label: m.view.zoomIn, accelerator: 'CommandOrControl+Plus', click: (_item, window) => actions.zoom(window, 'in') },
+      { id: 'zoom-out', label: m.view.zoomOut, accelerator: 'CommandOrControl+-', click: (_item, window) => actions.zoom(window, 'out') },
       separator,
       { role: 'togglefullscreen', label: m.view.fullScreen },
       separator,

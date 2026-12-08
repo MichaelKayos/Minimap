@@ -678,6 +678,7 @@ onUnmounted(() => {
 /* Das echte Ziel eines Links im Terminal, an der Maus (A2). */
 .link-tip {
   position: fixed;
+  -webkit-app-region: no-drag;
   z-index: 20;
   max-width: min(560px, calc(100vw - 24px));
   margin: 0;

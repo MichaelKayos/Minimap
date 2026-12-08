@@ -17,10 +17,24 @@ import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
 import { askToLeave } from './leave'
+import { fitTitleBarOverlay, frameOptions } from './title-bar'
+import type { PlatformId } from './ports/host-platform'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
 const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
+
+/** Das System, für den Rahmen der Fenster (app-rahmen/28). Setzt `compose` vor dem ersten Fenster. */
+let host: PlatformId | undefined
+
+export function setWindowHost(id: PlatformId): void {
+  host = id
+}
+
+function windowHost(): PlatformId {
+  if (!host) throw new Error('Fenster: Das System für den Rahmen ist nicht gesetzt.')
+  return host
+}
 
 /** Die App beendet sich: Die Fenster fragen nicht mehr, das ist schon geschehen. */
 let quitting = false
@@ -54,8 +68,11 @@ function askBeforeClosing(window: BrowserWindow): void {
 
 /** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
 function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): BrowserWindow {
+  const frameHost = windowHost()
   const window = new BrowserWindow({
     title,
+    // Keine Titelleiste und keine Menüleiste des Systems: Die Titelzeile zeichnet die Seite (ADR 0012).
+    ...frameOptions(frameHost),
     width: state.width,
     height: state.height,
     // Ohne Lage stellt Electron das Fenster in die Mitte.
@@ -82,6 +99,8 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
   window.webContents.on('will-navigate', (event) => {
     if (!mayNavigate(event.url, window.webContents.getURL())) event.preventDefault()
   })
+  // Der Zoom gilt je Ursprung und überlebt das Neuladen: Die Fensterknöpfe passen sich nach jedem Laden an.
+  window.webContents.on('did-finish-load', () => fitTitleBarOverlay(frameHost, window))
   if (state.maximized) window.maximize()
   // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
   watchPageHealth(

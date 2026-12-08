@@ -83,7 +83,7 @@ export function submitLabel(busy: boolean, startSession: boolean): 'running' | '
   return startSession ? 'submitAndStart' : 'submit'
 }
 
-/** Der Hinweis in der Kopfzeile: nur mit Antwort, solange nicht eingerichtet und nicht ausgeblendet. */
+/** Der Hinweis in der Titelzeile: nur mit Antwort, solange nicht eingerichtet und nicht ausgeblendet. */
 export const showHint = (status: SetupStatus | undefined): boolean => !!status && !status.configured && !status.hintDismissed
 
 /** Der Dialog geht für einen Ordner nur einmal von selbst auf, und nicht, wo der Hinweis aus ist. */
