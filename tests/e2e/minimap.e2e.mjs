@@ -1668,6 +1668,25 @@ ${before}`)
     })
   })
 
+  test('zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel', async () => {
+    const gitDir = join(project, '.git')
+    const branch = () => find('.statusbar .branch')
+    await openProject()
+    await expect(branch()).not.toBeAttached()
+    try {
+      await mkdir(gitDir)
+      await writeFile(join(gitDir, 'HEAD'), 'ref: refs/heads/codex/anzeige\n')
+      await expect(branch()).toHaveText('codex/anzeige', innerText)
+      await expect(branch()).toHaveAttribute('title', 'Branch: codex/anzeige')
+
+      await writeFile(join(gitDir, 'HEAD'), 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678\n')
+      await expect(branch()).toHaveText('a1b2c3d', innerText)
+    } finally {
+      await rm(gitDir, { recursive: true, force: true })
+    }
+    await expect(branch()).not.toBeAttached()
+  })
+
   test('zeigt den Start in einem Rahmen und lässt Claude Code dort nach dem Vertrauen fragen', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
@@ -5200,6 +5219,30 @@ ${before}`)
       await expect(find('.rename-dialog')).not.toBeAttached()
     }
 
+    test('zeigt „Umbenennen“ im Rechtsklick-Menü wie ✎', async () => {
+      await openProject()
+      // Das native Menü lässt sich nicht bedienen: Der Hauptprozess merkt es sich.
+      await main((electron) => {
+        globalThis.minimapPopup ??= electron.Menu.prototype.popup
+        electron.Menu.prototype.popup = function () { globalThis.minimapMenu = this }
+      })
+      const menuOf = async (title) => {
+        await main(() => { globalThis.minimapMenu = undefined })
+        await tileOf(title).click({ button: 'right' })
+        await waitUntil(() => main(() => !!globalThis.minimapMenu))
+        return main(() =>
+          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
+      }
+      try {
+        expect(await menuOf(sessionTitles.review))
+          .toContainEqual(['Umbenennen: Im Terminal /rename tippen.', false])
+      } finally {
+        await main((electron) => {
+          electron.Menu.prototype.popup = globalThis.minimapPopup
+        })
+      }
+    })
+
     test('tippt /rename in das Terminal der App, aus Kopfzeile und Kachel', async () => {
       const label = 'Startseite entwerfen'
       await writeFile(join(root, 'eingabeumbenennen.json'),
@@ -5290,6 +5333,27 @@ ${before}`)
         await openFolder().click()
         await switchToProjectWindow()
         expect(await message.calls()).toEqual([])
+      })
+    })
+
+    test('zeigt „Dieser Ordner lässt sich nicht öffnen.“ im Fenster und ohne System-Dialog, auf der Startseite wie in der Umgebung', async () => {
+      const missing = join(process.env.MINIMAP_E2E_ROOT, 'gibt-es-nicht')
+      const cannotOpen = 'Dieser Ordner lässt sich nicht öffnen.'
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, missing)
+        await openFolder().click()
+        // Als Hinweis auf der Startseite, nicht als Dialog des Systems (Feinschliff 16, U8).
+        await expect(find('.start .window-notice')).toContainText(cannotOpen, innerText)
+        expect(await message.calls()).toEqual([])
+        await expectWindows(startTitle)
+
+        const first = await openProject()
+        await pick(choose, missing)
+        await switchFolder().click()
+        await expect(find('.operation-stack .window-notice')).toContainText(cannotOpen, innerText)
+        expect(await message.calls()).toEqual([])
+        expectOnlyWindows(first)
+        await expectWindows(projectName)
       })
     })
 

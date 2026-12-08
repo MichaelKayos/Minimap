@@ -19,6 +19,8 @@
 
 ## Comments
 
+- Koordinator (2026-12-08): Optionaler Banner „Neu verbinden“ (3294) bleibt offen: kein Test enthält „Neu verbinden“.
+
 Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Ändert App-Code (`TerminalPane.vue`). Braucht keine neue Infrastruktur; die Link-Rückfrage steht in Ticket 51. Fokus, Darstellung und PTY bleiben E2E (2595, 3128, 3418).
 
 Umsetzung (Agent): `takes()` ist jetzt `terminalTakesDrop()` in `file-drag.ts`. Die Mausfilter sind `terminalIsOperable()`, `keepsRightButton()` und `keepsSelection()` in `terminal-keys.ts` (das ist die Rechtsklick-/Markierungslogik aus T14; SGR-Meldungen selbst erzeugt xterm.js, die Entscheidung, ob sie durchgehen, steckt in diesen Filtern). `TerminalPane.vue` ruft nur noch auf. Tests: `file-drag.test.ts` (+4), `terminal-keys.test.ts` (+5), `windows-pty.test.ts` (+1), `stores/terminals.pane.test.ts` (3, neu).

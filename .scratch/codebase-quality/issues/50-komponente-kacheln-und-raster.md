@@ -20,6 +20,9 @@
 
 ## Comments
 
+- Koordinator (2026-12-08): `SessionSwitcher`/`EndedList`/`ReadingView` bleibt offen. Gedeckt: Beendet-Liste ohne Archivierte (EndedList › „listet nur beendete, nicht archivierte Sessions …“), „Fortsetzen nicht möglich“ (EndedList und ReadingView), Gruppen im Wechsel-Panel. Es fehlt: Chips (kein Test in SessionSwitcher/EndedList), Fokus auf der wartenden Zeile (SessionSwitcher prüft Fokus nur bei Pfeiltasten, nicht dass die wartende Zeile ihn beim Öffnen bekommt), Enter (kein Test mit Enter in SessionSwitcher), Markdown-Struktur der Leseansicht (ReadingView prüft nur `<em>Hallo</em>`, keine Überschrift/Liste/Code) und die unbenannte Session in der Liste (`SessionSwitcher.test.ts` und `EndedList.test.ts` kennen „Unbenannte Session“ nicht; nur SessionTile und SessionHeader).
+- Koordinator (2026-12-08): Filterzustand der Zähler bleibt offen: `status-filter.ts` (`useStatusFilter`) und `status-filter.test.ts` sowie `EnvironmentView.test.ts` decken `aria-pressed`, Esc und „Alle zeigen“; es fehlen Enter und Leertaste (die Zähler sind native `button`, aber kein Test löst sie per Taste aus).
+
 Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. 2543 läuft heute nur unter Windows; als Komponententest überall. `EnvironmentView.vue` ist zu groß, um es als Ganzes zu mounten; das Herausziehen des Filters ändert App-Code (abstimmen mit Ticket 16).
 
 ### Umsetzung (2026-12-08)
@@ -56,3 +59,5 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. 2543 läuft heute nur unter W
 **Offen:** das Kriterium zu `SessionSwitcher`, `EndedList` und `ReadingView` (andere Dateien), Enter und Leertaste beim Filter (siehe 2891), das Kürzen und Entfernen der E2E-Fälle (Ticket 56) und `npm run check`.
 
 - E2E entfernt (Koordinator, 2026-12-08): „führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)“; „zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel“; „zeigt auf einer wartenden Kachel einmal „Wartet auf Verbindung …“ und hängt sie an, sobald sie dran ist (Feinschliff 21)“; „zeigt ohne Herkunft im Transkript nichts auf der Kachel, in der Kopfzeile „–“ und „Herkunft unbekannt.“ (sessions/40)“. Kriterium bleibt offen. Es bleibt: „nennt eine unbenannte Session überall gleich“ (2424), weil die Liste im Wechsel-Panel und die Karte im Popup ungeprüft sind (`SessionSwitcher.test.ts`/`SessionPicker.test.ts` prüfen den Namen nicht; Entscheidung des Nutzers, ob `session-names.test.ts` genügt). 464, 591, 2891, 3210, 6304, 6338 kürzt Ticket 56.
+
+**Koordinator (2026-12-08):** 2206 (Git-Branch) ist nach der Prüfung (Opus-Subagent, 2026-12-08) aller in 68489fe gestrichenen Fälle gegen die Regel aus Ticket 41 wieder im E2E: `routes/git.ts` und `showGitBranch` sind ungetestet. 913 (Pfeiltasten) ist gestrichen, aber nur gegen einen Kachel-Stub geprüft; das echte `SessionTile` stürzt in `EnvironmentView.test.ts` beim Mounten ab (`Cannot set properties of null (setting '__vnode')`), offen als Folgearbeit.

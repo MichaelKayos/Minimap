@@ -8,6 +8,7 @@ import {
   fileSessionContext,
   isFullscreen,
   showsBgHint,
+  showsFeaturesAfterBack,
   startsInTerminal,
   unfinishedBuild
 } from './workspace-view'
@@ -20,6 +21,17 @@ describe('isFullscreen', () => {
     expect(isFullscreen({ ...none, readingId: 'a' })).toBe(true)
     expect(isFullscreen({ ...none, previewPath: 'notiz.md' })).toBe(true)
     expect(isFullscreen({ ...none, newSessionShown: true })).toBe(true)
+  })
+})
+
+describe('showsFeaturesAfterBack', () => {
+  const none = { activeId: undefined, readingId: undefined, previewPath: undefined, newSessionShown: false }
+  it('nur wenn nach dem Zurück nichts mehr den Hauptbereich füllt', () => {
+    expect(showsFeaturesAfterBack(none)).toBe(true)
+    expect(showsFeaturesAfterBack({ ...none, activeId: 'a' })).toBe(false)
+    expect(showsFeaturesAfterBack({ ...none, readingId: 'a' })).toBe(false)
+    expect(showsFeaturesAfterBack({ ...none, previewPath: 'notiz.md' })).toBe(false)
+    expect(showsFeaturesAfterBack({ ...none, newSessionShown: true })).toBe(false)
   })
 })
 

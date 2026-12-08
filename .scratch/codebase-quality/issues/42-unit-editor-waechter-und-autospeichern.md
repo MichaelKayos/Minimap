@@ -40,3 +40,7 @@ Noch nicht ersetzt: „fragt bei Esc und lässt mit „Abbrechen“ alles, wie e
 Offene Kriterien: E2E-Fälle entfernen (Koordinator), `npm run check` (Typecheck derzeit durch fremde Dateien rot).
 
 - E2E entfernt (Koordinator, 2026-12-08): „fragt auch bei einer anderen Datei, und ohne Änderungen nie“; „fragt bei Cmd+P und beim Session-Wechsel in der Leiste“; „fragt beim Schließen der Hälfte und bei „Neue Session““; „merkt sich den Schalter in den Einstellungen der App“; „speichert beim Verlassen sofort und fragt nicht“; „meldet ein gescheitertes Speichern und fragt dann beim Verlassen doch nach“. Das Kürzen von 4398 im Bearbeiten-Smoke ist Ticket 56.
+
+**Koordinator (2026-12-08):** Das E2E-Kriterium ist für die entfernten Fälle abgehakt. Kürzen und Smoke-Fälle führt das Kriterium selbst an Ticket 56 weiter; dort stehen sie unter „Übrig gebliebene E2E-Fälle“.
+
+**Koordinator (2026-12-08):** Dass der Schalter „Automatisch speichern“ aus dem Hauptprozess im Store ankommt (`editing.follow()`), prüft jetzt `stores/editing.follow.test.ts`.

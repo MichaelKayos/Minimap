@@ -10,7 +10,7 @@
 
 ## Abnahmekriterien
 
-- [ ] `NewFeatureDialog.test.ts`, `NewTicketDialog.test.ts`, `FeatureList.test.ts`: Pfadvorschau, „existiert bereits“, Pflichtfeld beim Bug, Suche mit Zähler und Leertext, Voreinstellung „Danach Session starten“ je Dialog (1280, 1686).
+- [x] `NewFeatureDialog.test.ts`, `NewTicketDialog.test.ts`, `FeatureList.test.ts`: Pfadvorschau, „existiert bereits“, Pflichtfeld beim Bug, Suche mit Zähler und Leertext, Voreinstellung „Danach Session starten“ je Dialog (1280, 1686).
 - [ ] `TicketState.test.ts`: „Session startet …“ auf der Karte (1686).
 - [x] `WorkflowConfigDialog.test.ts`: Abschlussspalte gesperrt mit Grund, Entfernen per Tastatur erreichbar, Basisordner „ungültig“, „gibt es nicht“, „gefunden“, Speichern (1618).
 - [x] `ConfigTemplatesTab.test.ts`: Reiter, Listenzeile mit „Repo“ und „Standard“, Anlegen, Einstiege, Standard, Löschen, erste eigene Vorlage fragt nach den Vorgaben (1830, 1915).
@@ -20,6 +20,10 @@
 - [x] `npm run check` grün.
 
 ## Comments
+
+- Koordinator (2026-12-08): Pfadvorschau, „existiert bereits“, Pflichtfeld beim Bug, Suche mit Zähler und Leertext, Voreinstellung je Dialog gedeckt durch NewFeatureDialog › „zeigt die Vorschau des Pfads …“, „sagt bei einem vorhandenen Ordner „existiert bereits“ …“, „Voreinstellung …“ (2 Tests); NewTicketDialog › „Bug“ › „verlangt „Was passiert“ …“, „Danach gleich eine Session starten“ (9 Tests); FeatureList › „sucht, Enter öffnet den ersten Treffer“ („1 von 2 Features“), „ohne Treffer nennt sie die Suche“.
+- Koordinator (2026-12-08): `TicketState.test.ts` bleibt offen: „eine Session startet gerade …“ prüft nur `.state.starting` und dass es keinen Start-Knopf gibt; der Text „Session startet …“ wird nicht behauptet.
+- Koordinator (2026-12-08): `TemplatePicker`/`TemplateSplitButton` bleibt offen: Auswahl, Esc (verbraucht, Fokus zurück auf den Pfeil) und Datei im Prompt sind gedeckt; es fehlt „Weiter“ füllt den Dialog „Neue Session“: `EnvironmentView.continueWithFile` (öffnet `openDialog({ prompt: promptOf(…, file) })`) ist in keinem Test, `EnvironmentView.test.ts` stubbt `TemplatePicker` und `NewSessionDialog`, und `NewSessionDialog.test.ts` prüft den vorbefüllten Prompt nur für die Ticket-Vorgabe („Bitte triagieren.“), nicht für Vorlage mit Datei im Prompt (der Test „übergibt bei einer Vorlage ohne Ticket …“ prüft den Prompt „Los.“ nicht).
 
 Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. 2017 wartet heute bis zu 120 s auf eine freie Session; als Unit-Test über die Zeitquelle `now.ts` ohne Warten. Das Kürzen von 1280 betrifft den Timeout aus `workflow-board/45`; dessen Ursache bleibt dort offen.
 
@@ -51,3 +55,5 @@ E2E-Fälle:
 Verhalten unverändert: Texte, Klassen, Struktur und Ereignisse der Komponenten blieben. Zwei Hinweise: `LinkTicketDialog.vue` fängt ein von `linkSession` geworfenes Versprechen nicht ab (der Store gibt `false` statt zu werfen, daher bisher folgenlos); und `workflow-fixture.ts` (nicht von mir) hat Umlaute in Zeichenketten und lässt `tests/lint/feste-texte.test.ts` scheitern.
 
 - E2E entfernt (Koordinator, 2026-12-08): „legt im Reiter „Vorlagen“ eine Vorlage an, die ihr Einstieg anbietet, und löscht sie wieder (session-templates/06)“; „fragt beim ersten eigenen Speichern, ob die Vorgaben mit angelegt werden, und legt sie bei „Ja“ am selben Ort an (session-templates/09)“. Kriterium bleibt offen. Es bleiben: „speichert Basisordner und Spalten je Umgebung …“ (1618) und „merkt sich „Danach gleich eine Session starten“ je Dialog …“ (1686) wegen der Boardanzeige (Gamma in „Umsetzen“, Delta ohne Session) und „Session startet …“ auf der Karte, die `TicketState.test.ts` nicht ausdrücklich prüft (Entscheidung des Nutzers); „füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor“ (1963), „öffnet über „Neue Session mit Datei…“ Vorlagen und den Dialog mit der Datei im Prompt“ (5042) und „öffnet über „Mit Optionen…“ den Dialog mit Ticket-Block …“ (2017), weil `NewSessionDialog.test.ts` den vorbefüllten Prompt aus einer Vorlage, die Datei im Prompt und den Ticket-Block nicht prüft und `TicketState.test.ts` den Fokus zurück auf `button.main` nicht (die Notiz oben sagt „bleibt, bis …“). 1280 kürzt Ticket 56.
+
+**Koordinator (2026-12-08):** Für 1830 und 1915 fehlten nach der Prüfung (Opus-Subagent, 2026-12-08) aller in 68489fe gestrichenen Fälle gegen die Regel aus Ticket 41 die Bedingungen der Vorlagen-Aktualisierung in `routes/workflow.ts`; jetzt in `src/main/ipc/routes/workflow.test.ts` geprüft.

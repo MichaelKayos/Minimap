@@ -18,7 +18,7 @@
   - [x] 4686 eigenes Speichern löst keinen Hinweis aus (`preview/edit-model.test.ts`)
   - [x] 4702 Datei verschwindet, Speichern legt neu an (`preview/edit-model.test.ts`, `save.test.ts`)
   - [x] 4719 Änderungen bleiben, wenn die Datei zu groß wird (`preview/edit-model.test.ts`, `preview.test.ts`)
-  - [ ] 4786 Automatisch speichern pausiert bei Änderung von außen (`preview/auto-saver.test.ts`)
+  - [x] 4786 Automatisch speichern pausiert bei Änderung von außen (`preview/auto-saver.test.ts`)
   - [x] 5018 Menü fügt nichts ein, wenn das Terminal nicht bedienbar ist (`insert-target.test.ts`, `attach-outcome.test.ts`)
   - [x] 5628 ✕ schließt eine Hälfte (`split-view.test.ts`)
   - [x] 5889 Kontextmenü „Daneben öffnen“, Reihenfolge, Ausgrauung (`src/main/explorer/entry-menu.test.ts`)
@@ -58,3 +58,5 @@ Hilfen: `startedFrom`, `transcriptOf` und das Sichern/Zurückschreiben der drei 
 
 Laufzeit Stufe `fake` (Windows, dieselbe Maschine): vorher 145 Fälle, 1451 s Fallzeit unter Last, etwa 15,6 min ohne Last (Erkundung). Nachher 133 bestanden, 3 übersprungen, 16,9 min Wand und 1001 s Fallzeit (Summe der Einzelzeiten aus dem `list`-Reporter), gelaufen 01:42–02:01 am 2026-12-08. **Unter Last:** Parallel arbeitete die Session zu Ticket 57 (E2E-Messung), weitere Electron-Prozesse liefen; die Wandzeit ist deshalb nicht mit den 15,6 min vergleichbar, und die Fallzeiten vorher und nachher stammen aus unterschiedlicher Last. Eine Messung ohne Last steht aus. Lastunabhängig: Die zwölf gestrichenen Fälle kosteten laut Tabelle der Erkundung zusammen 97,9 s (3323 7,1; 3726 0,2; 4298 6,7; 4662 8,3; 4686 8,6; 4702 7,6; 4719 8,4; 5018 9,9; 5628 7,7; 5889 7,6; 6206 7,4; 6455 8,4), also gut 1,5 min weniger statt der erwarteten knapp 2 (2206 und 4786 bleiben). `node_modules/paket` und „langsamer Start“ in `tests/fakes/platform.ts` nutzen weiter andere Fälle. `real`, `sprache` und `englisch` grün.
 
+
+**Koordinator (2026-12-08):** 4786 ist mit Ticket 43 (`FilePreview.test.ts`, `editor-session.test.ts`: beide Zweige von `keepMine`) in 68489fe entfernt. 2206 wurde mit Ticket 50 ebenfalls entfernt, die Prüfung (Opus-Subagent, 2026-12-08) aller in 68489fe gestrichenen Fälle gegen die Regel aus Ticket 41 hat ihn zurückgeholt: `routes/git.ts` und `showGitBranch` (`git/branch-watch.ts`) haben eigene Bedingungen und keinen Test. 2206 bleibt E2E, bis diese Module Unit-Tests haben; „Entfernt“ bleibt darum offen.

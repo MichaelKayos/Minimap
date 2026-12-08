@@ -10,7 +10,7 @@
 
 ## Abnahmekriterien
 
-- [ ] `StartupHint.test.ts`: Befehl je System, PowerShell unter Windows, Hilfe-Link, „Kopieren“ wird „Kopiert“ und ruft `api.clipboard.writeText` (289).
+- [x] `StartupHint.test.ts`: Befehl je System, PowerShell unter Windows, Hilfe-Link, „Kopieren“ wird „Kopiert“ und ruft `api.clipboard.writeText` (289).
 - [x] `NewSessionDialog.test.ts`: Titel, „Starten“ aktiv, Esc, sieben Berechtigungsmodi mit Erklärung, „Zurücksetzen“ (646, 2983).
 - [ ] `StartSteps.test.ts`: erledigte und gescheiterte Schritte, Grund ohne „Attaching“, „Erneut versuchen“ emittiert `retry` (2225, 3178).
 - [x] `StopButton.test.ts`, `StopQuestionDialog.test.ts`: Klick öffnet die Session nicht, Fokus auf „Abbrechen“, Esc und ✕ antworten Nein (2948, 3104).
@@ -23,6 +23,9 @@
 - [x] `npm run check` grün.
 
 ## Comments
+
+- Koordinator (2026-12-08): `StartupHint.test.ts` gedeckt durch › „sagt, was fehlt, und wo der Befehl hingehört: unter Windows PowerShell“ (Befehl, Hilfe-Link), „zum Aktualisieren im Terminal, ohne Hilfe-Link …“ (darwin: Terminal), „kopiert den Befehl und sagt zwei Sekunden lang „Kopiert““ (`api.clipboard.writeText`, „Kopieren“ → „Kopiert“ → „Kopieren“).
+- Koordinator (2026-12-08): `StartSteps.test.ts` bleibt offen: Erledigte Schritte („folgt dem Aufbau“), gescheiterter Schritt und „Erneut versuchen“ emittiert `retry` sind gedeckt; es fehlt „Grund ohne „Attaching““: kein Test in `StartSteps.test.ts` übergibt einen Grund mit „Attaching…“ (die Bereinigung wird nur in `shared/screen-settle.test.ts` geprüft).
 
 Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. 6063 ist der Fall hinter `sessions/39` (auf macOS wackelig, beobachtet noch mit WebdriverIO). Der Attributtest beantwortet nicht, ob die App beim Ziehen einer ausgegrauten Karte wirklich eine Zone zeigt: Beim Entfernen von 6063 `sessions/39` kommentieren und dem Nutzer die Entscheidung geben (schließen oder eine Zeile im Split-Smoke).
 

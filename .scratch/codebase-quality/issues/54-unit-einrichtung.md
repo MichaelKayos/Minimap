@@ -38,3 +38,5 @@ Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Dateiinhalte und `setup.json`
 - Keine weitere Logik herauszuziehen: Der Rest steht schon in `setup-state.ts`; was in den Komponenten bleibt, ist Ablauf (Anfragezähler `check`, Entprellen, Zustandsfelder).
 - E2E 6793, 6841, 6879 sind jetzt in Summe gedeckt und entfernbar: Dialog/Hinweis/Auto-Angebot (diese Tests), Angebot in `settings.json` und Ausblenden (`routes/setup.test.ts`), Dateiinhalte, `setup.json`, Fortsetzen (`src/main/setup/setup.test.ts`). 6909 bleibt als Smoke. Entfernen und `npm run check` machen der Koordinator.
 - E2E entfernt (Koordinator, 2026-12-08): „richtet einen leeren Ordner erst nach der Bestätigung ein und blendet danach den Hinweis aus“; „ergänzt eine vorhandene CLAUDE.md und lässt den Hinweis für den Ordner ausblenden“; „nennt nach einem Fehler, was schon angelegt ist, und setzt beim nächsten Versuch fort“. 6909 bleibt als Smoke (Ticket 56).
+
+**Koordinator (2026-12-08):** Das E2E-Kriterium ist für die entfernten Fälle abgehakt. Kürzen und Smoke-Fälle führt das Kriterium selbst an Ticket 56 weiter; dort stehen sie unter „Übrig gebliebene E2E-Fälle“.

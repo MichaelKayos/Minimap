@@ -14,13 +14,18 @@
 - [x] `TicketDetails.test.ts` und `TicketReferences.test.ts`: Spaltenwahl, Fehlerhinweis „Speichern gescheitert“, Referenzen (fehlt, außerhalb), Konflikt „Auf neuem Stand anwenden“, Schließen nur mit Kriterien, „Wieder öffnen“, keine Spaltenwahl bei ungeklärten Tickets (1015, 1571).
 - [x] `TicketStatusMenu.test.ts`: fünf `menuitemradio`, `aria-checked`, die Auswahl ruft `api.workflow.setStatus` (2166).
 - [ ] `SunsetFeatureDialog.test.ts`, `EditFeatureDialog.test.ts`: Rückfragen, Esc lässt das Ticket, schreibgeschützte Details (1461).
-- [ ] `ConfigSourceLine.test.ts` („Liegt im Repository“, Fehler) (1785).
-- [ ] `NewTicketImages.test.ts`, `TicketImageView.test.ts`: Miniaturen, Entfernen, Alt-Texte, Klick öffnet die Vorschau (2120).
-- [ ] `menu-template.test.ts` kennt „Gehe zu → Features“ (1571).
+- [x] `ConfigSourceLine.test.ts` („Liegt im Repository“, Fehler) (1785).
+- [x] `NewTicketImages.test.ts`, `TicketImageView.test.ts`: Miniaturen, Entfernen, Alt-Texte, Klick öffnet die Vorschau (2120).
+- [x] `menu-template.test.ts` kennt „Gehe zu → Features“ (1571).
 - [x] E2E: 1461, 1571, 1785, 2120, 2166 entfernt; 1015 gekürzt auf Features → Board → Details → Spalte schreibt die Datei → Referenz ziehen, mit `workflow-features.png` und `workflow-ticket.png` (Ticket 56).
 - [x] `npm run check` grün.
 
 ## Comments
+
+- Koordinator (2026-12-08): `ConfigSourceLine.test.ts` gedeckt durch ConfigSourceLine › „sagt im Repository, wo die Datei liegt …“ („Liegt im Repository: .minimap/workflow.json“), „zeigt eine kaputte Datei rot …“, „zeigt nach dem Speichern das Ergebnis, auch einen Fehler als Warnung“.
+- Koordinator (2026-12-08): `NewTicketImages.test.ts`/`TicketImageView.test.ts` gedeckt durch NewTicketImages › „zeigt jedes Bild mit Nummer und Knopf zum Entfernen“ (Miniaturen, Alt-Texte „Bild 1“), „entfernt ein Bild, gibt seine Adresse frei …“; TicketImageView › „lädt das Bild … mit seinem Alt-Text“, „ohne Alt-Text heißt es „Bild 2““, „ein Klick öffnet das Bild in der Vorschau“.
+- Koordinator (2026-12-08): `menu-template.test.ts` gedeckt durch › „schickt „Gehe zu“ mit dem Befehl an das Fenster“ (Eintrag „Features“ ruft `go(…, 'features')`) und die Listen der Einträge und der abgeschalteten Einträge.
+- Koordinator (2026-12-08): `SunsetFeatureDialog`/`EditFeatureDialog` bleibt offen: Beide Dateien bestehen und laufen (Rückfragen, „Erst speichern oder verwerfen“, Fehler), aber keine prüft Esc (weder dass Esc beim Schreiben wartet noch dass Esc das Ticket lässt); die schreibgeschützten Details stehen nur in `TicketDetails.test.ts`, nicht in den beiden Dialogtests.
 
 Aus `../research/tests/e2e-zu-unit-2026-12-08.md`. Das Layout der Liste (keine seitliche Rolle, Aktionszeile einzeilig, 640 px) bleibt im gekürzten 1015. Ticket 14 (Komplexität Workflow-Board) zerlegt dieselben Komponenten; die Tests hier vor oder mit dem Zerlegen schreiben.
 
@@ -52,3 +57,5 @@ Board, Details, Liste, Statusmenü, Bilder und Feature-Übersicht. Die Dialoge (
 Übrig: `pendingNotice` im Store wiederholt `pendingText` (der Store blieb unberührt); einfache Bedingungen wie `canWork(ticket) && !column.archive` stehen noch im Template. Die Templates von `WorkflowBoard.vue` und `TicketDetails.vue` liegen weiter über den Schwellen von fallow (Ticket 14); hier wurde nur Logik herausgezogen, kein Template zerlegt.
 
 - E2E entfernt (Koordinator, 2026-12-08): „archiviert Tickets, stellt das Feature ein und belebt es wieder (workflow-board/15, 16)“; „verschiebt mit „Rückgängig“ und hält ungeklärte Tickets in der Triage (workflow-board/31, 32, 38)“; „nimmt die Konfiguration aus .minimap/workflow.json und legt sie dort an (workflow-board/41)“; „hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)“; „setzt den Status über das Menü und stellt ungeklärte Tickets vor ihre Spalte (workflow-board/43, 44)“. Das Kürzen von 1015 ist Ticket 56.
+
+**Koordinator (2026-12-08):** Die Prüfung (Opus-Subagent, 2026-12-08) aller in 68489fe gestrichenen Fälle gegen die Regel aus Ticket 41 fand Lücken hinter gestrichenen Fällen dieses Tickets; sie sind mit Vitest geschlossen statt mit E2E: „Im Repository speichern“ und Vorlagen-Aktualisierung in `src/main/ipc/routes/workflow.test.ts`, der Einstell-Zweig von `setSunset` in `stores/workflow.sunset.test.ts`, „Gehe zu → Features“ in `EnvironmentView.features.test.ts`.

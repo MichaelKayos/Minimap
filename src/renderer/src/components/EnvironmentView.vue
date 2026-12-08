@@ -20,6 +20,7 @@ import {
   fileSessionContext,
   isFullscreen,
   showsBgHint,
+  showsFeaturesAfterBack,
   startsInTerminal as startsInAppTerminal,
   unfinishedBuild
 } from '../workspace-view'
@@ -283,7 +284,7 @@ function goTo(command: GoCommand): void {
 async function showFeaturesFromMenu(): Promise<void> {
   terminals.closePicker()
   await terminals.back()
-  if (fullscreen.value) return
+  if (!showsFeaturesAfterBack(terminals)) return
   list.value = undefined
   workflow.showFeatures()
 }

@@ -18,6 +18,15 @@ export function isFullscreen(state: {
   return !!state.activeId || !!state.readingId || !!state.previewPath || state.newSessionShown
 }
 
+/**
+ * „Gehe zu → Features“ zeigt die Features erst, wenn nach dem Zurück nichts
+ * mehr den Hauptbereich füllt. Fragt eine Datei mit Änderungen noch, bleibt
+ * es beim Vollbild und die Features bleiben aus.
+ */
+export function showsFeaturesAfterBack(state: Parameters<typeof isFullscreen>[0]): boolean {
+  return !isFullscreen(state)
+}
+
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
 export function unfinishedBuild(build: Build | undefined): Build | undefined {
   return build && !isComplete(build) ? build : undefined
