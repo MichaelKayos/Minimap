@@ -77,6 +77,8 @@ export interface Session {
   hostApp?: HostApp | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
   replaces?: string[] | undefined
+  /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */
+  startedFrom?: string | undefined
   title?: string | undefined
   model?: string | undefined
   lastMessage?: string | undefined
@@ -157,3 +159,6 @@ export type ResumeSessionResult =
 
 /** Ergebnis von „Umbenennen“. */
 export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }
+
+/** Ergebnis von „Archivieren“ im Session-Baum. */
+export type ArchiveSessionResult = RenameSessionResult

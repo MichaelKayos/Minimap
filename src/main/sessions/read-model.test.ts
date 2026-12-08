@@ -1,10 +1,13 @@
 // Das Lesemodell (Kacheln und Startseite) aus einem Ordner mit Beispieldateien,
 // ohne das Agent SDK: Die Liste der Sessions kommt aus dem Test.
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { claudeData, type LocatedSession } from '../adapters/claude-data'
 import type { ActivityWatch } from './activity'
 import { overviewOf, sessionsOf } from './session-list'
+import { createStartedFromScanner, createStartedFromStore } from './started-from'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -34,7 +37,7 @@ async function readModel() {
       readsLocalSettingsAtRepositoryRoot: false
     },
     { error: vi.fn() },
-    { listSessions: async () => listed, renameSession: vi.fn() }
+    { listSessions: async () => listed, renameSession: vi.fn(), archiveSession: vi.fn() }
   )
   const all = await data.listSessions()
   const transcripts = await data.watchTranscripts(vi.fn())
@@ -64,5 +67,24 @@ describe('Lesemodell aus Beispieldateien', () => {
     const { all, transcripts, desktop } = await readModel()
 
     expect(await overviewOf(environment, all, transcripts, desktop, ended)).toEqual({ count: 1, status: 'ended' })
+  })
+
+  it('nennt die startende Session, sobald die Suche in den Transkripten ein Paar fand', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-model-')), 'started-from.json'))
+    const found = vi.fn()
+    const scanner = createStartedFromScanner(store, found, vi.fn())
+    const withStarts = {
+      ...transcripts,
+      startedSessionsOf: async (ids: string[]) => (ids.includes(drafted) ? [{ attachId: 'bbbbbbbb' }] : [])
+    }
+    const source = { pairs: () => store.pairs(), scan: scanner.request }
+
+    const first = await sessionsOf(environment, all, withStarts, desktop, ended, source)
+    expect(first.map((session) => session.startedFrom)).toEqual([undefined, undefined])
+
+    await vi.waitFor(() => expect(found).toHaveBeenCalled())
+    const next = await sessionsOf(environment, all, withStarts, desktop, ended, source)
+    expect(next.map((session) => session.startedFrom)).toEqual([undefined, drafted])
   })
 })
