@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 53: PTY-Port und Unix-Adapter
 
 **What to build:** Ein Port `src/main/ports/pty.ts` ohne node-pty und ohne Electron, dazu ein Unix-Adapter über node-pty. `terminals.ts` und `start-terminal.ts` arbeiten nur noch mit `PtyHandle` und importieren node-pty nicht mehr. Windows hängt vorerst über einen Übergangsadapter um `spawnWindowsPty` am selben Port.
@@ -36,7 +39,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt C1. Plan: [T
 - [x] Neuer Test für die Abbildung der drei Kill-Arten im Unix-Adapter und im Übergangsadapter, samt Idempotenz und „force erst nach started“.
 - [x] `terminals.ts` und `start-terminal.ts` importieren node-pty nicht mehr, auch nicht als Typ.
 - [x] `canSignalTerminalProcess` existiert nicht mehr.
-- [ ] E2E-Fälle mit Terminals (Anhängen, Trennen, Stoppen, Beenden) laufen unter Linux unverändert.
+- [x] E2E-Fälle mit Terminals (Anhängen, Trennen, Stoppen, Beenden) laufen unter Linux unverändert.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -54,3 +57,5 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt C1. Plan: [T
   - Unter Unix kommt SIGKILL jetzt eine Mikroaufgabe später (nach `started`), die 3-s-Frist in `terminals.ts` zählt ebenfalls ab `started` (unter Unix sofort erfüllt). Ausgabe, die node-pty nach dem Exit noch meldete, geht nicht mehr weiter (Zusage „Exit nach der letzten Ausgabe“); node-pty wartet unter Unix ohnehin auf das Schließen der Leitung.
   - `spawn` darf wie node-pty sofort werfen (dokumentiert am Port); daraus wird kein `open-failed`, damit sich das Verhalten nicht ändert.
   - Windows nicht ausgeführt: Der Übergangsadapter ist nur gegen einen falschen Helfer getestet (`win32-transition.test.ts`); die 36 Fälle von `windows-pty`/`windows-pty-host` laufen unverändert grün.
+
+Koordinator, 8. Dezember 2026: Nach dem Zusammenführen mit 51, 52 und 73 `npm run check` grün und `npm run test:e2e` unter Linux grün (fake 98, real 3, sprache 1, englisch 1). Windows bleibt für 69 und 91.
