@@ -5,12 +5,28 @@ import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
 import type { CanvasMode } from '../canvas/document'
-import { createAutoSaver } from '../preview/auto-saver'
-import { createEditModel, type Notice } from '../preview/edit-model'
+import { createEditorSession } from '../preview/editor-session'
+import type { Notice } from '../preview/edit-model'
+import { handlesEscape, leaveKind } from '../preview/escape'
+import {
+  canvasBannerKey,
+  clampSelection,
+  htmlFor,
+  isCanvasUsable,
+  isOwnUpdate,
+  isRenderPending,
+  isTruncated,
+  megabytes,
+  renderJobOf,
+  savesOnRequest,
+  shownText,
+  showsCanvas,
+  showsModeSwitch,
+  type Rendered
+} from '../preview/file-view'
 import { languageOf } from '../preview/language'
-import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
-import { useEditingStore, type EditGuard } from '../stores/editing'
+import { useEditingStore } from '../stores/editing'
 import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
@@ -57,101 +73,46 @@ const showSource = ref(false)
 const openFailure = ref('')
 
 /** Der Text im Editor und was beim Speichern und bei Änderungen von außen gilt. */
-const model = createEditModel({
+const session = createEditorSession({
   path: props.path,
-  save: (path, text, expectedHash, overwrite) =>
-    api.preview.save({ path, text, expectedHash, overwrite }).catch((error: unknown) => ({
-      ok: false as const,
-      reason: 'failed' as const,
-      message: error instanceof Error ? error.message : String(error)
-    })),
+  name: label,
+  save: (request) => api.preview.save(request),
   confirmOverwrite: () => edits.askOverwrite(label),
   show(shown) {
     preview.value = shown
     openFailure.value = ''
-  }
+  },
+  autoSave: () => edits.autoSave
 })
+const { model, guard, saveNow } = session
 // Eine Canvas schreibt nur die Canvas-Ansicht, nie der Texteditor: sonst schrieben zwei in dieselbe Datei.
 const editable = computed(() => !isCanvas && model.editing.value)
 const dirty = model.dirty
 const content = useTemplateRef('content')
 
-const autoSaver = createAutoSaver({
-  enabled: () => edits.autoSave,
-  // Steht eine Entscheidung zur Änderung von außen aus, wartet das Speichern.
-  ready: () => model.dirty.value && !model.notice.value,
-  save: () => model.save({ silent: true })
-})
-
-/** Cmd+S, und beim Verlassen. Gespeichert wird sofort. */
-function saveNow(): Promise<boolean> {
-  autoSaver.cancel()
-  return model.save()
-}
-
-const guard: EditGuard = {
-  path: props.path,
-  name: label,
-  isDirty: () => model.dirty.value,
-  canAutoSave: () => !model.notice.value,
-  save: saveNow,
-  autoSave: () => {
-    autoSaver.cancel()
-    return model.save({ silent: true })
-  },
-  snapshot: () =>
-    model.base.value ? { draft: model.draft.value, base: model.base.value } : undefined
-}
-
-const text = computed(() => {
-  if (editable.value) return model.draft.value
-  return preview.value?.kind === 'text' ? preview.value.text : undefined
-})
+const text = computed(() => shownText(editable.value, model.draft.value, preview.value))
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
 
 /** Wie die Canvas-Ansicht ihre Datei sieht; ohne brauchbaren Stand zeigt die Vorschau den Quelltext. */
 const canvasMode = ref<CanvasMode>('loading')
-const canvasUsable = computed(
-  () => canvasMode.value === 'loading' || canvasMode.value === 'edit' || canvasMode.value === 'readOnly'
-)
+const canvasUsable = computed(() => isCanvasUsable(canvasMode.value))
 /** Die Canvas steht an Stelle von Text und Bild. */
-const showCanvas = computed(() => isCanvas && !showSource.value && canvasUsable.value)
+const showCanvas = computed(() => showsCanvas(isCanvas, showSource.value, canvasMode.value))
 const canvasBanner = computed(() => {
-  if (!isCanvas || showSource.value) return undefined
-  const texts = t.value.files.canvas
-  if (canvasMode.value === 'invalidAtStart') return texts.invalidAtStart
-  return canvasMode.value === 'tooLarge' ? texts.tooLarge : undefined
+  const key = canvasBannerKey(isCanvas, showSource.value, canvasMode.value)
+  return key ? t.value.files.canvas[key] : undefined
 })
+const modeSwitch = computed(() =>
+  showsModeSwitch({ isMarkdown, hasText: text.value !== undefined, isCanvas, canvasUsable: canvasUsable.value })
+)
 
 const noticeText = computed(() => {
   const texts: Record<Notice, string> = t.value.files.editing.notice
   return model.notice.value ? texts[model.notice.value] : ''
 })
 
-function onInput(text: string): void {
-  model.draft.value = text
-  autoSaver.touch()
-}
-
-function reloadFromDisk(): void {
-  autoSaver.cancel()
-  model.reload()
-}
-
-function keepMine(): void {
-  model.keep()
-  // Die Wahl ist getroffen: Das automatische Speichern darf wieder.
-  if (model.dirty.value) autoSaver.touch()
-}
-
 // Wird es eingeschaltet, während es Änderungen gibt, speichert es auch diese.
-watch(
-  () => edits.autoSave,
-  (on) => {
-    if (on && model.dirty.value) autoSaver.touch()
-    else autoSaver.cancel()
-  }
-)
+watch(() => edits.autoSave, (on) => session.autoSaveChanged(on))
 
 /** Der Hauptprozess meldet jeden neuen Stand der Datei. */
 function received(update: FilePreview): void {
@@ -168,29 +129,25 @@ function received(update: FilePreview): void {
   if (caret) {
     void nextTick(() => {
       const area = content.value?.area
-      const length = area?.value.length ?? 0
-      area?.setSelectionRange(Math.min(caret.start, length), Math.min(caret.end, length))
+      const { start, end } = clampSelection(caret, area?.value.length ?? 0)
+      area?.setSelectionRange(start, end)
     })
   }
 }
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
-const job = computed<RenderJob | undefined>(() => {
-  if (text.value === undefined) return undefined
-  if (asMarkdown.value) return { kind: 'markdown', text: text.value, uiLanguage: currentLanguage() }
-  return language ? { kind: 'code', text: text.value, language } : undefined
-})
+const job = computed(() =>
+  renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, language, uiLanguage: currentLanguage() })
+)
 
 /**
  * Das letzte Ergebnis. Ändert sich die Datei, bleibt es stehen, bis das neue da
  * ist. So springt die Ansicht nicht.
  */
-const rendered = shallowRef<{ kind: RenderJob['kind']; html?: string }>()
-const html = computed(() =>
-  rendered.value && rendered.value.kind === job.value?.kind ? rendered.value.html : undefined
-)
+const rendered = shallowRef<Rendered>()
+const html = computed(() => htmlFor(rendered.value, job.value))
 /** Die Darstellung steht noch aus. Beim Code ist so lange der reine Text zu sehen. */
-const pending = computed(() => !!job.value && rendered.value?.kind !== job.value.kind)
+const pending = computed(() => isRenderPending(rendered.value, job.value))
 
 const renderer = createRenderer(({ kind }, result) => {
   if (text.value !== undefined) rendered.value = { kind, ...result }
@@ -205,9 +162,7 @@ watch(
   }
 )
 
-const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
-
-const truncated = computed(() => preview.value?.kind === 'text' && preview.value.truncated)
+const truncated = computed(() => isTruncated(preview.value))
 
 async function openFile(): Promise<void> {
   openFailure.value = ''
@@ -216,17 +171,16 @@ async function openFile(): Promise<void> {
 }
 
 /** Zurück zur Übersicht oder, in der geteilten Ansicht, diese Hälfte schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
-function leave(how: 'back' | 'close' = props.split ? 'close' : 'back'): void {
+function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
   if (how === 'close') emit('close')
   else emit('back')
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
-  if (event.key !== 'Escape' || event.defaultPrevented || !props.active) return
-  // In der geteilten Ansicht schließt Esc nur diese Hälfte.
-  if (terminals.dialogOpen || terminals.pickerOpen) return
-  if (document.querySelector('dialog:modal')) return
+  // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm. In der geteilten
+  // Ansicht schließt Esc nur diese Hälfte.
+  const blocked = () => terminals.dialogOpen || terminals.pickerOpen || !!document.querySelector('dialog:modal')
+  if (!handlesEscape(event, props.active, blocked)) return
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
   leave()
@@ -243,12 +197,12 @@ onMounted(() => {
   edits.register(props.half, guard)
   unsubscribe = api.preview.onUpdate((update) => {
     // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
-    if (update.slot !== props.half || update.path !== props.path) return
+    if (!isOwnUpdate(update, { half: props.half, path: props.path })) return
     received(update.preview)
   })
   // Nur die aktive Hälfte reagiert auf Cmd+S.
   unsubscribeSave = api.preview.onSaveRequested(() => {
-    if (props.active && editable.value) void saveNow()
+    if (savesOnRequest(props.active, editable.value)) void saveNow()
   })
   api.preview.show({ slot: props.half, path: props.path })
 })
@@ -257,7 +211,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
   unsubscribeSave?.()
-  autoSaver.cancel()
+  session.dispose()
   edits.unregister(props.half, guard)
   api.preview.show({ slot: props.half })
   renderer.close()
@@ -285,7 +239,7 @@ onBeforeUnmount(() => {
         <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
       </div>
       <div class="preview-actions">
-        <div v-if="(isMarkdown && text !== undefined) || (isCanvas && canvasUsable)" class="modes" role="group" :aria-label="t.files.preview.view">
+        <div v-if="modeSwitch" class="modes" role="group" :aria-label="t.files.preview.view">
           <button type="button" class="button" :aria-pressed="!showSource" @click="showSource = false">
             {{ t.files.preview.rendered }}
           </button>
@@ -323,8 +277,8 @@ onBeforeUnmount(() => {
     <p v-if="openFailure" class="banner notice-banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
     <p v-if="model.notice.value" class="banner notice-banner" role="alert">
       {{ noticeText }}
-      <button type="button" class="button" @click="reloadFromDisk">{{ t.files.editing.reload }}</button>
-      <button type="button" class="button" @click="keepMine">{{ t.files.editing.keepMine }}</button>
+      <button type="button" class="button" @click="session.reloadFromDisk">{{ t.files.editing.reload }}</button>
+      <button type="button" class="button" @click="session.keepMine">{{ t.files.editing.keepMine }}</button>
     </p>
     <p v-if="model.failure.value" class="banner notice-banner failure" role="alert">
       {{ t.files.editing.saveFailed(model.failure.value) }}
@@ -352,7 +306,7 @@ onBeforeUnmount(() => {
         :html="html"
         :pending="pending"
         @open="openFile"
-        @input="onInput"
+        @input="session.input"
       />
     </div>
   </div>

@@ -4,11 +4,11 @@
  * „läuft“ filtern die Karten, wie im Raster (`toggle`).
  */
 import { computed } from 'vue'
-import { countTickets, isClosed } from '../../../../shared/workflow/board'
+import type { countTickets } from '../../../../shared/workflow/board'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import type { Attention } from './board-view'
+import { attentionItems as attentionItemsOf, closedHidden as closedHiddenOf, type Attention } from './board-view'
 
 const props = defineProps<{
   attention: Attention | undefined
@@ -21,15 +21,9 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 
 const all = computed(() => workflow.featureTickets)
-const attentionItems = computed(() => {
-  const counts = workflow.boardAttention
-  return ([
-    { status: 'needs-you' as const, count: counts.needsYou, text: t.value.workflow.needsYou.count(counts.needsYou) },
-    { status: 'running' as const, count: counts.running, text: t.value.workflow.needsYou.running(counts.running) }
-  ]).filter(({ status, count }) => count > 0 || props.attention === status)
-})
+const attentionItems = computed(() => attentionItemsOf(workflow.boardAttention, props.attention, t.value.workflow.needsYou))
 /** Wie viele geschlossene „Nur offene“ gerade ausblendet, für den Zähler. */
-const closedHidden = computed(() => (workflow.openOnly ? all.value.filter(isClosed).length : 0))
+const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly))
 </script>
 
 <template>

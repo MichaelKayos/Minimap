@@ -1,210 +1,261 @@
-import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../shared/session'
-import { defaultConfig } from '../../../../shared/workflow/config'
-import type { Feature, Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
-import { useSessionsStore } from '../../stores/sessions'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import { feature } from '../../../../../tests/unit/builders'
+import type { FakeApi } from '../../../../../tests/unit/fake-api'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import type { Ticket, TicketChange } from '../../../../shared/workflow/model'
 import { useWorkflowStore } from '../../stores/workflow'
-import { renderHtml } from '../render.testutil'
 import TicketDetails from './TicketDetails.vue'
+import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
-// Die Brücke zum Hauptprozess: `host` für die Tastenkürzel; Aufrufe liefern ein leeres Ergebnis.
-vi.mock('../../app/api', () => ({
-  api: new Proxy({ host: { id: 'win32' } } as Record<string, unknown>, {
-    get: (target, key: string) => target[key] ?? new Proxy({}, { get: () => vi.fn(() => Promise.resolve({})) })
+const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
+const path = (number: string): string => `.scratch/alpha/issues/${number}-t.md`
+
+const mounted: VueWrapper[] = []
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
+
+async function openDetails(number: string, options: Parameters<typeof openBoard>[0] = {}) {
+  const result = mountWithApp(TicketDetails, { stubs, attach: true })
+  mounted.push(result.wrapper)
+  result.api.workflow.existing.mockResolvedValue({})
+  const workflow = openBoard({ ticketPath: path(number), ...options })
+  await flushPromises()
+  return { ...result, workflow }
+}
+
+/** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
+function saves(api: FakeApi): void {
+  const workflow = useWorkflowStore()
+  api.workflow.update.mockImplementation(({ path: at, change }: { path: string; change: TicketChange }) => {
+    const before = workflow.tickets.find((one) => one.path === at)!
+    return Promise.resolve({ kind: 'saved', ticket: applied(before, change) })
   })
-}))
+}
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-
-function feature(fields: Partial<Feature> = {}): Feature {
-  return {
-    id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', specHash: '', ...fields
+function applied(before: Ticket, change: TicketChange): Ticket {
+  switch (change.kind) {
+    case 'stage': return { ...before, stage: change.stage }
+    case 'criterion': return { ...before, criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one)) }
+    case 'resolve': return { ...before, status: 'resolved', resolvedFrom: before.status }
+    case 'reopen': return { ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }
+    case 'archive': return { ...before, status: 'archived', archivedFrom: before.status }
+    case 'restore': return { ...before, status: before.archivedFrom, archivedFrom: '' }
+    default: return before
   }
 }
 
-function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '# 01: T01\n', hash: '', ...fields
-  }
-}
+const select = (wrapper: VueWrapper) => wrapper.get('#ticket-column').element as HTMLSelectElement
+const button = (wrapper: VueWrapper, label: string) => wrapper.findAll('button').find((one) => one.text().includes(label))
+const closeButton = (wrapper: VueWrapper) => button(wrapper, 'Ticket schließen')!
 
-const t = useMessages()
-let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
-
-beforeEach(() => {
-  pinia = createPinia()
-  setActivePinia(pinia)
-  workflow = useWorkflowStore()
-  workflow.config = defaultConfig(titles, 'P {{file}}', 'F {{name}}', 'B {{name}}')
-  workflow.featureId = 'alpha'
-})
-
-/** Öffnet `open` (das erste Ticket) mit den übrigen Tickets im Stand und rendert die Details. */
-function render(tickets: Ticket[], options: { feature?: Partial<Feature>; path?: string | undefined } = {}): Promise<string> {
-  workflow.snapshot = { root: '.scratch', features: [feature(options.feature)], unreadable: [], tickets }
-  workflow.ticketPath = options.path ?? tickets[0]?.path
-  return renderHtml(TicketDetails, {}, (app) => app.use(pinia))
-}
-
-/** Der Knopf „Wieder öffnen“ (der Text steht auch im Tooltip des Status, darum mit dem Ende des Knopfs). */
-const reopenButton = (): RegExp => new RegExp(`</svg> ${t.value.workflow.reopen.action}\\s*</button>`)
-
-/** Das Element mit `id="…"` samt Attributen. */
-const tagWithId = (html: string, id: string): string => new RegExp(`<[a-z]+ [^>]*id="${id}"[^>]*>`).exec(html)?.[0] ?? ''
-
-describe('TicketDetails: ohne Ticket', () => {
-  it('zeigt nichts, solange kein Ticket offen ist', async () => {
-    expect(await render([], { path: undefined })).not.toContain('ticket-details')
+describe('TicketDetails', () => {
+  it('zeigt Nummer, Titel, Status mit Kommentar und die Spalte zur Wahl', async () => {
+    const { wrapper } = await openDetails('02')
+    expect(wrapper.get('h2').text()).toBe('#02 Zwei')
+    expect(wrapper.get('.status-comment').text()).toBe('mit Kommentar')
+    expect(select(wrapper).value).toBe('ready')
+    expect([...select(wrapper).options].map((option) => option.value)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+    expect(wrapper.get('#ticket-criteria').text()).toBe('Abnahmekriterien')
+    expect(wrapper.find('.read-only').exists()).toBe(false)
   })
 
-  it('sagt, wenn das offene Ticket nicht mehr da ist', async () => {
-    const html = await render([], { path: '.scratch/alpha/issues/09-weg.md' })
-    expect(html).toContain(`<aside class="ticket-details" aria-label="${t.value.workflow.ticket.label}">`)
-    expect(html).toContain('<header class="head gone">')
-    expect(html).toContain(`<p class="muted">${t.value.workflow.ticket.gone}</p>`)
-    expect(html).toContain(`class="icon-button close" aria-label="${t.value.workflow.ticket.close}"`)
-  })
-})
-
-describe('TicketDetails: offenes Ticket', () => {
-  const open = ticket('01', {
-    title: 'Filter',
-    statusText: 'ready-for-agent — wartet auf Review',
-    criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }],
-    comments: '- Eins\n- Zwei'
+  it('eine gewählte Spalte schreibt `stage`', async () => {
+    const { wrapper, api } = await openDetails('02')
+    saves(api)
+    await wrapper.get('#ticket-column').setValue('build')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect(select(wrapper).value).toBe('build')
+    // Der Hinweis bietet „Rückgängig“ an.
+    expect(wrapper.get('.ticket-notice').text()).toContain('#02 ist jetzt in „Bauen“.')
+    expect(wrapper.get('.ticket-notice button.notice-action').text()).toBe('Rückgängig')
   })
 
-  it('zeigt Kopf, Ansichten und die Spalte als Auswahl', async () => {
-    const html = await render([open])
-    expect(html).toContain('<span class="feature-name">Alpha</span>')
-    expect(html).toMatch(/<h2 tabindex="-1">\n<span class="number">#01<\/span> Filter<\/h2>/)
-    expect(html).not.toContain('class="read-only"')
-    expect(html).toContain(`<nav class="tabs" aria-label="${t.value.workflow.ticket.view}">`)
-    expect(html).toMatch(/<button type="button" aria-pressed="true" title="[^"]*">\s*Übersicht|aria-pressed="true"/)
-    const select = tagWithId(html, 'ticket-column')
-    expect(select).toMatch(/^<select /)
-    expect(select).toContain(`title="${t.value.workflow.ticket.fromStatus}"`)
-    expect(select).toContain('value="ready"')
-    expect(html.match(/<option value="[a-z]+">/g)).toHaveLength(5)
-    expect(html).not.toContain('<option value="closed"')
-    expect(html).toContain('<small class="status-comment">wartet auf Review</small>')
-    expect(html).not.toContain('class="status-word"')
+  it('scheitert das Speichern, nennt es den Grund und zeigt wieder die Spalte aus der Datei', async () => {
+    const { wrapper, api } = await openDetails('02')
+    api.workflow.update.mockResolvedValue({ kind: 'failed', message: 'EACCES: permission denied' } as never)
+    await wrapper.get('#ticket-column').setValue('verify')
+    await flushPromises()
+    const notice = wrapper.get('.ticket-notice.error')
+    expect(notice.attributes('role')).toBe('alert')
+    expect(notice.text()).toContain('Speichern gescheitert')
+    expect(notice.text()).toContain('EACCES')
+    expect(select(wrapper).value).toBe('ready')
+    // Erneut versuchen schreibt dieselbe Änderung.
+    api.workflow.update.mockClear()
+    saves(api)
+    await button(wrapper, 'Erneut speichern')!.trigger('click')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'stage', stage: 'verify' } })
   })
 
-  it('zeigt Kriterien mit Zähler, Balken, Entfernen und dem Feld für ein neues', async () => {
-    const html = await render([open])
-    expect(html).toMatch(new RegExp(`<small class="count">\\s*${t.value.workflow.ticket.criteriaCount(1, 2)}\\s*</small>`))
-    expect(html).toContain('<div class="progress" aria-hidden="true">\n<span style="width:50%;">')
-    expect(html).toMatch(/<li class="done">\n<label>\n<input type="checkbox" checked>\n<span>a<\/span>/)
-    expect(html).toMatch(/<li class="">\n<label>\n<input type="checkbox">\n<span>b<\/span>/)
-    expect(html).toContain(`aria-label="${t.value.workflow.ticket.removeCriterion('b')}"`)
-    expect(html).toContain('<form class="manual">')
-    expect(tagWithId(html, 'ticket-new-criterion')).toContain(`placeholder="${t.value.workflow.ticket.newCriterion}"`)
+  it('erkennt eine parallele Änderung und wendet sie auf dem neuen Stand an', async () => {
+    const { wrapper, api, workflow } = await openDetails('02')
+    const outside = { ...workflow.ticket!, hash: 'h-neu', comments: 'Von außen.' }
+    api.workflow.update.mockResolvedValue({ kind: 'changed', ticket: outside } as never)
+    await wrapper.get('.criteria li:nth-child(1) input').setValue(true)
+    await flushPromises()
+    expect(wrapper.get('.ticket-notice.error').text()).toContain('inzwischen geändert')
+    // Der Haken zeigt, was in der Datei steht.
+    expect((wrapper.get('.criteria li:nth-child(1) input').element as HTMLInputElement).checked).toBe(false)
+
+    // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen Hinweiskasten.
+    workflow.openTicket(path('03'))
+    await flushPromises()
+    expect(wrapper.get('h2').text()).toContain('#03 Drei')
+    expect(wrapper.find('.notices').exists()).toBe(false)
+
+    workflow.openTicket(path('02'))
+    await flushPromises()
+    saves(api)
+    await button(wrapper, 'Auf neuem Stand anwenden')!.trigger('click')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: path('02'), hash: 'h-neu', change: { kind: 'criterion', index: 0, label: 'a', checked: true } })
+    expect(wrapper.find('.ticket-notice.error').exists()).toBe(false)
+  })
+
+  it('schließt erst mit allen Kriterien, und nur nach Rückfrage', async () => {
+    const { wrapper, api, workflow } = await openDetails('02')
+    saves(api)
+    expect(closeButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(wrapper.get('#ticket-close-refusal').text()).toBeTruthy()
+    await wrapper.get('.criteria li:nth-child(1) input').setValue(true)
+    await flushPromises()
+    expect(closeButton(wrapper).attributes('disabled')).toBeDefined()
+    await wrapper.get('.criteria li:nth-child(2) input').setValue(true)
+    await flushPromises()
+    expect(closeButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('#ticket-close-refusal').exists()).toBe(false)
+
+    await closeButton(wrapper).trigger('click')
+    expect(wrapper.get('dialog h1').text()).toBe('#02 schließen?')
+    await wrapper.get('dialog form').trigger('submit')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'resolve' } })
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    // Geschlossen: keine Spalte zur Wahl, nur lesen, „Wieder öffnen“.
+    expect(wrapper.find('#ticket-column').exists()).toBe(false)
+    expect(wrapper.get('.read-only').text()).toContain('Nur lesen')
+    expect(workflow.ticket!.status).toBe('resolved')
+
+    await button(wrapper, 'Wieder öffnen')!.trigger('click')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'reopen' } })
+    expect(select(wrapper).value).toBe('ready')
+  })
+
+  it('„Wieder öffnen“ nennt den Status vor dem Schließen', async () => {
+    const tickets = standardTickets().map((one) => (one.number === '01' ? { ...one, resolvedFrom: 'ready-for-agent' } : one))
+    const { wrapper } = await openDetails('01', { tickets })
+    expect(wrapper.get('#ticket-footer-hint').text()).toContain('ready-for-agent')
+    expect(button(wrapper, 'Wieder öffnen')).toBeDefined()
+    expect(closeButton(wrapper)).toBeUndefined()
+  })
+
+  it('ein ungeklärtes Ticket bietet keine Spalte: Sie folgt dem Status', async () => {
+    const { wrapper } = await openDetails('03')
+    expect(wrapper.find('#ticket-column').exists()).toBe(false)
+    const fields = wrapper.get('.fields').text()
+    expect(fields).toContain('Klären')
+    expect(fields).toContain('Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.')
+    // Das Statuswort ist ein Menü, der Blocker fehlt als Ticket.
+    expect(wrapper.get('button.status-toggle').text()).toContain('wartet auf Angaben')
+    expect(wrapper.get('.blockers').text()).toContain('#09')
+  })
+
+  it('archiviert ein offenes Ticket erst nach Rückfrage; Esc lässt es', async () => {
+    const { wrapper, api } = await openDetails('02')
+    saves(api)
+    await button(wrapper, 'Archivieren')!.trigger('click')
+    expect(wrapper.get('dialog h1').text()).toBe('#02 archivieren?')
+    const cancel = new Event('cancel', { cancelable: true })
+    wrapper.get('dialog').element.dispatchEvent(cancel)
+    await flushPromises()
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    expect(api.workflow.update).not.toHaveBeenCalled()
+
+    await button(wrapper, 'Archivieren')!.trigger('click')
+    await wrapper.get('dialog form').trigger('submit')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'archive' } })
+    expect(wrapper.get('.fields').text()).toContain('Archiviert · vorher ready-for-agent')
+    await button(wrapper, 'Wiederherstellen')!.trigger('click')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'restore' } })
+  })
+
+  it('archiviert ein geschlossenes Ticket ohne Rückfrage', async () => {
+    const { wrapper, api } = await openDetails('01')
+    saves(api)
+    await button(wrapper, 'Archivieren')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('01'), hash: 'h01', change: { kind: 'archive' } })
+  })
+
+  it('im eingestellten Feature: nur lesen, Archivieren geht', async () => {
+    const { wrapper } = await openDetails('02', { features: [feature({ sunset: true })] })
+    expect(wrapper.find('#ticket-column').exists()).toBe(false)
+    expect(wrapper.find('button.status-toggle').exists()).toBe(false)
+    expect(wrapper.find('.manual').exists()).toBe(false)
+    expect(wrapper.findAll('.criteria input').every((box) => (box.element as HTMLInputElement).disabled)).toBe(true)
+    expect(button(wrapper, 'Archivieren')!.attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('.read-only').text()).toContain('Nur lesen')
+  })
+
+  it('fügt ein Kriterium an und leert das Feld', async () => {
+    const { wrapper, api } = await openDetails('02')
+    api.workflow.update.mockImplementation(({ path: at }: { path: string }) =>
+      Promise.resolve({ kind: 'saved', ticket: useWorkflowStore().tickets.find((one) => one.path === at)! }))
+    await wrapper.get('#ticket-new-criterion').setValue('  c  ')
+    await wrapper.get('form.manual').trigger('submit')
+    await flushPromises()
+    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'addCriterion', label: 'c' } })
+    expect((wrapper.get('#ticket-new-criterion').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('Esc schließt die Details, Strg+2 zeigt die Datei', async () => {
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, markdown: '# 02: Zwei\n' } : one))
+    const { wrapper, workflow } = await openDetails('02', { tickets })
+    await wrapper.get('aside').trigger('keydown', { key: '2', ctrlKey: true })
+    expect(workflow.tab).toBe('markdown')
+    expect(wrapper.get('.markdown pre').text()).toBe('# 02: Zwei')
+    await wrapper.get('aside').trigger('keydown', { key: '1', ctrlKey: true })
+    expect(workflow.tab).toBe('overview')
+    await wrapper.get('aside').trigger('keydown', { key: 'Escape' })
+    expect(workflow.ticketPath).toBeUndefined()
+    expect(wrapper.find('aside').exists()).toBe(false)
+  })
+
+  it('ein Pfad außerhalb erscheint als Hinweis, nicht als Fehler', async () => {
+    const { wrapper } = await openDetails('02')
+    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper.get('#ticket-reference-path').setValue('../draussen.md')
+    await wrapper.get('#ticket-reference-path').element.closest('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(wrapper.get('.ticket-notice.hint').text()).toContain('nicht in diesem Ordner')
+    expect(wrapper.get('.ticket-notice.hint').attributes('role')).toBe('status')
+    expect(wrapper.find('.ticket-notice.error').exists()).toBe(false)
+  })
+
+  it('ein verschwundenes Ticket sagt es und lässt sich schließen', async () => {
+    const { wrapper, workflow } = await openDetails('99')
+    expect(wrapper.get('.head.gone').text()).toBeTruthy()
+    await wrapper.get('button.close').trigger('click')
+    expect(workflow.ticketPath).toBeUndefined()
   })
 
   it('zeigt Kommentare eingeklappt mit ihrer Zahl', async () => {
-    const html = await render([open])
-    expect(html).toContain('<section class="section comments">')
-    expect(html).toContain(`<summary>${t.value.workflow.sections.commentsCount(2)}</summary>`)
-    expect(html).toContain('<li>Eins</li>')
-    expect(html).toContain('<li>Zwei</li>')
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, comments: '- eins\n- zwei' } : one))
+    const { wrapper } = await openDetails('02', { tickets })
+    expect(wrapper.findAll('.comment-list li').map((li) => li.text())).toEqual(['eins', 'zwei'])
   })
 
-  it('bietet unten Archivieren, ein gesperrtes Schließen mit Grund und den Start mit Hinweis', async () => {
-    const html = await render([open])
-    expect(html).toMatch(new RegExp(`<button type="button" class="button quiet archive-action">\\s*${t.value.workflow.ticket.archive}\\s*</button>`))
-    const reason = t.value.workflow.ticket.resolveHint.criteria
-    expect(html).toContain(`<span class="close-wrap" title="${reason}">`)
-    expect(html).toMatch(/<button type="button" class="button" disabled aria-describedby="ticket-close-refusal">/)
-    expect(html).toContain(`<span id="ticket-close-refusal" class="visually-hidden">${reason}</span>`)
-    expect(html).toMatch(/<p id="ticket-footer-hint" class="hint">[^<]+<\/p>/)
-    expect(html).toMatch(/class="button primary main"[^>]*aria-describedby="ticket-footer-hint"/)
-    expect(html).not.toMatch(reopenButton())
-  })
-
-  it('erlaubt Schließen, wenn alle Kriterien geprüft sind', async () => {
-    const html = await render([ticket('01', { criteria: [{ label: 'a', checked: true }] })])
-    expect(html).toContain('<span class="close-wrap">')
-    expect(html).not.toContain('ticket-close-refusal')
-    expect(html).toContain(`<p id="ticket-footer-hint" class="hint">${t.value.workflow.ticketDetails.closeHint}</p>`)
-  })
-
-  it('zeigt die Spalte eines ungeklärten Tickets als Wort, das dem Status folgt', async () => {
-    const html = await render([ticket('01', { status: 'needs-triage' })])
-    expect(tagWithId(html, 'ticket-column')).toBe('')
-    expect(html).toContain('<span class="value">Eingang</span>')
-    expect(html).toContain(`<small class="muted">${t.value.workflow.ticket.columnByStatus}</small>`)
-  })
-})
-
-describe('TicketDetails: Abhängigkeiten und Sessions', () => {
-  it('listet offene Abhängigkeiten, vorhandene als Knopf, fehlende als Hinweis', async () => {
-    const html = await render([ticket('01', { blockedBy: ['02', '09'] }), ticket('02', { title: 'Vorher' })])
-    expect(html).toContain('<dd class="blockers">')
-    expect(html).toMatch(/<button type="button" class="text-button blocker">\n?<span class="mono">#02<\/span> <span>Vorher<\/span>/)
-    expect(html).toContain(`<span class="muted">${t.value.workflow.ticket.missingTicket('#09')}</span>`)
-  })
-
-  it('sagt ohne Session „Noch keine Session“ und nennt unbekannte und bekannte', async () => {
-    let html = await render([ticket('01')])
-    expect(html).toContain(`<span class="muted">${t.value.workflow.ticket.noSessions}</span>`)
-
-    const session: Session = { id: 'frei', cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app', title: 'Meine Session' } as Session
-    useSessionsStore().sessions = [session]
-    html = await render([ticket('01', { sessions: ['frei', 'weg-1234567890'] })])
-    expect(html).toContain('<ul class="plain sessions">')
-    expect(html).toContain('<button type="button" class="text-button session">')
-    expect(html).toContain(`<span class="muted">${t.value.workflow.ticket.unknownSession('weg-1234567890')}</span>`)
-    expect(html).toMatch(/<span class="[^"]*session-state[^"]*" title="[^"]*">/)
-  })
-})
-
-describe('TicketDetails: nur lesen', () => {
-  it('zeigt ein geschlossenes Ticket nur zum Lesen, mit „Wieder öffnen“', async () => {
-    const html = await render([ticket('01', { status: 'resolved', resolvedFrom: 'ready-for-agent', criteria: [{ label: 'a', checked: true }] })])
-    expect(html).toContain('<p class="read-only">')
-    expect(html).toContain(t.value.workflow.ticketDetails.readOnlyReason.closed)
-    expect(html).toMatch(/<span class="status-word" title="[^"]*">/)
-    expect(html).toContain('<span class="value">Geschlossen</span>')
-    expect(html).toMatch(/<input type="checkbox" checked disabled>/)
-    expect(html).not.toContain('row-action')
-    expect(html).not.toContain('<form class="manual">')
-    expect(html).toMatch(reopenButton())
-    expect(html).not.toContain('close-wrap')
-    expect(html).not.toContain('button primary')
-    expect(html).toMatch(/<p id="ticket-footer-hint" class="hint">[^<]+<\/p>/)
-  })
-
-  it('zeigt ein archiviertes Ticket mit seinem früheren Status und „Wiederherstellen“', async () => {
-    const html = await render([ticket('01', { status: 'archived', archivedFrom: 'needs-info' })])
-    expect(html).toContain(t.value.workflow.ticketDetails.readOnlyReason.archived)
-    expect(html).toMatch(/<span class="value">Archiviert[^<]*<\/span>/)
-    expect(html).toContain(t.value.workflow.ticket.restore)
-    expect(html).not.toContain('archive-action')
-    expect(html).not.toMatch(reopenButton())
-  })
-
-  it('zeigt Tickets eines eingestellten Features nur zum Lesen', async () => {
-    const html = await render([ticket('01')], { feature: { sunset: true } })
-    expect(html).toContain(t.value.workflow.ticketDetails.readOnlyReason.sunset)
-    expect(tagWithId(html, 'ticket-column')).toBe('')
-    expect(html).not.toMatch(reopenButton())
-  })
-})
-
-describe('TicketDetails: Markdown', () => {
-  it('zeigt im Reiter Markdown die Datei statt der Übersicht', async () => {
-    workflow.tab = 'markdown'
-    const html = await render([ticket('01')])
-    expect(html).toContain('<div class="markdown">')
-    expect(html).toContain('<span class="mono">.scratch/alpha/issues/01-t.md</span>')
-    expect(html).toContain('<pre># 01: T01\n</pre>')
-    expect(html).not.toContain('class="fields"')
+  it('verknüpfte Sessions, die es nicht mehr gibt, stehen mit ihrer ID da', async () => {
+    const tickets = [ticket('02', { title: 'Zwei', sessions: ['alt-1'] })]
+    const { wrapper } = await openDetails('02', { tickets })
+    expect(wrapper.get('.sessions').text()).toContain('alt-1')
   })
 })

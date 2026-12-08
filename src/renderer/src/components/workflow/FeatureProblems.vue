@@ -5,27 +5,28 @@
  * Dateien, die sich nicht lesen ließen.
  */
 import { computed } from 'vue'
-import type { WorkflowSnapshot } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import type { rootNotices } from './feature-list'
 
-const props = defineProps<{ snapshot: WorkflowSnapshot; missingInEmpty: boolean }>()
+/** `notices`: die Hinweise aus `rootNotices`; `count`: alle unlesbaren Dateien, nicht nur die genannten. */
+const props = defineProps<{ root: string; notices: ReturnType<typeof rootNotices>; unreadableCount: number }>()
 
 const t = useMessages()
 
-const problem = computed(() => props.snapshot.problem)
-const problemShown = computed(() => !!problem.value && !props.missingInEmpty)
+const problem = computed(() => props.notices.problem)
+const problemShown = computed(() => !!problem.value && !props.notices.missingInEmpty)
 const missing = computed(() => problem.value === 'missing')
-const unreadableShown = computed(() => props.snapshot.unreadable.slice(0, 3))
-const unreadableMore = computed(() => Math.max(0, props.snapshot.unreadable.length - 3))
+const unreadableShown = computed(() => props.notices.unreadable)
+const unreadableMore = computed(() => props.notices.unreadableMore)
 </script>
 
 <template>
   <p v-if="problemShown" class="problem" :class="{ error: !missing }" :role="missing ? 'status' : 'alert'">
-    {{ t.workflow.features.rootProblem(snapshot.root, problem!) }}
+    {{ t.workflow.features.rootProblem(root, problem!) }}
     <template v-if="missing"> {{ t.workflow.features.missingRootHint }}</template>
   </p>
-  <div v-if="snapshot.unreadable.length" class="problem error" role="alert">
-    <p>{{ t.workflow.features.unreadableHead(snapshot.unreadable.length) }}</p>
+  <div v-if="unreadableCount" class="problem error" role="alert">
+    <p>{{ t.workflow.features.unreadableHead(unreadableCount) }}</p>
     <ul class="paths">
       <li v-for="path in unreadableShown" :key="path"><code>{{ path }}</code></li>
       <li v-if="unreadableMore">{{ t.workflow.features.unreadableMore(unreadableMore) }}</li>

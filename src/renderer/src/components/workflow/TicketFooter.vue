@@ -5,7 +5,6 @@
  * offenen Ticket (`ask`); die Rückfrage zeigen die Details.
  */
 import { computed, toRef } from 'vue'
-import { isClosed } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
@@ -13,6 +12,7 @@ import { shortcutsFor } from '../../shortcuts'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { useTicketNextStep } from './ticket-next-step'
+import { archiveNeedsConfirmation } from './ticket-view'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; closed: boolean; reopenable: boolean }>()
@@ -46,7 +46,7 @@ const startTitle = computed(() => {
 const hintDescribedBy = computed(() => (footerHint.value ? 'ticket-footer-hint' : undefined))
 
 function archive(): void {
-  if (!isClosed(props.ticket) && props.ticket.status !== 'wontfix') return emit('ask', 'archive')
+  if (archiveNeedsConfirmation(props.ticket)) return emit('ask', 'archive')
   void workflow.archiveTicket(props.ticket.path)
 }
 </script>

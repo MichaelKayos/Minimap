@@ -3,20 +3,20 @@
  * Gerendertes Markdown, etwa einer Datei oder einer Nachricht. Das HTML kommt
  * maskiert aus `preview/markdown.ts`; der Inhalt ist nicht vertrauenswürdig.
  */
+import { followLinkAction } from '../preview/link'
+
 defineProps<{
   html: string
   /** Code-Blöcke bekommen Zeilennummern, die nicht mitkopiert werden. */
   lineNumbers?: boolean
 }>()
 
-// Ein Link darf das Fenster nie wegführen. Nur Adressen aus dem Netz haben ein
-// Ziel; die gibt der Hauptprozess nach eigener Prüfung an den Browser.
+// Ein Link darf das Fenster nie wegführen (`preview/link.ts`).
 function followLink(event: MouseEvent): void {
-  const link = (event.target as Element).closest('a')
-  if (!link) return
+  const action = followLinkAction((event.target as Element).closest('a'), event.type)
+  if (!action.handled) return
   event.preventDefault()
-  const address = link.getAttribute('href')
-  if (event.type === 'click' && address) window.open(address)
+  if (action.open) window.open(action.open)
 }
 </script>
 

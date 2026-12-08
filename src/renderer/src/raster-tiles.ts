@@ -58,3 +58,12 @@ export function rasterTiles(input: {
     .sort((a, b) => rasterRank(a.status) - rasterRank(b.status))
     .map(({ key, session, provisional: early }) => ({ key, session, provisional: early }))
 }
+
+/**
+ * Was ein Klick auf eine Kachel öffnet: ohne ID den Start der neuen Session,
+ * eine Session aus dem Start nur ihr Terminal, sonst die Session selbst.
+ */
+export function tileAction({ session, provisional }: Pick<RasterTile, 'session' | 'provisional'>): 'starting' | 'show' | 'open' {
+  if (!session.id) return 'starting'
+  return provisional ? 'show' : 'open'
+}

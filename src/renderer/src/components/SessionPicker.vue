@@ -4,7 +4,8 @@ import type { Session } from '../../../shared/session'
 import { startSessionDrag } from '../file-drag'
 import { useMessages } from '../i18n'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../status'
-import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { cardTitle as titleFor, isUnavailable, openHereIds } from '../session-picker'
+import { useTerminalsStore } from '../stores/terminals'
 import type { Side } from '../split-view'
 
 /**
@@ -21,19 +22,13 @@ const selectedId = ref<string>()
 let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen. */
-const openHere = computed(
-  () => new Set([terminals.activeId ?? terminals.readingId, terminals.secondSession?.id].filter(Boolean))
-)
-const unavailable = (session: Session): boolean =>
-  openHere.value.has(session.id) || !(canOpen(session) || terminals.openIds.includes(session.id))
+const openHere = computed(() => openHereIds(terminals.activeId ?? terminals.readingId, terminals.secondSession?.id))
+const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
 const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
-  const words = t.value.environment.picker
-  const title = titleOf(session)
-  if (openHere.value.has(session.id)) return words.withReason(title, words.alreadyOpen)
-  return unavailable(session) ? words.withReason(title, words.locationUnknown) : title
+  return titleFor(titleOf(session), { openHere: openHere.value.has(session.id), unavailable: unavailable(session) }, t.value.environment.picker)
 }
 
 function dragStart(event: DragEvent, session: Session): void {

@@ -1,0 +1,55 @@
+import { mkdir, mkdtemp, open, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MAX_TICKET_IMAGE_BYTES } from '../../shared/workflow/model'
+import { readTicketImage } from './images'
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]
+const ticket = '.scratch/a/issues/01-bug.md'
+
+let environment: string
+beforeAll(async () => {
+  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-images-')))
+  await mkdir(join(environment, '.scratch/a/issues/assets'), { recursive: true })
+  const assets = join(environment, '.scratch/a/issues/assets')
+  await writeFile(join(assets, 'ok.png'), Uint8Array.from(PNG))
+  await writeFile(join(assets, 'png-als.jpg'), Uint8Array.from(PNG))
+  await writeFile(join(assets, 'svg.png'), '<svg/>')
+  await mkdir(join(assets, 'ordner.png'))
+  // Eine Datei knapp über der Grenze, ohne 10 MB zu schreiben.
+  const big = await open(join(assets, 'gross.png'), 'w')
+  await big.truncate(MAX_TICKET_IMAGE_BYTES + 1)
+  await big.close()
+})
+afterAll(() => rm(environment, { recursive: true, force: true }))
+
+describe('Bilder am Ticket lesen (workflow-board/42)', () => {
+  it('liest ein Bild relativ zum Ticket mit Typ und Bytes', async () => {
+    const result = await readTicketImage(environment, ticket, 'assets/ok.png')
+    expect(result).toMatchObject({ kind: 'image', mimeType: 'image/png' })
+    expect([...(result as { data: Uint8Array }).data]).toEqual(PNG)
+  })
+
+  it('lässt den Inhalt entscheiden: ein PNG namens .jpg zeigt sich als PNG', async () => {
+    expect(await readTicketImage(environment, ticket, 'assets/png-als.jpg')).toMatchObject({ kind: 'image', mimeType: 'image/png' })
+  })
+
+  it('weist Inhalt ab, der kein erlaubtes Bild ist, auch mit Bild-Endung', async () => {
+    expect(await readTicketImage(environment, ticket, 'assets/svg.png')).toEqual({ kind: 'refused' })
+  })
+
+  it('meldet fehlende Dateien, zu große Bilder und Ordner', async () => {
+    expect(await readTicketImage(environment, ticket, 'assets/fehlt.png')).toEqual({ kind: 'missing' })
+    expect(await readTicketImage(environment, ticket, 'assets/gross.png')).toEqual({ kind: 'tooLarge' })
+    expect(await readTicketImage(environment, ticket, 'assets/ordner.png')).toEqual({ kind: 'refused' })
+  })
+
+  it('weist Ziele außerhalb, Netz-Adressen, falsche Endungen und fremde Tickets ab', async () => {
+    expect(await readTicketImage(environment, ticket, '../../../../draussen.png')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environment, ticket, 'https://example.com/a.png')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environment, ticket, 'assets/notiz.txt')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environment, 'README.md', 'assets/ok.png')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environment, '../x/issues/01-a.md', 'assets/ok.png')).toEqual({ kind: 'refused' })
+  })
+})

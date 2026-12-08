@@ -14,7 +14,7 @@ import BoardHint from './BoardHint.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf } from './board-view'
+import { canWorkOn, hintsOf, showKind as showKindOf } from './board-view'
 import TicketState from './TicketState.vue'
 
 const props = defineProps<{ ticket: Ticket; dragging: boolean }>()
@@ -31,7 +31,7 @@ const cardClass = computed(() => ({
 }))
 const hints = computed(() => hintsOf(props.ticket, t.value.workflow.board))
 /** Der Typ steht nur, wenn er nicht der übliche ist: „Bau-Ticket“ auf jeder Karte sagt nichts. */
-const showKind = computed(() => props.ticket.type !== 'task')
+const showKind = computed(() => showKindOf(props.ticket))
 const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
 </script>
 

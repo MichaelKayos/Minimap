@@ -11,6 +11,7 @@ import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from './feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -26,26 +27,23 @@ const busy = computed(() => working.value !== undefined)
 const problem = ref<string>()
 const reviveProblem = ref<string>()
 /** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
-const dirty = computed(() => {
-  const feature = workflow.feature
-  return !!feature && (title.value.trim() !== feature.title || description.value !== feature.description)
-})
+const dirty = computed(() => editDirty(workflow.feature, title.value, description.value))
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
 const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
 const restoreTickets = ref(true)
 
-// Für die Knöpfe: Einstellen nur für ein aktives Feature und ohne ungespeicherte Eingaben.
-const canSunset = computed(() => !!workflow.feature && !workflow.feature.sunset)
-const sunsetBlocked = computed(() => busy.value || dirty.value)
+// Für die Knöpfe: Einstellen nur für ein aktives Feature und ohne ungespeicherte Eingaben (`canSunset`).
+const sunsetOffered = computed(() => !!workflow.feature && !workflow.feature.sunset)
+const sunsetBlocked = computed(() => !canSunset(dirty.value, busy.value))
 const sunsetTitle = computed(() => (dirty.value ? t.value.workflow.editFeature.saveFirst : undefined))
-const saveBlocked = computed(() => busy.value || !title.value.trim() || !dirty.value)
+const saveBlocked = computed(() => !canSaveEdit(title.value, dirty.value, busy.value))
 const saveTitle = computed(() => (dirty.value ? undefined : t.value.workflow.editFeature.unchanged))
 const saveLabel = computed(() => (working.value === 'save' ? t.value.workflow.editFeature.busy : t.value.workflow.editFeature.save))
 const reviveLabel = computed(() => (working.value === 'revive' ? t.value.workflow.restore.busy : t.value.workflow.restore.confirm))
 
 /* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
 function sunset(): void {
-  if (dirty.value) return
+  if (!canSunset(dirty.value, false)) return
   emit('close')
   workflow.sunsetOpen = true
 }
@@ -56,7 +54,7 @@ async function revive(): Promise<void> {
   working.value = 'revive'
   reviveProblem.value = undefined
   try {
-    const result = await workflow.revive(id, { restoreTickets: restorable.value > 0 && restoreTickets.value })
+    const result = await workflow.revive(id, { restoreTickets: restoresTickets(restorable.value, restoreTickets.value) })
     if (result.ok) emit('close')
     else reviveProblem.value = result.message
   } finally {
@@ -66,19 +64,20 @@ async function revive(): Promise<void> {
 
 async function save(): Promise<void> {
   const feature = workflow.feature
-  if (busy.value || !feature || !title.value.trim() || !dirty.value) return
+  if (!feature || !canSaveEdit(title.value, dirty.value, busy.value)) return
   working.value = 'save'
   problem.value = undefined
   const text = t.value.workflow.editFeature
   try {
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
     const result = await api.workflow.editFeature({ feature: feature.id, hash: feature.specHash, title: title.value.trim(), description: description.value })
-    if (result.kind === 'saved') {
+    const effect = editEffect(result)
+    if (effect.kind === 'saved') {
       workflow.notifyBoard(text.saved)
       emit('close')
       return
     }
-    problem.value = result.kind === 'failed' ? t.value.workflow.ticket.writeFailed(result.message) : result.kind === 'changed' ? text.changed : text[result.reason]
+    problem.value = effect.kind === 'writeFailed' ? t.value.workflow.ticket.writeFailed(effect.message) : text[effect.kind]
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -126,7 +125,7 @@ async function save(): Promise<void> {
 
     <template #actions="{ keys }">
       <button
-        v-if="canSunset"
+        v-if="sunsetOffered"
         type="button"
         class="button side-action"
         :disabled="sunsetBlocked"

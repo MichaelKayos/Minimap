@@ -12,6 +12,24 @@ import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
+import {
+  canChooseLanguage,
+  canSubmit as canSubmitNow,
+  closeOnly as closeOnlyNow,
+  configuredNotice,
+  configuredPlan,
+  createdNote,
+  failureOf,
+  isFinished,
+  isRootLocked,
+  planInput,
+  planProblem,
+  requestFailed,
+  rootNote,
+  rootToPlan,
+  runInput,
+  shouldStartSession
+} from '../../setup-state'
 import { currentLanguage, useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -46,7 +64,7 @@ async function load(wanted: string | undefined): Promise<void> {
   const mine = ++check
   checking.value = true
   try {
-    const latest = await api.setup.plan(wanted === undefined ? { language: language.value } : { root: wanted, language: language.value })
+    const latest = await api.setup.plan(planInput(wanted, language.value))
     if (mine !== check) return
     plan.value = latest
     loadFailed.value = false
@@ -76,19 +94,19 @@ onBeforeUnmount(() => clearTimeout(pending))
 
 /** Eine andere Sprache ändert Namen und Inhalte (etwa das erste Feature): neu planen. */
 function chooseLanguage(next: Language): void {
-  if (next === language.value || busy.value) return
+  if (!canChooseLanguage(next, language.value, busy.value)) return
   language.value = next
   clearTimeout(pending)
-  void load(locked.value || !root.value ? undefined : root.value)
+  void load(rootToPlan(locked.value, root.value))
 }
 
-const ready = computed(() => (plan.value?.kind === 'ready' ? plan.value : undefined))
-const locked = computed(() => !!ready.value?.rootLocked)
-const problem = computed(() => (plan.value?.kind === 'invalid' ? plan.value.problem : undefined))
-const configured = computed(() => (plan.value?.kind === 'configured' ? plan.value : undefined))
-const finished = computed(() => result.value?.kind === 'done' || result.value?.kind === 'configured')
-const failure = computed(() => (result.value?.kind === 'failed' ? result.value : undefined))
-const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value && !finished.value)
+const locked = computed(() => isRootLocked(plan.value))
+const problem = computed(() => planProblem(plan.value))
+const configured = computed(() => configuredPlan(plan.value))
+const notice = computed(() => configuredNotice(plan.value, result.value))
+const finished = computed(() => isFinished(result.value))
+const failure = computed(() => failureOf(result.value))
+const canSubmit = computed(() => canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value }))
 
 /** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
 const groups = computed(() => groupPlan(items.value))
@@ -99,38 +117,31 @@ const stale = computed(() => checking.value || !!problem.value)
 const filesBusy = computed(() => checking.value || undefined)
 
 /** Schon eingerichtet, laut Plan oder nach „Einrichten“: der Satz dazu, sonst keiner. */
-const configuredText = computed(() => {
-  const now = result.value?.kind === 'configured' ? result.value : undefined
-  if (!configured.value && !now) return undefined
-  const text = t.value.setup.dialog
-  return configured.value?.newer || now?.newer ? text.newer : text.configured
-})
+const configuredText = computed(() => (notice.value ? t.value.setup.dialog[notice.value] : undefined))
 /** Danach bleibt nur „Schließen“. */
-const closeOnly = computed(() => finished.value || !!configured.value)
+const closeOnly = computed(() => closeOnlyNow(finished.value, configured.value))
 
 const rootState = computed(() => {
   const text = t.value.setup.dialog
-  if (problem.value) return text.rootProblem(problem.value)
-  return locked.value ? text.rootLocked : text.rootHint
+  const note = rootNote(!!problem.value, locked.value)
+  return note === 'problem' ? text.rootProblem(problem.value!) : note === 'locked' ? text.rootLocked : text.rootHint
 })
 /** Nach einem Fehler: ob schon etwas angelegt ist; die Liste dazu folgt. */
-const createdBefore = computed(() =>
-  failure.value?.created.length ? t.value.setup.dialog.createdBefore : t.value.setup.dialog.nothingCreated
-)
+const createdBefore = computed(() => t.value.setup.dialog[createdNote(failure.value)])
 
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
   busy.value = true
   try {
-    result.value = await api.setup.run(locked.value ? { language: language.value } : { root: root.value, language: language.value })
+    result.value = await api.setup.run(runInput(locked.value, root.value, language.value))
   } catch (error) {
-    result.value = { kind: 'failed', path: '', reason: 'error', message: error instanceof Error ? error.message : String(error), created: [] }
+    result.value = requestFailed(error)
   } finally {
     busy.value = false
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value)
+  if (shouldStartSession(result.value, startSession.value)) await startSetupSession(result.value)
 }
 
 /**

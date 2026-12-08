@@ -11,6 +11,7 @@ import { useEditingStore } from '../stores/editing'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
+import { fileSessionContext } from '../workspace-view'
 import AskDialog from './AskDialog.vue'
 import FileSearch from './FileSearch.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
@@ -32,13 +33,8 @@ const sessions = computed(() => store.sessions ?? [])
  * „Neue Session mit Datei…“ im Explorer (session-templates/08): Die Datei steht
  * als Erwähnung im Prompt, an der Stelle von `{{datei}}` oder am Anfang. Bei
  * mehreren markierten Dateien stehen alle dort, durch Leerzeichen getrennt (10).
+ * Der Satz unter dem Titel der Auswahl kommt aus `fileSessionContext`.
  */
-/** Der Satz unter dem Titel der Auswahl: die Datei, oder wie viele es sind. */
-function fileSessionContext(paths: string[]): string {
-  const words = t.value.workflow.templates.picker
-  return paths.length === 1 ? words.forFile(paths[0]!) : words.forFiles(paths.length)
-}
-
 function continueWithFile(choice: TemplateChoice): void {
   const file = terminals.fileSession?.mention
   terminals.closeFileSession()

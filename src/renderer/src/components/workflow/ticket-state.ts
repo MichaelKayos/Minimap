@@ -2,8 +2,9 @@
  * Welches Wort `TicketState` links zeigt, ohne Vue: Archiv und Abschluss gehen
  * vor, dann ein Start im Hintergrund, eine Session, die dich braucht oder läuft,
  * offene Abhängigkeiten, sonst eine verknüpfte Session, der Status oder „kein Status“.
+ * `cardState` in `ticket-view.ts` sammelt die Fakten.
  */
-type TicketStateWord = 'archived' | 'closed' | 'starting' | 'session' | 'blocked' | 'status' | 'none'
+export type TicketStateWord = 'archived' | 'closed' | 'starting' | 'session' | 'blocked' | 'status' | 'none'
 
 export interface TicketStateFacts {
   archived: boolean

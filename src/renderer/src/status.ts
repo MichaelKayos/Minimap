@@ -86,6 +86,15 @@ export function originWord({ origin, location }: SessionOrigin): string {
   return word || '–'
 }
 
+/**
+ * Die zweite Zeile einer Session im Umschalter: Wartet sie auf den Nutzer, ihre
+ * letzte Nachricht, sonst Herkunft und Modell.
+ */
+export function switcherDetail(session: Pick<Session, 'status' | 'lastMessage' | 'origin' | 'location' | 'model'>): string {
+  if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
+  return [originWord(session), session.model].filter(Boolean).join(' · ')
+}
+
 /** Der Tooltip zur Angabe. */
 export function originTitle({ origin, location }: SessionOrigin): string {
   const words = m().status

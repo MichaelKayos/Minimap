@@ -5,17 +5,26 @@
  * oben und sagen es („1 braucht dich“), danach die mit laufender Session.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
-import { countTickets, matchesFeature } from '../../../../shared/workflow/board'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import LoadingNotice from '../LoadingNotice.vue'
-import { byAttention } from './config-form'
+import {
+  featureStats,
+  isSearchKey,
+  NO_STATS,
+  openTotal as openTotalOf,
+  rootNotices,
+  shownFeatures,
+  sunsetCount as sunsetCountOf,
+  visibleFeatures,
+  type FeatureStats
+} from './feature-list'
 import FeatureFilters from './FeatureFilters.vue'
 import FeatureListEmpty from './FeatureListEmpty.vue'
 import FeatureProblems from './FeatureProblems.vue'
-import FeatureRow, { type FeatureStats } from './FeatureRow.vue'
+import FeatureRow from './FeatureRow.vue'
 
 defineEmits<{ back: [] }>()
 
@@ -24,12 +33,9 @@ const t = useMessages()
 const search = useTemplateRef('search')
 
 /** Eingestellte nur mit „Eingestellte zeigen“. */
-const visible = computed(() => workflow.features.filter((feature) => workflow.showSunset || !feature.sunset))
-const sunsetCount = computed(() => workflow.features.filter(({ sunset }) => sunset).length)
-const shown = computed(() => byAttention(
-  visible.value.filter((feature) => matchesFeature(feature, workflow.featureQuery)),
-  workflow.attentionOf
-))
+const visible = computed(() => visibleFeatures(workflow.features, workflow.showSunset))
+const sunsetCount = computed(() => sunsetCountOf(workflow.features))
+const shown = computed(() => shownFeatures(visible.value, workflow.featureQuery, workflow.attentionOf))
 const searching = computed(() => workflow.featureQuery.trim() !== '')
 
 /** Enter in der Suche öffnet den ersten Treffer. */
@@ -38,36 +44,19 @@ function openFirst(): void {
   if (first) workflow.showBoard(first.id)
 }
 
-/**
- * Zähler je sichtbarem Feature, einmal gerechnet. `done` und `stuck` sind die Anteile
- * geschlossener und blockierter Tickets an den nicht archivierten, für den Fortschrittsbalken.
- */
-const stats = computed(() => {
-  const all = new Map<string, FeatureStats>()
-  for (const feature of visible.value) {
-    const own = workflow.ticketsOf(feature.id)
-    const counts = countTickets(own, workflow.tickets)
-    const active = counts.open + counts.closed
-    all.set(feature.id, {
-      ...counts,
-      total: own.length,
-      done: active ? (counts.closed / active) * 100 : 0,
-      stuck: active ? (counts.blocked / active) * 100 : 0
-    })
-  }
-  return all
-})
+/** Zähler je sichtbarem Feature, einmal gerechnet (`featureStats`). */
+const stats = computed(() => featureStats(visible.value, workflow.ticketsOf, workflow.tickets))
 
 function statsOf(id: string): FeatureStats {
-  return stats.value.get(id) ?? { open: 0, blocked: 0, closed: 0, archived: 0, total: 0, done: 0, stuck: 0 }
+  return stats.value.get(id) ?? NO_STATS
 }
 
 /** Offene Tickets der sichtbaren Features, für die Kopfzeile. */
-const openTotal = computed(() => [...stats.value.values()].reduce((sum, one) => sum + one.open, 0))
+const openTotal = computed(() => openTotalOf(stats.value))
 
 /* Hinweise zum Basisordner: Fehler gerahmt in Rot; ein fehlender Ordner ruhig, ohne Features im leeren Zustand. */
-const problem = computed(() => workflow.snapshot?.problem)
-const missingInEmpty = computed(() => problem.value === 'missing' && !workflow.features.length)
+const notices = computed(() => rootNotices(workflow.snapshot, workflow.features.length))
+const missingInEmpty = computed(() => notices.value.missingInEmpty)
 
 const configureTitle = computed(() => (workflow.config ? undefined : t.value.workflow.features.configureLoading))
 /** Über der Liste: beim Suchen die Treffer, sonst (nur für Screenreader) die Zahl der Features. */
@@ -81,10 +70,7 @@ function configure(): void {
 
 /* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Dialog. */
 function onKey(event: KeyboardEvent): void {
-  if (!event[shortcut.modifier] || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
-  // Mit dem Fokus in der Seitenleiste gehört Strg+F der Session-Suche dort (sessions/42).
-  if (event.defaultPrevented) return
-  if (document.querySelector('dialog[open]') || !search.value) return
+  if (!isSearchKey(event, event[shortcut.modifier], !!document.querySelector('dialog[open]')) || !search.value) return
   event.preventDefault()
   search.value.focus()
   search.value.select()
@@ -133,7 +119,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <div class="body">
       <LoadingNotice v-if="!workflow.snapshot" :label="t.workflow.features.loading" />
       <template v-else>
-        <FeatureProblems :snapshot="workflow.snapshot" :missing-in-empty="missingInEmpty" />
+        <FeatureProblems :root="workflow.snapshot.root" :notices="notices" :unreadable-count="workflow.snapshot.unreadable.length" />
         <FeatureFilters v-if="workflow.features.length" ref="search" :sunset-count="sunsetCount" @submit="openFirst" />
         <!-- Die Zahl steht im Kopf; hier nur beim Suchen sichtbar, sonst nur für Screenreader. -->
         <p id="feature-list-heading" class="list-heading" :class="{ 'visually-hidden': !searching }" role="status">

@@ -35,30 +35,47 @@ import type { CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Si
 import type { PreviewSlot } from '../../../../shared/explorer'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
-import { presetColor, type CanvasTheme } from '../../canvas/colors'
+import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
-import { createCanvasDocument, type CanvasMode, type CanvasNotice } from '../../canvas/document'
-import { createFirstFit, fitPadding, toFlow, visiblePaths, type CanvasEdgeData, type CanvasNodeData } from '../../canvas/flow'
+import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
+import { createConnector, type ConnectAction } from '../../canvas/connect'
+import { createDragSession, type DragEvent } from '../../canvas/drag'
+import { createPendingFileFixes } from '../../canvas/file-fix'
+import {
+  collapsedGroups,
+  createFirstFit,
+  fitPadding,
+  keepSelected,
+  toFlow,
+  viewRect,
+  visiblePaths,
+  type CanvasEdgeData,
+  type CanvasNodeData
+} from '../../canvas/flow'
+import { createImageUrls } from '../../canvas/images'
 import {
   FILE_NODE_SIZE,
   GROUP_NODE_SIZE,
   LINK_NODE_SIZE,
   TEXT_NODE_SIZE,
   centeredBox,
-  conflictLabel,
   deleteSelection,
-  dragDelta,
-  dragSet,
+  doubleClickAddsText,
   fileValueFor,
+  isTypingTarget,
   keyAction,
+  keyBelongsHere,
   moveSelection,
   reconnectEdge,
   sideAt,
   vaultFrom,
-  type EdgeEnd,
   type KeyAction
 } from '../../canvas/interaction'
+import { canLeave, flushWithRetries } from '../../canvas/leave'
+import { noticeActions, noticeView, type NoticeAction } from '../../canvas/notice'
+import { markdownSources, markerColors as colorsOfEdges } from '../../canvas/sources'
 import { createTextEdit } from '../../canvas/text-edit'
+import { createWatchReporter } from '../../canvas/watch-files'
 import { currentLanguage, useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import type { RenderJob } from '../../preview/render-job'
@@ -141,9 +158,7 @@ const nodeTypes = Object.fromEntries(
 )
 const edgeTypes = { canvas: markRaw(CanvasEdge) }
 
-const collapsed = computed(
-  () => new Set((canvas.doc.value?.nodes ?? []).filter((n) => n.type === 'group' && n.collapsed).map((n) => n.id))
-)
+const collapsed = computed(() => collapsedGroups(canvas.doc.value))
 const flow = computed(() => toFlow(canvas.doc.value ?? { nodes: [], edges: [] }, { collapsed: collapsed.value }))
 /**
  * Was Vue Flow bekommt. Während Ziehen und Größe ändern bleibt es stehen: Vue Flow setzte sonst bei einer
@@ -152,11 +167,6 @@ const flow = computed(() => toFlow(canvas.doc.value ?? { nodes: [], edges: [] },
 const nodes = shallowRef<FlowNode<CanvasNodeData>[]>(flow.value.nodes)
 const edges = shallowRef<FlowEdge<CanvasEdgeData>[]>(flow.value.edges)
 let interacting = false
-/** Vue Flow hält die Auswahl in den Knoten und Kanten selbst; was neu aus dem Dokument kommt, übernimmt sie. */
-function keepSelected<T extends { id: string; selected?: boolean }>(next: T[], current: T[]): T[] {
-  const selected = new Set(current.filter((item) => item.selected).map((item) => item.id))
-  return selected.size === 0 ? next : next.map((item) => (selected.has(item.id) ? { ...item, selected: true } : item))
-}
 function show(): void {
   nodes.value = keepSelected(flow.value.nodes, nodes.value)
   edges.value = keepSelected(flow.value.edges, edges.value)
@@ -168,34 +178,19 @@ function endInteraction(): void {
   interacting = false
   show()
 }
-const markerColors = computed(() => {
-  const colors = new Set<string | undefined>()
-  for (const edge of canvas.doc.value?.edges ?? []) colors.add(presetColor(edge.color, theme))
-  return [...colors]
-})
+const markerColors = computed(() => colorsOfEdges(canvas.doc.value, theme))
 
 // --- Dateiknoten ---
 const files = shallowRef<Record<string, CanvasFilePreview>>({})
 const images = shallowRef<Record<string, string>>({})
-const imageSources = new Map<string, { data: Uint8Array; url: string }>()
+const imageUrls = createImageUrls(
+  (blob) => URL.createObjectURL(blob),
+  (url) => URL.revokeObjectURL(url)
+)
 
-/** Blob-Adressen für Bilder; sie ändern sich mit den Daten und werden freigegeben, sobald sie nicht mehr gelten. */
 watch(files, (current) => {
-  let changed = false
-  for (const [path, entry] of imageSources) {
-    const now = current[path]?.preview
-    if (now?.kind === 'image' && now.data === entry.data) continue
-    URL.revokeObjectURL(entry.url)
-    imageSources.delete(path)
-    changed = true
-  }
-  for (const [path, { preview }] of Object.entries(current)) {
-    if (preview.kind !== 'image' || imageSources.has(path)) continue
-    const blob = new Blob([preview.data as Uint8Array<ArrayBuffer>], { type: preview.mimeType })
-    imageSources.set(path, { data: preview.data, url: URL.createObjectURL(blob) })
-    changed = true
-  }
-  if (changed) images.value = Object.fromEntries([...imageSources].map(([path, entry]) => [path, entry.url]))
+  const urls = imageUrls.sync(current)
+  if (urls) images.value = urls
 })
 
 /** So lange wartet die Meldung der sichtbaren Dateien nach einer Änderung von Ausschnitt oder Dokument. */
@@ -203,18 +198,11 @@ const WATCH_THROTTLE_MS = 200
 
 /** Die Pfade der Dateiknoten und Gruppenhintergründe im Ausschnitt samt Rand, wie sie im Knoten stehen. */
 function watchedPaths(): string[] {
-  const { x, y, zoom } = viewport.value
-  const { width, height } = store.dimensions
-  const view = width > 0 && height > 0 && zoom > 0 ? { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom } : undefined
-  return visiblePaths(flow.value.nodes, view, MAX_CANVAS_FILES)
+  return visiblePaths(flow.value.nodes, viewRect(viewport.value, store.dimensions), MAX_CANVAS_FILES)
 }
-let lastSent: string | undefined
+const watchReporter = createWatchReporter((files) => api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files }))
 function sendWatched(force = false): void {
-  const files = watchedPaths()
-  const key = files.join('\n')
-  if (!force && key === lastSent) return
-  lastSent = key
-  api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files })
+  watchReporter.report(watchedPaths(), force)
 }
 let watchTimer: ReturnType<typeof setTimeout> | undefined
 // Nach jedem `show` neu (der Hauptprozess beendet damit die alte Beobachtung), sonst nur bei anderer Menge, gedrosselt.
@@ -235,21 +223,10 @@ const renderer = createRenderer((job, result) => {
   // Ohne Ergebnis zeigt der Knoten den reinen Text.
   htmls.value = Object.fromEntries(keys.map((key, index) => [key, result.htmls?.[index]]))
 })
-/** Textknoten (`n:<id>`) und Markdown-Dateien (`f:<pfad>`) mit ihrem Quelltext. */
-const sources = computed<[string, string][]>(() => {
-  const entries = new Map<string, string>()
-  // Was in eingeklappten Gruppen steckt, ist nicht zu sehen und wird nicht gesetzt.
-  const hidden = new Set(flow.value.nodes.filter((n) => n.hidden).map((n) => n.id))
-  for (const n of canvas.doc.value?.nodes ?? []) {
-    if (hidden.has(n.id)) continue
-    if (n.type === 'text') entries.set(`n:${n.id}`, n.text ?? '')
-    else if (n.type === 'file' && n.file && /\.(md|markdown)$/i.test(n.file)) {
-      const preview = files.value[n.file]?.preview
-      if (preview?.kind === 'text') entries.set(`f:${n.file}`, preview.text)
-    }
-  }
-  return [...entries]
-})
+/** Textknoten (`n:<id>`) und Markdown-Dateien (`f:<pfad>`) mit ihrem Quelltext; Verstecktes bleibt außen vor. */
+const sources = computed<[string, string][]>(() =>
+  markdownSources(canvas.doc.value, new Set(flow.value.nodes.filter((n) => n.hidden).map((n) => n.id)), files.value)
+)
 watch(
   () => `${currentLanguage()}|${JSON.stringify(sources.value)}`,
   () => {
@@ -379,7 +356,7 @@ function knownVault(): string | undefined {
   return undefined
 }
 let fileCounter = 0
-const unchecked = new Map<string, { picked: string; undoGroup: string }>()
+const fileFixes = createPendingFileFixes()
 async function addFile(picked: string): Promise<void> {
   searching.value = false
   const vault = knownVault()
@@ -387,20 +364,11 @@ async function addFile(picked: string): Promise<void> {
   const undoGroup = `file:${++fileCounter}`
   // Anlegen und Berichtigen des Pfads sind ein Schritt: Rückgängig ließe sonst den Pfad ab der Umgebung stehen.
   const id = await insert({ type: 'file', file, ...centeredBox(FILE_NODE_SIZE, centerOfSurface()) }, { undoGroup })
-  if (id !== undefined && vault === undefined) unchecked.set(id, { picked, undoGroup })
+  if (id !== undefined && vault === undefined) fileFixes.add(id, picked, undoGroup)
 }
 watch(files, () => {
-  for (const [id, { picked, undoGroup }] of unchecked) {
-    const found = canvas.doc.value?.nodes.find((n) => n.id === id)
-    if (!found || found.type !== 'file' || found.file === undefined) {
-      unchecked.delete(id)
-      continue
-    }
-    const resolved = files.value[found.file]?.path
-    if (resolved === undefined) continue
-    unchecked.delete(id)
-    const corrected = fileValueFor(picked, vaultFrom(found.file, resolved))
-    if (corrected !== found.file) canvas.apply((d) => setNodeFields(d, [id], { file: corrected }), { undoGroup })
+  for (const { id, file, undoGroup } of fileFixes.settle(canvas.doc.value, (path) => files.value[path]?.path)) {
+    canvas.apply((d) => setNodeFields(d, [id], { file }), { undoGroup })
   }
 })
 
@@ -425,49 +393,33 @@ function onFlip(): void {
   if (id !== undefined) canvas.apply((d) => flipEdge(d, id))
 }
 
-const SIDES: readonly string[] = ['top', 'right', 'bottom', 'left']
-function connect(fromNode: string, fromSide: Side, toNode: string, toSide: Side): void {
-  if (!editable.value || fromNode === toNode) return
-  canvas.apply((d) => addEdge(d, { fromNode, fromSide, toNode, toSide }).doc)
+const connector = createConnector(() => editable.value)
+function perform(action: ConnectAction | undefined): void {
+  if (!action) return
+  if (action.kind === 'connect') {
+    const { fromNode, fromSide, toNode, toSide } = action
+    canvas.apply((d) => addEdge(d, { fromNode, fromSide, toNode, toSide }).doc)
+  } else {
+    // Ein eigener Schritt: id und alle Felder der Kante bleiben.
+    canvas.apply((d) => reconnectEdge(d, action.edge, action.end, action.node, action.side))
+  }
 }
 
-/** Hängt ein Ende einer vorhandenen Kante um; ein eigener Schritt, id und alle Felder bleiben. */
-function reconnect(edge: string, end: EdgeEnd, node: string, side: Side): void {
-  if (!editable.value) return
-  canvas.apply((d) => reconnectEdge(d, edge, end, node, side))
-}
-
-/** Die angefangene Kante, bis Vue Flow sie verbunden hat oder sie losgelassen ist. */
-let connecting: { node: string; side: Side } | undefined
-/** Die Kante, deren Ende gerade gezogen wird; `end` ist das gezogene Ende. */
-let reconnecting: { edge: string; end?: EdgeEnd } | undefined
-/** Vue Flow meldet beim Umhängen zuerst `connectStart` (vom festen Ende aus), danach `reconnectStart`, das `connecting` wieder verwirft. */
 function onConnectStart({ nodeId, handleId }: { nodeId?: string; handleId?: string | null }): void {
-  connecting = undefined
-  if (nodeId !== undefined && SIDES.includes(handleId ?? '')) connecting = { node: nodeId, side: handleId as Side }
+  connector.connectStart(nodeId, handleId)
 }
 function onConnect(connection: Connection): void {
-  connecting = undefined
-  const { source, target, sourceHandle, targetHandle } = connection
-  if (!SIDES.includes(sourceHandle ?? '') || !SIDES.includes(targetHandle ?? '')) return
-  connect(source, sourceHandle as Side, target, targetHandle as Side)
+  perform(connector.connect(connection))
 }
 function onReconnectStart({ edge, handleType }: EdgeReconnectStartEvent): void {
-  connecting = undefined
-  // Vue Flow verbindet vom festen Ende aus: Ist das das Ziel, wird der Anfang gezogen.
-  reconnecting = editable.value ? { edge: edge.id, end: handleType === 'target' ? 'from' : 'to' } : undefined
+  connector.reconnectStart(edge.id, handleType)
 }
 /** Vue Flow hat das gezogene Ende an einem Anschluss losgelassen. */
 function onReconnect({ edge, connection }: EdgeReconnectEvent): void {
-  const end = reconnecting?.edge === edge.id ? reconnecting.end : undefined
-  reconnecting = undefined
-  if (end === undefined) return
-  const node = end === 'from' ? connection.source : connection.target
-  const side = end === 'from' ? connection.sourceHandle : connection.targetHandle
-  if (SIDES.includes(side ?? '')) reconnect(edge.id, end, node, side as Side)
+  perform(connector.reconnect(edge.id, connection))
 }
 function onReconnectEnd(): void {
-  reconnecting = undefined
+  connector.reconnectEnd()
 }
 /** Der Knoten unter dem Zeiger und die Seite, deren Rand ihm am nächsten liegt. */
 function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined {
@@ -484,22 +436,12 @@ function dropTarget(event: MouseEvent): { node: string; side: Side } | undefined
  * wie beim Umhängen.
  */
 function onConnectEnd({ event }: ConnectEndEvent): void {
-  const from = connecting
-  const moved = reconnecting
-  connecting = undefined
-  reconnecting = undefined
-  if (!(event instanceof MouseEvent)) return
-  const drop = from || moved?.end ? dropTarget(event) : undefined
-  if (!drop) return
-  if (from) connect(from.node, from.side, drop.node, drop.side)
-  else if (moved?.end) reconnect(moved.edge, moved.end, drop.node, drop.side)
+  perform(connector.connectEnd(() => (event instanceof MouseEvent ? dropTarget(event) : undefined)))
 }
 
 /** Doppelklick auf die leere Fläche legt einen Textknoten an der Mausposition an. */
 function onDoubleClick(event: MouseEvent): void {
-  if (!editable.value || !(event.target instanceof Element)) return
-  if (!event.target.closest('.vue-flow')) return
-  if (event.target.closest('.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars')) return
+  if (!doubleClickAddsText(editable.value, event.target)) return
   void addText(screenToFlowPosition({ x: event.clientX, y: event.clientY }))
 }
 
@@ -507,57 +449,26 @@ function onNodeDoubleClick({ node }: { node: FlowNode }): void {
   if (editable.value && node.type === 'text') edit.begin(node.id)
 }
 
-// Ziehen: Vue Flow bewegt nur die gezogenen Knoten. Was beim Start in einer gezogenen Gruppe lag, wandert mit.
-interface Drag {
-  primary: string
-  ids: string[]
-  dragged: Set<string>
-  origin: Map<string, { x: number; y: number }>
-}
-let drag: Drag | undefined
-interface DragEvent {
-  nodes: FlowNode[]
-  node?: FlowNode
-}
+const dragSession = createDragSession()
 function dragStart(event: DragEvent): void {
-  const doc = canvas.doc.value
-  const primary = (event.node ?? event.nodes[0])?.id
-  if (!doc || !editable.value || primary === undefined) return
-  const dragged = event.nodes.map((n) => n.id)
-  const ids = dragSet(doc, dragged)
-  const origin = new Map(doc.nodes.filter((n) => ids.includes(n.id)).map((n) => [n.id, { x: n.x, y: n.y }]))
-  drag = { primary, ids, dragged: new Set(dragged), origin }
+  const started = dragSession.start(canvas.doc.value, event, editable.value)
+  if (!started) return
   interacting = true
-  canvas.hold(primary)
+  canvas.hold(started.primary)
 }
 function dragMove(event: DragEvent): void {
-  const current = event.node ?? event.nodes[0]
-  const start = drag?.origin.get(drag.primary)
-  if (!drag || !current || !start) return
-  const { dx, dy } = dragDelta(start, current.position)
-  for (const id of drag.ids) {
-    const origin = drag.origin.get(id)
-    if (!drag.dragged.has(id) && origin) updateNode(id, { position: { x: origin.x + dx, y: origin.y + dy } })
-  }
+  for (const { id, position } of dragSession.move(event)) updateNode(id, { position })
 }
 function dragStop(event: DragEvent): void {
-  const current = event.node ?? event.nodes[0]
-  const finished = drag
-  drag = undefined
-  const start = finished?.origin.get(finished.primary)
-  if (!finished || !start) return
-  if (current) {
-    const { dx, dy } = dragDelta(start, current.position)
-    if (dx !== 0 || dy !== 0) canvas.apply((d) => moveNodes(d, finished.ids, dx, dy))
-  }
+  const stopped = dragSession.stop(event)
+  if (!stopped) return
+  const { ids, delta } = stopped
+  if (delta) canvas.apply((d) => moveNodes(d, ids, delta.dx, delta.dy))
   canvas.hold(undefined)
   endInteraction()
 }
 
 // --- Tasten ---
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-}
 /** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Hälften haben Vorrang. */
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
@@ -567,8 +478,7 @@ function ownsKey(event: KeyboardEvent): boolean {
   const element = root.value
   if (!element || element.getClientRects().length === 0) return false
   const scope = element.parentElement ?? element
-  const target = event.target
-  return target instanceof Node && (target === document.body || scope.contains(target))
+  return keyBelongsHere(event.target, document.body, scope)
 }
 
 /** Was jede Tasten-Aktion an der Canvas tut. */
@@ -594,7 +504,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (!ownsKey(event)) return
   const action = keyAction(event, {
     active: props.active,
-    typing: isTyping(event.target),
+    typing: isTypingTarget(event.target as HTMLElement | null),
     editable: editable.value,
     hasSelection: hasSelection.value
   })
@@ -604,55 +514,36 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 // --- Hinweise und Schließen ---
-const notice = computed(() => {
-  const current = canvas.notice.value
-  if (!current) return undefined
-  const texts = t.value.files.canvas.edit
-  if (current.kind === 'overwritten') {
-    const first = current.conflicts[0]
-    const what = first ? conflictLabel(current.mine, first) : ''
-    return { kind: current.kind, text: texts.overwritten(what, current.conflicts.length - 1) }
-  }
-  if (current.kind === 'saveFailed') return { kind: current.kind, text: texts.saveFailed(current.message) }
-  return { kind: current.kind, text: current.kind === 'invalid' ? texts.invalid : texts.deleted }
-})
+const notice = computed(() => noticeView(canvas.notice.value, t.value.files.canvas.edit))
 
-/** Die Knöpfe im Hinweis, je Art. */
-const noticeActions = computed((): { label: string; run: () => void }[] => {
+/** Was jeder Knopf im Hinweis tut; welche es gibt, bestimmt `noticeActions`. */
+const noticeButtons = computed(() => {
   const texts = t.value.files.canvas.edit
-  const actions: Record<CanvasNotice['kind'], { label: string; run: () => void }[]> = {
-    overwritten: [
-      { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
-      { label: texts.dismiss, run: () => { canvas.notice.value = undefined } }
-    ],
-    deleted: [
-      { label: texts.restore, run: () => canvas.restore() },
-      { label: texts.close, run: () => emit('close') }
-    ],
-    saveFailed: [{ label: texts.retry, run: () => void canvas.flush() }],
-    invalid: []
+  const buttons: Record<NoticeAction, { label: string; run: () => void }> = {
+    undoOverwritten: { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
+    dismiss: { label: texts.dismiss, run: () => { canvas.notice.value = undefined } },
+    restore: { label: texts.restore, run: () => canvas.restore() },
+    close: { label: texts.close, run: () => emit('close') },
+    retry: { label: texts.retry, run: () => void canvas.flush() }
   }
-  return notice.value ? actions[notice.value.kind] : []
+  return noticeActions(notice.value?.kind).map((action) => buttons[action])
 })
-
-/** So lange wartet ein erneuter Versuch, damit eine kurze Sperre vorbeigehen kann. */
-const RETRY_MS = 300
 
 /** Schreibt alles, auch das offene Textfeld; ein gescheitertes Schreiben darf es noch zweimal versuchen. */
 async function writeAll(): Promise<boolean> {
   edit.end()
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
-    if (await canvas.flush()) return true
-  }
-  return false
+  return flushWithRetries(
+    () => canvas.flush(),
+    (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  )
 }
 
 /** Vor dem Schließen der Hälfte: `false`, wenn der Nutzer die ungeschriebenen Änderungen nicht verwerfen will. */
 async function confirmLeave(): Promise<boolean> {
   if (!usable.value) return true
   // Ein Text, der wegen ruhender Datei nicht ins Dokument konnte, zählt als ungespeichert.
-  return ((await writeAll()) && !edit.hasUnsaved()) || window.confirm(t.value.files.canvas.edit.discard)
+  const written = await writeAll()
+  return canLeave(written, edit.hasUnsaved(), () => window.confirm(t.value.files.canvas.edit.discard))
 }
 defineExpose({ confirmLeave })
 
@@ -700,8 +591,7 @@ onBeforeUnmount(() => {
   if (watchTimer !== undefined) clearTimeout(watchTimer)
   renderer.close()
   void writeAll().finally(() => canvas.dispose())
-  for (const { url } of imageSources.values()) URL.revokeObjectURL(url)
-  imageSources.clear()
+  imageUrls.clear()
 })
 </script>
 
@@ -711,7 +601,7 @@ onBeforeUnmount(() => {
     <template v-else-if="usable && canvas.doc.value">
       <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>
-        <button v-for="action in noticeActions" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
+        <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
       </p>
       <div ref="surface" class="surface" @dblclick="onDoubleClick">
         <CanvasMarkers :uid="uid" :colors="markerColors" />

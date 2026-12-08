@@ -6,6 +6,7 @@
 import type { SessionStatus } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
+import { countDisabled, countTitle } from '../status-filter'
 import { statusClass, statusCountWord } from '../status'
 
 defineProps<{
@@ -17,8 +18,7 @@ const emit = defineEmits<{ toggle: [status: SessionStatus]; showAll: [] }>()
 const t = useMessages()
 
 function filterTitle(status: SessionStatus): string {
-  const words = t.value.environment.view
-  return status === 'needs-you' ? words.filterHintNext(shortcut.command('nextNeedsYou')) : words.filterHint
+  return countTitle(status, shortcut.command('nextNeedsYou'))
 }
 </script>
 
@@ -30,7 +30,7 @@ function filterTitle(status: SessionStatus): string {
         type="button"
         class="count-filter"
         :aria-pressed="statusFilter === status"
-        :disabled="!count && statusFilter !== status"
+        :disabled="countDisabled(statusFilter, { status, count })"
         :title="filterTitle(status)"
         aria-describedby="count-filter-hint"
         @click="emit('toggle', status)"

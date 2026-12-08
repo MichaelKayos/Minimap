@@ -23,6 +23,8 @@ const props = defineProps<{
   /** Braucht dich oder läuft: Öffnen bekommt ein Wort. */
   preferOpen: boolean
   canStart: boolean
+  /** Nur der Bau eines fertig beschriebenen Tickets bekommt den Akzent (`cardState`). */
+  accent: boolean
 }>()
 
 const workflow = useWorkflowStore()
@@ -33,9 +35,7 @@ const id = computed(() => `#${props.ticket.number}`)
 const entry = computed(() => ticketEntry(props.ticket))
 /** Die Vorlage des Starts, wenn es einen gibt. */
 const template = computed(() => (props.canStart ? workflow.defaultTemplate(entry.value) : undefined))
-/** Nur der Bau eines fertig beschriebenen Tickets bekommt den Akzent. */
-const accent = computed(() => props.next?.phase === 'build' && props.ticket.status === 'ready-for-agent')
-const arrowClass = computed(() => (accent.value ? 'state-button accent' : 'state-button'))
+const arrowClass = computed(() => (props.accent ? 'state-button accent' : 'state-button'))
 const startTitle = computed(() => {
   const current = props.next
   const picker = t.value.workflow.templates.picker

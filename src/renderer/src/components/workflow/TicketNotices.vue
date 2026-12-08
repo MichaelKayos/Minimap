@@ -11,6 +11,7 @@ import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import { noticeTone, showsNotices } from '../../workflow-notices'
 import AppIcon from '../AppIcon.vue'
+import { pendingText as pendingTextOf } from './ticket-view'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 
@@ -19,14 +20,7 @@ const t = useMessages()
 
 /** Die nicht gespeicherte Änderung dieses Tickets, auch wenn sie entstand, während ein anderes offen war. */
 const pending = computed(() => workflow.pending.get(props.ticket.path))
-const pendingText = computed(() => {
-  const waiting = pending.value
-  if (!waiting) return ''
-  const text = t.value.workflow.pending
-  return waiting.reason === 'changed'
-    ? text.conflict(waiting.description)
-    : text.failed(waiting.description, t.value.workflow.ticket.writeFailed(waiting.message ?? ''))
-})
+const pendingText = computed(() => pendingTextOf(pending.value, t.value.workflow))
 /** Die Meldung, außer sie sagt nur, was der Kasten zur Änderung ohnehin sagt. */
 const notice = computed(() => {
   const current = workflow.ticketNotice

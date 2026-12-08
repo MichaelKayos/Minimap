@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
+import { listState } from '../session-actions'
 import { useSessionsStore } from '../stores/sessions'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
@@ -12,7 +14,7 @@ import LoadingNotice from './LoadingNotice.vue'
  * mit dem Weg zurück zum Raster, Meldungen beim Laden und die Liste. Den Eintrag
  * je Session gibt der Aufrufer im Slot, den Text darin `SessionListLabel`.
  */
-defineProps<{
+const props = defineProps<{
   title: string
   /** `undefined`, solange die Sessions laden. */
   sessions: Session[] | undefined
@@ -24,6 +26,7 @@ defineSlots<{ default(props: { session: Session }): unknown }>()
 
 const store = useSessionsStore()
 const t = useMessages()
+const state = computed(() => listState(!!store.failure, props.sessions))
 </script>
 
 <template>
@@ -39,8 +42,8 @@ const t = useMessages()
         {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
         <ErrorDetails :error="store.failure" />
       </div>
-      <LoadingNotice v-else-if="!sessions" class="notice" :label="t.sessionDialogs.lists.loading" />
-      <p v-else-if="!sessions.length" class="notice">{{ empty }}</p>
+      <LoadingNotice v-else-if="state === 'loading'" class="notice" :label="t.sessionDialogs.lists.loading" />
+      <p v-else-if="state === 'empty'" class="notice">{{ empty }}</p>
       <ul v-else>
         <li v-for="session in sessions" :key="session.id">
           <slot :session="session" />

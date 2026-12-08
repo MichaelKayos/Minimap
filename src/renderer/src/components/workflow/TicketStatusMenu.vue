@@ -16,7 +16,7 @@ import { useMessages } from '../../i18n'
 import { usePopupMenu } from '../../popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { statusMenuKey } from './status-menu-keys'
+import { menuKey, menuToggleKey } from './menu-keys'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
 const workflow = useWorkflowStore()
@@ -53,35 +53,23 @@ async function choose(status: ManualStatus): Promise<void> {
 }
 
 function onToggleKey(event: KeyboardEvent): void {
-  if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    void show('current')
-  } else if (event.key === 'ArrowUp') {
-    event.preventDefault()
-    void show('last')
-  }
+  const focus = menuToggleKey(event.key)
+  if (!focus) return
+  event.preventDefault()
+  void show(focus)
 }
 
-function focusItem(at: number): void {
-  const count = items.value.length
-  items.value[(at + count) % count]?.focus()
-}
-
+/* Tasten im Menü (`menuKey`): Esc, Tab, Pfeile, Pos1/Ende und der Anfangsbuchstabe. */
 function onMenuKey(event: KeyboardEvent): void {
   const at = items.value.findIndex((item) => item === document.activeElement)
-  const action = statusMenuKey(event, at, choices.value.map(({ word }) => word))
+  const action = menuKey(event, at, items.value.length, choices.value.map(({ word }) => word))
   if (!action) return
-  if (action.kind === 'focus') {
-    event.preventDefault()
-    focusItem(action.at)
-    return
-  }
-  // Esc gehört dem Menü allein; Tab schließt und geht weiter zum nächsten Element.
-  if (action.returnFocus) {
-    event.preventDefault()
+  if (action.kind === 'leave') return hide(false)
+  event.preventDefault()
+  if (action.kind === 'close') {
     event.stopPropagation()
-  }
-  hide(action.returnFocus)
+    hide(true)
+  } else items.value[action.index]?.focus()
 }
 
 watch(() => props.busy, (now) => now && hide(false))

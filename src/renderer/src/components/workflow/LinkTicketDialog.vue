@@ -5,10 +5,9 @@
  * ersten Treffer. Die Spalte des Tickets bleibt (`workflow.linkSession`).
  */
 import { computed, ref } from 'vue'
-import { isOpenWork } from '../../../../shared/workflow/board'
-import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { statusLabel, statusTitle, useWorkflowStore } from '../../stores/workflow'
+import { anyOpenTicket, firstLinkable, linkGroups } from './link-ticket'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ sessionId: string }>()
@@ -19,26 +18,9 @@ const t = useMessages()
 const query = ref('')
 const busy = ref(false)
 
-const matches = (ticket: Ticket, words: string): boolean =>
-  !words || `#${ticket.number} ${ticket.number} ${ticket.title}`.toLowerCase().includes(words)
-
 /** Je Feature, das nicht eingestellt ist, seine offenen Tickets nach Nummer. */
-const groups = computed(() => {
-  const words = query.value.trim().toLowerCase()
-  return workflow.features
-    .filter((feature) => !feature.sunset)
-    .map((feature) => ({
-      feature,
-      tickets: workflow.tickets
-        .filter((ticket) => ticket.feature === feature.id && isOpenWork(ticket) &&
-          !ticket.sessions.includes(props.sessionId) &&
-          (matches(ticket, words) || feature.title.toLowerCase().includes(words)))
-        .sort((a, b) => Number(a.number) - Number(b.number))
-    }))
-    .filter(({ tickets }) => tickets.length > 0)
-})
-const anyOpen = computed(() => workflow.tickets.some((ticket) => isOpenWork(ticket) &&
-  !workflow.features.find(({ id }) => id === ticket.feature)?.sunset))
+const groups = computed(() => linkGroups(workflow.features, workflow.tickets, props.sessionId, query.value))
+const anyOpen = computed(() => anyOpenTicket(workflow.features, workflow.tickets))
 
 async function link(path: string): Promise<void> {
   if (busy.value) return
@@ -52,7 +34,7 @@ async function link(path: string): Promise<void> {
 }
 
 function linkFirst(): void {
-  const first = groups.value[0]?.tickets[0]
+  const first = firstLinkable(groups.value)
   if (first) void link(first.path)
 }
 </script>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useMessages } from '../i18n'
+import { dividerKeyTarget, dividerShareAt } from '../divider-keys'
 import { minShare } from '../split-view'
 import { useTerminalsStore } from '../stores/terminals'
 
@@ -28,10 +29,7 @@ function move(event: PointerEvent): void {
   if (!terminals.dividerMoving) return
   // Gemessen am Hauptbereich ohne Explorer.
   const area = handle.value!.parentElement!.getBoundingClientRect()
-  const share = verticalDivider.value
-    ? (event.clientX - area.left) / area.width
-    : (event.clientY - area.top) / area.height
-  terminals.moveDivider(share * 100)
+  terminals.moveDivider(dividerShareAt({ x: event.clientX, y: event.clientY }, area, verticalDivider.value))
 }
 
 function end(): void {
@@ -39,14 +37,9 @@ function end(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  const [decrease, increase] = verticalDivider.value
-    ? ['ArrowLeft', 'ArrowRight']
-    : ['ArrowUp', 'ArrowDown']
-  if (event.key === decrease) terminals.moveDivider(terminals.shares.left - 3)
-  else if (event.key === increase) terminals.moveDivider(terminals.shares.left + 3)
-  else if (event.key === 'Home') terminals.moveDivider(minShare)
-  else if (event.key === 'End') terminals.moveDivider(100 - minShare)
-  else return
+  const target = dividerKeyTarget(event.key, verticalDivider.value, terminals.shares.left)
+  if (target === undefined) return
+  terminals.moveDivider(target)
   event.preventDefault()
 }
 

@@ -9,6 +9,7 @@ import type { Side } from '../../../../shared/canvas/model'
 import { presetColor } from '../../canvas/colors'
 import { useCanvasContext } from '../../canvas/context'
 import type { CanvasNodeData } from '../../canvas/flow'
+import { groupBackgroundStyle, nodeColors } from '../../canvas/node-view'
 import { nodeStyle } from '../../canvas/style'
 import CanvasFileBody from './CanvasFileBody.vue'
 import CanvasLinkBody from './CanvasLinkBody.vue'
@@ -26,17 +27,7 @@ const tone = computed(() => presetColor(node.value.color, context.theme))
 const isGroup = computed(() => node.value.type === 'group')
 const dynamic = computed(() => !!node.value.dynamicHeight && !isGroup.value)
 
-const rootStyle = computed(() => {
-  const line = tone.value ?? 'var(--line-strong)'
-  const fill = isGroup.value
-    ? tone.value
-      ? `color-mix(in srgb, ${tone.value} 9%, transparent)`
-      : 'color-mix(in srgb, var(--text) 3%, transparent)'
-    : tone.value
-      ? `color-mix(in srgb, ${tone.value} 14%, var(--surface))`
-      : 'var(--surface)'
-  return { '--node-line': line, '--node-fill': fill }
-})
+const rootStyle = computed(() => nodeColors(tone.value, isGroup.value))
 
 const SIDES: Record<Side, Position> = {
   top: Position.Top,
@@ -62,12 +53,7 @@ const measured = computed(() => !!props.width && !!props.height)
 
 // --- Gruppe ---
 const background = computed(() => (isGroup.value && node.value.background ? context.image(node.value.background) : undefined))
-const backgroundStyle = computed(() => {
-  const how = node.value.backgroundStyle
-  const base = { backgroundImage: `url("${background.value}")`, backgroundPosition: 'center' }
-  if (how === 'repeat') return { ...base, backgroundRepeat: 'repeat' }
-  return { ...base, backgroundRepeat: 'no-repeat', backgroundSize: how === 'ratio' ? 'contain' : 'cover' }
-})
+const backgroundStyle = computed(() => groupBackgroundStyle(background.value, node.value.backgroundStyle))
 </script>
 
 <template>

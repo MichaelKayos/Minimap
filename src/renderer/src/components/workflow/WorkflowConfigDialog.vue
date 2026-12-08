@@ -17,9 +17,8 @@
  * ein unveränderter Entwurf still neu; ein geänderter bleibt, bis du wählst.
  */
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { changeResolvedColumn, newColumnId } from '../../../../shared/workflow/config'
+import { MAX_COLUMNS } from '../../../../shared/workflow/config'
 import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
-import { relativePath } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
@@ -34,6 +33,10 @@ import ConfigFooterActions from './ConfigFooterActions.vue'
 import ConfigRootState from './ConfigRootState.vue'
 import ConfigSourceLine from './ConfigSourceLine.vue'
 import ConfigTemplatesTab from './ConfigTemplatesTab.vue'
+import {
+  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, configTabs, isRootError, mappingColumnsOf, openColumnsOf, saveBlocker, saveEffect, savedRoot,
+  setMappingOf, tabAfterKey, type ConfigTab
+} from './config-dialog'
 import { footerNote, isDirty } from './config-form'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -51,8 +54,7 @@ void api.app.environment().then((environment) => (environmentName.value = enviro
 const busy = ref(false)
 const failure = ref<string>()
 
-/** Mehr Spalten nimmt der Dialog nicht an. */
-const maxColumns = 12
+const maxColumns = MAX_COLUMNS
 
 function change(next: WorkflowConfig): void {
   draft.value = next
@@ -66,11 +68,11 @@ const dirty = computed(() => isDirty(draft.value, base.value))
 /* Ein neuer Stand, während der Dialog offen ist. */
 const conflict = ref<'save' | 'outside'>()
 watch(() => workflow.config, (next) => {
-  const before = base.value
-  if (!next || next === before) return
+  const arrival = arrivalOf(next, base.value, dirty.value)
+  if (!next || arrival === 'ignore') return
   // Gleicher Inhalt, etwa nach „Im Repository speichern“: nichts zu entscheiden.
-  if (!isDirty(next, before)) return void (base.value = next)
-  if (!dirty.value) {
+  if (arrival === 'rebase') return void (base.value = next)
+  if (arrival === 'reload') {
     draft.value = structuredClone(next)
     base.value = next
     return
@@ -95,21 +97,19 @@ function keepEditing(): void {
 }
 
 /* Die Reiter: ein umschaltbarer Schalter wie „Board | Liste“, mit Pfeiltasten. */
-type Tab = 'workflow' | 'templates'
-const tabs: Tab[] = ['workflow', 'templates']
-const tab = ref<Tab>('workflow')
+const tabs = configTabs
+const tab = ref<ConfigTab>('workflow')
 const templatesPanel = useTemplateRef<InstanceType<typeof ConfigTemplatesTab>>('templatesPanel')
 const templatesDirty = computed<boolean>(() => !!templatesPanel.value?.dirty)
 const working = computed<boolean>(() => busy.value || !!templatesPanel.value?.busy)
-const tabIndex = (one: Tab): number => (tab.value === one ? 0 : -1)
-const tabLabel = (one: Tab): string => (one === 'workflow' ? t.value.workflow.config.tabWorkflow : t.value.workflow.config.tabTemplates)
+const tabIndex = (one: ConfigTab): number => (tab.value === one ? 0 : -1)
+const tabLabel = (one: ConfigTab): string => (one === 'workflow' ? t.value.workflow.config.tabWorkflow : t.value.workflow.config.tabTemplates)
 
 function tabKey(event: KeyboardEvent): void {
-  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-  const at = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (tabs.indexOf(tab.value) + step + tabs.length) % tabs.length
-  if (!step && event.key !== 'Home' && event.key !== 'End') return
+  const next = tabAfterKey(event.key, tab.value, tabs)
+  if (!next) return
   event.preventDefault()
-  tab.value = tabs[at] ?? 'workflow'
+  tab.value = next
   document.getElementById(`workflow-tab-${tab.value}`)?.focus()
 }
 
@@ -126,50 +126,38 @@ watch(() => draft.value?.root, async (root) => {
   rootChecked.value = false
   if (root === undefined) return
   const mine = ++check
-  const relative = relativePath(root)
-  const found = relative === undefined ? 'invalid' : await api.workflow.checkRoot(relative).catch(() => 'unreadable' as const)
+  // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
+  const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative))
+  const found = typeof pending === 'string' ? pending : await pending
   if (mine !== check) return
   rootProblem.value = found
   rootChecked.value = true
 }, { immediate: true })
 
-const openColumns = computed(() => draft.value?.columns.filter(({ id }) => id !== draft.value?.mapping.resolved) ?? [])
+const openColumns = computed(() => openColumnsOf(draft.value))
 /** Die geschlossene Spalte nimmt nur `resolved` auf, darum kann nur dieser Status jede Spalte wählen. */
-const columnsFor = (status: TriageStatus) => (status === 'resolved' ? draft.value?.columns ?? [] : openColumns.value)
+const columnsFor = (status: TriageStatus) => mappingColumnsOf(draft.value, status)
 
 function addColumn(): void {
-  if (!draft.value) return
-  const id = newColumnId(draft.value, workflow.tickets.map(({ stage }) => stage))
-  // Vor der geschlossenen Spalte, wenn sie die letzte ist.
-  const columns = [...draft.value.columns]
-  const closedAt = columns.findIndex((column) => column.id === draft.value!.mapping.resolved)
-  const at = closedAt === columns.length - 1 ? closedAt : columns.length
-  columns.splice(at, 0, { id, title: t.value.workflow.config.newColumn, color: 'slate' })
-  change({ ...draft.value, columns })
+  if (draft.value) change(addColumnTo(draft.value, workflow.tickets.map(({ stage }) => stage), t.value.workflow.config.newColumn))
 }
 
 function setMapping(status: TriageStatus, column: string): void {
-  if (!draft.value) return
-  if (status === 'resolved') return change(changeResolvedColumn(draft.value, column))
-  change({ ...draft.value, mapping: { ...draft.value.mapping, [status]: column } })
+  if (draft.value) change(setMappingOf(draft.value, status, column))
 }
 
 /** Einen fehlenden Ordner legt „Neues Feature“ an; er hält das Speichern nicht auf. */
-const rootError = computed(() => !!rootProblem.value && rootProblem.value !== 'missing')
-const valid = computed(() =>
-  !!draft.value && rootChecked.value && !rootError.value && draft.value.columns.every(({ title }) => title.trim()))
+const rootError = computed(() => isRootError(rootProblem.value))
+const valid = computed(() => canSaveConfig(draft.value, rootChecked.value, rootProblem.value))
 
 /**
  * Warum „Übernehmen“ nicht geht, neben dem Knopf. Nur Anzeige: Die Regeln stehen in `valid`.
  * Während der Prüfung des Ordners schweigt es, sonst flackert es beim Tippen.
  */
 const blocker = computed(() => {
-  const config = draft.value
+  const reason = saveBlocker(draft.value, rootChecked.value, rootProblem.value)
   const texts = t.value.workflow.config
-  if (!config || !rootChecked.value) return undefined
-  if (rootError.value) return texts.blockedRoot
-  if (config.columns.some(({ title }) => !title.trim())) return texts.blockedTitle
-  return undefined
+  return reason === 'root' ? texts.blockedRoot : reason === 'title' ? texts.blockedTitle : undefined
 })
 
 /*
@@ -211,18 +199,18 @@ async function save(): Promise<void> {
   // Wer trotz Hinweis speichert, hat sich für den Entwurf entschieden.
   if (conflict.value) keepEditing()
   try {
-    const result = await workflow.saveConfig({ ...draft.value, root: relativePath(draft.value.root) ?? draft.value.root })
-    if (result.kind === 'invalid') {
-      rootProblem.value = result.problem
+    const effect = saveEffect(await workflow.saveConfig({ ...draft.value, root: savedRoot(draft.value.root) }))
+    if (effect.kind === 'rootProblem') {
+      rootProblem.value = effect.problem
       return
     }
-    if (result.kind === 'changed') {
+    if (effect.kind === 'conflict') {
       // Nichts geschrieben; der Store kennt jetzt den neuen Stand. Der Entwurf bleibt, bis du wählst.
       conflict.value = 'save'
       return
     }
-    if (result.kind !== 'saved') {
-      failure.value = result.message
+    if (effect.kind === 'failure') {
+      failure.value = effect.message
       return
     }
     terminals.showNotice(t.value.workflow.config.saved)

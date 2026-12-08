@@ -205,3 +205,26 @@ function hostOf(url: string): string {
     return url
   }
 }
+
+/** Tippt der Nutzer gerade in ein Feld? Dann gehören ihm die Tasten. */
+export function isTypingTarget(target: { isContentEditable?: boolean; tagName?: string } | null): boolean {
+  return !!target && (!!target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName ?? ''))
+}
+
+/**
+ * Gehört die Taste dieser Hälfte? Nur, wenn der Fokus in ihr liegt oder nirgends (auf dem `body`); Baum, Teiler
+ * und Leisten anderer Hälften gehören sich selbst.
+ */
+export function keyBelongsHere(target: unknown, body: unknown, scope: { contains(other: Node | null): boolean }): boolean {
+  return target instanceof Node && (target === body || scope.contains(target))
+}
+
+/** Die Bereiche, in denen ein Doppelklick keinen Textknoten anlegt: Knoten, Kanten, Auswahl und die Leisten. */
+const DOUBLE_CLICK_EXCLUDED = '.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars'
+
+/** Legt ein Doppelklick auf `target` einen Textknoten an? Nur auf der leeren Fläche von Vue Flow. */
+export function doubleClickAddsText(editable: boolean, target: EventTarget | null): boolean {
+  if (!editable || !(target instanceof Element)) return false
+  if (!target.closest('.vue-flow')) return false
+  return !target.closest(DOUBLE_CLICK_EXCLUDED)
+}

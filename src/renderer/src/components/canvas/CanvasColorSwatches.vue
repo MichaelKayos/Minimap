@@ -2,6 +2,7 @@
 /** Die Farbfelder der Stil-Leiste: keine Farbe und die sechs Presets. Sie melden nur die Wahl. */
 import { computed } from 'vue'
 import { presetColor } from '../../canvas/colors'
+import { COLOR_PRESETS } from '../../canvas/style-bar'
 import { useMessages } from '../../i18n'
 
 /** `''` heißt keine Farbe, `undefined` verschiedene. */
@@ -10,7 +11,7 @@ const emit = defineEmits<{ pick: [color: string | undefined] }>()
 
 const t = useMessages()
 const texts = computed(() => t.value.files.canvas.edit)
-const PRESETS = ['1', '2', '3', '4', '5', '6'] as const
+const PRESETS = COLOR_PRESETS
 </script>
 
 <template>

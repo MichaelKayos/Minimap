@@ -13,15 +13,14 @@
  * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
 import { computed } from 'vue'
-import type { Session } from '../../../../shared/session'
-import { blockerLabel, isArchived, isClosed, type Blocker } from '../../../../shared/workflow/board'
+import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { ticketStateWord } from './ticket-state'
+import { cardState, nextSession } from './ticket-view'
 import TicketBlocker from './TicketBlocker.vue'
 import TicketStateActions from './TicketStateActions.vue'
 
@@ -35,30 +34,19 @@ const workflow = useWorkflowStore()
 const sessions = useSessionsStore()
 const t = useMessages()
 
-const done = computed(() => isClosed(props.ticket) || isArchived(props.ticket))
 const next = computed(() => workflow.nextStart(props.ticket))
-/** Die verknüpfte Session, die am dringendsten ist, als volle Session zum Öffnen. */
-const session = computed<Session | undefined>(() => {
-  const linked = next.value?.session
-  return linked && sessions.sessions?.find((one) => one.id === linked.id)
-})
-/** Braucht dich oder läuft: Dann ist Öffnen die Handlung, kein neuer Start. */
-const preferOpen = computed(() => !done.value && !!session.value && !!next.value?.preferOpen)
-const showSession = computed(() => !done.value && !!session.value)
-/** Gestartet, noch nicht verknüpft: kein zweiter Start, nur das Wort. */
-const starting = computed(() => !done.value && !session.value && workflow.isStarting(props.ticket.path))
-const canStart = computed(() => !!next.value?.canStart && !preferOpen.value && !starting.value)
-
-/** Das Wort links; siehe `ticketStateWord`. */
-const word = computed(() => ticketStateWord({
-  archived: isArchived(props.ticket),
-  closed: isClosed(props.ticket),
-  starting: starting.value,
-  preferOpen: preferOpen.value,
-  showSession: showSession.value,
-  blocked: props.blockers.length > 0,
-  hasStatus: !!props.ticket.status
+/** Wort, Session und Knöpfe der Karte (`cardState`, das Wort aus `ticketStateWord`); die Session ist die dringendste verknüpfte. */
+const state = computed(() => cardState(props.ticket, {
+  next: next.value,
+  session: nextSession(next.value, sessions.sessions),
+  starting: workflow.isStarting(props.ticket.path),
+  blocked: props.blockers.length > 0
 }))
+const word = computed(() => state.value.word)
+const session = computed(() => state.value.session)
+const preferOpen = computed(() => state.value.preferOpen)
+const showSession = computed(() => state.value.showSession)
+const canStart = computed(() => state.value.canStart)
 /** Die Session als Wort, wenn das Wort sie zeigt. */
 const sessionWord = computed(() => {
   const shown = word.value === 'session' ? session.value : undefined
@@ -107,6 +95,7 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
     :session="shownSession"
     :prefer-open="preferOpen"
     :can-start="canStart"
+    :accent="state.accent"
   />
 </template>
 

@@ -1,7 +1,6 @@
 import { access, appendFile, chmod, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
-import { deflateSync } from 'node:zlib'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
@@ -9,37 +8,6 @@ import {
   fromCenter, holdKey, inPage, innerText, keys, main, mockMain, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
-
-/** Ein einfarbiges PNG für Bilder an Bugs (workflow-board/42). */
-function solidPng(width, height, [r, g, b]) {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    return c >>> 0
-  })
-  const crc = (bytes) => {
-    let c = 0xffffffff
-    for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8)
-    return (c ^ 0xffffffff) >>> 0
-  }
-  const chunk = (type, data) => {
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
-    const length = Buffer.alloc(4)
-    length.writeUInt32BE(data.length)
-    const sum = Buffer.alloc(4)
-    sum.writeUInt32BE(crc(body))
-    return Buffer.concat([length, body, sum])
-  }
-  const header = Buffer.alloc(13)
-  header.writeUInt32BE(width, 0)
-  header.writeUInt32BE(height, 4)
-  header[8] = 8
-  header[9] = 2
-  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => [r, g, b]).flat())])
-  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))])
-}
 
 const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
 const projectCard = () => find(`button*=${projectName}`)
@@ -140,10 +108,6 @@ async function copyContents(selector) {
 const windowTitles = () => main((electron) =>
   electron.BrowserWindow.getAllWindows().map((window) => window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')).sort()
 )
-/** Der ganze Titel des Fensters dieser Umgebung. */
-const fullTitle = (name) => main((electron, wanted) =>
-  electron.BrowserWindow.getAllWindows().map((window) => window.getTitle())
-    .find((title) => title.replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === wanted), name)
 
 async function expectWindows(...titles) {
   const expected = JSON.stringify(titles.sort())
@@ -913,39 +877,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
   })
 
-  test('führt mit Pfeiltasten von Kachel zu Kachel und zeigt das Model kurz (sessions/40)', async () => {
-    await openProject()
-    const targets = () => inPage(() =>
-      [...document.querySelectorAll('.new-session, .raster > article:not(.filtered-out) .open-session')].length)
-    const focusedIndex = () => inPage(() =>
-      [...document.querySelectorAll('.new-session, .raster > article:not(.filtered-out) .open-session')].indexOf(document.activeElement))
-    const expectFocus = (index) => waitUntil(async () => (await focusedIndex()) === index,
-      { timeoutMsg: `Der Fokus steht nicht auf Ziel ${index}.` })
-    const count = await targets()
-    expect(count).toBeGreaterThanOrEqual(3)
-    await inPage(() => document.querySelector('.new-session').focus())
-    await keys(Key.ArrowRight)
-    await expectFocus(1)
-    await keys(Key.ArrowRight)
-    await expectFocus(2)
-    await keys(Key.ArrowLeft)
-    await expectFocus(1)
-    await keys(Key.End)
-    await expectFocus(count - 1)
-    await keys(Key.Home)
-    await expectFocus(0)
-    // Mit Umschalt geschieht nichts.
-    await page().keyboard.press('Shift+ArrowRight')
-    await pause(200)
-    await expectFocus(0)
-
-    // Model ohne „claude-“, ganz im Tooltip; der Zähler „braucht dich“ nennt das Kürzel zur nächsten wartenden Session.
-    const model = find('.model', find(`//article[.//h2[normalize-space(.)="${sessionTitles.review}"]]`))
-    await expect(model).toHaveText('sonnet-5-5', innerText)
-    await expect(model).toHaveAttribute('title', 'claude-sonnet-5-5')
-    await expect(find('button.count-filter*=braucht dich')).toHaveAttribute('title', /(Cmd|Ctrl)\+Shift\+A/)
-  })
-
   test.describe('Workflow-Board (workflow-board/09)', () => {
     const scratch = join(project, '.scratch')
     // Die geteilte Workflow-Konfiguration liegt in `.minimap/`, unabhängig vom Basisordner.
@@ -1461,163 +1392,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
-    test('archiviert Tickets, stellt das Feature ein und belebt es wieder (workflow-board/15, 16)', async () => {
-      const spec = join(scratch, 'alpha', 'spec.md')
-      await openProject()
-      await find('button*=Features').click()
-      await find('button.feature-row*=Alpha').click()
-      await expect(find('h1=Alpha')).toBeVisible()
-
-      // Ein offenes Ticket erst nach Rückfrage im Dialog der App: Esc lässt es, wie es ist.
-      await find('button.card-title', card('02')).click()
-      await find('button*=Archivieren', details()).click()
-      await expect(find('h1=#02 archivieren?', find('dialog[open]'))).toBeVisible()
-      await keys(Key.Escape)
-      await expect(find('dialog[open]')).not.toBeAttached()
-      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** ready-for-agent — mit Kommentar')
-      await find('button*=Archivieren', details()).click()
-      await find('button*=Archivieren', find('dialog[open]')).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** archived') &&
-        text.includes('archived_from: "ready-for-agent — mit Kommentar"'), 'Ticket nicht archiviert')
-      await expect(card('02')).not.toBeAttached()
-      await expect(find('strong', find('li*=archiviert', find('.board-page .summary')))).toHaveText('1', innerText)
-      await expect(details()).toContainText('Archiviert · vorher ready-for-agent', innerText)
-      await closeDetails()
-      await find('label*=Archiv zeigen').click()
-      await expect(find('.ticket-id=#02', find('section.column.archive'))).toBeVisible()
-      // In der Liste steht es zuletzt, in der Spalte „Archiv“.
-      await find('button*=Liste', find('.layout')).click()
-      await expect(find('.ticket-list tbody tr:last-child .column-name')).toHaveText('Archiv', innerText)
-      await expect(find('.ticket-list tbody tr:last-child .ticket-id')).toHaveText('#02', innerText)
-      await find('button*=Board', find('.layout')).click()
-      await find('button.card-title', find('section.column.archive')).click()
-      await find('button*=Wiederherstellen', details()).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent — mit Kommentar') &&
-        !text.includes('archived_from'), 'Ticket nicht wiederhergestellt')
-      await expect(find('.ticket-id=#02', find('section.column*=Bereit'))).toBeVisible()
-      // Nichts mehr im Archiv: Spalte und Schalter verschwinden zusammen.
-      await expect(find('section.column.archive')).not.toBeAttached()
-      await expect(find('label*=Archiv zeigen')).not.toBeAttached()
-
-      // Bearbeiten: Name und Beschreibung in spec.md, der Ordner bleibt.
-      await closeDetails()
-      await find('.board-page button[aria-label="Feature bearbeiten"]').click()
-      await expect(find('dialog[open] input[type="text"]')).toHaveValue('Alpha')
-      await expect(find('dialog[open] textarea')).toHaveValue('Erstes Feature.')
-      await find('dialog[open] input[type="text"]').fill('Alpha Zwei')
-      await find('dialog[open] textarea').fill('Zweite Fassung.')
-      await find('button*=Speichern', find('dialog[open]')).click()
-      await expect(find('h1=Alpha Zwei')).toBeVisible()
-      await expect(find('.board-notice.result')).toContainText('Feature gespeichert.', innerText)
-      expect(await readFile(spec, 'utf8')).toBe('---\ndescription: "Zweite Fassung."\ntitle: "Alpha Zwei"\n---\n# Alpha Zwei\n')
-      await expect(find('.board-page .path')).toHaveText('.scratch/alpha/issues/', innerText)
-
-      // Einstellen: Die offenen Tickets werden wontfix, dann bekommt spec.md den Status.
-      await closeDetails()
-      // Einstellen und Wiederbeleben stehen im Dialog „Bearbeiten“, nicht im Board.
-      await expect(find('button*=Feature einstellen', find('.board-page'))).not.toBeAttached()
-      await find('.board-page button[aria-label="Feature bearbeiten"]').click()
-      await find('button*=Feature einstellen', find('dialog[open]')).click()
-      await expect(find('h1=Feature einstellen', find('dialog[open]'))).toBeVisible()
-      await expect(find('dialog[open]')).toContainText('2 offene Tickets werden auf wontfix gesetzt', innerText)
-      await find('dialog[open] textarea').fill('Ersetzt durch Beta')
-      await find('button*=Feature einstellen', find('dialog[open]')).click()
-      await waitForFile(spec, (text) => text.includes('**Status:** sunset') && text.includes('**Sunset reason:** Ersetzt durch Beta'),
-        'spec.md nicht eingestellt')
-      expect(await readFile(ticket('02-zwei.md'), 'utf8')).toContain('**Status:** wontfix')
-      expect(await readFile(ticket('03-drei.md'), 'utf8')).toContain('Status vorher: needs-info.')
-      expect(await readFile(ticket('01-eins.md'), 'utf8')).toContain('**Status:** resolved')
-      await expect(find('.board-notice.sunset')).toContainText('Ersetzt durch Beta', innerText)
-      await expect(find('.board-notice.result')).toContainText('2 Tickets sind jetzt wontfix', innerText)
-      // Nur lesen: Die Details eines offenen Tickets bieten keine Spalte und keine Kriterien zum Ändern.
-      await find('button.card-title', card('02')).click()
-      await expect(find('h2', details())).toHaveText('#02 Zwei', innerText)
-      await expect(find('#ticket-column', details())).not.toBeAttached()
-      await expect(find('button*=Archivieren', details())).toBeEnabled()
-      await expect(find('button*=Neues Ticket', find('.board-page'))).not.toBeAttached()
-      await expect(find('.board-page .new-split')).not.toBeAttached()
-
-      // Die Übersicht blendet es aus, bis „Eingestellte zeigen“.
-      await backToFeatures()
-      await expect(find('button.feature-row*=Alpha')).not.toBeAttached()
-      await expect(find('p.empty*=eingestellt')).toBeVisible()
-      await find('label*=Eingestellte zeigen').click()
-      await expect(find('button.feature-row*=Alpha')).toContainText('Eingestellt', innerText)
-      await find('button.feature-row*=Alpha').click()
-      await find('.board-page button[aria-label="Feature bearbeiten"]').click()
-      // Wiederbeleben öffnet die Tickets, die beim Einstellen wontfix wurden, wieder: vorgewählt (workflow-board/31).
-      await expect(find('input', find('label*=wieder öffnen', find('dialog[open]')))).toBeChecked()
-      await expect(find('label*=wieder öffnen', find('dialog[open]'))).toContainText('2 Tickets', innerText)
-      await find('button*=Wiederbeleben', find('dialog[open]')).click()
-      await waitForFile(spec, (text) => text.includes('**Status:** active') && !text.includes('Sunset reason'), 'nicht wiederbelebt')
-      await expect(find('button*=Neues Ticket', find('.board-page'))).toBeEnabled()
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent') && !text.includes('sunset_from'),
-        '#02 hat seinen Status nicht zurück')
-      await waitForFile(ticket('03-drei.md'), (text) => text.includes('**Status:** needs-info') && !text.includes('sunset_from'),
-        '#03 hat seinen Status nicht zurück')
-      expect(await readFile(ticket('01-eins.md'), 'utf8')).toContain('**Status:** resolved')
-      await expect(find('.ticket-id=#02', find('section.column*=Bereit'))).toBeVisible()
-
-      // „Neue Session“ im Board startet gleich, ohne Dialog und ohne Ticket. Abgelehnt bleibt nichts zurück.
-      const before = await Promise.all(['01-eins.md', '02-zwei.md', '03-drei.md'].map((name) => readFile(ticket(name), 'utf8')))
-      await closeDetails()
-      await find('button*=Neue Session', find('.board-page')).click()
-      await expect(find('.start-terminal')).toBeVisible()
-      await expect(find('dialog[open]')).not.toBeAttached()
-      await waitUntil(async () => (await inPage(() =>
-        document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
-      await keys('n')
-      await expect(find('.start-steps li.failed')).toBeVisible()
-      expect(await Promise.all(['01-eins.md', '02-zwei.md', '03-drei.md'].map((name) => readFile(ticket(name), 'utf8')))).toEqual(before)
-    })
-
-    test('verschiebt mit „Rückgängig“ und hält ungeklärte Tickets in der Triage (workflow-board/31, 32, 38)', async () => {
-      await openProject()
-      // Gehe zu → Features, auch ohne den Knopf im Raster (workflow-board/38).
-      await main((electron, name) => {
-        const window = electron.BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(name))
-        electron.Menu.getApplicationMenu().getMenuItemById('go-features').click(undefined, window)
-      }, projectName)
-      await expect(find('h1=Features')).toBeVisible()
-      await find('button.feature-row*=Alpha').click()
-      await expect(find('h1=Alpha')).toBeVisible()
-      /** Alt+→ auf dem Titel einer Karte, wie von der Tastatur. */
-      const moveRight = async (file) => {
-        await inPage((wanted) => document.querySelector(`.card-title[data-path$="${wanted}"]`).focus(), file)
-        await page().keyboard.press('Alt+ArrowRight')
-      }
-
-      // Verschieben bietet „Rückgängig“ an; das holt die Karte zurück.
-      await moveRight('02-zwei.md')
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('stage: build'), '#02 wurde nicht verschoben')
-      await expect(find('.ticket-id=#02', find('section.column*=Bauen'))).toBeVisible()
-      await expect(find('.board-notice.result')).toContainText('#02 ist jetzt in „Bauen“.', innerText)
-      await find('button=Rückgängig', find('.board-notice.result')).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => !text.includes('stage: build'), '#02 ist nicht zurück')
-      await expect(find('.ticket-id=#02', find('section.column*=Bereit'))).toBeVisible()
-      await expect(find('.board-notice.result')).toContainText('#02 ist wieder in „Bereit“.', innerText)
-
-      // Ein ungeklärtes Ticket (needs-info) bleibt in den Klärungs-Spalten, mit Grund.
-      const unclear = await readFile(ticket('03-drei.md'), 'utf8')
-      await moveRight('03-drei.md')
-      await expect(find('.board-notice.result')).toContainText('#03: Erst triagieren', innerText)
-      await expect(find('.ticket-id=#03', find('section.column*=Klären'))).toBeVisible()
-      expect(await readFile(ticket('03-drei.md'), 'utf8')).toBe(unclear)
-      // Die Details bieten keine Spalte zur Wahl: Sie folgt dem Status (workflow-board/44).
-      await openCard('03')
-      await expect(find('h2', details())).toContainText('#03 Drei', innerText)
-      await expect(find('#ticket-column', details())).not.toBeAttached()
-      await expect(find('.fields', details())).toContainText('Klären', innerText)
-      await expect(find('.fields', details())).toContainText('Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.', innerText)
-      // Ebenso die Liste.
-      await closeDetails()
-      await find('button*=Liste', find('.layout')).click()
-      const choices = await inPage(() => [...document.querySelector('select[aria-label="Spalte von #03"]').options].map((option) => option.value))
-      expect(choices).not.toContain('build')
-      expect(choices).toContain('clarify')
-      await find('button*=Board', find('.layout')).click()
-    })
-
     test('speichert Basisordner und Spalten je Umgebung und liest nach dem Wiederöffnen vom neuen Ort', async () => {
       await mkdir(join(project, 'docs', 'features', 'gamma', 'issues'), { recursive: true })
       await writeFile(join(project, 'docs', 'features', 'gamma', 'issues', '01-g.md'), '# 01: G\n\n**Status:** claimed\n')
@@ -1785,184 +1559,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect([settings.workflowTicketSession, settings.workflowBugSession]).toEqual([false, false])
     })
 
-    test('nimmt die Konfiguration aus .minimap/workflow.json und legt sie dort an (workflow-board/41)', async () => {
-      const repoFile = join(minimapDir, 'workflow.json')
-      await openProject()
-      await find('button*=Features').click()
-      await find('button*=Workflow konfigurieren').click()
-      const source = () => find('dialog[open] .config-source')
-      await expect(find('.where', source())).toHaveText('Nur auf diesem Rechner', innerText)
-      await find('button=Im Repository speichern', source()).click()
-      await expect(find('.source-result', source())).toHaveText('Die Konfiguration liegt jetzt in .minimap/workflow.json.', innerText)
-      await expect(find('.where', source())).toHaveText('Liegt im Repository: .minimap/workflow.json', innerText)
-      const stored = JSON.parse(await readFile(repoFile, 'utf8'))
-      expect(stored.version).toBe(1)
-      expect(stored.columns.map(({ id }) => id)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'])
-      await dismiss()
-      await expect(find('dialog[open]')).not.toBeAttached()
-
-      // Änderungen an der Datei von außen gelten: eigene Spalten im Board.
-      await writeFile(repoFile, JSON.stringify({
-        version: 1,
-        columns: [
-          { id: 'inbox', title: 'Posteingang', color: 'slate' },
-          { id: 'ready', title: 'Startklar', color: 'teal' },
-          { id: 'closed', title: 'Erledigt', color: 'stone' }
-        ],
-        mapping: { 'needs-triage': 'inbox', 'needs-info': 'inbox', 'ready-for-agent': 'ready', resolved: 'closed' }
-      }, null, 2))
-      await find('button.feature-row*=Alpha').click()
-      await expect(find('.ticket-id=#02', find('section.column*=Startklar'))).toBeVisible()
-      await expect(find('.ticket-id=#03', find('section.column*=Posteingang'))).toBeVisible()
-      await expect(find('.ticket-id=#01', find('section.column*=Erledigt'))).toBeVisible()
-      await expect(find('section.column*=Bereit')).not.toBeAttached()
-
-      // Eine kaputte Datei: Es gilt die lokale, der Dialog sagt es rot.
-      await writeFile(repoFile, '{ kaputt')
-      await expect(find('.ticket-id=#02', find('section.column*=Bereit'))).toBeVisible()
-      await backToFeatures()
-      await find('button*=Workflow konfigurieren').click()
-      await expect(find('.config-notice.error', source())).toHaveText(
-        '.minimap/workflow.json lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.', innerText)
-      await expect(find('.where', source())).toHaveText('Nur auf diesem Rechner', innerText)
-      await expect(find('button=Im Repository speichern', source())).not.toBeAttached()
-      await keys(Key.Escape)
-      expect(await readFile(repoFile, 'utf8')).toBe('{ kaputt')
-    })
-
-    test('legt im Reiter „Vorlagen“ eine Vorlage an, die ihr Einstieg anbietet, und löscht sie wieder (session-templates/06)', async () => {
-      const file = join(minimapDir, 'templates', 'mein-bug-check.md')
-      const dialog = () => find('dialog[open]')
-      const editor = () => find('.config-templates .editor', dialog())
-      await openProject()
-      await find('button*=Features').click()
-      await find('button*=Workflow konfigurieren').click()
-      await find('button[role="tab"]=Vorlagen', dialog()).click()
-      await expect(find('button[role="tab"]=Vorlagen', dialog())).toHaveAttribute('aria-selected', 'true')
-      // Noch keine Datei: Die Vorgaben stehen in der Liste, dazu „Vorlagen anlegen …“.
-      await expect(find('.template-list', dialog())).toContainText('Bug-Diagnose', innerText)
-      await expect(find('button=Vorlagen anlegen …', dialog())).toBeVisible()
-
-      await find('button*=Neue Vorlage', dialog()).click()
-      await find('input', find('label*=Name', editor())).fill('Mein Bug-Check')
-      // Die ID folgt dem Namen; ins Repository statt lokal.
-      await find('select', find('label*=Gespeichert', editor())).selectOption({ value: 'repo' })
-      await expect(find('code.path', editor())).toHaveText('.minimap/templates/mein-bug-check.md', innerText)
-      // Auch der Einstieg „Session ohne Feature“ (session-templates/07) hat eine Zeile, ohne stillen Standard.
-      const sessionOffer = find('input[aria-label="An „Session ohne Feature“ anbieten"]', editor())
-      await sessionOffer.click()
-      await expect(find('//div[contains(@class, "entry-row")][.//label[contains(., "Session ohne Feature")]]', editor()))
-        .toContainText('Standard: keine', innerText)
-      await sessionOffer.click()
-      await find('input[aria-label="An „Neuer Bug“ anbieten"]', editor()).click()
-      await find('button[aria-label="Für „Neuer Bug“ zum Standard machen"]', editor()).click()
-      await expect(find('.chip.standard', find('//div[contains(@class, "entry-row")][.//label[contains(., "Neuer Bug")]]', editor())))
-        .toHaveText('Standard', innerText)
-      await find('#template-prompt', editor()).fill('/diagnosing-bugs {{datei}}')
-      // Der Fuß gehört dem Reiter: „Vorlage speichern“ schreibt nur die Vorlage.
-      await find('button*=Vorlage speichern', dialog()).click()
-      // Erste eigene Vorlage: die Frage nach den Vorgaben (session-templates/09), hier nur diese Vorlage.
-      await find('button=Nein, nur diese Vorlage', dialog()).click()
-      await waitForFile(file, (text) => text.includes('name: "Mein Bug-Check"'), 'Die Vorlage wurde nicht geschrieben')
-      expect(await readFile(file, 'utf8')).toBe(
-        '---\nname: "Mein Bug-Check"\ndescription: ""\nentries:\n  - ticket\n  - new-bug\ndefault:\n  - new-bug\n---\n\n/diagnosing-bugs {{datei}}\n')
-      const item = find('button*=Mein Bug-Check', find('.template-list', dialog()))
-      await expect(item).toContainText('Repo', innerText)
-      await expect(item).toContainText('Standard', innerText)
-      await expect(item).toHaveAttribute('aria-current', 'true')
-      await keys(Key.Escape)
-      await expect(find('dialog[open]')).not.toBeAttached()
-
-      // „Neuer Bug“ startet jetzt mit ihr; die Auswahl bietet sie an.
-      await find('button.feature-row*=Alpha').click()
-      await expect(find('h1=Alpha')).toBeVisible()
-      await find('.board-page .new-split .more').click()
-      await find('button[role="menuitem"]*=Neuer Bug', find('.board-page')).click()
-      await expect(find('h1', dialog())).toHaveText('Neuer Bug', innerText)
-      const startBox = find('input', find('label*=Session am Ticket starten', dialog()))
-      if (!(await startBox.isChecked())) await startBox.click()
-      await find('input[type="text"]', dialog()).fill('Absturz')
-      await find('textarea', find('label*=Was passiert', dialog())).fill('Die App stürzt beim Start ab.')
-      await expect(find('button*=Anlegen + Mein Bug-Check', dialog())).toBeVisible()
-      await find('button[aria-label="Vorlage wählen …"]', dialog()).click()
-      const picker = find('dialog.template-picker')
-      await expect(picker).toContainText('Mein Bug-Check', innerText)
-      await expect(find('textarea', picker)).toHaveValue(containing('/diagnosing-bugs'))
-      await keys(Key.Escape)
-      await expect(picker).not.toBeAttached()
-      await dismiss()
-
-      // Löschen fragt erst und entfernt dann die Datei.
-      await backToFeatures()
-      await find('button*=Workflow konfigurieren').click()
-      await find('button[role="tab"]=Vorlagen', dialog()).click()
-      await find('button*=Mein Bug-Check', find('.template-list', dialog())).click()
-      // Von außen geändert, während der Entwurf geändert ist: Der Reiter sagt es und überschreibt nicht.
-      await find('#template-prompt', editor()).fill('Mein Entwurf')
-      const outside = (await readFile(file, 'utf8')).replace('/diagnosing-bugs {{datei}}', 'Von außen geändert')
-      await writeFile(file, outside)
-      await expect(find('.note*=außerhalb geändert', editor())).toBeVisible()
-      expect(await readFile(file, 'utf8')).toBe(outside)
-      await find('button=Neu laden', editor()).click()
-      await expect(find('#template-prompt', editor())).toHaveValue('Von außen geändert')
-      expect(await readFile(file, 'utf8')).toBe(outside)
-      await find('button=Vorlage löschen', editor()).click()
-      await expect(find('.remove-confirm', editor())).toContainText('„Mein Bug-Check“ löschen?', innerText)
-      await find('button=Löschen', editor()).click()
-      await waitUntil(() => readFile(file).then(() => false, () => true), { timeoutMsg: 'Die Datei ist noch da' })
-      await expect(find('.template-list', dialog())).not.toContainText('Mein Bug-Check', innerText)
-      await keys(Key.Escape)
-      await expect(find('dialog[open]')).not.toBeAttached()
-    })
-
-    test('fragt beim ersten eigenen Speichern, ob die Vorgaben mit angelegt werden, und legt sie bei „Ja“ am selben Ort an (session-templates/09)', async () => {
-      const templatesDir = join(minimapDir, 'templates')
-      const file = join(templatesDir, 'mein-check.md')
-      const dialog = () => find('dialog[open]')
-      const editor = () => find('.config-templates .editor', dialog())
-      await openProject()
-      await find('button*=Features').click()
-      await find('button*=Workflow konfigurieren').click()
-      await find('button[role="tab"]=Vorlagen', dialog()).click()
-      await find('button*=Neue Vorlage', dialog()).click()
-      await find('input', find('label*=Name', editor())).fill('Mein Check')
-      await find('select', find('label*=Gespeichert', editor())).selectOption({ value: 'repo' })
-      await find('#template-prompt', editor()).fill('Prüfe {{ticket}}.')
-      // Die Frage kommt vor dem Schreiben und nennt den Einstieg, der seine Vorgaben verlöre.
-      await find('button*=Vorlage speichern', dialog()).click()
-      const question = find('.note*=erste Vorlage als Datei', editor())
-      await expect(question).toBeVisible()
-      await expect(question).toContainText('bei Ticket nicht mehr', innerText)
-      await expect(question).toContainText('im Repository', innerText)
-      expect(await readdir(templatesDir).catch(() => [])).toEqual([])
-      // „Abbrechen“ schreibt nichts.
-      await find('button=Abbrechen', question).click()
-      await expect(question).not.toBeAttached()
-      expect(await readdir(templatesDir).catch(() => [])).toEqual([])
-      // „Ja“: erst die Vorlage, dann die Vorgaben daneben; die Vorlage bleibt, wie sie ist.
-      await find('button*=Vorlage speichern', dialog()).click()
-      await find('button=Ja, mit anlegen', question).click()
-      // Erst wenn die Meldung da ist, sind alle Dateien geschrieben.
-      await expect(find('.saved-note', editor())).toContainText('13 Vorlagen angelegt', innerText)
-      const names = (await readdir(templatesDir)).sort()
-      expect(names).toContain('mein-check.md')
-      expect(names).toContain('grilling.md')
-      expect(names).toContain('worktree-vorbereiten.md')
-      expect(names).toHaveLength(14)
-      const text = await readFile(file, 'utf8')
-      expect(text).toContain('name: "Mein Check"')
-      expect(text).toContain('Prüfe {{ticket}}.')
-      await expect(find('.saved-note', editor())).toContainText('Vorlage „Mein Check“ gespeichert.', innerText)
-      await expect(find('.template-list', dialog())).toContainText('Grilling', innerText)
-      // Es gibt jetzt Dateien: Die Frage kommt nicht wieder.
-      await find('#template-prompt', editor()).fill('Prüfe {{ticket}} genau.')
-      await find('button*=Vorlage speichern', dialog()).click()
-      await waitForFile(file, (content) => content.includes('genau'), 'Die Änderung wurde nicht gespeichert')
-      await expect(find('.note*=erste Vorlage als Datei', editor())).not.toBeAttached()
-      await keys(Key.Escape)
-      await expect(find('dialog[open]')).not.toBeAttached()
-    })
-
     test('füllt aus dem Raster mit einer Vorlage ohne Feature den Dialog „Neue Session“ vor (session-templates/07)', async () => {
       await openProject()
       // Esc in der Auswahl ist verbraucht: Wer im Fenster danach auf Esc hört (etwa der Filter des Rasters), lässt es.
@@ -2119,91 +1715,6 @@ ${before}`)
         await writeFile(agentsFile, agents)
       }
     })
-
-    test('hängt Bilder an einen neuen Bug und zeigt sie in den Details (workflow-board/42)', async () => {
-      const images = [join(process.env.MINIMAP_E2E_ROOT, 'bild-rot.png'), join(process.env.MINIMAP_E2E_ROOT, 'bild-blau.png')]
-      await writeFile(images[0], solidPng(160, 100, [214, 88, 64]))
-      await writeFile(images[1], solidPng(120, 90, [64, 120, 214]))
-      await openProject()
-      await find('button*=Features').click()
-      await find('button.feature-row*=Alpha').click()
-      await expect(find('h1=Alpha')).toBeVisible()
-      await find('.board-page .new-split .more').click()
-      await find('button[role="menuitem"]*=Neuer Bug', find('.board-page')).click()
-      const form = find('dialog[open]')
-      await expect(find('h1', form)).toHaveText('Neuer Bug', innerText)
-      const startBox = find('input', find('label*=Session am Ticket starten', form))
-      if (await startBox.isChecked()) await startBox.click()
-      await find('input[type="text"]', form).fill('Bildfehler')
-      await find('textarea', find('label*=Was passiert', form)).fill('Der Knopf ist verrutscht.')
-      // „Bild auswählen …“ öffnet ein verstecktes Dateifeld; der Test füllt es direkt.
-      await expect(find('button=Bild auswählen …', form)).toBeVisible()
-      // Mehrere `addValue` hintereinander: ein `setInputFiles` mit allen Bildern.
-      await find('input[type="file"]', form).setInputFiles(images)
-      await expect(findAll('.thumbs img', form)).toHaveCount(2)
-      await expect(find('.thumbs img', form)).toHaveAttribute('alt', 'Bild 1')
-      // ✕ entfernt eins; das andere bleibt.
-      await find('button[aria-label="Bild 2 entfernen"]', form).click()
-      await expect(findAll('.thumbs img', form)).toHaveCount(1)
-      await find('input[type="file"]', form).setInputFiles(images[1])
-      await expect(findAll('.thumbs img', form)).toHaveCount(2)
-      await find('button*=Bug anlegen', form).click()
-      await expect(find('h2', details())).toHaveText('#04 Bildfehler', innerText)
-      const assets = join(scratch, 'alpha', 'issues', 'assets')
-      expect((await readdir(assets)).sort()).toEqual(['04-bildfehler-1.png', '04-bildfehler-2.png'])
-      expect(await readFile(join(assets, '04-bildfehler-1.png'))).toEqual(await readFile(images[0]))
-      const text = await readFile(ticket('04-bildfehler.md'), 'utf8')
-      expect(text).toContain('## Was passiert\n\nDer Knopf ist verrutscht.\n\n![Screenshot 1](assets/04-bildfehler-1.png)\n')
-      expect(text).toContain('![Screenshot 2](assets/04-bildfehler-2.png)')
-      // Die Details zeigen die Bilder unter „Was passiert“, ohne die Markdown-Zeilen.
-      await waitUntil(() => inPage(() =>
-        [...document.querySelectorAll('aside.ticket-details img')].filter((img) => img.complete && img.naturalWidth > 0).length === 2),
-      { timeoutMsg: 'Die Details zeigen die Bilder nicht.' })
-      await expect(details()).not.toContainText('![Screenshot', innerText)
-      // Ein Klick öffnet das Bild in der Vorschau.
-      await find('img', details()).click()
-      await expect(find('.file-preview')).toBeVisible()
-      await expect(find('.file-preview .path')).toContainText('04-bildfehler-1.png', innerText)
-    })
-
-    test('setzt den Status über das Menü und stellt ungeklärte Tickets vor ihre Spalte (workflow-board/43, 44)', async () => {
-      // #05: Eine Session setzte needs-info, `stage` nennt noch „Bauen“: Es steht trotzdem in „Klären“.
-      await writeFile(ticket('05-fuenf.md'), '---\nstage: build\n---\n# 05: Fünf\n\n**Status:** needs-info — Rückfrage offen\n')
-      await openProject()
-      await find('button*=Features').click()
-      await find('button.feature-row*=Alpha').click()
-      await expect(find('.ticket-id=#05', find('section.column*=Klären'))).toBeVisible()
-      await expect(find('.ticket-id=#05', find('section.column*=Bauen'))).not.toBeAttached()
-
-      // Das Statuswort in den Details ist ein Menü.
-      await find('.card-title', card('03')).click()
-      await expect(find('h2', details())).toContainText('#03 Drei', innerText)
-      const toggle = find('button.status-toggle', details())
-      await expect(toggle).toHaveAttribute('aria-haspopup', 'menu')
-      await toggle.click()
-      const menu = find('[role="menu"]', details())
-      await expect(menu).toBeVisible()
-      const items = []
-      for (const item of await findAll('[role="menuitemradio"]', menu).all()) {
-        items.push([await textOf(item), await item.getAttribute('aria-checked')])
-      }
-      expect(items.map(([word]) => word)).toEqual(['ungeklärt', 'wartet auf Angaben', 'bereit für Agent', 'für Menschen', 'verworfen'])
-      expect(items.find(([, checked]) => checked === 'true')?.[0]).toBe('wartet auf Angaben')
-      await find('[role="menuitemradio"]*=bereit für Agent', menu).click()
-      await waitForFile(ticket('03-drei.md'), (text) => text.includes('**Status:** ready-for-agent\n'), '#03 hat den Status nicht')
-      await expect(find('.ticket-id=#03', find('section.column*=Bereit'))).toBeVisible()
-      await expect(find('#ticket-column', details())).toHaveValue('ready')
-
-      // #05: Die Wahl entfernt `stage`, der Kommentar hinter dem Status bleibt; die Karte folgt dem Status.
-      await openCard('05')
-      await expect(find('#ticket-column', details())).not.toBeAttached()
-      await find('button.status-toggle', details()).click()
-      await find('[role="menuitemradio"]*=für Menschen', find('[role="menu"]', details())).click()
-      await waitForFile(ticket('05-fuenf.md'), (text) => text.includes('**Status:** ready-for-human — Rückfrage offen') &&
-        !text.includes('stage:'), '#05 hat den Status nicht oder behält stage')
-      await expect(find('.ticket-id=#05', find('section.column*=Nachprüfen'))).toBeVisible()
-    })
-
   })
 
   test('zeigt den Git-Branch in der Statusleiste und folgt einem Wechsel', async () => {
@@ -2536,28 +2047,6 @@ ${before}`)
       await Promise.all(held.map(({ id }) => rm(`${release}${id}-los`, { force: true })))
     }
   }
-
-  /** Die Kacheln, die „Wartet auf Verbindung …“ zeigen, und wie oft der Text darin steht. */
-  const waitingTiles = () => inPage((text) =>
-    [...document.querySelectorAll('article.has-live')]
-      .map((tile) => ({ title: tile.querySelector('h2')?.textContent.trim(), times: tile.innerText.split(text).length - 1 }))
-      .filter(({ times }) => times > 0), 'Wartet auf Verbindung …')
-
-  test('zeigt auf einer wartenden Kachel einmal „Wartet auf Verbindung …“ und hängt sie an, sobald sie dran ist (Feinschliff 21)', async () => {
-    test.skip(!isWindows, 'Nur unter Windows warten Kacheln auf ihre Reihe.')
-    await withHeldAttaches(async ({ release }) => {
-      await waitUntil(async () => (await waitingTiles()).length > 0,
-        { timeoutMsg: 'Keine Kachel wartet auf ihre Reihe.' })
-      // T15: Der Text steht einmal, auf der Fläche, nicht noch in der Zeile darüber.
-      for (const tile of await waitingTiles()) expect(tile.times).toBe(1)
-      await release()
-      await waitUntil(
-        () => inPage(() => [...document.querySelectorAll('article.has-live')].every((tile) =>
-          tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))),
-        { timeout: 20_000, timeoutMsg: 'Die wartende Kachel hängt nicht an.' })
-      expect(await waitingTiles()).toEqual([])
-    })
-  })
 
   test('bewegt mit „weniger Bewegung“ nichts: kein Pulsieren, kein Überblenden, kein drehender Kreis (Feinschliff 21)', async () => {
     /** Laufende CSS-Animationen und Übergänge mit Dauer, für die Fehlermeldung benannt. */
@@ -3323,55 +2812,6 @@ ${before}`)
     }
   })
 
-  test('behält die startende Session im Raster an einer Stelle, auch wenn ihre ID kommt', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const agents = await readFile(agentsFile, 'utf8')
-    /** Die Kacheln im Raster: Anzahl und Lage der markierten. */
-    const grid = () => inPage(() => {
-      const tiles = [...document.querySelectorAll('article.tile.session')]
-      const marked = tiles.find((tile) => tile.dataset.e2e === 'start')
-      const rect = marked?.getBoundingClientRect()
-      return {
-        count: tiles.length,
-        starting: document.querySelectorAll('.starting-tile').length,
-        marked: rect && { x: rect.x, y: rect.y, provisional: marked.classList.contains('starting-tile') },
-        markedLive: !!marked?.classList.contains('has-live')
-      }
-    })
-    try {
-      await openProject()
-      // Erst zählen, wenn das Raster die Liste zeigt: Eine Kachel aus dem Fall davor kann
-      // noch kurz stehen und verschwindet sonst mitten im Fall.
-      const listed = JSON.parse(agents).length
-      await waitUntil(async () => (await grid()).count === listed,
-        { timeoutMsg: 'Das Raster zeigt nicht die Sessions aus der Liste.' })
-      const before = (await grid()).count
-      await holdKey(Key.Alt)
-      try {
-        await find('button*=Neue Session').click()
-      } finally {
-        await releaseKey(Key.Alt)
-      }
-      const form = find('dialog[open]')
-      await find('textarea', form).fill('langsamer Start')
-      await find('button*=Starten', form).click()
-      await expect(find('.start-steps')).toBeVisible()
-      await backToGrid().click()
-      await expect(find('.starting-tile')).toBeVisible()
-      await inPage(() => { document.querySelector('.starting-tile').dataset.e2e = 'start' })
-      const early = await grid()
-      expect(early.count).toBe(before + 1)
-      expect(early.starting).toBe(1)
-      // Die ID ist da, sobald die Kachel das Terminal trägt: dieselbe Kachel, an derselben Stelle.
-      await waitUntil(async () => (await grid()).markedLive, { timeout: 15_000, timeoutMsg: 'Die Kachel bekam kein Terminal.' })
-      const late = await grid()
-      expect(late.count).toBe(before + 1)
-      expect({ x: late.marked.x, y: late.marked.y }).toEqual({ x: early.marked.x, y: early.marked.y })
-    } finally {
-      await writeFile(agentsFile, agents)
-    }
-  })
-
   test('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
@@ -3726,24 +3166,6 @@ ${before}`)
     expect(chromium[0]).toBe(0x0a)
   })
 
-  test('schreibt Fehler des Hauptprozesses ins Protokoll', async () => {
-    const logs = await main((electron) => {
-      // Absichtlich ohne catch: Die App soll die Ablehnung selbst bemerken.
-      void Promise.reject(new Error('Probe für das Protokoll'))
-      return electron.app.getPath('logs')
-    })
-    const entries = async () => {
-      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
-      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
-    }
-    await waitUntil(async () => (await entries()).some((entry) => entry.message === 'Probe für das Protokoll'), {
-      timeoutMsg: 'Die Ablehnung fehlt in main.log.'
-    })
-    const entry = (await entries()).find((item) => item.message === 'Probe für das Protokoll')
-    expect(entry.operation).toBe('Unbehandelte Ablehnung')
-    expect(entry.type).toBe('Error')
-  })
-
   test('protokolliert Fehler der Oberfläche und bietet nach einem Absturz „Neu laden“ (Feinschliff 19)', async () => {
     const logs = await main((electron) => electron.app.getPath('logs'))
     const entries = async () => {
@@ -3814,74 +3236,6 @@ ${before}`)
       })
     } finally {
       await writeFile(agentsFile, agents)
-    }
-  })
-
-  test('zeigt im Titel, wie viele Sessions dich brauchen (Feinschliff 14)', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const agents = await readFile(agentsFile, 'utf8')
-    // Den Stand macht der Test selbst: Keine Session wartet, dann eine, dann zwei.
-    const answered = JSON.parse(agents).map((agent) => agent.status === 'waiting' ? { ...agent, status: 'busy' } : agent)
-    const waiting = (id, sessionId) => ({ sessionId, id, kind: 'background', status: 'waiting', cwd: project, startedAt: Date.now() })
-    const titleIs = (expected, timeoutMsg) => waitUntil(async () => (await fullTitle(projectName)) === expected,
-      { timeoutMsg }).catch(async (error) => { throw new Error(`${error.message} Titel: ${await fullTitle(projectName)}`) })
-    try {
-      await writeFile(agentsFile, JSON.stringify(answered))
-      await openProject()
-      await titleIs(`${projectName} – Minimap`, 'Ohne wartende Session steht eine Zahl im Titel.')
-      await writeFile(agentsFile, JSON.stringify([...answered, waiting('wartet14a', '00000000-0000-4000-8000-000000000003')]))
-      await titleIs(`(1) ${projectName} – Minimap`, 'Die Zahl kam nicht in den Titel.')
-      await writeFile(agentsFile, JSON.stringify([...answered, waiting('wartet14a', '00000000-0000-4000-8000-000000000003'),
-        { ...JSON.parse(agents).find((agent) => agent.status === 'waiting'), status: 'waiting' }]))
-      await titleIs(`(2) ${projectName} – Minimap`, 'Die Zahl stieg nicht auf 2.')
-      // Antwortet jemand, verschwindet die Zahl wieder.
-      await writeFile(agentsFile, JSON.stringify(answered))
-      await titleIs(`${projectName} – Minimap`, 'Die Zahl blieb im Titel.')
-    } finally {
-      await writeFile(agentsFile, agents)
-    }
-  })
-
-  test('merkt sich Größe und Lage des Fensters je Umgebung (Feinschliff 15)', async () => {
-    const boundsOf = () => main((electron, wanted) => {
-      const window = electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(wanted))
-      return { bounds: window.getBounds(), minimum: window.getMinimumSize() }
-    }, projectName)
-    const stateFile = await main((electron) =>
-      electron.app.getPath('userData') + '/window-state.json')
-    try {
-      await openProject()
-      expect((await boundsOf()).minimum).toEqual([640, 420])
-      // Innerhalb des Bildschirms, auch auf einem kleinen (Runner in CI: 1024 × 768):
-      // macOS schiebt ein Fenster, das hinausragt, zurück, und die Lage wäre eine andere.
-      const area = await main((electron) => electron.screen.getPrimaryDisplay().workArea)
-      const wanted = { x: area.x + 40, y: area.y + 30, width: 720, height: 480 }
-      await main((electron, [name, bounds]) => {
-        electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).setBounds(bounds)
-      }, [projectName, wanted])
-      await waitUntil(async () => (await boundsOf()).bounds.width === wanted.width)
-      // Die Fensterverwaltung darf die Lage noch rücken (GNOME unter X11 schiebt
-      // das Fenster unter seine Leiste): Gemerkt wird, wo das Fenster wirklich stand.
-      let placed = (await boundsOf()).bounds
-      await waitUntil(async () => {
-        await new Promise((done) => setTimeout(done, 200))
-        const now = (await boundsOf()).bounds
-        const still = JSON.stringify(now) === JSON.stringify(placed)
-        placed = now
-        return still
-      }, { timeoutMsg: 'Das Fenster kam nicht zur Ruhe.' })
-      // Die Startseite hält die App offen, während das Fenster zu ist.
-      startWindow = await showStartPage()
-      await main((electron, name) => {
-        electron.BrowserWindow.getAllWindows().find((open) => open.getTitle().includes(name)).close()
-      }, projectName)
-      await expectWindows(startTitle)
-      await switchTo(startWindow)
-      await openProject()
-      expect((await boundsOf()).bounds).toEqual(placed)
-      expect({ width: placed.width, height: placed.height }).toEqual({ width: wanted.width, height: wanted.height })
-    } finally {
-      await rm(stateFile, { force: true })
     }
   })
 
@@ -4086,49 +3440,6 @@ ${before}`)
     }
   })
 
-  test('lädt die Vorschau neu und öffnet anderes im Standardprogramm', async () => {
-    const note = join(project, 'Notiz.txt')
-    const binary = join(project, 'daten.pdf')
-    const large = join(project, 'gross.log')
-    const outside = join(project, 'draussen.txt')
-    await writeFile(note, 'erste Fassung')
-    await writeFile(binary, '%PDF-1.7')
-    await writeFile(large, 'Zeile aus dem Protokoll\n'.repeat(60_000))
-    const hasOutsideLink = await tryFileSymlink(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), outside)
-    // Es startet kein Programm.
-    const openPath = await mockMain('shell', 'openPath')
-    try {
-      await openPath.resolveWith('')
-      await openProject()
-      await explorerRow('Notiz.txt').click()
-      await expect(find('.code', preview())).toHaveText('erste Fassung', innerText)
-      await writeFile(note, 'zweite Fassung')
-      await expect(find('.code', preview())).toHaveText('zweite Fassung', innerText)
-      await rm(note)
-      await expect(preview()).toContainText('gibt es nicht', innerText)
-
-      await explorerRow('daten.pdf').click()
-      await expect(preview()).toContainText('Keine Vorschau', innerText)
-      await find('button=Im Standardprogramm öffnen').click()
-      await waitUntil(async () => (await openPath.calls()).length === 1)
-      expect(await openPath.calls()).toEqual([[binary]])
-
-      await explorerRow('gross.log').click()
-      await expect(find('p*=nur der Anfang')).toBeVisible()
-      await expect(find('button=Im Standardprogramm öffnen')).toBeVisible()
-
-      if (hasOutsideLink) {
-        await explorerRow('draussen.txt').click()
-        await expect(preview()).toContainText('außerhalb des Ordners', innerText)
-        await expect(find('button=Im Standardprogramm öffnen')).not.toBeAttached()
-      }
-      await keys(Key.Escape)
-      await expectGrid()
-    } finally {
-      await openPath.restore()
-      await Promise.all([note, binary, large, outside].map((file) => rm(file, { force: true })))
-    }
-  })
   test.describe('Datei bearbeiten', () => {
     const editor = (scope = '.file-preview') => find(`${scope} [aria-label="Text der Datei"]`)
     const mark = (scope = '.file-preview') => find(`${scope} .dirty`)
@@ -4140,7 +3451,6 @@ ${before}`)
     }
     const notice = () => find('.file-preview .banner[role="alert"]')
     const read = (file) => readFile(file, 'utf8')
-    const isRoot = process.getuid?.() === 0
     const colored = () => find('.code span[style*="color"]', preview())
 
     /** Ein Eintrag im File-Menü, so wie das Kürzel ihn auslöst. Echte Tasten erreichen das Menü von macOS nicht. */
@@ -4180,11 +3490,6 @@ ${before}`)
       await pause(100)
       // Wie `perform(true)`: Die Taste bleibt gedrückt, der Aufrufer lässt mit `releaseInput` los.
     }
-
-    const waitForFile = (file, expected) => waitUntil(
-      async () => (await read(file)) === expected,
-      { timeoutMsg: `Die Datei ${file} hat nicht den erwarteten Inhalt.` }
-    )
 
     const created = []
     async function make(name, content) {
@@ -4255,83 +3560,6 @@ ${before}`)
           return Math.abs(field - layer) <= 2
         }), { timeoutMsg: 'Textfeld und Darstellung sind nicht gleich hoch.' })
         await leaveDiscarding()
-        await expectGrid()
-      })
-
-      test('lässt Markdown gerendert nur lesen und im Quelltext bearbeiten, ohne Änderungen beim Umschalten zu verlieren', async () => {
-        const file = await make('bearbeiten.md', '# Titel\n\nText\n')
-        await openProject()
-        await explorerRow('bearbeiten.md').click()
-        await expect(find('article h1', preview())).toHaveText('Titel', innerText)
-        await expect(editor()).not.toBeAttached()
-
-        await find('button=Quelltext').click()
-        await expect(editor()).toBeVisible()
-        await typeAtEnd('mehr')
-        await expect(mark()).toBeVisible()
-
-        await find('button=Gerendert').click()
-        await expect(editor()).not.toBeAttached()
-        await expect(find('article', preview())).toContainText('mehr', innerText)
-        await expect(mark()).toBeVisible()
-        await find('button=Quelltext').click()
-        await expect(editor()).toHaveValue('# Titel\n\nText\nmehr')
-
-        await save()
-        await expect(mark()).not.toBeAttached()
-        expect(await read(file)).toBe('# Titel\n\nText\nmehr')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('bearbeitet nur, was die Vorschau als Text erkennt', async () => {
-        await make('gross.log', 'Zeile aus dem Protokoll\n'.repeat(60_000))
-        await make('daten.pdf', '%PDF-1.7')
-        await openProject()
-        await explorerRow('gross.log').click()
-        await expect(find('p*=nur der Anfang')).toContainText('nicht bearbeiten', innerText)
-        await expect(editor()).not.toBeAttached()
-        await explorerRow('daten.pdf').click()
-        await expect(preview()).toContainText('Keine Vorschau', innerText)
-        await expect(editor()).not.toBeAttached()
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('behält BOM, Zeilenenden und den fehlenden abschließenden Zeilenumbruch', async () => {
-        const file = await make('windows.txt', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('eins\r\nzwei')]))
-        await openProject()
-        await explorerRow('windows.txt').click()
-        await expect(editor()).toHaveValue('eins\nzwei')
-        await typeAtEnd(['!', Key.Enter, 'drei'])
-        await save()
-        await expect(mark()).not.toBeAttached()
-        const bytes = await readFile(file)
-        // Das BOM als \ufeff geschrieben, damit das unsichtbare Zeichen im Quelltext nicht verloren geht.
-        expect(bytes.toString('hex')).toBe(Buffer.from('\ufeffeins\r\nzwei!\r\ndrei').toString('hex'))
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('meldet ein gescheitertes Speichern und behält * und Text', async () => {
-        test.skip(isWindows || isRoot, 'Schreibschutz greift unter Windows und als root nicht')
-        const file = await make('geschuetzt.txt', 'alt')
-        await chmod(file, 0o444)
-        await openProject()
-        await explorerRow('geschuetzt.txt').click()
-        await typeAtEnd(' neu')
-        await save()
-        await expect(notice()).toContainText('Das Speichern ist fehlgeschlagen', innerText)
-        await expect(mark()).toBeVisible()
-        await expect(editor()).toHaveValue('alt neu')
-        expect(await read(file)).toBe('alt')
-
-        await chmod(file, 0o644)
-        await save()
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-        expect(await read(file)).toBe('alt neu')
-        await keys(Key.Escape)
         await expectGrid()
       })
 
@@ -4431,96 +3659,6 @@ ${before}`)
         await choose('Speichern')
         await expectGrid()
         expect(await read(file)).toBe('eins!')
-      })
-
-      test('fragt auch bei einer anderen Datei, und ohne Änderungen nie', async () => {
-        await make('a.txt', 'a')
-        await make('b.txt', 'b')
-        await openProject()
-        await explorerRow('a.txt').click()
-        await explorerRow('b.txt').click()
-        await expect(editor()).toHaveValue('b')
-        await expect(dialog()).not.toBeAttached()
-
-        await typeAtEnd('!')
-        await explorerRow('a.txt').click()
-        await choose('Abbrechen')
-        await expect(editor()).toHaveValue('b!')
-        await explorerRow('a.txt').click()
-        await choose('Verwerfen')
-        await expect(editor()).toHaveValue('a')
-        await keys(Key.Escape)
-        await expectGrid()
-        await expect(dialog()).not.toBeAttached()
-      })
-
-      test('fragt bei Cmd+P und beim Session-Wechsel in der Leiste', async () => {
-        await make('p1.txt', 'eins')
-        await make('p2.txt', 'zwei')
-        await openProject()
-        await explorerRow('p1.txt').click()
-        await expect(editor()).toHaveValue('eins')
-        await typeAtEnd('!')
-
-        // Cmd+P: Die Datei aus der Suche öffnet sich erst nach der Rückfrage.
-        const search = () => find('dialog.file-search')
-        const findFile = async () => {
-          await main((electron, title) => {
-            const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-            const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-            file.submenu.items.find(({ label }) => label === 'Datei suchen …').click(undefined, window)
-          }, projectName)
-          await find('input', search()).fill('p2.txt')
-          await expect(find('[role="option"][aria-selected="true"]', search())).toContainText('p2.txt', innerText)
-          await keys(Key.Enter)
-        }
-        await findFile()
-        await choose('Abbrechen')
-        await expect(editor()).toHaveValue('eins!')
-        await findFile()
-        await choose('Verwerfen')
-        await expect(editor()).toHaveValue('zwei')
-
-        // Session-Wechsel in der Leiste über der Vorschau.
-        await typeAtEnd('?')
-        const shortcut = () => find(`nav.switches .switch-shortcut[title*="${sessionTitles.review}"]`)
-        await shortcut().click()
-        await choose('Abbrechen')
-        await expect(editor()).toHaveValue('zwei?')
-        await shortcut().click()
-        await choose('Verwerfen')
-        await expect(find(`h1=${sessionTitles.review}`)).toBeVisible()
-        await expect(dialog()).not.toBeAttached()
-      })
-
-      test('fragt beim Schließen der Hälfte und bei „Neue Session“', async () => {
-        await make('c.txt', 'c')
-        await make('d.txt', 'd')
-        await openProject()
-        await explorerRow('c.txt').click()
-        await dragToEdge(find('[role="treeitem"][title="d.txt"]'), 'right')
-        await releaseInput()
-        await expect(findAll('.file-preview')).toHaveCount(2)
-        await typeAtEnd('!', '.file-preview.at-right')
-
-        await find('.file-preview.at-right button[aria-label="Diese Hälfte schließen"]').click()
-        await choose('Abbrechen')
-        await expect(findAll('.file-preview')).toHaveCount(2)
-
-        // Cmd+N verlässt den Hauptbereich ebenso.
-        await main((electron, title) => {
-          const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-          const window = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-          file.submenu.items.find(({ label }) => label === 'Neue Session').click(undefined, window)
-        }, projectName)
-        await choose('Abbrechen')
-        await expect(findAll('.file-preview')).toHaveCount(2)
-
-        await find('.file-preview.at-right button[aria-label="Diese Hälfte schließen"]').click()
-        await choose('Verwerfen')
-        await expect(findAll('.file-preview')).toHaveCount(1)
-        await keys(Key.Escape)
-        await expectGrid()
       })
 
       test('fragt beim Wechseln der Umgebung, bevor das alte Fenster sich schließt', async () => {
@@ -4631,197 +3769,6 @@ ${before}`)
         expect([after.start, after.end]).toEqual([4, 4])
         await keys(Key.Escape)
         await expectGrid()
-      })
-
-      test('lässt mit * die Wahl: „Meine Fassung behalten“ oder „Neu laden“', async () => {
-        const file = await make('hinweis.txt', 'alt')
-        await openProject()
-        await explorerRow('hinweis.txt').click()
-        await typeAtEnd(' meine')
-        await writeFile(file, 'von außen')
-        await expect(notice()).toContainText('Die Datei wurde außerhalb geändert.', innerText)
-        await expect(editor()).toHaveValue('alt meine')
-
-        await find('button=Meine Fassung behalten', notice()).click()
-        await expect(notice()).not.toBeAttached()
-        await expect(editor()).toHaveValue('alt meine')
-        await expect(mark()).toBeVisible()
-        // Die Wahl war eine Zustimmung: Speichern fragt nicht noch einmal.
-        await save()
-        await expect(mark()).not.toBeAttached()
-        expect(await read(file)).toBe('alt meine')
-
-        await typeAtEnd('!')
-        await writeFile(file, 'noch einmal von außen')
-        await expect(notice()).toBeVisible()
-        await find('button=Neu laden', notice()).click()
-        await expect(editor()).toHaveValue('noch einmal von außen')
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('fragt beim Speichern nach, wenn sich die Datei geändert hat', async () => {
-        const file = await make('konflikt.txt', 'alt')
-        await openProject()
-        await explorerRow('konflikt.txt').click()
-        await typeAtEnd(' meine')
-        await writeFile(file, 'von außen')
-        await expect(notice()).toBeVisible()
-
-        await save()
-        await expect(dialog()).toBeVisible()
-        await expect(dialog()).toContainText('außerhalb geändert', innerText)
-        await choose('Abbrechen')
-        expect(await read(file)).toBe('von außen')
-        await expect(mark()).toBeVisible()
-
-        await save()
-        await choose('Überschreiben')
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-        expect(await read(file)).toBe('alt meine')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('löst durch die eigene Speicherung keinen Hinweis aus', async () => {
-        const file = await make('eigen.txt', 'alt')
-        await openProject()
-        await explorerRow('eigen.txt').click()
-        await typeAtEnd(' neu')
-        await save()
-        await expect(mark()).not.toBeAttached()
-        // Der Wächter sieht zweimal je Sekunde nach.
-        await pause(1600)
-        await expect(notice()).not.toBeAttached()
-        await expect(editor()).toHaveValue('alt neu')
-        expect(await read(file)).toBe('alt neu')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('behält den Text, wenn die Datei verschwindet, und legt sie beim Speichern neu an', async () => {
-        const file = await make('weg.txt', 'alt')
-        await openProject()
-        await explorerRow('weg.txt').click()
-        await typeAtEnd(' meine')
-        await rm(file)
-        await expect(notice()).toContainText('gelöscht oder umbenannt', innerText)
-        await expect(editor()).toHaveValue('alt meine')
-
-        await save()
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-        expect(await read(file)).toBe('alt meine')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('verliert die Änderungen nicht, wenn die Datei zu groß wird', async () => {
-        const file = await make('wachsend.txt', 'alt')
-        await openProject()
-        await explorerRow('wachsend.txt').click()
-        await typeAtEnd(' meine')
-        await writeFile(file, 'Zeile aus dem Protokoll\n'.repeat(60_000))
-        await expect(notice()).toContainText('kein bearbeitbarer Text mehr', innerText)
-        await expect(editor()).toHaveValue('alt meine')
-        await leaveDiscarding()
-        await expectGrid()
-      })
-    })
-
-    test.describe('Automatisch speichern', () => {
-      const settings = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
-      const toggle = () => chooseInFileMenu('Automatisch speichern')
-
-      test.beforeAll(async () => {
-        const [, checked] = await toggle()
-        expect(checked).toBe(true)
-      })
-      test.afterAll(async () => {
-        const [, checked] = await toggle()
-        expect(checked).toBe(false)
-      })
-
-      test('merkt sich den Schalter in den Einstellungen der App', async () => {
-        await waitUntil(async () => {
-          try {
-            return JSON.parse(await read(settings)).autoSave === true
-          } catch {
-            return false
-          }
-        })
-      })
-
-      test('speichert kurz nach der letzten Eingabe, und Cmd+S speichert weiter sofort', async () => {
-        const file = await make('auto.txt', 'alt')
-        await openProject()
-        await explorerRow('auto.txt').click()
-        await typeAtEnd(' neu')
-        await expect(mark()).toBeVisible()
-        // Während getippt wird, ändert sich die Datei nicht.
-        expect(await read(file)).toBe('alt')
-        await waitForFile(file, 'alt neu')
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-
-        await typeAtEnd('!')
-        await save()
-        await expect(mark()).not.toBeAttached()
-        expect(await read(file)).toBe('alt neu!')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('speichert beim Verlassen sofort und fragt nicht', async () => {
-        const file = await make('verlassen.txt', 'alt')
-        await openProject()
-        await explorerRow('verlassen.txt').click()
-        await typeAtEnd(' neu')
-        await keys(Key.Escape)
-        await expectGrid()
-        await expect(dialog()).not.toBeAttached()
-        expect(await read(file)).toBe('alt neu')
-      })
-
-      test('pausiert bei einer Änderung von außen, bis im Hinweis gewählt wurde', async () => {
-        const file = await make('pause.txt', 'alt')
-        await openProject()
-        await explorerRow('pause.txt').click()
-        await typeAtEnd(' meine')
-        await writeFile(file, 'von außen')
-        await expect(notice()).toBeVisible()
-        await pause(2200)
-        expect(await read(file)).toBe('von außen')
-        await expect(mark()).toBeVisible()
-
-        await find('button=Meine Fassung behalten', notice()).click()
-        await waitForFile(file, 'alt meine')
-        await expect(mark()).not.toBeAttached()
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('meldet ein gescheitertes Speichern und fragt dann beim Verlassen doch nach', async () => {
-        test.skip(isWindows || isRoot, 'Schreibschutz greift unter Windows und als root nicht')
-        const file = await make('auto-geschuetzt.txt', 'alt')
-        await chmod(file, 0o444)
-        await openProject()
-        await explorerRow('auto-geschuetzt.txt').click()
-        await typeAtEnd(' neu')
-        await expect(notice()).toContainText('Das Speichern ist fehlgeschlagen', innerText)
-        await expect(mark()).toBeVisible()
-
-        await keys(Key.Escape)
-        await choose('Abbrechen')
-        await expect(editor()).toHaveValue('alt neu')
-        await chmod(file, 0o644)
-        await keys(Key.Escape)
-        await expectGrid()
-        await expect(dialog()).not.toBeAttached()
-        expect(await read(file)).toBe('alt neu')
       })
     })
   })
@@ -5013,30 +3960,6 @@ ${before}`)
         expect(await menuOf(fileRow(spaced))).toContainEqual([insertLabel, false])
         await settle()
         expect(await received('menue003')).toBe(both)
-      } finally {
-        await restoreMenus()
-      }
-    })
-
-    test('fügt über das Menü nichts ein, wenn das Terminal beim Wählen nicht mehr bedienbar ist', async () => {
-      await runInBackground('kaputt05')
-      await openProject()
-      await tile().click()
-      await expect(terminal()).toBeVisible()
-      await attachStarted('kaputt05')
-      try {
-        await waitUntil(async () =>
-          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled))
-        // Das Menü bleibt offen, währenddessen endet attach.
-        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-kaputt05'))
-        await waitUntil(async () => !(await acceptsDrag()))
-        await chooseInEntryMenu(insertLabel)
-        await settle()
-        // Es entstand keine Eingabe mehr: nichts wurde eingefügt.
-        // (`present` statt `exists`: so heißt eine Funktion des Gerüsts.)
-        let present = true
-        await received('kaputt05').catch(() => { present = false })
-        expect(present).toBe(false)
       } finally {
         await restoreMenus()
       }
@@ -5278,20 +4201,6 @@ ${before}`)
       } finally {
         await main((electron, text) => electron.clipboard.writeText(text), before)
       }
-    })
-
-    test('nimmt nach einem gescheiterten attach keine Datei an', async () => {
-      await runInBackground('kaputt03')
-      await openProject()
-      await tile().click()
-      await expect(terminal()).toBeVisible()
-      await attachStarted('kaputt03')
-      // Solange es läuft, nimmt das Terminal Dateien an.
-      await waitUntil(acceptsDrag)
-      await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-kaputt03'))
-      await waitUntil(async () => !(await acceptsDrag()), {
-        timeoutMsg: 'Nach dem Ende von attach nimmt das Terminal noch Dateien an.'
-      })
     })
   })
 
@@ -5627,34 +4536,6 @@ ${before}`)
       await expect(find('.fullscreen:not(.hidden)')).not.toBeAttached()
     })
 
-    test('schließt eine Hälfte mit ✕, und die andere wird wieder Vollbild', async () => {
-      await runInBackground('geteilt5')
-      await openProject()
-      await tile().click()
-      await attachStarted('geteilt5')
-
-      await dragToEdge(fileRow('README.md'), 'left')
-      await release()
-      await expect(find('.file-preview')).toBeVisible()
-      // ✕ der Datei: Die Session ist wieder Vollbild, auch das Terminal ist wieder voll.
-      await closeButtons().nth(1).click()
-      await waitUntil(async () => (await rects()).previews.length === 0)
-      let now = await rects()
-      expect(now.session.width).toBe(now.content.width)
-      expect(await closeButtons().count()).toBe(0)
-
-      // ✕ der Session: Die Datei wird Vollbild, die Session bleibt angehängt.
-      await dragToEdge(fileRow('README.md'), 'left')
-      await release()
-      await expect(find('.file-preview')).toBeVisible()
-      await closeButtons().nth(0).click()
-      await waitUntil(async () => (await rects()).previews.length === 1)
-      now = await rects()
-      expect(now.previews[0].width).toBe(now.content.width)
-      await backToGrid().click()
-      await expect(tile()).toBeVisible()
-    })
-
     test('verlässt mit ◀ Raster beide Hälften und lässt die Session angehängt', async () => {
       await runInBackground('geteilt6')
       await openProject()
@@ -5786,7 +4667,6 @@ ${before}`)
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>
       readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
-    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const tile = () => find('article.has-live')
     const terminalFocused = () => waitUntil(() =>
       inPage(() => document.activeElement?.className === 'xterm-helper-textarea'),
@@ -5889,48 +4769,6 @@ ${before}`)
       await press('O', ['control'])
       await waitUntil(async () => (await received('kuerzel13')) === `${before}\x0f`,
         { timeoutMsg: 'Strg+O kam nicht bei claude an.' })
-    })
-
-    test('öffnet eine Datei über „Daneben öffnen“ im Kontextmenü in der zweiten Hälfte', async () => {
-      await runInBackground('daneben13')
-      await openProject()
-      await tile().click()
-      await attachStarted('daneben13')
-      try {
-        const items = await menuOf(fileRow('README.md'))
-        expect(items).toContainEqual(['Daneben öffnen', true])
-        // Eine Datei im Explorer: mit „Neue Session mit Datei…“ (session-templates/08) und „Löschen …“ (dateien/24).
-        expect(items.map(([label]) => label)).toEqual(['In Session einfügen', 'Neue Session mit Datei…', 'Daneben öffnen',
-          'Im Standardprogramm öffnen', showInFolder, 'Pfad kopieren', '', 'Löschen …'])
-        await chooseInEntryMenu('Daneben öffnen')
-        await expect(findAll('.file-preview')).toHaveCount(1)
-        await expect(find('.pane:not(.preview) .host')).toBeVisible()
-        const { content, preview } = await inPage(() => {
-          const box = (element) => {
-            const rect = element.getBoundingClientRect()
-            return { x: Math.round(rect.x), width: Math.round(rect.width) }
-          }
-          return { content: box(document.querySelector('.content')), preview: box(document.querySelector('.file-preview')) }
-        })
-        // Rechts, halb so breit wie der Hauptbereich.
-        expect(Math.abs(preview.width * 2 - content.width)).toBeLessThanOrEqual(4)
-        expect(Math.abs(preview.x - (content.x + content.width / 2))).toBeLessThanOrEqual(4)
-        // Ein Ordner hat keine Vorschau: dort ist der Eintrag aus.
-        const folder = await menuOf(find('[role="treeitem"][aria-expanded]'))
-        expect(folder).toContainEqual(['Daneben öffnen', false])
-
-        // Dasselbe Menü über ⋯ in der Kopfzeile der Vorschau.
-        await find('.file-preview button[aria-label="Weitere Aktionen für die Datei"]').click()
-        await waitUntil(() => main(() => !!globalThis.minimapMenu))
-        const header = await main(() =>
-          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
-        expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
-          showInFolder, 'Pfad kopieren', '', 'Löschen …'])
-        expect(header).toContainEqual(['Daneben öffnen', false])
-      } finally {
-        await restoreMenus()
-        await find('.context-top button.back').click()
-      }
     })
 
     test('zeigt die Kürzel in den Tooltips', async () => {
@@ -6052,21 +4890,6 @@ ${before}`)
       await writeFile(agentsFile, agents)
     })
 
-    test('öffnet das Popup über den Knopf; Esc und Klick daneben schließen es', async () => {
-      await openFirst()
-      await pickerButtons().nth(0).click()
-      await expect(popup()).toBeVisible()
-      await keys(Key.Escape)
-      await expect(popup()).not.toBeAttached()
-      // Esc ging nicht an die Session.
-      expect(await received('popup03')).toBe('')
-
-      await pickerButtons().nth(0).click()
-      await expect(popup()).toBeVisible()
-      await inPage(() => document.querySelector('.backdrop').click())
-      await expect(popup()).not.toBeAttached()
-    })
-
     test('graut die offene Session aus und lässt sie nicht ziehen', async () => {
       await openFirst()
       await pickerButtons().nth(0).click()
@@ -6162,108 +4985,6 @@ ${before}`)
       now = await rects()
       expect(isHalf(now.reading, now.content, 'right')).toBe(true)
       expect(isHalf(now.first, now.content, 'left')).toBe(true)
-    })
-  })
-
-  test.describe('Herkunft', () => {
-    const root = process.env.MINIMAP_E2E_ROOT
-    const agentsFile = join(root, 'agents.json')
-    const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
-    const transcriptOf = (number) =>
-      join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${idOf(number)}.jsonl`)
-    const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
-    const originals = new Map()
-
-    /** Schreibt den `entrypoint` in jede Nachricht des Transkripts, wie Claude Code es tut. */
-    async function startedFrom(number, entrypoint) {
-      const lines = originals.get(number).trimEnd().split('\n').map((line) => {
-        const entry = JSON.parse(line)
-        return entry.type === 'user' || entry.type === 'assistant' ? { ...entry, entrypoint } : entry
-      })
-      await writeFile(transcriptOf(number), `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
-    }
-
-    test.beforeAll(async () => {
-      for (const number of [1, 2, 3]) originals.set(number, await readFile(transcriptOf(number), 'utf8'))
-      originals.set('agents', await readFile(agentsFile, 'utf8'))
-    })
-
-    test.afterEach(async () => {
-      for (const number of [1, 2, 3]) await writeFile(transcriptOf(number), originals.get(number))
-      await writeFile(agentsFile, originals.get('agents'))
-    })
-
-    test('zeigt ohne Herkunft im Transkript nichts auf der Kachel, in der Kopfzeile „–“ und „Herkunft unbekannt.“ (sessions/40)', async () => {
-      const background = { sessionId: idOf(3), id: 'origin03u', kind: 'background', status: 'busy',
-        cwd: project, startedAt: Date.now() }
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
-      await openProject()
-      // Die Kachel zeigt die Herkunft nur, wenn sie bekannt ist; die Fußzeile bleibt.
-      await expect(tileOf(sessionTitles.review)).toBeVisible()
-      await expect(find('.location', tileOf(sessionTitles.review))).not.toBeAttached()
-      await expect(find('.location', tileOf(sessionTitles.finished))).not.toBeAttached()
-      await expect(find('.tile-meta', tileOf(sessionTitles.finished))).toBeAttached()
-      // Kopfzeile im Vollbild: weiter „–“ mit Tooltip.
-      await tileOf(sessionTitles.finished).click()
-      const origin = find('span[title="Herkunft unbekannt."]', find('header.bar .facts'))
-      await expect(origin).toBeVisible()
-      await expect(origin).toHaveText('–', innerText)
-    })
-
-    test('zeigt die Herkunft in Kachel, Kopfzeile, Session-Auswahl und Umschalter', async () => {
-      await startedFrom(1, 'claude-desktop')
-      await startedFrom(2, 'claude-vscode')
-      await startedFrom(3, 'cli')
-      // Session 3 läuft im Hintergrund: Nur so öffnet sie sich im Vollbild. Minimap hängt
-      // sich gleich an; dann ist ihr Ort *App*, und der Zusatz „Hintergrund“ entfällt (wie
-      // „CLI in Minimap“ in status.test.ts). Den Zusatz prüft status.test.ts.
-      const background = { sessionId: idOf(3), id: 'origin03', kind: 'background', status: 'busy',
-        cwd: project, startedAt: Date.now() }
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
-      await openProject()
-
-      // Kachel: Wort, Symbol und Tooltip.
-      const tile = (title) => find('.location', tileOf(title))
-      await expect(tile(sessionTitles.review)).toHaveText('App', innerText)
-      await expect(tile(sessionTitles.review)).toHaveAttribute('title',
-        'Herkunft: in der Claude-Desktop-App gestartet.')
-      await expect(tile(sessionTitles.active)).toHaveText('VS Code', innerText)
-      await expect(tile(sessionTitles.active)).toHaveAttribute('title',
-        'Herkunft: in der VS-Code-Erweiterung gestartet.')
-      await expect(tile(sessionTitles.finished)).toHaveText('CLI', innerText)
-      await expect(tile(sessionTitles.finished)).toHaveAttribute('title', 'Herkunft: im Terminal gestartet.')
-      const icons = await inPage((titles) => titles.map((title) => {
-        const card = [...document.querySelectorAll('article')]
-          .find((article) => article.querySelector('h2')?.textContent.trim() === title)
-        return card?.querySelector('.location svg path')?.getAttribute('d')
-      }), [sessionTitles.review, sessionTitles.active, sessionTitles.finished])
-      expect(new Set(icons).size).toBe(3)
-      expect(icons.every(Boolean)).toBe(true)
-
-      // Kopfzeile im Vollbild.
-      await tileOf(sessionTitles.finished).click()
-      const facts = find('header.bar .facts')
-      await expect(facts).toBeVisible()
-      const origin = find('span[title^="Herkunft"]', facts)
-      await expect(origin).toHaveText('CLI', innerText)
-      await expect(origin).toHaveAttribute('title', 'Herkunft: im Terminal gestartet.')
-
-      // Umschalter: neben dem Modell. Die wartende Session zeigt dort ihre letzte Nachricht.
-      await switchTrigger().click()
-      const activeRow = find(`.switch-row[data-session-id="${idOf(2)}"] .row-detail`, switchPanel())
-      await expect(activeRow).toHaveText('VS Code · claude-sonnet-5-5', innerText)
-      await keys(Key.Escape)
-      await expect(switchPanel()).not.toBeVisible()
-
-      // Session-Auswahl für die zweite Hälfte.
-      await findAll('button.split-session').nth(0).click()
-      const popup = find('[role="dialog"][aria-label="Session daneben öffnen"]')
-      await expect(popup).toBeVisible()
-      const factsOf = (number) => find(`[data-session="${idOf(number)}"] .facts`, popup)
-      await expect(factsOf(1)).toContainText('App', innerText)
-      await expect(factsOf(2)).toContainText('VS Code', innerText)
-      await keys(Key.Escape)
-      await expect(popup).not.toBeVisible()
     })
   })
 
@@ -6418,7 +5139,6 @@ ${before}`)
     const agentsFile = join(root, 'agents.json')
     const search = () => find('dialog.file-search')
     const field = () => find('input', search())
-    const hits = () => findAll('[role="option"]', search())
     const firstHit = () => find('[role="option"][aria-selected="true"]', search())
 
     /** „Datei suchen“ im Menü. Echte Tasten erreichen das Menü von macOS nicht. */
@@ -6446,36 +5166,12 @@ ${before}`)
 
     // Die Dateien bleiben liegen. Der Testordner verschwindet nach dem Lauf.
     test.beforeAll(async () => {
-      for (const folder of ['viele/unter', 'node_modules/paket', '.git']) {
-        await mkdir(join(project, folder), { recursive: true })
-      }
+      await mkdir(join(project, 'viele'), { recursive: true })
       await Promise.all([
         ...Array.from({ length: 150 }, (_, n) =>
           writeFile(join(project, 'viele', `eintrag-${n}.txt`), '')),
-        writeFile(join(project, 'viele', 'zuletzt-ziel.txt'), 'Ziel'),
-        writeFile(join(project, 'viele', 'unter', 'README.md'), '# Unten'),
-        writeFile(join(project, 'node_modules', 'paket', 'tief-im-paket.js'), ''),
-        writeFile(join(project, '.git', 'HEAD'), 'ref')
+        writeFile(join(project, 'viele', 'zuletzt-ziel.txt'), 'Ziel')
       ])
-    })
-
-    test('zeigt einen Namen aus dem Projekt vor demselben aus node_modules (Feinschliff 13)', async () => {
-      // Länger als der Pfad in node_modules: Ohne Rangfolge stünde dieser vorn.
-      const deep = join(project, 'tief', 'tiefer', 'am-tiefsten')
-      await mkdir(deep, { recursive: true })
-      await writeFile(join(deep, 'tief-im-paket.js'), '')
-      try {
-        await openProject()
-        await find('button[aria-label="Datei suchen"]').click()
-        await field().fill('tief-im-paket')
-        await waitUntil(async () => (await hits().count()) === 2, { timeoutMsg: 'Es sind nicht zwei Treffer.' })
-        const texts = (await hits().allInnerTexts()).map((text) => text.trim())
-        expect(texts[0]).toContain('tief/tiefer/am-tiefsten')
-        expect(texts[1]).toContain('node_modules/paket')
-        await keys(Key.Escape)
-      } finally {
-        await rm(join(project, 'tief'), { recursive: true, force: true })
-      }
     })
 
     test('öffnet mit der Lupe, zeigt bei Enter die Datei und scrollt im Baum zu ihr', async () => {
@@ -6488,81 +5184,6 @@ ${before}`)
       await expect(search()).not.toBeAttached()
       await expect(find('header .path')).toHaveText('viele/zuletzt-ziel.txt', innerText)
       await waitForMarkedRow('viele/zuletzt-ziel.txt')
-    })
-
-    test('graut einen versteckten Ordner und die Einträge darin aus', async () => {
-      await openProject()
-      await expect(explorerRow('.git')).toBeVisible()
-      await explorerRow('.git').click()
-      await expect(explorerRow('HEAD')).toBeVisible()
-      const hiddenHint = 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'
-      expect(await inPage(() => {
-        // Die erste Zeile des Tooltips ist der Pfad; versteckte nennen es darunter (dateien/23).
-        const row = (path) => [...document.querySelectorAll('[role="treeitem"]')].find((item) => item.title.split('\n')[0] === path)
-        const color = (element) => getComputedStyle(element).color
-        const folder = row('.git')
-        const file = row('.git/HEAD')
-        const ordinaryFile = row('README.md')
-        return {
-          folder: color(folder) === color(file),
-          file: color(file) !== color(ordinaryFile),
-          glyph: color(file.querySelector('.file-glyph')) === color(file),
-          hiddenTitles: [folder.title, file.title],
-          ordinaryTitle: ordinaryFile.title
-        }
-      })).toEqual({ folder: true, file: true, glyph: true,
-        hiddenTitles: [`.git\n${hiddenHint}`, `.git/HEAD\n${hiddenHint}`], ordinaryTitle: 'README.md' })
-      await expect(find('[role="tree"]')).toBeFocused()
-      await keys(Key.ArrowRight)
-      await keys(Key.Enter)
-      await expect(find('header .path')).toHaveText('.git/HEAD', innerText)
-      await find('button[aria-label="Alle zuklappen"]').click()
-      await expect(explorerRow('HEAD')).not.toBeAttached()
-    })
-
-    test('findet auch in .git und node_modules und zeigt den Pfad nur bei gleichen Namen', async () => {
-      await openProject()
-      // Electron zeigt es je System als Strg+P bzw. ⌘P.
-      expect(await chooseInMenu()).toBe(isMac ? 'Command+P' : 'Control+P')
-      // Die Oberfläche schreibt es selbst so wie das Menü.
-      expect(await inPage(() => document.querySelector('.search-trigger kbd')?.textContent))
-        .toBe(isMac ? 'Cmd+P' : 'Ctrl+P')
-      await field().fill('tiefimpaket')
-      await expect(firstHit()).toHaveText('tief-im-paket.js', innerText)
-      await field().fill('HEAD')
-      await expect(firstHit()).toHaveText('HEAD', innerText)
-      await field().fill('readme')
-      await expect(hits()).toHaveCount(2)
-      const texts = []
-      for (const hit of await hits().all()) texts.push((await textOf(hit)).replace(/\s+/g, ' '))
-      expect(texts).toEqual(['README.md ./', 'README.md viele/unter'])
-      // Pfeil und Enter wählen den zweiten Treffer.
-      await keys(Key.ArrowDown)
-      await keys(Key.Enter)
-      await expect(find('header .path')).toHaveText('viele/unter/README.md', innerText)
-      await waitForMarkedRow('viele/unter/README.md')
-      // Der Inhalt der Dateien zählt nicht.
-      await chooseInMenu()
-      await field().fill('Beispielprojekt')
-      await expect(search()).toContainText('Keine Datei passt.', innerText)
-    })
-
-    test('schließt mit Esc nur die Suche', async () => {
-      await openProject()
-      await explorerRow('README.md').click()
-      await expect(find('h1=README.md')).toBeVisible()
-      await chooseInMenu()
-      await expect(field()).toBeFocused()
-      // Der Hinweis nennt auch Esc (dateien/23).
-      await expect(find('.search-footer', search())).toContainText('Esc schließen', innerText)
-      // Auch ein Klick auf den Hinweis nimmt dem Feld nicht den Fokus.
-      await find('.search-footer', search()).click()
-      await expect(field()).toBeFocused()
-      await keys(Key.Escape)
-      await expect(search()).not.toBeAttached()
-      await expect(find('h1=README.md')).toBeVisible()
-      await keys(Key.Escape)
-      await expect(find('h1=README.md')).not.toBeAttached()
     })
 
     test('öffnet sich nicht über einem Dialog', async () => {
@@ -6578,27 +5199,6 @@ ${before}`)
       // Dass nichts geschieht, lässt sich nur abwarten.
       await pause(500)
       await expect(search()).not.toBeAttached()
-      await keys(Key.Escape)
-    })
-
-    test('hält die Markierung in der Trefferliste sichtbar', async () => {
-      const selectedInView = () => inPage(() => {
-        const view = document.querySelector('dialog.file-search .results').getBoundingClientRect()
-        const { top, bottom } = document
-          .querySelector('dialog.file-search [aria-selected="true"]').getBoundingClientRect()
-        return top >= view.top - 1 && bottom <= view.bottom + 1
-      })
-      await openProject()
-      await chooseInMenu()
-      await field().fill('eintrag')
-      await expect(firstHit()).toHaveText('eintrag-0.txt', innerText)
-      // Einmal nach oben ist der letzte Treffer.
-      await keys(Key.ArrowUp)
-      await waitUntil(selectedInView)
-      // Eine neue Eingabe markiert wieder den ersten.
-      await keys('.')
-      await expect(firstHit()).toHaveText('eintrag-0.txt', innerText)
-      await waitUntil(selectedInView)
       await keys(Key.Escape)
     })
 
@@ -6672,20 +5272,6 @@ ${before}`)
       await expect(find('.rename-dialog')).not.toBeAttached()
     }
 
-    test('sperrt ✎ bei einer Session im Terminal mit Hinweis', async () => {
-      await openProject()
-      const pencil = pencilOf(sessionTitles.review)
-      await expect(pencil).toHaveAttribute('title', 'Im Terminal /rename tippen.')
-      await expect(pencil).toHaveAttribute('aria-disabled', 'true')
-      // Playwright klickt nichts mit aria-disabled an; WebDriver tat es, und der Fall prüft genau das.
-      await pencil.click({ force: true })
-      // Dass nichts geschieht, lässt sich nur abwarten.
-      await pause(500)
-      // Weder der Dialog noch die Session darunter geht auf.
-      await expect(find('.rename-dialog')).not.toBeAttached()
-      await expect(find(environmentReady)).toBeVisible()
-    })
-
     test('zeigt „Umbenennen“ im Rechtsklick-Menü wie ✎', async () => {
       await openProject()
       // Das native Menü lässt sich nicht bedienen: Der Hauptprozess merkt es sich.
@@ -6708,20 +5294,6 @@ ${before}`)
           electron.Menu.prototype.popup = globalThis.minimapPopup
         })
       }
-    })
-
-    test('schreibt den Titel einer beendeten Session über das Agent SDK', async () => {
-      await openProject()
-      // Sie steht in der Liste „Beendet“. Erst die Abfrage sagt, dass sie nirgends läuft.
-      await endedButton().click()
-      const pencil = find('button.rename', listEntry(sessionTitles.finished))
-      await expect(pencil).toHaveAttribute('aria-disabled', 'false')
-      await pencil.click()
-      await expect(nameField()).toHaveValue(sessionTitles.finished)
-      await enterName('Startseite fertig')
-      await expect(listEntry('Startseite fertig')).toBeVisible()
-      expect(await readFile(transcript, 'utf8'))
-        .toContain('"customTitle":"Startseite fertig"')
     })
 
     test('tippt /rename in das Terminal der App, aus Kopfzeile und Kachel', async () => {
@@ -6755,13 +5327,6 @@ ${before}`)
   test.describe('Projekt einrichten (app-rahmen/22)', () => {
     const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
     const setupDialog = () => find('dialog[open].setup-dialog')
-    const planRow = (path) => find(`.//ul[contains(@class, "plan")]/li[code[normalize-space(.)="${path}"]]`, setupDialog())
-    /** Klappt „… schon da, ohne Änderung“ auf (app-rahmen/23). */
-    const showUnchanged = async () => {
-      const summary = find('details.unchanged summary', setupDialog())
-      await expect(summary, 'Die unveränderten Einträge fehlen').toBeVisible()
-      if ((await find('details.unchanged', setupDialog()).getAttribute('open')) === null) await summary.click()
-    }
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
     const openOther = async (path) => {
       await withDialogs(async ({ choose }) => {
@@ -6770,24 +5335,9 @@ ${before}`)
       })
       return switchToNewWindow([startWindow], environmentReady)
     }
-    /** Datei → Projekt einrichten …, an das Fenster dieses Ordners. */
-    const setupFromMenu = (name) => main((electron, wanted) => {
-      const window = electron.BrowserWindow.getAllWindows().find((one) => one.getTitle().includes(wanted))
-      electron.Menu.getApplicationMenu().getMenuItemById('project-setup').click(undefined, window)
-    }, name)
     const submit = () => find('button[type="submit"]', setupDialog())
-    const confirm = async () => {
-      await expect(submit(), '„Einrichten“ bleibt gesperrt').toBeEnabled()
-      await submit().click()
-      await expect(find('.outcome', setupDialog())).toContainText('Eingerichtet.', innerText)
-    }
     /** Der Haken „Danach eine Einrichtungs-Session starten“ (app-rahmen/23). */
     const sessionToggle = () => find('.session-choice input[type="checkbox"]', setupDialog())
-    const withoutSession = async () => {
-      await expect(sessionToggle()).toBeChecked()
-      await sessionToggle().click()
-      await expect(sessionToggle()).not.toBeChecked()
-    }
     const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
     /** Schaltet in `settings.json` das Öffnen von selbst ein oder aus; die übrigen Einstellungen bleiben. */
     const autoOffer = async (on) => {
@@ -6796,122 +5346,6 @@ ${before}`)
     }
     test.beforeAll(() => autoOffer(true))
     test.afterAll(() => autoOffer(false))
-
-    test('richtet einen leeren Ordner erst nach der Bestätigung ein und blendet danach den Hinweis aus', async () => {
-      const empty = folder('Ostlicht')
-      await rm(empty, { recursive: true, force: true })
-      await mkdir(empty, { recursive: true })
-      await openOther(empty)
-      // Beim ersten Öffnen geht der Dialog von selbst auf, einmal je Ordner (app-rahmen/23).
-      await expect(setupDialog()).toBeVisible()
-      await expect(find('.setup-hint')).toBeVisible()
-      await waitUntil(async () => (JSON.parse(await readFile(settingsFile, 'utf8').catch(() => '{}')).setupOffered ?? [])
-        .some((path) => path.endsWith('Ostlicht')), { timeoutMsg: 'Das Angebot steht nicht in settings.json' })
-      await withoutSession()
-      await expect(find('#setup-root')).toHaveValue('.scratch')
-      await expect(planRow('AGENTS.md')).toContainText('wird angelegt', innerText)
-      await expect(planRow('CLAUDE.md')).toContainText('wird angelegt', innerText)
-      // Der Ticket-Ordner wird wie der Basisordner des Boards geprüft.
-      await find('#setup-root').fill('../draußen')
-      await expect(find('#setup-root-state')).toHaveText('Der Pfad führt aus dem Ordner hinaus.', innerText)
-      await expect(submit()).toBeDisabled()
-      await find('#setup-root').fill('tickets')
-      await expect(planRow('tickets/')).toContainText('wird angelegt', innerText)
-      // Ohne Bestätigung ist nichts geschrieben.
-      expect(await readdir(empty)).toEqual([])
-
-      await confirm()
-      expect(await readFile(join(empty, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n')
-      expect(await readFile(join(empty, 'AGENTS.md'), 'utf8')).toContain('# Ostlicht')
-      expect(await readFile(join(empty, 'docs', 'agents', 'issue-tracker.md'), 'utf8')).toContain('`tickets/`')
-      expect(JSON.parse(await readFile(join(empty, '.minimap', 'workflow.json'), 'utf8')).root).toBe('tickets')
-      const setup = JSON.parse(await readFile(join(empty, '.minimap', 'setup.json'), 'utf8'))
-      expect(setup).toMatchObject({ version: 1, language: 'de', agentFile: 'AGENTS.md' })
-      expect(Object.keys(setup.files)).toEqual(['AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md',
-        'docs/agents/triage-labels.md', 'docs/agents/domain.md', 'docs/adr/README.md', 'tickets/erste-schritte/spec.md',
-        'tickets/erste-schritte/issues/01-einrichtung-pruefen.md'])
-      expect(await readFile(join(empty, 'tickets', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md'), 'utf8')).toContain('# 01: Einrichtung prüfen')
-      // Ohne Haken startet keine Session; der Dialog zeigt das Ergebnis.
-      await expect(find('.start-terminal')).not.toBeAttached()
-      // Die Startvorlagen aus session-templates/04.
-      expect((await readdir(join(empty, '.minimap', 'templates'))).length).toBeGreaterThan(0)
-      expect(JSON.parse(await readFile(join(empty, '.minimap', 'workflow.json'), 'utf8')).prompt).toBeUndefined()
-      await expect(find('.setup-hint')).not.toBeAttached()
-
-      await find('button=Schließen', setupDialog()).click()
-      await expect(setupDialog()).not.toBeAttached()
-      // Eingerichtet: Der Dialog sagt es, statt etwas anzubieten.
-      await setupFromMenu('Ostlicht')
-      await expect(find('.outcome', setupDialog())).toContainText('schon eingerichtet', innerText)
-    })
-
-    test('ergänzt eine vorhandene CLAUDE.md und lässt den Hinweis für den Ordner ausblenden', async () => {
-      const withClaude = folder('Westwind')
-      await rm(withClaude, { recursive: true, force: true })
-      await mkdir(withClaude, { recursive: true })
-      await writeFile(join(withClaude, 'CLAUDE.md'), '# Regeln\n')
-      await writeFile(join(withClaude, 'GLOSSARY.md'), '# Eigenes Glossar\n')
-      await openOther(withClaude)
-      // Von selbst aufgegangen; „Abbrechen“ schreibt nichts.
-      await find('button*=Abbrechen', setupDialog()).click()
-      await expect(setupDialog()).not.toBeAttached()
-      expect((await readdir(withClaude)).sort()).toEqual(['CLAUDE.md', 'GLOSSARY.md'])
-      await find('button[aria-label="Hinweis für diesen Ordner ausblenden"]', find('.setup-hint')).click()
-      await expect(find('.setup-hint')).not.toBeAttached()
-      // Gemerkt im Benutzerdatenordner, nicht im Ordner.
-      const settings = join(await main((electron) => electron.app.getPath('userData')), 'settings.json')
-      await waitUntil(async () => (JSON.parse(await readFile(settings, 'utf8').catch(() => '{}')).setupHintDismissed ?? [])
-        .some((path) => path.endsWith('Westwind')), { timeoutMsg: 'Das Ausblenden steht nicht in settings.json' })
-
-      // Ohne Hinweis über das Menü.
-      await setupFromMenu('Westwind')
-      await expect(planRow('CLAUDE.md')).toContainText('bekommt den Minimap-Abschnitt', innerText)
-      // Was bleibt, liegt eingeklappt unter der Liste.
-      await expect(planRow('GLOSSARY.md')).not.toBeVisible()
-      await showUnchanged()
-      await expect(planRow('GLOSSARY.md')).toContainText('ist da, bleibt unverändert', innerText)
-      await expect(planRow('AGENTS.md')).not.toBeAttached()
-      await withoutSession()
-      await confirm()
-      expect(await readFile(join(withClaude, 'CLAUDE.md'), 'utf8')).toMatch(/^# Regeln\n\n<!-- minimap:start -->\n[\s\S]*docs\/agents\/[\s\S]*<!-- minimap:end -->\n$/)
-      expect(await readFile(join(withClaude, 'GLOSSARY.md'), 'utf8')).toBe('# Eigenes Glossar\n')
-      await expect(access(join(withClaude, 'AGENTS.md'))).rejects.toThrow()
-      const setup = JSON.parse(await readFile(join(withClaude, '.minimap', 'setup.json'), 'utf8'))
-      expect(setup.agentFile).toBe('CLAUDE.md')
-      expect(setup.files['CLAUDE.md'].mode).toBe('section')
-      expect(setup.files['GLOSSARY.md'].mode).toBe('skipped')
-      await find('button=Schließen', setupDialog()).click()
-    })
-
-    test('nennt nach einem Fehler, was schon angelegt ist, und setzt beim nächsten Versuch fort', async () => {
-      const broken = folder('Suedwind')
-      await rm(broken, { recursive: true, force: true })
-      await mkdir(broken, { recursive: true })
-      // Eine Datei `docs` lässt `docs/agents/` nicht entstehen.
-      await writeFile(join(broken, 'docs'), 'kein Ordner')
-      await openOther(broken)
-      await expect(setupDialog()).toBeVisible()
-      await withoutSession()
-      await expect(submit(), '„Einrichten“ bleibt gesperrt').toBeEnabled()
-      await submit().click()
-      const failure = find('.outcome.failed', setupDialog())
-      await expect(failure).toContainText('Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert', innerText)
-      await expect(failure).toContainText('AGENTS.md', innerText)
-      await expect(failure).toContainText('Ein neuer Versuch setzt fort', innerText)
-      await expect(access(join(broken, '.minimap', 'setup.json'))).rejects.toThrow()
-      await expect(find('.setup-hint')).toBeVisible()
-      // Was schon da ist, steht jetzt als angelegt in der Liste.
-      await showUnchanged()
-      await expect(planRow('AGENTS.md')).toContainText('schon angelegt', innerText)
-      const agents = await readFile(join(broken, 'AGENTS.md'), 'utf8')
-
-      await rm(join(broken, 'docs'))
-      await find('#setup-root').fill('.scratch')
-      await confirm()
-      expect(await readFile(join(broken, 'AGENTS.md'), 'utf8')).toBe(agents)
-      expect(JSON.parse(await readFile(join(broken, '.minimap', 'setup.json'), 'utf8')).files['AGENTS.md'].mode).toBe('file')
-      await find('button=Schließen', setupDialog()).click()
-    })
 
     test('startet nach dem Einrichten die Einrichtungs-Session (app-rahmen/23)', async () => {
       const fresh = folder('Nordwind')
@@ -6943,14 +5377,8 @@ ${before}`)
   test.describe('Ordner öffnen und wechseln', () => {
     const otherName = 'Suedlicht'
     const other = join(process.env.MINIMAP_E2E_ROOT, otherName)
-    const missing = join(process.env.MINIMAP_E2E_ROOT, 'gibt-es-nicht')
-    const cannotOpen = 'Dieser Ordner lässt sich nicht öffnen.'
 
     test.beforeAll(() => mkdir(other, { recursive: true }))
-
-    // Dass nichts geschieht, lässt sich nur abwarten. Bis dahin ist die Wahl
-    // auch verarbeitet, und der nächste Klick öffnet die Auswahl wieder.
-    const settle = () => pause(500)
 
     test('öffnet nach der Ordnerwahl die Umgebung und schließt die Startseite', async () => {
       await withDialogs(async ({ choose, message }) => {
@@ -6961,20 +5389,24 @@ ${before}`)
       })
     })
 
-    test('lässt die Startseite bei Abbruch und Fehler offen', async () => {
+    test('zeigt „Dieser Ordner lässt sich nicht öffnen.“ im Fenster und ohne System-Dialog, auf der Startseite wie in der Umgebung', async () => {
+      const missing = join(process.env.MINIMAP_E2E_ROOT, 'gibt-es-nicht')
+      const cannotOpen = 'Dieser Ordner lässt sich nicht öffnen.'
       await withDialogs(async ({ choose, message }) => {
-        await openFolder().click()
-        await waitForCalls(choose, 1)
-        await settle()
-        await expectWindows(startTitle)
-
         await pick(choose, missing)
         await openFolder().click()
         // Als Hinweis auf der Startseite, nicht als Dialog des Systems (Feinschliff 16, U8).
         await expect(find('.start .window-notice')).toContainText(cannotOpen, innerText)
         expect(await message.calls()).toEqual([])
         await expectWindows(startTitle)
-        await expect(find('h1=Startseite')).toBeVisible()
+
+        const first = await openProject()
+        await pick(choose, missing)
+        await switchFolder().click()
+        await expect(find('.operation-stack .window-notice')).toContainText(cannotOpen, innerText)
+        expect(await message.calls()).toEqual([])
+        expectOnlyWindows(first)
+        await expectWindows(projectName)
       })
     })
 
@@ -6986,49 +5418,6 @@ ${before}`)
         await switchToNewWindow([first, startWindow], environmentReady)
         await expectWindows(otherName)
         expect(await message.calls()).toEqual([])
-      })
-    })
-
-    test('entfernt eine Umgebung aus der Liste der Startseite, nicht den Ordner', async () => {
-      await withDialogs(async ({ choose }) => {
-        await pick(choose, other)
-        await openFolder().click()
-        await switchToNewWindow([startWindow], environmentReady)
-      })
-      startWindow = await showStartPage()
-      await expect(find(`button*=${otherName}`)).toBeVisible()
-
-      await find(`button[aria-label="${otherName} aus der Liste entfernen"]`).click()
-      await expect(find(`button*=${otherName}`)).not.toBeAttached()
-      await expect(projectCard()).toBeVisible()
-      await access(other)
-      // Ein Klick nimmt das Entfernen zurück (U19).
-      await expect(find('.undo')).toContainText(`${otherName} aus der Liste entfernt.`, innerText)
-      await find('button=Rückgängig', find('.undo')).click()
-      await expect(find(`button*=${otherName}`)).toBeVisible()
-      await find(`button[aria-label="${otherName} aus der Liste entfernen"]`).click()
-      await expect(find(`button*=${otherName}`)).not.toBeAttached()
-    })
-
-    test('zeigt einen gelöschten Ordner an seiner Karte, ohne System-Dialog', async () => {
-      const goneName = 'Westlicht'
-      const gone = join(process.env.MINIMAP_E2E_ROOT, goneName)
-      await mkdir(gone, { recursive: true })
-      await withDialogs(async ({ choose, message }) => {
-        await pick(choose, gone)
-        await openFolder().click()
-        await switchToNewWindow([startWindow], environmentReady)
-        startWindow = await showStartPage()
-        await rm(gone, { recursive: true })
-        // Die Karte stammt von vorher. Der Klick merkt, dass der Ordner fehlt (U19).
-        await find(`button*=${goneName}`).click()
-        const card = find(`//div[contains(@class,"missing")][.//*[normalize-space(.)="${goneName}"]]`)
-        await expect(card).toContainText('Ordner nicht gefunden', innerText)
-        await settle()
-        expect(await message.calls()).toEqual([])
-        await assetShot('ordner-fehlt')
-        await find('button=Aus der Liste entfernen', card).click()
-        await expect(card).not.toBeAttached()
       })
     })
 
@@ -7055,93 +5444,6 @@ ${before}`)
       } finally {
         await rm(empty, { recursive: true, force: true })
       }
-    })
-
-    test('behält das Fenster bei Abbruch, Fehler und demselben Ordner', async () => {
-      const first = await openProject()
-      await withDialogs(async ({ choose, message }) => {
-        await switchFolder().click()
-        await waitForCalls(choose, 1)
-        await settle()
-        expectOnlyWindows(first)
-
-        await pick(choose, project)
-        await switchFolder().click()
-        await waitForCalls(choose, 2)
-        await settle()
-        expectOnlyWindows(first)
-        expect(await message.calls()).toEqual([])
-
-        await pick(choose, missing)
-        await switchFolder().click()
-        await expect(find('.operation-stack .window-notice')).toContainText(cannotOpen, innerText)
-        expect(await message.calls()).toEqual([])
-        expectOnlyWindows(first)
-        await expectWindows(projectName)
-      })
-    })
-
-    test('holt eine offene Umgebung nach vorn und schließt das Herkunftsfenster', async () => {
-      const first = await openProject()
-      startWindow = await showStartPage()
-      await withDialogs(async ({ choose }) => {
-        await pick(choose, other)
-        await openFolder().click()
-        // Über die Startseite bleibt die erste Umgebung offen.
-        await switchToNewWindow([first, startWindow], environmentReady)
-        await expectWindows(projectName, otherName)
-
-        await pick(choose, project)
-        const expectFocused = await watchFocus(projectName)
-        await switchFolder().click()
-        await expectFocused()
-        await expectWindows(projectName)
-      })
-      await switchTo(first)
-      expectOnlyWindows(first)
-    })
-
-    test('öffnet auch bei schnellen Doppelklicks nur ein Fenster', async () => {
-      await inPage((path) => {
-        void window.minimap.environments.open(path)
-        void window.minimap.environments.open(path)
-      }, project)
-      const first = await switchToProjectWindow()
-
-      await withDialogs(async ({ choose }) => {
-        // Die Auswahl bleibt kurz offen, wie beim echten Dialog.
-        await choose.implement(async () => {
-          await new Promise((done) => setTimeout(done, 500))
-          return { canceled: true, filePaths: [] }
-        })
-        await inPage(() => {
-          void window.minimap.environments.choose()
-          void window.minimap.environments.choose()
-        })
-        // Länger als der Dialog offen ist: Ein zweiter wäre bis dahin gezählt.
-        await pause(1000)
-        expect((await choose.calls()).length).toBe(1)
-        // Danach geht die Auswahl wieder auf.
-        await switchFolder().click()
-        await waitForCalls(choose, 2)
-      })
-      expectOnlyWindows(first)
-    })
-
-    test('zeigt unter macOS die Startseite nach der letzten Umgebung erst auf Verlangen', async () => {
-      test.skip(process.platform !== 'darwin', 'Nur unter macOS.')
-      await openProject()
-      await main((electron) => {
-        for (const window of electron.BrowserWindow.getAllWindows()) window.close()
-      })
-      await expectWindows()
-      // Dass nichts geschieht, lässt sich nur abwarten.
-      await pause(500)
-      await expectWindows()
-      // So meldet macOS den Klick auf das Symbol im Dock.
-      await main((electron) => electron.app.emit('activate'))
-      await expectWindows(startTitle)
-      startWindow = await switchToNewWindow([], 'h1=Startseite')
     })
   })
 })

@@ -11,6 +11,7 @@ import {
 import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import { differsFromStandard, newSessionOptions } from '../new-session-options'
+import { isStartShortcut, optionSummary as summarize, startRequest, ticketLinkFor } from '../new-session-form'
 import { readableError, type ReadableError } from '../readable-error'
 import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
@@ -104,16 +105,7 @@ onMounted(() => {
 })
 
 /** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
-const optionSummary = computed(() => {
-  const text = t.value.sessionDialogs.newSession
-  const name = <Value extends string>(list: { value: Value | ''; label: string }[], value: Value | ''): string =>
-    value ? list.find((option) => option.value === value)?.label ?? value : text.standardShort
-  return [
-    name(options.value.models, input.model),
-    name(options.value.efforts, input.effort),
-    name(options.value.permissionModes, input.permissionMode)
-  ].join(' · ')
-})
+const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
 const summaryToggle = computed(() =>
   optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
 )
@@ -139,23 +131,14 @@ async function reset(): Promise<void> {
 
 function submit(): void {
   if (!ready.value || !folderSearch.value?.settle()) return
-  emit('start', {
-    folder: input.folder,
-    model: input.model || undefined,
-    effort: input.effort || undefined,
-    permissionMode: input.permissionMode || undefined,
-    name: input.name,
-    prompt: input.prompt
-  }, props.preset?.ticket ? {
-    path: props.preset.ticket.path,
-    stage: moveTicket.value ? props.preset.ticket.moveTo?.id : undefined
-  } : props.preset?.link)
+  emit('start', startRequest(input), ticketLinkFor(props.preset, moveTicket.value))
 }
 
 function keydown(event: KeyboardEvent): void {
-  if (event.key !== 'Enter' || !event[shortcut.modifier]) return
+  const { matches, start } = isStartShortcut(event, shortcut.modifier)
+  if (!matches) return
   event.preventDefault()
-  if (!event.repeat && !event.isComposing) submit()
+  if (start) submit()
 }
 </script>
 

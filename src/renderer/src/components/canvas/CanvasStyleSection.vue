@@ -3,6 +3,7 @@
  * Ein Teil der Stil-Leiste, für Knoten oder für Kanten: Farbe, Auswahlfelder und ein Textfeld für den
  * Namen. Mehrere Wurzeln, damit alles wie bisher direkt in der Leiste liegt. Er meldet nur.
  */
+import { labelValue } from '../../canvas/style-bar'
 import type { StyleChange, StyleChoice } from '../../canvas/style-choices'
 import CanvasColorSwatches from './CanvasColorSwatches.vue'
 
@@ -25,7 +26,7 @@ function pick(event: Event): string {
 
 /** Übernimmt eine Beschriftung beim Verlassen oder mit Enter, nicht bei jedem Zeichen. */
 function typed(event: Event): string | undefined {
-  return (event.target as HTMLInputElement).value || undefined
+  return labelValue((event.target as HTMLInputElement).value)
 }
 
 function leave(event: KeyboardEvent): void {

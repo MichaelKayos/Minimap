@@ -6,7 +6,8 @@ import {
   isEdgeDrag,
   isFileDrag,
   startFileDrag,
-  startSessionDrag
+  startSessionDrag,
+  terminalTakesDrop
 } from './file-drag'
 
 /** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
@@ -105,5 +106,36 @@ describe('Session aus dem Popup ziehen', () => {
     expect(isEdgeDrag(fake)).toBe(true)
     expect(droppedTarget(fake)).toBeUndefined()
     expect(droppedTarget(null)).toBeUndefined()
+  })
+})
+
+describe('Was das Terminal annehmen darf', () => {
+  const running = { fullscreen: true, attachState: 'running', windowsDrops: true }
+  const own = () => {
+    const data = transfer()
+    startFileDrag(data, '@a.md', 'a.md')
+    return data
+  }
+
+  it('nimmt eine Datei aus dem Baum nur im Vollbild und bei laufendem attach an', () => {
+    expect(terminalTakesDrop(running, own())).toBe(true)
+    expect(terminalTakesDrop({ ...running, fullscreen: false }, own())).toBe(false)
+  })
+
+  it('nimmt nach gescheitertem oder beendetem attach nichts an', () => {
+    for (const attachState of ['starting', 'ended', 'failed']) {
+      expect(terminalTakesDrop({ ...running, attachState }, own())).toBe(false)
+      expect(terminalTakesDrop({ ...running, attachState }, transfer({ Files: '' }))).toBe(false)
+    }
+  })
+
+  it('nimmt Dateien aus dem Explorer nur an, wo Pfade eingefügt werden (Windows)', () => {
+    expect(terminalTakesDrop(running, transfer({ Files: '' }))).toBe(true)
+    expect(terminalTakesDrop({ ...running, windowsDrops: false }, transfer({ Files: '' }))).toBe(false)
+  })
+
+  it('nimmt Fremdes und nichts nicht an', () => {
+    expect(terminalTakesDrop(running, transfer({ 'text/plain': 'x' }))).toBe(false)
+    expect(terminalTakesDrop(running, null)).toBe(false)
   })
 })

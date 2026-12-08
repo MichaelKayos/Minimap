@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { REPO_TEMPLATES_PATH, templateFileName, type SeedEntry, type TemplateFileOrigin } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../i18n'
+import { hasSomethingToSeed } from './template-tab'
 
 const props = defineProps<{
   busy: boolean
@@ -19,7 +20,7 @@ const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
 const planFolder = computed(() => (props.plan?.origin === 'repo' ? `${REPO_TEMPLATES_PATH}/` : t.value.workflow.templates.picker.localPath('')))
-const cannotSeed = computed(() => props.busy || !props.plan?.entries.some(({ action }) => action === 'create'))
+const cannotSeed = computed(() => props.busy || !hasSomethingToSeed(props.plan?.entries ?? []))
 
 function seedLine(entry: SeedEntry): string {
   return entry.action === 'create' ? words.value.seedCreate : words.value.seedSkip[entry.reason ?? 'failed']

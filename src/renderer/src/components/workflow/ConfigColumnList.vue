@@ -6,11 +6,12 @@
  */
 import { computed } from 'vue'
 import { moveColumn, removeColumn } from '../../../../shared/workflow/config'
-import { columnColors, type ColumnColor, type WorkflowConfig } from '../../../../shared/workflow/model'
+import type { ColumnColor, WorkflowConfig } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigColorPicker from './ConfigColorPicker.vue'
+import { setColumnColor, setColumnTitle, usedStagesOf } from './config-dialog'
 import { keepReason } from './config-form'
 
 const props = defineProps<{ config: WorkflowConfig }>()
@@ -20,7 +21,7 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 
 /** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
-const usedStages = computed(() => [...new Set(workflow.tickets.filter(({ status }) => status !== 'resolved').map(({ stage }) => stage).filter(Boolean))])
+const usedStages = computed(() => usedStagesOf(workflow.tickets))
 /** Warum eine Spalte bleiben muss; steht sichtbar an der Zeile, der Knopf bleibt per Tab erreichbar (Bug 29). */
 const reasonOf = (id: string) => keepReason(props.config, id, usedStages.value)
 
@@ -41,13 +42,13 @@ function removeLabel(id: string, title: string): string {
 }
 
 function setTitle(id: string, title: string): void {
-  emit('change', { ...props.config, columns: props.config.columns.map((column) => (column.id === id ? { ...column, title } : column)) })
+  emit('change', setColumnTitle(props.config, id, title))
 }
 
+/** Unbekannte Töne ändern nichts (`setColumnColor`). */
 function setColor(id: string, color: ColumnColor): void {
-  const found = columnColors.find((one) => one === color)
-  if (!found) return
-  emit('change', { ...props.config, columns: props.config.columns.map((column) => (column.id === id ? { ...column, color: found } : column)) })
+  const next = setColumnColor(props.config, id, color)
+  if (next !== props.config) emit('change', next)
 }
 
 function move(id: string, by: -1 | 1): void {

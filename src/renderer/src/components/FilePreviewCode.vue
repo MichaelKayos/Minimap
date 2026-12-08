@@ -5,7 +5,8 @@
  */
 import { computed, useTemplateRef } from 'vue'
 import { useMessages } from '../i18n'
-import { editorLines, lineCount, lineDigits, longestLine } from '../preview/line-count'
+import { lineNumbers } from '../preview/file-view'
+import { editorLines, lineDigits, longestLine } from '../preview/line-count'
 
 const props = defineProps<{
   text: string | undefined
@@ -21,11 +22,7 @@ const area = useTemplateRef<HTMLTextAreaElement>('area')
 defineExpose({ area })
 
 /** Die Zeilennummern als ein Text, eine je Zeile. */
-const numbers = computed(() => {
-  if (props.text === undefined) return ''
-  const count = lineCount(props.text)
-  return Array.from({ length: count }, (_, index) => index + 1).join('\n')
-})
+const numbers = computed(() => lineNumbers(props.text))
 /** So breit wie die längste Nummer, gleich ob die Farben schon da sind. */
 const digits = computed(() => lineDigits(props.text ?? ''))
 /** Der Editor liegt über der Darstellung und ist so groß wie sie. */

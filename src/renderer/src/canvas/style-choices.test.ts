@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CanvasEdge, CanvasNode } from '../../../shared/canvas/model'
 import { messagesFor } from '../../../shared/i18n'
-import { common, edgeChoices, nodeChoices } from './style-choices'
+import { edgeChoices, edgeLabelField, groupNameField, nodeChoices } from './style-choices'
 
 const texts = messagesFor('de').files.canvas.edit
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({ id, type: 'text', x: 0, y: 0, width: 100, height: 50, ...extra })
 const edge = (id: string, extra: Partial<CanvasEdge> = {}): CanvasEdge => ({ id, fromNode: 'a', toNode: 'b', ...extra })
 
 describe('Auswahlfelder der Stil-Leiste', () => {
-  it('nimmt den gemeinsamen Wert, bei verschiedenen keinen', () => {
-    expect(common([1, 1], (n) => n)).toBe(1)
-    expect(common([1, 2], (n) => n)).toBeUndefined()
-    expect(common([], (n) => n)).toBeUndefined()
-  })
-
   it('meldet bei Knoten Form, Rahmen und Ausrichtung als Stil-Wert', () => {
     const fields = nodeChoices([node('a')], texts)
     expect(fields.map(({ id, label, value }) => [id, label, value])).toEqual([
@@ -55,5 +49,17 @@ describe('Auswahlfelder der Stil-Leiste', () => {
       { value: 'none', label: texts.ends.none },
       { value: 'arrow', label: texts.ends.arrow }
     ])
+  })
+
+  it('bietet das Namensfeld nur für genau eine Gruppe', () => {
+    expect(groupNameField([node('g', { type: 'group', label: 'Plan' })], texts)).toEqual({ label: texts.groupLabel, value: 'Plan' })
+    expect(groupNameField([node('g', { type: 'group' })], texts)).toEqual({ label: texts.groupLabel, value: '' })
+    expect(groupNameField([node('g', { type: 'group' }), node('h', { type: 'group' })], texts)).toBeUndefined()
+    expect(groupNameField([node('a')], texts)).toBeUndefined()
+  })
+
+  it('zeigt die Beschriftung der Kanten, bei verschiedenen leer', () => {
+    expect(edgeLabelField([edge('e', { label: 'x' }), edge('f', { label: 'x' })], texts)).toEqual({ label: texts.edgeLabel, value: 'x' })
+    expect(edgeLabelField([edge('e', { label: 'x' }), edge('f')], texts).value).toBe('')
   })
 })

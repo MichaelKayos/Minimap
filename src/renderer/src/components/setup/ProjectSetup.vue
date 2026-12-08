@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SetupStatus } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
+import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../setup-state'
 import AppIcon from '../AppIcon.vue'
 import SetupDialog from './SetupDialog.vue'
 
@@ -18,7 +19,7 @@ defineProps<{ environmentName: string }>()
 const t = useMessages()
 const status = ref<SetupStatus>()
 const open = ref(false)
-const showHint = computed(() => !!status.value && !status.value.configured && !status.value.hintDismissed)
+const showHint = computed(() => hintShown(status.value))
 
 const stops: Array<() => void> = []
 onMounted(() => {
@@ -34,13 +35,13 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
 
 /** Öffnet den Dialog für einen Ordner nur einmal von selbst; gemerkt wird es in den Einstellungen der App. */
 function offerOnce(latest: SetupStatus): void {
-  if (latest.configured || latest.hintDismissed || latest.offered) return
+  if (!shouldOffer(latest)) return
   open.value = true
   api.setup.markOffered()
 }
 
 function dismiss(): void {
-  if (status.value) status.value = { ...status.value, hintDismissed: true }
+  if (status.value) status.value = dismissedStatus(status.value)
   api.setup.dismissHint()
 }
 </script>

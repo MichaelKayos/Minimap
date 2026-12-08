@@ -57,6 +57,8 @@ describe('Lesemodell aus Beispieldateien', () => {
       model: 'claude-opus-5-5',
       lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
       archived: false,
+      // Aus dem `entrypoint` des Transkripts: Kachel, Kopfzeile und Umschalter zeigen sie.
+      origin: 'app',
       subagents: [{ id: 'p1', name: 'Prüfer', status: 'finished' }]
     })
     // Das Archiv der Desktop-App genügt.

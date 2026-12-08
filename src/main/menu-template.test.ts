@@ -174,6 +174,12 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     expect(top('win32')).toEqual(['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
     expect(top('darwin')).toEqual(['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe'])
   })
+
+  it('ordnet die Menüs auch auf Englisch gleich', () => {
+    const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('en')).map((item) => item.label)
+    expect(top('win32')).toEqual(['File', 'Edit', 'View', 'Go', 'Window', 'Help'])
+    expect(top('darwin')).toEqual(['Minimap', 'File', 'Edit', 'View', 'Go', 'Window', 'Help'])
+  })
 })
 
 it('hat das App-Menü nur unter macOS', () => {

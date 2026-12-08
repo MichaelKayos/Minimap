@@ -74,3 +74,15 @@ export function droppedTarget(
   if (token && token === latestSession?.token) return { sessionId: latestSession.sessionId }
   return undefined
 }
+
+/**
+ * Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an (Vollbild, attach läuft),
+ * unter Windows (`windowsDrops`) auch Dateien und Ordner aus dem Explorer.
+ */
+export function terminalTakesDrop(
+  terminal: { fullscreen: boolean; attachState: string; windowsDrops: boolean },
+  data: DataTransfer | null
+): boolean {
+  if (!terminal.fullscreen || terminal.attachState !== 'running') return false
+  return isFileDrag(data) || (terminal.windowsDrops && !!data?.types.includes('Files'))
+}

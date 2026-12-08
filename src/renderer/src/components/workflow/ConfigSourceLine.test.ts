@@ -1,70 +1,91 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import type { WorkflowConfigState } from '../../../../shared/workflow/model'
-import { useWorkflowStore } from '../../stores/workflow'
-import { renderHtml } from '../render.testutil'
+import { mountWithApp } from '../../../../../tests/unit/mount'
 import ConfigSourceLine from './ConfigSourceLine.vue'
+import { seedWorkflow, settle } from './test-support'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
+type Props = { dirty?: boolean; conflict?: 'save' | 'outside'; busy?: boolean }
 
-interface Setup {
-  source?: 'repo' | 'local'
-  problem?: WorkflowConfigState['problem']
-  dirty?: boolean
-  conflict?: 'save' | 'outside'
-  busy?: boolean
-}
-
-function render(setup: Setup = {}): Promise<string> {
-  const pinia = createPinia()
-  setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  workflow.configSource = setup.source ?? 'local'
-  workflow.configProblem = setup.problem
-  return renderHtml(ConfigSourceLine, { dirty: setup.dirty ?? false, conflict: setup.conflict, busy: setup.busy ?? false }, (app) => app.use(pinia))
+function mountLine(props: Props = {}, store: { source?: 'repo' | 'local'; problem?: 'invalid' | 'version' } = {}) {
+  const seeded = seedWorkflow()
+  seeded.workflow.configSource = store.source ?? 'local'
+  seeded.workflow.configProblem = store.problem
+  const mounted = mountWithApp(ConfigSourceLine, { props: { dirty: false, conflict: undefined, busy: false, ...props }, pinia: seeded.pinia })
+  return { ...mounted, ...seeded }
 }
 
 describe('ConfigSourceLine', () => {
-  it('nennt die Datei im Repository mit Code und bietet nichts zum Speichern an', async () => {
-    const html = await render({ source: 'repo' })
-    expect(html).toContain('<section class="config-source" aria-label="Ort der Konfiguration">')
-    expect(html).toContain('Liegt im Repository: <code>.minimap/workflow.json</code>')
-    expect(html).toContain('<p class="source-hint">Gilt für alle im Team. Speichern schreibt diese Datei.</p>')
-    expect(html).not.toContain('class="button store"')
-    expect(html).not.toContain('class="source-result"')
-    expect(html).not.toContain('config-notice')
+  it('sagt lokal „Nur auf diesem Rechner“ und bietet „Im Repository speichern“ an', () => {
+    const { wrapper } = mountLine()
+    expect(wrapper.get('.where').text()).toBe('Nur auf diesem Rechner')
+    expect(wrapper.get('button.store').text()).toBe('Im Repository speichern')
+    wrapper.unmount()
   })
 
-  it('bietet lokal „Im Repository speichern“ an', async () => {
-    const html = await render()
-    expect(html).toContain('<p class="where">Nur auf diesem Rechner</p>')
-    expect(html).toMatch(/<button type="button" class="button store">\s*Im Repository speichern\s*<\/button>/)
-    expect(html).not.toContain('id="config-source-dirty"')
+  it('sagt im Repository, wo die Datei liegt (die Datei als Code), und bietet nichts an', () => {
+    const { wrapper } = mountLine({}, { source: 'repo' })
+    expect(wrapper.get('.where').text()).toBe('Liegt im Repository: .minimap/workflow.json')
+    expect(wrapper.get('.where code').text()).toBe('.minimap/workflow.json')
+    expect(wrapper.find('button.store').exists()).toBe(false)
+    wrapper.unmount()
   })
 
-  it('sagt bei geändertem Entwurf, was „Im Repository speichern“ anlegt, und verweist den Knopf darauf', async () => {
-    const html = await render({ dirty: true, busy: true })
-    expect(html).toMatch(/<button type="button" class="button store" disabled aria-describedby="config-source-dirty">/)
-    expect(html).toContain('<p id="config-source-dirty" class="source-result">Legt den gespeicherten Stand an;')
+  it('zeigt eine kaputte Datei rot und bietet dann nichts an: Es gilt die lokale', () => {
+    const { wrapper } = mountLine({}, { problem: 'invalid' })
+    expect(wrapper.get('.config-notice.error').text()).toBe('.minimap/workflow.json lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.')
+    expect(wrapper.get('.config-notice.error').attributes('role')).toBe('alert')
+    expect(wrapper.get('.where').text()).toBe('Nur auf diesem Rechner')
+    expect(wrapper.find('button.store').exists()).toBe(false)
+    wrapper.unmount()
   })
 
-  it('zeigt eine kaputte Datei im Repository rot und ohne Angebot zum Speichern', async () => {
-    const html = await render({ problem: 'version', dirty: true })
-    expect(html).toContain('<p class="config-notice error" role="alert">')
-    expect(html).toContain('<span>\n<code>.minimap/workflow.json</code> stammt aus einer neueren Minimap.')
-    expect(html).not.toContain('class="button store"')
-    expect(html).not.toContain('id="config-source-dirty"')
+  it('sagt bei geändertem Entwurf, dass nur der gespeicherte Stand angelegt wird', () => {
+    const { wrapper } = mountLine({ dirty: true })
+    expect(wrapper.get('#config-source-dirty').text()).toContain('Legt den gespeicherten Stand an')
+    expect(wrapper.get('button.store').attributes('aria-describedby')).toBe('config-source-dirty')
+    wrapper.unmount()
   })
 
-  it('fragt bei einem neuen Stand nach Neu laden oder Weiter bearbeiten', async () => {
-    const saved = await render({ conflict: 'save', busy: true })
-    expect(saved).toContain('<div class="config-notice" role="alert">')
-    expect(saved).toContain('<strong>\n<code>.minimap/workflow.json</code> wurde inzwischen geändert.')
-    expect(saved).toContain('<button type="button" class="button" disabled>Neu laden</button>')
-    expect(saved).toContain('<button type="button" class="button quiet" disabled>Weiter bearbeiten</button>')
-    const outside = await render({ conflict: 'outside' })
-    expect(outside).toContain('<strong>Die Konfiguration wurde geändert, während dieser Dialog offen war.</strong>')
-    expect(outside).toContain('<button type="button" class="button">Neu laden</button>')
+  it('zeigt nach dem Speichern das Ergebnis, auch einen Fehler als Warnung', async () => {
+    const { wrapper, workflow } = mountLine()
+    const store = vi.spyOn(workflow, 'storeConfigInRepo').mockResolvedValue({ ok: true, message: 'Die Konfiguration liegt jetzt in `.minimap/workflow.json`.' })
+    await wrapper.get('button.store').trigger('click')
+    await settle()
+    expect(wrapper.get('.source-result').text()).toBe('Die Konfiguration liegt jetzt in .minimap/workflow.json.')
+    expect(wrapper.get('.source-result').attributes('role')).toBe('status')
+    store.mockResolvedValue({ ok: false, message: 'Gescheitert' })
+    await wrapper.get('button.store').trigger('click')
+    await settle()
+    expect(wrapper.get('.source-result').classes()).toContain('error')
+    expect(wrapper.get('.source-result').attributes('role')).toBe('alert')
+    wrapper.unmount()
+  })
+
+  it('speichert nicht doppelt und sperrt den Knopf, solange gespeichert wird oder der Dialog schreibt', async () => {
+    let finish: (value: { ok: boolean; message: string }) => void = () => undefined
+    const { wrapper, workflow } = mountLine()
+    const store = vi.spyOn(workflow, 'storeConfigInRepo').mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await wrapper.get('button.store').trigger('click')
+    expect(wrapper.get('button.store').text()).toBe('Wird gespeichert …')
+    await wrapper.get('button.store').trigger('click')
+    expect(store).toHaveBeenCalledTimes(1)
+    finish({ ok: true, message: 'x' })
+    await settle()
+    await wrapper.setProps({ busy: true })
+    expect(wrapper.get('button.store').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('fragt bei einem neuen Stand: „Neu laden“ oder „Weiter bearbeiten“', async () => {
+    const { wrapper } = mountLine({ conflict: 'outside' })
+    expect(wrapper.get('.config-notice[role="alert"] strong').text()).toBe('Die Konfiguration wurde geändert, während dieser Dialog offen war.')
+    await wrapper.findAll('.notice-actions button')[0]!.trigger('click')
+    await wrapper.findAll('.notice-actions button')[1]!.trigger('click')
+    expect(wrapper.emitted('reload')).toHaveLength(1)
+    expect(wrapper.emitted('keep')).toHaveLength(1)
+    await wrapper.setProps({ conflict: 'save' })
+    expect(wrapper.get('.config-notice[role="alert"] strong').text()).toContain('wurde inzwischen geändert')
+    await wrapper.setProps({ conflict: undefined })
+    expect(wrapper.find('.notice-actions').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

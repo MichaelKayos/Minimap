@@ -8,8 +8,6 @@
  * <Standard-Vorlage>“, der Pfeil wählt eine andere Vorlage (session-templates/05).
  */
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
-import { nextNumber } from '../../../../shared/workflow/board'
-import { folderSlug } from '../../../../shared/workflow/markdown'
 import { ticketTypes } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
@@ -17,10 +15,11 @@ import { errorText } from '../../readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { createAltSubmit } from './alt-submit'
+import { createProblem, createTicketRequest, missingFields, startedTyping, submitLabelKind, ticketResultPath } from './new-ticket-form'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
-import { createProblem, newTicketInput } from './new-ticket-form'
 
 const props = defineProps<{ bug?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -40,29 +39,25 @@ const imageField = useTemplateRef('imageField')
 // Bugs entstehen über „Neuer Bug“ mit ihren eigenen Feldern.
 const types = ticketTypes.filter((value) => value !== 'bug')
 const text = computed(() => (props.bug ? t.value.workflow.newBug : t.value.workflow.newTicket))
+const fields = computed(() => ({ title: title.value, type: type.value, description: description.value, actual: actual.value, expected: expected.value, steps: steps.value }))
 // Ein Bug braucht außer dem Titel nur, was passiert.
-const missing = computed(() => [
-  ...(title.value.trim() ? [] : [t.value.workflow.newTicket.name]),
-  ...(props.bug && !actual.value.trim() ? [t.value.workflow.newBug.actual] : [])
-])
+const missing = computed(() => missingFields(fields.value, !!props.bug).map((field) => (field === 'title' ? t.value.workflow.newTicket.name : t.value.workflow.newBug.actual)))
 const ready = computed(() => missing.value.length === 0)
 // Erst wenn schon etwas eingetragen ist, sagt der Fuß, was noch fehlt.
-const started = computed(() => [title, description, actual, expected, steps].some((field) => !!field.value.trim()))
+const started = computed(() => startedTyping(fields.value))
 const busy = ref(false)
 // Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
 const startSession = ref(workflow.sessionDefault(sessionKind))
 const problem = ref<string>()
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
-const result = computed(() => {
-  const number = nextNumber(workflow.featureTickets.map((ticket) => ticket.number))
-  return `${workflow.feature?.path ?? ''}/issues/${number}-${folderSlug(title.value) || 'ticket'}.md`
-})
+const result = computed(() => ticketResultPath(workflow.feature?.path, workflow.featureTickets.map((ticket) => ticket.number), title.value))
 const entry = props.bug ? 'new-bug' : 'new-ticket'
 const template = computed(() => workflow.defaultTemplate(entry))
-const submitLabel = computed(() => (busy.value
-  ? t.value.workflow.newTicket.busy
-  : startSession.value && template.value ? t.value.workflow.templates.picker.createWith(template.value.name) : text.value.create))
+const submitLabel = computed(() => {
+  const kind = submitLabelKind(busy.value, startSession.value, !!template.value)
+  return kind === 'busy' ? t.value.workflow.newTicket.busy : kind === 'template' ? t.value.workflow.templates.picker.createWith(template.value!.name) : text.value.create
+})
 // Für die Knöpfe im Fuß: gesperrt, solange etwas fehlt; der Hinweis dazu erst nach der ersten Eingabe.
 const blocked = computed(() => busy.value || !ready.value)
 const missingShown = computed(() => started.value && !ready.value)
@@ -96,10 +91,9 @@ const subject = (): PromptSubject => ({
  * Abschicken und merkt sich die Taste; `create` öffnet dann nach dem Anlegen den
  * Dialog „Neue Session“ mit der Standard-Vorlage statt gleich zu starten.
  */
-let altSubmit = false
+const alt = createAltSubmit()
 async function create(picked?: TemplateChoice): Promise<void> {
-  const choice = picked ?? (altSubmit ? workflow.optionsChoice(entry) : undefined)
-  altSubmit = false
+  const choice = picked ?? (alt.take() ? workflow.optionsChoice(entry) : undefined)
   const feature = workflow.featureId
   if (busy.value || !feature || !ready.value) return
   busy.value = true
@@ -108,10 +102,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
   try {
     // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
     const pictures = images.value.map(({ image }) => ({ type: image.type, data: image.data as Uint8Array<ArrayBuffer> }))
-    const result = await api.workflow.createTicket(newTicketInput({
-      bug: !!props.bug, feature, title: title.value, type: type.value, description: description.value,
-      actual: actual.value, expected: expected.value, steps: steps.value, images: pictures
-    }))
+    const result = await api.workflow.createTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
@@ -193,7 +184,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
           :disabled="blocked"
           :title="templateTitle"
           :aria-describedby="describedBy"
-          @click="(event: MouseEvent) => (altSubmit = event.altKey)"
+          @click="(event: MouseEvent) => alt.mark(event)"
         >
           <AppIcon name="play" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
         </button>

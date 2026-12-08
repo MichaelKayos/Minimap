@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../shared/explorer'
 import { useMessages } from '../i18n'
+import { canOpenExternally, isImageShown, nothingOf } from '../preview/file-view'
 import FilePreviewCode from './FilePreviewCode.vue'
 import LoadingNotice from './LoadingNotice.vue'
 import MarkdownView from './MarkdownView.vue'
@@ -53,32 +54,18 @@ watch(
 )
 onBeforeUnmount(dropImage)
 
-const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
-
 /** „Keine Vorschau“ und warum, falls es etwas zu sagen gibt. */
-const nothing = computed<{ reason?: string } | undefined>(() => {
-  // Ungespeicherte Änderungen bleiben im Editor, was die Datei auch wird.
-  if (props.editable) return undefined
-  const current = props.preview
-  const texts = t.value.files.preview
-  if (current?.kind === 'none') {
-    return {
-      reason: current.tooLarge ? texts.imageTooLarge(megabytes(PREVIEW_IMAGE_BYTES)) : ''
-    }
-  }
-  if (current?.kind === 'unavailable') {
-    return {
-      reason: {
-        missing: texts.missing,
-        outside: texts.outside,
-        unreadable: texts.unreadable
-      }[current.reason]
-    }
-  }
-  return imageBroken.value ? { reason: texts.imageBroken } : undefined
-})
-const canOpen = computed(() => props.preview?.kind !== 'unavailable')
-const isImage = computed(() => !props.editable && props.preview?.kind === 'image')
+const nothing = computed(() =>
+  nothingOf({
+    preview: props.preview,
+    editable: props.editable,
+    imageBroken: imageBroken.value,
+    imageLimit: PREVIEW_IMAGE_BYTES,
+    texts: t.value.files.preview
+  })
+)
+const canOpen = computed(() => canOpenExternally(props.preview))
+const isImage = computed(() => isImageShown(props.preview, props.editable))
 </script>
 
 <template>

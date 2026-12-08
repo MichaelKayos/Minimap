@@ -1,74 +1,170 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../shared/workflow/config'
-import { useWorkflowStore } from '../../stores/workflow'
-import { renderHtml } from '../render.testutil'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import type { CreateResult } from '../../../../shared/workflow/model'
 import NewFeatureDialog from './NewFeatureDialog.vue'
+import { seedWorkflow, settle } from './test-support'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** Ein Starttag mit diesen Attributen in beliebiger Folge (`checked`, `disabled` auch ohne Wert). */
-function tag(name: string, ...attributes: string[]): RegExp {
-  const each = attributes.map((one) => `(?=[^>]* ${escape(one)}[ >])`).join('')
-  return new RegExp(`<${name}${each}[^>]*>`)
+function mountDialog(config: { featureSession?: boolean } = {}, createFeature: () => Promise<CreateResult> = () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern' })) {
+  const seeded = seedWorkflow({ config })
+  const started = vi.spyOn(seeded.workflow, 'startFeatureSession').mockResolvedValue()
+  const opened = vi.spyOn(seeded.workflow, 'openCreatedFeature').mockImplementation(() => undefined)
+  const mounted = mountWithApp(NewFeatureDialog, { pinia: seeded.pinia, api: { workflow: { createFeature } }, attach: true })
+  return { ...mounted, ...seeded, started, opened }
 }
 
-/** `session`: Vorgabe „Gleich eine Session starten“ in der Konfiguration; ohne Konfiguration gilt der Basisordner des Stands. */
-function render(session: boolean | undefined): Promise<string> {
-  const pinia = createPinia()
-  setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  workflow.snapshot = { root: 'docs/features', features: [], tickets: [], unreadable: [] }
-  if (session !== undefined) workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), root: 'plan', featureSession: session }
-  return renderHtml(NewFeatureDialog, {}, (app) => app.use(pinia))
-}
+type Wrapper = ReturnType<typeof mountDialog>['wrapper']
+const name = (wrapper: Wrapper) => wrapper.get('input[type="text"]')
+const slugInput = (wrapper: Wrapper) => wrapper.findAll('input[type="text"]')[1]!
+const submit = (wrapper: Wrapper) => wrapper.get('button[type="submit"]')
+const buttonNamed = (wrapper: Wrapper, text: string) => wrapper.findAll('button').find((b) => b.text().startsWith(text))
 
-/** Der Fuß des Dialogs mit seinen Knöpfen. */
-const actions = (html: string): string => html.slice(html.indexOf('class="dialog-actions"'))
-
-describe('NewFeatureDialog', () => {
-  it('zeigt Name, Ordnername mit Hinweis und das Ergebnis im Basisordner der Konfiguration', async () => {
-    const html = await render(false)
-    expect(html).toMatch(/<h1 id="[^"]+">Neues Feature<\/h1>/)
-    expect(html).toMatch(tag('input', 'type="text"', 'maxlength="80"', 'required', 'autofocus'))
-    expect(html).toMatch(tag('input', 'type="text"', 'maxlength="40"', 'spellcheck="false"', 'aria-describedby="feature-slug-hint feature-result"'))
-    expect(html).not.toMatch(tag('input', 'aria-invalid="true"'))
-    expect(html).toContain('<small id="feature-slug-hint">Kleinbuchstaben, Ziffern und Bindestriche</small>')
-    expect(html).toContain('<p id="feature-result" class="path">plan/…/spec.md · issues/</p>')
-    expect(html).toMatch(tag('textarea', 'rows="3"', 'maxlength="2000"'))
-    expect(html).not.toContain('role="alert"')
+describe('NewFeatureDialog: Eingaben', () => {
+  it('zeigt die Vorschau des Pfads und folgt dem Namen (Umlaute ausgeschrieben)', async () => {
+    const { wrapper } = mountDialog()
+    expect(wrapper.get('#feature-result').text()).toBe('.scratch/…/spec.md · issues/')
+    await name(wrapper).setValue('Beta Ändern')
+    expect(wrapper.get('#feature-result').text()).toBe('.scratch/beta-aendern/spec.md · issues/')
+    expect((slugInput(wrapper).element as HTMLInputElement).value).toBe('beta-aendern')
+    wrapper.unmount()
   })
 
-  it('nimmt ohne Konfiguration den Basisordner des gelesenen Stands', async () => {
-    expect(await render(undefined)).toContain('<p id="feature-result" class="path">docs/features/…/spec.md · issues/</p>')
+  it('läuft nach dem Ordnernamen von Hand nicht mehr mit dem Namen', async () => {
+    const { wrapper } = mountDialog()
+    await slugInput(wrapper).setValue('mein-ordner')
+    await name(wrapper).setValue('Beta')
+    expect(wrapper.get('#feature-result').text()).toBe('.scratch/mein-ordner/spec.md · issues/')
+    wrapper.unmount()
   })
 
-  it('ohne Session: Hinweis auf Ordner und spec.md, ein gesperrter Knopf „Feature anlegen“', async () => {
-    const html = await render(false)
-    expect(html).toMatch(tag('input', 'type="checkbox"', 'aria-describedby="feature-session-hint"'))
-    expect(html).not.toMatch(tag('input', 'type="checkbox"', 'checked'))
-    expect(html).toMatch(/<small id="feature-session-hint" class="toggle-hint">Legt den Ordner mit spec\.md \(Name und Beschreibung\) und issues\/ an\.[^<]*<\/small>/)
-    const footer = actions(html)
-    expect(footer).not.toContain('side-action')
-    expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary"', 'disabled'))
-    expect(footer).toMatch(/Feature anlegen\s*<kbd>/)
-    expect(footer).not.toContain('Anlegen +')
+  it('meldet ungültige und reservierte Ordnernamen am Feld und sperrt das Anlegen', async () => {
+    const { wrapper } = mountDialog()
+    await name(wrapper).setValue('Beta')
+    await slugInput(wrapper).setValue('Ungültig')
+    expect(wrapper.get('#feature-slug-hint').text()).toBe('Der Ordnername ist ungültig.')
+    expect(slugInput(wrapper).attributes('aria-invalid')).toBe('true')
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+    await slugInput(wrapper).setValue('con')
+    expect(wrapper.get('#feature-slug-hint').text()).toBe('Windows reserviert diesen Ordnernamen.')
+    await slugInput(wrapper).setValue('gut')
+    expect(wrapper.get('#feature-slug-hint').text()).toBe('Kleinbuchstaben, Ziffern und Bindestriche')
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
   })
 
-  it('mit Session: Hinweis auf „Erstes Konzept“ und Split-Button mit der Standard-Vorlage', async () => {
-    const html = await render(true)
-    expect(html).toMatch(tag('input', 'type="checkbox"', 'checked'))
-    expect(html).toMatch(/<small id="feature-session-hint" class="toggle-hint">Legt das Ticket „Erstes Konzept“ an[^<]*<\/small>/)
-    const footer = actions(html)
-    expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary main"', 'disabled'))
-    expect(footer).toMatch(/<button(?=[^>]* type="submit")[^>]* title="Session mit der Vorlage „[^"]+“ starten\. Alt\+Klick: mit Optionen"/)
-    // Der Knopf steht im Slot von TemplateSplitButton; `<kbd` ohne `>`, weil die Slot-Kennung dort einen Rest lässt.
-    expect(footer).toMatch(/Anlegen \+ [^<]+<kbd/)
-    expect(footer).not.toContain('Feature anlegen')
+  it('sperrt das Anlegen ohne Namen', () => {
+    const { wrapper } = mountDialog()
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+})
+
+describe('NewFeatureDialog: Voreinstellung „Gleich eine Session starten“', () => {
+  it('folgt der Konfiguration: gesetzt zeigt den Knopf mit der Standard-Vorlage', () => {
+    const { wrapper } = mountDialog({ featureSession: true })
+    expect((wrapper.get('.toggle input').element as HTMLInputElement).checked).toBe(true)
+    expect(submit(wrapper).text()).toMatch(/^Anlegen \+ Feature klären/)
+    expect(wrapper.find('button.arrow').exists()).toBe(true)
+    expect(wrapper.get('#feature-session-hint').text()).toContain('Erstes Konzept')
+    wrapper.unmount()
+  })
+
+  it('folgt der Konfiguration: nicht gesetzt zeigt „Feature anlegen“ ohne Pfeil', async () => {
+    const { wrapper } = mountDialog({ featureSession: false })
+    expect((wrapper.get('.toggle input').element as HTMLInputElement).checked).toBe(false)
+    expect(submit(wrapper).text()).toMatch(/^Feature anlegen/)
+    expect(wrapper.find('button.arrow').exists()).toBe(false)
+    await wrapper.get('.toggle input').setValue(true)
+    expect(submit(wrapper).text()).toMatch(/^Anlegen \+ Feature klären/)
+    wrapper.unmount()
+  })
+})
+
+describe('NewFeatureDialog: Anlegen', () => {
+  it('legt an, schließt, öffnet das Board und startet die Session mit dem Ticket', async () => {
+    const { wrapper, api, started, opened } = mountDialog({}, () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern', ticket: '.scratch/beta-aendern/issues/01-erstes-konzept.md' }))
+    await name(wrapper).setValue('Beta Ändern')
+    await wrapper.get('textarea').setValue(' Etwas ')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.createFeature).toHaveBeenCalledWith({ slug: 'beta-aendern', title: 'Beta Ändern', description: 'Etwas', complete: false, startSession: true })
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(opened).toHaveBeenCalledWith('beta-aendern')
+    expect(started).toHaveBeenCalledWith({
+      title: 'Beta Ändern', path: '.scratch/beta-aendern', description: 'Etwas', ticket: '.scratch/beta-aendern/issues/01-erstes-konzept.md', startSession: true, choice: undefined
+    })
+    wrapper.unmount()
+  })
+
+  it('startet bei Alt+Klick mit der Vorlage „mit Optionen“', async () => {
+    const { wrapper, started } = mountDialog()
+    await name(wrapper).setValue('Beta')
+    await submit(wrapper).trigger('click', { altKey: true })
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(started.mock.calls[0]![0].choice).toMatchObject({ withOptions: true, template: { name: 'Feature klären' } })
+    wrapper.unmount()
+  })
+
+  it('sagt bei einem vorhandenen Ordner „existiert bereits“ und lässt den Dialog offen', async () => {
+    const { wrapper, started } = mountDialog({}, () => Promise.resolve({ kind: 'exists', path: '.scratch/alpha' }))
+    await name(wrapper).setValue('Alpha')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain('existiert bereits')
+    expect(wrapper.get('.error').attributes('role')).toBe('alert')
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(started).not.toHaveBeenCalled()
+    expect(buttonNamed(wrapper, 'Fehlendes ergänzen')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('bietet nach einem Teilzustand „Fehlendes ergänzen“ an und schickt dann `complete`', async () => {
+    const createFeature = vi.fn<() => Promise<CreateResult>>()
+      .mockResolvedValueOnce({ kind: 'failed', message: 'Platte voll', created: ['spec.md'] })
+      .mockResolvedValueOnce({ kind: 'created', path: '.scratch/beta' })
+    const { wrapper, api } = mountDialog({}, createFeature)
+    await name(wrapper).setValue('Beta')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain('Teilweise angelegt: spec.md')
+    await buttonNamed(wrapper, 'Fehlendes ergänzen')!.trigger('click')
+    await settle()
+    expect(api.workflow.createFeature).toHaveBeenLastCalledWith(expect.objectContaining({ complete: true }))
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('zeigt einen Fehler der Anfrage lesbar', async () => {
+    const { wrapper } = mountDialog({}, () => Promise.reject(new Error('Verbindung weg')))
+    await name(wrapper).setValue('Beta')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain('Verbindung weg')
+    wrapper.unmount()
+  })
+})
+
+describe('NewFeatureDialog: Schließen', () => {
+  it('schließt ohne Eingabe gleich', async () => {
+    const { wrapper } = mountDialog()
+    await buttonNamed(wrapper, 'Abbrechen')!.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('fragt mit Eingaben erst nach (Esc, Abbrechen) und verwirft auf „Verwerfen“', async () => {
+    const { wrapper } = mountDialog()
+    await name(wrapper).setValue('Alpha')
+    wrapper.get('dialog').element.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.get('.discard-question').text()).toBe('Änderungen verwerfen?')
+    expect(document.activeElement?.textContent).toBe('Weiter bearbeiten')
+    await buttonNamed(wrapper, 'Weiter bearbeiten')!.trigger('click')
+    expect(wrapper.find('.discard-question').exists()).toBe(false)
+    await buttonNamed(wrapper, 'Abbrechen')!.trigger('click')
+    await buttonNamed(wrapper, 'Verwerfen')!.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
   })
 })

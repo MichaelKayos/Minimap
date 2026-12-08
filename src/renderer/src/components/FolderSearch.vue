@@ -3,6 +3,15 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
 import { useMessages } from '../i18n'
+import {
+  fieldText,
+  hitsNote,
+  isListOpen,
+  listAria,
+  resolution,
+  SHOWN_FOLDER_HITS,
+  steppedHighlight
+} from '../search/folder-search-logic'
 import AppIcon from './AppIcon.vue'
 import LoadingNotice from './LoadingNotice.vue'
 
@@ -15,7 +24,7 @@ const props = defineProps<{
 /** Der gewählte Ordner, relativ zur Umgebung. `''` ist die Umgebung selbst. */
 const folder = defineModel<string>({ required: true })
 
-const SHOWN_HITS = 50
+const SHOWN_HITS = SHOWN_FOLDER_HITS
 const t = useMessages()
 
 /** Die Eingabe, solange man sucht. `undefined` heißt: Es wird nicht gesucht. */
@@ -25,7 +34,7 @@ const invalid = ref(false)
 /** Mit den Pfeiltasten gewählt. Dann zählt der Treffer auch ohne Eingabe. */
 let moved = false
 const focused = ref(false)
-const listOpen = computed(() => focused.value && query.value !== undefined)
+const listOpen = computed(() => isListOpen(focused.value, query.value))
 const field = useTemplateRef('field')
 const options = useTemplateRef('options')
 
@@ -39,19 +48,7 @@ const hits = computed(() =>
     : fuzzyMatches(props.list.folders, query.value, SHOWN_HITS)
 )
 
-/** Wie das Feld auf die offene Liste zeigt: auf die Treffer, den markierten oder den Hinweis. */
-const listAria = computed((): { controls?: string | undefined; activeDescendant?: string; describedBy?: string } => {
-  if (!listOpen.value) return {}
-  // Treffer gibt es nur mit gelesener Liste.
-  if (hits.value.length) return { controls: 'folder-hits', activeDescendant: `folder-hit-${highlighted.value}` }
-  return { controls: props.list ? 'folder-hits' : undefined, describedBy: 'folder-search-hint' }
-})
-/** Der Hinweis unter den Treffern, sobald die Ordner gelesen sind: keiner passt, oder es sind nur die ersten. */
-const hitsHint = computed(() => {
-  if (!props.list) return undefined
-  if (!hits.value.length) return 'none'
-  return hits.value.length === SHOWN_HITS ? 'first' : undefined
-})
+const listAriaState = computed(() => listAria(listOpen.value, !!props.list, hits.value.length, highlighted.value))
 const placeholder = computed(() => (query.value === undefined ? '' : t.value.files.folderSearch.placeholder))
 
 watch(query, () => {
@@ -82,9 +79,9 @@ function pick(path: string): void {
 
 async function move(step: number): Promise<void> {
   if (query.value === undefined) return open()
-  const count = hits.value.length
-  if (!count) return
-  highlighted.value = (highlighted.value + step + count) % count
+  const next = steppedHighlight(highlighted.value, step, hits.value.length)
+  if (next === undefined) return
+  highlighted.value = next
   moved = true
   await nextTick()
   options.value?.[highlighted.value]?.scrollIntoView({ block: 'nearest' })
@@ -102,14 +99,10 @@ function enter(): void {
  * Dann bleibt die Eingabe stehen, und der alte Ordner gilt nicht.
  */
 function resolve(): boolean {
-  if (!query.value && !moved) {
-    close()
-    return true
-  }
-  const hit = hits.value[highlighted.value]
-  if (hit === undefined) return false
-  pick(hit)
-  return true
+  const outcome = resolution(query.value, moved, hits.value[highlighted.value])
+  if (outcome.kind === 'keep') close()
+  else if (outcome.kind === 'pick') pick(outcome.folder)
+  return outcome.kind !== 'invalid'
 }
 
 // Schon beim Verlassen: Ein Klick auf „Starten“ nimmt dem Feld zuerst den
@@ -134,14 +127,14 @@ defineExpose({ settle })
   <div class="search">
     <input
       ref="field"
-      :value="query ?? label(folder)"
+      :value="fieldText(query, label(folder))"
       type="text"
       role="combobox"
       :aria-label="t.files.folderSearch.field"
       :aria-expanded="listOpen"
-      :aria-controls="listAria.controls"
-      :aria-activedescendant="listAria.activeDescendant"
-      :aria-describedby="listAria.describedBy"
+      :aria-controls="listAriaState.controls"
+      :aria-activedescendant="listAriaState.activeDescendant"
+      :aria-describedby="listAriaState.describedBy"
       :aria-invalid="invalid"
       aria-autocomplete="list"
       autocomplete="off"
@@ -159,27 +152,29 @@ defineExpose({ settle })
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
     <div v-if="listOpen" class="results" @mousedown.prevent>
       <LoadingNotice v-if="!list" id="folder-search-hint" class="hint" :label="t.files.folderSearch.reading" />
-      <ul v-else id="folder-hits" role="listbox" :aria-label="t.files.folderSearch.hits">
-        <li
-          v-for="(hit, index) in hits"
-          :key="hit"
-          ref="options"
-          :id="`folder-hit-${index}`"
-          role="option"
-          :aria-selected="index === highlighted"
-          :class="{ highlighted: index === highlighted }"
-          @click="pick(hit)"
-        >
-          <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
-        </li>
-      </ul>
-      <p v-if="hitsHint === 'none'" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
-      <p v-else-if="hitsHint === 'first'" class="hint">
-        {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
-      </p>
-      <p v-if="list?.truncated" class="hint">
-        {{ t.files.folderSearch.tooManyFolders }}
-      </p>
+      <template v-else>
+        <ul id="folder-hits" role="listbox" :aria-label="t.files.folderSearch.hits">
+          <li
+            v-for="(hit, index) in hits"
+            :key="hit"
+            ref="options"
+            :id="`folder-hit-${index}`"
+            role="option"
+            :aria-selected="index === highlighted"
+            :class="{ highlighted: index === highlighted }"
+            @click="pick(hit)"
+          >
+            <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
+          </li>
+        </ul>
+        <p v-if="hitsNote(hits.length) === 'noMatch'" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
+        <p v-else-if="hitsNote(hits.length) === 'firstHits'" class="hint">
+          {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
+        </p>
+        <p v-if="list.truncated" class="hint">
+          {{ t.files.folderSearch.tooManyFolders }}
+        </p>
+      </template>
     </div>
   </div>
 </template>

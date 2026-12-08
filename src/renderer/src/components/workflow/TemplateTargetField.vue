@@ -9,16 +9,16 @@ import { computed } from 'vue'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import ConfigColumnOptions from './ConfigColumnOptions.vue'
+import { targetValue, unknownTargetOf, WORKFLOW_TARGET } from './template-tab'
 
 const props = defineProps<{ target: string | undefined }>()
-/** `undefined`: wie in der Konfiguration. */
-const emit = defineEmits<{ change: [target: string | undefined] }>()
+/** Der Wert des Felds; `WORKFLOW_TARGET` heißt „wie in der Konfiguration“ (`withTarget`). */
+const emit = defineEmits<{ change: [value: string] }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
-const WORKFLOW_TARGET = '*workflow'
 const columns = computed(() => {
   const config = workflow.config
   return config ? config.columns.filter(({ id }) => id !== config.mapping.resolved) : []
@@ -28,21 +28,14 @@ const workflowTarget = computed(() => {
   const column = config?.columns.find(({ id }) => id === config.sessionTarget)
   return words.value.targetWorkflow(column ? column.title || column.id : words.value.targetStays)
 })
-const unknownTarget = computed(() => {
-  const target = props.target
-  return target && !columns.value.some(({ id }) => id === target) ? target : undefined
-})
-const value = computed(() => props.target ?? WORKFLOW_TARGET)
-
-function change(next: string): void {
-  emit('change', next === WORKFLOW_TARGET ? undefined : next)
-}
+const unknownTarget = computed(() => unknownTargetOf(props, columns.value.map(({ id }) => id)))
+const value = computed(() => targetValue(props))
 </script>
 
 <template>
   <label class="field">
     <span class="caption">{{ words.target }}</span>
-    <select :value="value" @change="change(($event.target as HTMLSelectElement).value)">
+    <select :value="value" @change="emit('change', ($event.target as HTMLSelectElement).value)">
       <option :value="WORKFLOW_TARGET">{{ workflowTarget }}</option>
       <option value="">{{ words.targetStays }}</option>
       <ConfigColumnOptions :columns="columns" />

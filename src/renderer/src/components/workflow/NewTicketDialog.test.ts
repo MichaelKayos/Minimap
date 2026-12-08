@@ -1,111 +1,252 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../shared/workflow/config'
-import type { Feature, Ticket } from '../../../../shared/workflow/model'
-import { useWorkflowStore } from '../../stores/workflow'
-import { renderHtml } from '../render.testutil'
+import { ticket } from '../../../../../tests/unit/builders'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import type { CreateResult } from '../../../../shared/workflow/model'
 import NewTicketDialog from './NewTicketDialog.vue'
+import { seedWorkflow, settle } from './test-support'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const feature: Feature = {
-  id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', specHash: ''
+interface Options {
+  bug?: boolean
+  config?: { ticketSession?: boolean }
+  choice?: { ticket?: boolean; bug?: boolean }
+  createTicket?: () => Promise<CreateResult>
 }
 
-function ticket(number: string): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: ''
-  }
+function mountDialog({ bug, config, choice, createTicket }: Options = {}) {
+  const seeded = seedWorkflow({
+    ...(config ? { config } : {}),
+    featureId: 'alpha',
+    snapshot: { tickets: [ticket({ number: '01' }), ticket({ number: '03', path: '.scratch/alpha/issues/03-x.md' })] }
+  })
+  seeded.workflow.sessionChoice = { ticket: choice?.ticket, bug: choice?.bug }
+  const opened = vi.spyOn(seeded.workflow, 'openCreated').mockImplementation(() => undefined)
+  const mounted = mountWithApp(NewTicketDialog, {
+    props: bug === undefined ? {} : { bug },
+    pinia: seeded.pinia,
+    api: { workflow: { createTicket: createTicket ?? (() => Promise.resolve({ kind: 'created', path: '.scratch/alpha/issues/04-vier.md' })) } },
+    attach: true
+  })
+  return { ...mounted, ...seeded, opened }
 }
 
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** Ein Starttag mit diesen Attributen in beliebiger Folge (`checked`, `disabled` auch ohne Wert). */
-function tag(name: string, ...attributes: string[]): RegExp {
-  const each = attributes.map((one) => `(?=[^>]* ${escape(one)}[ >])`).join('')
-  return new RegExp(`<${name}${each}[^>]*>`)
-}
-
-/** Der Wert eines Attributs im ersten Starttag, auf den `pattern` passt. */
-function attribute(html: string, pattern: RegExp, name: string): string | undefined {
-  const start = pattern.exec(html)?.[0] ?? ''
-  return new RegExp(` ${name}="([^"]*)"`).exec(start)?.[1]
-}
-
-function render(props: { bug?: boolean }, session: boolean): Promise<string> {
-  const pinia = createPinia()
-  setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), ticketSession: session }
-  workflow.snapshot = { root: '.scratch', features: [feature], tickets: [ticket('01'), ticket('07')], unreadable: [] }
-  workflow.featureId = 'alpha'
-  return renderHtml(NewTicketDialog, props, (app) => app.use(pinia))
-}
-
-/** Der Fuß des Dialogs mit seinen Knöpfen. */
-const actions = (html: string): string => html.slice(html.indexOf('class="dialog-actions"'))
-const submit = tag('button', 'type="submit"')
+type Wrapper = ReturnType<typeof mountDialog>['wrapper']
+const titleInput = (wrapper: Wrapper) => wrapper.get('input[type="text"]')
+const startBox = (wrapper: Wrapper) => wrapper.get('label.toggle input')
+const submit = (wrapper: Wrapper) => wrapper.get('button[type="submit"]')
+const checked = (wrapper: Wrapper): boolean => (startBox(wrapper).element as HTMLInputElement).checked
 
 describe('NewTicketDialog: Ticket', () => {
-  it('zeigt Titel, Ergebnis mit der nächsten Nummer, Typ ohne Bug und Beschreibung', async () => {
-    const html = await render({}, false)
-    expect(html).toMatch(/<h1 id="[^"]+">Neues Ticket<\/h1>/)
-    expect(html).toMatch(tag('input', 'type="text"', 'maxlength="200"', 'required', 'autofocus', 'aria-describedby="new-ticket-result"'))
-    expect(html).toContain('<p id="new-ticket-result" class="path">.scratch/alpha/issues/08-ticket.md</p>')
-    expect(html).toMatch(tag('select', 'aria-describedby="new-ticket-type-hint"'))
-    expect(html).not.toContain('value="bug"')
-    expect(html).toMatch(tag('option', 'value="task"', 'selected'))
-    expect(html).toMatch(/<small id="new-ticket-type-hint">[^<]+<\/small>/)
-    expect(html).toMatch(tag('textarea', 'rows="4"', 'maxlength="5000"'))
-    expect(html).not.toContain('new-bug-images-hint')
-    expect(html).toContain('<p class="hint">Bekommt die nächste Nummer, Status needs-triage, Spalte „Eingang“.</p>')
-    expect(html).not.toContain('role="alert"')
+  it('zeigt die Datei, die entstehen wird, mit der nächsten Nummer', async () => {
+    const { wrapper } = mountDialog()
+    expect(wrapper.get('h1').text()).toBe('Neues Ticket')
+    expect(wrapper.get('#new-ticket-result').text()).toBe('.scratch/alpha/issues/04-ticket.md')
+    await titleInput(wrapper).setValue('Vier')
+    expect(wrapper.get('#new-ticket-result').text()).toBe('.scratch/alpha/issues/04-vier.md')
+    wrapper.unmount()
   })
 
-  it('ohne Haken „Session starten“: ein Knopf „Ticket anlegen“, gesperrt, mit dem fehlenden Titel als Hinweis', async () => {
-    const html = await render({}, false)
-    expect(html).toMatch(tag('input', 'type="checkbox"'))
-    expect(html).not.toMatch(tag('input', 'type="checkbox"', 'checked'))
-    const footer = actions(html)
-    expect(footer).not.toContain('new-ticket-missing')
-    expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary"', 'disabled'))
-    expect(attribute(footer, submit, 'title')).toBe('Noch leer: Titel')
-    expect(attribute(footer, submit, 'aria-describedby')).toBeUndefined()
-    expect(footer).toMatch(/Ticket anlegen\s*<kbd>/)
-    expect(footer).toContain('<kbd>Esc</kbd>')
+  it('bietet alle Typen außer Bug an und erklärt den gewählten', async () => {
+    const { wrapper } = mountDialog()
+    const values = wrapper.findAll('select option').map((o) => o.attributes('value'))
+    expect(values).toEqual(['task', 'research', 'prototype', 'grilling', 'review'])
+    expect(wrapper.find('option[value="bug"]').exists()).toBe(false)
+    expect(wrapper.get('#new-ticket-type-hint').text()).toBe('Etwas bauen oder ändern, mit Abnahmekriterien.')
+    await wrapper.get('select').setValue('research')
+    expect(wrapper.get('#new-ticket-type-hint').text()).toBe('Ein Agent liest Primärquellen, das Ergebnis kommt nach research/.')
+    wrapper.unmount()
   })
 
-  it('mit Haken: Split-Button „Anlegen +“ mit der Standard-Vorlage', async () => {
-    const html = await render({}, true)
-    expect(html).toMatch(tag('input', 'type="checkbox"', 'checked'))
-    const footer = actions(html)
-    expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary main"', 'disabled'))
-    expect(attribute(footer, submit, 'title')).toBe('Noch leer: Titel')
-    // Der Knopf steht im Slot von TemplateSplitButton; `<kbd` ohne `>`, weil die Slot-Kennung dort einen Rest lässt.
-    expect(footer).toMatch(/Anlegen \+ Ticket bearbeiten\s*<kbd/)
+  it('sperrt das Anlegen ohne Titel und nennt erst nach einer Eingabe, was fehlt', async () => {
+    const { wrapper } = mountDialog()
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+    expect(wrapper.find('#new-ticket-missing').exists()).toBe(false)
+    await wrapper.get('textarea').setValue('Nur Beschreibung')
+    expect(wrapper.get('#new-ticket-missing').text()).toBe('Noch leer: Titel')
+    expect(submit(wrapper).attributes('title')).toBe('Noch leer: Titel')
+    await titleInput(wrapper).setValue('Vier')
+    expect(wrapper.find('#new-ticket-missing').exists()).toBe(false)
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('legt an: Anfrage mit Feature, Titel, Typ und Beschreibung, dann schließen und das Ticket öffnen', async () => {
+    const { wrapper, api, opened } = mountDialog()
+    await titleInput(wrapper).setValue(' Vier ')
+    await wrapper.get('textarea').setValue('Neu aus dem Board.')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.createTicket).toHaveBeenCalledWith({ feature: 'alpha', title: 'Vier', type: 'task', description: 'Neu aus dem Board.' })
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(opened).toHaveBeenCalledWith('.scratch/alpha/issues/04-vier.md', 'Ticket .scratch/alpha/issues/04-vier.md angelegt.', { entry: 'new-ticket', choice: undefined })
+    wrapper.unmount()
+  })
+
+  it('legt ohne Haken an, ohne eine Session zu verlangen', async () => {
+    const { wrapper, opened } = mountDialog()
+    await titleInput(wrapper).setValue('Elf')
+    await startBox(wrapper).setValue(false)
+    expect(submit(wrapper).text()).toMatch(/^Ticket anlegen/)
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(opened.mock.calls[0]![2]).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it.each([
+    [{ kind: 'invalid', reason: 'sunset' }, 'eingestellt'],
+    [{ kind: 'invalid', reason: 'root' }, 'Basisordner'],
+    [{ kind: 'invalid', reason: 'name' }, 'Dateiname'],
+    [{ kind: 'failed', message: 'Platte voll', created: [] }, 'Platte voll']
+  ] as [CreateResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
+    const { wrapper, opened } = mountDialog({ createTicket: () => Promise.resolve(result) })
+    await titleInput(wrapper).setValue('Vier')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain(text)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(opened).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('zeigt einen Fehler der Anfrage lesbar', async () => {
+    const { wrapper } = mountDialog({ createTicket: () => Promise.reject(new Error('Verbindung weg')) })
+    await titleInput(wrapper).setValue('Vier')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain('Verbindung weg')
+    wrapper.unmount()
+  })
+
+  it('wartet beim Schreiben: der Knopf heißt „Wird angelegt …“', async () => {
+    let finish: (value: CreateResult) => void = () => undefined
+    const { wrapper } = mountDialog({ createTicket: () => new Promise((resolve) => (finish = resolve)) })
+    await titleInput(wrapper).setValue('Vier')
+    await wrapper.get('form').trigger('submit')
+    expect(submit(wrapper).text()).toMatch(/^Wird angelegt/)
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+    finish({ kind: 'created', path: 'x.md' })
+    await settle()
+    wrapper.unmount()
+  })
+})
+
+describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
+  it('beginnt mit der Einstellung des Ordners, wenn es noch keine Wahl gibt', () => {
+    expect(checked(mountDialog({ config: { ticketSession: true } }).wrapper)).toBe(true)
+    expect(checked(mountDialog({ config: { ticketSession: false } }).wrapper)).toBe(false)
+  })
+
+  it('beginnt mit der letzten Wahl dieses Dialogs, die der Einstellung vorgeht', () => {
+    expect(checked(mountDialog({ config: { ticketSession: true }, choice: { ticket: false } }).wrapper)).toBe(false)
+    expect(checked(mountDialog({ config: { ticketSession: false }, choice: { ticket: true } }).wrapper)).toBe(true)
+  })
+
+  it('hält Ticket und Bug getrennt', () => {
+    const choice = { ticket: true, bug: false }
+    expect(checked(mountDialog({ choice }).wrapper)).toBe(true)
+    expect(checked(mountDialog({ choice, bug: true }).wrapper)).toBe(false)
+  })
+
+  it('merkt sich die Wahl erst beim Anlegen, für alle Fenster', async () => {
+    const { wrapper, api, workflow } = mountDialog({ config: { ticketSession: true } })
+    await titleInput(wrapper).setValue('Ohne')
+    await startBox(wrapper).setValue(false)
+    expect(api.workflow.setPreferences).not.toHaveBeenCalled()
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.setPreferences).toHaveBeenCalledWith({ ticketSession: false })
+    expect(workflow.sessionDefault('ticket')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('merkt beim Abbrechen nichts', async () => {
+    const { wrapper, api, workflow } = mountDialog({ config: { ticketSession: true } })
+    await startBox(wrapper).setValue(false)
+    await wrapper.get('button.quiet:not(.close)').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(api.workflow.setPreferences).not.toHaveBeenCalled()
+    expect(workflow.sessionDefault('ticket')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('merkt die Wahl eines Bugs getrennt', async () => {
+    const { wrapper, api } = mountDialog({ bug: true, choice: { bug: true } })
+    await titleInput(wrapper).setValue('Bug ohne Session')
+    await wrapper.get('textarea').setValue('Etwas.')
+    await startBox(wrapper).setValue(false)
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.setPreferences).toHaveBeenCalledWith({ bugSession: false })
+    wrapper.unmount()
+  })
+
+  it('nennt mit Haken die Standard-Vorlage im Knopf, startet aber erst über das Anlegen', async () => {
+    const { wrapper, opened } = mountDialog({ config: { ticketSession: true } })
+    await titleInput(wrapper).setValue('Hintergrund')
+    expect(submit(wrapper).text()).toMatch(/^Anlegen \+ Ticket bearbeiten/)
+    expect(submit(wrapper).attributes('title')).toContain('Alt+Klick: mit Optionen')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(opened.mock.calls[0]![2]).toMatchObject({ entry: 'new-ticket', choice: undefined })
+    wrapper.unmount()
+  })
+
+  it('öffnet mit Alt+Klick den Dialog „Neue Session“ statt zu starten (Vorlage mit Optionen)', async () => {
+    const { wrapper, opened } = mountDialog({ config: { ticketSession: true } })
+    await titleInput(wrapper).setValue('Hintergrund')
+    await submit(wrapper).trigger('click', { altKey: true })
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(opened.mock.calls[0]![2]).toMatchObject({ choice: { withOptions: true } })
+    wrapper.unmount()
+  })
+
+  it('übernimmt eine Wahl aus der Auswahl der Vorlage beim Anlegen', async () => {
+    const { wrapper, opened } = mountDialog({ config: { ticketSession: true } })
+    await titleInput(wrapper).setValue('Hintergrund')
+    await wrapper.get('button.arrow').trigger('click')
+    expect(wrapper.get('dialog.template-picker').text()).toContain('Für das neue Ticket')
+    await wrapper.get('dialog.template-picker form').trigger('submit')
+    await settle()
+    expect(opened.mock.calls[0]![2]).toMatchObject({ entry: 'new-ticket', choice: { template: { id: expect.any(String) } } })
+    wrapper.unmount()
   })
 })
 
 describe('NewTicketDialog: Bug', () => {
-  it('fragt nach dem, was passiert, was passieren sollte, und den Schritten, ohne Typ', async () => {
-    const html = await render({ bug: true }, false)
-    expect(html).toMatch(/<h1 id="[^"]+">Neuer Bug<\/h1>/)
-    expect(html).not.toContain('new-ticket-type-hint')
-    expect(html).toMatch(tag('textarea', 'rows="3"', 'required', 'aria-describedby="new-bug-images-hint"'))
-    expect(html).toMatch(tag('textarea', 'rows="2"', 'maxlength="5000"'))
-    expect(html).toMatch(/<textarea(?=[^>]* rows="4")(?=[^>]* placeholder="[^"]+")[^>]*>/)
-    expect(html).toContain('id="new-bug-images-hint"')
-    expect(html).toContain('dazu Kriterien für die Behebung.</p>')
+  const field = (wrapper: Wrapper, caption: string) => wrapper.findAll('label.field').find((l) => l.get('.caption').text().startsWith(caption))!.get('textarea')
+
+  it('zeigt die Felder eines Bugs und keinen Typ', () => {
+    const { wrapper } = mountDialog({ bug: true, choice: { bug: false } })
+    expect(wrapper.get('h1').text()).toBe('Neuer Bug')
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.findAll('textarea')).toHaveLength(3)
+    expect(submit(wrapper).text()).toMatch(/^Bug anlegen/)
+    wrapper.unmount()
   })
 
-  it('nennt im gesperrten Knopf Titel und „Was passiert“ als fehlend', async () => {
-    const footer = actions(await render({ bug: true }, false))
-    expect(attribute(footer, submit, 'title')).toBe('Noch leer: Titel, Was passiert')
-    expect(footer).toMatch(/Bug anlegen\s*<kbd>/)
+  it('verlangt „Was passiert“; Erwartet und Schritte sind optional', async () => {
+    const { wrapper } = mountDialog({ bug: true })
+    await titleInput(wrapper).setValue('Absturz')
+    expect(submit(wrapper).attributes('disabled')).toBeDefined()
+    expect(wrapper.get('#new-ticket-missing').text()).toBe('Noch leer: Was passiert')
+    await field(wrapper, 'Was passiert').setValue('Die App stürzt ab.')
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('schickt Typ bug mit den Abschnitten', async () => {
+    const { wrapper, api } = mountDialog({ bug: true })
+    await titleInput(wrapper).setValue('Absturz')
+    await field(wrapper, 'Was passiert').setValue('Die App stürzt ab.')
+    await field(wrapper, 'Was passieren sollte').setValue('Die Datei öffnet sich.')
+    await field(wrapper, 'Schritte zum Nachstellen').setValue('1. Datei öffnen')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.createTicket).toHaveBeenCalledWith({
+      feature: 'alpha', title: 'Absturz', type: 'bug', description: 'Die App stürzt ab.',
+      bug: { actual: 'Die App stürzt ab.', expected: 'Die Datei öffnet sich.', steps: '1. Datei öffnen' }
+    })
+    wrapper.unmount()
   })
 })

@@ -242,6 +242,43 @@ describe('Speichern', () => {
     expect(model.dirty.value).toBe(true)
   })
 
+  it('fragt auch mit offenem Hinweis nach: „Abbrechen“ lässt Hinweis und *, „Überschreiben“ nimmt beide', async () => {
+    const results: FileSaveResult[] = [
+      { ok: false, reason: 'changed', message: 'geändert' },
+      { ok: false, reason: 'changed', message: 'geändert' },
+      { ok: true, hash: 'h9' }
+    ]
+    const { model, saveFile, confirmOverwrite } = setup(async () => results.shift()!)
+    model.accept(text('alt', 'h1'))
+    model.draft.value = 'alt meine'
+    model.accept(text('von außen', 'h2'))
+    expect(model.notice.value).toBe('changed')
+
+    confirmOverwrite.mockResolvedValueOnce(false)
+    expect(await model.save()).toBe(false)
+    expect(saveFile).toHaveBeenCalledOnce()
+    expect(model.notice.value).toBe('changed')
+    expect(model.dirty.value).toBe(true)
+
+    expect(await model.save()).toBe(true)
+    expect(saveFile).toHaveBeenLastCalledWith('a.txt', 'alt meine', 'h1', true)
+    expect(model.notice.value).toBeUndefined()
+    expect(model.dirty.value).toBe(false)
+  })
+
+  it('legt eine gelöschte Datei auch ohne Wahl im Hinweis beim Speichern neu an', async () => {
+    const { model, saveFile, confirmOverwrite } = edited('eins meine')
+    model.accept({ kind: 'unavailable', reason: 'missing' })
+    expect(model.notice.value).toBe('missing')
+    expect(model.draft.value).toBe('eins meine')
+    // Der Hauptprozess legt die fehlende Datei mit dem geladenen Stand ohne Rückfrage an.
+    expect(await model.save()).toBe(true)
+    expect(saveFile).toHaveBeenCalledWith('a.txt', 'eins meine', 'h1', false)
+    expect(confirmOverwrite).not.toHaveBeenCalled()
+    expect(model.notice.value).toBeUndefined()
+    expect(model.dirty.value).toBe(false)
+  })
+
   it('speichert nichts, wenn nichts geändert ist', async () => {
     const { model, saveFile } = setup()
     model.accept(text('eins', 'h1'))

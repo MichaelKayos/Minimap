@@ -2,9 +2,12 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
-import { isComplete } from '../start-steps'
-import { originWord, statusClass, sessionStatusWord, titleOf } from '../status'
-import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { statusClass, sessionStatusWord, switcherDetail, titleOf } from '../status'
+import {
+  availableSessions, badgeFor, capitalized, groupByStatus, openMarker, othersOf, rowAfterKey, shortcutLabel as labelOf, shortcutLimit,
+  startsFresh as startsFreshSession
+} from '../session-switcher'
+import { useTerminalsStore } from '../stores/terminals'
 import SwitchRowEnd from './SwitchRowEnd.vue'
 
 const props = defineProps<{
@@ -22,28 +25,15 @@ const panel = useTemplateRef('panel')
 const panelId = useId()
 const expanded = ref(false)
 
-/** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
-const statuses = ['needs-you', 'free', 'running', 'ended', undefined] as const
-const available = computed(() => props.sessions.filter((session) =>
-  !session.archived && session.location !== 'nowhere' && canOpen(session)
-))
-const groups = computed(() => statuses.flatMap((status) => {
-  const sessions = available.value.filter((session) => session.status === status)
-  if (!sessions.length) return []
-  const label = status ? sessionStatusWord(status) : t.value.environment.switcher.unknown
-  return [{ status, key: status ?? 'unknown', sessions, label, heading: label[0]!.toUpperCase() + label.slice(1) }]
+const available = computed(() => availableSessions(props.sessions))
+const groups = computed(() => groupByStatus(available.value).map((group) => {
+  const label = group.status ? sessionStatusWord(group.status) : t.value.environment.switcher.unknown
+  return { ...group, key: group.status ?? 'unknown', label, heading: capitalized(label) }
 }))
-const otherSessions = computed(() => groups.value.flatMap(({ sessions }) => sessions)
-  .filter(({ id }) => id !== props.activeId))
-/** Eine neue Session, die noch startet, steht nicht kurz mit „unbekannt“ oben rechts (T7). */
-function startsFresh(session: Session): boolean {
-  const build = terminals.builds.get(session.id)
-  if (build?.fresh) return !isComplete(build) || !session.status
-  // Die Erkennung kann sie finden, bevor der Start ihre ID kennt, und sie
-  // schon im Hintergrund anhängen.
-  return !!terminals.newSession && !session.status
-}
-const shortcuts = computed(() => otherSessions.value.filter((session) => !startsFresh(session)).slice(0, 2))
+const otherSessions = computed(() => othersOf(groups.value, props.activeId))
+const startsFresh = (session: Session): boolean =>
+  startsFreshSession(session, terminals.builds.get(session.id), !!terminals.newSession)
+const shortcuts = computed(() => otherSessions.value.filter((session) => !startsFresh(session)).slice(0, shortcutLimit))
 const waiting = computed(() => otherSessions.value.filter(({ status }) => status === 'needs-you').length)
 /**
  * Was die Zahl am Knopf sagt (F24): die wartenden Sessions, die kein Chip daneben
@@ -51,11 +41,11 @@ const waiting = computed(() => otherSessions.value.filter(({ status }) => status
  * ersten Chip, unter 545 px keinen (siehe @container): darum drei Fassungen.
  */
 function badge(chips: number): { attention: boolean; text: string } {
-  const shown = shortcuts.value.slice(0, chips).filter(({ status }) => status === 'needs-you').length
-  const rest = waiting.value - shown
-  if (!rest) return { attention: false, text: String(available.value.length) }
-  const words = t.value.environment.switcher.needsYou(rest)
-  return { attention: true, text: shown ? `+${words}` : words }
+  return badgeFor(
+    chips,
+    { shortcuts: shortcuts.value, waiting: waiting.value, available: available.value.length },
+    t.value.environment.switcher.needsYou
+  )
 }
 const badges = computed(() => [
   { width: 'wide', ...badge(2) },
@@ -64,11 +54,6 @@ const badges = computed(() => [
 ].map((shown) => ({ ...shown, classes: [shown.width, shown.attention ? 'attention status-needs-you' : 'count'] })))
 const summary = computed(() => t.value.environment.switcher.summary(available.value.length, waiting.value))
 
-function rowDetails(session: Session): string {
-  if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
-  return [originWord(session), session.model].filter(Boolean).join(' · ')
-}
-
 function nameOf(session: Session): string {
   return titleOf(session)
 }
@@ -76,7 +61,7 @@ function nameOf(session: Session): string {
 function shortcutLabel(session: Session): string {
   const words = t.value.environment.switcher
   const status = session.status ? sessionStatusWord(session.status) : words.statusUnknown
-  return [nameOf(session), status, session.id === props.otherHalfId && words.otherHalf].filter(Boolean).join(' · ')
+  return labelOf(nameOf(session), status, session.id === props.otherHalfId, words.otherHalf)
 }
 
 /** Das Statuswort am Schnellziel; ohne Status „unbekannt“. */
@@ -86,10 +71,8 @@ function shortcutStatus(session: Session): string {
 
 /** Am Eintrag der Liste: „Aktuell“ oder „Nebenan geöffnet“; sonst steht dort ein Pfeil. */
 function openLabel(session: Session): string | undefined {
-  const words = t.value.environment.switcher
-  if (session.id === props.activeId) return words.current
-  if (session.id === props.otherHalfId) return words.otherHalf
-  return undefined
+  const marker = openMarker(session.id, props.activeId, props.otherHalfId)
+  return marker && t.value.environment.switcher[marker]
 }
 
 function ariaCurrent(session: Session): 'true' | undefined {
@@ -133,23 +116,8 @@ function navigate(event: KeyboardEvent): void {
   const options = [...(panel.value?.querySelectorAll<HTMLButtonElement>('.switch-row') ?? [])]
   if (!options.length) return
   const current = options.indexOf(document.activeElement as HTMLButtonElement)
-  let next: number
-  switch (event.key) {
-    case 'Home':
-      next = 0
-      break
-    case 'End':
-      next = options.length - 1
-      break
-    case 'ArrowDown':
-      next = (current + 1) % options.length
-      break
-    case 'ArrowUp':
-      next = (current < 0 ? options.length - 1 : current + options.length - 1) % options.length
-      break
-    default:
-      return
-  }
+  const next = rowAfterKey(event.key, current, options.length)
+  if (next === undefined) return
   event.preventDefault()
   options[next]?.focus()
 }
@@ -278,7 +246,7 @@ onUnmounted(() => {
         >
           <span class="row-label">
             <bdi class="truncate">{{ nameOf(session) }}</bdi>
-            <small class="row-detail">{{ rowDetails(session) }}</small>
+            <small class="row-detail">{{ switcherDetail(session) }}</small>
           </span>
           <SwitchRowEnd :label="openLabel(session)" />
         </button>

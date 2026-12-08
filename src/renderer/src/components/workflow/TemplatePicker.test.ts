@@ -1,93 +1,153 @@
-import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../shared/workflow/config'
-import type { Ticket } from '../../../../shared/workflow/model'
+import { describe, expect, it } from 'vitest'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import { ticket } from '../../../../../tests/unit/builders'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
-import type { SessionTemplate } from '../../../../shared/workflow/templates'
-import { useWorkflowStore } from '../../stores/workflow'
-import { renderHtml } from '../render.testutil'
 import TemplatePicker from './TemplatePicker.vue'
+import { seedWorkflow, templateFile } from './test-support'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
+const bauen = templateFile('bauen', { name: 'Bauen', entries: ['ticket'], defaults: ['ticket'], prompt: 'BAUEN {{file}}', target: 'verify' })
+const bleiben = templateFile('bleiben', { name: 'Bleiben', description: 'Ohne Wandern', entries: ['ticket'], prompt: 'BLEIBEN {{file}}', target: '' })
+const lokal = templateFile('lokal', { origin: 'local', name: 'Lokal', entries: ['ticket'], prompt: 'LOKAL' })
+const path = '.scratch/alpha/issues/01-t.md'
+const subject: PromptSubject = { kind: 'ticket', ticket: { path, type: 'task', status: 'ready-for-agent', stage: 'ready', references: [] }, feature: undefined }
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-
-function template(id: string, fields: Partial<SessionTemplate> = {}): SessionTemplate {
-  return { id, origin: 'repo', name: id, description: '', entries: ['ticket', 'session'], defaults: [], prompt: `Prompt ${id}`, ...fields }
+function mountPicker(props: Record<string, unknown> = {}, subjectOf: PromptSubject = subject) {
+  const seeded = seedWorkflow({
+    snapshot: { tickets: [ticket({ path, stage: 'ready' })] },
+    lists: { repo: [bauen, bleiben], local: [lokal] }
+  })
+  const mounted = mountWithApp(TemplatePicker, { props: { entry: 'ticket', subject: subjectOf, ...props }, pinia: seeded.pinia, attach: true })
+  return { ...mounted, ...seeded }
 }
 
-const ticket: Ticket = {
-  path: '.scratch/alpha/issues/04-vier.md', feature: 'alpha', number: '04', title: 'Vier', description: '', type: 'task',
-  status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-  resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', images: []
-} as unknown as Ticket
-
-function render(props: Record<string, unknown>, repo: SessionTemplate[], local: SessionTemplate[] = []): Promise<string> {
-  const pinia = createPinia()
-  setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  workflow.config = defaultConfig(titles, 'P', 'F', 'B')
-  workflow.templateLists = { repo, local, invalid: [] }
-  return renderHtml(TemplatePicker, props, (app) => app.use(pinia))
-}
-
-/** Die Optionen der Liste, je als HTML von `<label` bis `</label>`. */
-const options = (html: string): string[] => html.match(/<label class="[^"]*template-option[^"]*">[\s\S]*?<\/label>/g) ?? []
+const names = (wrapper: ReturnType<typeof mountPicker>['wrapper']): string[] => wrapper.findAll('.option-name').map((e) => e.text())
 
 describe('TemplatePicker', () => {
-  it('zeigt Vorlagen mit Herkunft, Standard und Beschreibung und wählt den Standard vor', async () => {
-    const subject: PromptSubject = { kind: 'ticket', ticket, feature: undefined }
-    const html = await render({ entry: 'ticket', subject, context: 'Für #04 Vier' }, [
-      template('a', { description: 'Erste' }),
-      template('b', { defaults: ['ticket'], target: 'verify' })
-    ], [template('c', { origin: 'local' })])
-    expect(html).toContain('<h1')
-    expect(html).toContain('Session mit Vorlage starten</h1>')
-    expect(html).toContain('<p class="hint">Für #04 Vier</p>')
-    const list = options(html)
-    expect(list).toHaveLength(3)
-    expect(list[0]).toContain('<span class="option-name">a</span>')
-    expect(list[0]).toContain('<span class="chip" title="Liegt im Repository unter .minimap/templates/ und gilt für alle im Team.">Repo</span>')
-    expect(list[0]).not.toContain('chip standard')
-    expect(list[0]).toContain('<span class="option-description">Erste</span>')
-    expect(list[1]).toMatch(/^<label class="selected template-option">/)
-    expect(list[1]).toContain('<span class="option-name">b</span>\n<span class="chip standard">Standard</span>\n<span class="chip" title=')
-    expect(list[1]).toContain('checked')
-    expect(list[2]).toContain('>Lokal</span>')
-    expect(list[2]).not.toContain('option-description')
-    expect(html).toContain('<span class="path">.minimap/templates/b.md</span>')
-    expect(html).toContain('<span> · Das Ticket wandert nach „Nachprüfen“.</span>')
-    expect(html).toContain('<span class="caption">Prompt</span>')
-    expect(html).toContain('>Prompt b</textarea>')
-    expect(html).not.toContain('class="edited"')
-    expect(html).toContain('<button type="button" class="button quiet side-action" disabled>Text zurücksetzen</button>')
-    expect(html).not.toContain('with-options')
-    expect(html).toMatch(/<button type="submit" class="button primary">[\s\S]*Session starten/)
+  it('listet die Vorlagen des Einstiegs mit Herkunft und markiert den Standard', () => {
+    const { wrapper } = mountPicker()
+    expect(wrapper.get('h1').text()).toBe('Session mit Vorlage starten')
+    expect(names(wrapper)).toEqual(['Bauen', 'Bleiben', 'Lokal'])
+    const first = wrapper.findAll('.template-option')[0]!
+    expect(first.find('.chip.standard').text()).toBe('Standard')
+    expect(first.findAll('.chip').map((c) => c.text())).toEqual(['Standard', 'Repo'])
+    expect(wrapper.findAll('.template-option')[2]!.findAll('.chip').map((c) => c.text())).toEqual(['Lokal'])
+    expect(wrapper.findAll('.template-option')[1]!.find('.option-description').text()).toBe('Ohne Wandern')
+    wrapper.unmount()
   })
 
-  it('bietet „Keine Vorlage“ zuerst und vorgewählt an, ohne Herkunft, mit dem Hinweis für mehrere Dateien', async () => {
-    const html = await render({ entry: 'session', subject: { kind: 'session', file: 'a.md' }, none: true, files: 2, title: 'Neue Session mit Vorlage', startLabel: 'Weiter', optionsLabel: 'Mit Optionen…' }, [template('a')])
-    expect(html).toContain('Neue Session mit Vorlage</h1>')
-    expect(html).not.toContain('class="hint"')
-    const list = options(html)
-    expect(list).toHaveLength(2)
-    expect(list[0]).toMatch(/^<label class="selected template-option">/)
-    expect(list[0]).not.toContain('class="chip')
-    expect(list[0]).toContain('option-description')
-    expect(list[1]).toContain('>Repo</span>')
-    expect(html).not.toContain('class="path"')
-    expect(html).not.toContain(' · ')
-    expect(html).toMatch(/<button type="button" class="button with-options" title="[^"]+">\s*Mit Optionen…\s*<\/button>/)
-    expect(html).toMatch(/<button type="submit" class="button primary">[\s\S]*Weiter/)
+  it('wählt den Standard vor, zeigt Datei, Ziel und gefüllten Prompt und fokussiert die Vorlage', () => {
+    const { wrapper } = mountPicker()
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe(`BAUEN ${path}`)
+    expect(wrapper.get('.preview-info').text()).toBe('.minimap/templates/bauen.md · Das Ticket wandert nach „Nachprüfen“.')
+    expect(document.activeElement).toBe(wrapper.find('input:checked').element)
+    wrapper.unmount()
   })
 
-  it('nennt bei einer eingebauten Vorlage keine Datei, sondern dass sie eingebaut ist', async () => {
-    const html = await render({ entry: 'ticket', subject: { kind: 'ticket', ticket: { ...ticket, stage: 'build' }, feature: undefined } }, [])
-    const list = options(html)
-    expect(list.length).toBeGreaterThan(0)
-    expect(list[0]).toContain('>Vorgabe</span>')
-    expect(html).toContain('<span>Eingebaut; liegt noch nicht als Datei vor.</span>')
-    expect(html).not.toContain('class="path"')
+  it('wechselt die Vorlage und sagt, wo das Ticket bleibt und wo die lokale Datei liegt', async () => {
+    const { wrapper } = mountPicker()
+    await wrapper.findAll('input[type="radio"]')[1]!.setValue()
+    expect(wrapper.get('.preview-info').text()).toBe('.minimap/templates/bleiben.md · Das Ticket bleibt in seiner Spalte.')
+    await wrapper.findAll('input[type="radio"]')[2]!.setValue()
+    expect(wrapper.get('.preview-info').text()).toContain('(Benutzerdaten)/templates/lokal.md')
+    wrapper.unmount()
+  })
+
+  it('merkt geänderte Texte je Vorlage, meldet sie beim Start und setzt zurück', async () => {
+    const { wrapper } = mountPicker()
+    const reset = wrapper.get('button.side-action')
+    expect(reset.attributes('disabled')).toBeDefined()
+    await wrapper.get('textarea').setValue('Eigener Auftrag')
+    expect(wrapper.get('.edited').text()).toBe('Für diese Session geändert.')
+    await wrapper.findAll('input[type="radio"]')[1]!.setValue()
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe(`BLEIBEN ${path}`)
+    await wrapper.findAll('input[type="radio"]')[0]!.setValue()
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Eigener Auftrag')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('start')![0]).toEqual([{ template: expect.objectContaining({ id: 'bauen' }), text: 'Eigener Auftrag' }])
+    await wrapper.get('button.side-action').trigger('click')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe(`BAUEN ${path}`)
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('start')![1]).toEqual([{ template: expect.objectContaining({ id: 'bauen' }) }])
+    wrapper.unmount()
+  })
+
+  it('bietet „Mit Optionen…“ nur mit Beschriftung an und meldet es als `withOptions`', async () => {
+    const without = mountPicker()
+    expect(without.wrapper.find('button.with-options').exists()).toBe(false)
+    without.wrapper.unmount()
+    const { wrapper } = mountPicker({ optionsLabel: 'Mit Optionen…' })
+    await wrapper.get('textarea').setValue('Eigener Auftrag für #02')
+    await wrapper.get('button.with-options').trigger('click')
+    expect(wrapper.emitted('start')![0]).toEqual([{ template: expect.objectContaining({ id: 'bauen' }), text: 'Eigener Auftrag für #02', withOptions: true }])
+    wrapper.unmount()
+  })
+
+  it('verbraucht Esc (preventDefault) und meldet `close`', async () => {
+    const { wrapper } = mountPicker()
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    wrapper.get('dialog').element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('startet mit dem Knopf „Weiter“ und zeigt den Kontext', async () => {
+    const { wrapper } = mountPicker({ startLabel: 'Weiter', context: 'Für #01 T' })
+    expect(wrapper.get('p.hint').text()).toBe('Für #01 T')
+    expect(wrapper.get('button[type="submit"]').text()).toMatch(/^Weiter/)
+    wrapper.unmount()
+  })
+})
+
+describe('TemplatePicker für eine Session ohne Feature', () => {
+  const file = '@"Meine Notiz (alt).md"'
+
+  it('nennt die Vorgaben, ohne Standard, und füllt die Datei in den Prompt (Raster)', () => {
+    const { wrapper } = mountPicker({ entry: 'session', title: 'Neue Session mit Vorlage', startLabel: 'Weiter', context: 'Ohne Feature.' }, { kind: 'session' })
+    expect(wrapper.get('h1').text()).toBe('Neue Session mit Vorlage')
+    expect(names(wrapper)).toEqual(['Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+    expect(wrapper.find('.chip.standard').exists()).toBe(false)
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toMatch(/^\/grilling\n\n/)
+    expect(wrapper.get('.hint').text()).toBe('Ohne Feature.')
+    expect(wrapper.find('.with-options').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('stellt „Keine Vorlage“ voran, wählt sie vor, fokussiert sie und nennt nur die Datei', () => {
+    const { wrapper } = mountPicker({ entry: 'session', none: true, startLabel: 'Weiter' }, { kind: 'session', file })
+    expect(names(wrapper)).toEqual(['Keine Vorlage', 'Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+    expect(wrapper.findAll('.template-option')[0]!.find('.chip').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('input:checked').element)
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe(`${file} `)
+    expect(wrapper.get('.preview-info').text()).toBe('Ohne Vorlage: Der Prompt nennt nur die Datei.')
+    wrapper.unmount()
+  })
+
+  it('spricht bei mehreren Dateien von Dateien', () => {
+    const { wrapper } = mountPicker({ entry: 'session', none: true, files: 3 }, { kind: 'session', file: '@a @b @c' })
+    expect(wrapper.get('.preview-info').text()).toBe('Ohne Vorlage: Der Prompt nennt nur die Dateien.')
+    expect(wrapper.get('.option-description').text()).toBe('Nur die Dateien im Prompt.')
+    wrapper.unmount()
+  })
+
+  it('setzt die Datei hinter den Skill, wenn der Prompt keinen Platzhalter hat, und „Weiter“ meldet den geänderten Text', async () => {
+    const { wrapper, workflow } = mountPicker({ entry: 'session', none: true, startLabel: 'Weiter' }, { kind: 'session', file })
+    const radios = wrapper.findAll('input[type="radio"]')
+    await radios[2]!.setValue()
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toMatch(/^@"Meine Notiz \(alt\)\.md"\n\nIch habe eine Idee/)
+    await radios[1]!.setValue()
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toMatch(/^\/grilling @"Meine Notiz \(alt\)\.md"\n\n/)
+    const picked = workflow.templatesOf('session')[0]!
+    await wrapper.get('textarea').setValue('Bereite den Worktree vor, dann warte.')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('start')![0]).toEqual([{ template: expect.objectContaining({ id: picked.id }), text: 'Bereite den Worktree vor, dann warte.' }])
+    wrapper.unmount()
+  })
+
+  it('meldet „Keine Vorlage“ als Vorlage mit leerer ID und leerem Prompt', async () => {
+    const { wrapper } = mountPicker({ entry: 'session', none: true, startLabel: 'Weiter' }, { kind: 'session', file: '@README.md' })
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('start')![0]).toEqual([{ template: expect.objectContaining({ id: '', prompt: '' }) }])
+    wrapper.unmount()
   })
 })

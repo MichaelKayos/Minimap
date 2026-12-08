@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { extendsSelection, treeMove, type TreeRow } from './explorer-keys'
+import { treeMove, type TreeRow } from './explorer-keys'
+import { isMoveKey } from './explorer-navigation'
 
 /** a/ (offen) mit a/b.md und einem Hinweis, c/ (zu), d.md */
 const rows: TreeRow[] = [
@@ -40,7 +41,7 @@ describe('Tasten im Datei-Baum', () => {
   it('andere Tasten bewegen nichts; nur die Bewegungen erweitern mit Umschalt die Auswahl', () => {
     for (const key of [' ', 'Enter', 'Escape', 'F10', 'a', 'toString']) expect(treeMove(key, rows, 1, 3)).toBeUndefined()
     expect(treeMove('ArrowDown', rows, 9, 3)).toBeUndefined()
-    expect(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].every(extendsSelection)).toBe(true)
-    expect(['ArrowLeft', 'ArrowRight', ' ', 'Enter', 'a', 'constructor'].some(extendsSelection)).toBe(false)
+    expect(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].every(isMoveKey)).toBe(true)
+    expect(['ArrowLeft', 'ArrowRight', ' ', 'Enter', 'a', 'constructor'].some(isMoveKey)).toBe(false)
   })
 })

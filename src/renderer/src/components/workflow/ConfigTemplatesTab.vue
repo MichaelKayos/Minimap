@@ -16,9 +16,7 @@ import {
   MAX_TEMPLATE_DESCRIPTION,
   MAX_TEMPLATE_NAME,
   MAX_TEMPLATE_PROMPT,
-  REPO_TEMPLATES_PATH,
   templateEntries,
-  templateFileName,
   type SeedEntry,
   type SessionTemplate,
   type TemplateDeleteResult,
@@ -36,20 +34,21 @@ import {
   draftOf,
   draftProblem,
   entryState,
-  entryStateText,
   listsReaction,
   makeDefault,
   runSave,
   savePlan,
   seedQuestionEntries,
-  takenIds,
   templateKey,
   templateList,
   toggleEntry,
-  uniqueTemplateId,
   type SeedChoice,
   type TemplateDraft
 } from './template-form'
+import { filePathOf } from './template-picker'
+import {
+  canSaveDraft, draftToOpen, entryRowOf, NEW_ORIGIN, newDraft, originOf, reasonOf as reasonKindOf, renamed, seedCounts, shadowKind, withTarget
+} from './template-tab'
 import TemplateEntryRow from './TemplateEntryRow.vue'
 import TemplateFileRow from './TemplateFileRow.vue'
 import TemplateInvalidFiles from './TemplateInvalidFiles.vue'
@@ -61,9 +60,6 @@ const workflow = useWorkflowStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
-
-/** Wohin eine neue Vorlage gespeichert wird, solange niemand anders wählt. */
-const NEW_ORIGIN: TemplateFileOrigin = 'local'
 
 const lists = computed(() => workflow.templateLists)
 const builtin = computed(() => workflow.builtinTemplates)
@@ -91,7 +87,7 @@ const isBuiltin = computed(() => source.value?.origin === 'builtin')
 const dirty = computed(() => !!draft.value && !!base.value && draftDirty(draft.value, base.value))
 const problem = computed(() => (draft.value ? draftProblem(draft.value) : undefined))
 /** Neu und Vorgaben lassen sich auch unverändert speichern: Das legt die Datei an. */
-const canSave = computed(() => !!draft.value && !problem.value && !busy.value && (dirty.value || isNew.value || isBuiltin.value))
+const canSave = computed(() => canSaveDraft({ hasDraft: !!draft.value, problem: problem.value, busy: busy.value, dirty: dirty.value, isNew: isNew.value, isBuiltin: isBuiltin.value }))
 const blocker = computed(() => (problem.value === 'name' ? words.value.blockedName : problem.value === 'prompt' ? words.value.blockedPrompt : undefined))
 /** Es gibt die Datei schon (nicht neu, keine Vorgabe): Sie lässt sich löschen. */
 const removable = computed(() => !isNew.value && !isBuiltin.value)
@@ -111,15 +107,8 @@ function clearMessages(): void {
 
 /** Öffnet eine Vorlage (oder ohne Vorlage einen neuen Entwurf). */
 function open(template: SessionTemplate | undefined): void {
-  let next: TemplateDraft
-  if (template) {
-    next = draftOf(template, NEW_ORIGIN)
-    // Eine Vorgabe, deren ID schon eine Datei trägt, bekommt eine freie.
-    if (template.origin === 'builtin' && takenIds(lists.value).has(next.id)) next = { ...next, id: uniqueTemplateId(next.name, takenIds(lists.value)) }
-  } else {
-    const name = words.value.newName
-    next = { id: uniqueTemplateId(name, takenIds(lists.value)), origin: NEW_ORIGIN, name, description: '', entries: ['ticket'], defaults: [], prompt: '' }
-  }
+  // Eine Vorgabe, deren ID schon eine Datei trägt, bekommt eine freie.
+  const next = template ? draftToOpen(template, lists.value) : newDraft(words.value.newName, lists.value)
   source.value = template
   base.value = next
   draft.value = next
@@ -164,22 +153,18 @@ function edit(next: TemplateDraft): void {
 
 function setName(name: string): void {
   if (!draft.value) return
-  // Die ID folgt dem Namen nur, solange es die Datei noch nicht gibt; danach bleibt der Dateiname.
-  const id = isNew.value ? uniqueTemplateId(name, takenIds(lists.value)) : draft.value.id
-  edit({ ...draft.value, name, id })
+  edit(renamed(draft.value, name, isNew.value, lists.value))
 }
 
-/** Zielspalte (TemplateTargetField.vue): `undefined` heißt „wie in der Konfiguration“. */
-function setTarget(value: string | undefined): void {
-  if (!draft.value) return
-  const { target: _old, ...rest } = draft.value
-  edit(value === undefined ? rest : { ...rest, target: value })
+/** Zielspalte (TemplateTargetField.vue, `withTarget`): `WORKFLOW_TARGET` heißt „wie in der Konfiguration“. */
+function setTarget(value: string): void {
+  if (draft.value) edit(withTarget(draft.value, value))
 }
 
 const entryName = (entry: TemplateEntry): string => words.value.entryNames[entry]
 
 function setOrigin(value: string): void {
-  if (draft.value) edit({ ...draft.value, origin: value === 'repo' ? 'repo' : 'local' })
+  if (draft.value) edit({ ...draft.value, origin: originOf(value) })
 }
 
 /** Je Einstieg eine Zeile: angeboten?, was dort Standard ist, und ob „Zum Standard machen“ geht. */
@@ -187,23 +172,16 @@ const entryRows = computed(() => {
   const current = draft.value
   if (!current) return []
   return templateEntries.map((entry) => {
-    const state = entryState(current, entry, lists.value, source.value, builtin.value)
-    const text = entryStateText(state, words.value)
-    return { entry, on: current.entries.includes(entry), standard: state.kind === 'default', text, canMake: state.kind === 'implicit' || state.kind === 'other' }
+    return { entry, on: current.entries.includes(entry), ...entryRowOf(entryState(current, entry, lists.value, source.value, builtin.value), words.value) }
   })
 })
 
-function filePath(origin: TemplateFileOrigin, id: string): string {
-  return origin === 'repo' ? `${REPO_TEMPLATES_PATH}/${templateFileName(id)}` : t.value.workflow.templates.picker.localPath(templateFileName(id))
-}
+const filePath = (origin: TemplateFileOrigin, id: string): string => filePathOf(origin, id, t.value.workflow.templates.picker.localPath)
 
 /** Die Repo-Vorlage, die die gewählte lokale verdeckt, oder umgekehrt. */
 const shadowNote = computed(() => {
-  const current = draft.value
-  if (!current || isNew.value || isBuiltin.value) return undefined
-  if (current.origin === 'local' && lists.value.repo.some(({ id }) => id === current.id)) return words.value.shadowingNote
-  if (current.origin === 'repo' && lists.value.local.some(({ id }) => id === current.id)) return words.value.shadowedNote
-  return undefined
+  const kind = shadowKind(draft.value, lists.value, isNew.value, isBuiltin.value)
+  return kind === 'shadowing' ? words.value.shadowingNote : kind === 'shadowed' ? words.value.shadowedNote : undefined
 })
 /** Die leisen Hinweise über dem Editor: eine Vorgabe, eine verdeckte oder verdeckende Vorlage. */
 const quietNotes = computed(() => [isBuiltin.value ? words.value.builtinNote : undefined, shadowNote.value].filter((note): note is string => !!note))
@@ -219,12 +197,13 @@ const newItem = computed(() =>
   selected.value === 'new' && draft.value ? { name: draft.value.name || words.value.newName, origin: draft.value.origin } : undefined)
 
 function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): string {
-  switch (result.kind) {
+  const reason = reasonKindOf(result)
+  switch (reason.kind) {
     case 'changed': return words.value.changed
     case 'exists': return words.value.exists
     case 'refused': return words.value.refused
-    case 'failed': return words.value.failed(result.message)
-    default: return ''
+    case 'failed': return words.value.failed(reason.message)
+    case 'none': return ''
   }
 }
 
@@ -270,8 +249,8 @@ async function save(choice?: SeedChoice): Promise<void> {
     }
     let text = words.value.saved(saved.name)
     if (seeded.ran && seeded.result.ok) {
-      const created = seeded.result.entries.filter(({ action }) => action === 'create').length
-      text = `${text} ${words.value.seedDone(created, seeded.result.entries.length - created)}`
+      const { created, skipped } = seedCounts(seeded.result.entries)
+      text = `${text} ${words.value.seedDone(created, skipped)}`
     } else if (seeded.ran && !seeded.result.ok) {
       failure.value = `${text} ${words.value.seedFailed(seeded.result.message)}`
       return
@@ -391,8 +370,8 @@ async function seed(): Promise<void> {
       failure.value = words.value.seedFailed(result.message)
       return
     }
-    const created = result.entries.filter(({ action }) => action === 'create').length
-    notice.value = words.value.seedDone(created, result.entries.length - created)
+    const { created, skipped } = seedCounts(result.entries)
+    notice.value = words.value.seedDone(created, skipped)
     seedPlan.value = undefined
     seedChoosing.value = false
   } finally {

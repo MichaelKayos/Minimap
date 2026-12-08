@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../i18n'
+import { submitLabel as submitKey } from '../../setup-state'
 import AppIcon from '../AppIcon.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'
 
@@ -22,11 +23,7 @@ const startSession = defineModel<boolean>('startSession', { required: true })
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 
-const submitLabel = computed(() => {
-  const text = t.value.setup.dialog
-  if (props.busy) return text.running
-  return startSession.value ? text.submitAndStart : text.submit
-})
+const submitLabel = computed(() => t.value.setup.dialog[submitKey(props.busy, startSession.value)])
 const showPlay = computed(() => startSession.value && !props.busy)
 </script>
 

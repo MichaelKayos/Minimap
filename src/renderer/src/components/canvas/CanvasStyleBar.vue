@@ -6,7 +6,8 @@
 import { computed } from 'vue'
 import type { Patch } from '../../../../shared/canvas/edit'
 import type { CanvasEdge, CanvasNode } from '../../../../shared/canvas/model'
-import { common, edgeChoices, nodeChoices, type StyleChange } from '../../canvas/style-choices'
+import { edgeBarState, nodeBarState } from '../../canvas/style-bar'
+import { edgeChoices, edgeLabelField, groupNameField, nodeChoices, type StyleChange } from '../../canvas/style-choices'
 import { useMessages } from '../../i18n'
 import CanvasStyleSection from './CanvasStyleSection.vue'
 
@@ -23,16 +24,12 @@ const emit = defineEmits<{
 const t = useMessages()
 const texts = computed(() => t.value.files.canvas.edit)
 
-const nodeColor = computed(() => common(props.nodes, (n) => n.color ?? ''))
-const edgeColor = computed(() => common(props.edges, (e) => e.color ?? ''))
+const nodeColor = computed(() => nodeBarState(props.nodes).color)
+const edgeColor = computed(() => edgeBarState(props.edges).color)
 const nodeFields = computed(() => nodeChoices(props.nodes, texts.value))
 const edgeFields = computed(() => edgeChoices(props.edges, texts.value))
-/** Den Namen gibt es nur für eine einzelne Gruppe. */
-const groupName = computed(() => {
-  const only = props.nodes.length === 1 ? props.nodes[0] : undefined
-  return only?.type === 'group' ? { label: texts.value.groupLabel, value: only.label ?? '' } : undefined
-})
-const edgeLabel = computed(() => ({ label: texts.value.edgeLabel, value: common(props.edges, (e) => e.label ?? '') ?? '' }))
+const groupName = computed(() => groupNameField(props.nodes, texts.value))
+const edgeLabel = computed(() => edgeLabelField(props.edges, texts.value))
 
 /** Gibt die Wahl in einem Auswahlfeld als Ereignis weiter. */
 function report(change: StyleChange): void {

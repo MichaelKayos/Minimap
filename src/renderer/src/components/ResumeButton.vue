@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
+import { resumeView } from '../session-actions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
@@ -11,8 +12,9 @@ const terminals = useTerminalsStore()
 const t = useMessages()
 
 // Während des Fortsetzens bleibt der Knopf, auch wenn der Ort schon wechselt.
-const resuming = computed(() => !!props.session && terminals.resuming.has(props.session.id))
-const shown = computed(() => resuming.value || props.session?.location === 'nowhere')
+const view = computed(() => resumeView(props.session, terminals.resuming))
+const resuming = computed(() => view.value.resuming)
+const shown = computed(() => view.value.shown)
 </script>
 
 <template>

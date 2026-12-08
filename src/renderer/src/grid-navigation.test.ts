@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isGridKey, nextTile, type Box } from './grid-navigation'
+import { gridKeyOf, isGridKey, nextTile, type Box } from './grid-navigation'
 
 /** Zwei Spalten, 100 breit, 50 hoch, 10 Abstand. */
 function grid(count: number, columns = 2): Box[] {
@@ -47,5 +47,20 @@ describe('isGridKey', () => {
     expect(isGridKey('ArrowDown')).toBe(true)
     expect(isGridKey('End')).toBe(true)
     expect(isGridKey('Enter')).toBe(false)
+  })
+})
+
+describe('gridKeyOf', () => {
+  const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false }
+  it('nimmt Pfeile, Pos1 und Ende ohne Zusatztaste', () => {
+    expect(gridKeyOf({ ...plain, key: 'ArrowRight' })).toBe('ArrowRight')
+    expect(gridKeyOf({ ...plain, key: 'End' })).toBe('End')
+    expect(gridKeyOf({ ...plain, key: 'Enter' })).toBeUndefined()
+  })
+
+  it('mit Umschalt, Alt, Strg oder Cmd geschieht nichts', () => {
+    for (const modifier of ['shiftKey', 'altKey', 'ctrlKey', 'metaKey'] as const) {
+      expect(gridKeyOf({ ...plain, [modifier]: true, key: 'ArrowRight' })).toBeUndefined()
+    }
   })
 })

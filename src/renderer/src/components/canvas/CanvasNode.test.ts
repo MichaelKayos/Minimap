@@ -1,182 +1,233 @@
-import { defineComponent, h, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
-import type { CanvasNode } from '../../../../shared/canvas/model'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, provide, ref } from 'vue'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import type { CanvasNode as CanvasNodeRecord } from '../../../../shared/canvas/model'
 import type { FilePreview } from '../../../../shared/explorer'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
-import { renderHtml } from '../render.testutil'
-import CanvasNodeView from './CanvasNode.vue'
+import CanvasNode from './CanvasNode.vue'
 
-// Griffe und Anschlüsse brauchen eine laufende Vue Flow; hier zeigen sie nur, was sie bekommen.
-vi.mock('@xyflow/vue', () => {
-  const stub = (name: string) =>
-    defineComponent({
-      name,
-      inheritAttrs: false,
-      setup(_, { attrs }) {
-        const shown = () => Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== 'class' && !key.startsWith('on')))
-        return () => h('i', { class: [name, attrs.class], 'data-props': JSON.stringify(shown()) })
-      }
+// Vue Flow braucht seinen Speicher und eine Fläche; hier genügen Platzhalter, die ihre Eigenschaften zeigen.
+vi.mock('@xyflow/vue', async () => {
+  const { defineComponent: define, h: render } = await import('vue')
+  return {
+    Position: { Top: 'top', Right: 'right', Bottom: 'bottom', Left: 'left' },
+    Handle: define({
+      name: 'Handle',
+      props: ['id', 'type', 'position', 'isConnectable', 'isConnectableStart', 'isConnectableEnd'],
+      setup: (props) => () => render('i', { class: 'handle', 'data-id': props.id, 'data-type': props.type, 'data-connectable': String(props.isConnectable) })
+    }),
+    NodeResizer: define({
+      name: 'NodeResizer',
+      props: ['isVisible', 'minWidth', 'minHeight', 'keepAspectRatio'],
+      emits: ['resizeStart', 'resizeEnd'],
+      setup: (props) => () => render('b', { class: 'resizer', 'data-visible': String(props.isVisible), 'data-ratio': String(props.keepAspectRatio) })
     })
-  return { Handle: stub('handle'), NodeResizer: stub('resizer'), Position: { Top: 'top', Right: 'right', Bottom: 'bottom', Left: 'left' } }
+  }
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+const record = (extra: Partial<CanvasNodeRecord> = {}): CanvasNodeRecord => ({ id: 'n1', type: 'text', x: 0, y: 0, width: 200, height: 100, ...extra })
+
 interface Setup {
-  editable?: boolean
-  editing?: string
-  html?: Record<string, string>
-  files?: Record<string, FilePreview>
-  images?: Record<string, string>
+  node?: Partial<CanvasNodeRecord>
+  context?: Partial<CanvasContext>
+  selected?: boolean
+  width?: number
+  height?: number
 }
 
-function render(node: CanvasNode, setup: Setup = {}, selected = false): Promise<string> {
-  const context: CanvasContext = {
+function open({ node = {}, context = {}, selected = false, width = 200, height = 100 }: Setup = {}) {
+  const editing = ref<string | undefined>()
+  const draft = ref('')
+  const edit = { editing, draft, begin: vi.fn(), typed: vi.fn(), end: vi.fn(), resume: vi.fn(), hasUnsaved: vi.fn(() => false) }
+  const ctx: CanvasContext = {
     theme: 'dark',
-    uid: 'u',
-    html: (key) => setup.html?.[key],
-    file: (path) => setup.files?.[path],
-    resolved: (path) => `umgebung/${path}`,
-    image: (path) => setup.images?.[path],
-    openFile: () => undefined,
-    editable: () => setup.editable ?? true,
-    edit: {
-      editing: ref(setup.editing),
-      draft: ref('Entwurf'),
-      begin: () => undefined,
-      typed: () => undefined,
-      end: () => undefined,
-      resume: () => undefined,
-      hasUnsaved: () => false
-    },
-    resizeStart: () => undefined,
-    resizeEnd: () => undefined
+    uid: 'canvas-test',
+    html: () => undefined,
+    file: () => undefined,
+    resolved: () => undefined,
+    image: () => undefined,
+    openFile: vi.fn(),
+    editable: () => true,
+    edit,
+    resizeStart: vi.fn(),
+    resizeEnd: vi.fn(),
+    ...context
   }
-  return renderHtml(CanvasNodeView, { data: { node }, selected, width: 200, height: 100 }, (app) => app.provide(canvasContextKey, context))
+  const Host = defineComponent({
+    setup() {
+      provide(canvasContextKey, ctx)
+      return () => h(CanvasNode, { data: { node: record(node) }, selected, width, height })
+    }
+  })
+  const mounted = mountWithApp(Host, { attach: true })
+  return { ...mounted, ctx, edit, editing, draft }
 }
 
-/** Klassen des äußeren Elements. */
-const rootClass = (html: string): string => /^<div class="([^"]*)"/.exec(html)?.[1] ?? ''
-const rootStyle = (html: string): string => /^<div class="[^"]*" style="([^"]*)"/.exec(html)?.[1] ?? ''
-/** Was die (gemockten) Griffe und Anschlüsse bekommen. */
-const propsOf = (html: string, name: 'resizer' | 'handle anchor source' | 'handle anchor target'): Record<string, unknown>[] =>
-  [...html.matchAll(new RegExp(`<i class="${name}" data-props="([^"]*)"`, 'g'))].map((m) => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
-
-const base = { x: 0, y: 0, width: 200, height: 100 }
-const text = (extra: Partial<CanvasNode> = {}): CanvasNode => ({ id: 't', type: 'text', text: 'Hallo\nWelt', ...base, ...extra })
-const file = (path: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({ id: 'f', type: 'file', file: path, ...base, ...extra })
 const textPreview = (text: string): FilePreview => ({ kind: 'text', text, truncated: false, hash: 'h' })
 
 describe('CanvasNode', () => {
-  it('Text als HTML: Farbe, Auswahl, dynamische Höhe, Rechteck', async () => {
-    const html = await render(text({ color: '3', dynamicHeight: true }), { html: { 'n:t': '<p>Hallo</p>' } }, true)
-    expect(rootClass(html)).toBe('canvas-node type-text shape-rectangle border-solid align-left dynamic selected editable')
-    expect(rootStyle(html)).toBe('--node-line:#e0de71;--node-fill:color-mix(in srgb, #e0de71 14%, var(--surface));')
-    expect(html).toContain('<rect x="1" y="1" width="198" height="98" rx="8">')
-    expect(html).toContain('<div class="body text">\n<article class="markdown-view">\n<p>Hallo</p>\n</article>')
-    expect(propsOf(html, 'resizer')).toEqual([{ 'is-visible': true, 'min-width': 60, 'min-height': 40, 'keep-aspect-ratio': false }])
+  it('trägt Art, Form, Rahmen und Ausrichtung als Klassen und die Farbe als Eigenschaft', () => {
+    const { wrapper } = open({ node: { color: '1', styleAttributes: { shape: 'pill', border: 'dashed', textAlign: 'right' } }, selected: true })
+    const root = wrapper.get('.canvas-node')
+    expect(root.classes()).toEqual(expect.arrayContaining(['type-text', 'shape-pill', 'border-dashed', 'align-right', 'selected', 'editable']))
+    expect(root.attributes('style')).toContain('--node-line: #fb464c')
+    wrapper.unmount()
   })
 
-  it('Text als reiner Text: Raute, gestrichelt, zentriert', async () => {
-    const html = await render(text({ styleAttributes: { shape: 'diamond', border: 'dashed', textAlign: 'center' } }))
-    expect(rootClass(html)).toBe('canvas-node type-text shape-diamond border-dashed align-center editable')
-    expect(rootStyle(html)).toBe('--node-line:var(--line-strong);--node-fill:var(--surface);')
-    expect(html).toContain('<path d="M 100 1 L 199 50 L 100 99 L 1 50 Z">')
-    expect(html).toContain('<p class="plain">Hallo\nWelt</p>')
-    expect(html).not.toContain('markdown-view')
+  it('zeigt einen Textknoten ohne gerendertes HTML als reinen Text und mit HTML gerendert', () => {
+    const plain = open({ node: { text: 'Hallo <b>' } })
+    expect(plain.wrapper.get('p.plain').text()).toBe('Hallo <b>')
+    const html = open({ node: { text: 'x' }, context: { html: (key) => (key === 'n:n1' ? '<p>Gerendert</p>' : undefined) } })
+    expect(html.wrapper.get('.markdown-view').text()).toBe('Gerendert')
+    plain.wrapper.unmount()
+    html.wrapper.unmount()
   })
 
-  it('Text im Textfeld, bearbeitbar und schreibgeschützt', async () => {
-    const editing = await render(text(), { editing: 't' })
-    expect(editing).toContain('<textarea class="text-field nodrag nopan nowheel" aria-label="Text des Knotens" spellcheck="false">Entwurf</textarea>')
-
-    const halted = await render(text({ ratio: 2 }), { editing: 't', editable: false })
-    expect(rootClass(halted)).toBe('canvas-node type-text shape-rectangle border-solid align-left')
-    expect(halted).toContain('<textarea class="halted text-field nodrag nopan nowheel" readonly aria-label="Text des Knotens"')
-    expect(propsOf(halted, 'resizer')).toEqual([])
+  it('zeigt bei offenem Textfeld das Feld mit Fokus und meldet Tippen, Verlassen und Esc', async () => {
+    const { wrapper, editing, draft, edit } = open({ node: { text: 'alt' } })
+    editing.value = 'n1'
+    draft.value = 'alt'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    const field = wrapper.get('textarea')
+    expect(field.attributes('aria-label')).toBe('Text des Knotens')
+    expect(document.activeElement).toBe(field.element)
+    await field.setValue('neu')
+    expect(draft.value).toBe('neu')
+    expect(edit.typed).toHaveBeenCalled()
+    await field.trigger('keydown', { key: 'Escape' })
+    await field.trigger('blur')
+    expect(edit.end).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
   })
 
-  it('Anschlüsse: je Seite Quelle und Ziel, nur wenn bearbeitbar verbindbar', async () => {
-    const sides = ['top', 'right', 'bottom', 'left']
-    const html = await render(text())
-    expect(propsOf(html, 'handle anchor source')).toEqual(
-      sides.map((id) => ({ id, type: 'source', position: id, 'is-connectable': true, 'is-connectable-start': true, 'is-connectable-end': false }))
-    )
-    expect(propsOf(html, 'handle anchor target')).toEqual(
-      sides.map((id) => ({ id, type: 'target', position: id, 'is-connectable': true, 'is-connectable-start': false, 'is-connectable-end': true }))
-    )
-    const locked = await render(text(), { editable: false })
-    for (const props of [...propsOf(locked, 'handle anchor source'), ...propsOf(locked, 'handle anchor target')]) {
-      expect(props).toMatchObject({ 'is-connectable': false, 'is-connectable-start': false, 'is-connectable-end': false })
-    }
-  })
-
-  it('Datei: Kopf mit Namen, lädt noch', async () => {
-    const html = await render(file('ordner/a.md'))
-    expect(rootClass(html)).toBe('canvas-node type-file shape-rectangle border-solid align-left editable')
-    expect(html).toContain('<div class="body file">')
-    expect(html).toContain('<header class="file-head">\n<button type="button" class="file-name" title="a.md öffnen">a.md</button>')
-    expect(html).toContain('<p class="plain muted">Wird gelesen …</p>')
-  })
-
-  it('Datei: Karte mit Grund, wenn es keine Vorschau gibt', async () => {
-    const card = (name: string, reason: string) =>
-      `<button type="button" class="card" title="${name} öffnen">\n<strong>${name}</strong>\n<span>${reason}</span>`
-    expect(await render(file('a.md'), { files: { 'a.md': { kind: 'unavailable', reason: 'missing' } } }))
-      .toContain(card('a.md', 'Diese Datei gibt es nicht (mehr).'))
-    expect(await render(file('a.txt'), { files: { 'a.txt': textPreview('x') } })).toContain(card('a.txt', 'Keine Vorschau in der Canvas.'))
-    expect(await render(file('gross.png'), { files: { 'gross.png': { kind: 'none', tooLarge: true } } }))
-      .toContain(card('gross.png', 'Das Bild ist größer als 20 MB.'))
-
-    const selected = await render(file('x.bin'), { files: { 'x.bin': { kind: 'none' } } }, true)
-    expect(selected).toContain(card('x.bin', 'Keine Vorschau in der Canvas.'))
-    expect(rootClass(selected)).toBe('canvas-node type-file shape-rectangle border-solid align-left selected editable')
-    expect(propsOf(selected, 'resizer')[0]).toMatchObject({ 'is-visible': true })
-  })
-
-  it('Datei: Markdown als HTML oder als Text, Bild', async () => {
-    const markdown = await render(file('a.md', { subpath: '#Kopf' }), {
-      files: { 'a.md': textPreview('# Kopf') },
-      html: { 'f:a.md': '<h1>Kopf</h1>' }
+  it('macht das Textfeld schreibgeschützt, wenn nichts zu ändern ist, und lässt keine Griffe', () => {
+    const { wrapper, editing } = open({ node: { text: 'alt' }, context: { editable: () => false } })
+    editing.value = 'n1'
+    return wrapper.vm.$nextTick().then(() => {
+      expect(wrapper.get('textarea').attributes('readonly')).toBeDefined()
+      expect(wrapper.get('textarea').classes()).toContain('halted')
+      expect(wrapper.find('.resizer').exists()).toBe(false)
+      expect(wrapper.get('.canvas-node').classes()).not.toContain('editable')
+      expect(wrapper.findAll('.handle').every((handle) => handle.attributes('data-connectable') === 'false')).toBe(true)
+      wrapper.unmount()
     })
-    expect(markdown).toContain('<div class="file-body nowheel">\n<article class="markdown-view">')
-    expect(markdown).toContain('Kopf</h1>')
+  })
 
-    const plain = await render(file('a.md'), { files: { 'a.md': textPreview('# Kopf') } })
-    expect(plain).toContain('<div class="file-body nowheel">\n<pre class="plain"># Kopf</pre>')
+  it('legt je Seite einen Anschluss für den Anfang und einen für das Ende an', () => {
+    const { wrapper } = open()
+    const handles = wrapper.findAll('.handle').map((h) => `${h.attributes('data-id')}:${h.attributes('data-type')}`)
+    expect(handles).toEqual(['top:source', 'top:target', 'right:source', 'right:target', 'bottom:source', 'bottom:target', 'left:source', 'left:target'])
+    wrapper.unmount()
+  })
 
-    const image = await render(file('bild.png'), {
-      files: { 'bild.png': { kind: 'image', mimeType: 'image/png', data: new Uint8Array() } },
-      images: { 'bild.png': 'blob:bild' }
+  it('zeigt die Griffe nur beim gewählten Knoten und meldet Beginn und Ende der Größenänderung', async () => {
+    const { wrapper, ctx } = open({ selected: true, node: { ratio: 1 } })
+    const resizer = wrapper.getComponent({ name: 'NodeResizer' })
+    expect(resizer.attributes('data-visible')).toBe('true')
+    expect(resizer.attributes('data-ratio')).toBe('true')
+    resizer.vm.$emit('resizeStart')
+    resizer.vm.$emit('resizeEnd', { params: { x: 1, y: 2, width: 300, height: 150 } })
+    expect(ctx.resizeStart).toHaveBeenCalledWith('n1')
+    expect(ctx.resizeEnd).toHaveBeenCalledWith('n1', { x: 1, y: 2, width: 300, height: 150 })
+    wrapper.unmount()
+  })
+
+  describe('Datei', () => {
+    const file = { type: 'file' as const, file: 'Notizen/plan.md' }
+
+    it('zeigt den Namen und bis zur Vorschau „Wird gelesen …“', () => {
+      const { wrapper } = open({ node: file })
+      expect(wrapper.get('.file-name').text()).toBe('plan.md')
+      expect(wrapper.get('p.plain').text()).toBe('Wird gelesen …')
+      wrapper.unmount()
     })
-    expect(image).toContain('<div class="file-body nowheel">\n<img src="blob:bild" alt="bild.png" draggable="false">')
+
+    it('zeigt Markdown gerendert und anderen Text roh in einer Karte „Keine Vorschau“', () => {
+      const md = open({ node: file, context: { file: () => textPreview('# x'), html: (key) => (key === 'f:Notizen/plan.md' ? '<h1>x</h1>' : undefined) } })
+      expect(md.wrapper.get('.file-body .markdown-view').html()).toContain('<h1>x</h1>')
+      const txt = open({ node: { type: 'file', file: 'a.txt' }, context: { file: () => textPreview('roh') } })
+      expect(txt.wrapper.get('.card span').text()).toBe('Keine Vorschau in der Canvas.')
+      md.wrapper.unmount()
+      txt.wrapper.unmount()
+    })
+
+    it('nennt, warum es nichts zu zeigen gibt', () => {
+      const missing = open({ node: file, context: { file: () => ({ kind: 'unavailable', reason: 'missing' }) } })
+      expect(missing.wrapper.get('.card strong').text()).toBe('plan.md')
+      expect(missing.wrapper.get('.card span').text()).toBe('Diese Datei gibt es nicht (mehr).')
+      missing.wrapper.unmount()
+    })
+
+    it('öffnet die Datei mit dem Ziel aus dem Hauptprozess, und nur wenn es das gibt', async () => {
+      const resolved = open({ node: file, context: { resolved: () => 'Vault/Notizen/plan.md' } })
+      await resolved.wrapper.get('.file-name').trigger('click')
+      expect(resolved.ctx.openFile).toHaveBeenCalledWith('Vault/Notizen/plan.md')
+      const unknown = open({ node: file })
+      await unknown.wrapper.get('.file-name').trigger('click')
+      expect(unknown.ctx.openFile).not.toHaveBeenCalled()
+      resolved.wrapper.unmount()
+      unknown.wrapper.unmount()
+    })
+
+    it('zeigt ein Bild und danach die Karte, wenn es sich nicht laden lässt', async () => {
+      const preview: FilePreview = { kind: 'image', mimeType: 'image/png', data: new Uint8Array() }
+      const { wrapper } = open({ node: { type: 'file', file: 'b.png' }, context: { file: () => preview, image: () => 'blob:x' } })
+      const img = wrapper.get('img')
+      expect(img.attributes('src')).toBe('blob:x')
+      expect(img.attributes('alt')).toBe('b.png')
+      await img.trigger('error')
+      expect(wrapper.find('img').exists()).toBe(false)
+      expect(wrapper.get('.card span').text()).toBe('Das Bild ließ sich nicht anzeigen.')
+      wrapper.unmount()
+    })
+
+    it('scrollt zur Überschrift aus dem Unterpfad und lässt Blöcke und fehlende Überschriften in Ruhe', async () => {
+      const offset = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(120)
+      const context = { file: () => textPreview('x'), html: () => '<h1>Anfang</h1><h2>Ziele</h2>' }
+      const jump = open({ node: { ...file, subpath: '#ziele' }, context })
+      await jump.wrapper.vm.$nextTick()
+      await jump.wrapper.vm.$nextTick()
+      expect((jump.wrapper.get('.file-body').element as HTMLElement).scrollTop).toBe(120)
+      const block = open({ node: { ...file, subpath: '#^abc' }, context })
+      const none = open({ node: { ...file, subpath: '#gibtsnicht' }, context })
+      await block.wrapper.vm.$nextTick()
+      await none.wrapper.vm.$nextTick()
+      expect((block.wrapper.get('.file-body').element as HTMLElement).scrollTop).toBe(0)
+      expect((none.wrapper.get('.file-body').element as HTMLElement).scrollTop).toBe(0)
+      offset.mockRestore()
+      for (const m of [jump, block, none]) m.wrapper.unmount()
+    })
   })
 
-  it('Link: Host als Titel, ungültige Adresse ohne Host', async () => {
-    const link = await render({ id: 'l', type: 'link', url: 'https://example.com/x', ...base })
-    expect(rootClass(link)).toBe('canvas-node type-link shape-rectangle border-solid align-left editable')
-    expect(link).toContain(
-      '<button type="button" class="body link-card" title="example.com im Browser öffnen">\n<strong>example.com</strong>\n<span class="url">https://example.com/x</span>'
-    )
+  describe('Link und Gruppe', () => {
+    it('zeigt Host und Adresse und öffnet den Link im Browser', async () => {
+      const open$ = vi.spyOn(window, 'open').mockReturnValue(null)
+      const { wrapper } = open({ node: { type: 'link', url: 'https://example.com/pfad' } })
+      expect(wrapper.get('.link-card strong').text()).toBe('example.com')
+      expect(wrapper.get('.link-card').attributes('title')).toBe('example.com im Browser öffnen')
+      await wrapper.get('.link-card').trigger('click')
+      expect(open$).toHaveBeenCalledWith('https://example.com/pfad')
+      wrapper.unmount()
+    })
 
-    const invalid = await render({ id: 'l', type: 'link', url: 'kein url', ...base }, { editable: false })
-    expect(invalid).toContain('<button type="button" class="body link-card" title="Im Browser öffnen">\n<span class="url">kein url</span>')
-    expect(invalid).not.toContain('<strong>')
-    expect(propsOf(invalid, 'resizer')).toEqual([])
-  })
+    it('zeigt bei einer Adresse ohne Host keinen Host', () => {
+      const { wrapper } = open({ node: { type: 'link', url: 'unsinn' } })
+      expect(wrapper.find('.link-card strong').exists()).toBe(false)
+      expect(wrapper.get('.link-card').attributes('title')).toBe('Im Browser öffnen')
+      wrapper.unmount()
+    })
 
-  it('Gruppe: Farbe, Hintergrund, Beschriftung', async () => {
-    const group = await render({ id: 'g', type: 'group', label: 'Plan', background: 'bg.png', backgroundStyle: 'ratio', color: '2', ...base }, {
-      images: { 'bg.png': 'blob:bg' }
-    }, true)
-    expect(rootClass(group)).toBe('canvas-node type-group shape-rectangle border-solid align-left selected editable')
-    expect(rootStyle(group)).toBe('--node-line:#e9973f;--node-fill:color-mix(in srgb, #e9973f 9%, transparent);')
-    expect(group).toContain(
-      '<div class="group-background" style="background-image:url(&quot;blob:bg&quot;);background-position:center;background-repeat:no-repeat;background-size:contain;">'
-    )
-    expect(group).toContain('<div class="group-label" title="Plan">Plan</div>')
-
-    const empty = await render({ id: 'g', type: 'group', ...base })
-    expect(rootStyle(empty)).toBe('--node-line:var(--line-strong);--node-fill:color-mix(in srgb, var(--text) 3%, transparent);')
-    expect(empty).not.toContain('group-background')
-    expect(empty).not.toContain('group-label')
+    it('zeigt von einer Gruppe Namen und Hintergrund, aber keine Form', () => {
+      const { wrapper } = open({ node: { type: 'group', label: 'Plan', background: 'bild.png', backgroundStyle: 'repeat' }, context: { image: () => 'blob:bg' } })
+      expect(wrapper.get('.group-label').text()).toBe('Plan')
+      expect(wrapper.get('.group-background').attributes('style')).toContain('blob:bg')
+      expect(wrapper.find('svg.shape').exists()).toBe(false)
+      wrapper.unmount()
+    })
   })
 })

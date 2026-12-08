@@ -14,7 +14,7 @@ import {
   type CanvasNode
 } from '../../../shared/canvas/model'
 import type { Messages } from '../../../shared/i18n'
-import { edgeStyle, nodeStyle } from './style'
+import { edgeBarState, fromEndField, nodeBarState, toEndField } from './style-bar'
 
 type EditTexts = Messages['files']['canvas']['edit']
 
@@ -31,14 +31,6 @@ export interface StyleChoice {
   value: string | undefined
   options: { value: string; label: string }[]
   change: (picked: string) => StyleChange
-}
-
-/** Der gemeinsame Wert der Auswahl, `undefined` bei verschiedenen. */
-export function common<T, V>(items: T[], read: (item: T) => V): V | undefined {
-  const first = items[0]
-  if (first === undefined) return undefined
-  const value = read(first)
-  return items.every((item) => read(item) === value) ? value : undefined
 }
 
 function options<V extends string>(values: readonly V[], labels: Record<V, string>): { value: string; label: string }[] {
@@ -59,34 +51,45 @@ function styleChoice<V extends string>(
 
 /** Form, Rahmen und Ausrichtung; Gruppen haben keine Form und keine Ausrichtung. */
 export function nodeChoices(nodes: CanvasNode[], texts: EditTexts): StyleChoice[] {
-  const hasShape = nodes.every((n) => n.type !== 'group')
-  const shape = styleChoice('nodeStyle', 'shape', texts.shape, common(nodes, (n) => nodeStyle(n).shape), SHAPES, texts.shapes)
-  const border = styleChoice('nodeStyle', 'border', texts.border, common(nodes, (n) => nodeStyle(n).border), BORDERS, texts.borders)
-  const align = styleChoice('nodeStyle', 'textAlign', texts.align, common(nodes, (n) => nodeStyle(n).align), TEXT_ALIGNS, texts.aligns)
-  return hasShape ? [shape, border, align] : [border]
+  const state = nodeBarState(nodes)
+  const shape = styleChoice('nodeStyle', 'shape', texts.shape, state.shape, SHAPES, texts.shapes)
+  const border = styleChoice('nodeStyle', 'border', texts.border, state.border, BORDERS, texts.borders)
+  const align = styleChoice('nodeStyle', 'textAlign', texts.align, state.align, TEXT_ALIGNS, texts.aligns)
+  return state.hasShape ? [shape, border, align] : [border]
 }
 
 /** Linie, Spitze, die beiden Enden und die Wegfindung. */
 export function edgeChoices(edges: CanvasEdge[], texts: EditTexts): StyleChoice[] {
-  const read = <V>(field: (style: ReturnType<typeof edgeStyle>) => V): V | undefined => common(edges, (e) => field(edgeStyle(e)))
+  const state = edgeBarState(edges)
   const ends = options(['none', 'arrow'] as const, texts.ends)
   return [
-    styleChoice('edgeStyle', 'path', texts.path, read((s) => s.path), PATHS, texts.paths),
-    styleChoice('edgeStyle', 'arrow', texts.arrow, read((s) => s.arrow), ARROWS, texts.arrows),
+    styleChoice('edgeStyle', 'path', texts.path, state.path, PATHS, texts.paths),
+    styleChoice('edgeStyle', 'arrow', texts.arrow, state.arrow, ARROWS, texts.arrows),
     {
       id: 'fromEnd',
       label: texts.fromEnd,
-      value: read((s) => s.fromEnd),
+      value: state.fromEnd,
       options: ends,
-      change: (picked) => ({ kind: 'edgeFields', fields: { fromEnd: picked === 'arrow' ? 'arrow' : undefined } })
+      change: (picked) => ({ kind: 'edgeFields', fields: fromEndField(picked) })
     },
     {
       id: 'toEnd',
       label: texts.toEnd,
-      value: read((s) => s.toEnd),
+      value: state.toEnd,
       options: ends,
-      change: (picked) => ({ kind: 'edgeFields', fields: { toEnd: picked === 'none' ? 'none' : undefined } })
+      change: (picked) => ({ kind: 'edgeFields', fields: toEndField(picked) })
     },
-    styleChoice('edgeStyle', 'pathfindingMethod', texts.pathfinding, read((s) => s.pathfinding), PATHFINDING, texts.pathfindings)
+    styleChoice('edgeStyle', 'pathfindingMethod', texts.pathfinding, state.pathfinding, PATHFINDING, texts.pathfindings)
   ]
+}
+
+/** Das Textfeld für den Namen: nur bei genau einer Gruppe in der Auswahl. */
+export function groupNameField(nodes: CanvasNode[], texts: EditTexts): { label: string; value: string } | undefined {
+  const group = nodeBarState(nodes).group
+  return group ? { label: texts.groupLabel, value: group.label ?? '' } : undefined
+}
+
+/** Das Textfeld für die Beschriftung der Kanten; bei verschiedenen Beschriftungen leer. */
+export function edgeLabelField(edges: CanvasEdge[], texts: EditTexts): { label: string; value: string } {
+  return { label: texts.edgeLabel, value: edgeBarState(edges).label ?? '' }
 }

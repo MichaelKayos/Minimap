@@ -5,12 +5,14 @@
  * archiviert oder im eingestellten Feature; dann gibt es nur Wörter, keine Felder.
  */
 import { computed } from 'vue'
-import { canMove, columnFromStage, columnOf, inTriage, isArchived, openBlockers } from '../../../../shared/workflow/board'
+import { columnFromStage, columnOf, inTriage, isArchived, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { useMessages } from '../../i18n'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore } from '../../stores/workflow'
+import { columnChoices as columnChoicesOf } from './board-view'
+import { statusComment as statusCommentOf } from './ticket-view'
 import TicketBlockerItem from './TicketBlockerItem.vue'
 import TicketColumnSelect from './TicketColumnSelect.vue'
 import TicketSessionItem from './TicketSessionItem.vue'
@@ -26,7 +28,7 @@ const column = computed(() => (config.value ? columnOf(props.ticket, config.valu
 const columnChoices = computed(() => {
   const settings = config.value
   if (!settings) return []
-  return settings.columns.filter(({ id }) => id === column.value || canMove(props.ticket, id, settings))
+  return columnChoicesOf(settings, column.value, (id) => workflow.moveRefusalOf(props.ticket, id))
 })
 /** Archiviert oder nur zu lesen: die Spalte als Wort statt als Feld. */
 const fixedColumn = computed((): string | undefined => {
@@ -45,7 +47,7 @@ const statusTitle = computed(() => {
 /** Der Tracker-Wert daneben, wenn das Wort ihn nicht schon zeigt. */
 const showToken = computed(() => !!props.ticket.status && workflow.statusLabel(props.ticket.status) !== props.ticket.status)
 /** Die Statuszeile ohne das Wort vorn, falls dahinter ein Kommentar steht. */
-const statusComment = computed(() => props.ticket.statusText.replace(/^[`*_]*[\w-]+[`*_]*\s*[—–:-]?\s*/, ''))
+const statusComment = computed(() => statusCommentOf(props.ticket.statusText))
 
 const blockers = computed(() => (props.readOnly ? [] : openBlockers(props.ticket, workflow.tickets)))
 const linked = computed(() => props.ticket.sessions.map((id) => ({

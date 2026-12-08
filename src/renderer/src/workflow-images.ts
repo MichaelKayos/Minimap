@@ -5,13 +5,10 @@
  * keinen Zugriff auf `file:`. Wer eine Adresse bekommt, gibt sie mit
  * `URL.revokeObjectURL` wieder frei, etwa beim Ausblenden.
  */
-import { markdownImages } from '../../shared/workflow/markdown'
 import { isTicketImageType, ticketImageProblem, type TicketImageProblem } from '../../shared/workflow/images'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from '../../shared/workflow/model'
 import { api } from './app/api'
 import { m } from './i18n'
-
-export { markdownImages }
 
 /** Ein Bild zum Anzeigen, oder warum es fehlt, mit Text für die Oberfläche. */
 export type LoadedTicketImage = { url: string } | { problem: 'missing' | 'refused' | 'tooLarge' | 'failed'; text: string }

@@ -14,6 +14,19 @@ import { queryPieces } from '../fuzzy'
 import { currentLocale, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
+import {
+  activeHitId,
+  countNote,
+  enterOutcome,
+  folderLabel,
+  highlightedIndex,
+  isSearching,
+  pendingEnterAfter,
+  scrollKey,
+  searchHint,
+  searchKey,
+  steppedChoice
+} from '../search/file-search-logic'
 import { nameParts } from '../search/name-parts'
 import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
@@ -42,23 +55,18 @@ const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: namePar
  * Markierung bei dieser Datei, sonst beim besten Treffer.
  */
 const chosen = ref<string>()
-const highlighted = computed(() =>
-  Math.max(0, hits.value.findIndex(({ path }) => path === chosen.value))
-)
-const activeDescendant = computed(() => (hits.value.length ? `file-hit-${highlighted.value}` : undefined))
-/** Die Treffer zur Eingabe kommen noch. */
-const busy = computed(() => !failed.value && !current.value?.done)
+const highlighted = computed(() => highlightedIndex(hits.value, chosen.value))
+const hint = computed(() => searchHint(failed.value, state.value, current.value))
+const activeDescendant = computed(() => activeHitId(hits.value.length, highlighted.value))
+const busy = computed(() => isSearching(failed.value, current.value))
 /** Solange Treffer kommen: neue Eingabe, oder die Dateien werden noch gelesen. */
-const loadingLabel = computed(() => {
-  if (state.value && !current.value) return t.value.files.fileSearch.updating
-  return current.value?.done ? undefined : t.value.files.fileSearch.reading
-})
+const loadingLabel = computed(() => (hint.value === 'updating' || hint.value === 'reading' ? t.value.files.fileSearch[hint.value] : undefined))
 /** Wie viele Treffer; fehlt, solange keine zur Eingabe da sind. */
 const countText = computed(() => {
-  if (!current.value) return undefined
-  return current.value.more ? t.value.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.value.files.fileSearch.fileCount(hits.value.length)
+  const note = countNote(current.value)
+  if (note === 'firstHits') return t.value.files.fileSearch.firstHits(SHOWN_FILE_HITS)
+  return note ? t.value.files.fileSearch.fileCount(hits.value.length) : undefined
 })
-const folderLabel = (folder: string): string => visibleName(folder) || './'
 /** Enter kam, bevor die Treffer zur Eingabe da waren. */
 let enterPending = false
 let queryStartedAt: number | undefined
@@ -71,7 +79,7 @@ const list = useTemplateRef('list')
 // Sonst öffnete Enter eine Datei außerhalb des Blicks. Ohne Änderung an ihr
 // bleibt, wohin der Nutzer gescrollt hat.
 watch(
-  () => [state.value?.input, highlighted.value, hits.value[highlighted.value]?.path].join('\0'),
+  () => scrollKey(state.value?.input, highlighted.value, hits.value),
   () => list.value?.children[highlighted.value]?.scrollIntoView({ block: 'nearest' }),
   { flush: 'post' }
 )
@@ -92,9 +100,9 @@ function pick(hit: FileHit): void {
 
 /** Öffnet nur, was zur Eingabe passt, nicht einen Treffer von davor. */
 function enter(): void {
-  const hit = hits.value[highlighted.value]
-  if (hit) pick(hit)
-  else enterPending = !current.value?.done
+  const outcome = enterOutcome(hits.value[highlighted.value], current.value)
+  if ('open' in outcome) pick(outcome.open)
+  else enterPending = outcome.pending
 }
 
 function received(next: SearchState): void {
@@ -103,35 +111,34 @@ function received(next: SearchState): void {
     measureAfterPaint('minimap.search.results', queryStartedAt)
     queryStartedAt = undefined
   }
-  if (!enterPending || next.input !== query.value) return
-  if (next.hits.length) {
+  const pending = pendingEnterAfter(enterPending, next, query.value)
+  if (pending === 'open') {
     enterPending = false
     enter()
-  } else if (next.done) enterPending = false
+  } else if (pending === 'drop') enterPending = false
 }
 
 function move(step: number): void {
-  const count = hits.value.length
-  if (count) chosen.value = hits.value[(highlighted.value + step + count) % count]!.path
+  const choice = steppedChoice(hits.value, highlighted.value, step)
+  if (choice !== undefined) chosen.value = choice
 }
 
 function keydown(event: KeyboardEvent): void {
-  if (event.isComposing) return
-  if (event.key === 'Escape') {
+  const { action, swallowed } = searchKey({
+    key: event.key,
+    isComposing: event.isComposing,
+    repeat: event.repeat,
+    inField: event.target === field.value
+  })
+  if (!swallowed) return
+  event.preventDefault()
+  if (action === 'close') {
     // Esc schließt nur die Suche, nicht auch die Vorschau darunter.
     event.stopPropagation()
-    event.preventDefault()
     emit('close')
-    return
-  }
-  if (event.target !== field.value) return
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    move(event.key === 'ArrowDown' ? 1 : -1)
-  } else if (event.key === 'Enter') {
-    event.preventDefault()
-    if (!event.repeat) enter()
-  }
+  } else if (action === 'next') move(1)
+  else if (action === 'previous') move(-1)
+  else if (action === 'enter') enter()
 }
 
 // Der Fokus bleibt im Feld, auch bei einem Klick auf Treffer, Hinweise oder den
@@ -236,9 +243,9 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
-      <p v-if="failed" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
+      <p v-if="hint === 'failed'" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
       <LoadingNotice v-else-if="loadingLabel" class="hint" :label="loadingLabel" />
-      <p v-else-if="!hits.length" class="hint" role="status">
+      <p v-else-if="hint === 'noMatch'" class="hint" role="status">
         {{ t.files.fileSearch.noMatch }}
       </p>
       <p v-if="state?.unreadable" class="hint">

@@ -4,6 +4,8 @@ import type { HistoryEntry, Session } from '../../../shared/session'
 import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
 import { readableError, type ReadableError } from '../readable-error'
+import { handlesEscape, leaveKind } from '../preview/escape'
+import { canTakeOver as canTakeOverSession, isAtEnd, mergeRendered, topLineIndex } from '../preview/reading'
 import { createRenderer } from '../preview/renderer'
 import { useSessionOf } from '../session-of'
 import { useTerminalsStore } from '../stores/terminals'
@@ -38,7 +40,7 @@ const scroller = ref<HTMLElement>()
 const resumeFailure = computed(() => terminals.resumeFailures.get(props.sessionId))
 // Übernehmen geht nur aus einem Terminal: Dort lässt sich `/bg` tippen.
 const hostApp = computed(() => session.value?.hostApp)
-const canTakeOver = computed(() => session.value?.location === 'terminal' && !hostApp.value)
+const canTakeOver = computed(() => canTakeOverSession(session.value))
 const hintOpen = ref(false)
 // Läuft die Session nicht mehr im Terminal, ist der Hinweis überholt.
 watch([() => props.sessionId, canTakeOver], () => (hintOpen.value = false))
@@ -47,10 +49,8 @@ watch([() => props.sessionId, canTakeOver], () => (hintOpen.value = false))
 function topLine(el: HTMLElement): { index: number; offset: number } | undefined {
   const top = el.getBoundingClientRect().top
   const lines = Array.from(el.children)
-  // Ein schmaler Rest der vorigen Nachricht oberhalb der Lesezeile soll nicht
-  // die Position bestimmen, wenn sich gerade diese Nachricht noch umformt.
-  const index = lines.findIndex((line) => line.getBoundingClientRect().bottom > top + 16)
-  return index < 0 ? undefined : { index, offset: lines[index]!.getBoundingClientRect().top - top }
+  const index = topLineIndex(lines.map((line) => line.getBoundingClientRect().bottom), top)
+  return index === undefined ? undefined : { index, offset: lines[index]!.getBoundingClientRect().top - top }
 }
 
 /**
@@ -59,7 +59,7 @@ function topLine(el: HTMLElement): { index: number; offset: number } | undefined
  */
 async function keepingPlace(change: () => void): Promise<void> {
   const el = scroller.value
-  const atEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40
+  const atEnd = !el || isAtEnd(el)
   const place = !atEnd && el ? topLine(el) : undefined
   change()
   await nextTick()
@@ -104,20 +104,19 @@ let rendering = false
 const renderer = createRenderer((job, result) => {
   rendering = false
   if (job.kind !== 'markdowns') return
-  // Nur was die Session noch zeigt: Sonst wüchse die Ablage mit jedem Wechsel.
   const shown = new Set(
     history.value?.flatMap((entry) => (entry.kind === 'message' ? [entry.text] : []))
   )
-  const next = new Map([...rendered.value].filter(([text]) => shown.has(text)))
-  current = new Set([...current].filter((text) => shown.has(text)))
-  // Ein Auftrag von vor dem Umschalten: besser als Klartext, aber nicht fertig.
-  const upToDate = job.uiLanguage === currentLanguage()
-  job.texts.forEach((text, index) => {
-    const html = result.htmls?.[index] ?? null
-    if (upToDate || html !== null || !next.has(text)) next.set(text, html)
-    if (upToDate) current.add(text)
+  const merged = mergeRendered({
+    before: { rendered: rendered.value, current },
+    shown,
+    texts: job.texts,
+    htmls: result.htmls,
+    jobLanguage: job.uiLanguage,
+    language: currentLanguage()
   })
-  void keepingPlace(() => (rendered.value = next))
+  current = merged.current
+  void keepingPlace(() => (rendered.value = merged.rendered))
   renderMore()
 })
 // Immer nur ein Auftrag zugleich: So stellt ein Live-Update nichts doppelt dar.
@@ -155,10 +154,10 @@ watch([() => props.sessionId, () => session.value?.lastActivity], load, { immedi
 
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
-  if (event.key !== 'Escape' || event.defaultPrevented) return
-  if (terminals.dialogOpen || terminals.pickerOpen || terminals.searchOpen ||
-      terminals.renameId || hintOpen.value || !props.active) return
-  if (props.split || props.secondary) emit('close')
+  const blocked = () =>
+    terminals.dialogOpen || terminals.pickerOpen || terminals.searchOpen || !!terminals.renameId || hintOpen.value
+  if (!handlesEscape(event, props.active, blocked)) return
+  if (leaveKind(props.split || props.secondary) === 'close') emit('close')
   else emit('back')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))

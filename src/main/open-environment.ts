@@ -75,7 +75,7 @@ function showError(parent: BrowserWindow | null, message: string, error: unknown
  * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
  * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
  */
-async function openEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
+export async function openEnvironment(path: string, origin: BrowserWindow | null): Promise<void> {
   let resolved: string
   try {
     // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.

@@ -1,36 +1,63 @@
 /**
- * Was „Neues Ticket“ und „Neuer Bug“ an den Hauptprozess schicken und was der
- * Dialog sagt, wenn das Anlegen nicht klappt. Ohne Seiteneffekte, damit es
- * sich ohne Oberfläche prüfen lässt.
+ * Regeln von „Neues Ticket“ und „Neuer Bug“ ohne Vue: was noch fehlt, die
+ * Datei, die entstehen wird, die Anfrage an den Hauptprozess und was ein
+ * Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt. Ohne Seiteneffekte.
  */
 import type { Messages } from '../../../../shared/i18n'
-import type { CreateResult } from '../../../../shared/workflow/model'
+import { nextNumber } from '../../../../shared/workflow/board'
+import { folderSlug } from '../../../../shared/workflow/markdown'
+import type { CreateResult, TicketImage } from '../../../../shared/workflow/model'
 
-/** Die Felder des Dialogs. `images` nur beim Bug. */
-export interface NewTicketFields<Image> {
-  bug: boolean
-  feature: string
+/** Ein Bild für die Anfrage: die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer. */
+interface RequestImage {
+  type: TicketImage['type']
+  data: Uint8Array<ArrayBuffer>
+}
+
+export interface TicketFields {
   title: string
   type: string
+  /** Die Beschreibung eines Tickets; bei einem Bug leer, dort gilt `actual`. */
   description: string
   actual: string
   expected: string
   steps: string
-  images: Image[]
 }
 
-/**
- * Die Angaben für `createTicket`. Ein Bug hat den Typ `bug`, „Was passiert“ als
- * Beschreibung und seine drei Abschnitte; Bilder nur, wenn es welche gibt.
- */
-export function newTicketInput<Image>(fields: NewTicketFields<Image>) {
-  const { feature, actual, expected, steps, images } = fields
-  const title = fields.title.trim()
-  if (!fields.bug) return { feature, title, type: fields.type, description: fields.description }
+/** Pflichtfelder, die noch leer sind: der Titel, bei einem Bug dazu „Was passiert“. */
+type MissingField = 'title' | 'actual'
+
+export function missingFields(fields: Pick<TicketFields, 'title' | 'actual'>, bug: boolean): MissingField[] {
+  return [...(fields.title.trim() ? [] : ['title' as const]), ...(bug && !fields.actual.trim() ? ['actual' as const] : [])]
+}
+
+/** Erst wenn schon etwas eingetragen ist, sagt der Fuß, was noch fehlt. */
+export function startedTyping(fields: Pick<TicketFields, 'title' | 'description' | 'actual' | 'expected' | 'steps'>): boolean {
+  return [fields.title, fields.description, fields.actual, fields.expected, fields.steps].some((value) => !!value.trim())
+}
+
+/** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
+export function ticketResultPath(featurePath: string | undefined, numbers: readonly string[], title: string): string {
+  return `${featurePath ?? ''}/issues/${nextNumber(numbers)}-${folderSlug(title) || 'ticket'}.md`
+}
+
+/** Wie der Knopf heißt: beim Schreiben „Wird angelegt“, mit Session die Vorlage, sonst „Anlegen“. */
+type SubmitLabel = 'busy' | 'template' | 'create'
+
+export function submitLabelKind(busy: boolean, startSession: boolean, hasTemplate: boolean): SubmitLabel {
+  return busy ? 'busy' : startSession && hasTemplate ? 'template' : 'create'
+}
+
+/** Die Anfrage an den Hauptprozess; Bilder nur bei einem Bug und nur, wenn es welche gibt. */
+export function createTicketRequest(feature: string, fields: TicketFields, bug: boolean, images: readonly RequestImage[]) {
+  if (!bug) return { feature, title: fields.title.trim(), type: fields.type, description: fields.description }
   return {
-    feature, title, type: 'bug', description: actual,
-    bug: { actual, expected, steps },
-    ...(images.length ? { images } : {})
+    feature,
+    title: fields.title.trim(),
+    type: 'bug',
+    description: fields.actual,
+    bug: { actual: fields.actual, expected: fields.expected, steps: fields.steps },
+    ...(images.length ? { images: images.map(({ type, data }) => ({ type, data })) } : {})
   }
 }
 

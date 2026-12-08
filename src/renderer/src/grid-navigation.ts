@@ -45,3 +45,12 @@ export function nextTile(boxes: readonly Box[], from: number, key: GridKey): num
   })
   return best?.index
 }
+
+/**
+ * Die Taste, mit der es im Raster weitergeht. Mit Alt, Strg, Cmd oder Umschalt
+ * keine: Solche Kürzel gehören anderen.
+ */
+export function gridKeyOf(event: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>): GridKey | undefined {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return undefined
+  return isGridKey(event.key) ? event.key : undefined
+}

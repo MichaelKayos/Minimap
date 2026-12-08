@@ -6,11 +6,11 @@
  * - sonst, wenn es offene Tickets gibt: „Verknüpfen …“ öffnet die Auswahl.
  */
 import { computed, ref } from 'vue'
-import { isOpenWork, ticketOfSession } from '../../../../shared/workflow/board'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import LinkTicketDialog from './LinkTicketDialog.vue'
+import { featureTitle as titleOf, sessionTicket } from './ticket-view'
 
 const props = defineProps<{ sessionId: string | undefined }>()
 
@@ -18,21 +18,13 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 const picking = ref(false)
 
-const featureTitle = (id: string): string => workflow.features.find((feature) => feature.id === id)?.title ?? id
+const featureTitle = (id: string): string => titleOf(workflow.features, id)
 
-const ticket = computed(() => (props.sessionId ? ticketOfSession(workflow.tickets, props.sessionId) : undefined))
-/** Die gescheiterte Verknüpfung dieser Session, mit dem Ticket, falls es noch da ist. */
-const failed = computed(() => {
-  if (!props.sessionId || ticket.value) return undefined
-  const link = workflow.failedLinks.find(({ sessionId }) => sessionId === props.sessionId)
-  if (!link) return undefined
-  const target = workflow.tickets.find(({ path }) => path === link.path)
-  return { label: target ? `${featureTitle(target.feature)} #${target.number}` : link.path }
-})
-/** Verknüpfen lohnt nur, wenn es ein offenes Ticket in einem aktiven Feature gibt. */
-const canLink = computed(() => !!props.sessionId && !ticket.value && !failed.value &&
-  workflow.tickets.some((one) => isOpenWork(one) &&
-    !workflow.features.find(({ id }) => id === one.feature)?.sunset))
+/** Verknüpft, gescheitert oder das Angebot (`sessionTicket`); verknüpfen lohnt nur mit offenem Ticket in aktivem Feature. */
+const state = computed(() => sessionTicket(props.sessionId, workflow.tickets, workflow.features, workflow.failedLinks))
+const ticket = computed(() => (state.value?.kind === 'linked' ? state.value.ticket : undefined))
+const failed = computed(() => (state.value?.kind === 'failed' ? state.value : undefined))
+const canLink = computed(() => state.value?.kind === 'offer')
 </script>
 
 <template>

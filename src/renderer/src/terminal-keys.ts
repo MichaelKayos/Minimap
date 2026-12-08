@@ -132,3 +132,30 @@ export function terminalKeysFor(host: Pick<HostInfo, 'id'>): TerminalKeys | unde
   if (host.id === 'darwin') return undefined
   return { pasteImage: PASTE_IMAGE[host.id], keyActionOf, mouseActionOf, droppedPathsText }
 }
+
+/** Das Terminal ist bedienbar: im Vollbild und mit laufendem attach. */
+export function terminalIsOperable(terminal: { fullscreen: boolean; attachState: string }): boolean {
+  return terminal.fullscreen && terminal.attachState === 'running'
+}
+
+/**
+ * Die rechte Taste gehört dem Rechtsklick oben. Im Mausmodus meldete xterm.js
+ * sie sonst auch an claude, und claude fügte selbst noch einmal ein (T14).
+ * `true`: xterm.js bekommt das Ereignis nicht.
+ */
+export function keepsRightButton(
+  event: { button: number },
+  terminal: { fullscreen: boolean; attachState: string; hasKeys: boolean }
+): boolean {
+  return event.button === 2 && terminal.hasKeys && terminalIsOperable(terminal)
+}
+
+/**
+ * Claude meldet sich jede Mausbewegung (Mausmodus 1003, SGR-Meldungen). xterm.js zählt die
+ * Meldung als Eingabe und hebt die Markierung auf, bevor Strg+C oder der
+ * Rechtsklick sie kopieren. Darum gehen Bewegungen ohne Taste nicht an claude,
+ * solange etwas markiert ist (T14). `true`: xterm.js bekommt das Ereignis nicht.
+ */
+export function keepsSelection(event: { buttons: number }, terminal: { hasKeys: boolean; hasSelection: boolean }): boolean {
+  return event.buttons === 0 && terminal.hasKeys && terminal.hasSelection
+}

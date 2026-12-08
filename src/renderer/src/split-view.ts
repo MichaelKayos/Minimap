@@ -108,3 +108,31 @@ export function shares(view: SplitView): { left: number; right: number } {
   const left = view.divider ?? 50
   return { left, right: 100 - left }
 }
+
+/** Geteilt, und diese Hälfte bekommt die Tastatur: Ihre Kopfzeile ist hervorgehoben. */
+export function isActiveHalf(view: SplitView, half: Half): boolean {
+  return !!view.second && view.active === half
+}
+
+/**
+ * Die Klassen einer Hälfte im Hauptbereich: halbiert, wohin sie rückt und ob
+ * sie die aktive ist. Die erste ist schon halbiert, während man zieht.
+ */
+export function halfClass(view: SplitView, half: Half): Record<'half' | 'at-left' | 'at-right' | 'current', boolean> {
+  const layout = placement(view)
+  const side = half === 'primary' ? layout.primary : layout.secondary
+  return {
+    half: half === 'secondary' || layout.primary !== 'full',
+    'at-left': side === 'left',
+    'at-right': side === 'right',
+    current: half === 'primary' ? isActiveHalf(view, 'primary') : view.active === 'secondary'
+  }
+}
+
+/** Der Anteil einer Hälfte am Hauptbereich als CSS-Variable; im Vollbild keiner. */
+export function shareStyle(view: SplitView, half: Half): Record<string, string> {
+  const layout = placement(view)
+  const side = half === 'primary' ? layout.primary : layout.secondary
+  if (side === undefined || side === 'full') return {}
+  return { '--main-share': `${shares(view)[side]}%` }
+}

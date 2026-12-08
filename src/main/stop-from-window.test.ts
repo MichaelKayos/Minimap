@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId, claudeCli } from './adapters/claude-cli'
+import { useLanguage } from '../shared/i18n/current'
 import type { ListedNow } from './sessions/activity'
 import type { StopDependencies } from './stop'
 import { stopFromWindow } from './stop-from-window'
@@ -139,5 +140,50 @@ describe('Beenden aus einem Fenster', () => {
     vi.mocked(askStop).mockResolvedValue(false)
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
     expect(askStop).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldungen, %s', (host) => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    useLanguage('de')
+  })
+
+  it('zeigt ein gescheitertes Beenden als Hinweis im Fenster mit der Ausgabe des Befehls', async () => {
+    const deps = dependencies(host)
+    deps.platform.runClaude.mockResolvedValue({ stdout: '', stderr: 'could not reach the session', exitCode: 1 })
+    vi.mocked(askStop).mockResolvedValue(true)
+    vi.mocked(hasTerminalWork).mockReturnValue(false)
+
+    await expect(stopFromWindow(deps, 'fehler-' + host, 'Beenden scheitert', owner, vi.fn())).resolves.toBe(false)
+
+    expect(showNotice).toHaveBeenCalledTimes(1)
+    const [target, notice] = vi.mocked(showNotice).mock.calls[0]!
+    expect(target).toBe(owner)
+    expect(notice.message).toBe('„Beenden scheitert“ ließ sich nicht beenden.')
+    expect(notice.detail).toContain('could not reach the session')
+  })
+
+  it('meldet den Hinweis auf Englisch, wenn die App Englisch spricht', async () => {
+    const deps = dependencies(host)
+    deps.platform.runClaude.mockResolvedValue({ stdout: '', stderr: 'nope', exitCode: 1 })
+    vi.mocked(askStop).mockResolvedValue(true)
+    vi.mocked(hasTerminalWork).mockReturnValue(false)
+    useLanguage('en')
+
+    await stopFromWindow(deps, 'englisch-' + host, 'Draft', owner, vi.fn())
+    expect(vi.mocked(showNotice).mock.calls[0]![1]).toMatchObject({ message: 'Could not end "Draft".' })
+  })
+
+  it('meldet Erfolg mit true, vergisst den Ort und stößt den neuen Stand für die Fenster an', async () => {
+    const deps = dependencies(host)
+    vi.mocked(askStop).mockResolvedValue(true)
+    vi.mocked(hasTerminalWork).mockReturnValue(false)
+
+    await expect(stopFromWindow(deps, 'ablauf-' + host, 'Entwurf', owner, vi.fn())).resolves.toBe(true)
+
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    expect(deps.forgetLocation).toHaveBeenCalledWith('ablauf-' + host)
+    expect(deps.schedulePush).toHaveBeenCalled()
   })
 })

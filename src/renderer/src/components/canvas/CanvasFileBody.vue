@@ -4,11 +4,10 @@
  * Datei, sonst eine Karte mit dem Grund. Die Wurzel ist `.body` des Knotens.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { PREVIEW_IMAGE_BYTES } from '../../../../shared/explorer'
 import type { CanvasNode } from '../../../../shared/canvas/model'
 import { useCanvasContext } from '../../canvas/context'
+import { cardReason as fileCardReason, fileDisplayName, headingTarget, isMarkdownPath } from '../../canvas/node-view'
 import { useMessages } from '../../i18n'
-import { visibleName } from '../../mention'
 import MarkdownView from '../MarkdownView.vue'
 
 const props = defineProps<{ node: CanvasNode }>()
@@ -17,13 +16,10 @@ const context = useCanvasContext()
 const t = useMessages()
 
 const filePath = computed(() => (props.node.type === 'file' ? props.node.file : undefined))
-const fileName = computed(() => {
-  const path = filePath.value ?? ''
-  return visibleName(path.slice(path.lastIndexOf('/') + 1))
-})
+const fileName = computed(() => fileDisplayName(filePath.value))
 const resolvedPath = computed(() => (filePath.value ? context.resolved(filePath.value) : undefined))
 const preview = computed(() => (filePath.value ? context.file(filePath.value) : undefined))
-const isMarkdownFile = computed(() => /\.(md|markdown)$/i.test(filePath.value ?? ''))
+const isMarkdownFile = computed(() => isMarkdownPath(filePath.value))
 const fileHtml = computed(() => (filePath.value ? context.html(`f:${filePath.value}`) : undefined))
 const imageUrl = computed(() => (filePath.value ? context.image(filePath.value) : undefined))
 const imageBroken = ref(false)
@@ -34,28 +30,16 @@ function openFile(): void {
   if (resolvedPath.value) context.openFile(resolvedPath.value)
 }
 
-const megabytes = `${PREVIEW_IMAGE_BYTES / (1024 * 1024)} MB`
 /** Warum es keinen Inhalt gibt, sonst `undefined`; dann steht eine Karte da. */
-const cardReason = computed<string | undefined>(() => {
-  const current = preview.value
-  const texts = t.value.files.preview
-  if (!current) return undefined
-  if (current.kind === 'unavailable') {
-    return { missing: texts.missing, outside: texts.outside, unreadable: texts.unreadable }[current.reason]
-  }
-  if (current.kind === 'none') return current.tooLarge ? texts.imageTooLarge(megabytes) : t.value.files.canvas.noPreview
-  if (current.kind === 'text' && !isMarkdownFile.value) return t.value.files.canvas.noPreview
-  if (imageBroken.value) return t.value.files.canvas.imageBroken
-  return undefined
-})
+const cardReason = computed(() =>
+  fileCardReason(preview.value, { markdown: isMarkdownFile.value, imageBroken: imageBroken.value }, t.value.files)
+)
 
 const scroller = ref<HTMLElement>()
 /** `#Überschrift` im Knoten: scrollt dorthin. `#^block` und alles andere zeigt die ganze Datei. */
 async function scrollToHeading(): Promise<void> {
-  const subpath = props.node.subpath
-  if (!subpath || !fileHtml.value) return
-  const target = subpath.slice(subpath.lastIndexOf('#') + 1).trim().toLowerCase()
-  if (!target || target.startsWith('^')) return
+  const target = headingTarget(props.node.subpath)
+  if (!target || !fileHtml.value) return
   await nextTick()
   const heading = [...(scroller.value?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].find(
     (h) => h.textContent?.trim().toLowerCase() === target

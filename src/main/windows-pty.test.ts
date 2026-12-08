@@ -162,6 +162,14 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     expect(log.logError).toHaveBeenCalledWith('ConPTY-Helfer: verschluckte Fehler', 'write 2')
   })
 
+  it('protokolliert ein fehlendes mitgeliefertes ConPTY genau einmal, auch bei mehreren Meldungen', () => {
+    windowsPty.startPtyHelper()
+    helper().emit('message', { kind: 'conpty-missing', path: 'C:/app/conpty.dll' })
+    helper().emit('message', { kind: 'conpty-missing', path: 'C:/app/conpty.dll' })
+    const missing = log.logError.mock.calls.filter(([name]) => String(name).startsWith('Mitgeliefertes ConPTY fehlt'))
+    expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'C:/app/conpty.dll']])
+  })
+
   it('nennt ein fehlendes mitgeliefertes ConPTY beim Start und meldet es danach nur einmal', () => {
     windowsPty.startPtyHelper()
     helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: false, path: 'conpty.dll' } })

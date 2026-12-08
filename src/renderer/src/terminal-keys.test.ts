@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { droppedPathsText, keyActionOf, mouseActionOf, terminalKeysFor, type KeyInput } from './terminal-keys'
+import {
+  droppedPathsText,
+  keepsRightButton,
+  keepsSelection,
+  keyActionOf,
+  mouseActionOf,
+  terminalIsOperable,
+  terminalKeysFor,
+  type KeyInput
+} from './terminal-keys'
 
 const key = (input: Partial<KeyInput> & Pick<KeyInput, 'key'>): KeyInput => ({
   type: 'keydown', code: '', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false,
@@ -96,5 +105,37 @@ describe('Dateien aus dem Windows-Explorer aufs Terminal', () => {
 
   it('lässt leere Pfade weg: Dann kam nichts aus dem Dateisystem', () => {
     expect(droppedPathsText(['', ''])).toBe('')
+  })
+})
+
+describe('Mausmeldungen im Mausmodus (T14)', () => {
+  const operable = { fullscreen: true, attachState: 'running', hasKeys: true }
+
+  it('ist nur im Vollbild mit laufendem attach bedienbar', () => {
+    expect(terminalIsOperable(operable)).toBe(true)
+    expect(terminalIsOperable({ ...operable, fullscreen: false })).toBe(false)
+    expect(terminalIsOperable({ ...operable, attachState: 'ended' })).toBe(false)
+  })
+
+  it('hält die rechte Taste von claude fern, damit der Rechtsklick nur einmal einfügt', () => {
+    expect(keepsRightButton({ button: 2 }, operable)).toBe(true)
+    expect(keepsRightButton({ button: 0 }, operable)).toBe(false)
+    expect(keepsRightButton({ button: 1 }, operable)).toBe(false)
+  })
+
+  it('lässt die rechte Taste durch, wo der Rechtsklick nichts tut', () => {
+    expect(keepsRightButton({ button: 2 }, { ...operable, fullscreen: false })).toBe(false)
+    expect(keepsRightButton({ button: 2 }, { ...operable, attachState: 'starting' })).toBe(false)
+    expect(keepsRightButton({ button: 2 }, { ...operable, hasKeys: false })).toBe(false)
+  })
+
+  it('hält Bewegungen ohne Taste zurück, solange etwas markiert ist', () => {
+    expect(keepsSelection({ buttons: 0 }, { hasKeys: true, hasSelection: true })).toBe(true)
+  })
+
+  it('lässt Bewegungen durch ohne Markierung, mit gedrückter Taste (Markieren) und ohne Tastenbelegung', () => {
+    expect(keepsSelection({ buttons: 0 }, { hasKeys: true, hasSelection: false })).toBe(false)
+    expect(keepsSelection({ buttons: 1 }, { hasKeys: true, hasSelection: true })).toBe(false)
+    expect(keepsSelection({ buttons: 0 }, { hasKeys: false, hasSelection: true })).toBe(false)
   })
 })

@@ -9,7 +9,6 @@
  * Kommentare. Unten eine Zeile Aktionen mit dem, was sie bewirken (`TicketFooter`).
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { isArchived, isClosed } from '../../../../shared/workflow/board'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { shortcutsFor } from '../../shortcuts'
@@ -17,6 +16,7 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { useTicketNextStep } from './ticket-next-step'
+import { detailsKey, ticketAccess } from './ticket-view'
 import TicketBrief from './TicketBrief.vue'
 import TicketComments from './TicketComments.vue'
 import TicketConfirmDialog from './TicketConfirmDialog.vue'
@@ -34,21 +34,18 @@ const panel = useTemplateRef('panel')
 const heading = useTemplateRef('heading')
 
 const ticket = computed(() => workflow.ticket)
-const archived = computed(() => !!ticket.value && isArchived(ticket.value))
 const sunset = computed(() => !!ticket.value && workflow.isSunset(ticket.value.feature))
+/** Was die Details erlauben (`ticketAccess`): nur lesen, und warum; „Wieder öffnen“. */
+const access = computed(() => (ticket.value ? ticketAccess(ticket.value, sunset.value) : undefined))
+const archived = computed(() => !!access.value?.archived)
 /**
  * Geschlossen, archiviert oder im eingestellten Feature: nur lesen.
  * Archivieren und Wiederherstellen gehen trotzdem, Wieder öffnen bei geschlossenen.
  */
-const closed = computed(() => !!ticket.value && (isClosed(ticket.value) || archived.value || sunset.value))
-/** Geschlossen, aber nicht archiviert und das Feature läuft noch: „Wieder öffnen“. */
-const reopenable = computed(() => !!ticket.value && isClosed(ticket.value) && !archived.value && !sunset.value)
+const closed = computed(() => !!access.value?.readOnly)
+const reopenable = computed(() => !!access.value?.reopenable)
 /** Nur zur Anzeige: warum das Ticket nur zu lesen ist. */
-const readOnlyReason = computed<'archived' | 'sunset' | 'closed' | undefined>(() => {
-  if (archived.value) return 'archived'
-  if (sunset.value) return 'sunset'
-  return closed.value ? 'closed' : undefined
-})
+const readOnlyReason = computed(() => access.value?.reason)
 const busy = computed(() => !!ticket.value && workflow.isBusy(ticket.value.path))
 const isBug = computed(() => ticket.value?.type === 'bug')
 
@@ -106,21 +103,18 @@ watch(() => workflow.ticketPath, async (path) => {
 /* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet, Strg/Cmd+1 und 2 wechseln die Ansicht. */
 const choosing = ref(false)
 function keydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || choosing.value || document.querySelector('dialog:modal')) return
-  if (event.key === 'Escape') {
-    event.preventDefault()
+  const action = detailsKey(event, {
+    modifier: event[shortcut.modifier],
+    covered: choosing.value || !!document.querySelector('dialog:modal'),
+    canPrimary: !!openFirst.value || !!next.value?.canStart
+  })
+  if (!action) return
+  event.preventDefault()
+  if (action === 'close') {
     workflow.closeTicket()
     void nextTick(() => document.querySelector<HTMLElement>('.card-title[aria-current], #board-title')?.focus())
-    return
-  }
-  if (!event[shortcut.modifier] || event.shiftKey || event.altKey) return
-  if (event.key === 'Enter' && (openFirst.value || next.value?.canStart)) {
-    event.preventDefault()
-    primary()
-  } else if (event.key === '1' || event.key === '2') {
-    event.preventDefault()
-    workflow.tab = event.key === '1' ? 'overview' : 'markdown'
-  }
+  } else if (action === 'primary') primary()
+  else workflow.tab = action
 }
 </script>
 

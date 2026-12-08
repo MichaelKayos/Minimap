@@ -9,17 +9,16 @@ import type { Criterion, Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { criteriaProgress, criterionChecked } from './ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
-const checkedCount = computed(() => props.ticket.criteria.filter(({ checked }) => checked).length)
+const criteria = computed(() => criteriaProgress(props.ticket.criteria))
+const checkedCount = computed(() => criteria.value.checked)
 /** Nur zur Anzeige: Anteil geprüfter Kriterien für den Balken. */
-const progress = computed(() => {
-  const all = props.ticket.criteria.length
-  return all ? Math.round((checkedCount.value / all) * 100) : 0
-})
+const progress = computed(() => criteria.value.percent)
 
 /** Was im Feld für ein neues Kriterium steht; bei den Details, damit es einen Wechsel des Reiters übersteht. */
 const newCriterion = defineModel<string>('draft', { required: true })
@@ -57,7 +56,7 @@ function removeCriterion(index: number, criterion: Criterion): void {
 async function setCriterion(event: Event, index: number, label: string): Promise<void> {
   const box = event.target as HTMLInputElement
   await workflow.update(props.ticket.path, { kind: 'criterion', index, label, checked: box.checked })
-  box.checked = !!workflow.ticket?.criteria.find((criterion, at) => at === index && criterion.label === label)?.checked
+  box.checked = criterionChecked(workflow.ticket, index, label)
 }
 </script>
 

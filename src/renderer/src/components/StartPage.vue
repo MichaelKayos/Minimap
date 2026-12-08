@@ -8,6 +8,16 @@ import { api } from '../app/api'
 import { readableError, type ReadableError } from '../readable-error'
 import { useMessages } from '../i18n'
 import { shortcutsFor } from '../shortcuts'
+import {
+  ariaShortcut,
+  indexAfterForget,
+  needYouCount,
+  nextEntryIndex,
+  noEnvironments as listIsEmpty,
+  overviewFailed as numbersMissing,
+  startCards,
+  UNDO_MS
+} from '../start-page'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ErrorDetails from './ErrorDetails.vue'
@@ -24,20 +34,13 @@ const overviewUnavailable = ref(false)
 const opening = ref<string>()
 let overviewRevision = 0
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
-const cards = computed(() =>
-  environments.value?.map((environment) => ({
-    environment,
-    overview: overviews.value[environment.path]
-  }))
-)
+const cards = computed(() => startCards(environments.value, overviews.value))
 /** Wie viele Ordner eine Session haben, die dich braucht: Das steht zuerst da. */
-const needYou = computed(
-  () => cards.value?.filter(({ environment, overview }) => !environment.missing && overview?.status === 'needs-you').length ?? 0
-)
+const needYou = computed(() => needYouCount(cards.value))
 /** Die Liste ist geladen und leer. */
-const noEnvironments = computed(() => environments.value?.length === 0)
+const noEnvironments = computed(() => listIsEmpty(environments.value))
 /** Die Zahlen fehlen, obwohl es Karten gibt, die sie zeigen würden. */
-const overviewFailed = computed(() => overviewUnavailable.value && !!cards.value?.length)
+const overviewFailed = computed(() => numbersMissing(overviewUnavailable.value, cards.value))
 const unsubscribe: (() => void)[] = []
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
@@ -114,7 +117,6 @@ const { choose: chooseEnvironment } = api.environments
 /** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
 const forgotten = ref<RecentEnvironment>()
 let forgottenTimer: ReturnType<typeof setTimeout> | undefined
-const UNDO_MS = 8000
 
 /** Die Einträge, die die Pfeiltasten der Reihe nach erreichen: Karten und das Entfernen fehlender Ordner. */
 function entries(): HTMLElement[] {
@@ -128,7 +130,7 @@ async function restoreFocus(): Promise<void> {
   focusAfterForget = undefined
   await nextTick()
   const items = entries()
-  const target = items[Math.min(index, items.length - 1)] ?? undoButton.value
+  const target = items[indexAfterForget(index, items.length)] ?? undoButton.value
   target?.focus()
 }
 
@@ -179,10 +181,10 @@ function moveFocus(event: KeyboardEvent): void {
   const items = entries()
   const index = items.indexOf(document.activeElement as HTMLElement)
   if (index < 0) return
-  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key]
+  const next = nextEntryIndex(event.key, index, items.length)
   if (next === undefined) return
   event.preventDefault()
-  items[Math.max(0, Math.min(next, items.length - 1))]?.focus()
+  items[next]?.focus()
 }
 </script>
 
@@ -195,7 +197,7 @@ function moveFocus(event: KeyboardEvent): void {
         type="button"
         class="button primary open"
         :title="shortcut.titled(t.start.openFolder, 'openFolder')"
-        :aria-keyshortcuts="shortcut.command('openFolder').replace('Cmd', 'Meta').replace('Ctrl', 'Control')"
+        :aria-keyshortcuts="ariaShortcut(shortcut.command('openFolder'))"
         @click="chooseEnvironment()"
       >
         <AppIcon name="plus" />

@@ -3,6 +3,7 @@
  * eine Session öffnen, die dich braucht oder läuft, sonst die nächste starten,
  * mit der Standard-Vorlage der Karte (session-templates/05). Dazu die Zeile
  * über den Aktionen: was der Hauptknopf bewirkt oder warum er nicht geht.
+ * Die Entscheidungen stehen in `ticket-view.ts`; hier nur die Verdrahtung mit den Stores.
  */
 import { computed, type Ref } from 'vue'
 import { closeRefusal } from '../../../../shared/workflow/board'
@@ -13,6 +14,7 @@ import { useMessages } from '../../i18n'
 import { useSessionsStore } from '../../stores/sessions'
 import { canOpen, useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
+import { footerHint as footerHintOf, nextSession } from './ticket-view'
 
 interface TicketFlags {
   /** Nur zu lesen: geschlossen, archiviert oder im eingestellten Feature. */
@@ -31,8 +33,7 @@ export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, reo
   const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
   const next = computed(() => (ticket.value && !closed.value ? workflow.nextStart(ticket.value) : undefined))
   const openFirst = computed(() => {
-    const found = next.value?.preferOpen ? next.value.session : undefined
-    const session = found && sessions.sessions?.find(({ id }) => id === found.id)
+    const session = next.value?.preferOpen ? nextSession(next.value, sessions.sessions) : undefined
     return session && canOpen(session) ? session : undefined
   })
   /* Der Start mit der Standard-Vorlage der Karte; der Pfeil daneben wählt eine andere. */
@@ -41,14 +42,15 @@ export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, reo
   const footerHint = computed(() => {
     const current = ticket.value
     if (!current) return ''
-    if (reopenable.value) return t.value.workflow.reopen.hint(trackerStatus(current.resolvedFrom))
-    const step = next.value
-    if (!step) return ''
-    if (openFirst.value) return t.value.workflow.ticketDetails.openHint[openFirst.value.status ?? ''] ?? ''
-    if (!step.canStart) return step.reason ? t.value.workflow.startRefusal[step.reason] : ''
-    if (!refusal.value) return t.value.workflow.ticketDetails.closeHint
     const target = template.value && workflow.moveOf(current, template.value)
-    return t.value.workflow.ticketDetails.startHint(target ? workflow.columnTitle(target) : undefined)
+    return footerHintOf(current, {
+      reopenable: reopenable.value,
+      resolvedFromWord: trackerStatus(current.resolvedFrom),
+      next: next.value,
+      openFirst: openFirst.value,
+      tickets: workflow.tickets,
+      target: target ? workflow.columnTitle(target) : undefined
+    }, t.value.workflow)
   })
 
   /** `withOptions`: Alt+Klick auf den Start, in den Dialog „Neue Session“ (session-templates/11). */

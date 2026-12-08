@@ -5,14 +5,11 @@
  * (am Aufrufer, auf dem Knopf).
  */
 import { computed } from 'vue'
-import type { countTickets } from '../../../../shared/workflow/board'
 import type { Feature } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-
-/** Zähler eines Features; `done` und `stuck` in Prozent der nicht archivierten Tickets. */
-export type FeatureStats = ReturnType<typeof countTickets> & { total: number; done: number; stuck: number }
+import type { FeatureStats } from './feature-list'
 
 const props = defineProps<{ feature: Feature; stats: FeatureStats }>()
 

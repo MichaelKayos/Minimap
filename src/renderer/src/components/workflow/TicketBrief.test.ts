@@ -1,58 +1,40 @@
-import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import type { Ticket } from '../../../../shared/workflow/model'
-import { renderHtml } from '../render.testutil'
+import { describe, expect, it } from 'vitest'
+import { mountWithApp } from '../../../../../tests/unit/mount'
 import TicketBrief from './TicketBrief.vue'
+import { ticket } from './workflow-fixture'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-function ticket(fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: '.scratch/alpha/issues/01-t.md', feature: 'alpha', number: '01', title: 'T', description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
-}
-
-const render = (fields: Partial<Ticket>): Promise<string> => renderHtml(TicketBrief, { ticket: ticket(fields) }, (app) => app.use(createPinia()))
+const TicketImageView = { name: 'TicketImageView', props: ['ticketPath', 'src', 'alt', 'index'], template: '<img class="stub" :alt="alt" />' }
 
 describe('TicketBrief', () => {
-  it('zeigt ohne Beschreibung und Abschnitte nichts', async () => {
-    expect(await render({})).not.toContain('class="section brief"')
+  it('eine Aufgabe: „Auftrag“ mit der Beschreibung', () => {
+    const { wrapper } = mountWithApp(TicketBrief, { props: { ticket: ticket('02', { description: 'Neu aus dem Board.' }) } })
+    expect(wrapper.get('h3#ticket-brief').text()).toBe('Auftrag')
+    expect(wrapper.get('.text').text()).toBe('Neu aus dem Board.')
   })
 
-  it('zeigt die Beschreibung als Auftrag mit der Überschrift-ID', async () => {
-    const html = await render({ description: 'Tu es.' })
-    expect(html).toContain('<section class="section brief" aria-labelledby="ticket-brief">')
-    expect(html).toContain('<h3 id="ticket-brief">')
-    expect(html).toContain('<p class="text">Tu es.</p>')
-    expect(html.match(/class="block"/g)).toHaveLength(1)
-  })
-
-  it('lässt bei einem Bug den Auftrag weg, gibt die ID dem ersten Abschnitt und nummerierte Schritte als Liste', async () => {
-    const html = await render({
+  it('ein Bug: die Abschnitte statt der Beschreibung, Bilder unter dem Text, Schritte als Liste', () => {
+    const bug = ticket('04', {
       type: 'bug',
-      description: 'Absturz',
+      description: 'Der Knopf ist verrutscht.',
       sections: [
-        { heading: 'Was passiert', body: 'Absturz' },
-        { heading: 'Leer', body: '  ' },
+        { heading: 'Was passiert', body: 'Der Knopf ist verrutscht.\n\n![Screenshot 1](assets/04-a-1.png)\n![Screenshot 2](assets/04-a-2.png)' },
         { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n2. Klicken' }
       ]
     })
-    expect(html.match(/class="block"/g)).toHaveLength(2)
-    expect(html).toContain('<h3 id="ticket-brief">Was passiert</h3>')
-    expect(html).toContain('<h3>Schritte zum Nachstellen</h3>')
-    expect(html).toContain('<ol class="steps">')
-    expect(html).toContain('<li>Öffnen</li>')
-    expect(html).toContain('<li>Klicken</li>')
-    expect(html).not.toContain('Leer')
+    const { wrapper } = mountWithApp(TicketBrief, { props: { ticket: bug }, stubs: { TicketImageView } })
+    expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Was passiert', 'Schritte zum Nachstellen'])
+    expect(wrapper.get('h3').attributes('id')).toBe('ticket-brief')
+    expect(wrapper.text()).not.toContain('![Screenshot')
+    const images = wrapper.findAllComponents(TicketImageView)
+    expect(images.map((one) => [one.props('src'), one.props('alt'), one.props('index'), one.props('ticketPath')])).toEqual([
+      ['assets/04-a-1.png', 'Screenshot 1', 1, '.scratch/alpha/issues/04-t.md'],
+      ['assets/04-a-2.png', 'Screenshot 2', 2, '.scratch/alpha/issues/04-t.md']
+    ])
+    expect(wrapper.findAll('ol.steps li').map((li) => li.text())).toEqual(['Öffnen', 'Klicken'])
   })
 
-  it('nimmt Bilder aus dem Text und zeigt sie darunter', async () => {
-    const html = await render({ description: 'Siehe\n\n![Screenshot 1](assets/01-t-1.png)\n\nEnde' })
-    expect(html).toContain('<p class="text">Siehe\n\nEnde</p>')
-    expect(html).toContain('<div class="images">')
-    expect(html).not.toContain('![Screenshot 1]')
+  it('ohne Text nichts', () => {
+    const { wrapper } = mountWithApp(TicketBrief, { props: { ticket: ticket('02') } })
+    expect(wrapper.find('section').exists()).toBe(false)
   })
 })

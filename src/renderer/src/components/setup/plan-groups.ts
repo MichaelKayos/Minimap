@@ -4,6 +4,7 @@
  * geschieht; was schon da ist und bleibt, steht für sich.
  */
 import type { SetupPlanItem } from '../../../../shared/setup/model'
+import { shownPath } from '../../setup-state'
 
 export type SetupGroupId = 'agents' | 'tickets' | 'board'
 
@@ -86,9 +87,6 @@ export function rowsOf(items: readonly SetupPlanItem[]): SetupRow[] {
   // Ein Ordner mit nur einer Datei ist eine gewöhnliche Zeile.
   return rows.map((row) => (row.kind === 'folder' && row.items.length === 1 ? { kind: 'item', item: row.items[0] as SetupPlanItem } : row))
 }
-
-/** Der Pfad, wie der Dialog ihn zeigt: Ordner mit `/`. */
-const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
 
 /**
  * Ordner und Name getrennt, damit das Auge den Namen findet:

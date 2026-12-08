@@ -12,8 +12,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import BoardCard from './BoardCard.vue'
 import BoardStageDot from './BoardStageDot.vue'
-import { columnInfo } from './BoardRules'
-import { canWorkOn, type BoardColumn } from './board-view'
+import { canDrop, canWorkOn, columnInfoText, dragRefusal, emptyColumnText, type BoardColumn } from './board-view'
 
 const props = defineProps<{ columns: BoardColumn[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()
@@ -32,16 +31,7 @@ function toggleInfo(column: string): void {
 }
 function infoText(column: string): string {
   const config = workflow.config
-  if (!config) return ''
-  const text = t.value.workflow.board
-  const info = columnInfo(column, config)
-  if (info.closed) return text.columnClosed
-  const parts: string[] = []
-  if (info.statuses.length) parts.push(text.columnStatuses(info.statuses.map((status) => `${workflow.statusLabel(status)} (${status})`).join(', ')))
-  if (info.fallback) parts.push(text.columnFallback)
-  if (info.phases.length) parts.push(text.columnSession(info.phases.map((phase) => workflow.phaseAction(phase)).join(', ')))
-  if (info.target) parts.push(text.columnTarget)
-  return parts.join(' ')
+  return config ? columnInfoText(column, config, t.value.workflow.board, workflow.statusLabel, workflow.phaseAction) : ''
 }
 
 /* Ziehen zwischen Spalten. */
@@ -59,14 +49,10 @@ function dragStart(event: DragEvent, ticket: Ticket): void {
 }
 
 /** Warum die gezogene Karte nicht in diese Spalte darf; die Archiv-Spalte nimmt nie etwas. */
-function refusalOf(column: string): MoveRefusal | undefined {
-  const ticket = draggedTicket.value
-  if (!ticket || column === draggedFrom.value) return undefined
-  if (column.startsWith('_')) return 'column'
-  return workflow.moveRefusalOf(ticket, column)
-}
-const droppable = (column: string): boolean => !!draggedTicket.value && column !== draggedFrom.value && !refusalOf(column)
-const refused = (column: string): boolean => !!draggedTicket.value && !!refusalOf(column)
+const refusalOf = (column: string): MoveRefusal | undefined =>
+  dragRefusal(draggedTicket.value, draggedFrom.value, column, workflow.moveRefusalOf)
+const droppable = (column: string): boolean => canDrop(draggedTicket.value, draggedFrom.value, refusalOf(column), column)
+const refused = (column: string): boolean => !!refusalOf(column)
 
 const columnClass = (column: BoardColumn): Record<string, boolean> => ({
   over: over.value === column.id,
@@ -98,10 +84,8 @@ function drop(event: DragEvent, column: string): void {
 
 /** Leere Spalte: beim Ziehen „Hier ablegen“, sonst der Hinweis aufs Ziehen, wo das geht. */
 function emptyText(column: string, archive: boolean): string {
-  const text = t.value.workflow.board
-  if (droppable(column)) return text.dropHere
   const closed = column === workflow.config?.mapping.resolved
-  return archive || closed || workflow.feature?.sunset ? text.noCards : text.dropHint
+  return emptyColumnText({ droppable: droppable(column), archive, closed, sunset: !!workflow.feature?.sunset }, t.value.workflow.board)
 }
 
 function dragEnd(): void {
