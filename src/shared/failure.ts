@@ -64,7 +64,9 @@ export class Failed extends Error {
 
 /**
  * Über IPC kommt von einem Fehler nur die Meldung an. Ein Fehler mit Art reist
- * deshalb als markierte Meldung; `readFailure` liest sie im Renderer (U3).
+ * deshalb als markierte Meldung; `remoteFailure` liest sie in der Oberfläche (U3).
+ * Eine Fehlerklasse ginge nicht: `contextBridge` kopiert Fehler und verwirft
+ * Klasse und eigene Felder.
  */
 const FAILURE_MARK = 'minimap-failure:'
 
@@ -72,7 +74,7 @@ export function ipcError(error: unknown): unknown {
   return error instanceof Failed ? new Error(FAILURE_MARK + JSON.stringify(error.failure)) : error
 }
 
-export function readFailure(message: string): Failure | undefined {
+function readFailure(message: string): Failure | undefined {
   if (!message.startsWith(FAILURE_MARK)) return undefined
   try {
     const failure: unknown = JSON.parse(message.slice(FAILURE_MARK.length))
@@ -84,6 +86,20 @@ export function readFailure(message: string): Failure | undefined {
     // Dann ist es ein gewöhnlicher Text.
   }
   return undefined
+}
+
+/**
+ * Der markierte Fehler aus dem Hauptprozess, wie er in der Oberfläche ankommt.
+ * Der Transport darf einen Vorsatz davorsetzen (Electron: „Error invoking remote
+ * method '…': Error: “); die Markierung steht dann nach einem „: “. Ohne
+ * Markierung `undefined`: ein fremder Fehler oder keiner.
+ */
+export function remoteFailure(error: unknown): Failure | undefined {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : undefined
+  if (message === undefined) return undefined
+  if (message.startsWith(FAILURE_MARK)) return readFailure(message)
+  const after = message.indexOf(`: ${FAILURE_MARK}`)
+  return after < 0 ? undefined : readFailure(message.slice(after + 2))
 }
 
 export function failureOf(error: unknown): Failure {

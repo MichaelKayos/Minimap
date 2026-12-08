@@ -5,6 +5,7 @@ import { environments } from '../../shared/contract/environments'
 import { sessions } from '../../shared/contract/sessions'
 import { terminal } from '../../shared/contract/terminal'
 import { MAX_NAME, MAX_TERMINAL_TEXT } from '../../shared/contract/values'
+import { remoteFailure } from '../../shared/failure'
 import { useLanguage } from '../../shared/i18n/current'
 import { createRouter, type RouterIpc, type IpcEventLike } from './router'
 
@@ -94,6 +95,29 @@ describe('Router für Anfragen', () => {
 
     await expect(handlers.get('test.open')?.(fromElsewhere, '/projekt')).rejects.toThrow('Unbekannter Absender')
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('schickt eine Ablehnung mit Markierung, damit die Oberfläche sie lesen kann', async () => {
+    const { ipc, handlers } = fakeIpc()
+    const log = vi.fn()
+    createRouter(ipc, isAppFrame, log).handle(open, vi.fn())
+
+    const rejectedInput: unknown = await Promise.resolve(handlers.get('test.open')?.(fromApp, 42)).catch((error) => error)
+    const rejectedSender: unknown = await Promise.resolve(handlers.get('test.open')?.(fromElsewhere, '/projekt'))
+      .catch((error) => error)
+
+    expect(remoteFailure(rejectedInput)).toEqual({
+      kind: 'unexpected',
+      message: expect.stringMatching(/^Ungültige Eingabe für test\.open/)
+    })
+    expect(remoteFailure(rejectedSender)).toEqual({
+      kind: 'unexpected',
+      message: expect.stringMatching(/^Unbekannter Absender/)
+    })
+    // Das Protokoll bekommt den Fehler wie bisher, ohne Markierung.
+    expect(log).toHaveBeenCalledWith('Anfrage test.open', expect.objectContaining({
+      message: expect.stringMatching(/^Ungültige Eingabe für test\.open/)
+    }))
   })
 
   it('lehnt auf Englisch ab, wenn die App Englisch spricht', async () => {
