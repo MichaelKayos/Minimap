@@ -3,7 +3,7 @@
  * OSC-Folgen wie den Fenstertitel. Derselbe Ausdruck wie in
  * `stripVTControlCharacters` aus `node:util` (Node 24.22 in Electron und Node 26,
  * nach chalk/ansi-regex); hier ohne Node, damit `src/shared` ihn nutzen kann.
- * Der Gleichheitstest steht in `src/main/adapters/claude-cli/claude-cli.test.ts`.
+ * Der Gleichheitstest steht in `tests/unit/main/adapters/claude-cli/claude-cli.test.ts`.
  */
 const VT_CONTROL = new RegExp(
   // OSC bis BEL, ESC \ oder ST, samt Inhalt.

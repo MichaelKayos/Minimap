@@ -1,0 +1,228 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { mountWithApp } from '../../../mount'
+import type { FakeApiOverrides } from '../../../fake-api'
+import type { DialogPreset } from '../../../../../src/renderer/src/stores/terminals'
+import NewSessionDialog from '../../../../../src/renderer/src/components/NewSessionDialog.vue'
+
+const ticketPreset: DialogPreset = {
+  name: 'Ticket 02',
+  prompt: 'Bitte triagieren.',
+  ticket: {
+    path: '.scratch/alpha/issues/02-x.md',
+    label: '#02',
+    moveTo: { id: 'doing', title: 'In Arbeit' },
+    defaultMove: true,
+    alreadyLinked: true,
+    phase: { action: 'Triagieren', explain: 'Die Session prüft das Ticket.' }
+  }
+}
+
+async function mountDialog(preset?: DialogPreset, api: FakeApiOverrides = {}) {
+  const mounted = mountWithApp(NewSessionDialog, {
+    props: { preset },
+    attach: true,
+    api: {
+      ...api,
+      newSession: {
+        form: () => Promise.resolve({ choices: { folder: '' } }),
+        folders: () => Promise.resolve({ folders: ['src', 'docs'], truncated: false }),
+        claudeDefaults: () => Promise.resolve({}),
+        resetChoices: () => Promise.resolve(),
+        ...api.newSession
+      },
+      app: { environment: () => Promise.resolve({ name: 'Projekt' }) as never, ...api.app }
+    }
+  })
+  await flushPromises()
+  return mounted
+}
+
+type Mounted = Awaited<ReturnType<typeof mountDialog>>['wrapper']
+const startButton = (wrapper: Mounted) => wrapper.get('button.start')
+
+describe('NewSessionDialog', () => {
+  it('öffnet sich modal mit Titel und aktivem „Starten“, sobald die gemerkte Wahl da ist', async () => {
+    const { wrapper } = await mountDialog()
+    expect((wrapper.get('dialog').element as HTMLDialogElement).open).toBe(true)
+    expect(wrapper.get('h1').text()).toBe('Neue Session')
+    expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect(startButton(wrapper).text()).toContain('Starten')
+    wrapper.unmount()
+  })
+
+  it('sperrt „Starten“, solange die gemerkte Wahl noch lädt', () => {
+    const mounted = mountWithApp(NewSessionDialog, {
+      attach: true,
+      api: { newSession: { form: () => new Promise(() => {}) as never } }
+    })
+    expect(startButton(mounted.wrapper).attributes('disabled')).toBeDefined()
+    mounted.wrapper.unmount()
+  })
+
+  it('zeigt sieben Berechtigungsmodi mit Erklärung, „Standard“ ohne', async () => {
+    const { wrapper } = await mountDialog()
+    const modes = wrapper.findAll('.modes label')
+    expect(modes).toHaveLength(7)
+    expect(modes[0]!.text()).toContain('Standard')
+    expect(modes[0]!.find('.mode-explanation').exists()).toBe(false)
+    expect(modes.slice(1).every((mode) => mode.find('.mode-explanation').text().length > 0)).toBe(true)
+    const bypass = wrapper.get('.modes label.danger')
+    expect(bypass.text()).toContain('Alles erlauben')
+    expect(bypass.text()).toContain('bypassPermissions')
+    expect(bypass.text()).toContain('ohne jede Rückfrage')
+    wrapper.unmount()
+  })
+
+  it('übernimmt die gemerkte Wahl und fragt die Claude-Einstellungen dazu', async () => {
+    const { wrapper, api } = await mountDialog(undefined, {
+      newSession: {
+        form: () => Promise.resolve({ choices: { folder: 'src', model: 'opus', permissionMode: 'plan' } })
+      } as never
+    })
+    expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('opus')
+    expect((wrapper.get('input[type="radio"]:checked').element as HTMLInputElement).value).toBe('plan')
+    expect(api.newSession.claudeDefaults).toHaveBeenLastCalledWith({ folder: 'src', model: 'opus' })
+    wrapper.unmount()
+  })
+
+  it('bietet „Zurücksetzen“ nur bei abweichender Wahl an und vergisst sie damit', async () => {
+    const { wrapper, api } = await mountDialog(undefined, {
+      newSession: {
+        form: () => Promise.resolve({ choices: { folder: 'src', model: 'opus' } })
+      } as never
+    })
+    const reset = wrapper.get('button.reset')
+    expect(reset.text()).toBe('Zurücksetzen')
+    expect(reset.attributes('title')).toBe('Gemerkte Wahl für den Schnellstart vergessen')
+    await reset.trigger('click')
+    await flushPromises()
+    expect(api.newSession.resetChoices).toHaveBeenCalled()
+    expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('')
+    expect(wrapper.find('button.reset').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('zeigt „Zurücksetzen“ nicht, wenn alles auf „Standard“ steht', async () => {
+    const { wrapper } = await mountDialog()
+    expect(wrapper.find('button.reset').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('meldet „cancel“ bei Esc, beim Schließen des Browsers, ✕ und „Abbrechen“', async () => {
+    const { wrapper } = await mountDialog()
+    const esc = new Event('cancel', { cancelable: true })
+    wrapper.get('dialog').element.dispatchEvent(esc)
+    expect(esc.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    wrapper.get('dialog').element.dispatchEvent(new Event('close'))
+    await wrapper.get('button.close').trigger('click')
+    const cancel = wrapper.findAll('button').find((button) => button.text().startsWith('Abbrechen'))!
+    await cancel.trigger('click')
+    expect(wrapper.emitted('cancel')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it('startet mit Name, Prompt und Auswahl; „Standard“ wird zu fehlenden Feldern', async () => {
+    const { wrapper } = await mountDialog()
+    await wrapper.get('input[type="text"]:not([role])').setValue('Meine Session')
+    await wrapper.get('textarea').setValue('Hallo')
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')).toEqual([
+      [{ folder: '', model: undefined, effort: undefined, permissionMode: undefined, name: 'Meine Session', prompt: 'Hallo' }, undefined]
+    ])
+    wrapper.unmount()
+  })
+
+  it('startet mit der gewählten Berechtigung', async () => {
+    const { wrapper } = await mountDialog()
+    await wrapper.get('input[type="radio"][value="plan"]').setValue(true)
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({ permissionMode: 'plan' })
+    wrapper.unmount()
+  })
+
+  it('startet mit Strg+Enter einmal und ignoriert gehaltene Tasten', async () => {
+    const { wrapper } = await mountDialog()
+    const dialog = wrapper.get('dialog')
+    await dialog.trigger('keydown', { key: 'Enter', ctrlKey: true, repeat: true })
+    expect(wrapper.emitted('start')).toBeUndefined()
+    await dialog.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('start')).toBeUndefined()
+    await dialog.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    expect(wrapper.emitted('start')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('startet nicht, solange die gemerkte Wahl lädt', async () => {
+    const mounted = mountWithApp(NewSessionDialog, {
+      attach: true,
+      api: { newSession: { form: () => new Promise(() => {}) as never } }
+    })
+    await mounted.wrapper.get('dialog').trigger('keydown', { key: 'Enter', ctrlKey: true })
+    expect(mounted.wrapper.emitted('start')).toBeUndefined()
+    mounted.wrapper.unmount()
+  })
+
+  it('meldet einen Fehler beim Laden als Hinweis', async () => {
+    const { wrapper } = await mountDialog(undefined, { newSession: { form: () => Promise.reject(new Error('kaputt')) } as never })
+    expect(wrapper.get('.failure').attributes('role')).toBe('alert')
+    expect(wrapper.get('.failure').text()).toContain('kaputt')
+    wrapper.unmount()
+  })
+
+  describe('aus einem Ticket', () => {
+    it('zeigt Auftrag, Pfad, Hinweis und die Vorgabe, Optionen eingeklappt', async () => {
+      const { wrapper } = await mountDialog(ticketPreset)
+      expect(wrapper.get('.subtitle').text()).toContain('Triagieren')
+      expect(wrapper.get('.subtitle').text()).toContain('#02')
+      expect(wrapper.get('.phase-explain').text()).toBe('Die Session prüft das Ticket.')
+      expect(wrapper.get('.ticket-path code').text()).toBe('.scratch/alpha/issues/02-x.md')
+      expect(wrapper.find('.linked-notice').exists()).toBe(true)
+      expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Bitte triagieren.')
+      const summary = wrapper.get('button.options-summary')
+      expect(summary.attributes('aria-expanded')).toBe('false')
+      expect(summary.get('.summary-values').text()).toBe('Standard · Standard · Standard')
+      expect(wrapper.get('#new-session-options').isVisible()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('klappt die Optionen auf', async () => {
+      const { wrapper } = await mountDialog(ticketPreset)
+      await wrapper.get('button.options-summary').trigger('click')
+      expect(wrapper.get('button.options-summary').attributes('aria-expanded')).toBe('true')
+      expect(wrapper.get('#new-session-options').isVisible()).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('hebt „Alles erlauben“ eingeklappt rot hervor', async () => {
+      const { wrapper } = await mountDialog(ticketPreset, {
+        newSession: { form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } }) } as never
+      })
+      expect(wrapper.get('.summary-values').classes()).toContain('danger')
+      expect(wrapper.get('.summary-values').text()).toContain('Alles erlauben')
+      wrapper.unmount()
+    })
+
+    it('verknüpft das Ticket und wechselt die Spalte, solange der Haken sitzt', async () => {
+      const { wrapper } = await mountDialog(ticketPreset)
+      expect(wrapper.get('.move-ticket input').element).toHaveProperty('checked', true)
+      await startButton(wrapper).trigger('click')
+      expect(wrapper.emitted('start')![0]![1]).toEqual({ path: '.scratch/alpha/issues/02-x.md', stage: 'doing' })
+      await wrapper.get('.move-ticket input').setValue(false)
+      await startButton(wrapper).trigger('click')
+      expect(wrapper.emitted('start')![1]![1]).toEqual({ path: '.scratch/alpha/issues/02-x.md', stage: undefined })
+      wrapper.unmount()
+    })
+  })
+
+  it('übergibt bei einer Vorlage ohne Ticket den Link der Vorgabe und lässt die Optionen offen', async () => {
+    const link = { path: '.scratch/neu/spec.md' }
+    const { wrapper } = await mountDialog({ name: 'Neu', prompt: 'Los.', link })
+    expect(wrapper.find('button.options-summary').exists()).toBe(false)
+    expect(wrapper.get('#new-session-options').isVisible()).toBe(true)
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![1]).toBe(link)
+    wrapper.unmount()
+  })
+})

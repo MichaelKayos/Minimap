@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest'
+import type { FilePreview } from '../../../../../src/shared/explorer'
+import {
+  canOpenExternally,
+  canvasBannerKey,
+  clampSelection,
+  htmlFor,
+  isCanvasUsable,
+  isImageShown,
+  isOwnUpdate,
+  isRenderPending,
+  isTruncated,
+  lineNumbers,
+  megabytes,
+  nothingOf,
+  renderJobOf,
+  savesOnRequest,
+  shownText,
+  showsCanvas,
+  showsModeSwitch
+} from '../../../../../src/renderer/src/preview/file-view'
+
+const texts = {
+  imageTooLarge: (size: string) => `Bild über ${size}`,
+  missing: 'weg',
+  outside: 'draußen',
+  unreadable: 'unlesbar',
+  imageBroken: 'kaputt'
+}
+const text = (value: string, truncated = false): FilePreview => ({ kind: 'text', text: value, truncated, hash: 'h' })
+const nothing = (preview: FilePreview | undefined, extra: { editable?: boolean; imageBroken?: boolean } = {}) =>
+  nothingOf({ preview, editable: false, imageBroken: false, imageLimit: 5 * 1024 * 1024, texts, ...extra })
+
+describe('megabytes', () => {
+  it('rechnet Byte in MB', () => {
+    expect(megabytes(5 * 1024 * 1024)).toBe('5 MB')
+    expect(megabytes(1.5 * 1024 * 1024)).toBe('1.5 MB')
+  })
+})
+
+describe('nothingOf', () => {
+  it('hat bei Text und Bild nichts zu sagen', () => {
+    expect(nothing(undefined)).toBeUndefined()
+    expect(nothing(text('x'))).toBeUndefined()
+    expect(nothing({ kind: 'image', data: new Uint8Array(), mimeType: 'image/png' })).toBeUndefined()
+  })
+
+  it('nennt den Grund einer fehlenden Datei', () => {
+    expect(nothing({ kind: 'unavailable', reason: 'missing' })).toEqual({ reason: 'weg' })
+    expect(nothing({ kind: 'unavailable', reason: 'outside' })).toEqual({ reason: 'draußen' })
+    expect(nothing({ kind: 'unavailable', reason: 'unreadable' })).toEqual({ reason: 'unlesbar' })
+  })
+
+  it('sagt bei „keine Vorschau“ nur bei einem zu großen Bild warum', () => {
+    expect(nothing({ kind: 'none' })).toEqual({ reason: '' })
+    expect(nothing({ kind: 'none', tooLarge: true })).toEqual({ reason: 'Bild über 5 MB' })
+  })
+
+  it('meldet ein Bild, das sich nicht laden ließ', () => {
+    expect(nothing({ kind: 'image', data: new Uint8Array(), mimeType: 'image/png' }, { imageBroken: true })).toEqual({
+      reason: 'kaputt'
+    })
+  })
+
+  it('zeigt im Editor nie „keine Vorschau“', () => {
+    expect(nothing({ kind: 'unavailable', reason: 'missing' }, { editable: true })).toBeUndefined()
+  })
+})
+
+describe('Ansicht der Datei', () => {
+  it('bietet das Standardprogramm für alles an, was es gibt', () => {
+    expect(canOpenExternally(undefined)).toBe(true)
+    expect(canOpenExternally({ kind: 'none' })).toBe(true)
+    expect(canOpenExternally({ kind: 'unavailable', reason: 'missing' })).toBe(false)
+  })
+
+  it('zeigt ein Bild nur, wenn es nicht im Editor steht', () => {
+    const image: FilePreview = { kind: 'image', data: new Uint8Array(), mimeType: 'image/png' }
+    expect(isImageShown(image, false)).toBe(true)
+    expect(isImageShown(image, true)).toBe(false)
+    expect(isImageShown(text('x'), false)).toBe(false)
+  })
+
+  it('erkennt abgeschnittenen Text', () => {
+    expect(isTruncated(text('x', true))).toBe(true)
+    expect(isTruncated(text('x'))).toBe(false)
+    expect(isTruncated({ kind: 'none' })).toBe(false)
+    expect(isTruncated(undefined)).toBe(false)
+  })
+
+  it('zeigt im Editor den Entwurf, sonst den Text der Datei', () => {
+    expect(shownText(true, 'entwurf', text('datei'))).toBe('entwurf')
+    expect(shownText(false, 'entwurf', text('datei'))).toBe('datei')
+    expect(shownText(false, 'entwurf', { kind: 'none' })).toBeUndefined()
+    expect(shownText(false, 'entwurf', undefined)).toBeUndefined()
+  })
+})
+
+describe('Canvas', () => {
+  it('ist brauchbar beim Laden, Bearbeiten und Lesen', () => {
+    for (const mode of ['loading', 'edit', 'readOnly'] as const) expect(isCanvasUsable(mode)).toBe(true)
+    for (const mode of ['invalidAtStart', 'tooLarge'] as const) expect(isCanvasUsable(mode)).toBe(false)
+  })
+
+  it('steht nur an Stelle des Textes, wenn sie brauchbar ist und nicht der Quelltext gewählt ist', () => {
+    expect(showsCanvas(true, false, 'edit')).toBe(true)
+    expect(showsCanvas(true, true, 'edit')).toBe(false)
+    expect(showsCanvas(true, false, 'tooLarge')).toBe(false)
+    expect(showsCanvas(false, false, 'edit')).toBe(false)
+  })
+
+  it('hat einen Hinweis, wenn sie ihre Datei nicht darstellt', () => {
+    expect(canvasBannerKey(true, false, 'invalidAtStart')).toBe('invalidAtStart')
+    expect(canvasBannerKey(true, false, 'tooLarge')).toBe('tooLarge')
+    expect(canvasBannerKey(true, false, 'edit')).toBeUndefined()
+    expect(canvasBannerKey(true, true, 'tooLarge')).toBeUndefined()
+    expect(canvasBannerKey(false, false, 'tooLarge')).toBeUndefined()
+  })
+})
+
+describe('showsModeSwitch', () => {
+  const base = { isMarkdown: false, hasText: false, isCanvas: false, canvasUsable: false }
+  it('gibt es bei Markdown mit Text und bei einer brauchbaren Canvas', () => {
+    expect(showsModeSwitch({ ...base, isMarkdown: true, hasText: true })).toBe(true)
+    expect(showsModeSwitch({ ...base, isCanvas: true, canvasUsable: true })).toBe(true)
+  })
+
+  it('fehlt sonst', () => {
+    expect(showsModeSwitch({ ...base, isMarkdown: true })).toBe(false)
+    expect(showsModeSwitch({ ...base, hasText: true })).toBe(false)
+    expect(showsModeSwitch({ ...base, isCanvas: true })).toBe(false)
+  })
+})
+
+describe('lineNumbers', () => {
+  it('zählt Zeile für Zeile, ohne Nummer für eine leere Zeile am Ende', () => {
+    expect(lineNumbers('a\nb\nc')).toBe('1\n2\n3')
+    expect(lineNumbers('a\nb\n')).toBe('1\n2')
+  })
+
+  it('ist leer ohne Text', () => {
+    expect(lineNumbers(undefined)).toBe('')
+    expect(lineNumbers('')).toBe('')
+  })
+})
+
+describe('renderJobOf', () => {
+  it('stellt Markdown dar und färbt Code ein', () => {
+    expect(renderJobOf({ text: '# x', asMarkdown: true, language: 'markdown', uiLanguage: 'de' })).toEqual({
+      kind: 'markdown',
+      text: '# x',
+      uiLanguage: 'de'
+    })
+    expect(renderJobOf({ text: 'a', asMarkdown: false, language: 'ts', uiLanguage: 'de' })).toEqual({
+      kind: 'code',
+      text: 'a',
+      language: 'ts'
+    })
+  })
+
+  it('hat keinen Auftrag ohne Text oder bekannte Sprache', () => {
+    expect(renderJobOf({ text: undefined, asMarkdown: true, language: 'markdown', uiLanguage: 'de' })).toBeUndefined()
+    expect(renderJobOf({ text: 'a', asMarkdown: false, language: undefined, uiLanguage: 'de' })).toBeUndefined()
+    expect(renderJobOf({ text: '', asMarkdown: false, language: 'ts', uiLanguage: 'de' })).toEqual({
+      kind: 'code',
+      text: '',
+      language: 'ts'
+    })
+  })
+})
+
+describe('Ergebnis der Darstellung', () => {
+  const code = { kind: 'code', text: 'a', language: 'ts' } as const
+  it('gilt nur für einen Auftrag derselben Art', () => {
+    expect(htmlFor({ kind: 'code', html: '<b>' }, code)).toBe('<b>')
+    expect(htmlFor({ kind: 'markdown', html: '<b>' }, code)).toBeUndefined()
+    expect(htmlFor(undefined, code)).toBeUndefined()
+    expect(htmlFor({ kind: 'code', html: '<b>' }, undefined)).toBeUndefined()
+  })
+
+  it('steht aus, bis ein Ergebnis der Art da ist', () => {
+    expect(isRenderPending(undefined, code)).toBe(true)
+    expect(isRenderPending({ kind: 'markdown' }, code)).toBe(true)
+    expect(isRenderPending({ kind: 'code' }, code)).toBe(false)
+    expect(isRenderPending(undefined, undefined)).toBe(false)
+  })
+})
+
+describe('clampSelection', () => {
+  it('lässt die Auswahl, wenn der Text lang genug ist', () => {
+    expect(clampSelection({ start: 20, end: 25 }, 100)).toEqual({ start: 20, end: 25 })
+  })
+
+  it('rückt sie ans Ende, wenn der Text kürzer wurde', () => {
+    expect(clampSelection({ start: 20, end: 25 }, 4)).toEqual({ start: 4, end: 4 })
+    expect(clampSelection({ start: 2, end: 25 }, 10)).toEqual({ start: 2, end: 10 })
+  })
+})
+
+describe('isOwnUpdate und savesOnRequest', () => {
+  it('nimmt nur Stände der eigenen Hälfte und Datei', () => {
+    const own = { half: 'primary', path: 'a.txt' }
+    expect(isOwnUpdate({ slot: 'primary', path: 'a.txt' }, own)).toBe(true)
+    expect(isOwnUpdate({ slot: 'secondary', path: 'a.txt' }, own)).toBe(false)
+    expect(isOwnUpdate({ slot: 'primary', path: 'b.txt' }, own)).toBe(false)
+  })
+
+  it('speichert auf Cmd+S nur aktiv und bearbeitbar', () => {
+    expect(savesOnRequest(true, true)).toBe(true)
+    expect(savesOnRequest(false, true)).toBe(false)
+    expect(savesOnRequest(true, false)).toBe(false)
+  })
+})

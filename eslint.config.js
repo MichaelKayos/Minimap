@@ -32,6 +32,17 @@ import tseslint from 'typescript-eslint'
 
 const tests = ['**/*.test.ts', 'tests/**']
 
+/**
+ * Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92).
+ * Regeln, die schon für Tests unter src/ galten, gelten über diese Spiegelung
+ * weiter für sie: Ein Test unter tests/unit/shared ist für die Grenzen ein Teil
+ * von shared. Testhilfen direkt unter tests/unit/ gehören zu keinem Element.
+ */
+const mirrored = (globs) => [
+  ...globs,
+  ...globs.filter((glob) => glob.startsWith('src/')).map((glob) => (glob.startsWith('src/**') ? `tests/unit/{main,preload,shared,renderer}/${glob.slice(4)}` : `tests/unit/${glob.slice(4)}`))
+]
+
 /** Elemente der Zielarchitektur. Die genaueren Muster stehen vorn. */
 const elements = [
   { type: 'shared', pattern: 'src/shared', partialMatch: false },
@@ -44,7 +55,7 @@ const elements = [
   { type: 'main', pattern: 'src/main', partialMatch: false },
   { type: 'preload', pattern: 'src/preload', partialMatch: false },
   { type: 'renderer', pattern: 'src/renderer', partialMatch: false }
-]
+].flatMap((element) => [element, { ...element, pattern: element.pattern.replace(/^src\//, 'tests/unit/') }])
 
 const mainTypes = ['main-app', 'main-ipc', 'ports', 'adapters', 'feature', 'main']
 
@@ -270,11 +281,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser }
   },
   {
-    files: ['src/renderer/**'],
+    files: mirrored(['src/renderer/**']),
     languageOptions: { globals: { ...globals.browser, __MINIMAP_E2E__: 'readonly' } }
   },
   {
-    files: ['src/**/*.{ts,vue}'],
+    files: mirrored(['src/**/*.{ts,vue}']),
     plugins: { boundaries },
     settings: {
       'boundaries/root-path': resolve(import.meta.dirname),
@@ -297,8 +308,8 @@ export default tseslint.config(
   // Je Datei gilt nur ein Eintrag für no-restricted-imports; darum mehrere Blöcke,
   // jeder mit allen Einschränkungen, die für seine Dateien gelten.
   {
-    files: ['src/**/*.{ts,vue}'],
-    ignores: ['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', 'src/main/app/**'],
+    files: mirrored(['src/**/*.{ts,vue}']),
+    ignores: mirrored(['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', 'src/main/app/**']),
     rules: {
       'no-restricted-imports': ['error', {
         paths: [claudeDataRestrictions.sdk],
@@ -307,13 +318,13 @@ export default tseslint.config(
     }
   },
   {
-    files: ['src/main/app/**/*.ts', 'src/main/adapters/platform/**/*.ts'],
+    files: mirrored(['src/main/app/**/*.ts', 'src/main/adapters/platform/**/*.ts']),
     rules: {
       'no-restricted-imports': ['error', { paths: [claudeDataRestrictions.sdk], patterns: [claudeDataRestrictions.files] }]
     }
   },
   {
-    files: ['src/main/adapters/claude-data/**/*.ts'],
+    files: mirrored(['src/main/adapters/claude-data/**/*.ts']),
     rules: {
       'no-restricted-imports': ['error', { patterns: [platformObjectRestriction] }]
     }

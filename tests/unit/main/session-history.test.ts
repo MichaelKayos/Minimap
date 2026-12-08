@@ -1,0 +1,20 @@
+import { describe, expect, it, vi } from 'vitest'
+import { historyInEnvironment } from '../../../src/main/session-history'
+
+describe('Verlauf nur aus der eigenen Umgebung (A17)', () => {
+  const history = [{ kind: 'message' as const, role: 'user' as const, text: 'Hallo' }]
+
+  it('liefert den Verlauf einer Session dieser Umgebung', async () => {
+    const deps = { cwdInEnvironment: vi.fn(async () => '/projekt/src'), historyOf: vi.fn(async () => history) }
+    await expect(historyInEnvironment(deps, '/projekt', 'eins')).resolves.toEqual(history)
+    expect(deps.cwdInEnvironment).toHaveBeenCalledWith('/projekt', 'eins')
+  })
+
+  it('lehnt eine Session aus einer anderen Umgebung ab, ohne ihr Transkript zu lesen', async () => {
+    const deps = { cwdInEnvironment: vi.fn(async () => undefined), historyOf: vi.fn(async () => history) }
+    await expect(historyInEnvironment(deps, '/projekt', 'fremd')).rejects.toMatchObject({
+      failure: { kind: 'gone', message: 'Zu dieser Session gibt es in diesem Ordner keinen Verlauf.' }
+    })
+    expect(deps.historyOf).not.toHaveBeenCalled()
+  })
+})

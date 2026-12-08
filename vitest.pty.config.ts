@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     name: 'pty',
     environment: 'node',
-    include: ['src/main/**/*.pty.test.ts'],
+    include: ['tests/unit/main/**/*.pty.test.ts'],
     exclude: ['.claude/worktrees/**', '**/node_modules/**'],
     // Echte Prozesse: nacheinander, damit die Last die Zeiten nicht verfälscht.
     fileParallelism: false,

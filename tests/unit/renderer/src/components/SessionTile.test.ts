@@ -1,0 +1,190 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import { session } from '../../../builders'
+import { mountWithApp } from '../../../mount'
+import { unexpected } from '../../../../../src/shared/failure'
+import type { Session } from '../../../../../src/shared/session'
+import { attachBuild, fail, startBuild } from '../../../../../src/renderer/src/start-steps'
+import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import SessionTile from '../../../../../src/renderer/src/components/SessionTile.vue'
+
+/** Eine Kachel mit eigenem Store, den der Test vorher füllt. */
+function tile(shown: Session, options: { provisional?: boolean; prepare?: (terminals: ReturnType<typeof useTerminalsStore>) => void } = {}) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const terminals = useTerminalsStore()
+  options.prepare?.(terminals)
+  const { wrapper } = mountWithApp(SessionTile, {
+    props: { session: shown, ...(options.provisional ? { provisional: true } : {}) },
+    pinia
+  })
+  return { wrapper, terminals }
+}
+
+const running = session({ id: 's1', title: 'Startseite entwerfen', status: 'running', location: 'background', origin: 'cli' })
+
+describe('SessionTile', () => {
+  it('zeigt das Model kurz, ganz im Tooltip (sessions/40)', () => {
+    const { wrapper } = tile(session({ title: 'Review', status: 'needs-you', location: 'background', model: 'claude-sonnet-5-5' }))
+    const model = wrapper.get('.model')
+    expect(model.text()).toBe('sonnet-5-5')
+    expect(model.attributes('title')).toBe('claude-sonnet-5-5')
+    expect(wrapper.get('.status-word').text()).toBe('braucht dich')
+    expect(wrapper.classes()).toContain('status-needs-you')
+    // Nur „braucht dich“ atmet, im Takt der Wanduhr.
+    expect(wrapper.attributes('style')).toMatch(/--pulse-delay: -?\d+ms/)
+  })
+
+  it('öffnet über den Titel und über die Kachel', async () => {
+    const { wrapper } = tile(running)
+    const open = wrapper.get('button.open-session')
+    expect(open.attributes('aria-label')).toBe('Session öffnen: Startseite entwerfen')
+    await open.trigger('click')
+    expect(wrapper.emitted('open')).toHaveLength(1)
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('open')).toHaveLength(2)
+  })
+
+  it('ohne bekannten Ort lässt sie sich nicht öffnen', async () => {
+    const { wrapper } = tile(session({ title: 'Irgendwo' }))
+    expect(wrapper.find('button.open-session').exists()).toBe(false)
+    expect(wrapper.classes()).not.toContain('openable')
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
+  it('zeigt auf einer wartenden Kachel genau einmal „Wartet auf Verbindung …“, bis sie dran ist (Feinschliff 21, T15)', async () => {
+    const { wrapper, terminals } = tile(running, {
+      prepare: (terminals) => {
+        terminals.openIds = ['s1']
+        terminals.builds.set('s1', attachBuild(0))
+      }
+    })
+    // Die echte Schlange: Unter Windows hängen zwei zugleich an, die dritte wartet.
+    terminals.setTileOrder(['x', 'y', 's1'])
+    for (const id of ['x', 'y', 's1']) void terminals.attachTurn(terminals.turnKey(id, 0))
+    await flushPromises()
+    expect(terminals.waitsForTurn('s1')).toBe(true)
+    expect(wrapper.classes()).toContain('has-live')
+    expect(wrapper.text().split('Wartet auf Verbindung …')).toHaveLength(2)
+    const surface = wrapper.get('.live .surface')
+    expect(surface.attributes('role')).toBe('status')
+    expect(surface.find('button').exists()).toBe(false)
+    // Die Zeile darüber sagt den Status, nicht das Warten.
+    expect(wrapper.get('.status-word').text()).toBe('läuft')
+
+    terminals.attachDone(terminals.turnKey('x', 0))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Wartet auf Verbindung')
+    expect(wrapper.get('.surface').text()).toBe('Terminal wird verbunden …')
+  })
+
+  it('ohne Fläche, sobald das Terminal sein Bild zeigt', async () => {
+    const { wrapper, terminals } = tile(running, {
+      prepare: (terminals) => {
+        terminals.openIds = ['s1']
+      }
+    })
+    expect(wrapper.get('.surface').text()).toBe('Terminal wird verbunden …')
+    terminals.builds.set('s1', { ...attachBuild(0), steps: attachBuild(0).steps.map((step) => ({ ...step, state: 'done' as const })) })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.surface').exists()).toBe(false)
+    expect(wrapper.find('.live').exists()).toBe(true)
+  })
+
+  it('zeigt „Verbinden gescheitert“ mit Knopf, der neu anhängt, ohne die Session zu öffnen', async () => {
+    const { wrapper, terminals } = tile(running, {
+      prepare: (terminals) => {
+        terminals.openIds = ['s1']
+        terminals.builds.set('s1', fail(attachBuild(0), 'claude attach endete', 1))
+      }
+    })
+    const retryAttach = vi.spyOn(terminals, 'retryAttach').mockImplementation(() => {})
+    const surface = wrapper.get('.surface.failed')
+    expect(surface.attributes('role')).toBe('alert')
+    expect(surface.get('.step').text()).toBe('Verbinden gescheitert')
+    const retry = surface.get('button')
+    expect(retry.text()).toBe('Erneut versuchen')
+    expect(wrapper.classes()).toContain('failed')
+    await retry.trigger('click')
+    expect(retryAttach).toHaveBeenCalledWith('s1')
+    expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
+  it('eine neue Session ohne ID: „Neue Session“, „startet“, und nach dem Scheitern startet der Knopf neu', async () => {
+    const start = startBuild(0)
+    const { wrapper, terminals } = tile(session({ id: '', status: 'free' }), {
+      provisional: true,
+      prepare: (terminals) => {
+        terminals.newSession = { requestId: 1, build: start }
+      }
+    })
+    expect(wrapper.get('h2').text()).toBe('Neue Session')
+    expect(wrapper.get('.status-word').text()).toBe('startet')
+    expect(wrapper.get('.surface').text()).toBe('Startordner wird geprüft …')
+    // Eine startende Session hat noch keine Knöpfe, keine Zeit und keine Herkunft.
+    expect(wrapper.find('.heading-actions').exists()).toBe(false)
+    expect(wrapper.find('time').exists()).toBe(false)
+    expect(wrapper.find('.location').exists()).toBe(false)
+
+    terminals.newSession = { requestId: 1, build: fail(start, 'kaputt', 1), failure: unexpected('kaputt') }
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.status-word').text()).toBe('gescheitert')
+    const retryNewSession = vi.spyOn(terminals, 'retryNewSession').mockResolvedValue()
+    await wrapper.get('.surface button').trigger('click')
+    expect(retryNewSession).toHaveBeenCalled()
+  })
+
+  it('ohne Herkunft keine `.location`, die Fußzeile bleibt (sessions/40)', () => {
+    const { wrapper } = tile(session({ title: 'Ohne', status: 'free', location: 'terminal' }))
+    expect(wrapper.find('.location').exists()).toBe(false)
+    expect(wrapper.find('.tile-meta').exists()).toBe(true)
+  })
+
+  it('mit Herkunft zeigt sie Wort, Symbol und Tooltip', () => {
+    const { wrapper } = tile(running)
+    const location = wrapper.get('.location')
+    expect(location.text()).toBe('CLI · Hintergrund')
+    expect(location.find('svg').exists()).toBe(true)
+    expect(location.attributes('title')).toBeTruthy()
+  })
+
+  it('nennt eine unbenannte Session nach ihrer letzten Nachricht', () => {
+    const { wrapper } = tile(session({ status: 'free', location: 'background', lastMessage: 'Ich habe die Tests angesehen und zwei Fehler gefunden.' }))
+    const title = wrapper.get('h2').text()
+    expect(title).toMatch(/^Unbenannte Session: Ich habe die Tests angesehen und/)
+    expect(wrapper.get('h2').attributes('title')).toBe(title)
+  })
+
+  it('ohne Terminal sagt sie, wo die Session läuft, oder zeigt ihre letzten Nachrichten', () => {
+    const elsewhere = tile(session({ title: 'Woanders', status: 'free', location: 'terminal' })).wrapper
+    expect(elsewhere.get('.summary .elsewhere').text()).toBe('Läuft in einem Terminal.')
+    const gone = tile(session({ title: 'Vorbei', status: 'free', location: 'nowhere', recentMessages: ['Eins', 'Zwei'] })).wrapper
+    expect(gone.get('.summary .transcript').element.textContent).toBe('Eins\nZwei')
+    const background = tile(running).wrapper
+    expect(background.get('.summary').find('p').exists()).toBe(false)
+  })
+
+  it('zeigt die Subagents als Liste in der Fußzeile', () => {
+    const { wrapper } = tile({ ...running, subagents: [{ id: 'a1', name: 'Explore', status: 'running' }] })
+    expect(wrapper.get('.tile-meta .subagents li').text()).toContain('Explore')
+  })
+
+  it('öffnet das Kontextmenü, außer auf einer startenden Kachel', async () => {
+    const { wrapper, terminals } = tile(running)
+    const showMenu = vi.spyOn(terminals, 'showMenu').mockImplementation(() => {})
+    await wrapper.trigger('contextmenu')
+    expect(showMenu).toHaveBeenCalledWith(running)
+
+    const starting = tile(session({ id: '', status: 'free' }), {
+      provisional: true,
+      prepare: (store) => {
+        store.newSession = { requestId: 1, build: startBuild(0) }
+      }
+    })
+    const startingMenu = vi.spyOn(starting.terminals, 'showMenu').mockImplementation(() => {})
+    await starting.wrapper.trigger('contextmenu')
+    expect(startingMenu).not.toHaveBeenCalled()
+  })
+})

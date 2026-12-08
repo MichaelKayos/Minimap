@@ -36,11 +36,33 @@ Bezug: Wunsch des Nutzers vom 8. Dezember 2026. Plan: [Tauri-Bereitschaft](../sp
 
 ## Abnahmekriterien
 
-- [ ] Unter `src/` und `scripts/` liegt keine `*.test.ts`, `*.ssr.test.ts` oder `*.testutil.ts` mehr; alle liegen unter `tests/unit/` in der Struktur von `src/` bzw. `tests/unit/scripts/`.
-- [ ] Gleiche Anzahl Testdateien und Tests wie vor dem Umzug (Zahlen unter Comments), keine neu übersprungenen.
-- [ ] Jeder `vi.mock`-Pfad zeigt auf ein existierendes Modul (geprüft, Weg unter Comments).
-- [ ] Typprüfung und Lint decken die Tests weiter ab.
-- [ ] `npm run check` grün.
+- [x] Unter `src/` und `scripts/` liegt keine `*.test.ts`, `*.ssr.test.ts` oder `*.testutil.ts` mehr; alle liegen unter `tests/unit/` in der Struktur von `src/` bzw. `tests/unit/scripts/`.
+- [x] Gleiche Anzahl Testdateien und Tests wie vor dem Umzug (Zahlen unter Comments), keine neu übersprungenen.
+- [x] Jeder `vi.mock`-Pfad zeigt auf ein existierendes Modul (geprüft, Weg unter Comments).
+- [x] Typprüfung und Lint decken die Tests weiter ab.
+- [x] `npm run check` grün.
 - [ ] `npm run test:e2e` grün (die zweite Stufe liest Aufnahmen über Pfade).
 
 ## Comments
+
+### Umsetzung (8. Dezember 2026)
+
+Umgezogen mit `git mv`: 394 Dateien (391 `*.test.ts` einschließlich `*.ssr.test.ts` und der beiden `*.pty.test.ts`, 2 `*.testutil.ts`, dazu `scripts/scratch-migration/rewrite.test.ts` nach `tests/unit/scripts/scratch-migration/`). Fixtures bleiben neben ihrem Modul unter `src/` (`src/shared/fixtures/**`, `src/main/sessions/fixtures/**`, `src/main/adapters/*/fixtures/**` usw.). Unter `src/` und `scripts/` liegt kein `*.test.*` und kein `*.testutil.*` mehr.
+
+**Zahlen:** vorher `npm run check`: Test Files 397 passed (397), Tests 4171 passed | 15 skipped (4186). Nachher: Test Files 397 passed (397), Tests 4171 passed | 15 skipped (4186). Dazu Datei für Datei verglichen (Zeilen `✓ |projekt| <datei> (n tests | m skipped)` aus beiden Läufen, alter Pfad auf den neuen abgebildet): gleich, auch das Projekt (node, dom, ssr) je Datei. `npm run test:pty` vorher und nachher: Test Files 2 passed, Tests 15 passed | 1 skipped (16).
+
+**vi.mock-Pfade:** Ein Skript hat jeden relativen Modulpfad in den Tests umgeschrieben (`from`, `import '…'`, `import(…)`, `vi.mock`, `vi.doMock`, `vi.doUnmock`, `vi.importActual`, `import.meta.glob`): den alten Pfad gegen den alten Ordner auflösen, ein mitverschobenes Ziel auf seinen neuen Ort abbilden, relativ zum neuen Ordner schreiben. Ein zweites Skript hat danach jeden der 1250 relativen Pfade (davon 125 `vi.mock`/`vi.doMock`) am neuen Ort aufgelöst: Alle zeigen auf eine existierende Datei (beim Glob: treffen Dateien), und alle 1250 zeigen auf dasselbe Ziel wie vor dem Umzug. Von Hand angepasst: Pfade über `import.meta.dirname` (Fixtures in `win32`, `linux`, `darwin-runtime`, `da1`, `read-model`, `sdk-listing`, `claude-cli`, das Modul in `json-file.test.ts`, das Skript in `rewrite.test.ts`) und die Schlüssel der `import.meta.glob`-Ergebnisse (`shared/claude-cli.test.ts`, `fixture.testutil.ts`). `new-session.test.ts` nimmt `import.meta.dirname` nur als irgendeinen bestehenden Ordner und bleibt unverändert. Sonst keine Änderung an den Tests (Diff geprüft: nur Import-, Mock- und Pfadzeilen, dazu ein Pfad in einem Kommentar).
+
+**Konfiguration:**
+- `vitest.config.ts`: `node` nimmt `tests/**/*.test.ts` ohne `tests/unit/renderer/**`, `dom` nimmt `tests/unit/renderer/**/*.test.ts` ohne `*.ssr.test.ts`, `ssr` nimmt `tests/unit/renderer/**/*.ssr.test.ts`. Coverage bleibt über `src/**` und `scripts/**/*.mjs`. `vitest.pty.config.ts`: `tests/unit/main/**/*.pty.test.ts`.
+- `tsconfig.node.json` nimmt `tests/unit/{main,preload,shared}/**`, `tsconfig.web.json` schließt `tests/unit/{main,preload,scripts}/**` aus (Renderer und shared bleiben dort; shared wird wie vorher in beiden geprüft). Nachgezählt mit `--listFilesOnly`: 391 der 392 Testdateien stehen in einem der beiden Programme (Ausnahme siehe unten).
+- `eslint.config.js`: Die Elemente der Grenzen gibt es gespiegelt auch unter `tests/unit/` (`tests/unit/shared` ist für boundaries `shared` usw.), und die Blöcke, die vorher auch Tests unter `src/` trafen (boundaries, die Einschränkungen für Agent SDK, ClaudeData und das Plattform-Objekt, Browser-Globals der Oberfläche), nehmen über `mirrored()` die Spiegelordner mit. Mit Proben geprüft: `node:fs` in `tests/unit/shared/…test.ts`, chokidar in `tests/unit/main/workflow/watch.test.ts`, ein Import aus `src/main` in `tests/unit/renderer/…` und das Agent SDK in `tests/unit/main/…` werden weiter gemeldet; node-pty bleibt in Tests erlaubt. Testhilfen direkt unter `tests/unit/` gehören wie vorher zu keinem Element. `eslint-suppressions.json` unverändert, ESLint meldet nichts Neues.
+- `tests/lint/grenzen.test.ts`: die beiden echten Testdateien (`win32.test.ts`, `watch.test.ts`) unter ihrem neuen Pfad; die ausgedachten `src/**/probe.test.ts` prüfen weiter die Ausnahme `**/*.test.ts` und bleiben.
+- `.fallowrc.jsonc`: keine Änderung nötig (Duplikate ignorieren schon `tests/**`; fallow meldet vorher wie nachher 1 dead-code-Befund und 67 über der Schwelle).
+- Doku: ADR 0010 und `docs/electron-testing.md` je ein Satz; Pfade in drei Kommentaren (`src/shared/vt-control.ts`, `tests/e2e/session-baum.e2e.mjs`, `listed-activity.test.ts`). `CLAUDE.md` beschreibt die Lage der Tests nicht und bleibt.
+
+**Abweichung:** `tests/unit/scripts/scratch-migration/rewrite.test.ts` steht in keinem tsconfig. Das war vorher genauso (`scripts/` steht in keinem tsconfig); unter `tsconfig.node.json` scheitert es an TS7016 (`areas.mjs` ohne Typen). Lint deckt es ab.
+
+**Offen:** `npm run test:e2e` nicht ausgeführt (läuft nach dem Merge beim Koordinator); das letzte Kriterium bleibt darum offen, das Ticket bleibt in seiner Spalte.
+
+`npm run check` nach dem Umzug: grün (Exit 0).
