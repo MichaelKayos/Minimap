@@ -370,7 +370,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   }
 
   async function openProject() {
-    await projectCard().click()
+    // Unter macOS geht das Fenster mit der Karte gelegentlich noch während des Klicks zu.
+    await clickClosingWindow(projectCard())
     return switchToProjectWindow()
   }
 
