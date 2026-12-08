@@ -35,11 +35,11 @@ oxlint läuft **neben** ESLint als schneller erster Durchlauf. ESLint bleibt fü
 - **Duplikate:** fallow-Standard, mindestens 5 Zeilen / 50 Tokens. Tests (`**/*.test.ts`, `tests/**`) sind von der Duplikat-Prüfung ausgenommen.
 - **Komplexität:** fallow-Standard, zyklomatisch 20, kognitiv 15.
 - **CRAP:** beruht auf echter Coverage aus Vitest (Ticket 13, `.ts`, `.mjs` und `.vue`), Schwelle 30 (fallow-Standard), in Ticket 17 bestätigt und als `health.maxCrap` in `.fallowrc.jsonc` eingetragen. fallow meldet ab 30,0 einschließlich; Ziel der Aufräum-Tickets ist darum „CRAP unter 30“. Code, den nur E2E prüft, bekommt Unit-Tests oder wird vereinfacht; E2E-Coverage wird nicht gemessen.
-- **Ausnahmen:** die von Vite gebündelten UI-Pakete gelten nicht als „devDependency in Produktion“; die gleichnamigen Exporte der i18n-Kataloge (`src/shared/i18n/de|en`) nicht als doppelte Exporte. Sonst keine Ausnahmen und keine `fallow-ignore`-Kommentare.
+- **Ausnahmen:** die von Vite gebündelten UI-Pakete gelten nicht als „devDependency in Produktion“; die gleichnamigen Exporte der i18n-Kataloge (`src/shared/i18n/de|en`) nicht als doppelte Exporte. E2E-Code (`tests/e2e/**`) und die Skripte `scripts/measure-pty-start.mjs`, `scripts/measure-terminal.mjs` und `scripts/smoke-win-package.mjs` zählen nicht für Komplexität und CRAP (`health.ignore`): Sie laufen nur gegen Playwright, ConPTY oder die gepackte App, Vitest-Coverage erreicht sie nicht (Entscheidung des Nutzers vom 2026-12-08, Ticket 17). Sonst keine Ausnahmen und keine `fallow-ignore`-Kommentare.
 
 ## Offene Fragen
 
-- Wie mit den CRAP-Befunden im E2E-Code (`tests/e2e/`) und in den Mess- und Smoke-Skripten umgegangen wird, die sich weder sinnvoll mit Vitest prüfen noch nach der Regel vereinfachen lassen: entscheidet der Nutzer (Liste in Ticket 17, `## Comments`). Alle übrigen CRAP-Befunde sind in Ticket 17 eingeordnet und auf die Tickets 18–31 verteilt.
+- Keine; die CRAP-Befunde sind in Ticket 17 eingeordnet und auf die Tickets 18–31 verteilt, E2E-Code und Mess-Skripte sind ausgenommen (siehe „Ausnahmen“).
 
 ## Tickets
 

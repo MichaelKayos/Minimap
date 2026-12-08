@@ -1,4 +1,5 @@
 ---
+stage: verify
 description: "Die CRAP-Befunde mit echter Coverage nach fester Regel einordnen und in Tickets ab 18 aufteilen"
 ---
 
@@ -26,7 +27,7 @@ Gezählt wird mit echter Coverage aus Vitest (Ticket 13) und der Schwelle **CRAP
 - [x] Die Befunde sind in Tickets ab 18 aufgeteilt, nach Bereich wie 14–16 (Workflow-Board, Explorer und Canvas, übriger Code) und getrennt nach „Test ergänzen“ und „Code vereinfachen“; je Ticket höchstens etwa 15 Funktionen, jede als eigenes Kriterium mit Zielwert „CRAP ≤ 30“. Die Tickets stehen auf `ready-for-agent`.
 - [x] Ticket 06 listet die neuen Tickets unter `**Blocked by:**`.
 - [x] Die Schwelle 30 steht in `.fallowrc.jsonc` (falls fallow sie dort verlangt, sonst als Standard vermerkt) und in `../spec.md`.
-- [ ] Funktionen, für die keine der beiden Einordnungen passt, stehen unter `## Comments` und sind dem Nutzer gemeldet.
+- [x] Funktionen, für die keine der beiden Einordnungen passt, stehen unter `## Comments` und sind dem Nutzer gemeldet.
 
 ## Comments
 
@@ -57,3 +58,5 @@ Keine der beiden Einordnungen passt: Sie liegen unter zyklomatisch 20 und kognit
 Mögliche Wege: (a) `health.ignore` für `tests/e2e/**` und die drei Skripte als begründete Ausnahme in `.fallowrc.jsonc` (heute ausgeschlossen, nur der Nutzer kann das ändern); (b) jede Funktion auf zyklomatisch höchstens 4 vereinfachen (bei 0 % ist CRAP = CC² + CC); (c) erledigte Messskripte löschen; (d) Ticket 56 abwarten, das die E2E-Suite verschlankt und einen Teil der Specs ohnehin streicht. Ticket 06 bleibt rot, solange sie gemeldet werden. Der Agent kann den Nutzer nicht selbst benachrichtigen; die koordinierende Session meldet die Liste. Darum bleibt das letzte Kriterium offen.
 
 `npm run check` grün (Exit 0; Vitest 199 Dateien, 1888 Tests bestanden, 14 übersprungen). Danach neu erzeugt: dieselben 182 Befunde wie im Bericht. Das Kriterium zu den Tickets ist mit der Abweichung „unter 30“ statt „≤ 30“ (oben) abgehakt. Offen bleibt nur das letzte Kriterium (19 Funktionen ohne Einordnung, Nutzer entscheidet); `stage` darum unverändert.
+
+Entscheidung des Nutzers (2026-12-08, über die Koordinator-Session): Option (a). `.fallowrc.jsonc` nimmt `tests/e2e/**`, `scripts/measure-pty-start.mjs`, `scripts/measure-terminal.mjs` und `scripts/smoke-win-package.mjs` per `health.ignore` aus Komplexität und CRAP aus, mit Begründung im Kommentar; `../spec.md` führt es unter „Ausnahmen“. Damit fallen auch die drei Funktionen aus `tests/e2e/` in Ticket 28 weg (`seedFixtures`, `waitUntil`, `selector`); dort vermerkt.

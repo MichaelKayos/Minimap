@@ -73,7 +73,16 @@
     "maxCognitive": 15,
     // CRAP-Schwelle (fallow-Standard), bestätigt in codebase-quality/17. fallow meldet ab 30,0
     // einschließlich; die Coverage dafür schreibt `npm test` (codebase-quality/13).
-    "maxCrap": 30
+    "maxCrap": 30,
+    // Ausnahme nach Entscheidung des Nutzers vom 2026-12-08 (codebase-quality/17, Option a): E2E-Code und
+    // die Mess- und Rauchtest-Skripte laufen nur gegen Playwright, ConPTY oder die gepackte App. Vitest-Coverage
+    // erreicht sie nicht, ihr CRAP-Wert bliebe darum immer geschätzt. Sie zählen für Komplexität und CRAP nicht.
+    "ignore": [
+      "tests/e2e/**",
+      "scripts/measure-pty-start.mjs",
+      "scripts/measure-terminal.mjs",
+      "scripts/smoke-win-package.mjs"
+    ]
   },
   // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
   "ignoreBinaries": [
