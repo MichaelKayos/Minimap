@@ -47,6 +47,10 @@ Befunde, Entwürfe und Quellen: [Review](../../../docs/review/tauri-readiness.md
 
 83 E2E-Treiberschicht, 84 Dialog-, Shell- und Zwischenablage-Host, 85 `dev:web`-Rauchtest, 86 Farbwähler ohne Anchor Positioning.
 
+### Zum Schluss
+
+92 Unit-Tests unter `tests/unit/`: erst wenn 47 bis 86 zusammengeführt sind.
+
 ### Blockiert oder für einen Menschen
 
 - 87 Bilder über ein eigenes Schema: wartet auf `dateien/15` und 71.
