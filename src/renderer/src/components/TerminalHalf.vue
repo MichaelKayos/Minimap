@@ -79,13 +79,7 @@ defineExpose({ stage })
   min-height: 0;
   display: grid;
   margin: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
   overflow: hidden;
-}
-
-.terminal-frame:focus-within {
-  border-color: var(--line-hover);
 }
 
 .terminal-frame:has(.drop-ready) {
