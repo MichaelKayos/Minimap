@@ -48,6 +48,20 @@ export interface MenuActions {
  */
 export const SIDEBAR_MENU_ID = 'sidebar-toggle'
 
+/** Was `syncSidebarItem` vom Menü braucht; Electrons `Menu` erfüllt es. */
+interface SidebarItemLookup {
+  getMenuItemById(id: string): { checked: boolean } | null
+}
+
+/**
+ * Hakt „Ansicht → Seitenleiste“ passend zum Stand an: Häkchen heißt „Seitenleiste
+ * ist zu sehen“ (app-rahmen/31). Ohne Menü oder Eintrag geschieht nichts.
+ */
+export function syncSidebarItem(menu: SidebarItemLookup | null, collapsed: boolean): void {
+  const item = menu?.getMenuItemById(SIDEBAR_MENU_ID)
+  if (item) item.checked = !collapsed
+}
+
 /** Was eine neue Session startet: aus, bis Claude Code bereit ist (app-rahmen/32). */
 export const NEEDS_CLAUDE: readonly string[] = ['new-session', 'new-session-dialog']
 

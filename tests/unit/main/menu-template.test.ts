@@ -1,7 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { messagesFor, type Language } from '../../../src/shared/i18n'
-import { menuTemplate, type MenuActions, type MenuState } from '../../../src/main/menu-template'
+import { menuTemplate, SIDEBAR_MENU_ID, syncSidebarItem, type MenuActions, type MenuState } from '../../../src/main/menu-template'
 
 const actions: MenuActions = {
   newSession: vi.fn(),
@@ -216,4 +216,29 @@ it('hat das App-Menü nur unter macOS', () => {
   expect(roles('win32')).not.toContain('appMenu')
   // Unter Windows beendet „Datei → Beenden“ die App.
   expect(roles('win32')).toContain('quit')
+})
+
+describe('Häkchen „Ansicht → Seitenleiste“ (app-rahmen/31)', () => {
+  const menuWith = (item: { checked: boolean } | null) => ({
+    getMenuItemById: vi.fn((id: string) => (id === SIDEBAR_MENU_ID ? item : null))
+  })
+
+  it('setzt das Häkchen, wenn die Seitenleiste zu sehen ist, und nimmt es weg, wenn sie eingeklappt ist', () => {
+    const item = { checked: false }
+    syncSidebarItem(menuWith(item), false)
+    expect(item.checked).toBe(true)
+    syncSidebarItem(menuWith(item), true)
+    expect(item.checked).toBe(false)
+  })
+
+  it('holt ein Häkchen zurück, das Electron beim Klick schon umgelegt hat, obwohl sich der Stand nicht ändert', () => {
+    const item = { checked: false }
+    syncSidebarItem(menuWith(item), false)
+    expect(item.checked).toBe(true)
+  })
+
+  it('tut nichts ohne Menü oder ohne den Eintrag', () => {
+    expect(() => syncSidebarItem(null, true)).not.toThrow()
+    expect(() => syncSidebarItem(menuWith(null), true)).not.toThrow()
+  })
 })

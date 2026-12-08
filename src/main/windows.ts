@@ -1,7 +1,7 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, type BaseWindow } from 'electron'
-import { appInfo } from './app-files'
+import { BrowserWindow, Menu, type BaseWindow } from 'electron'
+import { appInfo, bundledFile } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
 import { logError, logInfo } from './logger'
@@ -75,7 +75,7 @@ function askBeforeClosing(window: BrowserWindow): void {
  */
 function windowIcon(host: PlatformId): { icon?: string } {
   if (appInfo().packaged || host === 'darwin') return {}
-  return { icon: join(app.getAppPath(), 'build', 'icon.png') }
+  return { icon: bundledFile('build', 'icon.png') }
 }
 
 /** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
@@ -171,7 +171,7 @@ function bringToFront(window: BrowserWindow): void {
  * Ein Fenster, wie Menüs, Dialoge und Fortschritt es brauchen. Wer es von hier
  * bekommt, kennt nur `BaseWindow`, nicht `BrowserWindow` und seine Seite.
  */
-export type WindowRef = BaseWindow
+type WindowRef = BaseWindow
 
 /** Das offene Fenster der Seite, gefunden über ihre `id`. */
 function windowOf(page: Pick<Page, 'id'>): BrowserWindow | undefined {

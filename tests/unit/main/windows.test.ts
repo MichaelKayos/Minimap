@@ -8,11 +8,14 @@ const electron = vi.hoisted(() => ({
   focused: undefined as unknown,
   zoomFactor: 1,
   openExternal: vi.fn(),
-  app: { isPackaged: true, getAppPath: () => 'C:/repo' },
+  app: { isPackaged: true },
   menu: { popup: vi.fn() } as { popup: ReturnType<typeof vi.fn> } | null
 }))
 
-vi.mock('../../../src/main/app-files', () => ({ appInfo: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }) }))
+vi.mock('../../../src/main/app-files', () => ({
+  appInfo: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
+  bundledFile: (...parts: string[]) => ['C:/repo', ...parts].join('/')
+}))
 vi.mock('electron', async () => {
   const { createFakeWindow: build } = await import('../fake-window')
   class BrowserWindow {

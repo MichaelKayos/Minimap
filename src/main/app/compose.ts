@@ -87,6 +87,7 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   initAppFiles({
     userData: app.getPath('userData'),
     logs: app.getPath('logs'),
+    appPath: app.getAppPath(),
     version: app.getVersion(),
     packaged: app.isPackaged,
     runtime: process.versions.electron

@@ -25,7 +25,7 @@ import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
 import { messages } from '../shared/i18n/current'
 import { claudeReady, onClaudeReadyChanged } from './claude-ready'
-import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './menu-template'
+import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE, syncSidebarItem } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
 import { onSidebarCollapsedSet, sidebarCollapsed } from './sidebar-collapsed'
 
@@ -35,10 +35,9 @@ function request(window: BaseWindow | undefined, entry: EventEntry<void>): void 
   if (page) publish(page, entry, undefined)
 }
 
-/** Hakt „Ansicht → Seitenleiste“ passend zum Stand an: Häkchen heißt „Seitenleiste ist zu sehen“ (app-rahmen/31). */
+/** Gleicht das Häkchen „Ansicht → Seitenleiste“ mit dem Stand ab (`syncSidebarItem`). */
 function syncSidebarMenuItem(): void {
-  const item = Menu.getApplicationMenu()?.getMenuItemById(SIDEBAR_MENU_ID)
-  if (item) item.checked = !sidebarCollapsed()
+  syncSidebarItem(Menu.getApplicationMenu(), sidebarCollapsed())
 }
 
 /** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */

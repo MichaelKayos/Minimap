@@ -1,6 +1,6 @@
 /**
  * Die Ordner und Angaben der App an einer Stelle: Nutzerdaten, Protokolle,
- * Version, Paketstatus und Laufzeit. `app/compose.ts` setzt sie einmal beim
+ * Ordner der App, Version, Paketstatus und Laufzeit. `app/compose.ts` setzt sie einmal beim
  * Start (`initAppFiles`); alle anderen Module fragen hier, statt Electron zu fragen.
  */
 import { join } from 'node:path'
@@ -15,6 +15,8 @@ interface AppInfo {
 interface AppFilesInit extends AppInfo {
   userData: string
   logs: string
+  /** Der Ordner der App selbst (`app.getAppPath()`), etwa für `build/icon.png` beim Entwickeln. */
+  appPath: string
 }
 
 let state: AppFilesInit | undefined
@@ -31,6 +33,9 @@ function initialised(): AppFilesInit {
 
 /** Der Pfad einer Datei oder eines Ordners im Nutzerdatenordner. */
 export const appFile = (name: string): string => join(initialised().userData, name)
+
+/** Der Pfad einer Datei im Ordner der App selbst. */
+export const bundledFile = (...parts: string[]): string => join(initialised().appPath, ...parts)
 
 /** Der Ordner der Protokolle. */
 export const logFolder = (): string => initialised().logs
