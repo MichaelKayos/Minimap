@@ -47,9 +47,9 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
   test('startet eine Session, hängt sich an und gibt Eingaben weiter', async () => {
     await openPolarstern()
     // Ohne Sessions zeigt die Umgebung keine Zähler (Feinschliff 10), nur „Neue Session“.
-    await expect(find('button*=Neue Session')).toBeVisible()
+    await expect(find('button*=Neue Session', find('main'))).toBeVisible()
 
-    await find('button*=Neue Session').click()
+    await find('button*=Neue Session', find('main')).click()
     await waitUntil(called('--bg'), { timeoutMsg: '`claude --bg` kam nicht beim nachgebauten claude an.' })
     const jobs = await readdir(join(claudeDir, 'jobs'))
     expect(jobs).toHaveLength(1)
