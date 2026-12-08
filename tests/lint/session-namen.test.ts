@@ -1,6 +1,8 @@
 // Jede Ansicht, die eine Session mit Namen zeigt, nimmt ihn aus `titleOf`
 // (src/renderer/src/status.ts): Eine Session ohne Titel heißt überall gleich,
 // auch in der Liste „Beendet“, die das E2E nicht erreicht (Feinschliff 10).
+// Kachel und Kopfzeile dürfen ihn über `startTitle` aus `session-facts.ts`
+// nehmen; das ruft selbst `titleOf` (ADR 0010: Logik in TypeScript).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -10,9 +12,17 @@ const views = ['SessionTile', 'SessionHeader', 'SessionSwitcher', 'SessionPicker
 it('jede Ansicht, auch die Liste „Beendet“, nimmt den Namen aus derselben Funktion (Feinschliff 10)', () => {
   for (const view of views) {
     const source = readFileSync(join(process.cwd(), 'src/renderer/src/components', `${view}.vue`), 'utf8')
-    expect(source, view).toMatch(/import \{[^}]*\btitleOf\b[^}]*\} from '\.\.\/status'/)
-    expect(source, view).toMatch(/titleOf\((props\.)?(session|selected|session\.value)\)/)
+    if (/import \{[^}]*\bstartTitle\b[^}]*\} from '\.\.\/session-facts'/.test(source)) {
+      expect(source, view).toMatch(/startTitle\((props\.)?session\b/)
+    } else {
+      expect(source, view).toMatch(/import \{[^}]*\btitleOf\b[^}]*\} from '\.\.\/status'/)
+      expect(source, view).toMatch(/titleOf\((props\.)?(session|selected|session\.value)\)/)
+    }
     // Kein eigener Ersatz für einen fehlenden Titel.
     expect(source, view).not.toMatch(/['"]–['"]|common\.untitled/)
   }
+  const facts = readFileSync(join(process.cwd(), 'src/renderer/src/session-facts.ts'), 'utf8')
+  expect(facts).toMatch(/import \{[^}]*\btitleOf\b[^}]*\} from '\.\/status'/)
+  expect(facts).toMatch(/: titleOf\(session\)/)
+  expect(facts).not.toMatch(/['"]–['"]|common\.untitled/)
 })
