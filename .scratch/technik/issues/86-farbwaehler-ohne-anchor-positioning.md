@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 86: Farbwähler ohne CSS Anchor Positioning
 
 **What to build:** Der Farbwähler in der Workflow-Konfiguration nutzt `anchor-name`, `position-anchor` und `position-try-fallbacks`. Safari unterstützt das erst ab Version 27 vollständig, der Stand in WebKitGTK ist offen. Ohne Unterstützung steht das Popover künftig unter dem Knopf.
@@ -25,7 +29,7 @@ Neu gefasst am 2026-12-08 (Entscheidung des Nutzers: Variante 1 aus den Comments
 
 - [x] Komponententest: Ohne Unterstützung für `anchor-name` steht das Popover nach dem Öffnen unter dem Knopf (bzw. darüber, wenn unten kein Platz ist); mit Unterstützung setzt die Komponente keine Position.
 - [x] In Chromium sieht der Farbwähler aus wie vorher (Screenshot vorher/nachher unter „Comments“ oder E2E-Fall).
-- [ ] Prüfung in WebKit über `dev:web` (Ticket 85), sobald es das gibt; bis dahin steht das als offen unter „Comments“.
+- [x] Prüfung in WebKit über `dev:web` (Ticket 85), sobald es das gibt; bis dahin steht das als offen unter „Comments“.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -34,3 +38,4 @@ Neu gefasst am 2026-12-08 (Entscheidung des Nutzers: Variante 1 aus den Comments
 - Chromium vorher/nachher: `npm run dev:web`, geladen in Electrons Chromium über Playwright `_electron` (Workflow konfigurieren, erster Farbwähler geöffnet), Fenster 1200x800. Gemessen: Knopf x 843–871, y 437–465; Popover vorher und nachher identisch bei x 753,8–871, y 468,9–658,9; nachher ohne Inline-Position (nur `position-anchor`). Screenshots (nicht eingecheckt): `artifacts/farbwaehler-vorher.png`, `artifacts/farbwaehler-nachher.png`.
 - Rückfall in Chromium erzwungen (Prüfung `CSS.supports` vorübergehend auf falsch gesetzt, nicht eingecheckt): Inline `margin: 0; top: 468.891px; right: 329px`, Popover liegt exakt an derselben Stelle wie mit Anker (`artifacts/farbwaehler-fallback.png`). Das Hochklappen ist nur im Komponententest geprüft.
 - Offen: Prüfung in WebKit; WebKit ist hier nicht installiert, daher bleibt das Kriterium ungetickt und `stage` unverändert.
+- WebKit (Koordination, 2026-12-08): über `npm run dev:web` in Playwright-WebKit (Safari 27.2) und Chromium, Konfiguration des Workflows, erster Farbwähler, Fenster 1280 × 800. Je nativ und mit erzwungenem Rückfall (`CSS.supports('anchor-name', …)` per Init-Skript falsch). In allen vier Läufen steht das Popover rechtsbündig 4 px unter dem Knopf (Knopf rechts bei x=926, Popover x 807,7–926, oben = Unterkante Knopf + 4); im Rückfall setzt die Komponente `margin: 0; top; right` inline, nativ nichts. Safari 27.2 kann Anchor Positioning selbst; der Rückfall greift dort nicht, ist aber in WebKit geprüft. Bilder lokal unter `artifacts/farbwaehler/` (nicht eingecheckt).

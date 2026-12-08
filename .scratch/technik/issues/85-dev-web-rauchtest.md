@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 85: `dev:web`: die Oberfläche im Browser, als Rauchtest in Chromium und WebKit
 
 **What to build:** `npm run dev:web` startet die Oberfläche in einem normalen Browser mit dem falschen Transport und festen Beispieldaten. Ein Playwright-Rauchtest öffnet die Umgebungsansicht in Chromium und WebKit. Das zeigt früh, was in WKWebView und WebKitGTK anders läuft, ersetzt aber E2E nicht.
@@ -30,7 +34,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt F4. Plan: [T
 ## Abnahmekriterien
 
 - [x] `npm run dev:web` zeigt die Umgebungsansicht im Browser ohne Fehler in der Konsole.
-- [ ] Ein Rauchtest (`npm run test:web`) läuft in Chromium und WebKit; was in WebKit abweicht, steht unter „Comments“ (unter anderem `@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`, Farbwähler).
+- [x] Ein Rauchtest (`npm run test:web`) läuft in Chromium und WebKit; was in WebKit abweicht, steht unter „Comments“ (unter anderem `@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`, Farbwähler).
 - [x] `npm run check` grün.
 
 ## Comments
@@ -41,3 +45,5 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt F4. Plan: [T
 - Die Sessions im Raster zeigen „Terminal wird verbunden …“ (leeres Terminal: `terminal.attach` antwortet `true`, keine Ausgabe).
 - `npm run check`: Exit 0 (4163 Tests grün); fallow berichtet nur (ein ungenutzter Typ in `src/main/windows.ts`, nicht aus diesem Ticket).
 - Rauchtest (Koordination, 2026-12-08, nach `npx playwright install chromium webkit`): Chromium 3 von 3 grün. WebKit startet nicht: dem System fehlt `libavif16` (`sudo npx playwright install-deps` oder `sudo apt-get install libavif16`, braucht einen Menschen). Kriterium bleibt offen, bis WebKit läuft und die Abweichungen notiert sind. Ausgabe des Tests jetzt unter `artifacts/web/` (ignoriert) statt `test-results/`.
+- WebKit (Koordination, 2026-12-08, nach `sudo apt-get install libavif16`): `npm run test:web` 3-mal in Folge grün, je 6 von 6 (Chromium 3, WebKit 3). Playwright-WebKit ist Safari 27.2, Chromium 159.
+- Abweichungen in WebKit: `@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`, Popover-API und Anchor Positioning (`anchor-name`, `position-try-fallbacks`) werden alle unterstützt. Es fehlt nur `requestIdleCallback`: xterm.js schätzt dann eine Frist und warnt in der Konsole („task queue exceeded allotted deadline by …ms“). Der Rauchtest übergeht genau diese Warnung (`knownWarnings` in `tests/web/smoke.web.mjs`); alle anderen Warnungen und Fehler zählen weiter. Farbwähler: siehe `technik/86`, gleiche Lage wie in Chromium.
