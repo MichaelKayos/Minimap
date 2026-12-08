@@ -62,6 +62,7 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
 <style scoped>
 /* Karte. */
 .card {
+  container: card / inline-size;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -101,6 +102,12 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
 .card.needs-you {
   background: var(--amber-bg);
   border-color: var(--amber-line-strong);
+}
+
+/* Auf dem getönten Grund reicht `hidden` nicht für 4.5:1. */
+.card.selected .card-top :deep(.hint),
+.card.needs-you .card-top :deep(.hint) {
+  color: var(--muted);
 }
 
 .card.needs-you.selected {
@@ -154,11 +161,33 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 30px;
   margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
+}
+
+/*
+ * In einer üblichen Spalte passen Wort und Start nicht nebeneinander: Dann steht das
+ * Wort oben und der Start darunter über die ganze Breite, statt rechts nachzurutschen.
+ */
+@container card (max-width: 320px) {
+  .card-footer :deep(.state-actions) {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .card-footer :deep(.state-actions .template-split) {
+    flex: 1;
+  }
+
+  .card-footer :deep(.state-actions .template-split > .main) {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .card.needs-you .card-footer {

@@ -32,7 +32,7 @@ import AppIcon from './AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
-import TreeMenu, { type MenuItem } from './TreeMenu.vue'
+import ContextMenu, { type MenuItem } from './ContextMenu.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
@@ -616,7 +616,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       </div>
     </div>
     <SessionTreeTip v-if="tip && tipNode" ref="tipBox" :node="tipNode" :top="tip.top" :left="tip.left" />
-    <TreeMenu
+    <ContextMenu
       v-if="menu && menuView"
       :key="menu.id"
       :items="menuView.items"

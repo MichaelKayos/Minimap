@@ -61,8 +61,6 @@ export const environment: EnvironmentMessages = {
     archive: (count) => `Archive (${count})`,
     countsLabel: 'Sessions by status',
     /** Once above the grid while a session runs in a terminal (app-rahmen/21). Around `<code>/bg</code>`. */
-    bgHintBefore: 'Sessions in a terminal appear here live when you type',
-    bgHintAfter: 'there.',
     showAll: 'Show all',
     filterHint: 'Show only these. Click again to show all.',
     filterHintNext: (shortcut) => `Show only these. Click again to show all. Next one that needs you: ${shortcut}`,

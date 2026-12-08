@@ -50,7 +50,7 @@ const busy = computed(() => !!ticket.value && workflow.isBusy(ticket.value.path)
 const isBug = computed(() => ticket.value?.type === 'bug')
 
 /* Der nächste Schritt (für Strg/Cmd+Enter); die Knöpfe dazu zeigt `TicketFooter`. */
-const { next, openFirst, primary } = useTicketNextStep(ticket, { closed, reopenable, busy })
+const { next, openFirst, primary } = useTicketNextStep(ticket, { closed, busy })
 
 /* „Speichert …“ erst, wenn das Schreiben länger dauert: Kurze Schreibvorgänge flackern sonst. */
 const showSaving = ref(false)
@@ -100,7 +100,7 @@ watch(() => workflow.ticketPath, async (path) => {
   heading.value?.focus({ preventScroll: true })
 }, { immediate: true })
 
-/* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet, Strg/Cmd+1 und 2 wechseln die Ansicht. */
+/* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet. */
 const choosing = ref(false)
 function keydown(event: KeyboardEvent): void {
   const action = detailsKey(event, {
@@ -113,8 +113,7 @@ function keydown(event: KeyboardEvent): void {
   if (action === 'close') {
     workflow.closeTicket()
     void nextTick(() => document.querySelector<HTMLElement>('.card-title[aria-current], #board-title')?.focus())
-  } else if (action === 'primary') primary()
-  else workflow.tab = action
+  } else primary()
 }
 </script>
 
@@ -131,9 +130,11 @@ function keydown(event: KeyboardEvent): void {
         </p>
         <h2 ref="heading" tabindex="-1"><span class="number">#{{ ticket.number }}</span> {{ ticket.title }}</h2>
       </div>
-      <button type="button" class="icon-button close" :aria-label="t.workflow.ticket.close" :title="t.workflow.ticket.close" @click="workflow.closeTicket()">
-        <AppIcon name="close" />
-      </button>
+      <div class="head-actions">
+        <button type="button" class="icon-button" :aria-label="t.workflow.ticket.close" :title="t.workflow.ticket.close" @click="workflow.closeTicket()">
+          <AppIcon name="close" />
+        </button>
+      </div>
     </header>
 
     <p v-if="readOnlyReason" class="read-only">
@@ -141,21 +142,15 @@ function keydown(event: KeyboardEvent): void {
       <span><strong>{{ t.workflow.ticketDetails.readOnly }}</strong> {{ t.workflow.ticketDetails.readOnlyReason[readOnlyReason] }}</span>
     </p>
 
-    <nav class="tabs" :aria-label="t.workflow.ticket.view">
-      <div class="segmented">
-        <button type="button" :aria-pressed="workflow.tab === 'overview'" :title="`${t.workflow.ticket.overview} (${shortcut.label('1')})`" @click="workflow.tab = 'overview'">
-          {{ t.workflow.ticket.overview }}
-        </button>
-        <button type="button" :aria-pressed="workflow.tab === 'markdown'" :title="`${t.workflow.ticket.markdown} (${shortcut.label('2')})`" @click="workflow.tab = 'markdown'">
-          {{ t.workflow.ticket.markdown }}
-        </button>
-      </div>
-    </nav>
+    <div class="tools">
+      <button type="button" class="button quiet open-file" :title="t.workflow.ticket.openFile(ticket.path)" @click="terminals.showFile(ticket.path)">
+        <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
+      </button>
+    </div>
 
     <TicketNotices :ticket="ticket" :busy="busy" />
 
     <div ref="panel" class="panel-body">
-      <template v-if="workflow.tab === 'overview'">
         <!-- Was als Nächstes zu entscheiden ist: Spalte, Status, Blocker, Sessions. -->
         <TicketFields :ticket="ticket" :read-only="closed" :busy="busy" />
 
@@ -166,13 +161,6 @@ function keydown(event: KeyboardEvent): void {
         <TicketReferences v-model:choosing="choosing" :ticket="ticket" :read-only="closed" :busy="busy" />
 
         <TicketComments :ticket="ticket" />
-      </template>
-      <div v-else class="markdown">
-        <button type="button" class="text-button path" :title="t.workflow.ticket.openReference(ticket.path)" @click="terminals.showFile(ticket.path)">
-          <AppIcon name="file" /> <span class="mono">{{ ticket.path }}</span>
-        </button>
-        <pre>{{ ticket.markdown }}</pre>
-      </div>
     </div>
 
     <TicketFooter :ticket="ticket" :busy="busy" :archived="archived" :closed="closed" :reopenable="reopenable" @ask="ask" />
@@ -224,11 +212,15 @@ function keydown(event: KeyboardEvent): void {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 16px 12px;
+  padding: 16px 20px 12px;
 }
 
 .head.gone {
   align-items: center;
+}
+
+.head.gone .close {
+  margin: -4px -4px 0 0;
 }
 
 .heading {
@@ -297,8 +289,17 @@ h2 {
   font-size: 0.875em;
 }
 
-.close {
+/* Datei öffnen und ausblenden, oben rechts; bündig mit der Kante des Inhalts. */
+.head-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
   margin: -4px -4px 0 0;
+}
+
+/* Die Überschrift bekommt den Fokus nur, damit Vorleser dort weiterlesen; sie ist kein Bedienelement. */
+h2:focus {
+  outline: none;
 }
 
 /* Nur lesen: ein ruhiger Hinweis, kein Fehler. */
@@ -306,7 +307,7 @@ h2 {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 0 16px 12px;
+  margin: 0 20px 12px;
   padding: 8px 12px;
   color: var(--muted);
   font-size: var(--text-s);
@@ -326,50 +327,21 @@ h2 {
   font-weight: 600;
 }
 
-/* Übersicht und Markdown als Segmente, wie Board und Liste im Kopf des Boards. */
-.tabs {
-  padding: 0 16px 12px;
+/* Unter dem Kopf: die Ticketdatei selbst, in der Vorschau. */
+.tools {
+  padding: 0 20px 12px;
   border-bottom: 1px solid var(--line);
 }
 
-.segmented {
-  display: inline-flex;
-  max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  overflow: hidden;
-}
-
-.segmented button {
-  min-height: 28px;
-  padding: 4px 12px;
-  font: inherit;
-  font-size: var(--text-m);
-  color: var(--muted);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  outline-offset: -2px;
-}
-
-.segmented button + button {
-  border-left: 1px solid var(--line);
-}
-
-.segmented button:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.segmented button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--selected);
+/* Ein leiser Knopf: das Symbol bündig mit dem Titel darüber. */
+.tools .open-file {
+  margin-left: -12px;
 }
 
 .panel-body {
   flex: 1;
   min-height: 0;
-  padding: 16px;
+  padding: 16px 20px;
   overflow: auto;
   scrollbar-gutter: stable;
 }
@@ -378,36 +350,6 @@ h2 {
   color: var(--muted);
   font-size: var(--text-s);
   overflow-wrap: anywhere;
-}
-
-/* Markdown: der Pfad öffnet die Datei in der Vorschau. */
-.markdown .path {
-  align-items: flex-start;
-  margin: 0 0 8px;
-  color: var(--muted);
-}
-
-.markdown .path:hover {
-  color: var(--text);
-}
-
-.markdown .path .ui-icon {
-  margin-top: 1px;
-}
-
-.markdown pre {
-  margin: 0;
-  padding: 12px 16px;
-  font-family: var(--mono);
-  font-size: var(--text-s);
-  line-height: 1.6;
-  color: var(--text);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  tab-size: 2;
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
 }
 </style>
 

@@ -171,33 +171,3 @@ export function anchorWhenExtending(
 ): string {
   return selection.length ? (anchor ?? rowPath) : rowPath
 }
-
-/** Der Schlüssel im lokalen Speicher des Fensters. */
-export const DRAG_HINT_KEY = 'minimap.explorer.drag-hint-seen'
-
-/** Steht der Hinweis aufs Ziehen? Ja, bis jemand zum ersten Mal etwas aus dem Baum zieht. */
-export function dragHintDue(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): boolean {
-  if (!storage) return true
-  try {
-    return storage.getItem(DRAG_HINT_KEY) === null
-  } catch {
-    return true
-  }
-}
-
-/** Merkt sich, dass der Hinweis gesehen ist. Ohne Speicher kommt er im nächsten Fenster wieder. */
-export function rememberDragHint(storage: Pick<Storage, 'setItem'> | undefined = safeStorage()): void {
-  try {
-    storage?.setItem(DRAG_HINT_KEY, '1')
-  } catch {
-    // Dann kommt der Hinweis im nächsten Fenster wieder.
-  }
-}
-
-function safeStorage(): Storage | undefined {
-  try {
-    return localStorage
-  } catch {
-    return undefined
-  }
-}

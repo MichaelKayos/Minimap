@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature, snapshot } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
@@ -23,6 +23,55 @@ async function mountList(options: Parameters<typeof openBoard>[0] = {}) {
 }
 
 const rows = (wrapper: VueWrapper) => wrapper.findAll('button.feature-row')
+
+describe('FeatureList: Rechtsklick-Menü', () => {
+  const entries = () => [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role="menuitem"]')]
+
+  it('öffnet das Board, startet eine Session im Feature und bearbeitet es, ohne die Ansicht zu wechseln', async () => {
+    const { wrapper, workflow } = await mountList()
+    const start = vi.spyOn(workflow, 'startBoardSession').mockResolvedValue()
+    await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
+    expect(entries().map((entry) => entry.textContent?.trim())).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …'])
+    expect(rows(wrapper)[0]!.classes()).toContain('menu-open')
+    entries()[1]!.click()
+    expect(start).toHaveBeenCalledWith('alpha')
+
+    await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
+    entries()[2]!.click()
+    await flushPromises()
+    expect(workflow.view).toBe('features')
+    expect(workflow.featureId).toBe('alpha')
+    expect(workflow.editFeatureOpen).toBe(true)
+  })
+
+  it('öffnet sich mit Umschalt+F10 an der Zeile; Esc gibt den Fokus zurück', async () => {
+    const { wrapper } = await mountList()
+    const row = rows(wrapper)[0]!
+    ;(row.element as HTMLElement).focus()
+    await row.trigger('keydown', { key: 'F10', shiftKey: true })
+    expect(entries()).toHaveLength(3)
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(entries()).toHaveLength(0)
+    expect(document.activeElement).toBe(row.element)
+  })
+
+  it('öffnet dasselbe Menü über den ⋯-Knopf neben der Zeile; Esc gibt ihm den Fokus zurück', async () => {
+    const { wrapper } = await mountList()
+    const more = wrapper.findAll('button.row-more')[0]!
+    expect(more.attributes('aria-haspopup')).toBe('menu')
+    expect(more.attributes('aria-expanded')).toBe('false')
+    expect(more.element.closest('.feature-row')).toBeNull()
+    ;(more.element as HTMLElement).focus()
+    await more.trigger('click')
+    expect(entries()).toHaveLength(3)
+    expect(more.attributes('aria-expanded')).toBe('true')
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(entries()).toHaveLength(0)
+    expect(document.activeElement).toBe(more.element)
+  })
+})
 
 describe('FeatureList', () => {
   it('zeigt je Feature Pfad, Beschreibung und Zähler; die Kopfzeile zählt', async () => {

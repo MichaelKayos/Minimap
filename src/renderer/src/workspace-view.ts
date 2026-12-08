@@ -4,7 +4,6 @@
  * führt und wann Esc die Seitenleiste schließt. Reine Funktionen über den
  * Stand der Stores.
  */
-import type { Session } from '../../shared/session'
 import { m } from './i18n'
 import { isComplete, type Build } from './start-steps'
 
@@ -67,14 +66,6 @@ export function contextSessionIds(state: {
 export function fileSessionContext(paths: readonly string[]): string {
   const words = m().workflow.templates.picker
   return paths.length === 1 ? words.forFile(paths[0]!) : words.forFiles(paths.length)
-}
-
-/**
- * Läuft eine Session in einem Terminal, sagt der Hinweis über dem Raster einmal,
- * wie sie live erscheint, statt auf jeder Kachel (app-rahmen/21, Q4).
- */
-export function showsBgHint(inRaster: readonly Session[] | undefined): boolean {
-  return !!inRaster?.some((session) => session.location === 'terminal' && !session.hostApp)
 }
 
 /**

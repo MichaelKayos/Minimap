@@ -85,8 +85,8 @@ describe('TicketDetails: offenes Ticket', () => {
     expect(html).toContain('<span class="feature-name">Alpha</span>')
     expect(html).toMatch(/<h2 tabindex="-1">\n<span class="number">#01<\/span> Filter<\/h2>/)
     expect(html).not.toContain('class="read-only"')
-    expect(html).toContain(`<nav class="tabs" aria-label="${t.value.workflow.ticket.view}">`)
-    expect(html).toMatch(/<button type="button" aria-pressed="true" title="[^"]*">\s*Übersicht|aria-pressed="true"/)
+    expect(html).not.toContain('class="tabs"')
+    expect(html).toMatch(new RegExp(`<button type="button" class="button quiet open-file" title="[^"]*01-[^"]*">\\s*<svg[^]*?</svg> ${t.value.workflow.ticket.openAsFile}\\s*</button>`))
     const select = tagWithId(html, 'ticket-column')
     expect(select).toMatch(/^<select /)
     expect(select).toContain(`title="${t.value.workflow.ticket.fromStatus}"`)
@@ -118,28 +118,26 @@ describe('TicketDetails: offenes Ticket', () => {
 
   it('bietet unten Archivieren, ein gesperrtes Schließen mit Grund und den Start mit Hinweis', async () => {
     const html = await render([open])
-    expect(html).toMatch(new RegExp(`<button type="button" class="button quiet archive-action">\\s*${t.value.workflow.ticket.archive}\\s*</button>`))
+    expect(html).toMatch(new RegExp(`<button type="button" class="button quiet archive-action" title="${t.value.workflow.ticket.archive}">[\\s\\S]*?<span class="archive-label">${t.value.workflow.ticket.archive}</span>\\s*</button>`))
     const reason = t.value.workflow.ticket.resolveHint.criteria
-    expect(html).toContain(`<span class="close-wrap" title="${reason}">`)
-    expect(html).toMatch(/<button type="button" class="button" disabled aria-describedby="ticket-close-refusal">/)
+    // Gesperrt, aber erreichbar: `aria-disabled` statt `disabled`, der Grund im Tooltip und beschrieben.
+    expect(html).toContain(`<button type="button" class="button resolve-action" aria-disabled="true" title="${reason}" aria-describedby="ticket-close-refusal">`)
     expect(html).toContain(`<span id="ticket-close-refusal" class="visually-hidden">${reason}</span>`)
-    expect(html).toMatch(/<p id="ticket-footer-hint" class="hint">[^<]+<\/p>/)
-    expect(html).toMatch(/class="button primary main"[^>]*aria-describedby="ticket-footer-hint"/)
+    // Kein Erklärsatz über den Aktionen: was ein Knopf tut, steht in seinem Tooltip.
+    expect(html).not.toContain('ticket-footer-hint')
     expect(html).not.toMatch(reopenButton())
   })
 
   it('erlaubt Schließen, wenn alle Kriterien geprüft sind', async () => {
     const html = await render([ticket('01', { criteria: [{ label: 'a', checked: true }] })])
-    expect(html).toContain('<span class="close-wrap">')
+    expect(html).toContain('<button type="button" class="button resolve-action">')
     expect(html).not.toContain('ticket-close-refusal')
-    expect(html).toContain(`<p id="ticket-footer-hint" class="hint">${t.value.workflow.ticketDetails.closeHint}</p>`)
   })
 
   it('zeigt die Spalte eines ungeklärten Tickets als Wort, das dem Status folgt', async () => {
     const html = await render([ticket('01', { status: 'needs-triage' })])
     expect(tagWithId(html, 'ticket-column')).toBe('')
-    expect(html).toContain('<span class="value">Eingang</span>')
-    expect(html).toContain(`<small class="muted">${t.value.workflow.ticket.columnByStatus}</small>`)
+    expect(html).toContain(`<span class="value" title="${t.value.workflow.ticket.columnByStatus}">Eingang</span>`)
   })
 })
 
@@ -176,9 +174,8 @@ describe('TicketDetails: nur lesen', () => {
     expect(html).not.toContain('row-action')
     expect(html).not.toContain('<form class="manual">')
     expect(html).toMatch(reopenButton())
-    expect(html).not.toContain('close-wrap')
+    expect(html).not.toContain('resolve-action')
     expect(html).not.toContain('button primary')
-    expect(html).toMatch(/<p id="ticket-footer-hint" class="hint">[^<]+<\/p>/)
   })
 
   it('zeigt ein archiviertes Ticket mit seinem früheren Status und „Wiederherstellen“', async () => {
@@ -195,16 +192,5 @@ describe('TicketDetails: nur lesen', () => {
     expect(html).toContain(t.value.workflow.ticketDetails.readOnlyReason.sunset)
     expect(tagWithId(html, 'ticket-column')).toBe('')
     expect(html).not.toMatch(reopenButton())
-  })
-})
-
-describe('TicketDetails: Markdown', () => {
-  it('zeigt im Reiter Markdown die Datei statt der Übersicht', async () => {
-    workflow.tab = 'markdown'
-    const html = await render([ticket('01')])
-    expect(html).toContain('<div class="markdown">')
-    expect(html).toContain('<span class="mono">.scratch/alpha/issues/01-t.md</span>')
-    expect(html).toContain('<pre># 01: T01\n</pre>')
-    expect(html).not.toContain('class="fields"')
   })
 })

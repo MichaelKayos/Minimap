@@ -180,7 +180,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
  * als Punkt; Gelb nur, wo eine Session dich braucht.
  */
 .board-page {
-  --page-x: clamp(14px, 3.2vw, 48px);
+  --page-x: var(--page-inline);
   container: board / inline-size;
   min-width: 0;
 }
@@ -188,7 +188,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 /* Kopf: kompakt, damit die Karten früh beginnen. */
 .board-page > header {
   gap: 4px;
-  padding-top: 14px;
+  padding-top: var(--page-top-back);
   padding-bottom: 10px;
 }
 
@@ -196,10 +196,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   min-height: 28px;
   margin-left: -8px;
   padding: 0 8px;
-}
-
-.board-page .title-row {
-  align-items: flex-start;
 }
 
 /* Hinweise: eingerückt wie Kopf und Spalten; schlägt die allgemeine Regel für `.notice` in WorkflowView. */

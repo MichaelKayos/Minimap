@@ -15,7 +15,6 @@ import {
   closesDrawerOn,
   contextSessionIds,
   isFullscreen,
-  showsBgHint,
   showsFeaturesAfterBack,
   startsInTerminal as startsInAppTerminal,
   unfinishedBuild
@@ -607,8 +606,6 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
   event.preventDefault()
   void showAll()
 }
-/** Der Hinweis zu `/bg` über dem Raster, einmal statt auf jeder Kachel (Q4). */
-const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 </script>
 
 <template>
@@ -653,7 +650,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
           :counts="counts"
           :show-counts="showCounts"
           :status-filter="statusFilter"
-          :runs-in-terminal="runsInTerminal"
           @list="showSessionList"
           @toggle="toggleFilter"
           @show-all="showAll"
@@ -841,7 +837,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 }
 
 .overview {
-  --overview-padding: clamp(22px, 3.2cqw, 48px);
+  --overview-padding: var(--page-inline);
   overflow: auto;
   /* Kommt oder geht die Scrollleiste, etwa mit einem Filter, bleibt das Raster stehen (F27). */
   scrollbar-gutter: stable;
@@ -894,7 +890,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 }
 
 .top {
-  padding-top: 32px;
+  padding-top: var(--page-top);
 }
 
 /* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
@@ -951,8 +947,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   }
 
   .explorer.drawer-open { display: flex; }
-
-  .top { padding-top: 24px; }
 }
 
 @container (max-width: 560px) {

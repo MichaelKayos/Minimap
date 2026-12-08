@@ -743,19 +743,14 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeVisible()
   })
 
-  test('springt im Baum per Tippen und hat den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
-    // Der Hinweis gilt, bis zum ersten Mal etwas aus dem Baum gezogen wurde: für den Fall frisch.
-    await inPage(() => localStorage.removeItem('minimap.explorer.drag-hint-seen'))
+  test('springt im Baum per Tippen, mit „Datei suchen“ über dem Baum und ohne Fußleiste (dateien/23)', async () => {
     await openProject()
-    const footer = () => find('#environment-explorer .explorer-footer')
-    const hint = () => find('.drag-hint', footer())
-    await expect(hint()).toHaveText('Dateien in eine offene Session oder ein Ticket ziehen.', innerText)
-    // Von oben nach unten: „Datei suchen“, Baum, dann die Fußleiste. Die Suche steht wieder im
-    // Explorer statt in der Titelzeile; der Ordnerwechsel bleibt in der Titelzeile (app-rahmen/31).
+    await expect(find('#environment-explorer footer')).not.toBeAttached()
+    // Von oben nach unten: „Datei suchen“, dann der Baum. Die Suche steht im Explorer statt
+    // in der Titelzeile; der Ordnerwechsel bleibt in der Titelzeile (app-rahmen/31).
     const order = await inPage(() => {
       const top = (selector) => document.querySelector(selector).getBoundingClientRect().top
-      return [top('#environment-explorer .search-trigger'), top('#environment-explorer [role="tree"]'),
-        top('#environment-explorer .explorer-footer')]
+      return [top('#environment-explorer .search-trigger'), top('#environment-explorer [role="tree"]')]
     })
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     const searchTrigger = find('#sidebar-panel-explorer button.search-trigger')
@@ -792,11 +787,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expectCursor(firstRow)
     await keys(Key.PageDown)
     await expectCursor(lastRow)
-
-    // Das erste Ziehen aus dem Baum: Der Hinweis geht und bleibt weg.
-    await explorerRow('README.md').dragTo(find('.new-session'))
-    await expect(hint()).not.toBeAttached()
-    expect(await inPage(() => localStorage.getItem('minimap.explorer.drag-hint-seen'))).not.toBeNull()
   })
 
   test('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {

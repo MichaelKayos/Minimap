@@ -22,7 +22,7 @@ import {
   type Endings,
   type SubagentMeta
 } from './subagents'
-import { followStarts, readLaunchedFrom } from './started-sessions'
+import { followStarts, readDerivedFrom, type DerivedFrom } from './started-sessions'
 import type { StartedSession } from '../../ports/claude-data'
 import { RecentCache } from '../../../shared/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
@@ -115,8 +115,18 @@ export async function watchTranscripts(
   const endingReaders = new Map<string, () => Promise<Endings>>()
   /** Liest die Starts mit `claude --bg` aus einem Transkript, nach dessen Pfad. */
   const startReaders = new Map<string, () => Promise<StartedSession[]>>()
-  /** Aus welcher Session ein Transkript gestartet wurde, nach dessen Pfad. Die erste Zeile ändert sich nicht. */
-  const launches = new Map<string, string | undefined>()
+  /** Woher ein Transkript kommt, nach dessen Pfad. Die erste Zeile ändert sich nicht. */
+  const origins = new Map<string, DerivedFrom>()
+
+  /** `undefined`, solange die erste Zeile nicht ganz geschrieben ist. */
+  async function derivedFrom(file: string): Promise<DerivedFrom | undefined> {
+    const known = origins.get(file)
+    if (known) return known
+    const { complete, ...found } = await readDerivedFrom(file).catch(() => ({ complete: false }))
+    if (!complete) return undefined
+    origins.set(file, found)
+    return found
+  }
 
   function update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): TranscriptChange | false {
     const found = sessionFileOf(parts)
@@ -139,7 +149,7 @@ export async function watchTranscripts(
   /** Starts und Herkunft neu lesen, wenn die Datei ersetzt, gekürzt oder entfernt wurde. */
   function forgetStarts(file: string): void {
     startReaders.delete(file)
-    launches.delete(file)
+    origins.delete(file)
   }
 
   function updateTranscript(sessionId: string, file: string, stats: WatchedStats | undefined): TranscriptChange {
@@ -255,15 +265,14 @@ export async function watchTranscripts(
     },
     async launchedFrom(ids) {
       for (const file of ids.flatMap((id) => files.get(id) ?? [])) {
-        if (!launches.has(file)) {
-          const { from, complete } = await readLaunchedFrom(file).catch(() => ({ from: undefined, complete: false }))
-          if (!complete) continue
-          launches.set(file, from)
-        }
-        const from = launches.get(file)
+        const from = (await derivedFrom(file))?.launchedFrom
         if (from) return from
       }
       return undefined
+    },
+    async clearedFrom(sessionId) {
+      const file = files.get(sessionId)
+      return file ? (await derivedFrom(file))?.clearedFrom : undefined
     },
     async subagentsOf(ids) {
       const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])

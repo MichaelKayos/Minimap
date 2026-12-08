@@ -87,6 +87,11 @@ export interface TranscriptIndex {
    * `ids` wie bei `subagentsOf`. Kann eine Session eines anderen Ordners sein.
    */
   launchedFrom(ids: string[]): Promise<string | undefined>
+  /**
+   * Die ID, unter der die Session vor `/clear` lief, wie die erste Zeile ihres
+   * Transkripts sie nennt. Für den Nutzer bleibt es dieselbe Session.
+   */
+  clearedFrom(sessionId: string): Promise<string | undefined>
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: string[]): string[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */

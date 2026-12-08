@@ -1,7 +1,8 @@
 /**
- * `/bg` und `←` führen eine Session unter einer neuen ID im Hintergrund weiter.
- * Für den Nutzer bleibt es dieselbe Session: Die alte ID zählt dann nicht mehr
- * als eigene. Ihr Transkript nennt die neue.
+ * `/bg` und `←` führen eine Session unter einer neuen ID im Hintergrund weiter,
+ * `/clear` unter einer neuen ID am selben Ort. Für den Nutzer bleibt es dieselbe
+ * Session: Die alte ID zählt dann nicht mehr als eigene. Nach `/bg` nennt das
+ * alte Transkript die neue ID, nach `/clear` das neue die alte.
  */
 import type { SessionLocation } from '../session'
 

@@ -2,7 +2,7 @@
  * Welche Sessions zu einer Umgebung gehören. Titel, Arbeitsordner und Zeiten
  * kommen aus dem Agent SDK, ohne Transkript aus `claude agents --json`. Model,
  * letzte Nachricht und die aktuelle Änderungszeit kommen aus den Transkripten.
- * Führt `/bg` eine Session unter neuer ID weiter, zählt nur noch diese.
+ * Führen `/bg` oder `/clear` eine Session unter neuer ID weiter, zählt nur noch diese.
  * Archiviert ist, was das SDK oder die Desktop-App so nennt. Was davon rein
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
  * und der Zwischenspeicher mit seiner Zeitmessung.
@@ -102,12 +102,22 @@ async function currentSessions(
   const shown = inside.map((info) => info.sessionId)
   const neighbours = transcripts.neighboursOf(shown)
   const continuedIn = new Map<string, string>()
+  /** Nach der ID vor `/clear` die danach. Das sagt erst das neue Transkript. */
+  const cleared = new Map<string, string>()
   await Promise.all(
     [...new Set([...shown, ...neighbours])].map(async (sessionId) => {
-      const next = (await transcripts.summaryOf(sessionId)).continuedIn
+      const [{ continuedIn: next }, before] = await Promise.all([
+        transcripts.summaryOf(sessionId),
+        transcripts.clearedFrom(sessionId)
+      ])
       if (next) continuedIn.set(sessionId, next)
+      // Nennen zwei dieselbe frühere ID, gilt fest die kleinere, nicht die schnellere.
+      const known = before && cleared.get(before)
+      if (before && (!known || sessionId < known)) cleared.set(before, sessionId)
     })
   )
+  // Was das alte Transkript selbst sagt, gilt vor dem Vermerk im neuen.
+  for (const [before, after] of cleared) if (!continuedIn.has(before)) continuedIn.set(before, after)
   const { replaced, predecessors } = continuationsAmong(
     shown,
     neighbours,

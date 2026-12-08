@@ -13,9 +13,7 @@ export const files = {
     linkBroken: 'Verweis ohne Ziel',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
     /** Im Hinweis einer zurückgenommenen Zeile. */
-    hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.',
-    /** Unten im Explorer, bis zum ersten Ziehen. */
-    dragHint: 'Dateien in eine offene Session oder ein Ticket ziehen.'
+    hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'
   },
   fileSearch: {
     label: 'Datei suchen',

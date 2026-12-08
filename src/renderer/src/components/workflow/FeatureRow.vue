@@ -2,7 +2,7 @@
 /**
  * Eine Zeile der Feature-Übersicht: Name, Beschreibung und Ordner, rechts wer
  * dich braucht und der Fortschritt der Tickets. Ein Klick öffnet das Board
- * (am Aufrufer, auf dem Knopf).
+ * (am Aufrufer, auf dem Knopf). Rechts bleibt Platz für den ⋯-Knopf daneben (FeatureList.vue).
  */
 import { computed } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
@@ -76,7 +76,7 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
   gap: 12px 16px;
   box-sizing: border-box;
   width: 100%;
-  padding: 12px 16px;
+  padding: 12px 48px 12px 16px;
   font: inherit;
   color: inherit;
   text-align: left;
@@ -87,7 +87,9 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.feature-row:hover {
+/* Offenes Kontextmenü: Die Zeile bleibt markiert, solange es zu ihr gehört. */
+.feature-row:hover,
+.feature-row.menu-open {
   background: var(--hover);
   border-color: var(--line-hover);
 }
@@ -280,7 +282,7 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
 @container workflow (max-width: 720px) {
   .feature-row {
     grid-template-columns: minmax(0, 1fr) 16px;
-    padding: 12px;
+    padding: 12px 44px 12px 12px;
   }
 
   .go {

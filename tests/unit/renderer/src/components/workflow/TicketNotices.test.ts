@@ -5,6 +5,7 @@ import { mountWithApp } from '../../../../mount'
 import type { PendingChange } from '../../../../../../src/renderer/src/components/workflow/ticket-view'
 import TicketNotices from '../../../../../../src/renderer/src/components/workflow/TicketNotices.vue'
 import { openBoard, standardTickets } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 
 const two = standardTickets()[1]!
 let pinia: Pinia
@@ -39,9 +40,9 @@ describe('TicketNotices', () => {
     expect(box.text()).toContain('inzwischen geändert')
     const buttons = box.findAll('button').map((one) => one.text())
     expect(buttons).toEqual(['Auf neuem Stand anwenden', 'Meine Änderung verwerfen', 'Datei ansehen'])
+    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockResolvedValue()
     await box.findAll('button')[2]!.trigger('click')
-    expect(workflow.tab).toBe('markdown')
-    expect(wrapper.findAll('.ticket-notice.error button').map((one) => one.text())).not.toContain('Datei ansehen')
+    expect(show).toHaveBeenCalledWith(two.path)
     await wrapper.findAll('.ticket-notice.error button')[1]!.trigger('click')
     expect(workflow.pending.size).toBe(0)
     expect(wrapper.find('.notices').exists()).toBe(false)
