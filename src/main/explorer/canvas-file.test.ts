@@ -1,11 +1,12 @@
-import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, truncate, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../tests/file-symlink'
 import { CANVAS_EDIT_BYTES } from '../../shared/canvas/model'
 import { PREVIEW_TEXT_BYTES } from '../../shared/explorer'
-import { sha256OfText, readCanvas, saveCanvas, vaultRootOf } from './canvas-file'
+import { sha256OfText } from '../adapters/node-files/text-files'
+import { readCanvas, saveCanvas, vaultRootOf } from './canvas-file'
 
 let root: string
 let environment: string
@@ -84,6 +85,17 @@ describe('saveCanvas', () => {
     const result = await saveCanvas(environment, 'nach-aussen.canvas', sha256OfText('geheim'), 'x', false)
     expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
+  })
+
+  it('liest und schreibt nicht durch einen Ordner-Verweis nach außen, auch nicht neu (technik/71)', async () => {
+    await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await readCanvas(environment, 'raus-ordner/geheim.canvas')).toEqual({ kind: 'unavailable', reason: 'missing' })
+    const replaced = await saveCanvas(environment, 'raus-ordner/geheim.canvas', sha256OfText('geheim'), 'x', true)
+    expect(replaced).toMatchObject({ kind: 'failed', reason: 'outside' })
+    const created = await saveCanvas(environment, 'raus-ordner/neu.canvas', sha256OfText(''), '{}', true)
+    expect(created).toMatchObject({ kind: 'failed', reason: 'outside' })
+    expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
+    await expect(lstat(join(root, 'neu.canvas'))).rejects.toThrow()
   })
 
   it('schreibt nicht aus der Umgebung hinaus', async () => {

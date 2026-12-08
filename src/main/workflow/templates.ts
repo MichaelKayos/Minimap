@@ -25,9 +25,7 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
-import { sha256OfText } from '../explorer/canvas-file'
-import { resolveEntry } from '../explorer/entries'
+import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { logError } from '../logger'
 import { readText } from './read'
 import { checkReference, serially } from './write'
@@ -54,14 +52,14 @@ function locate(store: TemplateStore, id: string): { relative?: string; full: st
 async function readFileOf(store: TemplateStore, id: string): Promise<string | undefined> {
   const { relative, full } = locate(store, id)
   if (store.origin === 'local') return readText(full)
-  const found = await resolveEntry(store.environmentPath, relative)
+  const found = await files.resolveEntry(store.environmentPath, relative)
   return found?.target ? readText(found.target) : undefined
 }
 
 /** Der Ordner zum Auflisten: bei `repo` nach dem Auflösen von Verweisen, und nur, wenn er im Ordner liegt. */
 async function folderOf(store: TemplateStore): Promise<string | undefined> {
   if (store.origin === 'local') return store.folder
-  const found = await resolveEntry(store.environmentPath, REPO_TEMPLATES_PATH)
+  const found = await files.resolveEntry(store.environmentPath, REPO_TEMPLATES_PATH)
   return found?.target
 }
 
@@ -145,6 +143,9 @@ export async function writeTemplate(
   return serially(full, async (): Promise<TemplateWriteResult> => {
     try {
       await mkdir(dirname(full), { recursive: true })
+      // Erneut geprüft, in der Warteschlange und nach dem Anlegen des Ordners:
+      // Inzwischen kann `.minimap` oder `templates` ein Verweis nach draußen sein.
+      if (!(await allowed(store, id))) return { kind: 'refused' }
       const found = await existing(full)
       if (found === 'other') return { kind: 'refused' }
       if (expected === null) return found === 'file' ? { kind: 'exists' } : await createTemplateFile(full, text, saved)
@@ -167,6 +168,7 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
   const { full } = locate(store, id)
   return serially(full, async (): Promise<TemplateDeleteResult> => {
     try {
+      if (!(await allowed(store, id))) return { kind: 'refused' }
       const found = await existing(full)
       if (found === 'none') return { kind: 'missing' }
       if (found === 'other') return { kind: 'refused' }

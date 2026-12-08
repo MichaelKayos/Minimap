@@ -9,7 +9,7 @@ import { imageTypeOfPath, sniffImageType } from '../../shared/workflow/images'
 import { ticketAssetPath, ticketLocation } from '../../shared/workflow/markdown'
 import { MAX_TICKET_IMAGE_BYTES, type TicketImageFile } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
-import { resolveEntry } from '../explorer/entries'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { readStart } from '../explorer/preview'
 
 /** `src` wie im Markdown, relativ zum Ordner des Tickets `ticketPath`. */
@@ -19,7 +19,7 @@ export async function readTicketImage(environmentPath: string, ticketPath: strin
   const asset = ticketAssetPath(ticket, src)
   const expected = asset ? imageTypeOfPath(asset) : undefined
   if (!asset || !expected || relativePath(asset) !== asset) return { kind: 'refused' }
-  const found = await resolveEntry(environmentPath, asset)
+  const found = await files.resolveEntry(environmentPath, asset)
   if (!found) return { kind: 'missing' }
   if (!found.target) return { kind: 'refused' }
   let file: FileHandle | undefined

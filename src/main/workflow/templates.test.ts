@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { builtinTemplates } from '../../shared/workflow/builtin-templates'
 import { defaultConfig } from '../../shared/workflow/config'
 import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../shared/workflow/templates'
-import { sha256OfText } from '../explorer/canvas-file'
+import { environmentFiles, sha256OfText } from '../adapters/node-files/text-files'
 import {
   deleteTemplate,
   planBuiltinTemplates,
@@ -112,6 +112,32 @@ describe('Vorlagen lesen', () => {
     expect((await readTemplates({ origin: 'repo', environmentPath: environment })).templates).toEqual([])
     expect(await writeTemplate({ origin: 'repo', environmentPath: environment }, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
     expect(await readdir(outside)).toEqual(['fremd.md'])
+  })
+
+  // Ein Verweis, der erst nach der ersten Prüfung entsteht: Die zweite, kurz vor dem Schreiben, hält ihn auf (technik/71).
+  it('prüft den Ort vor dem Schreiben und Löschen noch einmal', async () => {
+    const outside = join(temp, `spaeter-${counter}`)
+    await mkdir(outside, { recursive: true })
+    await writeFile(join(outside, 'weg.md'), serializeTemplate(content('Weg')))
+    await mkdir(join(environment, '.minimap'), { recursive: true })
+    try {
+      await symlink(outside, repoTemplatesFolder(environment), 'junction')
+    } catch {
+      return // Ohne Recht für Verweise nicht prüfbar.
+    }
+    // Die erste Prüfung je Aufruf (die ungeraden) sah noch keinen Verweis.
+    const real = environmentFiles.checkReference.bind(environmentFiles)
+    let calls = 0
+    const check = vi.spyOn(environmentFiles, 'checkReference').mockImplementation(async (at, path) => (++calls % 2 ? path : real(at, path)))
+    try {
+      const store = { origin: 'repo', environmentPath: environment } as const
+      expect(await writeTemplate(store, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
+      expect(await deleteTemplate(store, 'weg')).toEqual({ kind: 'refused' })
+      expect((await readdir(outside)).sort()).toEqual(['weg.md'])
+      expect(calls).toBe(4)
+    } finally {
+      check.mockRestore()
+    }
   })
 })
 

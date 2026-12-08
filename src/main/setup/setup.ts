@@ -29,9 +29,7 @@ import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemp
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
-import { sha256OfText } from '../explorer/canvas-file'
-import { resolveEntry } from '../explorer/entries'
+import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { readText, resolveRoot } from '../workflow/read'
@@ -72,7 +70,7 @@ class StepFailure extends Error {
 
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
 export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
-  const found = await resolveEntry(environmentPath, SETUP_PATH)
+  const found = await files.resolveEntry(environmentPath, SETUP_PATH)
   if (!found) return { configured: false }
   const text = found.target ? await readText(found.target) : undefined
   let version: unknown
@@ -132,7 +130,7 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
 async function probe(environmentPath: string, path: string): Promise<Probe> {
   if ((await checkReference(environmentPath, path)) === undefined) return { kind: 'other' }
-  const found = await resolveEntry(environmentPath, path)
+  const found = await files.resolveEntry(environmentPath, path)
   if (!found) return { kind: 'missing' }
   const text = found.target ? await readText(found.target) : undefined
   return text === undefined ? { kind: 'other' } : { kind: 'file', text }
@@ -140,7 +138,7 @@ async function probe(environmentPath: string, path: string): Promise<Probe> {
 
 /** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? */
 async function exists(environmentPath: string, path: string): Promise<boolean> {
-  return !!(await resolveEntry(environmentPath, path))
+  return !!(await files.resolveEntry(environmentPath, path))
 }
 
 /**
@@ -237,7 +235,7 @@ async function createFile(environmentPath: string, path: string, text: string): 
 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
 async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
-  const found = await resolveEntry(environmentPath, path)
+  const found = await files.resolveEntry(environmentPath, path)
   if (!found?.target) throw new StepFailure('outside')
   const real = found.target
   await serially(real, async () => {

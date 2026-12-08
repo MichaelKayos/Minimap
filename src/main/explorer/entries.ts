@@ -1,8 +1,10 @@
 /** Die Einträge einer Umgebung: auflisten und Pfade aus der Oberfläche prüfen. */
 import type { Dirent } from 'node:fs'
-import { lstat, readdir, realpath, stat } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { ExplorerEntry } from '../../shared/explorer'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
+import type { EntryPaths } from '../ports/environment-files'
 import { isInside } from '../folders'
 
 /** So viele Verweise eines Ordners prüft die App gleichzeitig. */
@@ -52,36 +54,12 @@ export async function readEntries(
   )
 }
 
-export interface EntryPaths {
-  /**
-   * Der Eintrag selbst, in seinem aufgelösten Ordner. Ist er ein Verweis, ist
-   * das der Verweis und nicht sein Ziel.
-   */
-  path: string
-  /** Das aufgelöste Ziel. Fehlt, wenn es nicht existiert oder außerhalb liegt. */
-  target?: string | undefined
-}
+export type { EntryPaths }
 
 /**
  * Prüft den Pfad eines Eintrags, den die Oberfläche schickt. `undefined`, wenn
  * der Eintrag nicht in der Umgebung liegt, auch über einen Verweis, wenn er die
- * Umgebung selbst ist oder wenn es ihn nicht gibt.
+ * Umgebung selbst ist oder wenn es ihn nicht gibt. Siehe `EnvironmentFiles.resolveEntry`.
  */
-export async function resolveEntry(
-  environmentPath: string,
-  entry: unknown
-): Promise<EntryPaths | undefined> {
-  if (typeof entry !== 'string') return undefined
-  const full = join(environmentPath, entry)
-  if (full === join(environmentPath) || !isInside(environmentPath, full)) return undefined
-  try {
-    const path = join(await realpath(dirname(full)), basename(full))
-    if (!isInside(environmentPath, path)) return undefined
-    // Schlägt fehl, wenn es den Eintrag nicht gibt. Ein Verweis ohne Ziel gilt.
-    await lstat(path)
-    const target = await realpath(path).catch(() => undefined)
-    return { path, target: target && isInside(environmentPath, target) ? target : undefined }
-  } catch {
-    return undefined
-  }
-}
+export const resolveEntry = (environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> =>
+  files.resolveEntry(environmentPath, entry)

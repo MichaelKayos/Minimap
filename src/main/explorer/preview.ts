@@ -1,10 +1,10 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { open, realpath, type FileHandle } from 'node:fs/promises'
+import { open, type FileHandle } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, type FilePreview } from '../../shared/explorer'
-import { resolveEntry } from './entries'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 
 const imageTypes: Record<string, string> = {
   '.png': 'image/png',
@@ -72,13 +72,9 @@ async function previewOf(file: FileHandle, extension: string): Promise<FilePrevi
  * aufgelöstes Ziel in der Umgebung liegt.
  */
 export async function readPreview(environmentPath: string, entry: unknown): Promise<FilePreview> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (!found) return missing
-  if (!found.target) {
-    // Ein Verweis mit Ziel zeigt also nach außen.
-    const exists = await realpath(found.path).catch(() => undefined)
-    return exists ? { kind: 'unavailable', reason: 'outside' } : missing
-  }
+  const found = await files.resolve(environmentPath, entry)
+  if (found.kind === 'link' && found.to === 'outside') return { kind: 'unavailable', reason: 'outside' }
+  if (found.kind !== 'entry') return missing
   let file: FileHandle | undefined
   try {
     // Das Ziel ist aufgelöst: Wird es jetzt zum Verweis, öffnet die App es

@@ -4,14 +4,11 @@
  * nur, was nach dem Auflösen von Verweisen in der Umgebung liegt.
  */
 import { constants } from 'node:fs'
-import { open, readdir, realpath, stat, type FileHandle } from 'node:fs/promises'
-import { join } from 'node:path'
+import { open, readdir, stat, type FileHandle } from 'node:fs/promises'
 import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { joinPath, relativePath } from '../../shared/workflow/paths'
-import { sha256OfText } from '../explorer/canvas-file'
-import { resolveEntry } from '../explorer/entries'
-import { isInside } from '../folders'
+import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 
 /** Größer ist kein Ticket, das ein Mensch pflegt. */
 const MAX_TICKET_BYTES = 1_000_000
@@ -41,32 +38,38 @@ export async function readText(target: string): Promise<string | undefined> {
 
 /** Ob es die Datei gibt (`missing` sonst), und ihr Text, wenn er lesbar ist. */
 async function readEntryText(environmentPath: string, entry: string): Promise<{ text?: string | undefined; missing: boolean }> {
-  const found = await resolveEntry(environmentPath, entry)
+  const found = await files.resolveEntry(environmentPath, entry)
   if (!found?.target) return { missing: !found }
   return { text: await readText(found.target), missing: false }
 }
 
-/** Der Basisordner auf der Platte, oder warum es ihn nicht gibt. */
+/**
+ * Der Basisordner auf der Platte, oder warum es ihn nicht gibt. Aufgelöst wie
+ * jeder Eintrag (`EnvironmentFiles.resolve`): Auch ein Verweis in einem Ordner
+ * des Pfads darf nicht nach draußen führen.
+ */
 export async function resolveRoot(
   environmentPath: string,
   root: string
 ): Promise<{ path: string } | { problem: RootProblem }> {
   const relative = relativePath(root)
   if (relative === undefined) return { problem: 'invalid' }
-  const full = join(environmentPath, ...relative.split('/'))
-  if (!isInside(environmentPath, full)) return { problem: 'outside' }
-  let real: string
-  try {
-    real = await realpath(full)
-  } catch (error) {
-    return { problem: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable' }
+  const found = await files.resolve(environmentPath, relative)
+  switch (found.kind) {
+    case 'outside':
+      return { problem: 'outside' }
+    case 'absent':
+      return { problem: 'missing' }
+    case 'unreachable':
+      return { problem: found.code === 'ENOENT' ? 'missing' : 'unreadable' }
+    case 'link':
+      return { problem: found.to === 'outside' ? 'outside' : 'missing' }
+    case 'entry': {
+      const stats = await stat(found.target).catch(() => undefined)
+      if (!stats) return { problem: 'unreadable' }
+      return stats.isDirectory() ? { path: found.target } : { problem: 'not-folder' }
+    }
   }
-  const environmentReal = await realpath(environmentPath).catch(() => environmentPath)
-  if (!isInside(environmentReal, real)) return { problem: 'outside' }
-  const stats = await stat(real).catch(() => undefined)
-  if (!stats) return { problem: 'unreadable' }
-  if (!stats.isDirectory()) return { problem: 'not-folder' }
-  return { path: real }
 }
 
 /** Unterordner und Dateien eines Ordners, ohne versteckte Einträge. */
@@ -75,7 +78,7 @@ async function entriesOf(folder: string): Promise<{ folders: string[]; files: st
     const entries = await readdir(folder, { withFileTypes: true })
     const visible = entries.filter(({ name }) => !name.startsWith('.'))
     return {
-      // Verweise prüft `resolveEntry` beim Lesen der Dateien darin.
+      // Verweise prüft `files.resolveEntry` beim Lesen der Dateien darin.
       folders: visible.filter((entry) => entry.isDirectory() || entry.isSymbolicLink()).map(({ name }) => name).sort(),
       files: visible.filter((entry) => entry.isFile() || entry.isSymbolicLink()).map(({ name }) => name).sort()
     }
@@ -109,10 +112,10 @@ async function featureContents(
   environmentPath: string,
   folder: string
 ): Promise<{ hasSpec: boolean; hasMap: boolean; issueEntries: { files: string[] } | undefined } | undefined> {
-  const found = await resolveEntry(environmentPath, folder)
+  const found = await files.resolveEntry(environmentPath, folder)
   const entries = found?.target ? await entriesOf(found.target) : undefined
   if (!entries) return undefined
-  const issues = entries.folders.includes('issues') ? await resolveEntry(environmentPath, joinPath(folder, 'issues')) : undefined
+  const issues = entries.folders.includes('issues') ? await files.resolveEntry(environmentPath, joinPath(folder, 'issues')) : undefined
   const issueEntries = issues?.target ? await entriesOf(issues.target) : undefined
   const hasSpec = entries.files.includes('spec.md')
   const hasMap = entries.files.includes('map.md')

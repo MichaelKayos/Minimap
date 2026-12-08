@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -155,6 +155,14 @@ describe('saveFile', () => {
     const result = await saveFile(environment, 'nach-aussen.txt', 'x', 'x', true)
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
     expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
+  })
+
+  it('schreibt weder neu noch ersetzend durch einen Ordner-Verweis nach außen (technik/71)', async () => {
+    await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await saveFile(environment, 'raus-ordner/geheim.txt', 'x', null, true)).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await saveFile(environment, 'raus-ordner/neu.txt', 'x', null, false)).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
+    await expect(lstat(join(root, 'neu.txt'))).rejects.toThrow()
   })
 
   it('schreibt über einen Verweis in die Umgebung ins Ziel', async () => {

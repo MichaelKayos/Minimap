@@ -1,20 +1,12 @@
 /** Liest und schreibt die Datei einer Canvas. */
-import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, open, realpath, stat, type FileHandle } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { open, stat, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
-import { isInside } from '../folders'
-import { resolveEntry } from './entries'
+import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 
 const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
 const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
-
-/** Die Prüfsumme, mit der die Oberfläche merkt, ob die Datei sich geändert hat. */
-export function sha256OfText(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex')
-}
 
 /** Die ganze Datei, soweit sie Text in UTF-8 ist. */
 async function stateOf(file: FileHandle): Promise<CanvasState> {
@@ -57,21 +49,15 @@ async function readTarget(target: string): Promise<CanvasState> {
   }
 }
 
-/** Ein Verweis mit Ziel zeigt nach außen, sonst fehlt das Ziel. */
-async function unresolvedReason(path: string): Promise<'missing' | 'outside'> {
-  return (await realpath(path).catch(() => undefined)) ? 'outside' : 'missing'
-}
-
 /**
  * Der Pfad kommt aus der Oberfläche. Gelesen wird nur eine Datei, deren
  * aufgelöstes Ziel in der Umgebung liegt. Text ohne gültiges JSON liefert sie
  * trotzdem: Das beurteilt die Oberfläche.
  */
 export async function readCanvas(environmentPath: string, entry: unknown): Promise<CanvasState> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (!found) return missing
-  if (!found.target) return { kind: 'unavailable', reason: await unresolvedReason(found.path) }
-  return readTarget(found.target)
+  const found = await files.resolve(environmentPath, entry)
+  if (found.kind === 'link') return { kind: 'unavailable', reason: found.to }
+  return found.kind === 'entry' ? readTarget(found.target) : missing
 }
 
 function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message: string): CanvasSaveResult {
@@ -81,32 +67,6 @@ function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message
 function isLocked(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code
   return code === 'EPERM' || code === 'EBUSY'
-}
-
-/**
- * Ordner und Name einer Datei, die es noch nicht gibt: Der Ordner liegt in der
- * Umgebung, die Datei selbst gibt es nicht. Sonst der Grund.
- */
-async function newEntry(
-  environmentPath: string,
-  entry: string
-): Promise<{ folder: string; name: string } | 'missing' | 'outside' | 'exists'> {
-  const full = join(environmentPath, entry)
-  if (full === join(environmentPath) || !isInside(environmentPath, full)) return 'outside'
-  let folder: string
-  try {
-    folder = await realpath(dirname(full))
-  } catch {
-    return 'missing'
-  }
-  if (!isInside(environmentPath, folder)) return 'outside'
-  try {
-    await lstat(join(folder, basename(full)))
-    return 'exists'
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return 'missing'
-  }
-  return { folder, name: basename(full) }
 }
 
 /** Wohin das Speichern schreibt: das aufgelöste Ziel und ob die Datei neu entsteht. */
@@ -121,22 +81,19 @@ async function saveTargetOf(
   entry: string,
   create: boolean
 ): Promise<SaveTarget | ReturnType<typeof failed>> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (found) {
-    if (found.target) return { target: found.target, isNew: false }
-    const reason = await unresolvedReason(found.path)
-    return failed(reason, `${reason}: ${entry}`)
+  const found = await files.resolve(environmentPath, entry)
+  switch (found.kind) {
+    case 'entry':
+      return { target: found.target, isNew: false }
+    case 'link':
+      return failed(found.to, `${found.to}: ${entry}`)
+    case 'outside':
+      return failed('outside', `outside: ${entry}`)
+    case 'unreachable':
+      return failed('missing', `missing: ${entry}`)
+    case 'absent':
+      return create ? { target: found.path, isNew: true } : failed('missing', `missing: ${entry}`)
   }
-  const fresh = await newEntry(environmentPath, entry)
-  if (fresh === 'outside') return failed('outside', `outside: ${entry}`)
-  if (fresh === 'missing' || !create) return failed('missing', `missing: ${entry}`)
-  if (fresh === 'exists') {
-    // Inzwischen ist sie doch da: Wie jedes Speichern.
-    const again = await resolveEntry(environmentPath, entry)
-    if (!again?.target) return failed('outside', `outside: ${entry}`)
-    return { target: again.target, isNew: false }
-  }
-  return { target: join(fresh.folder, fresh.name), isNew: true }
 }
 
 /**
