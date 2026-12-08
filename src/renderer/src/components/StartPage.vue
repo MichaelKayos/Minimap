@@ -14,6 +14,7 @@ import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'
+import StartCardLabel from './StartCardLabel.vue'
 
 const environments = ref<RecentEnvironment[]>()
 /** Die Liste ließ sich nicht laden: Statt der Karten steht der Fehler da. */
@@ -249,11 +250,9 @@ function moveFocus(event: KeyboardEvent): void {
         <!-- Ein fehlender Ordner öffnet nichts. Die Karte sagt es und bietet das Entfernen an (U19). -->
         <div v-if="environment.missing" class="card missing">
           <AppIcon name="folder" class="folder" />
-          <span class="card-label">
-            <span class="name" :title="environment.name">{{ environment.name }}</span>
-            <span class="path" :title="environment.path">{{ environment.path }}</span>
+          <StartCardLabel :name="environment.name" :path="environment.path">
             <span class="card-details missing-note">{{ t.start.missing }}</span>
-          </span>
+          </StartCardLabel>
           <button
             type="button"
             class="button remove-missing"
@@ -277,9 +276,7 @@ function moveFocus(event: KeyboardEvent): void {
             @keydown.delete.prevent="forget(environment, index)"
           >
             <AppIcon name="folder" class="folder" />
-            <span class="card-label">
-              <span class="name" :title="environment.name">{{ environment.name }}</span>
-              <span class="path" :title="environment.path">{{ environment.path }}</span>
+            <StartCardLabel :name="environment.name" :path="environment.path">
               <span class="card-details">
                 <template v-if="overview">
                   <span>{{ t.start.sessionCount(overview.count) }}</span>
@@ -293,7 +290,7 @@ function moveFocus(event: KeyboardEvent): void {
                   {{ formatWhen(environment.openedAt) }}
                 </time>
               </span>
-            </span>
+            </StartCardLabel>
             <!-- Platz für ✕, das über der Karte liegt: Name und Pfad laufen nicht darunter. -->
             <span class="forget-slot" aria-hidden="true"></span>
             <span v-if="opening === environment.path" class="spinner" aria-hidden="true"></span>
@@ -573,30 +570,7 @@ h2 {
   height: 14px;
 }
 
-.card-label {
-  display: grid;
-  flex: 1;
-  gap: 1px;
-  min-width: 0;
-}
-
-.name {
-  font-weight: 650;
-}
-
-.name,
-.path {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.path {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-}
-
+/* Name und Pfad: StartCardLabel.vue. */
 .card-details {
   display: flex;
   flex-wrap: wrap;
@@ -638,23 +612,14 @@ h2 {
   color: var(--accent);
 }
 
+/* Der Kreis selbst: `.spinner` in App.vue. */
 .spinner {
-  flex: none;
   width: 14px;
   height: 14px;
   box-sizing: border-box;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: turn .9s linear infinite;
-}
-
-@keyframes turn {
-  to { transform: rotate(1turn); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
   .card,
   .forget { transition: none; }
 }

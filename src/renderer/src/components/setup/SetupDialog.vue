@@ -15,6 +15,8 @@ import { useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import StartSessionToggle from '../workflow/StartSessionToggle.vue'
+import SetupPlanList from './SetupPlanList.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 
 const props = defineProps<{ environmentName: string }>()
@@ -79,7 +81,6 @@ const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value
 const changing = computed(() => items.value.filter(({ action }) => action === 'create' || action === 'section'))
 const unchanged = computed(() => items.value.filter(({ action }) => action === 'skip' || action === 'done'))
 
-const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
 
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
@@ -164,33 +165,22 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
       </div>
 
       <!-- Die Entscheidungen stehen beisammen, vor der langen Liste. -->
-      <div class="session-choice">
-        <label class="toggle">
-          <input v-model="startSession" type="checkbox" aria-describedby="setup-session-hint" />
-          {{ t.setup.dialog.startSession }}
-        </label>
-        <small id="setup-session-hint" class="toggle-hint">{{ t.setup.dialog.startSessionHint }}</small>
-      </div>
+      <StartSessionToggle
+        v-model="startSession"
+        :label="t.setup.dialog.startSession"
+        :hint="t.setup.dialog.startSessionHint"
+        hint-id="setup-session-hint"
+      />
 
       <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
         <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
         <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
         <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
         <div v-else class="plan-groups" :class="{ stale: checking || !!problem }">
-          <ul v-if="changing.length" class="plan">
-            <li v-for="item in changing" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-              <code>{{ shownPath(item) }}</code>
-              <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-            </li>
-          </ul>
+          <SetupPlanList v-if="changing.length" :items="changing" />
           <details v-if="unchanged.length" class="unchanged">
             <summary>{{ t.setup.dialog.unchanged(unchanged.length) }}</summary>
-            <ul class="plan">
-              <li v-for="item in unchanged" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
-                <code>{{ shownPath(item) }}</code>
-                <span class="action">{{ t.setup.dialog.action(item.action) }}</span>
-              </li>
-            </ul>
+            <SetupPlanList :items="unchanged" />
           </details>
         </div>
       </section>
@@ -274,7 +264,6 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   opacity: 0.5;
 }
 
-.plan,
 .paths {
   display: flex;
   flex-direction: column;
@@ -284,52 +273,8 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   list-style: none;
 }
 
-.plan li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.plan .action {
-  color: var(--muted);
-  font-size: var(--text-m);
-}
-
-.plan .action-create .action,
-.plan .action-section .action {
-  color: var(--text);
-}
-
 .muted {
   margin: 0;
   color: var(--muted);
-}
-
-.session-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.toggle input {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-
-small.toggle-hint {
-  padding-inline-start: 24px;
-  color: var(--muted);
-  line-height: 1.5;
 }
 </style>

@@ -10,9 +10,10 @@
  * schließt und gibt den Fokus an den Knopf zurück, ein Buchstabe springt zum
  * nächsten Wort mit diesem Anfang.
  */
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import { usePopupMenu } from '../../popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 
@@ -24,9 +25,9 @@ const hintId = useId()
 /** Das Menü hängt am Knopf (CSS-Anker), damit der rollende Bereich der Details es nicht abschneidet. */
 const anchor = `--status-menu-${menuId.replace(/[^a-zA-Z0-9_-]/g, '')}`
 
-const open = ref(false)
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
+const { open, hide } = usePopupMenu(root, toggle)
 const items = ref<HTMLButtonElement[]>([])
 
 const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
@@ -38,12 +39,6 @@ async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
   const current = manualStatuses.findIndex((status) => status === props.status)
   const at = focus === 'last' ? items.value.length - 1 : focus === 'current' && current >= 0 ? current : 0
   items.value[at]?.focus()
-}
-
-function hide(returnFocus: boolean): void {
-  if (!open.value) return
-  open.value = false
-  if (returnFocus) toggle.value?.focus()
 }
 
 async function choose(status: ManualStatus): Promise<void> {
@@ -100,17 +95,8 @@ function onMenuKey(event: KeyboardEvent): void {
   }
 }
 
-/** Ein Klick daneben schließt das Menü. */
-function outside(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node)) hide(false)
-}
-watch(open, (now) => {
-  if (now) document.addEventListener('pointerdown', outside, true)
-  else document.removeEventListener('pointerdown', outside, true)
-})
 watch(() => props.busy, (now) => now && hide(false))
 watch(() => props.path, () => hide(false))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
 </script>
 
 <template>
@@ -235,29 +221,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   flex-direction: column;
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
 .menu-item {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px 0 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item[aria-checked='true'] .item-word {

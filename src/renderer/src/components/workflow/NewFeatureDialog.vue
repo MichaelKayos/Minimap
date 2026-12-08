@@ -17,6 +17,7 @@ import { errorText } from '../../readable-error'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import StartSessionToggle from './StartSessionToggle.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -142,13 +143,12 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       <span class="caption">{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
       <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
-    <div class="session-choice">
-      <label class="toggle">
-        <input v-model="startSession" type="checkbox" aria-describedby="feature-session-hint" />
-        {{ t.workflow.newFeature.startSession }}
-      </label>
-      <small id="feature-session-hint" class="toggle-hint">{{ startSession ? t.workflow.newFeature.startSessionHint : t.workflow.newFeature.hint }}</small>
-    </div>
+    <StartSessionToggle
+      v-model="startSession"
+      :label="t.workflow.newFeature.startSession"
+      :hint="startSession ? t.workflow.newFeature.startSessionHint : t.workflow.newFeature.hint"
+      hint-id="feature-session-hint"
+    />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
       <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
@@ -188,31 +188,6 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
 </template>
 
 <style scoped>
-.session-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.toggle input {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-
-small.toggle-hint {
-  padding-inline-start: 24px;
-  line-height: 1.5;
-}
-
 .side-action {
   margin-inline-end: auto;
 }

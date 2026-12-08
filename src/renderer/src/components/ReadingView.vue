@@ -5,6 +5,7 @@ import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
 import { readableError, type ReadableError } from '../readable-error'
 import { createRenderer } from '../preview/renderer'
+import { useSessionOf } from '../session-of'
 import { useTerminalsStore } from '../stores/terminals'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -30,7 +31,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
-const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const session = useSessionOf(props)
 const history = shallowRef<HistoryEntry[]>()
 const failure = ref<ReadableError>()
 const scroller = ref<HTMLElement>()

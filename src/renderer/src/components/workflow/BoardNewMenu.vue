@@ -4,8 +4,9 @@
  * öffnet ein kleines Menü mit „Neuer Bug“. Mit `light` ist er der eine helle
  * Knopf der Ansicht; bei offenen Details gibt er das Licht ab (One Light).
  */
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { nextTick, ref, useId, watch } from 'vue'
 import { useMessages } from '../../i18n'
+import { usePopupMenu } from '../../popup-menu'
 import AppIcon from '../AppIcon.vue'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
@@ -13,20 +14,14 @@ const emit = defineEmits<{ ticket: []; bug: [] }>()
 const t = useMessages()
 const menuId = useId()
 
-const open = ref(false)
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
+const { open, hide } = usePopupMenu(root, toggle)
 
 async function show(focusFirst: boolean): Promise<void> {
   open.value = true
   await nextTick()
   if (focusFirst) root.value?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-}
-
-function hide(returnFocus: boolean): void {
-  if (!open.value) return
-  open.value = false
-  if (returnFocus) toggle.value?.focus()
 }
 
 function choose(): void {
@@ -54,16 +49,7 @@ function onMenuKey(event: KeyboardEvent): void {
   }
 }
 
-/** Ein Klick daneben schließt das Menü. */
-function outside(event: PointerEvent): void {
-  if (root.value && !root.value.contains(event.target as Node)) hide(false)
-}
-watch(open, (now) => {
-  if (now) document.addEventListener('pointerdown', outside, true)
-  else document.removeEventListener('pointerdown', outside, true)
-})
 watch(() => props.disabled, (now) => now && hide(false))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
 </script>
 
 <template>
@@ -155,29 +141,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   border-radius: var(--radius-m);
 }
 
+/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
 .menu-item {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
   padding: 0 10px;
-  font: inherit;
-  color: var(--text);
   white-space: nowrap;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .menu-item .ui-icon {

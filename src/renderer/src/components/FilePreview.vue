@@ -316,20 +316,20 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </header>
-    <p v-if="truncated" class="banner">
+    <p v-if="truncated" class="banner notice-banner">
       {{ t.files.preview.truncated(megabytes(PREVIEW_TEXT_BYTES)) }}
       <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
     </p>
-    <p v-if="openFailure" class="banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
-    <p v-if="model.notice.value" class="banner" role="alert">
+    <p v-if="openFailure" class="banner notice-banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
+    <p v-if="model.notice.value" class="banner notice-banner" role="alert">
       {{ noticeText }}
       <button type="button" class="button" @click="reloadFromDisk">{{ t.files.editing.reload }}</button>
       <button type="button" class="button" @click="keepMine">{{ t.files.editing.keepMine }}</button>
     </p>
-    <p v-if="model.failure.value" class="banner failure" role="alert">
+    <p v-if="model.failure.value" class="banner notice-banner failure" role="alert">
       {{ t.files.editing.saveFailed(model.failure.value) }}
     </p>
-    <p v-if="canvasBanner" class="banner">{{ canvasBanner }}</p>
+    <p v-if="canvasBanner" class="banner notice-banner">{{ canvasBanner }}</p>
     <div class="body" :class="{ 'has-canvas': showCanvas }" tabindex="0" :aria-label="t.files.preview.content">
       <!-- Bleibt auch hinter dem Quelltext stehen, damit eine wieder gültige Datei sich zeigt. -->
       <CanvasView
@@ -477,21 +477,6 @@ onBeforeUnmount(() => {
 .preview-actions .close:hover {
   color: var(--text);
   background: var(--hover);
-}
-
-.banner {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 12px 15px 0;
-  padding: 8px 12px;
-  color: var(--amber);
-  background: var(--amber-bg);
-  overflow-wrap: anywhere;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-m);
 }
 
 .body {

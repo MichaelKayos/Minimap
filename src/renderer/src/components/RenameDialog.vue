@@ -71,7 +71,7 @@ function closed(): void {
 <template>
   <dialog
     ref="dialog"
-    class="rename-dialog"
+    class="modal-dialog simple-dialog rename-dialog"
     aria-labelledby="rename-title"
     @cancel.prevent="cancel"
     @close="closed"
@@ -120,45 +120,10 @@ function closed(): void {
 </template>
 
 <style scoped>
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
 .rename-dialog {
   width: min(470px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
   overflow: auto;
-  box-sizing: border-box;
-  padding: 0;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
-}
-
-.rename-dialog::backdrop {
-  background: var(--backdrop);
-}
-
-h1 {
-  margin: 0;
-  font-size: var(--text-l);
-}
-
-.dialog-heading,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 12px 16px;
-}
-
-.dialog-heading {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-
-.close {
-  width: 30px;
-  height: 30px;
-  min-height: 0;
-  padding: 0;
 }
 
 .fields {
@@ -202,7 +167,5 @@ input {
 
 .actions {
   flex-wrap: wrap;
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
 }
 </style>

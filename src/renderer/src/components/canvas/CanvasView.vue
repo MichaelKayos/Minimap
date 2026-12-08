@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
   <div ref="root" class="canvas-view" role="group" :aria-label="t.files.canvas.label" :data-active="active">
     <LoadingNotice v-if="canvas.mode.value === 'loading'" class="notice" :label="t.files.canvas.loading" />
     <template v-else-if="usable && canvas.doc.value">
-      <p v-if="notice" class="canvas-banner" :class="`is-${notice.kind}`" role="status">
+      <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>
         <button v-for="action in noticeActions" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
       </p>
@@ -788,22 +788,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* Wie `.banner` in der Vorschau. */
-.canvas-banner {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: 12px 15px 0;
-  padding: 8px 12px;
-  color: var(--amber);
-  background: var(--amber-bg);
-  overflow-wrap: anywhere;
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-m);
-}
-
+/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in App.vue. */
 .canvas-banner .button {
   white-space: normal;
 }

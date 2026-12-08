@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
+import { useSessionOf } from '../session-of'
 import type { Half } from '../split-view'
 import { isComplete } from '../start-steps'
 import { originTitle, originWord, statusClass, statusHint, sessionStatusWord, subagentLabel, subagentName, titleOf } from '../status'
@@ -26,7 +27,7 @@ defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
-const session = computed(() => props.sessions.find(({ id }) => id === props.sessionId))
+const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
 const build = computed(() => props.sessionId === undefined
   ? terminals.newSession?.build
