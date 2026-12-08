@@ -109,8 +109,11 @@ export async function watchTranscripts(
         previous.dev === stats.dev && previous.ino === stats.ino && previous.size < stats.size
       summaries.delete(file)
       histories.delete(file)
-      if (removed) {
-        endingReaders.delete(file)
+      // Ersetzt oder gekürzt statt nur ergänzt: Was aus dem alten Inhalt gelesen wurde, gilt nicht mehr.
+      const rewritten = !removed && previous && stats &&
+        (previous.dev !== stats.dev || previous.ino !== stats.ino || stats.size < previous.size)
+      if (removed) endingReaders.delete(file)
+      if (removed || rewritten) {
         startReaders.delete(file)
         launches.delete(file)
       }

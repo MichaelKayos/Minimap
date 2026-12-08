@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   ancestorKeys,
   firstSession,
+  highlight,
   LOOSE_KEY,
   matches,
   RECENT_ENDED_MS,
   sessionTree,
+  typeAheadIndex,
   visibleRows,
   type Expansion,
   type TreeInput,
@@ -556,5 +558,78 @@ describe('Vorfahren und erste Session', () => {
     expect(firstSession([])).toBeUndefined()
     const onlyHeading = visibleRows(tree, { ...closed, collapsed: new Set(['f:a', LOOSE_KEY]) })
     expect(firstSession(onlyHeading)).toBeUndefined()
+  })
+})
+
+describe('Markieren des Gesuchten', () => {
+  const marked = (text: string, query: string): string =>
+    highlight(text, query).map((part) => (part.hit ? `[${part.text}]` : part.text)).join('')
+
+  it('markiert die erste Stelle ohne Groß- und Kleinschreibung', () => {
+    expect(marked('Datei löschen, Datei', 'DATEI')).toBe('[Datei] löschen, Datei')
+    expect(highlight('Abc', 'b')).toEqual([
+      { text: 'A', hit: false },
+      { text: 'b', hit: true },
+      { text: 'c', hit: false },
+    ])
+  })
+
+  it('ohne Suche oder ohne Treffer bleibt der Text ein Stück', () => {
+    expect(highlight('Abc', '')).toEqual([{ text: 'Abc', hit: false }])
+    expect(highlight('Abc', '   ')).toEqual([{ text: 'Abc', hit: false }])
+    expect(highlight('Abc', undefined)).toEqual([{ text: 'Abc', hit: false }])
+    expect(highlight('Abc', 'x')).toEqual([{ text: 'Abc', hit: false }])
+  })
+
+  it('Sonderzeichen gelten wörtlich', () => {
+    expect(marked('Fix (a) [b] \\x *c*', '(a) [b]')).toBe('Fix [(a) [b]] \\x *c*')
+    expect(marked('Fix (a) [b] \\x *c*', '\\x *')).toBe('Fix (a) [b] [\\x *]c*')
+    expect(marked('a.b', '.')).toBe('a[.]b')
+  })
+
+  it('bleibt auf den Zeichen des Originals, auch wenn Kleinschreibung sie verlängert', () => {
+    // „İ“ wird klein zu zwei Zeichen.
+    expect(marked('İstanbul Test', 'test')).toBe('İstanbul [Test]')
+    expect(marked('xİy', 'y')).toBe('xİ[y]')
+    expect(marked('Emoji 🙂 Ende', 'ende')).toBe('Emoji 🙂 [Ende]')
+    expect(marked('Emoji 🙂 Ende', '🙂')).toBe('Emoji [🙂] Ende')
+  })
+
+  it('passt zu matches: was matches findet, markiert highlight', () => {
+    for (const [text, query] of [['Größe ändern', 'GRÖSSE'], ['Größe ändern', 'größe'], ['ÄÖÜ', 'äöü']] as const) {
+      expect(highlight(text, query).some((part) => part.hit)).toBe(matches(text, query))
+    }
+  })
+})
+
+describe('Tippen im Baum', () => {
+  const texts = [['Alpha'], ['Beta'], ['Anton'], ['22', 'Feature', 'Projekt'], ['Bert']]
+
+  it('springt zur ersten Zeile ab der jetzigen mit diesem Anfang', () => {
+    expect(typeAheadIndex(texts, 'b', 0)).toBe(1)
+    expect(typeAheadIndex(texts, 'be', 1)).toBe(1)
+    expect(typeAheadIndex(texts, 'ber', 1)).toBe(4)
+  })
+
+  it('derselbe Buchstabe mehrmals springt weiter, auch über das Ende hinaus', () => {
+    expect(typeAheadIndex(texts, 'a', 0)).toBe(2)
+    expect(typeAheadIndex(texts, 'aa', 2)).toBe(0)
+    expect(typeAheadIndex(texts, 'AA', 2)).toBe(0)
+  })
+
+  it('jeder sichtbare Anfang einer Zeile zählt, ohne Groß- und Kleinschreibung', () => {
+    expect(typeAheadIndex(texts, 'fe', 0)).toBe(3)
+    expect(typeAheadIndex(texts, 'PRO', 0)).toBe(3)
+    expect(typeAheadIndex(texts, '2', 0)).toBe(3)
+  })
+
+  it('Leerzeichen gehören zum Wort', () => {
+    expect(typeAheadIndex([['PR17 testing'], ['PR17 review']], 'pr17 r', 0)).toBe(1)
+  })
+
+  it('ohne Treffer, ohne Zeilen oder ohne Text: kein Sprung', () => {
+    expect(typeAheadIndex(texts, 'z', 0)).toBeUndefined()
+    expect(typeAheadIndex([], 'a', 0)).toBeUndefined()
+    expect(typeAheadIndex(texts, '', 0)).toBeUndefined()
   })
 })

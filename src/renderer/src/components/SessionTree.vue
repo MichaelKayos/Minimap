@@ -12,14 +12,16 @@ import { m, useMessages } from '../i18n'
 import { useNow } from '../now'
 import { reportError } from '../report-error'
 import { readableError } from '../readable-error'
+import { shortcutsFor } from '../shortcuts'
 import {
   ancestorKeys,
   firstSession,
+  highlight,
   sessionTree,
+  typeAheadIndex,
   visibleRows,
-  type SessionNode,
-  type TreeNode,
-  type TreeRow
+  type TreeNode as AnyTreeNode,
+  type TreeRow as AnyTreeRow
 } from '../session-tree'
 import { statusClass, statusWord, titleOf } from '../status'
 import { useSessionsStore } from '../stores/sessions'
@@ -27,6 +29,9 @@ import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
 import TreeMenu, { type MenuItem } from './TreeMenu.vue'
+
+type TreeNode = AnyTreeNode<Session>
+type TreeRow = AnyTreeRow<Session>
 
 const props = defineProps<{ currentId?: string | undefined }>()
 const emit = defineEmits<{
@@ -43,9 +48,11 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 const now = useNow()
 
+const searchKey = shortcutsFor(api.host).label('F')
 const tree = useTemplateRef('tree')
 const search = useTemplateRef('search')
-const scroller = useTemplateRef('scroller')
+/** Der Knopf eines leeren Baums („Neue Session“, „Suche leeren“). */
+const emptyAction = useTemplateRef('emptyAction')
 const query = ref('')
 const searching = computed(() => !!query.value.trim())
 const collapsed = ref(new Set<string>())
@@ -54,8 +61,10 @@ const openFolds = ref(new Set<string>())
 const focusKey = ref<string>()
 /** Die Session, die sich zuletzt nicht öffnen ließ: Ihre Zeile zeigt den Grund. */
 const failedId = ref<string>()
+/** Zählt die Fehlschläge, damit Vorleser auch einen wiederholten melden. */
+const failures = ref(0)
 
-const nodes = computed(() => sessionTree({
+const nodes = computed(() => sessionTree<Session>({
   sessions: store.sessions ?? [],
   tickets: workflow.tickets,
   features: workflow.features,
@@ -78,9 +87,10 @@ const activeKey = computed(() => {
   return keys[0]
 })
 
-const rowId = (key: string): string => `session-tree-${key.replace(/[^\w-]/g, '_')}`
+const rowOf = (key: string | undefined): TreeRow | undefined =>
+  key === undefined ? undefined : rows.value.find(({ node }) => node.key === key)
 const rowElement = (key: string | undefined): HTMLElement | undefined =>
-  (key && tree.value?.querySelector<HTMLElement>(`#${CSS.escape(rowId(key))}`)) || undefined
+  (key && tree.value?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)) || undefined
 
 function focusRow(key: string | undefined): void {
   if (!key) return
@@ -102,7 +112,7 @@ watch(rows, async () => {
 
 // ---------- Texte je Zeile ----------
 
-const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'session' ? (node.session as Session) : undefined)
+const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'session' ? node.session : undefined)
 
 function sessionLabel(session: Session, title: string): string {
   const words = t.value.sidebar
@@ -113,14 +123,15 @@ function sessionLabel(session: Session, title: string): string {
 function labelOf(row: TreeRow): string {
   const { node } = row
   const words = t.value.sidebar
-  const needs = (n: { needsYou: boolean }): string => (n.needsYou ? `, ${words.needsYou(countNeeds(node))}` : '')
-  if (node.kind === 'session') return sessionLabel(node.session as Session, node.title)
+  if (node.kind === 'session') return sessionLabel(node.session, node.title)
   if (node.kind === 'fold') return words.endedLabel(node.children.length)
+  const waiting = countNeeds(node)
+  const needs = waiting ? `, ${words.needsYou(waiting)}` : ''
   if (node.kind === 'ticket') {
     const prefix = node.featureTitle ? `${node.featureTitle}, ` : ''
-    return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${needs(node)}`
+    return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${needs}`
   }
-  return `${node.title}${needs(node)}`
+  return `${node.title}${needs}`
 }
 
 function countNeeds(node: TreeNode): number {
@@ -128,17 +139,17 @@ function countNeeds(node: TreeNode): number {
   return own + node.children.reduce((sum, child) => sum + countNeeds(child), 0)
 }
 
-/** Ein Text in Teilen, das Gesuchte markiert. */
-function parts(text: string): { text: string; hit: boolean }[] {
-  const wanted = query.value.trim().toLocaleLowerCase()
-  const at = wanted ? text.toLocaleLowerCase().indexOf(wanted) : -1
-  if (at < 0) return [{ text, hit: false }]
-  return [
-    { text: text.slice(0, at), hit: false },
-    { text: text.slice(at, at + wanted.length), hit: true },
-    { text: text.slice(at + wanted.length), hit: false }
-  ].filter((part) => part.text)
+/** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
+function headingTitle(node: TreeNode): string | undefined {
+  if (node.kind === 'ticket') {
+    const text = `${node.ticket.number} ${node.ticket.title}`
+    return node.featureTitle ? `${node.featureTitle} › ${text}` : text
+  }
+  return node.kind === 'feature' || node.kind === 'loose' ? node.title : undefined
 }
+
+/** Ein Text in Teilen, das Gesuchte markiert. */
+const parts = (text: string): ReturnType<typeof highlight> => highlight(text, query.value)
 
 // ---------- Auf- und Zuklappen ----------
 
@@ -176,6 +187,12 @@ function collapseAll(): void {
 /** Deckt eine Session im Baum auf (Strg+Umschalt+A), ohne den Fokus zu nehmen. */
 async function reveal(sessionId: string): Promise<void> {
   const key = `s:${sessionId}`
+  // Verbirgt die Suche die Session, gilt die Suche nicht mehr.
+  if (searching.value && !ancestorKeys(nodes.value, key)) {
+    query.value = ''
+    // Erst danach den Fokus setzen: Das Leeren der Suche setzt ihn zurück.
+    await nextTick()
+  }
   const above = ancestorKeys(nodes.value, key)
   if (!above) return
   collapsed.value = new Set([...collapsed.value].filter((one) => !above.includes(one)))
@@ -191,6 +208,7 @@ function openSession(session: Session): void {
   hideTip()
   if (!canOpen(session) && !terminals.openIds.includes(session.id)) {
     failedId.value = session.id
+    failures.value++
     focusRow(`s:${session.id}`)
     return
   }
@@ -215,7 +233,7 @@ function activate(row: TreeRow): void {
 function clicked(row: TreeRow, event: MouseEvent): void {
   focusKey.value = row.node.key
   const onChevron = (event.target as Element).closest('.chevron')
-  if (row.node.kind === 'session' && !onChevron) openSession(row.node.session as Session)
+  if (row.node.kind === 'session' && !onChevron) openSession(row.node.session)
   else toggle(row)
 }
 
@@ -227,26 +245,29 @@ function ticketClicked(row: TreeRow, event: MouseEvent): void {
 
 // ---------- Tastatur ----------
 
-const typed = { text: '', at: 0 }
+/** So lange nach dem letzten Buchstaben gehört der nächste noch zum selben Wort (wie im Explorer). */
+const TYPE_AHEAD_MS = 700
+let typed = ''
+let typedAt = -Infinity
 
-function rowLabelText(row: TreeRow): string {
+/** Womit eine Zeile sichtbar beginnt; bei Tickets auch Nummer und Titel allein. */
+function startsOf(row: TreeRow): string[] {
   const { node } = row
-  if (node.kind === 'session') return node.title
-  if (node.kind === 'ticket') return node.ticket.title
-  if (node.kind === 'fold') return t.value.sidebar.ended(node.children.length)
-  return node.title
+  if (node.kind === 'session') return [node.title]
+  if (node.kind === 'ticket') return [node.featureTitle ?? '', node.ticket.number, node.ticket.title].filter(Boolean)
+  if (node.kind === 'fold') return [t.value.sidebar.ended(node.children.length)]
+  return [node.title]
 }
 
 function typeAhead(key: string, index: number): void {
-  const time = Date.now()
-  typed.text = time - typed.at > 700 ? key.toLocaleLowerCase() : typed.text + key.toLocaleLowerCase()
-  typed.at = time
-  const list = rows.value
-  const start = typed.text.length === 1 ? index + 1 : index
-  const order = [...list.slice(start), ...list.slice(0, start)]
-  const found = order.find((row) => rowLabelText(row).toLocaleLowerCase().startsWith(typed.text))
-  if (found) focusRow(found.node.key)
+  const now = performance.now()
+  typed = (now - typedAt > TYPE_AHEAD_MS ? '' : typed) + key.toLocaleLowerCase()
+  typedAt = now
+  const found = typeAheadIndex(rows.value.map(startsOf), typed, index)
+  if (found !== undefined) focusRow(rows.value[found]!.node.key)
 }
+
+const typing = (): boolean => typed !== '' && performance.now() - typedAt <= TYPE_AHEAD_MS
 
 /** `*`: alle Geschwister aufklappen. */
 function expandSiblings(row: TreeRow): void {
@@ -268,8 +289,8 @@ function navigate(event: KeyboardEvent): void {
   const row = rows.value[index]
   // Tasten auf „Erneut versuchen“ gehören dem Knopf.
   if (!(event.target as Element).matches('[role="treeitem"]')) return
-  if (!row || event.altKey || event.ctrlKey || event.metaKey) return
   hideTip()
+  if (!row || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   const key = event.key
   const moves: Record<string, () => void> = {
     ArrowDown: () => focusRow(rows.value[index + 1]?.node.key),
@@ -286,16 +307,22 @@ function navigate(event: KeyboardEvent): void {
   if (moves[key]) {
     event.preventDefault()
     moves[key]!()
-  } else if ([...key].length === 1 && key !== ' ') {
+  } else if (key === ' ') {
+    // Mitten im Tippen gehört das Leerzeichen zum Titel; sonst rollt es nicht die Leiste.
+    event.preventDefault()
+    if (typing()) typeAhead(key, index)
+  } else if ([...key].length === 1) {
     event.preventDefault()
     typeAhead(key, index)
   }
 }
 
+/** In den Baum; ist er leer, auf seinen Knopf, sonst ins Suchfeld. */
 function focusTree(): void {
   const key = activeKey.value
   if (key) focusRow(key)
-  else document.querySelector<HTMLElement>('.session-tree-panel .empty button')?.focus()
+  else if (emptyAction.value) emptyAction.value.focus()
+  else focusSearch()
 }
 
 function focusSearch(): void {
@@ -313,7 +340,7 @@ function searchKeydown(event: KeyboardEvent): void {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     const first = firstSession(rows.value)
-    if (first) openSession(first.session as Session)
+    if (first) openSession(first.session)
   } else if (event.key === 'Escape' && query.value) {
     event.preventDefault()
     event.stopPropagation()
@@ -333,7 +360,7 @@ watch(query, () => {
 
 /**
  * Bekommt eine Session eine neue ID (Fortsetzen, `/bg`), wandert die alte in `replaces`.
- * Fokus, Zugeklapptes und der Fehler ihrer Zeile ziehen mit um.
+ * Fokus, Zugeklapptes, offenes Menü und Tooltip und der Fehler ihrer Zeile ziehen mit um.
  */
 watch(() => store.sessions, (sessions) => {
   const renamed = new Map<string, string>()
@@ -346,37 +373,69 @@ watch(() => store.sessions, (sessions) => {
   const moved = (key: string): string => renamed.get(key) ?? key
   const carry = (keys: Set<string>): Set<string> | undefined =>
     [...keys].some((key) => renamed.has(key)) ? new Set([...keys].map(moved)) : undefined
-  if (!renamed.size) return
-  collapsed.value = carry(collapsed.value) ?? collapsed.value
-  openFolds.value = carry(openFolds.value) ?? openFolds.value
-  if (focusKey.value) focusKey.value = moved(focusKey.value)
-  if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
+  if (renamed.size) {
+    collapsed.value = carry(collapsed.value) ?? collapsed.value
+    openFolds.value = carry(openFolds.value) ?? openFolds.value
+    if (focusKey.value) focusKey.value = moved(focusKey.value)
+    if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
+    if (menu.value) menu.value = { ...menu.value, key: moved(menu.value.key) }
+    if (tip.value) tip.value = { ...tip.value, key: moved(tip.value.key) }
+  }
+  // Ist die Session weg oder lässt sie sich inzwischen öffnen, gilt ihr Fehler nicht mehr.
+  const failed = failedId.value && sessions?.find(({ id }) => id === failedId.value)
+  if (failedId.value && (!failed || canOpen(failed))) failedId.value = undefined
 })
 
 // ---------- Tooltip ----------
 
-const tip = ref<{ key: string; top: number; left: number; session: Session; title: string }>()
+/** Nur die Stelle; was der Tooltip zeigt, kommt live aus der Zeile. */
+const tip = ref<{ key: string; top: number; left: number }>()
+const tipBox = useTemplateRef('tipBox')
+const tipNode = computed(() => {
+  const node = rowOf(tip.value?.key)?.node
+  return node?.kind === 'session' ? node : undefined
+})
 let tipTimer: ReturnType<typeof setTimeout> | undefined
 const TIP_DELAY_MS = 500
+/** Abstand des Tooltips zur Zeile und zum Fensterrand. */
+const TIP_GAP = 8
+
+// Fällt die Zeile weg (archiviert, gefiltert), geht ihr Tooltip mit.
+watch(tipNode, (node) => {
+  if (tip.value && !node) hideTip()
+})
 
 function scheduleTip(row: TreeRow, element: HTMLElement | null): void {
   clearTimeout(tipTimer)
   if (tip.value?.key !== row.node.key) tip.value = undefined
-  const session = sessionOf(row.node)
-  if (!session || !element || menu.value) return
+  if (row.node.kind !== 'session' || !element || menu.value) return
+  const key = row.node.key
   tipTimer = setTimeout(() => {
-    // Ist die Zeile inzwischen weg, gibt es nichts mehr zu zeigen; sonst den Stand von jetzt.
-    if (!element.isConnected) return
-    const now = store.sessions?.find(({ id }) => id === session.id) ?? session
+    // Nur, wenn die Zeile noch da ist und Maus oder Fokus noch auf ihr stehen.
+    if (!element.isConnected || !(element.matches(':hover') || element === document.activeElement)) return
     const box = element.getBoundingClientRect()
-    const left = Math.min(box.right + 8, window.innerWidth - 330)
-    tip.value = { key: row.node.key, top: box.top, left: Math.max(8, left), session: now, title: (row.node as SessionNode).title }
+    const left = Math.min(box.right + TIP_GAP, window.innerWidth - 330)
+    tip.value = { key, top: box.top, left: Math.max(TIP_GAP, left) }
+    void nextTick(keepTipOnScreen)
   }, TIP_DELAY_MS)
+}
+
+/** Nahe am unteren Rand rückt der Tooltip nach oben, statt abgeschnitten zu werden. */
+function keepTipOnScreen(): void {
+  const height = tipBox.value?.offsetHeight
+  if (!tip.value || !height) return
+  const top = Math.max(TIP_GAP, Math.min(tip.value.top, window.innerHeight - height - TIP_GAP))
+  if (top !== tip.value.top) tip.value = { ...tip.value, top }
+}
+
+/** Rollen schließt einen sichtbaren Tooltip; ein wartender bleibt (Fokus mit Pfeiltasten rollt mit). */
+function scrolled(): void {
+  if (tip.value) hideTip()
 }
 
 function describedBy(row: TreeRow): string | undefined {
   const ids = [
-    tip.value?.key === row.node.key && 'session-tree-tip',
+    tipNode.value?.key === row.node.key && 'session-tree-tip',
     row.node.kind === 'session' && failedId.value === row.node.session.id && 'session-tree-error'
   ].filter(Boolean)
   return ids.length ? ids.join(' ') : undefined
@@ -397,7 +456,25 @@ onBeforeUnmount(() => clearTimeout(tipTimer))
 
 // ---------- Kontextmenü ----------
 
-const menu = ref<{ items: MenuItem[]; x: number; y: number; label: string; key: string }>()
+/** Wo und für welche Zeile; `id` zählt die Menüs, damit ein neues frisch beginnt. */
+const menu = ref<{ id: number; key: string; x: number; y: number }>()
+let menuCount = 0
+/** Einträge und Name kommen live aus der Zeile, etwa ein gesperrtes „Beenden …“ oder „Aufklappen“. */
+const menuView = computed(() => {
+  const row = rowOf(menu.value?.key)
+  if (!row) return undefined
+  const session = sessionOf(row.node)
+  const title = row.node.kind === 'session' ? row.node.title : labelOf(row)
+  return {
+    label: t.value.sidebar.menuLabel(title),
+    items: session ? sessionItems(session, title) : headingItems(row)
+  }
+})
+
+// Fällt die Zeile weg (archiviert, umgezogen), schließt ihr Menü; der Fokus bleibt im Baum.
+watch(menuView, (view) => {
+  if (menu.value && !view) closeMenu(true)
+})
 
 function sessionItems(session: Session, title: string): MenuItem[] {
   const words = t.value.sidebar.menu
@@ -448,15 +525,7 @@ function headingItems(row: TreeRow): MenuItem[] {
 function showMenu(row: TreeRow, x: number, y: number): void {
   hideTip()
   focusKey.value = row.node.key
-  const session = sessionOf(row.node)
-  const title = session ? (row.node as SessionNode).title : labelOf(row)
-  menu.value = {
-    key: row.node.key,
-    x,
-    y,
-    label: t.value.sidebar.menuLabel(title),
-    items: session ? sessionItems(session, title) : headingItems(row)
-  }
+  menu.value = { id: ++menuCount, key: row.node.key, x, y }
 }
 
 function openMenuFromKeyboard(event: KeyboardEvent, row: TreeRow): void {
@@ -468,7 +537,10 @@ function openMenuFromKeyboard(event: KeyboardEvent, row: TreeRow): void {
 function closeMenu(restoreFocus: boolean): void {
   const key = menu.value?.key
   menu.value = undefined
-  if (restoreFocus) focusRow(key)
+  if (!restoreFocus) return
+  if (rowOf(key)) focusRow(key)
+  // Ist die Zeile weg, dorthin, wo Strg+Umschalt+S den Fokus hinsetzt, sobald der Baum neu steht.
+  else void nextTick(focusTree)
 }
 
 function resume(session: Session): void {
@@ -508,11 +580,11 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
           spellcheck="false"
           @keydown="searchKeydown"
         />
-        <kbd v-if="!query" aria-hidden="true">{{ api.host.id === 'darwin' ? 'Cmd+F' : 'Ctrl+F' }}</kbd>
+        <kbd v-if="!query" aria-hidden="true">{{ searchKey }}</kbd>
       </label>
     </div>
-    <div ref="scroller" class="scroller" @scroll="hideTip">
-      <p v-if="failedId" id="session-tree-error" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
+    <div class="scroller" @scroll="scrolled">
+      <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
       <ul
         v-if="rows.length"
         id="session-tree"
@@ -525,13 +597,12 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       >
         <template v-for="row in rows" :key="row.node.key">
           <li
-            :id="rowId(row.node.key)"
             role="treeitem"
             class="row"
             :class="[
               `kind-${row.node.kind}`,
               row.node.kind === 'session' && statusClass(row.node.session.status),
-              { current: row.node.key === currentKey, hit: row.node.kind === 'session' && row.node.hit }
+              { current: row.node.key === currentKey }
             ]"
             :tabindex="row.node.key === activeKey ? 0 : -1"
             :aria-level="row.depth + 1"
@@ -554,7 +625,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
                 <path :d="row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
               </svg>
             </span>
-            <span class="title">
+            <span class="title" :title="headingTitle(row.node)">
               <template v-if="row.node.kind === 'session'">
                 <template v-for="(part, i) in parts(row.node.title)" :key="i"><mark v-if="part.hit">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
               </template>
@@ -576,34 +647,46 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
           </li>
         </template>
       </ul>
-      <div v-else-if="searching" class="empty">
-        <p>{{ t.sidebar.noMatch(query.trim()) }}</p>
-        <button type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
-      </div>
+      <!-- Ein Fehler beim Laden zählt vor der Suche: Sonst hieße er „Keine Session passt“. -->
       <div v-else-if="store.failure" class="empty" role="alert">
         <p>{{ store.failure.text }}</p>
       </div>
+      <div v-else-if="searching" class="empty">
+        <p>{{ t.sidebar.noMatch(query.trim()) }}</p>
+        <button ref="emptyAction" type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
+      </div>
       <div v-else-if="store.sessions" class="empty">
         <p>{{ t.sidebar.empty }}</p>
-        <button type="button" class="button quiet" @click="emit('new-session')">
+        <button ref="emptyAction" type="button" class="button quiet" @click="emit('new-session')">
           <AppIcon name="plus" /> {{ t.sidebar.newSession }}
         </button>
       </div>
     </div>
     <div
-      v-if="tip"
+      v-if="tip && tipNode"
       id="session-tree-tip"
+      ref="tipBox"
       class="tip"
       role="tooltip"
       :style="{ top: `${tip.top}px`, left: `${tip.left}px` }"
     >
-      <strong>{{ tip.title }}</strong>
-      <span :class="statusClass(tip.session.status)" class="status-word">{{ statusWord(tip.session.status) }}</span>
-      <template v-if="tip.session.subagents?.length"> · {{ t.sidebar.subagents(tip.session.subagents.length) }}</template>
-      <span v-if="tip.session.lastMessage" class="last">„{{ tip.session.lastMessage }}“</span>
+      <strong>{{ tipNode.title }}</strong>
+      <span>
+        <span :class="statusClass(tipNode.session.status)" class="status-word">{{ statusWord(tipNode.session.status) }}</span>
+        <template v-if="tipNode.session.subagents?.length"> · {{ t.sidebar.subagents(tipNode.session.subagents.length) }}</template>
+      </span>
+      <span v-if="tipNode.session.lastMessage" class="last">„{{ tipNode.session.lastMessage }}“</span>
       <span class="hint">{{ t.sidebar.tipHint }}</span>
     </div>
-    <TreeMenu v-if="menu" :key="menu.key" :items="menu.items" :x="menu.x" :y="menu.y" :label="menu.label" @close="closeMenu" />
+    <TreeMenu
+      v-if="menu && menuView"
+      :key="menu.id"
+      :items="menuView.items"
+      :x="menu.x"
+      :y="menu.y"
+      :label="menuView.label"
+      @close="closeMenu"
+    />
   </div>
 </template>
 
@@ -693,7 +776,8 @@ ul {
   align-items: center;
   gap: 7px;
   height: 28px;
-  padding: 0 8px 0 min(calc(4px + var(--depth) * 13px), 56%);
+  /* Wie im Explorer: Einzug 13px je Ebene, begrenzt, der Pfeil bündig mit dem Suchfeld. */
+  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
   overflow: hidden;
   color: var(--text);
   border-radius: var(--radius-s);
@@ -837,6 +921,8 @@ mark {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
   font-size: var(--text-s);
+  /* Lange Titel ohne Leerzeichen brechen um, statt herauszuragen. */
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
@@ -846,8 +932,12 @@ mark {
 }
 
 .tip .last {
+  display: -webkit-box;
   margin-top: 4px;
+  overflow: hidden;
   color: var(--text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
 }
 
 .tip .hint {
@@ -855,12 +945,30 @@ mark {
 }
 
 @media (forced-colors: active) {
+  /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
   .dot {
+    forced-color-adjust: none;
     border: 1px solid CanvasText;
   }
 
+  .row.current {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
   .row:focus-visible {
-    outline-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .search-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  mark {
+    color: MarkText;
+    background: Mark;
   }
 }
 </style>

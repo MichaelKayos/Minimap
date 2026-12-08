@@ -284,3 +284,59 @@ export function ancestorKeys(nodes: readonly TreeNode[], key: string): string[] 
 export function firstSession<S extends TreeSession>(rows: readonly TreeRow<S>[]): SessionNode<S> | undefined {
   return rows.find((row): row is TreeRow<S> & { node: SessionNode<S> } => row.node.kind === 'session')?.node
 }
+
+/** Ein Stück Text, `hit`: das Gesuchte. */
+export interface TextPart {
+  text: string
+  hit: boolean
+}
+
+/**
+ * Ein Text in Teilen, die erste Stelle mit dem Gesuchten markiert, ohne Groß-
+ * und Kleinschreibung. Klein geschrieben kann ein Zeichen länger werden
+ * („İ“ wird zu „i̇“); die Markierung bleibt trotzdem auf den Zeichen des Originals.
+ */
+export function highlight(text: string, query: string | undefined): TextPart[] {
+  const wanted = query?.trim().toLocaleLowerCase()
+  if (!wanted) return [{ text, hit: false }]
+  let lower = ''
+  /** Je Zeichen des klein geschriebenen Texts: Anfang und Ende seines Zeichens im Original. */
+  const starts: number[] = []
+  const ends: number[] = []
+  let offset = 0
+  for (const char of text) {
+    const low = char.toLocaleLowerCase()
+    for (let i = 0; i < low.length; i++) {
+      starts.push(offset)
+      ends.push(offset + char.length)
+    }
+    lower += low
+    offset += char.length
+  }
+  const at = lower.indexOf(wanted)
+  if (at < 0) return [{ text, hit: false }]
+  const from = starts[at]!
+  const to = ends[at + wanted.length - 1]!
+  return [
+    { text: text.slice(0, from), hit: false },
+    { text: text.slice(from, to), hit: true },
+    { text: text.slice(to), hit: false }
+  ].filter((part) => part.text)
+}
+
+/**
+ * Tippen im Baum, wie im Explorer: Sprung zur ersten Zeile ab der jetzigen,
+ * deren Text so beginnt. Derselbe Buchstabe mehrmals springt weiter zur
+ * nächsten Zeile mit ihm. `texts` sind je Zeile die sichtbaren Anfänge.
+ */
+export function typeAheadIndex(texts: readonly (readonly string[])[], typed: string, index: number): number | undefined {
+  if (!typed) return undefined
+  const repeated = [...typed].every((character) => character === typed[0])
+  const prefix = (repeated ? typed[0]! : typed).toLocaleLowerCase()
+  const start = repeated ? index + 1 : index
+  for (let step = 0; step < texts.length; step++) {
+    const next = (((start + step) % texts.length) + texts.length) % texts.length
+    if (texts[next]!.some((text) => text.toLocaleLowerCase().startsWith(prefix))) return next
+  }
+  return undefined
+}

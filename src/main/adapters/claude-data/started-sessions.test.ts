@@ -89,6 +89,14 @@ describe('Fortlaufendes Lesen der Starts', () => {
   it('liefert nichts für eine fehlende Datei', async () => {
     expect(await followStarts(join(folder, 'fehlt.jsonl'))()).toEqual([])
   })
+
+  it('liest Zeilen mit CRLF und Zeilen, die länger sind als ein Ausschnitt', async () => {
+    const file = join(folder, 'lang.jsonl')
+    const huge = JSON.stringify({ type: 'system', text: 'x'.repeat(1024 * 1024 + 10) })
+    const lines = [call('t1', 'claude --bg a'), huge, result('t1', 'backgrounded · b2818665'), '']
+    writeFileSync(file, lines.join('\r\n'))
+    expect((await followStarts(file)()).map((found) => found.attachId)).toEqual(['b2818665'])
+  })
 })
 
 describe('Gestartet aus nach der ersten Zeile (derived-from)', () => {
@@ -117,6 +125,12 @@ describe('Gestartet aus nach der ersten Zeile (derived-from)', () => {
       expect(await readLaunchedFrom(file)).toEqual({ from: 'eltern', complete: true })
       writeFileSync(file, `${JSON.stringify({ type: 'user' })}\n${derived([launch('spaeter')])}\n`)
       expect(await readLaunchedFrom(file)).toEqual({ from: undefined, complete: true })
+    })
+
+    it('liest die erste Zeile auch mit CRLF', async () => {
+      const file = join(folder, 'crlf.jsonl')
+      writeFileSync(file, `${derived([launch('eltern')])}\r\n${JSON.stringify({ type: 'user' })}\r\n`)
+      expect(await readLaunchedFrom(file)).toEqual({ from: 'eltern', complete: true })
     })
   })
 })

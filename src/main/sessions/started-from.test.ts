@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -95,6 +95,25 @@ describe('Speicher der Paare', () => {
     store.add({ a: 'q', c: 'p' })
     expect(store.pairs()).toEqual({ a: 'q', c: 'p' })
   })
+
+  it('überschreibt eine Datei nicht, die nur gerade nicht lesbar ist', () => {
+    // Ein Ordner statt der Datei: Lesen schlägt mit EISDIR fehl, nicht mit ENOENT.
+    const unreadable = join(folder, 'ordner.json')
+    mkdirSync(unreadable)
+    const store = createStartedFromStore(unreadable)
+    expect(store.pairs()).toEqual({})
+    expect(store.add({ a: 'p' })).toBe(false)
+  })
+
+  it('merkt ein Paar erst, wenn das Schreiben gelang, und versucht es erneut', () => {
+    const blocker = join(folder, 'datei')
+    writeFileSync(blocker, '')
+    const store = createStartedFromStore(join(blocker, 'unten.json'))
+    expect(() => store.add({ a: 'p' })).toThrow()
+    expect(store.pairs()).toEqual({})
+    rmSync(blocker)
+    expect(store.add({ a: 'p' })).toBe(true)
+  })
 })
 
 describe('Suche im Hintergrund', () => {
@@ -155,5 +174,31 @@ describe('Suche im Hintergrund', () => {
     const scanner = createStartedFromScanner(store, vi.fn(), vi.fn())
     scanner.request([parent, child(), { id: launchedChild, ids: [{ id: launchedChild }] }], transcripts)
     await vi.waitFor(() => expect(store.pairs()).toEqual({ [childId]: desktopParent, [launchedChild]: desktopParent }))
+  })
+
+  it('ersetzt ein früher aus backgrounded gemerktes Paar, sobald derived-from etwas anderes nennt', async () => {
+    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    store.add({ [childId]: parentId })
+    const desktopParent = 'ffffffff-0000-4000-8000-000000000006'
+    const transcripts = {
+      startedSessionsOf: async () => [],
+      launchedFrom: async (ids: string[]) => (ids.includes(childId) ? desktopParent : undefined)
+    } as unknown as TranscriptIndex
+    const found = vi.fn()
+    createStartedFromScanner(store, found, vi.fn()).request([child()], transcripts)
+    await vi.waitFor(() => expect(found).toHaveBeenCalledTimes(1))
+    expect(store.pairs()).toEqual({ [childId]: desktopParent })
+  })
+
+  it('meldet einen Fehler der Suche und läuft danach weiter', async () => {
+    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const onError = vi.fn()
+    const broken = { startedSessionsOf: async () => { throw new Error('kaputt') }, launchedFrom: async () => undefined } as unknown as TranscriptIndex
+    const working = { startedSessionsOf: async () => [start], launchedFrom: async () => undefined } as unknown as TranscriptIndex
+    const scanner = createStartedFromScanner(store, vi.fn(), onError)
+    scanner.request([parent, child()], broken)
+    scanner.request([parent, child()], working)
+    await vi.waitFor(() => expect(store.pairs()).toEqual({ [childId]: parentId }))
+    expect(onError).toHaveBeenCalledTimes(1)
   })
 })

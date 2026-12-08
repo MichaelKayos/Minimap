@@ -73,13 +73,23 @@ async function show(next: SidebarTab, focus = false): Promise<void> {
   focusTree(next)
 }
 
-/** Pfeiltasten im Umschalter wechseln den Reiter, wie bei `tablist` üblich. */
+const TABS: readonly SidebarTab[] = ['explorer', 'sessions']
+
+/** Pfeiltasten im Umschalter wechseln den Reiter (Pos1/Ende: erster/letzter), wie bei `tablist` üblich. */
 function onTabKey(event: KeyboardEvent): void {
-  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const at = TABS.indexOf(tab.value)
+  const target = {
+    ArrowLeft: (at + TABS.length - 1) % TABS.length,
+    ArrowRight: (at + 1) % TABS.length,
+    Home: 0,
+    End: TABS.length - 1
+  }[event.key]
+  if (target === undefined) return
   event.preventDefault()
-  const next: SidebarTab = event.key === 'Home' ? 'explorer' : event.key === 'End' ? 'sessions'
-    : tab.value === 'explorer' ? 'sessions' : 'explorer'
+  const next = TABS[target]!
   void show(next)
+  // Der Fokus folgt dem Reiter (rovender Tabindex).
   void nextTick(() => head.value?.querySelector<HTMLElement>(`#sidebar-tab-${next}`)?.focus())
 }
 
@@ -115,7 +125,7 @@ defineExpose({ show, reveal, focusCurrent })
     <div ref="head" class="panel-head">
       <div class="switch" role="tablist" :aria-label="t.sidebar.label" @keydown="onTabKey">
         <button
-          v-for="one in (['explorer', 'sessions'] as const)"
+          v-for="one in TABS"
           :id="`sidebar-tab-${one}`"
           :key="one"
           type="button"
@@ -246,6 +256,11 @@ defineExpose({ show, reveal, focusCurrent })
 .collapse:hover {
   color: var(--text);
   background: var(--hover);
+}
+
+.collapse:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .icon {

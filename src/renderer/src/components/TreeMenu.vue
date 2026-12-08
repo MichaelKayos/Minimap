@@ -2,7 +2,9 @@
 /**
  * Das Kontextmenü im Session-Baum (sessions/42). In der Oberfläche statt nativ:
  * So geht es mit Pfeiltasten, Pos1/Ende und Buchstaben, und Esc wie Tab geben
- * den Fokus an die Zeile zurück, aus der es kam.
+ * den Fokus an die Zeile zurück, aus der es kam. Gesperrte Einträge bleiben
+ * erreichbar (`aria-disabled`), damit auch Tastatur und Vorleser den Grund
+ * erfahren.
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
@@ -10,7 +12,7 @@ export interface MenuItem {
   label: string
   run: () => void
   disabled?: boolean | undefined
-  /** Warum der Eintrag gesperrt ist, als Tooltip. */
+  /** Warum der Eintrag gesperrt ist, als Tooltip und Beschreibung. */
   title?: string | undefined
   danger?: boolean | undefined
   /** Ein Strich davor. */
@@ -26,7 +28,7 @@ const menu = useTemplateRef('menu')
 const position = ref({ left: `${props.x}px`, top: `${props.y}px` })
 
 const entries = (): HTMLButtonElement[] =>
-  [...(menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+  [...(menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
 
 function choose(item: MenuItem): void {
   if (item.disabled) return
@@ -101,14 +103,15 @@ function closeQuietly(): void {
 
 <template>
   <div ref="menu" class="tree-menu" role="menu" :aria-label="label" :style="position" @keydown="onKeydown">
-    <template v-for="item in items" :key="item.label">
+    <!-- Nach Stelle, nicht nach Text: Ändert sich ein Eintrag live („Beenden …“ wird „Fortsetzen“), bleibt der Fokus. -->
+    <template v-for="(item, index) in items" :key="index">
       <div v-if="item.separated" class="separator" role="separator"></div>
       <button
         type="button"
         role="menuitem"
         tabindex="-1"
         :class="{ danger: item.danger }"
-        :disabled="item.disabled"
+        :aria-disabled="item.disabled ? 'true' : undefined"
         :title="item.title"
         @click="choose(item)"
       >
@@ -149,19 +152,19 @@ function closeQuietly(): void {
   cursor: pointer;
 }
 
-[role='menuitem']:hover:not(:disabled),
+[role='menuitem']:hover:not([aria-disabled='true']),
 [role='menuitem']:focus-visible,
 [role='menuitem']:focus {
   background: var(--hover);
   outline: none;
 }
 
-[role='menuitem']:disabled {
+[role='menuitem'][aria-disabled='true'] {
   color: var(--hidden);
   cursor: default;
 }
 
-[role='menuitem'].danger:not(:disabled) {
+[role='menuitem'].danger:not([aria-disabled='true']) {
   color: var(--red);
 }
 
@@ -178,6 +181,10 @@ kbd {
 @media (forced-colors: active) {
   [role='menuitem']:focus {
     outline: 2px solid Highlight;
+  }
+
+  [role='menuitem'][aria-disabled='true'] {
+    color: GrayText;
   }
 }
 </style>

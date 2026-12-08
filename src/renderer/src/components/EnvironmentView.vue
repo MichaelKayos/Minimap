@@ -277,14 +277,14 @@ function openFromTree(session: Session): void {
   list.value = undefined
   if (fullscreen.value) void openById(session.id)
   else terminals.openSession(session)
-  closeSidebar(true)
+  closeSidebarForSession()
 }
 
 /** „Daneben öffnen“ im Baum: neben dem, was offen ist; ohne Vollbild wie ein Klick. */
 function openBesideFromTree(session: Session): void {
   if (!fullscreen.value || terminals.splitView.second) return openFromTree(session)
   terminals.openSessionAtEdge('right', session.id)
-  closeSidebar(true)
+  closeSidebarForSession()
 }
 
 /** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
@@ -371,6 +371,23 @@ function closeSidebar(restoreFocus = false): void {
   if (!drawerVisible.value) return
   sidebarOpen.value = false
   if (restoreFocus) sidebarToggle.value?.focus()
+}
+
+/**
+ * Schließt die Schublade, nachdem eine Session geöffnet wurde: Der Fokus geht
+ * in deren Terminal, nicht zurück zum Knopf. Solange die Schublade offen ist,
+ * ist der Hauptbereich `inert`; erst nach dem Zeichnen nimmt das Terminal ihn an.
+ */
+function closeSidebarForSession(): void {
+  if (!drawerVisible.value) return
+  closeSidebar()
+  void nextTick(() => {
+    const half = terminals.primaryHasKeys ? ':not(.second-half)' : '.second-half'
+    const field = content.value?.querySelector<HTMLElement>(`.fullscreen${half} .xterm-helper-textarea`)
+    // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
+    if (field) field.focus({ preventScroll: true })
+    else sidebarToggle.value?.focus()
+  })
 }
 
 function updateDrawerLayout(event: MediaQueryListEvent): void {
@@ -600,15 +617,17 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 <template>
   <div class="environment" :style="sidebarStyle">
     <header class="app-header">
-      <button type="button" class="brand" :title="t.environment.view.startPage" @click="showStartPage()">
+      <button type="button" class="brand" :title="t.environment.view.startPage" :inert="drawerVisible" @click="showStartPage()">
         <BrandLogo /> Minimap
       </button>
       <!-- Unter Windows steht der Ordner schon im Fenstertitel und in der Fußzeile (U5). -->
-      <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path">
+      <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path" :inert="drawerVisible">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
       </span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (app-rahmen/22). -->
-      <ProjectSetup :environment-name="environment.name" />
+      <div class="inert-slot" :inert="drawerVisible">
+        <ProjectSetup :environment-name="environment.name" />
+      </div>
       <button
         ref="sidebarToggle"
         type="button"
@@ -956,7 +975,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       </div>
       </div>
     </main>
-    <footer class="statusbar">
+    <footer class="statusbar" :inert="drawerVisible">
       <AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span>
       <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
         <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
@@ -1584,6 +1603,9 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 }
 
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+/* Umschlag, nur damit die Kopfzeile ohne den Knopf `inert` sein kann. */
+.inert-slot { display: contents; }
+
 @media (forced-colors: active) {
   .status-dot {
     border: 1px solid CanvasText;
