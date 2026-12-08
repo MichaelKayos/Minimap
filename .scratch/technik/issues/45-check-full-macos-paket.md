@@ -1,0 +1,24 @@
+# 45: `check:full` prüft das macOS-Paket
+
+**What to build:** `npm run check:full` baut unter macOS das Paket, prüft seinen Inhalt und startet es kurz, wie unter Windows (`check-win-package.mjs`, `smoke-win-package.mjs`).
+
+**Type:** task
+
+**Blocked by:** 44
+
+**Status:** ready-for-human — braucht einen Mac (Apple silicon)
+
+## Hintergrund
+
+`install-app` baut das macOS-Paket und installiert es, prüft es aber nicht. 44 führt die Auswahl nach `process.platform` in `check:full` ein und macht Linux; dieses Ticket ergänzt macOS.
+
+## Abnahmekriterien
+
+- [ ] Paketprüfung für macOS (Inhalt der `.app`, wie unter Windows).
+- [ ] Starttest für macOS.
+- [ ] `check:full` nutzt beide unter macOS; die README nennt sie.
+- [ ] Auf einem Mac gelaufen; das Ergebnis steht unter Comments.
+
+## Comments
+
+- Abgeteilt aus technik/44 bei der Triage am 2026-12-08.

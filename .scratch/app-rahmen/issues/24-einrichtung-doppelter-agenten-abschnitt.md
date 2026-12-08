@@ -6,7 +6,7 @@
 
 **Blocked by:** 23
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Was passiert
 
@@ -31,3 +31,4 @@ Verweist die Agenten-Datei schon auf `docs/agents/` (oder hat einen Abschnitt �
 ## Comments
 
 - Gefunden im Testlauf der Einrichtungs-Session am 2026-12-08.
+- Triage 2026-12-08: bestätigt, `sectionStep` (`src/main/setup/plan.ts`) prüft nur `SECTION_START`. Als Erkennung reicht ein Verweis auf `docs/agents/` in der Agenten-Datei; der Test gehört nach `plan.test.ts` (eine `CLAUDE.md` wie die dieses Repos auf 58c9055). 23 steht in der Nachprüfung auf demselben Branch, die Arbeit kann darauf aufsetzen.
