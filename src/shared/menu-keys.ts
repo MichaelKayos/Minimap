@@ -19,7 +19,8 @@ export type MenuCommand =
   | 'save'
   | 'backToGrid'
   | 'features'
-  | 'switchSession'
+  | 'explorer'
+  | 'sessions'
   | 'nextNeedsYou'
   | 'openBeside'
 
@@ -33,7 +34,9 @@ const CONTROL: { [command in MenuCommand]: string } = {
   save: 'Control+S',
   backToGrid: 'Control+Shift+G',
   features: 'Control+Shift+F',
-  switchSession: 'Control+Shift+S',
+  // Die Reiter der Seitenleiste (sessions/42); Strg+Umschalt+S war „Session wechseln“.
+  explorer: 'Control+Shift+E',
+  sessions: 'Control+Shift+S',
   nextNeedsYou: 'Control+Shift+A',
   openBeside: 'Control+Shift+D'
 }
@@ -48,7 +51,8 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
     save: 'Command+S',
     backToGrid: 'Command+Shift+G',
     features: 'Command+Shift+F',
-    switchSession: 'Command+Shift+S',
+    explorer: 'Command+Shift+E',
+    sessions: 'Command+Shift+S',
     nextNeedsYou: 'Command+Shift+A',
     openBeside: 'Command+Shift+D'
   },

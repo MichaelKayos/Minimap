@@ -411,14 +411,6 @@ function showMenu(row: EntryRow): void {
 
 <template>
   <header>
-    <div class="heading">
-      <h2>{{ t.files.explorer.title }}</h2>
-      <button class="collapse" type="button" :aria-label="t.files.explorer.collapseAll" :title="t.files.explorer.collapseAll" @click="store.collapseAll">
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
-        </svg>
-      </button>
-    </div>
     <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
       <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="8.5" cy="8.5" r="4.7" />
@@ -504,38 +496,6 @@ function showMenu(row: EntryRow): void {
 <style scoped>
 header {
   flex-shrink: 0;
-  padding-top: 12px;
-}
-
-.heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 13px 10px 17px;
-}
-
-h2 {
-  margin: 0;
-  font-size: var(--text-m);
-  font-weight: 670;
-}
-
-.collapse {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-m);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.collapse:hover {
-  color: var(--text);
-  background: var(--hover);
 }
 
 .icon {
@@ -625,7 +585,7 @@ h2 {
   min-width: 0;
   min-height: 28px;
   margin: 0;
-  padding: 0 15px 3px;
+  padding: 0 12px 3px;
   color: var(--text);
   font-size: var(--text-m);
   font-weight: 680;
@@ -661,7 +621,8 @@ ul {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 7px 0 min(calc(7px + var(--depth) * 13px), 56%);
+  /* Der Pfeil steht bündig mit Umschalter und Suchfeld darüber (sessions/42). */
+  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
   overflow: hidden;
   color: var(--text);
   border-radius: var(--radius-s);

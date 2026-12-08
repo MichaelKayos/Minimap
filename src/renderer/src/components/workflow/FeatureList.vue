@@ -82,6 +82,8 @@ function configure(): void {
 /* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Dialog. */
 function onKey(event: KeyboardEvent): void {
   if (!event[shortcut.modifier] || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
+  // Mit dem Fokus in der Seitenleiste gehört Strg+F der Session-Suche dort (sessions/42).
+  if (event.defaultPrevented) return
   if (document.querySelector('dialog[open]') || !search.value) return
   event.preventDefault()
   search.value.focus()

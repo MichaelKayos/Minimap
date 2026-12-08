@@ -248,6 +248,17 @@ Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läu
 - **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**)
 - **Pfad kopieren**: kopiert den Pfad relativ zur Umgebung.
 
+## 16a. Seitenleiste und Session-Baum
+
+1. Oben in der Seitenleiste schaltet **Explorer | Sessions** zwischen Datei-Baum und Session-Baum um, rechts daneben steht **Alle zuklappen** für den offenen Reiter. Den zuletzt gewählten Reiter merkt sich die Seitenleiste je Ordner, auch über einen Neustart. Cmd+Shift+E öffnet den Explorer, Cmd+Shift+S die Sessions, beide mit dem Fokus im Baum.
+2. Im Reiter **Sessions** stehen die Sessions des Ordners als Baum: Feature und Ticket als Überschriften (hat ein Feature nur ein Ticket, eine gemeinsame „Feature › Nummer Titel“), darunter die Sessions des Tickets; Sessions ohne Ticket unter **Ohne Ticket**. Eine Session, die eine andere mit `claude --bg` gestartet hat, trägt diese eingerückt unter sich. Archivierte Sessions fehlen; beendete der letzten sieben Tage ohne laufende Nachkommen stehen je Ebene in einer Zeile „n beendet“, die sich aufklappen lässt.
+3. Jede Session-Zeile zeigt den Titel und rechts den Status-Punkt; das Status-Wort steht im Tooltip (nach 500 ms, auch bei Tastaturfokus) mit Zahl der Subagents und letzter Nachricht. Überschriften tragen einen amber Punkt, wenn darunter eine Session dich braucht.
+4. Klick oder Enter auf eine Session öffnet sie im Vollbild, aus jeder Ansicht; die offene ist markiert. Im schmalen Fenster schließt sich danach die Schublade. Klick auf den Pfeil klappt, Klick auf einen Ticket-Titel öffnet das Ticket im Board. Lässt sich eine Session nicht öffnen, nennt die Zeile den Grund mit **Erneut versuchen**.
+5. Tastatur im Baum: ↑ ↓, ← → (zuklappen, zur Überschrift, aufklappen), Pos1/Ende, `*` klappt die Geschwister auf, Buchstaben springen, `/` springt ins Suchfeld.
+6. **Session suchen** filtert den Baum nach Titeln; passende Sessions stehen mit ihren Überschriften, alles aufgeklappt, Treffer markiert. Passt ein Ticket (Nummer, Titel) oder Feature, erscheinen alle seine Sessions. ↓ geht in den Baum, Enter öffnet den ersten Treffer, Esc leert das Feld. Cmd+F mit dem Fokus in der Seitenleiste springt ins Feld.
+7. Rechtsklick, Umschalt+F10 oder die Menütaste öffnen das Kontextmenü. Session: **Öffnen**, **Daneben öffnen**, **Umbenennen …**, **Archivieren**, **Ticket öffnen** (nur mit Ticket), **Beenden …** (fragt wie an der Kachel) bzw. **Fortsetzen**. Ticket: **Ticket öffnen**, **Neue Session zum Ticket …**, **Aufklappen**/**Zuklappen**. Feature und **Ohne Ticket**: **Aufklappen**/**Zuklappen**. Pfeiltasten, Pos1/Ende und Buchstaben gehen durchs Menü; Esc und Tab schließen es.
+8. Am rechten Rand der Seitenleiste ändert ein Griff die Breite: ziehen, ← → (mit Umschalt größer), Pos1/Ende für Minimum und Maximum, Enter oder Doppelklick für den Standard (252 px). Die Breite gilt für beide Reiter, alle Ordner und Fenster und bleibt über einen Neustart. Im schmalen Fenster gibt es keinen Griff; die Schublade nimmt die gemerkte Breite.
+
 ## 17. Datei suchen
 
 1. Lupe im Explorer oder Cmd+P öffnet die Suche über alle Dateinamen der Umgebung, auch in `.git` und `node_modules`. Über einem Dialog öffnet sie sich nicht.
@@ -346,8 +357,9 @@ Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen au
 | Cmd+O | Ctrl+Shift+O | Datei | Jedes Fenster, auch aus dem Terminal | Ordner öffnen (wie **Ordner wechseln**) |
 | Cmd+S | Ctrl+S | Datei | Umgebungsfenster | Datei der aktiven Hälfte speichern |
 | Cmd+Shift+G | Ctrl+Shift+G | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Zurück zum Raster |
-| Cmd+Shift+S | Ctrl+Shift+S | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Session wechseln: Liste oben auf, Fokus darin; im Raster Fokus auf die erste Kachel |
-| Cmd+Shift+A | Ctrl+Shift+A | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Nächste Session, die dich braucht, reihum in der Folge des Rasters |
+| Cmd+Shift+E | Ctrl+Shift+E | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Seitenleiste: Reiter **Explorer**, Fokus in den Baum; im schmalen Fenster öffnet die Schublade |
+| Cmd+Shift+S | Ctrl+Shift+S | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Seitenleiste: Reiter **Sessions**, Fokus in den Session-Baum; im schmalen Fenster öffnet die Schublade. Ersetzt „Session wechseln“ |
+| Cmd+Shift+A | Ctrl+Shift+A | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Nächste Session, die dich braucht, reihum in der Folge des Rasters; ist der Reiter **Sessions** offen, klappt der Baum bis zu ihr auf |
 | Cmd+Shift+D | Ctrl+Shift+D | Gehe zu | Umgebungsfenster, auch aus dem Terminal | Daneben öffnen: Popup „Session daneben öffnen“ |
 | Cmd+W | Ctrl+W | Datei | Jedes Fenster; unter Windows nicht aus dem Terminal | Fenster schließen |
 | Cmd+Q | – | Minimap | App | App beenden, bei laufenden Sessions mit Rückfrage |

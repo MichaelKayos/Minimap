@@ -1354,6 +1354,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     fileDragEnded,
     hoverEdge,
     dropAtEdge,
+    /** „Daneben öffnen“ im Session-Baum (sessions/42). */
+    openSessionAtEdge,
+    /** Eine Wahl wie aus dem Menü der Kachel, etwa „Fortsetzen“ im Session-Baum. */
+    choose,
     activateHalf,
     closeHalf: guarded(closeHalf),
     openSession: guarded(openSession),

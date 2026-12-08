@@ -193,7 +193,7 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 
 **The Colour Is State Rule.** Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word ("erledigt"), and errors and failed writes are `red`.
 
-**The Word Beside the Colour Rule.** A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first.
+**The Word Beside the Colour Rule.** A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first. *One exception:* the session tree in the side panel (sessions/42) shows only the 7px dot beside a title, because the narrow column has no room for words; the word is in the row's `aria-label` and in its tooltip (mouse and keyboard focus), and headings carry only an amber dot when a session below needs you.
 
 **The One Light Rule.** Each view has at most one primary (pale blue) button. If two actions seem primary, one of them is not.
 
@@ -284,6 +284,7 @@ The heart of the control room: one tile per Claude Code session in a folder.
 ### Navigation
 
 - **Back link:** a quiet button with a left arrow above the page heading.
+- **Side panel:** one head row with the segmented switch "Explorer | Sessions" (as `tablist`) on the left and "Alle zuklappen" on the right; switch, search field and tree start at the same left edge (12px). Tree rows are 28px with 13px indent per level (capped at 56%). The width is a user setting (default 252px, 200px to min(480px, 50vw)), changed with a separator handle at the right edge modelled on the split divider: 1px `line` at rest, `line-accent` after 150 ms hover, `accent` while dragging or focused.
 - **Segmented switch:** for views such as Board | Liste: joined buttons in a 1px `line` frame, the pressed one on `selected` with `text`, the rest `muted`. The tabs "Workflow | Vorlagen" of "Workflow konfigurieren" use the same look as a `tablist` (arrow keys switch).
 - **Session switcher and shortcuts:** status-coloured chips with the 7px dot and word; *needs you* uses the amber ground and line. The count on the switcher is amber only for waiting sessions that no chip beside it shows. Groups follow the grid order: needs you, ready, running.
 

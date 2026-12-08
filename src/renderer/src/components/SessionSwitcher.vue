@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
@@ -202,7 +201,7 @@ onUnmounted(() => {
       type="button"
       class="button switch-trigger"
       :aria-label="summary"
-      :title="shortcut.titled(t.environment.switcher.title, 'switchSession')"
+      :title="t.environment.switcher.title"
       :aria-controls="panelId"
       :aria-expanded="expanded"
       aria-haspopup="dialog"

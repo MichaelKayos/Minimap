@@ -37,7 +37,8 @@ export const menu = {
     label: 'Gehe zu',
     backToGrid: 'Zurück zu den Sessions',
     features: 'Features',
-    switchSession: 'Session wechseln …',
+    explorer: 'Explorer',
+    sessions: 'Sessions',
     nextNeedsYou: 'Nächste Session, die dich braucht',
     openBeside: 'Daneben öffnen …'
   },

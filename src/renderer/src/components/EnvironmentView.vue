@@ -17,6 +17,9 @@ import { useEditingStore } from '../stores/editing'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
+import { useSidebarStore } from '../stores/sidebar'
+import { drawerWidth } from '../sidebar-width'
+import type { Session } from '../../../shared/session'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import TemplatePicker from './workflow/TemplatePicker.vue'
@@ -32,7 +35,6 @@ import AskDialog from './AskDialog.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
 import ErrorDetails from './ErrorDetails.vue'
-import FileExplorer from './FileExplorer.vue'
 import FilePreview from './FilePreview.vue'
 import FileSearch from './FileSearch.vue'
 import LoadingNotice from './LoadingNotice.vue'
@@ -42,6 +44,7 @@ import StopQuestionDialog from './StopQuestionDialog.vue'
 import SessionHeader from './SessionHeader.vue'
 import SessionPicker from './SessionPicker.vue'
 import SessionSwitcher from './SessionSwitcher.vue'
+import SidePanel, { type SidebarTab } from './SidePanel.vue'
 import SessionTile from './SessionTile.vue'
 import SplitDivider from './SplitDivider.vue'
 import StartSteps from './StartSteps.vue'
@@ -56,6 +59,7 @@ const gitBranch = ref<string>()
 let stopGitBranch: (() => void) | undefined
 
 const store = useSessionsStore()
+const sidebarWidth = useSidebarStore()
 const terminals = useTerminalsStore()
 const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
@@ -241,15 +245,6 @@ async function openById(sessionId: string): Promise<void> {
   measureAfterPaint('minimap.sessions.switch', startedAt)
 }
 
-const switcher = ref<InstanceType<typeof SessionSwitcher>>()
-
-/** „Session wechseln …“: die Liste oben, im Raster die erste Kachel. */
-async function focusSwitcher(): Promise<void> {
-  if (contextToolbar.value) return switcher.value?.open()
-  if (list.value || workflow.view) await backToGrid()
-  overview.value?.querySelector<HTMLElement>('.raster > article:not(.filtered-out) .open-session')?.focus()
-}
-
 /** „Nächste Session, die dich braucht“: reihum in der Folge des Rasters. */
 function openNextNeedingYou(): void {
   const waiting = tiles.value.map(({ session }) => session)
@@ -263,6 +258,59 @@ function openNextNeedingYou(): void {
   list.value = undefined
   if (fullscreen.value) void openById(next.id)
   else terminals.openSession(next)
+  sidePanel.value?.reveal(next.id)
+}
+
+const sidePanel = ref<InstanceType<typeof SidePanel>>()
+
+/** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum; im schmalen Fenster in der Schublade. */
+async function showSidebarTab(tab: SidebarTab): Promise<void> {
+  if (narrow.value && !drawerVisible.value) {
+    sidebarOpen.value = true
+    await nextTick()
+  }
+  await sidePanel.value?.show(tab, true)
+}
+
+/** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
+function openFromTree(session: Session): void {
+  list.value = undefined
+  if (fullscreen.value) void openById(session.id)
+  else terminals.openSession(session)
+  closeSidebarForSession()
+}
+
+/** „Daneben öffnen“ im Baum: neben dem, was offen ist; ohne Vollbild wie ein Klick. */
+function openBesideFromTree(session: Session): void {
+  if (!fullscreen.value || terminals.splitView.second) return openFromTree(session)
+  terminals.openSessionAtEdge('right', session.id)
+  closeSidebarForSession()
+}
+
+/** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
+async function openTicketFromTree(path: string): Promise<void> {
+  list.value = undefined
+  await terminals.back()
+  workflow.openTicket(path)
+  closeSidebar()
+}
+
+/** „Neue Session zum Ticket …“: das Ticket im Board und der Start wie dort mit Optionen. */
+async function newTicketSessionFromTree(path: string): Promise<void> {
+  await openTicketFromTree(path)
+  workflow.requestStart(path, true)
+}
+
+/** Die Breite der Seitenleiste; die Schublade höchstens bis 24 px vor den Rand. */
+const sidebarStyle = computed(() => ({
+  '--sidebar-width': `${sidebarWidth.shown}px`,
+  '--drawer-width': `${drawerWidth(sidebarWidth.width, sidebarWidth.windowWidth)}px`
+}))
+
+/** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
+function newSessionFromTree(): void {
+  closeSidebar()
+  void terminals.startNewSession()
 }
 
 /** „Daneben öffnen …“: das Popup mit dem Raster, wie der Knopf in der Kopfzeile. */
@@ -282,7 +330,7 @@ function goTo(command: GoCommand): void {
     terminals.closePicker()
     void backToGrid()
   } else if (command === 'features') void showFeaturesFromMenu()
-  else if (command === 'switchSession') void focusSwitcher()
+  else if (command === 'explorer' || command === 'sessions') void showSidebarTab(command)
   else if (command === 'nextNeedsYou') openNextNeedingYou()
   else openBeside()
 }
@@ -315,15 +363,31 @@ async function toggleSidebar(): Promise<void> {
   sidebarOpen.value = true
   await nextTick()
   if (!drawerVisible.value) return
-  // Gleich in den Baum: Pfeiltasten und Tippen wirken sofort.
-  const tree = sidebar.value?.querySelector<HTMLElement>('[role="tree"]')
-  ;(tree ?? sidebar.value)?.focus()
+  // Gleich in den Baum des offenen Reiters: Pfeiltasten und Tippen wirken sofort.
+  await sidePanel.value?.focusCurrent()
 }
 
 function closeSidebar(restoreFocus = false): void {
   if (!drawerVisible.value) return
   sidebarOpen.value = false
   if (restoreFocus) sidebarToggle.value?.focus()
+}
+
+/**
+ * Schließt die Schublade, nachdem eine Session geöffnet wurde: Der Fokus geht
+ * in deren Terminal, nicht zurück zum Knopf. Solange die Schublade offen ist,
+ * ist der Hauptbereich `inert`; erst nach dem Zeichnen nimmt das Terminal ihn an.
+ */
+function closeSidebarForSession(): void {
+  if (!drawerVisible.value) return
+  closeSidebar()
+  void nextTick(() => {
+    const half = terminals.primaryHasKeys ? ':not(.second-half)' : '.second-half'
+    const field = content.value?.querySelector<HTMLElement>(`.fullscreen${half} .xterm-helper-textarea`)
+    // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
+    if (field) field.focus({ preventScroll: true })
+    else sidebarToggle.value?.focus()
+  })
 }
 
 function updateDrawerLayout(event: MediaQueryListEvent): void {
@@ -478,6 +542,7 @@ onMounted(() => {
   terminals.follow()
   workflow.follow()
   void store.follow()
+  sidebarWidth.follow()
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
   stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
@@ -550,22 +615,24 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 </script>
 
 <template>
-  <div class="environment">
+  <div class="environment" :style="sidebarStyle">
     <header class="app-header">
-      <button type="button" class="brand" :title="t.environment.view.startPage" @click="showStartPage()">
+      <button type="button" class="brand" :title="t.environment.view.startPage" :inert="drawerVisible" @click="showStartPage()">
         <BrandLogo /> Minimap
       </button>
       <!-- Unter Windows steht der Ordner schon im Fenstertitel und in der Fußzeile (U5). -->
-      <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path">
+      <span v-if="api.host.id !== 'win32'" class="environment-label" :title="environment.path" :inert="drawerVisible">
         <AppIcon name="folder" /> <span>{{ environment.name }}</span>
       </span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (app-rahmen/22). -->
-      <ProjectSetup :environment-name="environment.name" />
+      <div class="inert-slot" :inert="drawerVisible">
+        <ProjectSetup :environment-name="environment.name" />
+      </div>
       <button
         ref="sidebarToggle"
         type="button"
         class="button quiet sidebar-toggle"
-        :aria-label="t.environment.view.explorer"
+        :aria-label="t.sidebar.label"
         aria-controls="environment-explorer"
         :aria-expanded="drawerVisible"
         @click="toggleSidebar"
@@ -576,14 +643,26 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
     <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
     <aside id="environment-explorer" ref="sidebar" class="explorer" :class="{ 'drawer-open': drawerVisible }"
-      :aria-label="t.environment.view.explorer" tabindex="-1">
-      <FileExplorer :environment-name="environment.name" @open-file="openFileFromDrawer">
+      :aria-label="t.sidebar.label" tabindex="-1">
+      <SidePanel
+        ref="sidePanel"
+        :environment-name="environment.name"
+        :environment-path="environment.path"
+        :current-id="activeContextSessionId"
+        :narrow="narrow"
+        @open-file="openFileFromDrawer"
+        @open="openFromTree"
+        @open-beside="openBesideFromTree"
+        @open-ticket="openTicketFromTree"
+        @new-ticket-session="newTicketSessionFromTree"
+        @new-session="newSessionFromTree"
+      >
         <template #folder-action>
           <button type="button" class="button quiet switch-folder" :title="shortcut.titled(t.environment.view.switchFolder, 'openFolder')" @click="chooseEnvironment()">
             <AppIcon name="folder" /> {{ t.environment.view.switchFolder }}
           </button>
         </template>
-      </FileExplorer>
+      </SidePanel>
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
@@ -591,7 +670,6 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
           <AppIcon name="back" /> <span class="back-label">{{ backTarget.label }}</span>
         </button>
         <SessionSwitcher
-          ref="switcher"
           :sessions="store.inRaster ?? []"
           :active-id="activeContextSessionId"
           :other-half-id="otherHalfSessionId"
@@ -897,7 +975,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
       </div>
       </div>
     </main>
-    <footer class="statusbar">
+    <footer class="statusbar" :inert="drawerVisible">
       <AppIcon name="folder" /> <span :title="environment.path">{{ environment.path }}</span>
       <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
         <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
@@ -941,7 +1019,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 .environment {
   position: relative;
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr);
   grid-template-rows: 53px minmax(0, 1fr) 30px;
   grid-template-areas: 'header header' 'explorer workspace' 'status status';
   height: 100vh;
@@ -1006,6 +1084,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 }
 
 .explorer {
+  position: relative;
   grid-area: explorer;
   display: flex;
   flex-direction: column;
@@ -1465,10 +1544,6 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   padding: 3px 8px;
 }
 
-@media (max-width: 1000px) {
-  .environment { grid-template-columns: 218px minmax(0, 1fr); }
-}
-
 @media (max-width: 760px) {
   .environment {
     grid-template-columns: minmax(0, 1fr);
@@ -1505,7 +1580,7 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
   .explorer {
     display: none;
     right: auto;
-    width: min(270px, 86vw);
+    width: var(--drawer-width, 252px);
     z-index: 41;
   }
 
@@ -1528,6 +1603,9 @@ function filteredOut(session: { status?: SessionStatus | undefined }): boolean {
 }
 
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
+/* Umschlag, nur damit die Kopfzeile ohne den Knopf `inert` sein kann. */
+.inert-slot { display: contents; }
+
 @media (forced-colors: active) {
   .status-dot {
     border: 1px solid CanvasText;
