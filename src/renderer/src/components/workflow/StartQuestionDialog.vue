@@ -12,6 +12,7 @@ import { statusWord, titleOf } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { questionId, questionSession } from './start-question'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ question: StartQuestion }>()
@@ -21,9 +22,8 @@ const sessions = useSessionsStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.startQuestion)
 
-const ticket = computed(() => workflow.tickets.find(({ path }) => path === props.question.path))
-const session = computed(() => sessions.sessions?.find(({ id }) => id === props.question.sessionId))
-const id = computed(() => (ticket.value ? `#${ticket.value.number}` : props.question.path))
+const session = computed(() => questionSession(sessions.sessions, props.question.sessionId))
+const id = computed(() => questionId(workflow.tickets, props.question.path))
 
 // Beim Aufbau gemerkt, bevor der Rahmen den Fokus in den Dialog setzt.
 const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined

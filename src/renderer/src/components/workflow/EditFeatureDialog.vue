@@ -11,6 +11,7 @@ import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from './feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -26,17 +27,14 @@ const busy = computed(() => working.value !== undefined)
 const problem = ref<string>()
 const reviveProblem = ref<string>()
 /** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
-const dirty = computed(() => {
-  const feature = workflow.feature
-  return !!feature && (title.value.trim() !== feature.title || description.value !== feature.description)
-})
+const dirty = computed(() => editDirty(workflow.feature, title.value, description.value))
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
 const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
 const restoreTickets = ref(true)
 
 /* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
 function sunset(): void {
-  if (dirty.value) return
+  if (!canSunset(dirty.value, false)) return
   emit('close')
   workflow.sunsetOpen = true
 }
@@ -47,7 +45,7 @@ async function revive(): Promise<void> {
   working.value = 'revive'
   reviveProblem.value = undefined
   try {
-    const result = await workflow.revive(id, { restoreTickets: restorable.value > 0 && restoreTickets.value })
+    const result = await workflow.revive(id, { restoreTickets: restoresTickets(restorable.value, restoreTickets.value) })
     if (result.ok) emit('close')
     else reviveProblem.value = result.message
   } finally {
@@ -57,19 +55,20 @@ async function revive(): Promise<void> {
 
 async function save(): Promise<void> {
   const feature = workflow.feature
-  if (busy.value || !feature || !title.value.trim() || !dirty.value) return
+  if (!feature || !canSaveEdit(title.value, dirty.value, busy.value)) return
   working.value = 'save'
   problem.value = undefined
   const text = t.value.workflow.editFeature
   try {
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
     const result = await api.workflow.editFeature({ feature: feature.id, hash: feature.specHash, title: title.value.trim(), description: description.value })
-    if (result.kind === 'saved') {
+    const effect = editEffect(result)
+    if (effect.kind === 'saved') {
       workflow.notifyBoard(text.saved)
       emit('close')
       return
     }
-    problem.value = result.kind === 'failed' ? t.value.workflow.ticket.writeFailed(result.message) : result.kind === 'changed' ? text.changed : text[result.reason]
+    problem.value = effect.kind === 'writeFailed' ? t.value.workflow.ticket.writeFailed(effect.message) : text[effect.kind]
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {

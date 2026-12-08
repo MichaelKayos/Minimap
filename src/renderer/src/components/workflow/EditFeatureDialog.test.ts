@@ -1,0 +1,123 @@
+import { describe, expect, it, vi } from 'vitest'
+import { feature, ticket } from '../../../../../tests/unit/builders'
+import { mountWithApp } from '../../../../../tests/unit/mount'
+import type { Feature, FeatureEditResult } from '../../../../shared/workflow/model'
+import EditFeatureDialog from './EditFeatureDialog.vue'
+import { seedWorkflow, settle } from './test-support'
+
+function mountDialog(fields: Partial<Feature> = {}, editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })) {
+  const seeded = seedWorkflow({
+    featureId: 'alpha',
+    snapshot: { features: [feature({ id: 'alpha', title: 'Alpha', description: 'Erstes Feature.', path: '.scratch/alpha', specHash: 'h1', ...fields })], tickets: [ticket()] }
+  })
+  const notify = vi.spyOn(seeded.workflow, 'notifyBoard').mockImplementation(() => undefined)
+  const mounted = mountWithApp(EditFeatureDialog, { pinia: seeded.pinia, api: { workflow: { editFeature } }, attach: true })
+  return { ...mounted, ...seeded, notify }
+}
+
+type Wrapper = ReturnType<typeof mountDialog>['wrapper']
+const save = (wrapper: Wrapper) => wrapper.get('button[type="submit"]')
+const name = (wrapper: Wrapper) => wrapper.get('input[type="text"]')
+
+describe('EditFeatureDialog', () => {
+  it('zeigt Name, Beschreibung und Ordner des Features; ohne Änderung ist Speichern gesperrt', () => {
+    const { wrapper } = mountDialog()
+    expect((name(wrapper).element as HTMLInputElement).value).toBe('Alpha')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Erstes Feature.')
+    expect(wrapper.get('.path').text()).toBe('.scratch/alpha/')
+    expect(save(wrapper).attributes('disabled')).toBeDefined()
+    expect(save(wrapper).attributes('title')).toBe('Nichts geändert.')
+    wrapper.unmount()
+  })
+
+  it('speichert Name und Beschreibung mit dem gelesenen Stand der spec.md, meldet und schließt', async () => {
+    const { wrapper, api, notify } = mountDialog()
+    await name(wrapper).setValue(' Alpha neu ')
+    expect(save(wrapper).attributes('disabled')).toBeUndefined()
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.editFeature).toHaveBeenCalledWith({ feature: 'alpha', hash: 'h1', title: 'Alpha neu', description: 'Erstes Feature.' })
+    expect(notify).toHaveBeenCalledWith('Feature gespeichert.')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('sperrt Speichern ohne Namen', async () => {
+    const { wrapper } = mountDialog()
+    await name(wrapper).setValue('  ')
+    expect(save(wrapper).attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it.each([
+    [{ kind: 'changed' }, 'spec.md hat sich inzwischen geändert'],
+    [{ kind: 'refused', reason: 'gone' }, 'Dieses Feature gibt es nicht mehr.'],
+    [{ kind: 'refused', reason: 'outside' }, 'Der Feature-Ordner liegt nicht im Ticket-Ordner.'],
+    [{ kind: 'failed', message: 'Platte voll' }, 'Platte voll']
+  ] as [FeatureEditResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
+    const { wrapper } = mountDialog({}, () => Promise.resolve(result))
+    await name(wrapper).setValue('Anders')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain(text)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('zeigt einen geworfenen Fehler lesbar', async () => {
+    const { wrapper } = mountDialog({}, () => Promise.reject(new Error('Verbindung weg')))
+    await name(wrapper).setValue('Anders')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.get('.error').text()).toContain('Verbindung weg')
+    wrapper.unmount()
+  })
+
+  it('öffnet „Feature einstellen“ erst ohne ungespeicherte Eingaben', async () => {
+    const { wrapper, workflow } = mountDialog()
+    const sunset = wrapper.get('button.side-action')
+    await name(wrapper).setValue('Anders')
+    expect(sunset.attributes('disabled')).toBeDefined()
+    expect(sunset.attributes('title')).toBe('Erst speichern oder verwerfen')
+    await name(wrapper).setValue('Alpha')
+    expect(sunset.attributes('disabled')).toBeUndefined()
+    await sunset.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(workflow.sunsetOpen).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('zeigt bei einem eingestellten Feature Grund und „Wiederbeleben“ statt „Einstellen“', async () => {
+    const { wrapper, workflow } = mountDialog({ sunset: true, sunsetReason: 'Nicht mehr nötig' })
+    expect(wrapper.find('button.side-action').exists()).toBe(false)
+    expect(wrapper.get('.revive .state').text()).toBe('Eingestellt. Grund: Nicht mehr nötig')
+    const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: true })
+    await wrapper.get('.revive-action button').trigger('click')
+    await settle()
+    expect(revive).toHaveBeenCalledWith('alpha', { restoreTickets: false })
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('stellt Tickets nur wieder her, wenn es welche gibt und der Haken steht', async () => {
+    const { wrapper, workflow } = mountDialog({ sunset: true })
+    const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: false, message: 'Platte voll' })
+    workflow.snapshot = {
+      ...workflow.snapshot!,
+      tickets: [ticket({ status: 'wontfix', sunsetFrom: 'ready-for-agent' }), ticket({ number: '02', path: 'x/02.md', status: 'wontfix', sunsetFrom: 'claimed' })]
+    }
+    await settle()
+    const box = wrapper.get('.revive .toggle input')
+    expect((box.element as HTMLInputElement).checked).toBe(true)
+    await wrapper.get('.revive-action button').trigger('click')
+    await settle()
+    expect(revive).toHaveBeenLastCalledWith('alpha', { restoreTickets: true })
+    expect(wrapper.get('.revive .error').text()).toBe('Platte voll')
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await box.setValue(false)
+    await wrapper.get('.revive-action button').trigger('click')
+    await settle()
+    expect(revive).toHaveBeenLastCalledWith('alpha', { restoreTickets: false })
+    wrapper.unmount()
+  })
+})

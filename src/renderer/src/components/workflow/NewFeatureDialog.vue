@@ -7,16 +7,18 @@
  * Pfeil am Knopf „Anlegen + <Vorlage>“ wählt eine andere (session-templates/05).
  */
 import { computed, ref } from 'vue'
-import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
-import { FEATURE_SLUG, isReservedName } from '../../../../shared/workflow/paths'
 import { api } from '../../app/api'
 import { currentLanguage, useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { createAltSubmit } from './alt-submit'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import {
+  canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath as pathOf, shownSlug as slugOf, slugProblemOf, typedAnything
+} from './new-feature-form'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -38,7 +40,8 @@ const startSession = ref(!!workflow.config?.featureSession)
 
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
 const confirming = ref(false)
-const typed = computed(() => !!title.value.trim() || !!description.value.trim() || slugEdited.value)
+const fields = computed(() => ({ title: title.value, slug: slug.value, slugEdited: slugEdited.value, description: description.value }))
+const typed = computed(() => typedAnything(fields.value))
 
 function requestClose(): void {
   if (!typed.value || busy.value) return emit('close')
@@ -46,25 +49,17 @@ function requestClose(): void {
 }
 
 const root = computed(() => workflow.config?.root ?? workflow.snapshot?.root ?? '')
-const shownSlug = computed(() => (slugEdited.value ? slug.value : folderSlug(title.value)))
-const resultPath = computed(() => `${root.value}/${shownSlug.value || '…'}/spec.md · issues/`)
+const shownSlug = computed(() => slugOf(fields.value))
+const resultPath = computed(() => pathOf(root.value, shownSlug.value))
 const slugProblem = computed(() => {
-  if (!shownSlug.value) return undefined
-  if (!FEATURE_SLUG.test(shownSlug.value)) return t.value.workflow.newFeature.invalidName
-  if (isReservedName(shownSlug.value)) return t.value.workflow.newFeature.reserved
-  return undefined
+  const found = slugProblemOf(shownSlug.value)
+  return found && (found === 'invalid' ? t.value.workflow.newFeature.invalidName : t.value.workflow.newFeature.reserved)
 })
 
 const template = computed(() => workflow.defaultTemplate('new-feature'))
-const canCreate = computed(() => !busy.value && !!title.value.trim() && !!shownSlug.value && !slugProblem.value)
+const canCreate = computed(() => canCreateFeature(fields.value, busy.value))
 /** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
-const subject = (): PromptSubject => {
-  const path = `${root.value}/${shownSlug.value}`
-  return {
-    kind: 'feature',
-    feature: { title: title.value.trim(), path, description: description.value.trim(), ticket: `${path}/issues/01-${folderSlug(firstTickets[currentLanguage()].title)}.md` }
-  }
-}
+const subject = (): PromptSubject => featureSubject(root.value, fields.value, firstTickets[currentLanguage()].title)
 
 function editSlug(event: Event): void {
   slug.value = (event.target as HTMLInputElement).value
@@ -74,9 +69,14 @@ function editSlug(event: Event): void {
 
 function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
   const text = t.value.workflow.newFeature
-  if (result.kind === 'exists') return text.exists
-  if (result.kind === 'invalid') return result.reason === 'reserved' ? text.reserved : result.reason === 'root' ? text.invalidRoot : text.invalidName
-  return `${t.value.workflow.ticket.writeFailed(result.message)} ${text.partial(result.created)}`
+  const failure = featureFailure(result)
+  switch (failure.kind) {
+    case 'exists': return text.exists
+    case 'reserved': return text.reserved
+    case 'invalidRoot': return text.invalidRoot
+    case 'invalidName': return text.invalidName
+    case 'partial': return `${t.value.workflow.ticket.writeFailed(failure.message)} ${text.partial(failure.created)}`
+  }
 }
 
 /**
@@ -85,17 +85,14 @@ function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
  * Pfaden gefüllt, ein geänderter gilt wörtlich.
  */
 /** Alt+Klick auf „Anlegen + …“ (session-templates/11): wie in „Neues Ticket“, siehe dort. */
-let altSubmit = false
+const alt = createAltSubmit()
 async function create(complete = false, picked?: TemplateChoice): Promise<void> {
-  const choice = picked ?? (altSubmit ? workflow.optionsChoice('new-feature') : undefined)
-  altSubmit = false
-  if (busy.value || !title.value.trim() || !shownSlug.value || slugProblem.value) return
+  const choice = picked ?? (alt.take() ? workflow.optionsChoice('new-feature') : undefined)
+  if (!canCreate.value) return
   busy.value = true
   problem.value = undefined
   try {
-    const result = await api.workflow.createFeature({
-      slug: shownSlug.value, title: title.value.trim(), description: description.value.trim(), complete, startSession: startSession.value
-    })
+    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startSession.value))
     if (result.kind === 'created') {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
@@ -105,7 +102,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       return
     }
     problem.value = describe(result)
-    offerComplete.value = result.kind === 'failed' && result.created.length > 0
+    offerComplete.value = offersComplete(result)
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -174,7 +171,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
             class="button primary main"
             :disabled="!canCreate"
             :title="`${t.workflow.templates.picker.startWith(template.name)}. ${t.workflow.templates.picker.altHint}`"
-            @click="(event: MouseEvent) => (altSubmit = event.altKey)"
+            @click="(event: MouseEvent) => alt.mark(event)"
           >
             <AppIcon name="play" /> {{ t.workflow.templates.picker.createWith(template.name) }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
           </button>

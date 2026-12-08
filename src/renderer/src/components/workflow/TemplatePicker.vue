@@ -26,11 +26,12 @@
  */
 import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
-import { REPO_TEMPLATES_PATH, templateFileName, type SessionTemplate, type TemplateEntry } from '../../../../shared/workflow/templates'
+import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { NO_TEMPLATE_ID } from './no-template'
+import { closesPicker, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateFilePath, textOf, withEdit, withoutEdit } from './template-picker'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -58,65 +59,50 @@ const ids = { list: useId(), prompt: useId(), hint: useId() }
 const list = useTemplateRef('list')
 
 /** „Keine Vorlage“: leerer Prompt, gefüllt bleibt nur die Datei. */
-const noTemplate = computed<SessionTemplate>(() => ({
-  id: NO_TEMPLATE_ID,
-  origin: 'builtin',
-  name: words.value.none,
-  description: (props.files ?? 1) > 1 ? words.value.noneDescriptionFiles : words.value.noneDescription,
-  entries: [props.entry],
-  defaults: [],
-  prompt: ''
-}))
-const templates = computed(() => [...(props.none ? [noTemplate.value] : []), ...workflow.templatesOf(props.entry)])
+const noTemplate = computed<SessionTemplate>(() =>
+  noTemplateOf(props.entry, words.value.none, manyFiles(props.files) ? words.value.noneDescriptionFiles : words.value.noneDescription))
+const templates = computed(() => pickerTemplates(props.none, noTemplate.value, workflow.templatesOf(props.entry)))
 const standard = computed(() => workflow.defaultTemplate(props.entry))
-const selectedId = ref((props.none ? NO_TEMPLATE_ID : undefined) ?? standard.value?.id ?? templates.value[0]?.id ?? '')
-const selected = computed<SessionTemplate | undefined>(() => templates.value.find(({ id }) => id === selectedId.value) ?? templates.value[0])
+const selectedId = ref(initialSelection(props.none, standard.value, templates.value))
+const selected = computed<SessionTemplate | undefined>(() => selectedOf(templates.value, selectedId.value))
 
 /** Geänderte Texte je Vorlage: Wer zwischen Vorlagen wechselt, verliert nichts. */
 const edits = ref<Record<string, string>>({})
 const filled = computed(() => (selected.value ? workflow.fillTemplate(selected.value.prompt, props.subject) : ''))
 const text = computed({
-  get: () => (selected.value ? edits.value[selected.value.id] ?? filled.value : ''),
+  get: () => textOf(edits.value, selected.value, filled.value),
   set: (value: string) => {
-    if (selected.value) edits.value = { ...edits.value, [selected.value.id]: value }
+    if (selected.value) edits.value = withEdit(edits.value, selected.value.id, value)
   }
 })
 const edited = computed(() => text.value !== filled.value)
 
 /** Datei der Vorlage: im Repository, im Benutzerdatenordner oder keine (eingebaut). */
-const file = computed(() => {
-  const template = selected.value
-  if (!template || template.origin === 'builtin') return undefined
-  const name = templateFileName(template.id)
-  return template.origin === 'repo' ? `${REPO_TEMPLATES_PATH}/${name}` : words.value.localPath(name)
-})
+const file = computed(() => (selected.value ? templateFilePath(selected.value.origin, selected.value.id, words.value.localPath) : undefined))
 
 /** Was mit dem Ticket geschieht; nur, wo es eines gibt. */
 const move = computed(() => {
   const template = selected.value
   if (!template || props.subject.kind !== 'ticket') return undefined
-  const target = workflow.moveOf(props.subject.ticket, template)
-  return target ? words.value.moveTo(workflow.columnTitle(target)) : words.value.stays
+  const info = moveInfo(workflow.moveOf(props.subject.ticket, template))
+  return info.kind === 'moves' ? words.value.moveTo(workflow.columnTitle(info.target)) : words.value.stays
 })
 
 function reset(): void {
   const id = selected.value?.id
-  if (!id) return
-  const { [id]: _dropped, ...rest } = edits.value
-  edits.value = rest
+  if (id) edits.value = withoutEdit(edits.value, id)
 }
 
 /** Esc schließt die Auswahl und gilt damit als erledigt (siehe oben). */
 function escape(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.isComposing) return
+  if (!closesPicker(event)) return
   event.preventDefault()
   emit('close')
 }
 
 function start(withOptions = false): void {
   const template = selected.value
-  if (!template) return
-  emit('start', { template, ...(edited.value ? { text: text.value } : {}), ...(withOptions ? { withOptions } : {}) })
+  if (template) emit('start', pickedOf(template, text.value, edited.value, withOptions))
 }
 
 // Nach dem Rahmen (der das erste Feld fokussiert): Der Fokus steht auf der gewählten Vorlage.
@@ -146,7 +132,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
       <div v-if="selected" class="preview">
         <p class="preview-info">
           <span v-if="file" class="path">{{ file }}</span>
-          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ (files ?? 1) > 1 ? words.noneHintFiles : words.noneHint }}</span>
+          <span v-else-if="selected.id === NO_TEMPLATE_ID">{{ manyFiles(files) ? words.noneHintFiles : words.noneHint }}</span>
           <span v-else>{{ words.originHint.builtin }}</span>
           <span v-if="move"> · {{ move }}</span>
         </p>

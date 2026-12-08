@@ -15,6 +15,7 @@ import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
 import { ticketImageOf } from '../../workflow-images'
 import AppIcon from '../AppIcon.vue'
+import { carriesFiles, focusAfterRemove, pastedImages } from './ticket-images'
 
 export interface NewTicketImage {
   key: number
@@ -69,25 +70,24 @@ async function remove(index: number): Promise<void> {
   // Der Fokus bleibt in der Reihe: das nächste Bild, sonst das davor, sonst „Bild auswählen …“.
   await nextTick()
   const buttons = root.value?.querySelectorAll<HTMLButtonElement>('.thumb-remove')
-  const next = buttons?.[Math.min(index, buttons.length - 1)]
+  const at = focusAfterRemove(index, buttons?.length ?? 0)
+  const next = at === undefined ? undefined : buttons?.[at]
   ;(next ?? root.value?.querySelector<HTMLButtonElement>('.choose'))?.focus()
 }
 
 /** Aus dem Dialog: ein Bild aus der Zwischenablage. Text geht vor, damit Einfügen in Felder bleibt, wie es ist. */
 function paste(event: ClipboardEvent): void {
-  const data = event.clipboardData
-  if (props.disabled || !data || data.types.includes('text/plain')) return
-  const files = [...data.files]
-  if (!files.length) return
+  const files = pastedImages(event.clipboardData ? { types: event.clipboardData.types, files: [...event.clipboardData.files] } : undefined, !!props.disabled)
+  if (!files) return
   event.preventDefault()
   void add(files)
 }
 
 /** Nur Dateien von außen; Gezogenes aus der App (Explorer, Karten) bleibt unberührt. */
-const carriesFiles = (event: DragEvent): boolean => !!event.dataTransfer?.types.includes('Files')
+const carries = (event: DragEvent): boolean => carriesFiles(event.dataTransfer?.types)
 
 function dragOver(event: DragEvent): void {
-  if (props.disabled || !carriesFiles(event)) return
+  if (props.disabled || !carries(event)) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
   over.value = true
@@ -100,7 +100,7 @@ function dragLeave(event: DragEvent): void {
 
 function drop(event: DragEvent): void {
   over.value = false
-  if (props.disabled || !carriesFiles(event)) return
+  if (props.disabled || !carries(event)) return
   event.preventDefault()
   void add([...(event.dataTransfer?.files ?? [])])
 }

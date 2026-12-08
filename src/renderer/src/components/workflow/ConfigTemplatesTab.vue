@@ -41,23 +41,23 @@ import {
   runSave,
   savePlan,
   seedQuestionEntries,
-  takenIds,
   templateKey,
   templateList,
   toggleEntry,
-  uniqueTemplateId,
   type SeedChoice,
   type TemplateDraft
 } from './template-form'
+import { filePathOf } from './template-picker'
+import {
+  canSaveDraft, draftToOpen, entryRowOf, hasSomethingToSeed, NEW_ORIGIN, newDraft, originOf, reasonOf as reasonKindOf, renamed, seedCounts,
+  shadowKind, targetValue, unknownTargetOf, withTarget, WORKFLOW_TARGET, type EntryRowText
+} from './template-tab'
 
 const workflow = useWorkflowStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 const origins = computed(() => t.value.workflow.templates.picker.origin)
-
-/** Wohin eine neue Vorlage gespeichert wird, solange niemand anders wählt. */
-const NEW_ORIGIN: TemplateFileOrigin = 'local'
 
 const lists = computed(() => workflow.templateLists)
 const builtin = computed(() => workflow.builtinTemplates)
@@ -85,7 +85,7 @@ const isBuiltin = computed(() => source.value?.origin === 'builtin')
 const dirty = computed(() => !!draft.value && !!base.value && draftDirty(draft.value, base.value))
 const problem = computed(() => (draft.value ? draftProblem(draft.value) : undefined))
 /** Neu und Vorgaben lassen sich auch unverändert speichern: Das legt die Datei an. */
-const canSave = computed(() => !!draft.value && !problem.value && !busy.value && (dirty.value || isNew.value || isBuiltin.value))
+const canSave = computed(() => canSaveDraft({ hasDraft: !!draft.value, problem: problem.value, busy: busy.value, dirty: dirty.value, isNew: isNew.value, isBuiltin: isBuiltin.value }))
 const blocker = computed(() => (problem.value === 'name' ? words.value.blockedName : problem.value === 'prompt' ? words.value.blockedPrompt : undefined))
 
 function clearMessages(): void {
@@ -99,15 +99,8 @@ function clearMessages(): void {
 
 /** Öffnet eine Vorlage (oder ohne Vorlage einen neuen Entwurf). */
 function open(template: SessionTemplate | undefined): void {
-  let next: TemplateDraft
-  if (template) {
-    next = draftOf(template, NEW_ORIGIN)
-    // Eine Vorgabe, deren ID schon eine Datei trägt, bekommt eine freie.
-    if (template.origin === 'builtin' && takenIds(lists.value).has(next.id)) next = { ...next, id: uniqueTemplateId(next.name, takenIds(lists.value)) }
-  } else {
-    const name = words.value.newName
-    next = { id: uniqueTemplateId(name, takenIds(lists.value)), origin: NEW_ORIGIN, name, description: '', entries: ['ticket'], defaults: [], prompt: '' }
-  }
+  // Eine Vorgabe, deren ID schon eine Datei trägt, bekommt eine freie.
+  const next = template ? draftToOpen(template, lists.value) : newDraft(words.value.newName, lists.value)
   source.value = template
   base.value = next
   draft.value = next
@@ -147,16 +140,10 @@ function edit(next: TemplateDraft): void {
 
 function setName(name: string): void {
   if (!draft.value) return
-  // Die ID folgt dem Namen nur, solange es die Datei noch nicht gibt; danach bleibt der Dateiname.
-  const id = isNew.value ? uniqueTemplateId(name, takenIds(lists.value)) : draft.value.id
-  edit({ ...draft.value, name, id })
+  edit(renamed(draft.value, name, isNew.value, lists.value))
 }
 
-/*
- * Zielspalte: drei Zustände in einem Feld. Ohne Wert gilt `sessionTarget` der
- * Konfiguration; der Wert dafür kann keine Spalten-ID sein (nur a-z, 0-9, - und _).
- */
-const WORKFLOW_TARGET = '*workflow'
+/* Zielspalte: drei Zustände in einem Feld (template-tab.ts). */
 const columns = computed(() => {
   const config = workflow.config
   return config ? config.columns.filter(({ id }) => id !== config.mapping.resolved) : []
@@ -166,54 +153,51 @@ const workflowTarget = computed(() => {
   const column = config?.columns.find(({ id }) => id === config.sessionTarget)
   return words.value.targetWorkflow(column ? column.title || column.id : words.value.targetStays)
 })
-const unknownTarget = computed(() => {
-  const target = draft.value?.target
-  return target && !columns.value.some(({ id }) => id === target) ? target : undefined
-})
+const unknownTarget = computed(() => unknownTargetOf(draft.value, columns.value.map(({ id }) => id)))
 
 function setTarget(value: string): void {
-  if (!draft.value) return
-  const { target: _old, ...rest } = draft.value
-  edit(value === WORKFLOW_TARGET ? rest : { ...rest, target: value })
+  if (draft.value) edit(withTarget(draft.value, value))
 }
 
 const entryName = (entry: TemplateEntry): string => words.value.entryNames[entry]
+
+function rowText(text: EntryRowText): string | undefined {
+  switch (text.kind) {
+    case 'notOffered': return words.value.notOffered
+    case 'none': return undefined
+    case 'implicit': return words.value.implicit
+    case 'overruled': return words.value.overruled(text.by)
+    case 'otherDefault': return words.value.otherDefault(text.by)
+    case 'noDefault': return words.value.noDefault
+  }
+}
 
 /** Je Einstieg eine Zeile: angeboten?, was dort Standard ist, und ob „Zum Standard machen“ geht. */
 const entryRows = computed(() => {
   const current = draft.value
   if (!current) return []
   return templateEntries.map((entry) => {
-    const state = entryState(current, entry, lists.value, source.value, builtin.value)
-    const text = state.kind === 'off' ? words.value.notOffered
-      : state.kind === 'default' ? undefined
-      : state.kind === 'implicit' ? words.value.implicit
-      : state.kind === 'overruled' ? words.value.overruled(state.by.name)
-      : state.by ? words.value.otherDefault(state.by.name) : words.value.noDefault
-    return { entry, on: current.entries.includes(entry), standard: state.kind === 'default', text, canMake: state.kind === 'implicit' || state.kind === 'other' }
+    const { standard, text, canMake } = entryRowOf(entryState(current, entry, lists.value, source.value, builtin.value))
+    return { entry, on: current.entries.includes(entry), standard, text: rowText(text), canMake }
   })
 })
 
-function filePath(origin: TemplateFileOrigin, id: string): string {
-  return origin === 'repo' ? `${REPO_TEMPLATES_PATH}/${templateFileName(id)}` : t.value.workflow.templates.picker.localPath(templateFileName(id))
-}
+const filePath = (origin: TemplateFileOrigin, id: string): string => filePathOf(origin, id, t.value.workflow.templates.picker.localPath)
 
 /** Die Repo-Vorlage, die die gewählte lokale verdeckt, oder umgekehrt. */
 const shadowNote = computed(() => {
-  const current = draft.value
-  if (!current || isNew.value || isBuiltin.value) return undefined
-  if (current.origin === 'local' && lists.value.repo.some(({ id }) => id === current.id)) return words.value.shadowingNote
-  if (current.origin === 'repo' && lists.value.local.some(({ id }) => id === current.id)) return words.value.shadowedNote
-  return undefined
+  const kind = shadowKind(draft.value, lists.value, isNew.value, isBuiltin.value)
+  return kind === 'shadowing' ? words.value.shadowingNote : kind === 'shadowed' ? words.value.shadowedNote : undefined
 })
 
 function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): string {
-  switch (result.kind) {
+  const reason = reasonKindOf(result)
+  switch (reason.kind) {
     case 'changed': return words.value.changed
     case 'exists': return words.value.exists
     case 'refused': return words.value.refused
-    case 'failed': return words.value.failed(result.message)
-    default: return ''
+    case 'failed': return words.value.failed(reason.message)
+    case 'none': return ''
   }
 }
 
@@ -259,8 +243,8 @@ async function save(choice?: SeedChoice): Promise<void> {
     }
     let text = words.value.saved(saved.name)
     if (seeded.ran && seeded.result.ok) {
-      const created = seeded.result.entries.filter(({ action }) => action === 'create').length
-      text = `${text} ${words.value.seedDone(created, seeded.result.entries.length - created)}`
+      const { created, skipped } = seedCounts(seeded.result.entries)
+      text = `${text} ${words.value.seedDone(created, skipped)}`
     } else if (seeded.ran && !seeded.result.ok) {
       failure.value = `${text} ${words.value.seedFailed(seeded.result.message)}`
       return
@@ -394,8 +378,8 @@ async function seed(): Promise<void> {
       failure.value = words.value.seedFailed(result.message)
       return
     }
-    const created = result.entries.filter(({ action }) => action === 'create').length
-    notice.value = words.value.seedDone(created, result.entries.length - created)
+    const { created, skipped } = seedCounts(result.entries)
+    notice.value = words.value.seedDone(created, skipped)
     seedPlan.value = undefined
     seedChoosing.value = false
   } finally {
@@ -437,7 +421,7 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
         </ul>
         <div class="seed-actions">
           <button type="button" class="button quiet" :disabled="busy" @click="seedPlan = undefined; seedChoosing = false">{{ words.seedCancel }}</button>
-          <button type="button" class="button" :disabled="busy || !seedPlan.entries.some(({ action }) => action === 'create')" @click="seed">{{ words.seedConfirm }}</button>
+          <button type="button" class="button" :disabled="busy || !hasSomethingToSeed(seedPlan.entries)" @click="seed">{{ words.seedConfirm }}</button>
         </div>
       </div>
     </section>
@@ -562,7 +546,7 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
           <div class="pair">
             <label class="field">
               <span class="caption">{{ words.target }}</span>
-              <select :value="draft.target ?? WORKFLOW_TARGET" @change="setTarget(($event.target as HTMLSelectElement).value)">
+              <select :value="targetValue(draft)" @change="setTarget(($event.target as HTMLSelectElement).value)">
                 <option :value="WORKFLOW_TARGET">{{ workflowTarget }}</option>
                 <option value="">{{ words.targetStays }}</option>
                 <option v-for="column in columns" :key="column.id" :value="column.id">{{ column.title || column.id }}</option>
@@ -571,7 +555,7 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
             </label>
             <label class="field">
               <span class="caption">{{ words.storage }}</span>
-              <select :value="draft.origin" @change="edit({ ...draft, origin: ($event.target as HTMLSelectElement).value === 'repo' ? 'repo' : 'local' })">
+              <select :value="draft.origin" @change="edit({ ...draft, origin: originOf(($event.target as HTMLSelectElement).value) })">
                 <option value="repo">{{ words.storageRepo }}</option>
                 <option value="local">{{ words.storageLocal }}</option>
               </select>

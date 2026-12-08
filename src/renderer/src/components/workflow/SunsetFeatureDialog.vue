@@ -5,10 +5,10 @@
  * Geöffnet wird er aus „Feature bearbeiten“; Abbrechen führt dorthin zurück.
  */
 import { computed, ref } from 'vue'
-import { isOpenWork } from '../../../../shared/workflow/board'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { affectedTickets } from './feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -16,15 +16,13 @@ const emit = defineEmits<{ close: [] }>()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
-/** So viele Tickets stehen in der Liste, der Rest als „+N weitere“. */
-const SHOWN = 5
-
 const reason = ref('')
 const busy = ref(false)
 const problem = ref<string>()
-const affected = computed(() => workflow.featureTickets.filter(isOpenWork))
-const shown = computed(() => affected.value.slice(0, SHOWN))
-const more = computed(() => affected.value.length - shown.value.length)
+const summary = computed(() => affectedTickets(workflow.featureTickets))
+const affected = computed(() => summary.value.affected)
+const shown = computed(() => summary.value.shown)
+const more = computed(() => summary.value.more)
 /** Nach dem Einstellen führt das Schließen nicht zurück in „Bearbeiten“. */
 let finished = false
 
