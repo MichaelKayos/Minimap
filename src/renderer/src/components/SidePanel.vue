@@ -154,11 +154,6 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           {{ t.sidebar[one] }}
         </button>
       </div>
-      <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
-        </svg>
-      </button>
     </div>
     <div
       v-show="tab === 'explorer'"
@@ -167,7 +162,15 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       role="tabpanel"
       aria-labelledby="sidebar-tab-explorer"
     >
-      <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)" />
+      <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
+        <template #beside-search>
+          <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
+            </svg>
+          </button>
+        </template>
+      </FileExplorer>
     </div>
     <div
       v-show="tab === 'sessions'"
@@ -185,6 +188,13 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         @new-ticket-session="emit('new-ticket-session', $event)"
         @new-session="emit('new-session')"
       >
+        <template #beside-search>
+          <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
+            </svg>
+          </button>
+        </template>
         <template #above-tree>
           <nav class="views" :aria-label="t.sidebar.nav.label">
             <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">

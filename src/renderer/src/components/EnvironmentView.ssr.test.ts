@@ -45,7 +45,10 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('sidebar-scrim')
     // Der Ordnerwechsel steht in der Titelzeile (app-rahmen/31); „Datei suchen“ oben im Explorer.
     expect(html).not.toContain('switch-folder')
-    expect(html).toContain('<header> <button class="search-trigger" type="button" aria-label="Datei suchen"')
+    expect(html).toContain('<header> <div class="search-row"> <button class="search-trigger" type="button" aria-label="Datei suchen"')
+    // Die Reiter stehen allein in ihrer Zeile; „Alle zuklappen“ steht in jedem Reiter neben dem Suchfeld.
+    expect(html).toMatch(/<div class="panel-head"> <div class="switch" role="tablist"[^]*?<\/div> <\/div> <div id="sidebar-panel-explorer"/)
+    expect(html.match(/<button class="collapse" type="button"/g)).toHaveLength(2)
     // Über dem Session-Baum: das Raster (gerade zu sehen) und die Features.
     expect(html).toMatch(/<nav class="views" aria-label="Ansichten"> <button type="button" class="view-row" aria-current="page"> <span class="name">Alle Sessions<\/span>.*?<\/button> <button type="button" class="view-row"> <span class="name">Features<\/span>/)
     expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1">Sessions<\/h1> <div class="list-buttons">/)

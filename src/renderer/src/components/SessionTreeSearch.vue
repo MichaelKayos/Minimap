@@ -44,17 +44,24 @@ defineExpose({
       />
       <kbd v-if="!query" aria-hidden="true">{{ searchKey }}</kbd>
     </label>
+    <!-- Rechts neben dem Feld: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
+    <slot />
   </div>
 </template>
 
 <style scoped>
 .tools {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
   padding: 0 12px 12px;
 }
 
 .search-field {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   min-height: 35px;

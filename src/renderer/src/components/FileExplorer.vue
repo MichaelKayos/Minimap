@@ -353,6 +353,7 @@ function showMenu(row: EntryRow): void {
 <template>
   <header>
     <!-- Wie „Session suchen“ im anderen Reiter: öffnet die Dateisuche (Strg+P). -->
+    <div class="search-row">
     <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
       <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="8.5" cy="8.5" r="4.7" />
@@ -361,6 +362,9 @@ function showMenu(row: EntryRow): void {
       <span>{{ t.files.explorer.searchFile }}</span>
       <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
     </button>
+    <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
+    <slot name="beside-search" />
+    </div>
     <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
   <div
@@ -445,14 +449,21 @@ header {
 }
 
 /* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
-.search-trigger {
+.search-row {
   display: flex;
   align-items: center;
+  gap: 4px;
+  padding: 0 12px 12px;
+}
+
+.search-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 8px;
-  width: calc(100% - 24px);
   min-width: 0;
   min-height: 35px;
-  margin: 0 12px 12px;
+  margin: 0;
   padding: 0 8px;
   color: var(--muted);
   background: var(--inset);

@@ -548,7 +548,9 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
 
 <template>
   <div class="session-tree-panel">
-    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown" />
+    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown">
+      <slot name="beside-search" />
+    </SessionTreeSearch>
     <!-- Zwischen Suche und Baum: „Alle Sessions“ und „Features“ der Seitenleiste (SidePanel.vue). -->
     <slot name="above-tree" />
     <div class="scroller" @scroll="scrolled">
