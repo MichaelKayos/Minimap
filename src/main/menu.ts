@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { app, BrowserWindow, Menu, shell, type BaseWindow } from 'electron'
+import { app, Menu, shell, type BaseWindow } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
@@ -20,7 +20,7 @@ import { showMessage } from './message-box'
 import { showNotice } from './window-notice'
 import type { HostPlatform, PlatformId } from './ports/host-platform'
 import { claudeVersionOf } from './about'
-import { environmentWindowContents, showStartWindow } from './windows'
+import { environmentOf, focusedPage, pageOfWindow, showStartWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
 import { messages } from '../shared/i18n/current'
@@ -29,14 +29,15 @@ import { app as appContract } from '../shared/contract/app'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
-  if (window instanceof BrowserWindow) publish(window.webContents, entry, undefined)
+  const page = pageOfWindow(window)
+  if (page) publish(page, entry, undefined)
 }
 
 /** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */
 function focusedIsEnvironment(): boolean {
-  const focused = BrowserWindow.getFocusedWindow()
+  const focused = focusedPage()
   if (!focused) return true
-  return environmentWindowContents().some(({ contents }) => contents === focused.webContents)
+  return environmentOf(focused) !== null
 }
 
 /** Die Einträge einer Umgebung sind im Fenster der Startseite aus (U14). */
@@ -60,7 +61,7 @@ async function changeDiagnostics(host: PlatformId, record: boolean): Promise<voi
     else await stopDiagnostics()
   } catch (error) {
     logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
-    showNotice(BrowserWindow.getFocusedWindow(), {
+    showNotice(focusedPage(), {
       message: record ? messages().dialogs.diagnostics.startFailed : messages().dialogs.diagnostics.stopFailed
     })
   } finally {
@@ -81,7 +82,7 @@ async function openFolder(directory: string, operation: string, failed: string):
     if (error) throw new Error(error)
   } catch (error) {
     logError(operation, error)
-    showNotice(BrowserWindow.getFocusedWindow(), { message: failed })
+    showNotice(focusedPage(), { message: failed })
   }
 }
 
@@ -116,11 +117,11 @@ function buildMenu(platform: HostPlatform): void {
         setup: (window) => request(window, setup.requested),
         setAutoSave,
         openFolder: (window) => {
-          const origin = window instanceof BrowserWindow ? window : null
-          chooseEnvironment(origin).catch((error: unknown) => logError('menu.open-folder', error))
+          chooseEnvironment(pageOfWindow(window)).catch((error: unknown) => logError('menu.open-folder', error))
         },
         go: (window, command) => {
-          if (window instanceof BrowserWindow) publish(window.webContents, go.requested, command)
+          const page = pageOfWindow(window)
+          if (page) publish(page, go.requested, command)
         },
         startPage: showStartWindow,
         startDiagnostics: () => void changeDiagnostics(host, true),

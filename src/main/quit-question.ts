@@ -4,14 +4,13 @@
  * Nur ohne ein Fenster mit bereiter Oberfläche fragt die App mit einer Meldung
  * des Systems (ADR 0011).
  */
-import { BrowserWindow, type WebContents } from 'electron'
 import { app as appContract, QUIT_CHOICES, type QuitChoice, type QuitQuestion } from '../shared/contract/app'
 import { messages } from '../shared/i18n/current'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
 import { showMessage } from './message-box'
 import { windowQuestions } from './window-question'
-import { environmentOf, focusWindowOf } from './windows'
+import { appPages, environmentOf, focusedPage, focusPage } from './windows'
 
 const questions = windowQuestions<QuitChoice>('cancel')
 
@@ -19,8 +18,8 @@ const questions = windowQuestions<QuitChoice>('cancel')
 export const quitAnswerReceived = questions.answer
 
 /** Eine Oberfläche, die eine Frage zeigen und beantworten kann. */
-function ready(contents: Page): boolean {
-  return !contents.isDestroyed() && !contents.isCrashed() && !contents.isLoading()
+function ready(page: Page): boolean {
+  return !page.isDestroyed() && !page.isCrashed() && !page.isLoading()
 }
 
 /**
@@ -28,15 +27,13 @@ function ready(contents: Page): boolean {
  * (dort laufen die Sessions, um die es geht), sonst in einem anderen offenen.
  * `undefined`: Kein Fenster hat eine bereite Oberfläche.
  */
-export function questionWindow(
-  focused: BrowserWindow | null,
-  all: BrowserWindow[],
-  isEnvironment: (contents: WebContents) => boolean
-): BrowserWindow | undefined {
-  const open = all.filter((window) => !window.isDestroyed())
-  const order = [focused, ...open.filter((window) => isEnvironment(window.webContents)), ...open]
-  return order.find((window): window is BrowserWindow =>
-    !!window && !window.isDestroyed() && ready(window.webContents))
+export function questionPage(
+  focused: Page | null,
+  all: Page[],
+  isEnvironment: (page: Page) => boolean
+): Page | undefined {
+  const order = [focused, ...all.filter(isEnvironment), ...all]
+  return order.find((page): page is Page => !!page && ready(page))
 }
 
 function questionText(count: number): Omit<QuitQuestion, 'requestId'> {
@@ -66,10 +63,8 @@ async function askNatively(question: Omit<QuitQuestion, 'requestId'>): Promise<Q
 /** Was mit `count` laufenden Sessions geschehen soll, wenn die App endet. */
 export function askQuit(count: number): Promise<QuitChoice> {
   const question = questionText(count)
-  const window = questionWindow(BrowserWindow.getFocusedWindow(), BrowserWindow.getAllWindows(),
-    (contents) => environmentOf(contents) !== null)
-  if (!window) return askNatively(question)
-  const contents = window.webContents
-  focusWindowOf(contents)
-  return questions.ask(contents, (requestId) => publish(contents, appContract.quitQuestion, { requestId, ...question }))
+  const page = questionPage(focusedPage(), appPages(), (open) => environmentOf(open) !== null)
+  if (!page) return askNatively(question)
+  focusPage(page)
+  return questions.ask(page, (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }))
 }

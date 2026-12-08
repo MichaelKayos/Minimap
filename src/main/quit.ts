@@ -4,7 +4,7 @@
  * laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3). Gefragt
  * wird in einem Fenster (app-rahmen/27, siehe quit-question.ts).
  */
-import { app, BrowserWindow } from 'electron'
+import { app } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
 import { sessionTitle } from '../shared/session-title'
 import { askToLeave } from './leave'
@@ -14,7 +14,7 @@ import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
 import { setTitleProgress } from './window-title'
-import { allowClosing, environmentWindowContents } from './windows'
+import { allowClosing, environmentPages, focusedPage, openWindows, windowRefOf } from './windows'
 
 type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -37,7 +37,7 @@ async function runningSessions(deps: QuitDependencies): Promise<Session[]> {
  * und im Titel jedes Fensters. Gibt zurück, was ihn wieder entfernt.
  */
 function showProgress(text: string): () => void {
-  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+  const windows = openWindows()
   for (const window of windows) window.setProgressBar(2, { mode: 'indeterminate' })
   setTitleProgress(windows, text)
   return () => {
@@ -67,7 +67,8 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
     })
   ).finally(done)
   if (!failures.length) return true
-  await showMessage(BrowserWindow.getFocusedWindow(), {
+  const focused = focusedPage()
+  await showMessage(focused && windowRefOf(focused), {
     type: 'error',
     message: messages().dialogs.quit.stopFailed(failures.length),
     detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
@@ -80,8 +81,8 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
 async function noUnsavedChanges(): Promise<boolean> {
-  for (const { contents } of environmentWindowContents()) {
-    if (!(await askToLeave(contents))) return false
+  for (const { page } of environmentPages()) {
+    if (!(await askToLeave(page))) return false
   }
   return true
 }

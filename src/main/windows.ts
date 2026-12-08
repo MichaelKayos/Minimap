@@ -1,6 +1,6 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { BrowserWindow, type BaseWindow, type WebContents } from 'electron'
+import { BrowserWindow, type BaseWindow } from 'electron'
 import { appInfo } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
@@ -183,7 +183,8 @@ export function windowRefOf(page: Page): WindowRef | null {
 
 /** Die Seite eines Fensters, etwa aus dem Klick in ein Menü. `null`: kein Fenster der App. */
 export function pageOfWindow(window: WindowRef | null | undefined): Page | null {
-  return BrowserWindow.getAllWindows().find((open) => open === window && !open.isDestroyed())?.webContents ?? null
+  if (!window) return null
+  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.id === window.id)?.webContents ?? null
 }
 
 export function showStartWindow(): void {
@@ -197,7 +198,7 @@ export function showStartWindow(): void {
  * und `opened` ist `false`.
  */
 export function showEnvironmentWindow(environment: Environment): {
-  window: BrowserWindow
+  window: WindowRef
   page: Page
   opened: boolean
 } {
@@ -239,14 +240,3 @@ export function updateStartWindow(environments: RecentEnvironment[]): void {
   if (startWindow) publish(startWindow.webContents, contract.recentChanged, environments)
 }
 
-// ÜBERGANG technik/75 (Schritt 1): Die übrigen Module ziehen im zweiten Schritt nach.
-/** @deprecated `environmentPages` */
-export function environmentWindowContents(): { environment: Environment; contents: WebContents }[] {
-  return [...environmentWindows.values()].map(({ window, environment }) => ({ environment, contents: window.webContents }))
-}
-/** @deprecated `startPage` */
-export function startWindowContents(): WebContents | undefined {
-  return startWindow?.webContents
-}
-/** @deprecated `focusPage` */
-export const focusWindowOf = focusPage

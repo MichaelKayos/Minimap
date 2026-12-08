@@ -103,7 +103,7 @@ describe('Umgebungs-Fenster', () => {
     const { window } = windows.showEnvironmentWindow(environment)
     expect(windows.environmentOf((window as unknown as FakeWindow).webContents as never)).toEqual(environment)
     ;(window as unknown as FakeWindow).emit('closed')
-    expect(windows.environmentWindowContents()).toEqual([])
+    expect(windows.environmentPages()).toEqual([])
     expect(windows.showEnvironmentWindow(environment).opened).toBe(true)
   })
 
@@ -112,7 +112,7 @@ describe('Umgebungs-Fenster', () => {
     const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).window as unknown as FakeWindow
     expect(windows.environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
     expect(windows.environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
-    expect(windows.environmentWindowContents().map((entry) => entry.contents)).toEqual([one.webContents, two.webContents])
+    expect(windows.environmentPages().map((entry) => entry.page)).toEqual([one.webContents, two.webContents])
   })
 
   it('lässt den Titel der Seite den Namen nicht ersetzen und hält die Seite in der App', () => {
@@ -214,13 +214,13 @@ describe('Startseite und nach vorn holen', () => {
     expect(created()).toHaveLength(1)
     expect(electron.options[0]).toMatchObject({ title: 'Minimap' })
     expect(created()[0]!.focus).toHaveBeenCalledOnce()
-    expect(windows.startWindowContents()).toBe(created()[0]!.webContents)
+    expect(windows.startPage()).toBe(created()[0]!.webContents)
   })
 
   it('baut die Startseite nach dem Schließen neu auf', () => {
     windows.showStartWindow()
     created()[0]!.emit('closed')
-    expect(windows.startWindowContents()).toBeUndefined()
+    expect(windows.startPage()).toBeUndefined()
     windows.showStartWindow()
     expect(created()).toHaveLength(2)
   })

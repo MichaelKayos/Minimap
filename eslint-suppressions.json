@@ -44,11 +44,6 @@
       "count": 1
     }
   },
-  "src/main/ipc/routes/environments.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/ipc/routes/explorer.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -84,27 +79,12 @@
       "count": 1
     }
   },
-  "src/main/quit-question.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/quit.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
   "src/main/session-menu.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/sessions/index.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/window-notice.ts": {
     "no-restricted-imports": {
       "count": 1
     }

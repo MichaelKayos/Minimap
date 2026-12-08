@@ -1,11 +1,13 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
 import { join, relative } from 'node:path'
-import { BrowserWindow, clipboard, Menu, shell, type WebContents } from 'electron'
+import { clipboard, Menu, shell } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
 import { messages } from '../../shared/i18n/current'
+import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
+import { windowRefOf } from '../windows'
 import { entryMenuItems, type EntryMenuOffer } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
@@ -14,15 +16,15 @@ export async function showEntryMenu(
   environmentPath: string,
   entry: string,
   { canInsert, canOpenBeside, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
-  contents: WebContents,
+  contents: Page,
   host: PlatformId
 ): Promise<void> {
   const found = await resolveEntry(environmentPath, entry)
-  const window = contents.isDestroyed() ? null : BrowserWindow.fromWebContents(contents)
+  const window = windowRefOf(contents)
   if (!found || !window) return
 
   // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
-  const showError = (message: string): void => showNotice(window, { message, detail: entry })
+  const showError = (message: string): void => showNotice(contents, { message, detail: entry })
   // Beim Klick neu geprüft: Das Menü kann lange offen sein.
   const withEntry = async (action: (paths: EntryPaths) => void | Promise<void>): Promise<void> => {
     const paths = await resolveEntry(environmentPath, entry)

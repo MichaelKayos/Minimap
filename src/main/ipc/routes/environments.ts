@@ -1,5 +1,4 @@
 /** Anfragen des Bereichs Umgebungen. */
-import { BrowserWindow } from 'electron'
 import { environments } from '../../../shared/contract/environments'
 import {
   chooseEnvironment,
@@ -16,10 +15,10 @@ export function routeEnvironments(router: AppRouter): Disposable {
   return disposeAll([
     router.handle(environments.recent, () => recentEnvironments()),
     router.handle(environments.choose, (_input, sender) =>
-      chooseEnvironment(BrowserWindow.fromWebContents(sender))
+      chooseEnvironment(sender)
     ),
     router.handle(environments.open, (path, sender) =>
-      openRecentEnvironment(path, BrowserWindow.fromWebContents(sender))
+      openRecentEnvironment(path, sender)
     ),
     router.handle(environments.forget, (path) => forgetRecentEnvironment(path)),
     router.handle(environments.restore, (entry) => restoreRecentEnvironment(entry))

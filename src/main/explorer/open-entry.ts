@@ -1,9 +1,11 @@
 import { stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
-import { BrowserWindow, shell, type WebContents } from 'electron'
+import { shell } from 'electron'
 import { showMessage } from '../message-box'
 import { messages } from '../../shared/i18n/current'
+import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
+import { windowRefOf } from '../windows'
 import { resolveEntry } from './entries'
 
 /**
@@ -71,7 +73,7 @@ export async function openEntry(
   environmentPath: string,
   entry: unknown,
   host: PlatformId,
-  asking: WebContents | null
+  asking: Page | null
 ): Promise<string | undefined> {
   const found = await resolveEntry(environmentPath, entry)
   const target = found?.target
@@ -80,7 +82,7 @@ export async function openEntry(
   // Der Verweis selbst zählt mit seiner Endung, Art und Rechte sind die des Ziels.
   if (startsProgram(host, { ...opened, path: found.path }, opened)) {
     const text = messages().dialogs.runProgram
-    const window = asking && !asking.isDestroyed() ? BrowserWindow.fromWebContents(asking) : null
+    const window = asking ? windowRefOf(asking) : null
     const answer = await showMessage(window, {
       type: 'warning',
       message: text.question(basename(found.path)),

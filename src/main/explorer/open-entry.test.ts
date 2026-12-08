@@ -8,7 +8,8 @@ const electron = vi.hoisted(() => ({
   shell: { openPath: vi.fn(), showItemInFolder: vi.fn() },
   showMessage: vi.fn()
 }))
-vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null }, shell: electron.shell }))
+vi.mock('electron', () => ({ shell: electron.shell }))
+vi.mock('../windows', () => ({ windowRefOf: () => null }))
 vi.mock('../message-box', () => ({ showMessage: electron.showMessage }))
 
 const file = (path: string, executable = false): OpenTarget => ({ path, folder: false, executable })
