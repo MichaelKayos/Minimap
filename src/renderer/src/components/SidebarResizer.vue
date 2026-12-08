@@ -22,6 +22,7 @@ const handle = ref<HTMLElement>()
 const dragging = ref(false)
 let startX = 0
 let startWidth = 0
+let moved = false
 
 const max = computed(() => maxWidthFor(sidebar.windowWidth))
 
@@ -30,19 +31,24 @@ function start(event: PointerEvent): void {
   handle.value!.setPointerCapture(event.pointerId)
   startX = event.clientX
   startWidth = sidebar.shown
+  moved = false
   dragging.value = true
 }
 
 const widthAt = (event: PointerEvent): number => Math.min(max.value, Math.max(MIN_WIDTH, startWidth + event.clientX - startX))
 
 function move(event: PointerEvent): void {
-  if (dragging.value) sidebar.preview(widthAt(event))
+  if (!dragging.value || (!moved && event.clientX === startX)) return
+  moved = true
+  sidebar.preview(widthAt(event))
 }
 
 function end(event?: PointerEvent): void {
   if (!dragging.value) return
   dragging.value = false
   // Ein abgebrochenes Ziehen (`pointercancel`, Verlust des Zeigers) merkt, was zuletzt zu sehen war.
+  // Ein Klick ohne Bewegung speichert nichts: sonst würde die nur begrenzt gezeigte Breite zur gespeicherten.
+  if (!moved) return
   sidebar.save(event?.type === 'pointerup' ? widthAt(event) : sidebar.width)
 }
 

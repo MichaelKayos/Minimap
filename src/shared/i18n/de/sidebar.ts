@@ -20,6 +20,7 @@ export const sidebar = {
   tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
   cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
   retry: 'Erneut versuchen',
+  retryHint: 'Enter versucht es erneut.',
   menuLabel: (title: string) => `Aktionen für „${title}“`,
   menu: {
     open: 'Öffnen',

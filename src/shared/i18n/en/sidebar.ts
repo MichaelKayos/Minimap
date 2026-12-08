@@ -20,6 +20,7 @@ export const sidebar: SidebarMessages = {
   tipHint: 'Click opens full screen · right-click for more',
   cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',
   retry: 'Try again',
+  retryHint: 'Press Enter to try again.',
   menuLabel: (title) => `Actions for “${title}”`,
   menu: {
     open: 'Open',

@@ -78,6 +78,13 @@ describe('Speicher der Paare', () => {
     store.add({ b: 'p', c: 'p' })
     expect(Object.keys(store.pairs())).toEqual(['b', 'c'])
   })
+
+  it('zählt ein geändertes Paar als neu und kürzt es nicht zuerst weg', () => {
+    const store = createStartedFromStore(join(folder, 'geaendert.json'), 2)
+    store.add({ a: 'p', b: 'p' })
+    store.add({ a: 'q', c: 'p' })
+    expect(store.pairs()).toEqual({ a: 'q', c: 'p' })
+  })
 })
 
 describe('Suche im Hintergrund', () => {
@@ -97,5 +104,30 @@ describe('Suche im Hintergrund', () => {
 
     expect(store.pairs()).toEqual({ [childId]: parentId })
     expect(found).toHaveBeenCalledTimes(1)
+  })
+
+  it('verliert keine Anfrage eines anderen Ordners, während eine Suche läuft', async () => {
+    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const waiting: (() => void)[] = []
+    const release = (): void => waiting.forEach((resolve) => resolve())
+    const slow = {
+      startedSessionsOf: (ids: string[]) => new Promise((resolve) => {
+        waiting.push(() => resolve(ids.includes(parentId) ? [start] : []))
+      })
+    } as unknown as TranscriptIndex
+    const otherParent = 'cccccccc-0000-4000-8000-000000000003'
+    const otherChild = 'dddddddd-0000-4000-8000-000000000004'
+    const otherStart = { ...start, attachId: 'dddddddd' }
+    const index = (parentOf: string, found: typeof start) => ({
+      startedSessionsOf: async (ids: string[]) => (ids.includes(parentOf) ? [found] : [])
+    }) as unknown as TranscriptIndex
+    const scanner = createStartedFromScanner(store, vi.fn(), vi.fn())
+    scanner.request([parent, child()], slow)
+    // Zwei weitere Ordner melden sich, solange die erste Suche wartet.
+    scanner.request([{ id: otherParent, ids: [{ id: otherParent }] }, { id: otherChild, ids: [{ id: otherChild }] }], index(otherParent, otherStart))
+    scanner.request([parent, child()], index('niemand', start))
+    await vi.waitFor(() => expect(waiting).toHaveLength(2))
+    release()
+    await vi.waitFor(() => expect(store.pairs()).toEqual({ [childId]: parentId, [otherChild]: otherParent }))
   })
 })

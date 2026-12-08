@@ -97,8 +97,9 @@ export function createStartedFromStore(file: string, kept = STARTED_FROM_KEPT): 
       const known = load()
       const fresh = Object.entries(found).filter(([child, parent]) => known[child] !== parent)
       if (!fresh.length) return false
-      const entries = Object.entries({ ...known, ...Object.fromEntries(fresh) })
-      pairs = Object.fromEntries(entries.slice(-kept))
+      // Neu Gefundenes ans Ende, damit das Kürzen zuerst die ältesten Paare trifft.
+      const rest = Object.entries(known).filter(([child]) => !fresh.some(([key]) => key === child))
+      pairs = Object.fromEntries([...rest, ...fresh].slice(-kept))
       writeJsonFile(file, pairs)
       return true
     }
@@ -115,7 +116,8 @@ export function createStartedFromScanner(
   onError: (error: unknown) => void
 ) {
   let running = false
-  let again: { candidates: StartCandidate[]; transcripts: TranscriptIndex } | undefined
+  // Wartende Anfragen je Transkript-Index (je Ordner), damit keine eine andere verdrängt.
+  const waiting = new Map<TranscriptIndex, StartCandidate[]>()
 
   async function scan(candidates: StartCandidate[], transcripts: TranscriptIndex): Promise<void> {
     const parents = await Promise.all(
@@ -129,7 +131,7 @@ export function createStartedFromScanner(
 
   function request(candidates: StartCandidate[], transcripts: TranscriptIndex): void {
     if (running) {
-      again = { candidates, transcripts }
+      waiting.set(transcripts, candidates)
       return
     }
     running = true
@@ -137,9 +139,11 @@ export function createStartedFromScanner(
       .catch(onError)
       .finally(() => {
         running = false
-        const next = again
-        again = undefined
-        if (next) request(next.candidates, next.transcripts)
+        const next = waiting.entries().next()
+        if (next.done) return
+        const [index, queued] = next.value
+        waiting.delete(index)
+        request(queued, index)
       })
   }
 

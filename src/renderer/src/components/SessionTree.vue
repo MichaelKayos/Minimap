@@ -331,6 +331,28 @@ watch(query, () => {
   failedId.value = undefined
 })
 
+/**
+ * Bekommt eine Session eine neue ID (Fortsetzen, `/bg`), wandert die alte in `replaces`.
+ * Fokus, Zugeklapptes und der Fehler ihrer Zeile ziehen mit um.
+ */
+watch(() => store.sessions, (sessions) => {
+  const renamed = new Map<string, string>()
+  for (const { id, replaces } of sessions ?? []) {
+    for (const old of replaces ?? []) {
+      renamed.set(`s:${old}`, `s:${id}`)
+      renamed.set(`fold:s:${old}`, `fold:s:${id}`)
+    }
+  }
+  const moved = (key: string): string => renamed.get(key) ?? key
+  const carry = (keys: Set<string>): Set<string> | undefined =>
+    [...keys].some((key) => renamed.has(key)) ? new Set([...keys].map(moved)) : undefined
+  if (!renamed.size) return
+  collapsed.value = carry(collapsed.value) ?? collapsed.value
+  openFolds.value = carry(openFolds.value) ?? openFolds.value
+  if (focusKey.value) focusKey.value = moved(focusKey.value)
+  if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
+})
+
 // ---------- Tooltip ----------
 
 const tip = ref<{ key: string; top: number; left: number; session: Session; title: string }>()
@@ -343,10 +365,21 @@ function scheduleTip(row: TreeRow, element: HTMLElement | null): void {
   const session = sessionOf(row.node)
   if (!session || !element || menu.value) return
   tipTimer = setTimeout(() => {
+    // Ist die Zeile inzwischen weg, gibt es nichts mehr zu zeigen; sonst den Stand von jetzt.
+    if (!element.isConnected) return
+    const now = store.sessions?.find(({ id }) => id === session.id) ?? session
     const box = element.getBoundingClientRect()
     const left = Math.min(box.right + 8, window.innerWidth - 330)
-    tip.value = { key: row.node.key, top: box.top, left: Math.max(8, left), session, title: (row.node as SessionNode).title }
+    tip.value = { key: row.node.key, top: box.top, left: Math.max(8, left), session: now, title: (row.node as SessionNode).title }
   }, TIP_DELAY_MS)
+}
+
+function describedBy(row: TreeRow): string | undefined {
+  const ids = [
+    tip.value?.key === row.node.key && 'session-tree-tip',
+    row.node.kind === 'session' && failedId.value === row.node.session.id && 'session-tree-error'
+  ].filter(Boolean)
+  return ids.length ? ids.join(' ') : undefined
 }
 
 function hideTip(): void {
@@ -376,7 +409,11 @@ function sessionItems(session: Session, title: string): MenuItem[] {
   return [
     { label: words.open, run: () => openSession(session), key: 'Enter' },
     { label: words.beside, run: () => emit('open-beside', session), disabled: !canOpen(session) },
-    { label: words.rename, run: () => terminals.openRename(session), disabled: !!blocked, title: blocked, separated: true },
+    { label: words.rename, run: () => {
+      // Der Dialog gibt den Fokus beim Schließen dorthin zurück, wo er beim Öffnen stand: auf die Zeile.
+      rowElement(`s:${session.id}`)?.focus()
+      terminals.openRename(session)
+    }, disabled: !!blocked, title: blocked, separated: true },
     { label: words.archive, run: () => void archive(session, title) },
     ...(ticket ? [{ label: words.openTicket, run: () => emit('open-ticket', ticket.path) }] : []),
     ended
@@ -475,6 +512,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       </label>
     </div>
     <div ref="scroller" class="scroller" @scroll="hideTip">
+      <p v-if="failedId" id="session-tree-error" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
       <ul
         v-if="rows.length"
         id="session-tree"
@@ -502,7 +540,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :aria-expanded="row.expanded"
             :aria-current="row.node.key === currentKey ? 'true' : undefined"
             :aria-label="labelOf(row)"
-            :aria-describedby="tip?.key === row.node.key ? 'session-tree-tip' : undefined"
+            :aria-describedby="describedBy(row)"
             :data-key="row.node.key"
             :style="{ '--depth': row.depth }"
             @click="clicked(row, $event)"
@@ -531,9 +569,10 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             <span v-if="row.node.kind === 'session'" class="dot" aria-hidden="true"></span>
             <span v-else-if="row.node.kind !== 'fold' && row.node.needsYou" class="dot status-needs-you" aria-hidden="true"></span>
           </li>
-          <li v-if="row.node.kind === 'session' && failedId === row.node.session.id" role="none" class="row-error">
-            <span role="alert">{{ t.sidebar.cannotOpen }}</span>
-            <button type="button" class="button quiet" @click="retry(row.node.session.id)">{{ t.sidebar.retry }}</button>
+          <!-- Nur für die Maus: Vorleser hören den Grund über `aria-describedby`, Enter auf der Zeile versucht es erneut. -->
+          <li v-if="row.node.kind === 'session' && failedId === row.node.session.id" role="none" aria-hidden="true" class="row-error">
+            <span>{{ t.sidebar.cannotOpen }}</span>
+            <button type="button" class="button quiet" tabindex="-1" @click="retry(row.node.session.id)">{{ t.sidebar.retry }}</button>
           </li>
         </template>
       </ul>
