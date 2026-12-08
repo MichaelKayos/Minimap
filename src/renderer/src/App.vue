@@ -261,6 +261,47 @@ textarea,
   border-radius: var(--radius-m);
 }
 
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regel so viel wiegt
+ * wie zuvor die `scoped` Regel der Komponente. Hover, gedrückt und Abweichungen
+ * stehen dort: So bleibt ihr Vorrang untereinander wie gehabt.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit Umschalter und Suchfeld darüber (sessions/42). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
 /* Dreht sich, solange etwas lädt. Die Größe setzt, wer ihn zeigt; bei reduzierter Bewegung steht er still. */
 .spinner {
   flex: none;

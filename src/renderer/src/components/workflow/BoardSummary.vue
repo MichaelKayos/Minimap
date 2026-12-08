@@ -97,20 +97,6 @@ const closedHidden = computed(() => (workflow.openOnly ? all.value.filter(isClos
 }
 
 /* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster. */
-.count-filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -3px -7px;
-  padding: 3px 7px;
-  color: inherit;
-  font: inherit;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius-round);
-  cursor: pointer;
-}
-
 .count-filter:hover {
   background: var(--hover);
 }

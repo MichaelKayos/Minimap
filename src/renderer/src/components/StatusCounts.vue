@@ -61,20 +61,6 @@ function filterTitle(status: SessionStatus): string {
   font-size: var(--text-s);
 }
 
-.count-filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -3px -7px;
-  padding: 3px 7px;
-  color: inherit;
-  font: inherit;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius-round);
-  cursor: pointer;
-}
-
 .count-filter:hover:not(:disabled) {
   background: var(--hover);
 }

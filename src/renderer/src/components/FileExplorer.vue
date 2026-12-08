@@ -617,21 +617,7 @@ ul {
   list-style: none;
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  /* Der Pfeil steht bündig mit Umschalter und Suchfeld darüber (sessions/42). */
-  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
-  overflow: hidden;
-  color: var(--text);
-  border-radius: var(--radius-s);
-  font-size: var(--text-m);
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-}
-
+/* Die Zeile selbst gestaltet App.vue für beide Bäume der Seitenleiste. */
 .row:hover {
   background: var(--hover);
 }

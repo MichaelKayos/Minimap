@@ -771,20 +771,9 @@ ul {
   list-style: none;
 }
 
+/* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
 .row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   height: 28px;
-  /* Wie im Explorer: Einzug 13px je Ebene, begrenzt, der Pfeil bündig mit dem Suchfeld. */
-  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
-  overflow: hidden;
-  color: var(--text);
-  border-radius: var(--radius-s);
-  font-size: var(--text-m);
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
 }
 
 .row:hover {
