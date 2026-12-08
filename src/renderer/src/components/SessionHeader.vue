@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
-import type { Half } from '../split-view'
-import { isComplete } from '../start-steps'
-import { originTitle, originWord, statusClass, statusHint, statusWord, subagentLabel, subagentName, titleOf } from '../status'
+import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
+import { isActiveHalf, type Half } from '../split-view'
+import { originTitle, originWord, statusClass, statusHint } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -35,44 +35,30 @@ const build = computed(() => props.sessionId === undefined
  * Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt,
  * oder „gescheitert“. Die Kopfzeile wechselt dabei nichts (L2, L5, T7).
  */
-const starting = computed(() => {
-  if (props.sessionId === undefined) return true
-  return !!build.value?.fresh && !isComplete(build.value)
-})
-/** Eine neue Session, bis die Erkennung ihren Status kennt. Kein „–“ dazwischen. */
-const fresh = computed(() => starting.value || (!!build.value?.fresh && !session.value?.status))
+const starting = computed(() => props.sessionId === undefined || isStarting(build.value))
 const failed = computed(() => starting.value &&
-  (build.value?.failure !== undefined || (props.sessionId === undefined && !!terminals.newSession?.failure)))
-const statusText = computed(() => {
-  if (failed.value) return t.value.environment.common.startFailed
-  return fresh.value ? t.value.environment.common.starting : statusWord(session.value?.status)
-})
+  hasFailed(build.value, props.sessionId === undefined && !!terminals.newSession?.failure))
+const statusText = computed(() => startStatusText(session.value?.status, build.value, {
+  starting: starting.value,
+  failed: failed.value
+}))
 /** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
-const titleText = computed(() =>
-  session.value?.title ||
-  build.value?.name ||
-  (build.value?.fresh || starting.value ? t.value.environment.common.newSession : titleOf(session.value)))
+const titleText = computed(() => startTitle(session.value, build.value, starting.value))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
 const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
   return !!option && !option.blocked
 })
-const agentCount = computed(() => {
-  const count = session.value?.subagents?.length
-  if (!count) return ''
-  return t.value.environment.sessionHeader.subagentCount(count)
-})
 /**
  * Die Subagents stehen in der Kopfzeile, nicht in einer eigenen Zeile: So
  * ändert das Terminal seine Größe nicht, wenn einer kommt (L4, U5). Namen und
- * Status zeigt der Tooltip, je Zeile einer. Die Namen stammen vom Model: nur Text.
+ * Status zeigt der Tooltip, je Zeile einer.
  */
-const agentList = computed(() => session.value?.subagents
-  ?.map((subagent) => `${subagentName(subagent)} · ${subagentLabel(subagent.status)}`).join('\n'))
+const agentCount = computed(() => subagentCount(session.value?.subagents))
+const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
-const activeHalf = computed(() => !!terminals.splitView.second &&
-  terminals.splitView.active === (props.half ?? 'primary'))
+const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?? 'primary'))
 </script>
 
 <template>

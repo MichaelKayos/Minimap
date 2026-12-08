@@ -5,8 +5,8 @@ import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { shortModel } from '../model-name'
 import { useNow } from '../now'
-import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
-import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
+import { hasFailed, isStarting, pulseDelay, startStatusText, startTitle, tileOrigin, tileSummary, tileSurface } from '../session-facts'
+import { originIcon, originTitle, statusClass, statusHint } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -25,15 +25,8 @@ const terminals = useTerminalsStore()
 const t = useMessages()
 const now = useNow()
 
-/**
- * Atmen nur bei „braucht dich“ (app-rahmen/21, Q1), und alle Kacheln im selben
- * Takt: Die Verzögerung setzt jede Kachel auf die Wanduhr, statt beim Einhängen
- * neu zu beginnen (F9). Neu gesetzt, sobald der Status wechselt.
- */
-const PULSE_MS = 2800
-const pulseDelay = computed(() => props.session.status === 'needs-you'
-  ? `${-(Date.now() % PULSE_MS)}ms`
-  : undefined)
+// Neu gesetzt, sobald der Status wechselt.
+const pulse = computed(() => pulseDelay(props.session.status, Date.now()))
 const hasTerminal = computed(() => !!props.session.id && terminals.openIds.includes(props.session.id))
 // Auch die Meldung eines gescheiterten Terminals soll man öffnen können.
 const openable = computed(() => props.provisional || hasTerminal.value || canOpen(props.session))
@@ -42,7 +35,7 @@ const build = computed(() => props.session.id
   ? terminals.builds.get(props.session.id)
   : terminals.newSession?.build)
 /** Eine Terminal-Fläche hat die Kachel, sobald es ein Terminal gibt oder die Session startet. */
-const hasSurface = computed(() => hasTerminal.value || props.provisional)
+const hasSurface = computed(() => hasTerminal.value || !!props.provisional)
 
 const slot = useTemplateRef('slot')
 // Ohne ID gibt es noch kein Terminal, das hierher ziehen könnte.
@@ -71,43 +64,29 @@ onUnmounted(() => {
 const queued = computed(() => terminals.waitsForTurn(props.session.id))
 
 /** Die neue Session heißt „startet“, bis das Terminal steht, oder „gescheitert“. */
-const starting = computed(() => !!build.value?.fresh && !isComplete(build.value))
-const failed = computed(() => build.value?.failure !== undefined ||
-  (!props.session.id && !!terminals.newSession?.failure))
+const starting = computed(() => isStarting(build.value))
+const failed = computed(() => hasFailed(build.value, !props.session.id && !!terminals.newSession?.failure))
 
-/**
- * Was die Terminal-Fläche zeigt, solange es kein Bild gibt (T1): den laufenden
- * Schritt, „Wartet auf Verbindung …“ oder den Fehler mit „Erneut versuchen“.
- * Nur hier, einmal.
- */
-const surface = computed((): { text: string; retry: boolean } | undefined => {
-  if (!hasSurface.value) return undefined
-  const current = build.value
-  if (failed.value && current) return { text: failureLine(current), retry: true }
-  if (queued.value) return { text: t.value.environment.terminal.waitingForTurn, retry: false }
-  if (!current) return { text: connectingLine(), retry: false }
-  return isComplete(current) ? undefined : { text: stepLine(current), retry: false }
-})
+/** Was die Terminal-Fläche zeigt, solange es kein Bild gibt (T1): nur hier, einmal. */
+const surface = computed(() => tileSurface({
+  hasSurface: hasSurface.value,
+  build: build.value,
+  failed: failed.value,
+  queued: queued.value
+}))
 
 /** Bis zum Titel der gewünschte Name, bei einer neuen Session sonst „Neue Session“, nie „–“ (L3). */
-const titleText = computed(() => props.session.title || build.value?.name ||
-  (props.provisional || build.value?.fresh ? t.value.environment.common.newSession : titleOf(props.session)))
-const statusText = computed(() => {
-  if (failed.value && starting.value) return t.value.environment.common.startFailed
-  if (starting.value || (build.value?.fresh && !props.session.status)) return t.value.environment.common.starting
-  return statusWord(props.session.status)
-})
+const titleText = computed(() => startTitle(props.session, build.value, !!props.provisional))
+const statusText = computed(() => startStatusText(props.session.status, build.value, {
+  starting: starting.value,
+  failed: failed.value
+}))
 /** Das Model kurz (`model-name.ts`); der Tooltip nennt es ganz. */
 const modelText = computed(() => shortModel(props.session.model))
-/**
- * Die Herkunft. Fehlt, wenn sich nichts sagen lässt, statt „–“: Auf vielen
- * Kacheln wäre der Strich nur Rauschen (sessions/40). Fehlt auch bei einer startenden Session.
- */
-const origin = computed(() => {
-  const { origin: from, location } = props.session
-  // Dieselbe Bedingung wie in `originWord`: Ohne sie sagte es nur „unbekannt“.
-  return props.provisional || (!from && location !== 'background') ? '' : originWord(props.session)
-})
+/** Ohne Terminal-Fläche: wo die Session läuft oder ihre letzten Nachrichten. */
+const summary = computed(() => tileSummary(props.session))
+/** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
+const origin = computed(() => tileOrigin(props.session, !!props.provisional))
 
 function open(): void {
   if (openable.value) emit('open')
@@ -125,7 +104,7 @@ function retry(): void {
     ref="tile"
     class="tile session"
     :class="[statusClass(session.status), { openable, 'has-live': hasTerminal, 'starting-tile': provisional, failed }]"
-    :style="pulseDelay ? { '--pulse-delay': pulseDelay } : undefined"
+    :style="pulse ? { '--pulse-delay': pulse } : undefined"
     @click="open"
     @contextmenu.prevent="!provisional && terminals.showMenu(session)"
   >
@@ -172,15 +151,8 @@ function retry(): void {
       </div>
     </div>
     <div v-else class="summary">
-      <p v-if="session.location === 'app'" class="elsewhere">{{ t.environment.tile.otherWindow }}</p>
-      <p v-else-if="session.hostApp" class="elsewhere">
-        {{ t.environment.tile.runsInHostApp(session.hostApp) }}
-      </p>
-      <!-- Wie sie live erscheint, sagt der Hinweis über dem Raster einmal für alle (Q4). -->
-      <p v-else-if="session.location === 'terminal'" class="elsewhere">{{ t.environment.tile.inTerminal }}</p>
-      <p v-else-if="session.location === 'nowhere'" class="transcript">
-        {{ session.recentMessages?.join('\n') ?? t.environment.tile.noHistory }}
-      </p>
+      <!-- Wo sie läuft oder ihre letzten Nachrichten; wie sie live erscheint, sagt der Hinweis über dem Raster (Q4). -->
+      <p v-if="summary" :class="summary.kind">{{ summary.text }}</p>
     </div>
     <footer class="tile-meta">
       <p v-if="origin" class="location" :title="originTitle(session)">

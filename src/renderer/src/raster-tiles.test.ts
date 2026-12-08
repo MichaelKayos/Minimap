@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '../../shared/session'
-import { rasterTiles } from './raster-tiles'
+import { rasterTiles, tileAction } from './raster-tiles'
 import { continueWith, finish, reach, startBuild } from './start-steps'
 
 const session = (id: string, status?: Session['status']): Session =>
@@ -54,5 +54,13 @@ describe('Kacheln im Raster', () => {
   it('vorhandene Sessions behalten ihre ID als Schlüssel, auch mit Aufbau', () => {
     const builds = new Map([['b', { ...startBuild(5), fresh: false }]])
     expect(keys(rasterTiles({ sessions: others, builds }))).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('tileAction', () => {
+  it('ohne ID der Start, aus dem Start nur das Terminal, sonst die Session', () => {
+    expect(tileAction({ session: session(''), provisional: true })).toBe('starting')
+    expect(tileAction({ session: session('a'), provisional: true })).toBe('show')
+    expect(tileAction({ session: session('a'), provisional: false })).toBe('open')
   })
 })
