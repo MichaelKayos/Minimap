@@ -280,14 +280,19 @@ export async function keys(...values) {
       } else if (namedKeys.has(value)) {
         await keyboard.press(value === 'Space' ? ' ' : value)
       } else {
-        for (const character of Array.from(value)) {
-          if (/^[\x20-\x7e]$/.test(character)) await keyboard.press(character)
-          else await typeForeign(character)
-        }
+        await typeText(keyboard, value)
       }
     }
   } finally {
     for (const value of held.reverse()) await keyboard.up(value)
+  }
+}
+
+/** Text Zeichen für Zeichen: druckbares ASCII als Taste, alles andere wie in `typeForeign`. */
+async function typeText(keyboard, text) {
+  for (const character of Array.from(text)) {
+    if (/^[\x20-\x7e]$/.test(character)) await keyboard.press(character)
+    else await typeForeign(character)
   }
 }
 

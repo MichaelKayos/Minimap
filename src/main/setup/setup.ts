@@ -268,48 +268,82 @@ export async function runSetup(environmentPath: string, root: string | undefined
   if (state.configured) return { kind: 'configured', newer: state.newer }
   const plan = await fullPlan(environmentPath, root, context)
   if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
-  const created: string[] = []
-  let current = ''
+  const run: SetupRun = { environmentPath, created: [], current: '' }
   try {
-    for (const step of plan.steps) {
-      current = step.path
-      if (step.action === 'create' && step.write !== undefined) {
-        if (!(await createFile(environmentPath, step.path, step.write))) throw new StepFailure('exists')
-        created.push(step.path)
-      } else if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
-        await appendTo(environmentPath, step.path, step.before, step.write)
-        created.push(step.path)
-      }
-    }
-    current = plan.root
-    if (!plan.folder) {
-      if ((await checkReference(environmentPath, plan.root)) === undefined) throw new StepFailure('outside')
-      await mkdir(join(environmentPath, ...plan.root.split('/')), { recursive: true })
-      created.push(plan.root)
-    }
-    // Erst die Startvorlagen: Gibt es Vorlagen-Dateien, gehören die Prompts nicht mehr in `workflow.json`.
-    let templateFiles = false
-    if (context.sessionTemplates) {
-      const seeded = await context.sessionTemplates.seed(environmentPath, plan.config)
-      created.push(...seeded.created)
-      if (seeded.kind === 'failed') return { kind: 'failed', path: seeded.path, reason: 'error', message: seeded.message, created }
-      templateFiles = seeded.filesExist
-    }
-    current = REPO_CONFIG_PATH
-    const written = await writeRepoConfig(environmentPath, plan.config, null, !templateFiles)
-    if (written.kind === 'saved') created.push(REPO_CONFIG_PATH)
-    else if (written.kind === 'refused') throw new StepFailure('outside')
-    else if (written.kind === 'failed') return { kind: 'failed', path: current, reason: 'error', message: written.message, created }
-    current = SETUP_PATH
-    const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
-    // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.
-    if (await createFile(environmentPath, SETUP_PATH, setupRecordText(record))) created.push(SETUP_PATH)
+    await writeContent(run, plan.steps)
+    await createRoot(run, plan)
+    const failed = await writeConfig(run, plan, context)
+    if (failed) return failed
+    await writeRecord(run, plan, context)
     // Das Ticket „Einrichtung prüfen“ gehört dazu, wenn diese oder eine frühere, abgebrochene Einrichtung es angelegt hat.
     const ticket = plan.steps.find(({ template, action }) => template === 'feature-ticket' && (action === 'create' || action === 'done'))?.path
-    return { kind: 'done', created, initPrompt: plan.initPrompt, ...(ticket ? { ticket } : {}) }
+    return { kind: 'done', created: run.created, initPrompt: plan.initPrompt, ...(ticket ? { ticket } : {}) }
   } catch (error) {
     return error instanceof StepFailure
-      ? { kind: 'failed', path: current, reason: error.reason, created }
-      : { kind: 'failed', path: current, reason: 'error', message: message(error), created }
+      ? { kind: 'failed', path: run.current, reason: error.reason, created: run.created }
+      : { kind: 'failed', path: run.current, reason: 'error', message: message(error), created: run.created }
   }
+}
+
+/** Ein Lauf der Einrichtung: was schon angelegt ist und an welchem Pfad er gerade ist, für die Meldung bei einem Fehler. */
+interface SetupRun {
+  readonly environmentPath: string
+  readonly created: string[]
+  current: string
+}
+
+const failedAt = (run: SetupRun, path: string, failure: string): SetupResult =>
+  ({ kind: 'failed', path, reason: 'error', message: failure, created: run.created })
+
+async function writeContent(run: SetupRun, steps: ContentStep[]): Promise<void> {
+  for (const step of steps) {
+    run.current = step.path
+    if (await writeStep(run.environmentPath, step)) run.created.push(step.path)
+  }
+}
+
+/** `true`: Die Datei ist angelegt oder um den Abschnitt ergänzt. */
+async function writeStep(environmentPath: string, step: ContentStep): Promise<boolean> {
+  if (step.action === 'create' && step.write !== undefined) {
+    if (!(await createFile(environmentPath, step.path, step.write))) throw new StepFailure('exists')
+    return true
+  }
+  if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
+    await appendTo(environmentPath, step.path, step.before, step.write)
+    return true
+  }
+  return false
+}
+
+async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
+  run.current = plan.root
+  if (plan.folder) return
+  if ((await checkReference(run.environmentPath, plan.root)) === undefined) throw new StepFailure('outside')
+  await mkdir(join(run.environmentPath, ...plan.root.split('/')), { recursive: true })
+  run.created.push(plan.root)
+}
+
+/** Startvorlagen und `workflow.json`. Scheitert eines davon mit einer Meldung, das Ergebnis dafür. */
+async function writeConfig(run: SetupRun, plan: FullPlan, context: SetupContext): Promise<SetupResult | undefined> {
+  // Erst die Startvorlagen: Gibt es Vorlagen-Dateien, gehören die Prompts nicht mehr in `workflow.json`.
+  let templateFiles = false
+  if (context.sessionTemplates) {
+    const seeded = await context.sessionTemplates.seed(run.environmentPath, plan.config)
+    run.created.push(...seeded.created)
+    if (seeded.kind === 'failed') return failedAt(run, seeded.path, seeded.message)
+    templateFiles = seeded.filesExist
+  }
+  run.current = REPO_CONFIG_PATH
+  const written = await writeRepoConfig(run.environmentPath, plan.config, null, !templateFiles)
+  if (written.kind === 'saved') run.created.push(REPO_CONFIG_PATH)
+  else if (written.kind === 'refused') throw new StepFailure('outside')
+  else if (written.kind === 'failed') return failedAt(run, REPO_CONFIG_PATH, written.message)
+  return undefined
+}
+
+async function writeRecord(run: SetupRun, plan: FullPlan, context: SetupContext): Promise<void> {
+  run.current = SETUP_PATH
+  const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
+  // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.
+  if (await createFile(run.environmentPath, SETUP_PATH, setupRecordText(record))) run.created.push(SETUP_PATH)
 }

@@ -39,6 +39,21 @@ const hits = computed(() =>
     : fuzzyMatches(props.list.folders, query.value, SHOWN_HITS)
 )
 
+/** Wie das Feld auf die offene Liste zeigt: auf die Treffer, den markierten oder den Hinweis. */
+const listAria = computed((): { controls?: string | undefined; activeDescendant?: string; describedBy?: string } => {
+  if (!listOpen.value) return {}
+  // Treffer gibt es nur mit gelesener Liste.
+  if (hits.value.length) return { controls: 'folder-hits', activeDescendant: `folder-hit-${highlighted.value}` }
+  return { controls: props.list ? 'folder-hits' : undefined, describedBy: 'folder-search-hint' }
+})
+/** Der Hinweis unter den Treffern, sobald die Ordner gelesen sind: keiner passt, oder es sind nur die ersten. */
+const hitsHint = computed(() => {
+  if (!props.list) return undefined
+  if (!hits.value.length) return 'none'
+  return hits.value.length === SHOWN_HITS ? 'first' : undefined
+})
+const placeholder = computed(() => (query.value === undefined ? '' : t.value.files.folderSearch.placeholder))
+
 watch(query, () => {
   highlighted.value = 0
   moved = false
@@ -124,14 +139,14 @@ defineExpose({ settle })
       role="combobox"
       :aria-label="t.files.folderSearch.field"
       :aria-expanded="listOpen"
-      :aria-controls="listOpen && list ? 'folder-hits' : undefined"
-      :aria-activedescendant="listOpen && hits.length ? `folder-hit-${highlighted}` : undefined"
-      :aria-describedby="listOpen && !hits.length ? 'folder-search-hint' : undefined"
+      :aria-controls="listAria.controls"
+      :aria-activedescendant="listAria.activeDescendant"
+      :aria-describedby="listAria.describedBy"
       :aria-invalid="invalid"
       aria-autocomplete="list"
       autocomplete="off"
       spellcheck="false"
-      :placeholder="query === undefined ? '' : t.files.folderSearch.placeholder"
+      :placeholder="placeholder"
       @input="query = ($event.target as HTMLInputElement).value"
       @focus="focused = true; ($event.target as HTMLInputElement).select()"
       @click="open"
@@ -144,29 +159,27 @@ defineExpose({ settle })
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
     <div v-if="listOpen" class="results" @mousedown.prevent>
       <LoadingNotice v-if="!list" id="folder-search-hint" class="hint" :label="t.files.folderSearch.reading" />
-      <template v-else>
-        <ul id="folder-hits" role="listbox" :aria-label="t.files.folderSearch.hits">
-          <li
-            v-for="(hit, index) in hits"
-            :key="hit"
-            ref="options"
-            :id="`folder-hit-${index}`"
-            role="option"
-            :aria-selected="index === highlighted"
-            :class="{ highlighted: index === highlighted }"
-            @click="pick(hit)"
-          >
-            <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
-          </li>
-        </ul>
-        <p v-if="!hits.length" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
-        <p v-else-if="hits.length === SHOWN_HITS" class="hint">
-          {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
-        </p>
-        <p v-if="list.truncated" class="hint">
-          {{ t.files.folderSearch.tooManyFolders }}
-        </p>
-      </template>
+      <ul v-else id="folder-hits" role="listbox" :aria-label="t.files.folderSearch.hits">
+        <li
+          v-for="(hit, index) in hits"
+          :key="hit"
+          ref="options"
+          :id="`folder-hit-${index}`"
+          role="option"
+          :aria-selected="index === highlighted"
+          :class="{ highlighted: index === highlighted }"
+          @click="pick(hit)"
+        >
+          <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
+        </li>
+      </ul>
+      <p v-if="hitsHint === 'none'" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
+      <p v-else-if="hitsHint === 'first'" class="hint">
+        {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
+      </p>
+      <p v-if="list?.truncated" class="hint">
+        {{ t.files.folderSearch.tooManyFolders }}
+      </p>
     </div>
   </div>
 </template>

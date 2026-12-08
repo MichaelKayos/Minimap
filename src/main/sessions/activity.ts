@@ -246,21 +246,26 @@ export function watchActivity(
       sessions = undefined
       forgotten.clear()
     } else {
-      let settled = false
-      try {
-        sessions = await query(startedAt)
-        failures = 0
-        settled = settle(startedAt)
-      } catch (error) {
-        failures += 1
-        // Nur der erste Fehler einer Reihe, sonst alle 2 Sekunden einer.
-        if (failures === 1) logError('Status der Sessions abfragen', error)
-        if (failures >= MAX_FAILURES) sessions = undefined
-        // Bis dahin bleibt der alte Stand. Die Zeit für *frei* beginnt neu.
-        for (const activity of sessions?.values() ?? []) delete activity.idleSince
-      }
+      const settled = await refresh(startedAt)
       // Auch bei gleichem Stand: Der vergessene Ort gilt wieder.
       if (settled || visibleState(sessions) !== before) changed()
+    }
+  }
+
+  /** Fragt den Stand ab. `true`: Ein vergessener Ort gilt wieder. */
+  async function refresh(startedAt: number): Promise<boolean> {
+    try {
+      sessions = await query(startedAt)
+      failures = 0
+      return settle(startedAt)
+    } catch (error) {
+      failures += 1
+      // Nur der erste Fehler einer Reihe, sonst alle 2 Sekunden einer.
+      if (failures === 1) logError('Status der Sessions abfragen', error)
+      if (failures >= MAX_FAILURES) sessions = undefined
+      // Bis dahin bleibt der alte Stand. Die Zeit für *frei* beginnt neu.
+      for (const activity of sessions?.values() ?? []) delete activity.idleSince
+      return false
     }
   }
 

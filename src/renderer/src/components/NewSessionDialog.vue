@@ -17,6 +17,8 @@ import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
 import OrderedPair from './OrderedPair.vue'
+import PermissionModes from './PermissionModes.vue'
+import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
 import type { DialogPreset, TicketLink } from '../stores/terminals'
 
@@ -112,6 +114,9 @@ const optionSummary = computed(() => {
     name(options.value.permissionModes, input.permissionMode)
   ].join(' · ')
 })
+const summaryToggle = computed(() =>
+  optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
+)
 /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
@@ -181,11 +186,7 @@ function keydown(event: KeyboardEvent): void {
       </button>
     </header>
     <div class="fields">
-      <div v-if="preset?.ticket" class="ticket-preset">
-        <p v-if="preset.ticket.phase" class="phase-explain">{{ preset.ticket.phase.explain }}</p>
-        <p class="ticket-path"><AppIcon name="file" /> <span>{{ t.workflow.start.preset(preset.ticket.label) }} · <code>{{ preset.ticket.path }}</code></span></p>
-        <p v-if="preset.ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
-      </div>
+      <TicketPreset v-if="preset?.ticket" :ticket="preset.ticket" />
       <div v-if="failure" class="failure" role="alert">
         {{ failure.text }}
         <ErrorDetails :error="failure" />
@@ -231,7 +232,7 @@ function keydown(event: KeyboardEvent): void {
           >
             <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
             <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
-            <span class="summary-toggle">– {{ optionsOpen ? t.sessionDialogs.newSession.collapse : t.sessionDialogs.newSession.change }}</span>
+            <span class="summary-toggle">– {{ summaryToggle }}</span>
           </button>
 
           <div v-show="optionsOpen" id="new-session-options" class="options">
@@ -257,23 +258,7 @@ function keydown(event: KeyboardEvent): void {
             <!-- Eine native Auswahlliste könnte bypassPermissions nicht in Rot darstellen. -->
             <fieldset class="field">
               <legend class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</legend>
-              <div class="modes">
-                <label
-                  v-for="option in options.permissionModes"
-                  :key="option.value"
-                  :class="{ danger: option.value === 'bypassPermissions' }"
-                >
-                  <input v-model="input.permissionMode" type="radio" name="permission-mode" :value="option.value" />
-                  <span class="mode">
-                    <span class="mode-name">
-                      {{ option.label }}
-                      <code v-if="option.value">{{ option.value }}</code>
-                      <span v-if="option.warning">{{ option.warning }}</span>
-                    </span>
-                    <small v-if="option.explanation" class="mode-explanation">{{ option.explanation }}</small>
-                  </span>
-                </label>
-              </div>
+              <PermissionModes v-model="input.permissionMode" :options="options.permissionModes" />
             </fieldset>
           </div>
         </template>
@@ -281,17 +266,18 @@ function keydown(event: KeyboardEvent): void {
     </div>
 
     <div class="actions">
-      <button
-        v-if="changed"
-        type="button"
-        class="button quiet reset"
-        :title="t.sessionDialogs.newSession.resetHint"
-        aria-describedby="new-session-reset-hint"
-        @click="reset"
-      >
-        {{ t.sessionDialogs.newSession.reset }}
-      </button>
-      <span v-if="changed" id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
+      <template v-if="changed">
+        <button
+          type="button"
+          class="button quiet reset"
+          :title="t.sessionDialogs.newSession.resetHint"
+          aria-describedby="new-session-reset-hint"
+          @click="reset"
+        >
+          {{ t.sessionDialogs.newSession.reset }}
+        </button>
+        <span id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
+      </template>
       <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
       <button type="button" class="button primary start" :disabled="!ready" @click="submit">
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
@@ -325,11 +311,6 @@ function keydown(event: KeyboardEvent): void {
   padding: 14px 16px;
 }
 
-.ticket-preset p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .heading-text {
   min-width: 0;
 }
@@ -339,38 +320,6 @@ function keydown(event: KeyboardEvent): void {
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-.ticket-preset {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.phase-explain {
-  color: var(--text);
-}
-
-.ticket-path {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.ticket-path :deep(svg) {
-  flex: none;
-  align-self: center;
-}
-
-.ticket-path code {
-  font-family: var(--mono);
-}
-
-/* Ein Hinweis, kein Status: Amber gehört „braucht dich“. */
-.linked-notice {
-  color: var(--text);
 }
 
 .options {
@@ -469,60 +418,8 @@ legend {
   padding: 0 4px;
 }
 
-.modes {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.modes label {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 23px;
-  padding: 2px 0;
-  font-size: var(--text-s);
-  cursor: pointer;
-}
-
-.mode {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Zwischen Elementen mit Zeilenumbruch fällt das Leerzeichen weg. */
-.mode-name > span {
-  margin-left: 4px;
-}
-
-.mode-name code {
-  margin-left: 4px;
-  color: var(--muted);
-  font: var(--text-s) var(--mono);
-}
-
-.mode-explanation {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 400;
-}
-
 .reset {
   margin-right: auto;
-}
-
-.modes input {
-  margin: 3px 0 0;
-  accent-color: var(--accent);
-}
-
-.modes .danger {
-  color: var(--red);
-  font-weight: 600;
-}
-
-.danger input {
-  accent-color: var(--red);
 }
 
 select,

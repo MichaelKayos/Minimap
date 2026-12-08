@@ -2,7 +2,10 @@
 import type { SetupPlanItem } from '../../../../shared/setup/model'
 import { useMessages } from '../../i18n'
 
-/** Eine Liste aus dem Plan von „Projekt einrichten“: Pfad und was damit geschieht. */
+/**
+ * Eine Liste aus dem Plan von „Projekt einrichten“: Pfad und was damit
+ * geschieht; ohne Einträge nichts.
+ */
 defineProps<{ items: SetupPlanItem[] }>()
 const t = useMessages()
 
@@ -10,7 +13,7 @@ const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${
 </script>
 
 <template>
-  <ul class="plan">
+  <ul v-if="items.length" class="plan">
     <li v-for="item in items" :key="`${item.kind}:${item.path}`" :class="`action-${item.action}`">
       <code>{{ shownPath(item) }}</code>
       <span class="action">{{ t.setup.dialog.action(item.action) }}</span>

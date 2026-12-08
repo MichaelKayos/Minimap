@@ -10,17 +10,51 @@
 
 - [ ] Keiner dieser Befunde liegt mehr über zyklomatisch 20 oder kognitiv 15 (`npm run quality -- health`):
   - [ ] `EnvironmentView.vue`, `SessionTile.vue`, `SessionHeader.vue`, `SessionSwitcher.vue`, `StartPage.vue`, `NewSessionDialog.vue`, `ReadingView.vue`, `FolderSearch.vue` (`<template>`)
-  - [ ] `FileSearch.vue` (`<template>`, `nameParts`)
-  - [ ] `src/main/adapters/claude-data/`: `jsonl-reader.ts` `summarizeTranscript`, `transcripts.ts` `update`, `history.ts` `readHistory`, `settings.ts` `repositoryRoot`
-  - [ ] `src/main/stop-from-window.ts` `stopFromWindow`, `src/main/sessions/activity.ts` `pollOnce`, `src/renderer/src/preview/frontmatter.ts` `parseProperties`
-  - [ ] Terminal: `src/renderer/src/terminal-keys.ts` `keyActionOf`, `src/main/windows-pty.ts` `handleMessage`
-  - [ ] `scripts/scratch-migration/rewrite.mjs` (Pfeilfunktion)
-  - [ ] Projekt-Einrichtung: `SetupDialog.vue` (`<template>`), `src/main/setup/setup.ts` `runSetup`, `src/main/setup/plan.ts` `planContent`
-  - [ ] E2E-Gerüst: `tests/e2e/support/harness.mjs` `keys`
-- [ ] Verhalten unverändert: vorhandene Tests grün; wo ein Template oder eine Funktion ohne Test zerlegt wird, kommt ein Test dazu, der das Verhalten vorher festhält.
-- [ ] Keine Ausnahmen in `.fallowrc.jsonc` und keine `fallow-ignore`-Kommentare.
-- [ ] `npm run check` und `npm run test:e2e` grün.
+  - [x] `FileSearch.vue` (`<template>`, `nameParts`)
+  - [x] `src/main/adapters/claude-data/`: `jsonl-reader.ts` `summarizeTranscript`, `transcripts.ts` `update`, `history.ts` `readHistory`, `settings.ts` `repositoryRoot`
+  - [x] `src/main/stop-from-window.ts` `stopFromWindow`, `src/main/sessions/activity.ts` `pollOnce`, `src/renderer/src/preview/frontmatter.ts` `parseProperties`
+  - [x] Terminal: `src/renderer/src/terminal-keys.ts` `keyActionOf`, `src/main/windows-pty.ts` `handleMessage`
+  - [x] `scripts/scratch-migration/rewrite.mjs` (Pfeilfunktion)
+  - [x] Projekt-Einrichtung: `SetupDialog.vue` (`<template>`), `src/main/setup/setup.ts` `runSetup`, `src/main/setup/plan.ts` `planContent`
+  - [x] E2E-Gerüst: `tests/e2e/support/harness.mjs` `keys`
+- [x] Verhalten unverändert: vorhandene Tests grün; wo ein Template oder eine Funktion ohne Test zerlegt wird, kommt ein Test dazu, der das Verhalten vorher festhält.
+- [x] Keine Ausnahmen in `.fallowrc.jsonc` und keine `fallow-ignore`-Kommentare.
+- [x] `npm run check` und `npm run test:e2e` grün.
 
 ## Comments
 
 Liste nach dem Bericht nach PR20 (`../research/fallow/bericht-2026-12-07-nach-pr20.md`, nur Befunde über zyklomatisch/kognitiv, ohne reine CRAP-Befunde). Entscheidung 6 in Ticket 05.
+
+**Umsetzung (codebase-quality/16, Agent):** Reine Umbauten, Verhalten und Aussehen sollen gleich bleiben. Gemessen mit `node scripts/quality.mjs health --format json`, Werte zyklomatisch/kognitiv. „Darunter“ heißt: kein Befund mehr über 20/15.
+
+Vorher → nachher:
+- `SessionHeader.vue` 20/16 → darunter (`stoppable` umfasst `reading`, Computed `statusTitle`).
+- `SessionTile.vue` 21/30 → darunter (Computeds `summary`, `pulseStyle`, `openLabel`, `statusTitle`, Funktion `showMenu`; neue Kindkomponente `TileSurface.vue` für die Fläche über dem Terminal).
+- `StartPage.vue` 20/33 → darunter (neue Kindkomponente `RecentCard.vue`, eine Karte der zuletzt geöffneten Ordner mit `<li>` als Wurzel; Computeds `noEnvironments`, `overviewFailed`).
+- `NewSessionDialog.vue` 25/32 → darunter (neue Kindkomponenten `PermissionModes.vue` und `TicketPreset.vue`, Computed `summaryToggle`, ein `<template v-if="changed">` um Zurücksetzen und Hinweis).
+- `ReadingView.vue` 15/28 → darunter (Helfer `htmlOf`, `authorOf`, `toolLabelOf`; Computeds `half`, `shownHistory`).
+- `FolderSearch.vue` 16/25 → darunter (Computeds `listAria`, `placeholder`, `hitsHint`).
+- `FileSearch.vue` 21/22 und `nameParts` 12/19 → darunter (`nameParts` in `src/renderer/src/search/name-parts.ts`, Computeds `activeDescendant`, `busy`, `loadingLabel`, `countText`).
+- `SetupDialog.vue` 33/59 → darunter (neue Kindkomponenten `CreatedPaths.vue`, `SetupPlanList.vue`, `SetupActions.vue`; Computeds für Textwahl und Bedingungen). Die Listen haben die Klassen `.plan`/`.paths` an ihrer Wurzel, so gilt die gemeinsame Regel `.plan, .paths` im Dialog unverändert weiter.
+- `jsonl-reader.ts` `summarizeTranscript` 22/22, `transcripts.ts` `update` 20/22, `history.ts` `readHistory` 13/25, `settings.ts` `repositoryRoot` 8/17 → darunter.
+- `stop-from-window.ts` `stopFromWindow` 15/21, `activity.ts` `pollOnce` 9/17, `frontmatter.ts` `parseProperties` 19/38 → darunter.
+- `terminal-keys.ts` `keyActionOf` 20/19, `windows-pty.ts` `handleMessage` 14/19 → darunter.
+- `rewrite.mjs` (Pfeilfunktion) 16/17, `setup.ts` `runSetup` 22/25, `plan.ts` `planContent` 11/17, `harness.mjs` `keys` 8/17 → darunter.
+- Keine neue Funktion liegt über den Schwellen. Keine neuen Dupes: Bestehende Dupes sind mit dem Code gewandert, ein Dupe in `SetupDialog.vue` ist weg (21 → 20 Gruppen).
+
+**Zurückgestellt:** `EnvironmentView.vue` (77/82) und `SessionSwitcher.vue` (14/28) sind unberührt, weil sessions/42 sie gerade umbaut. Deshalb bleiben die erste Template-Zeile und das Oberkriterium offen. Das gehört nach sessions/42 in ein Folgeticket oder hierher zurück.
+
+**Neue Tests, die das Verhalten vorher festhalten** (jeweils gegen den alten und den neuen Stand grün):
+- Neu: `stop-from-window.test.ts`, `scratch-migration/rewrite.test.ts` (führt das Skript in einem Temp-Ordner aus), `search/name-parts.test.ts`.
+- Komponenten neu: `SessionHeader`, `SessionTile`, `TileSurface`, `StartPage`, `RecentCard`, `NewSessionDialog`, `PermissionModes`, `ReadingView`, `FolderSearch`, `FileSearch`, `setup/SetupDialog`, `setup/SetupParts`.
+- Ergänzt: `frontmatter`, `windows-pty`, `settings`, `transcripts`.
+- Die Komponententests rendern per SSR mit `render.testutil.ts` und `vi.mock` für die API.
+
+**Test-Gerüst:** `vitest.config.ts` (Vue-Plugin) und `render.testutil.ts` stammen wörtlich aus c660505 (Ticket 15). Die Coverage-Einstellung aus Ticket 13 (72bbbd8) liegt als Cherry-Pick darunter. Sonst ist an Vitest- und Paketdateien nichts geändert.
+
+**Läufe:** `npm run check` grün (Exit 0; 1710 Unit-Tests, fallow nur berichtend). `npm run test:e2e` grün: fake 145 bestanden und 3 übersprungen, real 3, Sprache 1, Englisch 1. Kein Wiederholungslauf nötig.
+
+**Risiken und nicht geprüft:**
+- SSR zeigt nur den Stand vor `onMounted`. Die späteren Zustände (Plan geladen, eingerichtet, Fehler; Karten mit Übersicht; Nachrichten in der Leseansicht) prüfen die E2E-Tests, die SSR-Tests nicht. „Neuere Einrichtung“ und „Fehler, ohne dass etwas angelegt wurde“ prüft kein Test im Dialog; die Textwahl dafür ist von Hand nachvollzogen.
+- CSS mit dem Markup verschoben, Selektoren und Werte unverändert: `TileSurface.vue`, `RecentCard.vue`, `PermissionModes.vue`, `TicketPreset.vue`, `SetupPlanList.vue`. `RecentCard.vue` hat eine eigene Kopie der kleinen Regel `.status-dot`, weil StartPage sie für „braucht dich“ weiter braucht (kein Dupe-Befund). Das überschneidet sich mit Ticket 11 (CSS-Dupes), das noch nicht gelandet ist.
+- Kein Blick auf die laufende App außerhalb der E2E-Tests.

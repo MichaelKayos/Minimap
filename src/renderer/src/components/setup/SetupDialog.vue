@@ -14,10 +14,11 @@ import { errorText } from '../../readable-error'
 import { useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'
-import SetupPlanList from './SetupPlanList.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
+import CreatedPaths from './CreatedPaths.vue'
+import SetupActions from './SetupActions.vue'
+import SetupPlanList from './SetupPlanList.vue'
 
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -81,6 +82,30 @@ const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value
 const changing = computed(() => items.value.filter(({ action }) => action === 'create' || action === 'section'))
 const unchanged = computed(() => items.value.filter(({ action }) => action === 'skip' || action === 'done'))
 
+/** Während der ersten Prüfung gibt es noch keine Liste, die blass stehen bleiben könnte. */
+const firstCheck = computed(() => checking.value && !items.value.length)
+const stale = computed(() => checking.value || !!problem.value)
+const filesBusy = computed(() => checking.value || undefined)
+
+/** Schon eingerichtet, laut Plan oder nach „Einrichten“: der Satz dazu, sonst keiner. */
+const configuredText = computed(() => {
+  const now = result.value?.kind === 'configured' ? result.value : undefined
+  if (!configured.value && !now) return undefined
+  const text = t.value.setup.dialog
+  return configured.value?.newer || now?.newer ? text.newer : text.configured
+})
+/** Danach bleibt nur „Schließen“. */
+const closeOnly = computed(() => finished.value || !!configured.value)
+
+const rootState = computed(() => {
+  const text = t.value.setup.dialog
+  if (problem.value) return text.rootProblem(problem.value)
+  return locked.value ? text.rootLocked : text.rootHint
+})
+/** Nach einem Fehler: ob schon etwas angelegt ist; die Liste dazu folgt. */
+const createdBefore = computed(() =>
+  failure.value?.created.length ? t.value.setup.dialog.createdBefore : t.value.setup.dialog.nothingCreated
+)
 
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
@@ -118,12 +143,10 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   <WorkflowDialog class="setup-dialog" :title="t.setup.dialog.title" wide :busy="busy" @close="emit('close')" @submit="submit">
     <div v-if="result?.kind === 'done'" class="outcome" role="status">
       <p>{{ t.setup.dialog.done(result.created.length) }}</p>
-      <ul class="paths">
-        <li v-for="path in result.created" :key="path"><code>{{ path }}</code></li>
-      </ul>
+      <CreatedPaths :paths="result.created" />
     </div>
-    <p v-else-if="configured || result?.kind === 'configured'" class="outcome" role="status">
-      {{ (configured?.newer || (result?.kind === 'configured' && result.newer)) ? t.setup.dialog.newer : t.setup.dialog.configured }}
+    <p v-else-if="configuredText" class="outcome" role="status">
+      {{ configuredText }}
     </p>
     <p v-else-if="loadFailed" class="outcome error" role="alert">{{ t.setup.dialog.loadFailed }}</p>
     <template v-else>
@@ -132,13 +155,8 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
       <div v-if="failure" class="outcome failed">
         <!-- Nur der Grund ist eine Meldung; die Liste danach liest man selbst. -->
         <p class="error" role="alert">{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
-        <p v-if="!failure.created.length">{{ t.setup.dialog.nothingCreated }}</p>
-        <template v-else>
-          <p>{{ t.setup.dialog.createdBefore }}</p>
-          <ul class="paths">
-            <li v-for="path in failure.created" :key="path"><code>{{ path }}</code></li>
-          </ul>
-        </template>
+        <p>{{ createdBefore }}</p>
+        <CreatedPaths v-if="failure.created.length" :paths="failure.created" />
         <p>{{ t.setup.dialog.retry }}</p>
       </div>
 
@@ -157,11 +175,7 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
           aria-describedby="setup-root-state"
           @input="input(($event.target as HTMLInputElement).value)"
         />
-        <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">
-          <template v-if="problem">{{ t.setup.dialog.rootProblem(problem) }}</template>
-          <template v-else-if="locked">{{ t.setup.dialog.rootLocked }}</template>
-          <template v-else>{{ t.setup.dialog.rootHint }}</template>
-        </small>
+        <small id="setup-root-state" class="root-state" :class="{ error: !!problem }">{{ rootState }}</small>
       </div>
 
       <!-- Die Entscheidungen stehen beisammen, vor der langen Liste. -->
@@ -172,12 +186,12 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
         hint-id="setup-session-hint"
       />
 
-      <section class="files" aria-labelledby="setup-files" :aria-busy="checking || undefined">
+      <section class="files" aria-labelledby="setup-files" :aria-busy="filesBusy">
         <h2 id="setup-files" class="caption">{{ t.setup.dialog.files }}</h2>
-        <p v-if="checking && !items.length" class="muted">{{ t.setup.dialog.checking }}</p>
+        <p v-if="firstCheck" class="muted">{{ t.setup.dialog.checking }}</p>
         <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Pfads: blass. -->
-        <div v-else class="plan-groups" :class="{ stale: checking || !!problem }">
-          <SetupPlanList v-if="changing.length" :items="changing" />
+        <div v-else class="plan-groups" :class="{ stale }">
+          <SetupPlanList :items="changing" />
           <details v-if="unchanged.length" class="unchanged">
             <summary>{{ t.setup.dialog.unchanged(unchanged.length) }}</summary>
             <SetupPlanList :items="unchanged" />
@@ -187,19 +201,14 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
     </template>
 
     <template #actions="{ keys }">
-      <template v-if="finished || configured">
-        <button type="button" class="button primary" @click="emit('close')">{{ t.setup.dialog.close }}</button>
-      </template>
-      <template v-else>
-        <p class="dialog-note">{{ t.setup.dialog.later }}</p>
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-        <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
-        <button type="submit" class="button primary" :disabled="!canSubmit">
-          <AppIcon v-if="startSession && !busy" name="play" />
-          {{ busy ? t.setup.dialog.running : startSession ? t.setup.dialog.submitAndStart : t.setup.dialog.submit }}
-          <kbd v-if="!busy">{{ keys.submit }}</kbd>
-        </button>
-      </template>
+      <SetupActions
+        :close-only="closeOnly"
+        :busy="busy"
+        :can-submit="canSubmit"
+        :start-session="startSession"
+        :keys="keys"
+        @close="emit('close')"
+      />
     </template>
   </WorkflowDialog>
 </template>

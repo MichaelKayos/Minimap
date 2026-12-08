@@ -14,6 +14,7 @@ import { queryPieces } from '../fuzzy'
 import { currentLocale, useMessages } from '../i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
+import { nameParts } from '../search/name-parts'
 import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
@@ -35,7 +36,7 @@ const t = useMessages()
 const current = computed(() => state.value?.input === query.value ? state.value : undefined)
 const hits = computed(() => current.value?.hits ?? [])
 const pieces = computed(() => queryPieces(query.value))
-const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name) })))
+const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name, pieces.value) })))
 /**
  * Mit den Pfeiltasten gewählt. Kommen weitere Dateien dazu, bleibt die
  * Markierung bei dieser Datei, sonst beim besten Treffer.
@@ -44,6 +45,20 @@ const chosen = ref<string>()
 const highlighted = computed(() =>
   Math.max(0, hits.value.findIndex(({ path }) => path === chosen.value))
 )
+const activeDescendant = computed(() => (hits.value.length ? `file-hit-${highlighted.value}` : undefined))
+/** Die Treffer zur Eingabe kommen noch. */
+const busy = computed(() => !failed.value && !current.value?.done)
+/** Solange Treffer kommen: neue Eingabe, oder die Dateien werden noch gelesen. */
+const loadingLabel = computed(() => {
+  if (state.value && !current.value) return t.value.files.fileSearch.updating
+  return current.value?.done ? undefined : t.value.files.fileSearch.reading
+})
+/** Wie viele Treffer; fehlt, solange keine zur Eingabe da sind. */
+const countText = computed(() => {
+  if (!current.value) return undefined
+  return current.value.more ? t.value.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.value.files.fileSearch.fileCount(hits.value.length)
+})
+const folderLabel = (folder: string): string => visibleName(folder) || './'
 /** Enter kam, bevor die Treffer zur Eingabe da waren. */
 let enterPending = false
 let queryStartedAt: number | undefined
@@ -98,41 +113,6 @@ function received(next: SearchState): void {
 function move(step: number): void {
   const count = hits.value.length
   if (count) chosen.value = hits.value[(highlighted.value + step + count) % count]!.path
-}
-
-function nameParts(filename: string): { text: string; match: boolean }[] {
-  const name = visibleName(filename).normalize('NFC')
-  const lower = name.toLowerCase()
-  // Ein Unicode-Zeichen kann beim Kleinschreiben länger werden.
-  if (!pieces.value.length || lower.length !== name.length) return [{ text: name, match: false }]
-  const positions = new Set<number>()
-  for (const piece of pieces.value) {
-    const contiguous = lower.indexOf(piece)
-    if (contiguous !== -1) {
-      for (let offset = 0; offset < piece.length; offset++) positions.add(contiguous + offset)
-      continue
-    }
-    // Ein Stück kann im Pfad passen. Nur Stücke markieren, die im Namen passen.
-    const found: number[] = []
-    let from = 0
-    for (let index = 0; index < piece.length; index++) {
-      const position = lower.indexOf(piece[index]!, from)
-      if (position === -1) break
-      found.push(position)
-      from = position + 1
-    }
-    if (found.length === piece.length) found.forEach((position) => positions.add(position))
-  }
-  const parts: { text: string; match: boolean }[] = []
-  let offset = 0
-  for (const character of name) {
-    const match = positions.has(offset)
-    const last = parts.at(-1)
-    if (last?.match === match) last.text += character
-    else parts.push({ text: character, match })
-    offset += character.length
-  }
-  return parts
 }
 
 function keydown(event: KeyboardEvent): void {
@@ -223,7 +203,7 @@ onBeforeUnmount(() => {
           aria-expanded="true"
           aria-controls="file-hits"
           aria-autocomplete="list"
-          :aria-activedescendant="hits.length ? `file-hit-${highlighted}` : undefined"
+          :aria-activedescendant="activeDescendant"
           autocomplete="off"
           spellcheck="false"
           :placeholder="t.files.fileSearch.placeholder"
@@ -232,7 +212,7 @@ onBeforeUnmount(() => {
           <AppIcon name="close" />
         </button>
       </div>
-      <div class="results" :aria-busy="!failed && !current?.done">
+      <div class="results" :aria-busy="busy">
         <ul id="file-hits" ref="list" role="listbox" :aria-label="t.files.fileSearch.hits">
           <li
             v-for="({ hit, name }, index) in labeledHits"
@@ -251,14 +231,13 @@ onBeforeUnmount(() => {
                   <mark v-if="match">{{ text }}</mark><template v-else>{{ text }}</template>
                 </template>
               </bdi>
-              <bdi v-if="hit.folder !== undefined" class="folder">{{ visibleName(hit.folder) || './' }}</bdi>
+              <bdi v-if="hit.folder !== undefined" class="folder">{{ folderLabel(hit.folder) }}</bdi>
             </span>
           </li>
         </ul>
       </div>
       <p v-if="failed" class="hint" role="alert">{{ t.files.fileSearch.failed }}</p>
-      <LoadingNotice v-else-if="state && !current" class="hint" :label="t.files.fileSearch.updating" />
-      <LoadingNotice v-else-if="!current?.done" class="hint" :label="t.files.fileSearch.reading" />
+      <LoadingNotice v-else-if="loadingLabel" class="hint" :label="loadingLabel" />
       <p v-else-if="!hits.length" class="hint" role="status">
         {{ t.files.fileSearch.noMatch }}
       </p>
@@ -269,7 +248,7 @@ onBeforeUnmount(() => {
         {{ t.files.fileSearch.tooManyFiles(MAX_SEARCH_FILES, MAX_SEARCH_FILES.toLocaleString(currentLocale())) }}
       </p>
       <footer class="search-footer">
-        <span v-if="current">{{ current.more ? t.files.fileSearch.firstHits(SHOWN_FILE_HITS) : t.files.fileSearch.fileCount(hits.length) }}</span>
+        <span v-if="countText">{{ countText }}</span>
         <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} · <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span>
       </footer>
     </div>

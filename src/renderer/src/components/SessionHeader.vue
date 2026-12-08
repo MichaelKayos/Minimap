@@ -55,10 +55,12 @@ const titleText = computed(() =>
   (build.value?.fresh || starting.value ? t.value.environment.common.newSession : titleOf(session.value)))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
 const placeholderButtons = computed(() => starting.value && !session.value && !props.reading)
+/** Beenden geht, außer in der Leseansicht. */
 const stoppable = computed(() => {
   const option = session.value && stopOption(session.value)
-  return !!option && !option.blocked
+  return !!option && !option.blocked && !props.reading
 })
+const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.environment.sessionHeader.status)
 const agentCount = computed(() => {
   const count = session.value?.subagents?.length
   if (!count) return ''
@@ -92,7 +94,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           <span
             class="status-word"
             :class="{ empty: !statusText }"
-            :title="statusHint(session?.status) ?? t.environment.sessionHeader.status"
+            :title="statusTitle"
           >{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
@@ -127,7 +129,7 @@ const activeHalf = computed(() => !!terminals.splitView.second &&
           {{ t.environment.sessionHeader.takeOver }}
         </button>
         <button
-          v-if="stoppable && !reading"
+          v-if="stoppable"
           type="button"
           class="button stop"
           :title="t.environment.sessionHeader.stop"
