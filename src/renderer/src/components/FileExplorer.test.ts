@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../tests/unit/mount'
 import type { FakeApi } from '../../../../tests/unit/fake-api'
 import type { ExplorerEntry } from '../../../shared/explorer'
-import { DRAG_HINT_KEY } from '../explorer-view'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
@@ -180,15 +179,10 @@ describe('FileExplorer: Baum', () => {
   })
 })
 
-describe('FileExplorer: Fußleiste und Ziehen-Hinweis (dateien/23)', () => {
-  it('zeigt den Hinweis unter dem Baum, ohne Ordnerwechsel (der steht in der Titelzeile)', async () => {
+describe('FileExplorer: Suche und Ziehen (dateien/23)', () => {
+  it('hat keine Fußleiste mit Hinweis', async () => {
     const { wrapper } = await mountTree()
-    const footer = wrapper.get('footer.explorer-footer')
-    expect(footer.get('.drag-hint').text()).toBe('Dateien in eine offene Session oder ein Ticket ziehen.')
-    expect(footer.find('.folder-action').exists()).toBe(false)
-    // Von oben nach unten: Baum, Fußleiste.
-    const order = wrapper.html()
-    expect(order.indexOf('role="tree"')).toBeLessThan(order.indexOf('explorer-footer'))
+    expect(wrapper.find('footer').exists()).toBe(false)
   })
 
   it('öffnet über „Datei suchen“ die Suche, mit dem Kürzel im Tooltip', async () => {
@@ -208,29 +202,18 @@ describe('FileExplorer: Fußleiste und Ziehen-Hinweis (dateien/23)', () => {
     expect(wrapper.get('button.search-trigger kbd').text()).toBe('Cmd+P')
   })
 
-  it('lässt die Fußleiste weg, wenn der Hinweis gesehen ist und nichts darin steht', async () => {
-    localStorage.setItem(DRAG_HINT_KEY, '1')
-    const { wrapper } = await mountTree()
-    expect(wrapper.find('footer').exists()).toBe(false)
-  })
-
-  it('nimmt den Hinweis mit dem ersten Ziehen weg und merkt es sich', async () => {
+  it('gibt beim Ziehen die Erwähnung mit', async () => {
     const { wrapper } = await mountTree()
     const data = { setData: vi.fn(), effectAllowed: '' }
     await row(wrapper, 'README.md').trigger('dragstart', { dataTransfer: data })
     expect(data.setData).toHaveBeenCalled()
-    expect(wrapper.find('.drag-hint').exists()).toBe(false)
-    expect(localStorage.getItem(DRAG_HINT_KEY)).toBe('1')
-    expect(wrapper.find('footer').exists()).toBe(false)
   })
 
-  it('zieht nichts, was sich nicht erwähnen lässt, und lässt den Hinweis stehen', async () => {
+  it('zieht nichts, was sich nicht erwähnen lässt', async () => {
     const { wrapper } = await mountTree([file('mit\nUmbruch')])
     const data = { setData: vi.fn(), effectAllowed: '' }
     await rows(wrapper)[0]!.trigger('dragstart', { dataTransfer: data })
     expect(data.setData).not.toHaveBeenCalled()
-    expect(wrapper.find('.drag-hint').exists()).toBe(true)
-    expect(localStorage.getItem(DRAG_HINT_KEY)).toBeNull()
   })
 })
 

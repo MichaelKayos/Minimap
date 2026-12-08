@@ -8,7 +8,7 @@
 import type { PendingLink } from '../../../../shared/contract/workflow'
 import type { Messages } from '../../../../shared/i18n'
 import type { Session } from '../../../../shared/session'
-import { closeRefusal, isArchived, isClosed, isOpenWork, ticketOfSession, type NextStart } from '../../../../shared/workflow/board'
+import { isArchived, isClosed, isOpenWork, ticketOfSession, type NextStart } from '../../../../shared/workflow/board'
 import type { Criterion, Feature, Ticket } from '../../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../../shared/workflow/paths'
 import type { useWorkflowStore } from '../../stores/workflow'
@@ -70,34 +70,8 @@ export function nextSession(next: NextStart | undefined, sessions: readonly Sess
   return linked && sessions?.find((one) => one.id === linked.id)
 }
 
-/**
- * Der Hinweis über den Aktionen der Details: was der Hauptknopf bewirkt oder
- * warum er nicht geht. `openFirst`: Der Hauptknopf öffnet diese Session.
- * `target`: die Spalte, in die der Start das Ticket schiebt.
- */
-export function footerHint(
-  ticket: Ticket,
-  facts: {
-    reopenable: boolean
-    resolvedFromWord: string
-    next: NextStart | undefined
-    openFirst: Session | undefined
-    tickets: readonly Ticket[]
-    target: string | undefined
-  },
-  text: WorkflowText
-): string {
-  if (facts.reopenable) return text.reopen.hint(facts.resolvedFromWord)
-  const step = facts.next
-  if (!step) return ''
-  if (facts.openFirst) return text.ticketDetails.openHint[facts.openFirst.status ?? ''] ?? ''
-  if (!step.canStart) return step.reason ? text.startRefusal[step.reason] : ''
-  if (!closeRefusal(ticket, facts.tickets)) return text.ticketDetails.closeHint
-  return text.ticketDetails.startHint(facts.target)
-}
-
-/** Was eine Taste in den Details tut: Esc schließt, Strg/Cmd+Enter startet, Strg/Cmd+1 und 2 wechseln die Ansicht. */
-type DetailsKey = 'close' | 'primary' | 'overview' | 'markdown'
+/** Was eine Taste in den Details tut: Esc schließt, Strg/Cmd+Enter startet. */
+type DetailsKey = 'close' | 'primary'
 
 export function detailsKey(
   event: Pick<KeyboardEvent, 'key' | 'defaultPrevented' | 'shiftKey' | 'altKey'>,
@@ -114,8 +88,6 @@ export function detailsKey(
   if (event.key === 'Escape') return 'close'
   if (!facts.modifier || event.shiftKey || event.altKey) return undefined
   if (event.key === 'Enter') return facts.canPrimary ? 'primary' : undefined
-  if (event.key === '1') return 'overview'
-  if (event.key === '2') return 'markdown'
   return undefined
 }
 

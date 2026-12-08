@@ -12,8 +12,7 @@ export const files: FilesMessages = {
     linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
     noMention: 'This name cannot be passed to the terminal.',
-    hidden: 'Hidden: the name or a folder above it starts with a dot.',
-    dragHint: 'Drag files into an open session or a ticket.'
+    hidden: 'Hidden: the name or a folder above it starts with a dot.'
   },
   fileSearch: {
     label: 'Find file',

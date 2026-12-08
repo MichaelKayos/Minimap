@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import { noticeTone, showsNotices } from '../../workflow-notices'
 import AppIcon from '../AppIcon.vue'
@@ -16,6 +17,7 @@ import { pendingText as pendingTextOf } from './ticket-view'
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 
 const workflow = useWorkflowStore()
+const terminals = useTerminalsStore()
 const t = useMessages()
 
 /** Die nicht gespeicherte Änderung dieses Tickets, auch wenn sie entstand, während ein anderes offen war. */
@@ -36,8 +38,8 @@ const visible = computed(() => showsNotices({
 }))
 /** Der Knopf zur Änderung: neu anwenden nach einer Änderung von außen, sonst noch einmal versuchen. */
 const retryLabel = computed(() => (pending.value?.reason === 'changed' ? t.value.workflow.pending.reapply : t.value.workflow.pending.retry))
-/** „Datei ansehen“ nur bei einer Änderung von außen und nicht schon im Reiter Markdown. */
-const showViewFile = computed(() => pending.value?.reason === 'changed' && workflow.tab !== 'markdown')
+/** „Datei ansehen“ nur bei einer Änderung von außen. */
+const showViewFile = computed(() => pending.value?.reason === 'changed')
 const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
 </script>
 
@@ -50,7 +52,7 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
           {{ retryLabel }}
         </button>
         <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">{{ t.workflow.pending.discard }}</button>
-        <button v-if="showViewFile" type="button" class="text-button" @click="workflow.tab = 'markdown'">
+        <button v-if="showViewFile" type="button" class="text-button" @click="terminals.showFile(ticket.path)">
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>

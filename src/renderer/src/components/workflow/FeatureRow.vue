@@ -87,7 +87,9 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.feature-row:hover {
+/* Offenes Kontextmenü: Die Zeile bleibt markiert, solange es zu ihr gehört. */
+.feature-row:hover,
+.feature-row.menu-open {
   background: var(--hover);
   border-color: var(--line-hover);
 }

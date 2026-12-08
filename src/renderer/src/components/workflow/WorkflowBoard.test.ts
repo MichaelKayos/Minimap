@@ -244,6 +244,16 @@ describe('WorkflowBoard', () => {
     expect(workflow.editFeatureOpen).toBe(true)
   })
 
+  it('in der Inbox-Spalte legt „Neues Ticket“ ein Ticket an, in keiner anderen', async () => {
+    const { wrapper, workflow } = await mountBoard()
+    const buttons = wrapper.findAll('section.column button.add-ticket')
+    expect(buttons).toHaveLength(1)
+    const column = wrapper.findAll('section.column').find((one) => one.find('button.add-ticket').exists())!
+    expect(column.attributes('aria-labelledby')).toBe(`column-${workflow.inboxColumn}`)
+    await buttons[0]!.trigger('click')
+    expect(workflow.newTicketOpen).toBe(true)
+  })
+
   it('N legt ein Ticket an, / springt in die Suche; nicht aus einem Feld heraus', async () => {
     const { wrapper, workflow } = await mountBoard()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))

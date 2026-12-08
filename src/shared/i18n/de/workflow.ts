@@ -68,7 +68,15 @@ export const workflow = {
     searchShortcut: (shortcut: string) => `Suche: ${shortcut}`,
     showSunset: (count: number) => `Eingestellte zeigen (${count})`,
     sunsetBadge: 'Eingestellt',
-    allSunset: 'Alle Features in diesem Ordner sind eingestellt.'
+    allSunset: 'Alle Features in diesem Ordner sind eingestellt.',
+    /** Das Rechtsklick-Menü einer Zeile der Übersicht. */
+    menu: {
+      label: (title: string) => `Aktionen für ${title}`,
+      open: 'Board öffnen',
+      startSession: 'Neue Session in diesem Feature',
+      edit: 'Feature bearbeiten …',
+      sunset: 'Das Feature ist eingestellt.'
+    }
   },
   counts: {
     open: 'offen',
@@ -155,9 +163,8 @@ export const workflow = {
   ticket: {
     label: 'Ticket-Details',
     close: 'Details ausblenden (Esc)',
-    overview: 'Übersicht',
-    markdown: 'Markdown',
-    view: 'Ticketansicht',
+    openFile: (path: string) => `Ticketdatei öffnen: ${path}`,
+    openAsFile: 'Als Datei öffnen',
     column: 'Workflow-Spalte',
     fromStage: 'Spalte im Ticket festgelegt (stage)',
     fromStatus: 'Spalte folgt dem Status des Tickets',
@@ -193,7 +200,7 @@ export const workflow = {
     removeCriterion: (label: string) => `Kriterium „${label}“ entfernen`,
     sessions: 'Sessions',
     sessionUnknownLocation: 'Wo diese Session läuft, ist nicht bekannt; sie lässt sich darum nicht öffnen.',
-    noSessions: 'Noch keine Session zu diesem Ticket.',
+    noSessions: 'keine',
     unknownSession: (id: string) => `Session ${id.slice(0, 8)} (nicht mehr in der Liste)`,
     resolve: 'Ticket schließen …',
     archive: 'Archivieren',
@@ -242,21 +249,12 @@ export const workflow = {
   ticketDetails: {
     readOnly: 'Nur lesen',
     readOnlyReason: {
-      archived: 'Das Ticket ist archiviert. Wiederherstellen macht es wieder bearbeitbar.',
-      sunset: 'Das Feature ist eingestellt. Archivieren geht weiterhin.',
-      closed: 'Das Ticket ist geschlossen. „Wieder öffnen“ holt den Status vor dem Schließen zurück; Archivieren geht weiterhin.'
+      archived: 'archiviert',
+      sunset: 'Feature eingestellt',
+      closed: 'geschlossen'
     },
     saving: 'Speichert …',
-    /** Zeile über den Aktionen: was der Hauptknopf bewirkt. */
-    closeHint: 'Schließen setzt den Status auf resolved; danach ist das Ticket nur noch lesbar.',
-    startHint: (column: string | undefined) => (column
-      ? `Öffnet „Neue Session“ und verschiebt das Ticket nach „${column}“.`
-      : 'Öffnet „Neue Session“; das Ticket bleibt in seiner Spalte.'),
     openSession: 'Session öffnen',
-    openHint: {
-      'needs-you': 'Die verknüpfte Session braucht dich.',
-      running: 'Die verknüpfte Session läuft noch.'
-    } as Record<string, string>,
     dismiss: 'Hinweis ausblenden',
     viewFile: 'Datei ansehen',
     removedCriterion: (label: string) => `Kriterium „${label}“ entfernt.`,

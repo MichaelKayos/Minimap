@@ -59,7 +59,7 @@ const state = computed(() => listState(!!store.failure, props.sessions))
   flex-direction: column;
   min-height: 0;
   /* Dieselbe Kante wie „Sessions“ im Raster (app-rahmen/21, F17). */
-  --list-padding: clamp(22px, 3.2cqw, 48px);
+  --list-padding: var(--page-inline);
 }
 
 header {
@@ -67,7 +67,14 @@ header {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 24px var(--list-padding) 0;
+  padding: var(--page-top-back) var(--list-padding) 0;
+}
+
+/* „← Raster“ wie „← Features“ über dem Board: leise, bündig mit der Überschrift. */
+.back {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
 }
 
 h1 {

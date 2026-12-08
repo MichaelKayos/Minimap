@@ -20,6 +20,7 @@ import {
   keyMovePlan,
   listRows,
   moveRefusalText,
+  plainDescription,
   showKind,
   hintsOf,
   type BoardFilter
@@ -33,6 +34,17 @@ const typeName = (type: string): string => text.types[type] ?? type
 const keep = (cards: Ticket[]): Ticket[] => cards
 const archived = ticket('04', { title: 'Vier', status: 'archived', archivedFrom: 'ready-for-agent' })
 const refusalFor = (one: Ticket) => (column: string) => moveRefusal(one, column, config)
+
+describe('plainDescription', () => {
+  it('nimmt Betonung, Code, Links und Listenzeichen heraus', () => {
+    expect(plainDescription('Ein Auftrag mit **fett**, `code` und [Link](../x.md):\n\n- erster Punkt\n- *zweiter*'))
+      .toBe('Ein Auftrag mit fett, code und Link: erster Punkt zweiter')
+  })
+
+  it('lässt Wörter mit Unterstrich und Sternchen in Rechnungen stehen', () => {
+    expect(plainDescription('snake_case_name und 2 * 3')).toBe('snake_case_name und 2 * 3')
+  })
+})
 
 describe('canWorkOn', () => {
   it('nur offene Tickets in laufenden Features', () => {

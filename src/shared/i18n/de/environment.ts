@@ -68,9 +68,6 @@ export const environment = {
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
     countsLabel: 'Sessions je Status',
-    /** Einmal über dem Raster, sobald eine Session im Terminal läuft (app-rahmen/21). Um `<code>/bg</code>` herum. */
-    bgHintBefore: 'Sessions in einem Terminal erscheinen hier live, wenn du dort',
-    bgHintAfter: 'tippst.',
     showAll: 'Alle zeigen',
     /** Die Zähler sind Filter (U6). */
     filterHint: 'Nur diese zeigen, noch einmal klicken für alle',

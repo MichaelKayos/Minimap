@@ -70,14 +70,6 @@ export function fileSessionContext(paths: readonly string[]): string {
 }
 
 /**
- * Läuft eine Session in einem Terminal, sagt der Hinweis über dem Raster einmal,
- * wie sie live erscheint, statt auf jeder Kachel (app-rahmen/21, Q4).
- */
-export function showsBgHint(inRaster: readonly Session[] | undefined): boolean {
-  return !!inRaster?.some((session) => session.location === 'terminal' && !session.hostApp)
-}
-
-/**
  * Esc schließt die offene Seitenleiste im schmalen Fenster, außer ein Dialog,
  * die Suche oder die Auswahl liegt darüber und nimmt Esc selbst.
  */

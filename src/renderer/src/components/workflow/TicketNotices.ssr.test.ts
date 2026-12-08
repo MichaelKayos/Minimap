@@ -43,9 +43,8 @@ describe('TicketNotices', () => {
     expect(html).toContain(t.value.workflow.ticketDetails.viewFile)
   })
 
-  it('bietet bei einer gescheiterten Änderung „Erneut speichern“ und im Reiter Markdown keinen Wechsel dorthin', async () => {
+  it('bietet bei einer gescheiterten Änderung „Erneut speichern“ und kein „Datei ansehen“', async () => {
     workflow.pending = new Map([[path, { path, change: { kind: 'resolve' }, reason: 'failed', description: 'Schließen', message: 'EACCES' }]])
-    workflow.tab = 'markdown'
     const html = await render()
     expect(html).toContain(t.value.workflow.pending.failed('Schließen', t.value.workflow.ticket.writeFailed('EACCES')))
     expect(html).toMatch(new RegExp(`<button type="button" class="button">\\s*${t.value.workflow.pending.retry}\\s*</button>`))

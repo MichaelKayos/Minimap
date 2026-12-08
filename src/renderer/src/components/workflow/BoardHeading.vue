@@ -38,9 +38,13 @@ function showIssues(): void {
 </template>
 
 <style scoped>
+/*
+ * Der Name gibt Platz ab, bevor die Knöpfe umbrechen: Öffnen sich die Details,
+ * bleibt der Kopf eine Zeile hoch und die Spalten springen nicht nach unten.
+ */
 .heading {
-  flex: 1 1 240px;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 120px;
 }
 
 .name {

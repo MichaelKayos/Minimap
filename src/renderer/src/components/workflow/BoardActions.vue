@@ -73,6 +73,17 @@ function startFromButton(event: MouseEvent): void {
   margin-top: 2px;
 }
 
+/*
+ * Beide Split-Buttons gleich hoch, auch wenn der helle fetter setzt: Die Höhe ist fest,
+ * nicht aus Zeilenhöhe und Innenabstand gerechnet.
+ */
+.board-page .actions :deep(.button) {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  padding-block: 0;
+}
+
 .new-session .label {
   white-space: nowrap;
 }

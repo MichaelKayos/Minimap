@@ -138,14 +138,43 @@ function openSession(): void {
   color: var(--text);
 }
 
-/* Bereit für einen Agenten: der Start, um den es geht. */
+/* Bereit für einen Agenten: der Start, um den es geht. Ruhig getönt, kein zweites Licht neben dem Hauptknopf. */
 .state-actions :deep(.state-button.accent) {
-  color: var(--accent);
+  color: var(--text);
+  background: var(--accent-bg);
   border-color: var(--line-accent);
 }
 
+.state-actions :deep(.state-button.accent .ui-icon) {
+  color: var(--accent);
+}
+
 .state-actions :deep(.state-button.accent:hover) {
-  background: var(--accent-bg);
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+/*
+ * Split-Button: Hauptteil und Pfeil teilen sich eine Kante. Die Regel oben setzt
+ * die Ecken für alle Knöpfe; hier gezielter, sonst blieben innen runde Ecken stehen.
+ */
+.state-actions :deep(.template-split > .main.state-button) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.state-actions :deep(.template-split > .arrow.state-button) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.state-actions :deep(.template-split > .arrow.state-button.accent) {
+  border-left-color: color-mix(in srgb, var(--line-accent) 55%, transparent);
+}
+
+.state-actions :deep(.template-split > .state-button:hover) {
+  position: relative;
+  z-index: 1;
 }
 
 /* Lange Namen von Vorlagen kürzen; der volle steht im zugänglichen Namen. */

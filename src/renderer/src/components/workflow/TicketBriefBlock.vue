@@ -3,6 +3,7 @@
  * Ein Abschnitt im Auftrag eines Tickets (`TicketBrief`): Überschrift, Text
  * oder nummerierte Schritte, darunter die Bilder des Abschnitts.
  */
+import MarkdownView from '../MarkdownView.vue'
 import TicketImageView from './TicketImageView.vue'
 
 defineProps<{
@@ -10,6 +11,8 @@ defineProps<{
   heading: string
   headingId?: string | undefined
   text: string
+  /** Der Text als Markdown dargestellt; solange es fehlt, der reine Text. */
+  html?: string | undefined
   steps?: string[] | undefined
   images: { alt: string; src: string }[]
 }>()
@@ -21,6 +24,7 @@ defineProps<{
     <ol v-if="steps" class="steps">
       <li v-for="(step, at) in steps" :key="at">{{ step }}</li>
     </ol>
+    <MarkdownView v-else-if="text && html !== undefined" class="rich" :html="html" />
     <p v-else-if="text" class="text">{{ text }}</p>
     <div v-if="images.length" class="images">
       <TicketImageView v-for="(image, at) in images" :key="`${at}:${image.src}`" :ticket-path="ticketPath" :src="image.src" :alt="image.alt" :index="at + 1" />
@@ -41,6 +45,53 @@ defineProps<{
   line-height: 1.5;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* Markdown im schmalen Panel: dicht, ohne die Abstände einer ganzen Seite. */
+.rich {
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rich :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.rich :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.rich :deep(p),
+.rich :deep(ul),
+.rich :deep(ol),
+.rich :deep(blockquote),
+.rich :deep(pre) {
+  margin: 0 0 8px;
+}
+
+.rich :deep(ul),
+.rich :deep(ol) {
+  padding-left: 20px;
+}
+
+.rich :deep(li + li) {
+  margin-top: 2px;
+}
+
+.rich :deep(li::marker) {
+  color: var(--muted);
+}
+
+.rich :deep(h1),
+.rich :deep(h2),
+.rich :deep(h3),
+.rich :deep(h4) {
+  margin: 12px 0 4px;
+  padding: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  border: 0;
 }
 
 .images {

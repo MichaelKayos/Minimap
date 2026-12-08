@@ -21,6 +21,10 @@ const t = useMessages()
 
 const columnsEl = ref<HTMLElement>()
 
+/** Neue Tickets landen in der Inbox: Dort lässt sich gleich eins anlegen, solange das Feature läuft. */
+const canAdd = computed(() => !!workflow.feature && !workflow.feature.sunset)
+const addsHere = (column: BoardColumn): boolean => canAdd.value && !column.archive && column.id === workflow.inboxColumn
+
 /*
  * Was eine Spalte bedeutet: Status, Auffang, was eine Session dort tut. Aufklappbar im Spaltenkopf.
  * Der Zustand liegt im Board, damit er einen Wechsel zur Liste und zurück übersteht.
@@ -172,6 +176,15 @@ onBeforeUnmount(() => resize.disconnect())
         <p v-if="!column.cards.length" class="empty">
           {{ emptyText(column.id, column.archive) }}
         </p>
+        <button
+          v-if="addsHere(column)"
+          type="button"
+          class="add-ticket"
+          :title="t.workflow.board.shortcut(t.workflow.board.newTicket, 'N')"
+          @click="workflow.newTicketOpen = true"
+        >
+          <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
+        </button>
       </div>
     </section>
   </div>
@@ -312,6 +325,42 @@ onBeforeUnmount(() => resize.disconnect())
   min-height: 0;
   padding: 4px 8px 8px;
   overflow: auto;
+}
+
+/* Neues Ticket in der Inbox: leise unter den Karten, voll erst auf Zeiger oder Fokus. */
+.add-ticket {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--text-m);
+  color: var(--muted);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.add-ticket .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.add-ticket:hover {
+  color: var(--text);
+  background: var(--hover);
+  border-color: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-ticket {
+    transition: none;
+  }
 }
 
 /* Leere Spalte: eine gestrichelte Fläche, die zeigt, wohin Karten kommen. */

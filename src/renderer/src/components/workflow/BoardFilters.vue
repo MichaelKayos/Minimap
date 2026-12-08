@@ -50,9 +50,13 @@ defineExpose({ focus: () => search.value?.focus() })
   margin-top: 8px;
 }
 
-/* Feste Breite: Sonst rutscht der Filter beim Umschalten unter der Maus weg. */
+/*
+ * Breite nur nach dem Platz, nie nach dem Inhalt: Sonst rutscht der Filter beim
+ * Umschalten unter der Maus weg. Schmaler wird die Suche, bevor die Zeile umbricht.
+ */
 .filters .search {
-  flex: 0 1 300px;
+  flex: 1 1 160px;
+  max-width: 300px;
   min-width: 0;
 }
 

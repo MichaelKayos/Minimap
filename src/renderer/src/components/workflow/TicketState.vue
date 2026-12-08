@@ -126,6 +126,15 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 
 .state.archived { color: var(--hidden); }
 
+/* Der Status als Wort: eine ruhige Marke ohne Statusfarbe (Farbe gehört den Sessions). */
+.state.status,
+.state.none {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-round);
+  white-space: nowrap;
+}
+
 .state.session {
   color: var(--status-color, var(--muted));
   font-weight: 600;
@@ -145,7 +154,7 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 
 .state.none {
   color: var(--hidden);
-  font-style: italic;
+  border-style: dashed;
 }
 
 /* Die Nummer einer Abhängigkeit öffnet sie. */

@@ -15,7 +15,6 @@ defineProps<{
   counts: { status: SessionStatus; count: number | undefined }[]
   showCounts: boolean
   statusFilter: SessionStatus | undefined
-  runsInTerminal: boolean
 }>()
 const emit = defineEmits<{
   list: [kind: 'archive' | 'ended']
@@ -66,9 +65,6 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
       @toggle="(status) => emit('toggle', status)"
       @show-all="emit('showAll')"
     />
-    <p v-if="runsInTerminal" class="bg-hint">
-      {{ t.environment.view.bgHintBefore }} <code>/bg</code> {{ t.environment.view.bgHintAfter }}
-    </p>
   </div>
 </template>
 
@@ -88,13 +84,6 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
   font-weight: 690;
   letter-spacing: -.035em;
   line-height: 1.2;
-}
-
-/* Einmal für alle Kacheln im Terminal (Q4): ruhig, unter den Zählern. */
-.bg-hint {
-  margin: -8px 0 20px;
-  color: var(--muted);
-  font-size: var(--text-s);
 }
 
 .list-buttons {

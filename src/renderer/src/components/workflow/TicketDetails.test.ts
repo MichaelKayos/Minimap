@@ -1,9 +1,10 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature } from '../../../../../tests/unit/builders'
 import type { FakeApi } from '../../../../../tests/unit/fake-api'
 import { mountWithApp } from '../../../../../tests/unit/mount'
 import type { Ticket, TicketChange } from '../../../../shared/workflow/model'
+import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import TicketDetails from './TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
@@ -119,14 +120,17 @@ describe('TicketDetails', () => {
   it('schließt erst mit allen Kriterien, und nur nach Rückfrage', async () => {
     const { wrapper, api, workflow } = await openDetails('02')
     saves(api)
-    expect(closeButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(closeButton(wrapper).attributes('aria-disabled')).toBe('true')
     expect(wrapper.get('#ticket-close-refusal').text()).toBeTruthy()
+    // Gesperrt bleibt der Knopf fokussierbar; ein Klick fragt nichts.
+    await closeButton(wrapper).trigger('click')
+    expect(wrapper.find('dialog').exists()).toBe(false)
     await wrapper.get('.criteria li:nth-child(1) input').setValue(true)
     await flushPromises()
-    expect(closeButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(closeButton(wrapper).attributes('aria-disabled')).toBe('true')
     await wrapper.get('.criteria li:nth-child(2) input').setValue(true)
     await flushPromises()
-    expect(closeButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect(closeButton(wrapper).attributes('aria-disabled')).toBeUndefined()
     expect(wrapper.find('#ticket-close-refusal').exists()).toBe(false)
 
     await closeButton(wrapper).trigger('click')
@@ -149,8 +153,7 @@ describe('TicketDetails', () => {
   it('„Wieder öffnen“ nennt den Status vor dem Schließen', async () => {
     const tickets = standardTickets().map((one) => (one.number === '01' ? { ...one, resolvedFrom: 'ready-for-agent' } : one))
     const { wrapper } = await openDetails('01', { tickets })
-    expect(wrapper.get('#ticket-footer-hint').text()).toContain('ready-for-agent')
-    expect(button(wrapper, 'Wieder öffnen')).toBeDefined()
+    expect(button(wrapper, 'Wieder öffnen')!.attributes('title')).toContain('ready-for-agent')
     expect(closeButton(wrapper)).toBeUndefined()
   })
 
@@ -159,7 +162,8 @@ describe('TicketDetails', () => {
     expect(wrapper.find('#ticket-column').exists()).toBe(false)
     const fields = wrapper.get('.fields').text()
     expect(fields).toContain('Klären')
-    expect(fields).toContain('Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.')
+    // Warum es keine Auswahl gibt, steht im Tooltip, nicht als Satz darunter.
+    expect(wrapper.get('.fields .value').attributes('title')).toBe('Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.')
     // Das Statuswort ist ein Menü, der Blocker fehlt als Ticket.
     expect(wrapper.get('button.status-toggle').text()).toContain('wartet auf Angaben')
     expect(wrapper.get('.blockers').text()).toContain('#09')
@@ -216,14 +220,13 @@ describe('TicketDetails', () => {
     expect((wrapper.get('#ticket-new-criterion').element as HTMLInputElement).value).toBe('')
   })
 
-  it('Esc schließt die Details, Strg+2 zeigt die Datei', async () => {
-    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, markdown: '# 02: Zwei\n' } : one))
-    const { wrapper, workflow } = await openDetails('02', { tickets })
-    await wrapper.get('aside').trigger('keydown', { key: '2', ctrlKey: true })
-    expect(workflow.tab).toBe('markdown')
-    expect(wrapper.get('.markdown pre').text()).toBe('# 02: Zwei')
-    await wrapper.get('aside').trigger('keydown', { key: '1', ctrlKey: true })
-    expect(workflow.tab).toBe('overview')
+  it('„Als Datei öffnen“ zeigt die Ticketdatei in der Vorschau; Esc schließt die Details', async () => {
+    const { wrapper, workflow } = await openDetails('02')
+    const terminals = useTerminalsStore()
+    const show = vi.spyOn(terminals, 'showFile').mockImplementation(() => undefined)
+    expect(wrapper.find('.head-actions [aria-label^="Ticketdatei"]').exists()).toBe(false)
+    await wrapper.get('button.open-file').trigger('click')
+    expect(show).toHaveBeenCalledWith(path('02'))
     await wrapper.get('aside').trigger('keydown', { key: 'Escape' })
     expect(workflow.ticketPath).toBeUndefined()
     expect(wrapper.find('aside').exists()).toBe(false)

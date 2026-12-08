@@ -19,13 +19,11 @@ import {
   clickOutcome,
   cursorRowIndex,
   deleteTargets,
-  dragHintDue,
   firstRendered,
   inTreeOrder,
   isHighlighted,
   isHiddenPath,
   menuTargets,
-  rememberDragHint,
   renderedCount,
   revealScrollTop,
   ROW_HEIGHT,
@@ -186,7 +184,6 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
   if (mention === undefined || !event.dataTransfer) return
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
-  dragHintSeen()
   // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
   if (row.kind === 'file') terminals.fileDragStarted()
 }
@@ -323,18 +320,6 @@ function otherKeyUsed(event: KeyboardEvent, index: number, row: EntryRow): boole
 }
 
 /**
- * Der Hinweis aufs Ziehen steht, bis jemand zum ersten Mal etwas aus dem Baum
- * zieht. Danach weiß er es.
- */
-const showDragHint = ref(dragHintDue())
-
-function dragHintSeen(): void {
-  if (!showDragHint.value) return
-  showDragHint.value = false
-  rememberDragHint()
-}
-
-/**
  * Was „In Session einfügen“ für das gerade gezeigte Menü einfügt. Das Menü
  * selbst gibt nur den Pfad zurück, der Text steht nie im Hauptprozess.
  */
@@ -422,14 +407,6 @@ function showMenu(row: EntryRow): void {
       </ul>
     </div>
   </div>
-  <footer v-if="showDragHint" class="explorer-footer">
-    <p v-if="showDragHint" class="drag-hint">
-      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M4 4h7M4 7.5h5M4 11h3M11 10l5 2.2-2.2.8-.8 2.2L11 10Z" />
-      </svg>
-      <span>{{ t.files.explorer.dragHint }}</span>
-    </p>
-  </footer>
 </template>
 
 <style scoped>
@@ -498,31 +475,6 @@ header {
   border: 1px solid var(--field-line);
   border-radius: var(--radius-s);
   font: var(--text-s)/1.5 var(--sans);
-}
-
-/* Seltene Handgriffe für das ganze Feld unten. */
-.explorer-footer {
-  flex-shrink: 0;
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px 8px;
-  border-top: 1px solid var(--line);
-}
-
-.drag-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin: 0;
-  /* Bündig mit dem Symbol im Knopf darunter. */
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  line-height: 1.4;
-}
-
-.drag-hint .icon {
-  margin-top: 1px;
 }
 
 .scroller {

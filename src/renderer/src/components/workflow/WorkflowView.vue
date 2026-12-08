@@ -19,8 +19,9 @@ import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
 
 const workflow = useWorkflowStore()
 
-// Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift.
-watch(() => [workflow.view, workflow.featureId], async () => {
+// Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
+// „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.
+watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : undefined], async () => {
   await nextTick()
   const heading = document.querySelector<HTMLElement>(workflow.view === 'board' ? '#board-title' : '#features-title')
   heading?.focus({ preventScroll: true })
@@ -55,10 +56,11 @@ watch(() => [workflow.view, workflow.featureId], async () => {
 }
 
 .workflow.with-details {
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  /* Breit genug für Auftrag und eine Zeile Aktionen; mit dem Arbeitsbereich bis 640 px. */
+  grid-template-columns: minmax(0, 1fr) minmax(380px, clamp(440px, 40cqw, 640px));
 }
 
-@container workflow (max-width: 760px) {
+@container workflow (max-width: 820px) {
   .workflow.with-details {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -83,7 +85,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 24px clamp(14px, 3.2vw, 48px) 12px;
+  padding: var(--page-top) var(--page-inline) 12px;
   /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
   overflow: hidden;
   scrollbar-gutter: stable;
@@ -92,7 +94,8 @@ watch(() => [workflow.view, workflow.featureId], async () => {
 .workflow-page .title-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px 16px;
   width: 100%;
@@ -117,7 +120,7 @@ watch(() => [workflow.view, workflow.featureId], async () => {
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 4px clamp(14px, 3.2vw, 48px) 18px;
+  padding: 4px var(--page-inline) 18px;
   overflow: auto;
   scrollbar-gutter: stable;
 }

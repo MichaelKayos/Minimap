@@ -139,6 +139,14 @@ onMounted(async () => {
   --radius-round: 999px;
   /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
   --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
   scrollbar-color: #3c4656 transparent;
 }
 

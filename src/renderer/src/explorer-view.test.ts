@@ -4,14 +4,11 @@ import {
   clickOutcome,
   cursorRowIndex,
   deleteTargets,
-  DRAG_HINT_KEY,
-  dragHintDue,
   firstRendered,
   inTreeOrder,
   isHighlighted,
   isHiddenPath,
   menuTargets,
-  rememberDragHint,
   renderedCount,
   revealScrollTop,
   ROW_HEIGHT,
@@ -216,27 +213,5 @@ describe('Auswahl in Baumreihenfolge', () => {
     expect(anchorWhenExtending(['a'], undefined, 'c')).toBe('c')
     // Ohne Auswahl beginnt sie unter dem Cursor, auch mit altem Anker.
     expect(anchorWhenExtending([], 'a', 'c')).toBe('c')
-  })
-})
-
-describe('Hinweis aufs Ziehen (dateien/23)', () => {
-  const storage = (value: string | null) => ({ getItem: () => value })
-
-  it('steht, bis das erste Mal gezogen wurde', () => {
-    expect(dragHintDue(storage(null))).toBe(true)
-    expect(dragHintDue(storage('1'))).toBe(false)
-  })
-
-  it('steht auch, wenn der Speicher fehlt oder nicht lesbar ist', () => {
-    expect(dragHintDue(undefined)).toBe(true)
-    expect(dragHintDue({ getItem: () => { throw new Error('gesperrt') } })).toBe(true)
-  })
-
-  it('merkt sich das Gesehene unter dem Schlüssel und übersteht einen gesperrten Speicher', () => {
-    const written: [string, string][] = []
-    rememberDragHint({ setItem: (key, value) => void written.push([key, value]) })
-    expect(written).toEqual([[DRAG_HINT_KEY, '1']])
-    expect(() => rememberDragHint({ setItem: () => { throw new Error('voll') } })).not.toThrow()
-    expect(() => rememberDragHint(undefined)).not.toThrow()
   })
 })

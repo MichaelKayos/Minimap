@@ -9,7 +9,6 @@ import {
   criterionChecked,
   detailsKey,
   featureTitle,
-  footerHint,
   nextSession,
   pendingText,
   referenceToAdd,
@@ -83,36 +82,6 @@ describe('nextSession', () => {
   })
 })
 
-describe('footerHint', () => {
-  const done = ticket('02', { criteria: [{ label: 'a', checked: true }] })
-  const facts = { reopenable: false, resolvedFromWord: '', next: start(), openFirst: undefined, tickets: [done], target: undefined }
-
-  it('geschlossen: „Wieder öffnen“ mit dem Status davor', () => {
-    expect(footerHint(done, { ...facts, reopenable: true, resolvedFromWord: 'bereit' }, text)).toBe(text.reopen.hint('bereit'))
-  })
-
-  it('ohne nächsten Schritt nichts', () => {
-    expect(footerHint(done, { ...facts, next: undefined }, text)).toBe('')
-  })
-
-  it('eine Session, die dich braucht: Öffnen', () => {
-    const waiting = session({ id: 's1', status: 'needs-you' })
-    expect(footerHint(done, { ...facts, openFirst: waiting }, text)).toBe(text.ticketDetails.openHint['needs-you'])
-  })
-
-  it('kein Start: der Grund, sonst nichts', () => {
-    expect(footerHint(done, { ...facts, next: start({ canStart: false, reason: 'sunset' }) }, text)).toBe(text.startRefusal.sunset)
-    expect(footerHint(done, { ...facts, next: start({ canStart: false }) }, text)).toBe('')
-  })
-
-  it('alle Kriterien geprüft: Schließen, sonst wohin der Start schiebt', () => {
-    expect(footerHint(done, facts, text)).toBe(text.ticketDetails.closeHint)
-    const open = ticket('02', { criteria: [{ label: 'a', checked: false }] })
-    expect(footerHint(open, { ...facts, tickets: [open], target: 'Nachprüfen' }, text)).toBe(text.ticketDetails.startHint('Nachprüfen'))
-    expect(footerHint(open, { ...facts, tickets: [open] }, text)).toBe(text.ticketDetails.startHint(undefined))
-  })
-})
-
 describe('detailsKey', () => {
   const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, defaultPrevented: false, shiftKey: false, altKey: false, ...fields })
   const free = { modifier: true, covered: false, canPrimary: true }
@@ -127,12 +96,9 @@ describe('detailsKey', () => {
     expect(detailsKey(press('Enter'), { ...free, modifier: false })).toBeUndefined()
   })
 
-  it('Strg/Cmd+1 und 2 wechseln die Ansicht, nicht mit Umschalt oder Alt', () => {
-    expect(detailsKey(press('1'), free)).toBe('overview')
-    expect(detailsKey(press('2'), free)).toBe('markdown')
-    expect(detailsKey(press('2', { shiftKey: true }), free)).toBeUndefined()
-    expect(detailsKey(press('2', { altKey: true }), free)).toBeUndefined()
-    expect(detailsKey(press('3'), free)).toBeUndefined()
+  it('Strg/Cmd+1 und 2 tun nichts mehr: es gibt nur noch eine Ansicht', () => {
+    expect(detailsKey(press('1'), free)).toBeUndefined()
+    expect(detailsKey(press('2'), free)).toBeUndefined()
   })
 
   it('nichts unter einem Dialog oder der Dateisuche, nichts schon Behandeltes', () => {

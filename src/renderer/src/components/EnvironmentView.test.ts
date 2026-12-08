@@ -202,14 +202,6 @@ describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
     const unknown = await view([session({ id: 'x', title: 'Ohne Stand' })])
     expect(unknown.wrapper.find('.counts').exists()).toBe(false)
   })
-
-  it('der Hinweis zu `/bg` steht einmal über dem Raster, wenn eine Session in einem Terminal läuft', async () => {
-    const without = await view()
-    expect(without.wrapper.find('.bg-hint').exists()).toBe(false)
-    without.wrapper.unmount()
-    const withTerminal = await view([review, session({ id: 't', title: 'Im Terminal', status: 'free', location: 'terminal' })])
-    expect(withTerminal.wrapper.get('.bg-hint code').text()).toBe('/bg')
-  })
 })
 
 describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {

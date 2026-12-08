@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * Die Aktionen unten in den Ticket-Details, in einer Zeile; darüber, was der
- * Hauptknopf bewirkt. Schließen fragt immer nach, Archivieren bei einem
+ * Die Aktionen unten in den Ticket-Details, in einer Zeile. Was ein Knopf
+ * bewirkt oder warum er nicht geht, steht in seinem Tooltip. Schließen fragt immer nach, Archivieren bei einem
  * offenen Ticket (`ask`); die Rückfrage zeigen die Details.
  */
 import { computed, toRef } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
+import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { shortcutsFor } from '../../shortcuts'
@@ -22,9 +23,8 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 
-const { refusal, next, openFirst, entry, template, footerHint, primary } = useTicketNextStep(toRef(props, 'ticket'), {
+const { refusal, next, openFirst, entry, template, primary } = useTicketNextStep(toRef(props, 'ticket'), {
   closed: toRef(props, 'closed'),
-  reopenable: toRef(props, 'reopenable'),
   busy: toRef(props, 'busy')
 })
 
@@ -43,11 +43,12 @@ const startDisabled = computed(() => !next.value?.canStart || props.busy || !!st
 const startTitle = computed(() => {
   if (startup.sessionBlockText) return startup.sessionBlockText
   const current = start.value
-  if (!current?.step.canStart) return undefined
+  if (!current?.step.canStart) return current?.step.reason ? t.value.workflow.startRefusal[current.step.reason] : undefined
   const picker = t.value.workflow.templates.picker
   return `${picker.startWith(current.template.name)}. ${workflow.phaseExplain(current.step.phase)} (${shortcut.label('Enter')}). ${picker.altHint}`
 })
-const hintDescribedBy = computed(() => (footerHint.value ? 'ticket-footer-hint' : undefined))
+/** „Wieder öffnen“ sagt im Tooltip, welchen Status es zurückholt. */
+const reopenTitle = computed(() => t.value.workflow.reopen.hint(trackerStatus(props.ticket.resolvedFrom)))
 
 function archive(): void {
   if (archiveNeedsConfirmation(props.ticket)) return emit('ask', 'archive')
@@ -57,29 +58,28 @@ function archive(): void {
 
 <template>
   <footer>
-    <p v-if="footerHint" id="ticket-footer-hint" class="hint">{{ footerHint }}</p>
     <div class="actions">
       <button v-if="archived" type="button" class="button" :disabled="busy" @click="workflow.restoreTicket(ticket.path)">
         <AppIcon name="history" /> {{ t.workflow.ticket.restore }}
       </button>
-      <button v-else type="button" class="button quiet archive-action" :disabled="busy" @click="archive">
-        {{ t.workflow.ticket.archive }}
+      <button v-else type="button" class="button quiet archive-action" :disabled="busy" :title="t.workflow.ticket.archive" @click="archive">
+        <AppIcon name="archive" /><span class="archive-label">{{ t.workflow.ticket.archive }}</span>
       </button>
-      <button v-if="reopenable" type="button" class="button" :disabled="busy" @click="workflow.reopenTicket(ticket.path)">
+      <button v-if="reopenable" type="button" class="button" :title="reopenTitle" :disabled="busy" @click="workflow.reopenTicket(ticket.path)">
         <AppIcon name="history" /> {{ t.workflow.reopen.action }}
       </button>
       <template v-if="!closed">
-        <span class="close-wrap" :title="refusalText">
-          <button
-            type="button"
-            class="button"
-            :disabled="closeDisabled"
-            :aria-describedby="closeDescribedBy"
-            @click="emit('ask', 'resolve')"
-          >
-            {{ t.workflow.ticket.resolve }}
-          </button>
-        </span>
+        <!-- Gesperrt bleibt der Knopf erreichbar (`aria-disabled`): Tastatur und Vorleser erfahren den Grund. -->
+        <button
+          type="button"
+          class="button resolve-action"
+          :aria-disabled="closeDisabled ? 'true' : undefined"
+          :title="refusalText"
+          :aria-describedby="closeDescribedBy"
+          @click="closeDisabled || emit('ask', 'resolve')"
+        >
+          {{ t.workflow.ticket.resolve }}
+        </button>
         <span v-if="refusal" id="ticket-close-refusal" class="visually-hidden">{{ refusalText }}</span>
       </template>
       <button
@@ -105,7 +105,6 @@ function archive(): void {
           class="button primary main"
           :disabled="startDisabled"
           :title="startTitle"
-          :aria-describedby="hintDescribedBy"
           @click="(event: MouseEvent) => primary(event.altKey)"
         >
           <AppIcon name="play" /> {{ start.template.name }}
@@ -116,21 +115,11 @@ function archive(): void {
 </template>
 
 <style scoped>
-/* Aktionen unten fest, in einer Zeile; darüber, was der Hauptknopf bewirkt. */
+/* Aktionen unten fest, in einer Zeile. */
 footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px;
+  padding: 12px 20px;
+  background: var(--surface);
   border-top: 1px solid var(--line);
-}
-
-.hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 .actions {
@@ -141,25 +130,58 @@ footer {
   gap: 8px;
 }
 
-.close-wrap {
-  display: inline-flex;
-}
-
-/* Seltener und folgenreicher als Schließen und Starten: abgesetzt links. */
+/* Seltener und folgenreicher als Schließen und Starten: abgesetzt links, leise. */
 .archive-action {
+  margin-inline-start: -8px;
   margin-inline-end: auto;
   padding-inline: 8px;
 }
 
+.actions .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Schließen geht noch nicht: sichtbar zurückgenommen, aber fokussierbar, der Grund im Tooltip. */
+.resolve-action[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.resolve-action[aria-disabled='true']:hover {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+/*
+ * Schmales Panel: Archivieren nur als Symbol (Name im Tooltip und für Vorleser),
+ * damit Schließen und Start in eine Zeile passen.
+ */
+@container details (max-width: 520px) {
+  .archive-action {
+    width: 34px;
+    padding-inline: 0;
+  }
+
+  .archive-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Sehr schmal: die Knöpfe teilen sich die Breite, höchstens zwei Zeilen. */
 @container details (max-width: 360px) {
-  .actions > *,
-  .close-wrap .button {
+  .actions > * {
     flex: 1 1 auto;
   }
 
   .archive-action {
-    margin-inline-end: 0;
+    margin-inline: 0;
   }
 }
 </style>

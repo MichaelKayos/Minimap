@@ -6,7 +6,6 @@ import {
   contextSessionIds,
   fileSessionContext,
   isFullscreen,
-  showsBgHint,
   showsFeaturesAfterBack,
   startsInTerminal,
   unfinishedBuild
@@ -81,15 +80,6 @@ describe('fileSessionContext', () => {
   it('nennt eine Datei, bei mehreren ihre Zahl', () => {
     expect(fileSessionContext(['src/a.ts'])).toMatch(/^Mit der Datei src\/a\.ts\./)
     expect(fileSessionContext(['a', 'b', 'c'])).toMatch(/^Mit 3 Dateien\./)
-  })
-})
-
-describe('showsBgHint', () => {
-  it('nur, wenn eine Session in einem Terminal läuft, nicht in einem anderen Programm', () => {
-    expect(showsBgHint(undefined)).toBe(false)
-    expect(showsBgHint([session({ location: 'background' })])).toBe(false)
-    expect(showsBgHint([session({ location: 'terminal', hostApp: 'vscode' })])).toBe(false)
-    expect(showsBgHint([session({ location: 'background' }), session({ location: 'terminal' })])).toBe(true)
   })
 })
 

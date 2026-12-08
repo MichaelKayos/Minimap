@@ -16,6 +16,22 @@ type BoardText = WorkflowText['board']
 /** Die Zähler „braucht dich“ und „läuft“ filtern die Karten, wie im Raster. */
 export type Attention = 'needs-you' | 'running'
 
+/**
+ * Die Beschreibung als reiner Text für eine Zeile auf der Karte: ohne Zeichen für
+ * Betonung, Code und Links, damit dort kein `**fett**` steht. Die Details stellen
+ * sie als Markdown dar.
+ */
+export function plainDescription(text: string): string {
+  return text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?![\w*])/g, '$1$2')
+    .replace(/^\s*(?:[-*+]|\d+\.|#+|>)\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** Eingestellt, geschlossen oder archiviert: nur noch Lesen, kein Ziehen und Verschieben. */
 export function canWorkOn(ticket: Pick<Ticket, 'status'>, feature: Pick<Feature, 'sunset'> | undefined): boolean {
   return !feature?.sunset && !isClosed(ticket) && !isArchived(ticket)

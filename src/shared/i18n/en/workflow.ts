@@ -67,7 +67,14 @@ export const workflow: Messages['workflow'] = {
     searchShortcut: (shortcut) => `Search: ${shortcut}`,
     showSunset: (count) => `Show sunsetted (${count})`,
     sunsetBadge: 'Sunsetted',
-    allSunset: 'All features in this folder have been sunset.'
+    allSunset: 'All features in this folder have been sunset.',
+    menu: {
+      label: (title) => `Actions for ${title}`,
+      open: 'Open board',
+      startSession: 'New session in this feature',
+      edit: 'Edit feature …',
+      sunset: 'This feature has been sunset.'
+    }
   },
   counts: {
     open: 'open',
@@ -153,9 +160,8 @@ export const workflow: Messages['workflow'] = {
   ticket: {
     label: 'Ticket details',
     close: 'Hide details (Esc)',
-    overview: 'Overview',
-    markdown: 'Markdown',
-    view: 'Ticket view',
+    openFile: (path) => `Open ticket file: ${path}`,
+    openAsFile: 'Open as file',
     column: 'Workflow column',
     fromStage: 'Column set in the ticket (stage)',
     fromStatus: 'Column follows the ticket status',
@@ -190,7 +196,7 @@ export const workflow: Messages['workflow'] = {
     removeCriterion: (label) => `Remove criterion "${label}"`,
     sessions: 'Sessions',
     sessionUnknownLocation: 'Where this session runs is unknown, so it cannot be opened.',
-    noSessions: 'No session for this ticket yet.',
+    noSessions: 'none',
     unknownSession: (id) => `Session ${id.slice(0, 8)} (no longer listed)`,
     resolve: 'Close ticket …',
     archive: 'Archive',
@@ -239,20 +245,12 @@ export const workflow: Messages['workflow'] = {
   ticketDetails: {
     readOnly: 'Read only',
     readOnlyReason: {
-      archived: 'The ticket is archived. Restoring makes it editable again.',
-      sunset: 'The feature has been sunset. Archiving still works.',
-      closed: 'The ticket is closed. "Reopen" brings back the status it had before closing; archiving still works.'
+      archived: 'archived',
+      sunset: 'feature sunset',
+      closed: 'closed'
     },
     saving: 'Saving …',
-    closeHint: 'Closing sets the status to resolved; the ticket is then read only.',
-    startHint: (column) => (column
-      ? `Opens "New session" and moves the ticket to "${column}".`
-      : 'Opens "New session"; the ticket stays in its column.'),
     openSession: 'Open session',
-    openHint: {
-      'needs-you': 'The linked session needs you.',
-      running: 'The linked session is still running.'
-    },
     dismiss: 'Hide notice',
     viewFile: 'View file',
     removedCriterion: (label) => `Criterion "${label}" removed.`,

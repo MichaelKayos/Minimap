@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Das Kontextmenü im Session-Baum (sessions/42). In der Oberfläche statt nativ:
+ * Das Kontextmenü im Session-Baum (sessions/42) und in der Featureliste. In der Oberfläche statt nativ:
  * So geht es mit Pfeiltasten, Pos1/Ende und Buchstaben, und Esc wie Tab geben
  * den Fokus an die Zeile zurück, aus der es kam. Gesperrte Einträge bleiben
  * erreichbar (`aria-disabled`), damit auch Tastatur und Vorleser den Grund
@@ -102,7 +102,7 @@ function closeQuietly(): void {
 </script>
 
 <template>
-  <div ref="menu" class="tree-menu" role="menu" :aria-label="label" :style="position" @keydown="onKeydown">
+  <div ref="menu" class="context-menu" role="menu" :aria-label="label" :style="position" @keydown="onKeydown">
     <!-- Nach Stelle, nicht nach Text: Ändert sich ein Eintrag live („Beenden …“ wird „Fortsetzen“), bleibt der Fokus. -->
     <template v-for="(item, index) in items" :key="index">
       <div v-if="item.separated" class="separator" role="separator"></div>
@@ -123,7 +123,7 @@ function closeQuietly(): void {
 </template>
 
 <style scoped>
-.tree-menu {
+.context-menu {
   position: fixed;
   -webkit-app-region: no-drag;
   z-index: 60;

@@ -70,8 +70,7 @@ async function setColumn(event: Event): Promise<void> {
       <dd>
         <span v-if="fixedColumn !== undefined" class="value">{{ fixedColumn }}</span>
         <template v-else-if="columnByStatus">
-          <span class="value">{{ workflow.columnTitle(column) }}</span>
-          <small class="muted">{{ t.workflow.ticket.columnByStatus }}</small>
+          <span class="value" :title="t.workflow.ticket.columnByStatus">{{ workflow.columnTitle(column) }}</span>
         </template>
         <TicketColumnSelect
           v-else

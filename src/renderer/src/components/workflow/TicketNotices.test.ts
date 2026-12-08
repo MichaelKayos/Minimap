@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../../tests/unit/mount'
+import { useTerminalsStore } from '../../stores/terminals'
 import type { PendingChange } from './ticket-view'
 import TicketNotices from './TicketNotices.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
@@ -39,9 +40,9 @@ describe('TicketNotices', () => {
     expect(box.text()).toContain('inzwischen geändert')
     const buttons = box.findAll('button').map((one) => one.text())
     expect(buttons).toEqual(['Auf neuem Stand anwenden', 'Meine Änderung verwerfen', 'Datei ansehen'])
+    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined)
     await box.findAll('button')[2]!.trigger('click')
-    expect(workflow.tab).toBe('markdown')
-    expect(wrapper.findAll('.ticket-notice.error button').map((one) => one.text())).not.toContain('Datei ansehen')
+    expect(show).toHaveBeenCalledWith(two.path)
     await wrapper.findAll('.ticket-notice.error button')[1]!.trigger('click')
     expect(workflow.pending.size).toBe(0)
     expect(wrapper.find('.notices').exists()).toBe(false)

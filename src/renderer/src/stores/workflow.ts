@@ -205,7 +205,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const view = ref<WorkflowView>()
   const featureId = ref<string>()
   const ticketPath = ref<string>()
-  const tab = ref<'overview' | 'markdown'>('overview')
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
   const featureQuery = ref('')
@@ -591,7 +590,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     api.workflow.setPreferences({ layout: value })
   }
 
-  function showBoard(id: string): void {
+  /** Wählt ein Feature; ein anderes beginnt ohne Suche, Hinweis und offenes Ticket. */
+  function selectFeature(id: string): void {
     if (id !== featureId.value) {
       showNotice('board', undefined)
       query.value = ''
@@ -599,7 +599,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
       ticketPath.value = undefined
     }
     featureId.value = id
+  }
+
+  function showBoard(id: string): void {
+    selectFeature(id)
     view.value = 'board'
+  }
+
+  /** „Feature bearbeiten“ aus der Übersicht: wählt das Feature, ohne die Ansicht zu wechseln. */
+  function editFeature(id: string): void {
+    selectFeature(id)
+    editFeatureOpen.value = true
   }
 
   function close(): void {
@@ -613,7 +623,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (!found) return
     showBoard(found.feature)
     if (ticketPath.value !== path) {
-      tab.value = 'overview'
       // Eine nicht gespeicherte Änderung bleibt beim Ticket stehen und zeigt sich wieder.
       const waiting = pending.value.get(path)
       showNotice('ticket', waiting ? pendingNotice(waiting) : undefined)
@@ -1211,7 +1220,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     ticketsOf,
     ticketPath,
     ticket,
-    tab,
     query,
     featureQuery,
     openOnly,
@@ -1232,6 +1240,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     newBugOpen,
     sunsetOpen,
     editFeatureOpen,
+    editFeature,
     isBusy,
     isSunset,
     typeName,
