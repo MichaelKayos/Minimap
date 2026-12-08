@@ -58,3 +58,9 @@ Vorher → nachher:
 - SSR zeigt nur den Stand vor `onMounted`. Die späteren Zustände (Plan geladen, eingerichtet, Fehler; Karten mit Übersicht; Nachrichten in der Leseansicht) prüfen die E2E-Tests, die SSR-Tests nicht. „Neuere Einrichtung“ und „Fehler, ohne dass etwas angelegt wurde“ prüft kein Test im Dialog; die Textwahl dafür ist von Hand nachvollzogen.
 - CSS mit dem Markup verschoben, Selektoren und Werte unverändert: `TileSurface.vue`, `RecentCard.vue`, `PermissionModes.vue`, `TicketPreset.vue`, `SetupPlanList.vue`. `RecentCard.vue` hat eine eigene Kopie der kleinen Regel `.status-dot`, weil StartPage sie für „braucht dich“ weiter braucht (kein Dupe-Befund). Das überschneidet sich mit Ticket 11 (CSS-Dupes), das noch nicht gelandet ist.
 - Kein Blick auf die laufende App außerhalb der E2E-Tests.
+
+**Beim Zusammenführen mit Ticket 11 (a68956f):**
+- `setup/SetupPlanList.vue` hatten beide Tickets angelegt. Es bleibt eine Komponente: die von Ticket 11 mit den `.plan`-Stilen, dazu `v-if="items.length"` aus Ticket 16. `SetupDialog.vue` ruft sie ohne eigenes `v-if` auf; `SetupParts.test.ts` gilt unverändert.
+- `RecentCard.vue` nutzt `StartCardLabel.vue` (Name und Pfad) und den Kreis `.spinner` aus App.vue, beide aus Ticket 11; die eigenen Kopien sind entfernt. Die Kopie von `.status-dot` entfällt: StartPage gestaltet den Punkt in den Karten mit `.cards :deep(.status-dot)` in derselben Regel (gleiche Spezifität wie vorher).
+- `NewSessionDialog.vue`: Grundlage ist die Fassung von Ticket 11 mit `OrderedPair`; darin `TicketPreset`, `PermissionModes`, `summaryToggle` und der gemeinsame `v-if="changed"`-Block aus Ticket 16.
+- Danach: `npm run check` Exit 0, `dupes` in `.vue` nur EnvironmentView ↔ BoardSummary, `dead-code` ohne Befund, keine der betroffenen Templates über zyklomatisch 20 oder kognitiv 15.
