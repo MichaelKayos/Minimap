@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -9,17 +9,20 @@ import type { DirectRun, LoginShell } from './unix'
 
 const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 })
 
+/** Login-Shell und erwartete Wahl, auch für eine zweite Implementierung (technik/62). */
+interface ShellCase {
+  name: string
+  shell: string | null
+  expected: { shell: string; script: 'zsh' | 'bash' }
+}
+
+/** `zsh`: das Skript von macOS (`whence`), `bash`: das für bash. */
+const SCRIPTS = { zsh: RESOLVE_SCRIPT, bash: BASH_RESOLVE_SCRIPT }
+const shellCases = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'linux-shell.json'), 'utf8')) as ShellCase[]
+
 describe('Linux: welche Shell die App fragt', () => {
-  it('nimmt zsh mit dem Skript von macOS', () => {
-    expect(linuxShellFor('/usr/bin/zsh')).toEqual({ shell: '/usr/bin/zsh', resolveScript: RESOLVE_SCRIPT })
-  })
-
-  it('nimmt bash mit dem Skript für bash', () => {
-    expect(linuxShellFor('/bin/bash')).toEqual({ shell: '/bin/bash', resolveScript: BASH_RESOLVE_SCRIPT })
-  })
-
-  it.each(['/usr/bin/fish', '/bin/sh', undefined])('fragt bei %s bash', (shell) => {
-    expect(linuxShellFor(shell)).toEqual({ shell: 'bash', resolveScript: BASH_RESOLVE_SCRIPT })
+  it.each(shellCases)('$name', ({ shell, expected }) => {
+    expect(linuxShellFor(shell ?? undefined)).toEqual({ shell: expected.shell, resolveScript: SCRIPTS[expected.script] })
   })
 
   it('sucht die Einstellungen der Firma unter /etc/claude-code', () => {

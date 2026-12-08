@@ -1,0 +1,92 @@
+[
+  {
+    "name": "startet ein Programm direkt, mit den exportierten Variablen der Shell",
+    "output": "claude: command\n\u0000/Users/alice/.local/bin/claude\n\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "direct",
+      "file": "/Users/alice/.local/bin/claude",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  },
+  {
+    "name": "bleibt bei einem alias auf dem Weg über die Shell",
+    "output": "claude: alias\n\u0000/Users/alice/.local/bin/claude\n\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "shell",
+      "reason": "alias",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  },
+  {
+    "name": "bleibt bei einem function auf dem Weg über die Shell",
+    "output": "claude: function\n\u0000/Users/alice/.local/bin/claude\n\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "shell",
+      "reason": "function",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  },
+  {
+    "name": "bleibt bei einem builtin auf dem Weg über die Shell",
+    "output": "claude: builtin\n\u0000/Users/alice/.local/bin/claude\n\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "shell",
+      "reason": "builtin",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  },
+  {
+    "name": "bleibt bei einem reserved auf dem Weg über die Shell",
+    "output": "claude: reserved\n\u0000/Users/alice/.local/bin/claude\n\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "shell",
+      "reason": "reserved",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  },
+  {
+    "name": "meldet ein fehlendes claude",
+    "output": "claude: none\n\u0000\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "missing",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  },
+  {
+    "name": "bleibt bei einem Programm ohne absoluten Pfad auf dem Weg über die Shell",
+    "output": "claude: command\n\u0000claude\n\u0000PATH=/opt/homebrew/bin:/usr/bin\u0000HOME=/Users/alice\u0000MULTI=eins\nzwei\u0000PWD=/irgendwo\u0000SHLVL=2\u0000_=/usr/bin/env\u0000",
+    "expected": {
+      "kind": "shell",
+      "reason": "command",
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin",
+        "HOME": "/Users/alice",
+        "MULTI": "eins\nzwei"
+      }
+    }
+  }
+]
