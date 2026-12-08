@@ -1,0 +1,348 @@
+{
+  "shimTargetOf": [
+    {
+      "name": "liest das Ziel aus dem npm-Shim",
+      "text": "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n\nIF EXIST \"%dp0%\\node.exe\" (\n  SET \"_prog=%dp0%\\node.exe\"\n) ELSE (\n  SET \"_prog=node\"\n  SET PATHEXT=%PATHEXT:;.JS;=;%\n)\n\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\n",
+      "expected": "node_modules\\@anthropic-ai\\claude-code\\cli.js"
+    },
+    {
+      "name": "nimmt bei mehreren Zielen das letzte",
+      "text": "\"%dp0%\\erstes.js\" %*\r\n\"%dp0%\\zweites.js\" %*\r\n",
+      "expected": "zweites.js"
+    },
+    {
+      "name": "findet kein Ziel ohne %*",
+      "text": "\"%dp0%\\cli.js\"\r\n",
+      "expected": null
+    },
+    {
+      "name": "findet kein Ziel in einer Batch-Datei ohne Aufruf",
+      "text": "@echo nichts\r\n",
+      "expected": null
+    },
+    {
+      "name": "liest %~dp0 mit Tilde",
+      "text": "@\"%~dp0\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe\" %*\r\n",
+      "expected": "node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"
+    },
+    {
+      "name": "liest %dp0% ohne Tilde",
+      "text": "\"%dp0%\\bin\\claude.exe\" %*",
+      "expected": "bin\\claude.exe"
+    },
+    {
+      "name": "lässt Leerzeichen vor %* zu",
+      "text": "\"%~dp0\\cli.js\"   %*",
+      "expected": "cli.js"
+    }
+  ],
+  "searchFoldersOf": [
+    {
+      "name": "zerlegt den PATH und hängt den Benutzerordner an",
+      "pathValue": "C:\\a;D:\\b",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "C:\\a",
+        "D:\\b",
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    },
+    {
+      "name": "nimmt Anführungszeichen weg",
+      "pathValue": "\"C:\\Program Files\\x\";\"D:\\y\"",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "C:\\Program Files\\x",
+        "D:\\y",
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    },
+    {
+      "name": "lässt relative Einträge weg",
+      "pathValue": "relativ;.;C:rel;C:\\a;sub\\dir",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "C:\\a",
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    },
+    {
+      "name": "lässt leere Einträge und Leerraum weg",
+      "pathValue": ";  ;C:\\a; ;",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "C:\\a",
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    },
+    {
+      "name": "kürzt Leerraum um einen Eintrag",
+      "pathValue": "  C:\\a  ",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "C:\\a",
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    },
+    {
+      "name": "behält UNC-Pfade und Wurzeln mit Schrägstrich",
+      "pathValue": "\\\\server\\share\\bin;/c/tools",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "\\\\server\\share\\bin",
+        "/c/tools",
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    },
+    {
+      "name": "ohne Benutzerordner bleibt nur der PATH",
+      "pathValue": "C:\\a",
+      "home": "",
+      "expected": [
+        "C:\\a"
+      ]
+    },
+    {
+      "name": "ein relativer Benutzerordner fällt weg",
+      "pathValue": "C:\\a",
+      "home": "home",
+      "expected": [
+        "C:\\a"
+      ]
+    },
+    {
+      "name": "leerer PATH lässt den Benutzerordner",
+      "pathValue": "",
+      "home": "C:\\Users\\alice",
+      "expected": [
+        "C:\\Users\\alice\\.local\\bin"
+      ]
+    }
+  ],
+  "chooseLaunch": [
+    {
+      "name": "nimmt claude.exe direkt",
+      "folders": [
+        "C:\\bin"
+      ],
+      "files": {
+        "C:\\bin\\claude.exe": ""
+      },
+      "expected": {
+        "found": "C:\\bin\\claude.exe",
+        "file": "C:\\bin\\claude.exe",
+        "prefixArgs": []
+      }
+    },
+    {
+      "name": "zieht claude.exe vor claude.cmd im selben Ordner",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.exe": "",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n\nIF EXIST \"%dp0%\\node.exe\" (\n  SET \"_prog=%dp0%\\node.exe\"\n) ELSE (\n  SET \"_prog=node\"\n  SET PATHEXT=%PATHEXT:;.JS;=;%\n)\n\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\n",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js": "",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe": ""
+      },
+      "expected": {
+        "found": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.exe",
+        "file": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.exe",
+        "prefixArgs": []
+      }
+    },
+    {
+      "name": "startet für claude.cmd aus npm das Skript mit Node aus dem PATH",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm",
+        "C:\\node"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n\nIF EXIST \"%dp0%\\node.exe\" (\n  SET \"_prog=%dp0%\\node.exe\"\n) ELSE (\n  SET \"_prog=node\"\n  SET PATHEXT=%PATHEXT:;.JS;=;%\n)\n\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\n",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js": "",
+        "C:\\node\\node.exe": ""
+      },
+      "expected": {
+        "found": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd",
+        "file": "C:\\node\\node.exe",
+        "prefixArgs": [
+          "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js"
+        ]
+      }
+    },
+    {
+      "name": "nimmt das node.exe neben claude.cmd vor dem aus dem PATH",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm",
+        "C:\\node"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n\nIF EXIST \"%dp0%\\node.exe\" (\n  SET \"_prog=%dp0%\\node.exe\"\n) ELSE (\n  SET \"_prog=node\"\n  SET PATHEXT=%PATHEXT:;.JS;=;%\n)\n\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\n",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js": "",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe": "",
+        "C:\\node\\node.exe": ""
+      },
+      "expected": {
+        "found": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd",
+        "file": "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe",
+        "prefixArgs": [
+          "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js"
+        ]
+      }
+    },
+    {
+      "name": "startet ein Programm, auf das claude.cmd zeigt, direkt",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@\"%~dp0\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe\" %*\r\n",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe": ""
+      },
+      "expected": {
+        "found": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd",
+        "file": "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe",
+        "prefixArgs": []
+      }
+    },
+    {
+      "name": "startet ein .cjs-Ziel mit Node",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "\"%dp0%\\cli.cjs\" %*",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\cli.cjs": "",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe": ""
+      },
+      "expected": {
+        "found": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd",
+        "file": "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe",
+        "prefixArgs": [
+          "C:\\Users\\alice\\AppData\\Roaming\\npm\\cli.cjs"
+        ]
+      }
+    },
+    {
+      "name": "startet ein .mjs-Ziel mit Node",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "\"%dp0%\\cli.mjs\" %*",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\cli.mjs": "",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe": ""
+      },
+      "expected": {
+        "found": "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd",
+        "file": "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe",
+        "prefixArgs": [
+          "C:\\Users\\alice\\AppData\\Roaming\\npm\\cli.mjs"
+        ]
+      }
+    },
+    {
+      "name": "überspringt einen Shim ohne Ziel und nimmt den nächsten Ordner",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm",
+        "C:\\bin"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@echo nichts\r\n",
+        "C:\\bin\\claude.exe": ""
+      },
+      "expected": {
+        "found": "C:\\bin\\claude.exe",
+        "file": "C:\\bin\\claude.exe",
+        "prefixArgs": []
+      }
+    },
+    {
+      "name": "überspringt einen Shim, dessen Ziel fehlt",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm",
+        "C:\\bin"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n\nIF EXIST \"%dp0%\\node.exe\" (\n  SET \"_prog=%dp0%\\node.exe\"\n) ELSE (\n  SET \"_prog=node\"\n  SET PATHEXT=%PATHEXT:;.JS;=;%\n)\n\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\n",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe": "",
+        "C:\\bin\\claude.exe": ""
+      },
+      "expected": {
+        "found": "C:\\bin\\claude.exe",
+        "file": "C:\\bin\\claude.exe",
+        "prefixArgs": []
+      }
+    },
+    {
+      "name": "überspringt einen unlesbaren Shim (null: Datei ohne lesbaren Inhalt)",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm",
+        "C:\\bin"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": null,
+        "C:\\bin\\claude.exe": ""
+      },
+      "expected": {
+        "found": "C:\\bin\\claude.exe",
+        "file": "C:\\bin\\claude.exe",
+        "prefixArgs": []
+      }
+    },
+    {
+      "name": "findet nichts, wenn das Ziel weder .exe noch Skript ist",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "\"%dp0%\\claude.bat\" %*",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.bat": "",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node.exe": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "findet nichts für ein Skript ohne node.exe",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm"
+      ],
+      "files": {
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\claude.cmd": "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n\nIF EXIST \"%dp0%\\node.exe\" (\n  SET \"_prog=%dp0%\\node.exe\"\n) ELSE (\n  SET \"_prog=node\"\n  SET PATHEXT=%PATHEXT:;.JS;=;%\n)\n\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\n",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "findet nichts ohne Treffer",
+      "folders": [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm",
+        "C:\\bin"
+      ],
+      "files": {},
+      "expected": null
+    },
+    {
+      "name": "findet nichts ohne Ordner",
+      "folders": [],
+      "files": {
+        "C:\\bin\\claude.exe": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "setzt einen Ordner mit Trenner am Ende richtig zusammen",
+      "folders": [
+        "C:\\bin\\"
+      ],
+      "files": {
+        "C:\\bin\\claude.exe": ""
+      },
+      "expected": {
+        "found": "C:\\bin\\claude.exe",
+        "file": "C:\\bin\\claude.exe",
+        "prefixArgs": []
+      }
+    }
+  ]
+}
