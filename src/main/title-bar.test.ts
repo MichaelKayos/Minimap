@@ -1,22 +1,7 @@
-import type { BrowserWindow, WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { changeZoom, fitTitleBarOverlay, frameOptions, nextZoomLevel, overlayHeight, showAppMenu } from './title-bar'
 
-const electron = vi.hoisted(() => ({
-  windows: [] as unknown[],
-  popup: vi.fn(),
-  menu: true
-}))
-
-vi.mock('electron', () => ({
-  BrowserWindow: {
-    getAllWindows: () => electron.windows,
-    fromWebContents: (contents: unknown) =>
-      electron.windows.find((window) => (window as { webContents: unknown }).webContents === contents) ?? null
-  },
-  Menu: { getApplicationMenu: () => (electron.menu ? { popup: electron.popup } : null) }
-}))
-
-const { changeZoom, fitTitleBarOverlay, frameOptions, nextZoomLevel, overlayHeight, showAppMenu } = await import('./title-bar')
+const menu = { popup: vi.fn() }
 
 /** Ein Fenster mit Zoom wie in Electron: Faktor 1,2 hoch Stufe. */
 function fakeWindow(level = 0) {
@@ -36,9 +21,7 @@ function fakeWindow(level = 0) {
 }
 
 beforeEach(() => {
-  electron.windows.length = 0
-  electron.popup.mockClear()
-  electron.menu = true
+  menu.popup.mockClear()
 })
 
 describe('Optionen des Rahmens', () => {
@@ -71,23 +54,23 @@ describe('Zoom und Höhe der Fensterknöpfe', () => {
 
   it('passt die Knöpfe an, nur unter Windows und Linux und nur offene Fenster', () => {
     const window = fakeWindow(3)
-    fitTitleBarOverlay('win32', window as unknown as BrowserWindow)
+    fitTitleBarOverlay('win32', window)
     expect(window.setTitleBarOverlay).toHaveBeenCalledWith({ height: 69 })
-    fitTitleBarOverlay('darwin', window as unknown as BrowserWindow)
+    fitTitleBarOverlay('darwin', window)
     window.destroyed = true
-    fitTitleBarOverlay('linux', window as unknown as BrowserWindow)
+    fitTitleBarOverlay('linux', window)
     expect(window.setTitleBarOverlay).toHaveBeenCalledOnce()
   })
 
   it('zoomt das Fenster und passt die Knöpfe aller Fenster an', () => {
     const zoomed = fakeWindow()
     const other = fakeWindow()
-    electron.windows.push(zoomed, other)
-    for (let step = 0; step < 6; step++) changeZoom('win32', zoomed as unknown as BrowserWindow, 'in')
+    const open = [zoomed, other]
+    for (let step = 0; step < 6; step++) changeZoom('win32', zoomed, 'in', open)
     expect(zoomed.webContents.level).toBe(3)
     expect(zoomed.setTitleBarOverlay).toHaveBeenLastCalledWith({ height: 69 })
     expect(other.setTitleBarOverlay).toHaveBeenCalledTimes(6)
-    changeZoom('win32', zoomed as unknown as BrowserWindow, 'reset')
+    changeZoom('win32', zoomed, 'reset', open)
     expect(zoomed.webContents.level).toBe(0)
     expect(zoomed.setTitleBarOverlay).toHaveBeenLastCalledWith({ height: 40 })
   })
@@ -96,18 +79,15 @@ describe('Zoom und Höhe der Fensterknöpfe', () => {
 describe('App-Menü als Popup (☰ und Alt allein)', () => {
   it('öffnet das Menü an der Stelle, in Pixeln des Fensters', () => {
     const window = fakeWindow(1)
-    electron.windows.push(window)
-    showAppMenu('win32', window.webContents as unknown as WebContents, { x: 6, y: 35 })
-    expect(electron.popup).toHaveBeenCalledWith({ window, x: 7, y: 42 })
+    showAppMenu('win32', menu, window, { x: 6, y: 35 })
+    expect(menu.popup).toHaveBeenCalledWith({ window, x: 7, y: 42 })
   })
 
   it('unter macOS, ohne Fenster oder ohne Menü geschieht nichts', () => {
     const window = fakeWindow()
-    electron.windows.push(window)
-    showAppMenu('darwin', window.webContents as unknown as WebContents, { x: 0, y: 40 })
-    showAppMenu('win32', {} as WebContents, { x: 0, y: 40 })
-    electron.menu = false
-    showAppMenu('linux', window.webContents as unknown as WebContents, { x: 0, y: 40 })
-    expect(electron.popup).not.toHaveBeenCalled()
+    showAppMenu('darwin', menu, window, { x: 0, y: 40 })
+    showAppMenu('win32', menu, null, { x: 0, y: 40 })
+    showAppMenu('linux', null, window, { x: 0, y: 40 })
+    expect(menu.popup).not.toHaveBeenCalled()
   })
 })

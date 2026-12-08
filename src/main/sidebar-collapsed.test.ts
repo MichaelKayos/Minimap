@@ -3,14 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[], item: { checked: true } as { checked: boolean } | null }))
-vi.mock('electron', () => ({
-  app: { getPath: () => electron.userData },
-  BrowserWindow: { getAllWindows: () => [{ webContents: {} }] },
-  Menu: { getApplicationMenu: () => ({ getMenuItemById: () => electron.item }) }
-}))
+const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[] }))
+vi.mock('./app-data', async () => {
+  const { createAppData } = await import('./adapters/app-data')
+  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
+})
 vi.mock('./logger', () => ({ logError: vi.fn() }))
-vi.mock('./ipc/publish', () => ({ publish: (_target: unknown, _event: unknown, value: unknown) => electron.sent.push(value) }))
+vi.mock('./ipc/publish', () => ({ broadcast: (_event: unknown, value: unknown) => electron.sent.push(value) }))
 
 /** Ein frisches Modul: wie ein neuer Start der App. */
 const fresh = async () => {
@@ -23,7 +22,6 @@ describe('Seitenleiste eingeklappt merken (app-rahmen/31)', () => {
   beforeEach(() => {
     electron.userData = mkdtempSync(join(tmpdir(), 'minimap-eingeklappt-'))
     electron.sent = []
-    electron.item = { checked: true }
     file = join(electron.userData, 'settings.json')
   })
   afterEach(() => rmSync(electron.userData, { recursive: true, force: true }))
@@ -52,22 +50,17 @@ describe('Seitenleiste eingeklappt merken (app-rahmen/31)', () => {
     expect(electron.sent).toEqual([true])
   })
 
-  it('hält das Häkchen im Menü im Gleichschritt: Häkchen heißt „zu sehen“', async () => {
+  it('meldet dem Menü jeden Stand, auch ohne Änderung: Electron legt das Häkchen beim Klick selbst um', async () => {
     const module = await fresh()
+    const shown: boolean[] = []
+    const stop = module.onSidebarCollapsedSet(() => shown.push(module.sidebarCollapsed()))
     module.setSidebarCollapsed(true)
-    expect(electron.item?.checked).toBe(false)
+    module.setSidebarCollapsed(true)
     module.setSidebarCollapsed(false)
-    expect(electron.item?.checked).toBe(true)
-    // Electron legt das Häkchen beim Klick selbst um; der Abgleich holt es zurück.
-    electron.item!.checked = false
-    module.syncSidebarMenuItem()
-    expect(electron.item?.checked).toBe(true)
-  })
-
-  it('übersteht ein Menü ohne den Eintrag', async () => {
-    electron.item = null
-    const module = await fresh()
-    expect(() => module.setSidebarCollapsed(true)).not.toThrow()
+    expect(shown).toEqual([true, true, false])
+    stop()
+    module.setSidebarCollapsed(true)
+    expect(shown).toHaveLength(3)
   })
 
   it('ignoriert ungültige Werte und eine kaputte Datei', async () => {

@@ -1,6 +1,6 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { app, BrowserWindow, type BaseWindow } from 'electron'
+import { app, BrowserWindow, Menu, type BaseWindow } from 'electron'
 import { appInfo } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
@@ -18,7 +18,7 @@ import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
 import { askToLeave } from './leave'
 import type { Page } from './ports/page'
-import { fitTitleBarOverlay, frameOptions } from './title-bar'
+import { changeZoom, fitTitleBarOverlay, frameOptions, showAppMenu, type ZoomStep } from './title-bar'
 import type { PlatformId } from './ports/host-platform'
 
 let startWindow: BrowserWindow | undefined
@@ -243,6 +243,19 @@ export function showEnvironmentWindow(environment: Environment): {
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
   return { window, page: window.webContents, opened: true }
+}
+
+/**
+ * Öffnet das App-Menü als Popup im Fenster der Seite, an einer Stelle der Seite
+ * in CSS-Pixeln: ☰ in der Titelzeile oder Alt allein (app-rahmen/28).
+ */
+export function showAppMenuOn(host: PlatformId, page: Pick<Page, 'id'>, point: { x: number; y: number }): void {
+  showAppMenu<BrowserWindow>(host, Menu.getApplicationMenu(), windowOf(page) ?? null, point)
+}
+
+/** Zoomt das Fenster aus dem Menü; die Fensterknöpfe aller Fenster gehen mit (app-rahmen/28). */
+export function zoomWindow(window: WindowRef | undefined, step: ZoomStep): void {
+  if (window instanceof BrowserWindow) changeZoom(windowHost(), window, step, BrowserWindow.getAllWindows())
 }
 
 /** Die Umgebung, die die Seite zeigt. `null`: die Startseite oder kein Fenster der App. */

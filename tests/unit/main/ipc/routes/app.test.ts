@@ -6,12 +6,13 @@ import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { routeApp } from '../../../../../src/main/ipc/routes/app'
 
 const openExternal = fakeSystemHost().shell.openUrl
-vi.mock('../../../../../src/main/windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn(), showStartWindow: vi.fn() }))
-vi.mock('../../../../../src/main/claude-check', () => ({ checkClaude: vi.fn() }))
+const showAppMenuOn = vi.hoisted(() => vi.fn())
+vi.mock('../../../../../src/main/windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn(), showAppMenuOn, showStartWindow: vi.fn() }))
 vi.mock('../../../../../src/main/language', () => ({ chosenLanguage: vi.fn() }))
 vi.mock('../../../../../src/main/leave', () => ({ answerLeave: vi.fn() }))
 vi.mock('../../../../../src/main/logger', () => ({ reportUiError: vi.fn() }))
 vi.mock('../../../../../src/main/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
+vi.mock('../../../../../src/main/sidebar-collapsed', () => ({ setSidebarCollapsed: vi.fn(), sidebarCollapsed: vi.fn() }))
 vi.mock('../../../../../src/main/sidebar-width', () => ({ setSidebarWidth: vi.fn(), sidebarWidth: vi.fn() }))
 
 /** Die Nachricht „Link öffnen“, wie sie aus einem Fenster kommt. */
@@ -62,4 +63,20 @@ it('verwirft den sechsten Link eines Fensters in zehn Sekunden, ein anderes Fens
   vi.setSystemTime(1_010_000)
   open('https://example.com/spaeter', sender)
   expect(openExternal).toHaveBeenCalledTimes(7)
+})
+
+it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (app-rahmen/28)', () => {
+  const listeners = new Map<string, (input: unknown, sender: WebContents) => void>()
+  const router = {
+    handle: () => ({ dispose() {} }),
+    on: (entry: { channel: string }, listener: (input: unknown, sender: WebContents) => void) => {
+      listeners.set(entry.channel, listener)
+      return { dispose() {} }
+    }
+  } as unknown as AppRouter
+  routeApp(router, { id: 'win32' }, { status: vi.fn(), recheck: vi.fn() })
+
+  const sender = {} as WebContents
+  listeners.get(app.showMenu.channel)!({ x: 6, y: 35 }, sender)
+  expect(showAppMenuOn).toHaveBeenCalledExactlyOnceWith('win32', sender, { x: 6, y: 35 })
 })

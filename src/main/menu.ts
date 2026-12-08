@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { app, BrowserWindow, Menu, type BaseWindow } from 'electron'
+import { app, Menu, type BaseWindow } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
@@ -20,20 +20,25 @@ import { dialogHost, shellHost } from './system-host'
 import { showNotice } from './window-notice'
 import type { HostPlatform, PlatformId } from './ports/host-platform'
 import { claudeVersionOf } from './about'
-import { environmentOf, focusedPage, pageOfWindow, showStartWindow } from './windows'
+import { environmentOf, focusedPage, pageOfWindow, showStartWindow, zoomWindow } from './windows'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
 import { messages } from '../shared/i18n/current'
 import { claudeReady, onClaudeReadyChanged } from './claude-ready'
-import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE } from './menu-template'
+import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
-import { changeZoom } from './title-bar'
-import { sidebarCollapsed, syncSidebarMenuItem } from './sidebar-collapsed'
+import { onSidebarCollapsedSet, sidebarCollapsed } from './sidebar-collapsed'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
   const page = pageOfWindow(window)
   if (page) publish(page, entry, undefined)
+}
+
+/** Hakt „Ansicht → Seitenleiste“ passend zum Stand an: Häkchen heißt „Seitenleiste ist zu sehen“ (app-rahmen/31). */
+function syncSidebarMenuItem(): void {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(SIDEBAR_MENU_ID)
+  if (item) item.checked = !sidebarCollapsed()
 }
 
 /** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */
@@ -142,9 +147,7 @@ function buildMenu(platform: HostPlatform): void {
         openLogFolder: () =>
           void openFolder(logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
         setLanguage: setLanguageSetting,
-        zoom: (window, step) => {
-          if (window instanceof BrowserWindow) changeZoom(host, window, step)
-        }
+        zoom: zoomWindow
       }, {
         messages: messages(),
         language: languageSetting(),
@@ -165,6 +168,7 @@ export function installMenu(platform: HostPlatform): void {
   // Erst nach dem Anlegen: Das Fenster einer Umgebung ist dann als solches bekannt.
   app.on('browser-window-focus', () => setImmediate(updateEnvironmentItems))
   onClaudeReadyChanged(updateEnvironmentItems)
+  onSidebarCollapsedSet(syncSidebarMenuItem)
   onLanguageChanged((language) => {
     buildMenu(platform)
     broadcast(appContract.languageChanged, language)

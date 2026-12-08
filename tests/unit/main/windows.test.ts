@@ -8,7 +8,8 @@ const electron = vi.hoisted(() => ({
   focused: undefined as unknown,
   zoomFactor: 1,
   openExternal: vi.fn(),
-  app: { isPackaged: true, getAppPath: () => 'C:/repo' }
+  app: { isPackaged: true, getAppPath: () => 'C:/repo' },
+  menu: { popup: vi.fn() } as { popup: ReturnType<typeof vi.fn> } | null
 }))
 
 vi.mock('../../../src/main/app-files', () => ({ appInfo: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }) }))
@@ -39,7 +40,7 @@ vi.mock('electron', async () => {
       return window as unknown as BrowserWindow
     }
   }
-  return { app: electron.app, BrowserWindow, shell: { openExternal: electron.openExternal } }
+  return { app: electron.app, BrowserWindow, Menu: { getApplicationMenu: () => electron.menu }, shell: { openExternal: electron.openExternal } }
 })
 
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
@@ -66,6 +67,7 @@ beforeEach(async () => {
   state.windowStateOf.mockReturnValue({ x: 10, y: 20, width: 900, height: 600, maximized: false })
   electron.zoomFactor = 1
   electron.app.isPackaged = true
+  electron.menu = { popup: vi.fn() }
   windows = await import('../../../src/main/windows')
   windows.setWindowHost('win32')
 })
@@ -194,6 +196,23 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
     vi.resetModules()
     windows = await import('../../../src/main/windows')
     expect(() => windows.showStartWindow()).toThrow(/System/)
+  })
+
+  it('öffnet das App-Menü am Fenster der Seite, in Pixeln des Fensters (☰ und Alt allein)', () => {
+    const { window, page } = windows.showEnvironmentWindow(environment)
+    electron.zoomFactor = 1.2
+    windows.showAppMenuOn('win32', page, { x: 6, y: 35 })
+    expect(electron.menu!.popup).toHaveBeenCalledExactlyOnceWith({ window, x: 7, y: 42 })
+  })
+
+  it('ohne Fenster der Seite, ohne Menü oder unter macOS öffnet es nichts', () => {
+    const { page } = windows.showEnvironmentWindow(environment)
+    const popup = electron.menu!.popup
+    windows.showAppMenuOn('darwin', page, { x: 0, y: 40 })
+    windows.showAppMenuOn('win32', { id: -1 }, { x: 0, y: 40 })
+    electron.menu = null
+    windows.showAppMenuOn('linux', page, { x: 0, y: 40 })
+    expect(popup).not.toHaveBeenCalled()
   })
 })
 
