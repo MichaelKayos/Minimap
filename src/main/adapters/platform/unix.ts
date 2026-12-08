@@ -173,7 +173,6 @@ export function createUnixPlatform(
       }
     },
     readsLocalSettingsAtRepositoryRoot: true,
-    canSignalTerminalProcess: true,
     async shellVariables<Name extends string>(names: readonly Name[]) {
       // Die Meldung der Shell kann Werte enthalten, etwa mit `set -x`. Darum
       // kommt sie nicht weiter.

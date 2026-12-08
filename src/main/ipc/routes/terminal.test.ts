@@ -10,6 +10,7 @@ import { environmentOf, focusWindowOf } from '../../windows'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from './terminal'
+import { fakePtyPort } from '../../../../tests/fakes/pty'
 
 vi.mock('electron', () => ({}))
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
@@ -30,6 +31,7 @@ vi.mock('../publish', () => ({ publish: vi.fn() }))
 
 const done = vi.fn()
 const liveJobAttachId = vi.fn()
+const { port: pty } = fakePtyPort()
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -58,7 +60,7 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
   const dependencies = {
     platform: {},
     data: { liveJobAttachId },
-    spawnPty: undefined
+    pty
   } as unknown as TerminalDependencies
   routeTerminal(router, dependencies)
   const attach = handlers.get(terminal.attach.channel)!
@@ -126,7 +128,7 @@ describe('Entscheidungen beim Anhängen', () => {
     const sender = window()
     expect(await attachRoute()('s', sender)).toBe(true)
     expect(attachTerminal).toHaveBeenCalledWith(
-      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, undefined
+      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, pty
     )
     expect(releaseResume).toHaveBeenCalledWith('s', sender)
     expect(done).toHaveBeenCalledOnce()

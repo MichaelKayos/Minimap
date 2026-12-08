@@ -5,22 +5,18 @@
  * Der Nutzer antwortet im Terminal, die App nimmt nichts an.
  */
 import type { WebContents } from 'electron'
-import { spawn } from 'node-pty'
 import { newSession } from '../shared/contract/new-session'
-import { exitCodeOf, type StartTerminalData, type TerminalSize } from '../shared/terminal'
+import type { StartTerminalData, TerminalSize } from '../shared/terminal'
 import { publish } from './ipc/publish'
 import { scopeOf } from './ipc/window-scope'
-import { logError } from './logger'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
-import type { TerminalSpawner } from './terminals'
-
-type StartTerminalProcess = ReturnType<TerminalSpawner>
+import type { PtyHandle, PtyPort } from './ports/pty'
+import { exitCodeOfPty, ptyEnvironment } from './terminal-pty'
 
 interface StartTerminal {
   owner: WebContents
-  pty: StartTerminalProcess
-  canSignal: boolean
+  pty: PtyHandle
 }
 
 /**
@@ -45,20 +41,11 @@ export function writeStartTerminal(owner: WebContents, requestId: number, data: 
 }
 
 export function resizeStartTerminal(owner: WebContents, requestId: number, size: TerminalSize): void {
-  try {
-    own(owner, requestId)?.pty.resize(size.cols, size.rows)
-  } catch (error) {
-    // Der Prozess kann gerade zu Ende gegangen sein.
-    logError('Größe des Start-Terminals ändern', error)
-  }
+  own(owner, requestId)?.pty.resize(size.cols, size.rows)
 }
 
-function kill({ pty, canSignal }: StartTerminal): void {
-  try {
-    pty.kill(canSignal ? 'SIGTERM' : undefined)
-  } catch (error) {
-    logError('Start-Terminal beenden', error)
-  }
+function kill({ pty }: StartTerminal): void {
+  pty.kill('terminate')
 }
 
 /** Das Fenster verlässt die Bestätigung: Claude Code hört auf, ohne Session. */
@@ -73,13 +60,13 @@ export function closeStartTerminal(owner: WebContents, requestId: number): void 
  * `stdout`. Schließt, stürzt oder lädt das Fenster neu, endet der Prozess.
  */
 export function runInStartTerminal(
-  platform: Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess'>,
+  platform: Pick<HostPlatform, 'claudeTerminal'>,
   args: readonly string[],
   cwd: string,
   size: TerminalSize,
   owner: WebContents,
   requestId: number,
-  spawnPty: TerminalSpawner = spawn,
+  ptyPort: PtyPort,
   stop?: AbortSignal
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
@@ -89,14 +76,15 @@ export function runInStartTerminal(
   if (previous) kill(previous)
 
   const command = platform.claudeTerminal(args)
-  const pty = spawnPty(command.file, [...command.args], {
-    name: 'xterm-256color',
-    cols: size.cols,
-    rows: size.rows,
+  const pty = ptyPort.spawn({
+    file: command.file,
+    args: command.args,
     cwd,
-    env: command.env
+    env: ptyEnvironment(command.env),
+    cols: size.cols,
+    rows: size.rows
   })
-  const terminal: StartTerminal = { owner, pty, canSignal: platform.canSignalTerminalProcess }
+  const terminal: StartTerminal = { owner, pty }
   running.set(key, terminal)
 
   let collected = ''
@@ -123,7 +111,7 @@ export function runInStartTerminal(
       output.release()
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)
-      resolve({ stdout: collected, stderr: '', exitCode: exitCodeOf(exit) })
+      resolve({ stdout: collected, stderr: '', exitCode: exitCodeOfPty(exit) })
     })
   })
 }

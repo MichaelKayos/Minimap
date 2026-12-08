@@ -123,7 +123,6 @@ export const platform: HostPlatform = {
     return {}
   },
   readsLocalSettingsAtRepositoryRoot: !isWindows,
-  canSignalTerminalProcess: !isWindows,
   claudeDir: () => join(fixtureRoot, 'claude'),
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],

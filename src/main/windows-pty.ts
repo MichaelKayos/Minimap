@@ -4,7 +4,7 @@ import { CONNECTION_LOST_EXIT_CODE } from '../shared/terminal'
 import { logError, logInfo } from './logger'
 import { messages } from '../shared/i18n/current'
 import { timeOperation } from '../shared/timing'
-import type { TerminalSpawner } from './terminals'
+import type { HelperSpawner } from './adapters/node-pty/win32-transition'
 import helperPath from './windows-pty-process?modulePath'
 import type { PtyMessage, PtyRequest } from './windows-pty-host'
 
@@ -143,13 +143,13 @@ export function stopPtyHelper(): void {
 }
 
 /** ConPTY lädt native Bibliotheken. Alle Terminals laufen in einem gemeinsamen Helfer. */
-export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
+export const spawnWindowsPty: HelperSpawner = (file, args, options) => {
   const { child, terminals } = runningHelper()
   const id = ++nextId
   const events = new EventEmitter()
   let killed = false
-  let markStarted!: () => void
-  const ready = new Promise<void>((resolve) => (markStarted = resolve))
+  let markStarted!: (running: boolean) => void
+  const ready = new Promise<boolean>((resolve) => (markStarted = resolve))
   void timeOperation('terminal:conpty-start', () => ready)
   // Steht das Terminal nach 30 s nicht, hängt der Helfer: Er wird beendet, und
   // „Verbindung verloren“ greift für alle seine Terminals.
@@ -165,14 +165,14 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
     exited: false,
     started() {
       clearTimeout(starting)
-      markStarted()
+      markStarted(true)
     },
     finish(exit) {
       if (terminal.exited) return
       terminal.exited = true
       terminals.delete(id)
       clearTimeout(starting)
-      markStarted()
+      markStarted(false)
       events.emit('exit', exit)
     }
   }
@@ -193,7 +193,7 @@ export const spawnWindowsPty: TerminalSpawner = (file, args, options) => {
   } catch (error) {
     terminals.delete(id)
     clearTimeout(starting)
-    markStarted()
+    markStarted(false)
     throw error
   }
 

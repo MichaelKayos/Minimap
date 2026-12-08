@@ -14,8 +14,6 @@ export interface HostPlatform extends ClaudeProcess {
   findClaude(): Promise<ShellResult>
   /** Ob Claude Code die lokale Einstellungsdatei an der Wurzel des Repositorys sucht. */
   readsLocalSettingsAtRepositoryRoot: boolean
-  /** Ob sich einem Terminal-Prozess ein Signal wie SIGKILL schicken lässt. */
-  canSignalTerminalProcess: boolean
   /**
    * Die Werte genau dieser Variablen, so wie Claude Code sie bekommt.
    * Was nicht gesetzt ist, fehlt.

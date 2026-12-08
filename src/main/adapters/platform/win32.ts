@@ -124,7 +124,6 @@ export function createWindowsPlatform(
       }
     },
     readsLocalSettingsAtRepositoryRoot: false,
-    canSignalTerminalProcess: false,
     async shellVariables<Name extends string>(names: readonly Name[]) {
       const found: Partial<Record<Name, string>> = {}
       for (const name of names) {

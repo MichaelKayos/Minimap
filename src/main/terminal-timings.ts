@@ -22,7 +22,7 @@ const RESIZE_WINDOW_MS = 1_000
  * Beginnt mit dem Start der PTY. Startet ein Helfer sie erst noch, zählt ab
  * `ready`: Die Zeit des Helfers steht schon in `terminal:conpty-start`.
  */
-export function terminalTimings(ready?: Promise<void>): TerminalTimings {
+export function terminalTimings(ready?: Promise<unknown>): TerminalTimings {
   const write = timingSink()
   if (!write) return NOTHING
 

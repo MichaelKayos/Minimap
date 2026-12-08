@@ -10,7 +10,7 @@ import { timeOperation } from '../../../shared/timing'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { HostPlatform } from '../../ports/host-platform'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
-import type { TerminalSpawner } from '../../terminals'
+import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
 import { publish } from '../publish'
 import type { WebContents } from 'electron'
@@ -39,14 +39,13 @@ function dialogInput(environmentPath: string, request: NewSessionRequest, sender
 
 interface NewSessionRouteDependencies extends NewSessionDependencies {
   platform: NewSessionDependencies['platform'] &
-    Pick<HostPlatform, 'claudeTerminal' | 'canSignalTerminalProcess' | 'shellVariables'>
+    Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
-  /** Ohne gilt node-pty im Hauptprozess. */
-  spawnPty?: TerminalSpawner | undefined
+  pty: PtyPort
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
-  const { platform, data, spawnPty } = dependencies
+  const { platform, data, pty } = dependencies
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
   let shellVariables: Promise<Record<string, string | undefined>> | undefined
@@ -57,7 +56,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
         const input = request ? dialogInput(path, request, sender) : await startChoices(appData(), path)
         const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd, stop) =>
-          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty, stop))
+          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, stop))
         return startNewSession(
           dependencies,
           path,
