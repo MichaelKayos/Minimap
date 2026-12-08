@@ -8,8 +8,7 @@
  * prüfen nicht, ob sie in der Umgebung liegen. Das tun allein `resolve`,
  * `resolveEntry`, `resolveNew` und `checkReference`.
  *
- * Nicht hier: das Speichern des Editors an Ort und Stelle (`explorer/save.ts`)
- * und die Dateien der App (`ports/app-data.ts`).
+ * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
 
 /**

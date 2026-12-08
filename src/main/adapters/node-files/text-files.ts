@@ -18,28 +18,15 @@ import { checkReference, resolve, resolveEntry, resolveNew } from './resolve'
 let active = 0
 let generation = 0
 
-/**
- * Merkt, wann die App selbst eine Datei schreibt (`writing()` des Ports). Das
- * Speichern des Editors an Ort und Stelle (`explorer/save.ts`) läuft nicht über
- * den Port und meldet sich hier selbst.
- */
-export const writes = {
-  begin(): void {
-    active++
-    generation++
-  },
-  end(): void {
-    active--
-    generation++
-  }
-}
-
+/** Merkt, wann die App selbst eine Datei schreibt (`writing()` des Ports). */
 async function marked<T>(run: () => Promise<T>): Promise<T> {
-  writes.begin()
+  active++
+  generation++
   try {
     return await run()
   } finally {
-    writes.end()
+    active--
+    generation++
   }
 }
 

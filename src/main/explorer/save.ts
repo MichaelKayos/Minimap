@@ -1,26 +1,23 @@
-/** Schreibt, was der Editor der Vorschau meldet, in eine Datei der Umgebung. */
+/**
+ * Schreibt, was der Editor der Vorschau meldet, in eine Datei der Umgebung:
+ * über `writeText` des Datei-Ports, also über eine Temp-Datei, die die Datei
+ * ersetzt. Die Datei ist zu jedem Zeitpunkt der alte oder der neue Stand. Ein
+ * harter Verweis auf sie zeigt danach auf den alten Stand (dateien/25).
+ */
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import type { FileHandle } from 'node:fs/promises'
+import { access } from 'node:fs/promises'
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
-import { editorShape, type LineEnding } from '../../shared/text-shape'
-import { sha1OfBytes, readStart } from './preview'
-import { openNoFollow } from '../adapters/node-files/no-follow'
-import { environmentFiles as files, writes } from '../adapters/node-files/text-files'
+import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
+import { sha1OfBytes } from './preview'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
+import type { ReadResult, WriteExpectation } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 
 /** Der erste Zeilenumbruch gibt vor, welcher gilt. Ohne einen: LF (`editorShape`). */
 export const lineEndingOf = (text: string): LineEnding => editorShape.shapeOf(text).eol
-
-/**
- * Der Text des Editors hat immer LF. In der Datei gilt, was sie bisher hatte:
- * Zeilenende und BOM. Eine neue Datei bekommt LF ohne BOM.
- */
-export function encodeLike(text: string, current: Uint8Array | undefined): Buffer {
-  const shape = current ? editorShape.shapeOf(new TextDecoder('utf-8', { ignoreBOM: true }).decode(current)) : { bom: false, eol: '\n' as const }
-  return Buffer.from(editorShape.reshape(text, shape), 'utf8')
-}
 
 type Where = { path: string; exists: boolean } | { problem: string }
 
@@ -66,23 +63,36 @@ function describe(error: unknown): string {
   }
 }
 
-async function openForWriting(
-  path: string,
-  exists: boolean
-): Promise<{ file: FileHandle; created: boolean }> {
-  if (exists) {
-    try {
-      // Ohne `O_NONBLOCK` wartete das Öffnen einer Pipe auf einen Leser.
-      const file = await openNoFollow(path, constants.O_RDWR | (constants.O_NONBLOCK ?? 0))
-      return { file, created: false }
-    } catch (error) {
-      // Inzwischen gelöscht: Dann legt die App sie neu an.
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
+/** Die Datei, wie sie jetzt ist: ihre Bytes bis eins über `PREVIEW_TEXT_BYTES`, `absent` oder ein Grund, nicht zu schreiben. */
+async function currentOf(path: string, exists: boolean): Promise<Uint8Array | 'absent' | { problem: string }> {
+  const read: ReadResult = exists ? await files.readBytes(path, PREVIEW_TEXT_BYTES + 1, { mode: 'start' }) : { kind: 'missing' }
+  const text = messages().failures.save
+  switch (read.kind) {
+    case 'bytes':
+      return read.data
+    case 'missing':
+      return 'absent'
+    case 'folder':
+      return { problem: text.isFolder }
+    case 'notFile':
+      return { problem: text.notAFile }
+    default:
+      return { problem: text.noPermission }
   }
-  // `O_EXCL`: Folgte die App einem Verweis, der inzwischen dort liegt, würde sie nach außen schreiben.
-  const file = await openNoFollow(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o644)
-  return { file, created: true }
+}
+
+/**
+ * Unter welcher Bedingung `writeText` ersetzt. Der SHA-1 des Editors sagt nur,
+ * welchen Stand er geladen hat; die Bedingung ist der SHA-256 der ganzen
+ * Datei, den `writeText` vor dem Umbenennen noch einmal prüft. Größer als
+ * `PREVIEW_TEXT_BYTES` hat der Editor sie nie ganz geladen.
+ */
+function expectationOf(current: Uint8Array | 'absent', expectedHash: string | null, overwrite: boolean): WriteExpectation | 'changed' {
+  if (current === 'absent') return 'absent'
+  if (overwrite) return 'any'
+  const whole = current.length <= PREVIEW_TEXT_BYTES
+  if (!whole || sha1OfBytes(current) !== expectedHash) return 'changed'
+  return { sha256: createHash('sha256').update(current).digest('hex') }
 }
 
 /**
@@ -103,29 +113,26 @@ export async function saveFile(
   }
   const where = await whereToWrite(environmentPath, entry)
   if ('problem' in where) return failed(where.problem)
-
-  writes.begin()
-  let file: FileHandle | undefined
   try {
-    const opened = await openForWriting(where.path, where.exists)
-    file = opened.file
-    if (!(await file.stat()).isFile()) return failed(messages().failures.save.notAFile)
-    // Eine neue Datei ist leer: Dann gibt es nichts zu vergleichen.
-    const current = opened.created ? undefined : await readStart(file, PREVIEW_TEXT_BYTES + 1)
-    if (current && overwrite !== true && sha1OfBytes(current) !== expectedHash) {
-      return { ok: false, reason: 'changed', message: messages().failures.save.changed }
+    const current = await currentOf(where.path, where.exists)
+    if (typeof current === 'object' && 'problem' in current) return failed(current.problem)
+    const expect = expectationOf(current, expectedHash, overwrite === true)
+    if (expect === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }
+    // Eine leere Datei gibt keine Form vor.
+    const shaped = encodeLike(text, current !== 'absent' && current.length ? current : undefined)
+    const bytes = Buffer.from(shaped, 'utf8')
+    if (bytes.length > PREVIEW_TEXT_BYTES) return failed(messages().failures.save.tooLarge)
+    // Umbenennen fragt nicht nach den Rechten der Datei, nur nach denen ihres Ordners.
+    if (current !== 'absent') await access(where.path, constants.W_OK)
+    switch (await files.writeText(where.path, shaped, expect)) {
+      case 'saved':
+        return { ok: true, hash: sha1OfBytes(bytes) }
+      case 'changed':
+        return { ok: false, reason: 'changed', message: messages().failures.save.changed }
+      case 'exists':
+        return failed(messages().failures.save.existsNow)
     }
-    const bytes = encodeLike(text, current?.length ? current : undefined)
-    if (bytes.length > PREVIEW_TEXT_BYTES) {
-      return failed(messages().failures.save.tooLarge)
-    }
-    await file.truncate(0)
-    await file.writeFile(bytes)
-    return { ok: true, hash: sha1OfBytes(bytes) }
   } catch (error) {
     return failed(describe(error))
-  } finally {
-    await file?.close().catch(() => undefined)
-    writes.end()
   }
 }

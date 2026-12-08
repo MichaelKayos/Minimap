@@ -1,11 +1,12 @@
-import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, link, lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
 import { readPreview } from '../../../../src/main/explorer/preview'
-import { encodeLike, lineEndingOf, saveFile } from '../../../../src/main/explorer/save'
+import { encodeLike } from '../../../../src/shared/text-shape'
+import { lineEndingOf, saveFile } from '../../../../src/main/explorer/save'
 
 let root: string
 let environment: string
@@ -32,7 +33,7 @@ const onDisk = (name: string): Promise<string> => readFile(join(environment, nam
 describe('encodeLike', () => {
   it('behält Zeilenende und BOM der Datei', () => {
     const bytes = (text: string, current?: string): string =>
-      encodeLike(text, current === undefined ? undefined : Buffer.from(current)).toString()
+      encodeLike(text, current === undefined ? undefined : Buffer.from(current))
     expect(bytes('a\nb\n', 'x\r\ny\r\n')).toBe('a\r\nb\r\n')
     expect(bytes('a\nb', 'x\ny')).toBe('a\nb')
     expect(bytes('a\nb', '﻿x\ny')).toBe('﻿a\nb')
@@ -110,6 +111,32 @@ describe('saveFile', () => {
     // Mit ausdrücklicher Zustimmung geht es.
     expect((await saveFile(environment, 'konflikt.txt', 'meine', hash, true)).ok).toBe(true)
     expect(await onDisk('konflikt.txt')).toBe('meine')
+  })
+
+  it('merkt eine Änderung von außen hinter dem ersten MiB (dateien/25)', async () => {
+    const big = Buffer.alloc(PREVIEW_TEXT_BYTES + 4096, 'a')
+    const hash = await load('gross.txt', big)
+    const changed = Buffer.from(big)
+    changed[PREVIEW_TEXT_BYTES + 2048] = 'b'.charCodeAt(0)
+    await writeFile(join(environment, 'gross.txt'), changed)
+    expect(await saveFile(environment, 'gross.txt', 'klein', hash, false)).toMatchObject({ ok: false, reason: 'changed' })
+    expect((await readFile(join(environment, 'gross.txt'))).equals(changed)).toBe(true)
+  })
+
+  it.skipIf(process.platform === 'win32')('behält den Modus der Datei (dateien/25)', async () => {
+    const hash = await load('skript.sh', '#!/bin/sh\n')
+    await chmod(join(environment, 'skript.sh'), 0o750)
+    expect((await saveFile(environment, 'skript.sh', '#!/bin/sh\necho neu\n', hash, false)).ok).toBe(true)
+    expect((await stat(join(environment, 'skript.sh'))).mode & 0o777).toBe(0o750)
+    expect(await onDisk('skript.sh')).toBe('#!/bin/sh\necho neu\n')
+  })
+
+  it('ersetzt die Datei: ein harter Verweis behält den alten Stand (dateien/25, bewusst)', async () => {
+    const hash = await load('verknuepft.txt', 'alt')
+    await link(join(environment, 'verknuepft.txt'), join(environment, 'zweiter-name.txt'))
+    expect((await saveFile(environment, 'verknuepft.txt', 'neu', hash, false)).ok).toBe(true)
+    expect(await onDisk('verknuepft.txt')).toBe('neu')
+    expect(await onDisk('zweiter-name.txt')).toBe('alt')
   })
 
   it('merkt auch, dass eine geladene Datei inzwischen leer ist', async () => {
