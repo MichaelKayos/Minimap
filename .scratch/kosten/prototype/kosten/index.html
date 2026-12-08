@@ -490,7 +490,7 @@ const PAGES = {
     const rows = g.features.map(f => ({ f, x: sum(f.sessions) })).sort((a, b) => b.x.usd - a.x.usd), nx = sum(g.none);
     const top = list.map(s => ({ s, x: sum([s]) })).sort((a, b) => b.x.usd - a.x.usd).slice(0, 5);
     const head = pageHead({ title: 'Kosten', meta: ['<span class="mono">.scratch/</span>', RANGE[st.range], st.team ? 'alle Rechner mit Momentaufnahme' : 'Sessions dieses Rechners', custom() ? 'eigene Preise' : ''],
-      actions: `${rangeSwitch()}<button type="button" class="button quiet" data-prices>${icon('tag')}Preise</button>${csvButton('exportieren')}` });
+      actions: `${rangeSwitch()}<button type="button" class="button quiet" data-prices>${icon('settings')}Preise konfigurieren</button>${csvButton('exportieren')}` });
     if (!all.n) return head + emptyState(sum(S.filter(visible)));
     return head + totals(all)
       + `<div class="section">${chart(list)}</div>`

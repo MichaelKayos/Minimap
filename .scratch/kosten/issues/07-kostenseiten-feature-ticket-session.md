@@ -14,7 +14,7 @@
 - [ ] **Ticket:** Tabelle der Sessions mit Status (Wort und Punkt), Tokens, Betrag und Anteil. Je Session stehen die Hinweise „geteilt mit n Tickets“, „gestartet aus …“, „n Subagenten“, „Transkript gelöscht“ und „Betrag gemeldet“, wenn sie zutreffen. Dazu gibt es einen Eintrag „Ohne Ticket“ mit derselben Tabelle.
 - [ ] **Session:** Summenzeile mit Kennung, Status und Tickets; Tabellen nach Modell (Subagenten erkennbar) und nach Art der Tokens; Verlauf je Tag über die Tage der Session; gestartete Sessions mit eigenen Summen darunter.
 - [ ] Läuft die Session, ziehen die Zahlen nach, höchstens etwa einmal pro Sekunde. Dabei gehen Fokus und Scrollstand nicht verloren.
-- [ ] Jede Seite hat den Zeitraum und einen CSV-Knopf für ihren Umfang („CSV des Features“, „CSV des Tickets“, „CSV der Session“). „Preise“ gibt es nur auf der Übersicht.
+- [ ] Jede Seite hat den Zeitraum und einen CSV-Knopf für ihren Umfang („CSV des Features“, „CSV des Tickets“, „CSV der Session“). „Preise konfigurieren“ gibt es nur auf der Übersicht.
 - [ ] Die Ticketseite hat „Ticket öffnen“ (Details im Board), die Sessionseite „Session öffnen“ (Vollbild wie ein Klick auf die Kachel). „Ohne Ticket“ hat je Zeile „Mit Ticket verknüpfen“ und kennzeichnet außerhalb der App gestartete Sessions.
 - [ ] Der Zurück-Link führt dorthin, woher man kam, sonst eine Ebene hinauf (Session → Ticket → Feature → Kosten). Alt+Links geht zurück. Nach dem Wechsel liegt der Fokus auf der Überschrift.
 - [ ] Sortierbare Spaltenköpfe sind Knöpfe mit `aria-sort`. Nach dem Sortieren oder Zeitraumwechsel bleibt der Fokus auf dem gedrückten Knopf.

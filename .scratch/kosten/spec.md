@@ -49,9 +49,9 @@ Nach einer Critique (Impeccable) und einem Polish-Durchgang zeigt der Dummy auß
 - Leerer Zeitraum: „Keine Tokens in den letzten 7 Tagen. Zuletzt aktiv am …“ mit „Alles anzeigen“.
 - Der Zurück-Link führt dorthin, woher man kam; die Adresse ändert sich mit, und Alt+Links geht zurück.
 - Der Verlauf ist mit der Tastatur bedienbar (Pfeiltasten, Pos1, Ende) und sagt den gewählten Tag an.
-- „Preise“ gibt es nur auf der Übersicht; die CSV-Knöpfe gelten für die Seite („CSV des Features“ usw.).
+- „Preise konfigurieren“ gibt es nur auf der Übersicht; die CSV-Knöpfe gelten für die Seite („CSV des Features“ usw.).
 
-Offen: Ob die Preise in der App bearbeitet werden (im Dummy: Dialog „Preise“ mit Prüfung der Eingaben) oder nur in `prices.json` (Ticket 08).
+Entschieden am 2026-12-08: Preise werden in der App bearbeitet, in einem Dialog. Die Übersicht „Kosten“ öffnet ihn über den Knopf „Preise konfigurieren“, gestaltet wie „Workflow konfigurieren“ der Feature-Liste (Ticket 08).
 
 ## Tickets
 
