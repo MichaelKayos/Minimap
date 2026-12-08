@@ -25,3 +25,5 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt C. Plan: [Ta
 - [ ] Die Messwerte liegen innerhalb der bisherigen Streuung.
 
 ## Comments
+
+Koordinator, 8. Dezember 2026: Seit technik/53 schickt das Start-Terminal unter Windows bei einem zweiten Anlass zum Beenden (Bestätigung verlassen, Fenster schließt, Abbruch) kein `force` mehr; früher beendete der zweite `kill()` des Helfers den Prozess. Endet claude nach dem Schließen der Pseudokonsole nicht, läuft es bis zum Beenden der App weiter. Entscheidung des Nutzers: vorerst so lassen und erst ändern, wenn das Probleme macht. Bei der Abnahme prüfen, ob claude nach dem ersten Beenden zuverlässig endet und das Beenden der App nicht aufhält.
