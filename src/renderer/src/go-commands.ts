@@ -6,7 +6,7 @@ import type { GoCommand } from '../../shared/contract/go'
 import type { Session } from '../../shared/session'
 
 /** Was die Ansicht jetzt tun soll. */
-export type GoPlan =
+type GoPlan =
   /** Ein Dialog oder die Suche liegt darüber und behält die Tastatur. */
   | { do: 'nothing' }
   | { do: 'backToGrid' }

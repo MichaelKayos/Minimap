@@ -9,7 +9,7 @@ export interface NoticeTexts {
   deleted: string
 }
 
-export interface NoticeView {
+interface NoticeView {
   kind: CanvasNotice['kind']
   text: string
 }

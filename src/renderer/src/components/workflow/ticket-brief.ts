@@ -21,7 +21,7 @@ export function splitImages(text: string): { text: string; images: MarkdownImage
   return { text: rest.replace(/\n{3,}/g, '\n\n').trim(), images }
 }
 
-export interface BriefSection {
+interface BriefSection {
   heading: string
   body: string
   images: MarkdownImage[]

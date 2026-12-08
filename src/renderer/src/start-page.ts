@@ -9,7 +9,7 @@ import type { SessionOverview, SessionOverviews } from '../../shared/session'
 /** So lange gilt „Rückgängig“ nach dem Entfernen eines Eintrags (U19). */
 export const UNDO_MS = 8000
 
-export interface StartCard {
+interface StartCard {
   environment: RecentEnvironment
   /** Die Übersicht der Sessions, soweit es schon eine gibt. */
   overview: SessionOverview | undefined

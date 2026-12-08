@@ -5,7 +5,7 @@
 import type { ClaudeCheckResult } from '../../shared/claude-check'
 import type { Environment } from '../../shared/environment'
 
-export type AppView = 'loading' | 'startup-hint' | 'environment' | 'start'
+type AppView = 'loading' | 'startup-hint' | 'environment' | 'start'
 
 /**
  * `environment`: `null` heißt, dieses Fenster zeigt die Startseite; `undefined`,

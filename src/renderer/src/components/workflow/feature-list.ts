@@ -56,7 +56,7 @@ export function openTotal(stats: ReadonlyMap<string, FeatureStats>): number {
 }
 
 /** So viele unlesbare Dateien nennt die Übersicht beim Namen; der Rest steht als Zahl da. */
-export const UNREADABLE_SHOWN = 3
+const UNREADABLE_SHOWN = 3
 
 /**
  * Hinweise zum Basisordner. Fehler stehen gerahmt in Rot; ein fehlender Ordner

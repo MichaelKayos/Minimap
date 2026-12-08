@@ -22,7 +22,7 @@ export function fieldText(query: string | undefined, folderLabel: string): strin
 }
 
 /** Wie eine Suche endet. */
-export type Resolution =
+type Resolution =
   /** Nichts eingegeben und nichts gewählt: Der alte Ordner gilt. */
   | { kind: 'keep' }
   | { kind: 'pick'; folder: string }

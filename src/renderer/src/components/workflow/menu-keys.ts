@@ -18,7 +18,7 @@ export function menuToggleKey(key: string): 'current' | 'last' | undefined {
  * springt ein Buchstabe zum nächsten Eintrag mit diesem Anfang.
  * `at`: der Eintrag mit dem Fokus, `-1` für keinen.
  */
-export type MenuKey = { kind: 'close' } | { kind: 'leave' } | { kind: 'focus'; index: number }
+type MenuKey = { kind: 'close' } | { kind: 'leave' } | { kind: 'focus'; index: number }
 
 export function menuKey(event: Keys, at: number, count: number, words?: readonly string[]): MenuKey | undefined {
   const wrap = (index: number): number => (index + count) % count

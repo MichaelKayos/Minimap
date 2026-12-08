@@ -14,7 +14,7 @@ interface LifecycleApp {
   on(event: 'window-all-closed' | 'activate', listener: () => void): unknown
 }
 
-export interface WindowLifecycle {
+interface WindowLifecycle {
   platform: PlatformId
   openWindowCount(): number
   showStartWindow(): void

@@ -13,7 +13,7 @@ export function common<T, V>(items: readonly T[], read: (item: T) => V): V | und
   return items.every((item) => read(item) === value) ? value : undefined
 }
 
-export interface NodeBarState {
+interface NodeBarState {
   color: string | undefined
   shape: ReturnType<typeof nodeStyle>['shape'] | undefined
   border: ReturnType<typeof nodeStyle>['border'] | undefined
@@ -36,7 +36,7 @@ export function nodeBarState(nodes: readonly CanvasNode[]): NodeBarState {
   }
 }
 
-export interface EdgeBarState {
+interface EdgeBarState {
   color: string | undefined
   path: ReturnType<typeof edgeStyle>['path'] | undefined
   arrow: ReturnType<typeof edgeStyle>['arrow'] | undefined

@@ -24,7 +24,7 @@ export function topLineIndex(bottoms: number[], top: number): number | undefined
 }
 
 /** Was von den dargestellten Nachrichten gilt, nachdem ein Auftrag fertig ist. */
-export interface RenderedMessages {
+interface RenderedMessages {
   /** Je Text das HTML oder `null`, wenn es nicht ging. */
   rendered: Map<string, string | null>
   /** Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei scheiterten. */

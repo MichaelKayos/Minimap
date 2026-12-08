@@ -23,7 +23,7 @@ interface Drag {
   origin: Map<string, { x: number; y: number }>
 }
 
-export interface DragSession {
+interface DragSession {
   /** `false`, wenn nichts zu ziehen ist (kein Dokument, nicht bearbeitbar, kein Knoten). */
   start(doc: CanvasDoc | undefined, event: DragEvent, editable: boolean): { primary: string } | undefined
   /** Die Mitgenommenen (nicht die von Vue Flow selbst bewegten) mit ihrer neuen Stelle. */

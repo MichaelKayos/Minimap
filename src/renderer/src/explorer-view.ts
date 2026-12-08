@@ -106,7 +106,7 @@ export interface SelectionState {
 }
 
 /** Was ein Klick bewirkt: öffnen (ohne Auswahl) oder die Auswahl ändern. */
-export type ClickOutcome =
+type ClickOutcome =
   | { kind: 'open'; anchor: string }
   | { kind: 'select'; selection: string[]; anchor: string }
 

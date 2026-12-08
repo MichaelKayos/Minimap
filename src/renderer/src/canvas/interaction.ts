@@ -220,7 +220,7 @@ export function keyBelongsHere(target: unknown, body: unknown, scope: { contains
 }
 
 /** Die Bereiche, in denen ein Doppelklick keinen Textknoten anlegt: Knoten, Kanten, Auswahl und die Leisten. */
-export const DOUBLE_CLICK_EXCLUDED = '.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars'
+const DOUBLE_CLICK_EXCLUDED = '.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars'
 
 /** Legt ein Doppelklick auf `target` einen Textknoten an? Nur auf der leeren Fläche von Vue Flow. */
 export function doubleClickAddsText(editable: boolean, target: EventTarget | null): boolean {

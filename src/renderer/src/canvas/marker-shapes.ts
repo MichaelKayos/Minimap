@@ -1,9 +1,9 @@
 /** Die neun Pfeilspitzen als Zeichenanweisung für `<marker>`; rein, ohne Oberfläche. */
 import type { ARROWS } from '../../../shared/canvas/model'
 
-export type Arrow = (typeof ARROWS)[number]
+type Arrow = (typeof ARROWS)[number]
 
-export type MarkerShape =
+type MarkerShape =
   | { element: 'path'; d: string; fill: 'solid' | 'outline' | 'stroke' }
   | { element: 'circle'; r: number; fill: 'solid' | 'outline' }
 

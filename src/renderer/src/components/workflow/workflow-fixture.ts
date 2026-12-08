@@ -9,7 +9,7 @@ import type { SessionTemplate } from '../../../../shared/workflow/templates'
 import { feature, snapshot, ticket as buildTicket } from '../../../../../tests/unit/builders'
 import { useWorkflowStore } from '../../stores/workflow'
 
-export const titles = { inbox: 'Eingang', clarify: 'Kl\u00e4ren', ready: 'Bereit', build: 'Bauen', verify: 'Nachpr\u00fcfen', closed: 'Geschlossen' }
+const titles = { inbox: 'Eingang', clarify: 'Kl\u00e4ren', ready: 'Bereit', build: 'Bauen', verify: 'Nachpr\u00fcfen', closed: 'Geschlossen' }
 export const config = defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}')
 
 /** Ein Ticket von Alpha mit Nummer, Pfad `.scratch/alpha/issues/<nummer>-t.md` und Titel `T<nummer>`. */

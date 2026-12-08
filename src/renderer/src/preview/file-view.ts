@@ -13,7 +13,7 @@ import type { RenderJob } from './render-job'
 export const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB`
 
 /** Die Texte für „Keine Vorschau“. */
-export interface NothingTexts {
+interface NothingTexts {
   imageTooLarge(size: string): string
   missing: string
   outside: string

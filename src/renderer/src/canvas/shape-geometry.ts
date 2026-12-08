@@ -1,7 +1,7 @@
 /** Die Umrisse der Knotenformen; rein, ohne Oberfläche. Ein Abstand von 1 hält die Linie im Bild. */
 import type { SHAPES } from '../../../shared/canvas/model'
 
-export type ShapeGeometry =
+type ShapeGeometry =
   | { kind: 'rect'; rx: number }
   | { kind: 'ellipse' }
   | { kind: 'path'; d: string }

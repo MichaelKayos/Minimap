@@ -4,7 +4,7 @@
  * Wechselt der eine, bleibt der andere (Nachlauf 02). Ohne Electron, damit es
  * sich prüfen lässt.
  */
-export interface TitledWindow {
+interface TitledWindow {
   getTitle(): string
   setTitle(title: string): void
   isDestroyed(): boolean

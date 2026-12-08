@@ -5,14 +5,14 @@
 import type { CanvasDoc } from '../../../shared/canvas/model'
 import { fileValueFor, vaultFrom } from './interaction'
 
-export interface FileFix {
+interface FileFix {
   id: string
   /** Der berichtigte Wert für das Feld `file`. */
   file: string
   undoGroup: string
 }
 
-export interface PendingFileFixes {
+interface PendingFileFixes {
   add(id: string, picked: string, undoGroup: string): void
   /**
    * Geht die Wartenden durch. Wer aus dem Dokument verschwunden ist, wird vergessen; wer ein Ziel hat, verlässt

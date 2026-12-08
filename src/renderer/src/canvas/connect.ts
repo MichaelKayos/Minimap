@@ -6,7 +6,7 @@
 import type { Side } from '../../../shared/canvas/model'
 import type { EdgeEnd } from './interaction'
 
-export const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left']
+const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left']
 
 /** Die Seite hinter dem Namen eines Anschlusses, oder `undefined`. */
 export function asSide(handle: string | null | undefined): Side | undefined {
@@ -14,7 +14,7 @@ export function asSide(handle: string | null | undefined): Side | undefined {
 }
 
 /** Wohin eine Kante loslief: der Knoten und die Seite. */
-export interface DropTarget {
+interface DropTarget {
   node: string
   side: Side
 }
@@ -23,7 +23,7 @@ export type ConnectAction =
   | { kind: 'connect'; fromNode: string; fromSide: Side; toNode: string; toSide: Side }
   | { kind: 'reconnect'; edge: string; end: EdgeEnd; node: string; side: Side }
 
-export interface Connector {
+interface Connector {
   connectStart(nodeId: string | undefined, handleId: string | null | undefined): void
   connect(connection: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }): ConnectAction | undefined
   /** `handleType` ist das feste Ende, das Vue Flow meldet. */

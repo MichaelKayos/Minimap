@@ -54,7 +54,7 @@ export function startTitle(
 }
 
 /** Was die Terminal-Fläche der Kachel zeigt, solange es kein Bild gibt. */
-export interface TileSurface {
+interface TileSurface {
   text: string
   /** Gescheitert: mit „Erneut versuchen“. */
   retry: boolean

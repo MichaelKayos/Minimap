@@ -47,7 +47,7 @@ export interface SearchKeyPress {
   inField: boolean
 }
 
-export type SearchKey = 'close' | 'next' | 'previous' | 'enter'
+type SearchKey = 'close' | 'next' | 'previous' | 'enter'
 
 /**
  * Was eine Taste in der Suche tut. Esc gilt überall im Dialog, die übrigen nur
@@ -88,7 +88,7 @@ export function pendingEnterAfter(
 }
 
 /** Welcher Hinweis unter der Trefferliste steht, oder keiner. */
-export type SearchHint = 'failed' | 'updating' | 'reading' | 'noMatch'
+type SearchHint = 'failed' | 'updating' | 'reading' | 'noMatch'
 
 export function searchHint(
   failed: boolean,

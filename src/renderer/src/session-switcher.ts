@@ -3,9 +3,9 @@ import { isComplete, type Build } from './start-steps'
 import { canOpen } from './stores/terminals'
 
 /** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
-export const statusOrder = ['needs-you', 'free', 'running', 'ended', undefined] as const
+const statusOrder = ['needs-you', 'free', 'running', 'ended', undefined] as const
 
-export interface SwitcherGroup {
+interface SwitcherGroup {
   status: SessionStatus | undefined
   sessions: Session[]
 }

@@ -22,7 +22,7 @@ export function resumeView(
 }
 
 /** Was eine Liste (Beendet, Archiv) zeigt: Fehler, Laden, leer oder Einträge. */
-export type ListState = 'failed' | 'loading' | 'empty' | 'items'
+type ListState = 'failed' | 'loading' | 'empty' | 'items'
 
 export function listState(failed: boolean, items: readonly unknown[] | undefined): ListState {
   if (failed) return 'failed'

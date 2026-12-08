@@ -8,7 +8,7 @@ import type { EditGuard } from '../stores/editing'
 import { createAutoSaver } from './auto-saver'
 import { createEditModel } from './edit-model'
 
-export interface SaveRequest {
+interface SaveRequest {
   path: string
   text: string
   expectedHash: string | null
@@ -20,7 +20,7 @@ export function failedSave(error: unknown): FileSaveResult {
   return { ok: false, reason: 'failed', message: error instanceof Error ? error.message : String(error) }
 }
 
-export interface EditorSessionOptions {
+interface EditorSessionOptions {
   path: string
   /** Der Name der Datei für die Rückfrage. */
   name: string

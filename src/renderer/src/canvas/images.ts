@@ -4,7 +4,7 @@
  */
 import type { CanvasFilePreview } from '../../../shared/contract/canvas'
 
-export interface ImageUrls {
+interface ImageUrls {
   /** Gleicht mit den aktuellen Vorschauen ab; `undefined`, wenn sich keine Adresse geändert hat, sonst alle (Pfad zu Adresse). */
   sync(files: Record<string, CanvasFilePreview>): Record<string, string> | undefined
   /** Gibt alle Adressen frei. */
