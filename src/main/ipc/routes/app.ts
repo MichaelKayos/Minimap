@@ -5,6 +5,7 @@ import { checkClaude } from '../../claude-check'
 import { chosenLanguage } from '../../language'
 import { answerLeave } from '../../leave'
 import { reportUiError } from '../../logger'
+import { quitAnswerReceived } from '../../quit-question'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
@@ -41,6 +42,7 @@ export function routeApp(
     router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
-    router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender))
+    router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender)),
+    router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
   ])
 }

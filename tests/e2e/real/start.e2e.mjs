@@ -5,7 +5,7 @@
 import { readdir, readFile, rename } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { expect, find, inPage, keys, main, restartApp, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, inPage, Key, keys, main, mockMain, restartApp, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
 
 const claudeDir = join(process.env.MINIMAP_E2E_ROOT, 'claude')
 
@@ -101,6 +101,38 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
       })
     } finally {
       await rename(hidden, openConsole)
+    }
+  })
+
+  // Nach den Fällen davor läuft die Session aus „startet eine Session …“ noch.
+  test('fragt beim Beenden mit laufender Session im Fenster, nicht mit einer Meldung des Systems (app-rahmen/27)', async () => {
+    await waitUntil(() => inPage(() => [...document.querySelectorAll('.status-word')].some((word) => word.textContent.includes('läuft'))),
+      { timeout: 20_000, timeoutMsg: 'Keine Session hat den Status „läuft“.' })
+    const native = await mockMain('dialog', 'showMessageBox')
+    const question = find('dialog.quit-question')
+    const appStillOpen = async () => expect(await main((electron) => electron.BrowserWindow.getAllWindows().length)).toBeGreaterThan(0)
+    try {
+      await main((electron) => electron.app.quit())
+      await expect(question).toBeVisible()
+      await expect(find('h1', question)).toHaveText('Minimap beenden? 1 Session arbeitet noch.')
+      await expect(question).toContainText('Sessions, die du nicht beendest, laufen im Hintergrund weiter.')
+      await expect(find('button.stop', question)).toHaveText('1 laufende beenden')
+      await expect(find('button.cancel', question)).toContainText('Abbrechen')
+      // Vorgewählt ist, was nichts beendet.
+      await expect(find('button.keep', question)).toHaveText('Im Hintergrund weiterlaufen lassen')
+      await expect(find('button.keep', question)).toBeFocused()
+
+      await keys(Key.Escape)
+      await expect(question).not.toBeAttached()
+      await appStillOpen()
+
+      await main((electron) => electron.app.quit())
+      await find('button.cancel', question).click()
+      await expect(question).not.toBeAttached()
+      await appStillOpen()
+      expect(await native.calls()).toEqual([])
+    } finally {
+      await native.restore()
     }
   })
 })
