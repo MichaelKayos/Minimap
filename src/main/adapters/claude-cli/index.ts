@@ -84,9 +84,9 @@ export function parseAgents(output: string): ListedAgent[] {
   if (!Array.isArray(data)) throw new Error(messages().failures.common.agentsNoList)
   return data.flatMap((entry: unknown): ListedAgent[] => {
     if (typeof entry !== 'object' || entry === null) return []
-    const { sessionId, id, cwd, name, startedAt, pid, kind, status } = entry as Record<string, unknown>
+    const { sessionId, id, cwd, name, startedAt, pid, kind, status, state, waitingFor } = entry as Record<string, unknown>
     if (typeof sessionId !== 'string') return []
-    return [{ sessionId: sessionId as SessionId, attachId: attachIdFrom(id), cwd, name, startedAt, pid, kind, status }]
+    return [{ sessionId: sessionId as SessionId, attachId: attachIdFrom(id), cwd, name, startedAt, pid, kind, status, state, waitingFor }]
   })
 }
 

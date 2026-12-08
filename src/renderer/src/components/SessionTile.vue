@@ -5,7 +5,7 @@ import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { useNow } from '../now'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
-import { originIcon, originTitle, originWord, statusClass, statusHint, sessionStatusWord, titleOf } from '../status'
+import { originIcon, originTitle, originWord, statusClass, sessionStatusWord, statusTitle as statusTitleOf, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -115,7 +115,8 @@ const origin = computed(() => {
 const pulseStyle = computed(() => (pulseDelay.value ? { '--pulse-delay': pulseDelay.value } : undefined))
 const openLabel = computed(() =>
   titleText.value ? t.value.environment.tile.openNamed(titleText.value) : t.value.environment.tile.open)
-const statusTitle = computed(() => statusHint(props.session.status) ?? t.value.environment.tile.status)
+/** Der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
+const statusTitle = computed(() => statusTitleOf(props.session) ?? t.value.environment.tile.status)
 /**
  * Ohne Terminal: wo die Session sonst läuft, bei einer beendeten ihre letzten
  * Nachrichten. Wie sie live erscheint, sagt der Hinweis über dem Raster einmal für alle (Q4).

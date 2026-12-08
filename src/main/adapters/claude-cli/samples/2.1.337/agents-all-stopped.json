@@ -1,0 +1,22 @@
+[
+  {
+    "id": "de6d777f",
+    "cwd": "D:\\Projects\\test",
+    "kind": "background",
+    "startedAt": 1796698417930,
+    "sessionId": "de6d777f-d63a-44e1-942d-625f35446eb6",
+    "name": "Probe",
+    "state": "stopped"
+  },
+  {
+    "pid": 47796,
+    "id": "4851fd4c",
+    "cwd": "D:\\Projects\\test",
+    "kind": "background",
+    "startedAt": 1796698502721,
+    "sessionId": "4851fd4c-eaa6-4748-8c38-23f5bd82e841",
+    "name": "Fertig",
+    "status": "idle",
+    "state": "done"
+  }
+]

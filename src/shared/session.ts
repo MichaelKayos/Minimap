@@ -75,6 +75,8 @@ export interface Session {
   origin?: Origin | undefined
   /** Nur beim Ort *Terminal*: Dahinter steht kein Terminal, sondern dieses Programm. */
   hostApp?: HostApp | undefined
+  /** Bei *braucht dich*: worauf sie wartet, wie `claude agents --json` es sagt (etwa `permission prompt`). */
+  waitingFor?: string | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
   replaces?: string[] | undefined
   /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */

@@ -23,7 +23,7 @@ import {
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
 } from '../session-tree'
-import { sessionStatusWord, statusClass, titleOf } from '../status'
+import { sessionStatusWord, statusClass, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
@@ -117,7 +117,7 @@ const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'sessi
 function sessionLabel(session: Session, title: string): string {
   const words = t.value.sidebar
   const count = session.subagents?.length ?? 0
-  return [title, sessionStatusWord(session.status), count ? words.subagents(count) : ''].filter(Boolean).join(', ')
+  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : ''].filter(Boolean).join(', ')
 }
 
 function labelOf(row: TreeRow): string {
@@ -673,6 +673,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       <strong>{{ tipNode.title }}</strong>
       <span>
         <span :class="statusClass(tipNode.session.status)" class="status-word">{{ sessionStatusWord(tipNode.session.status) }}</span>
+        <template v-if="waitingWord(tipNode.session)"> · {{ waitingWord(tipNode.session) }}</template>
         <template v-if="tipNode.session.subagents?.length"> · {{ t.sidebar.subagents(tipNode.session.subagents.length) }}</template>
       </span>
       <span v-if="tipNode.session.lastMessage" class="last">„{{ tipNode.session.lastMessage }}“</span>
