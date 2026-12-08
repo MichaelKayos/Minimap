@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.6. Plan: [Fundament](../specs/fundament.md), Welle 0.
 
@@ -52,3 +52,4 @@ Die Beispieldaten für `npm run dev:web` beantworten den Kanal `app.check-claude
   - Nach dem Rebase auf `196e8af` (Commit jetzt `78089f1`): `npm run test:web` wieder 8 von 8 grün. `npm run check` brach zweimal mit Exit 137 ab (Kernel-OOM-Killer, laut `dmesg`); ein Lauf zeigte drei Timing-Fehler der Datei-Wächter-Tests (`canvas-watch`, `templates`, `file-watcher`). Der dritte Lauf ist grün: 414 Dateien, 4375 Tests, Exit 0. Die Watcher-Tests liegen außerhalb dieses Tickets. Fallow meldet 69 health-Befunde und ist laut `scripts/quality.mjs` nur berichtend.
   - `npm run check`: grün (Exit 0). Der Fallow-Schritt meldet 69 Befunde „health“ und ist laut `scripts/quality.mjs` nur berichtend; `stores/startup.ts` steht dort mit 2.8 unter den Zielen, ohne Bezug zur Änderung.
   - Nicht verifiziert: Alles nur unter Linux, headless. Windows und macOS sind nicht geprüft. Die Schritte zum Nachstellen sind über den Rauchtest in Chromium und WebKit geprüft, nicht mit einer echten `claude`-Installation.
+- 2026-12-08, Review: alle Kriterien geprüft. `npm run test:web` 8 von 8 grün (Chromium, WebKit), `npm run check` Exit 0. Änderungen nur im Rahmen des Tickets, keine Tests abgeschwächt, keine neuen Unterdrückungen.
