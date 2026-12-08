@@ -28,10 +28,15 @@ Nach dem Neuladen zeigt das Terminal den Stand der Session.
 
 ## Abnahmekriterien
 
-- [ ] Ein Test stellt den Fehler nach und läuft nach der Behebung durch: Für einen beendeten Seitenaufruf startet kein PTY.
+- [x] Ein Test stellt den Fehler nach und läuft nach der Behebung durch: Für einen beendeten Seitenaufruf startet kein PTY.
 - [ ] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf (E2E-Stufe `fake`, einmal von Hand).
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 3.6.
+- 2026-12-08, umgesetzt: `attach` in `src/main/ipc/routes/terminal.ts` hält `scopeOf(asking)` vor dem ersten `await` fest. `attachNow` gibt `false` zurück, ohne `attachTerminal` aufzurufen, wenn dieser Bereich nach dem letzten `await` nicht mehr lebt. Test in `tests/unit/main/ipc/routes/terminal.test.ts` (Bereich endet während `listedNow`); vor der Behebung rot (`true` statt `false`), danach grün. Der Fehler war damit im Unit-Test nachstellbar.
+- Abweichung vom Entwurf: Geprüft wird nur kurz vor dem Start der PTY, nicht schon direkt nach dem ersten `await`. Ein zugegangenes Fenster wirft dort weiter „elsewhere“ (bestehender Test); `scopeOf` beendet den Bereich einer zerstörten Seite sofort, eine frühe Prüfung hätte das geändert. Der alte Aufruf gibt bei Neuladen `false` zurück; seine Antwort erreicht die alte Seite nicht mehr.
+- Offen, nicht geprüft: Das Kriterium „Schritte zum Nachstellen / E2E-Stufe `fake`, einmal von Hand“ braucht die gestartete App und bleibt ungehakt.
+- `npm run check` wurde mehrfach vom Speicher beendet (Exit 137, `Killed`, 7 GB RAM mit anderen Agenten); der Lauf nach Wartezeit war grün (Exit 0, 4377 Tests). fallow meldet nur berichtend `health` für `src/renderer/src/stores/terminals.ts`, nicht aus diesem Diff.
+- Nur auf Linux geprüft, nichts für Windows oder macOS behauptet.
