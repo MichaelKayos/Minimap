@@ -1,0 +1,165 @@
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import { session } from '../../../../tests/unit/builders'
+import { mountWithApp } from '../../../../tests/unit/mount'
+import { useTerminalsStore } from '../stores/terminals'
+import SessionPicker from './SessionPicker.vue'
+
+const sessions = [
+  session({ id: 'here', title: 'Hier offen', location: 'app', status: 'free' }),
+  session({ id: 'other', title: 'Andere', location: 'app', status: 'running' }),
+  session({ id: 'lost', title: 'Ort offen' })
+]
+
+function mountPicker(list = sessions) {
+  const pinia = createPinia()
+  const terminals = useTerminalsStore(pinia)
+  terminals.activeId = 'here'
+  terminals.openPicker()
+  const mounted = mountWithApp(SessionPicker, { props: { sessions: list }, pinia, attach: true })
+  return { ...mounted, terminals }
+}
+
+const card = (wrapper: ReturnType<typeof mountPicker>['wrapper'], id: string) => wrapper.get(`[data-session="${id}"]`)
+const sideButtons = (wrapper: ReturnType<typeof mountPicker>['wrapper']) =>
+  wrapper.get('.placement').findAll('button').filter((button) => !button.classes().includes('cancel'))
+
+describe('SessionPicker', () => {
+  it('ist ein Dialog mit Titel, Hinweis und einer Karte je Session', () => {
+    const { wrapper } = mountPicker()
+    const popup = wrapper.get('[role="dialog"]')
+    expect(popup.attributes('aria-label')).toBe('Session daneben öffnen')
+    expect(wrapper.get('h2').text()).toBe('Session daneben öffnen')
+    expect(wrapper.get('.hint').text()).toBe('Wähle eine Session und dann eine Seite, oder ziehe sie an den Rand.')
+    expect(wrapper.findAll('article.card')).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('sagt, wenn keine Session da ist', () => {
+    const { wrapper } = mountPicker([])
+    expect(wrapper.text()).toContain('Keine Session verfügbar.')
+    wrapper.unmount()
+  })
+
+  it('graut die schon offene Session aus: aria-disabled, nicht ziehbar, nicht fokussierbar, Grund im Titel', () => {
+    const { wrapper } = mountPicker()
+    const here = card(wrapper, 'here')
+    expect(here.attributes('aria-disabled')).toBe('true')
+    expect(here.attributes('draggable')).toBe('false')
+    expect(here.attributes('tabindex')).toBe('-1')
+    expect(here.classes()).toContain('disabled')
+    expect(here.attributes('title')).toBe('Hier offen (schon offen)')
+    expect(here.get('.open-label').text()).toBe('schon offen')
+    wrapper.unmount()
+  })
+
+  it('graut eine Session ohne bekannten Ort aus und nennt den Grund', () => {
+    const { wrapper } = mountPicker()
+    const lost = card(wrapper, 'lost')
+    expect(lost.attributes('aria-disabled')).toBe('true')
+    expect(lost.attributes('title')).toBe('Ort offen (Ort noch unbekannt)')
+    wrapper.unmount()
+  })
+
+  it('lässt eine freie Session ziehbar und wählbar', () => {
+    const { wrapper } = mountPicker()
+    const other = card(wrapper, 'other')
+    expect(other.attributes('aria-disabled')).toBe('false')
+    expect(other.attributes('draggable')).toBe('true')
+    expect(other.attributes('tabindex')).toBe('0')
+    expect(other.attributes('aria-pressed')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('wählt eine Karte, nennt sie unten und gibt beide Seiten frei', async () => {
+    const { wrapper } = mountPicker()
+    expect(wrapper.get('.placement span').text()).toBe('Erst eine Session wählen.')
+    expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
+    await card(wrapper, 'other').trigger('click')
+    expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('.placement span').text()).toBe('Andere')
+    expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('wählt auch mit Enter, und eine gesperrte Karte lässt sich nicht wählen', async () => {
+    const { wrapper } = mountPicker()
+    await card(wrapper, 'other').trigger('keydown', { key: 'Enter' })
+    expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
+    await card(wrapper, 'here').trigger('click')
+    expect(card(wrapper, 'here').attributes('aria-pressed')).toBe('false')
+    expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('öffnet die gewählte Session links oder rechts', async () => {
+    const { wrapper, terminals } = mountPicker()
+    const open = vi.spyOn(terminals, 'chooseSessionAtEdge')
+    await card(wrapper, 'other').trigger('click')
+    await sideButtons(wrapper)[1]!.trigger('click')
+    expect(open).toHaveBeenCalledWith('right', 'other')
+    await sideButtons(wrapper)[0]!.trigger('click')
+    expect(open).toHaveBeenCalledWith('left', 'other')
+    wrapper.unmount()
+  })
+
+  it('schließt mit „Abbrechen“, mit Esc und mit einem Klick neben das Popup, aber nicht im Popup', async () => {
+    const closes = [
+      (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('button.cancel').trigger('click'),
+      () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })) },
+      (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('.backdrop').trigger('click')
+    ]
+    for (const close of closes) {
+      const { wrapper, terminals } = mountPicker()
+      expect(terminals.picker).toBe('open')
+      await wrapper.get('.popup').trigger('click')
+      expect(terminals.picker).toBe('open')
+      await close(wrapper)
+      expect(terminals.picker).toBe('closed')
+      wrapper.unmount()
+    }
+  })
+
+  it('nimmt Esc den Standard, damit er nicht an die Session geht', () => {
+    const { wrapper, terminals } = mountPicker()
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
+    window.dispatchEvent(escape)
+    expect(escape.defaultPrevented).toBe(true)
+    expect(terminals.picker).toBe('closed')
+    wrapper.unmount()
+  })
+
+  it('gibt den Fokus an den zurück, der das Popup geöffnet hat', async () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const { wrapper } = mountPicker()
+    await wrapper.get('button.cancel').trigger('click')
+    expect(document.activeElement).toBe(opener)
+    wrapper.unmount()
+    opener.remove()
+  })
+
+  it('verwirft eine freie Karte beim Ziehen nicht, aber eine gesperrte', async () => {
+    const { wrapper } = mountPicker()
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+    await card(wrapper, 'other').trigger('dragstart', { dataTransfer })
+    expect(dataTransfer.setData).toHaveBeenCalledOnce()
+
+    const refused = { setData: vi.fn(), effectAllowed: '' }
+    const event = new Event('dragstart', { cancelable: true, bubbles: true })
+    Object.assign(event, { dataTransfer: refused })
+    card(wrapper, 'here').element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(refused.setData).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('wird beim Ziehen unsichtbar, bleibt aber im Dokument', async () => {
+    const { wrapper, terminals } = mountPicker()
+    terminals.picker = 'dragging'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.backdrop').classes()).toContain('dragging')
+    wrapper.unmount()
+  })
+})

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
-import { onUnmounted } from 'vue'
+import { computed, onUnmounted } from 'vue'
+import { listState } from '../session-actions'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
@@ -20,6 +21,7 @@ const store = useSessionsStore()
 const t = useMessages()
 const terminals = useTerminalsStore()
 const now = useNow()
+const state = computed(() => listState(!!store.failure, store.ended))
 
 // Wer die Liste verlässt, verwirft die Meldungen eines gescheiterten Fortsetzens.
 onUnmounted(() => {
@@ -40,8 +42,8 @@ onUnmounted(() => {
         {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
         <ErrorDetails :error="store.failure" />
       </div>
-      <LoadingNotice v-else-if="!store.ended" class="notice" :label="t.sessionDialogs.lists.loading" />
-      <p v-else-if="!store.ended.length" class="notice">{{ t.sessionDialogs.lists.noEnded }}</p>
+      <LoadingNotice v-else-if="state === 'loading'" class="notice" :label="t.sessionDialogs.lists.loading" />
+      <p v-else-if="state === 'empty'" class="notice">{{ t.sessionDialogs.lists.noEnded }}</p>
       <ul v-else>
         <li v-for="session in store.ended" :key="session.id">
           <div class="row">

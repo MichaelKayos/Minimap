@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { appShortcut as shortcut } from '../app/shortcut'
+import { listState } from '../session-actions'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { formatTime, formatWhen } from '../format'
@@ -17,6 +19,7 @@ const store = useSessionsStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
 const now = useNow()
+const state = computed(() => listState(!!store.failure, store.archived))
 </script>
 
 <template>
@@ -32,8 +35,8 @@ const now = useNow()
         {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
         <ErrorDetails :error="store.failure" />
       </div>
-      <LoadingNotice v-else-if="!store.archived" class="notice" :label="t.sessionDialogs.lists.loading" />
-      <p v-else-if="!store.archived.length" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
+      <LoadingNotice v-else-if="state === 'loading'" class="notice" :label="t.sessionDialogs.lists.loading" />
+      <p v-else-if="state === 'empty'" class="notice">{{ t.sessionDialogs.lists.noArchived }}</p>
       <ul v-else>
         <li v-for="session in store.archived" :key="session.id">
           <!-- Wie in „Beendet“: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->

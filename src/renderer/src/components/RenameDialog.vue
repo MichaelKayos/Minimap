@@ -3,6 +3,7 @@ import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { unexpected } from '../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../shared/session'
 import { cleanSessionName } from '../../../shared/session-name'
+import { canRename } from '../session-actions'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 import { errorText } from '../readable-error'
@@ -22,7 +23,7 @@ const name = ref(session.value?.title ?? '')
 const pending = ref(false)
 const failure = ref('')
 const possible = computed(() =>
-  !!session.value && !pending.value && !blocked.value && !!cleanSessionName(name.value)
+  canRename({ found: !!session.value, pending: pending.value, blocked: blocked.value, cleanName: cleanSessionName(name.value) })
 )
 
 const dialog = useTemplateRef('dialog')

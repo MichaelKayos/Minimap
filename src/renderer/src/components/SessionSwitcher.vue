@@ -3,9 +3,12 @@ import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
-import { isComplete } from '../start-steps'
 import { statusClass, statusWord, switcherDetail, titleOf } from '../status'
-import { canOpen, useTerminalsStore } from '../stores/terminals'
+import {
+  availableSessions, badgeFor, capitalized, groupByStatus, othersOf, rowAfterKey, shortcutLabel as labelOf, shortcutLimit,
+  startsFresh as startsFreshSession
+} from '../session-switcher'
+import { useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
   sessions: Session[]
@@ -22,26 +25,15 @@ const panel = useTemplateRef('panel')
 const panelId = useId()
 const expanded = ref(false)
 
-/** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
-const statuses = ['needs-you', 'free', 'running', 'ended', undefined] as const
-const available = computed(() => props.sessions.filter((session) =>
-  !session.archived && session.location !== 'nowhere' && canOpen(session)
-))
-const groups = computed(() => statuses.flatMap((status) => {
-  const sessions = available.value.filter((session) => session.status === status)
-  return sessions.length ? [{ status, sessions, label: status ? statusWord(status) : t.value.environment.switcher.unknown }] : []
-}))
-const otherSessions = computed(() => groups.value.flatMap(({ sessions }) => sessions)
-  .filter(({ id }) => id !== props.activeId))
-/** Eine neue Session, die noch startet, steht nicht kurz mit „unbekannt“ oben rechts (T7). */
-function startsFresh(session: Session): boolean {
-  const build = terminals.builds.get(session.id)
-  if (build?.fresh) return !isComplete(build) || !session.status
-  // Die Erkennung kann sie finden, bevor der Start ihre ID kennt, und sie
-  // schon im Hintergrund anhängen.
-  return !!terminals.newSession && !session.status
-}
-const shortcuts = computed(() => otherSessions.value.filter((session) => !startsFresh(session)).slice(0, 2))
+const available = computed(() => availableSessions(props.sessions))
+const groups = computed(() => groupByStatus(available.value).map((group) => ({
+  ...group,
+  label: group.status ? statusWord(group.status) : t.value.environment.switcher.unknown
+})))
+const otherSessions = computed(() => othersOf(groups.value, props.activeId))
+const startsFresh = (session: Session): boolean =>
+  startsFreshSession(session, terminals.builds.get(session.id), !!terminals.newSession)
+const shortcuts = computed(() => otherSessions.value.filter((session) => !startsFresh(session)).slice(0, shortcutLimit))
 const waiting = computed(() => otherSessions.value.filter(({ status }) => status === 'needs-you').length)
 /**
  * Was die Zahl am Knopf sagt (F24): die wartenden Sessions, die kein Chip daneben
@@ -49,11 +41,11 @@ const waiting = computed(() => otherSessions.value.filter(({ status }) => status
  * ersten Chip, unter 545 px keinen (siehe @container): darum drei Fassungen.
  */
 function badge(chips: number): { attention: boolean; text: string } {
-  const shown = shortcuts.value.slice(0, chips).filter(({ status }) => status === 'needs-you').length
-  const rest = waiting.value - shown
-  if (!rest) return { attention: false, text: String(available.value.length) }
-  const words = t.value.environment.switcher.needsYou(rest)
-  return { attention: true, text: shown ? `+${words}` : words }
+  return badgeFor(
+    chips,
+    { shortcuts: shortcuts.value, waiting: waiting.value, available: available.value.length },
+    t.value.environment.switcher.needsYou
+  )
 }
 const badges = computed(() => [
   { width: 'wide', ...badge(2) },
@@ -69,7 +61,7 @@ function nameOf(session: Session): string {
 function shortcutLabel(session: Session): string {
   const words = t.value.environment.switcher
   const status = session.status ? statusWord(session.status) : words.statusUnknown
-  return [nameOf(session), status, session.id === props.otherHalfId && words.otherHalf].filter(Boolean).join(' · ')
+  return labelOf(nameOf(session), status, session.id === props.otherHalfId, words.otherHalf)
 }
 
 function focusRow(sessionId?: string): void {
@@ -109,23 +101,8 @@ function navigate(event: KeyboardEvent): void {
   const options = [...(panel.value?.querySelectorAll<HTMLButtonElement>('.switch-row') ?? [])]
   if (!options.length) return
   const current = options.indexOf(document.activeElement as HTMLButtonElement)
-  let next: number
-  switch (event.key) {
-    case 'Home':
-      next = 0
-      break
-    case 'End':
-      next = options.length - 1
-      break
-    case 'ArrowDown':
-      next = (current + 1) % options.length
-      break
-    case 'ArrowUp':
-      next = (current < 0 ? options.length - 1 : current + options.length - 1) % options.length
-      break
-    default:
-      return
-  }
+  const next = rowAfterKey(event.key, current, options.length)
+  if (next === undefined) return
   event.preventDefault()
   options[next]?.focus()
 }
@@ -241,7 +218,7 @@ onUnmounted(() => {
       >
         <h3>
           <span class="dot marker" aria-hidden="true"></span>
-          {{ group.label[0]!.toUpperCase() + group.label.slice(1) }}
+          {{ capitalized(group.label) }}
         </h3>
         <button
           v-for="session in group.sessions"

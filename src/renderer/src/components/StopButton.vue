@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
+import { stopBlockReason } from '../session-actions'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
@@ -16,7 +17,7 @@ const terminals = useTerminalsStore()
 const t = useMessages()
 const option = computed(() => stopOption(props.session))
 const blocked = computed(() =>
-  option.value?.blocked ?? (terminals.pendingStops.has(props.session.id) ? t.value.sessionDialogs.stop.stopping : undefined)
+  stopBlockReason(option.value, terminals.pendingStops.has(props.session.id), t.value.sessionDialogs.stop.stopping)
 )
 
 function stop(): void {
