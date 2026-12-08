@@ -18,7 +18,10 @@ export function readJsonFile(file: string): unknown {
   try {
     text = readFileSync(file, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    // ENOTDIR: Ein Teil des Pfads ist eine Datei, also gibt es diese nicht. Windows
+    // meldet das als ENOENT, macOS und Linux als ENOTDIR.
+    const { code } = error as NodeJS.ErrnoException
+    if (code === 'ENOENT' || code === 'ENOTDIR') return undefined
     throw error
   }
   try {
