@@ -22,3 +22,5 @@
 ## Comments
 
 - Abgeteilt aus technik/44 bei der Triage am 2026-12-08.
+- Hinweis aus 44 (2026-12-08): `scripts/check-package.mjs` wählt nach `process.platform`; für macOS fehlt dort nur ein Eintrag `darwin` mit Bau und Starttest. Der Ablauf des Starttests steht in `scripts/lib/smoke.mjs` (nachgebautes `claude`, Terminal anhängen, Beenden prüfen); Vorlage für macOS ist `smoke-linux-package.mjs` (Login-Shell: eigenes HOME/ZDOTDIR, WebGL aus).
+

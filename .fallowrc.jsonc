@@ -29,6 +29,10 @@
   "ignoreDependencies": [
     "eslint-import-resolver-typescript"
   ],
+  // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
+  "ignoreBinaries": [
+    "xvfb-run"
+  ],
   // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür
   // meldet es als überflüssig. Ergänzt wird nur, was Git nicht ausschließt.
   "ignorePatterns": [
