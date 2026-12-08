@@ -1,5 +1,5 @@
 /**
- * Die Startvorlagen der Einrichtung (app-rahmen/22) über session-templates/04:
+ * Die Startvorlagen der Einrichtung (setup-onboarding/01) über session-templates/04:
  * `planBuiltinTemplates` für den Dialog, `seedBuiltinTemplates` zum Anlegen in
  * `.minimap/templates/`. Beide überschreiben nie und schreiben nicht durch
  * Verweise aus dem Ordner hinaus; das Format der Vorlagen gehört dorthin.

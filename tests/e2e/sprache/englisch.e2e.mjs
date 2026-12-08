@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { expect, find, innerText, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
-// app-rahmen/26: Die Dateien der Einrichtung entstehen in der Sprache, die der Dialog wählt, nicht in der der App.
-test.describe('Projekt einrichten mit anderer Sprache der Dateien (app-rahmen/26)', () => {
+// setup-onboarding/05: Die Dateien der Einrichtung entstehen in der Sprache, die der Dialog wählt, nicht in der der App.
+test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboarding/05)', () => {
   test('schreibt deutsche Dateien, obwohl die App englisch ist', async () => {
     const folder = join(process.env.MINIMAP_E2E_ROOT, 'Westwind')
     await rm(folder, { recursive: true, force: true })

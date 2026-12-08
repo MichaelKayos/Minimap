@@ -1,5 +1,5 @@
 /**
- * Die eingebauten Vorlagen der Einrichtung (app-rahmen/22, app-rahmen/23), je
+ * Die eingebauten Vorlagen der Einrichtung (setup-onboarding/01, setup-onboarding/02), je
  * Sprache der App, als Markdown unter `content/<sprache>/<id>.md`. Allgemein
  * gehalten: eine Abschrift von `docs/agents/` und dem Abschnitt „Agent skills“
  * in `CLAUDE.md` von Minimap, ohne dessen Bereiche und Regeln.

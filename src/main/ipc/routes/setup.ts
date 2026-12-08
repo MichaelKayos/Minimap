@@ -1,4 +1,4 @@
-/** Anfragen der Einrichtung eines Ordners (app-rahmen/22). */
+/** Anfragen der Einrichtung eines Ordners (setup-onboarding/01). */
 import { asObject } from '../../../shared/as-object'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
@@ -20,7 +20,7 @@ import { environmentPathOf } from './window'
 
 /**
  * Die Ordner, für die der Hinweis ausgeblendet ist, und die, denen der Dialog
- * schon einmal von selbst angeboten wurde (app-rahmen/23), stehen in
+ * schon einmal von selbst angeboten wurde (setup-onboarding/02), stehen in
  * `settings.json`, nie im Ordner selbst.
  */
 const DISMISSED_KEY = 'setupHintDismissed'
@@ -57,7 +57,7 @@ function addFolder(key: string, environmentPath: string): void {
   }
 }
 
-/** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (app-rahmen/26). */
+/** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05). */
 const context = (language: Language = processLanguage()): SetupContext => ({
   userTemplatesFolder: appFile(USER_SETUP_TEMPLATES_FOLDER),
   appVersion: appInfo().version,

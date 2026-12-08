@@ -24,7 +24,7 @@ export const menu = {
     newSessionDialog: 'Neue Session mit Optionen …',
     fileSearch: 'Datei suchen …',
     openFolder: 'Ordner öffnen …',
-    // Wortlaut aus app-rahmen/22; sonst heißt die Umgebung in der Oberfläche „Ordner“.
+    // Wortlaut aus setup-onboarding/01; sonst heißt die Umgebung in der Oberfläche „Ordner“.
     setup: 'Projekt einrichten …',
     save: 'Speichern',
     autoSave: 'Automatisch speichern',
@@ -53,6 +53,7 @@ export const menu = {
   },
   view: {
     label: { darwin: 'Darstellung', win32: 'Ansicht', linux: 'Ansicht' } satisfies PerHost,
+    sidebar: 'Seitenleiste',
     reload: 'Neu laden',
     forceReload: 'Neu laden ohne Zwischenspeicher',
     devTools: 'Entwicklerwerkzeuge',

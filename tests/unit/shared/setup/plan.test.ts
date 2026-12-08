@@ -92,14 +92,14 @@ describe('Planen', () => {
     expect(step.write).toBeUndefined()
   })
 
-  // app-rahmen/24: So stand die CLAUDE.md dieses Repos auf 58c9055, mit eigenem Abschnitt ohne Kennzeichen.
+  // setup-onboarding/03: So stand die CLAUDE.md dieses Repos auf 58c9055, mit eigenem Abschnitt ohne Kennzeichen.
   const ownAgentSkills = [
     '## Agent skills', '', '### Issue tracker', '',
     'Issues live as local markdown files under `.scratch/<area>/`, grouped by product area, one folder each. See `docs/agents/issue-tracker.md`.', '',
     '### Triage labels', '', 'Default vocabulary: `needs-triage`, `needs-info`. See `docs/agents/triage-labels.md`.', ''
   ].join('\n')
 
-  it('hängt keinen zweiten Abschnitt an eine Agenten-Datei, die schon auf docs/agents/ verweist (app-rahmen/24)', () => {
+  it('hängt keinen zweiten Abschnitt an eine Agenten-Datei, die schon auf docs/agents/ verweist (setup-onboarding/03)', () => {
     const step = plan({ 'CLAUDE.md': file(ownAgentSkills) }).steps.find(({ path }) => path === 'CLAUDE.md')!
     expect([step.action, step.mode, step.template]).toEqual(['skip', 'skipped', 'agents-section'])
     expect(step.write).toBeUndefined()
@@ -107,7 +107,7 @@ describe('Planen', () => {
     expect(actions({ 'AGENTS.md': file(ownAgentSkills.replace(/\n/g, '\r\n')) })['AGENTS.md']).toBe('skip')
   })
 
-  it('ergänzt eine Agenten-Datei weiter, die docs/agents/ nicht nennt (app-rahmen/24)', () => {
+  it('ergänzt eine Agenten-Datei weiter, die docs/agents/ nicht nennt (setup-onboarding/03)', () => {
     expect(actions({ 'CLAUDE.md': file('# Regeln\n\nSiehe docs/README.md und agents/.\n') })['CLAUDE.md']).toBe('section')
   })
 

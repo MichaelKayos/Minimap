@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useMessages } from '../../i18n'
 import { submitLabel as submitKey } from '../../setup-state'
+import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../AppIcon.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'
 
@@ -22,9 +23,12 @@ const props = defineProps<{
 const startSession = defineModel<boolean>('startSession', { required: true })
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
+/** Ohne bereites Claude Code startet danach keine Session; der Knopf sagt es (app-rahmen/32). */
+const startup = useStartupStore()
+const startNow = computed(() => startSession.value && !startup.sessionBlock)
 
-const submitLabel = computed(() => t.value.setup.dialog[submitKey(props.busy, startSession.value)])
-const showPlay = computed(() => startSession.value && !props.busy)
+const submitLabel = computed(() => t.value.setup.dialog[submitKey(props.busy, startNow.value)])
+const showPlay = computed(() => startNow.value && !props.busy)
 </script>
 
 <template>

@@ -408,9 +408,10 @@ function activate(): void {
   // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
   if (pane?.contains(document.activeElement) && !document.activeElement?.closest('.start-steps')) return
-  // Die offene Liste „Session wechseln“ liegt über dem Vollbild, nicht darin: Ein Terminal,
-  // das eben fertig anhängt, nimmt ihr die Tastatur nicht weg.
-  if (document.activeElement?.closest('.switch-panel')) return
+  // Wer in der Session-Suche der Seitenleiste tippt (Strg+F), behält sie: Ein Terminal, das eben
+  // fertig anhängt, nimmt ihr die Tastatur nicht weg. Öffnet Enter dort eine Session, gibt die Suche
+  // den Fokus vorher ab (SessionTree.vue).
+  if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
   if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
 }
 
@@ -670,7 +671,7 @@ onUnmounted(() => {
   left: 4px;
   /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
   width: calc(100cqw - var(--terminal-frame-inset, 42px));
-  height: calc(100cqh - var(--preview-toolbar-reserve, 0px) - var(--header-height) - var(--terminal-frame-inset, 42px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 42px));
   transform: scale(0.64);
   transform-origin: left bottom;
 }
@@ -678,6 +679,7 @@ onUnmounted(() => {
 /* Das echte Ziel eines Links im Terminal, an der Maus (A2). */
 .link-tip {
   position: fixed;
+  -webkit-app-region: no-drag;
   z-index: 20;
   max-width: min(560px, calc(100vw - 24px));
   margin: 0;

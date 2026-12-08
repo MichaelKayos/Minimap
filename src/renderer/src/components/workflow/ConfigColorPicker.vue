@@ -149,6 +149,7 @@ function pick(color: ColumnColor): void {
 /* Unter dem Knopf, rechtsbündig; ohne Platz unten darüber. */
 .color-popover {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: auto;
   top: anchor(bottom);
   right: anchor(right);

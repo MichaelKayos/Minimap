@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, exists, expect, expectOnlyWindows, find, findAll,
-  fromCenter, holdKey, inPage, innerText, keys, page, pause, pointer, releaseInput, releaseKey,
+  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, electronApp, ensureClaude, exists, expect, expectOnlyWindows, find, findAll,
+  fromCenter, holdKey, inPage, innerText, keys, main, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
 import { host } from './support/driver.mjs'
@@ -14,14 +14,34 @@ const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
 const projectCard = () => find(`button*=${projectName}`)
 const explorerRow = (name) => find(`[role="treeitem"]*=${name}`)
 const sessionHeading = (title) => find(`h2=${title}`)
-const backToGrid = () => find('main button.back')
+/**
+ * Gehe zu › … im Menü, für das aktuelle Fenster, wie das Kürzel es auslöst. Synthetische
+ * Tasten erreichen die Kürzel des Menüs nicht.
+ */
+async function goTo(command) {
+  const windowId = await (await electronApp().browserWindow(page())).evaluate((window) => window.id)
+  await main((electron, [id, wanted]) => electron.Menu.getApplicationMenu().getMenuItemById(`go-${wanted}`)
+    .click(undefined, electron.BrowserWindow.fromId(id)), [windowId, command])
+}
+/**
+ * „Zurück zu den Sessions“ (Strg+Umschalt+G): aus dem Vollbild dorthin, wo es geöffnet wurde,
+ * sonst ins Raster. Die Leiste mit dem Knopf über dem Vollbild gibt es nicht mehr.
+ */
+const backToGrid = () => goTo('backToGrid')
+/** „Gehe zu → Features“, wie der Eintrag „Features“ über dem Session-Baum. */
+const showFeatures = () => goTo('features')
+/** Der Knopf zurück ins Raster auf den Seiten „Beendet“ und „Archiv“. */
+const listBack = () => find('.session-list button.back')
+/** Ein Reiter der Seitenleiste. Er gilt je Ordner: Wer „Sessions“ wählt, stellt danach den Explorer wieder ein. */
+const sidebarTab = (name) => find(`#sidebar-tab-${name}`)
+/** Eine Zeile im Session-Baum der Seitenleiste. */
+const treeRow = (title) => find(`#session-tree li[aria-label^="${title}, "]`)
 /** Lage und Größe von Kopfzeile und Terminal-Rahmen der Session im Vollbild. */
 const rectsOfSession = () => inPage(() =>
   ['.fullscreen:not(.hidden) .bar', '.fullscreen:not(.hidden) .terminal-frame'].map((selector) => {
     const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
     return { selector, x, y, width, height }
   }))
-const switchTrigger = () => find('.context-top .switch-trigger')
 /** Der Live-Bereich des Fensters (T17). Versteckt, deshalb über textContent. */
 const liveText = () => inPage(() => document.querySelector('#live-region')?.textContent ?? '')
 const expectLive = (text) => waitUntil(async () => (await liveText()) === text,
@@ -32,9 +52,21 @@ const timesAnnounced = (text) => inPage((wanted) =>
     .reduce((count, region) => count + ((region.textContent ?? '').split(wanted).length - 1), 0), text)
 /** Ein Eintrag der Listen „Beendet“ und „Archiv“; sein Knopf trägt Name, Datum und letzte Nachricht. */
 const listEntry = (title) => find(`//li[.//span[contains(@class, "name") and normalize-space(.)="${title}"]]`)
-const switchPanel = () => find('.context-top .switch-panel')
 const endedButton = () => find('button*=Beendet (')
-const switchFolder = () => find('button=Ordner wechseln')
+/**
+ * Ordner wechseln im Fenster des Projekts: „Datei → Ordner öffnen …“ ersetzt das Fenster.
+ * Den Knopf in der Seitenleiste gibt es seit app-rahmen/31 nicht mehr; der Umschalter
+ * der Titelzeile (29) öffnet daneben, statt zu ersetzen.
+ */
+const switchFolder = () => ({
+  click: () => main((electron, title) => {
+    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
+    const item = file.submenu.items.find((entry) => entry.label === 'Ordner öffnen …')
+    const window = electron.BrowserWindow.getAllWindows()
+      .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+    item.click(undefined, window)
+  }, projectName)
+})
 const openFolder = () => find('button*=Ordner öffnen')
 const startTitle = 'Minimap'
 const isWindows = process.platform === 'win32'
@@ -230,18 +262,27 @@ async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
 // Der erste Fall des Laufs: Das Testprofil beginnt ohne `claude` (fixtures.mjs).
 // Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
 test.describe('Erster Start ohne claude', () => {
-  test('zeigt den Befehl zum Kopieren, nennt PowerShell unter Windows und prüft erneut', async () => {
+  test('zeigt gleich die Startseite, unten rechts eine Warnung; die Fehlerbehebung nennt den Befehl und prüft erneut (app-rahmen/32)', async () => {
     const flag = join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt')
+    const dialog = find('dialog.claude-troubleshoot')
     try {
-      await expect(find('h1=Minimap kann noch nicht starten')).toBeVisible()
+      // Die Startseite wartet nicht auf die Prüfung.
+      await expect(find('h1=Startseite')).toBeVisible()
+      const warning = find('button.claude-warning')
+      await expect(warning).toHaveText('Claude Code nicht verfügbar', innerText)
+      // Neben der Warnung kein Fehler: Ohne `claude` fehlen nur Status und Sessions-Start.
+      await expect(find('.start .notice.error')).not.toBeAttached()
+      await expect(find('.start .overview-failed')).not.toBeAttached()
+      await warning.click()
+      await expect(find('h1=Claude Code ist nicht bereit', dialog)).toBeVisible()
       // Unter Windows gehört der Befehl in PowerShell (U18).
       const shell = isWindows ? 'in PowerShell' : 'im Terminal'
-      await expect(find('.hint')).toContainText(`Installieren mit diesem Befehl ${shell}:`, innerText)
-      await expect(find('.hint')).toContainText(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', innerText)
-      await expect(find('a=Hilfe zur Installation', find('.hint'))).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
+      await expect(dialog).toContainText(`Installieren mit diesem Befehl ${shell}:`, innerText)
+      await expect(dialog).toContainText(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', innerText)
+      await expect(find('a=Hilfe zur Installation', dialog)).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
       await host.clipboard.write('')
-      await find('button=Kopieren', find('.hint')).click()
-      await expect(find('button=Kopiert', find('.hint'))).toBeVisible()
+      await find('button=Kopieren', dialog).click()
+      await expect(find('button=Kopiert', dialog)).toBeVisible()
       await waitUntil(async () =>
         (await host.clipboard.read()) ===
           (isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'),
@@ -250,7 +291,9 @@ test.describe('Erster Start ohne claude', () => {
     } finally {
       await rm(flag, { force: true })
     }
-    await find('button=Erneut prüfen').click()
+    await find('button=Erneut prüfen', dialog).click()
+    await expect(dialog).not.toBeAttached()
+    await expect(find('button.claude-warning')).not.toBeAttached()
     await expect(find('h1=Startseite')).toBeVisible()
   })
 })
@@ -271,8 +314,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     seededAgents = await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')
     // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `--grep`, steht noch dessen Seite da.
     await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
-    const retry = find('button=Erneut prüfen')
-    if (await exists(retry)) await retry.click()
+    await ensureClaude()
     await expect(find('h1=Startseite')).toBeVisible()
     startWindow = page()
   })
@@ -472,7 +514,13 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       // Der Rest des Fensters ist `inert`: Der Fokus bleibt im Baum.
       await expect(tree()).toBeFocused()
 
-      await find('button[aria-label="Datei suchen"]').click()
+      // Die Suche steht in der Titelzeile (app-rahmen/28), die bei offener Schublade `inert` ist: Das Kürzel (der Eintrag im Menü) öffnet sie.
+      await main((electron, title) => {
+        const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
+        const window = electron.BrowserWindow.getAllWindows()
+          .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
+        file.submenu.items.find((entry) => entry.label === 'Datei suchen …').click(undefined, window)
+      }, projectName)
       await expect(find('dialog.file-search input')).toBeFocused()
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
@@ -485,11 +533,11 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
 
-      await backToGrid().click()
+      await backToGrid()
       const archive = () => find('button*=Archiv (')
       await archive().click()
       await expect(find('.archive h1')).toBeFocused()
-      await backToGrid().click()
+      await listBack().click()
       await expect(archive()).toBeFocused()
     } finally {
       await cdp('Emulation.clearDeviceMetricsOverride', {})
@@ -542,14 +590,14 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     }
     await capture('leseansicht')
 
-    await backToGrid().click()
+    await backToGrid()
     // Mit Zahl; ein Eintrag öffnet die Leseansicht (U13).
     await find('button=Archiv (1)').click()
     await expect(find('h1=Archiv')).toBeVisible()
     await find('button.title', listEntry(sessionTitles.archived)).click()
     await expect(find(`h1=${sessionTitles.archived}`)).toBeVisible()
     await expect(find('[aria-label="Verlauf"]')).toContainText('Die Skizze hält die Ansichten', innerText)
-    await backToGrid().click()
+    await backToGrid()
     await expect(sessionHeading(sessionTitles.active)).toBeVisible()
   })
 
@@ -633,25 +681,27 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         kind: 'background', status: 'busy', cwd: project, startedAt: Date.now() }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background]))
       await openProject()
-      // Weder im Raster noch im Session-Wechsel der geöffneten Ansicht.
+      // Weder im Raster noch in den Wegen zu einer anderen Session aus dem Vollbild.
       await expect(sessionHeading(sessionTitles.finished)).not.toBeAttached()
       await expect(endedButton()).toHaveText('Beendet (1)', innerText)
       await sessionHeading(sessionTitles.active).click()
       await expect(find('header.bar')).toBeVisible()
-      const switches = findAll('nav.switches .switch-shortcut')
-      await expect(switches).toHaveCount(1)
-      await expect(switches.nth(0)).toHaveAttribute('title', containing(sessionTitles.review))
-      // Die wartende Session steht schon als Chip daneben: Die Zahl am Knopf wiederholt sie nicht (app-rahmen/21, F24).
-      await expect(switchTrigger()).not.toContainText('braucht dich', innerText)
-      await expect(switchTrigger()).toHaveAttribute('aria-label', containing('1 braucht dich'))
-      await switchTrigger().click()
-      const waiting = find('.switch-group.status-needs-you .switch-row', switchPanel())
-      await expect(waiting).toContainText('Sollen angeheftete Projekte zuerst erscheinen?', innerText)
-      await expect(waiting).toBeFocused()
-      await keys(Key.Enter)
+      // „Session daneben öffnen“ bietet nur die Sessions des Rasters an.
+      await find('.fullscreen:not(.hidden) button.split-session').click()
+      const picker = find('[role="dialog"][aria-label="Session daneben öffnen"]')
+      await expect(find('[data-session="00000000-0000-4000-8000-000000000001"]', picker)).toBeVisible()
+      await expect(find(`[data-session="${finishedId}"]`, picker)).not.toBeAttached()
+      await keys(Key.Escape)
+      await expect(picker).not.toBeAttached()
+      // Zur wartenden Session über den Session-Baum der Seitenleiste; die beendete steht dort nicht offen.
+      await sidebarTab('sessions').click()
+      await expect(treeRow(sessionTitles.review)).toBeVisible()
+      await expect(treeRow(sessionTitles.finished)).not.toBeAttached()
+      await treeRow(sessionTitles.review).click()
       await expect(find(`h1=${sessionTitles.review}`)).toBeVisible()
-      await expect(switchPanel()).not.toBeVisible()
-      await backToGrid().click()
+      await expect(treeRow(sessionTitles.review)).toHaveAttribute('aria-current', 'true')
+      await sidebarTab('explorer').click()
+      await backToGrid()
 
       // Die Liste: nur beendete, nicht archivierte.
       await endedButton().click()
@@ -669,7 +719,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         cwd: project, startedAt: Date.now() }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background, agent]))
       await expect(find('p=Keine beendeten Sessions.')).toBeVisible()
-      await backToGrid().click()
+      await listBack().click()
       await expect(sessionHeading(sessionTitles.finished)).toBeVisible()
       await expect(endedButton()).toHaveText('Beendet (0)', innerText)
       await expect(endedButton()).toBeDisabled()
@@ -691,7 +741,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await rm(file, { force: true })
     }
     await expect(explorerRow(liveFilename)).not.toBeVisible()
-    await find('button[aria-label="Alle zuklappen"]').click()
+    await find('#sidebar-panel-explorer button[aria-label="Alle zuklappen"]').click()
     await expect(explorerRow('Konzept.md')).not.toBeVisible()
 
     await holdKey(Key.Alt)
@@ -708,21 +758,32 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(form).not.toBeVisible()
   })
 
-  test('springt im Baum per Tippen, hat „Ordner wechseln“ unten und den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
+  test('springt im Baum per Tippen und hat den Hinweis aufs Ziehen bis zum ersten Ziehen (dateien/23)', async () => {
     // Der Hinweis gilt, bis zum ersten Mal etwas aus dem Baum gezogen wurde: für den Fall frisch.
     await inPage(() => localStorage.removeItem('minimap.explorer.drag-hint-seen'))
     await openProject()
     const footer = () => find('#environment-explorer .explorer-footer')
     const hint = () => find('.drag-hint', footer())
-    await expect(find('button.switch-folder', footer())).toHaveText('Ordner wechseln', innerText)
     await expect(hint()).toHaveText('Dateien in eine offene Session oder ein Ticket ziehen.', innerText)
-    // Von oben nach unten: Suche, Wurzel, Baum, dann die Fußleiste mit „Ordner wechseln“.
+    // Von oben nach unten: „Datei suchen“, Baum, dann die Fußleiste. Die Suche steht wieder im
+    // Explorer statt in der Titelzeile; der Ordnerwechsel bleibt in der Titelzeile (app-rahmen/31).
     const order = await inPage(() => {
       const top = (selector) => document.querySelector(selector).getBoundingClientRect().top
-      return [top('#environment-explorer .search-trigger'), top('#environment-explorer .environment-name'),
-        top('#environment-explorer [role="tree"]'), top('#environment-explorer .explorer-footer')]
+      return [top('#environment-explorer .search-trigger'), top('#environment-explorer [role="tree"]'),
+        top('#environment-explorer .explorer-footer')]
     })
     expect([...order].sort((a, b) => a - b)).toEqual(order)
+    const searchTrigger = find('#sidebar-panel-explorer button.search-trigger')
+    await expect(searchTrigger).toBeVisible()
+    await expect(searchTrigger).toHaveAttribute('aria-label', 'Datei suchen')
+    await expect(find('kbd', searchTrigger)).toHaveText(isMac ? 'Cmd+P' : 'Ctrl+P', innerText)
+    await expect(find('header.title-bar button.search')).not.toBeAttached()
+    await expect(find('#environment-explorer .switch-folder')).not.toBeAttached()
+    // Nur im Reiter „Explorer“.
+    await sidebarTab('sessions').click()
+    await expect(searchTrigger).not.toBeVisible()
+    await sidebarTab('explorer').click()
+    await expect(searchTrigger).toBeVisible()
 
     // Tippen springt zum ersten Eintrag mit diesem Anfang; nach einer Pause beginnt ein neues Wort.
     const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
@@ -751,7 +812,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await explorerRow('README.md').dragTo(find('.new-session'))
     await expect(hint()).not.toBeAttached()
     expect(await inPage(() => localStorage.getItem('minimap.explorer.drag-hint-seen'))).not.toBeNull()
-    await expect(find('button.switch-folder', footer())).toBeVisible()
   })
 
   test('löscht über „Löschen …“ im Menü und eine Mehrfachauswahl mit Entf in den Papierkorb (dateien/24)', async () => {
@@ -1016,7 +1076,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
     test('liest alte Tickets, schreibt Spalte, Referenz und Kriterien und erkennt parallele Änderungen', async () => {
       await openProject()
-      await find('button*=Features').click()
+      await showFeatures()
       const row = find('button.feature-row*=Alpha')
       await expect(row).toContainText('.scratch/alpha/', innerText)
       await expect(row).toContainText('Erstes Feature.', innerText)
@@ -1281,7 +1341,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const agents = await readFile(agentsFile, 'utf8')
       try {
         await openProject()
-        await find('button*=Features').click()
+        await showFeatures()
         await find('button*=Neues Feature').click()
         await find('dialog[open] input').fill('Beta Ändern')
         await expect(find('#feature-result')).toHaveText('.scratch/beta-aendern/spec.md · issues/', innerText)
@@ -1299,7 +1359,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         // Die Session hängt am Ticket. Es ist needs-triage und bleibt darum in seiner Spalte (workflow-board/32).
         await waitForFile(concept, (text) => /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:'), 'Session fehlt am Ticket „Erstes Konzept“')
         await expect(find('.bar .ticket-link')).toContainText('#01', innerText)
-        await backToGrid().click()
+        await backToGrid()
         await expect(find('h1=Beta Ändern')).toBeVisible()
         await expect(find('.ticket-id=#01', find('section.column*=Eingang'))).toBeVisible()
         // Die nachgebaute CLI gibt jedem Start dieselbe ID: Für den Start aus dem Ticket weiter unten fällt diese Session weg.
@@ -1364,7 +1424,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         } finally {
           await unlock()
         }
-        await backToGrid().click()
+        await backToGrid()
         await expect(find('h2', details())).toHaveText('#04 Vier', innerText)
         await find('button=Erneut verknüpfen', details()).click()
         // Das Ticket bekommt die Session-ID. Es steht noch in der Triage und bleibt darum im Eingang.
@@ -1397,8 +1457,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await find('.sessions button', details()).click()
         await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
         await expect(find('.bar .ticket-link')).toContainText('#04', innerText)
-        // Der Knopf zurück nennt das Board, aus dem die Session kam (workflow-board/38).
-        await expect(backToGrid()).toHaveText('Board Alpha', innerText)
+        // Wohin „Zurück“ aus dieser Session führt (ins Board Alpha, workflow-board/38), prüft der Fall zu „Mit Optionen…“.
         await find('.bar .ticket-link').click()
         await expect(find('h2', details())).toHaveText('#04 Vier', innerText)
         await expect(find('.sessions button', details())).toBeVisible()
@@ -1463,7 +1522,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(join(project, 'docs', 'features', 'gamma', 'issues', '01-g.md'), '# 01: G\n\n**Status:** claimed\n')
       try {
         await openProject()
-        await find('button*=Features').click()
+        await showFeatures()
         await find('button*=Workflow konfigurieren').click()
         // Die Abschlussspalte bleibt: Ihr Knopf zum Entfernen ist per Tab erreichbar und nennt den Grund (workflow-board/29).
         const closedRow = find('//dialog[@open]//li[contains(@class, "column-row")][.//input[@aria-label="Name der Spalte 6"]]')
@@ -1516,7 +1575,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await host.window.closeAllExcept(startTitle)
         await expectWindows(startTitle)
         await openProject()
-        await find('button*=Features').click()
+        await showFeatures()
         await find('button.feature-row*=Gamma').click()
         await expect(find('.ticket-id=#01', find('section.column*=Umsetzen'))).toBeVisible()
       } finally {
@@ -1531,7 +1590,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await writeFile(join(minimapDir, 'workflow.json'), JSON.stringify({ version: 1, prompt: 'langsamer Start' }))
       await openProject()
       const settingsFile = join(await host.paths.userData(), 'settings.json')
-      await find('button*=Features').click()
+      await showFeatures()
       await find('button.feature-row*=Alpha').click()
       await expect(find('h1=Alpha')).toBeVisible()
       const ticketBox = () => find('input', find('label*=Session am Ticket starten', find('dialog[open]')))
@@ -1685,7 +1744,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       const zwei = ticket('02-zwei.md')
       try {
         await openProject()
-        await find('button*=Features').click()
+        await showFeatures()
         await find('button.feature-row*=Alpha').click()
         await expect(find('h1=Alpha')).toBeVisible()
         const before = await readFile(zwei, 'utf8')
@@ -1761,9 +1820,10 @@ ${before}`)
         await find('button.main', find('footer', details())).click()
         await find('button*=Zur Session wechseln', question).click()
         await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
-        await expect(backToGrid()).toHaveText('Board Alpha', innerText)
-        await backToGrid().click()
+        // Zurück (Strg+Umschalt+G) führt ins Board, aus dem die Session kam, nicht ins Raster (workflow-board/38).
+        await backToGrid()
         await expect(find('h1=Alpha')).toBeVisible()
+        await expect(find('h1=Sessions')).not.toBeVisible()
 
         // „Trotzdem neue starten“ startet eine zweite Session am Ticket.
         await closeDetails()
@@ -1818,7 +1878,7 @@ ${before}`)
       const before = await rectsOfSession()
       await capture('start-schritte')
       // Im Raster steht die neue Session als Kachel, ohne Meldung in der Ecke.
-      await backToGrid().click()
+      await backToGrid()
       await expect(find('.starting-tile .status-word')).toHaveText('startet', innerText)
       await expect(find('.starting-tile .step')).toHaveText('Session wird gestartet …', innerText)
       await expect(find('.operation-stack')).not.toBeAttached()
@@ -1877,7 +1937,7 @@ ${before}`)
       await find('article.has-live button.open-session').click()
       await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
       expect(await sizeAt('.terminal-frame .host')).toEqual(inTile)
-      await backToGrid().click()
+      await backToGrid()
       await waitUntil(async () => !!(await sizeAt('article.has-live .host')))
       expect(await sizeAt('article.has-live .host')).toEqual(inTile)
     } finally {
@@ -2023,17 +2083,11 @@ ${before}`)
       await expect(tile).toBeVisible()
       await find('button.open-session', tile).click()
       await expect(find('header.bar h1')).toHaveText(name, innerText)
-      // Das eben geöffnete Terminal holt sich den Fokus nachträglich und schließt
-      // dabei eine zu früh geöffnete Liste wieder: klicken, bis sie offen bleibt und
-      // den Namen zeigt. Text und Sichtbarkeit in einem Schritt, sonst schließt sie dazwischen.
-      let listed = ''
-      await waitUntil(async () => {
-        if (!(await switchPanel().isVisible())) await switchTrigger().click()
-        listed = await inPage(() => document.querySelector('.context-top .switch-panel')?.textContent ?? '')
-        return listed.includes(name)
-      }, { timeoutMsg: 'Die Liste der Sessions ging nicht auf oder nennt die Session nicht.' })
-      expect(listed).toContain(name)
-      await keys(Key.Escape)
+      // Der Session-Baum der Seitenleiste nennt sie genauso, als die offene Session.
+      await sidebarTab('sessions').click()
+      await expect(treeRow(name)).toBeVisible()
+      await expect(treeRow(name)).toHaveAttribute('aria-current', 'true')
+      await sidebarTab('explorer').click()
       await find('.fullscreen:not(.hidden) button.split-session').click()
       await expect(find(`.card*=${name.slice(0, 20)}`)).toBeVisible()
       // Die offene Karte nennt dazu den Grund, warum sie gesperrt ist.
@@ -2041,7 +2095,7 @@ ${before}`)
       for (const item of await findAll('.card').all()) cardTitles.push(await item.getAttribute('title'))
       expect(cardTitles.some((title) => title.startsWith(name))).toBe(true)
       await keys(Key.Escape)
-      await backToGrid().click()
+      await backToGrid()
     } finally {
       await writeFile(agentsFile, agents)
       await rm(transcript, { force: true })
@@ -2149,24 +2203,27 @@ ${before}`)
     })
   })
 
-  test('lässt die offene Liste „Session wechseln“ im Fokus, wenn das Terminal dahinter fertig anhängt (Feinschliff 25)', async () => {
+  test('lässt die Session-Suche der Seitenleiste im Fokus, wenn das Terminal dahinter fertig anhängt (Feinschliff 25)', async () => {
     await withHeldAttaches(async ({ release }) => {
       await inPage(() => [...document.querySelectorAll('article.has-live')]
         .find((tile) => !tile.innerText.includes('Wartet auf Verbindung'))?.querySelector('button.open-session')?.click())
       await expect(find('.fullscreen:not(.hidden) .start-steps')).toBeAttached()
-      await switchTrigger().click()
-      const inPanel = () => inPage(() => !!document.activeElement?.closest('.switch-panel'))
-      await waitUntil(inPanel, { timeoutMsg: 'Die Liste hat nach dem Öffnen nicht den Fokus.' })
-      await release()
-      await waitUntil(
-        () => inPage(() => !!document.querySelector('.fullscreen:not(.hidden) .host:not(.waiting) .xterm-screen') &&
-          !document.querySelector('.fullscreen:not(.hidden) .start-steps')),
-        { timeout: 20_000, timeoutMsg: 'Das Terminal im Vollbild hängt nicht an.' })
-      // Ein Takt für das Aktivieren des Terminals nach dem ersten Bild.
-      await pause(300)
-      expect(await inPanel()).toBe(true)
-      await expect(switchPanel()).toBeVisible()
-      await keys(Key.Escape)
+      // Strg+F: die Session-Suche, auch aus dem Vollbild.
+      const field = find('#sidebar-panel-sessions input[type="search"]')
+      try {
+        await keys(isMac ? Key.Meta : Key.Control, 'f')
+        await expect(field).toBeFocused()
+        await release()
+        await waitUntil(
+          () => inPage(() => !!document.querySelector('.fullscreen:not(.hidden) .host:not(.waiting) .xterm-screen') &&
+            !document.querySelector('.fullscreen:not(.hidden) .start-steps')),
+          { timeout: 20_000, timeoutMsg: 'Das Terminal im Vollbild hängt nicht an.' })
+        // Ein Takt für das Aktivieren des Terminals nach dem ersten Bild.
+        await pause(300)
+        await expect(field).toBeFocused()
+      } finally {
+        await sidebarTab('explorer').click()
+      }
     })
   })
 
@@ -2515,29 +2572,31 @@ ${before}`)
         const form = find('dialog.new-session-dialog')
         await expect(form).toBeVisible()
         await expect(find('.caption=Aufwand (Effort)', form)).toBeVisible()
-        // Jede Berechtigung: Name, Wert für claude in Schreibmaschinenschrift, eine Zeile Erklärung.
-        const modes = []
-        for (const label of await findAll('.modes label', form).all()) {
-          modes.push({
-            code: await exists(find('code', label)) ? await textOf(find('code', label)) : '',
-            explanation: await exists(find('.mode-explanation', label)) ? await textOf(find('.mode-explanation', label)) : ''
-          })
+        // Jede Berechtigung im Dropdown; die gewählte zeigt darunter den Wert für claude in
+        // Schreibmaschinenschrift und eine Zeile Erklärung.
+        const modeSelect = find('select[aria-describedby="permission-mode-note"]', form)
+        const codes = []
+        for (const option of await findAll('option', modeSelect).all()) codes.push(await option.getAttribute('value'))
+        expect(codes).toEqual(['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'])
+        await expect(find('.mode-note', form)).not.toBeAttached()
+        for (const code of codes.slice(1)) {
+          await modeSelect.selectOption({ value: code })
+          await expect(find('.mode-note code', form)).toHaveText(code)
+          expect((await textOf(find('.mode-note', form))).length).toBeGreaterThan(code.length + 10)
         }
-        expect(modes.map(({ code }) => code))
-          .toEqual(['', 'manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'])
-        expect(modes.slice(1).every(({ explanation }) => explanation.length > 10)).toBe(true)
+        await modeSelect.selectOption({ value: '' })
         // Modelle beim Namen.
         expect((await findAll('option', findAll('select', form).nth(0)).allInnerTexts()).map((text) => text.trim()))
           .toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
         await assetShot('16-neue-session-de')
         await findAll('select', form).nth(0).selectOption({ value: 'opus' })
-        await find('input[value="plan"]', form).click()
+        await modeSelect.selectOption({ value: 'plan' })
         // Mit diesem Auftrag gelingt der Start im Test (tests/fakes/platform.ts).
         await find('textarea', form).fill('langsamer Start')
         await find('button*=Starten', form).click()
         await expect(form).not.toBeAttached()
         await expect(find('.start-steps')).not.toBeAttached({ timeout: 15_000 })
-        await backToGrid().click()
+        await backToGrid()
         await expect(find('.new-card .quick-choices')).toHaveText('opus · plan', innerText)
         // „Zurücksetzen“ im Dialog vergisst sie.
         await find('button.new-options').click()
@@ -2726,7 +2785,7 @@ ${before}`)
     } finally {
       await writeFile(agentsFile, agents)
       // Wer das Vollbild verlässt, schließt das gescheiterte Terminal.
-      if (await backToGrid().isVisible()) await backToGrid().click()
+      await backToGrid()
       await expect(find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]][contains(@class,"has-live")]')).not.toBeAttached()
     }
   })
@@ -2836,7 +2895,7 @@ ${before}`)
       await expect(find('.terminal-frame .host:not(.waiting)')).toBeAttached()
     } finally {
       await writeFile(agentsFile, agents)
-      if (await backToGrid().isVisible()) await backToGrid().click()
+      await backToGrid()
     }
   })
 
@@ -2963,7 +3022,7 @@ ${before}`)
     await expect(find('header .path')).toHaveText('src/navigation.ts', innerText)
     await expect(coloredCode()).toBeVisible()
     await expect(find('.code', preview())).toHaveText('export const views = ["Start", "Projekt"]', innerText)
-    await backToGrid().click()
+    await backToGrid()
     await expectGrid()
   })
 
@@ -3017,17 +3076,21 @@ ${before}`)
   test('Canvas: Doppelklick legt einen Textknoten mit Fokus an, Ziehen vom Griff legt eine Kante an', async () => {
     try {
       await openCanvas()
-      // Eine freie Stelle der Fläche: dort liegt weder ein Knoten noch eine Leiste.
-      const freeSpot = () => inPage(() => {
+      // Eine freie Stelle der Fläche: dort liegt weder ein Knoten noch eine Leiste. Mit `room` ist
+      // auch rundherum Platz für einen neuen Knoten, der dann nicht an den Griff von n3 stößt:
+      // Sonst gewänne er beim Ziehen unten gegen den Griff (Knoten unter dem Zeiger, 5300671).
+      const freeSpot = (room = false) => inPage((room) => {
         const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
         const cx = pane.x + pane.width / 2
         const cy = pane.y + pane.height / 2
-        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
-          if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
+        const around = room ? [-80, 0, 100, 220].flatMap((ox) => [-50, 0, 50, 110].map((oy) => [ox, oy])) : [[0, 0]]
+        const isPane = (x, y) => document.elementFromPoint(x, y)?.classList.contains('vue-flow__pane')
+        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100], [-250, 0], [250, 0]]) {
+          if (around.every(([ox, oy]) => isPane(cx + dx + ox, cy + dy + oy))) return { x: dx, y: dy }
         }
         return null
-      })
-      const free = await freeSpot()
+      }, room)
+      const free = await freeSpot(true)
       expect(free).not.toBeNull()
       // Versatz zur Mitte der Fläche wie bei WebdriverIO.
       await find('.vue-flow__pane').dblclick({ position: await fromCenter(find('.vue-flow__pane'), free) })
@@ -3048,8 +3111,8 @@ ${before}`)
         const box = document.querySelector('.vue-flow__node[data-id="n3"] .vue-flow__handle-right').getBoundingClientRect()
         return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
       })
-      // Die Mitte von n2, oder, liegt der neue Knoten darüber, die nächste Stelle, an der n2 obenauf liegt.
-      const target = await inPage((nodeId) => {
+      // Die Mitte von n2, oder, liegt der neue Knoten oder eine Leiste darüber, die nächste Stelle, an der n2 obenauf liegt.
+      const topmostPoint = (nodeId) => inPage((nodeId) => {
         const box = document.querySelector(`.vue-flow__node[data-id="${nodeId}"]`).getBoundingClientRect()
         const cx = box.x + box.width / 2
         const cy = box.y + box.height / 2
@@ -3059,12 +3122,15 @@ ${before}`)
         }
         const top = points.find(([x, y]) => document.elementFromPoint(x, y)?.closest('.vue-flow__node')?.dataset.id === nodeId)
         return top && { x: Math.round(top[0]), y: Math.round(top[1]) }
-      }, 'n2')
-      expect(target).toBeTruthy()
+      }, nodeId)
+      expect(await topmostPoint('n2')).toBeTruthy()
       await pointer.move(handle.x - 30, handle.y)
       await pointer.move(handle.x, handle.y, { duration: 100 })
       await pointer.down()
       await pointer.move(handle.x + 30, handle.y - 10, { duration: 100 })
+      // Erst jetzt das Ziel: Das Ziehen wählt n3, und dessen Stilleiste kann über n2 liegen.
+      const target = await topmostPoint('n2')
+      expect(target).toBeTruthy()
       await pointer.move(target.x, target.y, { duration: 300 })
       await pointer.up()
       await waitUntil(async () => ((await readCanvas()).edges ?? []).length === 1,
@@ -3654,7 +3720,7 @@ ${before}`)
         await explorerRow('rueckfrage.txt').click()
         await expect(editor()).toHaveValue('eins')
         await typeAtEnd('!')
-        await backToGrid().click()
+        await backToGrid()
         await choose('Speichern')
         await expectGrid()
         expect(await read(file)).toBe('eins!')
@@ -4304,7 +4370,7 @@ ${before}`)
       } finally {
         await external.restore()
         await writeFile(agentsFile, agents)
-        if (await backToGrid().isVisible()) await backToGrid().click()
+        await backToGrid()
       }
     })
 
@@ -4542,7 +4608,7 @@ ${before}`)
       await release()
       await expect(find('.file-preview')).toBeVisible()
 
-      await backToGrid().click()
+      await backToGrid()
       await expect(tile()).toBeVisible()
       expect(await previews().count()).toBe(0)
       // Dieselbe Session öffnet sich wieder im Vollbild, ohne Teilung.
@@ -4769,15 +4835,16 @@ ${before}`)
       const mod = isMac ? 'Cmd' : 'Ctrl'
       await expect(find('.new-session')).toHaveAttribute('title',
         `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`)
-      await expect(find('button.switch-folder')).toHaveAttribute('title',
-        `Ordner wechseln (${isMac ? 'Cmd+O' : 'Ctrl+Shift+O'})`)
       await tile().click()
-      await expect(find('.context-top button.back')).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
-      // Das Kürzel Strg+Umschalt+S gehört jetzt dem Reiter „Sessions“ der Seitenleiste (sessions/42).
-      await expect(find('.switch-trigger')).toHaveAttribute('title', 'Session wechseln')
+      // Das Kürzel Strg+Umschalt+S gehört dem Reiter „Sessions“ der Seitenleiste (sessions/42).
       await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Sessions (${mod}+Shift+S)`)
       await expect(find('button[aria-label="Daneben"]')).toHaveAttribute('title', containing(`(${mod}+Shift+D)`))
-      await find('.context-top button.back').click()
+      // Strg+Umschalt+G nennt der Knopf zurück der Listen „Beendet“ und „Archiv“; aus dem Vollbild gibt es nur noch das Kürzel.
+      await backToGrid()
+      await find('.list-buttons button:not([disabled])').click()
+      await expect(listBack()).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
+      await listBack().click()
+      await expect(find('h1=Sessions')).toBeVisible()
 
       // Auf Englisch dieselben Kürzel.
       const chooseLanguage = (label) => host.menu.chooseRadio(label)
@@ -4787,9 +4854,11 @@ ${before}`)
         await chooseLanguage('English')
         await expect(find('.new-session')).toHaveAttribute('title',
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
-        await tile().click()
-        await expect(find('.context-top button.back')).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
-        await find('.context-top button.back').click()
+        await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText(['All sessions', 'Features'])
+        await find('.list-buttons button:not([disabled])').click()
+        await expect(listBack()).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
+        await listBack().click()
+        await expect(find('h1=Sessions')).toBeVisible()
       } finally {
         await chooseLanguage('Deutsch')
         await host.language.set(fixed)
@@ -4895,7 +4964,7 @@ ${before}`)
       await keys(Key.Escape)
     })
 
-    test('teilt zwei Sessions und aktiviert über den Session-Wechsel die andere Hälfte', async () => {
+    test('teilt zwei Sessions und aktiviert über den Session-Baum die andere Hälfte', async () => {
       await openFirst()
       await pickerButtons().nth(0).click()
       await dragCardToEdge(1, 'right')
@@ -4927,25 +4996,26 @@ ${before}`)
       await keys('x')
       await waitUntil(async () => (await received('popup01')).includes('x'))
       expect(await received('popup03')).toBe('')
-      // Die bereits daneben geöffnete Session bleibt in ihrer Hälfte.
-      await switchTrigger().click()
-      const otherHalf = find('button*=Nebenan geöffnet', switchPanel())
-      await expect(otherHalf).toContainText(sessionTitles.finished, innerText)
-      await otherHalf.click()
-      await expect(find('.fullscreen.current:not(.second-half)')).toBeAttached()
-      await expect(secondHalf()).toBeVisible()
-      await expect(switchPanel()).not.toBeVisible()
-      expect(await rects()).toEqual(split)
-      await keys('k')
-      await waitUntil(async () => (await received('popup03')).includes('k'))
-      expect(await received('popup01')).not.toContain('k')
+      // Die bereits daneben geöffnete Session bleibt in ihrer Hälfte: Ihr Klick im Session-Baum aktiviert sie dort.
+      await sidebarTab('sessions').click()
+      try {
+        await treeRow(sessionTitles.finished).click()
+        await expect(find('.fullscreen.current:not(.second-half)')).toBeAttached()
+        await expect(secondHalf()).toBeVisible()
+        expect(await rects()).toEqual(split)
+        await keys('k')
+        await waitUntil(async () => (await received('popup03')).includes('k'))
+        expect(await received('popup01')).not.toContain('k')
+      } finally {
+        await sidebarTab('explorer').click()
+      }
 
       // ✕ der zweiten Hälfte: Die erste ist wieder Vollbild, die andere bleibt angehängt.
       await findAll('button[aria-label="Diese Hälfte schließen"]').nth(1).click()
       await expect(secondHalf()).not.toBeAttached()
       const whole = await rects()
       expect(whole.first.width).toBe(whole.content.width)
-      await backToGrid().click()
+      await backToGrid()
       await expect(find('.live', tileOf(sessionTitles.review))).toBeAttached()
     })
 
@@ -4962,7 +5032,7 @@ ${before}`)
       let now = await rects()
       expect(isHalf(now.preview, now.content, 'right')).toBe(true)
       expect(isHalf(now.second, now.content, 'left')).toBe(true)
-      await backToGrid().click()
+      await backToGrid()
 
       // Session 2 läuft in einem fremden Terminal: Leseansicht.
       await tileOf(sessionTitles.finished).click()
@@ -4995,15 +5065,6 @@ ${before}`)
     const writeMeta = (id, meta) =>
       writeFile(join(folder, `agent-${id}.meta.json`), JSON.stringify(meta))
 
-    /** Jede Zeile als „Name | Status | Farbe | Schrift“. */
-    const lines = (selector) => inPage((wanted) =>
-      Array.from(document.querySelectorAll(`${wanted} li`), (li) => {
-        const state = li.querySelector('.state')
-        const { color, fontStyle } = getComputedStyle(state)
-        return [li.querySelector('.name').textContent, state.textContent.trim(), color, fontStyle]
-          .join(' | ')
-      }), selector)
-
     const waitForText = (element, text) =>
       expect(element()).toContainText(text, innerText)
 
@@ -5033,10 +5094,11 @@ ${before}`)
       await writeMeta('a2', { agentType: 'general-purpose', name: hostile, finished: true })
       // Ohne „finished“ gilt der Subagent als laufend, solange das Transkript kein Ende nennt.
       await waitForText(tileList, 'läuft')
-      expect(await lines('article .subagents')).toEqual([
-        'Explore · Dateien suchen | läuft | rgb(162, 191, 255) | normal',
-        // Fertig ist gedämpft, nicht grün: Grün heißt „frei“ (app-rahmen/21, F6).
-        `${hostile} | fertig | rgb(164, 175, 191) | normal`
+      // Die Kachel fasst sie in einer Zeile zusammen; Namen und Status stehen im Tooltip.
+      await expect(tileList()).toHaveText('2 Subagents · 1 läuft', innerText)
+      expect((await tileList().getAttribute('title')).split('\n')).toEqual([
+        'Explore · Dateien suchen · läuft',
+        `${hostile} · fertig`
       ])
       await expect(find('img', tile())).not.toBeAttached()
 
@@ -5081,9 +5143,9 @@ ${before}`)
       await Promise.all(Array.from({ length: 30 }, (_, n) => writeMeta(`b${n}`,
         { agentType: 'general-purpose', description: `Aufgabe ${n} ${'lang '.repeat(40)}`,
           ...(n === 29 ? {} : { finished: true }) })))
-      await waitUntil(async () => (await lines('article.has-live')).length === 30)
-      // Die laufenden stehen oben.
-      expect((await lines('article.has-live'))[0]).toContain('| läuft | rgb(162, 191, 255)')
+      await waitForText(tileList, '30 Subagents · 1 läuft')
+      // Die laufenden stehen im Tooltip oben.
+      expect((await tileList().getAttribute('title')).split('\n')[0]).toMatch(/^general-purpose · Aufgabe 29 .* · läuft$/)
       expect(await terminalState()).toEqual({ ...before, same: true })
       // Die Liste ist begrenzt, dem Terminal bleibt Platz.
       expect(roomBefore - await liveHeight()).toBeLessThanOrEqual(48)
@@ -5291,7 +5353,7 @@ ${before}`)
       await expect(find('h1=Aus der Kopfzeile')).toBeVisible()
       expect(await received()).toBe('/rename Aus der Kopfzeile\r')
 
-      await backToGrid().click()
+      await backToGrid()
       await expect(pencilOf('Aus der Kopfzeile'))
         .toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 })
       await pencilOf('Aus der Kopfzeile').click()
@@ -5302,7 +5364,7 @@ ${before}`)
     })
   })
 
-  test.describe('Projekt einrichten (app-rahmen/22)', () => {
+  test.describe('Projekt einrichten (setup-onboarding/01)', () => {
     const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
     const setupDialog = () => find('dialog[open].setup-dialog')
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
@@ -5315,7 +5377,7 @@ ${before}`)
       return switchToNewWindow([startWindow], environmentReady)
     }
     const submit = () => find('button[type="submit"]', setupDialog())
-    /** Der Haken „Danach eine Einrichtungs-Session starten“ (app-rahmen/23). */
+    /** Der Haken „Danach eine Einrichtungs-Session starten“ (setup-onboarding/02). */
     const sessionToggle = () => find('.session-choice input[type="checkbox"]', setupDialog())
     const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
     /** Schaltet in `settings.json` das Öffnen von selbst ein oder aus; die übrigen Einstellungen bleiben. */
@@ -5326,7 +5388,7 @@ ${before}`)
     test.beforeAll(() => autoOffer(true))
     test.afterAll(() => autoOffer(false))
 
-    test('startet nach dem Einrichten die Einrichtungs-Session (app-rahmen/23)', async () => {
+    test('startet nach dem Einrichten die Einrichtungs-Session (setup-onboarding/02)', async () => {
       const fresh = folder('Nordwind')
       await rm(fresh, { recursive: true, force: true })
       await mkdir(fresh, { recursive: true })
@@ -5413,8 +5475,10 @@ ${before}`)
           await switchToNewWindow([startWindow], environmentReady)
         })
         // Ohne Sessions: kein Zähler, sondern was als Nächstes geht (L7, U4).
-        await expect(find('.empty-raster')).toHaveText(
-          'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.', innerText)
+        await expect(find('.empty-raster h2')).toHaveText('Noch keine Sessions', innerText)
+        await expect(find('.empty-raster p')).toHaveText(
+          'Schickst du eine Session im Terminal mit /bg in den Hintergrund, erscheint sie hier von selbst.', innerText)
+        await expect(find('.empty-raster p code')).toHaveText('/bg', innerText)
         await expect(find('[aria-label="Sessions je Status"]')).not.toBeAttached()
         await explorerRow('leer').click()
         await expect(find('span=Ordner ist leer', find('.row.note'))).toBeVisible()

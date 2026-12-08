@@ -10,6 +10,7 @@ const actions: MenuActions = {
   openFolder: vi.fn(),
   setup: vi.fn(),
   save: vi.fn(),
+  toggleSidebar: vi.fn(),
   setAutoSave: vi.fn(),
   go: vi.fn(),
   startPage: vi.fn(),
@@ -18,7 +19,8 @@ const actions: MenuActions = {
   openDiagnosticFolder: vi.fn(),
   about: vi.fn(),
   openLogFolder: vi.fn(),
-  setLanguage: vi.fn()
+  setLanguage: vi.fn(),
+  zoom: vi.fn()
 }
 
 const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => ({
@@ -28,6 +30,7 @@ const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => 
   inEnvironment: true,
   packaged: false,
   autoSave: false,
+  sidebarCollapsed: false,
   ...rest
 })
 
@@ -66,6 +69,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Projekt einrichten …', undefined],
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
+      ['Originalgröße', 'CommandOrControl+0'],
+      ['Vergrößern', 'CommandOrControl+Plus'],
+      ['Verkleinern', 'CommandOrControl+-'],
       ['Zurück zu den Sessions', `${mod}+Shift+G`],
       ['Features', `${mod}+Shift+F`],
       ['Explorer', `${mod}+Shift+E`],
@@ -83,7 +89,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   it('schaltet im Fenster der Startseite ab, was nur in einer Umgebung geht (U14)', () => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
-    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Zurück zu den Sessions',
+    expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Seitenleiste', 'Zurück zu den Sessions',
       'Features', 'Explorer', 'Sessions', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })
@@ -104,6 +110,26 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(actions.setAutoSave).toHaveBeenCalledWith(true)
     all.find((item) => item.id === 'save')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.save).toHaveBeenCalledWith(undefined)
+  })
+
+  it('zeigt „Ansicht → Seitenleiste“ mit Häkchen, solange sie zu sehen ist, und fragt das Fenster (app-rahmen/31)', () => {
+    const item = (collapsed: boolean) =>
+      items(menuTemplate(host, actions, state('de', { sidebarCollapsed: collapsed }))).find((entry) => entry.id === 'sidebar-toggle')!
+    expect(item(false)).toMatchObject({ type: 'checkbox', checked: true, label: 'Seitenleiste', enabled: true })
+    expect(item(true).checked).toBe(false)
+    expect(items(menuTemplate(host, actions, state('en'))).find((entry) => entry.id === 'sidebar-toggle')?.label).toBe('Sidebar')
+    const window = {} as never
+    item(false).click!({ checked: false } as never, window, undefined as never)
+    expect(actions.toggleSidebar).toHaveBeenCalledWith(window)
+  })
+
+  it('zoomt über eigene Einträge statt Rollen, damit die Fensterknöpfe mitgehen (app-rahmen/28)', () => {
+    const zoom = all.filter((item) => item.id?.startsWith('zoom-'))
+    expect(zoom.map((item) => item.role)).toEqual([undefined, undefined, undefined])
+    for (const [id, step] of [['zoom-in', 'in'], ['zoom-out', 'out'], ['zoom-reset', 'reset']] as const) {
+      all.find((item) => item.id === id)!.click!(undefined as never, undefined, undefined as never)
+      expect(actions.zoom).toHaveBeenLastCalledWith(undefined, step)
+    }
   })
 
   it('kennt die Einträge für die Diagnose an ihrer ID', () => {

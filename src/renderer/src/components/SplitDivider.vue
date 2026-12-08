@@ -108,6 +108,7 @@ onBeforeUnmount(() => {
 
 .shield {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: 0;
   cursor: col-resize;
 }

@@ -15,9 +15,33 @@ export const environment: EnvironmentMessages = {
     newSession: 'New session',
     untitled: 'Untitled session'
   },
+  titleBar: {
+    menu: 'Menu',
+    menuTitle: 'Menu (Alt)',
+    /** The folder switcher (app-rahmen/29). */
+    folder: {
+      menu: 'Folders',
+      recent: 'Recently opened',
+      openFolder: 'Open folder …',
+      startPage: 'Home',
+      branch: (name: string) => `Branch: ${name}`
+    },
+    back: 'Back',
+    forward: 'Forward',
+    backTitle: (shortcut: string) => `Back (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Forward (${shortcut})`
+  },
   app: {
-    opening: 'Opening Minimap …',
-    checking: 'Checking Claude Code …'
+    opening: 'Opening Minimap …'
+  },
+  background: {
+    claude: 'Checking Claude Code …',
+    overviews: 'Loading sessions …',
+    claudeUnavailable: 'Claude Code not available',
+    claudeUnavailableTitle: 'What is missing and how to fix it',
+    claudeFailed: 'Claude Code is not available. Sessions can be started once it is ready.',
+    claudeReady: 'Claude Code is ready.',
+    claudePending: 'New sessions can start once Claude Code has been checked.'
   },
   view: {
     startPage: 'Home',
@@ -46,7 +70,8 @@ export const environment: EnvironmentMessages = {
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
-    empty: 'No sessions in this folder yet. Start one here, or move a running one to the background with /bg.',
+    empty: 'No sessions yet',
+    emptyHint: 'Send a session in a terminal to the background with /bg and it shows up here on its own.',
     operations: 'Session operations',
     closeNotice: 'Close',
     stopped: 'Session ended',
@@ -113,7 +138,8 @@ export const environment: EnvironmentMessages = {
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent status'
+    status: 'Subagent status',
+    more: (count) => `${count} more`
   },
   terminal: {
     attachEnded: (code) => `"claude attach" ended (code ${code}).`,
@@ -125,17 +151,6 @@ export const environment: EnvironmentMessages = {
     reconnected: 'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
       `"${title}": The terminal was detached or the session ended, so Minimap is showing the grid again.`
-  },
-  takeOver: {
-    title: 'Take over session',
-    close: 'Close dialog',
-    typeBefore: 'Type',
-    typeBetween: 'in the other terminal, or press',
-    typeAfter: 'there with an empty prompt.',
-    copy: 'Copy',
-    copied: 'Command copied.',
-    after: 'The session then appears here on its own.',
-    cancel: 'Cancel'
   },
   stop: {
     blockedByHostApp: (hostApp) => `Running ${hostApps[hostApp]}. End it there.`,

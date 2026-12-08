@@ -1,16 +1,20 @@
 <script setup lang="ts">
 /**
- * Die Seitenleiste (sessions/42): oben eine Zeile mit dem Umschalter
- * „Explorer | Sessions“ und „Alle zuklappen“ für den offenen Reiter, darunter
- * der Explorer oder der Session-Baum. Welcher Reiter offen ist, merkt sie sich
+ * Die Seitenleiste (sessions/42, app-rahmen/31): oben eine Zeile mit dem
+ * Umschalter „Explorer | Sessions“ über die volle Breite und „Alle zuklappen“
+ * für den offenen Reiter, darunter der Explorer oder der Session-Baum. Suche und
+ * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade.
  */
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
+import { visibleFeatures } from './workflow/feature-list'
 import { useExplorerStore } from '../stores/explorer'
+import { useSessionsStore } from '../stores/sessions'
+import { useWorkflowStore } from '../stores/workflow'
 import FileExplorer from './FileExplorer.vue'
 import SessionTree from './SessionTree.vue'
 import SidebarResizer from './SidebarResizer.vue'
@@ -22,6 +26,8 @@ const props = defineProps<{
   environmentPath: string
   currentId?: string | undefined
   narrow: boolean
+  /** Welche Übersicht der Hauptbereich zeigt, für `aria-current` der Einträge über dem Baum. */
+  place?: 'grid' | 'features' | undefined
 }>()
 const emit = defineEmits<{
   'open-file': [path: string]
@@ -30,10 +36,19 @@ const emit = defineEmits<{
   'open-ticket': [path: string]
   'new-ticket-session': [path: string]
   'new-session': []
+  'all-sessions': []
+  features: []
 }>()
 
 const t = useMessages()
 const explorer = useExplorerStore()
+const sessions = useSessionsStore()
+const workflow = useWorkflowStore()
+
+/** Über dem Baum wie im Klick-Dummy: das Raster und die Features, je mit ihrer Zahl. */
+const sessionCount = computed(() => sessions.inRaster?.length)
+const featureCount = computed(() => visibleFeatures(workflow.features, workflow.showSunset).length)
+const needsYou = computed(() => workflow.needsYouTotal)
 const sessionTree = useTemplateRef('sessionTree')
 const head = useTemplateRef('head')
 
@@ -98,11 +113,10 @@ function collapseAll(): void {
   else sessionTree.value?.collapseAll()
 }
 
-/** Strg+F mit dem Fokus in der Seitenleiste: die Session-Suche, nicht die im Board. */
-function onKeydown(event: KeyboardEvent): void {
-  if (tab.value !== 'sessions' || !event[shortcut.modifier] || event.shiftKey || event.altKey) return
-  if (event.key.toLowerCase() !== 'f') return
-  event.preventDefault()
+/** Strg+F (EnvironmentView.vue): der Reiter „Sessions“ mit dem Fokus in seiner Suche. */
+async function searchSessions(): Promise<void> {
+  await show('sessions')
+  await nextTick()
   sessionTree.value?.focusSearch()
 }
 
@@ -117,11 +131,11 @@ async function focusCurrent(): Promise<void> {
   focusTree(tab.value)
 }
 
-defineExpose({ show, reveal, focusCurrent })
+defineExpose({ show, reveal, focusCurrent, searchSessions })
 </script>
 
 <template>
-  <div class="side-panel" @keydown="onKeydown">
+  <div class="side-panel">
     <div ref="head" class="panel-head">
       <div class="switch" role="tablist" :aria-label="t.sidebar.label" @keydown="onTabKey">
         <button
@@ -140,11 +154,6 @@ defineExpose({ show, reveal, focusCurrent })
           {{ t.sidebar[one] }}
         </button>
       </div>
-      <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
-        </svg>
-      </button>
     </div>
     <div
       v-show="tab === 'explorer'"
@@ -154,7 +163,13 @@ defineExpose({ show, reveal, focusCurrent })
       aria-labelledby="sidebar-tab-explorer"
     >
       <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
-        <template #folder-action><slot name="folder-action" /></template>
+        <template #beside-search>
+          <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
+            </svg>
+          </button>
+        </template>
       </FileExplorer>
     </div>
     <div
@@ -172,10 +187,34 @@ defineExpose({ show, reveal, focusCurrent })
         @open-ticket="emit('open-ticket', $event)"
         @new-ticket-session="emit('new-ticket-session', $event)"
         @new-session="emit('new-session')"
-      />
-      <footer class="sessions-footer">
-        <slot name="folder-action" />
-      </footer>
+      >
+        <template #beside-search>
+          <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
+            </svg>
+          </button>
+        </template>
+        <template #above-tree>
+          <nav class="views" :aria-label="t.sidebar.nav.label">
+            <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
+              <span class="name">{{ t.sidebar.nav.allSessions }}</span>
+              <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
+            </button>
+            <button
+              type="button"
+              class="view-row"
+              :aria-current="place === 'features' ? 'page' : undefined"
+              :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
+              @click="emit('features')"
+            >
+              <span class="name">{{ t.sidebar.nav.features }}</span>
+              <span v-if="needsYou" class="count status-needs-you status-word">{{ t.workflow.needsYou.count(needsYou) }}</span>
+              <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
+            </button>
+          </nav>
+        </template>
+      </SessionTree>
     </div>
     <SidebarResizer
       v-if="!narrow"
@@ -195,43 +234,44 @@ defineExpose({ show, reveal, focusCurrent })
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 12px 8px 10px 12px;
+  gap: 4px;
+  /* Oben kein Abstand: Der Schalter beginnt auf der Höhe der Linie über dem Hauptbereich. */
+  padding: 0 12px 10px;
 }
 
+/* Der Schalter über die volle Breite, als eingelassene Fläche (Klick-Dummy). */
 .switch {
-  display: inline-flex;
-  flex: none;
-  overflow: hidden;
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  background: var(--inset);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
 }
 
 .switch [role='tab'] {
+  flex: 1;
   min-height: 26px;
-  padding: 3px 10px;
+  padding: 0 10px;
   color: var(--muted);
   background: none;
   border: 0;
+  border-radius: 5px;
   font: inherit;
-  font-size: var(--text-s);
-  font-weight: 600;
+  font-size: var(--text-m);
   cursor: pointer;
-}
-
-.switch [role='tab'] + [role='tab'] {
-  border-left: 1px solid var(--line);
 }
 
 .switch [role='tab']:hover {
   color: var(--text);
-  background: var(--hover);
 }
 
 .switch [role='tab'][aria-selected='true'] {
   color: var(--text);
-  background: var(--selected);
+  background: var(--hover);
+  font-weight: 600;
 }
 
 .switch [role='tab']:focus-visible {
@@ -244,7 +284,7 @@ defineExpose({ show, reveal, focusCurrent })
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-left: auto;
+  flex: none;
   padding: 0;
   color: var(--muted);
   background: none;
@@ -273,22 +313,68 @@ defineExpose({ show, reveal, focusCurrent })
   stroke-linejoin: round;
 }
 
+.views {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1px;
+  padding: 0 12px 8px;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-row:hover {
+  background: var(--hover);
+}
+
+.view-row[aria-current='page'] {
+  background: var(--selected);
+}
+
+.view-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-row .count {
+  flex: none;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-row .count.status-needs-you {
+  color: var(--status-needs-you, var(--text));
+}
+
 .tab-panel {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-}
-
-.sessions-footer {
-  display: flex;
-  flex-shrink: 0;
-  padding: 10px 12px 8px;
-  border-top: 1px solid var(--line);
-}
-
-.sessions-footer:empty {
-  display: none;
 }
 
 @media (forced-colors: active) {

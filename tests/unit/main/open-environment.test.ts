@@ -34,9 +34,11 @@ vi.mock('../../../src/main/window-notice', async (importOriginal) => ({
 
 import {
   chooseEnvironment,
+  chooseEnvironmentBeside,
   forgetRecentEnvironment,
   openEnvironment,
   openRecentEnvironment,
+  openRecentEnvironmentBeside,
   recentEnvironments,
   restoreRecentEnvironment
 } from '../../../src/main/open-environment'
@@ -292,5 +294,52 @@ describe('Zuletzt geöffnete Umgebungen', () => {
     forgetRecentEnvironment('/gibt/es/nicht')
     restoreRecentEnvironment({ path: '/gibt/es/nicht' })
     expect(recentEnvironments()).toEqual([])
+  })
+})
+
+describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt', () => {
+  it('öffnet den Eintrag in seinem Fenster, merkt ihn und lässt das fragende Fenster offen, ohne zu fragen', async () => {
+    const path = folder('anderer')
+    remember(path)
+    const origin = createFakeWindow()
+    await openRecentEnvironmentBeside(path, asWindow(origin))
+    expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'anderer' })
+    expect(origin.close).not.toHaveBeenCalled()
+    expect(showNotice).not.toHaveBeenCalled()
+  })
+
+  it('holt ein schon offenes Fenster nach vorn, ohne das fragende zu schließen', async () => {
+    const path = folder('offen')
+    remember(path)
+    const origin = createFakeWindow()
+    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), opened: false })
+    await openRecentEnvironmentBeside(path, asWindow(origin))
+    expect(windows.showEnvironmentWindow).toHaveBeenCalledOnce()
+    expect(origin.close).not.toHaveBeenCalled()
+  })
+
+  it('öffnet nur Einträge der Liste', async () => {
+    remember(folder('bekannt'))
+    await openRecentEnvironmentBeside(folder('fremd'), asWindow(createFakeWindow()))
+    expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
+  })
+
+  it('gelöschter Ordner: Hinweis im fragenden Fenster, das offen bleibt', async () => {
+    const path = join(root, 'geloescht')
+    remember(path)
+    const origin = createFakeWindow()
+    await openRecentEnvironmentBeside(path, asWindow(origin))
+    expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
+    expect(showNotice).toHaveBeenCalledWith(origin, expect.objectContaining({ message: expect.any(String) }))
+    expect(origin.close).not.toHaveBeenCalled()
+  })
+
+  it('„Ordner öffnen …“ aus dem Umschalter lässt das fragende Fenster ebenfalls offen', async () => {
+    const path = folder('gewaehlt')
+    electron.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [path] })
+    const origin = createFakeWindow()
+    await chooseEnvironmentBeside(asWindow(origin))
+    expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'gewaehlt' })
+    expect(origin.close).not.toHaveBeenCalled()
   })
 })

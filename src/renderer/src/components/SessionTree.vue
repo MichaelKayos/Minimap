@@ -25,6 +25,7 @@ import {
 } from '../session-tree'
 import { sessionStatusWord, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
+import { useStartupStore } from '../stores/startup'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
@@ -48,6 +49,8 @@ const emit = defineEmits<{
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+/** Neue Session und Fortsetzen sind aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
+const startup = useStartupStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 const now = useNow()
@@ -325,7 +328,10 @@ function searchKeydown(event: KeyboardEvent): void {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     const first = firstSession(rows.value)
-    if (first) openSession(first.session)
+    if (!first) return
+    // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
+    if (event.target instanceof HTMLElement) event.target.blur()
+    openSession(first.session)
   } else if (event.key === 'Escape' && query.value) {
     event.preventDefault()
     event.stopPropagation()
@@ -480,7 +486,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
     { label: words.archive, run: () => void archive(session, title) },
     ...(ticket ? [{ label: words.openTicket, run: () => emit('open-ticket', ticket.path) }] : []),
     ended
-      ? { label: words.resume, run: () => resume(session), separated: true }
+      ? { label: words.resume, run: () => resume(session), separated: true, disabled: !!startup.sessionBlock, title: startup.sessionBlockText }
       : {
           label: words.stop,
           run: () => void terminals.stop(session),
@@ -503,7 +509,7 @@ function headingItems(row: TreeRow): MenuItem[] {
   const { path } = row.node.ticket
   return [
     { label: words.openTicket, run: () => emit('open-ticket', path) },
-    { label: words.newSession, run: () => emit('new-ticket-session', path) },
+    { label: words.newSession, run: () => emit('new-ticket-session', path), disabled: !!startup.sessionBlock, title: startup.sessionBlockText },
     { ...fold, separated: true }
   ]
 }
@@ -548,7 +554,11 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
 
 <template>
   <div class="session-tree-panel">
-    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown" />
+    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown">
+      <slot name="beside-search" />
+    </SessionTreeSearch>
+    <!-- Zwischen Suche und Baum: „Alle Sessions“ und „Features“ der Seitenleiste (SidePanel.vue). -->
+    <slot name="above-tree" />
     <div class="scroller" @scroll="scrolled">
       <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
       <ul
@@ -593,7 +603,14 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       </div>
       <div v-else-if="store.sessions" class="empty">
         <p>{{ t.sidebar.empty }}</p>
-        <button ref="emptyAction" type="button" class="button quiet" @click="emit('new-session')">
+        <button
+          ref="emptyAction"
+          type="button"
+          class="button quiet"
+          :disabled="!!startup.sessionBlock"
+          :title="startup.sessionBlockText"
+          @click="emit('new-session')"
+        >
           <AppIcon name="plus" /> {{ t.sidebar.newSession }}
         </button>
       </div>

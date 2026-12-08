@@ -1,5 +1,5 @@
 /**
- * Die Einrichtung eines Ordners (app-rahmen/22): Minimap legt auf Wunsch die
+ * Die Einrichtung eines Ordners (setup-onboarding/01): Minimap legt auf Wunsch die
  * Agenten-Datei, `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, den
  * Ticket-Ordner, `.minimap/workflow.json` und die Startvorlagen für Sessions
  * an, nie über Vorhandenes. Zuletzt entsteht `.minimap/setup.json`; ist sie
@@ -94,7 +94,7 @@ export type SetupResult =
 export interface SetupStatus {
   configured: boolean
   hintDismissed: boolean
-  /** Wurde der Dialog für den Ordner schon einmal von selbst geöffnet (app-rahmen/23)? */
+  /** Wurde der Dialog für den Ordner schon einmal von selbst geöffnet (setup-onboarding/02)? */
   offered: boolean
 }
 

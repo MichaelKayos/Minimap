@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { session } from '../../builders'
 import { attachBuild, fail, finish } from '../../../../src/renderer/src/start-steps'
 import {
-  backTarget,
   closesDrawerOn,
   contextSessionIds,
   fileSessionContext,
@@ -77,14 +76,6 @@ describe('contextSessionIds', () => {
   })
 })
 
-describe('backTarget', () => {
-  it('zurück ins Board, in die Features oder ins Raster', () => {
-    expect(backTarget('board', { title: 'Alpha' })).toEqual({ label: 'Board Alpha', title: 'Zurück zum Board Alpha' })
-    expect(backTarget('board', undefined)).toEqual({ label: 'Sessions', title: 'Zurück zu den Sessions' })
-    expect(backTarget('features', undefined)).toEqual({ label: 'Features', title: 'Zurück zu den Features' })
-    expect(backTarget(undefined, { title: 'Alpha' })).toEqual({ label: 'Sessions', title: 'Zurück zu den Sessions' })
-  })
-})
 
 describe('fileSessionContext', () => {
   it('nennt eine Datei, bei mehreren ihre Zahl', () => {

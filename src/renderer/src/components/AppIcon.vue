@@ -5,6 +5,9 @@ const paths = {
   archive: 'M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3',
   plus: 'M10 4v12M4 10h12',
   back: 'M16 10H4m5 5-5-5 5-5',
+  // Titelzeile (app-rahmen/28): ☰ für das App-Menü und „Datei suchen“.
+  menu: 'M3.5 5.5h13M3.5 10h13M3.5 14.5h13',
+  search: 'M8.5 3.8a4.7 4.7 0 1 0 0 9.4 4.7 4.7 0 0 0 0-9.4ZM12 12l4 4',
   panel: 'M4.5 3.5h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM7 4v12',
   close: 'm6 6 8 8m0-8-8 8',
   right: 'm8 5 5 5-5 5',
@@ -29,6 +32,8 @@ const paths = {
   left: 'm12 5-5 5 5 5',
   arrow: 'M4 10h11m-5-5 5 5-5 5',
   list: 'M7.5 5.5h9m-9 4.5h9m-9 4.5h9M3.5 5.5h.5m-.5 4.5h.5m-.5 4.5h.5',
+  // Statusbereich unten rechts: Claude Code nicht verfügbar (app-rahmen/32).
+  warning: 'M10 3.5 17.5 16.5h-15L10 3.5ZM10 8.5v3.5M10 14.2v.1',
   bug: 'M7.5 6.5a2.5 2.5 0 0 1 5 0M6.5 8.5h7v3.5a3.5 3.5 0 0 1-7 0V8.5ZM10 8.5v7M3.5 9.5h3m7 0h3M4 14.5h2.6m6.8 0H16M6 4l1.5 2.3M14 4l-1.5 2.3'
 }
 

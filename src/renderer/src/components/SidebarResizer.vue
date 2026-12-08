@@ -107,7 +107,10 @@ onBeforeUnmount(() => end())
   z-index: 2;
 }
 
-/* Die Linie liegt auf dem Rand der Seitenleiste (3 px vom linken Rand des Griffs). */
+/*
+ * Die Linie liegt auf dem Rand der Seitenleiste (3 px vom linken Rand des Griffs).
+ * Ruhend ist sie unsichtbar: Zum Arbeitsbereich trennt der Tonwechsel (app-rahmen/31).
+ */
 .resizer::before {
   content: '';
   position: absolute;
@@ -115,7 +118,7 @@ onBeforeUnmount(() => end())
   bottom: 0;
   left: 4px;
   width: 1px;
-  background: var(--line);
+  background: transparent;
   /* Erst nach einer kurzen Pause: Zufälliges Überfahren soll nicht aufblitzen. */
   transition: background-color 120ms ease-out 150ms;
 }
@@ -139,6 +142,7 @@ onBeforeUnmount(() => end())
 
 .shield {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: 0;
   z-index: 1000;
   cursor: col-resize;

@@ -158,15 +158,19 @@ function retry(): void {
     </div>
     <div v-else class="summary">
       <!-- Wo sie läuft oder ihre letzten Nachrichten; wie sie live erscheint, sagt der Hinweis über dem Raster (Q4). -->
-      <p v-if="summary" :class="summary.kind">{{ summary.text }}</p>
+      <template v-if="summary">
+        <p v-if="summary.note" class="elsewhere">{{ summary.note }}</p>
+        <p v-if="summary.text" class="transcript" :class="{ plain: !!summary.note }">{{ summary.text }}</p>
+      </template>
     </div>
     <footer class="tile-meta">
       <p v-if="origin" class="location" :title="originTitle(session)">
         <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
         {{ origin }}
       </p>
+      <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
+      <SubagentList :subagents="session.subagents" compact />
       <TicketLink v-if="!provisional" :session-id="session.id" />
-      <SubagentList :subagents="session.subagents" />
     </footer>
   </article>
 </template>
@@ -416,17 +420,34 @@ function retry(): void {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
+}
+
+/* Läuft die Session anderswo, ist der Verlauf der Inhalt und der Ort nur die Notiz darüber. */
+.elsewhere {
+  font-size: var(--text-s);
+}
+
+.elsewhere + .transcript {
+  color: var(--text);
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
 }
 
 .tile-meta {
   display: flex;
   flex-shrink: 0;
-  /* Auch ohne Ort und Subagents eine Zeile hoch. */
-  min-height: 16px;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 6px 12px;
+  /* Immer genau eine Zeile, mit und ohne Subagents: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */
+.tile-meta :deep(.ticket-link),
+.tile-meta :deep(.link-offer),
+.tile-meta :deep(.link-failed) {
+  margin-left: auto;
 }
 
 /*
@@ -448,24 +469,17 @@ function retry(): void {
   }
 }
 
-.tile-meta :deep(.subagents:not(.row)) {
-  min-width: 0;
-  margin-left: auto;
-  padding-left: 0;
+/* Die Subagents als eine Zeile zwischen Ort und Ticket; die Namen stehen im Tooltip. */
+.tile-meta :deep(.subagents.compact) {
+  flex: 1 1 auto;
+  margin: 0;
   font-size: var(--text-s);
 }
 
-.tile-meta :deep(ul.subagents) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  /* Jeder Subagent ein eigener Eintrag, nicht eine durchlaufende Zeile (F7). */
-  gap: 2px 16px;
-  max-height: 46px;
-}
-
-.tile-meta :deep(li) {
-  max-width: 100%;
+.tile-meta :deep(.link-failed) {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .location {

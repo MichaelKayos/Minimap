@@ -15,8 +15,8 @@ export const sessionDialogs = {
      * Die Wahl ohne Schalter; mit dem Namen dessen, was dann aus den
      * Claude-Einstellungen gilt (U11).
      */
-    standard: (current: string | undefined) => (current ? `Standard – jetzt ${current}` : 'Standard'),
-    bypassWarning: '– ohne jede Rückfrage',
+    standard: (current: string | undefined) => (current ? `Standard (aktuell ${current})` : 'Standard'),
+    bypassWarning: 'ohne jede Rückfrage',
     /** Je Modus ein Name und eine Zeile, was er tut. Der Wert für `claude` steht daneben. */
     permissionModes: {
       manual: { name: 'Nachfragen', explanation: 'Fragt vor jeder Änderung an Dateien und vor Befehlen.' },
@@ -60,7 +60,10 @@ export const sessionDialogs = {
     failed: (reason: string) => `Fortsetzen nicht möglich: ${reason}`
   },
   startupHint: {
-    title: 'Minimap kann noch nicht starten',
+    title: 'Claude Code ist nicht bereit',
+    /** Was ohne Claude Code geht und was nicht (app-rahmen/32). */
+    intro: 'Sessions starten und fortsetzen geht erst, wenn Claude Code bereit ist. Projekte, Explorer und Dateien gehen weiter.',
+    close: 'Schließen',
     /** `shell` aus `shell` unten, je Plattform. */
     install: (shell: string) => `Installieren mit diesem Befehl ${shell}:`,
     update: (shell: string) => `Aktualisieren mit diesem Befehl ${shell}:`,

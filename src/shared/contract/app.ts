@@ -1,5 +1,5 @@
 /** Vertrag für das, was zum Fenster und zur App gehört. */
-import type { ClaudeCheckResult } from '../claude-check'
+import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
 import type { Language } from '../i18n'
 import * as v from 'valibot'
@@ -31,12 +31,22 @@ export interface QuitQuestion {
   cancel: string
 }
 
+/** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */
+const pagePoint = v.strictObject({
+  x: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000)),
+  y: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000))
+})
+
 export const app = {
   /**
-   * Ist `claude` da und neu genug? Ein Erfolg gilt bis zum Ende der App, nach
-   * einem Fehler prüft der nächste Aufruf neu.
+   * Ist `claude` da und neu genug? Der Hauptprozess prüft im Hintergrund ab dem
+   * Start (app-rahmen/32); das hier ist der Stand jetzt, auch `checking`.
    */
-  checkClaude: request('app.check-claude', { in: none, out: type<ClaudeCheckResult>() }),
+  claudeStatus: request('app.claude-status', { in: none, out: type<ClaudeStatus>() }),
+  /** „Erneut prüfen“: prüft nach einem Fehler neu. Ein Erfolg gilt bis zum Ende der App. */
+  recheckClaude: request('app.recheck-claude', { in: none, out: type<ClaudeStatus>() }),
+  /** Der Stand der Prüfung hat sich geändert. Geht an alle Fenster. */
+  claudeStatusChanged: event('app.claude-status-changed', type<ClaudeStatus>()),
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   environment: request('app.environment', { in: none, out: type<Environment | null>() }),
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
@@ -53,6 +63,14 @@ export const app = {
   }),
   /** Die Breite der Seitenleiste hat sich geändert, auch in einem anderen Fenster. Geht an alle Fenster. */
   sidebarWidthChanged: event('app.sidebar-width-changed', type<number>()),
+  /** Ist die Seitenleiste eingeklappt (app-rahmen/31)? `false`, solange der Nutzer sie nie eingeklappt hat. */
+  sidebarCollapsed: request('app.sidebar-collapsed', { in: none, out: type<boolean>() }),
+  /** Der Nutzer hat die Seitenleiste im breiten Fenster ein- oder ausgeklappt. */
+  setSidebarCollapsed: message('app.set-sidebar-collapsed', { in: v.boolean() }),
+  /** Die Seitenleiste wurde ein- oder ausgeklappt, auch in einem anderen Fenster. Geht an alle Fenster. */
+  sidebarCollapsedChanged: event('app.sidebar-collapsed-changed', type<boolean>()),
+  /** „Ansicht → Seitenleiste“ wurde gewählt: Das Fenster vorn tut, was sein Knopf in der Titelzeile tut. */
+  sidebarToggleRequested: event('app.sidebar-toggle-requested', type<void>()),
   /**
    * Eine Meldung des Hauptprozesses, die zu diesem Fenster gehört, etwa ein
    * gescheitertes Beenden (U8). Das Fenster zeigt sie als Hinweis.
@@ -67,6 +85,12 @@ export const app = {
    * https, ohne Zugangsdaten) und begrenzt die Links je Fenster (A2).
    */
   openExternal: message('app.open-external', { in: v.strictObject({ url: v.pipe(v.string(), v.maxLength(2000)) }) }),
+  /**
+   * Öffnet das App-Menü als natives Popup an dieser Stelle der Seite: ☰ in der
+   * Titelzeile oder Alt allein (app-rahmen/28). Unter macOS ohne Wirkung, dort
+   * steht das Menü in der Menüleiste des Systems.
+   */
+  showMenu: message('app.show-menu', { in: pagePoint }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
   focusWindow: message('app.focus-window', { in: none }),
   /**

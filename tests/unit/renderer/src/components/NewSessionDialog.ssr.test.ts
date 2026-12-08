@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import NewSessionDialog from '../../../../../src/renderer/src/components/NewSessionDialog.vue'
 import { renderHtml } from './render.testutil'
 import type { DialogPreset } from '../../../../../src/renderer/src/stores/terminals'
@@ -24,27 +25,20 @@ const icon = (path: string): string =>
   `stroke-linejoin="round" aria-hidden="true">\n<path d="${path}">\n</path>\n</svg>`
 
 /** Ohne DOM nur der Stand vor `onMounted`: Die gemerkte Wahl ist noch nicht geladen, Starten gesperrt. */
+// Haken und „Starten“ fragen den Stand von Claude Code (app-rahmen/32).
+beforeEach(() => setActivePinia(createPinia()))
+
 describe('NewSessionDialog', () => {
   it('zeigt ohne Vorgabe alle Optionen, Name und Nachricht darunter', async () => {
     const html = await renderHtml(NewSessionDialog, {})
     expect(html).not.toContain('ticket-preset')
     expect(html).not.toContain('options-summary')
     expect(html).toContain('<div id="new-session-options" class="options" style="">')
-    expect(html.match(/name="permission-mode"/g)).toHaveLength(7)
-    expect(html).toContain(
-      '<div class="modes">\n<label class="">\n<input checked type="radio" name="permission-mode" value="">\n' +
-        '<span class="mode">\n<span class="mode-name">Standard </span>\n</span>\n</label>\n' +
-        '<label class="">\n<input type="radio" name="permission-mode" value="manual">\n<span class="mode">\n' +
-        '<span class="mode-name">Nachfragen <code>manual</code>\n</span>\n' +
-        '<small class="mode-explanation">Fragt vor jeder Änderung an Dateien und vor Befehlen.</small>\n</span>\n</label>'
-    )
-    expect(html).toContain(
-      '<label class="danger">\n<input type="radio" name="permission-mode" value="bypassPermissions">\n<span class="mode">\n' +
-        '<span class="mode-name">Alles erlauben <code>bypassPermissions</code>\n<span>– ohne jede Rückfrage</span>\n</span>\n' +
-        '<small class="mode-explanation">Tut alles ohne jede Rückfrage, auch Riskantes.</small>\n</span>\n</label>\n</div>\n</fieldset>\n</div>\n' +
-        '<label class="field">\n<span class="caption">Name <small>(optional)</small>\n</span>'
-    )
-    expect(html).toContain('<textarea rows="3" autofocus>')
+    expect(html).not.toContain('type="radio"')
+    expect(html.match(/<select/g)).toHaveLength(3)
+    expect(html).toContain('<option value="bypassPermissions">Alles erlauben</option>')
+    expect(html).not.toContain('id="permission-mode-note"')
+    expect(html).toContain('<textarea rows="4" autofocus>')
     expect(html).toContain(
       '<div class="actions">\n<button type="button" class="button quiet">Abbrechen <kbd>Esc</kbd>\n</button>\n' +
         '<button type="button" class="button primary start" disabled>Starten <kbd>Ctrl+Enter</kbd>\n</button>\n</div>\n</dialog>'
@@ -65,9 +59,9 @@ describe('NewSessionDialog', () => {
     expect(html).toContain(
       '<button type="button" class="options-summary" aria-controls="new-session-options" aria-expanded="false">\n' +
         '<span class="caption">Modell · Aufwand · Rechte</span>\n<span class="summary-values">Standard · Standard · Standard</span>\n' +
-        '<span class="summary-toggle">– ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
+        '<span class="summary-toggle">ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
     )
-    expect(html.match(/name="permission-mode"/g)).toHaveLength(7)
+    expect(html.match(/<select/g)).toHaveLength(3)
   })
 
   it('lässt ohne Phase, Verknüpfung und Zielspalte die Zeilen dazu weg', async () => {

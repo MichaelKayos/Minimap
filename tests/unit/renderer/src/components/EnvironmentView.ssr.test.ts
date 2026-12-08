@@ -36,39 +36,38 @@ describe('EnvironmentView', () => {
     setActivePinia(createPinia())
   })
 
-  it('zeigt Kopf, Seitenleiste, Raster beim Laden und Fußzeile', async () => {
+  it('zeigt Seitenleiste, Raster beim Laden und Fußzeile; Knopf und Ordner trägt die Titelzeile', async () => {
     const html = await render()
-    expect(html).toMatch(/^<div class="environment" style="--sidebar-width:\d+px;--drawer-width:\d+px;"> <header class="app-header">/)
-    expect(html).toContain('<button type="button" class="brand" title="')
-    expect(html).not.toContain('environment-label')
-    expect(html).toContain('<div class="inert-slot">')
-    expect(html).toContain('<button type="button" class="button quiet sidebar-toggle" aria-label="')
-    expect(html).toContain('aria-controls="environment-explorer" aria-expanded="false">')
+    // Die frühere Kopfzeile ist in die Titelzeile gewandert (TitleBar.vue in App.vue, app-rahmen/28).
+    expect(html).toMatch(/^<div class="environment" style="--sidebar-width:\d+px;--drawer-width:\d+px;"> <aside id="environment-explorer" class="explorer" aria-label="[^"]+" tabindex="-1">/)
+    expect(html).not.toContain('<header class="app-header">')
+    expect(html).not.toContain('sidebar-toggle')
     expect(html).not.toContain('sidebar-scrim')
-    expect(html).toMatch(/<aside id="environment-explorer" class="explorer" aria-label="[^"]+" tabindex="-1">/)
-    expect(html).toContain('class="button quiet switch-folder"')
+    // Der Ordnerwechsel steht in der Titelzeile (app-rahmen/31); „Datei suchen“ oben im Explorer.
+    expect(html).not.toContain('switch-folder')
+    expect(html).toContain('<header> <div class="search-row"> <button class="search-trigger" type="button" aria-label="Datei suchen"')
+    // Die Reiter stehen allein in ihrer Zeile; „Alle zuklappen“ steht in jedem Reiter neben dem Suchfeld.
+    expect(html).toMatch(/<div class="panel-head"> <div class="switch" role="tablist"[^]*?<\/div> <\/div> <div id="sidebar-panel-explorer"/)
+    expect(html.match(/<button class="collapse" type="button"/g)).toHaveLength(2)
+    // Über dem Session-Baum: das Raster (gerade zu sehen) und die Features.
+    expect(html).toMatch(/<nav class="views" aria-label="Ansichten"> <button type="button" class="view-row" aria-current="page"> <span class="name">Alle Sessions<\/span>.*?<\/button> <button type="button" class="view-row"> <span class="name">Features<\/span>/)
     expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1">Sessions<\/h1> <div class="list-buttons">/)
     expect(html).not.toContain('context-top')
-    expect(html).toContain('<button type="button" class="button features-button" title="')
+    expect(html).not.toContain('features-button')
     expect(html).toMatch(/<button type="button" class="button" disabled> <svg[^>]*>.*?<\/svg> Beendet/)
     expect(html).not.toContain('class="counts"')
     expect(html).not.toContain('bg-hint')
     expect(html).toContain('<div class="raster"> <div class="new-card"> <button type="button" class="new-session" title="')
     expect(html).toContain('aria-describedby="new-session-hint"> <span class="new-icon">')
     expect(html).not.toContain('quick-choices')
-    expect(html).toContain('<span class="new-options-split template-split"> <button type="button" class="button main new-options quiet"')
+    expect(html).toContain('<div class="new-actions"> <button type="button" class="button new-options quiet"')
+    expect(html).toMatch(/<span class="new-template template-split"> <button[^>]*class="arrow button labeled new-options quiet"[^>]*>\s*Vorlage wählen …/)
     expect(html).toContain('<span id="new-session-hint" class="visually-hidden">')
     expect(html).toMatch(/<\/div> <p class="loading-notice" role="status">.*?<\/p> <\/div> <\/div>/)
     expect(html).toMatch(/<div class="fullscreen hidden" style=""> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div>/)
     expect(html).toContain('<div class="parking" inert> </div> </div> </main>')
     expect(html).toMatch(/<footer class="statusbar"> <svg[^>]*>.*?<\/svg> <span title="C:\/arbeit\/projekt">C:\/arbeit\/projekt<\/span> <\/footer> <\/div>$/)
     expect(html).not.toContain('operation-stack')
-  })
-
-  it('zeigt außerhalb von Windows den Ordner im Kopf', async () => {
-    host.id = 'linux'
-    const html = await render()
-    expect(html).toMatch(/<span class="environment-label" title="C:\/arbeit\/projekt"> <svg[^>]*>.*?<\/svg> <span>projekt<\/span> <\/span>/)
   })
 
   it('zeigt Zähler, Kacheln, Listen-Knöpfe und den Hinweis zu Terminals', async () => {
@@ -95,19 +94,21 @@ describe('EnvironmentView', () => {
   it('sagt den nächsten Schritt im leeren Raster und meldet einen Fehler beim Laden', async () => {
     const sessions = useSessionsStore()
     sessions.sessions = []
-    expect(await render()).toMatch(/<\/div> <p class="empty-raster notice">[^<]+<\/p> <\/div>/)
+    expect(await render()).toMatch(/<div class="empty raster"> .*<div class="empty-raster"> <h2>Noch keine Sessions<\/h2> <p>[^<]+<code>\/bg<\/code>[^<]+<\/p> <\/div> <\/div>/)
     sessions.failure = { text: 'kaputt' } as never
     expect(await render()).toMatch(/<\/div> <div class="notice" role="alert">Die Sessions ließen sich nicht laden: kaputt <\/div> <\/div>/)
   })
 
-  it('zeigt im Vollbild die Leiste oben mit Weg zurück und Session-Wechsel', async () => {
+  it('zeigt im Vollbild keine Leiste oben: zurück geht es über die Seitenleiste', async () => {
     useSessionsStore().sessions = [session('a')]
     const terminals = useTerminalsStore()
     terminals.activeId = 'a'
     terminals.openIds = ['a']
     const html = await render()
-    expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="context-top"> <button type="button" class="back button quiet" title="[^"]+"> <svg[^>]*>.*?<\/svg> <span class="back-label">Sessions<\/span> <\/button> <nav class="switches"/)
-    expect(html).toMatch(/<div class="content with-toolbar"> <div class="hidden overview">/)
+    expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="hidden overview">/)
+    expect(html).not.toContain('context-top')
+    // Keine Übersicht zu sehen: Kein Eintrag über dem Baum ist der aktuelle.
+    expect(html).not.toContain('class="view-row" aria-current')
     expect(html).toMatch(/<div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane">/)
   })
 
@@ -151,7 +152,6 @@ describe('EnvironmentView', () => {
     preview.previewPath = 'C:/arbeit/projekt/x.md'
     preview.openPicker()
     html = await render()
-    expect(html).toContain('<div class="context-top" inert>')
     expect(html).toContain('<div class="file-preview" style="">')
     expect(html).toContain('<div class="backdrop"')
   })

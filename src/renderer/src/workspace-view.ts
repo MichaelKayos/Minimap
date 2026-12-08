@@ -62,19 +62,6 @@ export function contextSessionIds(state: {
   return { active, other: state.primaryHasKeys ? state.secondId : primary }
 }
 
-/**
- * Wohin „◀“ im Vollbild führt, sagt der Knopf: ins Board, aus dem die Session
- * kam, in die Features oder ins Raster (workflow-board/38).
- */
-export function backTarget(
-  view: 'features' | 'board' | undefined,
-  feature: { title: string } | undefined
-): { label: string; title: string } {
-  const words = m().environment.view
-  if (view === 'board' && feature) return { label: words.board(feature.title), title: words.backToBoard(feature.title) }
-  if (view === 'features') return { label: words.features, title: words.backToFeatures }
-  return { label: words.grid, title: words.backToGrid }
-}
 
 /** Der Satz unter dem Titel der Vorlagen-Auswahl: die Datei, oder wie viele es sind. */
 export function fileSessionContext(paths: readonly string[]): string {

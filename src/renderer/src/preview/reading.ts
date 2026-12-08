@@ -3,7 +3,7 @@
  * von den dargestellten Nachrichten gilt. Reine Entscheidungen ohne Oberfläche.
  */
 import type { Language } from '../../../shared/i18n'
-import type { Session } from '../../../shared/session'
+import type { HistoryEntry, Session } from '../../../shared/session'
 
 /** Übernehmen geht nur aus einem Terminal ohne Host-App: Dort lässt sich `/bg` tippen. */
 export const canTakeOver = (session: Pick<Session, 'location' | 'hostApp'> | undefined): boolean =>
@@ -54,4 +54,64 @@ export function mergeRendered(input: {
     if (upToDate) current.add(text)
   })
   return { rendered, current }
+}
+
+/** Ein Werkzeug in einer eingeklappten Zeile: wie oft es lief. */
+interface ToolTally {
+  name: string
+  count: number
+}
+
+/** Eine Zeile des Verlaufs: eine Nachricht oder eine Reihe Werkzeug-Aufrufe in einer Zeile. */
+type ReadingRow =
+  | { kind: 'message'; entry: Extract<HistoryEntry, { kind: 'message' }>; key: number }
+  | { kind: 'tools'; tools: ToolTally[]; count: number; subagents: number; key: number }
+
+/** Wie viele verschiedene Werkzeuge eine Zeile nennt, bevor „…“ folgt. */
+const TOOL_NAMES_SHOWN = 4
+
+const isMcp = (name: string): boolean => name.startsWith('mcp__')
+
+/**
+ * Fasst aufeinanderfolgende Werkzeug-Aufrufe zu einer Zeile zusammen: Zehn
+ * `Read` hintereinander sind kein Inhalt, sondern der Weg zur nächsten Nachricht.
+ * Je Werkzeug zählt sie die Aufrufe, in der Reihenfolge des ersten Aufrufs;
+ * Werkzeuge von MCP-Servern (oft Buchhaltung wie Pläne) stehen hinten.
+ */
+export function groupHistory(entries: readonly HistoryEntry[]): ReadingRow[] {
+  const rows: ReadingRow[] = []
+  entries.forEach((entry, index) => {
+    if (entry.kind === 'message') {
+      rows.push({ kind: 'message', entry, key: index })
+      return
+    }
+    const last = rows.at(-1)
+    const row = last?.kind === 'tools' ? last : { kind: 'tools' as const, tools: [], count: 0, subagents: 0, key: index }
+    if (row !== last) rows.push(row)
+    row.count += 1
+    if (entry.subagent) row.subagents += 1
+    const tally = row.tools.find(({ name }) => name === entry.name)
+    if (tally) tally.count += 1
+    else row.tools.push({ name: entry.name, count: 1 })
+  })
+  for (const row of rows) {
+    if (row.kind === 'tools') row.tools.sort((a, b) => Number(isMcp(a.name)) - Number(isMcp(b.name)))
+  }
+  return rows
+}
+
+/**
+ * Wie ein Werkzeug in der Zeile heißt. `mcp__server__update_plan` wird zu
+ * „update plan“: Der Server steht nur im Tooltip, der Rest liest sich wie Text.
+ */
+export function toolLabel(name: string): string {
+  if (!isMcp(name)) return name
+  const tool = name.split('__').slice(2).join(' ')
+  return tool.replace(/_/g, ' ').trim() || name
+}
+
+/** „Read ×4, Edit, update plan …“: die ersten Werkzeuge mit Zahl, der Rest als Auslassung. */
+export function toolSummary(tools: readonly ToolTally[], shown = TOOL_NAMES_SHOWN): string {
+  const parts = tools.slice(0, shown).map(({ name, count }) => (count > 1 ? `${toolLabel(name)} ×${count}` : toolLabel(name)))
+  return tools.length > shown ? `${parts.join(', ')} …` : parts.join(', ')
 }

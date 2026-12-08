@@ -35,6 +35,14 @@ describe('Rechtsklick-Menü eines Eintrags', () => {
     expect(labels({ newSession: false, newSessionFiles: 3 }).join()).not.toContain('Neue Session')
   })
 
+  it('„Neue Session mit Datei…“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32)', () => {
+    const item = (canStartSession?: boolean) =>
+      entryMenuItems(messagesFor('de').dialogs.entryMenu, 'win32', offer({ newSession: true, canStartSession }), actions)
+        .find(({ label }) => label === 'Neue Session mit Datei…')!
+    expect(item(false).enabled).toBe(false)
+    expect(item(true).enabled).toBe(true)
+  })
+
   it('ruft beim Wählen die Aktion des Eintrags auf', () => {
     const items = entryMenuItems(messagesFor('de').dialogs.entryMenu, 'win32', offer({ newSession: true }), actions)
     const item = items.find(({ label }) => label === 'Neue Session mit Datei…')!

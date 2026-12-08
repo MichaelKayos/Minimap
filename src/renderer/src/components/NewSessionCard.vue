@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Die Karte „Neue Session“ vorn im Raster (EnvironmentView.vue): Ein Klick
- * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, der Pfeil
- * daneben die Vorlagen für eine Session ohne Feature.
+ * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, „Vorlage
+ * wählen …“ daneben die Vorlagen für eine Session ohne Feature.
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../app/api'
@@ -11,6 +11,7 @@ import { useMessages } from '../i18n'
 import { choiceSummary } from '../new-session-options'
 import { measureAfterPaint } from '../performance'
 import { reportError } from '../report-error'
+import { useStartupStore } from '../stores/startup'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
@@ -18,6 +19,8 @@ import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 
 const terminals = useTerminalsStore()
 const workflow = useWorkflowStore()
+/** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
 const t = useMessages()
 
 /** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
@@ -34,7 +37,7 @@ function newSessionClicked(event: MouseEvent): void {
 }
 
 /**
- * Der Pfeil neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
+ * „Vorlage wählen …“ neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
  * für eine Session ohne Feature füllt den Prompt im Dialog „Neue Session“;
  * Ordner, Worktree und Modell wählt man dort.
  */
@@ -52,34 +55,40 @@ onBeforeUnmount(() => stopChoices?.())
 </script>
 
 <template>
-  <div class="new-card">
+  <div class="new-card" :class="{ unavailable: !!startup.sessionBlock }">
     <button
       type="button"
       class="new-session"
-      :title="t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
+      :disabled="!!startup.sessionBlock"
+      :title="startup.sessionBlockText ?? t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
     >
       <span class="new-icon"><AppIcon name="plus" /></span>
       {{ t.environment.common.newSession }}
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
-      <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
+      <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{ t.environment.background.claudeUnavailable }}</small>
+      <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
+      <small v-else-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
     </button>
-    <!-- Der Pfeil öffnet die Vorlagen für eine Session ohne Feature; „Weiter“ führt in den Dialog. -->
-    <TemplateSplitButton
-      class="new-options-split"
-      entry="session"
-      :subject="() => ({ kind: 'session' })"
-      arrow-class="button quiet"
-      :context="t.workflow.templates.picker.forSession"
-      :start-label="t.workflow.templates.picker.continue"
-      :picker-title="t.workflow.templates.picker.sessionTitle"
-      @start="continueWithTemplate"
-    >
-      <button type="button" class="button quiet new-options main" @click="terminals.openDialog()">
+    <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
+    <div class="new-actions">
+      <button type="button" class="button quiet new-options" :disabled="!!startup.sessionBlock" @click="terminals.openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
-    </TemplateSplitButton>
+      <TemplateSplitButton
+        class="new-template"
+        entry="session"
+        :subject="() => ({ kind: 'session' })"
+        arrow-class="button quiet new-options"
+        :label="t.workflow.templates.picker.choose"
+        :context="t.workflow.templates.picker.forSession"
+        :start-label="t.workflow.templates.picker.continue"
+        :picker-title="t.workflow.templates.picker.sessionTitle"
+        :disabled="!!startup.sessionBlock"
+        @start="continueWithTemplate"
+      />
+    </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
       {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
@@ -154,23 +163,48 @@ onBeforeUnmount(() => stopChoices?.())
   white-space: nowrap;
 }
 
-.new-options-split {
+.new-actions {
   /* Über der Fläche von „Neue Session“ (::after): Ein Klick hier startet keine Session. */
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
   margin-top: -12px;
 }
 
 .new-options,
-.new-options-split :deep(.arrow) {
+.new-actions :deep(.arrow) {
   min-height: 26px;
   font-size: var(--text-s);
 }
 
 .new-options {
-  padding: 3px 8px;
+  padding: 3px 10px;
 }
 
 @container (max-width: 560px) {
   .new-card { min-height: 116px; }
+}
+
+/* Ohne Claude Code: gedämpft, mit dem Grund als Wort (app-rahmen/32). */
+.new-card.unavailable .new-session {
+  color: var(--muted);
+}
+
+.new-session:disabled {
+  cursor: default;
+}
+
+.claude-pending {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.claude-unavailable {
+  color: var(--red);
+  font-size: var(--text-s);
+  font-weight: 400;
 }
 </style>

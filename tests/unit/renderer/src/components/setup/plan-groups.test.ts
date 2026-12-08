@@ -28,7 +28,7 @@ function group(items: SetupPlanItem[], id: SetupGroupId): SetupGroup {
   return found
 }
 
-describe('Liste des Dialogs „Projekt einrichten“ (app-rahmen/23)', () => {
+describe('Liste des Dialogs „Projekt einrichten“ (setup-onboarding/02)', () => {
   it('ordnet nach Zweck: Anweisungen, Tickets, Board', () => {
     expect(groupPlan(plan).changing.map(({ id }) => id)).toEqual(['agents', 'tickets', 'board'])
     expect(group(plan, 'agents').items.map(({ path }) => path)).toEqual(['AGENTS.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md'])

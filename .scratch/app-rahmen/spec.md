@@ -10,8 +10,11 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 ## Spezifikationen
 
 - [Mehrsprachigkeit: Deutsch und Englisch](specs/i18n.md) (früher `i18n`): Minimap spricht Deutsch und Englisch, folgt beim ersten Start der Systemsprache und lässt sich im Menü sofort umstellen.
+- [Eigener Fensterrahmen](specs/fensterrahmen.md): Eine Titelzeile im Stil der App ersetzt Titelleiste, Menüleiste und Kopfzeile; Tickets 28 bis 31.
 
 Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 
 - `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02, 03, 04, 05, 20
 - `feinschliff` ([Spezifikation](../technik/specs/feinschliff.md)): 15, 16, 17, 18, 19
+
+Die Tickets 22 bis 26 („Projekt einrichten“) stehen seit 2026-12-08 im Bereich [Setup & Onboarding](../setup-onboarding/spec.md) als 01 bis 05.

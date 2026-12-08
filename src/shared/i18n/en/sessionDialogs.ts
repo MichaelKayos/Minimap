@@ -9,8 +9,8 @@ export const sessionDialogs: SessionDialogsMessages = {
     model: 'Model',
     effort: 'Effort',
     permissionMode: 'Permission mode',
-    standard: (current) => (current ? `Default – currently ${current}` : 'Default'),
-    bypassWarning: '– without any prompts',
+    standard: (current) => (current ? `Default (currently ${current})` : 'Default'),
+    bypassWarning: 'without any prompts',
     permissionModes: {
       manual: { name: 'Ask', explanation: 'Asks before every file change and every command.' },
       acceptEdits: { name: 'Accept edits', explanation: 'Edits files without asking, asks before commands.' },
@@ -50,7 +50,9 @@ export const sessionDialogs: SessionDialogsMessages = {
     failed: (reason) => `Could not resume: ${reason}`
   },
   startupHint: {
-    title: 'Minimap cannot start yet',
+    title: 'Claude Code is not ready',
+    intro: 'Starting and resuming sessions works once Claude Code is ready. Projects, the explorer and files keep working.',
+    close: 'Close',
     install: (shell) => `Install it with this command ${shell}:`,
     update: (shell) => `Update it with this command ${shell}:`,
     shell: { darwin: 'in the terminal', win32: 'in PowerShell', linux: 'in the terminal' },

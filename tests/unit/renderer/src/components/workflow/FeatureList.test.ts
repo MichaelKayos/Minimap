@@ -84,15 +84,14 @@ describe('FeatureList', () => {
     expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
   })
 
-  it('„Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; „Zurück“ meldet sich', async () => {
+  it('„Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
     const { wrapper, workflow } = await mountList()
     const buttons = wrapper.findAll('.actions button')
     await buttons[0]!.trigger('click')
     expect(workflow.configOpen).toBe(true)
     await buttons[1]!.trigger('click')
     expect(workflow.newFeatureOpen).toBe(true)
-    await wrapper.get('button.back').trigger('click')
-    expect(wrapper.emitted('back')).toHaveLength(1)
+    expect(wrapper.find('button.back').exists()).toBe(false)
   })
 
   it('ohne Features: der Weg hinein, bei fehlendem Ordner mit Hinweis', async () => {

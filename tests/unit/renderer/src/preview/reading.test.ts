@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canTakeOver, isAtEnd, mergeRendered, topLineIndex } from '../../../../../src/renderer/src/preview/reading'
+import type { HistoryEntry } from '../../../../../src/shared/session'
+import { canTakeOver, groupHistory, isAtEnd, mergeRendered, toolLabel, toolSummary, topLineIndex } from '../../../../../src/renderer/src/preview/reading'
 
 describe('canTakeOver', () => {
   it('geht nur aus einem Terminal ohne Host-App', () => {
@@ -88,5 +89,50 @@ describe('mergeRendered', () => {
       language: 'de'
     })
     expect(result.rendered.get('a')).toBeNull()
+  })
+})
+
+describe('groupHistory', () => {
+  const message = (text: string): HistoryEntry => ({ kind: 'message', role: 'assistant', text })
+  const tool = (name: string, subagent = false): HistoryEntry => ({ kind: 'tool', name, subagent })
+
+  it('fasst Werkzeuge hintereinander zu einer Zeile zusammen und zählt sie je Name', () => {
+    const rows = groupHistory([tool('Read'), tool('Edit'), tool('Read', true), message('x'), tool('Bash')])
+    expect(rows.map((row) => row.kind)).toEqual(['tools', 'message', 'tools'])
+    expect(rows[0]).toMatchObject({
+      tools: [{ name: 'Read', count: 2 }, { name: 'Edit', count: 1 }],
+      count: 3,
+      subagents: 1,
+      key: 0
+    })
+    expect(rows[2]).toMatchObject({ tools: [{ name: 'Bash', count: 1 }], count: 1, subagents: 0, key: 4 })
+  })
+
+  it('stellt Werkzeuge von MCP-Servern hinter die eingebauten', () => {
+    const [row] = groupHistory([tool('mcp__ccd_turn__update_plan'), tool('Read'), tool('Edit')])
+    expect(row).toMatchObject({ tools: [{ name: 'Read' }, { name: 'Edit' }, { name: 'mcp__ccd_turn__update_plan' }] })
+  })
+
+  it('lässt Nachrichten unberührt und gibt für nichts nichts', () => {
+    expect(groupHistory([])).toEqual([])
+    expect(groupHistory([message('a'), message('b')]).map((row) => row.kind)).toEqual(['message', 'message'])
+  })
+})
+
+describe('toolLabel und toolSummary', () => {
+  it('macht aus MCP-Namen lesbaren Text, eingebaute bleiben', () => {
+    expect(toolLabel('mcp__ccd_turn__update_plan')).toBe('update plan')
+    expect(toolLabel('mcp__claude-artifacts__publish_version')).toBe('publish version')
+    expect(toolLabel('Read')).toBe('Read')
+    expect(toolLabel('mcp__nur_server')).toBe('mcp__nur_server')
+  })
+
+  it('nennt Zahlen ab zwei Aufrufen und kürzt nach vier Werkzeugen', () => {
+    const tools = [
+      { name: 'Read', count: 4 }, { name: 'Edit', count: 1 }, { name: 'Grep', count: 2 },
+      { name: 'Bash', count: 1 }, { name: 'mcp__a__wrap_up', count: 1 }
+    ]
+    expect(toolSummary(tools)).toBe('Read ×4, Edit, Grep ×2, Bash …')
+    expect(toolSummary(tools.slice(0, 2))).toBe('Read ×4, Edit')
   })
 })

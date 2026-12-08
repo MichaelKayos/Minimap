@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
@@ -17,7 +18,9 @@ const t = useMessages()
 const boardTemplate = computed(() => workflow.defaultTemplate('feature-session'))
 const picker = computed(() => t.value.workflow.templates.picker)
 const context = computed(() => picker.value.forFeature(workflow.feature?.title ?? ''))
-const sessionTitle = computed(() =>
+/** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
+const sessionTitle = computed(() => startup.sessionBlockText ??
   [picker.value.startWith(boardTemplate.value?.name ?? ''), boardTemplate.value?.description, picker.value.altHint].filter(Boolean).join('. '))
 
 const subject = () => workflow.feature && { kind: 'board' as const, feature: workflow.feature }
@@ -38,12 +41,14 @@ function startFromButton(event: MouseEvent): void {
       entry="feature-session"
       :subject="subject"
       :context="context"
+      :disabled="!!startup.sessionBlock"
       @start="start"
     >
       <button
         type="button"
         class="button new-session main"
         :title="sessionTitle"
+        :disabled="!!startup.sessionBlock"
         :aria-label="boardTemplate.name"
         @click="startFromButton"
       >

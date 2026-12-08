@@ -1,22 +1,23 @@
 <script setup lang="ts">
 /** Die Fußzeile einer Umgebung (EnvironmentView.vue): Pfad des Ordners und, in einem Repo, der Git-Branch. */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { api } from '../app/api'
+import { storeToRefs } from 'pinia'
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useMessages } from '../i18n'
+import { useGitBranchStore } from '../stores/git-branch'
 import AppIcon from './AppIcon.vue'
 
 defineProps<{ path: string }>()
 
 const t = useMessages()
-/** Der Git-Branch der Umgebung, solange sie zu einem Repo gehört. */
-const gitBranch = ref<string | null>(null)
-let stopGitBranch: (() => void) | undefined
+/** Der Git-Branch der Umgebung; den Beobachter teilt sie mit dem Umschalter der Titelzeile. */
+const store = useGitBranchStore()
+const { branch: gitBranch } = storeToRefs(store)
+let release: (() => void) | undefined
 
 onMounted(() => {
-  stopGitBranch = api.git.onBranch((branch) => (gitBranch.value = branch))
-  api.git.watchBranch()
+  release = store.watch()
 })
-onBeforeUnmount(() => stopGitBranch?.())
+onBeforeUnmount(() => release?.())
 </script>
 
 <template>

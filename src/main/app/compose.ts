@@ -38,14 +38,18 @@ import {
   terminalForRenaming
 } from '../terminals'
 import { messages } from '../../shared/i18n/current'
-import { appPages, bringAppToFront, showStartWindow } from '../windows'
-import { providePages } from '../ipc/publish'
+import { appPages, bringAppToFront, setWindowHost, showStartWindow } from '../windows'
+import { broadcast, providePages } from '../ipc/publish'
 import { terminalDrain } from './quit-drain'
 import { quitPipeline } from './quit-pipeline'
 import { followWindowLifecycle } from './window-lifecycle'
 import { logError, logger, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
+import { checkClaude } from '../claude-check'
+import { setClaudeReady } from '../claude-ready'
+import { claudeStatusKeeper } from '../claude-status'
+import { app as appContract } from '../../shared/contract/app'
 import type { ClaudeData } from '../ports/claude-data'
 import type { HostPlatform } from '../ports/host-platform'
 import { provideSystemHost, type SystemHost } from '../system-host'
@@ -70,6 +74,8 @@ const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
 export function compose({ platform, claudeData, dialog, shell, clipboard }: AppParts): void {
+  // Vor jedem Fenster: Der Rahmen hängt vom System ab (app-rahmen/28).
+  setWindowHost(platform.id)
   // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
   // dieselben Sessions doppelt. Der zweite Start endet sofort.
   if (!app.requestSingleInstanceLock()) {
@@ -95,6 +101,16 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   const cli = claudeCli(platform)
 
   initSessions({ platform, cli, data: claudeData })
+
+  // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
+  const claudeStatus = claudeStatusKeeper(
+    () => checkClaude(platform, cli),
+    (status) => {
+      setClaudeReady(status.state === 'ok')
+      broadcast(appContract.claudeStatusChanged, status)
+    },
+    (error) => logError('Claude Code prüfen', error)
+  )
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
   const router = createRouter(ipcMain, fromAppWindow, logError)
@@ -137,6 +153,7 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
     routeAll(router, {
       platform,
       cli,
+      claudeStatus,
       data: claudeData,
       sessionIdOf: sessionIdOfAttachId,
       pty,
@@ -209,6 +226,8 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
     followAttachments()
     installMenu(platform)
     showStartWindow()
+    // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
+    claudeStatus.start()
     followWindowLifecycle(app, 'activate', lifecycle)
   }).catch((error: unknown) => {
     // Sonst bliebe ein Prozess ohne Fenster zurück.

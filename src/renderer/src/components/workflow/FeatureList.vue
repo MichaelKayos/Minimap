@@ -26,7 +26,6 @@ import FeatureListEmpty from './FeatureListEmpty.vue'
 import FeatureProblems from './FeatureProblems.vue'
 import FeatureRow from './FeatureRow.vue'
 
-defineEmits<{ back: [] }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
@@ -83,9 +82,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <section class="workflow-page features" aria-labelledby="features-title">
     <header>
-      <button type="button" class="button quiet back" @click="$emit('back')">
-        <AppIcon name="back" /> {{ t.workflow.features.back }}
-      </button>
       <div class="title-row">
         <div class="heading">
           <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>

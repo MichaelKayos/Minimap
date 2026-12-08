@@ -1,5 +1,5 @@
 /**
- * Die Einrichtung eines Ordners (app-rahmen/22): planen und ausführen. Ohne
+ * Die Einrichtung eines Ordners (setup-onboarding/01): planen und ausführen. Ohne
  * Electron: Benutzerdatenordner, App-Version, Sprache und das Anlegen der
  * Startvorlagen (session-templates/04) gibt der Aufrufer mit.
  *

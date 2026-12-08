@@ -1,4 +1,4 @@
-/** Vertrag für die Einrichtung eines Ordners (app-rahmen/22). */
+/** Vertrag für die Einrichtung eines Ordners (setup-onboarding/01). */
 import * as v from 'valibot'
 import type { Language } from '../i18n'
 import type { SetupPlan, SetupResult, SetupStatus } from '../setup/model'
@@ -8,7 +8,7 @@ import { path } from './values'
 /**
  * Was der Dialog wählt: den Ticket-Ordner (ohne ihn gilt `.scratch` oder der
  * aus `.minimap/workflow.json`) und die Sprache der Dateien (ohne sie die der
- * Oberfläche; app-rahmen/26).
+ * Oberfläche; setup-onboarding/05).
  */
 // Nur der Typ aus `../i18n`: Der Wert zöge die Kataloge in den Preload.
 const languages = ['de', 'en'] as const satisfies readonly Language[]
@@ -23,7 +23,7 @@ export const setup = {
   run: request('setup.run', { in: choice, out: type<SetupResult>() }),
   /** Blendet den Hinweis für diesen Ordner aus, auf diesem Rechner. */
   dismissHint: message('setup.dismiss-hint', { in: none }),
-  /** Der Dialog wurde für diesen Ordner von selbst geöffnet; er öffnet sich dort nicht noch einmal (app-rahmen/23). */
+  /** Der Dialog wurde für diesen Ordner von selbst geöffnet; er öffnet sich dort nicht noch einmal (setup-onboarding/02). */
   markOffered: message('setup.mark-offered', { in: none }),
   /** Im Menü wurde „Projekt einrichten …“ gewählt. */
   requested: event('setup.requested', type<void>()),

@@ -10,6 +10,7 @@ import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { shortcutsFor } from '../../shortcuts'
 import { useWorkflowStore } from '../../stores/workflow'
+import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../AppIcon.vue'
 import { useTicketNextStep } from './ticket-next-step'
 import { archiveNeedsConfirmation } from './ticket-view'
@@ -36,8 +37,11 @@ const start = computed(() => {
   const step = next.value
   return step && template.value ? { step, template: template.value } : undefined
 })
-const startDisabled = computed(() => !next.value?.canStart || props.busy)
+/** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
+const startDisabled = computed(() => !next.value?.canStart || props.busy || !!startup.sessionBlock)
 const startTitle = computed(() => {
+  if (startup.sessionBlockText) return startup.sessionBlockText
   const current = start.value
   if (!current?.step.canStart) return undefined
   const picker = t.value.workflow.templates.picker

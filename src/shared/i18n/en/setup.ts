@@ -1,4 +1,4 @@
-/** Texts: see ../index.ts. Section `setup`: "Set Up Project …" (app-rahmen/22). */
+/** Texts: see ../index.ts. Section `setup`: "Set Up Project …" (setup-onboarding/01). */
 import type { Messages } from '../de'
 import type { SetupAction, SetupFailure, SetupRootProblem } from '../../setup/model'
 

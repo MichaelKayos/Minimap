@@ -12,7 +12,6 @@ import { gridKeyOf, nextTile } from '../grid-navigation'
 import { halfClass, shareStyle } from '../split-view'
 import { clearsFilterOn, countsShown, statusCounts, useStatusFilter } from '../status-filter'
 import {
-  backTarget as backTargetOf,
   closesDrawerOn,
   contextSessionIds,
   isFullscreen,
@@ -26,6 +25,7 @@ import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
 import { useSidebarStore } from '../stores/sidebar'
+import { useDrawerStore } from '../stores/drawer'
 import { drawerWidth } from '../sidebar-width'
 import type { Session } from '../../../shared/session'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
@@ -33,13 +33,12 @@ import { useWorkflowStore } from '../stores/workflow'
 import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
-import AppIcon from './AppIcon.vue'
+import { useViewHistory } from '../use-view-history'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
 import EdgeDropZones from './EdgeDropZones.vue'
 import EnvironmentDialogs from './EnvironmentDialogs.vue'
-import EnvironmentHeader from './EnvironmentHeader.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
 import FilePreview from './FilePreview.vue'
 import NewSessionCard from './NewSessionCard.vue'
@@ -47,7 +46,6 @@ import OperationStack from './OperationStack.vue'
 import OverviewTop from './OverviewTop.vue'
 import RasterNotice from './RasterNotice.vue'
 import SessionPicker from './SessionPicker.vue'
-import SessionSwitcher from './SessionSwitcher.vue'
 import SecondHalf from './SecondHalf.vue'
 import SidePanel, { type SidebarTab } from './SidePanel.vue'
 import SessionTile from './SessionTile.vue'
@@ -66,10 +64,13 @@ const t = useMessages()
 const edits = useEditingStore()
 const deleting = useDeletingStore()
 const drawerLayout = matchMedia('(max-width: 760px)')
-const narrow = ref(drawerLayout.matches)
-const sidebarOpen = ref(false)
-const drawerVisible = computed(() => narrow.value && sidebarOpen.value)
-const header = useTemplateRef('header')
+// Den Knopf der Schublade trägt die Titelzeile (app-rahmen/28).
+const drawer = useDrawerStore()
+drawer.narrow = drawerLayout.matches
+drawer.open = false
+const drawerVisible = computed(() => drawer.visible)
+/** Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich hat die volle Breite (app-rahmen/31). */
+const sidebarClosed = computed(() => !drawer.narrow && sidebarWidth.collapsed)
 const content = ref<HTMLElement>()
 const overview = ref<HTMLElement>()
 const overviewTop = useTemplateRef('overviewTop')
@@ -122,7 +123,6 @@ const secondaryStyle = computed(() => shareStyle(terminals.splitView, 'secondary
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(() => isFullscreen(terminals))
-const contextToolbar = fullscreen
 /** Nur unsichtbar statt ausgeblendet, siehe Template. */
 const overviewHidden = computed(() => fullscreen.value || !!list.value || !!workflow.view)
 /** Die erste Hälfte zeigt eine Session, auch die neue ohne ID. */
@@ -217,7 +217,7 @@ function retryPrimary(): void {
 function typeAheadPrimary(event: KeyboardEvent): void {
   terminals.typeAhead(event, terminals.activeId)
 }
-/** Die Sessions der beiden Hälften für die gemeinsame Leiste. */
+/** Die Session der Hälfte mit der Tastatur, im Session-Baum hervorgehoben. */
 const contextIds = computed(() => contextSessionIds({
   activeId: terminals.activeId,
   readingId: terminals.readingId,
@@ -226,7 +226,6 @@ const contextIds = computed(() => contextSessionIds({
   primaryHasKeys: terminals.primaryHasKeys
 }))
 const activeContextSessionId = computed(() => contextIds.value.active)
-const otherHalfSessionId = computed(() => contextIds.value.other)
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
@@ -259,11 +258,37 @@ const sidePanel = ref<InstanceType<typeof SidePanel>>()
 
 /** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum; im schmalen Fenster in der Schublade. */
 async function showSidebarTab(tab: SidebarTab): Promise<void> {
-  if (narrow.value && !drawerVisible.value) {
-    sidebarOpen.value = true
+  if (drawer.narrow && !drawerVisible.value) {
+    drawer.open = true
+    await nextTick()
+  } else if (sidebarClosed.value) {
+    sidebarWidth.setCollapsed(false)
     await nextTick()
   }
   await sidePanel.value?.show(tab, true)
+}
+
+/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht; im schmalen Fenster in der Schublade. */
+async function searchSessions(): Promise<void> {
+  if (drawer.narrow && !drawerVisible.value) {
+    drawer.open = true
+    await nextTick()
+  } else if (sidebarClosed.value) {
+    sidebarWidth.setCollapsed(false)
+    await nextTick()
+  }
+  await sidePanel.value?.searchSessions()
+}
+
+/**
+ * Strg+F sucht überall Sessions, wie Strg+P Dateien. Nur die Feature-Übersicht hat eine eigene Suche
+ * unter Strg+F; mit dem Fokus in der Seitenleiste gilt aber auch dort die Session-Suche.
+ */
+function searchesSessions(event: KeyboardEvent): boolean {
+  if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
+  if (document.querySelector('dialog:modal')) return false
+  const inSidebar = event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
+  return inSidebar || workflow.view !== 'features'
 }
 
 /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
@@ -358,26 +383,54 @@ async function showFeaturesFromMenu(): Promise<void> {
   workflow.showFeatures()
 }
 
-/**
- * Wohin „◀“ im Vollbild führt, sagt der Knopf: ins Board, aus dem die Session
- * kam, in die Features oder ins Raster (workflow-board/38).
- */
-const backTarget = computed(() => backTargetOf(workflow.view, workflow.feature))
+/** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
+const place = computed(() => {
+  if (fullscreen.value || list.value) return undefined
+  return workflow.view ? 'features' : 'grid'
+})
 
+/** „Alle Sessions“ über dem Session-Baum: immer ins Raster, auch aus einem Board. */
+function showGridFromTree(): void {
+  closeSidebar()
+  workflow.close()
+  void backToGrid()
+}
+
+/** „Features“ über dem Session-Baum, wie „Gehe zu → Features“. */
+function showFeaturesFromTree(): void {
+  closeSidebar()
+  void showFeaturesFromMenu()
+}
+
+/**
+ * Der Knopf der Seitenleiste in der Titelzeile (app-rahmen/28) und „Ansicht →
+ * Seitenleiste“: im schmalen Fenster die Schublade, im breiten die Spalte.
+ */
 async function toggleSidebar(): Promise<void> {
-  if (!narrow.value) return
+  if (!drawer.narrow) {
+    sidebarWidth.setCollapsed(!sidebarWidth.collapsed)
+    if (sidebarWidth.collapsed) return
+    // Wie bei der Schublade gleich in den Baum des offenen Reiters.
+    await nextTick()
+    return sidePanel.value?.focusCurrent()
+  }
   if (drawerVisible.value) return closeSidebar(true)
-  sidebarOpen.value = true
+  drawer.open = true
   await nextTick()
   if (!drawerVisible.value) return
   // Gleich in den Baum des offenen Reiters: Pfeiltasten und Tippen wirken sofort.
   await sidePanel.value?.focusCurrent()
 }
 
+/** Beim Einklappen geht der Fokus aus der Seitenleiste auf den Knopf, auch wenn ein anderes Fenster einklappt. */
+watch(sidebarClosed, (closed) => {
+  if (closed && document.getElementById('environment-explorer')?.contains(document.activeElement)) drawer.focusToggle()
+})
+
 function closeSidebar(restoreFocus = false): void {
   if (!drawerVisible.value) return
-  sidebarOpen.value = false
-  if (restoreFocus) header.value?.focusToggle()
+  drawer.open = false
+  if (restoreFocus) drawer.focusToggle()
 }
 
 /**
@@ -393,16 +446,22 @@ function closeSidebarForSession(): void {
     const field = content.value?.querySelector<HTMLElement>(`.fullscreen${half} .xterm-helper-textarea`)
     // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
     if (field) field.focus({ preventScroll: true })
-    else header.value?.focusToggle()
+    else drawer.focusToggle()
   })
 }
 
 function updateDrawerLayout(event: MediaQueryListEvent): void {
-  narrow.value = event.matches
-  if (!event.matches) sidebarOpen.value = false
+  drawer.narrow = event.matches
+  if (!event.matches) drawer.open = false
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (searchesSessions(event)) {
+    event.preventDefault()
+    event.stopPropagation()
+    void searchSessions()
+    return
+  }
   const closes = closesDrawerOn(event, {
     drawerVisible: drawerVisible.value,
     searchOpen: terminals.searchOpen,
@@ -457,11 +516,8 @@ async function backToGrid(): Promise<void> {
   } else overviewTop.value?.focusHeading()
 }
 
-/** „Features“ über dem Raster: statt der Session-Listen das Board des Ordners. */
-function showFeatures(): void {
-  list.value = undefined
-  workflow.showFeatures()
-}
+// Zurück und Vor in der Titelzeile (app-rahmen/30).
+useViewHistory({ list, showSessionList })
 
 // Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
 // des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
@@ -491,21 +547,22 @@ watch(
   }
 )
 
-// Im Template gibt es `window` nicht.
-const { choose: chooseEnvironment } = api.environments
-
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => terminals.fileDragEnded()
+let stopToggle: (() => void) | undefined
 onMounted(() => {
+  stopToggle = drawer.handleToggle(toggleSidebar)
   drawerLayout.addEventListener('change', updateDrawerLayout)
   window.addEventListener('dragend', endFileDrag)
   window.addEventListener('drop', endFileDrag)
   window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
+  stopToggle?.()
+  drawer.open = false
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
@@ -514,6 +571,7 @@ onBeforeUnmount(() => {
 
 let stopGo: (() => void) | undefined
 let stopNotices: (() => void) | undefined
+let stopSidebarToggle: (() => void) | undefined
 onMounted(() => {
   edits.follow()
   deleting.follow()
@@ -521,6 +579,7 @@ onMounted(() => {
   workflow.follow()
   void store.follow()
   sidebarWidth.follow()
+  stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
   stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
@@ -528,6 +587,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopGo?.()
   stopNotices?.()
+  stopSidebarToggle?.()
 })
 
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */
@@ -552,8 +612,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 </script>
 
 <template>
-  <div class="environment" :style="sidebarStyle">
-    <EnvironmentHeader ref="header" :environment="environment" :drawer-visible="drawerVisible" @toggle-sidebar="toggleSidebar" />
+  <div class="environment" :class="{ 'side-closed': sidebarClosed }" :style="sidebarStyle">
     <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
       type="button" @click="closeSidebar(true)"></button>
     <aside id="environment-explorer" class="explorer" :class="{ 'drawer-open': drawerVisible }"
@@ -563,34 +622,21 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
         :environment-name="environment.name"
         :environment-path="environment.path"
         :current-id="activeContextSessionId"
-        :narrow="narrow"
+        :narrow="drawer.narrow"
         @open-file="openFileFromDrawer"
         @open="openFromTree"
         @open-beside="openBesideFromTree"
         @open-ticket="openTicketFromTree"
         @new-ticket-session="newTicketSessionFromTree"
         @new-session="newSessionFromTree"
-      >
-        <template #folder-action>
-          <button type="button" class="button quiet switch-folder" :title="shortcut.titled(t.environment.view.switchFolder, 'openFolder')" @click="chooseEnvironment()">
-            <AppIcon name="folder" /> {{ t.environment.view.switchFolder }}
-          </button>
-        </template>
-      </SidePanel>
+        :place="place"
+        @all-sessions="showGridFromTree"
+        @features="showFeaturesFromTree"
+
+      />
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
-      <div v-if="contextToolbar" class="context-top" :inert="terminals.pickerOpen">
-        <button type="button" class="button quiet back" :title="shortcut.titled(backTarget.title, 'backToGrid')" @click="backToGrid">
-          <AppIcon name="back" /> <span class="back-label">{{ backTarget.label }}</span>
-        </button>
-        <SessionSwitcher
-          :sessions="rasterSessions"
-          :active-id="activeContextSessionId"
-          :other-half-id="otherHalfSessionId"
-          @open="openById"
-        />
-      </div>
-      <div ref="content" class="content" :class="{ 'with-toolbar': contextToolbar }">
+      <div ref="content" class="content">
       <!--
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
@@ -608,12 +654,11 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
           :show-counts="showCounts"
           :status-filter="statusFilter"
           :runs-in-terminal="runsInTerminal"
-          @features="showFeatures"
           @list="showSessionList"
           @toggle="toggleFilter"
           @show-all="showAll"
         />
-        <div class="raster" @keydown="moveInRaster">
+        <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
           <NewSessionCard />
           <RasterNotice :empty="!tiles.length" />
           <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
@@ -629,7 +674,7 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
       </div>
       <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-      <WorkflowView v-if="workflow.view" v-show="!fullscreen" @back="backToGrid" />
+      <WorkflowView v-if="workflow.view" v-show="!fullscreen" />
       <TerminalHalf
         ref="primaryHalf"
         :placement="primaryPlacement"
@@ -707,13 +752,16 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 </template>
 
 <style scoped>
+/* Unter der Titelzeile (TitleBar.vue in App.vue): Seitenleiste, Arbeitsbereich, Fußzeile. */
 .environment {
   position: relative;
   display: grid;
+  /* Siehe `.app-view.fixed` in App.vue: Nichts in der Umgebung schiebt den Rahmen. */
+  overflow: clip;
   grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr);
-  grid-template-rows: 53px minmax(0, 1fr) 30px;
-  grid-template-areas: 'header header' 'explorer workspace' 'status status';
-  height: 100vh;
+  grid-template-rows: minmax(0, 1fr) 30px;
+  grid-template-areas: 'explorer workspace' 'status status';
+  height: 100%;
 }
 
 .sidebar-scrim {
@@ -727,53 +775,47 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  /* Seamless mit der Titelzeile; zum Arbeitsbereich trennt eine Linie, die in der Titelzeile weiterläuft. */
   background: var(--sidebar);
   border-right: 1px solid var(--line);
 }
 
-.switch-folder {
-  min-height: 30px;
-  padding: 4px 8px;
-  font-size: var(--text-s);
+/*
+ * Die Scrollleisten von Explorer und Session-Baum zeigen sich erst, wenn die Maus über der Seitenleiste
+ * steht oder der Fokus in ihr ist. Unsichtbar statt weg: Der Platz bleibt, nichts verrutscht.
+ */
+.explorer {
+  scrollbar-color: transparent transparent;
+}
+
+.explorer:hover,
+.explorer:focus-within {
+  /* Wieder die Farbe der Seite (App.vue). */
+  scrollbar-color: inherit;
+}
+
+/* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */
+.environment.side-closed {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.environment.side-closed .explorer {
+  display: none;
 }
 
 .workspace {
-  --workspace-toolbar-height: 48px;
   grid-area: workspace;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
-}
-
-.context-top {
-  position: relative;
-  z-index: 25;
-  display: flex;
-  flex: 0 0 var(--workspace-toolbar-height);
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.context-top .back {
-  padding-inline: 8px;
-}
-
-/* Ein langer Feature-Name kürzt sich; der Tooltip nennt ihn ganz. */
-.context-top .back-label {
-  max-width: 22ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Die Linie unter der Titelzeile steht nur über dem Arbeitsbereich, nicht über der Seitenleiste. */
+  border-top: 1px solid var(--line);
 }
 
 .content {
   --header-height: 62px;
-  --preview-toolbar-reserve: var(--workspace-toolbar-height);
   /* Rand des Rahmens (2 × 8px), Linie (2 × 1px) und Innenabstand (2 × 12px). */
   --terminal-frame-inset: 42px;
   flex: 1;
@@ -783,10 +825,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   min-height: 0;
   /* Daraus berechnen die Terminals ihre Größe. */
   container-type: size;
-}
-
-.content.with-toolbar {
-  --preview-toolbar-reserve: 0px;
 }
 
 /* Alle Ansichten liegen übereinander. */
@@ -878,17 +916,25 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
   padding-bottom: 36px;
 }
 
+/* Noch keine Sessions: eine Spalte, die Karte so breit wie eine Kachel und nur so hoch wie nötig, der Hinweis darunter. */
+.raster.empty {
+  grid-template-columns: minmax(0, 428px);
+  grid-auto-rows: auto;
+}
+
 @media (max-width: 760px) {
   .environment {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'header' 'workspace' 'status';
+    grid-template-areas: 'workspace' 'status';
   }
 
+  /* Ziehflächen kennen keinen z-index: Was über der Titelzeile liegen kann, zieht nie das Fenster. */
   .explorer,
   .sidebar-scrim {
     position: absolute;
-    inset: 53px 0 30px;
+    inset: 0 0 30px;
     z-index: 40;
+    -webkit-app-region: no-drag;
   }
 
   .sidebar-scrim {
@@ -912,7 +958,6 @@ const runsInTerminal = computed(() => showsBgHint(store.inRaster))
 @container (max-width: 560px) {
   .overview { --overview-padding: 14px; }
   .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
-  .context-top { padding-inline: 9px; }
 }
 
 @media (max-width: 560px) {

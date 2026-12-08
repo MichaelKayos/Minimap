@@ -19,3 +19,4 @@
 - [ ] `docs/electron-testing.md` beschreibt den Lauf unter Linux
 
 ## Comments
+- Review 8. Dezember 2026: Nicht umgesetzt. `checks.yml` und `electron-e2e.yml` kennen weiter nur `macos-15` und `windows-2025` (kein `ubuntu`-Runner, kein Xvfb); `docs/electron-testing.md` beschreibt keinen Linux-Lauf in CI. Blockiert durch 06 und 38.

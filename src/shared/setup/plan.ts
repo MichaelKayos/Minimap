@@ -1,5 +1,5 @@
 /**
- * Das Planen der Einrichtung (app-rahmen/22), ohne Dateisystem: Aus dem, was
+ * Das Planen der Einrichtung (setup-onboarding/01), ohne Dateisystem: Aus dem, was
  * im Ordner liegt, folgt je Datei, ob sie angelegt, um den Minimap-Abschnitt
  * ergänzt oder übersprungen wird. Was ein früherer, abgebrochener Lauf schon
  * genau so geschrieben hat, gilt als `done` und behält in `setup.json` seinen
@@ -118,7 +118,7 @@ function plainStep(hash: Hash, path: string, template: SetupTemplateId, resolved
 
 /**
  * Verweist die Datei schon auf `docs/agents/`, hat sie ihren eigenen Abschnitt
- * für Agenten, etwa ein „Agent skills“ ohne Kennzeichen (app-rahmen/24). Ein
+ * für Agenten, etwa ein „Agent skills“ ohne Kennzeichen (setup-onboarding/03). Ein
  * zweiter widerspräche ihm womöglich.
  */
 const DOCS_AGENTS = 'docs/agents/'

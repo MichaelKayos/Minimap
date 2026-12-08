@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * Der Dialog „Projekt einrichten“ (app-rahmen/22): fragt nach dem
+ * Der Dialog „Projekt einrichten“ (setup-onboarding/01): fragt nach dem
  * Ticket-Ordner und zeigt je Datei, ob sie angelegt, um den Minimap-Abschnitt
  * ergänzt oder übersprungen wird. Geschrieben wird erst mit „Einrichten“; der
  * Hauptprozess plant dann selbst neu und überschreibt nichts. Danach startet
- * auf Wunsch die Einrichtungs-Session (app-rahmen/23): eine Claude-Session, die
+ * auf Wunsch die Einrichtungs-Session (setup-onboarding/02): eine Claude-Session, die
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -36,6 +36,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
 import { groupPlan } from './plan-groups'
+import { useStartupStore } from '../../stores/startup'
 import SetupActions from './SetupActions.vue'
 import SetupLanguage from './SetupLanguage.vue'
 import SetupPlanView from './SetupPlanView.vue'
@@ -49,7 +50,7 @@ const workflow = useWorkflowStore()
 const startSession = ref(true)
 
 const root = ref('')
-/** Die Sprache der Dateien (app-rahmen/26): vorbelegt mit der der App, geraten wird nicht. */
+/** Die Sprache der Dateien (setup-onboarding/05): vorbelegt mit der der App, geraten wird nicht. */
 const language = ref<Language>(currentLanguage())
 const plan = ref<SetupPlan>()
 /** Die Liste des letzten tauglichen Plans: Sie bleibt stehen, während ein neuer Pfad geprüft wird. */
@@ -141,7 +142,8 @@ async function submit(): Promise<void> {
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  if (shouldStartSession(result.value, startSession.value)) await startSetupSession(result.value)
+  // Ohne bereites Claude Code keine Einrichtungs-Session (app-rahmen/32).
+  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock)) await startSetupSession(result.value)
 }
 
 /**

@@ -1,35 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import type { ClaudeCheckResult } from '../../shared/claude-check'
 import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
 import type { Environment } from '../../shared/environment'
 import EnvironmentView from './components/EnvironmentView.vue'
+import BackgroundStatus from './components/BackgroundStatus.vue'
+import ClaudeTroubleshootDialog from './components/ClaudeTroubleshootDialog.vue'
 import LoadingNotice from './components/LoadingNotice.vue'
 import QuitQuestionDialog from './components/QuitQuestionDialog.vue'
 import StartPage from './components/StartPage.vue'
-import StartupHint from './components/StartupHint.vue'
+import TitleBar from './components/TitleBar.vue'
 import { liveText } from './announcer'
-import { appView, loadingLabel } from './app-view'
+import { appView } from './app-view'
 import { useMessages } from './i18n'
 import { api } from './app/api'
+import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './window-notices'
 
-// Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
-const result = ref<ClaudeCheckResult>()
-const checking = ref(false)
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environment = ref<Environment | null>()
 const t = useMessages()
-const view = computed(() => appView(result.value, environment.value))
-
-async function check(): Promise<void> {
-  checking.value = true
-  try {
-    result.value = await api.app.checkClaude()
-  } finally {
-    checking.value = false
-  }
-}
+const view = computed(() => appView(environment.value))
+// Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
+const startup = useStartupStore()
+startup.follow()
 
 // Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
 api.app.onNotice(receiveNotice)
@@ -44,15 +37,28 @@ function answerQuit(requestId: number, choice: QuitChoice): void {
 
 onMounted(async () => {
   environment.value = await api.app.environment()
-  await check()
 })
 </script>
 
 <template>
-  <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app[loadingLabel(environment)]" />
-  <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
-  <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
-  <StartPage v-else />
+  <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
+  <!-- `data-claude`: der Stand der Prüfung, für die E2E (app-rahmen/32). -->
+  <div class="app-frame" :data-claude="startup.claude?.state">
+    <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
+    <div class="app-view" :class="view === 'environment' ? 'fixed' : 'lined'">
+      <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app.opening" />
+      <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
+      <StartPage v-else />
+    </div>
+  </div>
+  <BackgroundStatus />
+  <ClaudeTroubleshootDialog
+    v-if="startup.troubleshooting && startup.problem"
+    :problem="startup.problem"
+    :checking="startup.checking"
+    @retry="startup.recheck()"
+    @close="startup.closeTroubleshooting()"
+  />
   <QuitQuestionDialog v-if="quitQuestion" :key="quitQuestion.requestId" :question="quitQuestion" @answer="answerQuit" />
   <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
   <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>
@@ -131,6 +137,8 @@ onMounted(async () => {
   --radius-m: 7px;
   --radius-l: 12px;
   --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
   scrollbar-color: #3c4656 transparent;
 }
 
@@ -146,6 +154,44 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
 }
 
 .button,
@@ -296,7 +342,7 @@ textarea,
 /*
  * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
  * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
- * bündig mit Umschalter und Suchfeld darüber (sessions/42). `:where` hält die
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
  * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
  * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
  */
@@ -304,7 +350,7 @@ textarea,
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 7px 0 min(calc(4px + var(--depth) * 13px), 56%);
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
   overflow: hidden;
   color: var(--text);
   border-radius: var(--radius-s);

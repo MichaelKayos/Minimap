@@ -1,4 +1,4 @@
-/** Texte: siehe ../index.ts. Abschnitt `setup`: „Projekt einrichten …“ (app-rahmen/22). */
+/** Texte: siehe ../index.ts. Abschnitt `setup`: „Projekt einrichten …“ (setup-onboarding/01). */
 import type { SetupAction, SetupFailure, SetupRootProblem } from '../../setup/model'
 
 const failures: Record<Exclude<SetupFailure, 'error'>, string> = {
@@ -40,7 +40,7 @@ export const setup = {
     language: 'Sprache der Dateien',
     languageHint: 'Gilt für alles, was angelegt wird. Die Sprache der App bleibt.',
     files: 'Was geschieht',
-    // Die Liste nach Zweck (Gestaltung nach app-rahmen/23): je Gruppe ein Name und wozu sie dient.
+    // Die Liste nach Zweck (Gestaltung nach setup-onboarding/02): je Gruppe ein Name und wozu sie dient.
     groups: {
       agents: { title: 'Anweisungen für Agenten', hint: 'Wie Agenten hier arbeiten: Tickets, Status-Wörter, Begriffe und Entscheidungen.' },
       tickets: { title: 'Tickets', hint: 'Der Ordner, den das Board liest; ist er leer, dazu ein erstes Feature.' },

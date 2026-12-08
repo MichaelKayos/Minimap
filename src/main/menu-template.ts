@@ -10,18 +10,21 @@ import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '.
 import type { GoCommand } from '../shared/contract/go'
 import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
 import type { PlatformId } from './ports/host-platform'
+import type { ZoomStep } from './title-bar'
 
 export interface MenuActions {
   newSession(window: BaseWindow | undefined): void
   newSessionDialog(window: BaseWindow | undefined): void
   fileSearch(window: BaseWindow | undefined): void
   openFolder(window: BaseWindow | undefined): void
-  /** „Projekt einrichten …“ geht an das Fenster der Umgebung (app-rahmen/22). */
+  /** „Projekt einrichten …“ geht an das Fenster der Umgebung (setup-onboarding/01). */
   setup(window: BaseWindow | undefined): void
   /** „Speichern“ geht an die Vorschau des Fensters. */
   save(window: BaseWindow | undefined): void
   /** Der Schalter „Automatisch speichern“ gilt für die ganze App. */
   setAutoSave(on: boolean): void
+  /** „Ansicht → Seitenleiste“: Das Fenster vorn klappt sie ein oder aus, im schmalen Fenster öffnet es die Schublade. */
+  toggleSidebar(window: BaseWindow | undefined): void
   /** Die Befehle unter „Gehe zu“ gehen an das Fenster der Umgebung. */
   go(window: BaseWindow | undefined, command: GoCommand): void
   startPage(): void
@@ -32,13 +35,23 @@ export interface MenuActions {
   about(window: BaseWindow | undefined): void
   openLogFolder(): void
   setLanguage(setting: LanguageSetting): void
+  /**
+   * Vergrößern, Verkleinern, Originalgröße. Nicht über die Rollen von Electron:
+   * Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
+   */
+  zoom(window: BaseWindow | undefined, step: ZoomStep): void
 }
 
 /**
  * Die Einträge, die nur im Fenster einer Umgebung etwas tun können. Im Fenster
  * der Startseite sind sie aus (U14).
  */
-export const ENVIRONMENT_ONLY = ['new-session', 'new-session-dialog', 'file-search', 'project-setup', 'save', 'go-backToGrid',
+export const SIDEBAR_MENU_ID = 'sidebar-toggle'
+
+/** Was eine neue Session startet: aus, bis Claude Code bereit ist (app-rahmen/32). */
+export const NEEDS_CLAUDE: readonly string[] = ['new-session', 'new-session-dialog']
+
+export const ENVIRONMENT_ONLY = [SIDEBAR_MENU_ID, 'new-session', 'new-session-dialog', 'file-search', 'project-setup', 'save', 'go-backToGrid',
   'go-features', 'go-explorer', 'go-sessions', 'go-nextNeedsYou', 'go-openBeside'] as const
 
 /** Was das Menü außer den Befehlen braucht. */
@@ -53,6 +66,8 @@ export interface MenuState {
   packaged: boolean
   /** „Automatisch speichern“ ist an. */
   autoSave: boolean
+  /** Die Seitenleiste ist eingeklappt: „Seitenleiste“ unter „Ansicht“ ist ohne Häkchen. */
+  sidebarCollapsed: boolean
 }
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
@@ -60,7 +75,7 @@ const separator: MenuItemConstructorOptions = { type: 'separator' }
 export function menuTemplate(
   host: PlatformId,
   actions: MenuActions,
-  { messages, language, recording, inEnvironment, packaged, autoSave }: MenuState
+  { messages, language, recording, inEnvironment, packaged, autoSave, sidebarCollapsed }: MenuState
 ): MenuItemConstructorOptions[] {
   const mac = host === 'darwin'
   const key = (command: MenuCommand): string => acceleratorOf(host, command)
@@ -180,9 +195,20 @@ export function menuTemplate(
     label: m.view.label[host],
     submenu: [
       ...developer,
-      { role: 'resetZoom', label: m.view.resetZoom },
-      { role: 'zoomIn', label: m.view.zoomIn },
-      { role: 'zoomOut', label: m.view.zoomOut },
+      {
+        id: SIDEBAR_MENU_ID,
+        label: m.view.sidebar,
+        type: 'checkbox',
+        checked: !sidebarCollapsed,
+        enabled: inEnvironment,
+        // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu.ts`).
+        click: (_item, window) => actions.toggleSidebar(window)
+      },
+      separator,
+      // Dieselben Kürzel wie die Rollen `resetZoom`, `zoomIn` und `zoomOut`.
+      { id: 'zoom-reset', label: m.view.resetZoom, accelerator: 'CommandOrControl+0', click: (_item, window) => actions.zoom(window, 'reset') },
+      { id: 'zoom-in', label: m.view.zoomIn, accelerator: 'CommandOrControl+Plus', click: (_item, window) => actions.zoom(window, 'in') },
+      { id: 'zoom-out', label: m.view.zoomOut, accelerator: 'CommandOrControl+-', click: (_item, window) => actions.zoom(window, 'out') },
       separator,
       { role: 'togglefullscreen', label: m.view.fullScreen },
       separator,

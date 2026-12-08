@@ -12,6 +12,7 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { ticketEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../i18n'
 import { canOpen, useTerminalsStore } from '../../stores/terminals'
+import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
@@ -36,7 +37,10 @@ const entry = computed(() => ticketEntry(props.ticket))
 /** Die Vorlage des Starts, wenn es einen gibt. */
 const template = computed(() => (props.canStart ? workflow.defaultTemplate(entry.value) : undefined))
 const arrowClass = computed(() => (props.accent ? 'state-button accent' : 'state-button'))
+/** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
 const startTitle = computed(() => {
+  if (startup.sessionBlockText) return startup.sessionBlockText
   const current = props.next
   const picker = t.value.workflow.templates.picker
   return current && template.value
@@ -68,6 +72,7 @@ function openSession(): void {
       :subject="() => workflow.ticketSubject(ticket)"
       :arrow-class="arrowClass"
       :context="t.workflow.templates.picker.forTicket(id, ticket.title)"
+      :disabled="!!startup.sessionBlock"
       @start="(choice) => workflow.startSession(ticket.path, choice)"
     >
       <button
@@ -76,6 +81,7 @@ function openSession(): void {
         :class="{ accent }"
         :aria-label="t.workflow.templates.picker.startTicket(template.name, id)"
         :title="startTitle"
+        :disabled="!!startup.sessionBlock"
         @click="(event: MouseEvent) => workflow.requestStart(ticket.path, event.altKey)"
       >
         <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>

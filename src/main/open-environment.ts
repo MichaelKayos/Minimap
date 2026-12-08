@@ -64,6 +64,16 @@ export async function openRecentEnvironment(path: string, origin: Page | null): 
   await openEnvironment(path, origin)
 }
 
+/**
+ * Wie `openRecentEnvironment`, für den Umschalter der Titelzeile: Das fragende
+ * Fenster bleibt offen. Fehlt der Ordner, sagt das ein Hinweis in ihm; die
+ * Startseite ist ja nicht zu sehen.
+ */
+export async function openRecentEnvironmentBeside(path: string, origin: Page | null): Promise<void> {
+  if (!isRecentEnvironment(appData(), path)) return
+  await openEnvironment(path, origin, { keepOrigin: true })
+}
+
 /** Als Hinweis im Fenster, solange es offen ist (U8); ohne Fenster als Dialog. */
 function showError(parent: Page | null, message: string, error: unknown): void {
   showNotice(parent, { message, detail: detailOf(error) })
@@ -73,8 +83,14 @@ function showError(parent: Page | null, message: string, error: unknown): void {
  * `origin` ist das Fenster, von dem man kommt, die Startseite oder eine
  * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
  * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
+ * Mit `keepOrigin` bleibt es offen und wird auch nicht gefragt (Umschalter der
+ * Titelzeile, app-rahmen/29): Es schließt dann nichts, also fragt auch nichts.
  */
-export async function openEnvironment(path: string, origin: Page | null): Promise<void> {
+export async function openEnvironment(
+  path: string,
+  origin: Page | null,
+  { keepOrigin = false }: { keepOrigin?: boolean } = {}
+): Promise<void> {
   let resolved: string
   try {
     // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
@@ -100,7 +116,7 @@ export async function openEnvironment(path: string, origin: Page | null): Promis
     }
   }
   // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-  if (origin) windowRefOf(origin)?.close()
+  if (!keepOrigin && origin) windowRefOf(origin)?.close()
   // An dem Fenster, das bleibt.
   if (notSaved) {
     showError(page, messages().dialogs.environment.notSaved, notSaved.error)
@@ -111,14 +127,17 @@ export async function openEnvironment(path: string, origin: Page | null): Promis
 const choosing = new Set<number | null>()
 
 /** Je Fenster gibt es nur eine Ordnerauswahl, auch nach einem Doppelklick. */
-export async function chooseEnvironment(origin: Page | null): Promise<void> {
+export async function chooseEnvironment(origin: Page | null, keepOrigin = false): Promise<void> {
   const key = origin?.id ?? null
   if (choosing.has(key)) return
   choosing.add(key)
   try {
     const path = await dialogHost().chooseFolder(origin)
-    if (path) await openEnvironment(path, origin)
+    if (path) await openEnvironment(path, origin, { keepOrigin })
   } finally {
     choosing.delete(key)
   }
 }
+
+/** Wie `chooseEnvironment`; das fragende Fenster bleibt offen (app-rahmen/29). */
+export const chooseEnvironmentBeside = (origin: Page | null): Promise<void> => chooseEnvironment(origin, true)

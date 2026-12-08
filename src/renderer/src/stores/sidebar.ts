@@ -7,10 +7,15 @@ import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../sidebar-
 /** Wartezeit, bis Tastenschritte gespeichert werden. */
 const SAVE_DELAY_MS = 400
 
-/** Die Breite der Seitenleiste: gemerkt im Hauptprozess, gezeigt nach Fensterbreite. */
+/**
+ * Die Breite der Seitenleiste und ob sie im breiten Fenster eingeklappt ist
+ * (app-rahmen/31): beides gemerkt im Hauptprozess, die Breite gezeigt nach Fensterbreite.
+ */
 export const useSidebarStore = defineStore('sidebar', () => {
   /** Die gewählte Breite; das schmale Fenster kürzt nur, was `shown` liefert. */
   const width = ref(DEFAULT_WIDTH)
+  /** Eingeklappt im breiten Fenster; im schmalen gilt stattdessen die Schublade (`drawer.ts`). */
+  const collapsed = ref(false)
   const windowWidth = ref(window.innerWidth)
   const shown = computed(() => shownWidth(width.value, windowWidth.value))
   let following = false
@@ -18,7 +23,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
 
   const clamp = (px: number): number => Math.min(MAX_ABS_WIDTH, Math.max(MIN_WIDTH, Math.round(px)))
 
-  /** Lädt die gemerkte Breite und folgt Änderungen, auch aus anderen Fenstern. */
+  /** Lädt die gemerkte Breite und den gemerkten Stand und folgt Änderungen, auch aus anderen Fenstern. */
   function follow(): void {
     if (following) return
     following = true
@@ -35,6 +40,17 @@ export const useSidebarStore = defineStore('sidebar', () => {
         if (!reported && stored !== null) width.value = clamp(stored)
       })
       .catch((error: unknown) => reportError('Breite der Seitenleiste lesen', error))
+    let collapsedReported = false
+    api.app.onSidebarCollapsedChanged((next) => {
+      collapsedReported = true
+      collapsed.value = next
+    })
+    api.app
+      .sidebarCollapsed()
+      .then((stored) => {
+        if (!collapsedReported) collapsed.value = stored === true
+      })
+      .catch((error: unknown) => reportError('Zustand der Seitenleiste lesen', error))
   }
 
   /** Zeigt die Breite, ohne sie zu merken: beim Ziehen. */
@@ -57,5 +73,11 @@ export const useSidebarStore = defineStore('sidebar', () => {
     timer = setTimeout(() => save(width.value), SAVE_DELAY_MS)
   }
 
-  return { width, windowWidth, shown, follow, preview, save, saveSoon }
+  /** Klappt die Seitenleiste ein oder aus und merkt es. */
+  function setCollapsed(next: boolean): void {
+    collapsed.value = next
+    api.app.setSidebarCollapsed(next)
+  }
+
+  return { width, collapsed, setCollapsed, windowWidth, shown, follow, preview, save, saveSoon }
 })

@@ -6,7 +6,10 @@ const api = vi.hoisted(() => ({
   app: {
     sidebarWidth: vi.fn(),
     setSidebarWidth: vi.fn(),
-    onSidebarWidthChanged: vi.fn()
+    onSidebarWidthChanged: vi.fn(),
+    sidebarCollapsed: vi.fn(),
+    setSidebarCollapsed: vi.fn(),
+    onSidebarCollapsedChanged: vi.fn()
   }
 }))
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
@@ -20,6 +23,9 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     api.app.sidebarWidth.mockReset().mockResolvedValue(null)
     api.app.setSidebarWidth.mockReset()
     api.app.onSidebarWidthChanged.mockReset()
+    api.app.sidebarCollapsed.mockReset().mockResolvedValue(false)
+    api.app.setSidebarCollapsed.mockReset()
+    api.app.onSidebarCollapsedChanged.mockReset()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -69,5 +75,39 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     sidebar.preview(400)
     expect(sidebar.shown).toBe(250)
     expect(sidebar.width).toBe(400)
+  })
+
+  it('ist ohne gemerkten Stand offen, lädt den gemerkten und folgt anderen Fenstern (app-rahmen/31)', async () => {
+    const sidebar = useSidebarStore()
+    sidebar.follow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.collapsed).toBe(false)
+
+    setActivePinia(createPinia())
+    api.app.sidebarCollapsed.mockResolvedValue(true)
+    const again = useSidebarStore()
+    again.follow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(again.collapsed).toBe(true)
+    api.app.onSidebarCollapsedChanged.mock.calls.at(-1)![0](false)
+    expect(again.collapsed).toBe(false)
+  })
+
+  it('eine Meldung vor der Antwort gewinnt gegen den gelesenen Stand', async () => {
+    api.app.sidebarCollapsed.mockResolvedValue(true)
+    const sidebar = useSidebarStore()
+    sidebar.follow()
+    api.app.onSidebarCollapsedChanged.mock.calls[0]![0](false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.collapsed).toBe(false)
+  })
+
+  it('merkt das Ein- und Ausklappen im Hauptprozess', () => {
+    const sidebar = useSidebarStore()
+    sidebar.setCollapsed(true)
+    expect(sidebar.collapsed).toBe(true)
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
+    sidebar.setCollapsed(false)
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
   })
 })

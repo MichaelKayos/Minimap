@@ -125,6 +125,7 @@ function closeQuietly(): void {
 <style scoped>
 .tree-menu {
   position: fixed;
+  -webkit-app-region: no-drag;
   z-index: 60;
   min-width: 200px;
   max-width: 320px;

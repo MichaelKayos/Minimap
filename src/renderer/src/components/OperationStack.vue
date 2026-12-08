@@ -7,11 +7,14 @@
 import { computed } from 'vue'
 import { useMessages } from '../i18n'
 import { stopPhaseLabel } from '../status'
+import { useStartupStore } from '../stores/startup'
 import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import LoadingNotice from './LoadingNotice.vue'
 
 const terminals = useTerminalsStore()
+/** „Fortsetzen“ nach dem Beenden ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
+const startup = useStartupStore()
 const t = useMessages()
 
 const shown = computed(() => !!terminals.pendingStops.size || !!terminals.stopNotice || !!terminals.notice)
@@ -43,6 +46,8 @@ const stopResult = computed(() => (terminals.stopNotice?.success ? t.value.envir
         v-if="terminals.stopNotice.success"
         type="button"
         class="button quiet undo-stop"
+        :disabled="!!startup.sessionBlock"
+        :title="startup.sessionBlockText"
         @click="terminals.undoStop"
       >
         <AppIcon name="play" />

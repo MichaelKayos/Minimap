@@ -202,11 +202,24 @@ export const files: FilesMessages = {
     diagramFailed: (error) => `Could not draw the diagram: ${error}`
   },
   reading: {
-    hostApp: (app) =>
-      `Running ${app === 'desktop' ? 'in the Claude desktop app' : 'in VS Code'}. "Take over" only works for sessions in a terminal, with`,
-    hostAppAfter: '. You can read along here and resume the session once it has ended.',
-    terminal: 'This session is running in a terminal. Type',
-    terminalAfter: ' there to take it over.',
+    place: {
+      terminal: 'In a terminal',
+      desktop: 'In the Claude desktop app',
+      vscode: 'In VS Code'
+    },
+    readOnly: 'You are reading along; you can only write there.',
+    howTakeOver: 'How to take over?',
+    whyNoTakeOver: 'Why no take over?',
+    takeOverBefore: 'Type',
+    takeOverAfter: 'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
+    hostAppOnly: 'Taking over only works from a terminal. You can resume it here once it has ended.',
+    copy: 'copy',
+    copied: 'Copied. Paste it in the terminal.',
+    copyFailed: 'Could not copy. Select the command and copy it yourself.',
+    answerThere: 'Answer where it is running.',
+    toEnd: 'To the end',
+    tools: (count) => (count === 1 ? '1 tool' : `${count} tools`),
+    toolsSubagents: (count) => (count === 1 ? 'including 1 subagent' : `including ${count} subagents`),
     resumeFailed: (error) => `Could not resume: ${error}`,
     history: 'History',
     loadFailed: (error) => `Could not load the history: ${error}`,

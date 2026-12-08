@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { SetupPlanItem } from '../../../../../../src/shared/setup/model'
 import CreatedPaths from '../../../../../../src/renderer/src/components/setup/CreatedPaths.vue'
 import { rowsOf } from '../../../../../../src/renderer/src/components/setup/plan-groups'
@@ -9,6 +10,9 @@ import { renderHtml } from '../render.testutil'
 const keys = { cancel: 'Esc', submit: 'Ctrl+Enter' }
 const actions = { closeOnly: false, busy: false, canSubmit: true, showChoice: true, startSession: true, keys }
 const item = (kind: string, path: string, action: string): SetupPlanItem => ({ kind, path, action }) as SetupPlanItem
+
+// Haken und „Starten“ fragen den Stand von Claude Code (app-rahmen/32).
+beforeEach(() => setActivePinia(createPinia()))
 
 describe('Teile von „Projekt einrichten“', () => {
   it('listet angelegte Pfade', async () => {

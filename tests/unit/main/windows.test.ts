@@ -6,10 +6,12 @@ const electron = vi.hoisted(() => ({
   created: [] as unknown[],
   options: [] as unknown[],
   focused: undefined as unknown,
-  openExternal: vi.fn()
+  zoomFactor: 1,
+  openExternal: vi.fn(),
+  app: { isPackaged: true, getAppPath: () => 'C:/repo' }
 }))
 
-vi.mock('../../../src/main/app-files', () => ({ appInfo: () => ({ version: '1', packaged: true, runtime: '1' }) }))
+vi.mock('../../../src/main/app-files', () => ({ appInfo: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }) }))
 vi.mock('electron', async () => {
   const { createFakeWindow: build } = await import('../fake-window')
   class BrowserWindow {
@@ -29,13 +31,15 @@ vi.mock('electron', async () => {
         }),
         maximize: vi.fn(),
         loadURL: vi.fn(),
-        loadFile: vi.fn()
+        loadFile: vi.fn(),
+        setTitleBarOverlay: vi.fn()
       })
+      Object.assign(window.webContents, { getZoomFactor: () => electron.zoomFactor })
       electron.created.push(window)
       return window as unknown as BrowserWindow
     }
   }
-  return { app: {}, BrowserWindow, shell: { openExternal: electron.openExternal } }
+  return { app: electron.app, BrowserWindow, shell: { openExternal: electron.openExternal } }
 })
 
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
@@ -60,7 +64,10 @@ beforeEach(async () => {
   electron.focused = undefined
   vi.clearAllMocks()
   state.windowStateOf.mockReturnValue({ x: 10, y: 20, width: 900, height: 600, maximized: false })
+  electron.zoomFactor = 1
+  electron.app.isPackaged = true
   windows = await import('../../../src/main/windows')
+  windows.setWindowHost('win32')
 })
 afterEach(() => vi.useRealTimers())
 
@@ -133,6 +140,60 @@ describe('Umgebungs-Fenster', () => {
     expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
     expect(handler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
     expect(electron.openExternal).not.toHaveBeenCalled()
+  })
+})
+
+describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
+  it('ohne Titelleiste und Menüleiste des Systems; die Fensterknöpfe in den Farben der App, 40 px hoch', () => {
+    windows.showStartWindow()
+    windows.showEnvironmentWindow(environment)
+    for (const options of electron.options) {
+      expect(options).toMatchObject({
+        titleBarStyle: 'hidden',
+        titleBarOverlay: { color: '#15191f', symbolColor: '#a4afbf', height: 40 }
+      })
+    }
+  })
+
+  it('setzt die Fensterknöpfe nach dem Laden auf die Höhe beim Zoom des Fensters', () => {
+    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow & {
+      setTitleBarOverlay: ReturnType<typeof vi.fn>
+    }
+    electron.zoomFactor = 1.728
+    window.webContents.emit('did-finish-load')
+    expect(window.setTitleBarOverlay).toHaveBeenCalledWith({ height: 69 })
+  })
+
+  it('macOS: Ampel statt Fensterknöpfen', async () => {
+    vi.resetModules()
+    windows = await import('../../../src/main/windows')
+    windows.setWindowHost('darwin')
+    windows.showStartWindow()
+    expect(electron.options[0]).toMatchObject({ titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } })
+    expect(electron.options[0]).not.toHaveProperty('titleBarOverlay')
+  })
+
+  it('beim Entwickeln trägt das Fenster das Symbol von Minimap, nicht das von Electron', async () => {
+    electron.app.isPackaged = false
+    windows.showStartWindow()
+    expect(electron.options[0]).toMatchObject({ icon: expect.stringMatching(/repo[\\/]build[\\/]icon\.png$/) })
+  })
+
+  it('im Paket und unter macOS kein Symbol am Fenster: das Programm bzw. das Dock trägt es', async () => {
+    windows.showStartWindow()
+    expect(electron.options[0]).not.toHaveProperty('icon')
+    electron.app.isPackaged = false
+    vi.resetModules()
+    windows = await import('../../../src/main/windows')
+    windows.setWindowHost('darwin')
+    windows.showStartWindow()
+    expect(electron.options[1]).not.toHaveProperty('icon')
+  })
+
+  it('ohne bekanntes System baut es kein Fenster', async () => {
+    vi.resetModules()
+    windows = await import('../../../src/main/windows')
+    expect(() => windows.showStartWindow()).toThrow(/System/)
   })
 })
 

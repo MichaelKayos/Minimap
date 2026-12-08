@@ -25,12 +25,20 @@ export type ConnectAction =
 
 interface Connector {
   connectStart(nodeId: string | undefined, handleId: string | null | undefined): void
-  connect(connection: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }): ConnectAction | undefined
+  /**
+   * `under` nennt den Knoten unter dem Zeiger: Er gewinnt gegen den nahen Anschluss eines anderen Knotens, an dem
+   * Vue Flow eingerastet ist.
+   */
+  connect(
+    connection: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null },
+    under?: () => DropTarget | undefined
+  ): ConnectAction | undefined
   /** `handleType` ist das feste Ende, das Vue Flow meldet. */
   reconnectStart(edgeId: string, handleType: string): void
   reconnect(
     edgeId: string,
-    connection: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }
+    connection: { source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null },
+    under?: () => DropTarget | undefined
   ): ConnectAction | undefined
   reconnectEnd(): void
   /**
@@ -54,31 +62,40 @@ export function createConnector(editable: () => boolean): Connector {
     return editable() ? { kind: 'reconnect', edge, end, node, side } : undefined
   }
 
+  /** Liegt der Zeiger auf einem anderen Knoten als dem, an dem Vue Flow einrastete, gilt jener. */
+  function preferUnder(snapped: DropTarget, under: (() => DropTarget | undefined) | undefined): DropTarget {
+    const pointed = under?.()
+    return pointed && pointed.node !== snapped.node ? pointed : snapped
+  }
+
   return {
     connectStart(nodeId, handleId) {
       connecting = undefined
       const side = asSide(handleId)
       if (nodeId !== undefined && side) connecting = { node: nodeId, side }
     },
-    connect({ source, target, sourceHandle, targetHandle }) {
+    connect({ source, target, sourceHandle, targetHandle }, under) {
       connecting = undefined
       const fromSide = asSide(sourceHandle)
       const toSide = asSide(targetHandle)
       if (!fromSide || !toSide) return undefined
-      return connectAction(source, fromSide, target, toSide)
+      const drop = preferUnder({ node: target, side: toSide }, under)
+      return connectAction(source, fromSide, drop.node, drop.side)
     },
     reconnectStart(edgeId, handleType) {
       connecting = undefined
       // Vue Flow verbindet vom festen Ende aus: Ist das das Ziel, wird der Anfang gezogen.
       reconnecting = editable() ? { edge: edgeId, end: handleType === 'target' ? 'from' : 'to' } : undefined
     },
-    reconnect(edgeId, connection) {
+    reconnect(edgeId, connection, under) {
       const end = reconnecting?.edge === edgeId ? reconnecting.end : undefined
       reconnecting = undefined
       if (end === undefined) return undefined
       const node = end === 'from' ? connection.source : connection.target
       const side = asSide(end === 'from' ? connection.sourceHandle : connection.targetHandle)
-      return side ? reconnectAction(edgeId, end, node, side) : undefined
+      if (!side) return undefined
+      const drop = preferUnder({ node, side }, under)
+      return reconnectAction(edgeId, end, drop.node, drop.side)
     },
     reconnectEnd() {
       reconnecting = undefined

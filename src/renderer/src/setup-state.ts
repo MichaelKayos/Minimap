@@ -1,5 +1,5 @@
 /**
- * Die Entscheidungen hinter „Projekt einrichten“ (app-rahmen/22, 23), ohne Vue:
+ * Die Entscheidungen hinter „Projekt einrichten“ (setup-onboarding/01, 02), ohne Vue:
  * was der Dialog zeigt, wann „Einrichten“ gesperrt ist und wann der Dialog von
  * selbst aufgeht. `SetupDialog.vue` und `ProjectSetup.vue` stellen nur dar.
  */
@@ -83,7 +83,7 @@ export function submitLabel(busy: boolean, startSession: boolean): 'running' | '
   return startSession ? 'submitAndStart' : 'submit'
 }
 
-/** Der Hinweis in der Kopfzeile: nur mit Antwort, solange nicht eingerichtet und nicht ausgeblendet. */
+/** Der Hinweis in der Titelzeile: nur mit Antwort, solange nicht eingerichtet und nicht ausgeblendet. */
 export const showHint = (status: SetupStatus | undefined): boolean => !!status && !status.configured && !status.hintDismissed
 
 /** Der Dialog geht für einen Ordner nur einmal von selbst auf, und nicht, wo der Hinweis aus ist. */

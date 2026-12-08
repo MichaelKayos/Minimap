@@ -17,12 +17,11 @@ const stubs = {
 }
 
 describe('WorkflowView', () => {
-  it('zeigt die Übersicht und reicht „Zurück“ weiter', async () => {
+  it('zeigt die Übersicht', async () => {
     const { wrapper } = mountWithApp(WorkflowView, { stubs })
     useWorkflowStore().view = 'features'
     await flushPromises()
-    await wrapper.get('.feature-list-stub').trigger('click')
-    expect(wrapper.emitted('back')).toHaveLength(1)
+    expect(wrapper.find('.feature-list-stub').exists()).toBe(true)
     expect(wrapper.find('.board-stub').exists()).toBe(false)
   })
 

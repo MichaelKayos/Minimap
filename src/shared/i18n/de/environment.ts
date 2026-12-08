@@ -17,9 +17,38 @@ export const environment = {
     newSession: 'Neue Session',
     untitled: 'Unbenannte Session'
   },
+  /** Die Titelzeile jedes Fensters (app-rahmen/28). */
+  titleBar: {
+    /** ☰ öffnet das App-Menü; Alt allein ebenso. */
+    menu: 'Menü',
+    menuTitle: 'Menü (Alt)',
+    /** Der Umschalter des Ordners (app-rahmen/29). */
+    folder: {
+      menu: 'Ordner',
+      recent: 'Zuletzt geöffnet',
+      openFolder: 'Ordner öffnen …',
+      startPage: 'Startseite',
+      branch: (name: string) => `Branch: ${name}`
+    },
+    /** Zurück und Vor zwischen den zuletzt gezeigten Ansichten (app-rahmen/30). */
+    back: 'Zurück',
+    forward: 'Vor',
+    backTitle: (shortcut: string) => `Zurück (${shortcut})`,
+    forwardTitle: (shortcut: string) => `Vor (${shortcut})`
+  },
   app: {
-    opening: 'Minimap wird geöffnet …',
-    checking: 'Claude Code wird geprüft …'
+    opening: 'Minimap wird geöffnet …'
+  },
+  /** Der Statusbereich unten rechts: was nach dem Start noch läuft (app-rahmen/32). */
+  background: {
+    claude: 'Claude Code wird geprüft …',
+    overviews: 'Sessions werden geladen …',
+    claudeUnavailable: 'Claude Code nicht verfügbar',
+    claudeUnavailableTitle: 'Was fehlt und wie es sich beheben lässt',
+    claudeFailed: 'Claude Code ist nicht verfügbar. Sessions lassen sich erst starten, wenn es bereit ist.',
+    claudeReady: 'Claude Code ist bereit.',
+    /** Ein Start, während Claude Code noch geprüft wird: Er wartet nicht, er geht nicht. */
+    claudePending: 'Neue Sessions gehen, sobald Claude Code geprüft ist.'
   },
   view: {
     startPage: 'Startseite',
@@ -54,7 +83,9 @@ export const environment = {
     loadFailed: (error: string) => `Die Sessions ließen sich nicht laden: ${error}`,
     loading: 'Sessions werden geladen …',
     /** Das Raster ohne Sessions: der nächste Schritt. */
-    empty: 'Noch keine Session in diesem Ordner. Starte hier eine, oder schicke eine laufende mit /bg in den Hintergrund.',
+    /** Leeres Raster: Überschrift und Satz unter „Neue Session“; „/bg“ steht im Satz als Code. */
+    empty: 'Noch keine Sessions',
+    emptyHint: 'Schickst du eine Session im Terminal mit /bg in den Hintergrund, erscheint sie hier von selbst.',
     operations: 'Session-Vorgänge',
     closeNotice: 'Schließen',
     stopped: 'Session beendet',
@@ -124,7 +155,9 @@ export const environment = {
   },
   subagents: {
     label: 'Subagents',
-    status: 'Subagent-Status'
+    status: 'Subagent-Status',
+    /** Die eingeklappten übrigen, wenn nicht alle fertig sind. */
+    more: (count: number) => `${count} weitere`
   },
   terminal: {
     attachEnded: (code: number) => `„claude attach“ wurde beendet (Code ${code}).`,
@@ -138,18 +171,6 @@ export const environment = {
     /** Im Raster, wenn das Terminal im Vollbild ohne Fehler endete. */
     endedHere: (title: string) =>
       `„${title}“: Das Terminal wurde getrennt oder die Session beendet. Darum zeigt Minimap wieder das Raster.`
-  },
-  takeOver: {
-    title: 'Session übernehmen',
-    close: 'Dialog schließen',
-    /** Um `<code>/bg</code>` und `<kbd>←</kbd>` herum. */
-    typeBefore: 'Tippe im anderen Terminal',
-    typeBetween: 'ein oder drücke dort',
-    typeAfter: 'bei leerer Eingabe.',
-    copy: 'Kopieren',
-    copied: 'Befehl kopiert.',
-    after: 'Danach erscheint die Session hier von selbst.',
-    cancel: 'Abbrechen'
   },
   stop: {
     blockedByHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}, dort beenden`,

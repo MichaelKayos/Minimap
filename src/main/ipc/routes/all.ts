@@ -3,6 +3,7 @@ import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { PtyPort } from '../../ports/pty'
+import type { ClaudeStatusKeeper } from '../../claude-status'
 import type { AppRouter } from '../sender'
 import { routeApp } from './app'
 import { routeCanvas } from './canvas'
@@ -21,14 +22,15 @@ import { routeWorkflow } from './workflow'
 export interface RouteDependencies {
   platform: HostPlatform
   cli: ClaudeCli
+  claudeStatus: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>
   data: ClaudeData
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
   sessions: SessionsDependencies
 }
 
-export function routeAll(router: AppRouter, { platform, cli, data, sessionIdOf, pty, sessions }: RouteDependencies): void {
-  routeApp(router, platform, cli)
+export function routeAll(router: AppRouter, { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions }: RouteDependencies): void {
+  routeApp(router, platform, claudeStatus)
   routeClipboard(router)
   routeEnvironments(router)
   routeNewSession(router, { platform, cli, data, sessionIdOf, pty })
