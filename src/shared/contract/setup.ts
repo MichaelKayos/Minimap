@@ -22,11 +22,11 @@ export const setup = {
   /** Richtet den Ordner ein. Schreibt nur Fehlendes; zuletzt `.minimap/setup.json`. */
   run: request('setup.run', { in: choice, out: type<SetupResult>() }),
   /** Blendet den Hinweis für diesen Ordner aus, auf diesem Rechner. */
-  dismissHint: message('setup.dismissHint', { in: none }),
+  dismissHint: message('setup.dismiss-hint', { in: none }),
   /** Der Dialog wurde für diesen Ordner von selbst geöffnet; er öffnet sich dort nicht noch einmal (app-rahmen/23). */
-  markOffered: message('setup.markOffered', { in: none }),
+  markOffered: message('setup.mark-offered', { in: none }),
   /** Im Menü wurde „Projekt einrichten …“ gewählt. */
   requested: event('setup.requested', type<void>()),
   /** Der Stand hat sich geändert, etwa nach dem Einrichten in einem anderen Fenster. */
-  statusChanged: event('setup.statusChanged', type<SetupStatus>())
+  statusChanged: event('setup.status-changed', type<SetupStatus>())
 }
