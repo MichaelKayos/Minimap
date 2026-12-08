@@ -45,8 +45,11 @@ describe('isInside: liegt ein Pfad in der Umgebung? (Q8)', () => {
     }
   })
 
-  it('vergleicht Umlaute zerlegt und zusammengesetzt gleich', () => {
-    expect(isInside('/p/Übung'.normalize('NFD'), '/p/Übung/x'.normalize('NFC'))).toBe(true)
+  // Nur macOS behandelt beide als denselben Ordner; unter Linux und NTFS sind es zwei (technik/54).
+  it('vergleicht Umlaute zerlegt und zusammengesetzt nur unter macOS gleich', () => {
+    const nfd = join(root, 'Übung'.normalize('NFD'))
+    const nfc = join(root, 'Übung'.normalize('NFC'), 'x')
+    expect(isInside(nfd, nfc)).toBe(process.platform === 'darwin')
   })
 })
 

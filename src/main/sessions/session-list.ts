@@ -12,7 +12,8 @@ import {
   type SessionOverview,
   type Subagent
 } from '../../shared/session'
-import { isInside } from '../folders'
+import { cwdMatches } from '../../shared/path-containment'
+import { pathPlatform } from '../adapters/platform'
 import type {
   DesktopArchive,
   FoundSubagent,
@@ -94,7 +95,7 @@ function sessionsInside(
   activity: ActivityWatch
 ): LocatedSession[] {
   return [...all, ...unrecorded(all, activity)].filter((info) =>
-    isInside(environmentPath, info.cwd)
+    cwdMatches(environmentPath, info.cwd, pathPlatform)
   )
 }
 
