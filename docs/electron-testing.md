@@ -36,7 +36,7 @@ Eine Spec-Datei teilt sich eine App, die Fälle laufen nacheinander in einem Wor
 | `sprache` | ersetzt | ersetzt | ohne `MINIMAP_LANGUAGE`: die im Menü gewählte Sprache bleibt über einen Neustart |
 | `englisch` | ersetzt | ersetzt | Start mit `MINIMAP_LANGUAGE=en`: Startseite und Menü auf Englisch |
 
-Die zweite Stufe kam mit Ticket `technik/22` dazu. Nur sie nutzt node-pty wirklich; die erste läuft mit einem nachgebauten `attach` (`terminal-fixture.cjs`), das Ausgabe schreibt und Eingabe mitschreibt. `run.mjs` setzt sonst `MINIMAP_LANGUAGE=de`, damit die Sprache des Rechners nicht mitspielt.
+Die zweite Stufe kam mit Ticket `technik/22` dazu. Nur sie nutzt node-pty wirklich; die erste läuft mit einem nachgebauten `attach` (`terminal-fixture.cjs`), das Ausgabe schreibt und Eingabe mitschreibt. Unter Linux und macOS läuft sie mit eigenem `HOME` (und `ZDOTDIR`) im Testordner, mit leeren Startdateien der Shell (`scripts/lib/login-home.mjs`): Die App sucht `claude` über eine Login-Shell, und mit den Profilen des Nutzers stünde dort sein echtes `claude` vor dem nachgebauten (`technik/46`). `run.mjs` setzt sonst `MINIMAP_LANGUAGE=de`, damit die Sprache des Rechners nicht mitspielt.
 
 ## Was die Suite prüft
 

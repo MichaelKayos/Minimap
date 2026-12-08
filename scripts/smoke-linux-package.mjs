@@ -17,6 +17,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { emptyLoginHome } from './lib/login-home.mjs'
 import { attachAndClose, fail, fakeClaude, finish } from './lib/smoke.mjs'
 
 const args = process.argv.slice(2)
@@ -42,13 +43,10 @@ if (!existsSync(program)) fail(`${program} fehlt. Erst „npm run build:linux“
 const PORT = 9348
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'minimap-smoke-')))
 const bin = join(work, 'bin')
-const home = join(work, 'home')
 const project = join(work, 'Projekt')
 const profile = join(work, 'Profil')
 const claudeHome = join(work, 'claude-home')
-for (const dir of [bin, home, project, profile, claudeHome]) mkdirSync(dir, { recursive: true })
-// Leere Startdateien: Die Login-Shell übernimmt den PATH, wie er hier gesetzt ist.
-for (const file of ['.profile', '.bash_profile', '.bashrc', '.zshenv', '.zprofile', '.zshrc']) writeFileSync(join(home, file), '')
+for (const dir of [bin, project, profile, claudeHome]) mkdirSync(dir, { recursive: true })
 // Die Oberfläche öffnet nur Umgebungen aus der Liste; neue kommen sonst über den Dialog.
 writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
 // Der Dialog „Projekt einrichten“ ginge sonst von selbst auf.
@@ -59,7 +57,7 @@ const claude = join(bin, 'claude')
 writeFileSync(claude, `#!${process.execPath}\n${fakeClaude({ project, breakTerminal })}`)
 chmodSync(claude, 0o755)
 
-const env = { ...process.env, PATH: [bin, process.env.PATH].join(delimiter), HOME: home, ZDOTDIR: home, CLAUDE_CONFIG_DIR: claudeHome, MINIMAP_LANGUAGE: 'de' }
+const env = { ...process.env, PATH: [bin, process.env.PATH].join(delimiter), ...emptyLoginHome(join(work, 'home')), CLAUDE_CONFIG_DIR: claudeHome, MINIMAP_LANGUAGE: 'de' }
 for (const name of ['ELECTRON_RUN_AS_NODE', 'TERM_PROGRAM', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'XDG_CONFIG_HOME']) delete env[name]
 
 // Unter Linux zeichnen Terminals mit WebGL ins Canvas; die Zeile stünde dann nirgends im DOM.

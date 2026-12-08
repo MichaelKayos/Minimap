@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { installFakeClaude } from '../fake-claude/install.mjs'
 import { seedFixtures } from './fixtures.mjs'
+import { emptyLoginHome } from '../../scripts/lib/login-home.mjs'
 
 const screenshots = process.argv.includes('--screenshots')
 // `--real-only`: nur die zweite Stufe, etwa beim Arbeiten an ihr.
@@ -75,6 +76,10 @@ if (!screenshots) await runStage('real', async (root, env) => {
   const bin = await installFakeClaude(root)
   const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
   env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
+  // Unter Linux und macOS sucht die App `claude` über eine Login-Shell. Mit den Profilen
+  // des Nutzers stünde dort sein echtes `claude` (etwa aus ~/.local/bin) vor dem
+  // nachgebauten (technik/46). Windows kennt keine Login-Shell.
+  if (process.platform !== 'win32') Object.assign(env, emptyLoginHome(join(root, 'home')))
   return undefined
 })
 
