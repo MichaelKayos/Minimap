@@ -1,10 +1,14 @@
+---
+stage: verify
+---
+
 # 46: E2E-Stufe „real“ findet das echte `claude` statt des nachgebauten
 
 **What to build:** Auf einem Rechner mit installiertem Claude Code scheitert die E2E-Stufe „real“ unter Linux (und vermutlich macOS), weil die Login-Shell der App das echte `claude` aus `~/.local/bin` vor das nachgebaute im PATH stellt.
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Was passiert
 
@@ -33,12 +37,17 @@ Die Stufe „real“ läuft mit einem eigenen `HOME` (und `ZDOTDIR` für zsh) im
 
 ## Abnahmekriterien
 
-- [ ] Ein Test stellt den Fehler nach und besteht nach der Behebung.
-- [ ] Die Schritte zeigen den Fehler nicht mehr: Die Stufe „real“ ist auf einem Rechner mit installiertem Claude Code grün.
-- [ ] Unter Windows ändert sich nichts (dort gibt es keine Login-Shell).
-- [ ] `docs/electron-testing.md` nennt das eigene `HOME` der Stufe „real“.
+- [x] Ein Test stellt den Fehler nach und besteht nach der Behebung.
+- [x] Die Schritte zeigen den Fehler nicht mehr: Die Stufe „real“ ist auf einem Rechner mit installiertem Claude Code grün.
+- [x] Unter Windows ändert sich nichts (dort gibt es keine Login-Shell).
+- [x] `docs/electron-testing.md` nennt das eigene `HOME` der Stufe „real“.
 
 ## Comments
 
 - Gefunden beim Umsetzen von technik/44 am 2026-12-08: Der Starttest des Linux-Pakets hatte dasselbe Problem und läuft mit eigenem HOME.
 - Offen für die Triage: ob `run.mjs` HOME auch für die anderen Stufen setzen soll. Die Stufe „fake“ ersetzt die Plattform und startet keine Login-Shell.
+- Triage 2026-12-08: bereit. Nur die Stufe „real“ bekommt ein eigenes HOME; „fake“, „sprache“ und „englisch“ ersetzen die Plattform und starten keine Login-Shell. Die leeren Startdateien legt eine gemeinsame Funktion an, die auch `smoke-linux-package.mjs` nutzt. Als Test, der den Fehler nachstellt, gilt der vorhandene Fall „prüft claude beim Start über das nachgebaute Programm“: Er scheitert auf einem Rechner mit Claude Code in `~/.local/bin` und besteht nach der Behebung; auf Rechnern ohne Claude Code zeigt er den Fehler nicht.
+- Umgesetzt 2026-12-08: `tests/e2e/run.mjs` gibt der Stufe „real“ unter Linux und macOS ein eigenes HOME und ZDOTDIR (`<Testordner>/home`) mit leeren Startdateien; unter Windows bleibt alles wie vorher. Die Startdateien legt `emptyLoginHome` in `scripts/lib/login-home.mjs` an, das auch `smoke-linux-package.mjs` jetzt nutzt.
+- Test: Der Fall „prüft claude beim Start über das nachgebaute Programm“ scheiterte hier (Claude Code in `~/.local/bin`) vor der Änderung und besteht danach, ebenso „startet eine Session, hängt sich an und gibt Eingaben weiter“. `npm run test:e2e` läuft hier jetzt ganz durch: fake 140, real 2 (1 übersprungen, nur Windows), sprache 1, englisch 2. Unter macOS und Windows nicht gelaufen.
+- `docs/electron-testing.md` nennt das eigene HOME der zweiten Stufe.
+
