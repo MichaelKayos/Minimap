@@ -8,5 +8,5 @@ export const git = {
    */
   watchBranch: message('git.watch-branch', { in: none }),
   /** Der Branch, oder nichts, wenn die Umgebung zu keinem Repo gehört. */
-  branch: event('git.branch', type<string | undefined>())
+  branch: event('git.branch', type<string | null>())
 }

@@ -64,6 +64,6 @@ export function showGitBranch(environmentPath: string, contents: WebContents): v
   // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
   if (!scope.alive) return
   watcher.close = watchGitBranch(environmentPath, (branch) => {
-    if (!contents.isDestroyed()) publish(contents, git.branch, branch)
+    if (!contents.isDestroyed()) publish(contents, git.branch, branch ?? null)
   })
 }

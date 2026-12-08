@@ -17,7 +17,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     vi.useFakeTimers()
     vi.stubGlobal('window', { innerWidth: 1600, addEventListener: vi.fn() })
     setActivePinia(createPinia())
-    api.app.sidebarWidth.mockReset().mockResolvedValue(undefined)
+    api.app.sidebarWidth.mockReset().mockResolvedValue(null)
     api.app.setSidebarWidth.mockReset()
     api.app.onSidebarWidthChanged.mockReset()
   })
@@ -26,7 +26,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     vi.unstubAllGlobals()
   })
 
-  it('nimmt ohne gemerkte Breite die Voreinstellung', async () => {
+  it('nimmt ohne gemerkte Breite (null) die Voreinstellung', async () => {
     const sidebar = useSidebarStore()
     sidebar.follow()
     await vi.advanceTimersByTimeAsync(0)

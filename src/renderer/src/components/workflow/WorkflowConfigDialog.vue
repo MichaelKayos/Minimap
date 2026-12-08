@@ -127,7 +127,7 @@ watch(() => draft.value?.root, async (root) => {
   if (root === undefined) return
   const mine = ++check
   // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
-  const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative))
+  const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative).then((problem) => problem ?? undefined))
   const found = typeof pending === 'string' ? pending : await pending
   if (mine !== check) return
   rootProblem.value = found

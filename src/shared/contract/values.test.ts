@@ -2,6 +2,8 @@ import * as v from 'valibot'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { NewSessionRequest } from '../new-session'
 import type { TerminalScreen, TerminalSize } from '../terminal'
+import { contract } from './index'
+import type { OutputOf, ValueOf } from './define'
 import { explorer } from './explorer'
 import { newSession } from './new-session'
 import { sessions } from './sessions'
@@ -42,5 +44,28 @@ describe('Obergrenzen im Vertrag (A13)', () => {
     expectTypeOf<NonNullable<v.InferOutput<typeof newSession.start.input>['request']>>().toEqualTypeOf<NewSessionRequest>()
     expectTypeOf<v.InferOutput<typeof terminal.sendScreen.input>['screen']>().toEqualTypeOf<TerminalScreen>()
     expectTypeOf<v.InferOutput<typeof terminal.resize.input>['size']>().toEqualTypeOf<TerminalSize>()
+  })
+})
+
+/** Ausgabe oder Ereigniswert, wie er im Vertrag steht; `void` zählt nicht. */
+type Shown<E> = [OutputOf<E>] extends [never] ? ValueOf<E> : OutputOf<E>
+type IsVoid<T> = [void] extends [T] ? ([T] extends [void] ? true : false) : false
+
+/** Die Einträge, deren Ausgabe oder Ereigniswert auf oberster Ebene `undefined` enthält. */
+type WithUndefined = {
+  [S in keyof typeof contract]: {
+    [K in keyof (typeof contract)[S]]: IsVoid<Shown<(typeof contract)[S][K]>> extends true
+      ? never
+      : undefined extends Shown<(typeof contract)[S][K]>
+        ? `${S}.${K & string}`
+        : never
+  }[keyof (typeof contract)[S]]
+}[keyof typeof contract]
+
+describe('Werte im Vertrag (A6)', () => {
+  it('kein Ergebnis und kein Ereignis ist auf oberster Ebene `T | undefined`: JSON kennt es nicht, es heißt `null`', () => {
+    expectTypeOf<WithUndefined>().toEqualTypeOf<never>()
+    expectTypeOf<Shown<typeof contract.app.sidebarWidth>>().toEqualTypeOf<number | null>()
+    expectTypeOf<Shown<typeof contract.git.branch>>().toEqualTypeOf<string | null>()
   })
 })

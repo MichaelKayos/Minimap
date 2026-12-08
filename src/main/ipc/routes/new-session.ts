@@ -37,7 +37,7 @@ function dialogInput(environmentPath: string, request: NewSessionRequest, sender
   return { ...choices, name: request.name, prompt: request.prompt }
 }
 
-interface NewSessionRouteDependencies extends NewSessionDependencies {
+export interface NewSessionRouteDependencies extends NewSessionDependencies {
   platform: NewSessionDependencies['platform'] &
     Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
