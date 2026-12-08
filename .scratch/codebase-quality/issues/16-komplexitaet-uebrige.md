@@ -99,3 +99,11 @@ Mit dem Session-Baum (sessions/42) und „Gestartet aus“ (sessions/43) kamen d
 **Nicht per SSR prüfbar** ist, was erst nach Ereignissen entsteht. `tests/e2e/session-baum.e2e.mjs` (Selektoren unverändert) prüft davon: Suche mit Treffer und `<mark>`, „Keine Session passt“, „Suche leeren“, Esc und Enter im Suchfeld, Pfeiltasten im Baum, Klick auf „n beendet“ und auf eine Session, Ticket-Überschrift. **Kein Test** prüft den Tooltip an der Zeile (Stelle, `height()`), das Kontextmenü des Baums, die Fehlerzeile „Erneut versuchen“ und den Klick auf den Ticket-Titel (`open-ticket`, `stopPropagation`). Diese laufen jetzt über die Grenze zu `SessionTreeRow`/`SessionTreeTip`: Klick, Kontextmenü, Maus und Fokus als durchgereichte Listener am `<li>` (dass `.prevent` am Komponenten-Listener als `withModifiers` übersetzt wird, ist mit `@vue/compiler-dom` nachgesehen), der Ticket-Titel als Ereignis `open-ticket`. Von Hand nachvollzogen, nicht in der laufenden App geprüft. Kein Bildschirmfoto-Vergleich.
 
 **Läufe:** `npm run check` Exit 0 (2047 Tests bestanden, 14 übersprungen; fallow: dead-code und dupes ohne Befund, kein Befund über zyklomatisch 20 oder kognitiv 15). `npm run test:e2e` Exit 0: fake 151 bestanden, 3 übersprungen; real 3; sprache 1; englisch 2. Kein Wiederholungslauf.
+
+**Nachgezogen (Tests für die vier Wege):** `tests/e2e/session-baum.e2e.mjs` prüft jetzt auch, in der laufenden App:
+- Kontextmenü: Rechtsklick auf eine Session (Name „Aktionen für …“, Einträge), Esc gibt den Fokus an die Zeile zurück; Umschalt+F10 auf einer Überschrift, „Zuklappen“ und „Aufklappen“ aus dem Menü.
+- Ticket: Klick auf den Ticket-Titel öffnet das Ticket im Board und klappt die Zeile nicht zu (`stopPropagation`); „Ticket öffnen“ im Menü der Überschrift und der Session.
+- Tooltip: Titel, Hinweis, `aria-describedby`, Stelle neben der Zeile; ganz unten rückt er nach oben, 8 px vom Fensterrand (`height()`/`keepTipOnScreen`).
+- Fehlerzeile: Klick auf eine Session ohne bekannten Ort zeigt Grund, `role="alert"` und `aria-describedby`; „Erneut versuchen“ lässt den Grund stehen und fokussiert die Zeile; kennt Minimap den Ort wieder, verschwindet er.
+
+Läufe: `npm run check` Exit 0; `npm run test:e2e` Exit 0 (fake 155 bestanden, 3 übersprungen; real 3; sprache 1; englisch 2).
