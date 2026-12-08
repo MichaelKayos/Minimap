@@ -670,8 +670,8 @@ onUnmounted(() => {
   bottom: 4px;
   left: 4px;
   /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
-  width: calc(100cqw - var(--terminal-frame-inset, 42px));
-  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 42px));
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
   transform: scale(0.64);
   transform-origin: left bottom;
 }

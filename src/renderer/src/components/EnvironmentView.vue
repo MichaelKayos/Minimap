@@ -812,8 +812,8 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
 
 .content {
   --header-height: 62px;
-  /* Rand des Rahmens (2 × 8px), Linie (2 × 1px) und Innenabstand (2 × 12px). */
-  --terminal-frame-inset: 42px;
+  /* Rand des Rahmens (2 × 8px) und Innenabstand (2 × 12px); der Rahmen hat keine Linie. */
+  --terminal-frame-inset: 40px;
   flex: 1;
   position: relative;
   display: grid;
