@@ -1,0 +1,123 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { WebContents } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ExplorerListing } from '../../shared/explorer'
+import { endScopeOf } from '../ipc/window-scope'
+
+/**
+ * Der Wächter von chokidar, von Hand bedient: Der Test löst das Ereignis aus,
+ * das das Dateisystem sonst nach unbestimmter Zeit melden würde.
+ */
+const fake = vi.hoisted(() => ({ watchers: [] as { path: string; closed: boolean; emit: (event: string, ...args: unknown[]) => boolean }[] }))
+vi.mock('chokidar', async () => {
+  const { EventEmitter: Emitter } = await import('node:events')
+  return {
+    watch: (path: string) => {
+      const watcher = Object.assign(new Emitter(), {
+        path,
+        closed: false,
+        close() {
+          this.closed = true
+          return Promise.resolve()
+        }
+      })
+      fake.watchers.push(watcher)
+      return watcher
+    }
+  }
+})
+
+const { showExplorerFolders } = await import('./watch')
+
+let environment: string
+let listings: ExplorerListing[]
+let contents: WebContents
+
+beforeEach(async () => {
+  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-')))
+  fake.watchers.length = 0
+  listings = []
+  contents = {
+    isDestroyed: () => false,
+    send: (_channel: string, listing: ExplorerListing) => listings.push(listing)
+  } as unknown as WebContents
+})
+
+afterEach(async () => {
+  endScopeOf(contents)
+  await rm(environment, { recursive: true, force: true })
+})
+
+const names = (listing: ExplorerListing | undefined): string[] | undefined => listing?.entries?.map((entry) => entry.name)
+const lastNames = (folder: string): string[] | undefined =>
+  names(listings.findLast((listing) => listing.folder === folder))
+/** Der Wächter hat etwas bemerkt. */
+const touched = (watcher: { emit: (event: string, ...args: unknown[]) => boolean } | undefined, name: string): boolean =>
+  watcher?.emit('raw', 'change', name, {}) ?? false
+
+describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
+  it('meldet den Inhalt beim Zeigen, dann jede Änderung, sonst nichts', async () => {
+    await mkdir(join(environment, 'docs'))
+    await writeFile(join(environment, 'docs', 'Konzept.md'), '#')
+    showExplorerFolders(environment, ['docs'], contents)
+    await vi.waitFor(() => expect(lastNames('docs')).toEqual(['Konzept.md']))
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(1))
+    expect(fake.watchers[0]!.path).toBe(join(environment, 'docs'))
+
+    await writeFile(join(environment, 'docs', 'neu.md'), '# Eine neue Datei')
+    touched(fake.watchers[0], 'neu.md')
+    await vi.waitFor(() => expect(lastNames('docs')).toEqual(['Konzept.md', 'neu.md']))
+
+    await rm(join(environment, 'docs', 'neu.md'))
+    touched(fake.watchers[0], 'neu.md')
+    await vi.waitFor(() => expect(lastNames('docs')).toEqual(['Konzept.md']))
+    const count = listings.length
+
+    // Dasselbe Ereignis ohne Änderung meldet nichts Neues.
+    touched(fake.watchers[0], 'Konzept.md')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(listings).toHaveLength(count)
+  })
+
+  it('beobachtet nur die gezeigten Ordner und beendet den Wächter eines zugeklappten', async () => {
+    await mkdir(join(environment, 'docs'))
+    await mkdir(join(environment, 'src'))
+    showExplorerFolders(environment, ['docs', 'src'], contents)
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(2))
+    showExplorerFolders(environment, ['src'], contents)
+    expect(fake.watchers.map(({ path, closed }) => [path, closed]).toSorted()).toEqual([
+      [join(environment, 'docs'), true],
+      [join(environment, 'src'), false]
+    ])
+    // Ein bleibender Ordner bekommt keinen zweiten Wächter.
+    showExplorerFolders(environment, ['src'], contents)
+    expect(fake.watchers).toHaveLength(2)
+  })
+
+  it('ein Ereignis für einen Ordner lässt auch die gezeigten Ordner darunter neu lesen', async () => {
+    await mkdir(join(environment, 'a', 'b'), { recursive: true })
+    await writeFile(join(environment, 'a', 'b', 'x.txt'), '')
+    showExplorerFolders(environment, ['', 'a/b'], contents)
+    await vi.waitFor(() => expect(lastNames('a/b')).toEqual(['x.txt']))
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(2))
+    await writeFile(join(environment, 'a', 'b', 'y.txt'), '')
+    // Das Ereignis kam in der Umgebung für den Eintrag `a`: Auch `a/b` darunter ist davon betroffen.
+    touched(fake.watchers.find((watcher) => watcher.path === environment), 'a')
+    await vi.waitFor(() => expect(lastNames('a/b')).toEqual(['x.txt', 'y.txt']))
+  })
+
+  it('meldet einen Ordner, der sich nicht lesen lässt, ohne Einträge', async () => {
+    showExplorerFolders(environment, ['fehlt'], contents)
+    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'fehlt' }]))
+  })
+
+  it('endet mit dem Fenster', async () => {
+    await mkdir(join(environment, 'docs'))
+    showExplorerFolders(environment, ['docs'], contents)
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(1))
+    endScopeOf(contents)
+    expect(fake.watchers[0]!.closed).toBe(true)
+  })
+})

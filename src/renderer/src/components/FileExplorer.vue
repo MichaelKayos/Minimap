@@ -6,6 +6,7 @@ import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
+import { nextSelectable, pageSize, pageTarget, TypeAhead } from '../explorer-navigation'
 import { entryMention, fileMention, sessionFiles, visibleName } from '../mention'
 import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
 import { useDeletingStore } from '../stores/deleting'
@@ -225,45 +226,20 @@ function clicked(row: EntryRow): void {
 function moveCursor(index: number, step: number): void {
   const element = scroller.value
   if (!element) return
-  const rows = store.rows
-  for (let next = index; next >= 0 && next < rows.length; next += step) {
-    const row = rows[next]!
-    if (row.kind === 'note') continue
-    cursorPath.value = row.path
-    const top = next * ROW_HEIGHT
-    element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
-    scrollTop.value = element.scrollTop
-    return
-  }
+  const next = nextSelectable(store.rows, index, step)
+  if (next === undefined) return
+  cursorPath.value = store.rows[next]!.path
+  const top = next * ROW_HEIGHT
+  element.scrollTop = Math.max(top + ROW_HEIGHT - element.clientHeight, Math.min(top, element.scrollTop))
+  scrollTop.value = element.scrollTop
 }
 
-/** So lange nach dem letzten Buchstaben gehört der nächste noch zum selben Wort. */
-const TYPE_AHEAD_MS = 700
-let typed = ''
-let typedAt = -Infinity
+const typeAhead = new TypeAhead()
 
-/** Wie in jedem Datei-Baum: Wer tippt, springt zum ersten Eintrag mit diesem Anfang. */
-function typeAhead(key: string, index: number): void {
-  const now = performance.now()
-  typed = (now - typedAt > TYPE_AHEAD_MS ? '' : typed) + key.toLocaleLowerCase()
-  typedAt = now
-  // Derselbe Buchstabe mehrmals springt weiter zum nächsten Eintrag mit ihm.
-  const repeated = [...typed].every((character) => character === typed[0])
-  const prefix = repeated ? typed[0]! : typed
-  const rows = store.rows
-  const start = repeated ? index + 1 : index
-  for (let step = 0; step < rows.length; step++) {
-    const next = (start + step) % rows.length
-    const row = rows[next]!
-    if (row.kind !== 'note' && visibleName(row.name).toLocaleLowerCase().startsWith(prefix)) {
-      moveCursor(next, 1)
-      return
-    }
-  }
-}
-
-function typing(): boolean {
-  return typed !== '' && performance.now() - typedAt <= TYPE_AHEAD_MS
+/** Springt zum ersten Eintrag mit dem, was gerade getippt wurde. */
+function jumpByTyping(key: string, index: number): void {
+  const next = typeAhead.find(store.rows, index, key)
+  if (next !== undefined) moveCursor(next, 1)
 }
 
 /** Löscht die Taste die Auswahl? Nur im Baum: Eingabefelder und Editor bekommen sie nie. */
@@ -286,7 +262,7 @@ function navigate(event: KeyboardEvent): void {
   }
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (index === undefined || !row || row.kind === 'note') return
-  const page = Math.max(1, Math.floor(height.value / ROW_HEIGHT) - 1)
+  const page = pageSize(height.value, ROW_HEIGHT)
   const extending = event.shiftKey && MOVES.has(event.key)
   if (extending) anchorPath.value = selection.value.length ? (anchorPath.value ?? row.path) : row.path
   else if (MOVES.has(event.key)) {
@@ -296,11 +272,11 @@ function navigate(event: KeyboardEvent): void {
 
   switch (event.key) {
     case 'PageDown':
-      moveCursor(Math.min(index + page, store.rows.length - 1), -1)
+    case 'PageUp': {
+      const target = pageTarget(event.key, store.rows, index, page)
+      if (target !== undefined) moveCursor(target, 1)
       break
-    case 'PageUp':
-      moveCursor(Math.max(index - page, 0), 1)
-      break
+    }
     case 'ArrowDown':
       moveCursor(index + 1, 1)
       break
@@ -327,7 +303,7 @@ function navigate(event: KeyboardEvent): void {
       break
     case ' ':
       // Mitten im Tippen gehört das Leerzeichen zum Namen.
-      if (typing()) typeAhead(event.key, index)
+      if (typeAhead.typing()) jumpByTyping(event.key, index)
       else if (!event.repeat) clicked(row)
       break
     case 'Enter':
@@ -344,7 +320,7 @@ function navigate(event: KeyboardEvent): void {
       break
     default:
       if ([...event.key].length !== 1) return
-      typeAhead(event.key, index)
+      jumpByTyping(event.key, index)
   }
   if (extending && anchorPath.value !== undefined && cursorPath.value !== undefined) {
     selection.value = rangeOf(entryPaths.value, anchorPath.value, cursorPath.value)
