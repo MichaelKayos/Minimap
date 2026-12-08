@@ -2,7 +2,8 @@
 // so, als stünde er in der genannten Datei. Die Regeln für Ordner, die es heute
 // gibt, prüfen echte Dateien (`real`). Die für src/main/features/* gelten ab
 // Phase 3; dort sind die Dateinamen ausgedacht.
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, sep } from 'node:path'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
@@ -32,6 +33,30 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const found = await findings('src/main/features/terminals/probe.ts', "import { spawn } from 'node-pty'\nexport const x = spawn\n")
 
     expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: .*node-pty/)])
+  })
+
+  it('lässt node-pty nur im PTY-Adapter zu, Tests ausgenommen (technik/69)', async () => {
+    const code = "import { spawn } from 'node-pty'\nexport const x = spawn\n"
+    const type = "import type { IPty } from 'node-pty'\nexport type X = IPty\n"
+
+    for (const file of ['src/main/terminals.ts', 'src/main/app/compose.ts', 'src/main/adapters/platform/win32.ts']) {
+      for (const text of [code, type]) {
+        expect(await findings(real(file), text)).toEqual([
+          expect.stringMatching(/^boundaries\/dependencies: node-pty steht nur in src\/main\/adapters\/node-pty/)
+        ])
+      }
+    }
+    for (const file of ['src/main/adapters/node-pty/unix.ts', 'src/main/adapters/node-pty/win32/process.ts', 'src/main/adapters/platform/win32.test.ts']) {
+      expect(await findings(real(file), code)).toEqual([])
+    }
+  })
+
+  it('utilityProcess steht nur im Windows-Adapter für PTYs (technik/69)', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => /\butilityProcess\b[^\n]*from 'electron'|import \{[^}]*\butilityProcess\b/.test(readFileSync(join('src', file), 'utf8')))
+
+    expect(files.map((file) => file.split(sep).join('/'))).toEqual(['main/adapters/node-pty/win32/pty.ts'])
   })
 
   it('erlaubt electron außerhalb der Funktionen', async () => {

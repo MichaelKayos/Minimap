@@ -37,7 +37,7 @@ const request = { file: '/bin/claude', args: ['attach', 'abc'], cwd: '/projekt',
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
   const node = fakeNodePty(options)
-  const log = { error: vi.fn() }
+  const log = { error: vi.fn(), info: vi.fn() }
   const port = unixPty(log, node.spawn)
   const pty = port.spawn(request)
   const exits: PtyExit[] = []

@@ -93,7 +93,8 @@ beforeEach(async () => {
   // Erst jetzt laden, damit nichts im SDK vor der Umleitung auf das Home schaut.
   const { claudeData } = await import('.')
   data = claudeData({ claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0], {
-    error: () => {}
+    error: () => {},
+    info: () => {}
   })
 })
 

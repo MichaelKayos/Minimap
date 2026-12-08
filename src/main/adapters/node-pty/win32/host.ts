@@ -1,5 +1,5 @@
 import type { IPtyForkOptions } from 'node-pty'
-import { conptyPrologue, DA1_ANSWER } from './windows-pty-da1'
+import { conptyPrologue, DA1_ANSWER } from './da1'
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */
 export type PtyRequest =
@@ -17,18 +17,18 @@ type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force' | 's
 export type PtyMessage =
   | { kind: 'started'; id: number }
   | { kind: 'data'; id: number; data: string }
-  | { kind: 'exit'; id: number; exitCode: number; signal?: number; swallowed?: SwallowedErrors }
+  /**
+   * `beforeOutput`: Der Prozess endete vor seiner ersten Ausgabe (der Vorspann des
+   * ConPTY zählt nicht). `killed`: Der Helfer hat die PTY beendet. Die Beta von
+   * node-pty startet asynchron: Ein gescheiterter Start kommt nicht als Wurf, sondern so.
+   */
+  | { kind: 'exit'; id: number; exitCode: number; signal?: number; beforeOutput: boolean; killed: boolean; swallowed?: SwallowedErrors }
   /** Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY. */
   | { kind: 'hello'; nodePty: string; conpty: { present: boolean; path: string } }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */
   | { kind: 'conpty-missing'; path: string }
   /** `spawn` warf. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */
   | { kind: 'open-failed'; id: number; error: string }
-  /**
-   * Der Prozess endete vor seiner ersten Ausgabe. Die Beta von node-pty startet
-   * asynchron: Ein gescheiterter Start kommt nicht mehr als Wurf, sondern so.
-   */
-  | { kind: 'start-failed'; id: number; exitCode: number }
   /** Eine Ausnahme, die den Helfer beendet. Kommt vor seinem Ende. */
   | { kind: 'fatal'; stack: string }
 
@@ -169,16 +169,13 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         running.delete(id)
         // Das letzte Stück geht sofort, vor dem Ende.
         flush(id, terminal, true)
-        if (!terminal.output && !terminal.killed && exit.exitCode !== 0) {
-          send({ kind: 'start-failed', id, exitCode: exit.exitCode })
-        }
         const swallowed = Object.keys(terminal.swallowed).length ? { swallowed: terminal.swallowed } : {}
-        send({ kind: 'exit', id, ...exit, ...swallowed })
+        send({ kind: 'exit', id, ...exit, beforeOutput: !terminal.output, killed: terminal.killed, ...swallowed })
       })
       send({ kind: 'started', id })
     } catch (error) {
       send({ kind: 'open-failed', id, error: String(error) })
-      send({ kind: 'exit', id, exitCode: 1 })
+      send({ kind: 'exit', id, exitCode: 1, beforeOutput: true, killed: false })
     }
   }
 

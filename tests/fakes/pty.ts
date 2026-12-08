@@ -89,22 +89,28 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
   return pty
 }
 
-/** Ein Port, der jede gestartete PTY aufhebt. */
-export function fakePtyPort(options: FakePtyOptions = {}) {
+/**
+ * Ein Port, der jede gestartete PTY aufhebt. `waitsForExitsOnQuit`: wie unter
+ * Windows (Standard: wie unter macOS und Linux).
+ */
+export function fakePtyPort(options: FakePtyOptions & { waitsForExitsOnQuit?: boolean } = {}) {
   const spawned: FakePty[] = []
+  /** Wie oft `warmUp` und `shutdown` gerufen wurden. */
+  const calls = { warmUp: 0, shutdown: 0 }
   const port: PtyPort = {
     spawn(request) {
       const pty = fakePty(request, options)
       spawned.push(pty)
       return pty
     },
-    warmUp() {},
-    waitsForExitsOnQuit: false,
-    shutdown() {}
+    warmUp: () => void calls.warmUp++,
+    waitsForExitsOnQuit: options.waitsForExitsOnQuit ?? false,
+    shutdown: () => void calls.shutdown++
   }
   return {
     port,
     spawned,
+    calls,
     /** Die zuletzt gestartete PTY. */
     last: (): FakePty => {
       const pty = spawned.at(-1)

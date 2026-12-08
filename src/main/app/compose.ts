@@ -42,8 +42,7 @@ import { appPages, bringAppToFront, showStartWindow } from '../windows'
 import { providePages } from '../ipc/publish'
 import { quitAfterTerminals } from './quit-drain'
 import { followWindowLifecycle } from './window-lifecycle'
-import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
-import { logError, logToFolder, logUncaught } from '../logger'
+import { logError, logger, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
@@ -51,7 +50,7 @@ import type { HostPlatform } from '../ports/host-platform'
 import { createRouter } from '../ipc/router'
 import { ptyPortFor } from './pty-spawner'
 import { unixPty } from '../adapters/node-pty/unix'
-import { windowsTransitionPty } from '../adapters/node-pty/win32-transition'
+import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow } from '../ipc/sender'
 import { trackWindowScopes } from '../ipc/window-scope'
@@ -125,13 +124,11 @@ export function compose({ platform, claudeData }: AppParts): void {
     pause: (milliseconds) => pause(milliseconds)
   }
 
+  // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
+  // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal.
+  const pty = ptyPortFor(platform.id, { windows: windowsPty(logger), unix: unixPty(logger) })
+
   function handleRequests(): void {
-    // Unter Windows laufen Terminals in einem eigenen Prozess.
-    const log = { error: logError }
-    const pty = ptyPortFor(platform.id, {
-      windows: windowsTransitionPty({ spawn: spawnWindowsPty, start: startPtyHelper, stop: stopPtyHelper }, log),
-      unix: unixPty(log)
-    })
     routeAll(router, {
       platform,
       cli,
@@ -173,10 +170,9 @@ export function compose({ platform, claudeData }: AppParts): void {
   trackWindowScopes(app, logError)
   askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
   app.on('will-quit', quitAfterTerminals({
-    usesHelper: platform.id === 'win32',
+    pty,
     detachAll: detachAllTerminals,
     pendingExits: pendingTerminalExits,
-    stopHelper: stopPtyHelper,
     quit: () => app.quit(),
     waitMs: QUIT_WAIT_MS
   }))
@@ -195,8 +191,8 @@ export function compose({ platform, claudeData }: AppParts): void {
     // Auch die stille Abfrage, etwa `navigator.permissions.query`, sagt nein (A12).
     session.defaultSession.setPermissionCheckHandler(() => false)
     initLanguage()
-    // Der Helfer für alle Terminals steht bereit, bevor das erste anhängt.
-    if (platform.id === 'win32') startPtyHelper()
+    // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
+    pty.warmUp()
     handleRequests()
     followAttachments()
     installMenu(platform)

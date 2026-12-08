@@ -92,6 +92,17 @@ const policies = [
     from: { element: { type: 'ports' } },
     disallow: { to: { element: { type: ['feature', 'adapters', 'main-app', 'main-ipc', 'main'] } } },
     message: 'Ports importieren nur shared.'
+  },
+  // node-pty nur im PTY-Adapter (technik/69); Tests dürfen es für echte Terminals.
+  // Für shared, ports und Funktionen gelten die Regeln oben mit eigener Meldung.
+  {
+    from: { element: { type: ['main-app', 'main-ipc', 'adapters', 'main', 'preload', 'renderer'] } },
+    disallow: { to: { module: { origin: 'external', source: 'node-pty' } } },
+    message: 'node-pty steht nur in src/main/adapters/node-pty. Sonst gilt der Port ports/pty.ts.'
+  },
+  {
+    from: { element: [{ type: 'adapters', fileInternalPath: 'node-pty/**' }, { fileInternalPath: '**/*.test.ts' }] },
+    allow: { to: { module: { origin: 'external', source: 'node-pty' } } }
   }
 ]
 

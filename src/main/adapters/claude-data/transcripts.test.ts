@@ -18,7 +18,7 @@ it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächter
     folder.update(['projekt', 'abc.jsonl'], resolve(root, 'projekt', 'abc.jsonl'), false, stats)
   })
 
-  const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn() })
+  const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn(), info: vi.fn() })
 
   expect(index.modifiedAt('abc')).toBe(1_767_000_000_001.25)
 })
@@ -33,7 +33,7 @@ describe('Änderungen an den Dateien', () => {
     vi.mocked(watchFolder).mockImplementation(async (_root, folder) => {
       update = folder.update
     })
-    const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn() })
+    const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn(), info: vi.fn() })
     return { index, update }
   }
 
@@ -120,7 +120,7 @@ it('liest die erste Zeile neu, wenn die Datei ersetzt oder gekürzt wurde', asyn
     vi.mocked(watchFolder).mockImplementation(async (_root, folder) => {
       update = folder.update
     })
-    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn() })
+    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() })
     const parts = ['p', 'kind.jsonl']
 
     writeFileSync(file, derived('eltern-alt'))

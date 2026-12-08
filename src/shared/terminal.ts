@@ -31,6 +31,21 @@ export function exitCodeOf(exit: { exitCode: number; signal?: number | undefined
   return exit.signal ? 128 + exit.signal : exit.exitCode
 }
 
+/**
+ * Wie ein Prozess in einem Pseudoterminal endete, als Fakten (Port „PTY“,
+ * `src/main/ports/pty.ts`). Den Text dazu für das Terminal baut
+ * `terminalNotice` (`terminal-notice.ts`).
+ */
+export type PtyExit =
+  /** `beforeOutput`: vor der ersten Ausgabe des Programms; `killed`: die App hat es beendet. */
+  | { kind: 'exited'; code: number; signal?: number; beforeOutput: boolean; killed: boolean }
+  /** Die PTY ließ sich nicht anlegen. */
+  | { kind: 'open-failed'; error: string }
+  /** Das Terminal stand nicht in der Zeit; der Helfer gilt als hängend. */
+  | { kind: 'start-timeout' }
+  /** Der Helfer oder die Laufzeit, die die PTY hält, ist weg. */
+  | { kind: 'host-lost' }
+
 /** Das Terminal einer Session hat keinen `attach`-Prozess mehr. */
 export interface TerminalExit {
   sessionId: string

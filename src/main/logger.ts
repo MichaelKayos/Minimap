@@ -116,7 +116,7 @@ export function reportUiError(from: object, report: Parameters<typeof logUiError
   if (allowed) logUiError(report)
 }
 
-export const logger: Logger = { error: logError }
+export const logger: Logger = { error: logError, info: logInfo }
 
 /**
  * Protokolliert, was sonst niemand fängt. Für Ausnahmen der Monitor, damit

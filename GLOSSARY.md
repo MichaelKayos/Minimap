@@ -137,7 +137,7 @@ Die Regel, ab wann das Terminal statt der Schritte gezeigt wird: nach der ersten
 _Avoid_: erstes Bild (zählt schon die Platzhalter), fertig geladen
 
 **PTY-Helfer**:
-Unter Windows der eine Hilfsprozess, in dem alle Terminals der App laufen (`utilityProcess` „Minimap ConPTY“, `windows-pty*.ts`). Er startet mit der App, bündelt die Ausgabe und beantwortet die DA1-Abfrage des ConPTY. Endet er unerwartet, verlieren alle Terminals ihre Verbindung, und die App verbindet sie einmal von selbst neu. Unter macOS gibt es ihn nicht. Siehe ADR 0008.
+Unter Windows der eine Hilfsprozess, in dem alle Terminals der App laufen (`utilityProcess` „Minimap ConPTY“, `src/main/adapters/node-pty/win32/`). Er startet mit der App, bündelt die Ausgabe und beantwortet die DA1-Abfrage des ConPTY. Endet er unerwartet, verlieren alle Terminals ihre Verbindung, und die App verbindet sie einmal von selbst neu. Unter macOS gibt es ihn nicht. Siehe ADR 0008.
 _Avoid_: ConPTY (das ist die Schicht von Windows darunter), Worker, Pty-Host
 
 **Port**:

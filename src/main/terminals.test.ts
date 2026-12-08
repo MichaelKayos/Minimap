@@ -142,6 +142,19 @@ it('meldet eine verlorene Verbindung mit ihrem eigenen Exit-Code', () => {
   expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, { sessionId: 'verloren-test', exitCode: CONNECTION_LOST_EXIT_CODE })
 })
 
+it('schreibt den Hinweis zum Ende vor dem Ende ins Terminal, wie früher der Windows-Helfer', () => {
+  const ptys = fakePtyPort()
+  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents & { send: ReturnType<typeof vi.fn> }
+  attachTerminal(platform, { id: 'hinweis-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
+  ptys.last().output('Hallo')
+  ptys.last().exit({ kind: 'host-lost' })
+  expect(owner.send.mock.calls.map(([channel, value]) => [channel, value])).toEqual([
+    [terminalData.channel, { sessionId: 'hinweis-test', data: 'Hallo' }],
+    [terminalData.channel, { sessionId: 'hinweis-test', data: '\r\nDie Terminalverbindung ist abgebrochen.\r\n' }],
+    [terminal.exit.channel, { sessionId: 'hinweis-test', exitCode: CONNECTION_LOST_EXIT_CODE }]
+  ])
+})
+
 function window(): WebContents & { send: ReturnType<typeof vi.fn> } {
   return { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents & { send: ReturnType<typeof vi.fn> }
 }

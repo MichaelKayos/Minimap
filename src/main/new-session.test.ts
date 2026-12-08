@@ -24,7 +24,7 @@ function dependencies(
     managedSettingsDir: () => claudeDir,
     readsLocalSettingsAtRepositoryRoot: false
   }
-  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn() }), sessionIdOf }
+  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn(), info: vi.fn() }), sessionIdOf }
 }
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {

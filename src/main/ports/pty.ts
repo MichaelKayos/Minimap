@@ -1,9 +1,13 @@
 /**
  * Naht „PTY“: ein Prozess in einem Pseudoterminal, ohne node-pty und ohne
- * Electron. Umgesetzt in `adapters/node-pty/` (Unix direkt, Windows vorerst
- * über den Helfer in `windows-pty.ts`). Signatur aus dem Review, Abschnitt C
- * (`docs/review/tauri-readiness.md`).
+ * Electron. Umgesetzt in `adapters/node-pty/` (Unix im Hauptprozess, Windows
+ * über den Helfer in `adapters/node-pty/win32/`). Signatur aus dem Review,
+ * Abschnitt C (`docs/review/tauri-readiness.md`).
  */
+import type { PtyExit } from '../../shared/terminal'
+
+/** Steht in `shared`, weil der Text dazu (`terminalNotice`) dort entsteht. */
+export type { PtyExit }
 
 interface Disposable {
   dispose(): void
@@ -17,13 +21,6 @@ export interface PtySpawnRequest {
   cols: number
   rows: number
 }
-
-export type PtyExit =
-  | { kind: 'exited'; code: number; signal?: number; beforeOutput: boolean; killed: boolean }
-  | { kind: 'open-failed'; error: string }
-  | { kind: 'start-timeout' }
-  /** Der Helfer oder die Laufzeit, die die PTY hält, ist weg. */
-  | { kind: 'host-lost' }
 
 export interface PtyHandle {
   /** true: läuft; false: nie gestartet. Erfüllt sich immer. */
