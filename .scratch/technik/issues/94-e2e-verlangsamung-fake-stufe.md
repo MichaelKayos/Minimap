@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 94: E2E: sporadische Verlangsamung in der Fake-Stufe ab Fall 5
 
 **What to build:** Ursache finden und beheben, warum in manchen vollen `npm run test:e2e`-Läufen eine App-Instanz der Fake-Stufe ab Fall 5 („Minimap mit dem Beispielprojekt Nordlicht“) immer langsamer wird, bis Fall 11 („liest alte Tickets, schreibt Spalte, Referenz und Kriterien und erkennt parallele Änderungen“, `tests/e2e/minimap.e2e.mjs:1048`) an der 45-s-Grenze scheitert.
@@ -38,9 +42,9 @@ Bezug: aufgetreten während der Zusammenführung der Tauri-Bereitschaft ([Plan](
 
 ## Abnahmekriterien
 
-- [ ] Ursache benannt und unter Comments beschrieben.
-- [ ] Behoben; 5 volle `npm run test:e2e`-Läufe in Folge grün.
-- [ ] `npm run check` grün.
+- [x] Ursache benannt und unter Comments beschrieben.
+- [x] Behoben; 5 volle `npm run test:e2e`-Läufe in Folge grün.
+- [x] `npm run check` grün.
 
 ## Comments
 - Diagnose (Koordination, 2026-12-08, auf `23ff495`): 5 volle Läufe (4 grün, 1 rot) und 7 Läufe der Fake-Stufe mit CPU-Messung je Electron-Prozess alle 2 s (6 grün, 1 rot). Beide roten Läufe: ab Fall 54/55 („Datei bearbeiten …“) langsam (4–18 s statt < 1 s, glatte Sekunden), Fall 63 „Datei aufs Terminal ziehen … im Vollbild“ scheitert an `article.has-live` nach 10 s. Der Beginn ist also nicht an Fall 5 gebunden.
@@ -48,3 +52,6 @@ Bezug: aufgetreten während der Zusammenführung der Tauri-Bereitschaft ([Plan](
 - Alle 4 roten Läufe des Tages fielen in Zeiten, in denen der Bildschirm gesperrt bzw. aus war (Cinnamon unter X11, `:0`; Bildschirmschoner nach 15 min, Bildschirm aus nach 30 min ohne Eingabe). In zwei Fällen passt der Beginn auf den Moment, in dem der Bildschirm ausging (18:42:00 → 18:42:33; ca. 18:05:35 → ca. 18:06). Nicht jeder Lauf bei ausgeschaltetem Bildschirm war rot. In Zeiten mit Eingaben war kein Lauf rot.
 - Vermutung: Kein Fehler der App, sondern die Umgebung. Das Fenster, das offen ist, wenn der Bildschirm ausgeht (oder sich an der Anzeige etwas ändert), bekommt keine Frames mehr; ein neu gestartetes Fenster läuft wieder normal. CI führt E2E nur auf macOS- und Windows-Runnern aus (`electron-e2e.yml`), ohne Bildschirmsperre; dort ist das nicht zu erwarten.
 - Noch nicht bewiesen. Gegenprobe: während eines Laufs den Bildschirm ausschalten (`xset dpms force off`) bzw. E2E unter `xvfb-run` laufen lassen.
+- Behebung (Koordination, 2026-12-08): `tests/e2e/run.mjs` startet unter Linux jede Stufe unter `xvfb-run -a` (virtuelle Anzeige 2560 × 1600), wenn es installiert ist; `MINIMAP_E2E_DISPLAY=host` nimmt den echten Bildschirm. Ohne `xvfb-run` und unter macOS und Windows wie bisher. Beschrieben in `docs/electron-testing.md`.
+- Danach 5 volle `npm run test:e2e`-Läufe in Folge grün (19:15–19:40), je fake 98, real 3, sprache 1, englisch 1. Während des fünften ging der Bildschirmschoner an (19:36); der Bildschirm selbst ging erst danach aus. `npm run check` grün.
+- Zur Ursache: gut belegt (Untätigkeit aller Prozesse, glatte Sekunden, nur bei gesperrtem bzw. ausgeschaltetem Bildschirm, zweimal genau beim Ausschalten), aber nicht durch die Gegenprobe `xset dpms force off` bewiesen; die wurde nicht gemacht. Tritt das Muster unter Xvfb wieder auf, ist die Vermutung falsch und das Ticket wieder offen.

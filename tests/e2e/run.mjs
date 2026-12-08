@@ -23,6 +23,29 @@ delete process.env.ELECTRON_RENDERER_URL
 // Die Tests prüfen deutsche Texte: Die Sprache des Rechners darf nicht mitspielen.
 process.env.MINIMAP_LANGUAGE = 'de'
 
+/**
+ * Unter Linux läuft jede Stufe auf einer eigenen, virtuellen Anzeige (`xvfb-run`), wenn es
+ * installiert ist: Auf dem echten Bildschirm bekommt ein offenes Fenster keine Bilder mehr,
+ * sobald der Bildschirm ausgeht oder gesperrt wird, und die Fälle laufen in Zeitüberschreitungen
+ * (technik/94). `MINIMAP_E2E_DISPLAY=host` nimmt den echten Bildschirm, etwa zum Zusehen.
+ */
+async function virtualDisplay() {
+  if (process.platform !== 'linux' || process.env.MINIMAP_E2E_DISPLAY === 'host') return undefined
+  for (const folder of (process.env.PATH ?? '').split(delimiter).filter(Boolean)) {
+    const candidate = join(folder, 'xvfb-run')
+    if (await access(candidate).then(() => true, () => false)) {
+      // `-a`: freie Anzeigenummer, damit Stufen und parallele Läufe sich nicht stören.
+      return [candidate, '-a', '-s', '-screen 0 2560x1600x24']
+    }
+  }
+  return undefined
+}
+
+const display = await virtualDisplay()
+if (process.platform === 'linux') {
+  console.log(display ? 'E2E auf virtueller Anzeige (xvfb-run).' : 'E2E auf dem echten Bildschirm (ohne xvfb-run, oder MINIMAP_E2E_DISPLAY=host).')
+}
+
 /** Startet Playwright für eine Stufe in einem eigenen, temporären Testprofil. */
 async function runStage(stage, prepare) {
   if (only && only !== stage) return
@@ -32,7 +55,9 @@ async function runStage(stage, prepare) {
     const after = await prepare(root, env)
     const cli = fileURLToPath(import.meta.resolve('@playwright/test/cli'))
     const config = join(import.meta.dirname, 'playwright.config.mjs')
-    const worker = spawn(process.execPath, [cli, 'test', '--config', config], { stdio: 'inherit', env })
+    const command = [process.execPath, cli, 'test', '--config', config]
+    const [file, ...args] = display ? [...display, ...command] : command
+    const worker = spawn(file, args, { stdio: 'inherit', env })
     const [exitCode, signal] = await once(worker, 'close')
 
     // Der JSON-Bericht entsteht erst, wenn Playwright samt Abbau der App fertig ist.
