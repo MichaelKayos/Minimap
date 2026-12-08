@@ -9,14 +9,21 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
 import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { droppedMention, isFileDrag } from '../file-drag'
+import { droppedMention, terminalTakesDrop } from '../file-drag'
 import { m } from '../i18n'
 import { errorText } from '../readable-error'
 import { useTerminalsStore } from '../stores/terminals'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
-import { keyInputOf, terminalKeysFor, type TerminalAction } from '../terminal-keys'
+import {
+  keepsRightButton,
+  keepsSelection,
+  keyInputOf,
+  terminalIsOperable,
+  terminalKeysFor,
+  type TerminalAction
+} from '../terminal-keys'
 import { isComplete } from '../start-steps'
 import { linkNamesTarget, textInRange } from '../terminal-links'
 import LinkQuestionDialog from './LinkQuestionDialog.vue'
@@ -165,7 +172,7 @@ function setAttachState(state: typeof attachState.value): void {
  * Vollbild und solange `claude attach` läuft.
  */
 function syncInsertable(): void {
-  const takesInput = !unmounted && props.fullscreen && attachState.value === 'running'
+  const takesInput = !unmounted && terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })
   if (takesInput) store.setInsertable(props.sessionId, paste)
   else store.clearInsertable(props.sessionId, paste)
 }
@@ -206,7 +213,7 @@ function showPasteNotice(): void {
 
 /** Rechtsklick nur im bedienbaren Terminal. */
 function contextMenu(event: MouseEvent): void {
-  if (!keys || !props.fullscreen || attachState.value !== 'running') return
+  if (!keys || !terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })) return
   event.preventDefault()
   void perform(keys.mouseActionOf(terminal.hasSelection()))
 }
@@ -216,7 +223,9 @@ function contextMenu(event: MouseEvent): void {
  * sie sonst auch an claude, und claude fügte selbst noch einmal ein (T14).
  */
 function keepRightButton(event: MouseEvent): void {
-  if (event.button === 2 && keys && props.fullscreen && attachState.value === 'running') event.stopPropagation()
+  if (keepsRightButton(event, { fullscreen: props.fullscreen, attachState: attachState.value, hasKeys: !!keys })) {
+    event.stopPropagation()
+  }
 }
 
 /**
@@ -226,7 +235,7 @@ function keepRightButton(event: MouseEvent): void {
  * solange etwas markiert ist (T14).
  */
 function keepSelection(event: MouseEvent): void {
-  if (event.buttons === 0 && keys && terminal.hasSelection()) event.stopPropagation()
+  if (keepsSelection(event, { hasKeys: !!keys, hasSelection: terminal.hasSelection() })) event.stopPropagation()
 }
 
 /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
@@ -410,8 +419,10 @@ function activate(): void {
  * auch Dateien und Ordner aus dem Explorer.
  */
 function takes(event: DragEvent): boolean {
-  if (!props.fullscreen || attachState.value !== 'running') return false
-  return isFileDrag(event.dataTransfer) || (!!keys && !!event.dataTransfer?.types.includes('Files'))
+  return terminalTakesDrop(
+    { fullscreen: props.fullscreen, attachState: attachState.value, windowsDrops: !!keys },
+    event.dataTransfer
+  )
 }
 
 /** Erst das Abfangen erlaubt das Loslassen. */
