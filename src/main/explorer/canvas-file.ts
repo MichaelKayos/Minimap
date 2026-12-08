@@ -1,9 +1,10 @@
 /** Liest und schreibt die Datei einer Canvas. */
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, open, realpath, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
+import { lstat, open, realpath, stat, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { isInside } from '../folders'
 import { resolveEntry } from './entries'
 
@@ -77,20 +78,6 @@ function failed(reason: 'missing' | 'outside' | 'unreadable' | 'locked', message
   return { kind: 'failed', reason, message }
 }
 
-const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
-
-/** Unter Windows scheitert das Ersetzen, solange ein anderes Programm die Datei hält. */
-export async function replaceFile(temp: string, target: string): Promise<void> {
-  try {
-    await rename(temp, target)
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code !== 'EPERM' && code !== 'EBUSY') throw error
-    await wait(50)
-    await rename(temp, target)
-  }
-}
-
 function isLocked(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code
   return code === 'EPERM' || code === 'EBUSY'
@@ -122,9 +109,8 @@ async function newEntry(
   return { folder, name: basename(full) }
 }
 
-/** Wohin das Speichern schreibt: das aufgelöste Ziel, sein Ordner und ob die Datei neu entsteht. */
+/** Wohin das Speichern schreibt: das aufgelöste Ziel und ob die Datei neu entsteht. */
 interface SaveTarget {
-  folder: string
   target: string
   isNew: boolean
 }
@@ -137,7 +123,7 @@ async function saveTargetOf(
 ): Promise<SaveTarget | ReturnType<typeof failed>> {
   const found = await resolveEntry(environmentPath, entry)
   if (found) {
-    if (found.target) return { folder: dirname(found.target), target: found.target, isNew: false }
+    if (found.target) return { target: found.target, isNew: false }
     const reason = await unresolvedReason(found.path)
     return failed(reason, `${reason}: ${entry}`)
   }
@@ -148,17 +134,23 @@ async function saveTargetOf(
     // Inzwischen ist sie doch da: Wie jedes Speichern.
     const again = await resolveEntry(environmentPath, entry)
     if (!again?.target) return failed('outside', `outside: ${entry}`)
-    return { folder: dirname(again.target), target: again.target, isNew: false }
+    return { target: again.target, isNew: false }
   }
-  return { folder: fresh.folder, target: join(fresh.folder, fresh.name), isNew: true }
+  return { target: join(fresh.folder, fresh.name), isNew: true }
 }
 
-/** Der Stand der Datei, wenn er nicht mehr der bei `baseHash` ist; sonst `undefined`. */
-async function changedSince(target: string, baseHash: string, create: boolean): Promise<CanvasState | undefined> {
+/**
+ * Schreibt, wenn die Datei noch den Stand `baseHash` hat. Ist sie weg, seit die
+ * Oberfläche sie sah, und gilt `create`, entsteht sie wieder: Wiederherstellen
+ * ist gewollt. `undefined`, wenn geschrieben ist; sonst der Stand der Datei.
+ */
+async function writeUnchanged(target: string, text: string, baseHash: string, create: boolean): Promise<CanvasState | undefined> {
+  if ((await files.writeText(target, text, { sha256: baseHash })) === 'saved') return undefined
   const current = await readTarget(target)
-  if (current.kind === 'text' && current.hash === baseHash) return undefined
-  // Weg, seit die Oberfläche es sah: Wiederherstellen ist gewollt.
-  if (current.kind === 'unavailable' && current.reason === 'missing' && create) return undefined
+  if (current.kind === 'unavailable' && current.reason === 'missing' && create) {
+    if ((await files.writeText(target, text, 'absent')) === 'saved') return undefined
+    return readTarget(target)
+  }
   return current
 }
 
@@ -179,21 +171,16 @@ export async function saveCanvas(
   if (typeof entry !== 'string') return failed('missing', 'missing: no path')
   const place = await saveTargetOf(environmentPath, entry, create)
   if ('kind' in place) return place
-  const { folder, target, isNew } = place
+  const { target, isNew } = place
 
-  const temp = join(folder, `.${basename(target)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
   try {
-    await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
-    // Vergleichen und ersetzen liegen nur durch das Lesen getrennt.
-    const changed = isNew ? undefined : await changedSince(target, baseHash, create)
-    if (changed) {
-      await rm(temp, { force: true })
-      return { kind: 'changed', state: changed }
+    if (isNew) await files.writeText(target, text, 'any')
+    else {
+      const changed = await writeUnchanged(target, text, baseHash, create)
+      if (changed) return { kind: 'changed', state: changed }
     }
-    await replaceFile(temp, target)
     return { kind: 'saved', hash: sha256OfText(text) }
   } catch (error) {
-    await rm(temp, { force: true }).catch(() => undefined)
     const message = error instanceof Error ? error.message : String(error)
     return failed(isLocked(error) ? 'locked' : 'unreadable', message)
   }

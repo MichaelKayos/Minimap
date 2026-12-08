@@ -5,9 +5,8 @@
  * geändert, bleibt sie, wie sie ist, und die Antwort bringt den neuen Stand.
  * Neue Dateien entstehen mit `wx`, überschreiben also nie etwas.
  */
-import { randomBytes } from 'node:crypto'
-import { lstat, mkdir, readdir, realpath, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { lstat, mkdir, readdir, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal, nextNumber, restorableTickets } from '../../shared/workflow/board'
 import {
@@ -48,9 +47,9 @@ import {
 } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
 import { bugCriteria, fileHeadings, firstTickets, reviveNotes, screenshotAlts, sunsetNotes } from '../../shared/workflow/prompt'
-import { sha256OfText, replaceFile } from '../explorer/canvas-file'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
-import { writes } from '../explorer/write-guard'
 import { isInside } from '../folders'
 import { readText, readWorkflow, resolveRoot } from './read'
 
@@ -258,24 +257,15 @@ async function writeTicket(
   if ('refused' in applied) return { kind: 'refused', reason: applied.refused }
   if (applied.text === text) return { kind: 'saved', ticket }
 
-  const temp = join(dirname(target), `.${basename(target)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
-  writes.begin()
   try {
-    await writeFile(temp, applied.text, { encoding: 'utf8', flag: 'wx' })
-    // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
-    const current = await readText(target)
-    if (current === undefined || sha256OfText(current) !== hash) {
-      await rm(temp, { force: true })
+    if ((await files.writeText(target, applied.text, { sha256: hash })) !== 'saved') {
+      const current = await readText(target)
       const changed = current === undefined ? undefined : readTicket(path, current, sha256OfText(current))
       return { kind: 'changed', ticket: changed }
     }
-    await replaceFile(temp, target)
     return { kind: 'saved', ticket: readTicket(path, applied.text, sha256OfText(applied.text))! }
   } catch (error) {
-    await rm(temp, { force: true }).catch(() => undefined)
     return { kind: 'failed', message: message(error) }
-  } finally {
-    writes.end()
   }
 }
 
@@ -327,29 +317,17 @@ export async function createTicket(
   const issues = join(featureFolder.target, 'issues')
   const created: string[] = []
   try {
-    await mkdir(issues)
-    created.push(joinPath(config.root, input.feature, 'issues'))
+    if ((await files.makeFolder(issues)) === 'created') created.push(joinPath(config.root, input.feature, 'issues'))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return { kind: 'failed', message: message(error), created }
+    return { kind: 'failed', message: message(error), created }
   }
   return serially(issues, () => writeNewTicket(config, input, issues, created, language))
-}
-
-/** Legt einen Ordner an. `false`, wenn es ihn schon gab; andere Fehler gehen weiter. */
-async function makeFolder(full: string): Promise<boolean> {
-  try {
-    await mkdir(full)
-    return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
-    throw error
-  }
 }
 
 /** Legt `issues/assets` an, wenn es fehlt. Die Fehlermeldung, wenn es nicht geht oder dort kein Ordner ist. */
 async function prepareAssets(assets: string, relative: string, created: string[]): Promise<string | undefined> {
   try {
-    if (await makeFolder(assets)) created.push(relative)
+    if ((await files.makeFolder(assets)) === 'created') created.push(relative)
   } catch (error) {
     return message(error)
   }
@@ -394,20 +372,21 @@ async function writeTicketFiles(
   images: readonly { file: string; data: TicketImage['data'] }[]
 ): Promise<'written' | 'taken'> {
   const written: string[] = []
-  writes.begin()
+  const rollBack = (): Promise<unknown> => Promise.all(written.map((file) => files.remove(file).catch(() => undefined)))
   try {
     for (const { file, data } of images) {
-      await writeFile(file, data, { flag: 'wx' })
+      if ((await files.createExclusive(file, data)) === 'exists') {
+        await rollBack()
+        return 'taken'
+      }
       written.push(file)
     }
-    await writeFile(ticket, text, { encoding: 'utf8', flag: 'wx' })
-    return 'written'
-  } catch (error) {
-    await Promise.all(written.map((file) => rm(file, { force: true }).catch(() => undefined)))
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    if ((await files.createExclusive(ticket, text)) === 'created') return 'written'
+    await rollBack()
     return 'taken'
-  } finally {
-    writes.end()
+  } catch (error) {
+    await rollBack()
+    throw error
   }
 }
 
@@ -485,14 +464,11 @@ export async function createFeature(
   const refusal = await claimFeatureFolder(environmentPath, root.path, input, folder, created)
   if (refusal) return refusal
 
-  writes.begin()
   try {
     await writeFeatureFiles(target, folder, input, created, language)
     return { kind: 'created', path: folder, ticket: await firstTicket(environmentPath, config, input.slug, join(target, 'issues'), language, input.startSession ?? config.featureSession) }
   } catch (error) {
     return { kind: 'failed', message: message(error), created }
-  } finally {
-    writes.end()
   }
 }
 
@@ -540,7 +516,7 @@ async function claimFeatureFolder(
     // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
     const taken = (await readdir(rootPath)).some((name) => name.toLowerCase() === input.slug)
     if (!taken) {
-      await mkdir(join(rootPath, input.slug))
+      if ((await files.makeFolder(join(rootPath, input.slug))) === 'exists') return { kind: 'exists', path: folder }
       created.push(folder)
       return undefined
     }
@@ -555,13 +531,9 @@ async function claimFeatureFolder(
 /** Schreibt `spec.md` und legt `issues/` an. Mit `complete` bleibt eine vorhandene `spec.md` stehen. */
 async function writeFeatureFiles(target: string, folder: string, input: NewFeature, created: string[], language: Language): Promise<void> {
   const spec = featureMarkdown(input.title.trim(), input.description.trim(), fileHeadings[language].tickets)
-  try {
-    await writeFile(join(target, 'spec.md'), spec, { encoding: 'utf8', flag: 'wx' })
-    created.push(joinPath(folder, 'spec.md'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !input.complete) throw error
-  }
-  if (await makeFolder(join(target, 'issues'))) created.push(joinPath(folder, 'issues'))
+  if ((await files.createExclusive(join(target, 'spec.md'), spec)) === 'created') created.push(joinPath(folder, 'spec.md'))
+  else if (!input.complete) throw Object.assign(new Error(`EEXIST: ${joinPath(folder, 'spec.md')}`), { code: 'EEXIST' })
+  if ((await files.makeFolder(join(target, 'issues'))) === 'created') created.push(joinPath(folder, 'issues'))
 }
 
 /** Das Feature samt Ordner und allen Tickets, oder warum es nicht geht. */
@@ -582,53 +554,12 @@ async function findFeature(
 }
 
 /**
- * Schreibt `spec.md` neu, oder legt sie an, wenn es sie nicht gab. Mit
- * `stillCurrent` wird vor dem Ersetzen noch einmal geprüft, ob die Datei so
- * ist, wie der Aufrufer sie kannte; sonst `'changed'`.
+ * Schreibt `spec.md` neu, aber nur, wenn sie noch `current` ist, oder legt sie
+ * an, wenn es sie nicht gab. Sonst `'changed'`, und die Datei bleibt.
  */
-async function writeSpec(
-  spec: string,
-  current: string | undefined,
-  next: string,
-  stillCurrent?: (again: string | undefined) => boolean
-): Promise<'saved' | 'changed'> {
-  writes.begin()
-  try {
-    if (current === undefined) {
-      await writeFile(spec, next, { encoding: 'utf8', flag: 'wx' })
-      return 'saved'
-    }
-    return await replaceChecked(spec, next, stillCurrent && (async () => stillCurrent(await readText(spec))))
-  } finally {
-    writes.end()
-  }
-}
-
-/**
- * Ersetzt `target` durch `text`: erst in eine Temp-Datei daneben, die dann die
- * Datei ersetzt. `stillCurrent` liest davor noch einmal; passt der Stand nicht
- * mehr, bleibt die Datei, wie sie ist (`'changed'`). Fehler gehen weiter, die
- * Temp-Datei nicht. `writes.begin()` ist Sache des Aufrufers.
- */
-export async function replaceChecked(
-  target: string,
-  text: string,
-  stillCurrent?: () => Promise<boolean>
-): Promise<'saved' | 'changed'> {
-  const temp = join(dirname(target), `.${basename(target)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
-  try {
-    await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
-    // Vergleichen und Ersetzen liegen nur durch dieses Lesen getrennt.
-    if (stillCurrent && !(await stillCurrent())) {
-      await rm(temp, { force: true })
-      return 'changed'
-    }
-    await replaceFile(temp, target)
-    return 'saved'
-  } catch (error) {
-    await rm(temp, { force: true }).catch(() => undefined)
-    throw error
-  }
+async function writeSpec(spec: string, current: string | undefined, next: string): Promise<'saved' | 'changed'> {
+  if (current === undefined) return (await files.createExclusive(spec, next)) === 'created' ? 'saved' : 'changed'
+  return (await files.writeText(spec, next, { sha256: sha256OfText(current) })) === 'saved' ? 'saved' : 'changed'
 }
 
 /** So oft versucht „Feature einstellen“ ein Ticket, das sich gerade ändert. */
@@ -689,20 +620,25 @@ async function sunsetTickets({ environmentPath, config, language, feature, ticke
   return done
 }
 
-/** Setzt den Status in `spec.md` (`reason`: eingestellt, `undefined`: aktiv) und legt eine fehlende an. */
+/**
+ * Setzt den Status in `spec.md` (`reason`: eingestellt, `undefined`: aktiv) und
+ * legt eine fehlende an. Nur über den gelesenen Stand: Ändert sich die Datei
+ * dazwischen, mit dem neuen Stand noch einmal, wie bei den Tickets.
+ */
 function writeSunsetSpec({ language, feature, folder }: SunsetContext, reason: string | undefined, done: number): Promise<SunsetResult> {
   const spec = join(folder, 'spec.md')
   return serially(spec, async (): Promise<SunsetResult> => {
-    const current = await readText(spec)
-    const text = current ?? featureMarkdown(feature.title, feature.description, fileHeadings[language].tickets)
-    const next = setSunset(text, reason)
-    if (next === current) return { kind: 'saved', tickets: done }
     try {
-      await writeSpec(spec, current, next)
-      return { kind: 'saved', tickets: done }
+      for (let attempt = 0; attempt < SUNSET_TRIES; attempt++) {
+        const current = await readText(spec)
+        const text = current ?? featureMarkdown(feature.title, feature.description, fileHeadings[language].tickets)
+        const next = setSunset(text, reason)
+        if (next === current || (await writeSpec(spec, current, next)) === 'saved') return { kind: 'saved', tickets: done }
+      }
     } catch (error) {
       return { kind: 'failed', message: message(error), tickets: done }
     }
+    return { kind: 'failed', message: spec, tickets: done }
   })
 }
 
@@ -784,10 +720,8 @@ export async function editFeature(
       : editFeatureSpec(current, before, after)
     if (next === current) return { kind: 'saved' }
     try {
-      const written = await writeSpec(spec, current, next, (again) => again !== undefined && sha256OfText(again) === input.hash)
-      return { kind: written }
+      return { kind: await writeSpec(spec, current, next) }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'changed' }
       return { kind: 'failed', message: message(error) }
     }
   })

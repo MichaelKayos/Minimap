@@ -115,6 +115,13 @@ const platformObjectRestriction = {
   message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
 }
 
+/** Schreibende Funktionen aus `node:fs`: Dateien der Umgebung schreibt der Port `ports/environment-files.ts`. */
+const environmentWriteRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].map((name) => ({
+  name,
+  importNames: ['rename', 'writeFile', 'rm', 'renameSync', 'writeFileSync', 'rmSync'],
+  message: 'Dateien der Umgebung schreibt nur der Port environmentFiles (src/main/adapters/node-files/text-files.ts).'
+}))
+
 /** `process.platform` steht nur in der Auswahl der Plattform. Eigener Wert, weil ihn auch der Renderer-Block wiederholen muss. */
 const platformProperty = {
   object: 'process',
@@ -261,6 +268,17 @@ export default tseslint.config(
     files: ['src/main/adapters/claude-data/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [platformObjectRestriction] }]
+    }
+  },
+  {
+    // Board und Einrichtung schreiben Dateien der Umgebung nur über den Port (technik/57).
+    files: ['src/main/workflow/**/*.ts', 'src/main/setup/**/*.ts'],
+    ignores: tests,
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [claudeDataRestrictions.sdk, ...environmentWriteRestrictions],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction]
+      }]
     }
   },
   {

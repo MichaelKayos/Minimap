@@ -8,8 +8,7 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { randomBytes } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
@@ -30,9 +29,9 @@ import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemp
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
-import { replaceFile } from '../explorer/canvas-file'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
-import { writes } from '../explorer/write-guard'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { readText, resolveRoot } from '../workflow/read'
@@ -224,18 +223,14 @@ async function createFile(environmentPath: string, path: string, text: string): 
   if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
   const target = join(environmentPath, ...path.split('/'))
   return serially(target, async () => {
-    writes.begin()
     try {
       await mkdir(dirname(target), { recursive: true })
       // Zwischen Prüfen und Anlegen kann ein Verweis entstanden sein.
       if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
-      await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
-      return true
+      return (await files.createExclusive(target, text)) === 'created'
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
       throw error
-    } finally {
-      writes.end()
     }
   })
 }
@@ -246,16 +241,7 @@ async function appendTo(environmentPath: string, path: string, before: string, t
   if (!found?.target) throw new StepFailure('outside')
   const real = found.target
   await serially(real, async () => {
-    writes.begin()
-    const temp = join(dirname(real), `.${basename(real)}.minimap-${randomBytes(6).toString('hex')}.tmp`)
-    try {
-      await writeFile(temp, text, { encoding: 'utf8', flag: 'wx' })
-      if ((await readText(real)) !== before) throw new StepFailure('changed')
-      await replaceFile(temp, real)
-    } finally {
-      await rm(temp, { force: true }).catch(() => undefined)
-      writes.end()
-    }
+    if ((await files.writeText(real, text, { sha256: sha256OfText(before) })) !== 'saved') throw new StepFailure('changed')
   })
 }
 
