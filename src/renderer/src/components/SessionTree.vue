@@ -12,26 +12,30 @@ import { m, useMessages } from '../i18n'
 import { useNow } from '../now'
 import { reportError } from '../report-error'
 import { readableError } from '../readable-error'
-import { shortcutsFor } from '../shortcuts'
 import {
   ancestorKeys,
+  carriedKeys,
   firstSession,
-  highlight,
+  renamedKeys,
   sessionTree,
   typeAheadIndex,
   visibleRows,
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
 } from '../session-tree'
-import { sessionStatusWord, statusClass, titleOf, waitingWord } from '../status'
+import { sessionStatusWord, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
+import SessionTreeRow from './SessionTreeRow.vue'
+import SessionTreeSearch from './SessionTreeSearch.vue'
+import SessionTreeTip from './SessionTreeTip.vue'
 import TreeMenu, { type MenuItem } from './TreeMenu.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
+type SessionRow = TreeRow & { node: Extract<TreeNode, { kind: 'session' }> }
 
 const props = defineProps<{ currentId?: string | undefined }>()
 const emit = defineEmits<{
@@ -48,7 +52,6 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 const now = useNow()
 
-const searchKey = shortcutsFor(api.host).label('F')
 const tree = useTemplateRef('tree')
 const search = useTemplateRef('search')
 /** Der Knopf eines leeren Baums („Neue Session“, „Suche leeren“). */
@@ -139,18 +142,6 @@ function countNeeds(node: TreeNode): number {
   return own + node.children.reduce((sum, child) => sum + countNeeds(child), 0)
 }
 
-/** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
-function headingTitle(node: TreeNode): string | undefined {
-  if (node.kind === 'ticket') {
-    const text = `${node.ticket.number} ${node.ticket.title}`
-    return node.featureTitle ? `${node.featureTitle} › ${text}` : text
-  }
-  return node.kind === 'feature' || node.kind === 'loose' ? node.title : undefined
-}
-
-/** Ein Text in Teilen, das Gesuchte markiert. */
-const parts = (text: string): ReturnType<typeof highlight> => highlight(text, query.value)
-
 // ---------- Auf- und Zuklappen ----------
 
 function setOpen(node: TreeNode, open: boolean): void {
@@ -235,12 +226,6 @@ function clicked(row: TreeRow, event: MouseEvent): void {
   const onChevron = (event.target as Element).closest('.chevron')
   if (row.node.kind === 'session' && !onChevron) openSession(row.node.session)
   else toggle(row)
-}
-
-function ticketClicked(row: TreeRow, event: MouseEvent): void {
-  if (row.node.kind !== 'ticket') return
-  event.stopPropagation()
-  emit('open-ticket', row.node.ticket.path)
 }
 
 // ---------- Tastatur ----------
@@ -363,28 +348,26 @@ watch(query, () => {
  * Fokus, Zugeklapptes, offenes Menü und Tooltip und der Fehler ihrer Zeile ziehen mit um.
  */
 watch(() => store.sessions, (sessions) => {
-  const renamed = new Map<string, string>()
-  for (const { id, replaces } of sessions ?? []) {
-    for (const old of replaces ?? []) {
-      renamed.set(`s:${old}`, `s:${id}`)
-      renamed.set(`fold:s:${old}`, `fold:s:${id}`)
-    }
-  }
+  const renamed = renamedKeys(sessions ?? [])
+  if (renamed.size) carryRenamed(renamed)
+  dropStaleFailure(sessions)
+})
+
+function carryRenamed(renamed: ReadonlyMap<string, string>): void {
   const moved = (key: string): string => renamed.get(key) ?? key
-  const carry = (keys: Set<string>): Set<string> | undefined =>
-    [...keys].some((key) => renamed.has(key)) ? new Set([...keys].map(moved)) : undefined
-  if (renamed.size) {
-    collapsed.value = carry(collapsed.value) ?? collapsed.value
-    openFolds.value = carry(openFolds.value) ?? openFolds.value
-    if (focusKey.value) focusKey.value = moved(focusKey.value)
-    if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
-    if (menu.value) menu.value = { ...menu.value, key: moved(menu.value.key) }
-    if (tip.value) tip.value = { ...tip.value, key: moved(tip.value.key) }
-  }
-  // Ist die Session weg oder lässt sie sich inzwischen öffnen, gilt ihr Fehler nicht mehr.
+  collapsed.value = carriedKeys(collapsed.value, renamed) ?? collapsed.value
+  openFolds.value = carriedKeys(openFolds.value, renamed) ?? openFolds.value
+  if (focusKey.value) focusKey.value = moved(focusKey.value)
+  if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
+  if (menu.value) menu.value = { ...menu.value, key: moved(menu.value.key) }
+  if (tip.value) tip.value = { ...tip.value, key: moved(tip.value.key) }
+}
+
+/** Ist die Session weg oder lässt sie sich inzwischen öffnen, gilt ihr Fehler nicht mehr. */
+function dropStaleFailure(sessions: readonly Session[] | undefined): void {
   const failed = failedId.value && sessions?.find(({ id }) => id === failedId.value)
   if (failedId.value && (!failed || canOpen(failed))) failedId.value = undefined
-})
+}
 
 // ---------- Tooltip ----------
 
@@ -422,7 +405,7 @@ function scheduleTip(row: TreeRow, element: HTMLElement | null): void {
 
 /** Nahe am unteren Rand rückt der Tooltip nach oben, statt abgeschnitten zu werden. */
 function keepTipOnScreen(): void {
-  const height = tipBox.value?.offsetHeight
+  const height = tipBox.value?.height()
   if (!tip.value || !height) return
   const top = Math.max(TIP_GAP, Math.min(tip.value.top, window.innerHeight - height - TIP_GAP))
   if (top !== tip.value.top) tip.value = { ...tip.value, top }
@@ -433,10 +416,13 @@ function scrolled(): void {
   if (tip.value) hideTip()
 }
 
+/** Zeigt die Zeile darunter, warum sich ihre Session nicht öffnen ließ? */
+const failedHere = (row: TreeRow): row is SessionRow => row.node.kind === 'session' && failedId.value === row.node.session.id
+
 function describedBy(row: TreeRow): string | undefined {
   const ids = [
     tipNode.value?.key === row.node.key && 'session-tree-tip',
-    row.node.kind === 'session' && failedId.value === row.node.session.id && 'session-tree-error'
+    failedHere(row) && 'session-tree-error'
   ].filter(Boolean)
   return ids.length ? ids.join(' ') : undefined
 }
@@ -562,27 +548,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
 
 <template>
   <div class="session-tree-panel">
-    <div class="tools">
-      <label class="search-field">
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="8.5" cy="8.5" r="4.7" />
-          <path d="m12 12 4 4" />
-        </svg>
-        <input
-          ref="search"
-          v-model="query"
-          type="search"
-          :placeholder="t.sidebar.search"
-          :aria-label="t.sidebar.search"
-          aria-controls="session-tree"
-          :aria-keyshortcuts="api.host.id === 'darwin' ? 'Meta+F' : 'Control+F'"
-          autocomplete="off"
-          spellcheck="false"
-          @keydown="searchKeydown"
-        />
-        <kbd v-if="!query" aria-hidden="true">{{ searchKey }}</kbd>
-      </label>
-    </div>
+    <SessionTreeSearch ref="search" v-model="query" @keydown="searchKeydown" />
     <div class="scroller" @scroll="scrolled">
       <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
       <ul
@@ -596,52 +562,22 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
         @mousedown="hideTip"
       >
         <template v-for="row in rows" :key="row.node.key">
-          <li
-            role="treeitem"
-            class="row"
-            :class="[
-              `kind-${row.node.kind}`,
-              row.node.kind === 'session' && statusClass(row.node.session.status),
-              { current: row.node.key === currentKey }
-            ]"
-            :tabindex="row.node.key === activeKey ? 0 : -1"
-            :aria-level="row.depth + 1"
-            :aria-setsize="row.siblings"
-            :aria-posinset="row.position"
-            :aria-expanded="row.expanded"
-            :aria-current="row.node.key === currentKey ? 'true' : undefined"
+          <SessionTreeRow
+            :row="row"
+            :query="query"
+            :active="row.node.key === activeKey"
+            :current="row.node.key === currentKey"
             :aria-label="labelOf(row)"
             :aria-describedby="describedBy(row)"
-            :data-key="row.node.key"
-            :style="{ '--depth': row.depth }"
+            @open-ticket="emit('open-ticket', $event)"
             @click="clicked(row, $event)"
             @contextmenu.prevent="showMenu(row, $event.clientX, $event.clientY)"
             @mouseenter="scheduleTip(row, $event.currentTarget as HTMLElement)"
             @focus="focusedRow(row, $event)"
             @blur="hideTip"
-          >
-            <span class="chevron" aria-hidden="true">
-              <svg v-if="row.expanded !== undefined" class="icon" viewBox="0 0 20 20">
-                <path :d="row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
-              </svg>
-            </span>
-            <span class="title" :title="headingTitle(row.node)">
-              <template v-if="row.node.kind === 'session'">
-                <template v-for="(part, i) in parts(row.node.title)" :key="i"><mark v-if="part.hit">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
-              </template>
-              <template v-else-if="row.node.kind === 'ticket'">
-                <template v-if="row.node.featureTitle">{{ row.node.featureTitle }} › </template>
-                <span class="number">{{ row.node.ticket.number }}</span>
-                {{ ' ' }}<span class="ticket-title" @click="ticketClicked(row, $event)"><template v-for="(part, i) in parts(row.node.ticket.title)" :key="i"><mark v-if="part.hit">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
-              </template>
-              <template v-else-if="row.node.kind === 'fold'">{{ t.sidebar.ended(row.node.children.length) }}</template>
-              <template v-else>{{ row.node.title }}</template>
-            </span>
-            <span v-if="row.node.kind === 'session'" class="dot" aria-hidden="true"></span>
-            <span v-else-if="row.node.kind !== 'fold' && row.node.needsYou" class="dot status-needs-you" aria-hidden="true"></span>
-          </li>
+          />
           <!-- Nur für die Maus: Vorleser hören den Grund über `aria-describedby`, Enter auf der Zeile versucht es erneut. -->
-          <li v-if="row.node.kind === 'session' && failedId === row.node.session.id" role="none" aria-hidden="true" class="row-error">
+          <li v-if="failedHere(row)" role="none" aria-hidden="true" class="row-error">
             <span>{{ t.sidebar.cannotOpen }}</span>
             <button type="button" class="button quiet" tabindex="-1" @click="retry(row.node.session.id)">{{ t.sidebar.retry }}</button>
           </li>
@@ -662,23 +598,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
         </button>
       </div>
     </div>
-    <div
-      v-if="tip && tipNode"
-      id="session-tree-tip"
-      ref="tipBox"
-      class="tip"
-      role="tooltip"
-      :style="{ top: `${tip.top}px`, left: `${tip.left}px` }"
-    >
-      <strong>{{ tipNode.title }}</strong>
-      <span>
-        <span :class="statusClass(tipNode.session.status)" class="status-word">{{ sessionStatusWord(tipNode.session.status) }}</span>
-        <template v-if="waitingWord(tipNode.session)"> · {{ waitingWord(tipNode.session) }}</template>
-        <template v-if="tipNode.session.subagents?.length"> · {{ t.sidebar.subagents(tipNode.session.subagents.length) }}</template>
-      </span>
-      <span v-if="tipNode.session.lastMessage" class="last">„{{ tipNode.session.lastMessage }}“</span>
-      <span class="hint">{{ t.sidebar.tipHint }}</span>
-    </div>
+    <SessionTreeTip v-if="tip && tipNode" ref="tipBox" :node="tipNode" :top="tip.top" :left="tip.left" />
     <TreeMenu
       v-if="menu && menuView"
       :key="menu.id"
@@ -699,67 +619,6 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
   min-height: 0;
 }
 
-.tools {
-  flex-shrink: 0;
-  padding: 0 12px 12px;
-}
-
-.search-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 35px;
-  padding: 0 8px;
-  color: var(--muted);
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: text;
-}
-
-.search-field:hover {
-  border-color: var(--line-hover);
-}
-
-.search-field:focus-within {
-  border-color: var(--line-accent);
-}
-
-.search-field input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  color: var(--text);
-  background: transparent;
-  border: 0;
-  outline: none;
-  font: inherit;
-}
-
-.search-field input::placeholder {
-  color: var(--muted);
-}
-
-.search-field kbd {
-  flex: none;
-  padding: 1px 5px;
-  color: var(--muted);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: var(--text-s)/1.5 var(--sans);
-}
-
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .scroller {
   flex: 1;
   min-height: 0;
@@ -770,95 +629,6 @@ ul {
   margin: 0;
   padding: 0 8px 8px;
   list-style: none;
-}
-
-/* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
-.row {
-  height: 28px;
-}
-
-.row:hover {
-  background: var(--hover);
-}
-
-.row.current {
-  background: var(--selected);
-}
-
-.row:focus {
-  outline: none;
-}
-
-.row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.chevron {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 12px;
-  color: var(--hidden);
-}
-
-.chevron .icon {
-  width: 12px;
-  height: 12px;
-}
-
-.title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kind-feature,
-.kind-loose,
-.kind-ticket {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
-.number {
-  color: var(--hidden);
-  font-family: var(--mono);
-  font-weight: 400;
-}
-
-.ticket-title:hover {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.kind-fold {
-  color: var(--hidden);
-  font-size: var(--text-s);
-}
-
-.status-ended .title {
-  color: var(--hidden);
-}
-
-.dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--status-color, var(--muted));
-  border-radius: var(--radius-round);
-}
-
-.status-ended .dot {
-  background: var(--hidden);
-}
-
-mark {
-  color: var(--accent);
-  background: var(--accent-bg);
-  border-radius: 2px;
 }
 
 .row-error {
@@ -897,68 +667,5 @@ mark {
 
 .empty p {
   margin: 0;
-}
-
-.tip {
-  position: fixed;
-  z-index: 55;
-  display: grid;
-  gap: 2px;
-  max-width: 320px;
-  padding: 8px 10px;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  font-size: var(--text-s);
-  /* Lange Titel ohne Leerzeichen brechen um, statt herauszuragen. */
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-
-.tip strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.tip .last {
-  display: -webkit-box;
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--text);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.tip .hint {
-  margin-top: 4px;
-}
-
-@media (forced-colors: active) {
-  /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
-  .dot {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
-  }
-
-  .row.current {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
-
-  .row:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-
-  .search-field:focus-within {
-    outline: 2px solid Highlight;
-    outline-offset: -1px;
-  }
-
-  mark {
-    color: MarkText;
-    background: Mark;
-  }
 }
 </style>

@@ -2,12 +2,13 @@
 // smoke-linux-package.mjs): ein nachgebautes `claude`, eine Umgebung öffnen,
 // ein Terminal anhängen und eine Zeile lesen, dann beenden und prüfen, dass
 // kein Prozess bleibt. Was je System anders ist, geben die Skripte hinein.
-import { rmSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { devtools, until } from './devtools.mjs'
 
 /** Die Zeile, die das nachgebaute `claude attach` ausgibt und der Test im Terminal sucht. */
-export const LINE = 'Rauchzeichen aus dem Paket'
+const LINE = 'Rauchzeichen aus dem Paket'
 
 /**
  * Der Rumpf des nachgebauten `claude`, ohne Kopfzeile: Es kennt eine
@@ -28,6 +29,21 @@ else if (args[0] === 'attach') {
 } else if (args[0] === '--version') console.log('2.1.336 (Claude Code)')
 else process.exit(2)
 `
+}
+
+/**
+ * Legt im Arbeitsordner `work` die Ordner des Laufs an: `bin` für das
+ * nachgebaute `claude`, das Projekt, das Profil der App und `CLAUDE_CONFIG_DIR`.
+ */
+export function workFolders(work) {
+  const folders = {
+    bin: join(work, 'bin'),
+    project: join(work, 'Projekt'),
+    profile: join(work, 'Profil'),
+    claudeHome: join(work, 'claude-home')
+  }
+  for (const dir of Object.values(folders)) mkdirSync(dir, { recursive: true })
+  return folders
 }
 
 /**

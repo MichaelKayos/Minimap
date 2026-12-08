@@ -7,10 +7,11 @@
  * `"stoppedByUser": true`. Stoppt ihn die Session, steht dort nichts. Das nennt
  * dann nur das Eltern-Transkript. Beim Fortsetzen fällt `finished` wieder weg.
  */
-import { open, readFile, stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { cleanSessionName } from '../../../shared/session-name'
 import type { Ending, SubagentMeta } from '../../ports/claude-data'
+import { followLines } from './follow-lines'
 import { isObject, parseLine, type Json } from './transcript-lines'
 
 export type { SubagentMeta } from '../../ports/claude-data'
@@ -128,8 +129,6 @@ export function addEnding(endings: Endings, id: string, ending: Ending): void {
   if (!known || ending.at >= known.at) endings.set(id, ending)
 }
 
-const CHUNK_BYTES = 1024 * 1024
-
 /**
  * Liest ein Eltern-Transkript fortlaufend: Jeder Aufruf liest nur, was seit dem
  * letzten dazukam, denn Transkripte werden groß. Ist die Datei nicht lesbar,
@@ -137,41 +136,9 @@ const CHUNK_BYTES = 1024 * 1024
  */
 export function followEndings(file: string): () => Promise<Endings> {
   const endings: Endings = new Map()
-  /** So weit ist die Datei gelesen, immer bis hinter eine ganze Zeile. */
-  let offset = 0
-
-  async function readOn(): Promise<void> {
-    const handle = await open(file, 'r')
-    try {
-      const { size } = await handle.stat()
-      if (size < offset) {
-        offset = 0
-        endings.clear()
-      }
-      let length = CHUNK_BYTES
-      while (offset < size) {
-        const buffer = Buffer.alloc(Math.min(length, size - offset))
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
-        const end = buffer.subarray(0, bytesRead).lastIndexOf('\n') + 1
-        if (end) {
-          collectEndings(buffer.toString('utf8', 0, end), endings)
-          offset += end
-          length = CHUNK_BYTES
-        } else if (bytesRead === buffer.length && offset + bytesRead < size) {
-          // Die Zeile ist länger als der Ausschnitt.
-          length *= 2
-          // Auch, wenn die Datei während des Lesens kürzer wurde.
-        } else break
-      }
-    } finally {
-      await handle.close()
-    }
-  }
-
-  let reading = Promise.resolve()
-  return () => {
-    // Nacheinander, sonst läsen zwei Aufrufe dieselbe Stelle.
-    reading = reading.then(readOn).catch(() => {})
-    return reading.then(() => new Map(endings))
-  }
+  return followLines(file, {
+    take: (text) => collectEndings(text, endings),
+    reset: () => endings.clear(),
+    snapshot: () => new Map(endings)
+  })
 }
