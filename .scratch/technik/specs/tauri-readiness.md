@@ -51,6 +51,8 @@ Befunde, Entwürfe und Quellen: [Review](../../../docs/review/tauri-readiness.md
 
 93 Windows-Startregeln als JSON-Fixtures (aus 62): jederzeit nach 62.
 
+94 E2E: sporadische Verlangsamung der Fake-Stufe (seit Paar 5): offen beobachten, bei jedem E2E-Lauf prüfen.
+
 ### Zum Schluss
 
 92 Unit-Tests unter `tests/unit/`: erst wenn 47 bis 86 zusammengeführt sind.
