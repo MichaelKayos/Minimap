@@ -39,9 +39,6 @@ export function startsFresh(session: Pick<Session, 'status'>, build: Build | und
   return newSessionRunning && !session.status
 }
 
-/** Wie viele Schnellziele neben dem Knopf stehen. */
-export const shortcutLimit = 2
-
 /**
  * Was die Zahl am Knopf sagt (F24): die wartenden Sessions, die kein Chip
  * daneben zeigt, amber; sonst wie viele es gibt. `chips` ist, wie viele Chips
