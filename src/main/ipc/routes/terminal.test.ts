@@ -6,11 +6,15 @@ import { mayAttach } from '../../new-session'
 import { releaseResume, resumeClaimFor } from '../../resume'
 import { listedAfresh, listedNow, sessionInEnvironment } from '../../sessions'
 import { attachStarting, attachTerminal, terminalOwner } from '../../terminals'
-import { environmentOf, focusWindowOf } from '../../windows'
+import { environmentOf, focusPage } from '../../windows'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from './terminal'
 import { fakePtyPort } from '../../../../tests/fakes/pty'
+
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
 
 vi.mock('electron', () => ({}))
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
@@ -26,7 +30,7 @@ vi.mock('../../terminals', () => ({
   terminalScreenReceived: vi.fn(),
   writeTerminal: vi.fn()
 }))
-vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusWindowOf: vi.fn() }))
+vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }))
 vi.mock('../publish', () => ({ publish: vi.fn() }))
 
 const done = vi.fn()
@@ -67,7 +71,7 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
   return (sessionId, sender) => Promise.resolve(attach({ sessionId, size: { cols: 80, rows: 24 } }, sender))
 }
 
-const window = (destroyed = false): WebContents => ({ isDestroyed: () => destroyed }) as WebContents
+const window = (destroyed = false): WebContents => ({ id: pageId(), isDestroyed: () => destroyed }) as WebContents
 
 /** Die kurze ID, mit der `attachTerminal` startete. */
 const startedWith = (): unknown => vi.mocked(attachTerminal).mock.calls[0]?.[1].attachId
@@ -192,7 +196,7 @@ describe('nur Sessions der eigenen Umgebung (Nachlauf 01)', () => {
     vi.mocked(terminalOwner).mockReturnValue(window())
     vi.mocked(sessionInEnvironment).mockResolvedValue(false)
     expect(await showTerminalElsewhere('fremd', window())).toBe(false)
-    expect(focusWindowOf).not.toHaveBeenCalled()
+    expect(focusPage).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })
 })
@@ -202,7 +206,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     const owner = window()
     vi.mocked(terminalOwner).mockReturnValue(owner)
     expect(await showTerminalElsewhere('s', window())).toBe(true)
-    expect(focusWindowOf).toHaveBeenCalledWith(owner)
+    expect(focusPage).toHaveBeenCalledWith(owner)
     expect(publish).toHaveBeenCalledWith(owner, terminal.show, 's')
   })
 
@@ -211,7 +215,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     expect(await showTerminalElsewhere('s', asking)).toBe(false)
     vi.mocked(terminalOwner).mockReturnValue(asking)
     expect(await showTerminalElsewhere('s', asking)).toBe(false)
-    expect(focusWindowOf).not.toHaveBeenCalled()
+    expect(focusPage).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })
 })

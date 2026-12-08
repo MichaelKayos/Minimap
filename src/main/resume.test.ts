@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import type { WebContents } from 'electron'
+import type { Page } from './ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { messages, useLanguage } from '../shared/i18n/current'
 import { checkedAttachId, claudeCli } from './adapters/claude-cli'
@@ -8,6 +8,10 @@ import { endScopeOf } from './ipc/window-scope'
 import {
   isResuming, releaseResume, resumeClaimFor, resumeSession, resumingWindow, type ResumeDependencies
 } from './resume'
+
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
 
 const attached = vi.hoisted(() => new Set<string>())
 vi.mock('./terminals', () => ({ isAttached: (sessionId: string) => attached.has(sessionId) }))
@@ -22,7 +26,7 @@ function dependencies(cwd: string): ResumeDependencies {
   } as unknown as ResumeDependencies
 }
 
-const owner = { isDestroyed: () => false } as WebContents
+const owner = { id: pageId(), isDestroyed: () => false } as Page
 
 describe('Fortsetzen ohne Arbeitsordner', () => {
   it('meldet „gone“ mit dem Text aus dem Katalog (Feinschliff 17)', async () => {
@@ -71,7 +75,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
   return deps as typeof deps & ResumeDependencies
 }
 
-const window = (): WebContents => ({ isDestroyed: () => false }) as WebContents
+const window = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
 const failed = (kind: string, message: string) => ({ outcome: 'failed', failure: { kind, message } })
 
 describe('Fortsetzen: was vor dem Start geprüft wird', () => {
@@ -234,6 +238,18 @@ describe('Je Session ein Fortsetzen', () => {
     releaseResume('doppelt', owner)
     expect(isResuming('doppelt')).toBe(false)
     expect(await resumeClaimFor('doppelt', other)).toEqual({})
+    endScopeOf(owner)
+  })
+
+  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+    const owner = window()
+    const same = { ...owner }
+    const deps = fake({ sessionIdOf: vi.fn(async () => 'gleiche-id') })
+    expect(await resumeSession(deps, '/umgebung', 'gleiche-id', owner)).toEqual({ outcome: 'resumed' })
+    expect(await resumeSession(deps, '/umgebung', 'gleiche-id', same)).not.toEqual({ outcome: 'elsewhere' })
+    expect(await resumeClaimFor('gleiche-id', same)).toEqual({ attachId: undefined })
+    releaseResume('gleiche-id', same)
+    expect(isResuming('gleiche-id')).toBe(false)
     endScopeOf(owner)
   })
 

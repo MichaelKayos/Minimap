@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLanguage } from '../shared/i18n/current'
 import type { Environment } from '../shared/environment'
+import type { Page } from './ports/page'
 import { asWindow, createFakeWindow, type FakeWindow } from '../../tests/unit/fake-window'
 
 const electron = vi.hoisted(() => ({ userData: '', showOpenDialog: vi.fn() }))
@@ -15,10 +16,16 @@ vi.mock('electron', () => ({
   dialog: { showOpenDialog: electron.showOpenDialog }
 }))
 
-const windows = vi.hoisted(() => ({
-  showEnvironmentWindow: vi.fn(),
-  updateStartWindow: vi.fn()
-}))
+const windows = vi.hoisted(() => {
+  /** Die Fenster, deren Seite der Test weitergegeben hat. */
+  const known: { webContents: unknown; destroyed: boolean }[] = []
+  return {
+    known,
+    showEnvironmentWindow: vi.fn(),
+    updateStartWindow: vi.fn(),
+    windowRefOf: vi.fn((page: unknown) => known.find((window) => window.webContents === page && !window.destroyed) ?? null)
+  }
+})
 vi.mock('./windows', () => windows)
 
 const showNotice = vi.hoisted(() => vi.fn())
@@ -38,6 +45,12 @@ import {
 
 let root: string
 let target: FakeWindow
+
+/** Die Seite des Fensters, wie sie aus einer Anfrage kommt. */
+function pageOf(window: FakeWindow): Page {
+  windows.known.push(window)
+  return window.webContents as unknown as Page
+}
 const recentFile = () => join(electron.userData, 'environments.json')
 const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8'))
 
@@ -57,8 +70,12 @@ beforeEach(() => {
   mkdirSync(electron.userData)
   vi.clearAllMocks()
   useLanguage('de')
+  windows.known.length = 0
   target = createFakeWindow()
-  windows.showEnvironmentWindow.mockImplementation((environment: Environment) => ({ window: asWindow(target), opened: true, environment }))
+  windows.known.push(target)
+  windows.showEnvironmentWindow.mockImplementation((environment: Environment) => ({
+    window: asWindow(target), page: target.webContents, opened: true, environment
+  }))
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -66,7 +83,7 @@ describe('Umgebung öffnen', () => {
   it('öffnet das Fenster, merkt den Ordner, meldet die Liste und schließt das alte Fenster', async () => {
     const path = folder('projekt')
     const origin = createFakeWindow()
-    await openEnvironment(path, asWindow(origin))
+    await openEnvironment(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'projekt' })
     expect(stored().map((entry) => entry.path)).toEqual([path])
     expect(windows.updateStartWindow).toHaveBeenCalledWith([expect.objectContaining({ path })])
@@ -90,10 +107,10 @@ describe('Umgebung öffnen', () => {
 
   it('zeigt bei fehlendem Ordner einen Hinweis am alten Fenster und lässt es offen', async () => {
     const origin = createFakeWindow()
-    await openEnvironment(join(root, 'gibt-es-nicht'), asWindow(origin))
+    await openEnvironment(join(root, 'gibt-es-nicht'), pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(origin.close).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(origin, expect.objectContaining({ message: expect.any(String), detail: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(origin.webContents, expect.objectContaining({ message: expect.any(String), detail: expect.any(String) }))
   })
 
   it('weist eine Datei als Ordner ab und nennt den Pfad', async () => {
@@ -118,16 +135,16 @@ describe('Umgebung öffnen', () => {
 
   it('bleibt im eigenen Fenster, wenn es schon die gewählte Umgebung zeigt', async () => {
     const path = folder('projekt')
-    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), opened: false })
-    await openEnvironment(path, asWindow(target))
+    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), page: target.webContents, opened: false })
+    await openEnvironment(path, pageOf(target))
     expect(target.close).not.toHaveBeenCalled()
     expect(windows.updateStartWindow).not.toHaveBeenCalled()
   })
 
   it('ist die Umgebung schon offen, kommt sie nach vorn: nichts wird neu gemerkt, das alte Fenster schließt', async () => {
     const origin = createFakeWindow()
-    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), opened: false })
-    await openEnvironment(folder('projekt'), asWindow(origin))
+    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), page: target.webContents, opened: false })
+    await openEnvironment(folder('projekt'), pageOf(origin))
     expect(() => readFileSync(recentFile())).toThrow()
     expect(origin.close).toHaveBeenCalledOnce()
   })
@@ -135,7 +152,7 @@ describe('Umgebung öffnen', () => {
   it('schließt ein schon zerstörtes altes Fenster nicht noch einmal', async () => {
     const origin = createFakeWindow()
     origin.destroy()
-    await openEnvironment(folder('projekt'), asWindow(origin))
+    await openEnvironment(folder('projekt'), pageOf(origin))
     expect(origin.close).not.toHaveBeenCalled()
   })
 
@@ -145,7 +162,7 @@ describe('Umgebung öffnen', () => {
     windows.showEnvironmentWindow.mockImplementation(() => {
       const opened = !open
       open = true
-      return { window: asWindow(target), opened }
+      return { window: asWindow(target), page: target.webContents, opened }
     })
     await Promise.all([openEnvironment(path, null), openEnvironment(path, null)])
     expect(windows.showEnvironmentWindow).toHaveBeenCalledTimes(2)
@@ -158,10 +175,10 @@ describe('Umgebung öffnen', () => {
     rmSync(electron.userData, { recursive: true })
     writeFileSync(electron.userData, 'x')
     const origin = createFakeWindow()
-    await openEnvironment(folder('projekt'), asWindow(origin))
+    await openEnvironment(folder('projekt'), pageOf(origin))
     expect(origin.close).toHaveBeenCalledOnce()
     expect(showNotice).toHaveBeenCalledOnce()
-    expect(showNotice.mock.calls[0]![0]).toBe(asWindow(target))
+    expect(showNotice.mock.calls[0]![0]).toBe(target.webContents)
   })
 })
 
@@ -169,7 +186,7 @@ describe('Ordnerauswahl', () => {
   it('Abbrechen lässt alles, wie es ist', async () => {
     electron.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
     const origin = createFakeWindow()
-    await chooseEnvironment(asWindow(origin))
+    await chooseEnvironment(pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(origin.close).not.toHaveBeenCalled()
     expect(showNotice).not.toHaveBeenCalled()
@@ -179,7 +196,7 @@ describe('Ordnerauswahl', () => {
     const path = folder('gewaehlt')
     electron.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [path] })
     const origin = createFakeWindow()
-    await chooseEnvironment(asWindow(origin))
+    await chooseEnvironment(pageOf(origin))
     expect(electron.showOpenDialog).toHaveBeenCalledWith(origin, expect.objectContaining({ properties: ['openDirectory', 'createDirectory'] }))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'gewaehlt' })
     expect(origin.close).toHaveBeenCalledOnce()
@@ -194,7 +211,7 @@ describe('Ordnerauswahl', () => {
   it('zeigt bei einem Fehler im gewählten Ordner den Hinweis und lässt das Fenster offen', async () => {
     electron.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [join(root, 'weg')] })
     const origin = createFakeWindow()
-    await chooseEnvironment(asWindow(origin))
+    await chooseEnvironment(pageOf(origin))
     expect(showNotice).toHaveBeenCalledOnce()
     expect(origin.close).not.toHaveBeenCalled()
   })
@@ -202,7 +219,7 @@ describe('Ordnerauswahl', () => {
   it('je Fenster läuft nur eine Auswahl, auch nach einem Doppelklick; danach wieder', async () => {
     let finish!: (value: { canceled: boolean; filePaths: string[] }) => void
     electron.showOpenDialog.mockReturnValue(new Promise((resolve) => (finish = resolve)))
-    const origin = asWindow(createFakeWindow())
+    const origin = pageOf(createFakeWindow())
     const first = chooseEnvironment(origin)
     await chooseEnvironment(origin)
     expect(electron.showOpenDialog).toHaveBeenCalledOnce()
@@ -215,7 +232,7 @@ describe('Ordnerauswahl', () => {
 
   it('ein Fehler im Dialog gibt die Sperre wieder frei', async () => {
     electron.showOpenDialog.mockRejectedValueOnce(new Error('kaputt'))
-    const origin = asWindow(createFakeWindow())
+    const origin = pageOf(createFakeWindow())
     await expect(chooseEnvironment(origin)).rejects.toThrow('kaputt')
     electron.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
     await chooseEnvironment(origin)

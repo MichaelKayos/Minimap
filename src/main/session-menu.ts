@@ -2,17 +2,19 @@
  * Das Rechtsklick-Menü einer Kachel. Was darin steht, bestimmt die Oberfläche:
  * Sie weiß, was gerade geht, und führt die Wahl auch aus.
  */
-import { BrowserWindow, Menu, type WebContents } from 'electron'
+import { Menu } from 'electron'
 import { sessions } from '../shared/contract/sessions'
 import { publish } from './ipc/publish'
+import type { Page } from './ports/page'
+import { windowRefOf } from './windows'
 import type { SessionMenuChoice, SessionMenuEntry } from '../shared/session'
 
 export function showSessionMenu(
   sessionId: string,
   entries: SessionMenuEntry[],
-  contents: WebContents
+  contents: Page
 ): void {
-  const window = contents.isDestroyed() ? null : BrowserWindow.fromWebContents(contents)
+  const window = windowRefOf(contents)
   if (!window) return
   Menu.buildFromTemplate(
     entries.map(({ action, label, enabled }) => ({

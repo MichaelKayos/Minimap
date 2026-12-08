@@ -1,5 +1,4 @@
 /** Anfragen des Bereichs Sessions. */
-import type { WebContents } from 'electron'
 import { sessions } from '../../../shared/contract/sessions'
 import type { ResumeSessionResult } from '../../../shared/session'
 import { logError } from '../../logger'
@@ -10,11 +9,12 @@ import { resumeSession, resumingWindow, type ResumeDependencies } from '../../re
 import { showSessionMenu } from '../../session-menu'
 import { cwdInEnvironment, environmentSessions, schedulePush, sessionHistory, sessionOverviews } from '../../sessions'
 import { historyInEnvironment } from '../../session-history'
+import type { Page } from '../../ports/page'
 import type { StopDependencies } from '../../stop'
 import { stopFromWindow } from '../../stop-from-window'
 import { stopAnswerReceived } from '../../stop-question'
 import { terminalOwner } from '../../terminals'
-import { environmentOf, focusWindowOf } from '../../windows'
+import { environmentOf, focusPage } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
@@ -32,7 +32,7 @@ export interface SessionsDependencies {
 async function resumeFrom(
   dependencies: ResumeDependencies,
   sessionId: string,
-  asking: WebContents
+  asking: Page
 ): Promise<ResumeSessionResult> {
   if (await showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
   if (terminalOwner(sessionId)) return { outcome: 'resumed' }
@@ -41,7 +41,7 @@ async function resumeFrom(
   if (result.outcome === 'elsewhere') {
     // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
     const other = resumingWindow(sessionId)
-    if (other) focusWindowOf(other)
+    if (other) focusPage(other)
   }
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   schedulePush()

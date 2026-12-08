@@ -2,7 +2,7 @@
  * Zeigt am Fenster und an der App, dass Sessions dich brauchen (`attention.ts`
  * entscheidet, wann). Unter macOS nicht geprüft.
  */
-import { app, BrowserWindow, nativeImage, type NativeImage } from 'electron'
+import { app, nativeImage, type BaseWindow, type NativeImage } from 'electron'
 import type { Session } from '../shared/session'
 import { attentionOf, dotBitmap, NEEDS_YOU_COLOR, signalsFor, windowTitle } from './attention'
 import { logInfo } from './logger'
@@ -11,10 +11,10 @@ import { messages } from '../shared/i18n/current'
 import type { PlatformId } from './ports/host-platform'
 
 /** Je Fenster die wartenden Sessions der letzten Abfrage. */
-const waitingOf = new WeakMap<BrowserWindow, ReadonlySet<string>>()
+const waitingOf = new WeakMap<BaseWindow, ReadonlySet<string>>()
 /** Je offenes Fenster die Zahl, für die Plakette am Dock. */
-const counts = new Map<BrowserWindow, number>()
-const followed = new WeakSet<BrowserWindow>()
+const counts = new Map<BaseWindow, number>()
+const followed = new WeakSet<BaseWindow>()
 let dot: NativeImage | undefined
 
 function dotImage(): NativeImage {
@@ -31,7 +31,7 @@ function updateDock(host: PlatformId, bounce: boolean): void {
 }
 
 /** Beim ersten Mal: Fokus beendet das Blinken, Schließen zählt das Fenster nicht mehr. */
-function follow(host: PlatformId, window: BrowserWindow): void {
+function follow(host: PlatformId, window: BaseWindow): void {
   if (followed.has(window)) return
   followed.add(window)
   window.on('focus', () => {
@@ -44,7 +44,7 @@ function follow(host: PlatformId, window: BrowserWindow): void {
 }
 
 /** Nach jeder neuen Liste der Sessions eines Fensters. */
-export function showAttention(host: PlatformId, window: BrowserWindow, name: string, sessions: readonly Session[]): void {
+export function showAttention(host: PlatformId, window: BaseWindow, name: string, sessions: readonly Session[]): void {
   if (window.isDestroyed()) return
   follow(host, window)
   const signals = signalsFor(host)

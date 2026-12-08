@@ -63,6 +63,18 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(files.map((file) => file.split(sep).join('/'))).toEqual(['main/adapters/node-pty/win32/pty.ts'])
   })
 
+  it('WebContents und BrowserWindow stehen nur in der Fensterhülle (technik/75)', () => {
+    const shell = ['main/windows.ts', 'main/ipc/sender.ts', 'main/attention-window.ts', 'main/window-state-store.ts']
+    const code = (text: string): string => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
+    const files = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .map((file) => `main/${file.split(sep).join('/')}`)
+      .filter((file) => !file.startsWith('main/app/') && !shell.includes(file))
+      .filter((file) => /\b(WebContents|BrowserWindow)\b/.test(code(readFileSync(join('src', file), 'utf8'))))
+
+    expect(files).toEqual([])
+  })
+
   it('erlaubt electron außerhalb der Funktionen', async () => {
     const found = await findings('src/main/adapters/electron/probe.ts', "import { app } from 'electron'\nexport const x = app\n")
 
@@ -254,7 +266,22 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/explorer/preview-watch.ts',
         'src/main/explorer/watch.ts',
         'src/main/git/branch-watch.ts',
-        'src/main/workflow/watch.ts'
+        'src/main/workflow/watch.ts',
+        // Besitz nach page.id (technik/74)
+        'src/main/terminals.ts',
+        'src/main/start-terminal.ts',
+        'src/main/resume.ts',
+        'src/main/new-session.ts',
+        'src/main/stop-from-window.ts',
+        // Fenster-Register und Routen auf Page (technik/75)
+        'src/main/ipc/routes/environments.ts',
+        'src/main/ipc/routes/new-session.ts',
+        'src/main/ipc/routes/sessions.ts',
+        'src/main/ipc/routes/terminal.ts',
+        'src/main/ipc/routes/window.ts',
+        'src/main/quit-question.ts',
+        'src/main/sessions/index.ts',
+        'src/main/window-notice.ts'
       ]
 
       expect(listed.filter((file) => free.includes(file))).toEqual([])

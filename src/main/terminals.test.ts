@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron'
+import type { Page } from './ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { checkedAttachId } from './adapters/claude-cli'
 import { endScopeOf } from './ipc/window-scope'
@@ -11,6 +11,10 @@ import {
   terminalOwner, writeTerminal
 } from './terminals'
 
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
+
 const platform = {
   claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive: (data: string) => void) => ({ receive, release() {} }) })
 }
@@ -21,8 +25,8 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
   const ptys = fakePtyPort()
   try {
     attachTerminal(platform, { id: sessionId, attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, {
-      isDestroyed: () => true
-    } as WebContents, ptys.port)
+      id: pageId(), isDestroyed: () => true
+    } as Page, ptys.port)
 
     const closed = closeTerminal(sessionId)
     const timedOut = expect(closed).rejects.toMatchObject({
@@ -44,7 +48,7 @@ it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () =
   const recorded: TimedOperation[] = []
   collectTimings((timing) => recorded.push(timing))
   const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
-  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
   try {
     attachTerminal(platform, { id: 'zeiten-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
     ptys.last().output('Inhalt')
@@ -66,7 +70,7 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
   it('schickt nach 3 s force hinterher', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort()
-    const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+    const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
     try {
       attachTerminal(platform, { id: 'force-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
       const closed = closeTerminal('force-test').catch(() => {})
@@ -84,7 +88,7 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
   it('zählt die 3 s erst ab dem Start der PTY', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort({ startedAtOnce: false })
-    const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+    const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
     try {
       attachTerminal(platform, { id: 'start-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
       const closed = closeTerminal('start-test').catch(() => {})
@@ -103,7 +107,7 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
 
 it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
   const ptys = fakePtyPort()
-  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
   attachTerminal(platform, { id: 'bereich-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
   expect(isAttached('bereich-test')).toBe(true)
 
@@ -115,8 +119,8 @@ it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
 
 it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () => {
   const ptys = fakePtyPort()
-  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
-  const other = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const other = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
   const done = attachStarting('groesse-test', owner)
   resizeTerminal('groesse-test', { cols: 120, rows: 40 }, owner)
   // Ein anderes Fenster ändert nichts an diesem Anhängen.
@@ -136,7 +140,7 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () 
 
 it('meldet eine verlorene Verbindung mit ihrem eigenen Exit-Code', () => {
   const ptys = fakePtyPort()
-  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents & { send: ReturnType<typeof vi.fn> }
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
   attachTerminal(platform, { id: 'verloren-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, { sessionId: 'verloren-test', exitCode: CONNECTION_LOST_EXIT_CODE })
@@ -144,7 +148,7 @@ it('meldet eine verlorene Verbindung mit ihrem eigenen Exit-Code', () => {
 
 it('schreibt den Hinweis zum Ende vor dem Ende ins Terminal, wie früher der Windows-Helfer', () => {
   const ptys = fakePtyPort()
-  const owner = { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents & { send: ReturnType<typeof vi.fn> }
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
   attachTerminal(platform, { id: 'hinweis-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
   ptys.last().output('Hallo')
   ptys.last().exit({ kind: 'host-lost' })
@@ -155,8 +159,8 @@ it('schreibt den Hinweis zum Ende vor dem Ende ins Terminal, wie früher der Win
   ])
 })
 
-function window(): WebContents & { send: ReturnType<typeof vi.fn> } {
-  return { isDestroyed: () => false, send: vi.fn() } as unknown as WebContents & { send: ReturnType<typeof vi.fn> }
+function window(): Page & { send: ReturnType<typeof vi.fn> } {
+  return { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
 }
 
 describe('Wem ein Terminal gehört', () => {
@@ -172,6 +176,24 @@ describe('Wem ein Terminal gehört', () => {
     expect(terminalOwner('besitz-test')).toBe(owner)
     endScopeOf(owner)
     expect(terminalOwner('besitz-test')).toBeUndefined()
+  })
+
+  it('zwei Objekte mit derselben id sind ein Besitzer (technik/74)', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    // Wie eine Hülle, die ein Host je Aufruf neu baut: anderes Objekt, dieselbe Seite.
+    const same = { ...owner }
+    const session = { id: 'gleiche-id-test', attachId: checkedAttachId('abc'), cwd: '' }
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port)).toBe(true)
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port)).toBe(true)
+    writeTerminal('gleiche-id-test', 'eigen', same)
+    resizeTerminal('gleiche-id-test', { cols: 100, rows: 30 }, same)
+
+    expect(ptys.spawned).toHaveLength(1)
+    expect(ptys.last().written).toEqual(['eigen'])
+    expect(ptys.last().resized).toEqual([[100, 30]])
+    endScopeOf(owner)
+    expect(terminalOwner('gleiche-id-test')).toBeUndefined()
   })
 
   it('Tippen und Größe aus einem fremden Fenster gehen ins Leere', () => {

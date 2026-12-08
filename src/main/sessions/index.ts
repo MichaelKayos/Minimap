@@ -8,7 +8,7 @@ import { recentEnvironments } from '../open-environment'
 import { timeOperation } from '../../shared/timing'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
-import { environmentWindowContents, startWindowContents } from '../windows'
+import { environmentPages, startPage, windowRefOf } from '../windows'
 import type {
   ClaudeData,
   DesktopArchive,
@@ -29,7 +29,6 @@ import {
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import { appData } from '../app-data'
 import { logError } from '../logger'
-import { BrowserWindow } from 'electron'
 import { showAttention } from '../attention-window'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
@@ -109,7 +108,7 @@ function transcriptChanged(change?: TranscriptChange): void {
 }
 
 function hasOpenWindow(): boolean {
-  return !!startWindowContents() || environmentWindowContents().length > 0
+  return !!startPage() || environmentPages().length > 0
 }
 
 // Ohne offenes Fenster ruht die Abfrage.
@@ -186,7 +185,7 @@ export async function sessionInEnvironment(environmentPath: string, sessionId: s
 
 /** Die Sessions aller offenen Umgebungs-Fenster. */
 export async function openWindowSessions(): Promise<Session[]> {
-  const windows = environmentWindowContents()
+  const windows = environmentPages()
   if (!windows.length) return []
   const liveActivity = watchedActivity()
   const watched = await watchedTranscripts()
@@ -261,23 +260,23 @@ function startPush(): Promise<void> {
 /** Schickt jedem Fenster seinen neuen Stand. Nie zwei Läufe zugleich. */
 async function push(): Promise<void> {
   try {
-    const targets = environmentWindowContents()
+    const targets = environmentPages()
     if (!hasOpenWindow()) return
     const watched = await watchedTranscripts()
     const desktop = await watchedDesktopArchive()
     const all = await sessionList.read()
-    for (const { environment, contents } of targets) {
+    for (const { environment, page } of targets) {
       const live = watchedActivity()
       const sessions = await timeOperation('sessions.project', () =>
         sessionsOf(environment.path, all, watched, desktop, live, startedFrom())
       )
       // Das Fenster kann inzwischen zu sein.
-      if (contents.isDestroyed()) continue
-      publish(contents, contract.changed, sessions)
-      const window = BrowserWindow.fromWebContents(contents)
+      if (page.isDestroyed()) continue
+      publish(page, contract.changed, sessions)
+      const window = windowRefOf(page)
       if (window) showAttention(ready().platform.id, window, environment.name, sessions)
     }
-    const start = startWindowContents()
+    const start = startPage()
     if (start && !start.isDestroyed()) {
       const overviews = await overviewsOf(all, watched, desktop)
       if (!start.isDestroyed()) publish(start, contract.overviewsChanged, overviews)

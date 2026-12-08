@@ -4,19 +4,19 @@
  * der Hinweis zu `bypassPermissions` gilt; über Pipes bricht es dann nur ab.
  * Der Nutzer antwortet im Terminal, die App nimmt nichts an.
  */
-import type { WebContents } from 'electron'
 import { newSession } from '../shared/contract/new-session'
 import type { StartTerminalData, TerminalSize } from '../shared/terminal'
 import { terminalNotice } from '../shared/terminal-notice'
 import { publish } from './ipc/publish'
 import { scopeOf } from './ipc/window-scope'
+import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { PtyHandle, PtyPort } from './ports/pty'
 import { exitCodeOfPty, ptyEnvironment } from './terminal-pty'
 
 interface StartTerminal {
-  owner: WebContents
+  owner: Page
   pty: PtyHandle
 }
 
@@ -29,19 +29,19 @@ export const COLLECTED_LIMIT = 64 * 1024
 /** Die laufenden Terminals, nach Fenster und Nummer des Starts. */
 const running = new Map<string, StartTerminal>()
 
-const keyOf = (owner: WebContents, requestId: number): string => `${owner.id}:${requestId}`
+const keyOf = (owner: Page, requestId: number): string => `${owner.id}:${requestId}`
 
 /** Nur das Fenster, das gestartet hat, tippt und ändert die Größe. */
-function own(owner: WebContents, requestId: number): StartTerminal | undefined {
+function own(owner: Page, requestId: number): StartTerminal | undefined {
   const terminal = running.get(keyOf(owner, requestId))
-  return terminal?.owner === owner ? terminal : undefined
+  return terminal?.owner.id === owner.id ? terminal : undefined
 }
 
-export function writeStartTerminal(owner: WebContents, requestId: number, data: string): void {
+export function writeStartTerminal(owner: Page, requestId: number, data: string): void {
   own(owner, requestId)?.pty.write(data)
 }
 
-export function resizeStartTerminal(owner: WebContents, requestId: number, size: TerminalSize): void {
+export function resizeStartTerminal(owner: Page, requestId: number, size: TerminalSize): void {
   own(owner, requestId)?.pty.resize(size.cols, size.rows)
 }
 
@@ -50,7 +50,7 @@ function kill({ pty }: StartTerminal): void {
 }
 
 /** Das Fenster verlässt die Bestätigung: Claude Code hört auf, ohne Session. */
-export function closeStartTerminal(owner: WebContents, requestId: number): void {
+export function closeStartTerminal(owner: Page, requestId: number): void {
   const terminal = own(owner, requestId)
   if (terminal) kill(terminal)
 }
@@ -65,7 +65,7 @@ export function runInStartTerminal(
   args: readonly string[],
   cwd: string,
   size: TerminalSize,
-  owner: WebContents,
+  owner: Page,
   requestId: number,
   ptyPort: PtyPort,
   stop?: AbortSignal

@@ -3,7 +3,6 @@
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
 import { stripVTControlCharacters } from 'node:util'
-import type { WebContents } from 'electron'
 import { Failed, failureOf } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 import type { StartSessionResult } from '../shared/session'
@@ -17,15 +16,16 @@ import type { ClaudeData } from './ports/claude-data'
 import type { HostPlatform } from './ports/host-platform'
 import { isAttached } from './terminals'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
+import type { Page } from './ports/page'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
-const pending = new Map<Promise<StartSessionResult>, WebContents>()
+const pending = new Map<Promise<StartSessionResult>, Page>()
 /**
  * Neue Sessions, die ihr Fenster noch nicht angehängt hat. Nur dieses darf es:
  * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
  * ID aus dem Start: `claude agents` nennt eine frische Session oft noch nicht.
  */
-const reserved = new Map<string, { owner: WebContents; attachId: AttachId }>()
+const reserved = new Map<string, { owner: Page; attachId: AttachId }>()
 
 export type { StartInput }
 
@@ -146,7 +146,7 @@ export function startNewSession(
   dependencies: NewSessionDependencies,
   environmentPath: string,
   input: StartInput,
-  owner: WebContents,
+  owner: Page,
   progress: (phase: StartPhase) => void = () => {},
   viaTerminal?: RunInTerminal
 ): Promise<StartSessionResult> {
@@ -177,11 +177,11 @@ export function startNewSession(
  */
 export async function mayAttach(
   sessionId: string,
-  asking: WebContents
+  asking: Page
 ): Promise<false | { attachId?: AttachId | undefined }> {
-  await Promise.all([...pending].filter(([, owner]) => owner !== asking).map(([result]) => result))
+  await Promise.all([...pending].filter(([, owner]) => owner.id !== asking.id).map(([result]) => result))
   const reservation = reserved.get(sessionId)
-  if (reservation && reservation.owner !== asking) return false
+  if (reservation && reservation.owner.id !== asking.id) return false
   reserved.delete(sessionId)
   return { attachId: reservation?.attachId }
 }
@@ -190,8 +190,8 @@ export async function mayAttach(
 const reservedOfWindow = new WindowPart<Disposable>()
 
 /** Gibt frei, was ein Fenster noch nicht angehängt hat. */
-export function releaseNewSessionsOf(owner: WebContents): void {
+export function releaseNewSessionsOf(owner: Page): void {
   for (const [sessionId, reservation] of reserved) {
-    if (reservation.owner === owner) reserved.delete(sessionId)
+    if (reservation.owner.id === owner.id) reserved.delete(sessionId)
   }
 }

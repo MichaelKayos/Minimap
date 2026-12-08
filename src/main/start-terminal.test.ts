@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import type { WebContents } from 'electron'
+import type { Page } from './ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { newSession } from '../shared/contract/new-session'
 import { endScopeOf } from './ipc/window-scope'
@@ -25,7 +25,7 @@ function window() {
     isDestroyed: () => false,
     send: (channel: string, value: unknown) => void sent.push({ channel, value })
   })
-  return { owner: owner as unknown as WebContents & EventEmitter, sent }
+  return { owner: owner as unknown as Page & EventEmitter, sent }
 }
 
 /** Ein Port, dessen PTYs beim Beenden mit Code 1 enden. Ausgabe und Ende bestimmt der Test. */
@@ -68,6 +68,20 @@ describe('claude --bg im Terminal des Fensters', () => {
       { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'backgrounded · abc' } }
     ])
     expect(owner.eventNames()).toEqual([])
+  })
+
+  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+    const { owner } = window()
+    const same = { id: owner.id, isDestroyed: () => false } as Page
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 3, ptys.port)
+    writeStartTerminal(same, 3, '\r')
+    resizeStartTerminal(same, 3, { cols: 120, rows: 40 })
+    expect(ptys.last().written).toEqual(['\r'])
+    expect(ptys.last().resized).toEqual([[120, 40]])
+    closeStartTerminal(same, 3)
+    expect(ptys.last().kills).toEqual(['terminate'])
+    await expect(run).resolves.toMatchObject({ exitCode: 1 })
   })
 
   it('bricht ab, wenn das Fenster die Bestätigung verlässt', async () => {
