@@ -19,7 +19,7 @@ const OVERLAY_SYMBOL_COLOR = '#a4afbf'
 const TRAFFIC_LIGHTS = { x: 14, y: (TITLE_BAR_HEIGHT - 14) / 2 }
 
 /** Die Optionen des Rahmens, wie `new BrowserWindow` sie nimmt. */
-export interface FrameOptions {
+interface FrameOptions {
   titleBarStyle: 'hidden'
   titleBarOverlay?: { color: string; symbolColor: string; height: number }
   trafficLightPosition?: { x: number; y: number }
@@ -43,14 +43,14 @@ export function overlayHeight(zoomFactor: number): number {
 }
 
 /** Ein Fenster mit Fensterknöpfen, so weit es hier gebraucht wird. */
-export interface OverlayWindow {
+interface OverlayWindow {
   isDestroyed(): boolean
   setTitleBarOverlay(options: { height: number }): void
   webContents: { getZoomFactor(): number }
 }
 
 /** Ein Fenster, dessen Seite zoomt. */
-export interface ZoomWindow extends OverlayWindow {
+interface ZoomWindow extends OverlayWindow {
   webContents: { getZoomFactor(): number; getZoomLevel(): number; setZoomLevel(level: number): void }
 }
 
@@ -85,7 +85,7 @@ interface PagePoint {
 }
 
 /** Ein Menü, das als Popup an einem Fenster aufgeht. */
-export interface PopupMenu<W> {
+interface PopupMenu<W> {
   popup(options: { window: W; x: number; y: number }): void
 }
 
