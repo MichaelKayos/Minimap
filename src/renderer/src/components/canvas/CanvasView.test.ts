@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountWithApp } from '../../../../../tests/unit/mount'
 import type { CanvasSaveResult } from '../../../../shared/canvas/model'
+import { useEditingStore } from '../../stores/editing'
 import CanvasView from './CanvasView.vue'
 
 // Vue Flow braucht eine echte Fläche; hier steht ein Platzhalter, dessen Ereignisse die Tests selbst auslösen.
@@ -70,11 +71,13 @@ const FileSearchStub = defineComponent({
 /** Jede Ansicht hängt am Fenster (Tasten) und an der Fake-API; keine darf in den nächsten Test hineinwirken. */
 const opened: { unmount(): void }[] = []
 
-/** happy-dom kennt `window.confirm` nicht. */
-function stubConfirm(answer = false): ReturnType<typeof vi.fn> {
-  const confirm = vi.fn(() => answer)
-  Object.defineProperty(window, 'confirm', { value: confirm, configurable: true, writable: true })
-  return confirm
+/** Antwortet auf die Rückfrage der App (`editing.ask`) mit dieser Wahl; gibt die Frage zurück. */
+async function answerAsk(choice: string): Promise<NonNullable<ReturnType<typeof useEditingStore>['asking']>> {
+  const editing = useEditingStore()
+  await vi.waitFor(() => expect(editing.asking).toBeDefined())
+  const asked = editing.asking!
+  asked.resolve(choice === 'cancel' ? asked.cancelId : choice)
+  return asked
 }
 
 interface Options {
@@ -430,16 +433,14 @@ describe('CanvasView', () => {
 
   describe('Schließen', () => {
     it('lässt eine unveränderte Canvas ohne Frage schließen', async () => {
-      const confirm = stubConfirm(true)
       const { wrapper } = await open()
       expect(await (wrapper.vm as unknown as { confirmLeave(): Promise<boolean> }).confirmLeave()).toBe(true)
-      expect(confirm).not.toHaveBeenCalled()
+      expect(useEditingStore().asking).toBeUndefined()
       wrapper.unmount()
     })
 
     it('schreibt vor dem Schließen und fragt erst, wenn es dreimal scheitert', async () => {
       vi.useFakeTimers()
-      const confirm = stubConfirm(false)
       const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
@@ -447,21 +448,38 @@ describe('CanvasView', () => {
       await wrapper.get('button.remove').trigger('click')
       const leave = (wrapper.vm as unknown as { confirmLeave(): Promise<boolean> }).confirmLeave()
       await vi.advanceTimersByTimeAsync(1000)
+      vi.useRealTimers()
+      const asked = await answerAsk('cancel')
+      expect(asked.message).toContain('Änderungen')
+      expect(asked.choices.map(({ id }) => id)).toEqual(['discard', 'cancel'])
       expect(await leave).toBe(false)
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Änderungen'))
       expect(api.canvas.save.mock.calls.length).toBeGreaterThanOrEqual(3)
       wrapper.unmount()
     })
 
+    it('lässt nach „Verwerfen“ in der Rückfrage der App schließen', async () => {
+      vi.useFakeTimers()
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const { wrapper } = await open({ save })
+      flow.selectedNodes.value = [{ id: 'a' }]
+      await flushPromises()
+      await wrapper.get('button.remove').trigger('click')
+      const leave = (wrapper.vm as unknown as { confirmLeave(): Promise<boolean> }).confirmLeave()
+      await vi.advanceTimersByTimeAsync(1000)
+      vi.useRealTimers()
+      await answerAsk('discard')
+      expect(await leave).toBe(true)
+      wrapper.unmount()
+    })
+
     it('lässt nach erfolgreichem Schreiben ohne Frage schließen', async () => {
-      const confirm = stubConfirm(true)
       const { wrapper, api } = await open()
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
       await wrapper.get('button.remove').trigger('click')
       expect(await (wrapper.vm as unknown as { confirmLeave(): Promise<boolean> }).confirmLeave()).toBe(true)
       expect(written(api).nodes.map((n) => n.id)).toEqual(['b'])
-      expect(confirm).not.toHaveBeenCalled()
+      expect(useEditingStore().asking).toBeUndefined()
       wrapper.unmount()
     })
 
