@@ -1,9 +1,9 @@
 /** „Beenden“ aus einem Fenster: mit Rückfrage und Meldung. */
-import type { WebContents } from 'electron'
 import type { StopPhase } from '../shared/session-progress'
 import { messages } from '../shared/i18n/current'
 import { timeOperation } from '../shared/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
+import type { Page } from './ports/page'
 import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'
 import { detailOf, showNotice } from './window-notice'
@@ -12,7 +12,7 @@ import { detailOf, showNotice } from './window-notice'
 const requested = new Set<string>()
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
-function confirmed(contents: WebContents, title: string, attached = false): Promise<boolean> {
+function confirmed(contents: Page, title: string, attached = false): Promise<boolean> {
   const text = messages().dialogs.stop
   return askStop(contents, {
     message: attached ? text.question(title) : text.stillRunning(title),
@@ -24,7 +24,7 @@ interface StopRequest {
   deps: StopDependencies
   sessionId: string
   title: string
-  contents: WebContents
+  contents: Page
   progress: (phase: StopPhase) => void
 }
 
@@ -72,7 +72,7 @@ export async function stopFromWindow(
   deps: StopDependencies,
   sessionId: string,
   title: string,
-  contents: WebContents,
+  contents: Page,
   progress: (phase: StopPhase) => void
 ): Promise<boolean> {
   if (requested.has(sessionId)) return false

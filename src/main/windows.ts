@@ -17,6 +17,7 @@ import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
 import { askToLeave } from './leave'
+import type { Page } from './ports/page'
 
 let startWindow: BrowserWindow | undefined
 /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
@@ -148,8 +149,9 @@ export function bringAppToFront(): void {
   else showStartWindow()
 }
 
-export function focusWindowOf(contents: WebContents): void {
-  const window = BrowserWindow.fromWebContents(contents)
+/** Das Fenster der Seite nach vorn. Gefunden wird es über die `id` der Seite. */
+export function focusWindowOf(page: Pick<Page, 'id'>): void {
+  const window = BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.webContents.id === page.id)
   if (window) bringToFront(window)
 }
 

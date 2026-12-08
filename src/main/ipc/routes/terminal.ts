@@ -34,11 +34,11 @@ import { disposeAll } from './dispose-all'
  */
 export async function showTerminalElsewhere(sessionId: string, asking: WebContents): Promise<boolean> {
   const owner = terminalOwner(sessionId)
-  if (!owner || owner === asking) return false
+  if (!owner || owner.id === asking.id) return false
   const environment = environmentOf(asking)
   if (!environment || !(await sessionInEnvironment(environment.path, sessionId))) return false
   // Das Fenster kann beim Warten zugegangen sein.
-  if (owner.isDestroyed() || terminalOwner(sessionId) !== owner) return false
+  if (owner.isDestroyed() || terminalOwner(sessionId)?.id !== owner.id) return false
   focusWindowOf(owner)
   publish(owner, terminal.show, sessionId)
   return true
@@ -93,7 +93,7 @@ async function attachNow(
   const environment = asking.isDestroyed() ? null : environmentOf(asking)
   // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
   const owner = terminalOwner(sessionId)
-  if (owner && owner !== asking) return false
+  if (owner && owner.id !== asking.id) return false
   if (!environment || !attachId) {
     // Mit dem, was die App dazu wusste: Der Fehler lässt sich sonst nicht nachvollziehen.
     logError('Session anhängen', new Error(

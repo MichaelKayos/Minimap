@@ -12,6 +12,10 @@ import type { AppRouter } from '../sender'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from './terminal'
 import { fakePtyPort } from '../../../../tests/fakes/pty'
 
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
+
 vi.mock('electron', () => ({}))
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
 vi.mock('../../new-session', () => ({ mayAttach: vi.fn() }))
@@ -67,7 +71,7 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
   return (sessionId, sender) => Promise.resolve(attach({ sessionId, size: { cols: 80, rows: 24 } }, sender))
 }
 
-const window = (destroyed = false): WebContents => ({ isDestroyed: () => destroyed }) as WebContents
+const window = (destroyed = false): WebContents => ({ id: pageId(), isDestroyed: () => destroyed }) as WebContents
 
 /** Die kurze ID, mit der `attachTerminal` startete. */
 const startedWith = (): unknown => vi.mocked(attachTerminal).mock.calls[0]?.[1].attachId

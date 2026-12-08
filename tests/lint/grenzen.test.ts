@@ -254,7 +254,13 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/explorer/preview-watch.ts',
         'src/main/explorer/watch.ts',
         'src/main/git/branch-watch.ts',
-        'src/main/workflow/watch.ts'
+        'src/main/workflow/watch.ts',
+        // Besitz nach page.id (technik/74)
+        'src/main/terminals.ts',
+        'src/main/start-terminal.ts',
+        'src/main/resume.ts',
+        'src/main/new-session.ts',
+        'src/main/stop-from-window.ts'
       ]
 
       expect(listed.filter((file) => free.includes(file))).toEqual([])

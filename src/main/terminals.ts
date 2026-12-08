@@ -3,13 +3,13 @@
  * PTY. Jede Session ist in der ganzen App höchstens einmal offen. Die Sessions
  * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet.
  */
-import type { WebContents } from 'electron'
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 import { terminalNotice } from '../shared/terminal-notice'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
+import type { Page } from './ports/page'
 import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
 import { attachCommand, type AttachId } from './adapters/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
@@ -24,8 +24,8 @@ const SHOW_ALL_AFTER_MS = 10_000
 
 interface Attachment {
   pty: PtyHandle
-  /** Das Fenster, das dieses Terminal zeigt. */
-  owner: WebContents
+  /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
+  owner: Page
   timings: TerminalTimings
 }
 
@@ -41,10 +41,10 @@ let changed: (exitedId?: string) => void = () => {}
  * Anhängen, die noch auf ihre kurze ID warten, nach der ID der Session. Eine
  * Größe, die bis dahin kommt, gilt beim Start der PTY (T10).
  */
-const attaching = new Map<string, { owner: WebContents; size?: TerminalSize }>()
+const attaching = new Map<string, { owner: Page; size?: TerminalSize }>()
 
 /** Das Fenster beginnt, die Session anzuhängen. Das Ergebnis beendet es. */
-export function attachStarting(sessionId: string, owner: WebContents): () => void {
+export function attachStarting(sessionId: string, owner: Page): () => void {
   const entry = { owner }
   attaching.set(sessionId, entry)
   return () => {
@@ -70,7 +70,7 @@ export function hasTerminalWork(sessionId: string): boolean {
 }
 
 /** Das Fenster, in dem die Session offen ist. */
-export function terminalOwner(sessionId: string): WebContents | undefined {
+export function terminalOwner(sessionId: string): Page | undefined {
   return attachments.get(sessionId)?.owner
 }
 
@@ -83,13 +83,13 @@ export function attachTerminal(
   platform: Pick<HostPlatform, 'claudeTerminal'>,
   session: { id: string; attachId: AttachId; cwd: string },
   size: TerminalSize,
-  owner: WebContents,
+  owner: Page,
   ptyPort: PtyPort
 ): boolean {
   const open = attachments.get(session.id)
-  if (open) return open.owner === owner
+  if (open) return open.owner.id === owner.id
   const waiting = attaching.get(session.id)
-  if (waiting?.owner === owner && waiting.size) size = waiting.size
+  if (waiting?.owner.id === owner.id && waiting.size) size = waiting.size
 
   const command = attachCommand(platform, session.attachId)
   const pty = ptyPort.spawn({
@@ -136,23 +136,23 @@ export function attachTerminal(
 }
 
 /** Das Terminal der Session, wenn dieses Fenster es zeigt. */
-function ownPty(sessionId: string, owner: WebContents): PtyHandle | undefined {
+function ownPty(sessionId: string, owner: Page): PtyHandle | undefined {
   const attachment = attachments.get(sessionId)
-  return attachment?.owner === owner ? attachment.pty : undefined
+  return attachment?.owner.id === owner.id ? attachment.pty : undefined
 }
 
-export function writeTerminal(sessionId: string, data: string, owner: WebContents): void {
+export function writeTerminal(sessionId: string, data: string, owner: Page): void {
   ownPty(sessionId, owner)?.write(data)
 }
 
-export function resizeTerminal(sessionId: string, size: TerminalSize, owner: WebContents): void {
+export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Page): void {
   const attachment = attachments.get(sessionId)
   if (!attachment) {
     const waiting = attaching.get(sessionId)
-    if (waiting?.owner === owner) waiting.size = size
+    if (waiting?.owner.id === owner.id) waiting.size = size
     return
   }
-  if (attachment.owner !== owner) return
+  if (attachment.owner.id !== owner.id) return
   attachment.timings.resized()
   attachment.pty.resize(size.cols, size.rows)
 }
@@ -161,7 +161,7 @@ export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Web
 const SCREEN_TIMEOUT_MS = 1_000
 
 interface ScreenRequest {
-  owner: WebContents
+  owner: Page
   answer(screen: TerminalScreen): void
 }
 
@@ -173,14 +173,14 @@ let lastScreenRequest = 0
 export function terminalScreenReceived(
   requestId: number,
   screen: TerminalScreen,
-  from: WebContents
+  from: Page
 ): void {
   const request = screenRequests.get(requestId)
-  if (request?.owner === from) request.answer(screen)
+  if (request?.owner.id === from.id) request.answer(screen)
 }
 
 /** Den Bildschirm kennt nur das Fenster: Dort läuft xterm.js. */
-function askScreen(owner: WebContents, sessionId: string): Promise<TerminalScreen | undefined> {
+function askScreen(owner: Page, sessionId: string): Promise<TerminalScreen | undefined> {
   if (owner.isDestroyed()) return Promise.resolve(undefined)
   const requestId = ++lastScreenRequest
   return new Promise((resolve) => {
@@ -281,8 +281,8 @@ export async function closeTerminal(sessionId: string): Promise<void> {
 }
 
 /** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */
-function detachTerminalsOf(owner: WebContents): void {
-  const own = [...attachments].filter(([, attachment]) => attachment.owner === owner)
+function detachTerminalsOf(owner: Page): void {
+  const own = [...attachments].filter(([, attachment]) => attachment.owner.id === owner.id)
   for (const [sessionId, attachment] of own) detach(sessionId, attachment)
   if (own.length) changed()
 }

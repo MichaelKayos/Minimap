@@ -9,7 +9,6 @@
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
  */
-import type { WebContents } from 'electron'
 import type { ResumeSessionResult } from '../shared/session'
 import { messages } from '../shared/i18n/current'
 import { Failed, failureOf } from '../shared/failure'
@@ -18,6 +17,7 @@ import type { AttachId, ClaudeCli } from './ports/claude-cli'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
+import type { Page } from './ports/page'
 
 export interface ResumeDependencies {
   cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove'>
@@ -36,7 +36,7 @@ export interface ResumeClaim {
 }
 
 interface Claim extends ResumeClaim {
-  owner: WebContents
+  owner: Page
   result: Promise<ResumeSessionResult>
   /** Das Ergebnis steht noch aus. */
   pending: boolean
@@ -57,10 +57,10 @@ export function resumeSession(
   deps: ResumeDependencies,
   environmentPath: string,
   sessionId: string,
-  owner: WebContents
+  owner: Page
 ): Promise<ResumeSessionResult> {
   const current = claims.get(sessionId)
-  if (current && current.owner !== owner) return Promise.resolve({ outcome: 'elsewhere' })
+  if (current && current.owner.id !== owner.id) return Promise.resolve({ outcome: 'elsewhere' })
   // Ein Doppelklick bekommt das Ergebnis des laufenden Starts.
   if (current?.pending) return current.result
   const result = resume(deps, environmentPath, sessionId).then(
@@ -95,7 +95,7 @@ export function isResuming(sessionId: string): boolean {
 }
 
 /** Das Fenster, das die Session fortsetzt und noch nicht angehängt hat. */
-export function resumingWindow(sessionId: string): WebContents | undefined {
+export function resumingWindow(sessionId: string): Page | undefined {
   const owner = claims.get(sessionId)?.owner
   return owner?.isDestroyed() ? undefined : owner
 }
@@ -107,30 +107,30 @@ export function resumingWindow(sessionId: string): WebContents | undefined {
  */
 export async function resumeClaimFor(
   sessionId: string,
-  asking: WebContents
+  asking: Page
 ): Promise<ResumeClaim | false> {
   await Promise.all([...claims.values()].map(({ result }) => result))
   const claim = claims.get(sessionId)
   if (!claim) return {}
-  return claim.owner === asking ? { attachId: claim.attachId } : false
+  return claim.owner.id === asking.id ? { attachId: claim.attachId } : false
 }
 
 /**
  * Nach dem Anhängen, gelungen oder nicht, ist die Session nicht mehr
  * reserviert. Bis dahin kommt kein anderes Fenster dazwischen.
  */
-export function releaseResume(sessionId: string, owner: WebContents): void {
+export function releaseResume(sessionId: string, owner: Page): void {
   const claim = claims.get(sessionId)
-  if (claim && claim.owner === owner && !claim.pending) claims.delete(sessionId)
+  if (claim && claim.owner.id === owner.id && !claim.pending) claims.delete(sessionId)
 }
 
 /**
  * Gibt frei, was ein Fenster noch nicht angehängt hat. Ein laufendes
  * Fortsetzen bleibt reserviert, bis es fertig ist: Sonst begänne ein zweites.
  */
-function releaseResumesOf(owner: WebContents): void {
+function releaseResumesOf(owner: Page): void {
   for (const [sessionId, claim] of claims) {
-    if (claim.owner !== owner) continue
+    if (claim.owner.id !== owner.id) continue
     if (claim.pending) claim.abandoned = true
     else claims.delete(sessionId)
   }

@@ -99,11 +99,6 @@
       "count": 1
     }
   },
-  "src/main/new-session.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/open-environment.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -119,32 +114,12 @@
       "count": 1
     }
   },
-  "src/main/resume.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/session-menu.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
   "src/main/sessions/index.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/start-terminal.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/stop-from-window.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/terminals.ts": {
     "no-restricted-imports": {
       "count": 1
     }

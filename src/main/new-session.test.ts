@@ -2,12 +2,16 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { WebContents } from 'electron'
+import type { Page } from './ports/page'
 import { useLanguage } from '../shared/i18n/current'
 import { claudeCli } from './adapters/claude-cli'
 import { claudeData } from './adapters/claude-data'
 import { mayAttach, releaseNewSessionsOf, startNewSession, type NewSessionDependencies } from './new-session'
 import type { ClaudeProcess } from './ports/claude-cli'
+
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
 
 /** Wie auf dem System, auf dem der Test läuft. */
 const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
@@ -39,7 +43,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
     { test: 'fragt bei einem beendeten Job neu ab', override: { state: 'stopped' }, cliFallback: true }
   ])('$test', async ({ override, cliFallback }) => {
     const root = await mkdtemp(join(tmpdir(), 'minimap-new-session-'))
-    const owner = { isDestroyed: () => false } as WebContents
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
     const lookup = vi.fn(async () => sessionId)
     try {
       const cwd = await realpath(root)
@@ -54,7 +58,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
       expect(result).toEqual({ ok: true, sessionId })
       expect(lookup).toHaveBeenCalledTimes(cliFallback ? 1 : 0)
       // Das Fenster hängt sie mit der kurzen ID aus dem Start an, ein anderes nicht.
-      expect(await mayAttach(sessionId, { isDestroyed: () => false } as WebContents)).toBe(false)
+      expect(await mayAttach(sessionId, { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
       expect(await mayAttach(sessionId, owner)).toEqual({ attachId })
     } finally {
       releaseNewSessionsOf(owner)
@@ -65,7 +69,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
 
 describe('Fehler beim Start einer Claude-Session', () => {
   const folder = import.meta.dirname
-  const owner = {} as WebContents
+  const owner = { id: pageId() } as Page
 
   it('erkennt den Vertrauensfehler, den ein Terminal in der App lösen kann', async () => {
     const start = startNewSession(dependencies(async () => ({
@@ -146,7 +150,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
 
   it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
-    const owner = { isDestroyed: () => false } as WebContents
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
     const lookup = vi.fn(async (attachId: string) => attachId === 'e122b841' ? 'volle-id' : undefined)
     const viaTerminal = vi.fn(async () => ({
       // Rückfrage, Titel mit Pfad samt „\“, Schreibmarke statt Zeilenumbruch.
@@ -166,9 +170,25 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     }
   })
 
+  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const same = { ...owner }
+    const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
+    try {
+      const result = await startNewSession(
+        dependencies(runClaude, async () => 'gleiche-id'), folder, { folder: '' }, owner, () => {}, viaTerminal
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'gleiche-id' })
+      expect(await mayAttach('gleiche-id', { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
+      expect(await mayAttach('gleiche-id', same)).toEqual({ attachId: 'e122b841' })
+    } finally {
+      releaseNewSessionsOf(owner)
+    }
+  })
+
   it('bietet nach einem Abbruch im Terminal die Bestätigung wieder an', async () => {
     const viaTerminal = vi.fn(async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 }))
-    const result = await startNewSession(dependencies(runClaude), folder, { folder: '' }, {} as WebContents, () => {}, viaTerminal)
+    const result = await startNewSession(dependencies(runClaude), folder, { folder: '' }, { id: pageId() } as Page, () => {}, viaTerminal)
     expect(result).toMatchObject({
       ok: false,
       failure: { kind: 'ended-in-terminal', message: expect.stringContaining('ohne neue Session aufgehört') }
@@ -189,7 +209,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
   /** Ein leerer Ordner für die Daten von Claude Code und ein Ordner zum Starten. */
   async function withFolders(test: (claudeDir: string, cwd: string) => Promise<void>): Promise<void> {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-bypass-')))
-    const owner = { isDestroyed: () => false } as WebContents
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
     try {
       await test(root, root)
     } finally {
@@ -211,7 +231,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
         return { stdout: '', stderr: '', exitCode: 0 }
       })
       const result = await startNewSession(
-        dependencies(runClaude, lookup, claudeDir), cwd, input, { isDestroyed: () => false } as WebContents, () => {}, viaTerminal
+        dependencies(runClaude, lookup, claudeDir), cwd, input, { id: pageId(), isDestroyed: () => false } as Page, () => {}, viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal.mock.calls.map(([args]) => args)).toEqual([['--dangerously-skip-permissions'], bgArgs])
@@ -221,7 +241,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
     withFolders(async (claudeDir, cwd) => {
       const viaTerminal = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
       const result = await startNewSession(
-        dependencies(vi.fn(async () => disclaimer), lookup, claudeDir), cwd, input, {} as WebContents, () => {}, viaTerminal
+        dependencies(vi.fn(async () => disclaimer), lookup, claudeDir), cwd, input, { id: pageId() } as Page, () => {}, viaTerminal
       )
       expect(result).toMatchObject({
         ok: false,
@@ -234,7 +254,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
     withFolders(async (claudeDir, cwd) => {
       const viaTerminal = vi.fn()
       const result = await startNewSession(
-        dependencies(vi.fn(async () => backgrounded), lookup, claudeDir), cwd, input, { isDestroyed: () => false } as WebContents, () => {}, viaTerminal
+        dependencies(vi.fn(async () => backgrounded), lookup, claudeDir), cwd, input, { id: pageId(), isDestroyed: () => false } as Page, () => {}, viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal).not.toHaveBeenCalled()
@@ -245,7 +265,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
       const untrusted = { stdout: '', stderr: 'Workspace not trusted. Run `claude` once.', exitCode: 1 }
       const viaTerminal = vi.fn(async () => backgrounded)
       const result = await startNewSession(
-        dependencies(vi.fn(async () => untrusted), lookup, claudeDir), cwd, input, { isDestroyed: () => false } as WebContents, () => {}, viaTerminal
+        dependencies(vi.fn(async () => untrusted), lookup, claudeDir), cwd, input, { id: pageId(), isDestroyed: () => false } as Page, () => {}, viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)

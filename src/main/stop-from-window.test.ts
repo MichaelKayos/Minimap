@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron'
+import type { Page } from './ports/page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId, claudeCli } from './adapters/claude-cli'
 import { useLanguage } from '../shared/i18n/current'
@@ -9,13 +9,17 @@ import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'
 import { showNotice } from './window-notice'
 
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
+
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('./stop-question', () => ({ askStop: vi.fn() }))
 vi.mock('./terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
 vi.mock('./window-notice', () => ({ showNotice: vi.fn(), detailOf: (error: unknown) => String(error) }))
 
 const id = 'window-session'
-const owner = { isDestroyed: () => false } as WebContents
+const owner = { id: pageId(), isDestroyed: () => false } as Page
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
 /** Beide Wege unabhängig vom System, auf dem der Test läuft. */
