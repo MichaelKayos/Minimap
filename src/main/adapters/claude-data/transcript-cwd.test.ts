@@ -1,0 +1,88 @@
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { claudeData } from '.'
+import { readTranscriptCwd, transcriptCwds } from './transcript-cwd'
+
+vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
+
+const root = mkdtempSync(join(tmpdir(), 'minimap-cwd-'))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+const windowsPath = 'C:\\Projects\\Minimap'
+const derived = JSON.stringify({ type: 'derived-from', sessions: [{ id: 'vorher', via: 'clear' }] })
+/** Wie nach `/clear` in der Desktop-App: Die erste Nachricht trägt ein Bild, `cwd` steht dahinter. */
+const withImage = (cwd: string, imageBytes: number): string =>
+  JSON.stringify({
+    type: 'user',
+    message: { role: 'user', content: [{ type: 'image', source: { data: 'A'.repeat(imageBytes) } }] },
+    cwd
+  })
+
+function transcript(name: string, lines: string[]): string {
+  const file = join(root, name)
+  writeFileSync(file, `${lines.join('\n')}\n`)
+  return file
+}
+
+describe('Arbeitsordner aus dem Transkript', () => {
+  it('findet cwd hinter einem großen Bild in der ersten Nachricht, auch mit Escapes', async () => {
+    const file = transcript('bild.jsonl', [derived, withImage(windowsPath, 400 * 1024)])
+    expect(await readTranscriptCwd(file)).toBe(windowsPath)
+  })
+
+  it('findet die Marke auch, wenn sie über die Grenze zweier Stücke reicht', async () => {
+    // Die Marke beginnt einige Bytes vor dem Ende des ersten Stücks (256 KiB).
+    for (const shift of [1, 3, 6]) {
+      const before = '{"type":"user","pad":"'
+      const padding = 256 * 1024 - shift - before.length - '",'.length
+      const line = `${before}${'x'.repeat(padding)}","cwd":"/home/a"}`
+      const file = transcript(`grenze-${shift}.jsonl`, [line])
+      expect(await readTranscriptCwd(file)).toBe('/home/a')
+    }
+  })
+
+  it('liefert nichts ohne cwd oder hinter der Grenze', async () => {
+    expect(await readTranscriptCwd(transcript('ohne.jsonl', [derived]))).toBeUndefined()
+    const far = transcript('weit.jsonl', [withImage('/home/a', 100 * 1024)])
+    expect(await readTranscriptCwd(far, 64 * 1024)).toBeUndefined()
+  })
+
+  it('sucht das Transkript unter projects/ und liest ohne Fund erst nach Wachstum erneut', async () => {
+    const home = join(root, 'home')
+    mkdirSync(join(home, 'projects', 'C--Projects-Minimap'), { recursive: true })
+    const file = join(home, 'projects', 'C--Projects-Minimap', 'neu.jsonl')
+    writeFileSync(file, `${derived}\n`)
+    const cwdOf = transcriptCwds(home)
+
+    expect(await cwdOf('neu')).toBeUndefined()
+    appendFileSync(file, `${withImage(windowsPath, 100 * 1024)}\n`)
+    expect(await cwdOf('neu')).toBe(windowsPath)
+    expect(await cwdOf('fehlt')).toBeUndefined()
+  })
+
+  it('ergänzt den Arbeitsordner, wenn das SDK keinen nennt, und lässt Sessions ohne Fund weg', async () => {
+    const home = join(root, 'sdk-home')
+    mkdirSync(join(home, 'projects', 'p'), { recursive: true })
+    writeFileSync(join(home, 'projects', 'p', 'nach-clear.jsonl'), `${derived}\n${withImage(windowsPath, 100 * 1024)}\n`)
+    const data = claudeData(
+      { claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
+      { error: vi.fn() },
+      {
+        listSessions: async () => [
+          { sessionId: 'mit', cwd: '/home/a', summary: '', lastModified: 1 },
+          { sessionId: 'nach-clear', summary: 'Titel', lastModified: 2 },
+          { sessionId: 'unbekannt', summary: '', lastModified: 3 }
+        ],
+        renameSession: vi.fn(),
+        archiveSession: vi.fn()
+      }
+    )
+
+    expect(await data.listSessions()).toEqual([
+      { sessionId: 'mit', cwd: '/home/a', summary: '', lastModified: 1 },
+      { sessionId: 'nach-clear', cwd: windowsPath, summary: 'Titel', lastModified: 2 }
+    ])
+  })
+})

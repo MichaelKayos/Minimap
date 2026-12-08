@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { collectStarts, followStarts, launchedFromIn, newStartScan, readLaunchedFrom } from './started-sessions'
+import { collectStarts, derivedFromIn, followStarts, newStartScan, readDerivedFrom } from './started-sessions'
 
 const call = (id: string, command: string, name = 'Bash', at = '2026-12-07T19:36:41.000Z'): string =>
   JSON.stringify({
@@ -113,13 +113,23 @@ describe('Gestartet aus nach der ersten Zeile (derived-from)', () => {
   const launch = (id: string) => ({ type: 'claude_code_session', id, via: 'launch', started: 'kind' })
 
   it('nennt die startende Session, die heutige ID vor der früheren', () => {
-    expect(launchedFromIn(derived([launch('eltern-neu'), launch('eltern-alt'), { id: 'kind', via: 'compact' }]))).toBe('eltern-neu')
+    expect(derivedFromIn(derived([launch('eltern-neu'), launch('eltern-alt'), { id: 'kind', via: 'compact' }]))).toEqual({
+      launchedFrom: 'eltern-neu'
+    })
   })
 
-  it('übergeht /clear, /compact und Fortsetzen und andere Zeilen', () => {
-    expect(launchedFromIn(derived([{ id: 'vorher', via: 'clear' }, { id: 'kind', via: 'compact' }]))).toBeUndefined()
-    expect(launchedFromIn(JSON.stringify({ type: 'custom-title', customTitle: 'derived-from' }))).toBeUndefined()
-    expect(launchedFromIn('{kaputt derived-from')).toBeUndefined()
+  it('nennt nach /clear die bisherige ID und keinen Start, auch wenn die Desktop-App sie als launch vermerkt', () => {
+    expect(derivedFromIn(derived([{ id: 'vorher', via: 'clear' }]))).toEqual({ clearedFrom: 'vorher' })
+    // So schreibt es die Desktop-App (beobachtet mit 2.1.335): dieselbe ID als launch und clear.
+    expect(derivedFromIn(derived([launch('vorher'), launch('ganz-vorher'), { id: 'vorher', via: 'clear' }]))).toEqual({
+      clearedFrom: 'vorher'
+    })
+  })
+
+  it('übergeht /compact und Fortsetzen und andere Zeilen', () => {
+    expect(derivedFromIn(derived([{ id: 'kind', via: 'compact' }]))).toEqual({})
+    expect(derivedFromIn(JSON.stringify({ type: 'custom-title', customTitle: 'derived-from' }))).toEqual({})
+    expect(derivedFromIn('{kaputt derived-from')).toEqual({})
   })
 
   describe('aus der Datei', () => {
@@ -129,17 +139,17 @@ describe('Gestartet aus nach der ersten Zeile (derived-from)', () => {
     it('liest nur die erste Zeile und sagt, ob sie ganz ist', async () => {
       const file = join(folder, 'a.jsonl')
       writeFileSync(file, derived([launch('eltern')]).slice(0, 20))
-      expect(await readLaunchedFrom(file)).toEqual({ complete: false })
+      expect(await readDerivedFrom(file)).toEqual({ complete: false })
       writeFileSync(file, `${derived([launch('eltern')])}\n${derived([launch('spaeter')])}\n`)
-      expect(await readLaunchedFrom(file)).toEqual({ from: 'eltern', complete: true })
+      expect(await readDerivedFrom(file)).toEqual({ launchedFrom: 'eltern', complete: true })
       writeFileSync(file, `${JSON.stringify({ type: 'user' })}\n${derived([launch('spaeter')])}\n`)
-      expect(await readLaunchedFrom(file)).toEqual({ from: undefined, complete: true })
+      expect(await readDerivedFrom(file)).toEqual({ complete: true })
     })
 
     it('liest die erste Zeile auch mit CRLF', async () => {
       const file = join(folder, 'crlf.jsonl')
       writeFileSync(file, `${derived([launch('eltern')])}\r\n${JSON.stringify({ type: 'user' })}\r\n`)
-      expect(await readLaunchedFrom(file)).toEqual({ from: 'eltern', complete: true })
+      expect(await readDerivedFrom(file)).toEqual({ launchedFrom: 'eltern', complete: true })
     })
   })
 })

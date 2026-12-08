@@ -71,6 +71,20 @@ describe('Lesemodell aus Beispieldateien', () => {
     expect(await overviewOf(environment, all, transcripts, desktop, ended)).toEqual({ count: 1, status: 'ended' })
   })
 
+  it('zeigt eine Session nach /clear als dieselbe, unter der neuen ID', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    // Das neue Transkript nennt die ID vor /clear in seiner ersten Zeile.
+    const cleared = {
+      ...transcripts,
+      clearedFrom: async (sessionId: string) => (sessionId === archived ? drafted : undefined)
+    }
+
+    const sessions = await sessionsOf(environment, all, cleared, desktop, ended)
+
+    expect(sessions.map((session) => session.id)).toEqual([archived])
+    expect(sessions[0]).toMatchObject({ replaces: [drafted] })
+  })
+
   it('nennt die startende Session, sobald die Suche in den Transkripten ein Paar fand', async () => {
     const { all, transcripts, desktop } = await readModel()
     const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-model-')), 'started-from.json'))

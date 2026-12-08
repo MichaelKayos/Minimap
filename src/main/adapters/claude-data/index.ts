@@ -12,6 +12,7 @@ import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
 import { liveJobAttachId, startedSessionId } from './jobs'
 import { bypassDisclaimerAccepted, defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
+import { transcriptCwds } from './transcript-cwd'
 import { watchTranscripts } from './transcripts'
 
 export type { LocatedSession } from '../../ports/claude-data'
@@ -23,21 +24,41 @@ interface ClaudeDataPlaces extends SettingsSources {
   desktopSessionsDirs(): string[]
 }
 
+/** Eine Session, wie das Agent SDK sie liefert, vielleicht ohne Arbeitsordner. */
+type ListedSession = Omit<LocatedSession, 'cwd'> & { cwd?: string | undefined }
+
 /** Was der Adapter vom Agent SDK braucht. Tests geben ein eigenes, ohne das SDK. */
-type SessionStore = Pick<ClaudeData, 'listSessions' | 'renameSession' | 'archiveSession'>
+interface SessionStore extends Pick<ClaudeData, 'renameSession' | 'archiveSession'> {
+  listSessions(): Promise<ListedSession[]>
+}
 
 const agentSdk: SessionStore = {
-  async listSessions() {
-    const all = await timeOperation('sdk.listSessions', () => listSessions())
-    return all.filter((info): info is typeof info & LocatedSession => !!info.cwd)
-  },
+  listSessions: () => timeOperation('sdk.listSessions', () => listSessions()),
   renameSession: (sessionId, title, dir) => renameSession(sessionId, title, { dir }),
   archiveSession: (sessionId, dir) => archiveSession(sessionId, { dir })
 }
 
+/**
+ * Nennt das SDK keinen Arbeitsordner, liest ihn die App aus dem Transkript.
+ * Ohne ihn lässt sich die Session keiner Umgebung zuordnen und fällt weg.
+ */
+async function located(all: ListedSession[], cwdOf: (sessionId: string) => Promise<string | undefined>) {
+  const found = await Promise.all(
+    all.map(async (info) => {
+      const cwd = info.cwd || (await cwdOf(info.sessionId))
+      return cwd ? [{ ...info, cwd }] : []
+    })
+  )
+  return found.flat()
+}
+
 export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: SessionStore = agentSdk): ClaudeData {
+  let cwdOf: ReturnType<typeof transcriptCwds> | undefined
   return {
-    listSessions: () => store.listSessions(),
+    async listSessions() {
+      cwdOf ??= transcriptCwds(places.claudeDir())
+      return located(await store.listSessions(), cwdOf)
+    },
     renameSession: (sessionId, title, dir) => store.renameSession(sessionId, title, dir),
     archiveSession: (sessionId, dir) => store.archiveSession(sessionId, dir),
     watchTranscripts: (changed) => watchTranscripts(places.claudeDir(), changed, logger),

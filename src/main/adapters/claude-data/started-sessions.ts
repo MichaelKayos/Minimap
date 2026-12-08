@@ -108,26 +108,43 @@ export function followStarts(file: string): () => Promise<StartedSession[]> {
 /** So viel liest die App höchstens für die erste Zeile eines Transkripts. */
 const FIRST_LINE_BYTES = 64 * 1024
 
+/** Was die erste Zeile eines Transkripts über die Herkunft der Session sagt. */
+export interface DerivedFrom {
+  /** Die Session, die diese gestartet hat. */
+  launchedFrom?: string | undefined
+  /** Die ID, unter der die Session vor `/clear` lief. */
+  clearedFrom?: string | undefined
+}
+
+function sourceId(sessions: unknown[], via: string): string | undefined {
+  const source = sessions.find((entry) => isObject(entry) && entry.via === via && typeof entry.id === 'string')
+  return isObject(source) ? (source.id as string) : undefined
+}
+
 /**
- * Aus welcher Session diese gestartet wurde, nach der ersten Zeile ihres
- * Transkripts: `{"type":"derived-from","sessions":[{"id":…,"via":"launch"}]}`.
- * So vermerkt Claude Code etwa Starts mit `start_session` der Desktop-App. Mehrere
- * Einträge `launch` nennen die startende Session und ihre früheren IDs (vor
- * `/clear`), die heutige zuerst. Das Format ist intern (beobachtet mit 2.1.x).
+ * Woher die Session kommt, nach der ersten Zeile ihres Transkripts:
+ * `{"type":"derived-from","sessions":[{"id":…,"via":"launch"}]}`. So vermerkt
+ * Claude Code etwa Starts mit `start_session` der Desktop-App. Mehrere Einträge
+ * `launch` nennen die startende Session und ihre früheren IDs, die heutige zuerst.
+ * Nach `/clear` nennt ein Eintrag `clear` die bisherige ID. Die Desktop-App
+ * vermerkt dann zusätzlich diese als `launch`: Das ist kein Start aus einer
+ * anderen Session. Das Format ist intern (beobachtet mit 2.1.x).
  */
-export function launchedFromIn(line: string): string | undefined {
-  if (!line.includes('derived-from')) return undefined
+export function derivedFromIn(line: string): DerivedFrom {
+  if (!line.includes('derived-from')) return {}
   const entry = parseLine(line)
-  if (!entry || entry.type !== 'derived-from' || !Array.isArray(entry.sessions)) return undefined
-  const launch = entry.sessions.find((source) => isObject(source) && source.via === 'launch' && typeof source.id === 'string')
-  return isObject(launch) ? (launch.id as string) : undefined
+  if (!entry || entry.type !== 'derived-from' || !Array.isArray(entry.sessions)) return {}
+  const clearedFrom = sourceId(entry.sessions, 'clear')
+  if (clearedFrom) return { clearedFrom }
+  const launchedFrom = sourceId(entry.sessions, 'launch')
+  return launchedFrom ? { launchedFrom } : {}
 }
 
 /**
  * Liest die erste Zeile eines Transkripts. `complete` ist falsch, solange sie noch
  * nicht ganz geschrieben ist: Dann darf das Ergebnis nicht im Speicher bleiben.
  */
-export async function readLaunchedFrom(file: string): Promise<{ from?: string | undefined; complete: boolean }> {
+export async function readDerivedFrom(file: string): Promise<DerivedFrom & { complete: boolean }> {
   const handle = await open(file, 'r')
   try {
     const buffer = Buffer.alloc(FIRST_LINE_BYTES)
@@ -135,7 +152,7 @@ export async function readLaunchedFrom(file: string): Promise<{ from?: string | 
     const end = buffer.subarray(0, bytesRead).indexOf('\n')
     // Länger als der Ausschnitt ist keine Zeile `derived-from`: Dann gibt es keine.
     if (end < 0) return { complete: bytesRead === buffer.length }
-    return { from: launchedFromIn(buffer.toString('utf8', 0, end)), complete: true }
+    return { ...derivedFromIn(buffer.toString('utf8', 0, end)), complete: true }
   } finally {
     await handle.close()
   }
