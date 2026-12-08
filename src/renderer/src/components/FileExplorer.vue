@@ -11,6 +11,8 @@ import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
+import { extendsSelection, treeMove } from '../explorer-keys'
+import ExplorerEntryRow from './ExplorerEntryRow.vue'
 import FileGlyph from './FileGlyph.vue'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
@@ -159,6 +161,23 @@ function mentionOf(row: EntryRow): string | undefined {
 /** Ein Eintrag mit Punkt am Anfang oder darin. Die Zeile ist zurückgenommen. */
 const HIDDEN_PATH = /(^|\/)\./
 
+/** Die Zeile unter dem Cursor für Screenreader. */
+const activeDescendant = computed(() => (cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`))
+
+/** `index`: die Stelle der Zeile im ganzen Baum. */
+function rowClass(row: EntryRow, index: number): Record<string, boolean> {
+  return { dotfile: HIDDEN_PATH.test(row.path), cursor: cursorIndex.value === index, selected: isSelected(row) }
+}
+
+/** Nur Ordner, in die die App hineinsieht, sind auf- oder zugeklappt. */
+function expandedState(row: EntryRow): boolean | undefined {
+  return row.expandable ? row.expanded : undefined
+}
+
+function isDraggable(row: EntryRow): boolean {
+  return mentionOf(row) !== undefined
+}
+
 function titleOf(row: EntryRow): string {
   const lines = [row.path]
   const texts = t.value.files.explorer
@@ -273,84 +292,80 @@ function isDeleteKey(event: KeyboardEvent): boolean {
   return !event.metaKey && !event.ctrlKey && event.key === 'Delete'
 }
 
-/** Tasten, die den Cursor bewegen. Mit Umschalt erweitern sie die Auswahl. */
-const MOVES = new Set(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
-
 function navigate(event: KeyboardEvent): void {
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
   if (isDeleteKey(event)) {
+    // Auch ohne Eintrag unter dem Cursor gehört die Taste dem Baum.
     event.preventDefault()
     if (!event.repeat && row && row.kind !== 'note') deleteSelection(row)
     return
   }
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (index === undefined || !row || row.kind === 'note') return
-  const page = Math.max(1, Math.floor(height.value / ROW_HEIGHT) - 1)
-  const extending = event.shiftKey && MOVES.has(event.key)
-  if (extending) anchorPath.value = selection.value.length ? (anchorPath.value ?? row.path) : row.path
-  else if (MOVES.has(event.key)) {
-    selection.value = []
-    anchorPath.value = undefined
-  }
+  const extending = beforeMove(event, row)
+  if (!keyUsed(event, index, row)) return
+  if (extending) selectToCursor()
+  event.preventDefault()
+  store.endReveal()
+}
 
+/**
+ * Vor einer Bewegung: Mit Umschalt beginnt der Bereich an der Zeile (oder bleibt am Anker einer
+ * Auswahl), ohne Umschalt ist die Auswahl weg. Gibt zurück, ob die Bewegung die Auswahl erweitert.
+ */
+function beforeMove(event: KeyboardEvent, row: EntryRow): boolean {
+  if (!extendsSelection(event.key)) return false
+  if (event.shiftKey) {
+    anchorPath.value = selection.value.length ? (anchorPath.value ?? row.path) : row.path
+    return true
+  }
+  selection.value = []
+  anchorPath.value = undefined
+  return false
+}
+
+/** Wählt vom Anker bis zum Cursor. */
+function selectToCursor(): void {
+  if (anchorPath.value === undefined || cursorPath.value === undefined) return
+  selection.value = rangeOf(entryPaths.value, anchorPath.value, cursorPath.value)
+}
+
+/** Führt die Taste an der Zeile unter dem Cursor aus. `false`: Sie gehört jemand anderem. */
+function keyUsed(event: KeyboardEvent, index: number, row: EntryRow): boolean {
+  const page = Math.max(1, Math.floor(height.value / ROW_HEIGHT) - 1)
+  const move = treeMove(event.key, store.rows, index, page)
+  if (move?.kind === 'move') moveCursor(move.index, move.step)
+  else if (move?.kind === 'toggle') clicked(row)
+  if (move) return true
+  return otherKeyUsed(event, index, row)
+}
+
+/** Tasten außer den Bewegungen: öffnen, Menü, Auswahl leeren, Tippen zum Springen. */
+function otherKeyUsed(event: KeyboardEvent, index: number, row: EntryRow): boolean {
   switch (event.key) {
-    case 'PageDown':
-      moveCursor(Math.min(index + page, store.rows.length - 1), -1)
-      break
-    case 'PageUp':
-      moveCursor(Math.max(index - page, 0), 1)
-      break
-    case 'ArrowDown':
-      moveCursor(index + 1, 1)
-      break
-    case 'ArrowUp':
-      moveCursor(index - 1, -1)
-      break
-    case 'Home':
-      moveCursor(0, 1)
-      break
-    case 'End':
-      moveCursor(store.rows.length - 1, -1)
-      break
-    case 'ArrowRight':
-      if (row.expandable && !row.expanded) clicked(row)
-      else if (store.rows[index + 1]?.depth === row.depth + 1 &&
-        store.rows[index + 1]?.kind !== 'note') moveCursor(index + 1, 1)
-      break
-    case 'ArrowLeft':
-      if (row.expandable && row.expanded) clicked(row)
-      else if (row.depth > 0) {
-        const parent = row.path.slice(0, row.path.lastIndexOf('/'))
-        moveCursor(store.rows.findIndex((entry) => entry.path === parent), -1)
-      }
-      break
     case ' ':
       // Mitten im Tippen gehört das Leerzeichen zum Namen.
       if (typing()) typeAhead(event.key, index)
       else if (!event.repeat) clicked(row)
-      break
+      return true
     case 'Enter':
       if (!event.repeat) clicked(row)
-      break
+      return true
     case 'ContextMenu':
     case 'F10':
-      if (event.key === 'F10' && !event.shiftKey) return
+      if (event.key === 'F10' && !event.shiftKey) return false
       showMenu(row)
-      break
+      return true
     case 'Escape':
-      if (!selection.value.length) return
+      if (!selection.value.length) return false
       selection.value = []
-      break
+      return true
     default:
-      if ([...event.key].length !== 1) return
+      if ([...event.key].length !== 1) return false
       typeAhead(event.key, index)
+      return true
   }
-  if (extending && anchorPath.value !== undefined && cursorPath.value !== undefined) {
-    selection.value = rangeOf(entryPaths.value, anchorPath.value, cursorPath.value)
-  }
-  event.preventDefault()
-  store.endReveal()
 }
 
 /**
@@ -434,7 +449,7 @@ function showMenu(row: EntryRow): void {
         aria-multiselectable="true"
         :aria-label="environmentName"
         :aria-busy="!store.complete"
-        :aria-activedescendant="cursorIndex === undefined ? undefined : `explorer-row-${cursorIndex}`"
+        :aria-activedescendant="activeDescendant"
         :style="{ top: `${first * ROW_HEIGHT}px` }"
         @keydown="navigate"
       >
@@ -447,38 +462,28 @@ function showMenu(row: EntryRow): void {
           >
             <span class="name">{{ t.files.explorer.note[row.note] }}</span>
           </li>
-          <li
+          <ExplorerEntryRow
             v-else
             :id="`explorer-row-${first + offset}`"
             class="row"
-            :class="{
-              dotfile: HIDDEN_PATH.test(row.path),
-              cursor: cursorIndex === first + offset,
-              selected: isSelected(row)
-            }"
+            :class="rowClass(row, first + offset)"
             :aria-selected="isSelected(row)"
             role="treeitem"
             :aria-level="row.depth + 1"
-            :aria-expanded="row.expandable ? row.expanded : undefined"
+            :aria-expanded="expandedState(row)"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
-            :draggable="mentionOf(row) !== undefined"
+            :draggable="isDraggable(row)"
+            :name="row.name"
+            :folder="row.kind === 'folder'"
+            :expandable="row.expandable"
+            :expanded="row.expanded"
+            :link="row.link"
             @dragstart="dragStarted($event, row)"
             @dragend="terminals.fileDragEnded"
             @click="pointed($event, row)"
             @contextmenu.prevent="showMenu(row)"
-          >
-            <span class="disclosure" aria-hidden="true">
-              <svg v-if="row.expandable" class="icon" viewBox="0 0 20 20">
-                <path :d="row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
-              </svg>
-            </span>
-            <FileGlyph :name="row.name" :folder="row.kind === 'folder'" :expanded="row.expanded" />
-            <bdi class="name">{{ visibleName(row.name) }}</bdi>
-            <svg v-if="row.link" class="icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
-              <path d="M6 14 14 6M7 6h7v7" />
-            </svg>
-          </li>
+          />
         </template>
       </ul>
     </div>
@@ -686,29 +691,10 @@ ul:focus-visible .row.cursor {
   outline-offset: -2px;
 }
 
-.disclosure {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 12px;
-  color: var(--hidden);
-}
-
-.disclosure .icon,
-.link {
-  width: 12px;
-  height: 12px;
-}
-
 .name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.link {
-  margin-left: auto;
-  color: var(--muted);
 }
 
 /* Auch der Inhalt eines ausgeblendeten Ordners bleibt zurückgenommen. */

@@ -1,6 +1,10 @@
+import vue from '@vitejs/plugin-vue'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  // Einige Tests rendern Komponenten ohne DOM auf dem Server (`vue/server-renderer`), siehe
+  // src/renderer/src/components/render.testutil.ts.
+  plugins: [vue()],
   test: {
     // Worktrees anderer Sessions liegen im Projektordner und haben eigene Tests.
     exclude: [...configDefaults.exclude, '.claude/worktrees/**'],
@@ -16,8 +20,7 @@ export default defineConfig({
       reporter: ['json'],
       reportsDirectory: 'coverage',
       // Auch Dateien, die kein Test lädt; sie zählen dann als ungetestet statt geschätzt. Ohne
-      // .vue: Vitest hat kein Vue-Plugin (die Dateien ließen sich nicht lesen) und kein Unit-Test
-      // lädt eine Komponente; fallow schätzt
+      // .vue: Nur wenige Tests rendern eine Komponente (codebase-quality/15); fallow schätzt
       // deren Abdeckung weiter aus dem Modulgraphen.
       include: ['src/**/*.ts', 'scripts/**/*.mjs']
     }

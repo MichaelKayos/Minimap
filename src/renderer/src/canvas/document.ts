@@ -276,50 +276,75 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       const out = outgoing()
       if (disposed || !base || !out) return false
       const text = textOf(out, base.layout)
-      if (!create && (out === base.doc || text === base.written)) return true
-      if (halt.value === 'invalid' || mode.value !== 'edit' || (halt.value === 'deleted' && !create)) return false
+      const settled = settledWithoutWrite(base, out, text, create)
+      if (settled !== undefined) return settled
       const waiting = held?.waiting ?? false
       const replaced = base.hash
-      busy = true
-      let result: CanvasSaveResult
-      try {
-        result = await deps.save(text, create ? '' : base.hash, create)
-      } catch (error) {
-        result = { kind: 'failed', reason: 'unreadable', message: error instanceof Error ? error.message : String(error) }
-      } finally {
-        busy = false
-      }
+      const result = await send(text, create ? '' : base.hash, create)
       if (disposed) return false
 
       if (result.kind === 'saved') {
-        ownHashes.push(result.hash)
-        if (ownHashes.length > OWN_HASHES) ownHashes.shift()
-        superseded.add(replaced)
-        base = { doc: out, layout: base.layout, hash: result.hash, written: text }
-        // Ohne wartende Änderung von außen ist der gehaltene Knoten jetzt so in der Datei.
-        if (held && !waiting) held.old = recordOf(out, held.id)
-        if (halt.value === 'deleted' || notice.value?.kind === 'saveFailed') notice.value = undefined
-        halt.value = undefined
-        refresh()
-        takeQueued()
-        return true
+        return wasSaved({ doc: out, layout: base.layout, hash: result.hash, written: text }, replaced, waiting)
       }
-      if (result.kind === 'failed') {
-        if (result.reason === 'missing') {
-          halt.value = 'deleted'
-          notice.value = { kind: 'deleted' }
-        } else {
-          notice.value = { kind: 'saveFailed', message: result.message }
-        }
-        takeQueued()
-        return false
-      }
+      if (result.kind === 'failed') return wasNotSaved(result)
       // Die Datei ist inzwischen anders: zusammenführen und gleich noch einmal.
       // Dieser Stand ist eben gelesen, also nie veraltet.
       create = false
       take(result.state)
       takeQueued()
     }
+    return false
+  }
+
+  /** Schreibt über `deps.save`; solange ist `busy` gesetzt. Ein Fehler dabei gilt als „nicht lesbar“. */
+  async function send(text: string, baseHash: string, create: boolean): ReturnType<CanvasDocumentDeps['save']> {
+    busy = true
+    try {
+      return await deps.save(text, baseHash, create)
+    } catch (error) {
+      return { kind: 'failed', reason: 'unreadable', message: error instanceof Error ? error.message : String(error) }
+    } finally {
+      busy = false
+    }
+  }
+
+  /**
+   * Ob das Schreiben entfällt: `true`, wenn die Datei schon so ist, `false`, wenn das Speichern
+   * ruht oder nur gelesen wird. `undefined`: Es wird geschrieben.
+   */
+  function settledWithoutWrite(current: Base, out: CanvasDoc, text: string, create: boolean): boolean | undefined {
+    if (!create && (out === current.doc || text === current.written)) return true
+    if (halt.value === 'invalid' || mode.value !== 'edit' || (halt.value === 'deleted' && !create)) return false
+    return undefined
+  }
+
+  /**
+   * Nach einem gelungenen Schreiben ist `written` der neue gelesene Stand. `replaced` (die Prüfsumme
+   * davor) und `waiting` (eine Änderung von außen am gehaltenen Knoten) gelten von vor dem Schreiben.
+   */
+  function wasSaved(written: Base, replaced: string, waiting: boolean): true {
+    ownHashes.push(written.hash)
+    if (ownHashes.length > OWN_HASHES) ownHashes.shift()
+    superseded.add(replaced)
+    base = written
+    // Ohne wartende Änderung von außen ist der gehaltene Knoten jetzt so in der Datei.
+    if (held && !waiting) held.old = recordOf(written.doc, held.id)
+    if (halt.value === 'deleted' || notice.value?.kind === 'saveFailed') notice.value = undefined
+    halt.value = undefined
+    refresh()
+    takeQueued()
+    return true
+  }
+
+  /** Nach einem gescheiterten Schreiben: Die Datei fehlt, oder es gibt einen Hinweis mit dem Grund. */
+  function wasNotSaved(result: { reason: string; message: string }): false {
+    if (result.reason === 'missing') {
+      halt.value = 'deleted'
+      notice.value = { kind: 'deleted' }
+    } else {
+      notice.value = { kind: 'saveFailed', message: result.message }
+    }
+    takeQueued()
     return false
   }
 

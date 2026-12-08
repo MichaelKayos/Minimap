@@ -117,17 +117,26 @@ export function visiblePaths(nodes: Node<CanvasNodeData>[], view: Rect | undefin
     if (flowNode.hidden) continue
     const n = flowNode.data?.node
     if (!n) continue
-    const path = n.type === 'file' ? n.file : n.type === 'group' ? n.background : undefined
+    const path = pathOf(n)
     if (!path || path.length > MAX_PATH) continue
-    if (view) {
-      const outside =
-        n.x + n.width < view.x - view.width ||
-        n.x > view.x + 2 * view.width ||
-        n.y + n.height < view.y - view.height ||
-        n.y > view.y + 2 * view.height
-      if (outside) continue
-    }
+    if (view && outside(n, view)) continue
     paths.add(path)
   }
   return [...paths]
+}
+
+/** Die Datei, die ein Knoten zeigt: bei Dateiknoten die Datei, bei Gruppen der Hintergrund. */
+function pathOf(n: CanvasNode): string | undefined {
+  if (n.type === 'file') return n.file
+  return n.type === 'group' ? n.background : undefined
+}
+
+/** Liegt der Knoten ganz außerhalb des Ausschnitts samt einer Ausschnittbreite und -höhe Rand ringsum? */
+function outside(n: CanvasNode, view: Rect): boolean {
+  return (
+    n.x + n.width < view.x - view.width ||
+    n.x > view.x + 2 * view.width ||
+    n.y + n.height < view.y - view.height ||
+    n.y > view.y + 2 * view.height
+  )
 }

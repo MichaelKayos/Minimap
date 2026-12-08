@@ -203,6 +203,38 @@ describe('Hinweis auf Überschriebenes', () => {
     expect(conflictLabel(d, { kind: 'node', id: 'weg', fields: [] })).toBe('weg')
     expect(conflictLabel(d, { kind: 'edge', id: 'e', fields: [] })).toBe('e')
   })
+
+  it('kürzt, überspringt Leerzeilen und fällt bei leerem Inhalt auf Namen oder id zurück', () => {
+    const more: CanvasDoc = {
+      nodes: [
+        node('lang', { text: `${'x'.repeat(41)}\nzwei` }),
+        node('genau', { text: 'y'.repeat(40) }),
+        node('leer', { text: '  \n\n  Dritte  \n' }),
+        node('nichts', { text: ' \n ', label: 'Name' }),
+        node('ohne', { text: '' }),
+        bare('mail', { type: 'link', url: 'mailto:a@b.de' }),
+        bare('kaputt', { type: 'link', url: 'kein url' }),
+        bare('ohneUrl', { type: 'link', label: 'Verweis' }),
+        bare('ohneDatei', { type: 'file' }),
+        bare('wurzel', { type: 'file', file: 'Notiz.md' }),
+        bare('text', { type: 'file', file: 'a.md', text: 'Zeile' })
+      ],
+      edges: [{ id: 'k', fromNode: 'lang', toNode: 'genau', label: 'Kante' }]
+    }
+    const label = (id: string, kind: 'node' | 'edge' = 'node') => conflictLabel(more, { kind, id, fields: [] })
+    expect(label('lang')).toBe(`${'x'.repeat(40)}…`)
+    expect(label('genau')).toBe('y'.repeat(40))
+    expect(label('leer')).toBe('Dritte')
+    expect(label('nichts')).toBe('Name')
+    expect(label('ohne')).toBe('ohne')
+    expect(label('mail')).toBe('mailto:a@b.de')
+    expect(label('kaputt')).toBe('kein url')
+    expect(label('ohneUrl')).toBe('Verweis')
+    expect(label('ohneDatei')).toBe('ohneDatei')
+    expect(label('wurzel')).toBe('Notiz.md')
+    expect(label('text')).toBe('a.md')
+    expect(label('k', 'edge')).toBe('Kante')
+  })
 })
 
 describe('Kante auf einem Knoten loslassen', () => {

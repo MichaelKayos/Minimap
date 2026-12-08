@@ -103,6 +103,19 @@ describe('saveCanvas', () => {
     expect(await readFile(join(environment, 'neu', 'weg.canvas'), 'utf8')).toBe('{}')
   })
 
+  it('vergleicht auch mit create, solange die Datei da ist, und kennt nur Pfade als Text', async () => {
+    const name = await file('c.canvas', 'von außen')
+    const result = await saveCanvas(environment, name, sha256OfText('alt'), 'meins', true)
+    expect(result).toMatchObject({ kind: 'changed', state: { kind: 'text', text: 'von außen' } })
+    expect(await readFile(join(environment, name), 'utf8')).toBe('von außen')
+    expect(await saveCanvas(environment, 42, sha256OfText(''), '{}', true)).toEqual({
+      kind: 'failed',
+      reason: 'missing',
+      message: 'missing: no path'
+    })
+    expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
+  })
+
   it('legt nichts an, wenn der Ordner fehlt', async () => {
     const result = await saveCanvas(environment, 'kein-ordner/x.canvas', sha256OfText(''), '{}', true)
     expect(result).toMatchObject({ kind: 'failed', reason: 'missing' })
