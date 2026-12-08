@@ -1,12 +1,16 @@
-// Startet fallow (toter Code, Duplikate, Komplexität) nur berichtend:
-// Befunde ändern den Exit-Code nicht, ein Fehler im Werkzeug oder in .fallowrc.jsonc schon.
+// Startet fallow. Ohne Argumente (`npm run quality`, Teil von `npm run check`):
+//   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
+//   und `fallow architecture --cycles` (Import-Zyklen); ein Befund beendet das Skript mit Exit 1.
+//   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
+//   den Exit-Code nicht, bis codebase-quality/06 entschieden ist.
+// `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
+//   prüft nur, was die Änderung hinzufügt. Weitere Argumente dahinter gehen an fallow audit, auch ein
+//   eigenes `--base <Ref>` (etwa `npm run quality:change -- --base feature/fundament`).
+// Sonst gehen die Argumente unverändert und berichtend an fallow, etwa `npm run quality -- health --format markdown`.
 //
 // fallow beendet sich mit 0 (keine Befunde), 1 (Befunde) oder 2 (Fehler, etwa eine kaputte
 // Konfiguration). Eine Shell-Verknüpfung wie `|| true` gäbe es unter cmd.exe nicht, und sie
-// würde auch Fehler verschlucken. Darum dieses kleine Skript. Wird fallow blockierend
-// (Ticket 06), entfällt es: `fallow` ohne dieses Skript beendet sich bei Befunden mit 1.
-//
-// `npm run quality`; weitere Argumente gehen an fallow durch, etwa `npm run quality -- --format markdown`.
+// würde auch Fehler verschlucken. Darum dieses kleine Skript.
 //
 // Coverage (codebase-quality/13): `npm test` schreibt coverage/coverage-final.json (Istanbul). Liegt die
 // Datei da, bekommt fallow sie für gemessene statt geschätzte CRAP-Werte; sie stammt vom letzten
@@ -47,11 +51,45 @@ if (run(['--version'], ['ignore', 'ignore', 'inherit']) !== 0) {
   process.exit(2)
 }
 
-const status = run(args, 'inherit')
-if (status === 1) {
-  // fallow schreibt am Ende „Failed: …“; der Schritt gilt trotzdem als bestanden.
-  // Auf stderr, damit umgeleitete Ausgabe (etwa --format markdown > datei) sauber bleibt.
-  console.error('\nfallow läuft nur berichtend (codebase-quality/03): Befunde lassen den Lauf nicht scheitern.')
-  process.exit(0)
+// Gibt den Status des Schritts zurück; 1 heißt Befunde, alles andere außer 0 ist ein Fehler.
+function step(fallowArgs) {
+  console.error(`\n> fallow ${fallowArgs.join(' ')}`)
+  return run(fallowArgs, 'inherit')
 }
-process.exit(status)
+
+function reporting(fallowArgs) {
+  const status = step(fallowArgs)
+  if (status === 1) {
+    // fallow schreibt am Ende „Failed: …“; der Schritt gilt trotzdem als bestanden.
+    // Auf stderr, damit umgeleitete Ausgabe (etwa --format markdown > datei) sauber bleibt.
+    console.error('\nfallow läuft hier nur berichtend (codebase-quality/06): Befunde lassen den Lauf nicht scheitern.')
+    return 0
+  }
+  return status
+}
+
+// Merge-Basis der Änderung zu main (lokal, sonst origin/main).
+function mergeBase() {
+  for (const ref of ['main', 'origin/main']) {
+    const result = spawnSync('git', ['merge-base', 'HEAD', ref], { encoding: 'utf8' })
+    if (result.status === 0 && result.stdout.trim()) return result.stdout.trim()
+  }
+  console.error('Keine Merge-Basis zu main gefunden (weder main noch origin/main).')
+  process.exit(2)
+}
+
+if (args[0] === '--change') {
+  const rest = args.slice(1)
+  // Ein eigenes --base (etwa der Zweig, auf dem aufgebaut wird) geht vor.
+  const ownBase = rest.some((arg) => arg === '--base' || arg.startsWith('--base='))
+  process.exit(step(['audit', ...(ownBase ? [] : ['--base', mergeBase()]), ...rest]))
+}
+if (args.length > 0) process.exit(reporting(args))
+
+// Blockierend: erster Befund oder Fehler beendet den Lauf. Reihenfolge: erst die blockierenden Schritte,
+// dann die berichtenden, damit ein Befund nicht hinter langer Ausgabe verschwindet.
+for (const blocking of [['dead-code'], ['architecture', '--cycles']]) {
+  const status = step(blocking)
+  if (status !== 0) process.exit(status)
+}
+process.exit(Math.max(reporting(['dupes']), reporting(['health'])))

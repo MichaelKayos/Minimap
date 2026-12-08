@@ -23,6 +23,7 @@
     "test": "vitest run --passWithNoTests --coverage",
     "test:pty": "vitest run -c vitest.pty.config.ts",
     "quality": "node scripts/quality.mjs",
+    "quality:change": "node scripts/quality.mjs --change",
     "check": "npm ls --depth=0 && npm run typecheck && npm run lint && npm test && npm run quality",
     "check:full": "npm run check && npm run test:e2e && node scripts/check-package.mjs",
     "build:e2e": "electron-vite build --config tests/e2e/electron.vite.config.ts --outDir out-e2e && electron-vite build --config tests/e2e/electron.vite.real.config.ts --outDir out-e2e-real",

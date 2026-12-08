@@ -21,6 +21,7 @@ Minimap is an open-source desktop app (MIT) for macOS (Apple silicon), Windows x
 ## Commands
 
 - `npm install`, `npm run dev`, `npm run build`
-- `npm run check`: dependencies, typecheck, lint, unit tests and quality. Run it before moving a ticket to review.
+- `npm run check`: dependencies, typecheck, lint, unit tests and quality (fallow: dead code and import cycles block; duplicates, complexity and CRAP only report until `codebase-quality/06`). Run it before moving a ticket to review.
+- `npm run quality:change`: `fallow audit` against the merge base with `main` (`-- --base <ref>` for another base). A change must not add a finding. Run it before moving a ticket to review.
 - `npm run check:full`: adds E2E and builds, checks and starts the package of the current system (Windows, Linux). Only on request. It does not check the macOS package yet (`technik/45`).
 - `npm run test:e2e`: E2E alone.

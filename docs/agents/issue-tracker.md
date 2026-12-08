@@ -191,7 +191,7 @@ Implementing a ticket, including via `/implement`, ends in review, not in closin
 
 When implementing:
 
-- Run `npm run check` before ticking any criterion, and tick only after it passed. A failed run goes under `## Comments` with its output (the failing step and its error lines), and the criteria it affects stay unticked. This is a rule, not a hook (decision in `.scratch/codebase-quality/spec.md`, "Nutzer").
+- Run `npm run check` and `npm run quality:change` (`fallow audit` against the merge base with `main`; pass `-- --base <ref>` if the work builds on another branch) before ticking any criterion, and tick only after both passed: a change adds no new finding. A failed run goes under `## Comments` with its output (the failing step and its error lines), and the criteria it affects stay unticked. This is a rule, not a hook (decision in `.scratch/codebase-quality/spec.md`, "Nutzer").
 - Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
 - All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.minimap/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
 - Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.

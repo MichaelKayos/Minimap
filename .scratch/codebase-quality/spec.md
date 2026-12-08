@@ -17,7 +17,7 @@ oxlint läuft **neben** ESLint als schneller erster Durchlauf. ESLint bleibt fü
 ## Einführung
 
 - **oxlint** bricht wie ESLint den Lauf ab, sobald es etwas findet.
-- **fallow** startet nur berichtend: Es läuft und zeigt Befunde, bricht aber nichts ab. Erst werden die vorhandenen Befunde in eigenen Tickets aufgeräumt, dann wird fallow in einem Schritt blockierend (keine Baseline), in `npm run check` und in CI, für alle Kategorien einschließlich CRAP (Ticket 06).
+- **fallow** ist teils blockierend (Ticket 61): `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte) und `fallow architecture --cycles` (Import-Zyklen) brechen `npm run check` ab, ohne Baseline. Duplikate, Komplexität und CRAP bleiben berichtend, bis Ticket 06 sie in einem Schritt ebenfalls blockierend macht (keine Baseline, in `npm run check` und in CI). `npm run quality:change` führt `fallow audit --base <Merge-Basis zu main>` aus und prüft nur, was eine Änderung hinzufügt (`-- --base <Ref>` für einen anderen Ausgangspunkt).
 
 ## Umfang
 
