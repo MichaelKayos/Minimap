@@ -41,6 +41,21 @@ export function statusHint(status: SessionStatus | undefined): string | undefine
   return status && m().status.sessionHint[status]
 }
 
+/** Worauf eine Session wartet, die dich braucht. Sonst nichts. */
+export function waitingWord(session: Pick<Session, 'status' | 'waitingFor'> | undefined): string | undefined {
+  if (session?.status !== 'needs-you' || !session.waitingFor) return undefined
+  const words = m().status.waitingFor
+  const known = words[session.waitingFor as keyof typeof words]
+  return typeof known === 'string' ? known : words.other(session.waitingFor)
+}
+
+/** Der Tooltip am Status: der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
+export function statusTitle(session: Pick<Session, 'status' | 'waitingFor'>): string | undefined {
+  const hint = statusHint(session.status)
+  const waiting = waitingWord(session)
+  return hint && waiting ? `${hint}\n${waiting}` : hint
+}
+
 /** Wie die Session heißt, nie „–“ (L3, U17). */
 export function titleOf(session: Pick<Session, 'title' | 'lastMessage' | 'recentMessages'> | undefined): string {
   return sessionTitle(session, m().environment.common.untitled)

@@ -5,7 +5,7 @@ import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../i18n'
 import { useNow } from '../now'
 import { connectingLine, failureLine, isComplete, stepLine } from '../start-steps'
-import { originIcon, originTitle, originWord, statusClass, statusHint, statusWord, titleOf } from '../status'
+import { originIcon, originTitle, originWord, statusClass, statusTitle, statusWord, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
@@ -153,7 +153,7 @@ function retry(): void {
       <span
         class="status-word"
         :class="{ empty: !statusText }"
-        :title="statusHint(session.status) ?? t.environment.tile.status"
+        :title="statusTitle(session) ?? t.environment.tile.status"
       >{{ statusText }}</span>
       <span class="model" :title="session.model">{{ modelText }}</span>
       <time

@@ -38,6 +38,21 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
     expect(listed[2]?.name).toBeUndefined()
   })
 
+  it('liest state und waitingFor (Claude Code 2.1.337)', () => {
+    const states = (name: string) =>
+      parseAgents(readFileSync(join(import.meta.dirname, 'samples', '2.1.337', name), 'utf8'))
+        .map(({ attachId, status, state, waitingFor }) => ({ attachId, status, state, waitingFor }))
+    // Eine Session beim Starten (noch ohne status), beim Arbeiten, beim Warten auf eine Erlaubnis; daneben eine fertige.
+    expect(states('agents-states.json')).toEqual([
+      { attachId: 'de6d777f', status: undefined, state: 'working', waitingFor: undefined },
+      { attachId: 'de6d777f', status: 'busy', state: 'working', waitingFor: undefined },
+      { attachId: 'de6d777f', status: 'waiting', state: 'blocked', waitingFor: 'permission prompt' },
+      { attachId: '4851fd4c', status: 'idle', state: 'done', waitingFor: undefined }
+    ])
+    // Mit `claude stop` gestoppt: nur mit `--all`, ohne Prozess.
+    expect(states('agents-all-stopped.json')[0]).toEqual({ attachId: 'de6d777f', status: undefined, state: 'stopped', waitingFor: undefined })
+  })
+
   it('erkennt die Hilfe zu `attach`, nicht die allgemeine', () => {
     expect(isAttachHelp(sample('attach-help.stdout.txt'))).toBe(true)
     expect(isAttachHelp('Usage: claude [options] [command] [prompt]\n')).toBe(false)

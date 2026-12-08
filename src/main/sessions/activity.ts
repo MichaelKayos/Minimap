@@ -20,6 +20,8 @@ export interface Activity {
   status?: SessionStatus | undefined
   location?: SessionLocation | undefined
   hostApp?: HostApp | undefined
+  /** Worauf eine Session wartet, die dich braucht, wie die CLI es sagt (`permission prompt`). */
+  waitingFor?: string | undefined
 }
 
 
@@ -118,8 +120,15 @@ function track(
     runningSince: typeof listed.startedAt === 'number' ? listed.startedAt : undefined,
     name: named ? (listed.name as string) : undefined
   }
-  if (listed.status === 'waiting') return { ...known, status: 'needs-you' }
+  const waitingFor = typeof listed.waitingFor === 'string' && listed.waitingFor.trim() ? listed.waitingFor.trim() : undefined
+  if (listed.status === 'waiting') return { ...known, status: 'needs-you', waitingFor }
   if (listed.status === 'busy') return { ...known, status: 'running' }
+  // Im Hintergrund sagt `state` mehr: `blocked` auch ohne Prozess (der Supervisor
+  // stoppt Sessions, die lange niemand ansieht), `working` auch bei `idle`
+  // (`/loop` wartet). `done` ohne Prozess ist frei. `stopped` und `failed` bleiben ohne Status.
+  if (listed.state === 'blocked') return { ...known, status: 'needs-you', waitingFor }
+  if (listed.state === 'working') return { ...known, status: 'running' }
+  if (listed.status === undefined && listed.state === 'done') return { ...known, status: 'free' }
   if (listed.status !== 'idle') return known
   const idleSince = previous?.idleSince ?? now
   // Bis dahin bleibt der bisherige Status stehen. Gab es keinen, fehlt er.
@@ -132,7 +141,7 @@ function visibleState(sessions: Map<string, TrackedActivity> | undefined): strin
   if (!sessions) return ''
   return JSON.stringify(
     [...sessions]
-      .map(([id, { status, location, hostApp, name }]) => [id, status, location, hostApp, name])
+      .map(([id, { status, location, hostApp, name, waitingFor }]) => [id, status, location, hostApp, name, waitingFor])
       .sort(([a], [b]) => String(a).localeCompare(String(b)))
   )
 }
@@ -275,7 +284,8 @@ export function watchActivity(
           : {
               status: activity?.status,
               location: activity?.location,
-              hostApp: activity?.hostApp
+              hostApp: activity?.hostApp,
+              waitingFor: activity?.waitingFor
             }
       // Während des Beendens fehlt der Ort: So hängt sich kein Fenster an.
       if (isStopping(sessionId)) return { ...known, location: undefined, hostApp: undefined }
