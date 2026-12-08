@@ -3,10 +3,12 @@
  * ohne seine Unterordner. Mehr wird weder gelesen noch beobachtet, darum bleibt
  * auch `node_modules` flüssig.
  */
-import { watch, type FSWatcher } from 'chokidar'
 import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
+import { fileWatcher } from '../adapters/chokidar/file-watcher'
+import { collect } from '../../shared/collect'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../ipc/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
@@ -23,20 +25,17 @@ const COLLECT_MS = 50
  * riesiger Ordner, in den ständig geschrieben wird, den Hauptprozess nicht ganz.
  */
 const PAUSE_PER_READ = 3
-/**
- * So oft versucht die App einen Ordner erneut, der sich nicht lesen ließ. Ihn
- * meldet kein Wächter zurück, etwa die Umgebung selbst oder das Ziel eines
- * Verweises.
- */
-const RETRY_MS = 2_000
 
 /** Ein gezeigter Ordner eines Fensters. */
 class FolderView {
-  private watcher?: FSWatcher | undefined
+  private watcher?: FileWatch | undefined
   /** Inode und Pfad des beobachteten Ordners. */
   private watchedKey?: string | undefined
-  private timer?: NodeJS.Timeout | undefined
-  private retry?: NodeJS.Timeout
+  /** Nicht neu starten: Bei ständigen Änderungen käme sonst nie etwas an. */
+  private readonly collector = collect(
+    () => Math.max(COLLECT_MS, PAUSE_PER_READ * this.readMs),
+    () => void this.read()
+  )
   private reading = false
   /** Während des Lesens hat sich vielleicht noch etwas geändert. */
   private stale = false
@@ -50,7 +49,8 @@ class FolderView {
     private readonly folder: string,
     private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
-    private readonly entryTouched: (folder: string, name: string) => void
+    private readonly entryTouched: (folder: string, name: string) => void,
+    private readonly files: FileWatcher
   ) {
     void this.read()
   }
@@ -58,44 +58,36 @@ class FolderView {
   /**
    * Beobachtet den Ordner, der jetzt an dieser Stelle liegt. Wurde er gelöscht
    * und neu angelegt oder zeigt ein Verweis woanders hin, meldet der alte
-   * Wächter nichts mehr.
+   * Wächter nichts mehr. Ließ er sich nicht auflösen, beobachtet die App die
+   * Stelle, an der er liegen sollte: Entsteht er dort, meldet der Wächter das.
    */
   private async follow(path: string | undefined): Promise<void> {
-    const key = path ? `${(await stat(path)).ino}:${path}` : undefined
+    const target = path ?? join(this.environmentPath, this.folder)
+    const key = path ? `${(await stat(path)).ino}:${path}` : `?:${target}`
     if (this.closed || key === this.watchedKey) return
-    void this.watcher?.close()
-    this.watcher = undefined
+    this.watcher?.close()
     this.watchedKey = key
-    if (!path) return
-    // `atomic: false`, sonst verschweigt chokidar Dateien wie `.swp`.
-    this.watcher = watch(path, {
-      depth: 0,
-      followSymlinks: false,
-      ignoreInitial: true,
-      atomic: false
+    this.watcher = this.files.watch(target, { depth: 0 }, (event) => {
+      switch (event.kind) {
+        case 'touched':
+          if (dirname(event.path) === target) this.entryTouched(this.folder, basename(event.path))
+          this.schedule()
+          break
+        // Was sich bis hierher geändert hat, hat der Wächter nicht gemeldet.
+        case 'ready':
+        case 'rescan':
+          this.schedule()
+          break
+        case 'error':
+          logError(`Beobachten von ${target}`, event.message)
+          break
+      }
     })
-    this.watcher
-      // Das rohe Ereignis, nicht `add` und `unlink`: Wird etwa eine Datei rasch
-      // durch einen gleichnamigen Ordner ersetzt, meldet chokidar sonst nichts.
-      .on('raw', (_event, name) => {
-        if (typeof name === 'string') this.entryTouched(this.folder, name)
-        this.schedule()
-      })
-      // Was sich bis hierher geändert hat, hat chokidar nicht gemeldet.
-      .on('ready', () => this.schedule())
-      .on('error', (error) => logError(`Beobachten von ${path}`, error))
   }
 
   schedule(): void {
     if (this.closed) return
-    // Nicht neu starten: Bei ständigen Änderungen käme sonst nie etwas an.
-    this.timer ??= setTimeout(
-      () => {
-        this.timer = undefined
-        void this.read()
-      },
-      Math.max(COLLECT_MS, PAUSE_PER_READ * this.readMs)
-    )
+    this.collector.touch()
   }
 
   /** Immer nur einer zur Zeit, damit kein alter Stand den neuen überholt. */
@@ -105,7 +97,6 @@ class FolderView {
       return
     }
     this.reading = true
-    clearTimeout(this.retry)
     const startedAt = performance.now()
     const listing: ExplorerListing = { folder: this.folder }
     try {
@@ -133,14 +124,12 @@ class FolderView {
       this.stale = false
       this.schedule()
     }
-    if (!listing.entries) this.retry = setTimeout(() => this.schedule(), RETRY_MS)
   }
 
   close(): void {
     this.closed = true
-    clearTimeout(this.timer)
-    clearTimeout(this.retry)
-    void this.watcher?.close()
+    this.collector.cancel()
+    this.watcher?.close()
   }
 }
 
@@ -163,7 +152,8 @@ const explorers = new WindowPart<ExplorerOfWindow>()
 export function showExplorerFolders(
   environmentPath: string,
   folders: readonly string[],
-  contents: Page
+  contents: Page,
+  watcher: FileWatcher = fileWatcher
 ): void {
   const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.
@@ -181,6 +171,6 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(environmentPath, folder, contents, entryTouched))
+    views.set(folder, new FolderView(environmentPath, folder, contents, entryTouched, watcher))
   }
 }

@@ -55,6 +55,17 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   })
 
+  it('lässt chokidar nur im Adapter des Ports FileWatcher zu (technik/80)', async () => {
+    const code = "import { watch } from 'chokidar'\nexport const x = watch\n"
+
+    for (const file of ['src/main/explorer/watch.ts', 'src/main/workflow/templates.ts', 'src/main/adapters/claude-data/watch-folder.ts', 'src/main/workflow/watch.test.ts']) {
+      expect(await findings(real(file), code)).toEqual([
+        expect.stringMatching(/^boundaries\/dependencies: chokidar steht nur in src\/main\/adapters\/chokidar/)
+      ])
+    }
+    expect(await findings(real('src/main/adapters/chokidar/file-watcher.ts'), code)).toEqual([])
+  })
+
   it('utilityProcess steht nur im Windows-Adapter für PTYs (technik/69)', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))

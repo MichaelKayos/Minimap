@@ -6,6 +6,7 @@ import { builtinTemplates } from '../../shared/workflow/builtin-templates'
 import { defaultConfig } from '../../shared/workflow/config'
 import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../shared/workflow/templates'
 import { environmentFiles, sha256OfText } from '../adapters/node-files/text-files'
+import { chokidarFileWatcher } from '../adapters/chokidar/file-watcher'
 import {
   deleteTemplate,
   planBuiltinTemplates,
@@ -202,7 +203,8 @@ describe('Vorlagen schreiben', () => {
 })
 
 describe('Vorlagen-Ordner beobachten', () => {
-  const timing = { collectMs: 30, retryMs: 100 }
+  const timing = { collectMs: 30 }
+  const watcher = chokidarFileWatcher({ checkMs: 100 })
   let watching: TemplateFolderWatch | undefined
   afterEach(() => {
     watching?.close()
@@ -219,7 +221,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('meldet neue, geänderte und gelöschte Dateien von außen', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    watching = watchTemplateFolder(localFolder, onChange, timing)
+    watching = watchTemplateFolder(localFolder, onChange, timing, watcher)
     await settle(onChange)
     await writeFile(join(localFolder, 'a.md'), serializeTemplate(content('A')))
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 })
@@ -234,7 +236,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('folgt einem Ordner, den es erst später gibt, und danach den Dateien darin', async () => {
     const folder = repoTemplatesFolder(environment)
     const onChange = vi.fn()
-    watching = watchTemplateFolder(folder, onChange, timing)
+    watching = watchTemplateFolder(folder, onChange, timing, watcher)
     await settle(onChange)
     await mkdir(folder, { recursive: true })
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 })
@@ -246,7 +248,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('folgt dem Ordner auch, nachdem er gelöscht und neu angelegt wurde', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    watching = watchTemplateFolder(localFolder, onChange, timing)
+    watching = watchTemplateFolder(localFolder, onChange, timing, watcher)
     await settle(onChange)
     await rm(localFolder, { recursive: true })
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 })
@@ -261,7 +263,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('folgt dem Ordner, wenn er gleich nach dem Löschen neu entsteht (etwa durch git)', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    watching = watchTemplateFolder(localFolder, onChange, timing)
+    watching = watchTemplateFolder(localFolder, onChange, timing, watcher)
     await settle(onChange)
     await rm(localFolder, { recursive: true })
     await mkdir(localFolder, { recursive: true })
@@ -273,7 +275,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('meldet nach dem Schließen nichts mehr', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    const watch = watchTemplateFolder(localFolder, onChange, timing)
+    const watch = watchTemplateFolder(localFolder, onChange, timing, watcher)
     await settle(onChange)
     watch.close()
     await writeFile(join(localFolder, 'a.md'), 'x')
