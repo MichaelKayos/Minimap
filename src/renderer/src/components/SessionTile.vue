@@ -168,8 +168,9 @@ function retry(): void {
         <AppIcon v-if="originIcon(session)" :name="originIcon(session)!" />
         {{ origin }}
       </p>
+      <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
+      <SubagentList :subagents="session.subagents" compact />
       <TicketLink v-if="!provisional" :session-id="session.id" />
-      <SubagentList :subagents="session.subagents" />
     </footer>
   </article>
 </template>
@@ -436,15 +437,13 @@ function retry(): void {
 .tile-meta {
   display: flex;
   flex-shrink: 0;
-  flex-wrap: wrap;
-  /* Auch ohne Ort und Subagents eine Zeile hoch. */
-  min-height: 20px;
-  justify-content: space-between;
+  /* Immer genau eine Zeile, mit und ohne Subagents: Das Raster springt nicht. */
+  height: 20px;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
 }
 
-/* Das Ticket steht rechts in der ersten Zeile, auch ohne Ort davor. */
+/* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */
 .tile-meta :deep(.ticket-link),
 .tile-meta :deep(.link-offer),
 .tile-meta :deep(.link-failed) {
@@ -470,18 +469,17 @@ function retry(): void {
   }
 }
 
-/* Die Subagents stehen unter Ort und Ticket, jeder in einer eigenen Zeile (F7), nie daneben. */
-.session .tile-meta :deep(ul.subagents:not(.row)) {
-  display: block;
-  flex: 1 1 100%;
-  min-width: 0;
-  max-height: 50px;
-  padding: 0;
+/* Die Subagents als eine Zeile zwischen Ort und Ticket; die Namen stehen im Tooltip. */
+.tile-meta :deep(.subagents.compact) {
+  flex: 1 1 auto;
+  margin: 0;
   font-size: var(--text-s);
 }
 
-.tile-meta :deep(li) {
-  max-width: 100%;
+.tile-meta :deep(.link-failed) {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .location {

@@ -30,21 +30,11 @@ describe('NewSessionDialog', () => {
     expect(html).not.toContain('ticket-preset')
     expect(html).not.toContain('options-summary')
     expect(html).toContain('<div id="new-session-options" class="options" style="">')
-    expect(html.match(/name="permission-mode"/g)).toHaveLength(7)
-    expect(html).toContain(
-      '<div class="modes">\n<label class="">\n<input checked type="radio" name="permission-mode" value="">\n' +
-        '<span class="mode">\n<span class="mode-name">Standard </span>\n</span>\n</label>\n' +
-        '<label class="">\n<input type="radio" name="permission-mode" value="manual">\n<span class="mode">\n' +
-        '<span class="mode-name">Nachfragen <code>manual</code>\n</span>\n' +
-        '<small class="mode-explanation">Fragt vor jeder Änderung an Dateien und vor Befehlen.</small>\n</span>\n</label>'
-    )
-    expect(html).toContain(
-      '<label class="danger">\n<input type="radio" name="permission-mode" value="bypassPermissions">\n<span class="mode">\n' +
-        '<span class="mode-name">Alles erlauben <code>bypassPermissions</code>\n<span>ohne jede Rückfrage</span>\n</span>\n' +
-        '<small class="mode-explanation">Tut alles ohne jede Rückfrage, auch Riskantes.</small>\n</span>\n</label>\n</div>\n</fieldset>\n</div>\n' +
-        '<label class="field">\n<span class="caption">Name <small>(optional)</small>\n</span>'
-    )
-    expect(html).toContain('<textarea rows="3" autofocus>')
+    expect(html).not.toContain('type="radio"')
+    expect(html.match(/<select/g)).toHaveLength(3)
+    expect(html).toContain('<option value="bypassPermissions">Alles erlauben</option>')
+    expect(html).not.toContain('id="permission-mode-note"')
+    expect(html).toContain('<textarea rows="4" autofocus>')
     expect(html).toContain(
       '<div class="actions">\n<button type="button" class="button quiet">Abbrechen <kbd>Esc</kbd>\n</button>\n' +
         '<button type="button" class="button primary start" disabled>Starten <kbd>Ctrl+Enter</kbd>\n</button>\n</div>\n</dialog>'
@@ -67,7 +57,7 @@ describe('NewSessionDialog', () => {
         '<span class="caption">Modell · Aufwand · Rechte</span>\n<span class="summary-values">Standard · Standard · Standard</span>\n' +
         '<span class="summary-toggle">ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
     )
-    expect(html.match(/name="permission-mode"/g)).toHaveLength(7)
+    expect(html.match(/<select/g)).toHaveLength(3)
   })
 
   it('lässt ohne Phase, Verknüpfung und Zielspalte die Zeilen dazu weg', async () => {

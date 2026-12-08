@@ -60,17 +60,21 @@ describe('NewSessionDialog', () => {
     mounted.wrapper.unmount()
   })
 
-  it('zeigt sieben Berechtigungsmodi mit Erklärung, „Standard“ ohne', async () => {
+  it('zeigt die Berechtigung als Dropdown mit sieben Wahlen und der Erklärung darunter', async () => {
     const { wrapper } = await mountDialog()
-    const modes = wrapper.findAll('.modes label')
-    expect(modes).toHaveLength(7)
-    expect(modes[0]!.text()).toContain('Standard')
-    expect(modes[0]!.find('.mode-explanation').exists()).toBe(false)
-    expect(modes.slice(1).every((mode) => mode.find('.mode-explanation').text().length > 0)).toBe(true)
-    const bypass = wrapper.get('.modes label.danger')
-    expect(bypass.text()).toContain('Alles erlauben')
-    expect(bypass.text()).toContain('bypassPermissions')
-    expect(bypass.text()).toContain('ohne jede Rückfrage')
+    const select = wrapper.findAll('select')[2]!.element as HTMLSelectElement
+    expect(select.querySelectorAll('option')).toHaveLength(7)
+    expect(select.options[0]!.textContent).toContain('Standard')
+    expect(wrapper.find('#permission-mode-note').exists()).toBe(false)
+    await wrapper.findAll('select')[2]!.setValue('manual')
+    const note = wrapper.get('#permission-mode-note')
+    expect(note.text()).toContain('manual')
+    expect(note.text()).toContain('Fragt vor jeder Änderung')
+    expect(note.classes()).not.toContain('danger')
+    await wrapper.findAll('select')[2]!.setValue('bypassPermissions')
+    expect(note.classes()).toContain('danger')
+    expect(note.text()).toContain('Tut alles ohne jede Rückfrage')
+    expect(note.text()).toContain('ohne jede Rückfrage.')
     wrapper.unmount()
   })
 
@@ -81,7 +85,7 @@ describe('NewSessionDialog', () => {
       } as never
     })
     expect((wrapper.findAll('select')[0]!.element as HTMLSelectElement).value).toBe('opus')
-    expect((wrapper.get('input[type="radio"]:checked').element as HTMLInputElement).value).toBe('plan')
+    expect((wrapper.findAll('select')[2]!.element as HTMLSelectElement).value).toBe('plan')
     expect(api.newSession.claudeDefaults).toHaveBeenLastCalledWith({ folder: 'src', model: 'opus' })
     wrapper.unmount()
   })
@@ -136,7 +140,7 @@ describe('NewSessionDialog', () => {
 
   it('startet mit der gewählten Berechtigung', async () => {
     const { wrapper } = await mountDialog()
-    await wrapper.get('input[type="radio"][value="plan"]').setValue(true)
+    await wrapper.findAll('select')[2]!.setValue('plan')
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')![0]![0]).toMatchObject({ permissionMode: 'plan' })
     wrapper.unmount()

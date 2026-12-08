@@ -166,9 +166,15 @@ describe('SessionTile', () => {
     expect(background.get('.summary').find('p').exists()).toBe(false)
   })
 
-  it('zeigt die Subagents als Liste in der Fußzeile', () => {
-    const { wrapper } = tile({ ...running, subagents: [{ id: 'a1', name: 'Explore', status: 'running' }] })
-    expect(wrapper.get('.tile-meta .subagents li').text()).toContain('Explore')
+  it('fasst die Subagents in der Fußzeile in einer Zeile zusammen, die Namen im Tooltip', () => {
+    const { wrapper } = tile({
+      ...running,
+      subagents: [{ id: 'a1', name: 'Explore', status: 'running' }, { id: 'a2', name: 'Plan', status: 'finished' }]
+    })
+    const line = wrapper.get('.tile-meta .subagents')
+    expect(line.text()).toBe('2 Subagents · 1 läuft')
+    expect(line.attributes('title')).toContain('Explore')
+    expect(line.attributes('title')).toContain('Plan')
   })
 
   it('öffnet das Kontextmenü, außer auf einer startenden Kachel', async () => {

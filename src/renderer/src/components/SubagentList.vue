@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Subagent } from '../../../shared/session'
 import { useMessages } from '../i18n'
+import { subagentCount, subagentTooltip } from '../session-facts'
 import { subagentLabel, subagentName } from '../status'
 
 /**
@@ -8,16 +10,33 @@ import { subagentLabel, subagentName } from '../status'
  * Liste, in der Leseansicht als Zeile. Beides ist begrenzt hoch und scrollt.
  * Im Vollbild stehen sie in der Kopfzeile (Feinschliff 10).
  */
-defineProps<{
+const props = defineProps<{
   /** Fehlt, wenn sich nichts über sie sagen lässt. */
   subagents?: Subagent[] | undefined
   row?: boolean
+  /** Eine feste Zeile („3 Subagents · 1 läuft“) statt der Liste; die Namen stehen im Tooltip. Die Kachel bleibt so gleich hoch. */
+  compact?: boolean
 }>()
 const t = useMessages()
+
+/** „3 Subagents · 1 läuft“, ohne laufende „· fertig“, wenn alle fertig sind. */
+const summary = computed(() => {
+  const all = props.subagents ?? []
+  const running = all.filter((subagent) => subagent.status === 'running').length
+  const state = running
+    ? `${running} ${subagentLabel('running')}`
+    : all.every((subagent) => subagent.status === 'finished') ? subagentLabel('finished') : ''
+  return [subagentCount(all), state].filter(Boolean).join(' · ')
+})
 </script>
 
 <template>
-  <ul v-if="subagents?.length" class="subagents" :class="{ row }" :aria-label="t.environment.subagents.label">
+  <p
+    v-if="compact && subagents?.length"
+    class="subagents compact"
+    :title="subagentTooltip(subagents)"
+  >{{ summary }}</p>
+  <ul v-else-if="subagents?.length" class="subagents" :class="{ row }" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->
       <bdi class="name" :title="subagentName(subagent)">{{ subagentName(subagent) }}</bdi>
@@ -36,6 +55,14 @@ const t = useMessages()
   font-size: var(--text-s);
   line-height: 16px;
   list-style: none;
+}
+
+/* In der Kachel eine Zeile, die sich kürzt: Die Kachel wächst nicht mit der Zahl der Subagents. */
+.subagents.compact {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* In der Kachel: eingerückt, dreieinhalb Zeilen. Die angeschnittene zeigt, dass mehr folgt. */
