@@ -3,15 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forgetChoices, rememberChoices, rememberedChoices, startChoices, toChoices } from './new-session-choices'
+import { createAppData } from './adapters/app-data'
+import type { AppData } from './ports/app-data'
 
 let folder: string
 let file: string
+let data: AppData
 let environment: string
 
 beforeEach(() => {
   // Wie in der App ein echter Pfad: Unter Windows nennt tmpdir() oft eine 8.3-Kurzform.
   folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-choices-')))
   file = join(folder, 'new-session.json')
+  data = createAppData((name) => join(folder, name))
   environment = join(folder, 'projekt')
   mkdirSync(join(environment, 'app'), { recursive: true })
 })
@@ -37,7 +41,7 @@ describe('toChoices', () => {
 
 describe('rememberedChoices', () => {
   it('steht ohne gemerkten Eintrag überall auf „Standard“', () => {
-    expect(rememberedChoices(file, environment)).toEqual({
+    expect(rememberedChoices(data, environment)).toEqual({
       folder: '',
       model: undefined,
       effort: undefined,
@@ -48,7 +52,7 @@ describe('rememberedChoices', () => {
   it('übergeht bypassPermissions auch beim Lesen, weil sich die Datei von Hand ändern lässt', () => {
     writeFileSync(file, JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } }))
 
-    expect(rememberedChoices(file, environment)).toEqual({
+    expect(rememberedChoices(data, environment)).toEqual({
       folder: 'app',
       model: 'opus',
       effort: undefined,
@@ -59,8 +63,8 @@ describe('rememberedChoices', () => {
 
 describe('rememberChoices', () => {
   it('merkt sich die Wahl je Umgebung und lässt andere stehen', () => {
-    rememberChoices(file, '/anderes', { folder: '', model: 'haiku' })
-    rememberChoices(file, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
+    rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
 
     expect(stored()).toEqual({
       '/anderes': { folder: '', model: 'haiku' },
@@ -70,14 +74,14 @@ describe('rememberChoices', () => {
 
   it('behält bei bypassPermissions den Modus von vorher', () => {
     // Sonst fiele der Schnellstart auf „Standard“ zurück.
-    rememberChoices(file, environment, { folder: '', permissionMode: 'acceptEdits' })
-    rememberChoices(file, environment, { folder: 'app', permissionMode: 'bypassPermissions' })
+    rememberChoices(data, environment, { folder: '', permissionMode: 'acceptEdits' })
+    rememberChoices(data, environment, { folder: 'app', permissionMode: 'bypassPermissions' })
 
-    expect(rememberedChoices(file, environment)).toMatchObject({ folder: 'app', permissionMode: 'acceptEdits' })
+    expect(rememberedChoices(data, environment)).toMatchObject({ folder: 'app', permissionMode: 'acceptEdits' })
   })
 
   it('merkt sich bei bypassPermissions ohne Vorgänger „Standard“', () => {
-    rememberChoices(file, environment, { folder: '', permissionMode: 'bypassPermissions' })
+    rememberChoices(data, environment, { folder: '', permissionMode: 'bypassPermissions' })
 
     expect(stored()[environment].permissionMode).toBeUndefined()
   })
@@ -85,24 +89,24 @@ describe('rememberChoices', () => {
 
 describe('forgetChoices', () => {
   it('vergisst die Wahl dieser Umgebung und lässt andere stehen', () => {
-    rememberChoices(file, '/anderes', { folder: '', model: 'haiku' })
-    rememberChoices(file, environment, { folder: 'app', model: 'opus' })
-    forgetChoices(file, environment)
+    rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(data, environment, { folder: 'app', model: 'opus' })
+    forgetChoices(data, environment)
     expect(stored()).toEqual({ '/anderes': { folder: '', model: 'haiku' } })
-    expect(rememberedChoices(file, environment)).toEqual(toChoices(undefined))
+    expect(rememberedChoices(data, environment)).toEqual(toChoices(undefined))
   })
 })
 
 describe('startChoices', () => {
   it('beginnt mit dem gemerkten Startordner, wenn es ihn gibt', async () => {
-    rememberChoices(file, environment, { folder: 'app', model: 'sonnet' })
+    rememberChoices(data, environment, { folder: 'app', model: 'sonnet' })
 
-    expect(await startChoices(file, environment)).toMatchObject({ folder: 'app', model: 'sonnet' })
+    expect(await startChoices(data, environment)).toMatchObject({ folder: 'app', model: 'sonnet' })
   })
 
   it('nimmt die Umgebung, wenn der gemerkte Startordner fehlt', async () => {
-    rememberChoices(file, environment, { folder: 'weg', model: 'sonnet' })
+    rememberChoices(data, environment, { folder: 'weg', model: 'sonnet' })
 
-    expect(await startChoices(file, environment)).toMatchObject({ folder: '', model: 'sonnet' })
+    expect(await startChoices(data, environment)).toMatchObject({ folder: '', model: 'sonnet' })
   })
 })

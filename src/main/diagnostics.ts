@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { app, contentTracing } from 'electron'
 import type { PlatformId } from './ports/host-platform'
+import { appFile, appInfo } from './app-files'
 import { pruneRecordings } from './diagnostics-prune'
 import { logError } from './logger'
 import { collectTimings } from '../shared/timing'
@@ -10,7 +11,7 @@ import { collectTimings } from '../shared/timing'
 const EVENT_LIMIT = 8_000
 /** So viele Aufzeichnungen bleiben im Ordner, die neueste mitgezählt. */
 const RECORDINGS_KEPT = 10
-export const diagnosticFolder = (): string => join(app.getPath('userData'), 'diagnostics')
+export const diagnosticFolder = (): string => appFile('diagnostics')
 
 interface Recording {
   directory: string
@@ -67,7 +68,7 @@ async function begin(host: PlatformId): Promise<void> {
   }
   recording = active
   delay.enable()
-  record(active, { kind: 'start', version: app.getVersion(), platform: host, arch: process.arch })
+  record(active, { kind: 'start', version: appInfo().version, platform: host, arch: process.arch })
   collectTimings((timing) => record(active, { kind: 'span', ...timing }))
 }
 

@@ -3,21 +3,20 @@
  * `userData/settings.json`, sonst wie das System. `MINIMAP_LANGUAGE` nagelt sie
  * für Tests und Screenshots fest (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.2).
  */
-import { join } from 'node:path'
 import { app } from 'electron'
+import { asObject } from '../shared/as-object'
 import { resolveLanguage, toLanguageSetting, type Language, type LanguageSetting } from '../shared/i18n'
-import { asObject, readJsonFile, writeJsonFile } from './json-file'
+import { appData } from './app-data'
 import { logError } from './logger'
+import { APP_FILES } from './ports/app-data'
 import { useLanguage } from '../shared/i18n/current'
-
-const settingsFilePath = (): string => join(app.getPath('userData'), 'settings.json')
 
 let setting: LanguageSetting | undefined
 const listeners = new Set<(language: Language) => void>()
 
 function readSetting(): LanguageSetting {
   try {
-    return toLanguageSetting(asObject(readJsonFile(settingsFilePath()))['language'])
+    return toLanguageSetting(asObject(appData().read(APP_FILES.settings))['language'])
   } catch (error) {
     logError('language.read', error)
     return 'system'
@@ -43,8 +42,7 @@ export function initLanguage(): void {
 export function setLanguageSetting(next: LanguageSetting): void {
   setting = next
   try {
-    const file = settingsFilePath()
-    writeJsonFile(file, { ...asObject(readJsonFile(file)), language: next })
+    appData().setKey(APP_FILES.settings, 'language', next)
   } catch (error) {
     logError('language.write', error)
   }

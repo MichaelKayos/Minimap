@@ -1,9 +1,9 @@
 /** Anfragen des Bereichs Workflow-Board. */
-import { join } from 'node:path'
-import { app } from 'electron'
 import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
+import { appData } from '../../app-data'
+import { appFile } from '../../app-files'
 import { publish } from '../publish'
 import { environmentOf, environmentWindowContents } from '../../windows'
 import { resolveEntry } from '../../explorer/entries'
@@ -26,9 +26,8 @@ import { logError } from '../../logger'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf } from './window'
 
-const configFilePath = (): string => join(app.getPath('userData'), 'workflow.json')
 /** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
-const localTemplatesFolder = (): string => join(app.getPath('userData'), LOCAL_TEMPLATES_FOLDER)
+const localTemplatesFolder = (): string => appFile(LOCAL_TEMPLATES_FOLDER)
 
 const templateStore = (origin: TemplateFileOrigin, environmentPath: string): TemplateStore =>
   origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder() }
@@ -72,7 +71,7 @@ async function hasFileTemplates(environmentPath: string): Promise<boolean> {
 
 /** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
 const stateOf = (environmentPath: string): Promise<WorkflowConfigState> =>
-  workflowConfigState(configFilePath(), environmentPath, processLanguage())
+  workflowConfigState(appData(), environmentPath, processLanguage())
 
 const configOf = async (environmentPath: string): Promise<WorkflowConfigState['config']> => (await stateOf(environmentPath)).config
 
@@ -146,7 +145,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
         publishConfig(environmentPath, after)
         return { kind: 'saved' as const, state: after }
       }
-      saveWorkflowConfig(configFilePath(), environmentPath, wanted, language)
+      saveWorkflowConfig(appData(), environmentPath, wanted, language)
       const after = await stateOf(environmentPath)
       // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
       publishConfig(environmentPath, after)

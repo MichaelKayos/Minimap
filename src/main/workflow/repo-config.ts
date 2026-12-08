@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
+import type { AppData } from '../ports/app-data'
 import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
 import { writes } from '../explorer/write-guard'
@@ -43,10 +44,10 @@ export async function readRepoConfig(environmentPath: string, language: Language
 }
 
 /** Die Konfiguration der Umgebung: aus dem Repository, wenn es die Datei gibt und sie taugt, sonst die lokale. */
-export async function workflowConfigState(localFile: string, environmentPath: string, language: Language): Promise<WorkflowConfigState> {
+export async function workflowConfigState(data: AppData, environmentPath: string, language: Language): Promise<WorkflowConfigState> {
   const repo = await readRepoConfig(environmentPath, language)
   if (repo.kind === 'ok') return { config: repo.config, source: 'repo', hash: repo.hash }
-  const local = workflowConfig(localFile, environmentPath, language)
+  const local = workflowConfig(data, environmentPath, language)
   return repo.kind === 'problem' ? { config: local, source: 'local', problem: repo.problem } : { config: local, source: 'local' }
 }
 

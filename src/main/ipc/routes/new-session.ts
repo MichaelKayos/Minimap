@@ -1,8 +1,7 @@
 /** Anfragen des Bereichs Neue Session. */
-import { join } from 'node:path'
-import { app } from 'electron'
 import { newSession } from '../../../shared/contract/new-session'
 import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
+import { appData } from '../../app-data'
 import { listFolders, resolveFolder } from '../../folders'
 import { logError } from '../../logger'
 import { startNewSession, type NewSessionDependencies, type RunInTerminal, type StartInput } from '../../new-session'
@@ -19,11 +18,9 @@ import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf, reportSessionProgress } from './window'
 
-const choicesFilePath = (): string => join(app.getPath('userData'), 'new-session.json')
-
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
 async function announceChoices(sender: WebContents, environmentPath: string): Promise<void> {
-  const choices = await startChoices(choicesFilePath(), environmentPath)
+  const choices = await startChoices(appData(), environmentPath)
   if (!sender.isDestroyed()) publish(sender, newSession.choicesChanged, choices)
 }
 
@@ -31,7 +28,7 @@ async function announceChoices(sender: WebContents, environmentPath: string): Pr
 function dialogInput(environmentPath: string, request: NewSessionRequest, sender: WebContents): StartInput {
   const choices = toChoices(request)
   try {
-    rememberChoices(choicesFilePath(), environmentPath, choices)
+    rememberChoices(appData(), environmentPath, choices)
     void announceChoices(sender, environmentPath).catch((error: unknown) => logError('Wahl melden', error))
   } catch (error) {
     // Der Start geht vor.
@@ -58,7 +55,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       timeOperation('sessions:start', async () => {
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-        const input = request ? dialogInput(path, request, sender) : await startChoices(choicesFilePath(), path)
+        const input = request ? dialogInput(path, request, sender) : await startChoices(appData(), path)
         const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd, stop) =>
           runInStartTerminal(platform, args, cwd, terminal, sender, requestId, spawnPty, stop))
         return startNewSession(
@@ -75,13 +72,13 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       shellVariables = undefined
       return {
         // Wie beim Schnellstart.
-        choices: await startChoices(choicesFilePath(), environmentPathOf(sender))
+        choices: await startChoices(appData(), environmentPathOf(sender))
       }
     }),
-    router.handle(newSession.choices, (_input, sender) => startChoices(choicesFilePath(), environmentPathOf(sender))),
+    router.handle(newSession.choices, (_input, sender) => startChoices(appData(), environmentPathOf(sender))),
     router.handle(newSession.resetChoices, async (_input, sender) => {
       const path = environmentPathOf(sender)
-      forgetChoices(choicesFilePath(), path)
+      forgetChoices(appData(), path)
       await announceChoices(sender, path)
     }),
     router.handle(newSession.claudeDefaults, async ({ folder, model }, sender) => {

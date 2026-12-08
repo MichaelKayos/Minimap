@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { createAppData } from '../adapters/app-data'
 import { claudeData, type LocatedSession } from '../adapters/claude-data'
 import type { ActivityWatch } from './activity'
 import { overviewOf, sessionsOf } from './session-list'
@@ -73,7 +74,8 @@ describe('Lesemodell aus Beispieldateien', () => {
 
   it('nennt die startende Session, sobald die Suche in den Transkripten ein Paar fand', async () => {
     const { all, transcripts, desktop } = await readModel()
-    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-model-')), 'started-from.json'))
+    const modelFolder = mkdtempSync(join(tmpdir(), 'minimap-model-'))
+    const store = createStartedFromStore(createAppData((name) => join(modelFolder, name)))
     const found = vi.fn()
     const scanner = createStartedFromScanner(store, found, vi.fn())
     const withStarts = {

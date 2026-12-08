@@ -6,10 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const electron = vi.hoisted(() => ({ userData: '', system: ['de-DE'] }))
 vi.mock('electron', () => ({
   app: {
-    getPath: () => electron.userData,
     getPreferredSystemLanguages: () => electron.system
   }
 }))
+vi.mock('./app-data', async () => {
+  const { createAppData } = await import('./adapters/app-data')
+  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
+})
 vi.mock('./logger', () => ({ logError: vi.fn() }))
 
 /** Ein frisches Modul: wie ein neuer Start der App. */

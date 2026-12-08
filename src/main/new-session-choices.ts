@@ -1,10 +1,11 @@
 /** Merkt sich in einer JSON-Datei je Umgebung die Wahl aus dem Dialog. */
 import { efforts, models, permissionModes, type NewSessionChoices } from '../shared/new-session'
 import { resolveFolder } from './folders'
-import { asObject, readJsonFile, writeJsonFile } from './json-file'
+import { asObject } from '../shared/as-object'
+import { APP_FILES, type AppData } from './ports/app-data'
 
 /** Nach dem Pfad der Umgebung. */
-const readAll = (file: string): Record<string, unknown> => asObject(readJsonFile(file))
+const readAll = (data: AppData): Record<string, unknown> => asObject(data.read(APP_FILES.newSession))
 
 const oneOf = <T extends string>(allowed: readonly T[], value: unknown): T | undefined =>
   allowed.find((candidate) => candidate === value)
@@ -21,8 +22,8 @@ export function toChoices(value: unknown): NewSessionChoices {
 }
 
 /** Ohne gemerkten Eintrag steht überall „Standard“. */
-export function rememberedChoices(file: string, environmentPath: string): NewSessionChoices {
-  const choices = toChoices(readAll(file)[environmentPath])
+export function rememberedChoices(data: AppData, environmentPath: string): NewSessionChoices {
+  const choices = toChoices(readAll(data)[environmentPath])
   // Auch beim Lesen: Die Datei lässt sich von Hand ändern.
   return choices.permissionMode === 'bypassPermissions'
     ? { ...choices, permissionMode: undefined }
@@ -34,31 +35,29 @@ export function rememberedChoices(file: string, environmentPath: string): NewSes
  * Modus von vorher, sonst fiele der Schnellstart auf „Standard“ zurück.
  */
 export function rememberChoices(
-  file: string,
+  data: AppData,
   environmentPath: string,
   choices: NewSessionChoices
 ): void {
   const next = toChoices(choices)
   if (next.permissionMode === 'bypassPermissions') {
-    next.permissionMode = rememberedChoices(file, environmentPath).permissionMode
+    next.permissionMode = rememberedChoices(data, environmentPath).permissionMode
   }
-  writeJsonFile(file, { ...readAll(file), [environmentPath]: next })
+  data.setKey(APP_FILES.newSession, environmentPath, next)
 }
 
 /** „Zurücksetzen“ im Dialog: Ab jetzt gilt überall wieder „Standard“ (U10). */
-export function forgetChoices(file: string, environmentPath: string): void {
-  const all = readAll(file)
-  if (!(environmentPath in all)) return
-  const { [environmentPath]: _forgotten, ...rest } = all
-  writeJsonFile(file, rest)
+export function forgetChoices(data: AppData, environmentPath: string): void {
+  if (!(environmentPath in readAll(data))) return
+  data.setKey(APP_FILES.newSession, environmentPath, undefined)
 }
 
 /**
  * Womit Schnellstart und Dialog beginnen. Fehlt der gemerkte Startordner
  * inzwischen, gilt die Umgebung.
  */
-export async function startChoices(file: string, environmentPath: string): Promise<NewSessionChoices> {
-  const choices = rememberedChoices(file, environmentPath)
+export async function startChoices(data: AppData, environmentPath: string): Promise<NewSessionChoices> {
+  const choices = rememberedChoices(data, environmentPath)
   const folderExists = await resolveFolder(environmentPath, choices.folder)
   return folderExists ? choices : { ...choices, folder: '' }
 }

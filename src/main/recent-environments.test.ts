@@ -11,13 +11,17 @@ import {
   restoreEnvironment,
   toEnvironment
 } from './recent-environments'
+import { createAppData } from './adapters/app-data'
+import type { AppData } from './ports/app-data'
 
 let folder: string
 let file: string
+let data: AppData
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'minimap-recent-'))
   file = join(folder, 'environments.json')
+  data = createAppData((name) => join(folder, name))
 })
 
 afterEach(() => {
@@ -37,13 +41,13 @@ describe('toEnvironment', () => {
 
 describe('listRecentEnvironments', () => {
   it('ist ohne Datei leer', () => {
-    expect(listRecentEnvironments(file)).toEqual([])
+    expect(listRecentEnvironments(data)).toEqual([])
   })
 
   it('ist bei kaputtem Inhalt leer', () => {
     writeFileSync(file, '{ kein json')
 
-    expect(listRecentEnvironments(file)).toEqual([])
+    expect(listRecentEnvironments(data)).toEqual([])
   })
 
   it('übergeht Einträge ohne Pfad oder Zeit und nennt die neueste zuerst', () => {
@@ -59,7 +63,7 @@ describe('listRecentEnvironments', () => {
       ])
     )
 
-    expect(listRecentEnvironments(file)).toEqual([
+    expect(listRecentEnvironments(data)).toEqual([
       { path: '/c', name: 'c', openedAt: 3 },
       { path: '/a', name: 'a', openedAt: 1 }
     ])
@@ -70,13 +74,13 @@ describe('rememberEnvironment', () => {
   it('setzt eine Umgebung nach vorn und führt sie nur einmal', () => {
     vi.useFakeTimers()
     vi.setSystemTime(100)
-    rememberEnvironment(file, '/a')
+    rememberEnvironment(data, '/a')
     vi.setSystemTime(200)
-    rememberEnvironment(file, '/b')
+    rememberEnvironment(data, '/b')
     vi.setSystemTime(300)
-    rememberEnvironment(file, '/a')
+    rememberEnvironment(data, '/a')
 
-    expect(listRecentEnvironments(file)).toEqual([
+    expect(listRecentEnvironments(data)).toEqual([
       { path: '/a', name: 'a', openedAt: 300 },
       { path: '/b', name: 'b', openedAt: 200 }
     ])
@@ -85,7 +89,7 @@ describe('rememberEnvironment', () => {
   it('speichert je Eintrag nur Pfad und Zeit', () => {
     vi.useFakeTimers()
     vi.setSystemTime(100)
-    rememberEnvironment(file, '/a')
+    rememberEnvironment(data, '/a')
 
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual([{ path: '/a', openedAt: 100 }])
   })
@@ -93,18 +97,18 @@ describe('rememberEnvironment', () => {
 
 describe('forgetEnvironment', () => {
   it('nimmt nur diesen Pfad aus der Liste', () => {
-    rememberEnvironment(file, '/a')
-    rememberEnvironment(file, '/b')
+    rememberEnvironment(data, '/a')
+    rememberEnvironment(data, '/b')
 
-    forgetEnvironment(file, '/a')
+    forgetEnvironment(data, '/a')
 
-    expect(listRecentEnvironments(file).map(({ path }) => path)).toEqual(['/b'])
+    expect(listRecentEnvironments(data).map(({ path }) => path)).toEqual(['/b'])
   })
 
   it('lässt die Datei bei einem unbekannten Pfad unberührt', () => {
     writeFileSync(file, '[{"path":"/a","openedAt":1}, "fremd"]')
 
-    expect(forgetEnvironment(file, '/gibt-es-nicht')).toBeUndefined()
+    expect(forgetEnvironment(data, '/gibt-es-nicht')).toBeUndefined()
 
     expect(readFileSync(file, 'utf8')).toBe('[{"path":"/a","openedAt":1}, "fremd"]')
   })
@@ -112,17 +116,17 @@ describe('forgetEnvironment', () => {
   it('gibt den entfernten Eintrag zurück, damit nur er sich zurückholen lässt', () => {
     writeFileSync(file, '[{"path":"/a","openedAt":7}]')
 
-    expect(forgetEnvironment(file, '/a')).toEqual({ path: '/a', openedAt: 7 })
+    expect(forgetEnvironment(data, '/a')).toEqual({ path: '/a', openedAt: 7 })
   })
 })
 
 describe('isRecentEnvironment', () => {
   it('kennt nur Pfade aus der Liste', () => {
-    rememberEnvironment(file, '/a')
+    rememberEnvironment(data, '/a')
 
-    expect(isRecentEnvironment(file, '/a')).toBe(true)
-    expect(isRecentEnvironment(file, '/b')).toBe(false)
-    expect(isRecentEnvironment(file, '\\\\server\\freigabe')).toBe(false)
+    expect(isRecentEnvironment(data, '/a')).toBe(true)
+    expect(isRecentEnvironment(data, '/b')).toBe(false)
+    expect(isRecentEnvironment(data, '\\\\server\\freigabe')).toBe(false)
   })
 })
 
@@ -130,14 +134,14 @@ describe('restoreEnvironment (U19)', () => {
   it('stellt einen entfernten Eintrag mit seiner alten Zeit wieder her', () => {
     vi.useFakeTimers()
     vi.setSystemTime(100)
-    rememberEnvironment(file, '/a')
+    rememberEnvironment(data, '/a')
     vi.setSystemTime(200)
-    rememberEnvironment(file, '/b')
-    forgetEnvironment(file, '/a')
+    rememberEnvironment(data, '/b')
+    forgetEnvironment(data, '/a')
 
-    restoreEnvironment(file, { path: '/a', openedAt: 100 })
+    restoreEnvironment(data, { path: '/a', openedAt: 100 })
 
-    expect(listRecentEnvironments(file)).toEqual([
+    expect(listRecentEnvironments(data)).toEqual([
       { path: '/b', name: 'b', openedAt: 200 },
       { path: '/a', name: 'a', openedAt: 100 }
     ])
@@ -146,11 +150,11 @@ describe('restoreEnvironment (U19)', () => {
   it('führt einen Eintrag, der inzwischen wieder da ist, nur einmal', () => {
     vi.useFakeTimers()
     vi.setSystemTime(300)
-    rememberEnvironment(file, '/a')
+    rememberEnvironment(data, '/a')
 
-    restoreEnvironment(file, { path: '/a', openedAt: 100 })
+    restoreEnvironment(data, { path: '/a', openedAt: 100 })
 
-    expect(listRecentEnvironments(file)).toEqual([{ path: '/a', name: 'a', openedAt: 300 }])
+    expect(listRecentEnvironments(data)).toEqual([{ path: '/a', name: 'a', openedAt: 300 }])
   })
 })
 

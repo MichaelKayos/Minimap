@@ -19,7 +19,14 @@ const state = vi.hoisted(() => ({
   windows: [] as FakeWindow[]
 }))
 
-vi.mock('electron', () => ({ app: { getPath: () => state.userData, getVersion: () => '1.0.0' } }))
+vi.mock('../../app-files', () => ({
+  appFile: (name: string) => `${state.userData}/${name}`,
+  appInfo: () => ({ version: '1.0.0', packaged: true, runtime: '1' })
+}))
+vi.mock('../../app-data', async () => {
+  const { createAppData } = await import('../../adapters/app-data')
+  return { appData: () => createAppData((name) => `${state.userData}/${name}`) }
+})
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
 vi.mock('../../windows', () => ({ environmentWindowContents: () => state.windows }))
 vi.mock('../../setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))

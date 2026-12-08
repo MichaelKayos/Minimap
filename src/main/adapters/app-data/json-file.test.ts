@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { asObject, readJsonFile, writeJsonFile } from './json-file'
+import { readJsonFile, writeJsonFile } from './json-file'
 
 let folder: string | undefined
 afterEach(() => {
@@ -72,15 +72,5 @@ describe('JSON-Dateien der App', () => {
     expect(() => writeJsonFile(target, { x: 1 })).toThrow()
     expect(readdirSync(folder)).toEqual(['ziel.json'])
     expect(readFileSync(join(target, 'drin.txt'), 'utf8')).toBe('bleibt')
-  })
-})
-
-describe('asObject', () => {
-  it('nimmt nur echte Objekte, alles andere gilt als leeres', () => {
-    const object = { a: 1 }
-    expect(asObject(object)).toBe(object)
-    for (const value of [undefined, null, 0, 1, '', 'text', true, [], [1, 2]]) {
-      expect(asObject(value)).toEqual({})
-    }
   })
 })

@@ -6,12 +6,14 @@ import { workflow } from '../../shared/contract/workflow'
 
 let userData: string
 const sent: { channel: string; value: unknown }[] = []
-const windows = [{ webContents: { send: (channel: string, value: unknown) => sent.push({ channel, value }) } }]
 
-vi.mock('electron', () => ({
-  app: { getPath: () => userData },
-  BrowserWindow: { getAllWindows: () => windows }
+vi.mock('../ipc/publish', () => ({
+  broadcast: (entry: { channel: string }, value: unknown) => sent.push({ channel: entry.channel, value })
 }))
+vi.mock('../app-data', async () => {
+  const { createAppData } = await import('../adapters/app-data')
+  return { appData: () => createAppData((name) => `${userData}/${name}`) }
+})
 vi.mock('../logger', () => ({ logError: vi.fn() }))
 
 const settingsFile = (): string => join(userData, 'settings.json')

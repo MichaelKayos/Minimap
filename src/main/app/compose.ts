@@ -6,6 +6,9 @@
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron'
+import { appFile, initAppFiles, logFolder } from '../app-files'
+import { provideAppData } from '../app-data'
+import { createAppData } from '../adapters/app-data'
 import { finishDiagnosticsOnQuit } from '../diagnostics'
 import { initLanguage } from '../language'
 import { installMenu } from '../menu'
@@ -35,7 +38,8 @@ import {
   terminalForRenaming
 } from '../terminals'
 import { messages } from '../../shared/i18n/current'
-import { bringAppToFront, showStartWindow } from '../windows'
+import { appPages, bringAppToFront, showStartWindow } from '../windows'
+import { providePages } from '../ipc/publish'
 import { quitAfterTerminals } from './quit-drain'
 import { followWindowLifecycle } from './window-lifecycle'
 import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
@@ -80,8 +84,18 @@ export function compose({ platform, claudeData }: AppParts): void {
     return
   }
   // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
-  logToFolder(app.getPath('logs'))
+  // Vor dem Protokoll: Die Ordner der App kennt sonst nur Electron.
+  initAppFiles({
+    userData: app.getPath('userData'),
+    logs: app.getPath('logs'),
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    runtime: process.versions.electron
+  })
+  provideAppData(createAppData(appFile))
+  logToFolder(logFolder())
   logUncaught()
+  providePages(appPages)
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
   const cli = claudeCli(platform)
@@ -203,7 +217,7 @@ export function compose({ platform, claudeData }: AppParts): void {
     // Sonst bliebe ein Prozess ohne Fenster zurück.
     logError('Start der App', error)
     const text = messages().dialogs.appStart
-    dialog.showErrorBox(text.failed, text.detail(error instanceof Error ? error.message : String(error), app.getPath('logs')))
+    dialog.showErrorBox(text.failed, text.detail(error instanceof Error ? error.message : String(error), logFolder()))
     app.exit(1)
   })
 

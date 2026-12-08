@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[] }))
-vi.mock('electron', () => ({
-  app: { getPath: () => electron.userData },
-  BrowserWindow: { getAllWindows: () => [{ webContents: {} }] }
-}))
+vi.mock('./app-data', async () => {
+  const { createAppData } = await import('./adapters/app-data')
+  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
+})
 vi.mock('./logger', () => ({ logError: vi.fn() }))
-vi.mock('./ipc/publish', () => ({ publish: (_target: unknown, _event: unknown, value: unknown) => electron.sent.push(value) }))
+vi.mock('./ipc/publish', () => ({ broadcast: (_event: unknown, value: unknown) => electron.sent.push(value) }))
 
 /** Ein frisches Modul: wie ein neuer Start der App. */
 const fresh = async () => {
