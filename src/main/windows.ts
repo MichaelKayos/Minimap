@@ -1,6 +1,6 @@
 /** Die Fenster der App: eines für die Startseite und eines je Umgebung. */
 import { join } from 'node:path'
-import { BrowserWindow, type WebContents } from 'electron'
+import { BrowserWindow, type BaseWindow, type WebContents } from 'electron'
 import { appInfo } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
@@ -137,22 +137,53 @@ function bringToFront(window: BrowserWindow): void {
   window.focus()
 }
 
-/** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
+/**
+ * Ein Fenster, wie Menüs, Dialoge und Fortschritt es brauchen. Wer es von hier
+ * bekommt, kennt nur `BaseWindow`, nicht `BrowserWindow` und seine Seite.
+ */
+export type WindowRef = BaseWindow
+
+/** Das offene Fenster der Seite, gefunden über ihre `id`. */
+function windowOf(page: Pick<Page, 'id'>): BrowserWindow | undefined {
+  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.webContents.id === page.id)
+}
+
 /** Die Seiten aller offenen Fenster, für `broadcast` (`ipc/publish.ts`). */
-export function appPages(): WebContents[] {
+export function appPages(): Page[] {
   return BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).map((window) => window.webContents)
 }
 
+/** Die offenen Fenster, etwa für den Fortschritt beim Beenden. */
+export function openWindows(): WindowRef[] {
+  return BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+}
+
+/** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
 export function bringAppToFront(): void {
   const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((open) => !open.isDestroyed())
   if (window) bringToFront(window)
   else showStartWindow()
 }
 
-/** Das Fenster der Seite nach vorn. Gefunden wird es über die `id` der Seite. */
-export function focusWindowOf(page: Pick<Page, 'id'>): void {
-  const window = BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.webContents.id === page.id)
+/** Die Seite im Fenster mit dem Fokus. `null`: Kein Fenster der App hat ihn. */
+export function focusedPage(): Page | null {
+  return BrowserWindow.getFocusedWindow()?.webContents ?? null
+}
+
+/** Das Fenster der Seite nach vorn. */
+export function focusPage(page: Pick<Page, 'id'>): void {
+  const window = windowOf(page)
   if (window) bringToFront(window)
+}
+
+/** Das Fenster der Seite, etwa als Eltern eines Dialogs. `null`: Seite oder Fenster sind weg. */
+export function windowRefOf(page: Page): WindowRef | null {
+  return page.isDestroyed() ? null : windowOf(page) ?? null
+}
+
+/** Die Seite eines Fensters, etwa aus dem Klick in ein Menü. `null`: kein Fenster der App. */
+export function pageOfWindow(window: WindowRef | null | undefined): Page | null {
+  return BrowserWindow.getAllWindows().find((open) => open === window && !open.isDestroyed())?.webContents ?? null
 }
 
 export function showStartWindow(): void {
@@ -167,40 +198,55 @@ export function showStartWindow(): void {
  */
 export function showEnvironmentWindow(environment: Environment): {
   window: BrowserWindow
+  page: Page
   opened: boolean
 } {
   const open = environmentWindows.get(environment.path)
   if (open) {
     bringToFront(open.window)
-    return { window: open.window, opened: false }
+    return { window: open.window, page: open.window.webContents, opened: false }
   }
   const window = createWindow(windowTitle(environment.name, 0), windowStateOf(environment.path))
   rememberWindowState(environment.path, window)
   askBeforeClosing(window)
   environmentWindows.set(environment.path, { window, environment })
   window.on('closed', () => environmentWindows.delete(environment.path))
-  return { window, opened: true }
+  return { window, page: window.webContents, opened: true }
 }
 
-export function environmentOf(contents: WebContents): Environment | null {
+/** Die Umgebung, die die Seite zeigt. `null`: die Startseite oder kein Fenster der App. */
+export function environmentOf(page: Pick<Page, 'id'>): Environment | null {
   for (const { window, environment } of environmentWindows.values()) {
-    if (window.webContents === contents) return environment
+    if (!window.isDestroyed() && window.webContents.id === page.id) return environment
   }
   return null
 }
 
-export function environmentWindowContents(): { environment: Environment; contents: WebContents }[] {
+/** Die Seiten der offenen Umgebungs-Fenster, mit ihrer Umgebung. */
+export function environmentPages(): { environment: Environment; page: Page }[] {
   return [...environmentWindows.values()].map(({ window, environment }) => ({
     environment,
-    contents: window.webContents
+    page: window.webContents
   }))
 }
 
 /** `undefined`, wenn das Fenster mit der Startseite nicht offen ist. */
-export function startWindowContents(): WebContents | undefined {
+export function startPage(): Page | undefined {
   return startWindow?.webContents
 }
 
 export function updateStartWindow(environments: RecentEnvironment[]): void {
   if (startWindow) publish(startWindow.webContents, contract.recentChanged, environments)
 }
+
+// ÜBERGANG technik/75 (Schritt 1): Die übrigen Module ziehen im zweiten Schritt nach.
+/** @deprecated `environmentPages` */
+export function environmentWindowContents(): { environment: Environment; contents: WebContents }[] {
+  return [...environmentWindows.values()].map(({ window, environment }) => ({ environment, contents: window.webContents }))
+}
+/** @deprecated `startPage` */
+export function startWindowContents(): WebContents | undefined {
+  return startWindow?.webContents
+}
+/** @deprecated `focusPage` */
+export const focusWindowOf = focusPage

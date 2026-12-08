@@ -6,7 +6,7 @@ import { mayAttach } from '../../new-session'
 import { releaseResume, resumeClaimFor } from '../../resume'
 import { listedAfresh, listedNow, sessionInEnvironment } from '../../sessions'
 import { attachStarting, attachTerminal, terminalOwner } from '../../terminals'
-import { environmentOf, focusWindowOf } from '../../windows'
+import { environmentOf, focusPage } from '../../windows'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from './terminal'
@@ -30,7 +30,7 @@ vi.mock('../../terminals', () => ({
   terminalScreenReceived: vi.fn(),
   writeTerminal: vi.fn()
 }))
-vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusWindowOf: vi.fn() }))
+vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }))
 vi.mock('../publish', () => ({ publish: vi.fn() }))
 
 const done = vi.fn()
@@ -196,7 +196,7 @@ describe('nur Sessions der eigenen Umgebung (Nachlauf 01)', () => {
     vi.mocked(terminalOwner).mockReturnValue(window())
     vi.mocked(sessionInEnvironment).mockResolvedValue(false)
     expect(await showTerminalElsewhere('fremd', window())).toBe(false)
-    expect(focusWindowOf).not.toHaveBeenCalled()
+    expect(focusPage).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })
 })
@@ -206,7 +206,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     const owner = window()
     vi.mocked(terminalOwner).mockReturnValue(owner)
     expect(await showTerminalElsewhere('s', window())).toBe(true)
-    expect(focusWindowOf).toHaveBeenCalledWith(owner)
+    expect(focusPage).toHaveBeenCalledWith(owner)
     expect(publish).toHaveBeenCalledWith(owner, terminal.show, 's')
   })
 
@@ -215,7 +215,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     expect(await showTerminalElsewhere('s', asking)).toBe(false)
     vi.mocked(terminalOwner).mockReturnValue(asking)
     expect(await showTerminalElsewhere('s', asking)).toBe(false)
-    expect(focusWindowOf).not.toHaveBeenCalled()
+    expect(focusPage).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })
 })

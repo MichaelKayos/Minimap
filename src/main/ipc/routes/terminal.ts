@@ -1,11 +1,11 @@
 /** Anfragen des Bereichs Terminal. */
-import type { WebContents } from 'electron'
 import { terminal } from '../../../shared/contract/terminal'
 import { Failed } from '../../../shared/failure'
 import type { TerminalSize } from '../../../shared/terminal'
 import type { AttachId } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import { logError } from '../../logger'
 import { messages } from '../../../shared/i18n/current'
@@ -22,7 +22,7 @@ import {
   terminalScreenReceived,
   writeTerminal
 } from '../../terminals'
-import { environmentOf, focusWindowOf } from '../../windows'
+import { environmentOf, focusPage } from '../../windows'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -32,14 +32,14 @@ import { disposeAll } from './dispose-all'
  * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
  * Nur für Sessions der Umgebung des fragenden Fensters (Nachlauf 01).
  */
-export async function showTerminalElsewhere(sessionId: string, asking: WebContents): Promise<boolean> {
+export async function showTerminalElsewhere(sessionId: string, asking: Page): Promise<boolean> {
   const owner = terminalOwner(sessionId)
   if (!owner || owner.id === asking.id) return false
   const environment = environmentOf(asking)
   if (!environment || !(await sessionInEnvironment(environment.path, sessionId))) return false
   // Das Fenster kann beim Warten zugegangen sein.
   if (owner.isDestroyed() || terminalOwner(sessionId)?.id !== owner.id) return false
-  focusWindowOf(owner)
+  focusPage(owner)
   publish(owner, terminal.show, sessionId)
   return true
 }
@@ -48,7 +48,7 @@ export async function showTerminalElsewhere(sessionId: string, asking: WebConten
 async function attach(
   sessionId: string,
   size: TerminalSize,
-  asking: WebContents,
+  asking: Page,
   dependencies: TerminalDependencies
 ): Promise<boolean> {
   // Größen, die während des Wartens kommen, gelten beim Start der PTY.
@@ -71,7 +71,7 @@ async function attach(
 async function attachNow(
   sessionId: string,
   size: TerminalSize,
-  asking: WebContents,
+  asking: Page,
   claim: ResumeClaim,
   dependencies: TerminalDependencies,
   startedAttachId?: AttachId

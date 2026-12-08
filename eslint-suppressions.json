@@ -54,26 +54,6 @@
       "count": 1
     }
   },
-  "src/main/ipc/routes/new-session.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/routes/sessions.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/routes/terminal.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/routes/window.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/ipc/sender.ts": {
     "no-restricted-imports": {
       "count": 1

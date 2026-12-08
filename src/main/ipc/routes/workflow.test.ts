@@ -34,7 +34,7 @@ vi.mock('../../app-data', () => ({ appData: () => ({}) }))
 vi.mock('../../logger', () => ({ logError: mocks.logError }))
 vi.mock('../../windows', () => ({
   environmentOf: () => null,
-  environmentWindowContents: () => state.windows
+  environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
 }))
 vi.mock('./window', () => ({ environmentPathOf: (sender: { environment: string }) => sender.environment }))
 vi.mock('../../explorer/entries', () => ({ resolveEntry: vi.fn() }))

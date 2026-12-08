@@ -12,7 +12,7 @@ import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
 import { LINKS_PER_WINDOW, openOutside } from '../../window-guards'
-import { environmentOf, focusWindowOf, showStartWindow } from '../../windows'
+import { environmentOf, focusPage, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
@@ -51,7 +51,7 @@ export function routeApp(
     router.on(app.openExternal, ({ url }, sender) =>
       openOutside(url, (address) => void shell.openExternal(address), () => linksOf(sender).take(Date.now()).allowed)
     ),
-    router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender)),
+    router.on(app.focusWindow, (_input, sender) => focusPage(sender)),
     router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
   ])
 }

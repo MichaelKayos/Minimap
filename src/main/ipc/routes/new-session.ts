@@ -10,22 +10,22 @@ import { timeOperation } from '../../../shared/timing'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { HostPlatform } from '../../ports/host-platform'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
+import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
 import { publish } from '../publish'
-import type { WebContents } from 'electron'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathOf, reportSessionProgress } from './window'
 
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
-async function announceChoices(sender: WebContents, environmentPath: string): Promise<void> {
+async function announceChoices(sender: Page, environmentPath: string): Promise<void> {
   const choices = await startChoices(appData(), environmentPath)
   if (!sender.isDestroyed()) publish(sender, newSession.choicesChanged, choices)
 }
 
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
-function dialogInput(environmentPath: string, request: NewSessionRequest, sender: WebContents): StartInput {
+function dialogInput(environmentPath: string, request: NewSessionRequest, sender: Page): StartInput {
   const choices = toChoices(request)
   try {
     rememberChoices(appData(), environmentPath, choices)

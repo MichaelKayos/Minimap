@@ -28,7 +28,9 @@ vi.mock('../../app-data', async () => {
   return { appData: () => createAppData((name) => `${state.userData}/${name}`) }
 })
 vi.mock('../../logger', () => ({ logError: vi.fn() }))
-vi.mock('../../windows', () => ({ environmentWindowContents: () => state.windows }))
+vi.mock('../../windows', () => ({
+  environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
+}))
 vi.mock('../../setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))
 vi.mock('../../setup/setup', () => ({
   setupState: () => Promise.resolve(state.configured ? { configured: true, newer: false } : { configured: false }),

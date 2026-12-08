@@ -11,7 +11,7 @@ import { logError } from '../../logger'
 import { APP_FILES } from '../../ports/app-data'
 import { sessionTemplateSeeder } from '../../setup/session-templates'
 import { planSetup, runSetup, setupState, type SetupContext } from '../../setup/setup'
-import { environmentWindowContents } from '../../windows'
+import { environmentPages } from '../../windows'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -73,7 +73,7 @@ async function statusOf(environmentPath: string): Promise<SetupStatus> {
 /** Alle Fenster der Umgebung bekommen den neuen Stand. */
 async function publishStatus(environmentPath: string): Promise<void> {
   const status = await statusOf(environmentPath)
-  for (const { environment, contents } of environmentWindowContents()) {
+  for (const { environment, page: contents } of environmentPages()) {
     if (environment.path === environmentPath && !contents.isDestroyed()) publish(contents, setup.statusChanged, status)
   }
 }

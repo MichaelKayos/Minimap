@@ -7,7 +7,7 @@ import { routeApp } from './app'
 const openExternal = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 
 vi.mock('electron', () => ({ shell: { openExternal } }))
-vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusWindowOf: vi.fn(), showStartWindow: vi.fn() }))
+vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn(), showStartWindow: vi.fn() }))
 vi.mock('../../claude-check', () => ({ checkClaude: vi.fn() }))
 vi.mock('../../language', () => ({ chosenLanguage: vi.fn() }))
 vi.mock('../../leave', () => ({ answerLeave: vi.fn() }))
