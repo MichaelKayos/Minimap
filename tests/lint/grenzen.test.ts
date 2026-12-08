@@ -117,6 +117,23 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(real('src/main/folders.ts'), "import * as x from 'node:fs'\nexport const y = x\n")).toEqual([])
   })
 
+  it.each(['node:fs', 'node:fs/promises'])('lässt Board und Einrichtung nicht mit %s schreiben', async (module) => {
+    const files = ['src/main/workflow/write.ts', 'src/main/setup/setup.ts']
+    for (const name of ['rename', 'writeFile', 'rm']) {
+      const code = `import { ${name} } from '${module}'\nexport const x = ${name}\n`
+      for (const file of files) {
+        expect(await findings(real(file), code)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
+      }
+      // Tests und andere Ordner dürfen weiter, und die Grenze zu ClaudeData bleibt.
+      expect(await findings('src/main/workflow/probe.test.ts', code)).toEqual([])
+      expect(await findings(real('src/main/explorer/save.ts'), code)).toEqual([])
+    }
+    const reading = `import { readdir, mkdir } from '${module}'\nexport const x = [readdir, mkdir]\n`
+    expect(await findings(real('src/main/workflow/write.ts'), reading)).toEqual([])
+    const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
+    expect(await findings(real('src/main/workflow/write.ts'), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
+  })
+
   it('lässt ipcMain nur im Zusammenbau und in der IPC-Schicht zu', async () => {
     const named = "import { ipcMain } from 'electron'\nexport const x = ipcMain\n"
     const member = "import * as electron from 'electron'\nexport const x = electron.ipcMain\n"

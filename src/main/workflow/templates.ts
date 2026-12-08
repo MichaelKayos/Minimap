@@ -6,7 +6,7 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
-import { lstat, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import {
@@ -25,12 +25,12 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
-import { writes } from '../explorer/write-guard'
 import { logError } from '../logger'
 import { readText } from './read'
-import { checkReference, replaceChecked, serially } from './write'
+import { checkReference, serially } from './write'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
 export type TemplateStore =
@@ -123,8 +123,7 @@ async function existing(path: string): Promise<'none' | 'file' | 'other'> {
 
 /** Legt die Datei an, nie über eine vorhandene (`wx`). */
 async function createTemplateFile(full: string, text: string, saved: () => TemplateWriteResult): Promise<TemplateWriteResult> {
-  await writeFile(full, text, { encoding: 'utf8', flag: 'wx' })
-  return saved()
+  return (await files.createExclusive(full, text)) === 'created' ? saved() : { kind: 'exists' }
 }
 
 /**
@@ -144,7 +143,6 @@ export async function writeTemplate(
   const text = serializeTemplate(content)
   const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: sha256OfText(text) } })
   return serially(full, async (): Promise<TemplateWriteResult> => {
-    writes.begin()
     try {
       await mkdir(dirname(full), { recursive: true })
       const found = await existing(full)
@@ -154,13 +152,11 @@ export async function writeTemplate(
       const unchanged = (now: string | undefined): boolean => expected === undefined || (now !== undefined && sha256OfText(now) === expected)
       if (!unchanged(current)) return { kind: 'changed' }
       if (current === text) return saved()
-      const replaced = await replaceChecked(full, text, expected === undefined ? undefined : async () => unchanged(await readFileOf(store, id)))
-      return replaced === 'changed' ? { kind: 'changed' } : saved()
+      const replaced = await files.writeText(full, text, expected === undefined ? 'any' : { sha256: expected })
+      return replaced === 'saved' ? saved() : { kind: 'changed' }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
       return { kind: 'failed', message: message(error) }
-    } finally {
-      writes.end()
     }
   })
 }
@@ -170,7 +166,6 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
   if (!(await allowed(store, id))) return { kind: 'refused' }
   const { full } = locate(store, id)
   return serially(full, async (): Promise<TemplateDeleteResult> => {
-    writes.begin()
     try {
       const found = await existing(full)
       if (found === 'none') return { kind: 'missing' }
@@ -179,12 +174,9 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
         const current = await readFileOf(store, id)
         if (current === undefined || sha256OfText(current) !== expected) return { kind: 'changed' }
       }
-      await rm(full)
-      return { kind: 'deleted' }
+      return { kind: (await files.remove(full)) === 'removed' ? 'deleted' : 'missing' }
     } catch (error) {
       return { kind: 'failed', message: message(error) }
-    } finally {
-      writes.end()
     }
   })
 }

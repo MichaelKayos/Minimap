@@ -6,18 +6,18 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
 import type { AppData } from '../ports/app-data'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { sha256OfText } from '../explorer/canvas-file'
 import { resolveEntry } from '../explorer/entries'
-import { writes } from '../explorer/write-guard'
 import { workflowConfig, workflowDefaults } from './config-store'
 import { readText } from './read'
-import { checkReference, replaceChecked, serially } from './write'
+import { checkReference, serially } from './write'
 
 type RepoRead =
   | { kind: 'none' }
@@ -86,7 +86,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 /** Legt `.minimap/workflow.json` samt Ordner an; nie über eine vorhandene Datei. */
 async function createRepoConfig(target: string, text: string): Promise<RepoWriteResult> {
   await mkdir(dirname(target), { recursive: true })
-  await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
+  if ((await files.createExclusive(target, text)) === 'exists') return { kind: 'exists' }
   return { kind: 'saved', hash: sha256OfText(text) }
 }
 
@@ -109,19 +109,16 @@ export async function writeRepoConfig(
     const found = await resolveEntry(environmentPath, REPO_CONFIG_PATH)
     if (found && !found.target) return { kind: 'refused' }
     const current = found?.target ? await readText(found.target) : undefined
-    writes.begin()
     try {
       if (expected === null) return found ? { kind: 'exists' } : await createRepoConfig(target, text)
       const unchanged = (now: string | undefined): boolean => now !== undefined && sha256OfText(now) === expected
       if (!unchanged(current)) return { kind: 'changed' }
       if (current === text) return { kind: 'saved', hash: expected }
-      const replaced = await replaceChecked(found!.target!, text, async () => unchanged(await readText(found!.target!)))
-      return replaced === 'changed' ? { kind: 'changed' } : { kind: 'saved', hash: sha256OfText(text) }
+      const replaced = await files.writeText(found!.target!, text, { sha256: expected })
+      return replaced === 'saved' ? { kind: 'saved', hash: sha256OfText(text) } : { kind: 'changed' }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
       return { kind: 'failed', message: message(error) }
-    } finally {
-      writes.end()
     }
   })
 }

@@ -7,7 +7,7 @@ import { messages } from '../../shared/i18n/current'
 import { isInside } from '../folders'
 import { resolveEntry } from './entries'
 import { sha1OfBytes, readStart } from './preview'
-import { writes } from './write-guard'
+import { writes } from '../adapters/node-files/text-files'
 
 const BOM = [0xef, 0xbb, 0xbf]
 

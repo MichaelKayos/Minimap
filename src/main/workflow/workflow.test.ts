@@ -1,12 +1,13 @@
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { columnOf } from '../../shared/workflow/board'
 import { defaultConfig } from '../../shared/workflow/config'
 import type { Ticket } from '../../shared/workflow/model'
 import { bugCriteria } from '../../shared/workflow/prompt'
-import { replaceFile, sha256OfText } from '../explorer/canvas-file'
+import { environmentFiles } from '../adapters/node-files/text-files'
+import { sha256OfText } from '../explorer/canvas-file'
 import { createAppData } from '../adapters/app-data'
 import type { AppData } from '../ports/app-data'
 import { workflowConfig, saveWorkflowConfig } from './config-store'
@@ -15,11 +16,6 @@ import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } 
 import { readWorkflow, resolveRoot } from './read'
 import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from './write'
 
-// Das Ersetzen der Datei lässt sich so scheitern lassen, ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
-vi.mock('../explorer/canvas-file', async (original) => {
-  const actual = await original<typeof import('../explorer/canvas-file')>()
-  return { ...actual, replaceFile: vi.fn(actual.replaceFile) }
-})
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P', 'F', 'B')
@@ -31,6 +27,9 @@ beforeAll(async () => {
   temp = await realpath(await mkdtemp(join(tmpdir(), 'minimap-workflow-')))
 })
 afterAll(() => rm(temp, { recursive: true, force: true }))
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 let counter = 0
 beforeEach(async () => {
@@ -135,7 +134,9 @@ describe('Schreiben', () => {
   it('meldet einen Schreibfehler, lässt die Datei stehen und räumt die Temp-Datei weg', async () => {
     await put(path, ticketText('ready-for-agent'))
     const ticket = await ticketAt(path)
-    vi.mocked(replaceFile).mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }))
+    // Das Schreiben lässt sich so scheitern lassen, ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
+    // Dass dabei keine Temp-Datei bleibt, prüft der Test des Adapters.
+    vi.spyOn(environmentFiles, 'writeText').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }))
     const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')
     expect(result).toEqual({ kind: 'failed', message: 'EACCES: permission denied' })
     expect(await readFile(join(environment, path), 'utf8')).toBe(ticketText('ready-for-agent'))
@@ -354,6 +355,33 @@ describe('Archiv und eingestellte Features', () => {
     expect(await readFile(join(environment, '.scratch/b/issues/01-eins.md'), 'utf8')).toContain('Previous status: ready-for-agent.')
     expect(await setFeatureSunset(environment, config, { feature: 'fehlt', reason: '' }, 'de')).toEqual({ kind: 'refused', reason: 'gone' })
     expect(await setFeatureSunset(environment, config, { feature: '../x', reason: '' }, 'de')).toEqual({ kind: 'refused', reason: 'outside' })
+  })
+
+  it('verliert keine Änderung an spec.md zwischen Lesen und Schreiben (technik/57)', async () => {
+    const spec = join(environment, '.scratch/a/spec.md')
+    await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
+    const writeText = environmentFiles.writeText
+    // Jemand ändert spec.md, nachdem die App sie gelesen hat, und bevor sie ersetzt.
+    vi.spyOn(environmentFiles, 'writeText').mockImplementationOnce(async (target, text, expect) => {
+      await writeFile(spec, '# Alpha\n\nText.\n\nVon außen.\n')
+      return writeText(target, text, expect)
+    })
+    expect(await setFeatureSunset(environment, config, { feature: 'a', reason: 'Alt' }, 'de')).toEqual({ kind: 'saved', tickets: 0 })
+    expect(await readFile(spec, 'utf8')).toBe('# Alpha\n\n**Status:** sunset\n**Sunset reason:** Alt\n\nText.\n\nVon außen.\n')
+  })
+
+  it('gibt beim Einstellen auf, wenn sich spec.md bei jedem Versuch ändert, und lässt sie stehen', async () => {
+    const spec = join(environment, '.scratch/a/spec.md')
+    await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
+    const writeText = environmentFiles.writeText
+    let round = 0
+    vi.spyOn(environmentFiles, 'writeText').mockImplementation(async (target, text, expect) => {
+      await writeFile(spec, `# Alpha\n\nText ${++round}.\n`)
+      return writeText(target, text, expect)
+    })
+    expect(await setFeatureSunset(environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({ kind: 'failed', message: spec, tickets: 0 })
+    expect(await readFile(spec, 'utf8')).toBe(`# Alpha\n\nText ${round}.\n`)
+    expect(round).toBe(3)
   })
 })
 
