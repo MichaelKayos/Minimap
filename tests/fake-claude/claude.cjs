@@ -1,13 +1,13 @@
 // Ein nachgebautes `claude` für die zweite E2E-Stufe (Ticket 18): Die App
 // startet es über die echte Plattform wie die echte CLI. Es antwortet auf die
 // Aufrufe des Adapters `adapters/claude-cli` nach den aufgezeichneten
-// Beispielausgaben in `src/main/adapters/claude-cli/samples/`. Sein Zustand
+// Beispielausgaben in `src/shared/fixtures/claude-cli/`. Sein Zustand
 // (die Liste für `claude agents`) liegt im Ordner von CLAUDE_CONFIG_DIR.
 const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { randomBytes } = require('node:crypto')
 const { join } = require('node:path')
 
-const samples = join(__dirname, '..', '..', 'src', 'main', 'adapters', 'claude-cli', 'samples', '2.1.336')
+const samples = join(__dirname, '..', '..', 'src', 'shared', 'fixtures', 'claude-cli', '2.1.336')
 const sample = (name) => readFileSync(join(samples, name), 'utf8')
 
 const claudeDir = process.env.CLAUDE_CONFIG_DIR

@@ -4,43 +4,21 @@
  * Session kommt, sagt die Datei zu ihrem Prozess.
  */
 import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
+import {
+  track,
+  visibleState,
+  type Activity,
+  type ListedDetails,
+  type TrackedActivity
+} from '../../shared/sessions/listed-activity'
 import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
 import { timeOperation } from '../../shared/timing'
 import type { ClaudeData } from '../ports/claude-data'
 import { logError } from '../logger'
 
 const POLL_INTERVAL_MS = 2_000
-/** So lange muss `idle` am Stück gemeldet werden, bis *frei* gilt. */
-const FREE_AFTER_MS = 5_000
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
 const MAX_FAILURES = 5
-
-interface Activity {
-  // Was sich nicht feststellen lässt, fehlt.
-  status?: SessionStatus | undefined
-  location?: SessionLocation | undefined
-  hostApp?: HostApp | undefined
-  /** Worauf eine Session wartet, die dich braucht, wie die CLI es sagt (`permission prompt`). */
-  waitingFor?: string | undefined
-}
-
-
-/** Was die Liste außer Status und Ort über eine Session sagt. */
-interface ListedDetails {
-  cwd?: string | undefined
-  /** Seit wann sie läuft, in Millisekunden seit 1970. */
-  runningSince?: number | undefined
-  /** Nur ein vergebener, nicht die kurze ID als Ersatz. */
-  name?: string | undefined
-}
-
-interface TrackedActivity extends Activity, ListedDetails {
-  attachId?: AttachId | undefined
-  /** Der Prozess, für den `hostApp` gilt. Fehlt, solange es nicht zu lesen war. */
-  hostAppOfPid?: number
-  /** Seit wann ohne Unterbrechung `idle` gemeldet wird. */
-  idleSince?: number | undefined
-}
 
 /** Wo eine Session für das Fortsetzen steht. */
 export type Whereabouts =
@@ -99,52 +77,6 @@ export interface ActivityWatch {
   forgetLocation(sessionId: string): void
 }
 
-
-function locationOf(kind: unknown): SessionLocation | undefined {
-  if (kind === 'interactive') return 'terminal'
-  if (kind === 'background') return 'background'
-  return undefined
-}
-
-function track(
-  listed: ListedAgent,
-  previous: TrackedActivity | undefined,
-  now: number
-): TrackedActivity {
-  const { attachId } = listed
-  const named = typeof listed.name === 'string' && listed.name !== attachId
-  const known = {
-    location: locationOf(listed.kind),
-    attachId,
-    cwd: typeof listed.cwd === 'string' ? listed.cwd : undefined,
-    runningSince: typeof listed.startedAt === 'number' ? listed.startedAt : undefined,
-    name: named ? (listed.name as string) : undefined
-  }
-  const waitingFor = typeof listed.waitingFor === 'string' && listed.waitingFor.trim() ? listed.waitingFor.trim() : undefined
-  if (listed.status === 'waiting') return { ...known, status: 'needs-you', waitingFor }
-  if (listed.status === 'busy') return { ...known, status: 'running' }
-  // Im Hintergrund sagt `state` mehr: `blocked` auch ohne Prozess (der Supervisor
-  // stoppt Sessions, die lange niemand ansieht), `working` auch bei `idle`
-  // (`/loop` wartet). `done` ohne Prozess ist frei. `stopped` und `failed` bleiben ohne Status.
-  if (listed.state === 'blocked') return { ...known, status: 'needs-you', waitingFor }
-  if (listed.state === 'working') return { ...known, status: 'running' }
-  if (listed.status === undefined && listed.state === 'done') return { ...known, status: 'free' }
-  if (listed.status !== 'idle') return known
-  const idleSince = previous?.idleSince ?? now
-  // Bis dahin bleibt der bisherige Status stehen. Gab es keinen, fehlt er.
-  const status = now - idleSince >= FREE_AFTER_MS ? 'free' : previous?.status
-  return { ...known, status, idleSince }
-}
-
-/** Was die Oberfläche davon sieht, zum Vergleichen. */
-function visibleState(sessions: Map<string, TrackedActivity> | undefined): string {
-  if (!sessions) return ''
-  return JSON.stringify(
-    [...sessions]
-      .map(([id, { status, location, hostApp, name, waitingFor }]) => [id, status, location, hostApp, name, waitingFor])
-      .sort(([a], [b]) => String(a).localeCompare(String(b)))
-  )
-}
 
 /**
  * Fragt laufend ab, solange `wanted` das sagt, und meldet mit `changed` jede

@@ -5,7 +5,8 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { claudeCli, isAgentList, isAttachHelp } from '../../src/main/adapters/claude-cli'
+import { claudeCli } from '../../src/main/adapters/claude-cli'
+import { isAgentList, isAttachHelp } from '../../src/shared/claude-cli'
 import type { ShellResult } from '../../src/main/ports/claude-cli'
 
 const fake = resolve(import.meta.dirname, 'claude.cjs')

@@ -1,6 +1,6 @@
 // Die Bildschirme stammen aus `claude attach` (2.1.326), gekürzt auf unten.
 import { describe, expect, it } from 'vitest'
-import type { ScreenRow, TerminalScreen } from '../../shared/terminal'
+import type { ScreenRow, TerminalScreen } from '../terminal'
 import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from './prompt-screen'
 
 /** `dim` ist eine Zeile, deren Teil ab `from` schwach gedruckt ist. */

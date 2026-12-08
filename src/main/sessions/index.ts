@@ -2,7 +2,8 @@
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../ipc/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
-import { isInside } from '../folders'
+import { cwdMatches } from '../../shared/path-containment'
+import { pathPlatform } from '../adapters/platform'
 import { recentEnvironments } from '../open-environment'
 import { timeOperation } from '../../shared/timing'
 import { isStopping } from '../stop'
@@ -142,7 +143,7 @@ export async function cwdInEnvironment(
   sessionId: string
 ): Promise<string | undefined> {
   const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
-  return info && isInside(environmentPath, info.cwd) ? info.cwd : undefined
+  return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
 }
 
 /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */

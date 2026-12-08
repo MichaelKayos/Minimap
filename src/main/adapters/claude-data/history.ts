@@ -4,7 +4,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import type { HistoryEntry } from '../../../shared/session'
-import { asTyped, isObject, MARKERS, messageLine, textOf, type Json } from './transcript-lines'
+import { asTyped, isObject, MARKERS, messageLine, textOf, type Json } from '../../../shared/claude-data/transcript-lines'
 
 /** Namen der Werkzeuge, die einen Subagent starten. */
 const SUBAGENT_TOOLS = new Set(['Agent', 'Task'])

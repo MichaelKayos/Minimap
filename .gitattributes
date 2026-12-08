@@ -2,7 +2,7 @@
 * text=auto eol=lf
 
 # Aufzeichnungen der CLI bleiben Byte für Byte, wie claude sie schrieb.
-src/main/adapters/claude-cli/samples/** -text
+src/shared/fixtures/claude-cli/** -text
 
 *.png binary
 *.jpg binary

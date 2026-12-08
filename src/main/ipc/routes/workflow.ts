@@ -14,7 +14,7 @@ import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-stor
 import { readTicketImage } from '../../workflow/images'
 import { resolveRoot } from '../../workflow/read'
 import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
-import { forgetLink, pendingLinks, rememberLink } from '../../workflow/pending-links'
+import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
 import { boardPreferences, setBoardPreferences } from '../../workflow/preferences'
 import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import { deleteTemplate, planBuiltinTemplates, readTemplateLists, seedBuiltinTemplates, type TemplateStore, writeTemplate } from '../../workflow/templates'

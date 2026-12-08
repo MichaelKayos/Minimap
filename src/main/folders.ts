@@ -1,8 +1,10 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
 import { statSync } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { join } from 'node:path'
 import type { FolderList } from '../shared/new-session'
+import { containsPath } from '../shared/path-containment'
+import { pathPlatform } from './adapters/platform'
 
 /** Mehr listet die App nicht auf, etwa wenn die Umgebung der Benutzerordner ist. */
 const MAX_FOLDERS = 100_000
@@ -26,11 +28,14 @@ export function isFolderNow(path: string): boolean {
   }
 }
 
-/** Liegt der Ordner in der Umgebung, auch in einem Unterordner? */
+/**
+ * Liegt der Ordner in der Umgebung, auch in einem Unterordner? Die
+ * Sicherheitsprüfung, nach den Regeln des laufenden Systems: Unter Linux und
+ * Windows sind ein Name in NFC und derselbe in NFD zwei Ordner. Für den
+ * Arbeitsordner einer Session gilt `cwdMatches`.
+ */
 export function isInside(environmentPath: string, folder: string): boolean {
-  // Das SDK liefert Pfade in NFC, die Festplatte nicht unbedingt.
-  const path = relative(environmentPath.normalize('NFC'), folder.normalize('NFC'))
-  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)
+  return containsPath(environmentPath, folder, pathPlatform)
 }
 
 /** Ein nicht lesbarer Ordner hat für die Liste keine Unterordner. */

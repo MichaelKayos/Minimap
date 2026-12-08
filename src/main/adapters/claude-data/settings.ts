@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { efforts, modelAliases, models, permissionModes, type ClaudeDefaults, type Model } from '../../../shared/new-session'
-import { isObject } from './transcript-lines'
+import { isObject } from '../../../shared/claude-data/transcript-lines'
 
 /** Je Alias die Variable, die sein Model ersetzt. */
 const aliasVariable = (alias: Model) => `ANTHROPIC_DEFAULT_${alias.toUpperCase() as Uppercase<Model>}_MODEL` as const

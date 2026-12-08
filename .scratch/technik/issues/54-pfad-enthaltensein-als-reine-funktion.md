@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 54: Pfad-Enthaltensein als reine Funktion mit Plattform-Tabellen
 
 **What to build:** Die Prüfung „liegt dieser Pfad in der Umgebung“ wird eine reine Funktion in `src/shared` mit der Plattform als Parameter und einer JSON-Tabelle als Test. Sie trennt die Sicherheitsprüfung vom nachsichtigen Abgleich eines Session-Ordners, die heute beide `isInside` nutzen.
@@ -28,9 +32,17 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D6. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] Tabellengetriebener Test liest `path-containment.json`: Laufwerksbuchstabe groß/klein, UNC, `\\?\`, `..`, Namen wie `..foo`, anderes Laufwerk, NFC/NFD je Plattform. Die Datei enthält nur JSON-Werte, damit ein späterer Rust-Test sie liest.
-- [ ] `folders.test.ts` prüft `isInside` mit echten Ordnern und Links in einem Temp-Ordner, darunter der NFC/NFD-Fall unter Linux.
-- [ ] Der Abgleich der Sessions nutzt `cwdMatches`; die vorhandenen Tests zu Sessions bleiben grün.
-- [ ] `npm run check` grün.
+- [x] Tabellengetriebener Test liest `path-containment.json`: Laufwerksbuchstabe groß/klein, UNC, `\\?\`, `..`, Namen wie `..foo`, anderes Laufwerk, NFC/NFD je Plattform. Die Datei enthält nur JSON-Werte, damit ein späterer Rust-Test sie liest.
+- [x] `folders.test.ts` prüft `isInside` mit echten Ordnern und Links in einem Temp-Ordner, darunter der NFC/NFD-Fall unter Linux.
+- [x] Der Abgleich der Sessions nutzt `cwdMatches`; die vorhandenen Tests zu Sessions bleiben grün.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- Umgesetzt. `containsPath` und `cwdMatches` in `src/shared/path-containment.ts`, dazu `pathPlatformFor(id)`. `npm run check` grün (3703 Tests).
+- Aufrufer: Die Sicherheitsprüfungen gehen weiter über `folders.isInside`, das jetzt `containsPath` ruft: `folders.resolveFolder`, `explorer/canvas-file.ts`, `explorer/save.ts`, `explorer/entries.ts`, `explorer/delete.ts`, `workflow/read.ts`, `workflow/write.ts`. Den Arbeitsordner einer Session gleichen `sessions/session-list.ts` (`sessionsInside`) und `sessions/index.ts` (`cwdInEnvironment`) mit `cwdMatches` ab.
+- Plattform des Prozesses: `process.platform` ist per Lint nur in `src/main/adapters/platform/index.ts` erlaubt, und das Plattform-Objekt kommt nur aus `compose.ts`. Darum exportiert `adapters/platform/index.ts` zusätzlich `pathPlatform` (aus `pathPlatformFor(process.platform)`); `folders.ts` und die beiden Session-Module importieren diesen Wert. `compose.ts` bleibt unberührt. Die Datei steht nicht in der Liste des Tickets.
+- `containsPath` normalisiert `.` und `..` selbst (wie vorher `path.relative`) und lehnt relative Pfade ab. Vorher löste `relative` sie gegen das Arbeitsverzeichnis des Prozesses auf; alle Aufrufer übergeben absolute Pfade.
+- Windows: Groß-/Kleinschreibung wird wie bei `path.win32.relative` mit `toLowerCase` gefaltet, nicht mit der Großschreib-Tabelle von NTFS. Gerätepfade (`\\.\`) gelten als nicht absolut. Die Windows- und macOS-Fälle sind nur über die Tabelle geprüft, nicht auf echten Systemen.
+- Geänderter Test außerhalb der Liste: `src/main/explorer/entries.test.ts` erwartete, dass NFD und NFC überall gleich zählen. Er prüft jetzt das neue Verhalten (gleich nur unter macOS).
+- Der NFC/NFD-Fall mit echten Ordnern und Links in `folders.test.ts` läuft nur unter Linux (macOS legt den zweiten Ordner nicht an).

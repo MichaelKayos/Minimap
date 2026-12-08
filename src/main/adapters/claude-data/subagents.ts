@@ -12,7 +12,7 @@ import { basename } from 'node:path'
 import { cleanSessionName } from '../../../shared/session-name'
 import type { Ending, SubagentMeta } from '../../ports/claude-data'
 import { followLines } from './follow-lines'
-import { isObject, parseLine, type Json } from './transcript-lines'
+import { isObject, parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
 
 export type { SubagentMeta } from '../../ports/claude-data'
 

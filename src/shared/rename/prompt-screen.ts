@@ -5,7 +5,7 @@
  * es die Session als `idle`. Das Aussehen ist nicht dokumentiert (2.1.326).
  * Passt es nicht, ist die Antwort nein.
  */
-import type { TerminalScreen } from '../../shared/terminal'
+import type { TerminalScreen } from '../terminal'
 
 /** Die Linien über und unter der Eingabe. Sie sind nicht schwach gedruckt. */
 const BOTTOM_LINE = /^─{10,}$/

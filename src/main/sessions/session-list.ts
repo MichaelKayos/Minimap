@@ -12,7 +12,8 @@ import {
   type SessionOverview,
   type Subagent
 } from '../../shared/session'
-import { isInside } from '../folders'
+import { cwdMatches } from '../../shared/path-containment'
+import { pathPlatform } from '../adapters/platform'
 import type {
   DesktopArchive,
   FoundSubagent,
@@ -21,8 +22,8 @@ import type {
   TranscriptSummary
 } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
-import { continuationsAmong } from './continuations'
-import { subagentStatus } from './subagent-status'
+import { continuationsAmong } from '../../shared/sessions/continuations'
+import { subagentStatus } from '../../shared/sessions/subagent-status'
 import type { StartCandidate, StartedFromPairs } from './started-from'
 import { withStartedFrom } from './started-from'
 
@@ -94,7 +95,7 @@ function sessionsInside(
   activity: ActivityWatch
 ): LocatedSession[] {
   return [...all, ...unrecorded(all, activity)].filter((info) =>
-    isInside(environmentPath, info.cwd)
+    cwdMatches(environmentPath, info.cwd, pathPlatform)
   )
 }
 
