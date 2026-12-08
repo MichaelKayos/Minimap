@@ -70,7 +70,7 @@ Der Testbuild der ersten Stufe unter `out-e2e/` lädt die App aus gebautem HTML,
 
 ## Ausführen und Screenshots aktualisieren
 
-Mit Node.js 24 und einer Desktop-Sitzung im Projektordner ausführen. `npm ci` installiert Electron. Playwright steuert die Electron-Binärdatei aus `node_modules` direkt; ein Browser-Download (`npx playwright install`) ist nicht nötig.
+Mit Node.js 24 oder 26 und einer Desktop-Sitzung im Projektordner ausführen. `npm ci` installiert Electron. Playwright steuert die Electron-Binärdatei aus `node_modules` direkt; ein Browser-Download (`npx playwright install`) ist nicht nötig.
 
 ```sh
 npm ci

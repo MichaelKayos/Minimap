@@ -1,7 +1,8 @@
 name: Prüfungen
 
 # Typprüfung, ESLint, Unit-Tests und fallow (nur berichtend) auf beiden Systemen, für jeden Push und jeden Pull
-# Request. E2E läuft getrennt in electron-e2e.yml.
+# Request. E2E läuft getrennt in electron-e2e.yml. Node kommt aus .nvmrc (24); ein weiterer Lauf unter macOS
+# prüft Node 26, die zweite Version aus `engines` in package.json.
 on:
   push:
   pull_request:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typprüfung, ESLint, Unit-Tests und fallow (${{ matrix.platform }})
+    name: Typprüfung, ESLint, Unit-Tests und fallow (${{ matrix.platform }}${{ matrix.node && format(', Node {0}', matrix.node) || '' }})
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +27,9 @@ jobs:
             runner: macos-15
           - platform: windows
             runner: windows-2025
+          - platform: macos
+            runner: macos-15
+            node: 26
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
@@ -36,6 +40,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
+          # Ohne `node` in der Matrix ist der Wert leer, dann gilt .nvmrc.
+          node-version: ${{ matrix.node }}
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci

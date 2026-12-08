@@ -69,7 +69,7 @@ The [glossary](GLOSSARY.md) explains the terms. The [user flows](docs/user-flows
 
 ## Running locally
 
-You need Node.js 24 and a locally installed Claude Code with `claude agents` and `claude attach`. On Windows, Minimap looks for `claude.exe` or `claude.cmd` in the `PATH` and in `%USERPROFILE%\.local\bin`. For a `claude.cmd` as created by an installation through npm, Minimap does not start it through `cmd.exe`; it reads the target out of it and starts that directly. On macOS, Minimap asks the login shell once where `claude` is; if you change something there, it takes effect after **Check again** or a restart of the app. Sign in to Claude Code in the terminal if you have not connected an account there yet. [Install Claude Code](https://code.claude.com/docs/en/setup#install-claude-code)
+You need Node.js 24 or 26 and a locally installed Claude Code with `claude agents` and `claude attach`. On Windows, Minimap looks for `claude.exe` or `claude.cmd` in the `PATH` and in `%USERPROFILE%\.local\bin`. For a `claude.cmd` as created by an installation through npm, Minimap does not start it through `cmd.exe`; it reads the target out of it and starts that directly. On macOS, Minimap asks the login shell once where `claude` is; if you change something there, it takes effect after **Check again** or a restart of the app. Sign in to Claude Code in the terminal if you have not connected an account there yet. [Install Claude Code](https://code.claude.com/docs/en/setup#install-claude-code)
 
 ```sh
 npm ci
@@ -134,7 +134,7 @@ The screenshots show the fictional project Nordlicht in the Electron test build.
 
 ## Automated testing
 
-Run in the project folder with Node.js 24.
+Run in the project folder with Node.js 24 or 26.
 
 ```sh
 npm ci
