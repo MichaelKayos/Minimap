@@ -86,6 +86,84 @@
       "scripts/smoke-win-package.mjs"
     ]
   },
+  // Grenzen der Architektur (codebase-quality/63). Zonen und Richtungen nach docs/review/spec.md, 2.1.
+  // Die erste passende Zone gewinnt; darum stehen die genaueren vor "main" und "renderer".
+  // Gilt für src/. Tests (tests/unit/**) liegen in keiner Zone und sind unbeschränkt; für sie bleibt
+  // eslint-plugin-boundaries zuständig.
+  //
+  // Arbeitsteilung mit ESLint (codebase-quality/63, Entscheidung): Die Richtungen zwischen den Zonen und
+  // die Schichten der Oberfläche prüft fallow über den ganzen Importgraphen. Die Regeln für Importe aus
+  // den Adaptern und für node:fs im Hauptprozess (codebase-quality/67) bleiben bei ESLint, weil dort die
+  // Ratsche in eslint-suppressions.json pro Datei und Zeile zählt, was eine Zonenliste nicht kann.
+  // Darum darf "main" hier Adapter importieren: Das ist keine Freigabe, sondern die Stelle von 67.
+  "boundaries": {
+    "zones": [
+      { "name": "shared", "patterns": ["src/shared/**"] },
+      { "name": "ports", "patterns": ["src/main/ports/**"] },
+      { "name": "adapters", "patterns": ["src/main/adapters/**"] },
+      { "name": "ipc", "patterns": ["src/main/ipc/**"] },
+      // Der Einstieg src/main/index.ts gehört zum Zusammenbau und darf alles kennen.
+      { "name": "app", "patterns": ["src/main/app/**", "src/main/index.ts"] },
+      // Ausnahme: Diese Dateien des Hauptprozesses importieren heute aus src/main/ipc (publish, window-scope),
+      // obwohl Funktionen nur ports und shared kennen sollen. Die Liste darf nur schrumpfen: eine Datei
+      // fliegt heraus, sobald sie ihre Meldungen über einen Port statt über ipc/ sendet (Welle 3,
+      // Zusammenbau). Neue Dateien im Hauptprozess dürfen ipc nicht importieren.
+      {
+        "name": "main-mit-ipc",
+        "patterns": [
+        "src/main/auto-save.ts",
+        "src/main/explorer/canvas-watch.ts",
+        "src/main/explorer/context-menu.ts",
+        "src/main/explorer/file-search.ts",
+        "src/main/explorer/preview-watch.ts",
+        "src/main/explorer/watch.ts",
+        "src/main/git/branch-watch.ts",
+        "src/main/leave.ts",
+        "src/main/menu.ts",
+        "src/main/new-session.ts",
+        "src/main/quit-question.ts",
+        "src/main/resume.ts",
+        "src/main/session-menu.ts",
+        "src/main/sessions/index.ts",
+        "src/main/sidebar-collapsed.ts",
+        "src/main/sidebar-width.ts",
+        "src/main/start-terminal.ts",
+        "src/main/stop-question.ts",
+        "src/main/terminals.ts",
+        "src/main/window-notice.ts",
+        "src/main/window-question.ts",
+        "src/main/windows.ts",
+        "src/main/workflow/preferences.ts",
+        "src/main/workflow/watch.ts"
+        ]
+      },
+      { "name": "main", "patterns": ["src/main/**"] },
+      { "name": "preload", "patterns": ["src/preload/**"] },
+      { "name": "renderer-app", "patterns": ["src/renderer/src/app/**"] },
+      { "name": "renderer-stores", "patterns": ["src/renderer/src/stores/**"] },
+      { "name": "renderer-components", "patterns": ["src/renderer/src/components/**", "src/renderer/src/canvas/**", "src/renderer/src/preview/**", "src/renderer/src/search/**"] },
+      // index.html, App.vue und main.ts setzen die Oberfläche zusammen.
+      { "name": "renderer-shell", "patterns": ["src/renderer/index.html", "src/renderer/src/App.vue", "src/renderer/src/main.ts"] },
+      // Die flachen Hilfsdateien direkt unter src/renderer/src.
+      { "name": "renderer", "patterns": ["src/renderer/**"] }
+    ],
+    "rules": [
+      { "from": "shared", "allow": [] },
+      { "from": "ports", "allow": ["shared"] },
+      { "from": "adapters", "allow": ["ports", "shared"] },
+      { "from": "ipc", "allow": ["main", "main-mit-ipc", "ports", "shared"] },
+      { "from": "app", "allow": ["main", "main-mit-ipc", "ipc", "ports", "adapters", "shared"] },
+      { "from": "main-mit-ipc", "allow": ["main", "main-mit-ipc", "ipc", "ports", "adapters", "shared"] },
+      { "from": "main", "allow": ["main-mit-ipc", "ports", "adapters", "shared"] },
+      { "from": "preload", "allow": ["shared"] },
+      // Der API-Zugang kennt nur die flachen Hilfsdateien und shared, keine Speicher und keine Komponenten.
+      { "from": "renderer-app", "allow": ["renderer", "shared"] },
+      { "from": "renderer-stores", "allow": ["renderer-app", "renderer", "shared"] },
+      { "from": "renderer-components", "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"] },
+      { "from": "renderer-shell", "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"] },
+      { "from": "renderer", "allow": ["renderer-app", "renderer-stores", "renderer", "shared"] }
+    ]
+  },
   // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
   "ignoreBinaries": [
     "xvfb-run"

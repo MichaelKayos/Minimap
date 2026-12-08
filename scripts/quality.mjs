@@ -1,6 +1,7 @@
 // Startet fallow. Ohne Argumente (`npm run quality`, Teil von `npm run check`):
 //   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
-//   und `fallow architecture --cycles` (Import-Zyklen); ein Befund beendet das Skript mit Exit 1.
+//   `fallow architecture --cycles` (Import-Zyklen) und `fallow architecture --boundaries` (Grenzen
+//   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc); ein Befund beendet das Skript mit Exit 1.
 //   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
 //   den Exit-Code nicht, bis codebase-quality/06 entschieden ist.
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
@@ -88,7 +89,7 @@ if (args.length > 0) process.exit(reporting(args))
 
 // Blockierend: erster Befund oder Fehler beendet den Lauf. Reihenfolge: erst die blockierenden Schritte,
 // dann die berichtenden, damit ein Befund nicht hinter langer Ausgabe verschwindet.
-for (const blocking of [['dead-code'], ['architecture', '--cycles']]) {
+for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries']]) {
   const status = step(blocking)
   if (status !== 0) process.exit(status)
 }
