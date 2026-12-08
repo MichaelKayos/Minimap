@@ -40,7 +40,7 @@ describe('NewSessionDialog', () => {
     )
     expect(html).toContain(
       '<label class="danger">\n<input type="radio" name="permission-mode" value="bypassPermissions">\n<span class="mode">\n' +
-        '<span class="mode-name">Alles erlauben <code>bypassPermissions</code>\n<span>– ohne jede Rückfrage</span>\n</span>\n' +
+        '<span class="mode-name">Alles erlauben <code>bypassPermissions</code>\n<span>ohne jede Rückfrage</span>\n</span>\n' +
         '<small class="mode-explanation">Tut alles ohne jede Rückfrage, auch Riskantes.</small>\n</span>\n</label>\n</div>\n</fieldset>\n</div>\n' +
         '<label class="field">\n<span class="caption">Name <small>(optional)</small>\n</span>'
     )
@@ -65,7 +65,7 @@ describe('NewSessionDialog', () => {
     expect(html).toContain(
       '<button type="button" class="options-summary" aria-controls="new-session-options" aria-expanded="false">\n' +
         '<span class="caption">Modell · Aufwand · Rechte</span>\n<span class="summary-values">Standard · Standard · Standard</span>\n' +
-        '<span class="summary-toggle">– ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
+        '<span class="summary-toggle">ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
     )
     expect(html.match(/name="permission-mode"/g)).toHaveLength(7)
   })

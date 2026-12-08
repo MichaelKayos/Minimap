@@ -215,7 +215,7 @@ function keydown(event: KeyboardEvent): void {
           >
             <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
             <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
-            <span class="summary-toggle">– {{ summaryToggle }}</span>
+            <span class="summary-toggle">{{ summaryToggle }}</span>
           </button>
 
           <div v-show="optionsOpen" id="new-session-options" class="options">
@@ -417,6 +417,21 @@ textarea,
   background: var(--inset);
   border: 1px solid var(--field-line);
   border-radius: var(--radius-m);
+}
+
+/* Eigener Pfeil mit Luft zum Rand; der native sitzt direkt an der Kante. */
+select {
+  padding-right: 34px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+  cursor: pointer;
+}
+
+select:hover {
+  border-color: var(--line-hover);
 }
 
 textarea {

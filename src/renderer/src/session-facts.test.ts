@@ -132,10 +132,18 @@ describe('tileOrigin', () => {
 
 describe('tileSummary', () => {
   it('sagt, wo die Session läuft: anderes Fenster, anderes Programm, Terminal', () => {
-    expect(tileSummary({ location: 'app' })).toEqual({ kind: 'elsewhere', text: 'In einem anderen Fenster offen.' })
+    expect(tileSummary({ location: 'app' })).toEqual({ kind: 'elsewhere', note: 'In einem anderen Fenster offen.', text: '' })
     expect(tileSummary({ location: 'terminal', hostApp: 'vscode' })?.kind).toBe('elsewhere')
-    expect(tileSummary({ location: 'terminal', hostApp: 'vscode' })?.text).toMatch(/Hier nur zum Lesen\.$/)
-    expect(tileSummary({ location: 'terminal' })).toEqual({ kind: 'elsewhere', text: 'Läuft in einem Terminal.' })
+    expect(tileSummary({ location: 'terminal', hostApp: 'vscode' })?.note).toMatch(/Hier nur zum Lesen\.$/)
+    expect(tileSummary({ location: 'terminal' })).toEqual({ kind: 'elsewhere', note: 'Läuft in einem Terminal.', text: '' })
+  })
+
+  it('zeigt auch bei einer Session, die anderswo läuft, ihre letzten Nachrichten', () => {
+    expect(tileSummary({ location: 'app', recentMessages: ['Eins', 'Zwei'] })).toEqual({
+      kind: 'elsewhere',
+      note: 'In einem anderen Fenster offen.',
+      text: 'Eins\nZwei'
+    })
   })
 
   it('läuft sie nirgends mehr, ihre letzten Nachrichten, ohne Verlauf den Satz dazu', () => {

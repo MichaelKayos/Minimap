@@ -15,8 +15,8 @@ export const sessionDialogs = {
      * Die Wahl ohne Schalter; mit dem Namen dessen, was dann aus den
      * Claude-Einstellungen gilt (U11).
      */
-    standard: (current: string | undefined) => (current ? `Standard – jetzt ${current}` : 'Standard'),
-    bypassWarning: '– ohne jede Rückfrage',
+    standard: (current: string | undefined) => (current ? `Standard (aktuell ${current})` : 'Standard'),
+    bypassWarning: 'ohne jede Rückfrage',
     /** Je Modus ein Name und eine Zeile, was er tut. Der Wert für `claude` steht daneben. */
     permissionModes: {
       manual: { name: 'Nachfragen', explanation: 'Fragt vor jeder Änderung an Dateien und vor Befehlen.' },

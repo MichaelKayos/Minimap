@@ -158,7 +158,10 @@ function retry(): void {
     </div>
     <div v-else class="summary">
       <!-- Wo sie läuft oder ihre letzten Nachrichten; wie sie live erscheint, sagt der Hinweis über dem Raster (Q4). -->
-      <p v-if="summary" :class="summary.kind">{{ summary.text }}</p>
+      <template v-if="summary">
+        <p v-if="summary.note" class="elsewhere">{{ summary.note }}</p>
+        <p v-if="summary.text" class="transcript" :class="{ plain: !!summary.note }">{{ summary.text }}</p>
+      </template>
     </div>
     <footer class="tile-meta">
       <p v-if="origin" class="location" :title="originTitle(session)">
@@ -416,17 +419,36 @@ function retry(): void {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
+}
+
+/* Läuft die Session anderswo, ist der Verlauf der Inhalt und der Ort nur die Notiz darüber. */
+.elsewhere {
+  font-size: var(--text-s);
+}
+
+.elsewhere + .transcript {
+  color: var(--text);
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
 }
 
 .tile-meta {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   /* Auch ohne Ort und Subagents eine Zeile hoch. */
-  min-height: 16px;
+  min-height: 20px;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 6px 12px;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+/* Das Ticket steht rechts in der ersten Zeile, auch ohne Ort davor. */
+.tile-meta :deep(.ticket-link),
+.tile-meta :deep(.link-offer),
+.tile-meta :deep(.link-failed) {
+  margin-left: auto;
 }
 
 /*
@@ -448,20 +470,14 @@ function retry(): void {
   }
 }
 
-.tile-meta :deep(.subagents:not(.row)) {
+/* Die Subagents stehen unter Ort und Ticket, jeder in einer eigenen Zeile (F7), nie daneben. */
+.session .tile-meta :deep(ul.subagents:not(.row)) {
+  display: block;
+  flex: 1 1 100%;
   min-width: 0;
-  margin-left: auto;
-  padding-left: 0;
+  max-height: 50px;
+  padding: 0;
   font-size: var(--text-s);
-}
-
-.tile-meta :deep(ul.subagents) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  /* Jeder Subagent ein eigener Eintrag, nicht eine durchlaufende Zeile (F7). */
-  gap: 2px 16px;
-  max-height: 46px;
 }
 
 .tile-meta :deep(li) {

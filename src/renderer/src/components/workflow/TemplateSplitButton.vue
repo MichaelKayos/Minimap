@@ -32,6 +32,8 @@ const props = defineProps<{
   pickerTitle?: string | undefined
   /** Beschriftung von „Mit Optionen…“, wenn sie abweicht (in den Anlegen-Dialogen). */
   optionsLabel?: string | undefined
+  /** Statt des Pfeils ein Knopf mit diesem Text, für sich allein; der Slot entfällt. */
+  label?: string | undefined
 }>()
 const emit = defineEmits<{ start: [choice: TemplateChoice] }>()
 defineSlots<{ default(): unknown }>()
@@ -65,7 +67,7 @@ function start(choice: TemplateChoice): void {
       ref="arrow"
       type="button"
       class="arrow"
-      :class="arrowClass ?? 'button'"
+      :class="[arrowClass ?? 'button', { labeled: !!label }]"
       :disabled="disabled"
       :aria-label="t.workflow.templates.picker.choose"
       :title="t.workflow.templates.picker.choose"
@@ -73,7 +75,8 @@ function start(choice: TemplateChoice): void {
       :aria-expanded="!!open"
       @click.stop="show"
     >
-      <AppIcon name="right" class="chevron" />
+      <template v-if="label">{{ label }}</template>
+      <AppIcon v-else name="right" class="chevron" />
     </button>
     <Teleport v-if="open" to="body">
       <TemplatePicker
@@ -103,7 +106,14 @@ function start(choice: TemplateChoice): void {
   border-bottom-right-radius: 0;
 }
 
-.template-split > .arrow {
+.template-split > .arrow.labeled {
+  width: auto;
+  padding: 3px 8px;
+  margin-left: 0;
+  border-radius: var(--radius-m);
+}
+
+.template-split > .arrow:not(.labeled) {
   width: 30px;
   min-width: 0;
   padding: 0;

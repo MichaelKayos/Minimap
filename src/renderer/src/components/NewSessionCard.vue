@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Die Karte „Neue Session“ vorn im Raster (EnvironmentView.vue): Ein Klick
- * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, der Pfeil
- * daneben die Vorlagen für eine Session ohne Feature.
+ * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, „Vorlage
+ * wählen …“ daneben die Vorlagen für eine Session ohne Feature.
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../app/api'
@@ -34,7 +34,7 @@ function newSessionClicked(event: MouseEvent): void {
 }
 
 /**
- * Der Pfeil neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
+ * „Vorlage wählen …“ neben „Mit Optionen“ (session-templates/07): Die gewählte Vorlage
  * für eine Session ohne Feature füllt den Prompt im Dialog „Neue Session“;
  * Ordner, Worktree und Modell wählt man dort.
  */
@@ -65,21 +65,23 @@ onBeforeUnmount(() => stopChoices?.())
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
       <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
     </button>
-    <!-- Der Pfeil öffnet die Vorlagen für eine Session ohne Feature; „Weiter“ führt in den Dialog. -->
-    <TemplateSplitButton
-      class="new-options-split"
-      entry="session"
-      :subject="() => ({ kind: 'session' })"
-      arrow-class="button quiet"
-      :context="t.workflow.templates.picker.forSession"
-      :start-label="t.workflow.templates.picker.continue"
-      :picker-title="t.workflow.templates.picker.sessionTitle"
-      @start="continueWithTemplate"
-    >
-      <button type="button" class="button quiet new-options main" @click="terminals.openDialog()">
+    <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
+    <div class="new-actions">
+      <button type="button" class="button quiet new-options" @click="terminals.openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
-    </TemplateSplitButton>
+      <TemplateSplitButton
+        class="new-template"
+        entry="session"
+        :subject="() => ({ kind: 'session' })"
+        arrow-class="button quiet new-options"
+        :label="t.workflow.templates.picker.choose"
+        :context="t.workflow.templates.picker.forSession"
+        :start-label="t.workflow.templates.picker.continue"
+        :picker-title="t.workflow.templates.picker.sessionTitle"
+        @start="continueWithTemplate"
+      />
+    </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
       {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
@@ -154,20 +156,24 @@ onBeforeUnmount(() => stopChoices?.())
   white-space: nowrap;
 }
 
-.new-options-split {
+.new-actions {
   /* Über der Fläche von „Neue Session“ (::after): Ein Klick hier startet keine Session. */
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
   margin-top: -12px;
 }
 
 .new-options,
-.new-options-split :deep(.arrow) {
+.new-actions :deep(.arrow) {
   min-height: 26px;
   font-size: var(--text-s);
 }
 
 .new-options {
-  padding: 3px 8px;
+  padding: 3px 10px;
 }
 
 @container (max-width: 560px) {

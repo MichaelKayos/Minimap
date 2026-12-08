@@ -36,7 +36,7 @@ export function newSessionOptions(messages: Messages, defaults: ClaudeDefaults):
     // Was die Einstellungen sagen, kann auch ein Wert sein, den der Dialog nicht kennt.
     const known = values.find((value) => value === standard)
     return [
-      // „Standard – jetzt Opus“, nicht „Standard (opus)“ über „opus“ (U11).
+      // „Standard (aktuell Opus)“, nicht „Standard (opus)“ über „opus“ (U11).
       { value: '', label: text.standard(known ? nameOf(known) : standard) },
       ...values.map((value) => ({ value, label: nameOf(value) }))
     ]

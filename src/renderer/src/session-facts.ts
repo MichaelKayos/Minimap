@@ -92,21 +92,21 @@ export function tileOrigin(session: Pick<Session, 'origin' | 'location'>, provis
 }
 
 /**
- * Was die Kachel ohne Terminal-Fläche sagt: wo die Session läuft (`elsewhere`)
- * oder, wenn sie nirgends mehr läuft, ihre letzten Nachrichten (`transcript`).
- * Wie eine Session im Terminal live erscheint, sagt der Hinweis über dem Raster
- * einmal für alle (Q4). `undefined`: nichts zu sagen.
+ * Was die Kachel ohne Terminal-Fläche sagt: bei einer Session, die anderswo
+ * läuft (`elsewhere`), wo sie läuft (`note`) und dazu ihre letzten Nachrichten
+ * (`text`, leer ohne Verlauf); läuft sie nirgends mehr (`transcript`), nur die
+ * Nachrichten. Wie eine Session im Terminal live erscheint, sagt der Hinweis
+ * über dem Raster einmal für alle (Q4). `undefined`: nichts zu sagen.
  */
 export function tileSummary(
   session: Pick<Session, 'location' | 'hostApp' | 'recentMessages'>
-): { kind: 'elsewhere' | 'transcript'; text: string } | undefined {
+): { kind: 'elsewhere' | 'transcript'; note?: string; text: string } | undefined {
   const words = m().environment.tile
-  if (session.location === 'app') return { kind: 'elsewhere', text: words.otherWindow }
-  if (session.hostApp) return { kind: 'elsewhere', text: words.runsInHostApp(session.hostApp) }
-  if (session.location === 'terminal') return { kind: 'elsewhere', text: words.inTerminal }
-  if (session.location === 'nowhere') {
-    return { kind: 'transcript', text: session.recentMessages?.join('\n') ?? words.noHistory }
-  }
+  const messages = session.recentMessages?.join('\n') ?? ''
+  if (session.location === 'app') return { kind: 'elsewhere', note: words.otherWindow, text: messages }
+  if (session.hostApp) return { kind: 'elsewhere', note: words.runsInHostApp(session.hostApp), text: messages }
+  if (session.location === 'terminal') return { kind: 'elsewhere', note: words.inTerminal, text: messages }
+  if (session.location === 'nowhere') return { kind: 'transcript', text: messages || words.noHistory }
   return undefined
 }
 
