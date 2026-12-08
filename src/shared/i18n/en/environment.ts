@@ -134,7 +134,6 @@ export const environment: EnvironmentMessages = {
     typeAfter: 'there with an empty prompt.',
     copy: 'Copy',
     copied: 'Command copied.',
-    copyFailed: 'Could not copy the command. You can select and copy it.',
     after: 'The session then appears here on its own.',
     cancel: 'Cancel'
   },

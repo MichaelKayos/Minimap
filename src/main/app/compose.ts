@@ -185,6 +185,7 @@ export function compose({ platform, claudeData }: AppParts): void {
   })
 
   app.whenReady().then(() => {
+    // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
     session.defaultSession.setPermissionRequestHandler((_contents, permission, decide) =>
       decide(allowsPermission(permission))
     )

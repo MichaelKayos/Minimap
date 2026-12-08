@@ -148,7 +148,6 @@ export const environment = {
     typeAfter: 'bei leerer Eingabe.',
     copy: 'Kopieren',
     copied: 'Befehl kopiert.',
-    copyFailed: 'Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.',
     after: 'Danach erscheint die Session hier von selbst.',
     cancel: 'Abbrechen'
   },

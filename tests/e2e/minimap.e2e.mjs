@@ -3357,7 +3357,7 @@ ${before}`)
 
     const before = await main((electron) => electron.clipboard.readText())
     try {
-      // Wie die Knöpfe „Kopieren“: nach einem echten Klick.
+      // Die Seite hat kein Recht auf die Zwischenablage (Kopieren geht über den Vertrag).
       await inPage(() => {
         const button = document.createElement('button')
         button.id = 'probe-kopieren'
@@ -3370,8 +3370,8 @@ ${before}`)
       })
       await find('#probe-kopieren').click()
       await waitUntil(async () => (await find('#probe-kopieren').getAttribute('data-result')) !== null)
-      expect(await find('#probe-kopieren').getAttribute('data-result')).toBe('ok')
-      expect(await main((electron) => electron.clipboard.readText())).toBe('Probe Zwischenablage')
+      expect(await find('#probe-kopieren').getAttribute('data-result')).not.toBe('ok')
+      expect(await main((electron) => electron.clipboard.readText())).toBe(before)
     } finally {
       await inPage(() => document.getElementById('probe-kopieren')?.remove())
       await main((electron, text) => electron.clipboard.writeText(text), before)
