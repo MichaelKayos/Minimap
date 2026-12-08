@@ -131,3 +131,28 @@ export function visiblePaths(nodes: Node<CanvasNodeData>[], view: Rect | undefin
   }
   return [...paths]
 }
+
+/** Die Gruppen, die eingeklappt sind. */
+export function collapsedGroups(doc: CanvasDoc | undefined): Set<string> {
+  return new Set((doc?.nodes ?? []).filter((n) => n.type === 'group' && n.collapsed).map((n) => n.id))
+}
+
+/**
+ * Vue Flow hält die Auswahl in den Knoten und Kanten selbst; was neu aus dem Dokument kommt, übernimmt sie.
+ * Ohne Auswahl gilt `next` unverändert.
+ */
+export function keepSelected<T extends { id: string; selected?: boolean }>(next: T[], current: T[]): T[] {
+  const selected = new Set(current.filter((item) => item.selected).map((item) => item.id))
+  return selected.size === 0 ? next : next.map((item) => (selected.has(item.id) ? { ...item, selected: true } : item))
+}
+
+/**
+ * Der sichtbare Ausschnitt in Canvas-Koordinaten aus Verschiebung, Zoom und Größe der Fläche;
+ * `undefined`, solange die Fläche nicht gemessen ist.
+ */
+export function viewRect(viewport: { x: number; y: number; zoom: number }, size: { width: number; height: number }): Rect | undefined {
+  const { x, y, zoom } = viewport
+  const { width, height } = size
+  if (!(width > 0 && height > 0 && zoom > 0)) return undefined
+  return { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom }
+}

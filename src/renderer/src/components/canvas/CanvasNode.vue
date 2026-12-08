@@ -5,14 +5,21 @@
  */
 import { Handle, NodeResizer, Position } from '@xyflow/vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { PREVIEW_IMAGE_BYTES } from '../../../../shared/explorer'
 import type { Side } from '../../../../shared/canvas/model'
 import { presetColor } from '../../canvas/colors'
 import { useCanvasContext } from '../../canvas/context'
 import type { CanvasNodeData } from '../../canvas/flow'
+import {
+  cardReason as fileCardReason,
+  fileDisplayName,
+  groupBackgroundStyle,
+  headingTarget,
+  isMarkdownPath,
+  linkHost,
+  nodeColors
+} from '../../canvas/node-view'
 import { nodeStyle } from '../../canvas/style'
 import { useMessages } from '../../i18n'
-import { visibleName } from '../../mention'
 import MarkdownView from '../MarkdownView.vue'
 import CanvasShape from './CanvasShape.vue'
 
@@ -28,17 +35,7 @@ const tone = computed(() => presetColor(node.value.color, context.theme))
 const isGroup = computed(() => node.value.type === 'group')
 const dynamic = computed(() => !!node.value.dynamicHeight && !isGroup.value)
 
-const rootStyle = computed(() => {
-  const line = tone.value ?? 'var(--line-strong)'
-  const fill = isGroup.value
-    ? tone.value
-      ? `color-mix(in srgb, ${tone.value} 9%, transparent)`
-      : 'color-mix(in srgb, var(--text) 3%, transparent)'
-    : tone.value
-      ? `color-mix(in srgb, ${tone.value} 14%, var(--surface))`
-      : 'var(--surface)'
-  return { '--node-line': line, '--node-fill': fill }
-})
+const rootStyle = computed(() => nodeColors(tone.value, isGroup.value))
 
 const SIDES: Record<Side, Position> = {
   top: Position.Top,
@@ -72,40 +69,25 @@ watch(
 
 // --- Datei ---
 const filePath = computed(() => (node.value.type === 'file' ? node.value.file : undefined))
-const fileName = computed(() => {
-  const path = filePath.value ?? ''
-  return visibleName(path.slice(path.lastIndexOf('/') + 1))
-})
+const fileName = computed(() => fileDisplayName(filePath.value))
 const resolvedPath = computed(() => (filePath.value ? context.resolved(filePath.value) : undefined))
 const preview = computed(() => (filePath.value ? context.file(filePath.value) : undefined))
-const isMarkdownFile = computed(() => /\.(md|markdown)$/i.test(filePath.value ?? ''))
+const isMarkdownFile = computed(() => isMarkdownPath(filePath.value))
 const fileHtml = computed(() => (filePath.value ? context.html(`f:${filePath.value}`) : undefined))
 const imageUrl = computed(() => (filePath.value ? context.image(filePath.value) : undefined))
 const imageBroken = ref(false)
 watch(imageUrl, () => (imageBroken.value = false))
 
-const megabytes = `${PREVIEW_IMAGE_BYTES / (1024 * 1024)} MB`
 /** Warum es keinen Inhalt gibt, sonst `undefined`; dann steht eine Karte da. */
-const cardReason = computed<string | undefined>(() => {
-  const current = preview.value
-  const texts = t.value.files.preview
-  if (!current) return undefined
-  if (current.kind === 'unavailable') {
-    return { missing: texts.missing, outside: texts.outside, unreadable: texts.unreadable }[current.reason]
-  }
-  if (current.kind === 'none') return current.tooLarge ? texts.imageTooLarge(megabytes) : t.value.files.canvas.noPreview
-  if (current.kind === 'text' && !isMarkdownFile.value) return t.value.files.canvas.noPreview
-  if (imageBroken.value) return t.value.files.canvas.imageBroken
-  return undefined
-})
+const cardReason = computed(() =>
+  fileCardReason(preview.value, { markdown: isMarkdownFile.value, imageBroken: imageBroken.value }, t.value.files)
+)
 
 const scroller = ref<HTMLElement>()
 /** `#Überschrift` im Knoten: scrollt dorthin. `#^block` und alles andere zeigt die ganze Datei. */
 async function scrollToHeading(): Promise<void> {
-  const subpath = node.value.subpath
-  if (!subpath || !fileHtml.value) return
-  const target = subpath.slice(subpath.lastIndexOf('#') + 1).trim().toLowerCase()
-  if (!target || target.startsWith('^')) return
+  const target = headingTarget(node.value.subpath)
+  if (!target || !fileHtml.value) return
   await nextTick()
   const heading = [...(scroller.value?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])].find(
     (h) => h.textContent?.trim().toLowerCase() === target
@@ -115,13 +97,7 @@ async function scrollToHeading(): Promise<void> {
 watch([fileHtml, () => node.value.subpath], () => void scrollToHeading(), { immediate: true, flush: 'post' })
 
 // --- Link ---
-const host = computed(() => {
-  try {
-    return new URL(node.value.url ?? '').host
-  } catch {
-    return ''
-  }
-})
+const host = computed(() => linkHost(node.value.url))
 function openLink(): void {
   // Der Hauptprozess prüft die Adresse und gibt sie an den Browser.
   if (node.value.url) window.open(node.value.url)
@@ -129,12 +105,7 @@ function openLink(): void {
 
 // --- Gruppe ---
 const background = computed(() => (isGroup.value && node.value.background ? context.image(node.value.background) : undefined))
-const backgroundStyle = computed(() => {
-  const how = node.value.backgroundStyle
-  const base = { backgroundImage: `url("${background.value}")`, backgroundPosition: 'center' }
-  if (how === 'repeat') return { ...base, backgroundRepeat: 'repeat' }
-  return { ...base, backgroundRepeat: 'no-repeat', backgroundSize: how === 'ratio' ? 'contain' : 'cover' }
-})
+const backgroundStyle = computed(() => groupBackgroundStyle(background.value, node.value.backgroundStyle))
 </script>
 
 <template>

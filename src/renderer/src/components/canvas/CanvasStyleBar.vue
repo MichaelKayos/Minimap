@@ -16,7 +16,7 @@ import {
   type CanvasNode
 } from '../../../../shared/canvas/model'
 import { presetColor } from '../../canvas/colors'
-import { edgeStyle, nodeStyle } from '../../canvas/style'
+import { COLOR_PRESETS, edgeBarState, fromEndField, labelValue, nodeBarState, toEndField } from '../../canvas/style-bar'
 import { useMessages } from '../../i18n'
 
 const props = defineProps<{ nodes: CanvasNode[]; edges: CanvasEdge[] }>()
@@ -31,30 +31,24 @@ const emit = defineEmits<{
 
 const t = useMessages()
 const texts = computed(() => t.value.files.canvas.edit)
-const PRESETS = ['1', '2', '3', '4', '5', '6'] as const
+const PRESETS = COLOR_PRESETS
 
-/** Der gemeinsame Wert der Auswahl, `undefined` bei verschiedenen. */
-function common<T, V>(items: T[], read: (item: T) => V): V | undefined {
-  const first = items[0]
-  if (first === undefined) return undefined
-  const value = read(first)
-  return items.every((item) => read(item) === value) ? value : undefined
-}
-
-const nodeColor = computed(() => common(props.nodes, (n) => n.color ?? ''))
-const edgeColor = computed(() => common(props.edges, (e) => e.color ?? ''))
-const shape = computed(() => common(props.nodes, (n) => nodeStyle(n).shape))
-const border = computed(() => common(props.nodes, (n) => nodeStyle(n).border))
-const align = computed(() => common(props.nodes, (n) => nodeStyle(n).align))
-const path = computed(() => common(props.edges, (e) => edgeStyle(e).path))
-const arrow = computed(() => common(props.edges, (e) => edgeStyle(e).arrow))
-const fromEnd = computed(() => common(props.edges, (e) => edgeStyle(e).fromEnd))
-const toEnd = computed(() => common(props.edges, (e) => edgeStyle(e).toEnd))
-const pathfinding = computed(() => common(props.edges, (e) => edgeStyle(e).pathfinding))
+const nodeState = computed(() => nodeBarState(props.nodes))
+const edgeState = computed(() => edgeBarState(props.edges))
+const nodeColor = computed(() => nodeState.value.color)
+const shape = computed(() => nodeState.value.shape)
+const border = computed(() => nodeState.value.border)
+const align = computed(() => nodeState.value.align)
 /** Gruppen haben keine Form. */
-const hasShape = computed(() => props.nodes.every((n) => n.type !== 'group'))
-const group = computed(() => (props.nodes.length === 1 && props.nodes[0]?.type === 'group' ? props.nodes[0] : undefined))
-const edgeLabel = computed(() => common(props.edges, (e) => e.label ?? ''))
+const hasShape = computed(() => nodeState.value.hasShape)
+const group = computed(() => nodeState.value.group)
+const edgeColor = computed(() => edgeState.value.color)
+const path = computed(() => edgeState.value.path)
+const arrow = computed(() => edgeState.value.arrow)
+const fromEnd = computed(() => edgeState.value.fromEnd)
+const toEnd = computed(() => edgeState.value.toEnd)
+const pathfinding = computed(() => edgeState.value.pathfinding)
+const edgeLabel = computed(() => edgeState.value.label)
 
 function pick(event: Event): string {
   return (event.target as HTMLSelectElement).value
@@ -62,7 +56,7 @@ function pick(event: Event): string {
 
 /** Übernimmt eine Beschriftung beim Verlassen oder mit Enter, nicht bei jedem Zeichen. */
 function text(event: Event): string | undefined {
-  return (event.target as HTMLInputElement).value || undefined
+  return labelValue((event.target as HTMLInputElement).value)
 }
 
 function leave(event: KeyboardEvent): void {
@@ -165,7 +159,7 @@ function leave(event: KeyboardEvent): void {
       </label>
       <label class="field">
         <span>{{ texts.fromEnd }}</span>
-        <select :value="fromEnd ?? ''" @change="emit('edgeFields', { fromEnd: pick($event) === 'arrow' ? 'arrow' : undefined })">
+        <select :value="fromEnd ?? ''" @change="emit('edgeFields', fromEndField(pick($event)))">
           <option v-if="fromEnd === undefined" value="" disabled hidden></option>
           <option value="none">{{ texts.ends.none }}</option>
           <option value="arrow">{{ texts.ends.arrow }}</option>
@@ -173,7 +167,7 @@ function leave(event: KeyboardEvent): void {
       </label>
       <label class="field">
         <span>{{ texts.toEnd }}</span>
-        <select :value="toEnd ?? ''" @change="emit('edgeFields', { toEnd: pick($event) === 'none' ? 'none' : undefined })">
+        <select :value="toEnd ?? ''" @change="emit('edgeFields', toEndField(pick($event)))">
           <option v-if="toEnd === undefined" value="" disabled hidden></option>
           <option value="none">{{ texts.ends.none }}</option>
           <option value="arrow">{{ texts.ends.arrow }}</option>

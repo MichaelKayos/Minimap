@@ -5,7 +5,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { edgePath } from '../../../../shared/canvas/geometry'
 import type { Side } from '../../../../shared/canvas/model'
 import { presetColor } from '../../canvas/colors'
-import { markerId, useCanvasContext } from '../../canvas/context'
+import { useCanvasContext } from '../../canvas/context'
+import { dashFor, markerRef, midpoint } from '../../canvas/edge-view'
 import type { CanvasEdgeData } from '../../canvas/flow'
 import { edgeStyle } from '../../canvas/style'
 
@@ -34,11 +35,9 @@ const d = computed(() =>
   )
 )
 
-const DASHES = { solid: undefined, 'long-dashed': '16 9', 'short-dashed': '6 6', dotted: '1 7' } as const
-const dash = computed(() => DASHES[look.value.path])
+const dash = computed(() => dashFor(look.value.path))
 
-const marker = (end: 'none' | 'arrow'): string | undefined =>
-  end === 'arrow' ? `url(#${markerId(context.uid, look.value.arrow, color.value)})` : undefined
+const marker = (end: 'none' | 'arrow'): string | undefined => markerRef(context.uid, look.value.arrow, color.value, end)
 
 const line = ref<SVGPathElement>()
 /** Mitte des Pfads für die Beschriftung; bis zum Messen die Mitte zwischen den Enden. */
@@ -46,7 +45,7 @@ const middle = ref({ x: 0, y: 0 })
 watch(
   d,
   async () => {
-    middle.value = { x: (props.sourceX + props.targetX) / 2, y: (props.sourceY + props.targetY) / 2 }
+    middle.value = midpoint({ x: props.sourceX, y: props.sourceY }, { x: props.targetX, y: props.targetY })
     await nextTick()
     const path = line.value
     if (!path || !edge.value.label) return

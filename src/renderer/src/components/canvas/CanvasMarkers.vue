@@ -5,6 +5,16 @@
  */
 import { ARROWS } from '../../../../shared/canvas/model'
 import { colorKey, markerId } from '../../canvas/context'
+import { markerRefX, markerShape, type Arrow } from '../../canvas/marker-shapes'
+
+function circleRadius(arrow: Arrow): number {
+  const shape = markerShape(arrow)
+  return shape.element === 'circle' ? shape.r : 0
+}
+function pathData(arrow: Arrow): string {
+  const shape = markerShape(arrow)
+  return shape.element === 'path' ? shape.d : ''
+}
 
 defineProps<{
   uid: string
@@ -27,20 +37,13 @@ defineProps<{
           markerWidth="14"
           markerHeight="14"
           viewBox="0 0 10 10"
-          :refX="arrow === 'blunt' ? 5 : 10"
+          :refX="markerRefX(arrow)"
           refY="5"
           orient="auto-start-reverse"
           :style="{ '--marker-color': color ?? 'var(--hidden)' }"
         >
-          <path v-if="arrow === 'triangle'" d="M 0 0 L 10 5 L 0 10 Z" class="solid" />
-          <path v-else-if="arrow === 'triangle-outline'" d="M 0.8 0.8 L 9.2 5 L 0.8 9.2 Z" class="outline" />
-          <path v-else-if="arrow === 'thin-triangle'" d="M 0 2 L 10 5 L 0 8 Z" class="solid" />
-          <path v-else-if="arrow === 'halved-triangle'" d="M 0 0 L 10 5 L 0 5 Z" class="solid" />
-          <path v-else-if="arrow === 'diamond'" d="M 0 5 L 5 0 L 10 5 L 5 10 Z" class="solid" />
-          <path v-else-if="arrow === 'diamond-outline'" d="M 0.8 5 L 5 0.8 L 9.2 5 L 5 9.2 Z" class="outline" />
-          <circle v-else-if="arrow === 'circle'" cx="5" cy="5" r="4.2" class="solid" />
-          <circle v-else-if="arrow === 'circle-outline'" cx="5" cy="5" r="3.8" class="outline" />
-          <path v-else d="M 5 0 L 5 10" class="stroke" />
+          <circle v-if="markerShape(arrow).element === 'circle'" cx="5" cy="5" :r="circleRadius(arrow)" :class="markerShape(arrow).fill" />
+          <path v-else :d="pathData(arrow)" :class="markerShape(arrow).fill" />
         </marker>
       </template>
     </defs>
