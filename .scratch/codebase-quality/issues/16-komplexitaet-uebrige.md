@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 16: Komplexität im übrigen Code senken
 
 **What to build:** Die 24 übrigen Funktionen und Templates über den Komplexitätsschwellen (Sessions, Suche, Adapter, Terminal, Projekt-Einrichtung, E2E-Gerüst) sind zerlegt.
@@ -8,8 +11,8 @@
 
 ## Abnahmekriterien
 
-- [ ] Keiner dieser Befunde liegt mehr über zyklomatisch 20 oder kognitiv 15 (`npm run quality -- health`):
-  - [ ] `EnvironmentView.vue`, `SessionTile.vue`, `SessionHeader.vue`, `SessionSwitcher.vue`, `StartPage.vue`, `NewSessionDialog.vue`, `ReadingView.vue`, `FolderSearch.vue` (`<template>`)
+- [x] Keiner dieser Befunde liegt mehr über zyklomatisch 20 oder kognitiv 15 (`npm run quality -- health`):
+  - [x] `EnvironmentView.vue`, `SessionTile.vue`, `SessionHeader.vue`, `SessionSwitcher.vue`, `StartPage.vue`, `NewSessionDialog.vue`, `ReadingView.vue`, `FolderSearch.vue` (`<template>`)
   - [x] `FileSearch.vue` (`<template>`, `nameParts`)
   - [x] `src/main/adapters/claude-data/`: `jsonl-reader.ts` `summarizeTranscript`, `transcripts.ts` `update`, `history.ts` `readHistory`, `settings.ts` `repositoryRoot`
   - [x] `src/main/stop-from-window.ts` `stopFromWindow`, `src/main/sessions/activity.ts` `pollOnce`, `src/renderer/src/preview/frontmatter.ts` `parseProperties`
@@ -65,3 +68,20 @@ Vorher → nachher:
 - `NewSessionDialog.vue`: Grundlage ist die Fassung von Ticket 11 mit `OrderedPair`; darin `TicketPreset`, `PermissionModes`, `summaryToggle` und der gemeinsame `v-if="changed"`-Block aus Ticket 16.
 - Danach: `npm run check` Exit 0, `dupes` in `.vue` nur EnvironmentView ↔ BoardSummary, `dead-code` ohne Befund, keine der betroffenen Templates über zyklomatisch 20 oder kognitiv 15.
 - Danach Merge von `feature/new-areas-codebase-quality-session-templates` (15d4c3c): Upstream baut den Dialog neu (Gruppen nach Zweck, Sprache der Dateien, Session-Wahl im Fuß). Der neue Dialog ist wieder zerlegt: `SetupLanguage`, `SetupPlanView`, `SetupPlanGroup`, `SetupPlanList` (jetzt mit Zeilen und Startvorlagen), `SetupPlanRow`; `SetupActions` nutzt `StartSessionToggle` mit neuem optionalem `disabled`. Markup per SSR gleich dem von Upstream; `npm run check` und `npm run test:e2e` grün. Die Stile sind gelesen, nicht per Bildschirmfoto verglichen; `:deep` und `.in-footer` sind teils eine Klasse spezifischer, ohne Gegenregel.
+
+### Nachgeholt nach sessions/42 (2026-12-08)
+
+Gemessen mit `node scripts/quality.mjs health --format json` nach dem Merge von `feature/new-areas-codebase-quality-session-templates` (Seitenleiste jetzt in `SidePanel.vue`):
+- `EnvironmentView.vue` `<template>` 77/82 → 16/15. Neue Kindkomponenten, jede mit den Stilen ihres Markups: `EnvironmentHeader` (Kopfzeile, `focusToggle` per `defineExpose`), `EnvironmentStatusBar` (Fußzeile, abonniert den Git-Branch selbst), `OverviewTop` (Überschrift, Listen-Knöpfe, Hinweis zu `/bg`; `focusHeading`), `StatusCounts` (Zähler je Status), `NewSessionCard` (Karte „Neue Session“, liest die gemerkte Wahl selbst), `RasterNotice` (Fehler, Laden, leeres Raster), `TerminalHalf` (Rahmen, `stage` per `defineExpose`, Start im Terminal, Schritte samt Übergängen), `SecondHalf` (Datei, Terminal oder Leseansicht der zweiten Hälfte, genau eine Wurzel), `EnvironmentDialogs` (die modalen `<dialog>`), `OperationStack` (Stapel unten rechts). Im Skript dazu Computeds für Ausdrücke aus dem Template (`sessions`, `rasterSessions`, `overviewHidden`, `primaryPlacement`, `split`, `startRequestId`, …).
+- `SessionSwitcher.vue` `<template>` 14/28 → 8/12: Helfer `shortcutStatus`, `openLabel`, `ariaCurrent`, Gruppen mit `key` und `heading`, Kindkomponente `SwitchRowEnd.vue` („Aktuell“/„Nebenan geöffnet“ oder Pfeil, ohne eigene Stile).
+- Keine neue Funktion über den Schwellen; kein `fallow-ignore`, keine Ausnahme in `.fallowrc.jsonc`.
+
+**Scope-Grenzen.** Wurzeln, auf die Regeln von EnvironmentView zielen (`.top`, `.fullscreen` mit `.half`/`.at-*`/`.current`/`.hidden`, die Kinder von `.content`), sind Wurzeln von Komponenten mit genau einer Wurzel und tragen den Scope von EnvironmentView weiter; diese Regeln bleiben dort. `EnvironmentDialogs` hat mehrere Wurzeln: Die `<dialog>`-Elemente verlieren damit den Scope von EnvironmentView und so `grid-area: 1 / 1` aus `.content > :not(.parking)`. Ein geschlossener Dialog ist `display: none`, ein offener liegt in der obersten Ebene; die Regel wirkt auf sie nicht. `SessionPicker`, `SplitDivider` und `EdgeDropZones` (keine Dialoge) bleiben direkt in EnvironmentView.
+
+**Verhalten vorher festgehalten:** `EnvironmentView.test.ts` (8 Fälle: Laden, Linux-Kopf, Zähler und Kacheln, leeres Raster und Fehler, Vollbild mit Leiste, geteilte Hälften mit Aufbau und Teiler, Leseansicht mit Umbenennen, Vorschau mit Auswahl, Stapel unten rechts) und `SessionSwitcher.test.ts` (4 Fälle), beide gegen den alten Stand grün, danach unverändert grün. Die Klassen vergleicht der Test sortiert, weil ihre Reihenfolge davon abhängt, ob sie aus dem Template oder vom Aufrufer kommen. Zusätzlich das rohe SSR-HTML mit Scope-Attributen für zehn Zustände vorher und nachher verglichen: Markup gleich (bis auf die zufällige `--pulse-delay`); den Scope von EnvironmentView verloren nur Elemente, deren Regeln mitgewandert sind, und die Dialoge (siehe oben).
+
+**Kleine Verschiebungen:** Git-Branch und gemerkte Wahl abonnieren jetzt die Kinder in ihrem `onMounted`, also kurz vor dem `onMounted` von EnvironmentView. `tests/lint/feste-texte.test.ts` führt die Ausnahme „Minimap“ jetzt bei `EnvironmentHeader.vue`.
+
+**Läufe** (Stand nach dem zweiten Merge von upstream, 9548f3c): `npm run check` Exit 0 (2028 Tests bestanden, 14 übersprungen; fallow nur berichtend). `npm run test:e2e` Exit 0: fake 151 bestanden, 3 übersprungen; real 3; sprache 1; englisch 2. Kein Wiederholungslauf.
+
+**Nicht geprüft:** kein Bildschirmfoto-Vergleich; SSR zeigt nur den Stand vor `onMounted`, das Anhängen der Terminals an `stage` prüfen die E2E-Tests. Über den Schwellen liegen weiter Befunde aus sessions/42, die nicht zu diesem Ticket gehören: `SessionTree.vue` `<template>` 35/78 und eine Pfeilfunktion 16/20, `src/main/sessions/started-from.ts` `matchStarts` 10/17.
