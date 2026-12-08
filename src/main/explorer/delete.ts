@@ -1,10 +1,10 @@
 /** Einträge des Explorers löschen (dateien/24): in den Papierkorb, nur auf Wunsch endgültig. */
 import { randomBytes } from 'node:crypto'
-import { lstat, realpath, rename, rm, rmdir, unlink } from 'node:fs/promises'
+import { lstat, rename, rm, rmdir, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { DeleteOutcome } from '../../shared/explorer-delete'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { isInside } from '../folders'
-import { resolveEntry } from './entries'
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -68,15 +68,6 @@ const BLOCKED =
 const exists = (path: string): Promise<boolean> => lstat(path).then(() => true, () => false)
 
 /**
- * Ist der Eintrag die Umgebung selbst, etwa als `../UMGEBUNG` unter Windows oder
- * macOS, wo Groß- und Kleinschreibung nicht zählt? Ein Verweis auf sie ist nur ein Verweis.
- */
-async function isEnvironment(environmentPath: string, path: string): Promise<boolean> {
-  if ((await lstat(path)).isSymbolicLink()) return false
-  return (await realpath(path)) === (await realpath(environmentPath))
-}
-
-/**
  * Löscht die Einträge, je für sich: Scheitert einer, gehen die anderen trotzdem.
  * Jeder Pfad wird neu geprüft; die Umgebung selbst und alles außerhalb, auch über
  * einen Verweis im Pfad, bleibt. `permanent`: ohne Papierkorb, erst nach der Rückfrage dazu.
@@ -100,13 +91,15 @@ async function deleteEntry(
   ops: DeleteOps
 ): Promise<DeleteOutcome> {
   const full = join(environmentPath, entry)
+  // Schon dem Namen nach außerhalb: abgelehnt, auch wenn es dort nichts gibt.
   if (entry === '' || full === join(environmentPath) || !isInside(environmentPath, full)) {
     return { path: entry, result: 'refused' }
   }
-  const found = await resolveEntry(environmentPath, entry)
+  // Auch die Umgebung selbst unter anderem Namen (etwa `../UMGEBUNG` unter
+  // Windows oder macOS) lehnt `resolve` ab; ein Verweis auf sie ist nur ein Verweis.
+  const found = await files.resolve(environmentPath, entry)
   // Fehlt er, war er schon weg. Sonst lag er über einen Verweis außerhalb.
-  if (!found) return { path: entry, result: (await exists(full)) ? 'refused' : 'gone' }
-  if (await isEnvironment(environmentPath, found.path).catch(() => true)) return { path: entry, result: 'refused' }
+  if (found.kind !== 'entry' && found.kind !== 'link') return { path: entry, result: (await exists(full)) ? 'refused' : 'gone' }
   try {
     await (permanent ? ops.remove(found.path) : ops.trash(found.path))
     return { path: entry, result: 'deleted' }

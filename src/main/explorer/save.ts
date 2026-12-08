@@ -1,13 +1,10 @@
 /** Schreibt, was der Editor der Vorschau meldet, in eine Datei der Umgebung. */
 import { constants } from 'node:fs'
-import { lstat, open, realpath, type FileHandle } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { open, type FileHandle } from 'node:fs/promises'
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
-import { isInside } from '../folders'
-import { resolveEntry } from './entries'
 import { sha1OfBytes, readStart } from './preview'
-import { writes } from '../adapters/node-files/text-files'
+import { environmentFiles as files, writes } from '../adapters/node-files/text-files'
 
 const BOM = [0xef, 0xbb, 0xbf]
 
@@ -38,32 +35,20 @@ type Where = { path: string; exists: boolean } | { problem: string }
  * ihrem Pfad neu an, wenn ihr Ordner noch da ist.
  */
 async function whereToWrite(environmentPath: string, entry: unknown): Promise<Where> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (found?.target) return { path: found.target, exists: true }
-  if (found) {
-    const exists = await realpath(found.path).catch(() => undefined)
-    return {
-      problem: exists ? messages().failures.save.linkOutside : messages().failures.save.linkMissing
-    }
-  }
   if (typeof entry !== 'string') return { problem: messages().failures.save.invalidPath }
-  const full = join(environmentPath, entry)
-  if (full === join(environmentPath) || !isInside(environmentPath, full)) {
-    return { problem: messages().failures.save.outside }
-  }
-  try {
-    const path = join(await realpath(dirname(full)), basename(full))
-    if (!isInside(environmentPath, path)) return { problem: messages().failures.save.outside }
-    try {
-      await lstat(path)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { path, exists: false }
-      throw error
-    }
-    // Es gibt den Eintrag, `resolveEntry` hat ihn aber abgelehnt.
-    return { problem: messages().failures.save.outside }
-  } catch {
-    return { problem: messages().failures.save.folderGone }
+  const text = messages().failures.save
+  const found = await files.resolve(environmentPath, entry)
+  switch (found.kind) {
+    case 'entry':
+      return { path: found.target, exists: true }
+    case 'link':
+      return { problem: found.to === 'outside' ? text.linkOutside : text.linkMissing }
+    case 'absent':
+      return { path: found.path, exists: false }
+    case 'outside':
+      return { problem: text.outside }
+    case 'unreachable':
+      return { problem: text.folderGone }
   }
 }
 

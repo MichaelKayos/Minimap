@@ -1,16 +1,23 @@
-import { mkdir, mkdtemp, open, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { tryFileSymlink } from '../../../tests/file-symlink'
 import { MAX_TICKET_IMAGE_BYTES } from '../../shared/workflow/model'
 import { readTicketImage } from './images'
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]
 const ticket = '.scratch/a/issues/01-bug.md'
 
+let temp: string
 let environment: string
+let outside: string
 beforeAll(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-images-')))
+  temp = await realpath(await mkdtemp(join(tmpdir(), 'minimap-images-')))
+  environment = join(temp, 'projekt')
+  outside = join(temp, 'draussen')
+  await mkdir(outside)
+  await writeFile(join(outside, 'geheim.png'), Uint8Array.from(PNG))
   await mkdir(join(environment, '.scratch/a/issues/assets'), { recursive: true })
   const assets = join(environment, '.scratch/a/issues/assets')
   await writeFile(join(assets, 'ok.png'), Uint8Array.from(PNG))
@@ -22,7 +29,7 @@ beforeAll(async () => {
   await big.truncate(MAX_TICKET_IMAGE_BYTES + 1)
   await big.close()
 })
-afterAll(() => rm(environment, { recursive: true, force: true }))
+afterAll(() => rm(temp, { recursive: true, force: true }))
 
 describe('Bilder am Ticket lesen (workflow-board/42)', () => {
   it('liest ein Bild relativ zum Ticket mit Typ und Bytes', async () => {
@@ -51,5 +58,16 @@ describe('Bilder am Ticket lesen (workflow-board/42)', () => {
     expect(await readTicketImage(environment, ticket, 'assets/notiz.txt')).toEqual({ kind: 'refused' })
     expect(await readTicketImage(environment, 'README.md', 'assets/ok.png')).toEqual({ kind: 'refused' })
     expect(await readTicketImage(environment, '../x/issues/01-a.md', 'assets/ok.png')).toEqual({ kind: 'refused' })
+  })
+
+  it('liest kein Bild über einen Verweis nach außen (technik/71)', async ({ skip }) => {
+    const assets = join(environment, '.scratch/a/issues/assets')
+    await symlink(outside, join(assets, 'raus'), process.platform === 'win32' ? 'junction' : 'dir')
+    // Durch den Ordner-Verweis liegt der Pfad draußen: Für die Umgebung gibt es ihn nicht.
+    expect(await readTicketImage(environment, ticket, 'assets/raus/geheim.png')).toEqual({ kind: 'missing' })
+    if (!(await tryFileSymlink(join(outside, 'geheim.png'), join(assets, 'raus.png')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
+    expect(await readTicketImage(environment, ticket, 'assets/raus.png')).toEqual({ kind: 'refused' })
   })
 })

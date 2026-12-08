@@ -8,7 +8,6 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
@@ -29,9 +28,7 @@ import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemp
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
-import { sha256OfText } from '../explorer/canvas-file'
-import { resolveEntry } from '../explorer/entries'
+import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { readText, resolveRoot } from '../workflow/read'
@@ -61,6 +58,9 @@ export interface SetupContext {
   sessionTemplates?: SessionTemplateSeeder | undefined
 }
 
+/** Größer ist keine Vorlage, die ein Mensch pflegt. */
+const USER_TEMPLATE_BYTES = 1_000_000
+
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /** Ein Schritt scheitert aus einem Grund, den die Oberfläche selbst in Worte fasst. */
@@ -72,7 +72,7 @@ class StepFailure extends Error {
 
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
 export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
-  const found = await resolveEntry(environmentPath, SETUP_PATH)
+  const found = await files.resolveEntry(environmentPath, SETUP_PATH)
   if (!found) return { configured: false }
   const text = found.target ? await readText(found.target) : undefined
   let version: unknown
@@ -87,7 +87,8 @@ export async function setupState(environmentPath: string): Promise<{ configured:
 /** Eine Benutzervorlage: erst `<id>.<sprache>.md`, dann `<id>.md`. */
 async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
-    const text = await readFile(join(folder, name), 'utf8').catch(() => undefined)
+    // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
+    const text = await files.readText(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
     if (text !== undefined) return text.replace(/^\uFEFF/, '')
   }
   return undefined
@@ -120,9 +121,9 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
   if (folder) {
     const resolved = await resolveRoot(environmentPath, root)
     if (!('path' in resolved)) return []
-    const entries = await readdir(resolved.path, { withFileTypes: true }).catch(() => undefined)
+    const entries = await files.readDir(resolved.path).catch(() => undefined)
     if (!entries) return []
-    const others = entries.filter((entry) => !entry.name.startsWith('.') && entry.name !== names.folder && (entry.isDirectory() || entry.isSymbolicLink()))
+    const others = entries.filter(({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link'))
     if (others.length) return []
   }
   const feature = `${root}/${names.folder}`
@@ -132,7 +133,7 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
 async function probe(environmentPath: string, path: string): Promise<Probe> {
   if ((await checkReference(environmentPath, path)) === undefined) return { kind: 'other' }
-  const found = await resolveEntry(environmentPath, path)
+  const found = await files.resolveEntry(environmentPath, path)
   if (!found) return { kind: 'missing' }
   const text = found.target ? await readText(found.target) : undefined
   return text === undefined ? { kind: 'other' } : { kind: 'file', text }
@@ -140,7 +141,7 @@ async function probe(environmentPath: string, path: string): Promise<Probe> {
 
 /** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? */
 async function exists(environmentPath: string, path: string): Promise<boolean> {
-  return !!(await resolveEntry(environmentPath, path))
+  return !!(await files.resolveEntry(environmentPath, path))
 }
 
 /**
@@ -224,7 +225,7 @@ async function createFile(environmentPath: string, path: string, text: string): 
   const target = join(environmentPath, ...path.split('/'))
   return serially(target, async () => {
     try {
-      await mkdir(dirname(target), { recursive: true })
+      await files.makeFolder(dirname(target), { parents: true })
       // Zwischen Prüfen und Anlegen kann ein Verweis entstanden sein.
       if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
       return (await files.createExclusive(target, text)) === 'created'
@@ -237,7 +238,7 @@ async function createFile(environmentPath: string, path: string, text: string): 
 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
 async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
-  const found = await resolveEntry(environmentPath, path)
+  const found = await files.resolveEntry(environmentPath, path)
   if (!found?.target) throw new StepFailure('outside')
   const real = found.target
   await serially(real, async () => {
@@ -305,7 +306,7 @@ async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
   run.current = plan.root
   if (plan.folder) return
   if ((await checkReference(run.environmentPath, plan.root)) === undefined) throw new StepFailure('outside')
-  await mkdir(join(run.environmentPath, ...plan.root.split('/')), { recursive: true })
+  await files.makeFolder(join(run.environmentPath, ...plan.root.split('/')), { parents: true })
   run.created.push(plan.root)
 }
 

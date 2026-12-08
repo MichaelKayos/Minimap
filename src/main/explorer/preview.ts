@@ -1,10 +1,10 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
 import { createHash } from 'node:crypto'
-import { constants } from 'node:fs'
-import { open, realpath, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, type FilePreview } from '../../shared/explorer'
-import { resolveEntry } from './entries'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
+import type { ReadResult } from '../ports/environment-files'
 
 const imageTypes: Record<string, string> = {
   '.png': 'image/png',
@@ -47,22 +47,31 @@ function decodeText(bytes: Uint8Array, truncated: boolean): string | undefined {
   }
 }
 
-async function previewOf(file: FileHandle, extension: string): Promise<FilePreview> {
-  const stats = await file.stat()
+/** Was die Vorschau aus einem Ergebnis von `readBytes` zeigt, das keine Bytes hat. */
+function withoutBytes(kind: Exclude<ReadResult['kind'], 'bytes'>): FilePreview {
+  if (kind === 'missing' || kind === 'folder') return missing
+  if (kind === 'unreadable') return { kind: 'unavailable', reason: 'unreadable' }
   // Aus einer Pipe oder einem Gerät liest die App nicht.
-  if (!stats.isFile()) return noPreview
+  return kind === 'tooLarge' ? { kind: 'none', tooLarge: true } : noPreview
+}
 
+/** Liest das aufgelöste Ziel; `extension` ist die des Namens im Baum. */
+async function previewOf(target: string, extension: string): Promise<FilePreview> {
   const mimeType = imageTypes[extension]
   if (mimeType) {
-    if (stats.size > PREVIEW_IMAGE_BYTES) return { kind: 'none', tooLarge: true }
-    return { kind: 'image', mimeType, data: await readStart(file, stats.size) }
+    const read = await files.readBytes(target, PREVIEW_IMAGE_BYTES)
+    return read.kind === 'bytes' ? { kind: 'image', mimeType, data: read.data } : withoutBytes(read.kind)
   }
-  if (neverText.has(extension)) return noPreview
-
-  const truncated = stats.size > PREVIEW_TEXT_BYTES
+  if (neverText.has(extension)) {
+    // Nichts zu lesen, aber ob es sie gibt, zählt.
+    const read = await files.readBytes(target, 0, { mode: 'start' })
+    return read.kind === 'bytes' ? noPreview : withoutBytes(read.kind)
+  }
   // Eins mehr: Die Datei kann inzwischen gewachsen sein.
-  const bytes = await readStart(file, PREVIEW_TEXT_BYTES + 1)
-  const cut = truncated || bytes.length > PREVIEW_TEXT_BYTES
+  const read = await files.readBytes(target, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
+  if (read.kind !== 'bytes') return withoutBytes(read.kind)
+  const bytes = read.data
+  const cut = read.size > PREVIEW_TEXT_BYTES || bytes.length > PREVIEW_TEXT_BYTES
   const text = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
   return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: sha1OfBytes(bytes) }
 }
@@ -72,28 +81,10 @@ async function previewOf(file: FileHandle, extension: string): Promise<FilePrevi
  * aufgelöstes Ziel in der Umgebung liegt.
  */
 export async function readPreview(environmentPath: string, entry: unknown): Promise<FilePreview> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (!found) return missing
-  if (!found.target) {
-    // Ein Verweis mit Ziel zeigt also nach außen.
-    const exists = await realpath(found.path).catch(() => undefined)
-    return exists ? { kind: 'unavailable', reason: 'outside' } : missing
-  }
-  let file: FileHandle | undefined
-  try {
-    // Das Ziel ist aufgelöst: Wird es jetzt zum Verweis, öffnet die App es
-    // nicht. Ohne `O_NONBLOCK` wartete das Öffnen einer Pipe auf einen Schreiber.
-    file = await open(
-      found.target,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-    )
-    if ((await file.stat()).isDirectory()) return missing
-    // Die Art bestimmt der Name im Baum, nicht der des Ziels.
-    return await previewOf(file, extname(found.path).toLowerCase())
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return missing
-    return { kind: 'unavailable', reason: 'unreadable' }
-  } finally {
-    await file?.close()
-  }
+  const found = await files.resolve(environmentPath, entry)
+  if (found.kind === 'link' && found.to === 'outside') return { kind: 'unavailable', reason: 'outside' }
+  if (found.kind !== 'entry') return missing
+  // Das Ziel ist aufgelöst: Wird es jetzt zum Verweis, öffnet die App es nicht.
+  // Die Art bestimmt der Name im Baum, nicht der des Ziels.
+  return previewOf(found.target, extname(found.path).toLowerCase())
 }

@@ -5,7 +5,6 @@
  * geändert, bleibt sie, wie sie ist, und die Antwort bringt den neuen Stand.
  * Neue Dateien entstehen mit `wx`, überschreiben also nie etwas.
  */
-import { lstat, mkdir, readdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal, nextNumber, restorableTickets } from '../../shared/workflow/board'
@@ -47,10 +46,7 @@ import {
 } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath, pathProblem, relativePath } from '../../shared/workflow/paths'
 import { bugCriteria, fileHeadings, firstTickets, reviveNotes, screenshotAlts, sunsetNotes } from '../../shared/workflow/prompt'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
-import { sha256OfText } from '../explorer/canvas-file'
-import { resolveEntry } from '../explorer/entries'
-import { isInside } from '../folders'
+import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
 import { readText, readWorkflow, resolveRoot } from './read'
 
 /** So viele Dateireferenzen trägt ein Ticket höchstens. */
@@ -83,33 +79,23 @@ async function ticketTarget(environmentPath: string, config: WorkflowConfig, pat
   const relative = relativePath(path)
   if (!relative || !relative.startsWith(`${config.root}/`) || !ticketLocation(relative)) return undefined
   if (relative.split('/').length !== config.root.split('/').length + 3) return undefined
-  return (await resolveEntry(environmentPath, relative))?.target
+  return (await files.resolveEntry(environmentPath, relative))?.target
 }
 
 /**
  * Prüft eine Referenz: ein relativer Pfad, der auch nach dem Auflösen von
- * Verweisen in der Umgebung liegt. Fehlen darf die Datei.
+ * Verweisen in der Umgebung liegt. Fehlen darf die Datei. Siehe
+ * `EnvironmentFiles.checkReference`.
  */
-export async function checkReference(environmentPath: string, path: string): Promise<string | undefined> {
-  const relative = relativePath(path)
-  if (!relative) return undefined
-  const parts = relative.split('/')
-  const environmentReal = await realpath(environmentPath).catch(() => environmentPath)
-  // Der tiefste vorhandene Teil des Pfads muss nach dem Auflösen drinnen liegen.
-  for (let depth = parts.length; depth >= 0; depth--) {
-    const real = await realpath(join(environmentPath, ...parts.slice(0, depth))).catch(() => undefined)
-    if (real !== undefined) return isInside(environmentReal, real) ? relative : undefined
-    // Ein Verweis ohne Ziel: Die Datei fehlt nur, wenn er auf etwas Fehlendes zeigt.
-    if (depth === parts.length && (await lstat(join(environmentPath, ...parts)).then(() => true, () => false))) {
-      return undefined
-    }
-  }
-  return undefined
-}
+export const checkReference = (environmentPath: string, path: string): Promise<string | undefined> =>
+  files.checkReference(environmentPath, path)
+
+/** Die Namen in einem Ordner. Wirft, wenn er sich nicht lesen lässt. */
+const namesIn = async (folder: string): Promise<string[]> => (await files.readDir(folder)).map(({ name }) => name)
 
 /** Ist das Feature eingestellt (`Status: sunset` in `spec.md`)? */
 async function isFeatureSunset(environmentPath: string, config: WorkflowConfig, feature: string): Promise<boolean> {
-  const spec = await resolveEntry(environmentPath, joinPath(config.root, feature, 'spec.md'))
+  const spec = await files.resolveEntry(environmentPath, joinPath(config.root, feature, 'spec.md'))
   return !!spec?.target && featureInfo(feature, await readText(spec.target)).sunset
 }
 
@@ -310,7 +296,7 @@ export async function createTicket(
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await resolveRoot(environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
-  const featureFolder = await resolveEntry(environmentPath, joinPath(config.root, input.feature))
+  const featureFolder = await files.resolveEntry(environmentPath, joinPath(config.root, input.feature))
   if (!featureFolder?.target) return { kind: 'invalid', reason: 'root' }
   // Ein eingestelltes Feature bekommt keine neue Arbeit.
   if (featureInfo(input.feature, await readText(join(featureFolder.target, 'spec.md'))).sunset) return { kind: 'invalid', reason: 'sunset' }
@@ -332,14 +318,14 @@ async function prepareAssets(assets: string, relative: string, created: string[]
     return message(error)
   }
   // Ein Verweis an dieser Stelle könnte nach draußen führen.
-  const stats = await lstat(assets).catch(() => undefined)
-  return stats?.isDirectory() ? undefined : `${TICKET_ASSETS}: ENOTDIR`
+  const stats = await files.stat(assets, { follow: false }).catch(() => undefined)
+  return stats?.kind === 'folder' ? undefined : `${TICKET_ASSETS}: ENOTDIR`
 }
 
 /** Die vergebenen Nummern in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
 async function usedNumbers(issues: string, assets: string | undefined): Promise<string[]> {
-  const names = await readdir(issues)
-  const all = assets ? [...names, ...(await readdir(assets))] : names
+  const names = await namesIn(issues)
+  const all = assets ? [...names, ...(await namesIn(assets))] : names
   return all.map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0')
 }
 
@@ -434,7 +420,7 @@ async function firstTicket(
   startSession: boolean
 ): Promise<string | undefined> {
   if (!startSession) return undefined
-  const names = await readdir(issues).catch(() => undefined)
+  const names = await namesIn(issues).catch(() => undefined)
   if (!names || names.some((name) => ISSUE_FILE.test(name))) return undefined
   const text = firstTickets[language]
   const result = await createTicket(environmentPath, config, { feature, type: 'grilling', ...text }, language)
@@ -492,7 +478,7 @@ async function ensureRoot(environmentPath: string, rootPath: string, created: st
   // Erst prüfen, wohin der vorhandene Teil des Pfads zeigt: Nichts entsteht außerhalb.
   if ((await checkReference(environmentPath, rootPath)) === undefined) return { kind: 'invalid', reason: 'root' }
   try {
-    await mkdir(join(environmentPath, ...rootPath.split('/')), { recursive: true })
+    await files.makeFolder(join(environmentPath, ...rootPath.split('/')), { parents: true })
     created.push(rootPath)
   } catch (error) {
     return { kind: 'failed', message: message(error), created }
@@ -514,13 +500,13 @@ async function claimFeatureFolder(
 ): Promise<CreateResult | undefined> {
   try {
     // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
-    const taken = (await readdir(rootPath)).some((name) => name.toLowerCase() === input.slug)
+    const taken = (await namesIn(rootPath)).some((name) => name.toLowerCase() === input.slug)
     if (!taken) {
       if ((await files.makeFolder(join(rootPath, input.slug))) === 'exists') return { kind: 'exists', path: folder }
       created.push(folder)
       return undefined
     }
-    if (!input.complete || !(await resolveEntry(environmentPath, folder))?.target) return { kind: 'exists', path: folder }
+    if (!input.complete || !(await files.resolveEntry(environmentPath, folder))?.target) return { kind: 'exists', path: folder }
     return undefined
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: 'exists', path: folder }
@@ -548,7 +534,7 @@ async function findFeature(
   const { features, tickets } = await readWorkflow(environmentPath, config.root)
   const feature = features.find((one) => one.id === id)
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  const folder = (await resolveEntry(environmentPath, feature.path))?.target
+  const folder = (await files.resolveEntry(environmentPath, feature.path))?.target
   if (!folder) return { kind: 'refused', reason: 'outside' }
   return { feature, folder, tickets }
 }

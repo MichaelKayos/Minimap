@@ -1,13 +1,16 @@
 /**
  * Adapter zum Port „Dateien der Umgebung“ (`ports/environment-files.ts`) mit
  * `node:fs`. Die einzige Stelle, an der eine Datei der Umgebung über eine
- * Temp-Datei und Umbenennen ersetzt wird.
+ * Temp-Datei und Umbenennen ersetzt wird. Auflösen steht in `resolve.ts`,
+ * Lesen in `read.ts`; `environmentFiles` fasst alles zusammen.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { EnvironmentFiles, WriteExpectation } from '../../ports/environment-files'
+import { readBytes, readDir, readText, stat } from './read'
+import { checkReference, resolve, resolveEntry, resolveNew } from './resolve'
 
 let active = 0
 let generation = 0
@@ -35,6 +38,14 @@ async function marked<T>(run: () => Promise<T>): Promise<T> {
   } finally {
     writes.end()
   }
+}
+
+/**
+ * SHA-256 eines Textes in UTF-8: das Kennzeichen eines gelesenen Stands, mit
+ * dem `writeText` (`{ sha256 }`) vergleicht.
+ */
+export function sha256OfText(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
@@ -129,8 +140,9 @@ function createExclusive(target: string, data: string | Uint8Array): Promise<'cr
   })
 }
 
-function makeFolder(target: string): Promise<'created' | 'exists'> {
+function makeFolder(target: string, options: { parents?: boolean } = {}): Promise<'created' | 'exists'> {
   return marked(async () => {
+    if (options.parents) return (await mkdir(target, { recursive: true })) === undefined ? 'exists' : 'created'
     try {
       await mkdir(target)
       return 'created'
@@ -154,6 +166,14 @@ function remove(target: string): Promise<'removed' | 'missing'> {
 }
 
 export const environmentFiles: EnvironmentFiles = {
+  resolve,
+  resolveEntry,
+  resolveNew,
+  checkReference,
+  readBytes,
+  readText,
+  readDir,
+  stat,
   writeText,
   createExclusive,
   makeFolder,

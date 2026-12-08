@@ -1,9 +1,10 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
 import { statSync } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { FolderList } from '../shared/new-session'
 import { containsPath } from '../shared/path-containment'
+import { environmentFiles as files } from './adapters/node-files/text-files'
 import { pathPlatform } from './adapters/platform'
 
 /** Mehr listet die App nicht auf, etwa wenn die Umgebung der Benutzerordner ist. */
@@ -66,16 +67,14 @@ export async function listFolders(environmentPath: string): Promise<FolderList> 
 /**
  * Der volle Pfad eines Startordners. `undefined`, wenn es ihn nicht gibt, er
  * kein Ordner ist oder außerhalb der Umgebung liegt, auch über einen Verweis.
+ * `''` ist die Umgebung selbst; sonst gilt `EnvironmentFiles.resolveEntry`.
  */
 export async function resolveFolder(
   environmentPath: string,
   folder: string
 ): Promise<string | undefined> {
-  try {
-    const path = await realpath(join(environmentPath, folder))
-    const usable = isInside(environmentPath, path) && (await stat(path)).isDirectory()
-    return usable ? path : undefined
-  } catch {
-    return undefined
-  }
+  const path = join(environmentPath, folder) === join(environmentPath)
+    ? environmentPath
+    : (await files.resolveEntry(environmentPath, folder))?.target
+  return path !== undefined && (await isFolder(path)) ? path : undefined
 }
