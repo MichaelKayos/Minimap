@@ -1,11 +1,12 @@
 // Prüft nach `build:linux` das Paket (technik/44), wie check-win-package.mjs
 // unter Windows: dieselbe node-pty-Version wie in package.json, das native
 // Modul für linux-x64 außerhalb des asar-Archivs, keine Binärdateien fremder
-// Systeme, das ausführbare Programm, die Lizenzen und das AppImage.
+// Systeme, das ausführbare Programm samt Electron-Fuses (technik/102), die Lizenzen und das AppImage.
 //
 // `node scripts/check-linux-package.mjs [Ordner der entpackten App]`
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { fuseProblems } from './lib/fuses.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'linux-unpacked'))
@@ -31,6 +32,7 @@ try {
 } catch {
   problems.push(`${program} fehlt oder ist nicht ausführbar`)
 }
+if (existsSync(program)) problems.push(...fuseProblems(program))
 if (!existsSync(join(resources, 'app.asar'))) problems.push(`Im Paket fehlt ${join(resources, 'app.asar')}`)
 for (const file of ['THIRD-PARTY-LICENSES.txt', 'CascadiaMono-OFL.txt']) {
   if (!existsSync(join(resources, 'licenses', file))) problems.push(`Im Paket fehlt licenses/${file}`)

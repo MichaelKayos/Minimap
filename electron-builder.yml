@@ -17,6 +17,15 @@ fileOptions:
 asar:
   unpack:
     - node_modules/node-pty/**
+# Fuses (technik/102): kein Start als Node (ELECTRON_RUN_AS_NODE), kein NODE_OPTIONS,
+# keine --inspect-Argumente; das Programm lädt die App nur aus dem asar-Archiv und
+# prüft es. check-*-package.mjs liest die Werte aus dem gebauten Programm.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 # node-pty nutzt Node-API. Die mitgelieferten Binärdateien passen so zu Electron.
 nativeModules:
   npmRebuild: false

@@ -18,6 +18,7 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, readlink
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { emptyLoginHome } from './lib/login-home.mjs'
+import { fuseProblems } from './lib/fuses.mjs'
 import { attachAndClose, fail, fakeClaude, finish, workFolders } from './lib/smoke.mjs'
 
 const args = process.argv.slice(2)
@@ -39,6 +40,9 @@ const unpacked = resolve(args.find((arg) => !arg.startsWith('--')) ?? join(root,
 // Der Name des Programms kommt aus package.json (`name`), nicht aus productName.
 const program = join(unpacked, JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name)
 if (!existsSync(program)) fail(`${program} fehlt. Erst „npm run build:linux“.`)
+// Die Fuses des Pakets (technik/102) gelten schon vor dem Start.
+const wrongFuses = fuseProblems(program)
+if (wrongFuses.length) fail(wrongFuses.join('; '))
 
 const PORT = 9348
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'minimap-smoke-')))

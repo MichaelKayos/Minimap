@@ -5,6 +5,7 @@
 // `node scripts/check-win-package.mjs [Ordner der entpackten App]`
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fuseProblems } from './lib/fuses.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'win-unpacked'))
@@ -20,6 +21,11 @@ if (packaged !== wanted) problems.push(`node-pty im Paket ist ${packaged ?? 'nic
 for (const file of ['conpty.node', join('conpty', 'conpty.dll'), join('conpty', 'OpenConsole.exe')]) {
   if (!existsSync(join(prebuilds, file))) problems.push(`Im Paket fehlt ${file} in ${prebuilds}`)
 }
+
+// Electron-Fuses des Programms (technik/102).
+const exe = join(unpacked, 'Minimap.exe')
+if (existsSync(exe)) problems.push(...fuseProblems(exe))
+else problems.push(`Im Paket fehlt ${exe}`)
 
 if (problems.length) {
   for (const problem of problems) console.error(problem)
