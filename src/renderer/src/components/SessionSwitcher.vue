@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef,
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { isComplete } from '../start-steps'
-import { originWord, statusClass, statusWord, titleOf } from '../status'
+import { statusClass, statusWord, switcherDetail, titleOf } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
 
 const props = defineProps<{
@@ -61,11 +61,6 @@ const badges = computed(() => [
   { width: 'narrow', ...badge(0) }
 ])
 const summary = computed(() => t.value.environment.switcher.summary(available.value.length, waiting.value))
-
-function rowDetails(session: Session): string {
-  if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
-  return [originWord(session), session.model].filter(Boolean).join(' · ')
-}
 
 function nameOf(session: Session): string {
   return titleOf(session)
@@ -259,7 +254,7 @@ onUnmounted(() => {
         >
           <span class="row-label">
             <bdi class="truncate">{{ nameOf(session) }}</bdi>
-            <small class="row-detail">{{ rowDetails(session) }}</small>
+            <small class="row-detail">{{ switcherDetail(session) }}</small>
           </span>
           <span v-if="session.id === activeId" class="open-label">{{ t.environment.switcher.current }}</span>
           <span v-else-if="session.id === otherHalfId" class="open-label">{{ t.environment.switcher.otherHalf }}</span>

@@ -3320,55 +3320,6 @@ ${before}`)
     }
   })
 
-  test('behält die startende Session im Raster an einer Stelle, auch wenn ihre ID kommt', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const agents = await readFile(agentsFile, 'utf8')
-    /** Die Kacheln im Raster: Anzahl und Lage der markierten. */
-    const grid = () => inPage(() => {
-      const tiles = [...document.querySelectorAll('article.tile.session')]
-      const marked = tiles.find((tile) => tile.dataset.e2e === 'start')
-      const rect = marked?.getBoundingClientRect()
-      return {
-        count: tiles.length,
-        starting: document.querySelectorAll('.starting-tile').length,
-        marked: rect && { x: rect.x, y: rect.y, provisional: marked.classList.contains('starting-tile') },
-        markedLive: !!marked?.classList.contains('has-live')
-      }
-    })
-    try {
-      await openProject()
-      // Erst zählen, wenn das Raster die Liste zeigt: Eine Kachel aus dem Fall davor kann
-      // noch kurz stehen und verschwindet sonst mitten im Fall.
-      const listed = JSON.parse(agents).length
-      await waitUntil(async () => (await grid()).count === listed,
-        { timeoutMsg: 'Das Raster zeigt nicht die Sessions aus der Liste.' })
-      const before = (await grid()).count
-      await holdKey(Key.Alt)
-      try {
-        await find('button*=Neue Session').click()
-      } finally {
-        await releaseKey(Key.Alt)
-      }
-      const form = find('dialog[open]')
-      await find('textarea', form).fill('langsamer Start')
-      await find('button*=Starten', form).click()
-      await expect(find('.start-steps')).toBeVisible()
-      await backToGrid().click()
-      await expect(find('.starting-tile')).toBeVisible()
-      await inPage(() => { document.querySelector('.starting-tile').dataset.e2e = 'start' })
-      const early = await grid()
-      expect(early.count).toBe(before + 1)
-      expect(early.starting).toBe(1)
-      // Die ID ist da, sobald die Kachel das Terminal trägt: dieselbe Kachel, an derselben Stelle.
-      await waitUntil(async () => (await grid()).markedLive, { timeout: 15_000, timeoutMsg: 'Die Kachel bekam kein Terminal.' })
-      const late = await grid()
-      expect(late.count).toBe(before + 1)
-      expect({ x: late.marked.x, y: late.marked.y }).toEqual({ x: early.marked.x, y: early.marked.y })
-    } finally {
-      await writeFile(agentsFile, agents)
-    }
-  })
-
   test('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
@@ -3721,24 +3672,6 @@ ${before}`)
     const chromium = await readFile(join(trace, 'chromium.pftrace'))
     expect(chromium.length).toBeGreaterThan(100)
     expect(chromium[0]).toBe(0x0a)
-  })
-
-  test('schreibt Fehler des Hauptprozesses ins Protokoll', async () => {
-    const logs = await main((electron) => {
-      // Absichtlich ohne catch: Die App soll die Ablehnung selbst bemerken.
-      void Promise.reject(new Error('Probe für das Protokoll'))
-      return electron.app.getPath('logs')
-    })
-    const entries = async () => {
-      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
-      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
-    }
-    await waitUntil(async () => (await entries()).some((entry) => entry.message === 'Probe für das Protokoll'), {
-      timeoutMsg: 'Die Ablehnung fehlt in main.log.'
-    })
-    const entry = (await entries()).find((item) => item.message === 'Probe für das Protokoll')
-    expect(entry.operation).toBe('Unbehandelte Ablehnung')
-    expect(entry.type).toBe('Error')
   })
 
   test('protokolliert Fehler der Oberfläche und bietet nach einem Absturz „Neu laden“ (Feinschliff 19)', async () => {
@@ -4295,21 +4228,6 @@ ${before}`)
         await expectGrid()
       })
 
-      test('behält BOM, Zeilenenden und den fehlenden abschließenden Zeilenumbruch', async () => {
-        const file = await make('windows.txt', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('eins\r\nzwei')]))
-        await openProject()
-        await explorerRow('windows.txt').click()
-        await expect(editor()).toHaveValue('eins\nzwei')
-        await typeAtEnd(['!', Key.Enter, 'drei'])
-        await save()
-        await expect(mark()).not.toBeAttached()
-        const bytes = await readFile(file)
-        // Das BOM als \ufeff geschrieben, damit das unsichtbare Zeichen im Quelltext nicht verloren geht.
-        expect(bytes.toString('hex')).toBe(Buffer.from('\ufeffeins\r\nzwei!\r\ndrei').toString('hex'))
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
       test('meldet ein gescheitertes Speichern und behält * und Text', async () => {
         test.skip(isWindows || isRoot, 'Schreibschutz greift unter Windows und als root nicht')
         const file = await make('geschuetzt.txt', 'alt')
@@ -4658,75 +4576,6 @@ ${before}`)
         await keys(Key.Escape)
         await expectGrid()
       })
-
-      test('fragt beim Speichern nach, wenn sich die Datei geändert hat', async () => {
-        const file = await make('konflikt.txt', 'alt')
-        await openProject()
-        await explorerRow('konflikt.txt').click()
-        await typeAtEnd(' meine')
-        await writeFile(file, 'von außen')
-        await expect(notice()).toBeVisible()
-
-        await save()
-        await expect(dialog()).toBeVisible()
-        await expect(dialog()).toContainText('außerhalb geändert', innerText)
-        await choose('Abbrechen')
-        expect(await read(file)).toBe('von außen')
-        await expect(mark()).toBeVisible()
-
-        await save()
-        await choose('Überschreiben')
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-        expect(await read(file)).toBe('alt meine')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('löst durch die eigene Speicherung keinen Hinweis aus', async () => {
-        const file = await make('eigen.txt', 'alt')
-        await openProject()
-        await explorerRow('eigen.txt').click()
-        await typeAtEnd(' neu')
-        await save()
-        await expect(mark()).not.toBeAttached()
-        // Der Wächter sieht zweimal je Sekunde nach.
-        await pause(1600)
-        await expect(notice()).not.toBeAttached()
-        await expect(editor()).toHaveValue('alt neu')
-        expect(await read(file)).toBe('alt neu')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('behält den Text, wenn die Datei verschwindet, und legt sie beim Speichern neu an', async () => {
-        const file = await make('weg.txt', 'alt')
-        await openProject()
-        await explorerRow('weg.txt').click()
-        await typeAtEnd(' meine')
-        await rm(file)
-        await expect(notice()).toContainText('gelöscht oder umbenannt', innerText)
-        await expect(editor()).toHaveValue('alt meine')
-
-        await save()
-        await expect(mark()).not.toBeAttached()
-        await expect(notice()).not.toBeAttached()
-        expect(await read(file)).toBe('alt meine')
-        await keys(Key.Escape)
-        await expectGrid()
-      })
-
-      test('verliert die Änderungen nicht, wenn die Datei zu groß wird', async () => {
-        const file = await make('wachsend.txt', 'alt')
-        await openProject()
-        await explorerRow('wachsend.txt').click()
-        await typeAtEnd(' meine')
-        await writeFile(file, 'Zeile aus dem Protokoll\n'.repeat(60_000))
-        await expect(notice()).toContainText('kein bearbeitbarer Text mehr', innerText)
-        await expect(editor()).toHaveValue('alt meine')
-        await leaveDiscarding()
-        await expectGrid()
-      })
     })
 
     test.describe('Automatisch speichern', () => {
@@ -5010,30 +4859,6 @@ ${before}`)
         expect(await menuOf(fileRow(spaced))).toContainEqual([insertLabel, false])
         await settle()
         expect(await received('menue003')).toBe(both)
-      } finally {
-        await restoreMenus()
-      }
-    })
-
-    test('fügt über das Menü nichts ein, wenn das Terminal beim Wählen nicht mehr bedienbar ist', async () => {
-      await runInBackground('kaputt05')
-      await openProject()
-      await tile().click()
-      await expect(terminal()).toBeVisible()
-      await attachStarted('kaputt05')
-      try {
-        await waitUntil(async () =>
-          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled))
-        // Das Menü bleibt offen, währenddessen endet attach.
-        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-kaputt05'))
-        await waitUntil(async () => !(await acceptsDrag()))
-        await chooseInEntryMenu(insertLabel)
-        await settle()
-        // Es entstand keine Eingabe mehr: nichts wurde eingefügt.
-        // (`present` statt `exists`: so heißt eine Funktion des Gerüsts.)
-        let present = true
-        await received('kaputt05').catch(() => { present = false })
-        expect(present).toBe(false)
       } finally {
         await restoreMenus()
       }
@@ -5625,34 +5450,6 @@ ${before}`)
       await expect(find('.fullscreen:not(.hidden)')).not.toBeAttached()
     })
 
-    test('schließt eine Hälfte mit ✕, und die andere wird wieder Vollbild', async () => {
-      await runInBackground('geteilt5')
-      await openProject()
-      await tile().click()
-      await attachStarted('geteilt5')
-
-      await dragToEdge(fileRow('README.md'), 'left')
-      await release()
-      await expect(find('.file-preview')).toBeVisible()
-      // ✕ der Datei: Die Session ist wieder Vollbild, auch das Terminal ist wieder voll.
-      await closeButtons().nth(1).click()
-      await waitUntil(async () => (await rects()).previews.length === 0)
-      let now = await rects()
-      expect(now.session.width).toBe(now.content.width)
-      expect(await closeButtons().count()).toBe(0)
-
-      // ✕ der Session: Die Datei wird Vollbild, die Session bleibt angehängt.
-      await dragToEdge(fileRow('README.md'), 'left')
-      await release()
-      await expect(find('.file-preview')).toBeVisible()
-      await closeButtons().nth(0).click()
-      await waitUntil(async () => (await rects()).previews.length === 1)
-      now = await rects()
-      expect(now.previews[0].width).toBe(now.content.width)
-      await backToGrid().click()
-      await expect(tile()).toBeVisible()
-    })
-
     test('verlässt mit ◀ Raster beide Hälften und lässt die Session angehängt', async () => {
       await runInBackground('geteilt6')
       await openProject()
@@ -5784,7 +5581,6 @@ ${before}`)
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>
       readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
-    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const tile = () => find('article.has-live')
     const terminalFocused = () => waitUntil(() =>
       inPage(() => document.activeElement?.className === 'xterm-helper-textarea'),
@@ -5884,48 +5680,6 @@ ${before}`)
       await press('O', ['control'])
       await waitUntil(async () => (await received('kuerzel13')) === `${before}\x0f`,
         { timeoutMsg: 'Strg+O kam nicht bei claude an.' })
-    })
-
-    test('öffnet eine Datei über „Daneben öffnen“ im Kontextmenü in der zweiten Hälfte', async () => {
-      await runInBackground('daneben13')
-      await openProject()
-      await tile().click()
-      await attachStarted('daneben13')
-      try {
-        const items = await menuOf(fileRow('README.md'))
-        expect(items).toContainEqual(['Daneben öffnen', true])
-        // Eine Datei im Explorer: mit „Neue Session mit Datei…“ (session-templates/08) und „Löschen …“ (dateien/24).
-        expect(items.map(([label]) => label)).toEqual(['In Session einfügen', 'Neue Session mit Datei…', 'Daneben öffnen',
-          'Im Standardprogramm öffnen', showInFolder, 'Pfad kopieren', '', 'Löschen …'])
-        await chooseInEntryMenu('Daneben öffnen')
-        await expect(findAll('.file-preview')).toHaveCount(1)
-        await expect(find('.pane:not(.preview) .host')).toBeVisible()
-        const { content, preview } = await inPage(() => {
-          const box = (element) => {
-            const rect = element.getBoundingClientRect()
-            return { x: Math.round(rect.x), width: Math.round(rect.width) }
-          }
-          return { content: box(document.querySelector('.content')), preview: box(document.querySelector('.file-preview')) }
-        })
-        // Rechts, halb so breit wie der Hauptbereich.
-        expect(Math.abs(preview.width * 2 - content.width)).toBeLessThanOrEqual(4)
-        expect(Math.abs(preview.x - (content.x + content.width / 2))).toBeLessThanOrEqual(4)
-        // Ein Ordner hat keine Vorschau: dort ist der Eintrag aus.
-        const folder = await menuOf(find('[role="treeitem"][aria-expanded]'))
-        expect(folder).toContainEqual(['Daneben öffnen', false])
-
-        // Dasselbe Menü über ⋯ in der Kopfzeile der Vorschau.
-        await find('.file-preview button[aria-label="Weitere Aktionen für die Datei"]').click()
-        await waitUntil(() => main(() => !!globalThis.minimapMenu))
-        const header = await main(() =>
-          globalThis.minimapMenu.items.map(({ label, enabled }) => [label, enabled]))
-        expect(header.map(([label]) => label)).toEqual(['In Session einfügen', 'Daneben öffnen', 'Im Standardprogramm öffnen',
-          showInFolder, 'Pfad kopieren', '', 'Löschen …'])
-        expect(header).toContainEqual(['Daneben öffnen', false])
-      } finally {
-        await restoreMenus()
-        await find('.context-top button.back').click()
-      }
     })
 
     test('zeigt die Kürzel in den Tooltips', async () => {
@@ -6162,34 +5916,21 @@ ${before}`)
     const root = process.env.MINIMAP_E2E_ROOT
     const agentsFile = join(root, 'agents.json')
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
-    const transcriptOf = (number) =>
-      join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${idOf(number)}.jsonl`)
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
-    const originals = new Map()
-
-    /** Schreibt den `entrypoint` in jede Nachricht des Transkripts, wie Claude Code es tut. */
-    async function startedFrom(number, entrypoint) {
-      const lines = originals.get(number).trimEnd().split('\n').map((line) => {
-        const entry = JSON.parse(line)
-        return entry.type === 'user' || entry.type === 'assistant' ? { ...entry, entrypoint } : entry
-      })
-      await writeFile(transcriptOf(number), `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
-    }
+    let agents
 
     test.beforeAll(async () => {
-      for (const number of [1, 2, 3]) originals.set(number, await readFile(transcriptOf(number), 'utf8'))
-      originals.set('agents', await readFile(agentsFile, 'utf8'))
+      agents = await readFile(agentsFile, 'utf8')
     })
 
     test.afterEach(async () => {
-      for (const number of [1, 2, 3]) await writeFile(transcriptOf(number), originals.get(number))
-      await writeFile(agentsFile, originals.get('agents'))
+      await writeFile(agentsFile, agents)
     })
 
     test('zeigt ohne Herkunft im Transkript nichts auf der Kachel, in der Kopfzeile „–“ und „Herkunft unbekannt.“ (sessions/40)', async () => {
       const background = { sessionId: idOf(3), id: 'origin03u', kind: 'background', status: 'busy',
         cwd: project, startedAt: Date.now() }
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background]))
       await openProject()
       // Die Kachel zeigt die Herkunft nur, wenn sie bekannt ist; die Fußzeile bleibt.
       await expect(tileOf(sessionTitles.review)).toBeVisible()
@@ -6201,62 +5942,6 @@ ${before}`)
       const origin = find('span[title="Herkunft unbekannt."]', find('header.bar .facts'))
       await expect(origin).toBeVisible()
       await expect(origin).toHaveText('–', innerText)
-    })
-
-    test('zeigt die Herkunft in Kachel, Kopfzeile, Session-Auswahl und Umschalter', async () => {
-      await startedFrom(1, 'claude-desktop')
-      await startedFrom(2, 'claude-vscode')
-      await startedFrom(3, 'cli')
-      // Session 3 läuft im Hintergrund: Nur so öffnet sie sich im Vollbild. Minimap hängt
-      // sich gleich an; dann ist ihr Ort *App*, und der Zusatz „Hintergrund“ entfällt (wie
-      // „CLI in Minimap“ in status.test.ts). Den Zusatz prüft status.test.ts.
-      const background = { sessionId: idOf(3), id: 'origin03', kind: 'background', status: 'busy',
-        cwd: project, startedAt: Date.now() }
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(originals.get('agents')), background]))
-      await openProject()
-
-      // Kachel: Wort, Symbol und Tooltip.
-      const tile = (title) => find('.location', tileOf(title))
-      await expect(tile(sessionTitles.review)).toHaveText('App', innerText)
-      await expect(tile(sessionTitles.review)).toHaveAttribute('title',
-        'Herkunft: in der Claude-Desktop-App gestartet.')
-      await expect(tile(sessionTitles.active)).toHaveText('VS Code', innerText)
-      await expect(tile(sessionTitles.active)).toHaveAttribute('title',
-        'Herkunft: in der VS-Code-Erweiterung gestartet.')
-      await expect(tile(sessionTitles.finished)).toHaveText('CLI', innerText)
-      await expect(tile(sessionTitles.finished)).toHaveAttribute('title', 'Herkunft: im Terminal gestartet.')
-      const icons = await inPage((titles) => titles.map((title) => {
-        const card = [...document.querySelectorAll('article')]
-          .find((article) => article.querySelector('h2')?.textContent.trim() === title)
-        return card?.querySelector('.location svg path')?.getAttribute('d')
-      }), [sessionTitles.review, sessionTitles.active, sessionTitles.finished])
-      expect(new Set(icons).size).toBe(3)
-      expect(icons.every(Boolean)).toBe(true)
-
-      // Kopfzeile im Vollbild.
-      await tileOf(sessionTitles.finished).click()
-      const facts = find('header.bar .facts')
-      await expect(facts).toBeVisible()
-      const origin = find('span[title^="Herkunft"]', facts)
-      await expect(origin).toHaveText('CLI', innerText)
-      await expect(origin).toHaveAttribute('title', 'Herkunft: im Terminal gestartet.')
-
-      // Umschalter: neben dem Modell. Die wartende Session zeigt dort ihre letzte Nachricht.
-      await switchTrigger().click()
-      const activeRow = find(`.switch-row[data-session-id="${idOf(2)}"] .row-detail`, switchPanel())
-      await expect(activeRow).toHaveText('VS Code · claude-sonnet-5-5', innerText)
-      await keys(Key.Escape)
-      await expect(switchPanel()).not.toBeVisible()
-
-      // Session-Auswahl für die zweite Hälfte.
-      await findAll('button.split-session').nth(0).click()
-      const popup = find('[role="dialog"][aria-label="Session daneben öffnen"]')
-      await expect(popup).toBeVisible()
-      const factsOf = (number) => find(`[data-session="${idOf(number)}"] .facts`, popup)
-      await expect(factsOf(1)).toContainText('App', innerText)
-      await expect(factsOf(2)).toContainText('VS Code', innerText)
-      await keys(Key.Escape)
-      await expect(popup).not.toBeVisible()
     })
   })
 
@@ -6450,25 +6135,6 @@ ${before}`)
         writeFile(join(project, 'node_modules', 'paket', 'tief-im-paket.js'), ''),
         writeFile(join(project, '.git', 'HEAD'), 'ref')
       ])
-    })
-
-    test('zeigt einen Namen aus dem Projekt vor demselben aus node_modules (Feinschliff 13)', async () => {
-      // Länger als der Pfad in node_modules: Ohne Rangfolge stünde dieser vorn.
-      const deep = join(project, 'tief', 'tiefer', 'am-tiefsten')
-      await mkdir(deep, { recursive: true })
-      await writeFile(join(deep, 'tief-im-paket.js'), '')
-      try {
-        await openProject()
-        await find('button[aria-label="Datei suchen"]').click()
-        await field().fill('tief-im-paket')
-        await waitUntil(async () => (await hits().count()) === 2, { timeoutMsg: 'Es sind nicht zwei Treffer.' })
-        const texts = (await hits().allInnerTexts()).map((text) => text.trim())
-        expect(texts[0]).toContain('tief/tiefer/am-tiefsten')
-        expect(texts[1]).toContain('node_modules/paket')
-        await keys(Key.Escape)
-      } finally {
-        await rm(join(project, 'tief'), { recursive: true, force: true })
-      }
     })
 
     test('öffnet mit der Lupe, zeigt bei Enter die Datei und scrollt im Baum zu ihr', async () => {

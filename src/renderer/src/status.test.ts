@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { originOfEntrypoint, type Session } from '../../shared/session'
 import { setLanguage } from './i18n'
-import { originIcon, originTitle, originWord, statusCountWord } from './status'
+import { originIcon, originTitle, originWord, statusCountWord, switcherDetail } from './status'
 
 type Where = Pick<Session, 'origin' | 'location'>
 
@@ -50,6 +50,17 @@ describe('Angabe der Herkunft in Kachel, Kopfzeile, Auswahl und Umschalter', () 
       'Herkunft: im Terminal gestartet. Läuft im Hintergrund.'
     )
     expect(originTitle({})).toBe('Herkunft unbekannt.')
+  })
+})
+
+describe('Zweite Zeile im Umschalter', () => {
+  it('nennt Herkunft und Modell, eine wartende Session ihre letzte Nachricht', () => {
+    expect(switcherDetail({ origin: 'vscode', location: 'terminal', model: 'claude-sonnet-5-5' })).toBe(
+      'VS Code · claude-sonnet-5-5'
+    )
+    expect(switcherDetail({ origin: 'cli', location: 'background' })).toBe('CLI · Hintergrund')
+    expect(switcherDetail({ origin: 'app', model: 'm', status: 'needs-you', lastMessage: 'Weiter?' })).toBe('Weiter?')
+    expect(switcherDetail({ origin: 'app', model: 'm', status: 'needs-you' })).toBe('App · m')
   })
 })
 

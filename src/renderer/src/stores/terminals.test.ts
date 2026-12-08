@@ -431,3 +431,45 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
     expect(store.entryMenuTargets('a.md')).toEqual(targets)
   })
 })
+
+describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () => {
+  /** Die Wahl im Menü, wie sie der Hauptprozess meldet. */
+  const chosen = (listener: typeof api.explorer.onInsertChosen) => listener.mock.calls[0]![0] as (path: string) => void
+
+  it('fügt beim Wählen nichts ein, wenn das Terminal inzwischen keine Eingaben mehr annimmt', async () => {
+    store.follow()
+    await store.open('a')
+    const insert = vi.fn()
+    store.setInsertable('a', insert)
+    store.showEntryMenu('README.md', '@README.md', true)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ canInsert: true }))
+
+    // Das Menü ist offen, währenddessen endet attach.
+    store.clearInsertable('a', insert)
+    chosen(api.explorer.onInsertChosen)('README.md')
+    expect(insert).not.toHaveBeenCalled()
+
+    // Mit bedienbarem Terminal fügt dieselbe Wahl die Erwähnung ein.
+    store.setInsertable('a', insert)
+    store.showEntryMenu('README.md', '@README.md', true)
+    chosen(api.explorer.onInsertChosen)('README.md')
+    expect(insert).toHaveBeenCalledWith('@README.md ')
+  })
+
+  it('reicht „Daneben öffnen“ wie angegeben durch und öffnet die Datei rechts als aktive zweite Hälfte', async () => {
+    store.follow()
+    await store.open('a')
+    store.showEntryMenu('src', '@src', false)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', canOpenBeside: false }))
+    store.showEntryMenu('README.md', '@README.md', true)
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', canOpenBeside: true }))
+
+    // Eine Wahl aus einem älteren Menü zählt nicht.
+    chosen(api.explorer.onBesideChosen)('src')
+    expect(store.splitView.second).toBeUndefined()
+    chosen(api.explorer.onBesideChosen)('README.md')
+    expect(store.activeId).toBe('a')
+    expect(store.splitView).toMatchObject({ second: { side: 'right', content: { kind: 'file', path: 'README.md' } } })
+    expect(store.secondPath).toBe('README.md')
+  })
+})

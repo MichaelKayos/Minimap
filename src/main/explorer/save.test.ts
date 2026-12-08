@@ -84,6 +84,21 @@ describe('saveFile', () => {
     expect((await onDisk('bom.txt')).slice(1)).toBe('Grüße!')
   })
 
+  it('behält BOM, CRLF und den fehlenden Zeilenumbruch zusammen, und der Editor sieht das BOM nicht', async () => {
+    await writeFile(
+      join(environment, 'windows.txt'),
+      Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('eins\r\nzwei')])
+    )
+    const preview = await readPreview(environment, 'windows.txt')
+    if (preview.kind !== 'text') throw new Error('Kein Text')
+    expect(preview.text).toBe('eins\r\nzwei')
+    await saveFile(environment, 'windows.txt', 'eins\nzwei!\ndrei', preview.hash, false)
+    // Das BOM als \ufeff geschrieben, damit das unsichtbare Zeichen im Quelltext nicht verloren geht.
+    expect((await readFile(join(environment, 'windows.txt'))).toString('hex')).toBe(
+      Buffer.from('\ufeffeins\r\nzwei!\r\ndrei').toString('hex')
+    )
+  })
+
   it('schreibt nichts, wenn sich die Datei inzwischen geändert hat', async () => {
     const hash = await load('konflikt.txt', 'geladen')
     await writeFile(join(environment, 'konflikt.txt'), 'von außen')
