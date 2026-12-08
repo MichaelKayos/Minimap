@@ -15,6 +15,13 @@ export const environments = {
    */
   open: request('environments.open', { in: filledPath, out: type<void>() }),
   /**
+   * Wie `open`, aber das fragende Fenster bleibt offen (Umschalter der
+   * Titelzeile, app-rahmen/29). Es fragt dabei nichts.
+   */
+  openBeside: request('environments.open-beside', { in: filledPath, out: type<void>() }),
+  /** Wie `choose`, aber das fragende Fenster bleibt offen. */
+  chooseBeside: request('environments.choose-beside', { in: none, out: type<void>() }),
+  /**
    * Nimmt die Umgebung an diesem Pfad aus der Liste der zuletzt geöffneten.
    * Der Ordner und ein offenes Fenster bleiben.
    */

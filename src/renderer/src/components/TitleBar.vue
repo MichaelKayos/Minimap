@@ -6,7 +6,8 @@
  *
  * - Links ☰ für das App-Menü (nicht unter macOS; dort beginnt die Zeile rechts
  *   der Ampel) und in einer Umgebung der Knopf der Seitenleiste.
- * - In einer Umgebung über dem Arbeitsbereich Logo und Ordner, rechts
+ * - In einer Umgebung über dem Arbeitsbereich der Umschalter des Ordners
+ *   (`FolderSwitcher.vue`: Logo, Ordner, Branch), rechts
  *   „Projekt einrichten …“ und „Datei suchen“. Rechts davon zeichnet das System
  *   die Fensterknöpfe (`titleBarOverlay`); die Zeile lässt ihnen Platz.
  * - Freie Stellen sind Ziehfläche, Bedienelemente nicht.
@@ -23,7 +24,7 @@ import { useDrawerStore } from '../stores/drawer'
 import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
 import AppIcon from './AppIcon.vue'
-import BrandLogo from './BrandLogo.vue'
+import FolderSwitcher from './FolderSwitcher.vue'
 import ProjectSetup from './setup/ProjectSetup.vue'
 
 defineProps<{ environment?: Environment | undefined }>()
@@ -124,11 +125,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <div v-if="environment" class="main" :inert="drawer.visible">
-      <!-- Der Umschalter des Ordners kommt mit app-rahmen/29; bis dahin nur Logo und Name. -->
-      <span class="folder" :title="environment.path">
-        <BrandLogo />
-        <bdi class="name">{{ environment.name }}</bdi>
-      </span>
+      <FolderSwitcher :environment="environment" />
       <span class="space"></span>
       <!-- Hinweis und Dialog „Projekt einrichten …“ (app-rahmen/22). -->
       <ProjectSetup :environment-name="environment.name" />
@@ -215,29 +212,6 @@ onBeforeUnmount(() => {
   padding-inline: 10px 8px;
 }
 
-.folder {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--text);
-  font-weight: 650;
-  letter-spacing: -.01em;
-}
-
-.folder .brand-logo {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
-.folder .name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .space {
   flex: 1;
   align-self: stretch;
@@ -280,7 +254,6 @@ onBeforeUnmount(() => {
 
 /* Fenster ohne Fokus: Symbole und Text treten zurück. Die Fensterknöpfe macht das System selbst. */
 .inactive,
-.inactive .folder,
 .inactive .search,
 .inactive :deep(.setup-hint),
 .inactive :deep(.setup-hint .button) {
