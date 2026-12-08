@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.3. Plan: [Fundament](../specs/fundament.md), Welle 0.
 
@@ -41,3 +41,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.3. Plan:
   - Sperre je Ziel im Adapter (`locked`, gleiche Kette wie `serially` in `workflow/write.ts`). Schlüssel ist der Pfad, wie der Aufrufer ihn übergibt; zwei Schreibweisen desselben Ziels (Groß/klein unter Windows und macOS) teilen sich keine Sperre.
   - Aufräumen: Temp-Dateien `.<name>.minimap-<12 Hex>.tmp` desselben Ziels, deren Änderungszeit über eine Stunde zurückliegt, löscht der nächste `writeText` auf dieses Ziel.
   - Nicht hier: das Speichern des Editors an Ort und Stelle (`explorer/save.ts`, Review 3.2) läuft weiter nicht über den Port und nicht über die Sperre.
+- 2026-12-08, Review: Alle Kriterien gegen den Code und die Tests geprüft. `npx vitest run tests/unit/main/adapters/node-files/text-files.test.ts` grün (23 Tests); mit dem alten `text-files.ts` scheitern die 7 neuen Fälle (Änderung während EBUSY, `absent` mit Datei dazwischen, zwei gleichzeitige Aufrufe, Modus 0755/0600, Aufräumen). Die bisherigen Fälle stehen vollständig in der Tabelle. `npm run check` grün unter Linux (411 Testdateien, 4340 Tests). Keine neuen eslint-disable, fallow-ignore oder Unterdrückungen, keine Änderungen außerhalb des Tickets. Offene Punkte wie im Kommentar oben dokumentiert (Modus nicht unter macOS geprüft, `link`-Fehlercode unter Windows/FAT ungeprüft, kein `fsync` des Ordners).
