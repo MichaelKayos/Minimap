@@ -147,11 +147,6 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   background: var(--hover);
 }
 
-/* Archiviert: nur der Titel tritt zurück, der Rest bleibt lesbar. */
-.ticket-list tr.archive .card-title {
-  color: var(--hidden);
-}
-
 .ticket-list .number {
   width: 1%;
   white-space: nowrap;

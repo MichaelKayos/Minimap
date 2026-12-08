@@ -22,8 +22,11 @@ const t = useMessages()
 
 const columnsEl = ref<HTMLElement>()
 
-/* Was eine Spalte bedeutet: Status, Auffang, was eine Session dort tut. Aufklappbar im Spaltenkopf. */
-const infoOpen = ref<string>()
+/*
+ * Was eine Spalte bedeutet: Status, Auffang, was eine Session dort tut. Aufklappbar im Spaltenkopf.
+ * Der Zustand liegt im Board, damit er einen Wechsel zur Liste und zurück übersteht.
+ */
+const infoOpen = defineModel<string | undefined>('infoOpen')
 function toggleInfo(column: string): void {
   infoOpen.value = infoOpen.value === column ? undefined : column
 }

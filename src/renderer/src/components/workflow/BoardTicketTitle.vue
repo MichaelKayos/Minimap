@@ -34,6 +34,12 @@ const shortcuts = computed(() => (canWorkOn(props.ticket, workflow.feature) ? 'A
   color: var(--muted);
 }
 
+/* Archiviert: nur der Titel tritt zurück, der Rest bleibt lesbar. Nach der Regel darüber, damit
+   sie bei gleichem Gewicht gewinnt (wie vor der Zerlegung, codebase-quality/14). */
+.ticket-list tr.archive .card-title {
+  color: var(--hidden);
+}
+
 .card-title {
   padding: 0;
   font: inherit;

@@ -83,6 +83,8 @@ const rows = computed(() => columns.value.flatMap((column) => column.cards.map((
 
 /* Mit der Tastatur: Alt+←/→ auf dem Titel schiebt die Karte in die nächste erlaubte Spalte. */
 const refocus = ref<string>()
+/** Welche Spalte ihre Erklärung zeigt; hier statt in BoardColumns, damit ein Wechsel zur Liste sie nicht schließt. */
+const infoOpen = ref<string>()
 function refusalText(refusal: MoveRefusal | 'edge' | 'sunset', id: string): string {
   const text = t.value.workflow
   if (refusal === 'edge') return text.board.moveEdge(id)
@@ -181,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <button v-if="filtersActive" type="button" class="text-button reset" @click="resetFilters">{{ t.workflow.board.resetFilters }}</button>
     </p>
 
-    <BoardColumns v-if="showColumns" :columns="columns" @key-move="keyMove" />
+    <BoardColumns v-if="showColumns" v-model:info-open="infoOpen" :columns="columns" @key-move="keyMove" />
     <div v-else-if="hasTickets" class="list-wrap">
       <BoardTicketList v-if="rows.length" :rows="rows" @key-move="keyMove" />
     </div>
