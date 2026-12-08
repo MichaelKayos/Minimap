@@ -1,5 +1,5 @@
 /** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
-import type { WebContents } from 'electron'
+import type { Page } from '../ports/page'
 import { search as contract } from '../../shared/contract/search'
 import { publish } from '../ipc/publish'
 import type { FileSearchChunk } from '../../shared/explorer'
@@ -20,7 +20,7 @@ class SearchOfWindow implements Disposable {
 
 const searches = new WindowPart<SearchOfWindow>()
 
-export function stopFileSearch(contents: WebContents): void {
+export function stopFileSearch(contents: Page): void {
   searches.find(scopeOf(contents))?.dispose()
 }
 
@@ -28,7 +28,7 @@ export function stopFileSearch(contents: WebContents): void {
 export function startFileSearch(
   environmentPath: string,
   searchId: number,
-  contents: WebContents
+  contents: Page
 ): void {
   const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
   search.dispose()

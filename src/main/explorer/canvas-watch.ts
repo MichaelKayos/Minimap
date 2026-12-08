@@ -3,7 +3,7 @@
  * sieht die App regelmäßig nach, damit sie auch Ersetzen, Löschen und Verweise
  * bemerkt.
  */
-import type { WebContents } from 'electron'
+import type { Page } from '../ports/page'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
 import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
 import type { FilePreview, PreviewSlot } from '../../shared/explorer'
@@ -176,7 +176,7 @@ export function showCanvas(
   environmentPath: string,
   slot: PreviewSlot,
   entry: string | undefined,
-  contents: WebContents
+  contents: Page
 ): void {
   const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
   part.stop(slot)
@@ -199,7 +199,7 @@ export function watchFilesOf(
   slot: PreviewSlot,
   canvasPath: string,
   files: readonly string[],
-  contents: WebContents
+  contents: Page
 ): void {
   const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)
   if (shown?.path !== canvasPath) return

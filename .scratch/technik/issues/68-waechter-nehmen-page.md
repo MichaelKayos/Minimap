@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 68: Wächter nehmen `Page`
 
 **What to build:** Die sechs Wächter, die ihren Bereich über `scopeOf` holen, nehmen `Page` statt `WebContents`. Reiner Typwechsel.
@@ -20,8 +23,13 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt B1. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] Die sechs Dateien importieren `electron` nicht mehr.
-- [ ] Keine Änderung zur Laufzeit.
-- [ ] `npm run check` grün.
+- [x] Die sechs Dateien importieren `electron` nicht mehr.
+- [x] Keine Änderung zur Laufzeit.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- Außerhalb der sechs Dateien, nur Typen: `ipc/routes/workflow.ts` (`publishConfigTo`, `publishTemplatesTo` nehmen `Page`; sie bekommen die Seite aus den Rückrufen `onRepoConfigChange`/`onTemplatesChange` von `workflow/watch.ts` und brauchen nur `isDestroyed` und `send`). Die Datei importiert `electron` damit nicht mehr.
+- `workflow/watch.test.ts`: die gehörte Seite ist als `Page` getippt. Die übrigen Tests der Wächter bleiben unverändert (ihre Attrappen sind als `WebContents` gecastet, das `Page` erfüllt).
+- chokidar bleibt (technik/80).
+- Nicht geprüft: E2E zu Datei-Wächtern in Explorer, Canvas, Vorschau und Board sowie zur Branch-Anzeige (nur Unit-Tests gelaufen). Zur Laufzeit ändert sich nichts.

@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
+import type { Page } from '../ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../shared/contract/workflow'
 import type { WorkflowSnapshot } from '../../shared/workflow/model'
@@ -75,7 +76,7 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('meldet eine Änderung an .minimap/workflow.json von außen gesammelt dem Board (workflow-board/41)', async () => {
-    const heard: [string, WebContents][] = []
+    const heard: [string, Page][] = []
     onRepoConfigChange((environment, target) => heard.push([environment, target]))
     showWorkflow('/env', '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
