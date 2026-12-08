@@ -136,3 +136,39 @@ export function followStarts(file: string): () => Promise<StartedSession[]> {
     return reading.then(() => [...starts])
   }
 }
+
+/** So viel liest die App höchstens für die erste Zeile eines Transkripts. */
+const FIRST_LINE_BYTES = 64 * 1024
+
+/**
+ * Aus welcher Session diese gestartet wurde, nach der ersten Zeile ihres
+ * Transkripts: `{"type":"derived-from","sessions":[{"id":…,"via":"launch"}]}`.
+ * So vermerkt Claude Code etwa Starts mit `start_session` der Desktop-App. Mehrere
+ * Einträge `launch` nennen die startende Session und ihre früheren IDs (vor
+ * `/clear`), die heutige zuerst. Das Format ist intern (beobachtet mit 2.1.x).
+ */
+export function launchedFromIn(line: string): string | undefined {
+  if (!line.includes('derived-from')) return undefined
+  const entry = parseLine(line)
+  if (!entry || entry.type !== 'derived-from' || !Array.isArray(entry.sessions)) return undefined
+  const launch = entry.sessions.find((source) => isObject(source) && source.via === 'launch' && typeof source.id === 'string')
+  return isObject(launch) ? (launch.id as string) : undefined
+}
+
+/**
+ * Liest die erste Zeile eines Transkripts. `complete` ist falsch, solange sie noch
+ * nicht ganz geschrieben ist: Dann darf das Ergebnis nicht im Speicher bleiben.
+ */
+export async function readLaunchedFrom(file: string): Promise<{ from?: string | undefined; complete: boolean }> {
+  const handle = await open(file, 'r')
+  try {
+    const buffer = Buffer.alloc(FIRST_LINE_BYTES)
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+    const end = buffer.subarray(0, bytesRead).indexOf('\n')
+    // Länger als der Ausschnitt ist keine Zeile `derived-from`: Dann gibt es keine.
+    if (end < 0) return { complete: bytesRead === buffer.length }
+    return { from: launchedFromIn(buffer.toString('utf8', 0, end)), complete: true }
+  } finally {
+    await handle.close()
+  }
+}

@@ -30,6 +30,16 @@ describe('Zuordnung der Starts zu Sessions', () => {
     expect(matchStarts(starts, [child(start.resultAt + 60_001)])).toEqual({})
   })
 
+  it('nimmt bei verschachtelten Aufrufen die innere Session, die zuletzt aufrief', () => {
+    // Die äußere ruft `claude -p '… claude --bg …'` auf, die innere führt `claude --bg` aus.
+    const outerId = 'eeeeeeee-0000-4000-8000-000000000005'
+    const outer = { id: outerId, starts: [{ ...start, commandAt: start.commandAt - 20_000, resultAt: start.resultAt + 5_000 }] }
+    const inner = { id: parentId, starts: [start] }
+    const candidates = [parent, { id: outerId, ids: [{ id: outerId }] }, child(start.commandAt + 1_000)]
+    expect(matchStarts([outer, inner], candidates)).toEqual({ [childId]: parentId })
+    expect(matchStarts([inner, outer], candidates)).toEqual({ [childId]: parentId })
+  })
+
   it('macht keine Session zu ihrer eigenen Elternsession', () => {
     expect(matchStarts([{ id: childId, starts: [start] }], [child()])).toEqual({})
   })
@@ -92,7 +102,8 @@ describe('Suche im Hintergrund', () => {
     const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
     const found = vi.fn()
     const transcripts = {
-      startedSessionsOf: async (ids: string[]) => (ids.includes(parentId) ? [start] : [])
+      startedSessionsOf: async (ids: string[]) => (ids.includes(parentId) ? [start] : []),
+      launchedFrom: async () => undefined
     } as unknown as TranscriptIndex
     const scanner = createStartedFromScanner(store, found, vi.fn())
     const candidates = [parent, child()]
@@ -113,13 +124,15 @@ describe('Suche im Hintergrund', () => {
     const slow = {
       startedSessionsOf: (ids: string[]) => new Promise((resolve) => {
         waiting.push(() => resolve(ids.includes(parentId) ? [start] : []))
-      })
+      }),
+      launchedFrom: async () => undefined
     } as unknown as TranscriptIndex
     const otherParent = 'cccccccc-0000-4000-8000-000000000003'
     const otherChild = 'dddddddd-0000-4000-8000-000000000004'
     const otherStart = { ...start, attachId: 'dddddddd' }
     const index = (parentOf: string, found: typeof start) => ({
-      startedSessionsOf: async (ids: string[]) => (ids.includes(parentOf) ? [found] : [])
+      startedSessionsOf: async (ids: string[]) => (ids.includes(parentOf) ? [found] : []),
+      launchedFrom: async () => undefined
     }) as unknown as TranscriptIndex
     const scanner = createStartedFromScanner(store, vi.fn(), vi.fn())
     scanner.request([parent, child()], slow)
@@ -129,5 +142,18 @@ describe('Suche im Hintergrund', () => {
     await vi.waitFor(() => expect(waiting).toHaveLength(2))
     release()
     await vi.waitFor(() => expect(store.pairs()).toEqual({ [childId]: parentId, [otherChild]: otherParent }))
+  })
+
+  it('nimmt den Vermerk von Claude Code (derived-from) vor dem Schluss aus backgrounded', async () => {
+    const store = createStartedFromStore(join(mkdtempSync(join(tmpdir(), 'minimap-scan-')), 's.json'))
+    const desktopParent = 'ffffffff-0000-4000-8000-000000000006'
+    const launchedChild = '12345678-0000-4000-8000-000000000007'
+    const transcripts = {
+      startedSessionsOf: async (ids: string[]) => (ids.includes(parentId) ? [start] : []),
+      launchedFrom: async (ids: string[]) => (ids.includes(childId) || ids.includes(launchedChild) ? desktopParent : undefined)
+    } as unknown as TranscriptIndex
+    const scanner = createStartedFromScanner(store, vi.fn(), vi.fn())
+    scanner.request([parent, child(), { id: launchedChild, ids: [{ id: launchedChild }] }], transcripts)
+    await vi.waitFor(() => expect(store.pairs()).toEqual({ [childId]: desktopParent, [launchedChild]: desktopParent }))
   })
 })

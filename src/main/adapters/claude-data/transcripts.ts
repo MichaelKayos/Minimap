@@ -21,7 +21,7 @@ import {
   type Endings,
   type SubagentMeta
 } from './subagents'
-import { followStarts } from './started-sessions'
+import { followStarts, readLaunchedFrom } from './started-sessions'
 import type { StartedSession } from '../../ports/claude-data'
 import { RecentCache } from '../../../shared/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
@@ -96,6 +96,8 @@ export async function watchTranscripts(
   const endingReaders = new Map<string, () => Promise<Endings>>()
   /** Liest die Starts mit `claude --bg` aus einem Transkript, nach dessen Pfad. */
   const startReaders = new Map<string, () => Promise<StartedSession[]>>()
+  /** Aus welcher Session ein Transkript gestartet wurde, nach dessen Pfad. Die erste Zeile ändert sich nicht. */
+  const launches = new Map<string, string | undefined>()
 
   function update(parts: string[], file: string, removed: boolean, stats?: WatchedStats): TranscriptChange | false {
     const found = sessionFileOf(parts)
@@ -110,6 +112,7 @@ export async function watchTranscripts(
       if (removed) {
         endingReaders.delete(file)
         startReaders.delete(file)
+        launches.delete(file)
       }
       if (!removed) files.set(sessionId, file)
       else if (files.get(sessionId) === file) files.delete(sessionId)
@@ -214,6 +217,18 @@ export async function watchTranscripts(
         return readStarts()
       })
       return (await Promise.all(read)).flat()
+    },
+    async launchedFrom(ids) {
+      for (const file of ids.flatMap((id) => files.get(id) ?? [])) {
+        if (!launches.has(file)) {
+          const { from, complete } = await readLaunchedFrom(file).catch(() => ({ from: undefined, complete: false }))
+          if (!complete) continue
+          launches.set(file, from)
+        }
+        const from = launches.get(file)
+        if (from) return from
+      }
+      return undefined
     },
     async subagentsOf(ids) {
       const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])

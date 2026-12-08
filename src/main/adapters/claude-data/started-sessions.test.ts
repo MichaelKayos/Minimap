@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { collectStarts, followStarts, newStartScan } from './started-sessions'
+import { collectStarts, followStarts, launchedFromIn, newStartScan, readLaunchedFrom } from './started-sessions'
 
 const call = (id: string, command: string, name = 'Bash', at = '2026-12-07T19:36:41.000Z'): string =>
   JSON.stringify({
@@ -88,5 +88,35 @@ describe('Fortlaufendes Lesen der Starts', () => {
 
   it('liefert nichts für eine fehlende Datei', async () => {
     expect(await followStarts(join(folder, 'fehlt.jsonl'))()).toEqual([])
+  })
+})
+
+describe('Gestartet aus nach der ersten Zeile (derived-from)', () => {
+  const derived = (sessions: unknown[]): string => JSON.stringify({ type: 'derived-from', v: 1, sessionId: 'kind', sessions })
+  const launch = (id: string) => ({ type: 'claude_code_session', id, via: 'launch', started: 'kind' })
+
+  it('nennt die startende Session, die heutige ID vor der früheren', () => {
+    expect(launchedFromIn(derived([launch('eltern-neu'), launch('eltern-alt'), { id: 'kind', via: 'compact' }]))).toBe('eltern-neu')
+  })
+
+  it('übergeht /clear, /compact und Fortsetzen und andere Zeilen', () => {
+    expect(launchedFromIn(derived([{ id: 'vorher', via: 'clear' }, { id: 'kind', via: 'compact' }]))).toBeUndefined()
+    expect(launchedFromIn(JSON.stringify({ type: 'custom-title', customTitle: 'derived-from' }))).toBeUndefined()
+    expect(launchedFromIn('{kaputt derived-from')).toBeUndefined()
+  })
+
+  describe('aus der Datei', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'minimap-launched-'))
+    afterAll(() => rmSync(folder, { recursive: true, force: true }))
+
+    it('liest nur die erste Zeile und sagt, ob sie ganz ist', async () => {
+      const file = join(folder, 'a.jsonl')
+      writeFileSync(file, derived([launch('eltern')]).slice(0, 20))
+      expect(await readLaunchedFrom(file)).toEqual({ complete: false })
+      writeFileSync(file, `${derived([launch('eltern')])}\n${derived([launch('spaeter')])}\n`)
+      expect(await readLaunchedFrom(file)).toEqual({ from: 'eltern', complete: true })
+      writeFileSync(file, `${JSON.stringify({ type: 'user' })}\n${derived([launch('spaeter')])}\n`)
+      expect(await readLaunchedFrom(file)).toEqual({ from: undefined, complete: true })
+    })
   })
 })
