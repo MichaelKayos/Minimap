@@ -170,7 +170,7 @@ describe('FileWatcher (chokidar)', () => {
     const real = join(base, 'echt')
     await mkdir(real)
     const root = join(base, 'verweis')
-    await symlink(real, root, 'dir')
+    await symlink(real, root, process.platform === 'win32' ? 'junction' : 'dir')
     await watch(root)
 
     await writeFile(join(real, 'a.txt'), '1')
@@ -182,7 +182,7 @@ describe('FileWatcher (chokidar)', () => {
     await mkdir(real)
     const root = join(base, 'root')
     await mkdir(root)
-    await symlink(real, join(root, 'projekt'), 'dir')
+    await symlink(real, join(root, 'projekt'), process.platform === 'win32' ? 'junction' : 'dir')
     const inside = join(root, 'projekt', 'a.txt')
 
     await watch(root, { depth: 1, followLinks: true })

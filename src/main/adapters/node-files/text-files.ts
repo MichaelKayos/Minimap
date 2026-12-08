@@ -6,10 +6,11 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { lstat, mkdir, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Sha256OfText } from '../../../shared/text-shape'
 import type { EnvironmentFiles, WriteExpectation } from '../../ports/environment-files'
+import { openNoFollow } from './no-follow'
 import { readBytes, readDir, readText, stat } from './read'
 import { checkReference, resolve, resolveEntry, resolveNew } from './resolve'
 
@@ -78,7 +79,7 @@ async function sha256Of(target: string): Promise<string | undefined> {
   let file: FileHandle | undefined
   try {
     // Wie die Leser: Einem Verweis folgt der Vergleich nicht, aus einer Pipe liest er nicht.
-    file = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+    file = await openNoFollow(target, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
     if (!(await file.stat()).isFile()) return undefined
     return createHash('sha256').update(await file.readFile()).digest('hex')
   } catch {

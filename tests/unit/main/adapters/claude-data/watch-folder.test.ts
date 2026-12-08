@@ -69,7 +69,7 @@ describe('watchFolder', () => {
     await mkdir(elsewhere)
     try {
       await writeFile(join(elsewhere, 'a.jsonl'), '1')
-      await symlink(elsewhere, join(root, 'p'), 'dir')
+      await symlink(elsewhere, join(root, 'p'), process.platform === 'win32' ? 'junction' : 'dir')
 
       const started = start()
       on({ kind: 'ready' })
@@ -92,18 +92,21 @@ describe('watchFolder', () => {
     await writeFile(file, '1')
     on({ kind: 'touched', path: file })
     await vi.waitFor(() => expect(changed).toHaveBeenCalledWith('geändert'))
-    on({ kind: 'touched', path: file })
+    // Erst fertig schreiben, dann melden: Sonst sieht ein Blick während des Schreibens eine leere Datei.
     await writeFile(file, '123')
     on({ kind: 'touched', path: file })
+    on({ kind: 'touched', path: file })
     await vi.waitFor(() => expect(updates).toHaveLength(2))
-    expect(updates).toEqual([
-      { parts: ['p', 'a.jsonl'], removed: false, size: 1 },
-      { parts: ['p', 'a.jsonl'], removed: false, size: 3 }
-    ])
 
     await rm(file)
     on({ kind: 'touched', path: file })
     await vi.waitFor(() => expect(updates.at(-1)).toEqual({ parts: ['p', 'a.jsonl'], removed: true }))
+    // Die Meldungen gehen der Reihe nach: Die zweite ohne Änderung brachte nichts.
+    expect(updates).toEqual([
+      { parts: ['p', 'a.jsonl'], removed: false, size: 1 },
+      { parts: ['p', 'a.jsonl'], removed: false, size: 3 },
+      { parts: ['p', 'a.jsonl'], removed: true }
+    ])
   })
 
   it('nimmt mit einem entfernten Ordner dessen Dateien heraus und liest einen neuen ganz', async () => {

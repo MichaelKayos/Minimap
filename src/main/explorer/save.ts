@@ -1,10 +1,11 @@
 /** Schreibt, was der Editor der Vorschau meldet, in eine Datei der Umgebung. */
 import { constants } from 'node:fs'
-import { open, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
 import { editorShape, type LineEnding } from '../../shared/text-shape'
 import { sha1OfBytes, readStart } from './preview'
+import { openNoFollow } from '../adapters/node-files/no-follow'
 import { environmentFiles as files, writes } from '../adapters/node-files/text-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
@@ -69,11 +70,10 @@ async function openForWriting(
   path: string,
   exists: boolean
 ): Promise<{ file: FileHandle; created: boolean }> {
-  const nofollow = constants.O_NOFOLLOW
   if (exists) {
     try {
       // Ohne `O_NONBLOCK` wartete das Öffnen einer Pipe auf einen Leser.
-      const file = await open(path, constants.O_RDWR | nofollow | constants.O_NONBLOCK)
+      const file = await openNoFollow(path, constants.O_RDWR | (constants.O_NONBLOCK ?? 0))
       return { file, created: false }
     } catch (error) {
       // Inzwischen gelöscht: Dann legt die App sie neu an.
@@ -81,11 +81,7 @@ async function openForWriting(
     }
   }
   // `O_EXCL`: Folgte die App einem Verweis, der inzwischen dort liegt, würde sie nach außen schreiben.
-  const file = await open(
-    path,
-    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | nofollow,
-    0o644
-  )
+  const file = await openNoFollow(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o644)
   return { file, created: true }
 }
 

@@ -4,6 +4,7 @@
  */
 import { constants, type Stats } from 'node:fs'
 import { lstat, open, readdir, stat as followStat, type FileHandle } from 'node:fs/promises'
+import { openNoFollow } from './no-follow'
 import type { FileStat, FolderEntry, ReadOptions, ReadResult } from '../../ports/environment-files'
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
@@ -31,10 +32,10 @@ async function readUpTo(file: FileHandle, expected: number, limit: number): Prom
 export async function readBytes(target: string, maxBytes: number, options: ReadOptions = {}): Promise<ReadResult> {
   const whole = (options.mode ?? 'whole') === 'whole'
   // Ohne `O_NONBLOCK` wartete das Öffnen einer Pipe auf einen Schreiber.
-  const flags = constants.O_RDONLY | (options.follow ? 0 : (constants.O_NOFOLLOW ?? 0)) | (constants.O_NONBLOCK ?? 0)
+  const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
   let file: FileHandle | undefined
   try {
-    file = await open(target, flags)
+    file = await (options.follow ? open(target, flags) : openNoFollow(target, flags))
     const stats = await file.stat()
     if (stats.isDirectory()) return { kind: 'folder' }
     // Aus einer Pipe oder einem Gerät liest die App nicht.
