@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, electronApp, ensureClaude, exists, expect, expectOnlyWindows, find, findAll,
-  fromCenter, holdKey, inPage, innerText, keys, main, page, pause, pointer, releaseInput, releaseKey,
+  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, ensureClaude, exists, expect, expectOnlyWindows, find, findAll,
+  fromCenter, holdKey, inPage, innerText, keys, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
 import { host } from './support/driver.mjs'
@@ -18,11 +18,7 @@ const sessionHeading = (title) => find(`h2=${title}`)
  * Gehe zu › … im Menü, für das aktuelle Fenster, wie das Kürzel es auslöst. Synthetische
  * Tasten erreichen die Kürzel des Menüs nicht.
  */
-async function goTo(command) {
-  const windowId = await (await electronApp().browserWindow(page())).evaluate((window) => window.id)
-  await main((electron, [id, wanted]) => electron.Menu.getApplicationMenu().getMenuItemById(`go-${wanted}`)
-    .click(undefined, electron.BrowserWindow.fromId(id)), [windowId, command])
-}
+const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
 /**
  * „Zurück zu den Sessions“ (Strg+Umschalt+G): aus dem Vollbild dorthin, wo es geöffnet wurde,
  * sonst ins Raster. Die Leiste mit dem Knopf über dem Vollbild gibt es nicht mehr.
@@ -59,13 +55,7 @@ const endedButton = () => find('button*=Beendet (')
  * der Titelzeile (29) öffnet daneben, statt zu ersetzen.
  */
 const switchFolder = () => ({
-  click: () => main((electron, title) => {
-    const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-    const item = file.submenu.items.find((entry) => entry.label === 'Ordner öffnen …')
-    const window = electron.BrowserWindow.getAllWindows()
-      .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-    item.click(undefined, window)
-  }, projectName)
+  click: () => host.menu.click(['Datei', 'Ordner öffnen …'], { window: projectName })
 })
 const openFolder = () => find('button*=Ordner öffnen')
 const startTitle = 'Minimap'
@@ -515,12 +505,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(tree()).toBeFocused()
 
       // Die Suche steht in der Titelzeile (app-rahmen/28), die bei offener Schublade `inert` ist: Das Kürzel (der Eintrag im Menü) öffnet sie.
-      await main((electron, title) => {
-        const file = electron.Menu.getApplicationMenu().items.find((item) => item.label === 'Datei')
-        const window = electron.BrowserWindow.getAllWindows()
-          .find((w) => w.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '') === title)
-        file.submenu.items.find((entry) => entry.label === 'Datei suchen …').click(undefined, window)
-      }, projectName)
+      await host.menu.click(['Datei', 'Datei suchen …'], { window: projectName })
       await expect(find('dialog.file-search input')).toBeFocused()
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')

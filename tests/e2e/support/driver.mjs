@@ -128,6 +128,16 @@ export const host = {
     }, [id, window && which(window), matcherSource]),
 
     /**
+     * Klickt den Eintrag mit dieser ID im Fenster, das die Seite `page` des Falls
+     * zeigt, so wie sein Kürzel ihn dort auslöst.
+     */
+    clickIdOnPage: async (id, page) => {
+      const windowId = await (await electronApp().browserWindow(page)).evaluate((window) => window.id)
+      await main((electron, [id, windowId]) => electron.Menu.getApplicationMenu().getMenuItemById(id)
+        .click(undefined, electron.BrowserWindow.fromId(windowId)), [id, windowId])
+    },
+
+    /**
      * Klickt den Eintrag mit dieser ID im Fenster `window`, aber nur, wenn es das
      * Fenster gibt und der Eintrag da und wählbar ist. Liefert, ob geklickt wurde.
      */
