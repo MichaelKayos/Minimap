@@ -76,7 +76,8 @@ describe('Lesemodell aus Beispieldateien', () => {
     const scanner = createStartedFromScanner(store, found, vi.fn())
     const withStarts = {
       ...transcripts,
-      startedSessionsOf: async (ids: string[]) => (ids.includes(drafted) ? [{ attachId: 'bbbbbbbb' }] : [])
+      startedSessionsOf: async (ids: string[]) => (ids.includes(drafted) ? [{ attachId: 'bbbbbbbb' }] : []),
+      launchedFrom: async () => undefined
     }
     const source = { pairs: () => store.pairs(), scan: scanner.request }
 

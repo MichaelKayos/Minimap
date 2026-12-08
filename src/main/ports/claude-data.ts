@@ -81,6 +81,12 @@ export interface TranscriptIndex {
    * `subagentsOf`. Liest ein Transkript nur von der Stelle an, die neu ist.
    */
   startedSessionsOf(ids: string[]): Promise<StartedSession[]>
+  /**
+   * Die Session, aus der diese gestartet wurde, wie Claude Code es in der ersten
+   * Zeile des Transkripts vermerkt (etwa bei `start_session` der Desktop-App).
+   * `ids` wie bei `subagentsOf`. Kann eine Session eines anderen Ordners sein.
+   */
+  launchedFrom(ids: string[]): Promise<string | undefined>
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: string[]): string[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */

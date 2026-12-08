@@ -3,8 +3,9 @@
  * Das Transkript der startenden Session nennt die ersten acht Ziffern der ID
  * der gestarteten (`backgrounded · b2818665`). Gefundene Paare bleiben in
  * `userData/started-from.json`, auch wenn das Transkript später fehlt.
- * Gestartet mit `start_session` der Desktop-App, erscheint nichts im Transkript:
- * Solche Sessions erkennt das nicht.
+ * Startet die Desktop-App eine Session (`start_session`), vermerkt Claude Code die
+ * startende in der ersten Zeile des Transkripts der neuen (`derived-from`, `launch`).
+ * Dieser Vermerk gilt vor dem Schluss aus `backgrounded`.
  */
 import { sessionByAnyId, type Session } from '../../shared/session'
 import { asObject, readJsonFile, writeJsonFile } from '../json-file'
@@ -126,13 +127,15 @@ export function createStartedFromScanner(
   const waiting = new Map<TranscriptIndex, StartCandidate[]>()
 
   async function scan(candidates: StartCandidate[], transcripts: TranscriptIndex): Promise<void> {
-    const parents = await Promise.all(
-      candidates.map(async ({ id, ids }) => ({
-        id,
-        starts: await transcripts.startedSessionsOf(ids.map((entry) => entry.id))
-      }))
-    )
-    if (store.add(matchStarts(parents, candidates))) found()
+    const read = candidates.map(async ({ id, ids }) => {
+      const known = ids.map((entry) => entry.id)
+      const [starts, from] = await Promise.all([transcripts.startedSessionsOf(known), transcripts.launchedFrom(known)])
+      return { id, starts, from }
+    })
+    const sessions = await Promise.all(read)
+    // Was Claude Code selbst vermerkt, gilt vor dem, was die App aus `backgrounded` schließt.
+    const launched = sessions.flatMap(({ id, from }) => (from && from !== id ? [[id, from] as const] : []))
+    if (store.add({ ...matchStarts(sessions, candidates), ...Object.fromEntries(launched) })) found()
   }
 
   function request(candidates: StartCandidate[], transcripts: TranscriptIndex): void {
