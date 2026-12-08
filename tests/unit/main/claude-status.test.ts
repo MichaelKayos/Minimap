@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ClaudeCheckResult, ClaudeStatus } from '../shared/claude-check'
-import { claudeStatusKeeper } from './claude-status'
+import type { ClaudeCheckResult, ClaudeStatus } from '../../../src/shared/claude-check'
+import { claudeStatusKeeper } from '../../../src/main/claude-status'
 
 const missing: ClaudeCheckResult = { ok: false, missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'npm i' }, details: 'nicht gefunden' }
 

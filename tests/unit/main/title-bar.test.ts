@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { changeZoom, fitTitleBarOverlay, frameOptions, nextZoomLevel, overlayHeight, showAppMenu } from './title-bar'
+import { changeZoom, fitTitleBarOverlay, frameOptions, nextZoomLevel, overlayHeight, showAppMenu } from '../../../src/main/title-bar'
 
 const menu = { popup: vi.fn() }
 

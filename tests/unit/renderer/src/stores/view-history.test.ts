@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { View } from '../view-history'
-import { useViewHistoryStore, type ViewHistoryHost } from './view-history'
+import type { View } from '../../../../../src/renderer/src/view-history'
+import { useViewHistoryStore, type ViewHistoryHost } from '../../../../../src/renderer/src/stores/view-history'
 
 const grid: View = { kind: 'grid' }
 const features: View = { kind: 'features' }

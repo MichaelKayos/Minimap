@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directionOfButton, directionOfKey, historyShortcut, keyBelongsToTerminal } from './history-keys'
+import { directionOfButton, directionOfKey, historyShortcut, keyBelongsToTerminal } from '../../../../src/renderer/src/history-keys'
 
 const key = (init: Partial<Parameters<typeof directionOfKey>[0]>): Parameters<typeof directionOfKey>[0] => ({
   key: '',

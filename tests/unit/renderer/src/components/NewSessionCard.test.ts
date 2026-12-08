@@ -1,10 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../tests/unit/mount'
-import type { ClaudeStatus } from '../../../shared/claude-check'
-import { de } from '../../../shared/i18n/de'
-import { useStartupStore } from '../stores/startup'
-import NewSessionCard from './NewSessionCard.vue'
+import { mountWithApp } from '../../../mount'
+import type { ClaudeStatus } from '../../../../../src/shared/claude-check'
+import { de } from '../../../../../src/shared/i18n/de'
+import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
+import NewSessionCard from '../../../../../src/renderer/src/components/NewSessionCard.vue'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
 

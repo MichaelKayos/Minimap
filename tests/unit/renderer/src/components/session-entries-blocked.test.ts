@@ -5,13 +5,13 @@
  */
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../tests/unit/builders'
-import { mountWithApp } from '../../../../tests/unit/mount'
-import type { ClaudeStatus } from '../../../shared/claude-check'
-import { de } from '../../../shared/i18n/de'
-import { useStartupStore } from '../stores/startup'
-import ResumeButton from './ResumeButton.vue'
-import StartSessionToggle from './workflow/StartSessionToggle.vue'
+import { session } from '../../../builders'
+import { mountWithApp } from '../../../mount'
+import type { ClaudeStatus } from '../../../../../src/shared/claude-check'
+import { de } from '../../../../../src/shared/i18n/de'
+import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
+import ResumeButton from '../../../../../src/renderer/src/components/ResumeButton.vue'
+import StartSessionToggle from '../../../../../src/renderer/src/components/workflow/StartSessionToggle.vue'
 
 const checking: ClaudeStatus = { state: 'checking' }
 

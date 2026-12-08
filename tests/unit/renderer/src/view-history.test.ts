@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import * as split from './split-view'
+import * as split from '../../../../src/renderer/src/split-view'
 import {
   canBack,
   canForward,
@@ -12,7 +12,7 @@ import {
   type History,
   type View,
   type ViewState
-} from './view-history'
+} from '../../../../src/renderer/src/view-history'
 
 const grid: View = { kind: 'grid' }
 const session = (id: string): View => ({ kind: 'open', primary: { kind: 'session', id, reading: false } })

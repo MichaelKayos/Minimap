@@ -1,12 +1,12 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../tests/unit/mount'
-import type { Environment } from '../../../shared/environment'
-import { useTerminalsStore } from '../stores/terminals'
-import { useViewHistoryStore } from '../stores/view-history'
-import { useWorkflowStore } from '../stores/workflow'
-import EnvironmentView from './EnvironmentView.vue'
+import { mountWithApp } from '../../../mount'
+import type { Environment } from '../../../../../src/shared/environment'
+import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewHistoryStore } from '../../../../../src/renderer/src/stores/view-history'
+import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
+import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
 
 /** Zurück und Vor (app-rahmen/30) über die echte Umgebung: Raster, Datei, Features. */
 const stubs = {

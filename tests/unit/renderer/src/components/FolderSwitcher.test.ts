@@ -1,8 +1,8 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../tests/unit/mount'
-import type { Environment, RecentEnvironment } from '../../../shared/environment'
-import FolderSwitcher from './FolderSwitcher.vue'
+import { mountWithApp } from '../../../mount'
+import type { Environment, RecentEnvironment } from '../../../../../src/shared/environment'
+import FolderSwitcher from '../../../../../src/renderer/src/components/FolderSwitcher.vue'
 
 const current = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
 const recent: RecentEnvironment[] = [

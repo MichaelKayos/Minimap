@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { mountWithApp } from '../../../../tests/unit/mount'
-import type { Environment } from '../../../shared/environment'
-import { useDrawerStore } from '../stores/drawer'
-import { useSidebarStore } from '../stores/sidebar'
-import { useViewHistoryStore } from '../stores/view-history'
-import type { View } from '../view-history'
-import TitleBar from './TitleBar.vue'
+import { mountWithApp } from '../../../mount'
+import type { Environment } from '../../../../../src/shared/environment'
+import { useDrawerStore } from '../../../../../src/renderer/src/stores/drawer'
+import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
+import { useViewHistoryStore } from '../../../../../src/renderer/src/stores/view-history'
+import type { View } from '../../../../../src/renderer/src/view-history'
+import TitleBar from '../../../../../src/renderer/src/components/TitleBar.vue'
 
 const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
 

@@ -1,13 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fakeApi } from '../../../../tests/unit/api-module'
-import type { ClaudeStatus } from '../../../shared/claude-check'
-import { de } from '../../../shared/i18n/de'
-import { liveText } from '../announcer'
-import { setLanguage } from '../i18n'
-import { useStartupStore } from './startup'
-import { useTerminalsStore } from './terminals'
+import { fakeApi } from '../../../api-module'
+import type { ClaudeStatus } from '../../../../../src/shared/claude-check'
+import { de } from '../../../../../src/shared/i18n/de'
+import { liveText } from '../../../../../src/renderer/src/announcer'
+import { setLanguage } from '../../../../../src/renderer/src/i18n'
+import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
+import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' }
 
