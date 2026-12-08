@@ -15,7 +15,7 @@ const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 const real = stage === 'real'
 
 /** Wie bisher `waitforTimeout`: so lange warten Selektoren und `waitUntil`. */
-const defaultTimeout = 10_000
+export const defaultTimeout = 10_000
 
 // ---------------------------------------------------------------------------
 // App und Fenster
@@ -91,7 +91,7 @@ function forwardLogs(app) {
 }
 
 /** Die laufende Electron-App (Playwright `ElectronApplication`). */
-function electronApp() {
+export function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')
   return session.app
 }
