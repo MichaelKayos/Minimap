@@ -9,7 +9,7 @@ stage: verify
 
 **Blocked by:** technik/95
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.2. Plan: [Fundament](../../technik/specs/fundament.md), Welle 0.
 
