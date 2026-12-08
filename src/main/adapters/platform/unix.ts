@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { OutputFilter, ShellResult } from '../../ports/claude-cli'
+import type { ShellResult } from '../../ports/claude-cli'
+import { afterMarker, passThrough } from '../../../shared/terminal-output'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 
@@ -48,27 +49,6 @@ const quoteForShell = (text: string): string =>
 const claudeCommand = (args: readonly string[]): string =>
   ['claude', ...args.map(quoteForShell)].join(' ')
 
-/** Hält die Ausgabe zurück, bis die Marke kommt, und verwirft alles bis dahin. */
-function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
-  /** `undefined`, sobald nichts mehr zurückgehalten wird. */
-  let held: string | undefined = ''
-  return {
-    receive(data) {
-      if (held === undefined) return forward(data)
-      held += data
-      const start = held.indexOf(marker)
-      if (start < 0) return
-      const rest = held.slice(start + marker.length)
-      held = undefined
-      if (rest) forward(rest)
-    },
-    release() {
-      if (held) forward(held)
-      held = undefined
-    }
-  }
-}
-
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
 export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
 /** Startet ein Programm ohne Shell. Tests geben ein eigenes. */
@@ -94,8 +74,6 @@ function terminalEnvironment(
   if (!env['LANG'] && !env['LC_ALL'] && !env['LC_CTYPE']) env['LC_CTYPE'] = fallbackLocale
   return env
 }
-
-const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
 
 /** Was eine POSIX-Plattform von der anderen unterscheidet. */
 export interface UnixFlavor {

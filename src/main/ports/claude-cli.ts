@@ -3,6 +3,7 @@
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
+import type { OutputFilter } from '../../shared/terminal-output'
 
 // Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude-cli.ts`.
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
@@ -19,16 +20,6 @@ export interface TerminalCommand {
   env: Record<string, string | undefined>
   /** Schneidet die Ausgabe der Startdateien weg. Den Rest gibt er an `forward`. */
   outputFilter(forward: (data: string) => void): OutputFilter
-}
-
-export interface OutputFilter {
-  /** Für jedes Stück Ausgabe aus dem Terminal. */
-  receive(data: string): void
-  /**
-   * Gibt das Zurückgehaltene doch noch aus, falls der Befehl nie anfängt: Dann
-   * steht darin der Fehler oder eine Rückfrage der Shell.
-   */
-  release(): void
 }
 
 /** Wie `claude` als Prozess läuft. Das stellt die Plattform. */

@@ -1,4 +1,5 @@
 import type { IPtyForkOptions } from 'node-pty'
+import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal-output'
 import { conptyPrologue, DA1_ANSWER } from './da1'
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */
@@ -55,9 +56,8 @@ interface PtyHostDependencies {
   conpty(): { present: boolean; path: string }
   killProcess(pid: number): void
   /**
-   * Bündeln (Feinschliff 08): Das erste Stück nach einer Pause geht sofort,
-   * was danach kommt, sammelt der Helfer je Terminal so viele ms und schickt
-   * es als ein Stück. Ohne Wert geht jede Ausgabe sofort.
+   * Bündeln (Feinschliff 08, `outputBatcher`): so viele ms je Terminal. Ohne
+   * Wert geht jede Ausgabe sofort.
    */
   batchMs?: number
 }
@@ -70,15 +70,8 @@ interface Running {
   /** Ausgabe des Programms selbst, nicht nur die Abfrage des ConPTY. */
   output: boolean
   swallowed: SwallowedErrors
-  /** Gesammelte Ausgabe, noch nicht geschickt. */
-  pending: string
-  timer: ReturnType<typeof setTimeout> | undefined
-}
-
-/** Endet mit der ersten Hälfte eines Zeichens aus zwei UTF-16-Einheiten: die zweite kommt noch. */
-function endsInHalf(text: string): boolean {
-  const last = text.charCodeAt(text.length - 1)
-  return last >= 0xd800 && last <= 0xdbff
+  /** Ohne `batchMs` keiner: Dann geht jedes Stück sofort. */
+  batch: OutputBatcher | undefined
 }
 
 /**
@@ -109,40 +102,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       data = terminal.prologue + data
       terminal.prologue = ''
     }
-    const { batchMs } = dependencies
-    if (batchMs === undefined) return send({ kind: 'data', id, data })
-    terminal.pending += data
-    // Nach einer Pause sofort: Das Echo eines Tastendrucks wartet nicht. Unter
-    // Windows feuert ein Timer frühestens nach rund 15 ms.
-    if (terminal.timer !== undefined) return
-    flush(id, terminal)
-    const tick = (): void => {
-      terminal.timer = undefined
-      // Nur neu stellen, wenn etwas ging: Eine wartende Zeichenhälfte geht mit dem
-      // nächsten Stück, das ohne Timer sofort gesendet wird (Nachlauf 02).
-      if (flush(id, terminal)) terminal.timer = setTimeout(tick, batchMs)
-    }
-    terminal.timer = setTimeout(tick, batchMs)
-  }
-
-  /**
-   * Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte auf das nächste Stück.
-   * `true`: Es ging etwas.
-   */
-  function flush(id: number, terminal: Running, final = false): boolean {
-    if (final) {
-      clearTimeout(terminal.timer)
-      terminal.timer = undefined
-    }
-    let data = terminal.pending
-    terminal.pending = ''
-    if (!final && endsInHalf(data)) {
-      terminal.pending = data.slice(-1)
-      data = data.slice(0, -1)
-    }
-    if (!data) return false
-    send({ kind: 'data', id, data })
-    return true
+    if (terminal.batch) terminal.batch.push(data)
+    else send({ kind: 'data', id, data })
   }
 
   function start(request: Extract<PtyRequest, { kind: 'start' }>): void {
@@ -155,9 +116,9 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       // Das eingebaute ConPTY sortiert Ausgabe um, verschluckt Abfragen und
       // zeichnet bei jeder Größenänderung alles neu. VS Code nimmt auch das mitgelieferte.
       const pty = dependencies.spawn(request.file, request.args, { ...request.options, useConptyDll: conpty.present })
-      const terminal: Running = {
-        pty, killed: false, prologue: '', output: false, swallowed: {}, pending: '', timer: undefined
-      }
+      const { batchMs } = dependencies
+      const batch = batchMs === undefined ? undefined : outputBatcher((data) => send({ kind: 'data', id, data }), batchMs)
+      const terminal: Running = { pty, killed: false, prologue: '', output: false, swallowed: {}, batch }
       running.set(id, terminal)
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
@@ -168,7 +129,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       pty.onExit((exit) => {
         running.delete(id)
         // Das letzte Stück geht sofort, vor dem Ende.
-        flush(id, terminal, true)
+        terminal.batch?.end()
         const swallowed = Object.keys(terminal.swallowed).length ? { swallowed: terminal.swallowed } : {}
         send({ kind: 'exit', id, ...exit, beforeOutput: !terminal.output, killed: terminal.killed, ...swallowed })
       })
