@@ -192,5 +192,21 @@ describe('ReadingView', () => {
       press('Escape')
       expect(wrapper.emitted()).not.toHaveProperty('back')
     })
+
+    it('überlässt Esc einer modalen Rückfrage, die kein Schalter im Store meldet', async () => {
+      const { wrapper } = await open(history)
+      const modal = document.createElement('dialog')
+      const query = document.querySelector.bind(document)
+      const spy = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector === 'dialog:modal' ? modal : query(selector)
+      )
+      try {
+        press('Escape')
+        expect(wrapper.emitted()).not.toHaveProperty('back')
+        expect(wrapper.emitted()).not.toHaveProperty('close')
+      } finally {
+        spy.mockRestore()
+      }
+    })
   })
 })
