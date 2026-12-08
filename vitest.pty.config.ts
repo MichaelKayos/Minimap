@@ -1,0 +1,16 @@
+import { defineConfig } from 'vitest/config'
+
+// Die Konformitätssuite gegen echte PTYs (technik/81): `npm run test:pty`.
+// Nicht Teil von `npm test` und `npm run check`; die Dateien heißen `*.pty.test.ts`,
+// und vitest.config.ts nimmt sie aus dem Projekt `node`.
+export default defineConfig({
+  test: {
+    name: 'pty',
+    environment: 'node',
+    include: ['src/main/**/*.pty.test.ts'],
+    exclude: ['.claude/worktrees/**', '**/node_modules/**'],
+    // Echte Prozesse: nacheinander, damit die Last die Zeiten nicht verfälscht.
+    fileParallelism: false,
+    reporters: ['default', './tests/skipped-reporter.ts']
+  }
+})

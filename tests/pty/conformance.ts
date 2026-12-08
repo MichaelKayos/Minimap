@@ -1,0 +1,129 @@
+/**
+ * Konformitätssuite für `PtyPort`-Adapter (technik/81). Die Fälle stehen als
+ * Daten in `conformance-cases.json`; hier steht, wie man sie gegen einen
+ * Adapter ausführt. Ein Adapter bringt nur einen `ConformanceDriver` mit, der
+ * die abstrakten Programme (`sleep`, `print`, …) auf sich abbildet: der
+ * echte Adapter auf `/bin/sh`, der `FakePty` auf Aufrufe von `output`/`exit`.
+ */
+import { describe, expect, it } from 'vitest'
+import type { PtyExit, PtyHandle } from '../../src/main/ports/pty'
+import cases from './conformance-cases.json'
+
+export type ConformanceProgram =
+  | { kind: 'sleep' | 'echo-input' | 'stubborn' | 'size-report' | 'missing' }
+  | { kind: 'exit'; code: number }
+  | { kind: 'print'; text: string; code: number }
+  | { kind: 'split-utf8'; text: string }
+
+type Step =
+  | { waitStarted: true }
+  | { write: string }
+  | { resize: [number, number] }
+  | { kill: 'hangup' | 'terminate' | 'force' }
+  | { waitData: string }
+  | { waitExit: true }
+  | { pause: number }
+  | { assertRunning: true }
+
+interface Expectation {
+  started?: boolean | 'settles'
+  exitCount?: number
+  exit?: Record<string, unknown>
+  output?: { contains?: string; equals?: string; noReplacement?: boolean; wholeCodePoints?: boolean }
+  exitCodeNotZero?: boolean
+}
+
+interface ConformanceCase {
+  name: string
+  program: ConformanceProgram
+  size?: [number, number]
+  steps?: Step[]
+  expect: Expectation
+}
+
+export interface ConformanceDriver {
+  /** Startet das Programm in einer PTY der Größe `cols` × `rows`. `cleanup` räumt Reste weg. */
+  start(program: ConformanceProgram, cols: number, rows: number): { pty: PtyHandle; cleanup(): void }
+}
+
+const WAIT_MS = 5000
+const SETTLE_MS = 100
+const DEFAULT_SIZE: [number, number] = [80, 24]
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function until(condition: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + WAIT_MS
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(`Zeitüberschreitung: ${what}`)
+    await sleep(5)
+  }
+}
+
+/** Ein hoher Surrogat am Ende oder ein tiefer am Anfang eines Stücks heißt: Ein Zeichen wurde zerschnitten. */
+function hasLoneSurrogate(text: string): boolean {
+  return /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text)
+}
+
+async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
+  const [cols, rows] = test.size ?? DEFAULT_SIZE
+  const { pty, cleanup } = driver.start(test.program, cols, rows)
+  try {
+    const chunks: string[] = []
+    const exits: PtyExit[] = []
+    let dataAfterExit = false
+    let startedValue: boolean | undefined
+    void pty.started.then((value) => (startedValue = value))
+    pty.onData((text) => {
+      if (exits.length) dataAfterExit = true
+      chunks.push(text)
+    })
+    pty.onExit((exit) => exits.push(exit))
+
+    for (const step of test.steps ?? []) {
+      if ('waitStarted' in step) await until(() => startedValue !== undefined, 'started')
+      else if ('write' in step) pty.write(step.write)
+      else if ('resize' in step) pty.resize(...step.resize)
+      else if ('kill' in step) pty.kill(step.kill)
+      else if ('waitData' in step) await until(() => chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`)
+      else if ('waitExit' in step) await until(() => exits.length > 0, 'Ende')
+      else if ('pause' in step) await sleep(step.pause)
+      else expect(exits, 'das Programm sollte noch laufen').toHaveLength(0)
+    }
+    await until(() => exits.length > 0, 'Ende')
+    await sleep(SETTLE_MS)
+    const output = chunks.join('')
+    const want = test.expect
+
+    if (want.started === 'settles') await until(() => startedValue !== undefined, 'started')
+    else if (want.started !== undefined) expect(startedValue).toBe(want.started)
+    if (want.exitCount !== undefined) expect(exits).toHaveLength(want.exitCount)
+    if (want.exit) expect(exits[0]).toMatchObject(want.exit)
+    if (want.exitCodeNotZero) {
+      const first = exits[0]
+      expect(first?.kind).toBe('exited')
+      expect(first?.kind === 'exited' ? first.code : 0).not.toBe(0)
+    }
+    // Gilt für jeden Fall: nach dem Ende kommt keine Ausgabe mehr.
+    expect(dataAfterExit, 'Ausgabe nach dem Ende').toBe(false)
+    if (want.output?.contains !== undefined) expect(output).toContain(want.output.contains)
+    if (want.output?.equals !== undefined) expect(output).toBe(want.output.equals)
+    if (want.output?.noReplacement) expect(output).not.toContain('�')
+    if (want.output?.wholeCodePoints) {
+      for (const chunk of chunks) expect(hasLoneSurrogate(chunk), `zerschnittenes Zeichen in ${JSON.stringify(chunk)}`).toBe(false)
+    }
+  } finally {
+    cleanup()
+  }
+}
+
+/** Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer. */
+export function registerConformance(driver: ConformanceDriver): void {
+  for (const test of cases.cases as ConformanceCase[]) {
+    it(test.name, () => runCase(driver, test), 15_000)
+  }
+}
+
+export function describeConformance(name: string, driver: ConformanceDriver, skip = false): void {
+  describe.skipIf(skip)(name, () => registerConformance(driver))
+}

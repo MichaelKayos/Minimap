@@ -20,6 +20,7 @@ Spectron wurde 2022 offiziell eingestellt. [Spectron-Repository](https://github.
 | --- | --- |
 | `npm run check` | `npm ls --depth=0`, Typprüfung, oxlint und ESLint, Unit-Tests (Vitest), dann fallow (toter Code, Duplikate, Komplexität; nur berichtend). Nach den Unit-Tests nennt er die übersprungenen Tests mit Grund, etwa die andere Plattform oder fehlende Rechte für Verknüpfungen. Ersatz für CI, siehe unten |
 | `npm run check:full` | `check`, dann `test:e2e`, dann `scripts/check-package.mjs` für das System, auf dem es läuft. Windows: `build:win` mit Paketprüfung (`scripts/check-win-package.mjs`), dann `scripts/smoke-win-package.mjs`. Linux: `build:linux` mit Paketprüfung (`scripts/check-linux-package.mjs`: node-pty, keine fremden Binärdateien, Programm, Lizenzen, AppImage), dann `scripts/smoke-linux-package.mjs`. Beide Starttests öffnen die paketierte App mit frischem Profil und nachgebautem `claude`, hängen ein Terminal an und prüfen, dass danach kein Prozess bleibt; unter Linux mit eigenem `HOME` (die Login-Shell soll das nachgebaute `claude` finden) und ohne WebGL (das Terminal zeichnet dann im DOM, wo der Test die Zeile liest). macOS: noch kein Paketschritt (`technik/45`) |
+| `npm run test:pty` | die PTY-Konformitätssuite gegen echtes node-pty (Linux, macOS), siehe „PTY-Konformitätssuite“. Nicht Teil von `check` |
 | `npm run test:e2e` | baut die beiden Testbuilds und führt die vier Stufen der E2E aus |
 | `npm run screenshots` | nur die erste Stufe, danach die sechs Bilder für das README |
 
@@ -43,6 +44,18 @@ Die zweite Stufe kam mit Ticket `technik/22` dazu. Nur sie nutzt node-pty wirkli
 ## Unit- und Komponententests
 
 `npm test` läuft in zwei Vitest-Projekten: `node` (Hauptprozess, Preload, `src/shared`, `tests/`) und `dom` (Oberfläche in happy-dom). Komponenten mountet `mountWithApp()` aus `tests/unit/mount.ts` mit Pinia, Sprache und einer Fake-API aus dem Vertrag (`tests/unit/fake-api.ts`; Ereignisse mit `api.emit('preview.update', …)`). Im Hauptprozess helfen `tests/unit/fake-window.ts` und für Daten `tests/unit/builders.ts`. Logik gehört in TypeScript neben der Komponente, nicht in die `.vue`-Datei; die Regel und die Grenzen von happy-dom stehen in [ADR 0010](adr/0010-komponententests-mit-happy-dom.md). Was eine Komponente oder ein Unit-Test abdeckt, gehört nicht zusätzlich in die E2E-Suite.
+
+## PTY-Konformitätssuite
+
+Eine Suite beschreibt, was jeder `PtyPort`-Adapter (`src/main/ports/pty.ts`) einhalten muss: `started` erfüllt sich immer, `onData` liefert ganze Codepunkte, `onExit` kommt genau einmal nach der letzten Ausgabe, `write`, `resize` und `kill` nach dem Ende sind ohne Wirkung und werfen nicht, `kill` gilt je Art einmal, `force` beendet auch ein Programm, das hangup und terminate ignoriert, `beforeOutput` und `killed` stimmen, eine Größenänderung vor der ersten Ausgabe gilt. Die Fälle stehen als Daten in `tests/pty/conformance-cases.json` (Programm, Schritte, Erwartung; die Programme `sleep`, `print`, `stubborn` usw. sind abstrakt), die Ausführung in `tests/pty/conformance.ts`. Jeder Adapter bringt nur einen Treiber mit, der die Programme auf sich abbildet; ein Rust-Adapter liest dieselbe JSON-Datei.
+
+| Adapter | Datei | Läuft in |
+| --- | --- | --- |
+| `FakePty` | `conformance.fake.test.ts` | `npm test`, damit `npm run check` |
+| node-pty unter Linux und macOS | `conformance.unix.pty.test.ts` | `npm run test:pty` (`vitest.pty.config.ts`), startet `/bin/sh`, `/bin/cat`, `sleep`, ohne Netz und ohne `claude` |
+| ConPTY unter Windows | `conformance.win32.pty.test.ts` | angemeldet, übersprungen; Ticket `technik/91` |
+
+Dateien `*.pty.test.ts` nimmt `vitest.config.ts` aus `npm test` heraus; ein neuer Adapter bekommt eine eigene `<name>.pty.test.ts`. Unter macOS läuft `npm run test:pty` wie unter Linux (derselbe Unix-Adapter, `/bin/sh` und `stty` gibt es dort); das ist noch nicht ausgeführt. Unter Windows braucht der Adapter `utilityProcess` von Electron und läuft darum nicht in Vitest unter Node: Ticket 91 muss ihn in Electron starten und dafür einen Treiber mit `cmd.exe`-Programmen schreiben. `scripts/measure-pty-start.mjs` und `scripts/measure-terminal.mjs` messen nur unter Windows mit echtem `claude`; sie gehören nicht zur Suite.
 
 ## Was die Suite prüft
 
